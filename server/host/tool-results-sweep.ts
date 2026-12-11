@@ -1,0 +1,210 @@
+// Gate results expire after a day. Hook results remain readable for as long as any retained transcript row
+// references them, including inactive branches and truncated spills. Both writers own only matching filenames.
+import { lstatSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { lstat, opendir } from "node:fs/promises";
+import { GATE_OUTPUT, SPILL_MAX_AGE_MS } from "../mcp-gate-spill.ts";
+import { HOOK_OUTPUT, retainedToolOutputs } from "../tool-result-retention.ts";
+import { basename, dirname, join } from "node:path";
+import { setImmediate as yieldNow, setTimeout as sleep } from "node:timers/promises";
+
+export type ToolResultsSweepMode = "off" | "report" | "on";
+
+export const MAX_AGE_MS = SPILL_MAX_AGE_MS;
+export const CAP_BYTES = 1024 ** 3;
+/** Never under the cap: a result this new may belong to a turn that has just paused. */
+export const MIN_AGE_MS = 60 * 60_000;
+export const FIRST_PASS_MS = 5 * 60_000;
+export const RETRY_MS = 30 * 60_000;
+export const STAMP_FILE = join("cache", "tool-results-sweep.json");
+export const TURN_WAIT_MS = 10 * 60_000;
+const TURN_POLL_MS = 15_000;
+export const PASS_EVERY_MS = 6 * 60 * 60_000;
+const YIELD_EVERY = 500;
+
+/** OMB_TOOL_RESULTS_SWEEP: `report` (or `dry-run`) counts and changes nothing; `on` removes; anything else is off. */
+export function toolResultsSweepMode(env: NodeJS.ProcessEnv): ToolResultsSweepMode {
+  const raw = env.OMB_TOOL_RESULTS_SWEEP?.trim().toLowerCase();
+  if (raw === "report" || raw === "dry-run") return "report";
+  return raw === "on" ? "on" : "off";
+}
+
+export interface ToolResultsSweepResult {
+  mode: Exclude<ToolResultsSweepMode, "off">;
+  folders: number;
+  files: number;
+  bytes: number;
+  /** Of `files`, those removed younger than a day because the folder was over CAP_BYTES. */
+  overCap: number;
+  stopped: boolean;
+}
+
+async function quietMoment(deps: { paused?(): boolean; turnsRunning?(): boolean }, waitMs: number): Promise<boolean> {
+  for (let waited = 0; ; waited += TURN_POLL_MS) {
+    if (deps.paused?.()) return false;
+    if (!deps.turnsRunning?.()) return true;
+    if (waited >= waitMs) return false;
+    await sleep(Math.min(TURN_POLL_MS, waitMs - waited), undefined, { ref: false });
+  }
+}
+
+async function stat(path: string) {
+  try {
+    return await lstat(path);
+  } catch {
+    return null;
+  }
+}
+
+export async function sweepToolResults(deps: {
+  root: string;
+  mode: Exclude<ToolResultsSweepMode, "off">;
+  paused?(): boolean;
+  turnsRunning?(): boolean;
+  turnWaitMs?: number;
+  cap?: number;
+  now?(): number;
+  databasePath?: string;
+}): Promise<ToolResultsSweepResult> {
+  const now = deps.now?.() ?? Date.now();
+  const cap = deps.cap ?? CAP_BYTES;
+  const result: ToolResultsSweepResult = { mode: deps.mode, folders: 0, files: 0, bytes: 0, overCap: 0, stopped: false };
+  if (!(await stat(deps.root))?.isDirectory()) return result;
+  let seen = 0;
+  const pace = async (): Promise<boolean> => {
+    if (++seen % YIELD_EVERY === 0) await yieldNow();
+    if (deps.paused?.()) result.stopped = true;
+    return !result.stopped;
+  };
+  let retained: ReturnType<typeof retainedToolOutputs> | undefined;
+  let lookupFailed = false;
+  const remove = async (path: string, dev: number, ino: number): Promise<boolean> => {
+    if (!(await quietMoment(deps, deps.turnWaitMs ?? TURN_WAIT_MS))) {
+      result.stopped = true;
+      return false;
+    }
+    if (HOOK_OUTPUT.test(basename(path))) {
+      if (lookupFailed) return false;
+      try {
+        retained ??= retainedToolOutputs(deps.root, deps.databasePath ?? join(dirname(deps.root), "messages.db"));
+        if (retained.retains(path)) return false;
+      } catch {
+        lookupFailed = true;
+        return false;
+      }
+    }
+    if (deps.mode !== "on") return true;
+    // The file listed and nothing else: the check is by device and inode, so a folder swapped for a link since the
+    // listing reaches a different file and nothing goes. No await between the check and the unlink.
+    try {
+      const current = lstatSync(path);
+      if (!current.isFile() || current.dev !== dev || current.ino !== ino) return false;
+      unlinkSync(path);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  try {
+    const young: Array<{ path: string; dev: number; ino: number; size: number; mtimeMs: number }> = [];
+    let remainingBytes = 0;
+    const top = await opendir(deps.root).catch(() => null);
+    if (!top) return result;
+    for await (const folder of top) {
+      if (!(await pace())) break;
+      if (!folder.isDirectory()) continue;
+      const dir = join(deps.root, folder.name);
+      // Dirent says what readdir saw; a folder swapped for a link since then is caught here.
+      if (!(await stat(dir))?.isDirectory()) continue;
+      result.folders++;
+      const inner = await opendir(dir).catch(() => null);
+      if (!inner) continue;
+      for await (const entry of inner) {
+        if (!(await pace())) break;
+        if (!entry.isFile() || (!HOOK_OUTPUT.test(entry.name) && !GATE_OUTPUT.test(entry.name))) continue;
+        const path = join(dir, entry.name);
+        const stats = await stat(path);
+        if (!stats?.isFile()) continue;
+        if (now - stats.mtimeMs < MAX_AGE_MS) {
+          if (HOOK_OUTPUT.test(entry.name)) young.push({ path, dev: stats.dev, ino: stats.ino, size: stats.size, mtimeMs: stats.mtimeMs });
+          remainingBytes += stats.size;
+          continue;
+        }
+        if (!(await remove(path, stats.dev, stats.ino))) {
+          if (result.stopped) break;
+          remainingBytes += stats.size;
+          continue;
+        }
+        result.files++;
+        result.bytes += stats.size;
+      }
+      if (result.stopped) return result;
+    }
+    young.sort((a, b) => a.mtimeMs - b.mtimeMs);
+    for (const file of young) {
+      if (remainingBytes <= cap || now - file.mtimeMs < MIN_AGE_MS) break;
+      if (!(await remove(file.path, file.dev, file.ino))) {
+        if (result.stopped) break;
+        continue;
+      }
+      remainingBytes -= file.size;
+      result.files++;
+      result.overCap++;
+      result.bytes += file.size;
+    }
+    return result;
+  } finally {
+    retained?.close();
+    if (lookupFailed) result.stopped = true;
+  }
+}
+
+export function sweepLine(result: ToolResultsSweepResult): string {
+  const verb = result.mode === "report" ? "would free" : "freed";
+  return `[tool-results] ${result.mode}: ${result.files} saved results in ${result.folders} conversations (${result.overCap} under a day old, over the cap); ${verb} ${(result.bytes / 1024 / 1024).toFixed(1)} MB`
+    + (result.stopped ? " (incomplete; paused, busy or transcript references unavailable; will retry)" : "");
+}
+
+/** A Cloud home must opt in through OMB_TOOL_RESULTS_SWEEP. */
+export function startToolResultsSweep(deps: { cloudHome: boolean; env: NodeJS.ProcessEnv; dataDir: string; root: string; paused?(): boolean; turnsRunning?(): boolean; log?(line: string): void }): boolean {
+  const mode = toolResultsSweepMode(deps.env);
+  if (!deps.cloudHome || mode === "off") return false;
+  const log = deps.log ?? ((line: string) => console.log(line));
+  const pass = async (): Promise<boolean> => {
+    // A move freeze or active backup precludes both inspection and mutation.
+    if (deps.paused?.()) return false;
+    try {
+      const result = await sweepToolResults({ root: deps.root, databasePath: join(deps.dataDir, "messages.db"), mode, paused: deps.paused, turnsRunning: deps.turnsRunning });
+      if (result.files || result.stopped) log(sweepLine(result));
+      return !result.stopped;
+    } catch (error) {
+      log(`[tool-results] pass failed: ${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    }
+  };
+  schedulePasses(join(deps.dataDir, STAMP_FILE), PASS_EVERY_MS, pass);
+  return true;
+}
+
+export function schedulePasses(stamp: string, every: number, pass: () => Promise<boolean>, now: () => number = Date.now): void {
+  const run = async () => {
+    const whole = await pass();
+    if (whole) {
+      try {
+        mkdirSync(dirname(stamp), { recursive: true, mode: 0o700 });
+        writeFileSync(stamp, JSON.stringify({ at: now() }), { mode: 0o600 });
+      } catch {}
+    }
+    setTimeout(() => void run(), whole ? every : RETRY_MS).unref();
+  };
+  const first = () => {
+    let last: number | null = null;
+    try {
+      const at = (JSON.parse(readFileSync(stamp, "utf8")) as { at?: unknown }).at;
+      if (typeof at === "number" && Number.isFinite(at) && at <= now()) last = at;
+    } catch {}
+    const wait = last === null ? 0 : last + every - now();
+    if (wait > 0) setTimeout(() => void run(), wait).unref();
+    else void run();
+  };
+  setTimeout(first, FIRST_PASS_MS).unref();
+}

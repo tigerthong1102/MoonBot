@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { flatten } from "./geometry.ts";
 import { BODY_DEFS, BODY_IDS } from "./builders.ts";
 
 const EXPECTED_IDS = [
@@ -36,9 +37,13 @@ describe("body builders", () => {
     }
   });
 
-  it("keeps the cursor outline byte-identical to the shipped artwork", () => {
-    const cursor = BODY_DEFS.find(s => s.id === "cursor");
-    expect(cursor.d.startsWith("M0 0 C1.12815992 0.94880479")).toBe(true);
-    expect(cursor.d.trimEnd().endsWith("-21.34867451 -18.24899383 0 0 Z")).toBe(true);
+  it("uses distinct outlines and gives the launch pod a central nose and paired fins", () => {
+    expect(new Set(BODY_DEFS.map(body => body.d)).size).toBe(BODY_IDS.length)
+    const [pod] = flatten(BODY_DEFS[0].d)
+    const top = pod.reduce((a, b) => a[1] < b[1] ? a : b)
+    expect(top[0]).toBeCloseTo(50, 0)
+    expect(top[1]).toBeLessThan(5)
+    expect(pod.some(([x, y]) => x < 7 && y > 79)).toBe(true)
+    expect(pod.some(([x, y]) => x > 93 && y > 79)).toBe(true)
   });
 });

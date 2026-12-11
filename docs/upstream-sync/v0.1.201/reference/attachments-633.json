@@ -1,0 +1,74 @@
+{
+  "reference": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "candidate": "6335450111090e640d579e266298ab4900ee4956",
+  "host": {
+    "os": "Darwin",
+    "release": "25.6.0",
+    "arch": "arm64",
+    "cpu": "Apple M1 Pro",
+    "logicalCpus": 8,
+    "ramGiB": 16,
+    "node": "v26.4.0",
+    "loadStart": [
+      8.03759765625,
+      8.5078125,
+      12.76513671875
+    ]
+  },
+  "versions": {
+    "vitest": "4.1.12",
+    "react": "19.2.8",
+    "happy-dom": "21.0.4"
+  },
+  "referenceAdapter": {
+    "purpose": "Neutral single-ID catalog and inert face-module imports for commercially excluded avatars. This workload does not exercise avatar rendering.",
+    "bodySha256": "e183bc17bc308b58ae0caaec56210c93cbab8c9e099e7b15855e414bb5fa7e8b",
+    "faceSha256": "22ea406d8d34c3c867db317f2c6428b334796a7bb4a2616bd270928f80ae5311"
+  },
+  "sha256": "f6c85f02b176836ec6c1946e098c2dc2e36aee6e0a28fee26f49eebc5cd4a5e8",
+  "trials": [
+    {
+      "side": "reference",
+      "bytes": 1049823,
+      "uploadMs": 8.209208000000217,
+      "firstChunkMs": 6.013333999999304,
+      "downloadMs": 10.25970899999811
+    },
+    {
+      "side": "candidate",
+      "bytes": 1049823,
+      "uploadMs": 7.271208000001934,
+      "firstChunkMs": 5.451375000000553,
+      "downloadMs": 9.427707999999257
+    },
+    {
+      "side": "candidate",
+      "bytes": 1049823,
+      "uploadMs": 11.338167000001704,
+      "firstChunkMs": 3.410082999998849,
+      "downloadMs": 7.232499999998254
+    },
+    {
+      "side": "reference",
+      "bytes": 1049823,
+      "uploadMs": 7.1614169999957085,
+      "firstChunkMs": 5.466375000003609,
+      "downloadMs": 7.731583000000683
+    },
+    {
+      "side": "reference",
+      "bytes": 1049823,
+      "uploadMs": 13.299917000003916,
+      "firstChunkMs": 4.401749999997264,
+      "downloadMs": 6.7569579999981215
+    },
+    {
+      "side": "candidate",
+      "bytes": 1049823,
+      "uploadMs": 9.376875000001746,
+      "firstChunkMs": 5.3055420000018785,
+      "downloadMs": 8.62129200000345
+    }
+  ],
+  "conditions": "Three interleaved trials per revision. Upload one generated 1024x1024 grayscale PNG to a fresh loopback server, download in chunks and verify byte count and digest. Timings include local HTTP transport and filesystem cache. No remote storage or provider."
+}

@@ -1,10 +1,12 @@
-import { Check, ChevronDown, ChevronUp, Plus, X, XCircle } from "lucide-react";
-import { useEffect, useState, type CSSProperties } from "react";
+import { Check, Plus, X, XCircle } from "lucide-react";
+import { useEffect, useId, useState, type CSSProperties } from "react";
 
 import type { RunRow, RunView } from "../../../shared/skill-burger/run-view";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { addBurgerPath, undoBurgerEdit } from "@/lib/skill-burger";
+import { BurgerPill, PILL_ACTION, pillMarks, Sheen, WithCount } from "./BurgerPill";
+import { computerText } from "./computer-line";
 import { RowExtra, RunHistory } from "./RunExtras";
 import { LayerIcon } from "./SkillBurger";
 
@@ -28,13 +30,15 @@ function Row({ row }: { row: RunRow }) {
   const passed = row.state === "skipped" || row.state === "not_taken";
   const label = row.kind === "decide" ? t("skillBurger.run.decide", { question: row.label })
     : row.kind === "delegate" && row.who?.length ? t("skillBurger.layer.ask", { who: row.who.length > 1 ? t("skillBurger.draft.names", { some: row.who.slice(0, -1).join(", "), last: row.who[row.who.length - 1]! }) : row.who[0]! })
+    : row.kind === "computer" && row.actions ? computerText(row.actions.first, row.actions.total)
     : row.label;
+  const actions = row.actions;
   return (
     <li
       data-burger-layer={row.kind}
       data-status={row.state}
       className={cn(
-        "burger-layer flex min-h-9 min-w-0 flex-col justify-center rounded-[8px] bg-card px-3 py-1.5 text-[13px] shadow-sm",
+        "burger-layer flex min-h-9 min-w-0 shrink-0 flex-col justify-center rounded-[8px] bg-card px-3 py-1.5 text-[13px] shadow-sm",
         row.detail && "burger-open",
         row.depth === 1 && "ms-5",
         passed && "opacity-50",
@@ -44,9 +48,10 @@ function Row({ row }: { row: RunRow }) {
     >
       {row.caseHeading && <span className="mb-0.5 text-[11px] font-medium text-ink-tertiary">{t("skillBurger.run.ifCase", { case: row.caseHeading })}</span>}
       <span className="flex min-w-0 items-center gap-2.5">
-        <LayerIcon kind={row.kind} />
+        <LayerIcon kind={row.kind} app={row.app} />
         {row.state === "running" ? <Cooking text={label} /> : <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>}
         {row.kind === "ai" && row.state !== "running" && <span className={QUIET}>{t("skillBurger.aiTag")}</span>}
+        {actions && actions.total > 1 && row.state !== "done" && row.state !== "waiting" && <span className={QUIET} data-burger-actions>{t("skillBurger.computer.progress", { done: actions.done, total: actions.total })}</span>}
         {row.state === "skipped" && <span className={QUIET}>{t("skillBurger.run.skipped")}</span>}
         {row.state === "not_taken" && <span className={QUIET}>{t("skillBurger.run.notThisTime")}</span>}
         {row.state === "done" && row.kind !== "decide" && <Check size={14} aria-label={t("skillBurger.run.done")} className="shrink-0 text-success" />}
@@ -63,6 +68,11 @@ function Row({ row }: { row: RunRow }) {
         </span>
       )}
       {row.error && <span className="mt-0.5 truncate ps-[26px] text-[12px]" title={row.error}>{row.error}</span>}
+      {!row.error && actions?.stopped && (
+        <span className="mt-0.5 truncate ps-[26px] text-[12px] text-ink-secondary" title={actions.stopped} data-burger-stopped>
+          {t("skillBurger.computer.stopped", { index: Math.min(actions.done + 1, actions.total), why: actions.stopped })}
+        </span>
+      )}
       {row.detail && <RowExtra detail={row.detail} label={label} />}
     </li>
   );
@@ -72,10 +82,10 @@ type Offer = { state: "idle" } | { state: "adding" } | { state: "added"; undo: s
 
 /** The burger card while a saved Skill Burger runs: its steps cook and stack as the run goes, and a case nobody saved steps
  * for ends with a quiet one-tap offer to keep what the bot did. */
-export function RunBurger({ view, summary, everyChat, botId, threadId, busy, onDismiss, edited, team = false }: {
+export function RunBurger({ view, summary, everyChat = false, botId, threadId, busy, onDismiss, edited, team = false }: {
   view: RunView;
   summary: string;
-  everyChat: boolean;
+  everyChat?: boolean;
   botId: string;
   threadId: string;
   busy: boolean;
@@ -84,7 +94,9 @@ export function RunBurger({ view, summary, everyChat, botId, threadId, busy, onD
   /** Set when the turn changed the burger's steps: its Undo. */
   edited?: { undo: string };
 }) {
-  const [folded, setFolded] = useState(false);
+  // Closed until someone taps the pill: never opened by a run going, finishing or failing.
+  const [folded, setFolded] = useState(true);
+  const panelId = useId();
   const [offer, setOffer] = useState<Offer>({ state: "idle" });
   const [undoError, setUndoError] = useState("");
   const [editUndone, setEditUndone] = useState(false);
@@ -121,46 +133,44 @@ export function RunBurger({ view, summary, everyChat, botId, threadId, busy, onD
     : failed ? t("skillBurger.run.stopped")
     : view.run ? t("skillBurger.run.finished")
     : "";
+  const ran = view.rows.filter((row) => row.state === "done").length;
+  const added = offer.state === "added";
+  const pillLabel = edited ? (editUndone ? t("skillBurger.run.editUndone") : t("skillBurger.run.updated"))
+    : live ? <Sheen text={t("skillBurger.pill.running", { count: ran })}><WithCount template={t("skillBurger.pill.running")} count={ran} /></Sheen>
+    : failed ? t("skillBurger.pill.stopped")
+    : <WithCount template={t("skillBurger.layersMany")} count={ran} />;
+  const pillAction = edited
+    ? (editUndone ? undefined : <button type="button" onClick={() => void undo(edited.undo, () => setEditUndone(true))} className={PILL_ACTION}>{t("common.undo")}</button>)
+    : missing && !busy && !live && !added && offer.state !== "undone"
+      ? <button type="button" onClick={() => void addPath()} disabled={offer.state === "adding"} title={t("skillBurger.run.addPath", { case: missing.case })} className={PILL_ACTION}><Plus size={12} aria-hidden="true" />{t("skillBurger.pill.addPath")}</button>
+      : !live && !failed && view.run ? <span className="flex size-7 shrink-0 items-center justify-center text-success"><Check size={14} aria-label={t("skillBurger.run.done")} /></span> : undefined;
   return (
     <section
       aria-label={t("skillBurger.aria")}
       data-skill-burger={live ? "running" : failed ? "failed" : edited ? "edited" : "ran"}
-      className="skill-burger pointer-events-auto flex w-[21rem] max-w-full flex-col gap-[3px] text-ink"
+      className="skill-burger pointer-events-auto flex max-w-full flex-col items-end gap-1.5 text-ink"
     >
+      <div id={panelId} className="burger-fold w-[21rem] max-w-full" data-folded={folded ? "true" : "false"} inert={folded} aria-hidden={folded || undefined}>
+      <div className="flex min-h-0 flex-col gap-[3px]">
       <div className="burger-bun burger-bun-top relative flex items-start gap-1.5 rounded-t-[18px] rounded-b-[8px] bg-raised px-3 pb-2 pt-3.5 shadow-sm">
         <span aria-hidden="true" className="burger-sesame" />
         <div className="flex min-w-0 flex-1 flex-col">
           <span dir="auto" className="min-w-0 truncate text-[13px] font-medium" title={summary}>{summary}</span>
-          <span role="status" aria-live="polite" aria-atomic="true" className="truncate text-[12px] text-ink-secondary">{status}</span>
+          <span className="truncate text-[12px] text-ink-secondary">{status}</span>
         </div>
-        <button type="button" onClick={() => setFolded((value) => !value)} aria-expanded={!folded} aria-label={toggleLabel} title={toggleLabel} className={ICON_BUTTON}>
-          {folded ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronUp size={14} aria-hidden="true" />}
-        </button>
         <button type="button" onClick={onDismiss} aria-label={t("skillBurger.dismiss")} title={t("skillBurger.dismiss")} className={ICON_BUTTON}>
           <X size={14} aria-hidden="true" />
         </button>
       </div>
 
-      <div className="burger-fold" data-folded={folded ? "true" : "false"} inert={folded} aria-hidden={folded || undefined}>
         <ol aria-label={t("skillBurger.layers")} className="burger-layers flex max-h-72 min-h-0 flex-col gap-[3px] overflow-y-auto">
           {view.rows.map((row) => <Row key={row.id} row={row} />)}
         </ol>
         {view.name && !live && <div className="mt-[3px]"><RunHistory name={view.name} everyChat={everyChat} botId={botId} threadId={threadId} team={team} refreshKey={`${view.run}:${failed}:${busy}`} /></div>}
-      </div>
 
-      {(edited || (missing && !busy && !live)) && (
+      {(offer.state === "added" || offer.state === "undone") && (
         <div className="burger-bun burger-bun-bottom flex min-h-10 items-center rounded-b-[18px] rounded-t-[8px] bg-raised shadow-sm">
-          {edited ? (
-            <div className="flex w-full items-center gap-2 px-3 text-[13px]">
-              <Check size={14} aria-hidden="true" className="shrink-0 text-success" />
-              <span className="min-w-0 flex-1 truncate">{editUndone ? t("skillBurger.run.editUndone") : t("skillBurger.run.updated")}</span>
-              {!editUndone && (
-                <button type="button" onClick={() => void undo(edited.undo, () => setEditUndone(true))} className="shrink-0 rounded-md px-1.5 py-0.5 font-medium text-accent-text outline-none hover:bg-ink/[0.06] focus-visible:ring-2 focus-visible:ring-accent/60">
-                  {t("common.undo")}
-                </button>
-              )}
-            </div>
-          ) : offer.state === "added" ? (
+          {offer.state === "added" ? (
             <div className="flex w-full items-center gap-2 px-3 text-[13px]">
               <Check size={14} aria-hidden="true" className="shrink-0 text-success" />
               <span className="min-w-0 flex-1 truncate">{t("skillBurger.run.pathAdded", { case: missing!.case })}</span>
@@ -168,22 +178,23 @@ export function RunBurger({ view, summary, everyChat, botId, threadId, busy, onD
                 {t("common.undo")}
               </button>
             </div>
-          ) : offer.state === "undone" ? (
-            <span className="px-3 text-[13px] text-ink-secondary">{t("skillBurger.run.pathUndone")}</span>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void addPath()}
-              disabled={offer.state === "adding"}
-              className="flex h-10 w-full items-center justify-center gap-1.5 rounded-b-[18px] rounded-t-[8px] text-[13px] font-medium text-accent-text outline-none transition-colors hover:bg-ink/[0.05] focus-visible:ring-2 focus-visible:ring-accent/60 disabled:cursor-default disabled:text-ink-tertiary motion-reduce:transition-none"
-            >
-              <Plus size={14} aria-hidden="true" />{t("skillBurger.run.addPath", { case: missing!.case })}
-            </button>
-          )}
+          ) : <span className="px-3 text-[13px] text-ink-secondary">{t("skillBurger.run.pathUndone")}</span>}
         </div>
       )}
+      </div>
+      </div>
       {offer.state === "error" && <p role="alert" className="px-3 text-[12px] text-danger">{offer.message}</p>}
       {undoError && <p role="alert" className="px-3 text-[12px] text-danger">{undoError}</p>}
+      <BurgerPill
+        marks={pillMarks(view.rows.filter((row) => row.kind !== "decide"))}
+        label={<span role="status" aria-live="polite" aria-atomic="true">{pillLabel}</span>}
+        tone={failed ? "danger" : "normal"}
+        open={!folded}
+        controls={panelId}
+        toggleLabel={toggleLabel}
+        onToggle={() => setFolded((value) => !value)}
+        action={pillAction}
+      />
       {team && missing && offer.state !== "added" && <p className="px-3 text-[12px] text-ink-secondary">{t(everyChat ? "skillBurger.share.teamBody" : "skillBurger.share.botBody")}</p>}
     </section>
   );

@@ -148,8 +148,8 @@ describe("ModelPicker with a signed-out or missing Claude", () => {
 
     (rail(opened)!.props.onSelect as (instance: InstanceInfo) => void)(fixture.instances[1]);
     const browsing = menu(render(onCodex).html);
-    expect(browsing).toContain("Sign in to Claude");
-    expect(browsing).toContain("data-claude-sign-in");
+    expect(browsing).toContain("Claude needs an API key");
+    expect(browsing).toContain("data-engine-setup-api-key");
     expect(browsing).toContain("2 models will appear after setup.");
     expect(browsing).not.toContain(">Opus 5.5<");
     expect(browsing).not.toContain(">Sonnet 5<");
@@ -160,7 +160,7 @@ describe("ModelPicker with a signed-out or missing Claude", () => {
   it("opens on the sign-in card when the bot's own Claude is signed out", () => {
     fixture.instances = [signedOut()];
     const html = menu(open(bot("claude", "claude-opus-5-5")).html);
-    expect(html).toContain("Sign in to Claude");
+    expect(html).toContain("Claude needs an API key");
     expect(html).not.toContain(">Opus 5.5<");
     expect(html).not.toContain("No model providers are available.");
   });
@@ -172,7 +172,7 @@ describe("ModelPicker with a signed-out or missing Claude", () => {
       const html = menu(open(bot("claude", "claude-opus-5-5")).html);
       expect(html).toContain("data-engine-setup-on-host");
       expect(html).toContain("Set up Claude there");
-      expect(html).not.toContain("data-claude-sign-in");
+      expect(html).not.toContain("data-engine-setup-api-key");
     } finally {
       delete window.ogb;
     }

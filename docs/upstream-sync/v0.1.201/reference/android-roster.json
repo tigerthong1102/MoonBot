@@ -1,0 +1,526 @@
+{
+  "head": "a0d7d3db6207018c05f702baed5040130bf23d60",
+  "uncommittedSourceSha256": {
+    "android/core/src/main/kotlin/com/openmausbot/companion/core/ChatPreferences.kt": "7383cdbe5bdfc6aac679f8483ac636aeb722c0d28d3c4d3e31cc8b3fd4eac2be",
+    "android/core/src/test/kotlin/com/openmausbot/companion/core/RosterPreviewTest.kt": "a65a9fce2a55f56d4fccc82fd246e0885db81876b707fd8d78891c24e1a7935c"
+  },
+  "compiledPreferencesSha256": {
+    "before": "d91c9cc31777c879a4711c9cfe2eef4daa027d28e2b0ece4ae9523557798fabd",
+    "after": "9066179a8fd7feded74dd7de27661b494429cfd318f1111fb981269dd140d3ac"
+  },
+  "fixtureSha256": "7d38c5123cefd6bdf3822228b1267f82f850c7ff2bbb8f2365dd61db232e09b8",
+  "runtime": "Host Apple M1 Pro, macOS arm64, JDK 17.0.21.1+2, fresh HotSpot process for each trial, -Xms128m -Xmx384m. Host JVM core workload, no ART/Compose paint, network or provider.",
+  "workload": "24 tasks × 96 messages with user, bot narration and terminal replies. 4 scripts (English, Arabic, Chinese, combining accents/emoji); 80 repeats in each preloaded active stream. Measured full/branched chatSummaries, selected chatSummary, per-language Frame.Runtime delta followed by Android UTF-16 length read. Every child also verifies exact accumulated streams for 128 interleaved deltas plus completion of one thread. 1400 warmup calls per metric; each process captured 35 mean times (48 full-roster, 32 branch, 256 selected/stream calls per batch). Allocation uses ThreadMXBean on the calling thread. Five alternating pairs of fresh JVMs.",
+  "coreTests": {
+    "tests": 673,
+    "skipped": 0,
+    "errors": 0,
+    "failures": 0
+  },
+  "optionalAppTests": "Gradle could not resolve installed android-37.0 as a platform in the local SDK. No SDK download or AVD.",
+  "summary": {
+    "roster24x96_us": {
+      "before": {
+        "medianMicroseconds": 152.9722,
+        "p90Microseconds": 194.4219,
+        "allocatedBytesPerCall": 336720.0
+      },
+      "after": {
+        "medianMicroseconds": 12.4384,
+        "p90Microseconds": 14.7214,
+        "allocatedBytesPerCall": 2440.0
+      },
+      "medianPairedChangeMicroseconds": -139.8959
+    },
+    "branchedRoster24x96_us": {
+      "before": {
+        "medianMicroseconds": 238.3464,
+        "p90Microseconds": 279.0065,
+        "allocatedBytesPerCall": 610112.0
+      },
+      "after": {
+        "medianMicroseconds": 81.3359,
+        "p90Microseconds": 118.0768,
+        "allocatedBytesPerCall": 274304.0
+      },
+      "medianPairedChangeMicroseconds": -155.4167
+    },
+    "switchPreview_us": {
+      "before": {
+        "medianMicroseconds": 7.0228,
+        "p90Microseconds": 7.6659,
+        "allocatedBytesPerCall": 14064.0
+      },
+      "after": {
+        "medianMicroseconds": 0.6815,
+        "p90Microseconds": 1.0153,
+        "allocatedBytesPerCall": 128.0
+      },
+      "medianPairedChangeMicroseconds": -6.3556
+    },
+    "applyDeltaAndLength.English_us": {
+      "before": {
+        "medianMicroseconds": 1.8509,
+        "p90Microseconds": 3.4198,
+        "allocatedBytesPerCall": 5832.0
+      },
+      "after": {
+        "medianMicroseconds": 1.5379,
+        "p90Microseconds": 3.8955,
+        "allocatedBytesPerCall": 5832.0
+      },
+      "medianPairedChangeMicroseconds": -0.7969
+    },
+    "applyDeltaAndLength.Arabic_us": {
+      "before": {
+        "medianMicroseconds": 0.6017,
+        "p90Microseconds": 1.6421,
+        "allocatedBytesPerCall": 6688.0
+      },
+      "after": {
+        "medianMicroseconds": 0.6997,
+        "p90Microseconds": 0.9948,
+        "allocatedBytesPerCall": 6688.0
+      },
+      "medianPairedChangeMicroseconds": -0.0256
+    },
+    "applyDeltaAndLength.Chinese_us": {
+      "before": {
+        "medianMicroseconds": 0.4567,
+        "p90Microseconds": 1.0643,
+        "allocatedBytesPerCall": 3616.0
+      },
+      "after": {
+        "medianMicroseconds": 0.4561,
+        "p90Microseconds": 0.6279,
+        "allocatedBytesPerCall": 3616.0
+      },
+      "medianPairedChangeMicroseconds": -0.0205
+    },
+    "applyDeltaAndLength.combining_us": {
+      "before": {
+        "medianMicroseconds": 0.4115,
+        "p90Microseconds": 0.5112,
+        "allocatedBytesPerCall": 4584.0
+      },
+      "after": {
+        "medianMicroseconds": 0.4274,
+        "p90Microseconds": 0.8564,
+        "allocatedBytesPerCall": 4584.0
+      },
+      "medianPairedChangeMicroseconds": 0.0021
+    }
+  },
+  "observations": [
+    {
+      "order": 1,
+      "variant": "before",
+      "metrics": {
+        "roster24x96_us": {
+          "medianMicroseconds": 168.44097916666666,
+          "p90Microseconds": 354.9826458333333,
+          "allocatedBytesPerCall": 336720.0
+        },
+        "branchedRoster24x96_us": {
+          "medianMicroseconds": 279.92578125,
+          "p90Microseconds": 670.259125,
+          "allocatedBytesPerCall": 610496.0
+        },
+        "switchPreview_us": {
+          "medianMicroseconds": 7.09976953125,
+          "p90Microseconds": 45.326171875,
+          "allocatedBytesPerCall": 14080.0
+        },
+        "applyDeltaAndLength.English_us": {
+          "medianMicroseconds": 2.27001953125,
+          "p90Microseconds": 3.76611328125,
+          "allocatedBytesPerCall": 5832.0
+        },
+        "applyDeltaAndLength.Arabic_us": {
+          "medianMicroseconds": 0.67903515625,
+          "p90Microseconds": 1.64208984375,
+          "allocatedBytesPerCall": 6688.0
+        },
+        "applyDeltaAndLength.Chinese_us": {
+          "medianMicroseconds": 0.51790234375,
+          "p90Microseconds": 0.533203125,
+          "allocatedBytesPerCall": 3616.0
+        },
+        "applyDeltaAndLength.combining_us": {
+          "medianMicroseconds": 0.49398046875,
+          "p90Microseconds": 0.51123046875,
+          "allocatedBytesPerCall": 4584.0
+        }
+      }
+    },
+    {
+      "order": 2,
+      "variant": "after",
+      "metrics": {
+        "roster24x96_us": {
+          "medianMicroseconds": 12.438375,
+          "p90Microseconds": 13.092875,
+          "allocatedBytesPerCall": 2440.0
+        },
+        "branchedRoster24x96_us": {
+          "medianMicroseconds": 73.2799375,
+          "p90Microseconds": 113.33203125,
+          "allocatedBytesPerCall": 274304.0
+        },
+        "switchPreview_us": {
+          "medianMicroseconds": 0.55484765625,
+          "p90Microseconds": 1.01530078125,
+          "allocatedBytesPerCall": 128.0
+        },
+        "applyDeltaAndLength.English_us": {
+          "medianMicroseconds": 1.47314453125,
+          "p90Microseconds": 7.1072578125,
+          "allocatedBytesPerCall": 5832.0
+        },
+        "applyDeltaAndLength.Arabic_us": {
+          "medianMicroseconds": 0.59895703125,
+          "p90Microseconds": 0.99446875,
+          "allocatedBytesPerCall": 6688.0
+        },
+        "applyDeltaAndLength.Chinese_us": {
+          "medianMicroseconds": 0.47184375,
+          "p90Microseconds": 8.265625,
+          "allocatedBytesPerCall": 3616.0
+        },
+        "applyDeltaAndLength.combining_us": {
+          "medianMicroseconds": 0.42741015625,
+          "p90Microseconds": 1.494140625,
+          "allocatedBytesPerCall": 4584.0
+        }
+      }
+    },
+    {
+      "order": 3,
+      "variant": "after",
+      "metrics": {
+        "roster24x96_us": {
+          "medianMicroseconds": 12.737854166666667,
+          "p90Microseconds": 27.29339583333333,
+          "allocatedBytesPerCall": 2440.0
+        },
+        "branchedRoster24x96_us": {
+          "medianMicroseconds": 85.352875,
+          "p90Microseconds": 119.83853125,
+          "allocatedBytesPerCall": 274304.0
+        },
+        "switchPreview_us": {
+          "medianMicroseconds": 0.687828125,
+          "p90Microseconds": 1.2088203125,
+          "allocatedBytesPerCall": 160.0
+        },
+        "applyDeltaAndLength.English_us": {
+          "medianMicroseconds": 1.67171484375,
+          "p90Microseconds": 3.2744140625,
+          "allocatedBytesPerCall": 5800.0
+        },
+        "applyDeltaAndLength.Arabic_us": {
+          "medianMicroseconds": 0.69970703125,
+          "p90Microseconds": 2.11669921875,
+          "allocatedBytesPerCall": 6688.0
+        },
+        "applyDeltaAndLength.Chinese_us": {
+          "medianMicroseconds": 0.4560546875,
+          "p90Microseconds": 0.4609375,
+          "allocatedBytesPerCall": 3616.0
+        },
+        "applyDeltaAndLength.combining_us": {
+          "medianMicroseconds": 0.48876953125,
+          "p90Microseconds": 1.36555859375,
+          "allocatedBytesPerCall": 4584.0
+        }
+      }
+    },
+    {
+      "order": 4,
+      "variant": "before",
+      "metrics": {
+        "roster24x96_us": {
+          "medianMicroseconds": 158.47135416666666,
+          "p90Microseconds": 194.421875,
+          "allocatedBytesPerCall": 336720.0
+        },
+        "branchedRoster24x96_us": {
+          "medianMicroseconds": 238.346375,
+          "p90Microseconds": 259.71484375,
+          "allocatedBytesPerCall": 610112.0
+        },
+        "switchPreview_us": {
+          "medianMicroseconds": 7.05045703125,
+          "p90Microseconds": 8.68440625,
+          "allocatedBytesPerCall": 14064.0
+        },
+        "applyDeltaAndLength.English_us": {
+          "medianMicroseconds": 1.83056640625,
+          "p90Microseconds": 2.4469375,
+          "allocatedBytesPerCall": 5832.0
+        },
+        "applyDeltaAndLength.Arabic_us": {
+          "medianMicroseconds": 0.56119921875,
+          "p90Microseconds": 1.00308984375,
+          "allocatedBytesPerCall": 6688.0
+        },
+        "applyDeltaAndLength.Chinese_us": {
+          "medianMicroseconds": 0.4091796875,
+          "p90Microseconds": 0.45068359375,
+          "allocatedBytesPerCall": 3616.0
+        },
+        "applyDeltaAndLength.combining_us": {
+          "medianMicroseconds": 0.41145703125,
+          "p90Microseconds": 0.4453125,
+          "allocatedBytesPerCall": 4584.0
+        }
+      }
+    },
+    {
+      "order": 5,
+      "variant": "before",
+      "metrics": {
+        "roster24x96_us": {
+          "medianMicroseconds": 149.796,
+          "p90Microseconds": 169.50866666666667,
+          "allocatedBytesPerCall": 336720.0
+        },
+        "branchedRoster24x96_us": {
+          "medianMicroseconds": 235.95834375,
+          "p90Microseconds": 291.7513125,
+          "allocatedBytesPerCall": 610112.0
+        },
+        "switchPreview_us": {
+          "medianMicroseconds": 6.88834765625,
+          "p90Microseconds": 7.4169921875,
+          "allocatedBytesPerCall": 14064.0
+        },
+        "applyDeltaAndLength.English_us": {
+          "medianMicroseconds": 1.8509140625,
+          "p90Microseconds": 3.4197578125,
+          "allocatedBytesPerCall": 5832.0
+        },
+        "applyDeltaAndLength.Arabic_us": {
+          "medianMicroseconds": 0.60107421875,
+          "p90Microseconds": 2.2985,
+          "allocatedBytesPerCall": 6688.0
+        },
+        "applyDeltaAndLength.Chinese_us": {
+          "medianMicroseconds": 0.456703125,
+          "p90Microseconds": 1.0642890625,
+          "allocatedBytesPerCall": 3616.0
+        },
+        "applyDeltaAndLength.combining_us": {
+          "medianMicroseconds": 0.3865546875,
+          "p90Microseconds": 0.52230078125,
+          "allocatedBytesPerCall": 4584.0
+        }
+      }
+    },
+    {
+      "order": 6,
+      "variant": "after",
+      "metrics": {
+        "roster24x96_us": {
+          "medianMicroseconds": 12.4149375,
+          "p90Microseconds": 14.721354166666666,
+          "allocatedBytesPerCall": 2440.0
+        },
+        "branchedRoster24x96_us": {
+          "medianMicroseconds": 104.3801875,
+          "p90Microseconds": 134.8203125,
+          "allocatedBytesPerCall": 274336.0
+        },
+        "switchPreview_us": {
+          "medianMicroseconds": 0.6814765625,
+          "p90Microseconds": 0.96566015625,
+          "allocatedBytesPerCall": 128.0
+        },
+        "applyDeltaAndLength.English_us": {
+          "medianMicroseconds": 0.833984375,
+          "p90Microseconds": 6.8693046875,
+          "allocatedBytesPerCall": 5832.0
+        },
+        "applyDeltaAndLength.Arabic_us": {
+          "medianMicroseconds": 0.7716484375,
+          "p90Microseconds": 0.9685859375,
+          "allocatedBytesPerCall": 6720.0
+        },
+        "applyDeltaAndLength.Chinese_us": {
+          "medianMicroseconds": 0.61198046875,
+          "p90Microseconds": 0.6279296875,
+          "allocatedBytesPerCall": 3648.0
+        },
+        "applyDeltaAndLength.combining_us": {
+          "medianMicroseconds": 0.5927734375,
+          "p90Microseconds": 0.8564453125,
+          "allocatedBytesPerCall": 4584.0
+        }
+      }
+    },
+    {
+      "order": 7,
+      "variant": "after",
+      "metrics": {
+        "roster24x96_us": {
+          "medianMicroseconds": 14.0720625,
+          "p90Microseconds": 24.923625,
+          "allocatedBytesPerCall": 2440.0
+        },
+        "branchedRoster24x96_us": {
+          "medianMicroseconds": 81.3359375,
+          "p90Microseconds": 101.7890625,
+          "allocatedBytesPerCall": 274352.0
+        },
+        "switchPreview_us": {
+          "medianMicroseconds": 0.7584609375,
+          "p90Microseconds": 2.5626640625,
+          "allocatedBytesPerCall": 128.0
+        },
+        "applyDeltaAndLength.English_us": {
+          "medianMicroseconds": 2.32373046875,
+          "p90Microseconds": 3.0665703125,
+          "allocatedBytesPerCall": 5832.0
+        },
+        "applyDeltaAndLength.Arabic_us": {
+          "medianMicroseconds": 0.91666796875,
+          "p90Microseconds": 1.106609375,
+          "allocatedBytesPerCall": 6720.0
+        },
+        "applyDeltaAndLength.Chinese_us": {
+          "medianMicroseconds": 0.382,
+          "p90Microseconds": 0.4388046875,
+          "allocatedBytesPerCall": 3616.0
+        },
+        "applyDeltaAndLength.combining_us": {
+          "medianMicroseconds": 0.38346484375,
+          "p90Microseconds": 0.39794921875,
+          "allocatedBytesPerCall": 4584.0
+        }
+      }
+    },
+    {
+      "order": 8,
+      "variant": "before",
+      "metrics": {
+        "roster24x96_us": {
+          "medianMicroseconds": 152.97222916666666,
+          "p90Microseconds": 213.40539583333333,
+          "allocatedBytesPerCall": 336720.0
+        },
+        "branchedRoster24x96_us": {
+          "medianMicroseconds": 236.75259375,
+          "p90Microseconds": 253.29425,
+          "allocatedBytesPerCall": 610112.0
+        },
+        "switchPreview_us": {
+          "medianMicroseconds": 6.96875,
+          "p90Microseconds": 7.19580078125,
+          "allocatedBytesPerCall": 14064.0
+        },
+        "applyDeltaAndLength.English_us": {
+          "medianMicroseconds": 1.26351171875,
+          "p90Microseconds": 2.79817578125,
+          "allocatedBytesPerCall": 5832.0
+        },
+        "applyDeltaAndLength.Arabic_us": {
+          "medianMicroseconds": 0.94222265625,
+          "p90Microseconds": 1.037921875,
+          "allocatedBytesPerCall": 6688.0
+        },
+        "applyDeltaAndLength.Chinese_us": {
+          "medianMicroseconds": 0.46126171875,
+          "p90Microseconds": 1.55908203125,
+          "allocatedBytesPerCall": 3616.0
+        },
+        "applyDeltaAndLength.combining_us": {
+          "medianMicroseconds": 0.41829296875,
+          "p90Microseconds": 0.45344921875,
+          "allocatedBytesPerCall": 4584.0
+        }
+      }
+    },
+    {
+      "order": 9,
+      "variant": "before",
+      "metrics": {
+        "roster24x96_us": {
+          "medianMicroseconds": 152.20747916666664,
+          "p90Microseconds": 171.015625,
+          "allocatedBytesPerCall": 336720.0
+        },
+        "branchedRoster24x96_us": {
+          "medianMicroseconds": 238.93359375,
+          "p90Microseconds": 279.0065,
+          "allocatedBytesPerCall": 610112.0
+        },
+        "switchPreview_us": {
+          "medianMicroseconds": 7.02278515625,
+          "p90Microseconds": 7.6658515625,
+          "allocatedBytesPerCall": 14064.0
+        },
+        "applyDeltaAndLength.English_us": {
+          "medianMicroseconds": 2.81656640625,
+          "p90Microseconds": 5.58658984375,
+          "allocatedBytesPerCall": 5832.0
+        },
+        "applyDeltaAndLength.Arabic_us": {
+          "medianMicroseconds": 0.60172265625,
+          "p90Microseconds": 2.55615234375,
+          "allocatedBytesPerCall": 6688.0
+        },
+        "applyDeltaAndLength.Chinese_us": {
+          "medianMicroseconds": 0.4431953125,
+          "p90Microseconds": 1.62890625,
+          "allocatedBytesPerCall": 3616.0
+        },
+        "applyDeltaAndLength.combining_us": {
+          "medianMicroseconds": 0.38020703125,
+          "p90Microseconds": 1.84521484375,
+          "allocatedBytesPerCall": 4584.0
+        }
+      }
+    },
+    {
+      "order": 10,
+      "variant": "after",
+      "metrics": {
+        "roster24x96_us": {
+          "medianMicroseconds": 12.311625,
+          "p90Microseconds": 13.051208333333333,
+          "allocatedBytesPerCall": 2440.0
+        },
+        "branchedRoster24x96_us": {
+          "medianMicroseconds": 75.783875,
+          "p90Microseconds": 118.07684375,
+          "allocatedBytesPerCall": 274304.0
+        },
+        "switchPreview_us": {
+          "medianMicroseconds": 0.66715625,
+          "p90Microseconds": 0.84391015625,
+          "allocatedBytesPerCall": 128.0
+        },
+        "applyDeltaAndLength.English_us": {
+          "medianMicroseconds": 1.537921875,
+          "p90Microseconds": 3.8955078125,
+          "allocatedBytesPerCall": 5800.0
+        },
+        "applyDeltaAndLength.Arabic_us": {
+          "medianMicroseconds": 0.55924609375,
+          "p90Microseconds": 0.99479296875,
+          "allocatedBytesPerCall": 6688.0
+        },
+        "applyDeltaAndLength.Chinese_us": {
+          "medianMicroseconds": 0.4226875,
+          "p90Microseconds": 2.19840234375,
+          "allocatedBytesPerCall": 3592.0
+        },
+        "applyDeltaAndLength.combining_us": {
+          "medianMicroseconds": 0.38232421875,
+          "p90Microseconds": 0.40804296875,
+          "allocatedBytesPerCall": 4560.0
+        }
+      }
+    }
+  ]
+}

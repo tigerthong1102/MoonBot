@@ -2,8 +2,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
-  calendarsFromData, createConnectedReads, emailsFromData, eventsFromData, messageFromData, outlookMessageFromData, outlookMessagesFromData, profileFromData, SourceError, threadFromData, toolData,
+  READ_APPS, calendarsFromData, createConnectedReads, emailsFromData, eventsFromData, messageFromData, outlookMessageFromData, outlookMessagesFromData, profileFromData, SourceError, threadFromData, toolData,
 } from "./connected-reads.ts";
+
+import { READ_ADAPTERS } from "./connected-read-adapters.ts";
+
+it("probes each supported read adapter once", () => {
+  expect([...READ_APPS].sort()).toEqual(Object.keys(READ_ADAPTERS).sort());
+});
 
 const fixture = (name: string): unknown => JSON.parse(readFileSync(new URL(`./testing/fixtures/${name}.json`, import.meta.url), "utf8"));
 
@@ -44,6 +50,15 @@ describe("reading Composio's answers", () => {
     expect(event).toMatchObject({ id: "teams-1", joinUrl: teams });
   });
 
+  it("reads whether Gmail and Outlook mail is still unread, and says nothing when the answer did not", () => {
+    expect(messageFromData({ messageId: "m-1", threadId: "t-1", labelIds: ["INBOX"] }).unread).toBe(false);
+    expect(threadFromData({ messages: [{ messageId: "m-1", labelIds: ["UNREAD"] }, { messageId: "m-2", labelIds: [] }, { messageId: "m-3" }] }).map((message) => message.unread))
+      .toEqual([true, false, undefined]);
+    expect(outlookMessagesFromData({ value: [{ id: "o-1", isRead: false }, { id: "o-2", isRead: true }, { id: "o-3" }] }).map((message) => message.unread))
+      .toEqual([true, false, undefined]);
+    expect(outlookMessageFromData({ id: "o-1", isRead: true }).unread).toBe(false);
+  });
+
   it("reads mail headers, profiles, single messages, threads and the calendar list", () => {
     const emails = emailsFromData(fixture("composio-gmail-fetch"));
     expect(emails.map((email) => [email.id, email.threadId, email.from, email.subject])).toEqual([
@@ -51,6 +66,7 @@ describe("reading Composio's answers", () => {
       ["newsletter-1", "thread-news", "News <news@example.test>", "This week in tech"],
     ]);
     expect(emails[0]!.preview).toBe("Can you send the Q3 numbers by Friday? Thanks");
+    expect(emails.map((email) => email.unread)).toEqual([true, undefined]);
     expect(profileFromData(fixture("composio-gmail-profile"))).toBe("admin@example.test");
     expect(messageFromData(fixture("composio-gmail-message"))).toMatchObject({ id: "m-1", threadId: "t-1", subject: "Q3 numbers" });
     expect(threadFromData(fixture("composio-gmail-thread")).map((message) => message.from)).toEqual(["ada@pin.example", "omkar@example.test"]);
@@ -188,6 +204,51 @@ describe("a check's reads", () => {
     broken = true;
     const error = await session.address().catch((caught: unknown) => caught);
     expect(error).toMatchObject({ app: "gmail", severalAccounts: false });
+  });
+
+  it("names the fallback account while the lookup fails, and still asks again on the next read", async () => {
+    const { deps, frames } = relay({
+      GMAIL_GET_PROFILE: () => ({ successful: true, data: { emailAddress: "old@x.test" } }),
+      GOOGLECALENDAR_LIST_CALENDARS: () => ({ successful: true, data: { items: [] } }),
+      GOOGLECALENDAR_EVENTS_LIST: () => ({ successful: true, data: { items: [] } }),
+    });
+    let asked = 0;
+    const accounts = async () => {
+      asked += 1;
+      if (asked === 1) throw new Error("inventory down");
+      return { gmail: "ca_older", googlecalendar: "ca_cal_newest" };
+    };
+    const session = createConnectedReads({ ...deps, accounts, fallbackAccounts: () => ({ gmail: "ca_older" }) }).session("bot-1");
+    expect(await session.address()).toBe("old@x.test");
+    await session.events(0, 1);
+    expect(asked).toBe(2);
+    expect(frames.filter((one) => one.slug === "GMAIL_GET_PROFILE").map((one) => one.item!.account)).toEqual(["ca_older"]);
+    for (const frame of frames.filter((one) => one.slug?.startsWith("GOOGLECALENDAR_"))) expect(frame.item!.account).toBe("ca_cal_newest");
+  });
+
+  it("names one account for every request of a calendar or mail read, even when the lookup recovers part-way", async () => {
+    const { deps, frames } = relay({
+      GOOGLECALENDAR_LIST_CALENDARS: () => ({ successful: true, data: { items: [{ id: "team@group.calendar.google.com", selected: true, accessRole: "reader" }] } }),
+      GOOGLECALENDAR_EVENTS_LIST: () => ({ successful: true, data: { items: [] } }),
+      GMAIL_FETCH_EMAILS: (args) => ({ successful: true, data: { messages: [], ...(args.page_token ? {} : { nextPageToken: "page-2" }) } }),
+    });
+    let asked = 0;
+    const accounts = async () => {
+      asked += 1;
+      if (asked === 1 || asked === 3) throw new Error("inventory down");
+      return { gmail: "ca_mail_new", googlecalendar: "ca_cal_new" };
+    };
+    const session = createConnectedReads({ ...deps, accounts, fallbackAccounts: () => ({ gmail: "ca_mail_old", googlecalendar: "ca_cal_old" }) }).session("bot-1");
+    await session.events(0, 1);
+    const calendar = frames.filter((one) => one.slug?.startsWith("GOOGLECALENDAR_"));
+    expect(calendar.map((one) => one.slug)).toEqual(["GOOGLECALENDAR_LIST_CALENDARS", "GOOGLECALENDAR_EVENTS_LIST", "GOOGLECALENDAR_EVENTS_LIST"]);
+    for (const frame of calendar) expect(frame.item!.account).toBe("ca_cal_old");
+    await session.events(0, 1);
+    expect(frames.filter((one) => one.slug?.startsWith("GOOGLECALENDAR_")).slice(3).map((one) => one.item!.account)).toEqual(["ca_cal_new", "ca_cal_new", "ca_cal_new"]);
+    asked = 2;
+    const fresh = createConnectedReads({ ...deps, accounts, fallbackAccounts: () => ({ gmail: "ca_mail_old", googlecalendar: "ca_cal_old" }) }).session("bot-1");
+    await fresh.emails(0, 5);
+    expect(frames.filter((one) => one.slug === "GMAIL_FETCH_EMAILS").map((one) => one.item!.account)).toEqual(["ca_mail_old", "ca_mail_old"]);
   });
 
   it("gives up on an account lookup that outlasts the read's time limit, and asks again on the next read", async () => {

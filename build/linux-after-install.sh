@@ -102,7 +102,6 @@ secure_browser_tree() {
   find "$BROWSER_ROOT" -type d -exec chmod 0755 -- {} +
   find "$BROWSER_ROOT" -type f -exec chmod u-s,g-s,go-w,a+r -- {} +
   repair_executable "$BROWSER_ROOT/agent-browser"
-  repair_executable "$BROWSER_ROOT/chrome/chrome-headless-shell-linux64/chrome-headless-shell"
 }
 
 in_container() {
@@ -205,7 +204,14 @@ repair_directory "$CUA_ROOT"
 repair_executable "$CUA_ROOT/cua-driver"
 repair_executable "$CUA_ROOT/cua-cursor-theme"
 repair_chromium_sandbox "$APP_ROOT/chrome-sandbox"
-BROWSER_ROOT=$APP_ROOT/resources/browser-engine
-repair_directory "$BROWSER_ROOT"
-secure_browser_tree
-install_browser_apparmor_profile
+BROWSER_ROOT=$APP_ROOT/resources/browser-automation
+if [ -d "$BROWSER_ROOT" ] || [ -L "$BROWSER_ROOT" ]; then
+  repair_directory "$BROWSER_ROOT"
+  secure_browser_tree
+else
+  BROWSER_ROOT=$APP_ROOT/resources/browser-engine
+  repair_directory "$BROWSER_ROOT"
+  secure_browser_tree
+  repair_executable "$BROWSER_ROOT/chrome/chrome-headless-shell-linux64/chrome-headless-shell"
+  install_browser_apparmor_profile
+fi

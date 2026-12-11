@@ -95,9 +95,9 @@ describe("pausing every bot", () => {
 });
 
 describe("the pause routes", () => {
-  function call(routes: ReturnType<typeof createBotHoldRoutes>, method: string, body?: unknown) {
+  function call(routes: ReturnType<typeof createBotHoldRoutes>, method: string, body?: unknown, path = "/api/paused") {
     const out: { status?: number; body?: Record<string, unknown> } = {};
-    return routes({ req: {} as never, res: {} as never, url: new URL("http://x/api/paused"), path: "/api/paused", method, auth: { kind: "loopback" } as never,
+    return routes({ req: {} as never, res: {} as never, url: new URL(`http://x${path}`), path, method, auth: { kind: "loopback" } as never,
       json: ((_res: unknown, status: number, value: Record<string, unknown>) => { out.status = status; out.body = value; }) as never,
       readBody: (async () => body) as never,
     } as RouteContext).then(() => out);
@@ -108,7 +108,7 @@ describe("the pause routes", () => {
     const holds = make();
     const stop = vi.fn(async (ids: readonly string[]) => ids.length);
     const audit = vi.fn();
-    const routes = createBotHoldRoutes({ holds, stop, audit,
+    const routes = createBotHoldRoutes({ holds, stop, audit, bots: () => ["ada", "bo"],
       named: (kind, id) => (kind === "bot" ? ({ ada: "Ada", bo: "Bo" } as Record<string, string>)[id] ?? null : id === "Sales" ? "Sales" : null) });
 
     expect(await call(routes, "POST", { kind: "bot", id: "ada", paused: true })).toMatchObject({ status: 200, body: { bots: ["ada"], heldBots: ["ada"], stopped: 1 } });
@@ -133,7 +133,7 @@ describe("the pause routes", () => {
     const stop = vi.fn(async (ids: readonly string[]) => ids.length);
     const audit = vi.fn();
     const named = vi.fn(() => null);
-    const routes = createBotHoldRoutes({ holds, stop, audit, named });
+    const routes = createBotHoldRoutes({ holds, stop, audit, named, bots: () => ["ada", "bo", "cy", "di"] });
 
     expect(await call(routes, "POST", { kind: "all", paused: true })).toMatchObject({ status: 200, body: { all: true, bots: ["ada"], heldBots: ["ada", "bo", "cy", "di"], stopped: 4 } });
     expect(stop.mock.calls).toEqual([[["ada", "bo", "cy", "di"]]]);
@@ -154,7 +154,7 @@ describe("the pause routes", () => {
     const holds = setup().make();
     const audit = vi.fn();
     const stop = vi.fn().mockRejectedValueOnce(new Error("synthetic stop failure")).mockResolvedValueOnce(1);
-    const routes = createBotHoldRoutes({ holds, audit, named: () => null, stop });
+    const routes = createBotHoldRoutes({ holds, bots: () => ["ada", "bo", "cy", "di"], audit, named: () => null, stop });
     await expect(call(routes, "POST", { kind: "all", paused: true })).rejects.toThrow("synthetic stop failure");
     expect(holds.state()).toMatchObject({ all: true });
     expect(audit).toHaveBeenCalledOnce();
@@ -165,10 +165,10 @@ describe("the pause routes", () => {
 
   it("retries held bots after the route is recreated", async () => {
     const { make } = setup();
-    const first = createBotHoldRoutes({ holds: make(), audit: vi.fn(), named: () => null, stop: async () => { throw new Error("synthetic stop failure"); } });
+    const first = createBotHoldRoutes({ holds: make(), bots: () => ["ada", "bo", "cy", "di"], audit: vi.fn(), named: () => null, stop: async () => { throw new Error("synthetic stop failure"); } });
     await expect(call(first, "POST", { kind: "all", paused: true })).rejects.toThrow();
     const stop = vi.fn().mockResolvedValue(1);
-    const restarted = createBotHoldRoutes({ holds: make(), audit: vi.fn(), named: () => null, stop });
+    const restarted = createBotHoldRoutes({ holds: make(), bots: () => ["ada", "bo", "cy", "di"], audit: vi.fn(), named: () => null, stop });
     expect(await call(restarted, "POST", { kind: "all", paused: true })).toMatchObject({ status: 200, body: { all: true, stopped: 1 } });
     expect(stop).toHaveBeenCalledWith(["ada", "bo", "cy", "di"]);
   });
@@ -177,7 +177,7 @@ describe("the pause routes", () => {
     const holds = setup().make();
     holds.set("bot", "cy", true);
     const stop = vi.fn().mockResolvedValue(1);
-    const routes = createBotHoldRoutes({ holds, audit: vi.fn(), named: () => "Fixture", stop });
+    const routes = createBotHoldRoutes({ holds, bots: () => ["ada", "bo", "cy", "di"], audit: vi.fn(), named: () => "Fixture", stop });
     await call(routes, "POST", { kind: "bot", id: "ada", paused: true });
     expect(stop).toHaveBeenLastCalledWith(["ada"]);
     await call(routes, "POST", { kind: "department", id: "Sales", paused: true });
@@ -188,7 +188,7 @@ describe("the pause routes", () => {
     const holds = setup().make();
     let fail!: (error: Error) => void;
     const stop = vi.fn().mockImplementationOnce(() => new Promise((_resolve, reject) => { fail = reject; })).mockResolvedValueOnce(1);
-    const routes = createBotHoldRoutes({ holds, audit: vi.fn(), named: () => null, stop });
+    const routes = createBotHoldRoutes({ holds, bots: () => ["ada", "bo", "cy", "di"], audit: vi.fn(), named: () => null, stop });
     const first = call(routes, "POST", { kind: "all", paused: true });
     await vi.waitFor(() => expect(stop).toHaveBeenCalledTimes(1));
     expect(await call(routes, "POST", { kind: "all", paused: true })).toMatchObject({ status: 409 });
@@ -197,5 +197,22 @@ describe("the pause routes", () => {
     await expect(first).rejects.toThrow("synthetic stop failure");
     expect(await call(routes, "POST", { kind: "all", paused: true })).toMatchObject({ status: 200, body: { all: true, stopped: 1 } });
     expect(stop).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops every bot's work, or some bots', without pausing any of them", async () => {
+    const { make } = setup();
+    const holds = make();
+    const stop = vi.fn(async (ids: readonly string[]) => ids.length * 2);
+    const audit = vi.fn();
+    const routes = createBotHoldRoutes({ holds, stop, audit, bots: () => ["ada", "bo"],
+      named: (kind, id) => (kind === "bot" ? ({ ada: "Ada", bo: "Bo" } as Record<string, string>)[id] ?? null : null) });
+
+    expect(await call(routes, "POST", { all: true }, "/api/turns/stop")).toEqual({ status: 200, body: { botIds: ["ada", "bo"], stopped: 4 } });
+    expect(await call(routes, "POST", { botIds: ["bo", "bo"] }, "/api/turns/stop")).toEqual({ status: 200, body: { botIds: ["bo"], stopped: 2 } });
+    expect(await call(routes, "POST", { botIds: ["bo", "nobody"] }, "/api/turns/stop")).toMatchObject({ status: 404, body: { missing: ["nobody"] } });
+    expect(await call(routes, "POST", { all: false }, "/api/turns/stop")).toMatchObject({ status: 400 });
+    expect(stop.mock.calls).toEqual([[["ada", "bo"]], [["bo"]]]);
+    expect(holds.heldBots()).toEqual([]);
+    expect(audit).not.toHaveBeenCalled();
   });
 });

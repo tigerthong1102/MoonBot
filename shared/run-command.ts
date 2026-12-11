@@ -77,14 +77,14 @@ const READ_PROGRAM = new Set([
   "md5", "shasum", "sha256sum", "jq", "yq", "column",
   "export", "unset", "alias", "true", "false", ":", "sleep", "exit",
 ]);
-const GIT_READ = new Set(["status", "log", "diff", "show", "blame", "ls-files", "rev-parse", "describe", "shortlog", "reflog"]);
+const GIT_READ = new Set(["status", "log", "diff", "show", "blame", "ls-files", "rev-parse", "describe", "shortlog"]);
 const GIT_VALUE_FLAG = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"]);
 const GIT_REF_VALUE_FLAG = new Set(["--format", "--sort"]);
-const GIT_REF_LIST = /^--(?:list|(?:no-)?contains|(?:no-)?merged|points-at|forked)(?:=|$)/;
+const GIT_REF_LIST = /^--(?:list|(?:no-)?contains|(?:no-)?merged|points-at|forked|show-current|all|remotes)(?:=|$)/;
 const GIT_BRANCH_LIST = /^-[^-]*[alr]/;
 const GIT_TAG_LIST = /^(?:--verify$|-[^-]*[lnv])/;
 const GIT_BRANCH_WRITE = /^(?:--(?:copy|move|delete(?:-merged)?|force|set-upstream-to|unset-upstream|edit-description|track|no-track)(?:=|$)|-[^-]*[cCdDfMmtu])/;
-const GIT_TAG_WRITE = /^(?:--(?:annotate|delete|edit|file|force|local-user|message|sign|trailer)(?:=|$)|-[^-]*[adeFfmsu])/;
+const GIT_TAG_WRITE = /^(?:--(?:annotate|delete|edit|file|force|local-user|message|sign|trailer|cleanup)(?:=|$)|-[^-]*[adeFfmsu])/;
 const GIT_REMOTE_READ = new Set(["show", "get-url"]);
 const GH_READ = new Set(["pr view", "pr list", "pr checks", "pr diff", "issue view", "issue list", "run view", "run list"]);
 const GH_VALUE_FLAG = new Set(["-R", "--repo"]);
@@ -134,6 +134,10 @@ function isGitRead(rest: string[]): boolean {
   if (command === "remote") {
     const [subcommand] = words(rest.slice(offset + 1), NO_VALUE_FLAG);
     return subcommand === undefined || GIT_REMOTE_READ.has(subcommand);
+  }
+  if (command === "reflog") {
+    const [verb] = words(rest.slice(offset + 1), NO_VALUE_FLAG);
+    return !/^(?:expire|delete|drop|write)$/.test(verb ?? "");
   }
   if (command !== "branch" && command !== "tag") return !command || GIT_READ.has(command);
   const args = rest.slice(offset + 1).map(unquote);

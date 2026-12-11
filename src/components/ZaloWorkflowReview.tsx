@@ -3,7 +3,8 @@ import { t } from "@/lib/i18n";
 import { effectivePlace } from "@/lib/place";
 import { api } from "@/state/api";
 import { visibleMessages } from "@/state/snapshot-navigation";
-import { currentTaskBot, useStore, type Bot } from "@/state/store";
+import { currentTaskBot, type Bot } from "@/state/store";
+import { useStoreDispatch, useStoreSelector, sameFields } from "@/state/store-select";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { usePlaceViews } from "./PlaceChip";
 import { Select } from "./Select";
@@ -14,7 +15,8 @@ type Result = { workflows: ReviewedWorkflow[] };
 type Status = "loading" | "ready" | "failed" | "changed" | "prepared";
 
 export default function ZaloWorkflowReview({ bot, source, line }: { bot: Bot; source: string; line: number }) {
-  const { state, dispatch } = useStore();
+  const dispatch = useStoreDispatch();
+  const state = useStoreSelector(({ connected, selectedId }) => ({ connected, selectedId }), sameFields);
   const { capabilities, ready } = useDesktopCapabilities();
   const { local } = usePlaceViews(currentTaskBot(bot));
   const [workflows, setWorkflows] = useState<ReviewedWorkflow[]>([]);

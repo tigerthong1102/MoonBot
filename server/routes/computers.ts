@@ -2,7 +2,7 @@ import { z, type ZodString } from "zod";
 import * as boat from "../boat.ts";
 import { boatHealth } from "../boat-health.ts";
 import type { ComputerControl } from "../computer-control.ts";
-import { isValidSshAlias, localVmMaxInstances, localVmMode, localVmResources, type AppConfig } from "../config.ts";
+import { isValidSshAlias, localVmMaxInstances, localVmMode, localVmResources, perBotLocalVmLimitProblem, type AppConfig } from "../config.ts";
 import {
   containerComputerAction,
   containerComputerExists,
@@ -14,12 +14,13 @@ import {
   type Runtime,
 } from "../container-computer.ts";
 import { viewerTargetId } from "../../shared/desktop-viewer.ts";
-import { localVmViewerStatus } from "../desktop-viewer-targets.ts";
+import { localVmSetupCommandsForAuth, localVmViewerStatus } from "../desktop-viewer-targets.ts";
 import { keepFirefoxProfileBeforeRemove } from "../local-vm-profiles.ts";
 import type { ComputerIdleTimer } from "../computer-idle.ts";
 import type { LocalVmLease } from "../local-vm-lease.ts";
 import { redactSecretsInText } from "../redact.ts";
-import type { RequestAuth } from "../request-auth.ts";
+import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
+import type { BotAccessLevel } from "../../shared/bot-access.ts";
 import type { RoutineManager } from "../routines.ts";
 import type { SessionRegistry } from "../sessions.ts";
 import { sectionKey, type BotRecord, type Store } from "../store.ts";
@@ -27,8 +28,10 @@ import { teamComputerAssignment, teamComputerCreate, teamComputerOwner, type Tea
 import * as vps from "../vps-computer.ts";
 import { vpsAliasesInPlay } from "../vps-hosts.ts";
 import type { BusyFlag, RemoteComputerProvider } from "./config.ts";
+import { createBotComputersRoute, type BotComputersHost } from "./bot-computers.ts";
 import { createCloudComputerRecoveryRoutes, type CloudComputerRecoveryRouteDeps } from "./cloud-computer-recovery.ts";
-import { createComputerFramesRoutes } from "./computer-frames.ts";
+import { createComputerBrowsingRoutes, type ComputerBrowsingRouteDeps } from "./computer-browsing.ts";
+import { createComputerFramesRoutes, createMapFrames } from "./computer-frames.ts";
 import { createComputerUsageRoutes } from "./computer-usage.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
@@ -39,10 +42,10 @@ async function keepSignInsBeforeRemove(target: LocalVmTarget): Promise<void> {
 }
 
 export interface ComputerRouteDeps {
-  store: Pick<Store, "bot" | "bots" | "sections">;
+  store: Pick<Store, "bot" | "bots" | "sections" | "tasks">;
   cfg: AppConfig;
   sessions: Pick<SessionRegistry, "isLive">;
-  teamComputers: Pick<TeamComputers, "get" | "create" | "assign" | "setProblem" | "list">;
+  teamComputers: Pick<TeamComputers, "get" | "create" | "assign" | "setProblem" | "list" | "forBot">;
   computerControl: Pick<ComputerControl, "snapshot" | "take" | "release" | "acquireLease" | "releaseLease" | "beat">;
   routines(): Pick<RoutineManager, "activeRunForBot"> | null;
   controlLeaseIdSchema: ZodString;
@@ -50,7 +53,7 @@ export interface ComputerRouteDeps {
   computerProviderConfigTransitions: Pick<Set<RemoteComputerProvider>, "has">;
   localVmActiveThreads: Pick<Map<string, string>, "has">;
   localVmLifecycleBusy: Pick<Set<string>, "has" | "add" | "delete">;
-  localVmSeen: Pick<Set<string>, "add">;
+  localVmSeen: Pick<Set<string>, "add" | "has">;
   localVmImageBusy: BusyFlag;
   localVmProvisionBusy: BusyFlag;
   localVmModeChangeBusy: Pick<BusyFlag, "get">;
@@ -84,6 +87,10 @@ export interface ComputerRouteDeps {
   boatRecovery: CloudComputerRecoveryRouteDeps["boatRecovery"];
   /** Whose cloud computer a bot uses: its own id, or its team computer's key. */
   cloudComputerOwner(bot: BotRecord): string;
+  botComputers: BotComputersHost;
+  browserPageUrl: ComputerBrowsingRouteDeps["browserPageUrl"];
+  /** A member's level on a bot: a per-bot Local VM opens to one who may chat with it or edit it, as its viewer does. */
+  levelOf?(auth: RequestAuth, botId: string): BotAccessLevel;
 }
 
 export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
@@ -99,12 +106,18 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
   } = deps;
   const usage = createComputerUsageRoutes(deps);
   // A map owner is a bot id or a team computer's key; a bot's hold may sit on the shared desktop's key.
-  const frames = createComputerFramesRoutes({ ...deps, computerControl: { snapshot: botComputerControlSnapshot } });
+  const frameDeps = { ...deps, computerControl: { snapshot: botComputerControlSnapshot } };
+  const mapFrames = createMapFrames(frameDeps);
+  const frames = createComputerFramesRoutes(frameDeps, mapFrames);
+  const botComputers = createBotComputersRoute({ ...deps, frames: mapFrames });
   const recovery = createCloudComputerRecoveryRoutes({ ...deps, botComputerControlKey: deps.cloudComputerOwner });
+  const browsing = createComputerBrowsingRoutes(deps);
   return async (context) => {
     if (await usage(context) !== PASS) return;
     if (await frames(context) !== PASS) return;
+    if (await botComputers(context) !== PASS) return;
     if (await recovery(context) !== PASS) return;
+    if (await browsing(context) !== PASS) return;
     const { req, res, url, path, method, auth, json, readBody } = context;
     const routines = deps.routines();
     let m: RegExpMatchArray | null = null;
@@ -350,23 +363,33 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
       });
     }
 
+    const memberPerBotVmAllowed = (caller: RequestAuth, bot?: { id: string; hidden?: boolean }): boolean =>
+      ownerOrAdmin(caller) || (caller.kind === "session" && Boolean(caller.session.email?.trim()) && localVmMode(cfg) === "per-bot" && !bot?.hidden
+        && (!bot || !deps.levelOf || ["chat", "edit"].includes(deps.levelOf(caller, bot.id))));
+
     m = path.match(/^\/api\/bots\/([\w-]+)\/local-computer$/);
     if (m && method === "GET") {
+      if (!memberPerBotVmAllowed(auth)) return json(res, 403, { error: "forbidden: this session lacks the admin scope" });
       const bot = computerPreviewBot(m[1], url);
       if (!bot) return json(res, 404, { error: "no such bot" });
+      if (!memberPerBotVmAllowed(auth, bot)) return json(res, 403, { error: "forbidden: this session lacks the admin scope" });
       return json(res, 200, await localVmPayload(localVmTargetForStatus(bot.id, bot.threadId), auth));
     }
     m = path.match(/^\/api\/bots\/([\w-]+)\/local-computer\/(run|start|stop|remove)$/);
     if (m && method === "POST") {
+      const action = z.enum(["run", "start", "stop", "remove"]).parse(m[2]);
+      if (!ownerOrAdmin(auth) && !(action === "start" && memberPerBotVmAllowed(auth))) {
+        return json(res, 403, { error: "forbidden: this session lacks the admin scope" });
+      }
       if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
         return json(res, 415, { error: "content-type must be application/json" });
       }
       const bot = store.bot(m[1]);
       if (!bot) return json(res, 404, { error: "no such bot" });
+      if (!memberPerBotVmAllowed(auth, bot)) return json(res, 403, { error: "forbidden: this session lacks the admin scope" });
       if (boatLifecycleBusyBots.has(bot.id)) {
         return json(res, 409, { error: "this bot's computer is being changed or deleted — wait for it to finish" });
       }
-      const action = z.enum(["run", "start", "stop", "remove"]).parse(m[2]);
       const target = localVmTargetForBot(bot.id);
       if (target.key === SHARED_LOCAL_VM_TARGET.key) {
         return json(res, 409, { error: "Shared mode manages this desktop in Settings → Desktops & browser" });
@@ -390,12 +413,8 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
           const before = await containerComputerStatus(undefined, undefined, target);
           if (!before.runtime) return json(res, 409, { error: before.problem ?? "No container runtime is installed" });
           if (!(await containerComputerExists(before.runtime, target))) {
-            const count = await existingPerBotLocalVmCount(before.runtime);
-            if (count >= localVmMaxInstances(cfg)) {
-              return json(res, 409, {
-                error: `The per-bot Local VM limit is ${localVmMaxInstances(cfg)} — delete an unused bot VM or raise the limit in App Settings`,
-              });
-            }
+            const limit = perBotLocalVmLimitProblem(cfg, await existingPerBotLocalVmCount(before.runtime));
+            if (limit) return json(res, 409, { error: limit });
           }
         }
         if (action === "remove") await keepSignInsBeforeRemove(target);
@@ -407,7 +426,7 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
         if (action === "stop" || action === "remove") localVmIdleFor(target).cancel();
         return json(res, 200, {
           ...localVmViewerStatus(status, auth),
-          commands: setupCommands(status.runtime, process.platform, target),
+          commands: localVmSetupCommandsForAuth(setupCommands(status.runtime, process.platform, target), auth),
           idle_timeout_ms: localVmIdleMs(),
           mode: localVmMode(cfg),
           max_instances: localVmMaxInstances(cfg),
@@ -419,8 +438,10 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
     }
     m = path.match(/^\/api\/bots\/([\w-]+)\/local-computer\/screenshot$/);
     if (m && method === "POST") {
+      if (!memberPerBotVmAllowed(auth)) return json(res, 403, { error: "forbidden: this session lacks the admin scope" });
       const bot = computerPreviewBot(m[1], url);
       if (!bot) return json(res, 404, { error: "no such bot" });
+      if (!memberPerBotVmAllowed(auth, bot)) return json(res, 403, { error: "forbidden: this session lacks the admin scope" });
       if (url.searchParams.has("threadId") && await computerPreviewSurface(bot, bot.threadId) !== "vm") {
         return json(res, 409, { error: "This conversation is not using the Local VM" });
       }
@@ -431,15 +452,17 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
         image: await containerComputerScreenshot(undefined, undefined, target),
       });
     }
-    // Granted only to the control lease holding this bot's computer, and only with admin scope. The loopback companion
-    // sidecar gets the noVNC address (VNC password included); a directly paired phone gets only the lease-bound proxy.
+    // Granted only to the control lease holding this bot's computer (admin, or a signed-in member on a per-bot Local VM).
+    // The loopback companion sidecar gets the noVNC address (VNC password included); a directly paired phone gets only the lease-bound proxy.
     m = path.match(/^\/api\/bots\/([\w-]+)\/local-computer\/join$/);
     if (m && method === "POST") {
+      if (!memberPerBotVmAllowed(auth)) return json(res, 403, { error: "forbidden: this session lacks the admin scope" });
       if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
         return json(res, 415, { error: "content-type must be application/json" });
       }
       const bot = computerPreviewBot(m[1], url);
       if (!bot) return json(res, 404, { error: "no such bot" });
+      if (!memberPerBotVmAllowed(auth, bot)) return json(res, 403, { error: "forbidden: this session lacks the admin scope" });
       const threadId = url.searchParams.has("threadId") ? bot.threadId : undefined;
       if (threadId && await computerPreviewSurface(bot, threadId) !== "vm") {
         return json(res, 409, { error: "This conversation is not using the Local VM" });

@@ -244,6 +244,8 @@ describe("control-plane migrations and health", () => {
   });
 
   it("ties every existing endpoint to the original account and carries its capacity state over", async () => {
+    const originalAccountId = "0c92969a82eb9e173b013a7e7a02333d"; // The historical 0007 database default.
+
     const db = env.MIGRATION_DB;
     const accounts = env.TEST_MIGRATIONS.findIndex((migration) => migration.name.startsWith("0007_"));
     expect(accounts).toBeGreaterThan(0);
@@ -270,7 +272,7 @@ describe("control-plane migrations and health", () => {
     expect(await db.prepare(
       "SELECT provider_account, hostname, status FROM installation_endpoints WHERE installation_id = 'before-0007'",
     ).first()).toEqual({
-      provider_account: env.CLOUDFLARE_ACCOUNT_ID,
+      provider_account: originalAccountId,
       hostname: `c-${"a".repeat(32)}.openmausbot.com`,
       status: "ready",
     });
@@ -281,7 +283,7 @@ describe("control-plane migrations and health", () => {
     ).bind(`c-${"b".repeat(32)}.openmausbot.com`, `omb-c-${"b".repeat(32)}`).run();
     expect(await db.prepare(
       "SELECT provider_account FROM installation_endpoints WHERE installation_id = 'older-worker'",
-    ).first()).toEqual({ provider_account: env.CLOUDFLARE_ACCOUNT_ID });
+    ).first()).toEqual({ provider_account: originalAccountId });
     await expect(db.prepare(
       `INSERT INTO installation_endpoints
         (installation_id, provider_account, hostname, tunnel_name, status, created_at, updated_at)
@@ -289,7 +291,7 @@ describe("control-plane migrations and health", () => {
     ).run()).rejects.toThrow(/CHECK/);
     expect(await db.prepare("SELECT * FROM managed_endpoint_account_capacity").all().then((rows) => rows.results))
       .toEqual([{
-        provider_account: env.CLOUDFLARE_ACCOUNT_ID,
+        provider_account: originalAccountId,
         scan_page: 7,
         tunnel_count: 1000,
         dns_record_count: 990,
@@ -421,7 +423,6 @@ describe("control-plane migrations and health", () => {
       COMPANION_HOST_SUFFIX: env.COMPANION_HOST_SUFFIX,
       CLOUDFLARE_API_TOKEN: env.CLOUDFLARE_API_TOKEN,
       CLOUDFLARE_ENDPOINT_ACCOUNTS: env.CLOUDFLARE_ENDPOINT_ACCOUNTS,
-      CLOUDFLARE_API_TOKEN_MAUSBOT_SI: env.CLOUDFLARE_API_TOKEN_MAUSBOT_SI,
       OMB_TUNNEL_LIMIT: env.OMB_TUNNEL_LIMIT,
       OMB_DNS_RECORD_LIMIT: env.OMB_DNS_RECORD_LIMIT,
       OMB_TUNNEL_RECLAIM: env.OMB_TUNNEL_RECLAIM,

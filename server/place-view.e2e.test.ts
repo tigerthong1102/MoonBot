@@ -79,6 +79,7 @@ describe("a cloud computer that can't start, against the real server", () => {
     output = "";
     const proc = spawn(process.execPath, [join(ROOT, "server/index.ts")], {
       cwd: ROOT, env: {
+        ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
         PATH: dirname(process.execPath), ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
         HOME: home, USERPROFILE: home, OMB_DATA_DIR: data,
         APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
@@ -137,12 +138,13 @@ describe("a cloud computer that can't start, against the real server", () => {
     boatApi = `http://127.0.0.1:${(boatServer.address() as { port: number }).port}`;
     writeConfig(true);
   });
+  const createBot = (name: string) => apiOk("POST", "/api/bots", { name, modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
   const writeConfig = (ownKey: boolean) => writeFileSync(join(data, "config.json"), JSON.stringify({
     ...(ownKey ? { box: { token: "box_place_view_fixture" } } : {}),
     // Every turn first takes one screenshot through the cloud computer's tools: that call, not the message, starts the cloud computer.
     instances: { claude: {
       driver: "claudeAgent", config: { cli: join(ROOT, "server/testing/fake-claude-cli.ts") },
-      environment: { FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1" },
+      environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-place-view", FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1" },
     } },
   }));
   afterAll(async () => {
@@ -158,7 +160,7 @@ describe("a cloud computer that can't start, against the real server", () => {
 
   it("J5: no hours left says when they come back, offers the plan, and starts nothing", async () => {
     await start();
-    const { bot } = await apiOk("POST", "/api/bots", { name: "Hours Bot" });
+    const { bot } = await createBot("Hours Bot");
     await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" });
     createAnswer = HOURS;
     await send(bot.id, bot.threadId, "Open the desktop.");
@@ -172,7 +174,7 @@ describe("a cloud computer that can't start, against the real server", () => {
 
   it("J5b: a free trial's hours used up get the plan's card too, from an Admin that sends only its words", async () => {
     await start();
-    const { bot } = await apiOk("POST", "/api/bots", { name: "Trial Bot" });
+    const { bot } = await createBot("Trial Bot");
     await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" });
     createAnswer = TRIAL_HOURS;
     await send(bot.id, bot.threadId, "Open the desktop.");
@@ -184,14 +186,14 @@ describe("a cloud computer that can't start, against the real server", () => {
 
   it("J6: at once names the bot that holds the plan's cloud computer", async () => {
     await start();
-    const { bot: holder } = await apiOk("POST", "/api/bots", { name: "Ada" });
+    const { bot: holder } = await createBot("Ada");
     await apiOk("PATCH", `/api/bots/${holder.id}`, { computer: "cloud" });
     await send(holder.id, holder.threadId, "Use your desktop.");
     await until(() => boxes.length, count => count === 1, "Ada's computer");
     await idle(holder.id);
     expect((await messages(holder.threadId)).some(message => String(message.tool?.name ?? "").startsWith("error:"))).toBe(false);
 
-    const { bot } = await apiOk("POST", "/api/bots", { name: "Bo" });
+    const { bot } = await createBot("Bo");
     await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" });
     createAnswer = AT_ONCE;
     await send(bot.id, bot.threadId, "Use your desktop too.");
@@ -202,7 +204,7 @@ describe("a cloud computer that can't start, against the real server", () => {
 
   it("J7: a relay that can't start one says so plainly, with Try again and no Boat words", async () => {
     await start();
-    const { bot } = await apiOk("POST", "/api/bots", { name: "Down Bot" });
+    const { bot } = await createBot("Down Bot");
     await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" });
     createAnswer = DOWN;
     await send(bot.id, bot.threadId, "Open the desktop.");
@@ -216,7 +218,7 @@ describe("a cloud computer that can't start, against the real server", () => {
     included = true;
     writeConfig(false);
     await start();
-    const { bot } = await apiOk("POST", "/api/bots", { name: "Ended Bot" });
+    const { bot } = await createBot("Ended Bot");
     await apiOk("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" });
     createAnswer = refusal(402, "subscription_inactive", "Cloud computers are included with an active Cloud subscription.");
     await send(bot.id, bot.threadId, "Open the desktop.");
@@ -227,7 +229,7 @@ describe("a cloud computer that can't start, against the real server", () => {
 
   it("an automatic pin that fails is cleared, and the row says the conversation is back on Auto", async () => {
     await start();
-    const { bot } = await apiOk("POST", "/api/bots", { name: "Pinned Bot" });
+    const { bot } = await createBot("Pinned Bot");
     await stop();
     editSavedBot(bot.id, saved => {
       Object.assign(saved.tasks.find((task: any) => task.threadId === bot.threadId), { surface: "cloud", surfaceSource: "auto" });
@@ -249,7 +251,7 @@ describe("a cloud computer that can't start, against the real server", () => {
 
   it("a cloud routine that can't start its computer points at where the routine runs", async () => {
     await start();
-    const { bot } = await apiOk("POST", "/api/bots", { name: "Routine Bot" });
+    const { bot } = await createBot("Routine Bot");
     createAnswer = DOWN;
     const { routine } = await apiOk("POST", "/api/routines", { name: "Desktop check", botId: bot.id,
       prompt: "Check the cloud desktop.", runOn: "cloud", enabled: false,

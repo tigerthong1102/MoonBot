@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createLentMcp, isLoopbackUrl, LENT_MCP_PATH, lentLine, needsTheirComputer, type HereChecks, type LentMcpDeps } from "./lent-mcp.ts";
 import type { StoredMcpServer } from "./mcp-registry.ts";
+import { deferred } from "./testing/deferred.ts";
 import { PASS } from "./routes/table.ts";
 import type { SharedComputers } from "./shared-computers.ts";
 
@@ -14,13 +15,15 @@ const notes = { command: "/Users/ada/bin/notes-mcp", args: [], env: { NOTES_TOKE
 const here = (over: Partial<HereChecks> = {}): HereChecks => ({ exists: () => false, program: () => true, answers: async () => false, ...over });
 
 type Online = NonNullable<ReturnType<SharedComputers["runsOn"]>["online"]>;
-function fixture(options: { keys?: LentMcpDeps["keys"]; online?: Partial<Online> | null; known?: { lent: boolean } | null; principal?: string | null; servers?: Record<string, unknown>; mcpServers?: string[]; toolScope?: unknown; answer?: (operation: Record<string, unknown>) => unknown; lenders?: ReturnType<SharedComputers["mcpLenders"]>; here?: HereChecks; personal?: boolean; place?: string } = {}) {
+function fixture(options: { ready?: LentMcpDeps["ready"]; active?: LentMcpDeps["active"]; policy?: LentMcpDeps["policy"]; keys?: LentMcpDeps["keys"]; online?: Partial<Online> | null; known?: { lent: boolean } | null; principal?: string | null; servers?: Record<string, unknown>; mcpServers?: string[]; toolScope?: unknown; answer?: (operation: Record<string, unknown>) => unknown; lenders?: ReturnType<SharedComputers["mcpLenders"]>; here?: HereChecks; personal?: boolean; place?: string } = {}) {
+  const guards: Array<() => boolean> = [];
   const requests: Array<{ operation: Record<string, unknown>; principal: string | null }> = [];
   const online = options.online === null ? null : { id: "mac-1", name: "Ada's Mac", platform: "darwin" as const, terminal: false, mcpServers: true, ...options.online };
   const computers: LentMcpDeps["computers"] = {
-    runsOn: (principal) => (principal === "cloud-home" ? { online, known: options.known === null ? null : { name: "Ada's Mac", platform: "darwin", lent: options.known?.lent ?? true } } : { online: null, known: null }),
+    runsOn: (principal) => (principal === "cloud-home" ? { online: options.online === null ? null : online, known: options.known === null ? null : { name: "Ada's Mac", platform: "darwin", lent: options.known?.lent ?? true } } : { online: null, known: null }),
     mcpLenders: (principal) => (principal === "cloud-home" ? options.lenders ?? [] : []),
-    request: async (operation, principal) => {
+    request: async (operation, principal, active) => {
+      guards.push(active);
       requests.push({ operation: operation as Record<string, unknown>, principal });
       const answer = options.answer?.(operation as Record<string, unknown>);
       if (answer instanceof Error) throw answer;
@@ -32,19 +35,20 @@ function fixture(options: { keys?: LentMcpDeps["keys"]; online?: Partial<Online>
     cfg: () => ({ mcpServers: options.servers ?? { local, notes } }),
     ...(options.keys ? { keys: options.keys } : {}),
     computers,
-    policy: (servers) => servers,
+    policy: options.policy ?? (servers => servers),
+    ready: options.ready,
     bot: (id) => (id === "kiwi" ? { id, ...(options.mcpServers ? { mcpServers: options.mcpServers } : {}), toolScope: options.toolScope } : undefined),
     principal: () => (options.principal === undefined ? "cloud-home" : options.principal),
     notice: () => "Someone else wrote in this conversation, so it can't use your Mac. Start a new conversation to use it.",
     refusal: () => "Someone else wrote in this conversation, so it can't use your Mac. Start a new conversation to use it. Only the person can change this.",
     mint: () => { minted.push("token"); return "turn-bearer"; },
-    active: () => true,
+    active: options.active ?? (() => true),
     origin: "http://127.0.0.1:4242",
     personal: options.personal ?? true,
     place: options.place ?? "My Cloud",
     here: options.here ?? here(),
   });
-  return { lent, requests, minted };
+  return { lent, requests, minted, guards };
 }
 
 const rpc = (method: string, params: unknown = {}, id = 1) => ({ jsonrpc: "2.0", id, method, params });
@@ -130,12 +134,13 @@ describe("a server that runs on the person's computer, in a turn", () => {
     expect(lent.mounts({ id: "kiwi" }, TURN)).toEqual({});
   });
 
-  it("a bot with no server on another computer costs its turn nothing: the lending gate isn't asked", () => {
+  it("a bot with no server on another computer costs its turn nothing: the lending gate isn't asked", async () => {
     const asked = vi.fn(() => "cloud-home");
     const lent = createLentMcp({ cfg: () => ({ mcpServers: { web: { type: "http", url: "https://mcp.example.com/mcp", headers: {}, enabled: true } } }), computers: { runsOn: vi.fn(), mcpLenders: vi.fn(), request: vi.fn() } as unknown as LentMcpDeps["computers"],
-      policy: (servers) => servers, bot: () => ({ id: "kiwi" }), principal: asked, notice: vi.fn(), refusal: vi.fn(), mint: vi.fn(), active: () => true, origin: "http://127.0.0.1:1", personal: true, place: "My Cloud" });
+      keys: {} as LentMcpDeps["keys"], policy: (servers) => servers, bot: () => ({ id: "kiwi" }), principal: asked, notice: vi.fn(), refusal: vi.fn(), mint: vi.fn(), active: () => true, origin: "http://127.0.0.1:1", personal: true, place: "My Cloud" });
     expect(lent.mounts({ id: "kiwi" }, TURN)).toEqual({});
     expect(lent.lines({ id: "kiwi" }, TURN)).toEqual(new Map());
+    await lent.prepare({ id: "kiwi" }, TURN);
     expect(asked).not.toHaveBeenCalled();
   });
 
@@ -260,6 +265,125 @@ describe("Test, and adding a server that needs the person's computer", () => {
     expect(await lent.place(address, { principal: "cloud-home", session: "s-mac" })).toMatchObject({ server: { runsOn: MAC } });
     expect(await lent.place(address, { principal: "cloud-home", session: "s-phone", newest: true })).toMatchObject({ server: { runsOn: { environmentId: studio, label: "Studio" } } });
     expect(await lent.place(address, { principal: "cloud-home" })).toEqual({ ok: false, error: "This server runs on the person's own computer, and several are lent to My Cloud: Studio, Ada's Mac. Ask the person which one in one short question, then add it again with computer set to its name." });
+  });
+});
+
+describe("live authority for lent MCP jobs", () => {
+  const signal = new AbortController().signal;
+  function scoped(warm: () => Promise<void> = async () => {}) {
+    let permitted = true, warmed = false, value = "fixture-value";
+    const keyed = { ...notes, env: { NOTES_TOKEN: "vault:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" } };
+    const keys = {
+      allowed: vi.fn((_name: string, _server: StoredMcpServer, bot?: string) => permitted && bot === TURN.botId),
+      warm: vi.fn(async () => { await warm(); warmed = true; }),
+      resolve: vi.fn((_name: string, server: StoredMcpServer, bot?: string) => permitted && warmed && bot === TURN.botId
+        ? { ok: true, server: { ...server, env: { NOTES_TOKEN: value } } }
+        : { ok: false, reason: "kept", why: "Fixture has no current key." }),
+    };
+    return { keyed, keys, revoke: () => { permitted = false; }, rotate: () => { value = "new-fixture"; } };
+  }
+
+  it("warms a cold linked server for the eligible turn and uses the same bot for a lent Test", async () => {
+    const { keyed, keys } = scoped();
+    const { lent, requests } = fixture({ servers: { notes: keyed }, keys: keys as never, online: { terminal: true } });
+    expect(lent.elsewhere({ id: TURN.botId })).toBe(true);
+    await lent.prepare({ id: TURN.botId }, TURN);
+    expect(keys.warm).toHaveBeenCalledWith("notes", expect.anything(), TURN.botId);
+    expect(lent.mounts({ id: TURN.botId }, TURN)).toHaveProperty("notes");
+    const test = await lent.test("notes", keyed, "cloud-home", signal, () => true, TURN.botId);
+    expect(test).toMatchObject({ status: 200, body: { ok: true } });
+    expect(requests).toHaveLength(2);
+    for (const sent of requests) expect(sent.operation.server).toMatchObject({ env: { NOTES_TOKEN: "fixture-value" } });
+  });
+
+  it("allows the owner to Test a disabled saved server", async () => {
+    const disabled = { ...local, enabled: false };
+    const { lent, requests } = fixture({ servers: { local: disabled } });
+    expect(lent.mounts({ id: TURN.botId }, TURN)).toEqual({});
+    expect(await lent.test("local", disabled, "cloud-home", signal, () => true)).toMatchObject({ status: 200, body: { ok: true } });
+    expect(requests).toHaveLength(1);
+  });
+
+  it("keeps a linked key off a lent computer when key resolution is unavailable", async () => {
+    const { keyed } = scoped();
+    const { lent, requests } = fixture({ servers: { notes: keyed }, online: { terminal: true } });
+    expect(lent.mounts({ id: TURN.botId }, TURN)).toEqual({});
+    expect(await lent.test("notes", keyed, "cloud-home", signal)).toMatchObject({ status: 200, body: { ok: false, reason: "keys" } });
+    expect(requests).toHaveLength(0);
+  });
+
+  it("skips a denied Test before warming or sending", async () => {
+    const { keyed, keys, revoke } = scoped();
+    const { lent, requests } = fixture({ servers: { notes: keyed }, keys: keys as never, online: { terminal: true } });
+    expect(await lent.test("notes", keyed, "cloud-home", signal, () => false, TURN.botId)).toMatchObject({ status: 409 });
+    revoke();
+    expect(await lent.test("notes", keyed, "cloud-home", signal, () => true, TURN.botId)).toMatchObject({ status: 200, body: { ok: false, reason: "keys" } });
+    await lent.prepare({ id: TURN.botId }, TURN);
+    expect(keys.warm).not.toHaveBeenCalled();
+    expect(requests).toHaveLength(0);
+  });
+
+  it.each(["current", "key", "lender"] as const)("drops a Test when %s changes during warm", async change => {
+    const started = deferred(), resume = deferred();
+    const { keyed, keys, revoke } = scoped(async () => { started.resolve(); await resume.promise; });
+    const options: Parameters<typeof fixture>[0] = { servers: { notes: keyed }, keys: keys as never, online: { terminal: true } };
+    const { lent, requests } = fixture(options);
+    let current = true;
+    const result = lent.test("notes", keyed, "cloud-home", signal, () => current, TURN.botId);
+    await started.promise;
+    if (change === "current") current = false;
+    if (change === "key") revoke();
+    if (change === "lender") options.online = null;
+    resume.resolve();
+    expect(await result).not.toMatchObject({ status: 200, body: { ok: true } });
+    expect(requests).toHaveLength(0);
+  });
+
+  it("drops a queued Test and suppresses a late listing once its key changes", async () => {
+    const started = deferred(), resume = deferred();
+    const { keyed, keys, rotate } = scoped();
+    const { lent, guards } = fixture({ servers: { notes: keyed }, keys: keys as never, online: { terminal: true }, answer: async () => {
+      started.resolve(); await resume.promise; return { tools: [{ name: "old-listing" }] };
+    } });
+    const result = lent.test("notes", keyed, "cloud-home", signal, () => true, TURN.botId);
+    await started.promise;
+    expect(guards[0]!()).toBe(true);
+    rotate();
+    expect(guards[0]!()).toBe(false);
+    resume.resolve();
+    expect(await result).toMatchObject({ status: 409 });
+  });
+
+  it("does not dispatch an RPC whose selected server was replaced during readiness", async () => {
+    const started = deferred(), resume = deferred(), servers = { local };
+    const { lent, requests } = fixture({ servers, ready: async () => { started.resolve(); await resume.promise; } });
+    const response = route(lent, LENT_MCP_PATH + "local", rpc("tools/call", { name: "search" }));
+    await started.promise;
+    servers.local = { ...local };
+    resume.resolve();
+    expect((await response).json.mock.calls[0]![2].result.isError).toBe(true);
+    expect(requests).toHaveLength(0);
+  });
+
+  it.each(["lender", "principal", "turn", "scope"] as const)("withdraws a queued RPC and its result when %s changes", async change => {
+    const started = deferred(), resume = deferred();
+    let active = true;
+    const options: Parameters<typeof fixture>[0] = { active: () => active, answer: async () => {
+      started.resolve(); await resume.promise; return { content: [{ type: "text", text: "private-result" }] };
+    } };
+    const { lent, guards } = fixture(options);
+    const response = route(lent, LENT_MCP_PATH + "local", rpc("tools/call", { name: "search" }));
+    await started.promise;
+    expect(guards[0]!()).toBe(true);
+    if (change === "lender") options.online = null;
+    if (change === "principal") options.principal = null;
+    if (change === "turn") active = false;
+    if (change === "scope") options.toolScope = { allow: ["mcp:other:*"] };
+    expect(guards[0]!()).toBe(false);
+    resume.resolve();
+    const result = (await response).json.mock.calls[0]![2].result;
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result)).not.toContain("private-result");
   });
 });
 

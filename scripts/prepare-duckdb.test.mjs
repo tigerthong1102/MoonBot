@@ -125,6 +125,26 @@ describe("staging from an install", () => {
     await expect(verifyDuckdbTree(tree, "linux", "x64", PIN, RESVG_PIN)).rejects.toThrow(/resvg-js-linux-x64-gnu/);
   });
 
+  it("excludes locally installed Cursor packages from distributions and rejects stale packaged copies", async () => {
+    const { root, nodeModules } = flatInstall();
+    writePackage(path.join(nodeModules, "@cursor", "sdk"), "sdk", "1.5.3", {}, "@cursor");
+    const [tree] = await stageDuckdb({ root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null });
+    const scope = path.join(tree, "node_modules", "@cursor");
+    expect(fs.existsSync(scope)).toBe(false);
+    fs.mkdirSync(path.join(scope, "sdk"), { recursive: true });
+    await expect(verifyDuckdbTree(tree, "linux", "x64", PIN)).rejects.toThrow(/External engine payload/);
+  });
+
+  it("excludes the development Claude SDK and rejects an aliased copy deep in a native tree", async () => {
+    const { root, nodeModules } = flatInstall();
+    const source = path.join(nodeModules, "@anthropic-ai", "claude-agent-sdk");
+    writePackage(source, "claude-agent-sdk", "0.3.321", { "sdk.mjs": "export {};" }, "@anthropic-ai");
+    const [tree] = await stageDuckdb({ root, targets: [{ platform: "linux", arch: "x64" }], sign: false, log: null });
+    expect(fs.existsSync(path.join(tree, "node_modules", "@anthropic-ai"))).toBe(false);
+    fs.cpSync(source, path.join(tree, "node_modules", "@duckdb", "node-api", "node_modules", "renamed"), { recursive: true });
+    await expect(verifyDuckdbTree(tree, "linux", "x64", PIN)).rejects.toThrow(/External engine package/);
+  });
+
   it("finds the 1Password core beside the SDK in pnpm's store, and refuses a tree without the core it needs", async () => {
     const root = temporary("omb-duckdb-pnpm-1p-");
     const nodeModules = path.join(root, "node_modules");

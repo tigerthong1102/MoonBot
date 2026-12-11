@@ -42,7 +42,16 @@ jobs:
       - name: Install it like a download and watch Windows Security
         timeout-minutes: 45
         shell: bash
-        run: node scripts/defender-check-win.mjs --installer "$(ls release/OpenMausBot-*-setup.exe)" --out "$RUNNER_TEMP/defender-check"
+        env:
+          STARTUPBOT_SOURCE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+        run: |
+          shopt -s nullglob
+          installers=(release/StartupBot-*-setup.exe)
+          if [[ ${#installers[@]} -ne 1 ]]; then
+            echo "Expected exactly one StartupBot setup executable" >&2
+            exit 1
+          fi
+          node scripts/defender-check-win.mjs --installer "${installers[0]}" --out "$RUNNER_TEMP/defender-check"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:

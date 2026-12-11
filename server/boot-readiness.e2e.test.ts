@@ -1,4 +1,3 @@
-// Real server, fake Claude CLI with a slow `auth status` (each probe may take up to its 8 s timeout).
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,7 +25,7 @@ function freshHome(more: Record<string, unknown> = {}): string {
   homes.push(home);
   mkdirSync(join(home, "tmp"), { recursive: true });
   writeFileSync(join(home, "config.json"), JSON.stringify({
-    instances: { claude: { driver: "claudeAgent", displayName: "Verification fixture", config: { cli: FAKE_CLI } }, ...more },
+    instances: { claude: { driver: "claudeAgent", displayName: "Verification fixture", config: { cli: FAKE_CLI }, environment: { ANTHROPIC_API_KEY: "fixture-local-key" } }, ...more },
   }));
   return home;
 }
@@ -73,14 +72,14 @@ it("answers on a later start while an engine CLI is still being probed, and runs
   await first.stop();
 
   const probes = join(home, "probes.log");
-  const release = join(home, "release-auth");
+  const release = join(home, "release-help");
   const dump = join(home, "fake-claude-dump.json");
-  const server = await boot(home, { FAKE_CLAUDE_PROBE_LOG: probes, FAKE_CLAUDE_HOLD_AUTH: release });
+  const server = await boot(home, { FAKE_CLAUDE_PROBE_LOG: probes, FAKE_CLAUDE_HOLD_HELP: release });
   // The probe the server is still waiting on is alive: health did not wait
   // for it (the server would have killed it at its timeout first).
   let held = 0;
   await expect.poll(() => {
-    held = existsSync(probes) ? Number(/^auth (\d+)$/m.exec(readFileSync(probes, "utf8"))?.[1] ?? 0) : 0;
+    held = existsSync(probes) ? Number(/^help (\d+)$/m.exec(readFileSync(probes, "utf8"))?.[1] ?? 0) : 0;
     return held;
   }, { timeout: 10_000 }).toBeGreaterThan(0);
   expect(() => process.kill(held, 0)).not.toThrow();
@@ -108,7 +107,7 @@ it.skipIf(process.platform === "win32")("runs a turn on a later start once its o
   const slowCli = join(scratch, "slow-claude");
   writeFileSync(slowCli, `#!/bin/sh\nFAKE_CLAUDE_PROBE_LOG='${slowProbes}' FAKE_CLAUDE_HOLD_VERSION='${slowRelease}' exec '${FAKE_CLI}' "$@"\n`, { mode: 0o755 });
   writeFileSync(slowRelease, "");
-  const home = freshHome({ slow: { driver: "claudeAgent", displayName: "Slow fixture", config: { cli: slowCli } } });
+  const home = freshHome({ slow: { driver: "claudeAgent", displayName: "Slow fixture", config: { cli: slowCli }, environment: { ANTHROPIC_API_KEY: "fixture-local-key" } } });
   const first = await boot(home);
   const [starter] = (await first.get("/api/bots?messages=0")).bots;
   expect(starter.modelSelection.instanceId).toBe("claude");
@@ -145,9 +144,9 @@ it("starts the words a later start restored before a message sent while the engi
   } finally { db.close(); }
 
   const probes = join(home, "probes.log");
-  const release = join(home, "release-auth");
-  const server = await boot(home, { FAKE_CLAUDE_PROBE_LOG: probes, FAKE_CLAUDE_HOLD_AUTH: release });
-  await expect.poll(() => existsSync(probes) && /^auth \d+$/m.test(readFileSync(probes, "utf8")), { timeout: 10_000 }).toBe(true);
+  const release = join(home, "release-help");
+  const server = await boot(home, { FAKE_CLAUDE_PROBE_LOG: probes, FAKE_CLAUDE_HOLD_HELP: release });
+  await expect.poll(() => existsSync(probes) && /^help \d+$/m.test(readFileSync(probes, "utf8")), { timeout: 10_000 }).toBe(true);
   await server.control("send", "--bot", starter.id, "--task", starter.threadId, "--text", "Sent while the engines are read");
   writeFileSync(release, "");
 

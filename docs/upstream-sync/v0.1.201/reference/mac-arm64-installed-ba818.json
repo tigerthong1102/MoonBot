@@ -1,0 +1,109 @@
+{
+  "scope": "Local native internal package and isolated installed smoke",
+  "sourceCommit": "ba8182abcec6487b1f845500e2c94e20bde8dbfd",
+  "hardware": "Apple Silicon arm64",
+  "os": "macOS 26.7.3 (25G342)",
+  "version": "1.0.0",
+  "build": {
+    "network": "denied during source compile and electron-builder",
+    "electron": "43.8.13",
+    "node": "26.4.0",
+    "electronZipSha256": "82ed76b2e3e1c8c670e135e081aa6e3b72015e72b3829cc88427c272e5489d5e",
+    "dmgHelperArchiveSha256": "793404d0c96687e27d5ee40a668d498c92e36a64d6c2906df511031adb33cbeb",
+    "engine": "cached ARM browser and cloudflared verified using the source revision validators",
+    "duckdb": "pinned installed native npm packages staged with online fallback disabled",
+    "signing": "internal ad hoc, hardened runtime, deeply and strictly verified, no production identity",
+    "npmRebuild": "disabled for immutable preinstalled dependencies; pinned native resources staged and checked individually",
+    "platformTarget": "arm64 only",
+    "rendererEntrySha256": "5cb9fd212ce3407339c628094c7a4740873277f12682a90ea165ddbfb448d12e"
+  },
+  "image": {
+    "name": "StartupBot-1.0.0-arm64.dmg",
+    "format": "ULMO",
+    "beforeCompressionBytes": 231012813,
+    "bytes": 174142942,
+    "sha256": "3508412f79bb5aea490af739bf283812d6e7f168ebae140d68cbf2a6f0cd9c49",
+    "installation": "read-only mount, ditto copy to isolated install, detached volume",
+    "applicationId": "ai.startupbot.desktop",
+    "payload": {
+      "status": "PASS",
+      "files": 2740,
+      "bytes": 615246636,
+      "manifestSha256": "55e06acd2a764b3d6966e9f8fbbd1b2b28f54cc86b7f81ea29b0b6adec11d3a2",
+      "installerExtras": []
+    }
+  },
+  "installedApplication": {
+    "status": "PASS",
+    "arch": "arm64",
+    "restart": "PASS",
+    "sameBotAndThreadAfterRestart": true,
+    "reconnect": "PASS",
+    "agentChat": "PASS (isolated fake engine, no paid model)",
+    "artifactPreview": "PASS (synthetic Markdown opened from its conversation)",
+    "phoneRemoteOnly": "PASS",
+    "rendererMutationBoundary": "PASS",
+    "rendererErrors": 0,
+    "rendererErrorsAfterRestart": 0,
+    "network": {
+      "hosts": {
+        "127.0.0.1": 1035
+      },
+      "faviconRequests": 0
+    },
+    "computerUse": "Permission status observed; real user-desktop control NOT RUN",
+    "liveProvider": "NOT RUN",
+    "phoneKeyRecovery": "NOT RUN"
+  },
+  "syntheticSignedInbox": {
+    "status": "PASS",
+    "fixture": "loopback TLS fake Cloud",
+    "signedInvites": 1,
+    "distinctVerifiedUsernames": true
+  },
+  "packagedBrowser": {
+    "ok": true,
+    "target": "darwin-arm64",
+    "engineMode": "packaged",
+    "engineVersion": "agent-browser 0.45.0",
+    "chromeVersion": "Google Chrome 158.0.8127.108",
+    "checks": [
+      "fresh-home auto-discovery",
+      "real MCP cold-start navigation",
+      "title",
+      "input and click",
+      "loopback relay reads, ref box and screenshot",
+      "same-MCP close and reopen",
+      "PNG screenshot after restart",
+      "two-bot cookie and localStorage isolation"
+    ],
+    "screenshot": {
+      "width": 1280,
+      "height": 633,
+      "bytes": 22907,
+      "sha256": "7651ebabc3966f9bb28f0480094cc67de4444121a71827efca0e5aa02c7f989c"
+    },
+    "cleanup": "owned browsers, local HTTP server, and isolated home removed"
+  },
+  "packagedServer": {
+    "status": "PASS",
+    "templateStatus": "PASS",
+    "templateFiles": [
+      "sales-helper/bot.md",
+      "sales-helper/skills/pricing/SKILL.md"
+    ],
+    "installedServerIndexSha256": "73073482cef08ba12f73dcbd6580c411d4bb3441eccb41ca5c27da9a58036dfa"
+  },
+  "limitations": [
+    "Local native ARM64 verification only. Internal ad-hoc signing. No production signing, notarization, hosted runner or external live provider.",
+    "Desktop lifecycle and Inbox use isolated profiles, mock keychain, and a loopback-only test proxy. The packaged browser engine uses installed operator Chrome."
+  ],
+  "packagedMcpRefresh": {
+    "status": "PASSED",
+    "test": "keeps a sign-in whose refresh failed on the network, and drops one whose token the server refuses",
+    "durationMs": 235.8410419999998,
+    "runtime": "Installed StartupBot arm64 Electron process in RUN_AS_NODE mode loading Resources/server/index.js. A scratch-only edit redirects the HTTP integration fixture launch from source to the installed executable and server. The application package was left unmodified.",
+    "scenario": "Synthetic OAuth sign-in to local fixtures, expired token, transient refresh 503 returns auth required without probing the MCP server or discarding sign-in. Explicitly rejected credentials are transitioned to needs-sign-in.",
+    "externalProviders": false
+  }
+}

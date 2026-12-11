@@ -1,12 +1,13 @@
-# Optional all-Podman self-hosting image; the existing Dockerfile is unchanged.
+# Optional all-Podman self-hosting image.
 # Build both server and renderer from this checkout, never mix release artifacts.
 FROM node:24.15.0-bookworm-slim AS build
 WORKDIR /src
-RUN npm install -g pnpm@10.33.0
+RUN npm install -g pnpm@10.33.0 --no-audit --no-fund
 ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/docs/package.json ./apps/docs/package.json
 COPY cloudflare/control-plane/package.json ./cloudflare/control-plane/package.json
+COPY scripts/install-git-hooks.mjs ./scripts/install-git-hooks.mjs
 RUN pnpm install --frozen-lockfile
 COPY . .
 # The native modules the bundle cannot hold (DuckDB, resvg, 1Password), staged for the runtime stage.
@@ -26,13 +27,20 @@ RUN curl -fsSL https://github.com/podman-container-tools/podman/releases/downloa
     && tar -xzf /tmp/podman.tgz -C /tmp bin/podman-remote-static-linux_amd64 \
     && install -m 0755 /tmp/bin/podman-remote-static-linux_amd64 /usr/local/bin/podman \
     && rm /tmp/podman.tgz /tmp/bin/podman-remote-static-linux_amd64
+COPY --from=build /src/scripts/verify-engine-payload.mjs /usr/local/lib/startupbot-verify-engines.mjs
 WORKDIR /app
+# Install optional engine CLIs beneath the per-commit app files and drop the npm cache in the same layer.
+ARG ENGINES=""
+RUN case "$ENGINES" in *@anthropic-ai/claude-*|*@cursor/sdk*) echo "Install authorized Claude and Cursor runtimes separately" >&2; exit 1 ;; esac \
+  && if [ -n "$ENGINES" ]; then HOME=/tmp/omb-build-home npm install -g --no-audit --no-fund $ENGINES && rm -rf /tmp/omb-build-home /tmp/node-compile-cache; fi
 COPY --from=build --chown=maus:maus /src/dist-native/duckdb/linux-x64 ./duckdb
+COPY --from=build /src/LICENSE /src/NOTICE ./
+COPY --from=build /src/third_party/onepassword-sdk/LICENSE /usr/share/doc/onepassword-sdk/copyright
+COPY --from=build /src/third_party/native-runtime/README.md /usr/share/doc/startupbot/native-sources.md
 COPY --from=build --chown=maus:maus /src/dist-server ./dist-server
 COPY --from=build --chown=maus:maus /src/dist ./dist
 COPY --from=build --chown=maus:maus /src/skills ./skills
-ARG ENGINES=""
-RUN if [ -n "$ENGINES" ]; then npm install -g $ENGINES; fi
+RUN NODE_DISABLE_COMPILE_CACHE=1 node /usr/local/lib/startupbot-verify-engines.mjs /app /usr/local/lib/node_modules /usr/local/bin
 ENV HOME=/data \
     OMB_DUCKDB_DIR=/app/duckdb \
     OMB_DATA_DIR=/data/.openmausbot \

@@ -100,8 +100,8 @@ describe("the organization library in the real renderer", () => {
     await evidence("org-library-shelf.png");
 
     await click("Details of Sales desk");
-    await expect.poll(snapshot, { timeout: 10_000 }).toContain("Included skills (switched on)");
-    expect(await snapshot()).toContain("Skills arrive switched on and routines paused");
+    await expect.poll(snapshot, { timeout: 10_000 }).toContain("Routines arrive paused. Apps connect with your own accounts.");
+    expect(await snapshot()).toContain('button "Skills');
     await evidence("org-library-preview.png");
     await click("Back to templates");
 
@@ -131,11 +131,15 @@ describe("the organization library in the real renderer", () => {
       .find(([, entry]) => entry.role === "button" && /Open .+ profile/.test(entry.name));
     expect(profile).toBeDefined();
     await ui("click", "--ref", `@${profile![0]}`);
-    // The bot's panel: where it came from on Bot settings, the organization's skills on Library → Skills.
-    await click("Bot settings");
+    // The bot's panel: where it came from, and the organization's skills under Skills, are on Bot settings, the
+    // panel's gear. The panel is a lazy chunk that slides in, so click the gear once it has painted.
+    await expect.poll(async () => (await ui("eval", "--js", `(() => {
+      if (document.querySelector('[data-panel-page-view="settings"]')) return true;
+      const gear = document.querySelector('[data-panel-gear]');
+      if (gear) gear.click();
+      return false;
+    })()`)).result, { timeout: 10_000 }).toBe(true);
     await expect.poll(snapshot, { timeout: 10_000 }).toContain("From Sales desk 1.3.0 · Acme Partners");
-    await click("Details");
-    await click("Library");
     await ui("eval", "--js", "document.querySelector('[data-panel-page=\"skills\"]').click(); true");
     await expect.poll(snapshot, { timeout: 10_000 }).toContain("Skills your organization shares");
     await evidence("org-library-bot-skills.png");

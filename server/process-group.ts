@@ -18,7 +18,7 @@ export function processGroupMembers(group: number): Map<number, string> {
   }
   try {
     const rows = execFileSync("/bin/ps", ["-A", "-o", "pid=,pgid=,stat=,lstart="], {
-      encoding: "utf8", timeout: 1_000, maxBuffer: 8 * 1024 * 1024,
+      windowsHide: true, encoding: "utf8", timeout: 1_000, maxBuffer: 8 * 1024 * 1024,
       stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, LC_ALL: "C" },
     });
     for (const row of rows.trim().split("\n")) {

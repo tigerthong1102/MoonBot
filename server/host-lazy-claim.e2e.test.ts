@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { writeFileAtomic } from "./atomic.ts";
-import { CONTROL_BUSY, CONTROL_HANDED_BACK, CONTROL_REFUSAL_PLAIN, CONTROL_WAITED, controlRefusal, createControlClient } from "./control-client.ts";
+import { CONTROL_HANDED_BACK, CONTROL_REFUSAL_PLAIN, CONTROL_WAITED_HELD, controlRefusal, createControlClient } from "./control-client.ts";
 import { computerPersonAwayText } from "./computer-wait.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { freePortBlock } from "./testing/ports.ts";
@@ -85,16 +85,23 @@ describe("lazy host claim and pin on use (issue #1650)", () => {
     const proc = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "server/testing/group-local-vm-hooks.mjs")).href,
       "--import", pathToFileURL(join(ROOT, "server/testing/desktop-parent.mjs")).href, join(ROOT, "server/index.ts")], {
       cwd: ROOT, env: {
+        ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
         PATH: dirname(process.execPath), ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
         HOME: home, USERPROFILE: home, OMB_DATA_DIR: data,
         APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
         TEMP: home, TMP: home, TMPDIR: home,
         OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1), OMB_STATIC_DIR: ui, OMB_TEST_VM_STATE: stateFile,
         OMB_USER_DATA: join(home, "user-data"), OMB_TEST_DESKTOP_CUA_CONNECTION: join(home, "user-data", "cua-connection.json"),
+        // The env is built from scratch, so the suite's own switches are repeated: no boot downloads the model list or the announcements.
+        OMB_DISABLE_MODEL_MANIFEST_FETCH: "1", OMB_DISABLE_ANNOUNCEMENTS: "1",
         OMB_COMPUTER_CALL_WAIT_MS: String(CALL_WAIT_MS),
         OMB_COMPUTER_CALL_ACT_WITHIN_MS: String(ACT_WITHIN_MS), ...env,
-      }, stdio: "ignore",
+      }, stdio: ["ignore", "pipe", "pipe"],
     });
+    let output = "";
+    for (const stream of [proc.stdout, proc.stderr]) {
+      stream.on("data", (chunk) => { output = (output + chunk.toString()).slice(-4000); });
+    }
     child = proc;
     const bootTimeout = hostTimeout(20_000);
     await until(async () => {
@@ -103,7 +110,10 @@ describe("lazy host claim and pin on use (issue #1650)", () => {
         const response = await fetch(base + "/api/health", { signal: AbortSignal.timeout(2_000) });
         return response.ok ? "ready" : `/api/health returned HTTP ${response.status}`;
       } catch { return "No response from /api/health"; }
-    }, status => status === "ready", bootTimeout);
+    }, status => status === "ready", bootTimeout).catch((error: unknown) => {
+      if (proc.exitCode !== null) throw error;
+      throw new Error(`the server was running and not yet healthy when the wait ended; it had printed:\n${output}`, { cause: error });
+    });
   }
   async function stop() {
     if (!child) return;
@@ -136,7 +146,7 @@ describe("lazy host claim and pin on use (issue #1650)", () => {
     }), { mode: 0o600 });
     writeFileSync(join(data, "config.json"), JSON.stringify({ instances: { claude: {
       driver: "claudeAgent", config: { cli: join(ROOT, "server/testing/fake-claude-cli.ts") },
-      environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
+      environment: { ANTHROPIC_API_KEY: "fixture-only-synthetic-key", FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
     } } }));
   });
   afterAll(async () => {
@@ -161,7 +171,7 @@ describe("lazy host claim and pin on use (issue #1650)", () => {
       const answered = await fetch(`${base.replace(/:(\d+)$/, (_, port) => `:${Number(port) + 1}`)}/hooks/api/bots/${bot.id}/messages`, {
         method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ message: marker, wait: 0 }),
       });
-      expect(answered.status).toBe(202);
+      expect(answered.status, await answered.clone().text()).toBe(202);
       const sent: any = await until((): any => { try { const dump = JSON.parse(readFileSync(dumpFile, "utf8")); return JSON.stringify(dump.prompt).includes(marker) ? dump : null; } catch { return null; } }, Boolean);
       expect(sent.mcpConfig?.mcpServers?.computer).toBeUndefined();
       writeFileSync(finishFile, "finish");
@@ -210,7 +220,8 @@ describe("lazy host claim and pin on use (issue #1650)", () => {
     await apiOk("POST", `/api/bots/${second.id}/messages`, { text: "Also work slowly.", threadId: secondTask.threadId });
     await busy(second.id, secondTask.threadId);
     const contested = await timed(withAnswer(base, secondTask.threadId, gate(mountedComputer(await dumpFor(second.id)))));
-    expect(contested.value).toEqual({ held: true, helpOpen: false, blockedReason: CONTROL_BUSY });
+    expect(contested.value).toMatchObject({ held: true, helpOpen: false, blockedReason: expect.stringMatching(/^Another thread is using this computer\. This call was not performed\. No screen or app state was checked\. This turn is 1st in line/) });
+    expect(contested.value.blockedReason).not.toContain("Host Screen Bot");
     expect(controlRefusal(contested.value)).not.toBe(CONTROL_REFUSAL_PLAIN);
     expect(contested.ms).toBeGreaterThanOrEqual(CALL_WAIT_MS - 200);
     writeFileSync(finishFile, "finish");
@@ -238,7 +249,7 @@ describe("lazy host claim and pin on use (issue #1650)", () => {
     await new Promise(resolve => setTimeout(resolve, ACT_WITHIN_MS + 200));
     await apiOk("POST", `/api/bots/${holder.bot.id}/interrupt`, { threadId: holder.threadId });
     const freed = await waiting;
-    expect(freed.value).toEqual({ held: true, helpOpen: false, blockedReason: CONTROL_WAITED });
+    expect(freed.value).toEqual({ held: true, helpOpen: false, blockedReason: CONTROL_WAITED_HELD });
     expect(freed.ms).toBeLessThan(CALL_WAIT_MS);
     const next = await timed(gate(waiter.computer));
     expect(next.value).toEqual({ held: false, helpOpen: false });

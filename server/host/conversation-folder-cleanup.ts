@@ -1,0 +1,671 @@
+// Generated project files survive deletion, including build output. Only positively identified installs and tool results are eligible.
+// Retain folders with live references, open files or mappings, and folders whose ownership cannot be established.
+// Resolve aliases and compare case as the filesystem does. Reject symlinks and recheck device and inode across each move.
+// Backup, restore and frozen state preclude cleanup. An unverified quarantine entry cannot enter the deletion queue.
+import { execFile } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { chmod, lstat, mkdir, readFile, readdir, readlink, realpath, rename, rmdir, unlink } from "node:fs/promises";
+import { lstatSync, readdirSync, realpathSync, renameSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+
+export const REMOVING_DIR = ".removing";
+export const FOLDER_CLEANUP_ENV = "OMB_CONVERSATION_FOLDER_CLEANUP";
+
+export function deleteTimeCleanup<T>(env: NodeJS.ProcessEnv, cloudHome: boolean, make: () => T): T | undefined {
+  return cloudHome && env[FOLDER_CLEANUP_ENV]?.trim().toLowerCase() === "on" ? make() : undefined;
+}
+const ID = /^[\w-]{1,128}$/;
+const RETIRED = /^\d{1,16}-[0-9a-f]{12}$/;
+const MAX_DEPTH = 8;
+const MAX_SCANNED = 200_000;
+const MAX_LINK_SCAN = 50_000;
+const MAX_HELD_FILE_BYTES = 16 * 1024 ** 2;
+const MAX_GIT_INDEX_BYTES = 64 * 1024 ** 2;
+const YIELD_EVERY = 256;
+const PAUSE_EVERY = 4_096;
+const PAUSE_MS = 20;
+const DRAIN_AFTER_START_MS = 60_000;
+/** A package manager's own record inside a node_modules it made (npm, pnpm, Yarn 1, Yarn 2+). */
+const NODE_MARKERS = [".package-lock.json", ".modules.yaml", ".yarn-integrity", ".yarn-state.yml"];
+/** What a venv made by venv, virtualenv or uv holds at its top level. */
+const VENV_ENTRIES = new Set(["bin", "Scripts", "lib", "lib64", "Lib", "include", "Include", "share", "pyvenv.cfg", ".gitignore", "CACHEDIR.TAG"]);
+const LINK_SCAN_SKIP = new Set(["node_modules", ".git", ".venv", "venv"]);
+
+type Folder = string | null | undefined;
+type TaskLike = { threadId: string; cwd?: Folder; pinnedCwd?: Folder };
+export interface LiveRecords {
+  readonly bots: ReadonlyArray<{ id: string; threadId?: string; cwd?: Folder; tasks?: ReadonlyArray<TaskLike> }>;
+  readonly groups: ReadonlyArray<{ id: string; threadId?: string; cwd?: Folder; pinnedCwd?: Folder; tasks?: ReadonlyArray<TaskLike> }>;
+}
+
+export function liveThreadIds(records: LiveRecords): Set<string> {
+  const ids = new Set<string>();
+  for (const owner of [...records.bots, ...records.groups]) {
+    if (owner.threadId) ids.add(owner.threadId);
+    for (const task of owner.tasks ?? []) ids.add(task.threadId);
+  }
+  return ids;
+}
+
+export function liveFolders(records: LiveRecords, except?: string): string[] {
+  const folders: Folder[] = [];
+  const skip = (threadId: string | undefined) => except !== undefined && threadId === except;
+  const of = (task: TaskLike) => (skip(task.threadId) ? [] : [task.cwd, task.pinnedCwd]);
+  for (const bot of records.bots) folders.push(skip(bot.threadId) ? null : bot.cwd, ...(bot.tasks ?? []).flatMap(of));
+  for (const group of records.groups) folders.push(...(skip(group.threadId) ? [] : [group.cwd, group.pinnedCwd]), ...(group.tasks ?? []).flatMap(of));
+  return folders.filter((folder): folder is string => typeof folder === "string" && isAbsolute(folder));
+}
+
+export const hookResultsName = (threadId: string) => threadId.replace(/[^\w.-]/g, "_");
+export const gateResultsName = (threadId: string) => threadId.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 80) || "thread";
+
+/** Paths compared as the file system compares them: macOS's and Windows' default volumes ignore case. */
+const FOLDS = process.platform === "darwin" || process.platform === "win32";
+const fold = (path: string) => (FOLDS ? path.toLowerCase() : path);
+export const inside = (root: string, path: string) => {
+  const rel = relative(fold(root), fold(path));
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+};
+const within = (root: string, path: string) => {
+  const a = fold(root), b = fold(path);
+  return a === b || b.startsWith(a.endsWith(sep) ? a : a + sep);
+};
+function real(path: string): string | null {
+  try { return realpathSync.native(path); } catch { return null; }
+}
+function realFolder(path: string): boolean {
+  try { return lstatSync(path).isDirectory(); } catch { return false; }
+}
+
+/** Whether `path` is strictly inside `root`, `root` is inside `dataDir`, every folder from `dataDir` down to `path`
+ * (itself included) is a real folder, not a link, and where `path` really is stays inside where `dataDir` really is. */
+export function plainFolderUnder(dataDir: string, root: string, path: string): boolean {
+  if (!inside(dataDir, root) || !inside(root, path) || fold(resolve(path)) === fold(resolve(root))) return false;
+  let at = resolve(dataDir);
+  for (const part of relative(resolve(dataDir), resolve(path)).split(sep)) {
+    if (!part || part === "..") return false;
+    at = join(at, part);
+    if (!realFolder(at)) return false;
+  }
+  const realData = real(dataDir), realPath = real(path);
+  return Boolean(realData && realPath && inside(realData, realPath));
+}
+
+export function folderMentions(botId: string, threadId: string): string[] {
+  return [`task-workspaces/${botId}/${threadId}`, `task-workspaces\\${botId}\\${threadId}`, `task-workspaces\\\\${botId}\\\\${threadId}`];
+}
+
+export interface FolderCleanupDeps {
+  dataDir: string;
+  records(): LiveRecords;
+  heldText?(): string | null;
+  /** Unavailable transcripts preclude removal. */
+  mentions?(words: readonly string[]): Promise<Map<string, ReadonlySet<string>>>;
+  paused?(): string | null;
+  processFolders?(): Promise<readonly string[] | null>;
+  drainAfterMs?: number | false;
+  pause?(ms: number): Promise<void>;
+  processPaths?(): Promise<readonly string[] | null>;
+  systemRm?(): Promise<string | null>;
+  beforeMove?(path: string): void;
+  log?(line: string): void;
+  warn?(line: string): void;
+}
+
+type Job = { kind: "workspace"; folder: string } | { kind: "results"; name: string };
+export interface IdlePass {
+  readonly view: unknown;
+  mentioned(): Promise<ReadonlyMap<string, ReadonlySet<string>> | null>;
+}
+export interface CleanupTotals { folders: number; entries: number; bytes: number; failed: number }
+export interface FoundTree { path: string; dev: number; ino: number }
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const code = (error: unknown) => (error as NodeJS.ErrnoException | undefined)?.code;
+
+/** Every path this machine's processes work in, hold open or have mapped, from /proc; null where that cannot be read. */
+export async function linuxProcessPaths(): Promise<string[] | null> {
+  if (process.platform !== "linux") return null;
+  let pids: string[];
+  try { pids = (await readdir("/proc")).filter((name) => /^\d+$/.test(name)); } catch { return null; }
+  const paths = new Set<string>();
+  for (const pid of pids) {
+    try { paths.add(await readlink(`/proc/${pid}/cwd`)); } catch { /* gone, or another user's */ }
+    for (const fd of await readdir(`/proc/${pid}/fd`).catch(() => [] as string[])) {
+      const target = await readlink(`/proc/${pid}/fd/${fd}`).catch(() => "");
+      if (target.startsWith("/")) paths.add(target.replace(/ \(deleted\)$/, ""));
+    }
+    const maps = await readFile(`/proc/${pid}/maps`, "utf8").catch(() => "");
+    for (const line of maps.split("\n")) {
+      const at = line.indexOf(" /");
+      if (at > 0) paths.add(line.slice(at + 1).replace(/ \(deleted\)$/, ""));
+    }
+  }
+  return [...paths];
+}
+
+/** The system's GNU rm (coreutils, as in the Cloud image's Debian base), found once; null elsewhere (macOS, Windows,
+ * busybox), where the cleanup walks in Node instead. */
+let gnuRmFound: Promise<string | null> | undefined;
+export function gnuRm(): Promise<string | null> {
+  return gnuRmFound ??= process.platform !== "linux" ? Promise.resolve(null) : new Promise((done) => {
+    execFile("rm", ["--version"], { timeout: 10_000, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: "C" } }, (error, stdout) => {
+      done(!error && /GNU coreutils/.test(String(stdout)) ? "rm" : null);
+    });
+  });
+}
+
+function runRm(rm: string, entry: string): Promise<boolean> {
+  return new Promise((done) => {
+    execFile("nice", ["-n", "19", rm, "-rf", "--one-file-system", "--", entry], { timeout: 30 * 60_000, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: "C" } }, () => {
+      lstat(entry).then(() => done(false), () => done(true));
+    });
+  });
+}
+
+/** Makes a moved tree's folders writable for its owner (GNU chmod never follows a link it meets), for rm's second go. */
+function chmodTree(entry: string): Promise<void> {
+  return new Promise((done) => {
+    execFile("chmod", ["-R", "u+rwx", "--", entry], { timeout: 10 * 60_000, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: "C" } }, () => done());
+  });
+}
+
+/** Whether a git index (v2 or v3) names a file under `rel` (a path from the repository's top, `/`-separated); null when
+ * that cannot be told (v4's compressed names, a split or sparse index, a large or unreadable index). */
+async function gitTracks(indexFile: string, rel: string): Promise<boolean | null> {
+  let data: Buffer;
+  try {
+    const stats = await lstat(indexFile);
+    if (!stats.isFile()) return null;
+    if (stats.size > MAX_GIT_INDEX_BYTES) return null;
+    data = await readFile(indexFile);
+  } catch (error) {
+    return code(error) === "ENOENT" ? false : null;
+  }
+  return indexNames(data, rel);
+}
+
+export function indexNames(data: Buffer, rel: string): boolean | null {
+  if (data.length < 32 || data.toString("latin1", 0, 4) !== "DIRC") return null;
+  const version = data.readUInt32BE(4);
+  if (version !== 2 && version !== 3) return null;
+  const count = data.readUInt32BE(8);
+  const end = data.length - 20; // the trailing checksum
+  let at = 12, tracked = false;
+  for (let n = 0; n < count; n++) {
+    if (at + 62 > end) return null;
+    const flags = data.readUInt16BE(at + 60);
+    const extended = version === 3 && (flags & 0x4000) !== 0;
+    const nameAt = at + 62 + (extended ? 2 : 0);
+    const nul = data.indexOf(0, nameAt);
+    if (nul < 0 || nul >= end) return null;
+    const name = data.toString("utf8", nameAt, nul);
+    if (name === rel || name.startsWith(`${rel}/`)) tracked = true;
+    // An entry is padded with 1 to 8 NULs so its length from its start is a multiple of 8.
+    at += Math.ceil((nameAt - at + (nul - nameAt) + 1) / 8) * 8;
+  }
+  while (at + 8 <= end) {
+    const signature = data.toString("latin1", at, at + 4);
+    if (signature === "link" || signature === "sdir") return null;
+    at += 8 + data.readUInt32BE(at + 4);
+  }
+  return at === end ? tracked : null;
+}
+
+export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
+  const dataDir = resolve(deps.dataDir);
+  const tasksRoot = join(dataDir, "task-workspaces");
+  const resultsRoot = join(dataDir, "tool-results");
+  const removing = join(dataDir, REMOVING_DIR);
+  const log = deps.log ?? ((line: string) => console.log(line));
+  const warn = deps.warn ?? ((line: string) => console.warn(line));
+  const pause = deps.pause ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
+  const queued = new Map<string, Job>();
+  let running: Promise<void> = Promise.resolve();
+  let active = false;
+  let steps = 0;
+
+  async function step(): Promise<void> {
+    steps++;
+    if (steps % PAUSE_EVERY === 0) await pause(PAUSE_MS);
+    else if (steps % YIELD_EVERY === 0) await new Promise<void>((done) => setImmediate(done));
+  }
+
+  function batchView() {
+    const realOf = new Map<string, string | null>();
+    const resolved = (path: string) => {
+      if (!realOf.has(path)) realOf.set(path, real(path));
+      return realOf.get(path) ?? null;
+    };
+    const now = (except?: string) => {
+      const records = deps.records();
+      const folders: string[] = [];
+      for (const used of new Set(liveFolders(records, except))) {
+        folders.push(resolve(used));
+        const found = resolved(used);
+        if (found) folders.push(found);
+      }
+      return { live: liveThreadIds(records), folders };
+    };
+    const warm = async () => {
+      const pending = [...new Set(liveFolders(deps.records()))].filter((path) => !realOf.has(path));
+      for (let at = 0; at < pending.length; at += 64) {
+        await Promise.all(pending.slice(at, at + 64).map(async (path) => {
+          realOf.set(path, await realpath(path).catch(() => null));
+        }));
+      }
+      if (!realOf.has(dataDir)) realOf.set(dataDir, await realpath(dataDir).catch(() => null));
+    };
+    return { now, resolved, warm, links: new Map<string, Promise<Array<{ from: string; leads: string[] }> | null>>(), saved: null as Promise<string | null> | null };
+  }
+  type View = ReturnType<typeof batchView>;
+
+  async function savedText(): Promise<string | null> {
+    const parts: string[] = [];
+    const take = async (path: string) => {
+      const stats = await lstat(path).catch(() => null);
+      if (!stats || !stats.isFile()) return true;
+      if (stats.size > MAX_HELD_FILE_BYTES) return false;
+      try { parts.push(await readFile(path, "utf8")); return true; } catch { return false; }
+    };
+    const names = async (dir: string) => (realFolder(dir) ? readdir(dir).catch(() => [] as string[]) : []);
+    for (const name of await names(dataDir)) if (name.endsWith(".json") && !await take(join(dataDir, name))) return null;
+    for (const bot of await names(join(dataDir, "bots"))) if (!await take(join(dataDir, "bots", bot, "SOUL.md"))) return null;
+    const walk = async (dir: string, depth: number): Promise<boolean> => {
+      for (const name of await names(dir)) {
+        const path = join(dir, name);
+        if (realFolder(path)) { if (depth < 4 && !await walk(path, depth + 1)) return false; }
+        else if (name.endsWith(".md") && !await take(path)) return false;
+      }
+      return true;
+    };
+    for (const workspace of await names(join(dataDir, "workspaces"))) {
+      if (!await take(join(dataDir, "workspaces", workspace, "MEMORY.md"))) return null;
+      if (!await walk(join(dataDir, "workspaces", workspace, "memory"), 0)) return null;
+    }
+    return parts.join("\n");
+  }
+
+  async function botLinks(botId: string, view: View): Promise<Array<{ from: string; leads: string[] }> | null> {
+    let scanned = 0;
+    const links: Array<{ from: string; leads: string[] }> = [];
+    const walk = async (dir: string, depth: number): Promise<boolean> => {
+      let entries;
+      try { entries = await readdir(dir, { withFileTypes: true }); } catch { return true; }
+      for (const entry of entries) {
+        if (++scanned > MAX_LINK_SCAN) return false;
+        await step();
+        const path = join(dir, entry.name);
+        if (entry.isSymbolicLink()) {
+          let target: string | null = null;
+          try { target = resolve(dir, await readlink(path)); } catch { /* unreadable: its real path below, if any */ }
+          links.push({ from: path, leads: [target, view.resolved(path)].filter((one): one is string => Boolean(one)) });
+        } else if (entry.isDirectory() && depth < MAX_DEPTH && !LINK_SCAN_SKIP.has(entry.name)) {
+          if (!await walk(path, depth + 1)) return false;
+        }
+      }
+      return true;
+    };
+    const places = [join(dataDir, "workspaces", botId), ...readdirNames(join(tasksRoot, botId)).filter((name) => ID.test(name)).map((name) => join(tasksRoot, botId, name))];
+    for (const place of places) if (realFolder(place) && !await walk(place, 0)) return null;
+    return links;
+  }
+
+  async function linkedInto(botId: string, folder: string, view: View): Promise<boolean | null> {
+    let found = view.links.get(botId);
+    if (!found) view.links.set(botId, found = botLinks(botId, view));
+    const links = await found;
+    if (!links) return null;
+    const own = [folder, view.resolved(folder)].filter((path): path is string => Boolean(path));
+    return links.some((link) => !inside(folder, link.from) && link.leads.some((lead) => own.some((mine) => inside(mine, lead))));
+  }
+
+  function heldByRecords(folder: string, view: View, ownThread?: string): string | null {
+    const [botId, threadId, ...rest] = relative(tasksRoot, folder).split(sep);
+    if (!botId || !threadId || rest.length || !ID.test(botId) || !ID.test(threadId)) return "not a conversation folder";
+    if (ownThread !== undefined && ownThread !== threadId) return "not that conversation's folder";
+    if (!plainFolderUnder(dataDir, tasksRoot, folder)) return "not a plain folder in task-workspaces";
+    const { live, folders } = view.now(ownThread);
+    if (live.has(threadId) && ownThread === undefined) return "its conversation remains";
+    const own = [folder, view.resolved(folder)].filter((path): path is string => Boolean(path));
+    const tops = [dataDir, view.resolved(dataDir)].filter((path): path is string => Boolean(path));
+    for (const path of folders) {
+      // In the folder or inside it, or between it and the data folder (which sees it whole).
+      if (own.some((mine) => within(mine, path) || (within(path, mine) && tops.some((top) => within(top, path))))) return `a remaining conversation works in ${path}`;
+    }
+    const held = deps.heldText ? deps.heldText() : "";
+    if (held === null) return "the settings cannot be read yet";
+    if (folderMentions(botId, threadId).some((fragment) => fold(held).includes(fold(fragment)))) return "the settings or a routine name a path in it";
+    return null;
+  }
+
+  async function heldBy(folder: string, view: View, mentioned: ReadonlyMap<string, ReadonlySet<string>> | null, ownThread?: string): Promise<string | null> {
+    const quick = heldByRecords(folder, view, ownThread);
+    if (quick) return quick;
+    const [botId, threadId] = relative(tasksRoot, folder).split(sep) as [string, string];
+    // Read once per view: a batch of deletes, or an idle reclaim's pass.
+    const saved = await (view.saved ??= savedText());
+    if (saved === null) return "the saved definitions cannot be read";
+    if (folderMentions(botId, threadId).some((fragment) => fold(saved).includes(fold(fragment)))) return "the saved definitions or instructions name a path in it";
+    const linked = await linkedInto(botId, folder, view);
+    if (linked === null) return "the bot's other folders hold too many entries to check for links into it";
+    if (linked) return "a link in the bot's other folders leads into it";
+    if (deps.processFolders) {
+      const cwds = await deps.processFolders();
+      const own = [folder, view.resolved(folder)].filter((path): path is string => Boolean(path));
+      if (cwds && cwds.some((cwd) => own.some((mine) => inside(mine, cwd)))) return "a process works in it";
+    }
+    if (deps.mentions) {
+      if (!mentioned) return "the transcripts cannot be read";
+      const live = view.now().live;
+      if ([...(mentioned.get(threadId) ?? [])].some((id) => id !== threadId && live.has(id))) return "a remaining conversation names it";
+    }
+    return null;
+  }
+
+  async function notAnInstall(path: string, folder: string): Promise<string | null> {
+    const isFile = async (file: string) => (await lstat(file).catch(() => null))?.isFile() === true;
+    const name = path.slice(path.lastIndexOf(sep) + 1);
+    if (name === "node_modules") {
+      let marked = false;
+      for (const marker of NODE_MARKERS) if (await isFile(join(path, marker))) marked = true;
+      if (!marked) return "no package manager's record in it";
+      if (!await isFile(join(dirname(path), "package.json"))) return "no package.json beside it";
+    } else {
+      let entries: string[];
+      try { entries = await readdir(path); } catch { return "cannot be read"; }
+      const other = entries.filter((entry) => !VENV_ENTRIES.has(entry));
+      if (other.length) return `holds ${other.slice(0, 3).join(", ")}${other.length > 3 ? ", …" : ""}`;
+    }
+    const unreadable = "inside a git checkout whose index cannot be read";
+    for (let at = dirname(path); inside(folder, at); at = dirname(at)) {
+      let dotGit;
+      try { dotGit = await lstat(join(at, ".git")); } catch (error) {
+        if (code(error) !== "ENOENT") return unreadable;
+      }
+      if (dotGit) {
+        if (!dotGit.isDirectory()) return unreadable;
+        const tracked = await gitTracks(join(at, ".git", "index"), relative(at, path).split(sep).join("/"));
+        if (tracked === null) return unreadable;
+        if (tracked) return "git tracks it";
+      }
+      if (at === folder) break;
+    }
+    return null;
+  }
+
+  async function rebuildable(folder: string, report = (_path: string, _why: string) => {}): Promise<FoundTree[]> {
+    const found: FoundTree[] = [];
+    let scanned = 0;
+    const walk = async (dir: string, depth: number): Promise<void> => {
+      let entries;
+      try { entries = await readdir(dir, { withFileTypes: true }); } catch { return; }
+      for (const entry of entries) {
+        if (++scanned > MAX_SCANNED) return;
+        await step();
+        if (!entry.isDirectory() || entry.isSymbolicLink() || entry.name === ".git") continue;
+        const path = join(dir, entry.name);
+        const candidate = entry.name === "node_modules" || ((entry.name === ".venv" || entry.name === "venv") && (await lstat(join(path, "pyvenv.cfg")).catch(() => null))?.isFile() === true);
+        if (candidate) {
+          const why = await notAnInstall(path, folder);
+          const stats = why ? null : await lstat(path).catch(() => null);
+          if (why) report(path, why);
+          else if (stats?.isDirectory()) found.push({ path, dev: stats.dev, ino: stats.ino });
+        } else if (depth < MAX_DEPTH) await walk(path, depth + 1);
+      }
+    };
+    await walk(folder, 0);
+    return found;
+  }
+
+  const sameNode = (a: { dev: number; ino: number }, b: { dev: number; ino: number }) => a.dev === b.dev && a.ino === b.ino;
+
+  /** Only entries verified after the move may enter the drain queue. Failed restorations stay under check- names. */
+  async function retire(root: string, tree: FoundTree, keep: () => string | null): Promise<string | null> {
+    const paused = deps.paused?.();
+    if (paused) { log(`cleanup: kept ${tree.path} for now: ${paused}`); return paused; }
+    try {
+      await mkdir(removing, { recursive: true, mode: 0o700 });
+      if (!plainFolderUnder(dataDir, dataDir, removing)) throw new Error(`${REMOVING_DIR} is not a plain folder`);
+      if (!plainFolderUnder(dataDir, root, tree.path)) throw new Error("not a plain folder in the data folder");
+      const before = lstatSync(tree.path);
+      if (!before.isDirectory() || !sameNode(before, tree)) throw new Error("it changed since it was checked");
+      const parent = realpathSync.native(dirname(tree.path));
+      deps.beforeMove?.(tree.path);
+      const name = `${Date.now()}-${randomBytes(6).toString("hex")}`;
+      const checking = join(removing, `check-${name}`);
+      const reason = deps.paused?.() ?? keep();
+      if (reason) { log(`cleanup: kept ${tree.path} for now: ${reason}`); return reason; }
+      if (real(dirname(tree.path)) !== parent || !sameNode(lstatSync(tree.path), tree)) throw new Error("it changed since it was checked");
+      renameSync(tree.path, checking);
+      const moved = await lstat(checking);
+      if (!sameNode(moved, tree)) {
+        // Something else was moved: put it back where it was and keep it.
+        try {
+          await rename(checking, tree.path);
+        } catch (error) {
+          warn(`cleanup: MOVED SOMETHING ELSE AND COULD NOT PUT IT BACK: it is kept at ${checking} (it came from ${tree.path}, ${message(error)}); the cleanup never removes it`);
+        }
+        throw new Error("what was moved is not what was checked; put back");
+      }
+      await rename(checking, join(removing, name));
+      return null;
+    } catch (error) {
+      warn(`cleanup: kept ${tree.path}: ${message(error)}`);
+      return "it could not be moved safely";
+    }
+  }
+
+  /** Removes one entry of .removing with Node, deepest first, a link as a link, never across a mount (`dev`); a folder
+   * that is no longer the folder it was when listed (a link swapped in) is left for the next pass. Used where GNU rm is
+   * not there (macOS, Windows); what fails stays for the next pass. */
+  async function remove(path: string, dev: number, totals: CleanupTotals): Promise<void> {
+    await step();
+    let stats;
+    try { stats = await lstat(path); } catch (error) { if (code(error) !== "ENOENT") totals.failed++; return; }
+    if (stats.dev !== dev) { totals.failed++; return; }
+    if (stats.isDirectory()) {
+      let names: string[] = [];
+      try { names = await readdir(path); } catch (error) {
+        if (code(error) === "EACCES" || code(error) === "EPERM") { await chmod(path, 0o700).catch(() => {}); names = await readdir(path).catch(() => []); }
+      }
+      // The listing must be of the folder that was checked: a link swapped in before it is never walked.
+      const again = await lstat(path).catch(() => null);
+      if (!again || !again.isDirectory() || !sameNode(again, stats)) { totals.failed++; return; }
+      for (const name of names) await remove(join(path, name), dev, totals);
+    }
+    const drop = () => (stats.isDirectory() ? rmdir(path) : unlink(path));
+    try {
+      await drop();
+    } catch (error) {
+      if (code(error) === "ENOENT") return;
+      // A read-only file (Windows) or a folder without write permission: it and its folder made writable, then again;
+      // only ever a real folder, never through a link.
+      try {
+        const parent = await lstat(dirname(path)).catch(() => null);
+        if (parent?.isDirectory() && parent.dev === dev) await chmod(dirname(path), 0o700).catch(() => {});
+        const self = await lstat(path).catch(() => null);
+        if (self && !self.isSymbolicLink() && sameNode(self, stats)) await chmod(path, stats.isDirectory() ? 0o700 : 0o600).catch(() => {});
+        await drop();
+      } catch {
+        totals.failed++;
+        return;
+      }
+    }
+    totals.entries++;
+    totals.bytes += stats.isDirectory() ? 0 : stats.size;
+  }
+
+  async function drainPending(totals: CleanupTotals): Promise<void> {
+    if (!realFolder(removing) || !plainFolderUnder(dataDir, dataDir, removing)) return;
+    if (deps.paused?.()) return;
+    const names = (await readdir(removing).catch(() => [] as string[])).filter((name) => RETIRED.test(name));
+    if (!names.length) return;
+    const held = await (deps.processPaths ?? linuxProcessPaths)();
+    if (held === null && process.platform === "linux") return warn("cleanup: left .removing for now: which files processes hold cannot be read");
+    const removingDev = lstatSync(removing).dev;
+    const rm = await (deps.systemRm ?? gnuRm)();
+    for (const name of names) {
+      if (deps.paused?.()) return;
+      const entry = join(removing, name);
+      const stats = await lstat(entry).catch(() => null);
+      if (!stats) continue;
+      if (stats.dev !== removingDev) { totals.failed++; continue; }
+      const realEntry = await realpath(entry).catch(() => entry);
+      if (held && held.some((path) => within(entry, path) || within(realEntry, path))) { log(`cleanup: left ${entry} for now: a process still holds something in it`); continue; }
+      if (!rm || !stats.isDirectory()) { await remove(entry, stats.dev, totals); continue; }
+      const again = await lstat(entry).catch(() => null);
+      if (!again || !sameNode(again, stats)) { totals.failed++; continue; }
+      if (await runRm(rm, entry) || (await chmodTree(entry), await runRm(rm, entry))) totals.entries++;
+      else totals.failed++;
+    }
+  }
+
+  async function runJob(job: Job, totals: CleanupTotals, view: View, mentioned: () => Promise<ReadonlyMap<string, ReadonlySet<string>> | null>): Promise<void> {
+    if (job.kind === "results") {
+      const name = job.name;
+      // A name another thread's results may also be kept under (the gate cuts names at 80 characters) stays.
+      const keep = () => [...view.now().live].some((id) => hookResultsName(id) === name || gateResultsName(id) === name)
+        ? "a remaining conversation shares the results folder" : null;
+      if (!ID.test(name) || name === "thread" || keep()) return;
+      const path = join(resultsRoot, name);
+      const stats = await lstat(path).catch(() => null);
+      if (stats?.isDirectory() && (await retire(resultsRoot, { path, dev: stats.dev, ino: stats.ino }, keep)) === null) totals.folders++;
+      return;
+    }
+    if (!realFolder(job.folder)) return;
+    const keep = () => heldByRecords(job.folder, view);
+    const why = keep();
+    if (why) return log(`cleanup: kept ${job.folder}: ${why}`);
+    const trees = await rebuildable(job.folder, (path, reason) => log(`cleanup: kept ${path}: ${reason}`));
+    if (!trees.length) return;
+    const late = await heldBy(job.folder, view, await mentioned());
+    if (late) return log(`cleanup: kept ${job.folder}: ${late}`);
+    for (const tree of trees) {
+      const reason = await retire(tasksRoot, tree, keep);
+      if (reason === null) totals.folders++;
+      else if (reason !== "it could not be moved safely") return;
+    }
+  }
+
+  function kick(): void {
+    if (active) return;
+    active = true;
+    running = running.then(async () => {
+      const totals: CleanupTotals = { folders: 0, entries: 0, bytes: 0, failed: 0 };
+      try {
+        while (queued.size) {
+          const batch = [...queued.entries()];
+          queued.clear();
+          const view = batchView();
+          await view.warm();
+          // The transcripts are read once per batch, for every conversation in it, and only when one has an install.
+          let mentioned: Promise<ReadonlyMap<string, ReadonlySet<string>> | null> | undefined;
+          const ids = batch.flatMap(([, job]) => (job.kind === "workspace" ? [relative(tasksRoot, job.folder).split(sep)[1] ?? ""] : [])).filter((id) => ID.test(id));
+          const read = () => (mentioned ??= deps.mentions
+            ? deps.mentions(ids).then((found) => found, (error: unknown) => { warn(`cleanup: the transcripts could not be read: ${message(error)}`); return null; })
+            : Promise.resolve(new Map()));
+          for (const [key, job] of batch) {
+            try { await runJob(job, totals, view, read); } catch (error) { warn(`cleanup: kept ${key}: ${message(error)}`); }
+          }
+        }
+        await drainPending(totals);
+      } catch (error) {
+        warn(`cleanup: stopped: ${message(error)}`);
+      } finally {
+        active = false;
+      }
+      if (totals.folders || totals.entries) {
+        log(`cleanup: removed ${totals.folders} install or tool-result folder(s) of deleted conversations, ${totals.entries} entries, ${Math.round(totals.bytes / 1024 / 1024)} MB${totals.failed ? `; ${totals.failed} left for the next pass` : ""}`);
+      }
+      if (queued.size) kick();
+    });
+  }
+
+  function enqueue(job: Job): void {
+    queued.set(job.kind === "workspace" ? `workspace:${job.folder}` : `results:${job.name}`, job);
+  }
+
+  const children = (dir: string) => (realFolder(dir) ? readdirNames(dir) : []);
+
+  function conversationsGone(threadIds: Iterable<string>, workedIn: Iterable<string> = []): void {
+    const ids = [...new Set(threadIds)].filter((id) => ID.test(id));
+    if (!ids.length) return;
+    for (const used of workedIn) {
+      if (!isAbsolute(used)) continue;
+      const [botId, threadId, ...rest] = relative(tasksRoot, resolve(used)).split(sep);
+      if (botId && threadId && !rest.length && ID.test(botId) && ID.test(threadId)) enqueue({ kind: "workspace", folder: join(tasksRoot, botId, threadId) });
+    }
+    const bots = children(tasksRoot).filter((id) => ID.test(id));
+    for (const threadId of ids) {
+      for (const botId of bots) if (realFolder(join(tasksRoot, botId, threadId))) enqueue({ kind: "workspace", folder: join(tasksRoot, botId, threadId) });
+      enqueue({ kind: "results", name: threadId });
+    }
+    kick();
+  }
+
+  function botGone(botId: string): void {
+    if (!ID.test(botId)) return;
+    for (const threadId of children(join(tasksRoot, botId))) if (ID.test(threadId)) enqueue({ kind: "workspace", folder: join(tasksRoot, botId, threadId) });
+    kick();
+  }
+
+  function orphans(found: { workspaces?: Iterable<string>; results?: Iterable<string> }): void {
+    for (const folder of found.workspaces ?? []) {
+      const [botId, threadId, ...rest] = relative(tasksRoot, resolve(folder)).split(sep);
+      if (botId && threadId && !rest.length && ID.test(botId) && ID.test(threadId)) enqueue({ kind: "workspace", folder: join(tasksRoot, botId, threadId) });
+    }
+    for (const name of found.results ?? []) if (ID.test(name)) enqueue({ kind: "results", name });
+    kick();
+  }
+
+  if (deps.drainAfterMs !== false) setTimeout(kick, deps.drainAfterMs ?? DRAIN_AFTER_START_MS).unref?.();
+
+  async function idleInstalls(folder: string, threadId: string, pass: IdlePass, report?: (path: string, why: string) => void): Promise<{ trees: FoundTree[]; kept: string | null }> {
+    const view = pass.view as View;
+    const quick = heldByRecords(folder, view, threadId);
+    if (quick) return { trees: [], kept: quick };
+    const trees = await rebuildable(folder, report);
+    if (!trees.length) return { trees, kept: null };
+    const late = await heldBy(folder, view, await pass.mentioned(), threadId);
+    return late ? { trees: [], kept: late } : { trees, kept: null };
+  }
+
+  async function idlePass(threadIds: readonly string[]): Promise<IdlePass> {
+    const view = batchView();
+    await view.warm();
+    let mentioned: Promise<ReadonlyMap<string, ReadonlySet<string>> | null> | undefined;
+    const ids = threadIds.filter((id) => ID.test(id));
+    return {
+      view,
+      mentioned: () => (mentioned ??= deps.mentions && ids.length
+        ? deps.mentions(ids).then((found) => found, (error: unknown) => { warn(`cleanup: the transcripts could not be read: ${message(error)}`); return null; })
+        : Promise.resolve(new Map())),
+    };
+  }
+
+  async function retireIdle(folder: string, threadId: string, tree: FoundTree, pass: IdlePass, still: () => string | null): Promise<string | null> {
+    if (!inside(folder, tree.path) || fold(resolve(folder)) === fold(resolve(tree.path))) return "not inside that conversation's folder";
+    const keep = () => heldByRecords(folder, pass.view as View, threadId) ?? still();
+    return keep() ?? retire(tasksRoot, tree, keep);
+  }
+
+  return {
+    conversationsGone,
+    botGone,
+    orphans,
+    idlePass,
+    idleInstalls,
+    retireIdle,
+    whyKept: (folder: string) => heldByRecords(folder, batchView()),
+    rebuildable,
+    drain: () => { kick(); return running; },
+    idle: async () => { while (active || queued.size) { kick(); await running; } },
+  };
+}
+
+function readdirNames(dir: string): string[] {
+  try { return readdirSync(dir); } catch { return []; }
+}
+
+export type ConversationFolderCleanup = ReturnType<typeof createConversationFolderCleanup>;

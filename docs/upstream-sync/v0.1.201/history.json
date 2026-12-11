@@ -1,0 +1,106 @@
+{
+  "scope": "Frozen public destination main ancestry. Exact enterprise/ paths and content identity only.",
+  "repository": "https://github.com/tigerthong1102/MoonBot",
+  "upstream": "https://github.com/milind-soni/OpenMausBot",
+  "main": "266e2d5f8191201a0fbcf9990584305745316f25",
+  "verified_tag": "v0.1.201",
+  "pinned_upstream": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3",
+  "common_ancestor": "676c29f63c400f79184ca131b00aad666eccf9cd",
+  "compare_url": "https://api.github.com/repos/milind-soni/OpenMausBot/compare/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3...tigerthong1102:main",
+  "commits_unique_to_startupbot": 2630,
+  "commits_unique_to_upstream": 5112,
+  "repository_policy_at_check": {
+    "merge_commit_allowed": true,
+    "default_branch": "main",
+    "main_protected": false,
+    "effective_main_rules": []
+  },
+  "removal_commit": "b35fe982b5e639748bc6c0a99988b22a86a5f560",
+  "ancestor_enterprise_paths": [
+    "enterprise/FEATURES",
+    "enterprise/LICENSE",
+    "enterprise/README.md",
+    "enterprise/scripts/issue-license.mjs",
+    "enterprise/server/index.ts",
+    "enterprise/server/license.test.ts",
+    "enterprise/server/license.ts",
+    "enterprise/server/register.test.ts",
+    "enterprise/server/workspace-access.test.ts",
+    "enterprise/server/workspace-access.ts"
+  ],
+  "frozen_tree_enterprise_paths": [],
+  "historical_blob_oids_by_path": {
+    "enterprise/FEATURES": [
+      "11d99cba5af4ef1f2ab1ae12fad407acdc6619bc",
+      "23d4cef5ddeff45af00555f8d5098a2dc1753a47",
+      "432468f26c77cf19678b19b701682bd2476d3cf1",
+      "59322e089d164b1cdb4e9306dd0f0d779dcf3654",
+      "a0a0eda0064323f0fc5f6b4637c4279375c53580",
+      "f28c91ae3c985a9eca9aa498a35b4fc397212d63"
+    ],
+    "enterprise/LICENSE": [
+      "9096da6409b4fa33ede3bc471ca35040cbfcfd03",
+      "d318278f0756cef2bdd9e07d4b15c28b544e68c8"
+    ],
+    "enterprise/README.md": [
+      "22ecee68379fe60550ac2aa25d0a97b4652a96f3",
+      "4f2bad160ae9744d131996866ff9a0d10c216299",
+      "51e9822f750062bf3d956c9108ae648f3a95420c",
+      "566d3076c6bd25eca16dabfed94f9cf0ed47a712",
+      "b2dc7cf5deb852bd74148482ae74d1efd4e0d124",
+      "e79ddffc3e93bf390cfbea7127ee2a09349b8744",
+      "f6ab22d017ca1aa4433851708cecfd6ebf883b2e"
+    ],
+    "enterprise/scripts/issue-license.mjs": [
+      "54a4facca4787e0f54386ed3b12834ff34fedbb5"
+    ],
+    "enterprise/server/index.ts": [
+      "3700df7b3d51ba1cc79082c73aaf4eedee501862",
+      "ab943a7abba2c18b37751d336fa9e3cb113bfa80",
+      "f51d96573cafd172116d4f5686eea1ae7285883e",
+      "f5a86a7fe335bff67d71930a8aa131f960269595"
+    ],
+    "enterprise/server/license.test.ts": [
+      "1b101dbff789ec760937059f23784e3a6aed3902"
+    ],
+    "enterprise/server/license.ts": [
+      "13eba6a542781edc95e6c221bd3b546072bd162f",
+      "7f1de95da363023eec175164e7471bc4ad052456"
+    ],
+    "enterprise/server/register.test.ts": [
+      "35a1fec96848f9e9746a993304c864ee07f3efba"
+    ],
+    "enterprise/server/workspace-access.test.ts": [
+      "3b1e3f88f02a8091045f6738cba588ece50abc34"
+    ],
+    "enterprise/server/workspace-access.ts": [
+      "1e76774202042607beb2b9da4c07c39728ec60ae"
+    ]
+  },
+  "historical_distinct_blobs": 26,
+  "frozen_tree_paths_matching_historical_blobs": {},
+  "historical_license": {
+    "path": "enterprise/LICENSE",
+    "commit": "676c29f63c400f79184ca131b00aad666eccf9cd",
+    "term": "Section 3 restricts redistribution."
+  },
+  "finding": "Removal from the working tree left prior Enterprise objects reachable from public main. A filtered child of the common ancestor inherits that existing reachability.",
+  "scope_limit": "This exact-object audit cannot identify modified copies, other refs, or prior downloads.",
+  "reproduce": [
+    "git merge-base --all <baseline> <upstream> (in an isolated repository with both histories)",
+    "git rev-list --objects <baseline> -- enterprise | git cat-file --batch-check=\"%(objecttype) %(objectname) %(rest)\"",
+    "git ls-tree -r --name-only <baseline> -- enterprise",
+    "git ls-tree -r <baseline> (compare each blob ID to the historical Enterprise blob IDs)",
+    "gh api repos/tigerthong1102/MoonBot/branches/main",
+    "gh api repos/tigerthong1102/MoonBot/rules/branches/main"
+  ],
+  "baseline_advance": {
+    "previous": "266e2d5f8191201a0fbcf9990584305745316f25",
+    "frozen_destination": "3500479f095e3e87889b63f83e081c177daede59",
+    "changed_paths": [
+      "server/drivers/claude.test.ts"
+    ],
+    "new_enterprise_objects": 0,
+    "verification": "git rev-list --objects 266e2d5f..3500479f -- enterprise returned no entries. Initial historical findings below remain applicable."
+  }
+}

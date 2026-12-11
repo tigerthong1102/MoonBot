@@ -1,7 +1,3 @@
-// A new personal Cloud's first hour, run by its Chief in its own chat, with no setup screen: a greeting by name and one
-// question; after the first answer, Gmail and Google Calendar offered with the reason; a first look the moment one of
-// them is in; the morning brief said once; the phone offered; and on day two a recap of what was really done. Each step
-// happens once, kept with its time in first-hour.json, which the health report carries to the Admin.
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,6 +11,8 @@ import { createAgentCard } from "../chat-widgets.ts";
 import { connectorCardText } from "../connector-card-text.ts";
 import type { DraftReply } from "../read-and-draft.ts";
 import { localDate, validZone } from "./check-plan.ts";
+import { BOT_HELD_CODE, BOT_PAUSED_CODE } from "../../shared/bot-limit.ts";
+import { PERSON_STOPPED_TURN_NAME } from "../../shared/client-cancel.ts";
 import { FIRST_HOUR_OFFER_KEY } from "../../shared/person-wait.ts";
 import { firstHourWords, type FirstHourWords } from "./first-hour-words.ts";
 import { anyValue, minutesSaved, type ValueLedger, type ValueTally } from "./value-ledger.ts";
@@ -25,23 +23,18 @@ const HOUR = 60 * MINUTE;
 export const FIRST_HOUR_FILE = "first-hour.json";
 export const LOOK_APPS = ["gmail", "googlecalendar"] as const;
 export type LookApp = (typeof LOOK_APPS)[number];
-/** The morning brief's time on a Cloud that began with its first hour, in the person's own zone. */
 export const MORNING = "08:00";
-/** The person is here and has not written: the offer comes anyway. */
 export const OFFER_UNASKED_MS = 90 * SECOND;
 export const LOOK_DRAFTS = 3;
-/** While the offer is open, how often a connection made elsewhere (another tab, the phone) is looked for, and how long. */
 const CONNECTED_POLL_MS = MINUTE;
 const CONNECTED_POLL_FOR_MS = 6 * HOUR;
-/** A first look that never reports back frees its chat after this. */
+export const LOOK_RETRY_MS = MINUTE;
+export const LOOK_TRIES = 2;
 const LOOK_MAX_MS = 15 * MINUTE;
-/** A first look waiting on a busy chat stops waiting after this. */
 const LOOK_WAIT_MS = 30 * MINUTE;
-/** The Chief knows it is in the person's first day for this long. */
 const FIRST_DAY_MS = 24 * HOUR;
 const RECAP_AFTER_MS = 20 * HOUR;
 const TICK_MS = 15 * SECOND;
-/** A turn's chat is still busy as the turn ends: the next step is tried again this soon. */
 const SOON_MS = SECOND;
 const APP_NAME: Record<LookApp, string> = { gmail: "Gmail", googlecalendar: "Google Calendar" };
 const ROLE_ADDRESSES = new Set(["admin", "billing", "careers", "contact", "enquiries", "finance", "hello", "help", "hi", "hr", "info", "inquiries", "jobs", "mail",
@@ -62,8 +55,13 @@ const stateSchema = z.object({
   declinedAt: at.optional(),
   lookStartedAt: at.optional(),
   firstLookAt: at.optional(),
-  /** Why there was no first look: it failed, or the person's own task continued once its app was connected. */
   lookSkipped: z.enum(["failed", "own-task"]).optional(),
+  lookTries: z.number().int().min(0).max(LOOK_TRIES).optional(),
+  lookFailure: z.enum(["start", "error", "stalled", "no-reply", "busy", "stopped"]).optional(),
+  lookRetryAt: at.optional(),
+  lookSaid: z.number().int().nonnegative().optional(),
+  chiefId: id.optional(),
+  movedInAt: at.optional(),
   briefOnAt: at.optional(),
   phoneOfferedAt: at.optional(),
   phonePairedAt: at.optional(),
@@ -77,46 +75,52 @@ type FirstHourState = z.infer<typeof stateSchema>;
 /** The milestones as times since the Cloud's first boot, for the Admin to set beside the trial's outcome. Times only. */
 export interface FirstHourReport {
   startedAt: number;
-  ms: Partial<Record<"seen" | "firstMessage" | "offered" | "firstApp" | "declined" | "firstLook" | "briefOn" | "phoneOffered" | "phonePaired" | "recap", number>>;
+  ms: Partial<Record<"seen" | "firstMessage" | "offered" | "firstApp" | "declined" | "firstLook" | "briefOn" | "phoneOffered" | "phonePaired" | "recap" | "movedIn", number>>;
   apps: LookApp[];
   look?: "delivered" | "failed" | "own-task";
+  lookFailure?: NonNullable<FirstHourState["lookFailure"]>;
+  lookTries?: number;
 }
 
+/** How a try of the first look ended without a look: never the turn's own words. */
+interface LookMiss { path: "start" | "settled"; ok?: boolean; replied?: boolean; stalled?: boolean; stopReason?: string | null; code?: string; cause?: string; rows?: string[];
+  stopped?: boolean; drafted?: number }
+const LASTING = new Set([BOT_PAUSED_CODE, BOT_HELD_CODE, "moved", "404"]);
+/** A cause in the system's words, on one line, with no addresses in it. */
+const causeLine = (text: string | undefined): string | undefined => {
+  const line = text?.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/gu, "<address>").replace(/\s+/gu, " ").trim().slice(0, 160);
+  return line || undefined;
+};
+
 export interface FirstHourDeps {
-  store: Pick<Store, "bot" | "messagesFor" | "activePath" | "appendMessage" | "patchMessage" | "patchTask" | "patchBot" | "taskByThread" | "groupByThread">;
+  store: Pick<Store, "bot" | "bots" | "messagesFor" | "activePath" | "appendMessage" | "patchMessage" | "patchTask" | "patchBot" | "taskByThread" | "groupByThread">;
   dataDir: string;
   now?: () => number;
-  /** The Chief the first hour belongs to: the place's MausBot, or its main Chief. */
   chief(): BotRecord | null;
   mainThread(botId: string): string | undefined;
   threadBusy(botId: string, threadId: string): boolean;
-  /** What the person is called and signed in with, as far as this Cloud knows. */
   person(): { name?: string; email?: string };
   language(): string | undefined;
   timeZone(): string | undefined;
   apps: {
-    /** Connected apps are set up here and on for the Chief. */
     reachable(bot: BotRecord): boolean;
     connected(): Promise<Partial<Record<LookApp, boolean>> | null>;
     card(slug: LookApp): Promise<{ label: string; description: string }>;
   };
-  /** The Chief's brief is on. */
+  moving?(): boolean;
+  stopped?(threadId: string): boolean;
   briefOn(): boolean;
-  /** An app it reads is in: the brief is made now if it was not yet. */
   ensureBrief(): void;
+  briefCard(): { threadId: string; messageId: string } | undefined;
   phones(): number;
   startTurn(botId: string, text: string, opts: { threadId: string; cardContinuation: true; onSettled: (outcome: HostTurnResult) => void }): Promise<unknown>;
   notify(bot: BotRecord, threadId: string, body: string): void;
-  /** A line the server wrote: the next turn reads it. */
   wrote(bot: BotRecord, threadId: string): void;
-  /** The Cloud's welcome steps are done: the Chief's chat is where it opens. */
   welcomeDone(): void;
   runs(): RoutineRun[];
   ledger: Pick<ValueLedger, "totals">;
 }
 
-/** A first name to greet with: the profile's first word, else an address like sam.lee@ or sam@, never a role address or a
- * run-together one. */
 export function firstName(person: { name?: string; email?: string }): string | undefined {
   const named = person.name?.trim().split(/\s+/)[0];
   if (named) return named.slice(0, 40);
@@ -127,8 +131,9 @@ export function firstName(person: { name?: string; email?: string }): string | u
   return first[0]!.toUpperCase() + first.slice(1);
 }
 
-export function greetingMessage(bot: Pick<BotRecord, "name">, person: { name?: string; email?: string }, language: string | undefined): Omit<Message, "id" | "at"> {
-  return { role: "bot", kind: "text", text: firstHourWords(language).greeting(firstName(person), bot.name) };
+export function greetingMessage(bot: Pick<BotRecord, "name">, person: { name?: string; email?: string }, language: string | undefined, arrived: readonly string[] = []): Omit<Message, "id" | "at"> {
+  const words = firstHourWords(language);
+  return { role: "bot", kind: "text", text: arrived.length ? words.arrivedGreeting(firstName(person), bot.name, arrived) : words.greeting(firstName(person), bot.name) };
 }
 
 const languageName = (language: string | undefined): string => {
@@ -196,10 +201,9 @@ export function createFirstHour(deps: FirstHourDeps) {
     const threadId = bot ? deps.mainThread(bot.id) : undefined;
     return bot && threadId ? { bot, threadId } : null;
   };
+  const written = (threadId: string): number => deps.store.messagesFor(threadId).filter((message) => message.role === "user" && message.kind === "text").length;
   const said = (threadId: string, from: number): boolean =>
     deps.store.messagesFor(threadId).some((message) => message.role === "user" && message.kind === "text" && message.at >= from);
-  /** The person's newest message on the shown branch has no answer from a bot turn yet (text or a rich reply such as a
-   * widget): a server line now would read as that answer. Server-written lines (no turnId) are not answers. */
   const personUnanswered = (threadId: string): boolean =>
     deps.store.activePath(threadId).findLast((message) =>
       message.role === "user" ? message.kind === "text" : Boolean(message.turnId) && message.kind !== "activity" && message.kind !== "digest" && message.kind !== "compaction",
@@ -208,47 +212,86 @@ export function createFirstHour(deps: FirstHourDeps) {
     deps.store.messagesFor(threadId).some((message) => message.role === "bot" && message.kind === "text" && message.at >= from);
   const soon = (step: () => Promise<void>): void => { setTimeout(() => void step(), SOON_MS).unref?.(); };
 
-  /** One line from the Chief in its chat, unread, read by its next turn. */
-  function say(bot: BotRecord, threadId: string, text: string): Message {
-    const message = deps.store.appendMessage(threadId, { role: "bot", kind: "text", text });
+  function say(bot: BotRecord, threadId: string, text: string, replyToId?: string): Message {
+    const message = deps.store.appendMessage(threadId, { role: "bot", kind: "text", text, ...(replyToId ? { replyToId } : {}) });
     deps.store.patchTask(bot.id, threadId, { unread: true });
     deps.wrote(bot, threadId);
     return message;
   }
 
-  let look: { threadId: string; drafts: number; until: number } | null = null;
+  type LookAttempt = { threadId: string; started: number; drafts: number };
+  let look: LookAttempt | null = null;
   let offerTimer: ReturnType<typeof setTimeout> | null = null;
+  let offerHeld = false;
   let lastPoll = 0;
   let busy = false;
 
-  /** The greeting in the person's language and with their name, while it is still the last thing in the chat. */
+  const greeter = (): string | undefined => state?.chiefId ?? (state?.greeting ? deps.store.bots.find((bot) => bot.threadId === state!.greeting!.threadId)?.id : undefined);
+  const others = (): BotRecord[] => {
+    const chief = greeter();
+    return deps.store.bots.filter((bot) => bot.id !== chief && !bot.hidden && !bot.movedTo).sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || a.name.localeCompare(b.name));
+  };
+  const arrivals = (): string[] => {
+    const own = greeter() ? deps.store.bot(greeter()!)?.name : undefined;
+    return others().filter((bot) => !bot.defaultBot && (!own || (bot.name !== own && !bot.name.startsWith(`${own} (`)))).map((bot) => bot.name);
+  };
+  const movedIn = (): boolean => {
+    if (!state) return false;
+    if (state.movedInAt) return true;
+    if (state.offeredAt || now() - state.startedAt > FIRST_DAY_MS || !others().length) return false;
+    mark({ movedInAt: now() });
+    return true;
+  };
+
   function refreshGreeting(): void {
     const greeting = state?.greeting;
-    const bot = deps.chief();
-    if (!greeting || !bot) return;
+    const bot = greeter() ? deps.store.bot(greeter()!) : deps.chief();
+    if (!greeting || !bot || (state!.movedInAt && now() - state!.startedAt > FIRST_DAY_MS)) return;
     const rows = deps.store.messagesFor(greeting.threadId);
     if (rows.at(-1)?.id !== greeting.messageId) return;
-    const text = greetingMessage(bot, deps.person(), deps.language()).text!;
+    const text = greetingMessage(bot, deps.person(), deps.language(), movedIn() ? arrivals() : []).text!;
     if (rows.at(-1)!.text !== text) deps.store.patchMessage(greeting.threadId, greeting.messageId, { text });
   }
 
-  async function offer(): Promise<void> {
-    if (!state || state.offeredAt || busy) return;
+  function offerTarget() {
+    if (!state || state.offeredAt) return null;
+    if (deps.moving?.()) {
+      offerHeld = true;
+      return null;
+    }
+    if (movedIn()) {
+      offerHeld = false;
+      return null;
+    }
     const place = home();
-    if (!place || !deps.apps.reachable(place.bot) || deps.threadBusy(place.bot.id, place.threadId)) return;
+    if (!place || !deps.apps.reachable(place.bot) || deps.threadBusy(place.bot.id, place.threadId)) return null;
+    const lastText = deps.store.activePath(place.threadId).findLast(row => row.kind === "text" && (row.role === "user" || row.role === "bot"));
+    return lastText?.role === "user" ? null : place;
+  }
+
+  async function offer(): Promise<void> {
+    if (busy) return;
+    const place = offerTarget();
+    if (!place) return;
+    const stillEligible = () => {
+      const current = offerTarget();
+      return current?.bot.id === place.bot.id && current.threadId === place.threadId;
+    };
     busy = true;
     try {
       const connected = await deps.apps.connected().catch(() => null);
-      if (!state || state.offeredAt || deps.threadBusy(place.bot.id, place.threadId)) return;
+      if (!stillEligible()) return;
       const missing = LOOK_APPS.filter((app) => connected?.[app] !== true);
       const there = LOOK_APPS.filter((app) => connected?.[app] === true);
       if (!missing.length) {
+        offerHeld = false;
         mark({ offeredAt: now() });
         appsIn(there, true);
         return;
       }
       const cards = await Promise.all(missing.map(async (slug) => ({ slug, ...(await deps.apps.card(slug).catch(() => ({ label: APP_NAME[slug], description: "" }))) })));
-      if (!state || state.offeredAt || deps.threadBusy(place.bot.id, place.threadId)) return;
+      if (!stillEligible()) return;
+      offerHeld = false;
       const key = `${FIRST_HOUR_OFFER_KEY}${randomUUID()}`;
       say(place.bot, place.threadId, words().connect);
       for (const card of cards) {
@@ -264,7 +307,6 @@ export function createFirstHour(deps: FirstHourDeps) {
     }
   }
 
-  /** An app the first look reads is connected: the first look starts, unless the person's own task asked for it. */
   function appsIn(apps: readonly LookApp[], ours: boolean): void {
     if (!state || !apps.length) return;
     const known = new Set([...(state.apps ?? []), ...apps]);
@@ -278,45 +320,83 @@ export function createFirstHour(deps: FirstHourDeps) {
   }
 
   async function startLook(): Promise<void> {
-    if (!state || state.lookStartedAt || state.lookSkipped || look) return;
+    if (!state || state.lookStartedAt || state.lookSkipped || look || (state.lookRetryAt && now() < state.lookRetryAt)) return;
     const place = home();
     if (!place) return;
-    if (deps.threadBusy(place.bot.id, place.threadId)) {
-      if (now() - (state.firstAppAt ?? now()) > LOOK_WAIT_MS) mark({ lookSkipped: "failed" });
+    if (deps.threadBusy(place.bot.id, place.threadId) || deps.moving?.()) {
+      if (now() - (state.firstAppAt ?? now()) > LOOK_WAIT_MS) {
+        console.warn(`first hour: the first look gave up waiting: its chat stayed busy, or a move into this Cloud ran, for ${Math.round((now() - state.firstAppAt!) / MINUTE)} minutes after an app came in`);
+        mark({ lookSkipped: "failed", lookFailure: "busy", lookRetryAt: undefined });
+      }
+      return;
+    }
+    if (state.lookSaid !== undefined && written(place.threadId) > state.lookSaid) {
+      console.warn("first hour: the first look is not tried again: the person wrote in its chat since it failed");
+      mark({ lookSkipped: "failed", lookRetryAt: undefined });
       return;
     }
     const started = now();
-    look = { threadId: place.threadId, drafts: 0, until: started + LOOK_MAX_MS };
+    const attempt: LookAttempt = { threadId: place.threadId, started, drafts: 0 };
+    look = attempt;
     mark({ lookStartedAt: started });
     const prompt = lookPrompt({ apps: state.apps ?? [], ...(firstName(deps.person()) ? { name: firstName(deps.person()) } : {}), language: deps.language() });
     try {
-      await deps.startTurn(place.bot.id, prompt, { threadId: place.threadId, cardContinuation: true, onSettled: (outcome) => lookSettled(place.bot, place.threadId, started, outcome.ok) });
+      await deps.startTurn(place.bot.id, prompt, { threadId: place.threadId, cardContinuation: true, onSettled: (outcome) => lookSettled(place.bot, attempt, outcome) });
     } catch (error) {
-      look = null;
-      const code = (error as { code?: unknown } | null)?.code;
-      if (code === "thread_busy" || code === "thread_limit") mark({ lookStartedAt: undefined });
-      else {
-        console.warn(`first hour: the first look could not start: ${error instanceof Error ? error.message : String(error)}`);
-        lookSettled(place.bot, place.threadId, started, false);
-      }
+      if (look === attempt) look = null;
+      if (state.lookStartedAt !== started || state.firstLookAt || state.lookSkipped) return;
+      const fields = (error ?? {}) as { code?: unknown; status?: unknown };
+      const code = typeof fields.code === "string" ? fields.code : fields.status === 404 ? "404" : undefined;
+      if (!attempt.drafts && (code === "thread_busy" || code === "thread_limit")) mark({ lookStartedAt: undefined });
+      else lookMissed(place.bot, place.threadId, started, { path: "start", drafted: attempt.drafts, ...(code ? { code } : {}), cause: error instanceof Error ? error.message : String(error) });
     }
   }
 
-  function lookSettled(bot: BotRecord, threadId: string, started: number, ok: boolean): void {
-    look = null;
-    if (!state || state.firstLookAt || state.lookSkipped) return;
-    const replied = ok && deps.store.activePath(threadId).some((message) => message.role === "bot" && message.kind === "text" && message.at >= started && Boolean(message.text?.trim()));
+  function lookSettled(bot: BotRecord, attempt: LookAttempt, outcome: HostTurnResult): void {
+    if (look === attempt) look = null;
+    const { threadId, started, drafts: drafted } = attempt;
+    if (state?.lookStartedAt !== started || state.firstLookAt || state.lookSkipped) return;
+    const since = deps.store.activePath(threadId).filter((message) => message.role === "bot" && message.at >= started);
+    const replied = outcome.ok && since.some((message) => message.kind === "text" && Boolean(message.text?.trim()));
     if (replied) {
-      mark({ firstLookAt: now() });
+      mark({ firstLookAt: now(), lookRetryAt: undefined });
       deps.notify(bot, threadId, words().firstLookReady);
-    } else {
-      mark({ lookSkipped: "failed" });
-      if (!deps.threadBusy(bot.id, threadId)) say(bot, threadId, words().connected);
+      soon(afterLook);
+      return;
     }
+    // outcome.text is the bot's own reply when the turn ended well: only a failed turn's cause, in the system's words, is kept.
+    lookMissed(bot, threadId, started, { path: "settled", ok: outcome.ok, replied: false, stalled: Boolean(outcome.stalled), stopReason: outcome.failure?.stopReason ?? null,
+      ...(outcome.ok ? {} : { cause: outcome.failure?.text || outcome.text }), rows: [...new Set(since.map((message) => message.kind))], drafted,
+      stopped: Boolean(deps.stopped?.(threadId)) || since.some((message) => message.tool?.name === PERSON_STOPPED_TURN_NAME) });
+  }
+
+  function lookMissed(bot: BotRecord, threadId: string, started: number, miss: LookMiss): void {
+    if (!state) return;
+    if (miss.stopped) {
+      console.warn("first hour: the person stopped the first look; it is not tried again");
+      mark({ lookTries: Math.min(LOOK_TRIES, (state.lookTries ?? 0) + 1), lookFailure: "stopped", lookSkipped: "failed", lookRetryAt: undefined });
+      return;
+    }
+    const counted = !deps.moving?.();
+    const tries = Math.min(LOOK_TRIES, (state.lookTries ?? 0) + (counted ? 1 : 0));
+    const failure = miss.path === "start" ? "start" : miss.stalled ? "stalled" : miss.ok ? "no-reply" : "error";
+    const lasting = miss.code !== undefined && LASTING.has(miss.code);
+    // A second try would start its drafts over: one that already wrote a draft is not repeated.
+    const last = lasting || (miss.drafted ?? 0) > 0 || (counted && tries >= LOOK_TRIES);
+    console.warn([`first hour: the first look failed (try ${tries} of ${LOOK_TRIES}${last ? ", the last" : `, again in ${LOOK_RETRY_MS / 1000} s`}${counted ? "" : ", not counted: a move is running"}):`,
+      `path=${miss.path}`, ...(miss.path === "settled" ? [`ok=${miss.ok}`, `replied=${miss.replied}`, `stalled=${miss.stalled}`, `stop=${miss.stopReason ?? "-"}`] : []),
+      `code=${miss.code ?? "-"}`, `sinceBoot=${started - state.startedAt}`, `sinceApp=${started - (state.firstAppAt ?? started)}`, `ms=${now() - started}`,
+      `apps=${(state.apps ?? []).join(",") || "-"}`, ...(miss.rows ? [`rows=${miss.rows.join(",") || "-"}`, `drafts=${miss.drafted ?? 0}`] : []), `cause=${JSON.stringify(causeLine(miss.cause) ?? "-")}`].join(" "));
+    if (!last) {
+      mark({ ...(tries ? { lookTries: tries } : {}), lookFailure: failure, lookStartedAt: undefined, lookRetryAt: now() + LOOK_RETRY_MS, lookSaid: written(threadId) });
+      return;
+    }
+    mark({ ...(tries ? { lookTries: tries } : {}), lookFailure: failure, lookSkipped: "failed", lookRetryAt: undefined });
+    const w = words();
+    if (!lasting && !deps.threadBusy(bot.id, threadId)) say(bot, threadId, w.lookLater(w.list((state.apps ?? []).map((app) => APP_NAME[app])), state.apps?.length ?? 0));
     soon(afterLook);
   }
 
-  /** After the first look (or a decline): the brief said once, then the phone offered, each once and only in a quiet chat. */
   async function afterLook(): Promise<void> {
     if (!state) return;
     const place = home();
@@ -367,10 +447,9 @@ export function createFirstHour(deps: FirstHourDeps) {
     return { ...deps.ledger.totals(), routines };
   }
 
-  /** What was done, in the person's words, or undefined when nothing was. */
-  function doneLine(counts: Partial<ValueTally>, w: FirstHourWords): string | undefined {
+  function doneLine(counts: Partial<ValueTally>, w: FirstHourWords, sorted = w.sorted): string | undefined {
     const items = [
-      counts.sorted ? w.sorted(counts.sorted) : "",
+      counts.sorted ? sorted(counts.sorted) : "",
       counts.drafted ? w.drafted(counts.drafted) : "",
       counts.prepped ? w.prepped(counts.prepped) : "",
       counts.routines ? w.routines(counts.routines) : "",
@@ -378,11 +457,14 @@ export function createFirstHour(deps: FirstHourDeps) {
     return items.length ? w.list(items) : undefined;
   }
 
-  /** Day two, once its morning has come: what the Chief really did so far, and the time it gave back. */
   function recap(): void {
     if (!state || state.recapAt) return;
     const at = now(), zone = deps.timeZone();
     if (at - state.startedAt < RECAP_AFTER_MS || localDate(at, zone) === localDate(state.startedAt, zone) || localMinutes(at, zone) < clockMinutes(MORNING)) return;
+    if (state.movedInAt) {
+      mark({ recapAt: at, recapQuiet: true });
+      return;
+    }
     const place = home();
     if (!place || deps.threadBusy(place.bot.id, place.threadId) || personUnanswered(place.threadId)) return;
     const counts = tally();
@@ -391,7 +473,8 @@ export function createFirstHour(deps: FirstHourDeps) {
       return;
     }
     const w = words();
-    say(place.bot, place.threadId, w.recap(doneLine(counts, w)!, w.time(minutesSaved(counts))));
+    const brief = counts.sorted ? deps.briefCard() : undefined;
+    say(place.bot, place.threadId, w.recap(doneLine(counts, w, w.briefSorted)!, w.time(minutesSaved(counts))), brief?.threadId === place.threadId ? brief.messageId : undefined);
     mark({ recapAt: at });
   }
 
@@ -408,8 +491,10 @@ export function createFirstHour(deps: FirstHourDeps) {
 
   function tick(): void {
     if (!state) return;
-    if (look && now() > look.until) look = null;
+    if (look && now() > look.started + LOOK_MAX_MS) look = null;
     const place = home();
+    if (!state.offeredAt && state.greeting && now() - state.startedAt <= FIRST_DAY_MS && others().length) refreshGreeting();
+    if (offerHeld && !deps.moving?.()) void offer();
     if (!state.offeredAt && state.firstMessageAt && place && answered(place.threadId, state.firstMessageAt)) void offer();
     if (!state.phonePairedAt && deps.phones() > 0) phonePaired();
     if (state.firstAppAt && !state.lookStartedAt && !state.lookSkipped) void startLook();
@@ -422,12 +507,11 @@ export function createFirstHour(deps: FirstHourDeps) {
 
   return {
     active: (): boolean => state !== null,
-    /** On a new personal Cloud's first boot, once its Chief exists: the first hour begins, and never again. */
     begin(): void {
       if (state || existsSync(file)) return;
       const place = home();
       const first = place ? deps.store.messagesFor(place.threadId).find((message) => message.role === "bot") : undefined;
-      state = { version: 1, startedAt: now(), ...(place && first ? { greeting: { threadId: place.threadId, messageId: first.id } } : {}) };
+      state = { version: 1, startedAt: now(), ...(place ? { chiefId: place.bot.id } : {}), ...(place && first ? { greeting: { threadId: place.threadId, messageId: first.id } } : {}) };
       save();
       deps.welcomeDone();
       if (place) {
@@ -436,7 +520,6 @@ export function createFirstHour(deps: FirstHourDeps) {
       }
     },
     morningAt: (): string | undefined => (state ? MORNING : undefined),
-    /** The person opened the app: their name and language reach the greeting, and the offer comes even if they do not write. */
     arrived(): void {
       if (!state) return;
       if (!state.seenAt) mark({ seenAt: now() });
@@ -448,11 +531,9 @@ export function createFirstHour(deps: FirstHourDeps) {
       }, OFFER_UNASKED_MS);
       offerTimer.unref?.();
     },
-    /** A line was written anywhere: the person's first one is a milestone. */
     message(_threadId: string, message: Message): void {
       if (state && !state.firstMessageAt && message.role === "user" && message.kind === "text" && !message.peerAsk) mark({ firstMessageAt: message.at });
     },
-    /** A card changed: one of the offer's cards connected or set aside. */
     patched(threadId: string, message: Message): void {
       const connector = message.connector;
       if (!state?.offerKey || connector?.resumeKey !== state.offerKey) return;
@@ -467,7 +548,6 @@ export function createFirstHour(deps: FirstHourDeps) {
         void afterLook();
       }
     },
-    /** A turn ended. The Chief's first reply brings the offer; a reply after the person's own task got its app, the rest. */
     turnCompleted(threadId: string, ok: boolean): void {
       const place = home();
       if (!state || !place || threadId !== place.threadId || look?.threadId === threadId) return;
@@ -483,30 +563,43 @@ export function createFirstHour(deps: FirstHourDeps) {
     },
     /** The read-and-draft fence of the first look's turn: reads, and up to three reply drafts. */
     look(threadId: string): { draft(reply: DraftReply): boolean } | null {
-      if (!look || look.threadId !== threadId) return null;
+      if (!look || look.threadId !== threadId || now() > look.started + LOOK_MAX_MS) return null;
       const held = look;
-      return { draft: () => (held.drafts < LOOK_DRAFTS ? (held.drafts += 1, true) : false) };
+      return { draft: () => {
+        if (look !== held || now() > held.started + LOOK_MAX_MS || held.drafts >= LOOK_DRAFTS) return false;
+        held.drafts++;
+        return true;
+      } };
     },
-    /** The push for the morning brief: the very first says it is the first. */
     morningPush(summary: string): string {
       if (!state || state.firstBriefAt) return summary;
       mark({ firstBriefAt: now(), ...(state.phonePairedAt && !state.firstPushAt ? { firstPushAt: now() } : {}) });
       return words().firstBriefReady;
     },
-    /** The morning brief's first line: what was done while the person was away, from the counts kept as it happened. */
     overnight(counts: Partial<ValueTally>): string | undefined {
       if (!state) return undefined;
       const w = words();
       const done = doneLine(counts, w);
       return done ? w.overnight(done) : undefined;
     },
-    /** The first day's words for the Chief in its own chat. */
     prompt(botId: string, threadId: string): string {
       const place = home();
       if (!state || !place || place.bot.id !== botId || place.threadId !== threadId || now() - state.startedAt > FIRST_DAY_MS) return "";
+      if (greeter() && greeter() !== botId) return "";
       const name = firstName(deps.person());
+      const theirs = name ? `${name}'s` : "the person's";
+      if (state.movedInAt) {
+        const arrived = arrivals();
+        const who = arrived.length ? `Their own ${arrived.length === 1 ? "bot" : "bots"} ${arrived.join(", ")} ${arrived.length === 1 ? "is" : "are"}` : "Their own bots are";
+        return [
+          ` This is ${theirs} first day with you on their new Cloud. ${who} here too, moved from their computer or already made, and keep${arrived.length === 1 ? "s" : ""} working while their computer is off: that is mostly what they came for. You greeted them${arrived.length ? " and said so" : ""}.`,
+          "Help with what they ask, and point them to their own bots for those bots' work. Keep replies short and concrete.",
+          "Don't offer Gmail, Google Calendar or a morning brief unasked. If they bring up their email or calendar, you may offer to connect Gmail and Google Calendar then.",
+          "Anything that would send, accept, decline or delete waits for them: write drafts and ask first.",
+        ].join(" ");
+      }
       return [
-        ` This is ${name ? `${name}'s` : "the person's"} first day with you on their new Cloud. You greeted them and asked one question: what they want off their plate. Treat the answer as your first job: say in a line or two how you'll take it on, and do the first part now when you can. Keep replies short and concrete.`,
+        ` This is ${theirs} first day with you on their new Cloud. You greeted them and asked one question: what they want off their plate. Treat the answer as your first job: say in a line or two how you'll take it on, and do the first part now when you can. Keep replies short and concrete.`,
         "The app itself offers Gmail and Google Calendar in this chat, with the reason, right after your first reply: never call COMPOSIO_MANAGE_CONNECTIONS for them and don't ask the person to connect them.",
         `Their morning brief is on: every morning at ${MORNING.replace(/^0/, "")} their time you send a brief of what needs them.`,
         "Anything that would send, accept, decline or delete waits for them: write drafts and ask first.",
@@ -518,12 +611,13 @@ export function createFirstHour(deps: FirstHourDeps) {
       const since = (time: number | undefined) => (time === undefined ? undefined : Math.max(0, time - s.startedAt));
       const ms: FirstHourReport["ms"] = {};
       const times = { seen: s.seenAt, firstMessage: s.firstMessageAt, offered: s.offeredAt, firstApp: s.firstAppAt, declined: s.declinedAt, firstLook: s.firstLookAt,
-        briefOn: s.briefOnAt, phoneOffered: s.phoneOfferedAt, phonePaired: s.phonePairedAt, recap: s.recapAt };
+        briefOn: s.briefOnAt, phoneOffered: s.phoneOfferedAt, phonePaired: s.phonePairedAt, recap: s.recapAt, movedIn: s.movedInAt };
       for (const [key, time] of Object.entries(times) as Array<[keyof FirstHourReport["ms"], number | undefined]>) {
         const value = since(time);
         if (value !== undefined) ms[key] = value;
       }
-      return { startedAt: s.startedAt, ms, apps: s.apps ?? [], ...(s.firstLookAt ? { look: "delivered" as const } : s.lookSkipped ? { look: s.lookSkipped } : {}) };
+      return { startedAt: s.startedAt, ms, apps: s.apps ?? [], ...(s.firstLookAt ? { look: "delivered" as const } : s.lookSkipped ? { look: s.lookSkipped } : {}),
+        ...(s.lookFailure ? { lookFailure: s.lookFailure } : {}), ...(s.lookTries ? { lookTries: s.lookTries } : {}) };
     },
     tally,
     tick,

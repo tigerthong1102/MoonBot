@@ -56,12 +56,12 @@ class MausAvatarTest {
     }
 
     @Test
-    fun `the shipped cursor body keeps the fixed tight artwork bounds in the face box`() {
+    fun `the StartupBot launch pod keeps its proportions and is centred in the face box`() {
         val bounds = MausSilhouette.faceBoxBounds("cursor")
-        assertEquals(0f, bounds.top, 0.01f)
-        assertEquals(MausFaceData.FACE_BOX, bounds.bottom, 0.01f)
-        assertEquals(18.73f, bounds.left, 0.01f)
-        assertEquals(209.81f, bounds.right, 0.01f)
+        assertEquals(2.3753f, bounds.top, 0.01f)
+        assertEquals(226.1657f, bounds.bottom, 0.01f)
+        assertEquals(0f, bounds.left, 0.01f)
+        assertEquals(MausFaceData.FACE_BOX, bounds.right, 0.01f)
         val anchor = MausSilhouette.anchor("cursor")
         assertTrue(anchor.x in bounds.left..bounds.right)
         assertTrue(anchor.y in bounds.top..bounds.bottom)

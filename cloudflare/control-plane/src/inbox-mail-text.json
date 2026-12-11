@@ -126,5 +126,29 @@
     "emailStop": "초대 이메일 중단: {url}",
     "otpSubject": "{brand} 로그인 코드",
     "otpBody": "당신의 로그인 코드는 {otp}입니다. 10분 후에 만료됩니다. 이 코드를 요청하지 않았다면 이 이메일을 무시해도 됩니다."
+  },
+  "id": {
+    "emailSubject": "Undangan percakapan StartupBot",
+    "emailIntro": "{sender} mengundang Anda untuk mengobrol di StartupBot.",
+    "emailOpen": "Buka {url} dan verifikasi alamat ini dalam 7 hari untuk melihat undangan.",
+    "emailStop": "Berhenti menerima email undangan: {url}",
+    "otpSubject": "Kode masuk {brand}",
+    "otpBody": "Kode masuk Anda adalah {otp}. Kode ini berlaku selama 10 menit. Jika Anda tidak memintanya, abaikan email ini."
+  },
+  "th": {
+    "emailSubject": "คำเชิญให้สนทนาใน StartupBot",
+    "emailIntro": "{sender} เชิญคุณมาสนทนาใน StartupBot",
+    "emailOpen": "เปิด {url} และยืนยันที่อยู่อีเมลนี้ภายใน 7 วันเพื่อดูคำเชิญ",
+    "emailStop": "หยุดรับอีเมลเชิญ: {url}",
+    "otpSubject": "รหัสเข้าสู่ระบบ {brand}",
+    "otpBody": "รหัสเข้าสู่ระบบของคุณคือ {otp} และใช้ได้ 10 นาที หากคุณไม่ได้ขอรหัสนี้ โปรดละเว้นอีเมลฉบับนี้"
+  },
+  "fa": {
+    "emailSubject": "دعوت به گفت‌وگو در StartupBot",
+    "emailIntro": "{sender} شما را به گفت‌وگو در StartupBot دعوت کرده است.",
+    "emailOpen": "برای دیدن دعوت‌نامه، {url} را باز کنید و این نشانی را ظرف ۷ روز تأیید کنید.",
+    "emailStop": "لغو دریافت ایمیل‌های دعوت: {url}",
+    "otpSubject": "کد ورود به {brand}",
+    "otpBody": "کد ورود شما {otp} است. این کد تا ۱۰ دقیقه اعتبار دارد. اگر این کد را درخواست نکرده‌اید، این ایمیل را نادیده بگیرید."
   }
 }

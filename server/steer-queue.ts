@@ -3,7 +3,7 @@
 import { newId } from "./contracts.ts";
 import { queuedUploadMessage } from "./work-bot-upload-context.ts";
 import { promptWithDataContext } from "../shared/data-context.ts";
-import { chatFollowups, portableWorkBotUpload, saveChatFollowup, settleChatFollowups } from "./message-db.ts";
+import { chatFollowups, portableWorkBotUpload, saveChatFollowup, settleChatFollowups, type FollowupPayload } from "./message-db.ts";
 import { drainCoalesceHead } from "./admission.ts";
 import { spokenLineFields } from "./live-call-record.ts";
 import { workOriginSchema, type WorkOrigin } from "./peer-provenance.ts";
@@ -32,6 +32,7 @@ interface QueueEntry {
     sendId?: string;
     dataContext?: Message["dataContext"];
     reason?: SteerQueueReason;
+    blockedBy?: "images";
     /** Queued by a bot running unattended: the drained turn inherits it (a queue is a delay, not a person at the keyboard). */
     unattended?: boolean;
     peerAsk?: Message["peerAsk"];
@@ -42,6 +43,8 @@ interface QueueEntry {
     via?: "call";
     callId?: string;
     fromApp?: Message["fromApp"];
+    /** What the person pointed at or commented on, as the transcript row shows it. */
+    pointedRefs?: Message["pointed"];
     reaction?: string;
     relay?: Message["relay"];
     /** The person's row already in the transcript, steered into a turn that was stopped before it read it: it runs as
@@ -65,22 +68,42 @@ export interface HeldSteerQueue {
   items: QueueEntry["items"];
 }
 
+/** Placement hints stored beside a follow-up payload; rows from older builds do not carry them. */
+type PlacedPayload = FollowupPayload & { first?: boolean; aheadOfOthers?: string };
+
+/** What a queued direct message pointed at or commented on, for its line when a restart cut its dispatch short. */
+export function queuedPointed(payload: FollowupPayload): { pointed?: Message["pointed"] } {
+  return payload.pointedRefs?.length ? { pointed: payload.pointedRefs } : {};
+}
+
+/** `first`: ahead of everything queued but the person's own messages sent before it; with `aheadOfOthers` (the person
+ * whose request runs, where several people write), ahead of everyone else's too. Live enqueue and restore share this, so
+ * the two orders cannot drift. */
+function insertQueuedItem(entry: QueueEntry, item: QueueEntry["items"][number], first?: boolean, aheadOfOthers?: string): void {
+  const ahead = first ? entry.items.findIndex((other) => other.peerAsk !== undefined || other.unattended === true || other.queuedAt > item.queuedAt
+    || (aheadOfOthers !== undefined && other.sender?.id !== aheadOfOthers)) : -1;
+  if (ahead < 0) entry.items.push(item);
+  else entry.items.splice(ahead, 0, item);
+}
+
 export function restoreSteeredMessages(): void {
   queues.clear();
   for (const row of chatFollowups("bot")) {
     if (row.status !== "pending") continue;
     const entry = queues.get(row.threadId) ?? { botId: row.ownerId, items: [] };
     if (entry.botId !== row.ownerId) throw new Error("queued task belongs to another bot");
-    const { via, callId, origin: storedOrigin, ...payload } = row.payload;
+    const { via, callId, origin: storedOrigin, first, aheadOfOthers, ...payload } = row.payload as PlacedPayload;
     const origin = workOriginSchema.safeParse(storedOrigin);
-    entry.items.push({
+    insertQueuedItem(entry, {
       ...payload,
       ...spokenLineFields(via, callId),
       ...(origin.success ? { origin: origin.data } : {}),
       messageId: row.id,
       prompt: row.payload.prompt ?? row.payload.text,
-      queuedAt: row.payload.queuedAt ?? Date.now(),
-    });
+      // A row from a build before queuedAt has no time of its own: it was written before anything this build queues,
+      // and a fixed time keeps a later first insert behind it on every restart.
+      queuedAt: row.payload.queuedAt ?? 0,
+    }, first, aheadOfOthers);
     queues.set(row.threadId, entry);
   }
 }
@@ -111,18 +134,19 @@ export function onSteeredQueueChange(listener: () => void): () => void {
 
 export interface QueuedSteer {
   id: string;
+  queuedAt: number;
 }
 
 export function queueSteeredMessage(
   botId: string,
   threadId: string,
   text: string,
-  options: { workBotOfferOwner?: string; workBotOfferSource?: string; workBotFollowUp?: FollowUp; prompt?: string; replyToId?: string; sendId?: string; dataContext?: Message["dataContext"]; reason?: SteerQueueReason; unattended?: boolean; peerAsk?: Message["peerAsk"]; origin?: WorkOrigin; sender?: ResolvedSender; trigger?: UsageTrigger; callId?: string; via?: "call"; reaction?: string; fromApp?: Message["fromApp"]; relay?: Message["relay"]; rowId?: string; first?: boolean; queuedAt?: number; mentions?: string[]; aheadOfOthers?: string } = {},
+  options: { workBotOfferOwner?: string; workBotOfferSource?: string; workBotFollowUp?: FollowUp; prompt?: string; replyToId?: string; sendId?: string; blockedBy?: "images"; dataContext?: Message["dataContext"]; reason?: SteerQueueReason; unattended?: boolean; peerAsk?: Message["peerAsk"]; origin?: WorkOrigin; sender?: ResolvedSender; trigger?: UsageTrigger; callId?: string; via?: "call"; reaction?: string; fromApp?: Message["fromApp"]; pointedRefs?: Message["pointed"]; relay?: Message["relay"]; rowId?: string; first?: boolean; queuedAt?: number; mentions?: string[]; aheadOfOthers?: string } = {},
 ): QueuedSteer {
   const id = newId();
   const entry = queues.get(threadId) ?? { botId, items: [] };
   if (entry.botId !== botId) throw new Error("queued task belongs to another bot");
-  const item = {
+  const item: QueueEntry["items"][number] = {
     messageId: id,
     ...(options.workBotOfferOwner !== undefined ? { workBotOfferOwner: options.workBotOfferOwner } : {}),
     ...(options.workBotOfferSource !== undefined ? { workBotOfferSource: options.workBotOfferSource } : {}),
@@ -133,6 +157,7 @@ export function queueSteeredMessage(
     sendId: options.sendId,
     dataContext: options.dataContext,
     reason: options.reason,
+    ...(options.blockedBy ? { blockedBy: options.blockedBy } : {}),
     unattended: options.unattended,
     peerAsk: options.peerAsk,
     ...(options.origin ? { origin: options.origin } : {}),
@@ -141,21 +166,23 @@ export function queueSteeredMessage(
     queuedAt: options.queuedAt ?? Date.now(),
     ...spokenLineFields(options.via, options.callId),
     ...(options.fromApp ? { fromApp: options.fromApp } : {}),
+    ...(options.pointedRefs?.length ? { pointedRefs: options.pointedRefs } : {}),
     ...(options.reaction ? { reaction: options.reaction } : {}),
     ...(options.relay ? { relay: options.relay } : {}),
     ...(options.rowId ? { rowId: options.rowId } : {}),
     ...(options.mentions?.length ? { mentions: options.mentions } : {}),
   };
-  saveChatFollowup({ id, kind: "bot", ownerId: botId, threadId, payload: item });
-  // `first`: ahead of everything queued but the person's own messages sent before it; with `aheadOfOthers` (the person
-  // whose request runs, where several people write), ahead of everyone else's too.
-  const ahead = options.first ? entry.items.findIndex((other) => other.peerAsk !== undefined || other.unattended === true || other.queuedAt > item.queuedAt
-    || (options.aheadOfOthers !== undefined && other.sender?.id !== options.aheadOfOthers)) : -1;
-  if (ahead < 0) entry.items.push(item);
-  else entry.items.splice(ahead, 0, item);
+  const placed: PlacedPayload = {
+    ...item,
+    ...(options.first ? { first: true } : {}),
+    ...(options.aheadOfOthers !== undefined ? { aheadOfOthers: options.aheadOfOthers } : {}),
+  };
+  saveChatFollowup({ id, kind: "bot", ownerId: botId, threadId, payload: placed });
+  if (placed.workBotUploadNonce) item.workBotUploadNonce = placed.workBotUploadNonce;
+  insertQueuedItem(entry, item, options.first, options.aheadOfOthers);
   queues.set(threadId, entry);
   changed();
-  return { id };
+  return { id, queuedAt: item.queuedAt };
 }
 
 export function queuedThreadPosition(botId: string, threadId: string): number | null {
@@ -268,6 +295,7 @@ export function drainSteeredMessages(
           sender: item.sender,
           ...spokenLineFields(item.via, item.callId),
           ...(item.fromApp ? { fromApp: item.fromApp } : {}),
+          ...(item.pointedRefs?.length ? { pointed: item.pointedRefs } : {}),
           ...(item.relay ? { relay: item.relay } : {}),
           ...(item.reaction ? { reaction: item.reaction } : {}),
         }),
@@ -316,11 +344,11 @@ export function queuedSteeredMessage(
   botId: string,
   threadId: string,
   sendId: string,
-): { id: string; text: string; replyToId?: string; dataContext?: Message["dataContext"]; reason?: SteerQueueReason } | null {
+): { id: string; text: string; queuedAt: number; replyToId?: string; dataContext?: Message["dataContext"]; reason?: SteerQueueReason; blockedBy?: "images" } | null {
   const entry = queues.get(threadId);
   if (!entry || entry.botId !== botId) return null;
   const item = entry.items.find((candidate) => candidate.sendId === sendId);
-  return item ? { id: item.messageId, text: item.text, replyToId: item.replyToId, ...(item.dataContext ? { dataContext: item.dataContext } : {}), ...(item.reason ? { reason: item.reason } : {}) } : null;
+  return item ? { id: item.messageId, text: item.text, queuedAt: item.queuedAt, replyToId: item.replyToId, ...(item.dataContext ? { dataContext: item.dataContext } : {}), ...(item.reason ? { reason: item.reason } : {}), ...(item.blockedBy ? { blockedBy: item.blockedBy } : {}) } : null;
 }
 
 /** Whose waiting line this is, or null when nothing waits under that id. */

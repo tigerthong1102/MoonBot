@@ -3,9 +3,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import viteConfig from "../../vite.config.ts";
+import createViteConfig from "../../vite.config.ts";
 import { E2E, HOST_E2E, hostE2eOnly, isPortableE2e, portableE2eFiles } from "./host-e2e.ts";
 
+const viteConfig = createViteConfig({ command: "serve", mode: "test" });
 const ROOT = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const INCLUDE = viteConfig.test?.include ?? [];
 // A test, or a whole describe, that Linux skips: what it checks runs on the Windows and macOS shards or nowhere.

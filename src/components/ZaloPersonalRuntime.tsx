@@ -1,3 +1,4 @@
+import { serverFetch } from "@/lib/relay-server";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { t } from "@/lib/i18n";
 import { api } from "@/state/api";
@@ -39,7 +40,7 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
     setAvailable(false); setGrants([]); setGrantsLoaded(false); setSelected(""); setEvents(undefined); setReplySource(undefined); setReply(""); setSendConfirmed(false); setSendState(undefined); setServerHeld(false); setAutomatic(false); setAutoAvailable(false); setAutoState(undefined); setActiveScope(undefined); setManualCount(0); setDirectoryConsent(false); setSelfConsent(false); setFriends(undefined); setPage(1); setHasMore(false); setState("stopped");
     if (!account) return;
     const controller = new AbortController();
-    void fetch(path, { ...request, method: "POST", signal: controller.signal, headers: { "content-type": "application/json" },
+    void serverFetch(path, { ...request, method: "POST", signal: controller.signal, headers: { "content-type": "application/json" },
       body: JSON.stringify({ action: "status", accountId: account }) }).then(async response => {
       if (!response.ok || controller.signal.aborted) return;
       const result = await response.json() as { state: string; autoAvailable?: boolean; autoState?: unknown; activeScope?: ActiveScope; manualCount?: number; sendHeld?: boolean };
@@ -164,7 +165,7 @@ export function ZaloPersonalRuntime({ accounts }: { accounts: string[] }) {
       <label>{t("zaloPersonalRuntime.conversation")} <input className={SETTINGS_INPUT} required pattern="[1-9][0-9]{0,31}" value={conversationId} onChange={event => setConversationId(event.target.value)} /></label>
       {kind === "group" && <label>{t("zaloPersonalRuntime.sender")} <input className={SETTINGS_INPUT} required pattern="[1-9][0-9]{0,31}" value={senderId} onChange={event => setSenderId(event.target.value)} /></label>}
       <label><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} /> {t("zaloPersonalRuntime.confirm")}</label>
-      <button className="ui-button justify-self-start" disabled={busy || !confirmed || ["starting", "connecting", "listening", "sending", "stopping"].includes(state)}>{t("zaloPersonalRuntime.enroll")}</button>
+      <button type="submit" className="ui-button justify-self-start" disabled={busy || !confirmed || ["starting", "connecting", "listening", "sending", "stopping"].includes(state)}>{t("zaloPersonalRuntime.enroll")}</button>
     </form>
     {grants.length > 0 && <><label>{t("zaloPersonalRuntime.scope")} <Select value={selected} disabled={busy || ["starting", "connecting", "listening", "sending", "stopping"].includes(state)} onChange={event => { setSelected(event.target.value); setAutomatic(false); setEvents(undefined); setReplySource(undefined); setReply(""); setSendConfirmed(false); }}>
       <option value="">{t("zaloPersonalRuntime.choose")}</option>{grants.map(row => <option key={row.grantId} value={row.grantId}>{row.senderId === account && row.conversationType === "direct" ? t("zaloPersonalRuntime.selfLabel") : `${row.conversationType}: ${row.conversationId} / ${row.senderId}`}</option>)}</Select></label>

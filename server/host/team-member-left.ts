@@ -1,21 +1,12 @@
-// When a person leaves a Team Cloud (an admin removes them, or they leave), what was theirs alone goes with them: their
-// own MausBot with its chats and notes, their private chats with every bot (messages, notifications, the files only
-// those chats used, and the files they uploaded and never sent), the routines that live in those chats, their memory
-// layers, their
-// engine home (its transcripts), their "About you", their own connections and saved secrets, their own browsers, and every session and
-// phone of theirs. Nothing of it is handed to an admin. A routine they wrote for a shared place keeps running, as the
-// routine of whoever looks after its bot now (the Admins when nobody does), and admin activity says it was handed over.
-// They come off every bot's sharing and "Looked after by" (what they looked after falls to the Admins), so joining again
-// restores nothing, and one admin activity row says who left, in counts. The Admin tells this machine with a signed
-// request (`POST /api/cloud/team/member-left`, cloud-signed.ts).
-//
-// Each conversation keeps its starter (thread-starters.json, a hash): what other records still name it (a decision's
-// row, a usage trace) stays someone else's, so no admin ever reads it there either.
+// The signed member-left request revokes the departing person's sessions and removes private data without transferring it to admins.
+// Shared routines and team-owned files remain with the team. Rejoining restores no former grants.
+// Retained usage and decision records remain private to their original conversation audience.
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { defaultBotPerson, type DefaultBotFields } from "../../shared/default-bot.ts";
 import type { AdminActionRow } from "../admin-activity.ts";
+import type { AttachmentReferences } from "../attachment-references.ts";
 import { memberAudience, type Audience } from "../audience.ts";
 import { forgetDefaultBot } from "../default-bot.ts";
 import { audienceHome } from "../engine-homes/layout.ts";
@@ -59,9 +50,8 @@ export interface TeamMemberLeftDeps {
   deleteTasks(botId: string, threadIds: string[]): { deleted: string[] } | null;
   /** The app's own deletion of a bot (its chats, notes and folder), MausBot included; false when it could not. */
   deleteBot(botId: string): Promise<boolean>;
-  /** Conversations whose messages still name this text (message-db.ts threadsReferencing). */
-  threadsReferencing(fragment: string): readonly string[];
-  deleteAttachment(name: string): void;
+  references: Pick<AttachmentReferences, "removeUnreferenced">;
+  deleteAttachments(names: readonly string[]): void;
   eraseBrowsers(audience: Audience): Promise<boolean>;
   /** Their own connections, keys and MCP sign-ins (team-connections.ts). */
   forgetConnections(person: string): void | Promise<void>;
@@ -137,14 +127,19 @@ export function createTeamMemberLeft(deps: TeamMemberLeftDeps): (email: string) 
     }
     // A file only their chats or private routines used, or that they never sent, goes too; one a bot's picture, another
     // conversation or a routine that stays uses stays.
-    const routineFiles = new Set(deps.routines().flatMap((routine) => routine.files));
-    let removed = 0;
-    for (const name of files) {
-      const url = `/api/attachments/${name}`;
-      if (name.includes("..") || !existsSync(join(attachments, name)) || routineFiles.has(name) || deps.threadsReferencing(name).length || deps.store.bots.some((bot) => bot.avatarUrl === url)) continue;
-      deps.deleteAttachment(basename(name));
-      removed++;
-    }
+    // Asked again for each batch just before it goes, since the pass over the transcripts gives the event loop back.
+    const removable = (names: Iterable<string>) => {
+      const routineFiles = new Set(deps.routines().flatMap((routine) => routine.files));
+      return [...names].filter((name) => !name.includes("..") && existsSync(join(attachments, name)) && !routineFiles.has(name) && !deps.store.bots.some((bot) => bot.avatarUrl === `/api/attachments/${name}`));
+    };
+    const removed = await deps.references.removeUnreferenced(removable(files), (names) => {
+      const going = removable(names);
+      deps.deleteAttachments(going.map((name) => basename(name)));
+      return going.length;
+    }).catch((error: unknown) => {
+      console.warn(`[team] a leaving member's files stayed: ${error instanceof Error ? error.message : String(error)}`);
+      return 0;
+    });
     let layers = 0;
     let entries: string[] = [];
     try { entries = readdirSync(workspaces); } catch {}

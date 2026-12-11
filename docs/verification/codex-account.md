@@ -9,7 +9,7 @@ used here were synthetic; no live credentials or keyring were accessed.
 node --experimental-strip-types scripts/verify-codex-account.ts
 ```
 
-Open the printed preview URL, then Settings → Engines → Codex. The standard
+Open the printed preview URL, then Settings → AI → Providers → Codex. The standard
 verification launcher isolates the server, home, configuration, and fake CLI.
 The account is `ada@example.test`, supplied by fake `account/read`, with an
 empty credential directory. The script waits for Ctrl-C and cleans up.
@@ -23,11 +23,11 @@ request being required. Reload and confirm it remains signed out.
 
 Before retry (the synthetic failure leaves the account intact):
 
-![Recoverable sign-out error](evidence/codex-account/retry.png)
+[Recoverable sign-out error](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/codex-account/retry.png)
 
 After successful retry:
 
-![Ready to connect another account](evidence/codex-account/signed-out.png)
+[Ready to connect another account](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/codex-account/signed-out.png)
 
 ## Checks
 

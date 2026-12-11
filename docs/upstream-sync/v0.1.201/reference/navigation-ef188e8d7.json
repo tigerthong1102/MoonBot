@@ -1,0 +1,355 @@
+{
+  "reference": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "candidate": "ef188e8d79e3751383789103c13868b1a4afd2f8",
+  "host": {
+    "os": "Darwin",
+    "release": "25.6.0",
+    "arch": "arm64",
+    "cpu": "Apple M1 Pro",
+    "logicalCpus": 8,
+    "ramGiB": 16,
+    "node": "v26.4.0",
+    "loadStart": [
+      45.96142578125,
+      56.05810546875,
+      45.29150390625
+    ]
+  },
+  "versions": {
+    "vitest": "4.1.12",
+    "react": "19.2.8",
+    "happy-dom": "21.0.4"
+  },
+  "referenceAdapter": {
+    "purpose": "Independently defined circle, square eyes and one neutral mouth provide the rendering inputs required by the reference UI. The workload qualifies navigation and interaction, with no comparison of the excluded artwork or its expressions.",
+    "bodySha256": "532b1783f20ee127252cfa4da5375c7431575eb06861a37d947941cc81680583",
+    "faceSha256": "57b685ee432cab7f3dc5ef32a25655f479b2c320927f99d0b5ed009081610787"
+  },
+  "conditions": "Original filtered vendor test files executed verbatim in both trees. Fresh application data and homes, same candidate dependency installation.",
+  "equivalent": false,
+  "reproduce": "node scripts/upstream-sync/reference/application-smoke.mjs ef188e8d79e3751383789103c13868b1a4afd2f8 ../navigation-raw.json --navigation-suites",
+  "exitSemantics": "Exit 1 records every difference in the original assertions. The compact results below retain each distinct failure and the outcome of the corresponding candidate fixture.",
+  "results": {
+    "reference": {
+      "exit": 0,
+      "passed": 152,
+      "failed": 0
+    },
+    "candidate": {
+      "exit": 1,
+      "passed": 144,
+      "failed": 8
+    },
+    "candidateOwnTests": {
+      "exit": 0,
+      "passed": 152,
+      "failed": 0
+    }
+  },
+  "suites": {
+    "src/components/Sidebar.simple-mode.test.ts": {
+      "originalSha256": "1390d0dcf5a09c95969cc6c6391d00cc9cd573c2d90a183ecfdd42560a7f00ca",
+      "candidateSha256": "4f89e0bfd16a7e3c2eff049c40ed275c14f53ce407a2899970dbc48b8b40f124",
+      "assertions": {
+        "reference": {
+          "passed": 55,
+          "failed": 0
+        },
+        "candidate": {
+          "passed": 49,
+          "failed": 6
+        },
+        "candidateOwnTests": {
+          "passed": 55,
+          "failed": 0
+        }
+      }
+    },
+    "src/components/Sidebar.conversation-preview.dom.test.ts": {
+      "originalSha256": "142d01bdda5a550257bd1c39e18b4cdb2de56ca13f99129aff7fb3b513086550",
+      "candidateSha256": "142d01bdda5a550257bd1c39e18b4cdb2de56ca13f99129aff7fb3b513086550",
+      "assertions": {
+        "reference": {
+          "passed": 14,
+          "failed": 0
+        },
+        "candidate": {
+          "passed": 14,
+          "failed": 0
+        },
+        "candidateOwnTests": {
+          "passed": 14,
+          "failed": 0
+        }
+      }
+    },
+    "src/components/SidebarFooterNav.test.ts": {
+      "originalSha256": "9f829ab962c12948dced24514eca7b4eed85ed8fd6810cf23b317aa789a243be",
+      "candidateSha256": "9f829ab962c12948dced24514eca7b4eed85ed8fd6810cf23b317aa789a243be",
+      "assertions": {
+        "reference": {
+          "passed": 32,
+          "failed": 0
+        },
+        "candidate": {
+          "passed": 32,
+          "failed": 0
+        },
+        "candidateOwnTests": {
+          "passed": 32,
+          "failed": 0
+        }
+      }
+    },
+    "src/components/FilePreviewContent.outside.dom.test.ts": {
+      "originalSha256": "cee9a87704262c5913b1319e851a075a4af2ceb7528826e251770987db9be387",
+      "candidateSha256": "cee9a87704262c5913b1319e851a075a4af2ceb7528826e251770987db9be387",
+      "assertions": {
+        "reference": {
+          "passed": 12,
+          "failed": 0
+        },
+        "candidate": {
+          "passed": 12,
+          "failed": 0
+        },
+        "candidateOwnTests": {
+          "passed": 12,
+          "failed": 0
+        }
+      }
+    },
+    "src/components/MarkdownFilePreview.dom.test.ts": {
+      "originalSha256": "beeae9cf825fa0b4a7d28a27d572d137ac3b2c79e134a9ce658221d3866f33c6",
+      "candidateSha256": "beeae9cf825fa0b4a7d28a27d572d137ac3b2c79e134a9ce658221d3866f33c6",
+      "assertions": {
+        "reference": {
+          "passed": 7,
+          "failed": 0
+        },
+        "candidate": {
+          "passed": 7,
+          "failed": 0
+        },
+        "candidateOwnTests": {
+          "passed": 7,
+          "failed": 0
+        }
+      }
+    },
+    "src/components/PhoneDevicesSection.consent.dom.test.ts": {
+      "originalSha256": "3123092f9ce1f72bed536fa07e389b27b341dafb6d20f337d6ea81057a312732",
+      "candidateSha256": "3123092f9ce1f72bed536fa07e389b27b341dafb6d20f337d6ea81057a312732",
+      "assertions": {
+        "reference": {
+          "passed": 1,
+          "failed": 0
+        },
+        "candidate": {
+          "passed": 1,
+          "failed": 0
+        },
+        "candidateOwnTests": {
+          "passed": 1,
+          "failed": 0
+        }
+      }
+    },
+    "src/components/ServerPairingCard.computer.dom.test.ts": {
+      "originalSha256": "e01aa2f04a3ac1cd67bde904926dcca016c7390bd516d3f9ab9bafe6d19b8149",
+      "candidateSha256": "3853de81870c0b7c06b04332def59a83f2abcbd83c04cb89ea8459b837865127",
+      "assertions": {
+        "reference": {
+          "passed": 3,
+          "failed": 0
+        },
+        "candidate": {
+          "passed": 2,
+          "failed": 1
+        },
+        "candidateOwnTests": {
+          "passed": 3,
+          "failed": 0
+        }
+      }
+    },
+    "src/components/devices/PairCodePanel.relay.dom.test.ts": {
+      "originalSha256": "93984c23fe81a3c0146200b21b537b45dda2c84bac052a57edd5d657d3ed53fe",
+      "candidateSha256": "93984c23fe81a3c0146200b21b537b45dda2c84bac052a57edd5d657d3ed53fe",
+      "assertions": {
+        "reference": {
+          "passed": 3,
+          "failed": 0
+        },
+        "candidate": {
+          "passed": 3,
+          "failed": 0
+        },
+        "candidateOwnTests": {
+          "passed": 3,
+          "failed": 0
+        }
+      }
+    },
+    "src/components/SkillsSection.rename.dom.test.ts": {
+      "originalSha256": "47351467079c0611f40e0953f7dd27d41f18e1160685bc7fd46a4b6b4dc1876e",
+      "candidateSha256": "bdc459d95dec511f1ecd215484fcc1fe2ebc0b8c97a59bef1929989c55e694d1",
+      "assertions": {
+        "reference": {
+          "passed": 7,
+          "failed": 0
+        },
+        "candidate": {
+          "passed": 6,
+          "failed": 1
+        },
+        "candidateOwnTests": {
+          "passed": 7,
+          "failed": 0
+        }
+      }
+    },
+    "src/components/TeammateSkillsSettings.dom.test.ts": {
+      "originalSha256": "b5748bce30247c9cfe2d97e32326ebef34c5e9b8e2f721db4a4eaff5d4a7cc63",
+      "candidateSha256": "b5748bce30247c9cfe2d97e32326ebef34c5e9b8e2f721db4a4eaff5d4a7cc63",
+      "assertions": {
+        "reference": {
+          "passed": 4,
+          "failed": 0
+        },
+        "candidate": {
+          "passed": 4,
+          "failed": 0
+        },
+        "candidateOwnTests": {
+          "passed": 4,
+          "failed": 0
+        }
+      }
+    },
+    "src/components/HandoffPreview.dom.test.ts": {
+      "originalSha256": "6bcacd1bb3a560b50f193c9aa6062b59631900826f0251b82e8a6e37e235dd20",
+      "candidateSha256": "6bcacd1bb3a560b50f193c9aa6062b59631900826f0251b82e8a6e37e235dd20",
+      "assertions": {
+        "reference": {
+          "passed": 2,
+          "failed": 0
+        },
+        "candidate": {
+          "passed": 2,
+          "failed": 0
+        },
+        "candidateOwnTests": {
+          "passed": 2,
+          "failed": 0
+        }
+      }
+    },
+    "src/hooks/use-phone-back.dom.test.ts": {
+      "originalSha256": "d1d5f8db5ba424193b4681e59d56dd83de579f7f0c248a7a83861d4e989f2d60",
+      "candidateSha256": "d1d5f8db5ba424193b4681e59d56dd83de579f7f0c248a7a83861d4e989f2d60",
+      "assertions": {
+        "reference": {
+          "passed": 12,
+          "failed": 0
+        },
+        "candidate": {
+          "passed": 12,
+          "failed": 0
+        },
+        "candidateOwnTests": {
+          "passed": 12,
+          "failed": 0
+        }
+      }
+    }
+  },
+  "review": {
+    "portraitDimensions": "The original default avatar used SVG width and height strings with px. StartupBot uses an HTML image with numeric width and height attributes. The candidate fixtures check the same square dimensions for both default and custom avatars, row spacing classes for each density and the negative margin around the Simple comfortable avatar.",
+    "engineBadge": "React prepends an image-preload link before the row in server-rendered markup. The original regex anchors the group div at byte zero. The candidate assertion locates that div around the button with data-sidebar-bot-row, then verifies the same hover, focus-within, touch, reduced-motion and Advanced visibility classes.",
+    "pairingCopy": "The single fixture change replaces MausBot with StartupBot. Both check the displayed address and code, absence of a phone QR, primary Copy link button and exact link delivered to the clipboard stub after clicking.",
+    "searchLabel": "The fork uses the accessible name Search by name or description. Selecting the field by this name allows the same filter, rename and submit actions and verifies document.activeElement returns to the search input after the renamed row disappears. A separate filter test verifies the query org/ matches source org/upload."
+  },
+  "actualDifferences": [
+    {
+      "suite": "src/components/Sidebar.simple-mode.test.ts",
+      "name": "bot-first sidebar sizes bot portraits and row spacing in 'comfortable' density with threads true (advanced true)",
+      "reference": "passed",
+      "candidate": "failed",
+      "candidateOwnTest": "passed",
+      "diagnostic": "AssertionError: expected '<link rel=\"preload\" as=\"image\" href=\"…' to contain 'width=\"32px\" height=\"32px\"'",
+      "review": "portraitDimensions"
+    },
+    {
+      "suite": "src/components/Sidebar.simple-mode.test.ts",
+      "name": "bot-first sidebar sizes bot portraits and row spacing in 'icons' density with threads true (advanced true)",
+      "reference": "passed",
+      "candidate": "failed",
+      "candidateOwnTest": "passed",
+      "diagnostic": "AssertionError: expected '<link rel=\"preload\" as=\"image\" href=\"…' to contain 'width=\"44px\" height=\"44px\"'",
+      "review": "portraitDimensions"
+    },
+    {
+      "suite": "src/components/Sidebar.simple-mode.test.ts",
+      "name": "bot-first sidebar sizes bot portraits and row spacing in 'comfortable' density with threads false (advanced true)",
+      "reference": "passed",
+      "candidate": "failed",
+      "candidateOwnTest": "passed",
+      "diagnostic": "AssertionError: expected '<link rel=\"preload\" as=\"image\" href=\"…' to contain 'width=\"44px\" height=\"44px\"'",
+      "review": "portraitDimensions"
+    },
+    {
+      "suite": "src/components/Sidebar.simple-mode.test.ts",
+      "name": "bot-first sidebar sizes bot portraits and row spacing in 'comfortable' density with threads false (advanced false)",
+      "reference": "passed",
+      "candidate": "failed",
+      "candidateOwnTest": "passed",
+      "diagnostic": "AssertionError: expected '<link rel=\"preload\" as=\"image\" href=\"…' to contain 'width=\"42px\" height=\"42px\"'",
+      "review": "portraitDimensions"
+    },
+    {
+      "suite": "src/components/Sidebar.simple-mode.test.ts",
+      "name": "bot-first sidebar sizes bot portraits and row spacing in 'icons' density with threads false (advanced false)",
+      "reference": "passed",
+      "candidate": "failed",
+      "candidateOwnTest": "passed",
+      "diagnostic": "AssertionError: expected '<link rel=\"preload\" as=\"image\" href=\"…' to contain 'width=\"36px\" height=\"36px\"'",
+      "review": "portraitDimensions"
+    },
+    {
+      "suite": "src/components/Sidebar.simple-mode.test.ts",
+      "name": "bot-first sidebar shows a Simple row's engine mark only while the row is hovered, focused or on a touch screen, and Advanced's always",
+      "reference": "passed",
+      "candidate": "failed",
+      "candidateOwnTest": "passed",
+      "diagnostic": "AssertionError: expected '<link rel=\"preload\" as=\"image\" href=\"…' to match /^<div class=\"group relative/",
+      "review": "engineBadge"
+    },
+    {
+      "suite": "src/components/ServerPairingCard.computer.dom.test.ts",
+      "name": "shows another computer the address with the code, and makes Copy link the main button",
+      "reference": "passed",
+      "candidate": "failed",
+      "candidateOwnTest": "passed",
+      "diagnostic": "AssertionError: expected 'On your other computer, open Connect …' to be 'On your other computer, open Connect …' // Object.is equality",
+      "review": "pairingCopy"
+    },
+    {
+      "suite": "src/components/SkillsSection.rename.dom.test.ts",
+      "name": "returns focus to the search field when the renamed row is filtered out",
+      "reference": "passed",
+      "candidate": "failed",
+      "candidateOwnTest": "passed",
+      "diagnostic": "TypeError: Cannot read properties of null (reading 'type')",
+      "review": "searchLabel"
+    }
+  ],
+  "supplemental": {
+    "suite": "src/components/SkillsSection.test.ts",
+    "command": "node node_modules/vitest/vitest.mjs run src/components/SkillsSection.test.ts --maxWorkers=1",
+    "passed": 8,
+    "failed": 0,
+    "checkedAssertion": "matches the query against name, description, and source"
+  },
+  "limits": "These are Vitest component and DOM fixtures with synthetic application data. They cover the named interactions and markup. This run did not exercise a packaged browser layout, physical devices, live services, or excluded vendor artwork."
+}

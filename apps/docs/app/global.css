@@ -86,35 +86,6 @@ body {
   padding-left: 0.7rem;
 }
 
-.omb-product-shot {
-  margin: 2rem 0;
-}
-
-.omb-product-shot-frame {
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--omb-line) 88%, transparent);
-  border-radius: 1.25rem;
-  background: #0a0a0b;
-  box-shadow:
-    0 1px 1px color-mix(in srgb, var(--omb-ink) 5%, transparent),
-    0 22px 60px color-mix(in srgb, var(--omb-ink) 10%, transparent);
-}
-
-.omb-product-shot img {
-  display: block;
-  width: 100%;
-  max-height: 38rem;
-  object-fit: cover;
-}
-
-.omb-product-shot figcaption {
-  color: var(--omb-muted);
-  font-size: 0.78rem;
-  line-height: 1.5;
-  margin-top: 0.65rem;
-  text-align: center;
-}
-
 .omb-kicker {
   color: var(--omb-accent);
   font-size: 0.72rem;
@@ -194,7 +165,4 @@ body {
     grid-template-columns: 1fr;
   }
 
-  .omb-product-shot-frame {
-    border-radius: 0.9rem;
-  }
 }

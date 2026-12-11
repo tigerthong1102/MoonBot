@@ -86,6 +86,17 @@ describe("Linux DEB sandbox policy", () => {
 });
 
 describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
+  it("secures the desktop automation engine without configuring a browser policy", () => {
+    const { appRoot, resources, browserRoot, apparmorDir } = fixture();
+    fs.rmSync(browserRoot, { recursive: true });
+    const automation = path.join(resources, "browser-automation");
+    fs.mkdirSync(automation);
+    fs.writeFileSync(path.join(automation, "agent-browser"), "fixture", { mode: 0o664 });
+    const result = runHook(appRoot);
+    expect(result.status, result.stderr).toBe(0);
+    expect(fs.statSync(path.join(automation, "agent-browser")).mode & 0o777).toBe(0o755);
+    expect(fs.existsSync(path.join(apparmorDir, "startupbot-browser"))).toBe(false);
+  });
   it("skips an unsupported optional policy on legacy hosts without userns restriction", () => {
     const { appRoot, systemRoot, parser, apparmorDir } = fixture();
     fs.rmSync(path.join(apparmorDir, "abi"), { recursive: true });
@@ -328,6 +339,22 @@ describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
     const profile = path.join(apparmorDir, "startupbot-browser");
     const removed = runRemoveHook(appRoot, "0.1.149-1");
     expect(removed.status, removed.stderr).toBe(0);
+    expect(fs.existsSync(profile)).toBe(false);
+  });
+
+  it("keeps the profile through an rpm upgrade and removes it when rpm erases the package", () => {
+    const { appRoot, apparmorDir } = fixture();
+    expect(runHook(appRoot).status).toBe(0);
+    const profile = path.join(apparmorDir, "startupbot-browser");
+    for (const remaining of ["1", "2", "100"]) {
+      const upgraded = runRemoveHook(appRoot, remaining);
+      expect(upgraded.status, upgraded.stderr).toBe(0);
+      expect(upgraded.stdout).not.toContain("profile operation");
+      expect(fs.existsSync(profile)).toBe(true);
+    }
+    const erased = runRemoveHook(appRoot, "0");
+    expect(erased.status, erased.stderr).toBe(0);
+    expect(erased.stdout).toContain(`profile operation: -R ${profile}`);
     expect(fs.existsSync(profile)).toBe(false);
   });
 

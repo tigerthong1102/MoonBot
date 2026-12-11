@@ -1,0 +1,401 @@
+{
+  "pinned_upstream": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3",
+  "vendor": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "comparison": {
+    "original": {
+      "candidate": "1bf1b4715e2ee59ab742140123433180c00eb283",
+      "fixtures": {
+        "server/drivers/acp/custom-model-catalog.test.ts": "88dc5b1f5197838c924a3e13b95046caf544bf4a3cfb7cd9b8217bb337adc5ff",
+        "server/drivers/acp/session-model-controls.test.ts": "bc36a74e2891971ab3e6a12a0fc1d9a2e845b2615eb4303028be0839d9227c68",
+        "server/drivers/acp/retry-cancellation.test.ts": "31a28a942ee86792f9a2fa878a7a00f1581c4da6411da8d5c5c0eb9a8b8ed758",
+        "server/drivers/chat-tool-approval.test.ts": "21ee3a97f634da17ba6b73a1ff5d4f73d988209bf169501d7f2ccbb8f81c699d",
+        "server/mcp-app-cancellation.test.ts": "d04226ab25a9a32d49f3e0f2ca010917dabf901891f09f85852674c07559b6e1",
+        "server/request-auth.test.ts": "f75cd930ed9f6c3d40314427caa1d6bc6b468cd902a7192aa3bdd9d25a4bdce6",
+        "server/routine-interval-gap.test.ts": "3f887ca855aea86fccd6ee050f0257e3d760bab2b8b5c083afc5ff1db245ed7e",
+        "server/saved-steps/dispatch.test.ts": "3798b3d1975dc6dfe4441d3bef5b278b73db03d60ce633baf7ea2b1f32b688cb",
+        "server/saved-steps/journal.test.ts": "db8fb1bf547f34949b446b96d990404f872413ee1c2667d75221df456f2713d1",
+        "server/saved-steps/replay.test.ts": "30a7fb6ac0f7bb1a4bc81e49a40ccda04d597777e28c2000684ebdbcc7261dad",
+        "server/thread-archive.test.ts": "a12a3dae50992023a24e3ae91cbccb754982a828ae31a434e136cce21a22149e",
+        "server/routes/notifications.test.ts": "bdfddd2d49ce227e3810ede6eed8b91819252c10b6e5bb15f25d36b7edb4818e",
+        "src/components/model-picker-reasoning.test.ts": "4fbf48c1a110819d613e985ae564c7169572db574b1c62b437f4968e43f0b0d5",
+        "src/components/skills-finder/finder-model.test.ts": "2d461242ec135d3f3823b2fc770f549eb7b422d15c5c0235308e2d26e80abc12",
+        "src/lib/phone-pairing.test.ts": "8053d603aaa6614ec28e048bdc30bb4f8d6b678c1f85ad8810683c2d102ac08d",
+        "src/lib/companion-pairing.test.ts": "b59c6d6bbd6ab535e19cac976383fb1acc321818aead934a98a36139aaa1dd9b",
+        "src/lib/skill-import.test.ts": "2b223ec894ce90375717092e6dc486ffb30935273b57d2e430be79dcb3f7668b",
+        "src/lib/websocket-events.test.ts": "2ff49554383ec44bba63da6868c7bb228c142b2ec29e81f3e4098ed60de815e8"
+      },
+      "conditions": "Original filtered vendor test files executed verbatim in both trees. Fresh application data and homes, same candidate dependency installation.",
+      "results": {
+        "reference": {
+          "passed": 338,
+          "failed": 0,
+          "exit": 0
+        },
+        "candidate": {
+          "passed": 327,
+          "failed": 11,
+          "exit": 1
+        },
+        "candidateOwnTests": {
+          "passed": 343,
+          "failed": 0,
+          "exit": 0
+        }
+      },
+      "actual_differences": [
+        {
+          "suite": "server/request-auth.test.ts",
+          "name": "loopback trust: owner on one person's machine, service on a shared workspace ignores service trust while the desktop capability is in force",
+          "reference": "passed",
+          "candidate": "failed"
+        },
+        {
+          "suite": "server/request-auth.test.ts",
+          "name": "loopback trust: owner on one person's machine, service on a shared workspace marks the desktop app's own main process apart from its pages, a paired phone and any other program here",
+          "reference": "passed",
+          "candidate": "failed"
+        },
+        {
+          "suite": "server/request-auth.test.ts",
+          "name": "loopback trust: owner on one person's machine, service on a shared workspace is always service on an OMB Cloud home, where a local request is only ever a process on the machine",
+          "reference": "passed",
+          "candidate": "failed"
+        },
+        {
+          "suite": "server/saved-steps/dispatch.test.ts",
+          "name": "SavedStepsDispatch.sendTurn answers a saved request with no engine call",
+          "reference": "passed",
+          "candidate": "failed"
+        },
+        {
+          "suite": "server/saved-steps/dispatch.test.ts",
+          "name": "SavedStepsDispatch.sendTurn still ends the turn with its reply when the conversation cannot be marked",
+          "reference": "passed",
+          "candidate": "failed"
+        },
+        {
+          "suite": "server/saved-steps/dispatch.test.ts",
+          "name": "SavedStepsDispatch.answering keeps an engine's usage-limit hold through a replay, and lets an AI turn end it",
+          "reference": "passed",
+          "candidate": "failed"
+        },
+        {
+          "suite": "server/saved-steps/replay.test.ts",
+          "name": "runSteps asks once per action, resolves afresh and reports each step",
+          "reference": "passed",
+          "candidate": "failed"
+        },
+        {
+          "suite": "server/saved-steps/replay.test.ts",
+          "name": "runSteps words each approval with the keys a step presses, never what it types",
+          "reference": "passed",
+          "candidate": "failed"
+        },
+        {
+          "suite": "server/saved-steps/replay.test.ts",
+          "name": "runSteps never names what a step types, in its approval, its item or the reply",
+          "reference": "passed",
+          "candidate": "failed"
+        },
+        {
+          "suite": "server/saved-steps/replay.test.ts",
+          "name": "runSteps tells each step's item who ran it and what it did",
+          "reference": "passed",
+          "candidate": "failed"
+        },
+        {
+          "suite": "server/saved-steps/replay.test.ts",
+          "name": "runSteps waits for a target an earlier step brings up",
+          "reference": "passed",
+          "candidate": "failed"
+        }
+      ]
+    },
+    "recovery": {
+      "candidate": "1bf1b4715e2ee59ab742140123433180c00eb283",
+      "fixtures": {
+        "server/atomic.test.ts": "27b92f9be6aab761847387d703d43710a286dac92eba5a9e9b1a17cf08a615dc",
+        "server/compaction-summary.test.ts": "57819967fa55f467d21b0d9dd4cb9db08ebba0ab40fb6ba7ce9c6f08f7ac6ac3",
+        "server/host/conversation-compaction.test.ts": "3ed43768db60e58baab902c8d0b0a42981d78838671244464ddd498542d49bac",
+        "server/headless/events-reconnect.test.ts": "526ebfee9d5c48b0eab9c9aae693851dbda5eab7c13d0cfd46e97e2bda2dafae",
+        "server/team-memory-search-cost.test.ts": "dac7c2b1f5eefe275c7bad82cd0b251c23fcb618422614d9431941f35c8651c0",
+        "server/data/sheet.test.ts": "ef458a4542b6f4a8957726ba29e857a5a764edc4a2e7650b220d2c4c0cba01e0",
+        "src/components/file-viewers/pdf-viewer.dom.test.ts": "823f594a6a4edc8936112c4197242418a5bb72395bb21da761b82f07cfa854bd",
+        "src/lib/pdf-view.test.ts": "3bb44534455c44fdc79e054d612dffa5c364d79342d4669a00a390fbb77664be",
+        "src/lib/sheet-cells.test.ts": "2e442045d18b5a147e8e9f42aed7055d239a19599026e6689609cfeff3b4fc7c",
+        "src/state/data-sheets.test.ts": "503452853170d8ad08133abca2792eb05d240c8eb933c0b847a054d1e62f7072",
+        "src/components/bot-settings/skill-import.dom.test.ts": "513f075de72e3044239ba0c81852152ff817286e4304c5ce705187e6744e95d3"
+      },
+      "conditions": "Original filtered vendor test files executed verbatim in both trees. Fresh application data and homes, same candidate dependency installation.",
+      "results": {
+        "reference": {
+          "passed": 98,
+          "failed": 0,
+          "exit": 0
+        },
+        "candidate": {
+          "passed": 97,
+          "failed": 1,
+          "exit": 1
+        },
+        "candidateOwnTests": {
+          "passed": 98,
+          "failed": 0,
+          "exit": 0
+        }
+      },
+      "actual_differences": [
+        {
+          "suite": "server/team-memory-search-cost.test.ts",
+          "name": "snapshots only the requested matching notes, with full revisions and independent results",
+          "reference": "passed",
+          "candidate": "failed"
+        }
+      ]
+    },
+    "engine": {
+      "candidate": "1bf1b4715e2ee59ab742140123433180c00eb283",
+      "fixtures": {
+        "server/drivers/acp/grok-session.test.ts": "2e79b5caea3c01ffc9d8be5089c4ad593366e8732e944bc7610b337eb5fe284e",
+        "server/drivers/acp/session-modes.test.ts": "6c24a023f53bbb5534f60e022b33b1ac7f3980fc65564f01b1982c147f8f7499",
+        "server/drivers/acp/session-reports.test.ts": "553936b4c73a883a1480b79001190f982832623fdb0dc5f79338683d55243e3d",
+        "server/drivers/chat-parallel-tools.test.ts": "076fbe23893c8f5aac8d62e113a21039458b5b83f6e0425ab14bf9a502a6cd1e",
+        "server/drivers/claude-context-usage.test.ts": "25f67de79037dfecbdeb37afb97bb2055f7c348a9d95c9312f206616f8629245",
+        "server/drivers/openai-chat-local-model.test.ts": "4150d273613b236c373e061f6114063680fc110260ee87ac62990750a77de13a",
+        "server/drivers/pi-session-recovery.test.ts": "3219f4e14daba7ec3f170aa823a7c49a1ff317fa9354afc0fbd714d3e42ecdf8",
+        "server/drivers/pi-session-spawn.test.ts": "a898e93d019143d01df7a460362336b5422e1d8df6b71c0ac80bc5609bea16ef",
+        "server/drivers/mcp-lazy-catalog.test.ts": "ad4058d80591342aad738684b30b2a27e85c4e82407aa11811e8f339c51e6373",
+        "server/host/routine-script-host.test.ts": "1c791e5a76ef14b62e715e14c285013a726e2f56d9af26c7df1bef85def06cf6",
+        "server/host/routine-script-tools.test.ts": "7093aadc63f0c6a60940baf224d51161c239d42e0f8ff6135908d17486611a40",
+        "server/webhook-idempotency.test.ts": "4a4b7cea5a4d3516e4e1be1e1b21bb42d0710f3a7a72ecb4468b69d110cb5534",
+        "server/webhook-payload-filter.test.ts": "65df135260356116a466a80c1993658d85d2c2fbaa8871ab7d6b0ee56fea94fd"
+      },
+      "conditions": "Original filtered vendor test files executed verbatim in both trees. Fresh application data and homes, same candidate dependency installation.",
+      "results": {
+        "reference": {
+          "passed": 107,
+          "failed": 0,
+          "exit": 0
+        },
+        "candidate": {
+          "passed": 107,
+          "failed": 0,
+          "exit": 0
+        },
+        "candidateOwnTests": {
+          "passed": 107,
+          "failed": 0,
+          "exit": 0
+        }
+      },
+      "actual_differences": []
+    },
+    "navigation": {
+      "candidate": "1bf1b4715e2ee59ab742140123433180c00eb283",
+      "fixtures": {
+        "src/components/Sidebar.simple-mode.test.ts": "1390d0dcf5a09c95969cc6c6391d00cc9cd573c2d90a183ecfdd42560a7f00ca",
+        "src/components/Sidebar.conversation-preview.dom.test.ts": "142d01bdda5a550257bd1c39e18b4cdb2de56ca13f99129aff7fb3b513086550",
+        "src/components/SidebarFooterNav.test.ts": "9f829ab962c12948dced24514eca7b4eed85ed8fd6810cf23b317aa789a243be",
+        "src/components/FilePreviewContent.outside.dom.test.ts": "cee9a87704262c5913b1319e851a075a4af2ceb7528826e251770987db9be387",
+        "src/components/MarkdownFilePreview.dom.test.ts": "beeae9cf825fa0b4a7d28a27d572d137ac3b2c79e134a9ce658221d3866f33c6",
+        "src/components/PhoneDevicesSection.consent.dom.test.ts": "3123092f9ce1f72bed536fa07e389b27b341dafb6d20f337d6ea81057a312732",
+        "src/components/ServerPairingCard.computer.dom.test.ts": "e01aa2f04a3ac1cd67bde904926dcca016c7390bd516d3f9ab9bafe6d19b8149",
+        "src/components/devices/PairCodePanel.relay.dom.test.ts": "93984c23fe81a3c0146200b21b537b45dda2c84bac052a57edd5d657d3ed53fe",
+        "src/components/SkillsSection.rename.dom.test.ts": "47351467079c0611f40e0953f7dd27d41f18e1160685bc7fd46a4b6b4dc1876e",
+        "src/components/TeammateSkillsSettings.dom.test.ts": "b5748bce30247c9cfe2d97e32326ebef34c5e9b8e2f721db4a4eaff5d4a7cc63",
+        "src/components/HandoffPreview.dom.test.ts": "6bcacd1bb3a560b50f193c9aa6062b59631900826f0251b82e8a6e37e235dd20",
+        "src/hooks/use-phone-back.dom.test.ts": "d1d5f8db5ba424193b4681e59d56dd83de579f7f0c248a7a83861d4e989f2d60"
+      },
+      "conditions": "Original filtered vendor test files executed verbatim in both trees. Fresh application data and homes, same candidate dependency installation.",
+      "results": {
+        "reference": {
+          "passed": 152,
+          "failed": 0,
+          "exit": 0
+        },
+        "candidate": {
+          "passed": 144,
+          "failed": 8,
+          "exit": 1
+        },
+        "candidateOwnTests": {
+          "passed": 152,
+          "failed": 0,
+          "exit": 0
+        }
+      },
+      "actual_differences": [
+        {
+          "suite": "src/components/Sidebar.simple-mode.test.ts",
+          "name": "bot-first sidebar sizes bot portraits and row spacing in 'comfortable' density with threads true (advanced true)",
+          "reference": "passed",
+          "candidate": "failed"
+        },
+        {
+          "suite": "src/components/Sidebar.simple-mode.test.ts",
+          "name": "bot-first sidebar sizes bot portraits and row spacing in 'icons' density with threads true (advanced true)",
+          "reference": "passed",
+          "candidate": "failed"
+        },
+        {
+          "suite": "src/components/Sidebar.simple-mode.test.ts",
+          "name": "bot-first sidebar sizes bot portraits and row spacing in 'comfortable' density with threads false (advanced true)",
+          "reference": "passed",
+          "candidate": "failed"
+        },
+        {
+          "suite": "src/components/Sidebar.simple-mode.test.ts",
+          "name": "bot-first sidebar sizes bot portraits and row spacing in 'comfortable' density with threads false (advanced false)",
+          "reference": "passed",
+          "candidate": "failed"
+        },
+        {
+          "suite": "src/components/Sidebar.simple-mode.test.ts",
+          "name": "bot-first sidebar sizes bot portraits and row spacing in 'icons' density with threads false (advanced false)",
+          "reference": "passed",
+          "candidate": "failed"
+        },
+        {
+          "suite": "src/components/Sidebar.simple-mode.test.ts",
+          "name": "bot-first sidebar shows a Simple row's engine mark only while the row is hovered, focused or on a touch screen, and Advanced's always",
+          "reference": "passed",
+          "candidate": "failed"
+        },
+        {
+          "suite": "src/components/ServerPairingCard.computer.dom.test.ts",
+          "name": "shows another computer the address with the code, and makes Copy link the main button",
+          "reference": "passed",
+          "candidate": "failed"
+        },
+        {
+          "suite": "src/components/SkillsSection.rename.dom.test.ts",
+          "name": "returns focus to the search field when the renamed row is filtered out",
+          "reference": "passed",
+          "candidate": "failed"
+        }
+      ]
+    }
+  },
+  "preservation": {
+    "candidate": "1bf1b4715e2ee59ab742140123433180c00eb283",
+    "groups": {
+      "ai-twin": {
+        "exit": 0,
+        "numTotalTests": 110,
+        "numPassedTests": 110,
+        "numFailedTests": 0,
+        "numPendingTests": 0,
+        "numTodoTests": 0
+      },
+      "zalo": {
+        "exit": 0,
+        "numTotalTests": 87,
+        "numPassedTests": 87,
+        "numFailedTests": 0,
+        "numPendingTests": 0,
+        "numTodoTests": 0
+      },
+      "inbox-mobile": {
+        "exit": 0,
+        "numTotalTests": 193,
+        "numPassedTests": 193,
+        "numFailedTests": 0,
+        "numPendingTests": 0,
+        "numTodoTests": 0
+      },
+      "inbox-worker": {
+        "exit": 0,
+        "numTotalTests": 98,
+        "numPassedTests": 98,
+        "numFailedTests": 0,
+        "numPendingTests": 0,
+        "numTodoTests": 0
+      },
+      "billing": {
+        "exit": 0,
+        "numTotalTests": 198,
+        "numPassedTests": 198,
+        "numFailedTests": 0,
+        "numPendingTests": 0,
+        "numTodoTests": 0
+      },
+      "desktop-adapters": {
+        "exit": 0,
+        "tests": 17,
+        "pass": 17,
+        "fail": 0,
+        "skipped": 0
+      },
+      "bilingual-http": {
+        "exit": 0,
+        "numTotalTests": 1,
+        "numPassedTests": 1,
+        "numFailedTests": 0,
+        "numPendingTests": 0,
+        "numTodoTests": 0
+      }
+    }
+  },
+  "renewal_mutation": {
+    "candidate": "1bf1b4715e2ee59ab742140123433180c00eb283",
+    "fixture": "server/drivers/claude-turns-4.test.ts",
+    "test_sha256": "dedd96a171c7fe91583255c833af58adf36aa11defa58316c81fc00abe88c1f7",
+    "runtime": "v26.4.0",
+    "vitest": "4.1.12",
+    "mutation": "if (!turn.settled && turn.continuationGrace) turn.armGrace?.();",
+    "original": {
+      "exit": 0,
+      "cases": {
+        "ClaudeDriver turns (fake CLI) gives a steer that lands while a result is held the whole grace (continue)": "passed",
+        "ClaudeDriver turns (fake CLI) gives a steer that lands while a result is held the whole grace (expire)": "passed"
+      },
+      "driver_sha256": "7203c8d65098994f1ebd8451d271b2837f6e4a4a9eeeca3b1b7e70b9a1ca6d57"
+    },
+    "mutant": {
+      "exit": 1,
+      "cases": {
+        "ClaudeDriver turns (fake CLI) gives a steer that lands while a result is held the whole grace (continue)": "failed",
+        "ClaudeDriver turns (fake CLI) gives a steer that lands while a result is held the whole grace (expire)": "failed"
+      },
+      "driver_sha256": "6e901b1e8087d8857ff8fe312688dfc1bdb6d69f9e12ef158680027939643e73"
+    },
+    "restored": {
+      "exit": 0,
+      "cases": {
+        "ClaudeDriver turns (fake CLI) gives a steer that lands while a result is held the whole grace (continue)": "passed",
+        "ClaudeDriver turns (fake CLI) gives a steer that lands while a result is held the whole grace (expire)": "passed"
+      },
+      "driver_sha256": "7203c8d65098994f1ebd8451d271b2837f6e4a4a9eeeca3b1b7e70b9a1ca6d57"
+    }
+  },
+  "migration": {
+    "sqlite": "3.54.1",
+    "baseline": "3500479f095e3e87889b63f83e081c177daede59",
+    "candidate": "1bf1b4715e2ee59ab742140123433180c00eb283",
+    "fixture": "local SQLite",
+    "databases": [
+      {
+        "root": "cloudflare/composio-broker/migrations",
+        "baseline_count": 5,
+        "added": [
+          "0006_grok_links.sql"
+        ],
+        "schema_sha256": "c37134cfe2d8e507a6856f398762c441ba9878234ca68ccac4c379dd3b950d44"
+      },
+      {
+        "root": "cloudflare/control-plane/migrations",
+        "baseline_count": 20,
+        "added": [
+          "0021_cloud_home_push.sql"
+        ],
+        "schema_sha256": "9d31d6849e0dd0d51a7381eff35a1585ea79bf158751012b7e8b3a61ab7b95d1"
+      },
+      {
+        "root": "cloudflare/control-plane/inbox/migrations",
+        "baseline_count": 28,
+        "added": [],
+        "schema_sha256": "0701d59cbc953f486cce158201a54c627d8787ee1ad12e1116ecdf86732ac879"
+      }
+    ]
+  }
+}

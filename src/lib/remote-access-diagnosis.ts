@@ -7,7 +7,8 @@ import { companionPairingRoute, type CompanionPairingRouteSource } from "./compa
 import type { CompanionState } from "./companion-types";
 import { t } from "./i18n";
 
-export type RemoteAccessStepId = "computer" | "account" | "relay" | "route";
+/** A phone's way in (computer, account, relay, route), or a saved computer's or server's (place-reach.ts). */
+export type RemoteAccessStepId = "computer" | "account" | "relay" | "route" | "network" | "reach" | "app" | "signin" | "version";
 export type RemoteAccessStepResult = "ok" | "failed" | "unchecked";
 
 export interface RemoteAccessStep {
@@ -41,7 +42,6 @@ type Problem = { reason: string; next: string[] };
 type AccountProblem = NonNullable<CompanionAccountState["problem"]>;
 
 const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,6}(?:-[0-9A-Za-z.]{1,32})?$/;
-const RELAY_NODE = /^(relay[1-9][0-9]?)\.openmausbot\.com$/;
 const ACCOUNT_PROBLEMS: ReadonlySet<string> = new Set<AccountProblem>(["unconfigured", "unreachable", "sign_in", "busy", "limit", "update", "address", "failed"]);
 const TOKEN_CODES: ReadonlySet<string> = new Set(["unavailable", "sign_in", "busy", "unreachable", "failed"]);
 const RELAY_PROBLEMS: ReadonlySet<string> = new Set(["no_answer", "token_refused", "busy", "unreachable", "replaced"]);
@@ -145,7 +145,7 @@ function routeStep(facts: RemoteAccessFacts, relay: RemoteAccessStepResult): Eva
   if (relay === "ok") return { result: "ok", reason: t("remote.diagnosis.route.anywhere") };
   const on = (route: "wifi" | "relay" | "tailscale" | "https") => companion.routes?.[route]?.on === true;
   if (on("wifi") && hasWifiAddress(companion)) return { result: "ok", reason: t("remote.diagnosis.route.wifi") };
-  if (on("tailscale") && companion.routes?.tailscale?.name) return { result: "ok", reason: t("remote.diagnosis.route.tailscale") };
+  if (on("tailscale") && companion.routes?.tailscale?.name) return { result: "ok", reason: t("remote.diagnosis.route.privateNetwork") };
   if (on("https") && facts.account?.problem === "address") {
     return { result: "failed", reason: t("remote.diagnosis.route.https"), next: [t("remote.diagnosis.next.retry"), t("remote.diagnosis.next.useWifi")] };
   }
@@ -178,9 +178,8 @@ function factsOf(facts: RemoteAccessFacts): Array<[string, string]> {
     add("wifi_address", hasWifiAddress(companion) ? "yes" : "no");
     add("encrypted", companion.e2e?.enabled === true ? "on" : "off");
     const relay = companion.e2e?.relay;
-    const node = companion.e2e?.node?.match(RELAY_NODE)?.[1] ?? null;
     const problem = known(companion.e2e?.relayProblem, RELAY_PROBLEMS);
-    if (relay === "connected" || relay === "connecting" || relay === "off") add("relay", `${relay}${node ? ` ${node}` : ""}${problem ? ` (${problem})` : ""}`);
+    if (relay === "connected" || relay === "connecting" || relay === "off") add("relay", `${relay}${problem ? ` (${problem})` : ""}`);
     const token = companion.relayToken;
     const tokenState = known(token?.state, new Set(["off", "fetching", "ready", "failed", "waiting"]));
     const tokenCode = known(token?.code, TOKEN_CODES);

@@ -9,6 +9,7 @@ import {
   MANIFEST_ON_DEMAND_TTL_MS,
   MANIFEST_RETRY_MS,
   MANIFEST_TTL_MS,
+  MODEL_MANIFEST_URL,
   ModelManifestStore,
   modelManifestCachePath,
   withCliVersionGate,
@@ -58,10 +59,10 @@ function store(options: Partial<ConstructorParameters<typeof ModelManifestStore>
   };
 }
 
-function writeCache(dir: string, data: unknown, fetchedAtMs = NOW - 1000): void {
+function writeCache(dir: string, data: unknown, fetchedAtMs = NOW - 1000, source: string | null = MODEL_MANIFEST_URL): void {
   const path = modelManifestCachePath(dir);
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify({ fetchedAtMs, manifest: data }));
+  writeFileSync(path, JSON.stringify({ ...(source && { source }), fetchedAtMs, manifest: data }));
 }
 
 describe("reading the current list", () => {
@@ -70,6 +71,12 @@ describe("reading the current list", () => {
     const { manifest: subject } = store({ fetch: fetchMock });
     expect(subject.current().engines.claude!.models[0]!.id).toBe("bundled-model");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([null, "https://raw.githubusercontent.com/milind-soni/OpenMausBot/main/server/model-manifest/model-manifest.json"])("ignores a cache without StartupBot ownership (%s)", source => {
+    const dir = dataDir();
+    writeCache(dir, manifest("2026-11-05T00:00:00Z", ["untrusted"]), NOW, source);
+    expect(store({ dir }).manifest.current().engines.claude!.models[0]!.id).toBe("bundled-model");
   });
 
   it("loads a newer disk cache", () => {
@@ -255,6 +262,12 @@ describe("the picker list", () => {
     const fable = BUNDLED_MODEL_MANIFEST.engines.claude.models.find((model) => model.id === "claude-fable-5-2");
     expect(fable?.minCliVersion).toBe("2.1.321");
     expect(fable?.contextWindow).toBe(1_000_000);
+  });
+
+  it("new Claude bots start on Sonnet 5.5, with no CLI floor in the way", () => {
+    const claude = engineCatalogFrom(BUNDLED_MODEL_MANIFEST, "claude")!;
+    expect(claude.default).toBe("claude-sonnet-5-5");
+    expect(BUNDLED_MODEL_MANIFEST.engines.claude.models.find((model) => model.id === claude.default)?.minCliVersion).toBeUndefined();
   });
 });
 

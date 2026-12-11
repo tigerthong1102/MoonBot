@@ -1,0 +1,1809 @@
+{
+  "builds": {
+    "candidate": {
+      "rendererSourceCommit": "0e179d5f22bfeae86d5827e013248b5158a75b66",
+      "indexHtmlSha256": "ed4b4eac8b0da819756b51463b5f72d9c89691e11deda1b9ba810335e20cc1be",
+      "viteConfigGitBlob": "5d1317c8fb5c8796550371c9817e572a472a2958",
+      "guardedReleaseOutputComparison": {
+        "fileCount": 866,
+        "treeSha256": "e03d069801e718953e03a257a918b5218f57278de31fe9be96b94b44d6176b98",
+        "identity": "Every file and digest matched the guarded production build for 0e179d5f22bfeae86d5827e013248b5158a75b66. Digest covers sorted UTF-8 path records, lowercase SHA256, two spaces, relative path, LF."
+      }
+    },
+    "upstream": {
+      "rendererSourceCommit": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+      "indexHtmlSha256": "a7ba3633125d7c776169a4d1646d127576d1f2a5dd268281fa96cfebe5f5570b"
+    },
+    "preFix": {
+      "rendererSourceCommit": "50747123db0cde92135c4becb5b5801cf3747402",
+      "indexHtmlSha256": "d5d9487de72995687cfdf5fa117762dca4aeaff039e3efb7bdceecf50280f593"
+    }
+  },
+  "conditions": {
+    "machine": "Apple M1 Pro, 8 logical CPUs, 16 GiB memory, macOS 26.7.3 (Darwin 25.6.0 arm64), shared host",
+    "browser": "Chrome/158.0.8127.108, headless, GPU disabled, 1440x900 at 1x, navigator.language vi-VN",
+    "build": "Vite 7.3.8, React 19.2.8, Node 26.4.0, same installed dependencies",
+    "route": "Loopback / with two independent bot conversations already seeded. Pointer focus, trusted insertion of fixture draft, focused textarea value on the next animation frame; clear the field. Click the other bot sidebar row and return, require target transcript and unobstructed enabled composer. Navigate to / again for warm readback. After clearing origin storage and HTTP cache, open /?thread=<second-thread>&bot=<second-bot> and monitor correct target for 2.2 s after first composer.",
+    "provider": "Same repository verification-server launcher and fake Claude executable, source backend running separately for each observation. The seeded transcripts used ordinary bot APIs. HTTPS blocked, DNS restricted to loopback, no live accounts.",
+    "profile": "New server data directory, cold Chrome process and empty client profile for each observation. Server language en, three release notices pre-dismissed (grok-move-2026-11, whats-new-2026-12 and teams-2026-11b). Warm navigation reuses that observation’s browser profile and cache. OS caches may be warm.",
+    "measurement": "Alternating pair order. All elapsed times use the browser navigation clock or Performance marks. Each run’s switch result is the mean of two sidebar transitions. Transfer and encoded body sizes are Resource Timing totals for completed /assets/ entries when the first draft was accepted. Synthetic Gzip-6 sizes sum per-file compression, not measured network transfer.",
+    "generalization": "Real production renderer in headless Chrome on one Mac, loopback and fake local provider. No physical device, desktop-shell startup, wide-area transfer, real engine latency or population-level inference."
+  },
+  "postFixComparedToUpstream": {
+    "pairs": 7,
+    "medianBySide": {
+      "candidate": {
+        "firstContentfulPaintMs": 236,
+        "coldComposerMs": 473.6,
+        "warmComposerMs": 244.5,
+        "switchMs": 30.5,
+        "coldAssetRequests": 116,
+        "coldAssetBodyBytes": 7179440,
+        "coldAssetTransferBytes": 7214240
+      },
+      "vendor": {
+        "firstContentfulPaintMs": 212,
+        "coldComposerMs": 502.1,
+        "warmComposerMs": 223.7,
+        "switchMs": 33.1,
+        "coldAssetRequests": 111,
+        "coldAssetBodyBytes": 6394593,
+        "coldAssetTransferBytes": 6427893
+      }
+    },
+    "medianOfPairedCandidateMinusControl": {
+      "firstContentfulPaintMs": 0,
+      "coldComposerMs": -8.5,
+      "warmComposerMs": 16.4,
+      "switchMs": -6.1,
+      "coldAssetRequests": 5,
+      "coldAssetBodyBytes": 784847,
+      "coldAssetTransferBytes": 786347
+    },
+    "samples": [
+      {
+        "side": "candidate",
+        "order": 1,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          19.88,
+          36.74,
+          30.51
+        ],
+        "coldComposerMs": 452.6,
+        "warmComposerMs": 244.4,
+        "switchMs": [
+          32,
+          29.5
+        ],
+        "paints": {
+          "first-paint": 48,
+          "first-contentful-paint": 212
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 116,
+          "encodedBytes": 7179440,
+          "transferBytes": 7214240,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 114,
+          "encodedBytes": 7104471,
+          "transferBytes": 0,
+          "cacheHits": 114
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 314.6,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 315
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 392
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "vendor",
+        "order": 2,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          18.52,
+          35.89,
+          30.28
+        ],
+        "coldComposerMs": 531.9,
+        "warmComposerMs": 247.7,
+        "switchMs": [
+          39.4,
+          23.8
+        ],
+        "paints": {
+          "first-paint": 44,
+          "first-contentful-paint": 212
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 6427893,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 110,
+          "encodedBytes": 6153146,
+          "transferBytes": 0,
+          "cacheHits": 110
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 386.2,
+          "stable": true,
+          "history": [
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 386
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": [
+          "https://www.google.com/s2/favicons"
+        ]
+      },
+      {
+        "side": "vendor",
+        "order": 3,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          18.0,
+          35.21,
+          30.1
+        ],
+        "coldComposerMs": 587.8,
+        "warmComposerMs": 313.7,
+        "switchMs": [
+          54.1,
+          44.9
+        ],
+        "paints": {
+          "first-paint": 68,
+          "first-contentful-paint": 228
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 6427893,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 0,
+          "cacheHits": 111
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 307,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 307
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 385
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": [
+          "https://www.google.com/s2/favicons"
+        ]
+      },
+      {
+        "side": "candidate",
+        "order": 4,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          17.52,
+          34.83,
+          30.0
+        ],
+        "coldComposerMs": 469.6,
+        "warmComposerMs": 301.7,
+        "switchMs": [
+          34.8,
+          29.9
+        ],
+        "paints": {
+          "first-paint": 68,
+          "first-contentful-paint": 216
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 116,
+          "encodedBytes": 7179440,
+          "transferBytes": 7214240,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 116,
+          "encodedBytes": 7179440,
+          "transferBytes": 0,
+          "cacheHits": 116
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 306.8,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 307
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 386
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "candidate",
+        "order": 5,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          16.28,
+          33.99,
+          29.76
+        ],
+        "coldComposerMs": 460.9,
+        "warmComposerMs": 244.5,
+        "switchMs": [
+          35.5,
+          25.5
+        ],
+        "paints": {
+          "first-paint": 28,
+          "first-contentful-paint": 204
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 116,
+          "encodedBytes": 7179440,
+          "transferBytes": 7214240,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 114,
+          "encodedBytes": 7104471,
+          "transferBytes": 0,
+          "cacheHits": 114
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 312.4,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 312
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 393
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "vendor",
+        "order": 6,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          15.28,
+          33.2,
+          29.53
+        ],
+        "coldComposerMs": 486.3,
+        "warmComposerMs": 265.6,
+        "switchMs": [
+          36.6,
+          20.9
+        ],
+        "paints": {
+          "first-paint": 52,
+          "first-contentful-paint": 196
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 6427893,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 0,
+          "cacheHits": 111
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 318,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 318
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 400
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": [
+          "https://www.google.com/s2/favicons"
+        ]
+      },
+      {
+        "side": "vendor",
+        "order": 7,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          16.05,
+          33.07,
+          29.5
+        ],
+        "coldComposerMs": 441.4,
+        "warmComposerMs": 211.6,
+        "switchMs": [
+          49.3,
+          16.9
+        ],
+        "paints": {
+          "first-paint": 52,
+          "first-contentful-paint": 208
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 6427893,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 110,
+          "encodedBytes": 6153146,
+          "transferBytes": 0,
+          "cacheHits": 110
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 283.2,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 283
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 357
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": [
+          "https://www.google.com/s2/favicons"
+        ]
+      },
+      {
+        "side": "candidate",
+        "order": 8,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          14.11,
+          32.09,
+          29.19
+        ],
+        "coldComposerMs": 473.6,
+        "warmComposerMs": 269.2,
+        "switchMs": [
+          27.3,
+          21.8
+        ],
+        "paints": {
+          "first-paint": 60,
+          "first-contentful-paint": 236
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 116,
+          "encodedBytes": 7179440,
+          "transferBytes": 7214240,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 116,
+          "encodedBytes": 7179440,
+          "transferBytes": 0,
+          "cacheHits": 116
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 288.3,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 288
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 362
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "candidate",
+        "order": 9,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          13.62,
+          31.69,
+          29.07
+        ],
+        "coldComposerMs": 594.4,
+        "warmComposerMs": 240.1,
+        "switchMs": [
+          44.5,
+          25.8
+        ],
+        "paints": {
+          "first-paint": 68,
+          "first-contentful-paint": 260
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 116,
+          "encodedBytes": 7179440,
+          "transferBytes": 7214240,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 116,
+          "encodedBytes": 7179440,
+          "transferBytes": 0,
+          "cacheHits": 116
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 315.4,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 315
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 390
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "vendor",
+        "order": 10,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          12.3,
+          30.81,
+          28.79
+        ],
+        "coldComposerMs": 505.7,
+        "warmComposerMs": 223.7,
+        "switchMs": [
+          43.6,
+          23.3
+        ],
+        "paints": {
+          "first-paint": 60,
+          "first-contentful-paint": 276
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 110,
+          "encodedBytes": 6153146,
+          "transferBytes": 6186146,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 110,
+          "encodedBytes": 6153146,
+          "transferBytes": 0,
+          "cacheHits": 110
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 305.5,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 306
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 380
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": [
+          "https://www.google.com/s2/favicons"
+        ]
+      },
+      {
+        "side": "vendor",
+        "order": 11,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          11.95,
+          30.43,
+          28.67
+        ],
+        "coldComposerMs": 430.6,
+        "warmComposerMs": 220.9,
+        "switchMs": [
+          47.2,
+          19.5
+        ],
+        "paints": {
+          "first-paint": 48,
+          "first-contentful-paint": 204
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 110,
+          "encodedBytes": 6153146,
+          "transferBytes": 6186146,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 110,
+          "encodedBytes": 6153146,
+          "transferBytes": 0,
+          "cacheHits": 110
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 249,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 249
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 362
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": [
+          "https://www.google.com/s2/favicons"
+        ]
+      },
+      {
+        "side": "candidate",
+        "order": 12,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          11.69,
+          29.76,
+          28.45
+        ],
+        "coldComposerMs": 487.2,
+        "warmComposerMs": 273.7,
+        "switchMs": [
+          27.5,
+          24.4
+        ],
+        "paints": {
+          "first-paint": 40,
+          "first-contentful-paint": 240
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 116,
+          "encodedBytes": 7179440,
+          "transferBytes": 7214240,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 116,
+          "encodedBytes": 7179440,
+          "transferBytes": 0,
+          "cacheHits": 116
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 276.8,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 277
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 352
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "candidate",
+        "order": 13,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          10.51,
+          28.91,
+          28.16
+        ],
+        "coldComposerMs": 493.6,
+        "warmComposerMs": 238.8,
+        "switchMs": [
+          29.1,
+          18.7
+        ],
+        "paints": {
+          "first-paint": 60,
+          "first-contentful-paint": 248
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 116,
+          "encodedBytes": 7179440,
+          "transferBytes": 7214240,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 114,
+          "encodedBytes": 7104471,
+          "transferBytes": 0,
+          "cacheHits": 114
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 298.5,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 299
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 386
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "vendor",
+        "order": 14,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          10.31,
+          28.56,
+          28.04
+        ],
+        "coldComposerMs": 502.1,
+        "warmComposerMs": 218,
+        "switchMs": [
+          39.8,
+          20.2
+        ],
+        "paints": {
+          "first-paint": 48,
+          "first-contentful-paint": 260
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 111,
+          "encodedBytes": 6394593,
+          "transferBytes": 6427893,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 110,
+          "encodedBytes": 6153146,
+          "transferBytes": 0,
+          "cacheHits": 110
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 252.5,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 253
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 370
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": [
+          "https://www.google.com/s2/favicons"
+        ]
+      }
+    ]
+  },
+  "postFixComparedToPreFix": {
+    "pairs": 5,
+    "medianBySide": {
+      "candidate": {
+        "firstContentfulPaintMs": 228,
+        "coldComposerMs": 480.5,
+        "warmComposerMs": 234.6,
+        "switchMs": 27.3,
+        "coldAssetRequests": 116,
+        "coldAssetBodyBytes": 7179440,
+        "coldAssetTransferBytes": 7214240
+      },
+      "vendor": {
+        "firstContentfulPaintMs": 280,
+        "coldComposerMs": 522.7,
+        "warmComposerMs": 270.8,
+        "switchMs": 29.85,
+        "coldAssetRequests": 183,
+        "coldAssetBodyBytes": 8991614,
+        "coldAssetTransferBytes": 9046514
+      }
+    },
+    "medianOfPairedCandidateMinusControl": {
+      "firstContentfulPaintMs": -56,
+      "coldComposerMs": -65.3,
+      "warmComposerMs": -35.5,
+      "switchMs": -2.55,
+      "coldAssetRequests": -67,
+      "coldAssetBodyBytes": -1812174,
+      "coldAssetTransferBytes": -1832274
+    },
+    "samples": [
+      {
+        "side": "candidate",
+        "order": 1,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          7.79,
+          26.2,
+          27.2
+        ],
+        "coldComposerMs": 486.9,
+        "warmComposerMs": 234.6,
+        "switchMs": [
+          31.1,
+          20.6
+        ],
+        "paints": {
+          "first-paint": 56,
+          "first-contentful-paint": 244
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 116,
+          "encodedBytes": 7179440,
+          "transferBytes": 7214240,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 114,
+          "encodedBytes": 7104471,
+          "transferBytes": 0,
+          "cacheHits": 114
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 282.7,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 283
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 354
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "vendor",
+        "order": 2,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          7.57,
+          25.85,
+          27.07
+        ],
+        "coldComposerMs": 625.7,
+        "warmComposerMs": 270.1,
+        "switchMs": [
+          41.4,
+          21.3
+        ],
+        "paints": {
+          "first-paint": 88,
+          "first-contentful-paint": 300
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 9046514,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 0,
+          "cacheHits": 183
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 325.2,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 325
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 401
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "vendor",
+        "order": 3,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          7.34,
+          25.2,
+          26.83
+        ],
+        "coldComposerMs": 466.4,
+        "warmComposerMs": 270.8,
+        "switchMs": [
+          27.4,
+          27.6
+        ],
+        "paints": {
+          "first-paint": 28,
+          "first-contentful-paint": 228
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 9046514,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 181,
+          "encodedBytes": 8916509,
+          "transferBytes": 0,
+          "cacheHits": 181
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 312.9,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 313
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 386
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "candidate",
+        "order": 4,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          7.05,
+          24.55,
+          26.58
+        ],
+        "coldComposerMs": 480.5,
+        "warmComposerMs": 276,
+        "switchMs": [
+          34.7,
+          23.6
+        ],
+        "paints": {
+          "first-paint": 32,
+          "first-contentful-paint": 224
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 116,
+          "encodedBytes": 7179440,
+          "transferBytes": 7214240,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 116,
+          "encodedBytes": 7179440,
+          "transferBytes": 0,
+          "cacheHits": 116
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 283.9,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 284
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 355
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "candidate",
+        "order": 5,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          9.21,
+          24.7,
+          26.62
+        ],
+        "coldComposerMs": 522.2,
+        "warmComposerMs": 242.4,
+        "switchMs": [
+          42.6,
+          23.7
+        ],
+        "paints": {
+          "first-paint": 60,
+          "first-contentful-paint": 284
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 116,
+          "encodedBytes": 7179440,
+          "transferBytes": 7214240,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 114,
+          "encodedBytes": 7104471,
+          "transferBytes": 0,
+          "cacheHits": 114
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 299.3,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 299
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 372
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "vendor",
+        "order": 6,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          8.47,
+          24.04,
+          26.36
+        ],
+        "coldComposerMs": 522.7,
+        "warmComposerMs": 255.8,
+        "switchMs": [
+          35.6,
+          24.8
+        ],
+        "paints": {
+          "first-paint": 56,
+          "first-contentful-paint": 276
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 9046514,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 181,
+          "encodedBytes": 8916509,
+          "transferBytes": 0,
+          "cacheHits": 181
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 326.2,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 326
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 398
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "vendor",
+        "order": 7,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          8.43,
+          23.77,
+          26.25
+        ],
+        "coldComposerMs": 522.3,
+        "warmComposerMs": 356.1,
+        "switchMs": [
+          31.4,
+          26.9
+        ],
+        "paints": {
+          "first-paint": 44,
+          "first-contentful-paint": 280
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 9046514,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 0,
+          "cacheHits": 183
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 374.1,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 374
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 453
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "candidate",
+        "order": 8,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          9.66,
+          23.54,
+          26.14
+        ],
+        "coldComposerMs": 453.6,
+        "warmComposerMs": 223.8,
+        "switchMs": [
+          30.2,
+          22.8
+        ],
+        "paints": {
+          "first-paint": 36,
+          "first-contentful-paint": 208
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 116,
+          "encodedBytes": 7179440,
+          "transferBytes": 7214240,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 114,
+          "encodedBytes": 7104471,
+          "transferBytes": 0,
+          "cacheHits": 114
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 279.2,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 279
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 350
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "candidate",
+        "order": 9,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          9.15,
+          22.98,
+          25.91
+        ],
+        "coldComposerMs": 469.3,
+        "warmComposerMs": 224.2,
+        "switchMs": [
+          30.5,
+          24.1
+        ],
+        "paints": {
+          "first-paint": 68,
+          "first-contentful-paint": 228
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 116,
+          "encodedBytes": 7179440,
+          "transferBytes": 7214240,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 114,
+          "encodedBytes": 7104471,
+          "transferBytes": 0,
+          "cacheHits": 114
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 280.1,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 280
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 347
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      },
+      {
+        "side": "vendor",
+        "order": 10,
+        "browserVersion": "Chrome/158.0.8127.108",
+        "loadAverage": [
+          9.62,
+          22.85,
+          25.85
+        ],
+        "coldComposerMs": 534.6,
+        "warmComposerMs": 386.9,
+        "switchMs": [
+          32.8,
+          26.9
+        ],
+        "paints": {
+          "first-paint": 92,
+          "first-contentful-paint": 284
+        },
+        "language": "en",
+        "coldAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 9046514,
+          "cacheHits": 0
+        },
+        "warmAssets": {
+          "count": 183,
+          "encodedBytes": 8991614,
+          "transferBytes": 0,
+          "cacheHits": 183
+        },
+        "deepLink": {
+          "seen": true,
+          "firstMs": 369.6,
+          "stable": true,
+          "history": [
+            {
+              "label": "Nhắn tin cho Cedar Fixture",
+              "ms": 370
+            },
+            {
+              "label": "Message Cedar Fixture",
+              "ms": 452
+            }
+          ]
+        },
+        "inputAttempts": [
+          [
+            "accepted"
+          ],
+          [
+            "accepted"
+          ]
+        ],
+        "localFailed": [],
+        "assetFailures": [],
+        "errors": [],
+        "nonlocal": []
+      }
+    ],
+    "controlLabel": "vendor in these raw observations means the pre-fix StartupBot renderer."
+  },
+  "assetAudit": {
+    "candidate": {
+      "staticBytes": 7179440,
+      "estimatedGzipBytes": 2184896,
+      "fullyMatchedSkillDocuments": 0,
+      "embeddedSkillBytes": 0,
+      "chunksWithMatchedSkills": 0,
+      "browserLanguage": "vi-VN",
+      "identityEncodingForAllObservedAssets": true,
+      "largestObservedAssetsWithInitiator": [
+        {
+          "path": "/assets/vi-CghEFLQS.js",
+          "bytes": 1320656,
+          "type": "script",
+          "url": null,
+          "script": "/assets/PhoneAppDialog-CkxNkDgL.js",
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/locale-en-R2J476Xv.js",
+          "bytes": 1054051,
+          "type": "parser",
+          "url": "/",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/PhoneAppDialog-BGgcvjwT.css",
+          "bytes": 389640,
+          "type": "parser",
+          "url": "/",
+          "script": null,
+          "resourceType": "Stylesheet",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/ChatView-MuhxaNgx.js",
+          "bytes": 297756,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/Sidebar-DdU780m-.js",
+          "bytes": 238654,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/WordViewer-DBz5rUNY.js",
+          "bytes": 195211,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/vendor-react-DQsF4KPt.js",
+          "bytes": 192646,
+          "type": "parser",
+          "url": "/",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/vendor-novnc-7yvbygTG.js",
+          "bytes": 181855,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/older-routine-runs-DcChSOFI.js",
+          "bytes": 179852,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/mascot-DBRsJhZI.js",
+          "bytes": 143650,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/JumpToLatestButton-BKIaK_2c.js",
+          "bytes": 126855,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/Avatar-DMA7A-kJ.js",
+          "bytes": 125858,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        }
+      ]
+    },
+    "vendor": {
+      "staticBytes": 6394593,
+      "estimatedGzipBytes": 1994046,
+      "fullyMatchedSkillDocuments": 0,
+      "embeddedSkillBytes": 0,
+      "chunksWithMatchedSkills": 0,
+      "browserLanguage": "vi-VN",
+      "identityEncodingForAllObservedAssets": true,
+      "largestObservedAssetsWithInitiator": [
+        {
+          "path": "/assets/locale-en-lykHrI5Y.js",
+          "bytes": 947800,
+          "type": "parser",
+          "url": "/",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/vi-BhjPdAhv.js",
+          "bytes": 602420,
+          "type": "script",
+          "url": null,
+          "script": "/assets/office-limits-Co0mxbPO.js",
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/office-limits-CBaDE3Q7.css",
+          "bytes": 389023,
+          "type": "parser",
+          "url": "/",
+          "script": null,
+          "resourceType": "Stylesheet",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/template-add-DSgd3FIQ.js",
+          "bytes": 292511,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/ChatView-CGyxM7NH.js",
+          "bytes": 288298,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/module-DCUsy2BQ.js",
+          "bytes": 241447,
+          "type": "script",
+          "url": null,
+          "script": "/assets/office-limits-Co0mxbPO.js",
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/Sidebar-DezEYCbK.js",
+          "bytes": 237297,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/vendor-react-DQsF4KPt.js",
+          "bytes": 192646,
+          "type": "parser",
+          "url": "/",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/vendor-novnc-7yvbygTG.js",
+          "bytes": 181855,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/Avatar-BUMprqkW.js",
+          "bytes": 132244,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/computer-messages-wTox743R.js",
+          "bytes": 120218,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        },
+        {
+          "path": "/assets/vendor-markdown-D2nRv8Y-.js",
+          "bytes": 118586,
+          "type": "script",
+          "url": "client",
+          "script": null,
+          "resourceType": "Script",
+          "encoding": "identity"
+        }
+      ]
+    }
+  },
+  "localizedDetail": {
+    "skill": "dataviz",
+    "locale": "vi",
+    "before": [],
+    "after": [
+      "/assets/skill-original-dataviz-D30w0jk_.js",
+      "/assets/skill-localized-vi-dataviz-CJMuGU0L.js"
+    ],
+    "catalogOriginalByteCount": 2717,
+    "localizedByteCount": 3065,
+    "originalReadback": true,
+    "translatedReadback": true,
+    "translatedAgain": true,
+    "errors": [],
+    "localFailed": [],
+    "assetFailures": []
+  },
+  "referenceAdaptations": "Reference mascot body/face modules use the neutral shapes from the repository reference adapter. One missing logo image and 18 omitted release announcement images/videos used local neutral substitutes solely to build the reference. These comparisons do not qualify reference artwork, release media or original asset weights."
+}

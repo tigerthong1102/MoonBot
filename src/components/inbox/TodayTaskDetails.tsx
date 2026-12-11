@@ -1,14 +1,15 @@
 import { t } from "@/lib/i18n";
-import { useStore, type Task, type TaskUpdatePatch } from "@/state/store";
+import { type Task, type TaskUpdatePatch } from "@/state/store";
+import { useStoreDispatch } from "@/state/store-select";
 import { useRef } from "react";
 
 export function TodayTaskDetails({ task, botId }: { task: Task; botId: string }) {
-  const { dispatch } = useStore();
+  const dispatch = useStoreDispatch();
   const box = useRef<HTMLDetailsElement>(null);
   const field = "w-full rounded-md border border-hairline bg-card px-2 py-1 text-ink";
   const update = (patch: TaskUpdatePatch) => dispatch({ type: "updateTask", threadId: task.threadId, botId, patch });
   return <details ref={box} className="mx-2 mb-2 text-[12px] text-ink-secondary">
-    <summary className="cursor-pointer">{t("botPanel.tab.details")}{task.dueDate && <> · <time dateTime={task.dueDate}>{task.dueDate}</time></>}</summary>
+    <summary className="cursor-pointer">{t("approval.applied.details")}{task.dueDate && <> · <time dateTime={task.dueDate}>{task.dueDate}</time></>}</summary>
     <form key={JSON.stringify([task.dueDate, task.doneWhen, task.link])} className="mt-2 grid gap-2" onSubmit={event => {
       event.preventDefault();
       const data = new FormData(event.currentTarget);

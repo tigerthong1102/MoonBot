@@ -50,7 +50,7 @@ export function ComposerSourceLines({ messages, threadId, draftId, attach }: { m
       </Select>
       <label>{t("composer.sourceFrom")} <input className="w-16" type="number" min="1" value={start} onChange={e => setStart(e.target.value)} /></label>
       <label>{t("composer.sourceTo")} <input className="w-16" type="number" min={start} value={end} onChange={e => setEnd(e.target.value)} /></label>
-      <button type="button" className="ui-button ui-button-sm" onClick={() => void add()}>{t("composer.attach")}</button>
+      <button type="button" data-attach-source-lines className="ui-button ui-button-sm" onClick={() => void add()}>{t("composer.attachFiles")}</button>
     </fieldset>{error && <p role="alert">{error}</p>}
   </details>;
 }

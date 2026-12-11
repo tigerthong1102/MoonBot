@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CONTROL_WAITED } from "./control-client.ts";
-import { CLOUD_COMPUTER_DEAD_WAITING, CLOUD_COMPUTER_NEEDS_PERSON, CLOUD_COMPUTER_REPLACED, CLOUD_COMPUTER_REPLACED_BY_PERSON } from "../shared/cloud-computer-recovery.ts";
+import { CONTROL_WAITED, CONTROL_WAITED_HELD } from "./control-client.ts";
+import { CLOUD_COMPUTER_DEAD_WAITING, CLOUD_COMPUTER_NEEDS_PERSON, CLOUD_COMPUTER_REPLACED_BY_PERSON, cloudComputerSetAsideNotice } from "../shared/cloud-computer-recovery.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { openSse, type SseRecorder } from "./testing/sse.ts";
@@ -39,6 +39,8 @@ describe("a cloud computer starts only when the bot uses it", () => {
   /** The relay refuses every create the way the Admin does once a plan's
    * hours are used up. */
   const refuse = { creates: false };
+  /** The relay stops a computer when asked; off, a stop is unknown here, as a provider that will not stop one. */
+  const stops = { on: false };
   const requests: Request[] = [];
   /** Computers deleted at the relay: no longer listed, and a 404 to a direct read. */
   const gone = new Set<string>();
@@ -178,6 +180,10 @@ describe("a cloud computer starts only when the bot uses it", () => {
           if (row.state === "resuming" && --wakeLooks.left <= 0) row.state = "ready";
           return send(200, { ok: true, box: seen });
         }
+        if (verb === "stop" && req.method === "POST" && stops.on) {
+          row.state = "archived";
+          return send(200, { ok: true, box: row });
+        }
         if (verb === "resume" && req.method === "POST") {
           row.state = "resuming";
           wakeLooks.left = 3;
@@ -208,18 +214,19 @@ describe("a cloud computer starts only when the bot uses it", () => {
     writeFileSync(join(data, "config.json"), JSON.stringify({ instances: {
       claude: {
         driver: "claudeAgent", config: { cli: FAKE_CLAUDE },
-        environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
+        environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-turn", FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
       },
       // The same CLI, whose every turn first takes one screenshot through
       // the cloud computer's tools, as a model's first computer call does.
       uses: {
         driver: "claudeAgent", config: { cli: FAKE_CLAUDE },
-        environment: { FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1" },
+        environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-turn", FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1" },
       },
-      // The same CLI, signed out: what a Cloud with no AI sign-in yet runs.
+      // No payer and a rejected payer take different paths before a computer can start.
+      "claude-unconfigured": { driver: "claudeAgent", config: { cli: FAKE_CLAUDE } },
       "claude-out": {
         driver: "claudeAgent", config: { cli: FAKE_CLAUDE },
-        environment: { FAKE_CLAUDE_MODE: "not-logged-in", FAKE_CLAUDE_AUTH: "out" },
+        environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-rejected", FAKE_CLAUDE_MODE: "not-logged-in", FAKE_CLAUDE_AUTH: "out" },
       },
     } }));
     const port = await freePortBlock([0, 1]);
@@ -227,6 +234,7 @@ describe("a cloud computer starts only when the bot uses it", () => {
     child = spawn(process.execPath, [join(ROOT, "server/index.ts")], {
       cwd: ROOT,
       env: {
+        ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
         PATH: process.env.PATH, ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
         HOME: home, USERPROFILE: home, OMB_DATA_DIR: data, TEMP: home, TMP: home, TMPDIR: home,
         OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1),
@@ -234,6 +242,12 @@ describe("a cloud computer starts only when the bot uses it", () => {
         OMB_BOAT_API: `${relayBase}/own-key-must-not-be-used`,
         OMB_CLOUD_BOAT_URL: `${relayBase}/relay/api/box/v1`,
         OMB_CLOUD_BOAT_TOKEN: INCLUDED,
+        // The host's container daemon is not this test's subject: a hung
+        // Docker Desktop answers the local-VM probe (`docker info`) only at
+        // its 10 s timeout, once per select_computer call. A socket nobody
+        // listens on makes the probe fail at once, as on a host without one.
+        DOCKER_HOST: `unix://${join(home, "no-docker.sock")}`,
+        CONTAINER_HOST: `unix://${join(home, "no-podman.sock")}`,
         // The provider's error is still read twice before a computer is deleted; here the reads need not be half an hour apart.
         OMB_CLOUD_COMPUTER_DEAD_CONFIRM_MS: "0",
       },
@@ -286,6 +300,29 @@ describe("a cloud computer starts only when the bot uses it", () => {
     await apiOk("DELETE", `/api/bots/${bot.id}`);
   }, 30_000);
 
+  it("a second turn on Cloud computer runs in the engine the first one started, and its tools answer only while a turn runs", async () => {
+    const bot = await cloudBot("Returner");
+    const first = await startTurn(bot.id, "hi");
+    await finish(bot.id);
+    expect((await computerCall(first, "tools/list")).status).toBe(401);
+    const second = await startTurn(bot.id, "again");
+    expect(second.pid).toBe(first.pid);
+    expect((await computerCall(first, "tools/list")).body.result.tools.map((tool: { name: string }) => tool.name)).toContain("screenshot");
+    await finish(bot.id);
+    expect((await computerCall(first, "tools/list")).status).toBe(401);
+    // A stop ends the engine and the credential with it: the next turn starts its own, with a new one.
+    const third = await startTurn(bot.id, "once more");
+    expect(third.pid).toBe(first.pid);
+    await apiOk("POST", `/api/bots/${bot.id}/interrupt`, { threadId: bot.threadId });
+    await idle(bot.id);
+    const fourth = await startTurn(bot.id, "after the stop");
+    expect(fourth.pid).not.toBe(first.pid);
+    expect(fourth.mcpConfig.mcpServers.computer.env.OMB_MCP_TOKEN_COMPUTER).not.toBe(first.mcpConfig.mcpServers.computer.env.OMB_MCP_TOKEN_COMPUTER);
+    expect((await computerCall(first, "tools/list")).status).toBe(401);
+    await finish(bot.id);
+    await apiOk("DELETE", `/api/bots/${bot.id}`);
+  }, 60_000);
+
   it("a room message to a member on Cloud computer makes no relay call either", async () => {
     const bot = await cloudBot("Room member");
     const { group } = await apiOk("POST", "/api/groups", { name: "Lazy room", memberIds: [bot.id] });
@@ -323,7 +360,7 @@ describe("a cloud computer starts only when the bot uses it", () => {
     const next = await startTurn(bot.id, "Look again");
     expect(resumes()).toBe(0);
     const waited = await computerCall(next, "tools/call", { name: "screenshot", arguments: {} });
-    expect(waited.body.result).toEqual({ isError: true, content: [{ type: "text", text: CONTROL_WAITED }] });
+    expect(waited.body.result).toEqual({ isError: true, content: [{ type: "text", text: CONTROL_WAITED_HELD }] });
     expect(resumes()).toBe(1);
     const woken = await computerCall(next, "tools/call", { name: "screenshot", arguments: {} });
     expect(woken.body.result.isError, JSON.stringify(woken.body)).toBeFalsy();
@@ -337,7 +374,7 @@ describe("a cloud computer starts only when the bot uses it", () => {
 
   const callThroughWait = async (sent: any) => {
     let result = await computerCall(sent, "tools/call", { name: "screenshot", arguments: {} });
-    for (let tries = 0; result.body.result.content?.[0]?.text === CONTROL_WAITED && tries < 3; tries++) {
+    for (let tries = 0; [CONTROL_WAITED, CONTROL_WAITED_HELD].includes(result.body.result.content?.[0]?.text) && tries < 3; tries++) {
       result = await computerCall(sent, "tools/call", { name: "screenshot", arguments: {} });
     }
     return result;
@@ -348,7 +385,8 @@ describe("a cloud computer starts only when the bot uses it", () => {
     .filter((frame: any) => frame.kind === "notify" && frame.notification?.botId === botId && frame.notification.kind === "notice")
     .map((frame: any) => frame.notification.body);
 
-  it("by default a computer whose machine is gone is never deleted by itself: the bot and the person are told once, and Replace computer replaces it", async () => {
+  it("with automatic replacement switched off, a computer whose machine is gone is never deleted by itself: the bot and the person are told once, and Replace computer replaces it", async () => {
+    await apiOk("PATCH", "/api/config", { features: { cloudComputerAutoReplace: false } });
     const bot = await cloudBot("Waiting");
     await apiOk("POST", `/api/bots/${bot.id}/computer/provision`);
     const dead = rows.at(-1)!;
@@ -376,11 +414,12 @@ describe("a cloud computer starts only when the bot uses it", () => {
     expect(creates()).toBe(made + 1);
     await finish(bot.id);
     expect(await recoveryLines(bot.id)).toHaveLength(1);
+    await apiOk("PATCH", "/api/config", { features: { cloudComputerAutoReplace: true } });
     await apiOk("DELETE", `/api/bots/${bot.id}`);
   }, 60_000);
 
-  it("with automatic replacement on, a computer whose machine is gone is replaced on its next use, and the bot and the person are told once", async () => {
-    await apiOk("PATCH", "/api/config", { features: { cloudComputerAutoReplace: true } });
+  it("by default, a computer whose machine is gone is set aside (never deleted) on its next use for a new one, and the bot and the person are told once", async () => {
+    stops.on = true;
     const bot = await cloudBot("Stranded");
     // Made from the panel, so no command has answered on it lately: one that has is kept for a few minutes.
     await apiOk("POST", `/api/bots/${bot.id}/computer/provision`);
@@ -401,23 +440,50 @@ describe("a cloud computer starts only when the bot uses it", () => {
     const next = await startTurn(bot.id, "Look again");
     const replaced = await callThroughWait(next);
     expect(replaced.body.result.isError, JSON.stringify(replaced.body)).toBeFalsy();
-    expect(replaced.body.result.content[0]).toEqual({ type: "text", text: CLOUD_COMPUTER_REPLACED });
+    const until = /until (\d{4}-\d{2}-\d{2})/.exec(replaced.body.result.content[0].text)?.[1] ?? "";
+    expect(replaced.body.result.content[0]).toEqual({ type: "text", text: cloudComputerSetAsideNotice(until) });
     expect(replaced.body.result.content[1]).toMatchObject({ type: "image", mimeType: "image/jpeg" });
     const again = await computerCall(next, "tools/call", { name: "screenshot", arguments: {} });
     expect(again.body.result.content).toHaveLength(1);
-    expect(requests.slice(before).filter(request => request.method === "DELETE")).toEqual([{ method: "DELETE", path: `/boxes/${dead.id}` }]);
+    expect(requests.slice(before).filter(request => request.method === "DELETE")).toEqual([]);
+    expect(dead).toMatchObject({ state: "archived", name: expect.stringMatching(/-set-aside-\d{4}-\d{2}-\d{2}$/) });
     expect(creates()).toBe(made + 1);
     await finish(bot.id);
 
     const waiting = "Stranded's cloud computer stopped responding. Replace computer in the computer panel gives it a new one; files only on the old computer are lost.";
-    const line = "Stranded's cloud computer stopped responding, so StartupBot replaced it with a new one. Files that were only on the old computer are gone.";
+    const line = `Stranded's cloud computer stopped responding, so StartupBot gave it a new one. The old one is kept with its files until ${until} in Settings → Desktops & browser → Desktops, then deleted.`;
     expect(await recoveryLines(bot.id)).toEqual([`recovery: ${waiting}`, `recovery: ${line}`]);
     expect(inboxNotices(bot.id)).toEqual([waiting, line]);
-    await apiOk("PATCH", "/api/config", { features: { cloudComputerAutoReplace: false } });
+    stops.on = false;
     await apiOk("DELETE", `/api/bots/${bot.id}`);
   }, 60_000);
 
-  it("a signed-out engine fails with the existing sign-in row and no relay call", async () => {
+  it("an engine without an authorized payer shows its setup action and makes no relay call", async () => {
+    const bot = await cloudBot("Unconfigured", { modelSelection: { instanceId: "claude-unconfigured", model: "claude-sonnet-5" } });
+    const before = requests.length;
+    await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "hi" });
+    const row = await failedRow(bot.id);
+    await idle(bot.id);
+    expect(row.tool).toMatchObject({ ok: false, setup: true });
+    expect(row.tool.name).toContain("Configure an API key or authorized cloud provider in Settings");
+    expect(requests.slice(before)).toEqual([]);
+    await apiOk("DELETE", `/api/bots/${bot.id}`);
+  }, 30_000);
+
+  it("a room member without an authorized payer reports its setup action on the room thread", async () => {
+    const bot = await cloudBot("Unconfigured member", { modelSelection: { instanceId: "claude-unconfigured", model: "claude-sonnet-5" } });
+    const { group } = await apiOk("POST", "/api/groups", { name: "Setup room", memberIds: [bot.id] });
+    await apiOk("PATCH", `/api/groups/${group.id}/setup`, { action: "skip" });
+    const before = requests.length;
+    await apiOk("POST", `/api/groups/${group.id}/messages`, { text: "hi" });
+    const rows = await until(() => errorRows(group.threadId), rows => rows.length > 0);
+    expect(rows[0]).toMatchObject({ from: { botId: bot.id }, tool: { ok: false, setup: true, name: expect.stringContaining("Configure an API key or authorized cloud provider") } });
+    expect(requests.slice(before)).toEqual([]);
+    await apiOk("DELETE", `/api/groups/${group.id}`);
+    await apiOk("DELETE", `/api/bots/${bot.id}`);
+  }, 30_000);
+
+  it("a configured engine whose credential is rejected shows the sign-in row and makes no relay call", async () => {
     const bot = await cloudBot("Signed out", { modelSelection: { instanceId: "claude-out", model: "claude-sonnet-5" } });
     const before = requests.length;
     await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "hi" });

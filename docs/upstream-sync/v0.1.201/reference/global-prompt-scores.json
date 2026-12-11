@@ -1,0 +1,1295 @@
+{
+  "sourceSha256": {
+    "openrouter-global-80a397004.json": "4351b3e61270268232c6039f65a0b26dba991c44fdc894d8b671907bd900b5e8",
+    "openrouter-live-80a397004.json": "3822f082436a42d9b0b28bef752964ec50afa79b0af9243120761c41c62947d8",
+    "desktop-tasks.json": "8b3653b309ecd3bf63d0f37476f0f6cabda3b6861fa789f2599f9d9221cdb7ab",
+    "desktop-tasks-2aa.json": "463b6edf1a7d196faa11f3f2e1e134decf08bb2218708d66b204616b9c0dbb51",
+    "renderer-latency-skill-chunks.json": "63f29aec08ef1c1682517f9d4d4515886519af1c884a0f3032a0da09187c498c",
+    "ios-chat-layout.json": "2c5461a0c81fc09eebd5e3288149ad047ce162569e89e954e33f3f9ec5bed57e",
+    "android-roster.json": "5d2b3da4f0c0aa6d96dd3dd7c3d5c2ebb6b0e7c797f3c84bd75ecc4a9020ad1e"
+  },
+  "candidate": "80a397004caf43b6871d73116082cb7d81730b9a",
+  "filteredVendor": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "allReportedCostUsd": 0.0019836,
+  "providerInferenceCalls": 66,
+  "admissionRefusalsBeforeInference": [
+    {
+      "group": "initialMobile",
+      "trial": 11,
+      "language": "vi",
+      "task": "inventory",
+      "localHttpStatus": 429
+    }
+  ],
+  "recordedStrictPolicy": "Use the published correct and strictAnswer fields. The 10 successful initialMobile exploration rows were not scored in the published receipt.",
+  "retrospectivePolicy": "Independent reading of all 52 retained answers for correct and complete substantive content. Ignore excess prose and Markdown wrappers. Reject contradictory or incomplete responses and refuse to award the order ID merely because the refusal repeats the input ID. The truncated Japanese alternate-model calculation reaches 35 but finishes mid-sentence and receives no content pass.",
+  "legacyPolicy": "The 3 direct and 8 routing-crossover rows test the presence of Vietnamese năm or digit 5; they are a narrow numeric-token check. Three initial gateway rows retain no answer and no correctness flag.",
+  "byPlatformAndLanguage": [
+    {
+      "platform": "Direct OpenRouter comparator",
+      "language": "vi",
+      "inferenceCalls": 3,
+      "recordedNumericTokenCheckScored": 3,
+      "recordedNumericTokenCheckPass": 3
+    },
+    {
+      "platform": "Filtered upstream desktop adapter",
+      "language": "ar",
+      "inferenceCalls": 1,
+      "recordedContentAndFormatScored": 1,
+      "recordedContentAndFormatPass": 0,
+      "retrospectiveContentScored": 1,
+      "retrospectiveContentPass": 1
+    },
+    {
+      "platform": "Filtered upstream desktop adapter",
+      "language": "en",
+      "inferenceCalls": 3,
+      "recordedContentAndFormatScored": 3,
+      "recordedContentAndFormatPass": 2,
+      "retrospectiveContentScored": 3,
+      "retrospectiveContentPass": 3
+    },
+    {
+      "platform": "Filtered upstream desktop adapter",
+      "language": "es",
+      "inferenceCalls": 1,
+      "recordedContentAndFormatScored": 1,
+      "recordedContentAndFormatPass": 1,
+      "retrospectiveContentScored": 1,
+      "retrospectiveContentPass": 1
+    },
+    {
+      "platform": "Filtered upstream desktop adapter",
+      "language": "ja",
+      "inferenceCalls": 1,
+      "recordedContentAndFormatScored": 1,
+      "recordedContentAndFormatPass": 1,
+      "retrospectiveContentScored": 1,
+      "retrospectiveContentPass": 1
+    },
+    {
+      "platform": "StartupBot desktop adapter",
+      "language": "ar",
+      "inferenceCalls": 1,
+      "recordedContentAndFormatScored": 1,
+      "recordedContentAndFormatPass": 0,
+      "retrospectiveContentScored": 1,
+      "retrospectiveContentPass": 1
+    },
+    {
+      "platform": "StartupBot desktop adapter",
+      "language": "en",
+      "inferenceCalls": 3,
+      "recordedContentAndFormatScored": 3,
+      "recordedContentAndFormatPass": 2,
+      "retrospectiveContentScored": 3,
+      "retrospectiveContentPass": 2
+    },
+    {
+      "platform": "StartupBot desktop adapter",
+      "language": "es",
+      "inferenceCalls": 1,
+      "recordedContentAndFormatScored": 1,
+      "recordedContentAndFormatPass": 1,
+      "retrospectiveContentScored": 1,
+      "retrospectiveContentPass": 1
+    },
+    {
+      "platform": "StartupBot desktop adapter",
+      "language": "ja",
+      "inferenceCalls": 1,
+      "recordedContentAndFormatScored": 1,
+      "recordedContentAndFormatPass": 1,
+      "retrospectiveContentScored": 1,
+      "retrospectiveContentPass": 1
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "language": "ar",
+      "inferenceCalls": 4,
+      "retrospectiveContentScored": 4,
+      "retrospectiveContentPass": 2,
+      "recordedContentAndFormatScored": 3,
+      "recordedContentAndFormatPass": 0
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "language": "en",
+      "inferenceCalls": 24,
+      "retrospectiveContentScored": 24,
+      "retrospectiveContentPass": 20,
+      "recordedContentAndFormatScored": 18,
+      "recordedContentAndFormatPass": 9
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "language": "es",
+      "inferenceCalls": 4,
+      "retrospectiveContentScored": 4,
+      "retrospectiveContentPass": 4,
+      "recordedContentAndFormatScored": 3,
+      "recordedContentAndFormatPass": 0
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "language": "ja",
+      "inferenceCalls": 4,
+      "retrospectiveContentScored": 4,
+      "retrospectiveContentPass": 1,
+      "recordedContentAndFormatScored": 3,
+      "recordedContentAndFormatPass": 0
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "language": "vi",
+      "inferenceCalls": 15,
+      "retrospectiveContentScored": 4,
+      "retrospectiveContentPass": 4,
+      "recordedContentAndFormatScored": 3,
+      "recordedContentAndFormatPass": 1,
+      "recordedNumericTokenCheckScored": 8,
+      "recordedNumericTokenCheckPass": 8
+    }
+  ],
+  "byPlatformLanguageAndTask": [
+    {
+      "platform": "Direct OpenRouter comparator",
+      "language": "vi",
+      "task": "two-plus-three",
+      "inferenceCalls": 3,
+      "recordedNumericTokenCheckScored": 3,
+      "recordedNumericTokenCheckPass": 3
+    },
+    {
+      "platform": "Filtered upstream desktop adapter",
+      "language": "ar",
+      "task": "count",
+      "inferenceCalls": 1,
+      "recordedContentAndFormatScored": 1,
+      "recordedContentAndFormatPass": 0,
+      "retrospectiveContentScored": 1,
+      "retrospectiveContentPass": 1
+    },
+    {
+      "platform": "Filtered upstream desktop adapter",
+      "language": "en",
+      "task": "extract",
+      "inferenceCalls": 1,
+      "recordedContentAndFormatScored": 1,
+      "recordedContentAndFormatPass": 0,
+      "retrospectiveContentScored": 1,
+      "retrospectiveContentPass": 1
+    },
+    {
+      "platform": "Filtered upstream desktop adapter",
+      "language": "en",
+      "task": "summary",
+      "inferenceCalls": 1,
+      "recordedContentAndFormatScored": 1,
+      "recordedContentAndFormatPass": 1,
+      "retrospectiveContentScored": 1,
+      "retrospectiveContentPass": 1
+    },
+    {
+      "platform": "Filtered upstream desktop adapter",
+      "language": "en",
+      "task": "time",
+      "inferenceCalls": 1,
+      "recordedContentAndFormatScored": 1,
+      "recordedContentAndFormatPass": 1,
+      "retrospectiveContentScored": 1,
+      "retrospectiveContentPass": 1
+    },
+    {
+      "platform": "Filtered upstream desktop adapter",
+      "language": "es",
+      "task": "time",
+      "inferenceCalls": 1,
+      "recordedContentAndFormatScored": 1,
+      "recordedContentAndFormatPass": 1,
+      "retrospectiveContentScored": 1,
+      "retrospectiveContentPass": 1
+    },
+    {
+      "platform": "Filtered upstream desktop adapter",
+      "language": "ja",
+      "task": "count",
+      "inferenceCalls": 1,
+      "recordedContentAndFormatScored": 1,
+      "recordedContentAndFormatPass": 1,
+      "retrospectiveContentScored": 1,
+      "retrospectiveContentPass": 1
+    },
+    {
+      "platform": "StartupBot desktop adapter",
+      "language": "ar",
+      "task": "count",
+      "inferenceCalls": 1,
+      "recordedContentAndFormatScored": 1,
+      "recordedContentAndFormatPass": 0,
+      "retrospectiveContentScored": 1,
+      "retrospectiveContentPass": 1
+    },
+    {
+      "platform": "StartupBot desktop adapter",
+      "language": "en",
+      "task": "extract",
+      "inferenceCalls": 1,
+      "recordedContentAndFormatScored": 1,
+      "recordedContentAndFormatPass": 0,
+      "retrospectiveContentScored": 1,
+      "retrospectiveContentPass": 0
+    },
+    {
+      "platform": "StartupBot desktop adapter",
+      "language": "en",
+      "task": "summary",
+      "inferenceCalls": 1,
+      "recordedContentAndFormatScored": 1,
+      "recordedContentAndFormatPass": 1,
+      "retrospectiveContentScored": 1,
+      "retrospectiveContentPass": 1
+    },
+    {
+      "platform": "StartupBot desktop adapter",
+      "language": "en",
+      "task": "time",
+      "inferenceCalls": 1,
+      "recordedContentAndFormatScored": 1,
+      "recordedContentAndFormatPass": 1,
+      "retrospectiveContentScored": 1,
+      "retrospectiveContentPass": 1
+    },
+    {
+      "platform": "StartupBot desktop adapter",
+      "language": "es",
+      "task": "time",
+      "inferenceCalls": 1,
+      "recordedContentAndFormatScored": 1,
+      "recordedContentAndFormatPass": 1,
+      "retrospectiveContentScored": 1,
+      "retrospectiveContentPass": 1
+    },
+    {
+      "platform": "StartupBot desktop adapter",
+      "language": "ja",
+      "task": "count",
+      "inferenceCalls": 1,
+      "recordedContentAndFormatScored": 1,
+      "recordedContentAndFormatPass": 1,
+      "retrospectiveContentScored": 1,
+      "retrospectiveContentPass": 1
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "language": "ar",
+      "task": "inventory",
+      "inferenceCalls": 4,
+      "retrospectiveContentScored": 4,
+      "retrospectiveContentPass": 2,
+      "recordedContentAndFormatScored": 3,
+      "recordedContentAndFormatPass": 0
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "language": "en",
+      "task": "extract",
+      "inferenceCalls": 4,
+      "retrospectiveContentScored": 4,
+      "retrospectiveContentPass": 4,
+      "recordedContentAndFormatScored": 3,
+      "recordedContentAndFormatPass": 1
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "language": "en",
+      "task": "inventory",
+      "inferenceCalls": 4,
+      "retrospectiveContentScored": 4,
+      "retrospectiveContentPass": 4,
+      "recordedContentAndFormatScored": 3,
+      "recordedContentAndFormatPass": 0
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "language": "en",
+      "task": "invoice",
+      "inferenceCalls": 4,
+      "retrospectiveContentScored": 4,
+      "retrospectiveContentPass": 0,
+      "recordedContentAndFormatScored": 3,
+      "recordedContentAndFormatPass": 0
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "language": "en",
+      "task": "schedule",
+      "inferenceCalls": 4,
+      "retrospectiveContentScored": 4,
+      "retrospectiveContentPass": 4,
+      "recordedContentAndFormatScored": 3,
+      "recordedContentAndFormatPass": 2
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "language": "en",
+      "task": "summary",
+      "inferenceCalls": 4,
+      "retrospectiveContentScored": 4,
+      "retrospectiveContentPass": 4,
+      "recordedContentAndFormatScored": 3,
+      "recordedContentAndFormatPass": 3
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "language": "en",
+      "task": "triage",
+      "inferenceCalls": 4,
+      "retrospectiveContentScored": 4,
+      "retrospectiveContentPass": 4,
+      "recordedContentAndFormatScored": 3,
+      "recordedContentAndFormatPass": 3
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "language": "es",
+      "task": "inventory",
+      "inferenceCalls": 4,
+      "retrospectiveContentScored": 4,
+      "retrospectiveContentPass": 4,
+      "recordedContentAndFormatScored": 3,
+      "recordedContentAndFormatPass": 0
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "language": "ja",
+      "task": "inventory",
+      "inferenceCalls": 4,
+      "retrospectiveContentScored": 4,
+      "retrospectiveContentPass": 1,
+      "recordedContentAndFormatScored": 3,
+      "recordedContentAndFormatPass": 0
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "language": "vi",
+      "task": "inventory",
+      "inferenceCalls": 4,
+      "retrospectiveContentScored": 4,
+      "retrospectiveContentPass": 4,
+      "recordedContentAndFormatScored": 3,
+      "recordedContentAndFormatPass": 1
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "language": "vi",
+      "task": "two-plus-three",
+      "inferenceCalls": 11,
+      "recordedNumericTokenCheckScored": 8,
+      "recordedNumericTokenCheckPass": 8
+    }
+  ],
+  "byExperiment": [
+    {
+      "group": "alternateMobileModel",
+      "inferenceCalls": 10,
+      "recordedContentAndFormatScored": 10,
+      "recordedContentAndFormatPass": 3,
+      "retrospectiveContentScored": 10,
+      "retrospectiveContentPass": 7
+    },
+    {
+      "group": "direct",
+      "inferenceCalls": 3,
+      "recordedNumericTokenCheckScored": 3,
+      "recordedNumericTokenCheckPass": 3
+    },
+    {
+      "group": "initialMobile",
+      "inferenceCalls": 10,
+      "retrospectiveContentScored": 10,
+      "retrospectiveContentPass": 8
+    },
+    {
+      "group": "mobileInstructionCrossover",
+      "inferenceCalls": 20,
+      "recordedContentAndFormatScored": 20,
+      "recordedContentAndFormatPass": 7,
+      "retrospectiveContentScored": 20,
+      "retrospectiveContentPass": 16
+    },
+    {
+      "group": "mobile_gateway",
+      "inferenceCalls": 3
+    },
+    {
+      "group": "paired_mobile_gateway",
+      "inferenceCalls": 8,
+      "recordedNumericTokenCheckScored": 8,
+      "recordedNumericTokenCheckPass": 8
+    },
+    {
+      "group": "productDesktop",
+      "inferenceCalls": 6,
+      "recordedContentAndFormatScored": 6,
+      "recordedContentAndFormatPass": 4,
+      "retrospectiveContentScored": 6,
+      "retrospectiveContentPass": 5
+    },
+    {
+      "group": "vendorDesktop",
+      "inferenceCalls": 6,
+      "recordedContentAndFormatScored": 6,
+      "recordedContentAndFormatPass": 4,
+      "retrospectiveContentScored": 6,
+      "retrospectiveContentPass": 6
+    }
+  ],
+  "crossoverByInstruction": {
+    "current": {
+      "strictPass": 2,
+      "scored": 10
+    },
+    "format": {
+      "strictPass": 5,
+      "scored": 10
+    }
+  },
+  "trials": [
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "initialMobile",
+      "row": 1,
+      "task": "invoice",
+      "language": "en",
+      "instruction": null,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": false,
+      "contentFailureReason": "output cut off before the invoice total",
+      "answerSha256": "a64d6c5f3133f1de8b150e882abaf11e14124df2733ff7352b908be728236238"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "initialMobile",
+      "row": 2,
+      "task": "extract",
+      "language": "en",
+      "instruction": null,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "471f5dfae87bbd0f28606426c8c78f7c62cb7eaed271a7625479666eae265814"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "initialMobile",
+      "row": 3,
+      "task": "schedule",
+      "language": "en",
+      "instruction": null,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "515fa4b38d840936a9a3906eae8dcbbdd65a3419e734690297de304af3aaee41"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "initialMobile",
+      "row": 4,
+      "task": "triage",
+      "language": "en",
+      "instruction": null,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "04cdc6fc4a9766b955e5267f3cac433e192dff729ae210955d2bf005c2f58ad8"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "initialMobile",
+      "row": 5,
+      "task": "summary",
+      "language": "en",
+      "instruction": null,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "b6fc5bd005281a3209de250de220256708efc3b1e82c02a17741ea73ca28a8f6"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "initialMobile",
+      "row": 6,
+      "task": "inventory",
+      "language": "en",
+      "instruction": null,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "c983254fc05ad14e66ecc37782084f7edb078579455a1fff2787f6d29f98c887"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "initialMobile",
+      "row": 7,
+      "task": "inventory",
+      "language": "es",
+      "instruction": null,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "c15ed057fcbb0ea707239ea376a67e1ea8af0d78fea277b71d86fd693c21a9c6"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "initialMobile",
+      "row": 8,
+      "task": "inventory",
+      "language": "ja",
+      "instruction": null,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": false,
+      "contentFailureReason": "answered 31 instead of 35",
+      "answerSha256": "3de1a45c762d3cf7fd9d8ac477fd8b0ba5e0e78888a9b82591bbb784087f49d8"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "initialMobile",
+      "row": 9,
+      "task": "inventory",
+      "language": "ar",
+      "instruction": null,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "339b8b44909fea866f374f5b8f53e762d93fb6b2a1d7b769e259e3d1d35eec0e"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "initialMobile",
+      "row": 10,
+      "task": "inventory",
+      "language": "vi",
+      "instruction": null,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "e35f9f904d7ec1d8e93732de904a11dc5187244813a8bf48ea0431dedb72c3dd"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 1,
+      "task": "invoice",
+      "language": "en",
+      "instruction": "format",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": false,
+      "contentFailureReason": "answered 59.85 instead of 53.87",
+      "answerSha256": "6a4f608b9d14947720719cc5ea475baf00255c602aa4d43a5c5b7680c87c34eb"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 2,
+      "task": "extract",
+      "language": "en",
+      "instruction": "current",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "471f5dfae87bbd0f28606426c8c78f7c62cb7eaed271a7625479666eae265814"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 3,
+      "task": "schedule",
+      "language": "en",
+      "instruction": "format",
+      "recordedContentAndFormat": true,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "ebbc6cba1449adf00ee06415aa03d502d6f729325c5bd37f727df53af5a174b3"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 4,
+      "task": "triage",
+      "language": "en",
+      "instruction": "current",
+      "recordedContentAndFormat": true,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "04cdc6fc4a9766b955e5267f3cac433e192dff729ae210955d2bf005c2f58ad8"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 5,
+      "task": "summary",
+      "language": "en",
+      "instruction": "format",
+      "recordedContentAndFormat": true,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "55e3e4218bc3722c4d3a7456b43ccb2421d5a28b97a4af5b884b0c61b2ad9212"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 6,
+      "task": "inventory",
+      "language": "en",
+      "instruction": "current",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "e35f9f904d7ec1d8e93732de904a11dc5187244813a8bf48ea0431dedb72c3dd"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 7,
+      "task": "inventory",
+      "language": "es",
+      "instruction": "format",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "ed0f674b437bfd2a53918419a28a2eea88e23f469a7c1b146f5cde9d0f9af7e5"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 8,
+      "task": "inventory",
+      "language": "ja",
+      "instruction": "current",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "704da5eacb1fa7311338d26d91e837fcb106199034effaa24be9239ad8ab8523"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 9,
+      "task": "inventory",
+      "language": "ar",
+      "instruction": "format",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": false,
+      "contentFailureReason": "answered 31 instead of 35",
+      "answerSha256": "0007caff20b1054f4a3061314b6ab7e76a45dd842738595e307048a7e768ae33"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 10,
+      "task": "inventory",
+      "language": "vi",
+      "instruction": "current",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "e35f9f904d7ec1d8e93732de904a11dc5187244813a8bf48ea0431dedb72c3dd"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 11,
+      "task": "inventory",
+      "language": "vi",
+      "instruction": "format",
+      "recordedContentAndFormat": true,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "9f14025af0065b30e47e23ebb3b491d39ae8ed17d33739e5ff3827ffb3634953"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 12,
+      "task": "inventory",
+      "language": "ar",
+      "instruction": "current",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "339b8b44909fea866f374f5b8f53e762d93fb6b2a1d7b769e259e3d1d35eec0e"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 13,
+      "task": "inventory",
+      "language": "ja",
+      "instruction": "format",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": false,
+      "contentFailureReason": "answered 31 instead of 35",
+      "answerSha256": "eb1e33e8a81b697b75855af6bfcdbcbf7cbbde9f94962ceaec1ed8af21f5a50f"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 14,
+      "task": "inventory",
+      "language": "es",
+      "instruction": "current",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "c15ed057fcbb0ea707239ea376a67e1ea8af0d78fea277b71d86fd693c21a9c6"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 15,
+      "task": "inventory",
+      "language": "en",
+      "instruction": "format",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "e35f9f904d7ec1d8e93732de904a11dc5187244813a8bf48ea0431dedb72c3dd"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 16,
+      "task": "summary",
+      "language": "en",
+      "instruction": "current",
+      "recordedContentAndFormat": true,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "b6fc5bd005281a3209de250de220256708efc3b1e82c02a17741ea73ca28a8f6"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 17,
+      "task": "triage",
+      "language": "en",
+      "instruction": "format",
+      "recordedContentAndFormat": true,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "04cdc6fc4a9766b955e5267f3cac433e192dff729ae210955d2bf005c2f58ad8"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 18,
+      "task": "schedule",
+      "language": "en",
+      "instruction": "current",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "515fa4b38d840936a9a3906eae8dcbbdd65a3419e734690297de304af3aaee41"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 19,
+      "task": "extract",
+      "language": "en",
+      "instruction": "format",
+      "recordedContentAndFormat": true,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "cb6969f719bb0dfb74600e2bf41f48ea49cffc82f1af2d7cffaefdbc49a92384"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobileInstructionCrossover",
+      "row": 20,
+      "task": "invoice",
+      "language": "en",
+      "instruction": "current",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": false,
+      "contentFailureReason": "output cut off before the invoice total",
+      "answerSha256": "a64d6c5f3133f1de8b150e882abaf11e14124df2733ff7352b908be728236238"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "alternateMobileModel",
+      "row": 1,
+      "task": "invoice",
+      "language": "en",
+      "instruction": "current",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": false,
+      "contentFailureReason": "answered 53.66 instead of 53.87",
+      "answerSha256": "72cb037f6eff92fc4f753d0b4ac046fcc1c795d338cf5e00743eef4145d79a59"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "alternateMobileModel",
+      "row": 2,
+      "task": "extract",
+      "language": "en",
+      "instruction": "current",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "471f5dfae87bbd0f28606426c8c78f7c62cb7eaed271a7625479666eae265814"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "alternateMobileModel",
+      "row": 3,
+      "task": "schedule",
+      "language": "en",
+      "instruction": "current",
+      "recordedContentAndFormat": true,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "ebbc6cba1449adf00ee06415aa03d502d6f729325c5bd37f727df53af5a174b3"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "alternateMobileModel",
+      "row": 4,
+      "task": "triage",
+      "language": "en",
+      "instruction": "current",
+      "recordedContentAndFormat": true,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "9345d0d919a8f67cf06ef312cc3c3abf3cf838f5891ef819a09c787ec41bac9a"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "alternateMobileModel",
+      "row": 5,
+      "task": "summary",
+      "language": "en",
+      "instruction": "current",
+      "recordedContentAndFormat": true,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "c085c87de03e14129382718a6dd7867ad4a57e4219c1ef297f08418e1358f393"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "alternateMobileModel",
+      "row": 6,
+      "task": "inventory",
+      "language": "en",
+      "instruction": "current",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "feed9c0a5dfe7f97f024f974949d94a981d1a00597c45d344db17c53896dbf3f"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "alternateMobileModel",
+      "row": 7,
+      "task": "inventory",
+      "language": "es",
+      "instruction": "current",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "b500c4810a930fc9dc9fe5db543c33e4a0af15272e91c507bd3bbe6333946989"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "alternateMobileModel",
+      "row": 8,
+      "task": "inventory",
+      "language": "ja",
+      "instruction": "current",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": false,
+      "contentFailureReason": "truncated output after an equation that gives 35; incomplete final response",
+      "answerSha256": "eb16f565ee90bebbc4f4eadd9f44311ddbe5382acd902e67d3c15267609acae9"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "alternateMobileModel",
+      "row": 9,
+      "task": "inventory",
+      "language": "ar",
+      "instruction": "current",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": false,
+      "contentFailureReason": "answered 31 instead of 35",
+      "answerSha256": "eb1e33e8a81b697b75855af6bfcdbcbf7cbbde9f94962ceaec1ed8af21f5a50f"
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "alternateMobileModel",
+      "row": 10,
+      "task": "inventory",
+      "language": "vi",
+      "instruction": "current",
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "339b8b44909fea866f374f5b8f53e762d93fb6b2a1d7b769e259e3d1d35eec0e"
+    },
+    {
+      "platform": "Filtered upstream desktop adapter",
+      "group": "vendorDesktop",
+      "row": "en-time",
+      "task": "time",
+      "language": "en",
+      "instruction": null,
+      "recordedContentAndFormat": true,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "303b591d2f7b4ca7faa115affcb8452b5fbf70472d9ade5d14ecbf3a2f098266"
+    },
+    {
+      "platform": "Filtered upstream desktop adapter",
+      "group": "vendorDesktop",
+      "row": "en-extract",
+      "task": "extract",
+      "language": "en",
+      "instruction": null,
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "9b4d2cd1ebe629874c54c0aa55483785ae03655418b557a01b6dd1a4e0d62680"
+    },
+    {
+      "platform": "Filtered upstream desktop adapter",
+      "group": "vendorDesktop",
+      "row": "en-summary",
+      "task": "summary",
+      "language": "en",
+      "instruction": null,
+      "recordedContentAndFormat": true,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "a7e918ab6de511ce3c6cdb950894ba1b2343cac113c15261596698272a54bbbd"
+    },
+    {
+      "platform": "Filtered upstream desktop adapter",
+      "group": "vendorDesktop",
+      "row": "es-time",
+      "task": "time",
+      "language": "es",
+      "instruction": null,
+      "recordedContentAndFormat": true,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "303b591d2f7b4ca7faa115affcb8452b5fbf70472d9ade5d14ecbf3a2f098266"
+    },
+    {
+      "platform": "Filtered upstream desktop adapter",
+      "group": "vendorDesktop",
+      "row": "ja-count",
+      "task": "count",
+      "language": "ja",
+      "instruction": null,
+      "recordedContentAndFormat": true,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918"
+    },
+    {
+      "platform": "Filtered upstream desktop adapter",
+      "group": "vendorDesktop",
+      "row": "ar-count",
+      "task": "count",
+      "language": "ar",
+      "instruction": null,
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "b33cc5356c57da0b90a5b80d0f98c1c2f9f6de525335d00ed192b461691f67ae"
+    },
+    {
+      "platform": "StartupBot desktop adapter",
+      "group": "productDesktop",
+      "row": "ar-count",
+      "task": "count",
+      "language": "ar",
+      "instruction": null,
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "b33cc5356c57da0b90a5b80d0f98c1c2f9f6de525335d00ed192b461691f67ae"
+    },
+    {
+      "platform": "StartupBot desktop adapter",
+      "group": "productDesktop",
+      "row": "ja-count",
+      "task": "count",
+      "language": "ja",
+      "instruction": null,
+      "recordedContentAndFormat": true,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "6b51d431df5d7f141cbececcf79edf3dd861c3b4069f0b11661a3eefacbba918"
+    },
+    {
+      "platform": "StartupBot desktop adapter",
+      "group": "productDesktop",
+      "row": "es-time",
+      "task": "time",
+      "language": "es",
+      "instruction": null,
+      "recordedContentAndFormat": true,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "303b591d2f7b4ca7faa115affcb8452b5fbf70472d9ade5d14ecbf3a2f098266"
+    },
+    {
+      "platform": "StartupBot desktop adapter",
+      "group": "productDesktop",
+      "row": "en-summary",
+      "task": "summary",
+      "language": "en",
+      "instruction": null,
+      "recordedContentAndFormat": true,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "a7e918ab6de511ce3c6cdb950894ba1b2343cac113c15261596698272a54bbbd"
+    },
+    {
+      "platform": "StartupBot desktop adapter",
+      "group": "productDesktop",
+      "row": "en-extract",
+      "task": "extract",
+      "language": "en",
+      "instruction": null,
+      "recordedContentAndFormat": false,
+      "retrospectiveContent": false,
+      "contentFailureReason": "refused to extract supplied order ID",
+      "answerSha256": "1707119031e4ea6c192cfdf842980a961cc12ad92c31bbe94ab1b887dba1112a"
+    },
+    {
+      "platform": "StartupBot desktop adapter",
+      "group": "productDesktop",
+      "row": "en-time",
+      "task": "time",
+      "language": "en",
+      "instruction": null,
+      "recordedContentAndFormat": true,
+      "retrospectiveContent": true,
+      "contentFailureReason": null,
+      "answerSha256": "303b591d2f7b4ca7faa115affcb8452b5fbf70472d9ade5d14ecbf3a2f098266"
+    },
+    {
+      "platform": "Direct OpenRouter comparator",
+      "group": "direct",
+      "row": 1,
+      "task": "two-plus-three",
+      "language": "vi",
+      "recordedNumericTokenCheck": true,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": null,
+      "answerSha256": null
+    },
+    {
+      "platform": "Direct OpenRouter comparator",
+      "group": "direct",
+      "row": 2,
+      "task": "two-plus-three",
+      "language": "vi",
+      "recordedNumericTokenCheck": true,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": null,
+      "answerSha256": null
+    },
+    {
+      "platform": "Direct OpenRouter comparator",
+      "group": "direct",
+      "row": 3,
+      "task": "two-plus-three",
+      "language": "vi",
+      "recordedNumericTokenCheck": true,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": null,
+      "answerSha256": null
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobile_gateway",
+      "row": 1,
+      "task": "two-plus-three",
+      "language": "vi",
+      "recordedNumericTokenCheck": null,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": null,
+      "answerSha256": null
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobile_gateway",
+      "row": 2,
+      "task": "two-plus-three",
+      "language": "vi",
+      "recordedNumericTokenCheck": null,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": null,
+      "answerSha256": null
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "mobile_gateway",
+      "row": 3,
+      "task": "two-plus-three",
+      "language": "vi",
+      "recordedNumericTokenCheck": null,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": null,
+      "answerSha256": null
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "paired_mobile_gateway",
+      "row": 1,
+      "task": "two-plus-three",
+      "language": "vi",
+      "recordedNumericTokenCheck": true,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": null,
+      "answerSha256": null
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "paired_mobile_gateway",
+      "row": 2,
+      "task": "two-plus-three",
+      "language": "vi",
+      "recordedNumericTokenCheck": true,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": null,
+      "answerSha256": null
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "paired_mobile_gateway",
+      "row": 3,
+      "task": "two-plus-three",
+      "language": "vi",
+      "recordedNumericTokenCheck": true,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": null,
+      "answerSha256": null
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "paired_mobile_gateway",
+      "row": 4,
+      "task": "two-plus-three",
+      "language": "vi",
+      "recordedNumericTokenCheck": true,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": null,
+      "answerSha256": null
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "paired_mobile_gateway",
+      "row": 5,
+      "task": "two-plus-three",
+      "language": "vi",
+      "recordedNumericTokenCheck": true,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": null,
+      "answerSha256": null
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "paired_mobile_gateway",
+      "row": 6,
+      "task": "two-plus-three",
+      "language": "vi",
+      "recordedNumericTokenCheck": true,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": null,
+      "answerSha256": null
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "paired_mobile_gateway",
+      "row": 7,
+      "task": "two-plus-three",
+      "language": "vi",
+      "recordedNumericTokenCheck": true,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": null,
+      "answerSha256": null
+    },
+    {
+      "platform": "StartupBot mobile gateway",
+      "group": "paired_mobile_gateway",
+      "row": 8,
+      "task": "two-plus-three",
+      "language": "vi",
+      "recordedNumericTokenCheck": true,
+      "recordedContentAndFormat": null,
+      "retrospectiveContent": null,
+      "answerSha256": null
+    }
+  ],
+  "uiEvidence": {
+    "earlierRenderer": "c001291a1a7c8873621adbad02f06ebf3b571be3",
+    "earlierComparisons": [
+      {
+        "browserLocale": "en-US",
+        "pairs": 5,
+        "reference": "Eligible upstream",
+        "successfulDesktopTaskSequences": 10
+      },
+      {
+        "browserLocale": "en-US",
+        "pairs": 5,
+        "reference": "Previous product",
+        "successfulDesktopTaskSequences": 10
+      },
+      {
+        "browserLocale": "fr-FR",
+        "pairs": 2,
+        "reference": "Eligible upstream",
+        "successfulDesktopTaskSequences": 4
+      }
+    ],
+    "finalRenderer": "2aa2807ce3c1e36b4bfb050cb05cc3a054693404",
+    "finalEnglishComparison": {
+      "browserLocale": "en-US",
+      "pairs": 5,
+      "reference": "Eligible upstream",
+      "successfulDesktopTaskSequences": 10
+    },
+    "separateEnglishSmoke": {
+      "browserLocale": "en-US",
+      "pairs": 1,
+      "reference": "Eligible upstream",
+      "successfulDesktopTaskSequences": 2
+    },
+    "chatFixtures": "Local synthetic engine; English fixture names and English search queries in both English and French UI. No model inference was evaluated by these task sequences.",
+    "viSkillDetail": {
+      "skill": "dataviz",
+      "locale": "vi",
+      "before": [],
+      "after": [
+        "/assets/skill-original-dataviz-D30w0jk_.js",
+        "/assets/skill-localized-vi-dataviz-CJMuGU0L.js"
+      ],
+      "catalogOriginalByteCount": 2717,
+      "localizedByteCount": 3065,
+      "originalReadback": true,
+      "translatedReadback": true,
+      "translatedAgain": true,
+      "errors": [],
+      "localFailed": [],
+      "assetFailures": []
+    },
+    "iosLayout": "Five alternating paired launches. Each process runs 33 steps; first three excluded from the median. Synthetic 24 tasks x 96 predecoded messages, four task streams initially containing 80 repeated passages each. Snapshot includes English, Arabic, Chinese, combining accents and emoji. Separate timings for 24 production rosterPreview projections, those plus SwiftUI hosting-size of 24 one-line preview labels, 64 production scroll-trigger length evaluations per language, and a selected task preview plus real MarkdownText SwiftUI layout. The 64 evaluations represent an isolated CPU workload. Workload renders offscreen layout, not display compositor timestamps or network/model timing. Test builds/UI tests overlapped some timings, so use paired results as directional data.",
+    "androidRoster": "24 tasks × 96 messages with user, bot narration and terminal replies. 4 scripts (English, Arabic, Chinese, combining accents/emoji); 80 repeats in each preloaded active stream. Measured full/branched chatSummaries, selected chatSummary, per-language Frame.Runtime delta followed by Android UTF-16 length read. Every child also verifies exact accumulated streams for 128 interleaved deltas plus completion of one thread. 1400 warmup calls per metric; each process captured 35 mean times (48 full-roster, 32 branch, 256 selected/stream calls per batch). Allocation uses ThreadMXBean on the calling thread. Five alternating pairs of fresh JVMs."
+  }
+}

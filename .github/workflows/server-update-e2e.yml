@@ -1,6 +1,6 @@
 name: Server update e2e
 
-# deploy/update.sh on a stock ubuntu-24.04 runner, as a server's owner runs it: two published server images, an update
+# deploy/update.sh on a stock ubuntu-24.04 runner, as a server's owner runs it: two versioned images of this checkout in a loopback registry, an update
 # to a stable record, a rollback on request, a new version that never answers and damages the data (rolled back, every
 # file as it was), and an update killed half-way (deploy/e2e/update.sh), on both install layouts. It talks to no
 # production service and publishes nothing.
@@ -25,7 +25,7 @@ jobs:
   e2e:
     name: update, roll back and recover (${{ matrix.layout }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:

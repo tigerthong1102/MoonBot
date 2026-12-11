@@ -19,7 +19,7 @@ export const WAIT_TOOL_DEFINITIONS = [
     // Short on purpose: it rides every turn. Its result says when the condition already holds, when this computer cannot
     // check files or programs, and when My Cloud's sleep can delay the message.
     description:
-      `Notify this chat when the condition holds. No AI runs while you wait. Hours (default ${WAIT_HOURS.default}, 1-${WAIT_HOURS.max}).`,
+      `Tell the person in this chat when something happens. No AI runs while you wait. Ends after hours (default ${WAIT_HOURS.default}, 1-${WAIT_HOURS.max}).`,
     inputSchema: {
       type: "object",
       additionalProperties: false,

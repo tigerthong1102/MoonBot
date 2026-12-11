@@ -26,7 +26,7 @@ async function serve(store: Store, options: { busy?: Set<string>; owner?: boolea
   const routes = [createThreadModelRoutes({
     bot: (id) => store.bot(id),
     busy: (_botId, threadId) => options.busy?.has(threadId) ?? false,
-    follow: (botId, threadIds) => store.followBotModel(botId, threadIds),
+    follow: (botId, threadIds, authority) => store.followBotModel(botId, threadIds, undefined, authority),
     mayChangeModel: () => options.owner !== false,
     reply: (botId) => ({ id: botId, tasks: store.tasks(botId).map((task) => ({ threadId: task.threadId, modelSelection: task.modelSelection })) }),
   })];

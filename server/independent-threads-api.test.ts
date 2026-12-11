@@ -57,7 +57,7 @@ describe("independent bot tasks through the isolated control surface", () => {
   };
   const permission = async (model: string, id: string, input: Record<string, unknown> = { command: "ls -la ./dist" }) => {
     const launched = await dump(model);
-    const socketPath = launched.mcpConfig.mcpServers.ogb.args.at(-1);
+    const socketPath = launched.askSocket;
     const socket = connect(socketPath);
     sockets.push(socket);
     await new Promise<void>((resolve, reject) => {
@@ -74,22 +74,27 @@ describe("independent bot tasks through the isolated control surface", () => {
     // The approval deadline fires only on a marker file.
     // Each server hears the desktop app's driver record from its parent, as the app's own server does; absent, there is none.
     rmSync(cuaRecord, { force: true });
-    session = await launchVerificationServer({ ...process.env, OMB_TEST_APPROVAL_CLOCK: "1", OMB_TEST_DESKTOP_CUA_CONNECTION: cuaRecord });
+    // The gated fake goes into the configuration before the first start: set through the API afterwards, the server set
+    // Claude up a second time.
+    const gated = (config: Record<string, any>, dataDir: string) => {
+      const wrapper = join(dataDir, "gated-claude.mjs");
+      const fake = pathToFileURL(join(process.cwd(), "server/testing/fake-claude-cli.ts")).href;
+      writeFileSync(wrapper, [
+        "#!/usr/bin/env node",
+        'import { join } from "node:path";',
+        'const at = process.argv.indexOf("--model");',
+        'const model = (at < 0 ? "probe" : process.argv[at + 1]).replace(/[^\\w-]/g, "_");',
+        'process.env.FAKE_CLAUDE_MODE = "slow";',
+        'process.env.OMB_FIXTURE_CWD = process.cwd();',
+        `process.env.FAKE_CLAUDE_SLOW_FINISH_GATE = join(${JSON.stringify(dataDir)}, model + ".gate");`,
+        `process.env.FAKE_CLAUDE_DUMP = join(${JSON.stringify(dataDir)}, model + ".json");`,
+        `await import(${JSON.stringify(fake)});`,
+      ].join("\n"), { mode: 0o700 });
+      config.instances.claude.config.cli = wrapper;
+    };
+    session = await launchVerificationServer({ ...process.env, OMB_TEST_APPROVAL_CLOCK: "1", OMB_TEST_DESKTOP_CUA_CONNECTION: cuaRecord },
+      undefined, undefined, undefined, undefined, undefined, [], undefined, undefined, gated);
     evidence = [{ fixture: session.info }];
-    const wrapper = join(session.info.dataDir, "gated-claude.mjs");
-    const fake = pathToFileURL(join(process.cwd(), "server/testing/fake-claude-cli.ts")).href;
-    writeFileSync(wrapper, [
-      "#!/usr/bin/env node",
-      'import { join } from "node:path";',
-      'const at = process.argv.indexOf("--model");',
-      'const model = (at < 0 ? "probe" : process.argv[at + 1]).replace(/[^\\w-]/g, "_");',
-      'process.env.FAKE_CLAUDE_MODE = "slow";',
-      'process.env.OMB_FIXTURE_CWD = process.cwd();',
-      `process.env.FAKE_CLAUDE_SLOW_FINISH_GATE = join(${JSON.stringify(session.info.dataDir)}, model + ".gate");`,
-      `process.env.FAKE_CLAUDE_DUMP = join(${JSON.stringify(session.info.dataDir)}, model + ".json");`,
-      `await import(${JSON.stringify(fake)});`,
-    ].join("\n"), { mode: 0o700 });
-    expect((await api("PATCH", "/api/instances/claude", { cli: wrapper })).status).toBe(200);
     const catalog = await tool("list_available_models", {});
     models = catalog.instances.find((instance: any) => instance.instanceId === "claude").models.options.map((model: any) => model.id);
     expect(models.length).toBeGreaterThanOrEqual(2);
@@ -120,8 +125,9 @@ describe("independent bot tasks through the isolated control surface", () => {
     expect(roster.body.bots.find((bot: any) => bot.id === peer.id)).toMatchObject({
       status: "waiting-on-user", statusText: "waiting on the user", busy: true,
     });
+    const brief = "MAILBOX_REVIEW: check the release notes.";
     const queued = await internal(token, "POST", "/api/internal/coordinate-bots", {
-      botIds: [peer.id], message: "MAILBOX_REVIEW: check the release notes.",
+      botIds: [peer.id], message: brief,
     });
     expect(queued.status).toBe(200);
     const requestId = queued.body.receipts[0].requestId;
@@ -129,7 +135,7 @@ describe("independent bot tasks through the isolated control surface", () => {
       botId: peer.id,
       botName: "Mailbox Peer",
       outcome: "queued",
-      detail: "sent to \"@Mailbox Chief · work\"; it runs after anything still running there",
+      detail: `sent to "@Mailbox Chief · ${brief}"; it runs after anything still running there`,
       requestId: expect.any(String),
       threadId: expect.any(String),
     }]);
@@ -217,7 +223,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     expect((await chiefChips()).at(-1).tool.name).toBe("Waiting on your approval in @Release Peer");
     const expiry = join(session.info.dataDir, "expire-approvals");
     writeFileSync(expiry, "expire");
-    await expect.poll(() => unanswered.find((answer) => answer.id === "unanswered-approval")).toMatchObject({ behavior: "deny", source: "timeout" });
+    await expect.poll(() => unanswered.find((answer) => answer.id === "unanswered-approval")).toMatchObject({ behavior: "deny", message: expect.stringContaining("nobody answered this permission request in time") });
     rmSync(expiry, { force: true });
     await expect.poll(async () => (await chiefChips()).map((chip) => [chip.tool.name, chip.tool.ok])).toEqual([
       ["@Release Peer's request was denied", false],
@@ -228,7 +234,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     const lint = await permission(models[1], "lint-approval", { command: "npm run lint" });
     await expect.poll(async () => Boolean(await card("lint-approval"))).toBe(true);
     writeFileSync(expiry, "expire");
-    await expect.poll(() => lint.find((answer) => answer.id === "lint-approval")).toMatchObject({ behavior: "deny", source: "timeout" });
+    await expect.poll(() => lint.find((answer) => answer.id === "lint-approval")).toMatchObject({ behavior: "deny", message: expect.stringContaining("nobody answered this permission request in time") });
     rmSync(expiry, { force: true });
     const retried = await permission(models[1], "lint-retry", { command: "npm run lint" });
     await expect.poll(async () => Boolean(await card("lint-retry"))).toBe(true);
@@ -257,6 +263,8 @@ describe("independent bot tasks through the isolated control surface", () => {
   it.each(["finish", "fail"] as const)("tells a delegating bot that its teammate's approval went unanswered, so the step did not run (turn ends: %s)", async (ending) => {
     const chief = (await tool("create_bot", { name: "Delegating Chief", instance_id: "claude", model: models[0] })).bot;
     const peer = (await tool("create_bot", { name: "Delegated Peer", instance_id: "claude", model: models[1] })).bot;
+    // The Chief stays at the default Full access: a routine run's conversation hands the peer's new work thread no level, as
+    // nobody chose one there, so the peer's own Ask holds.
     expect((await api("PATCH", `/api/bots/${peer.id}`, { approvalMode: "ask" })).status).toBe(200);
     const routine = await api("POST", "/api/routines", {
       name: "Release checks", prompt: "Delegate the release checks to the reviewer.", botId: chief.id, enabled: false,
@@ -286,7 +294,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     await expect.poll(async () => Boolean(await peerCard()), { timeout: 15_000 }).toBe(true);
     const expiry = join(session.info.dataDir, "expire-approvals");
     writeFileSync(expiry, "expire");
-    await expect.poll(() => unanswered.find((answer) => answer.id === "unanswered-delegated")).toMatchObject({ behavior: "deny", source: "timeout" });
+    await expect.poll(() => unanswered.find((answer) => answer.id === "unanswered-delegated")).toMatchObject({ behavior: "deny", message: expect.stringContaining("nobody answered this permission request in time") });
     rmSync(expiry, { force: true });
     // whole, so the engine never reads the gate half-written
     writeFileSync(`${modelFile(models[1], "gate")}.tmp`, ending);
@@ -334,7 +342,7 @@ describe("independent bot tasks through the isolated control surface", () => {
       .some((message: any) => message.card?.requestId === "unanswered-room"), { timeout: 15_000 }).toBe(true);
     const expiry = join(session.info.dataDir, "expire-approvals");
     writeFileSync(expiry, "expire");
-    await expect.poll(() => unanswered.find((answer) => answer.id === "unanswered-room")).toMatchObject({ behavior: "deny", source: "timeout" });
+    await expect.poll(() => unanswered.find((answer) => answer.id === "unanswered-room")).toMatchObject({ behavior: "deny", message: expect.stringContaining("nobody answered this permission request in time") });
     rmSync(expiry, { force: true });
     writeFileSync(modelFile(models[1], "gate"), "finish");
     await expect.poll(() => handoff()?.status, { timeout: 20_000 }).toBe("waiting");
@@ -401,7 +409,8 @@ describe("independent bot tasks through the isolated control surface", () => {
     const fresh = deleted.body.bot;
     expect(fresh.tasks).toHaveLength(1);
     expect(fresh.threadId).not.toBe(threadId);
-    expect(fresh.tasks[0]).toMatchObject({ threadId: fresh.threadId, title: "New thread", busy: false });
+    // The fresh thread is the bot's main thread, which shows as Main until a person names it.
+    expect(fresh.tasks[0]).toMatchObject({ threadId: fresh.threadId, title: "Main", busy: false });
     expect(fresh.messages).toEqual([]);
     expect(fresh.modelSelection).toEqual(before.modelSelection);
     expect(readFileSync(artifact, "utf8")).toBe("Retain generated project files");

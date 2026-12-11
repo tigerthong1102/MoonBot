@@ -202,7 +202,7 @@ describe("the Claude driver", () => {
     if (answeredBy) vi.stubEnv("FAKE_CLAUDE_ANSWER_MODEL", answeredBy);
     instance = await ClaudeDriver.create({
       instanceId: `claude-access-${Math.random().toString(36).slice(2, 10)}`,
-      displayName: "Claude", environment: {}, enabled: true,
+      displayName: "Claude", environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key" }, enabled: true,
       config: { cli: FAKE_CLI, permissionMode: "acceptEdits", configDir },
     });
     await instance.startupModelRefresh;

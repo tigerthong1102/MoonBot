@@ -37,7 +37,7 @@ export function fakeOnePasswordSdk(options: { token: string; vaults: Record<stri
             return { individualResponses: itemIds.map((id) => {
               const item = options.vaults[vaultId]?.items.find((candidate) => candidate.id === id);
               if (!item) return { error: { type: "itemNotFound" } };
-              return { content: { id, fields: [
+              return { content: { id, category: item.category ?? "Login", websites: item.urls.map(url => ({ url })), fields: [
                 ...field("username", "username", "Text", item.username),
                 ...field("password", "password", "Concealed", item.password),
                 ...field("otp-1", "one-time password", "Totp", item.totp),

@@ -1,3 +1,4 @@
+import { serverFetch } from "@/lib/relay-server";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { t } from "@/lib/i18n";
 import { randomUuid } from "@/lib/random-uuid";
@@ -7,7 +8,7 @@ import { Select } from "./Select";
 
 const path = "/api/zalo-oa/connection";
 const localRequest = { mode: "same-origin", redirect: "error", cache: "no-store" } as const;
-const cancelRemote = (startId: string) => fetch(path, { ...localRequest, method: "POST", keepalive: true,
+const cancelRemote = (startId: string) => serverFetch(path, { ...localRequest, method: "POST", keepalive: true,
   headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "cancel", startId }) }).catch(() => {});
 type Review = { id: string; identity: { accountId: string; name: string } };
 type Connection = { appId: string; accountId: string; reauthorizeRequired?: boolean };
@@ -28,7 +29,7 @@ export function ZaloOaPilot() {
     if (!["127.0.0.1", "localhost", "[::1]"].includes(window.location.hostname)) return;
     mounted.current = true; generation.current++; const controller = new AbortController(); let requestNumber = 0, initial = true;
     // A disabled pilot returns 403; use fetch here so that does not invalidate the owner's session.
-    const load = () => { const request = ++requestNumber, version = mutationVersion.current; void fetch(path, { ...localRequest, signal: controller.signal }).then(async res => {
+    const load = () => { const request = ++requestNumber, version = mutationVersion.current; void serverFetch(path, { ...localRequest, signal: controller.signal }).then(async res => {
       if (!res.ok) return;
       const data: unknown = await res.json();
       if (!data || typeof data !== "object" || !("connections" in data) || !Array.isArray(data.connections) || data.connections.length > 32 ||

@@ -32,7 +32,7 @@ describe("Claude streams each reply message under its own id", () => {
     const instance = await ClaudeDriver.create({
       instanceId: "claude-live-reply",
       displayName: "Claude live reply",
-      environment: { FAKE_STREAM_SCRIPT: scripts, FAKE_STREAM_CADENCE: entry.action === "stop" ? "6:5" : "7:0" },
+      environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key", FAKE_STREAM_SCRIPT: scripts, FAKE_STREAM_CADENCE: entry.action === "stop" ? "6:5" : "7:0" },
       enabled: true,
       config: { cli: FAKE_CLI, permissionMode: "acceptEdits" },
     });

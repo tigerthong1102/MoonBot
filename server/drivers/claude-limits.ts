@@ -128,3 +128,12 @@ export function claudeApiError(frame: { error?: unknown; api_error_status?: unkn
   const status = typeof frame.api_error_status === "number" ? frame.api_error_status : undefined;
   return engineFailure("Claude", said, { kind, status }) ?? { message: said };
 }
+
+/** What an error `result` says failed: its `errors` (2.1.295: "No conversation found with session ID: …"), else its
+ * text in plain words, else its kind; never its synthetic message's "stop_sequence", nor the subtype "success". */
+export function claudeResultError(frame: { errors?: unknown; result?: unknown; subtype?: unknown; terminal_reason?: unknown; api_error_status?: unknown }): string {
+  const errors = Array.isArray(frame.errors) ? frame.errors.filter((error): error is string => typeof error === "string" && error.trim() !== "") : [];
+  if (errors.length) return errors.join("; ");
+  if (typeof frame.result === "string" && frame.result.trim()) return claudeApiErrorMessage(frame, frame.result);
+  return `Claude ended the turn with an error (${String((frame.subtype !== "success" && frame.subtype) || frame.terminal_reason || "unknown")}).`;
+}

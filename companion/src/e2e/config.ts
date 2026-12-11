@@ -1,10 +1,10 @@
 // What turns end-to-end on: the transport key, and the relay identity once the computer holds a relay token. The
 // desktop app sends both over its private port; a standalone sidecar keeps its own key file.
+import { authorizedRelayHost } from "../../../shared/service-hosts.mjs";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { fromB64u, HOST_ID_BYTES, RELAY_TOKEN_MAX_CHARS } from "./credentials.ts";
-import { RELAY_HOST } from "./descriptor.ts";
 import { generateKeyPair, keyPairFromPrivate, type KeyPair } from "./noise.ts";
 import { DATA_DIR, ensureDataDir, writeFileAtomic } from "../state.ts";
 
@@ -30,7 +30,7 @@ export function parseRelayConfig(value: unknown): RelayConfig | null | "invalid"
   const id = typeof hostId === "string" ? fromB64u(hostId) : null;
   if (!id || id.length !== HOST_ID_BYTES) return "invalid";
   if (!Array.isArray(nodes) || nodes.length < 1 || nodes.length > 4) return "invalid";
-  if (!nodes.every((node): node is string => typeof node === "string" && RELAY_HOST.test(node))) return "invalid";
+  if (!nodes.every((node): node is string => typeof node === "string" && authorizedRelayHost(node))) return "invalid";
   if (typeof relayToken !== "string" || relayToken.length > RELAY_TOKEN_MAX_CHARS || !TOKEN.test(relayToken)) return "invalid";
   return { hostId: id, nodes: [...nodes], token: relayToken };
 }
@@ -74,5 +74,6 @@ export function standaloneTransportKey(): KeyPair {
 export function relayBaseUrlOverride(value: string | undefined): ((node: string) => string) | undefined {
   if (!value) return undefined;
   if (!/^(wss:\/\/[a-z0-9.-]+(:\d+)?|ws:\/\/(127\.0\.0\.1|localhost)(:\d+)?)$/.test(value)) return undefined;
+  if (value.startsWith("wss:") && !authorizedRelayHost(new URL(value).hostname)) throw new Error("This relay endpoint is not authorized for StartupBot.");
   return () => value;
 }

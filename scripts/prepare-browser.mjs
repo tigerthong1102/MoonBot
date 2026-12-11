@@ -26,9 +26,10 @@ export function targetsForPreparation({ current = false, target, platform = proc
 export function parsePrepareBrowserArgs(args = [], { platform = process.platform, arch = process.arch } = {}) {
   const options = { current: false };
   for (let index = 0; index < args.length; index += 1) {
-    if (args[index] === "--current" && !options.current && !options.target) options.current = true;
+    if (args[index] === "--desktop" && !options.desktop) options.desktop = true;
+    else if (args[index] === "--current" && !options.current && !options.target) options.current = true;
     else if (args[index] === "--target" && !options.target && !options.current && args[index + 1]) options.target = args[++index];
-    else throw new Error("Usage: node scripts/prepare-browser.mjs [--current | --target PLATFORM-ARCH]");
+    else throw new Error("Usage: node scripts/prepare-browser.mjs [--desktop] [--current | --target PLATFORM-ARCH]");
   }
   targetsForPreparation({ ...options, platform, arch });
   return options;
@@ -85,20 +86,30 @@ export function verifyBundleInventory(directory, files) {
 }
 
 /** Called before signing; Developer ID signing necessarily changes Mach-O bytes. */
-export function verifyBrowserBundle(directory, target) {
+export function verifyBrowserBundle(directory, target, { desktop = false } = {}) {
   const spec = browserBundleSpec(target);
   const paths = browserBundlePaths(directory, target);
   if (!lstatSync(directory).isDirectory() || lstatSync(directory).isSymbolicLink()) throw new Error("Browser bundle must be a real directory");
   regularFile(paths.manifest);
   const manifest = JSON.parse(readFileSync(paths.manifest, "utf8"));
   const { files, ...recordedSpec } = manifest;
-  if (JSON.stringify(recordedSpec) !== JSON.stringify(spec)) throw new Error("Browser bundle manifest does not match the pinned release");
-  for (const file of [paths.engine, paths.chrome, ...BROWSER_LICENSE_FILES.map((name) => join(paths.licenses, name)), join(directory, spec.chrome.license), join(directory, spec.chrome.about)]) regularFile(file);
+  const expected = desktop ? { schemaVersion: spec.schemaVersion, target, engine: spec.engine, browserSource: "installed" } : spec;
+  if (JSON.stringify(recordedSpec) !== JSON.stringify(expected)) throw new Error("Browser bundle manifest does not match the pinned release");
+  for (const file of [paths.engine, ...BROWSER_LICENSE_FILES.map((name) => join(paths.licenses, name))]) regularFile(file);
+  if (desktop) {
+    const allowed = [spec.engine.executable, "manifest.json", "licenses"].sort();
+    if (JSON.stringify(readdirSync(directory).sort()) !== JSON.stringify(allowed) ||
+        JSON.stringify(readdirSync(paths.licenses).sort()) !== JSON.stringify([...BROWSER_LICENSE_FILES].sort()))
+      throw new Error("Unexpected file in the desktop browser automation package");
+  } else {
+    for (const file of [paths.chrome, join(directory, spec.chrome.license), join(directory, spec.chrome.about)]) regularFile(file);
+    const chrome = readFileSync(paths.chrome);
+    if (sha256(chrome) !== spec.chrome.executableSha256) throw new Error("Browser executable failed pinned SHA-256 verification");
+    if (executableTarget(chrome) !== target) throw new Error(`Browser executable architecture does not match ${target}`);
+  }
   const engine = readFileSync(paths.engine);
-  const chrome = readFileSync(paths.chrome);
   verifyAssetBytes(engine, spec.engine);
-  if (sha256(chrome) !== spec.chrome.executableSha256) throw new Error("Browser executable failed pinned SHA-256 verification");
-  if (executableTarget(engine) !== target || executableTarget(chrome) !== target) throw new Error(`Browser executable architecture does not match ${target}`);
+  if (executableTarget(engine) !== target) throw new Error(`Browser executable architecture does not match ${target}`);
   verifyBundleInventory(directory, files);
   return manifest;
 }
@@ -150,37 +161,75 @@ export function browserExtractionCommand(archive, directory, { platform = proces
     : { file: "unzip", args: ["-q", archive, "-d", directory] };
 }
 
-function extract(archive, directory) {
-  const command = browserExtractionCommand(archive, directory);
-  const result = spawnSync(command.file, command.args, {
+/** Why an archive member may not be extracted into the bundle folder, or null when it may. A member that is absolute
+ * or climbs out writes outside the stage whatever the archive's own pin says. */
+export function archiveMemberRefusal(name) {
+  if (!name) return "an empty name";
+  for (const character of name) {
+    const point = character.codePointAt(0);
+    if (point < 0x20 || point === 0x7f) return "control characters";
+  }
+  if (name.includes("\\")) return "a backslash";
+  if (name.startsWith("/") || /^[A-Za-z]:/.test(name)) return "an absolute path";
+  if (name.split("/").some((part) => part === "..")) return "a parent folder";
+  return null;
+}
+
+/** The listing half of extraction: names only, from the same tool that extracts. */
+export function archiveListingCommand(archive, { platform = process.platform, systemRoot = process.env.SystemRoot ?? "C:\\Windows" } = {}) {
+  return platform === "win32"
+    ? { file: win32.join(systemRoot, "System32", "tar.exe"), args: ["-tf", archive] }
+    : { file: "unzip", args: ["-Z1", archive] };
+}
+
+/** Reads the archive's member names before anything is written and refuses the whole archive on the first name that
+ * would leave the destination. */
+export function checkArchiveMembers(archive, { platform = process.platform, systemRoot = process.env.SystemRoot ?? "C:\\Windows", run = spawnSync } = {}) {
+  const command = archiveListingCommand(archive, { platform, systemRoot });
+  const result = run(command.file, command.args, { encoding: "utf8", windowsHide: true, timeout: 120_000 });
+  if (result.error || result.status !== 0) throw new Error(`Browser archive listing failed: ${result.error?.message ?? result.stderr ?? result.status}`);
+  for (const name of String(result.stdout ?? "").split(/\r?\n/)) {
+    if (!name) continue;
+    const refusal = archiveMemberRefusal(name);
+    if (refusal) throw new Error(`Browser archive member uses ${refusal}: ${name}`);
+  }
+}
+
+/** Lists the archive's members and extracts it, in that order: a member that would leave `directory` stops the run
+ * before anything is written. */
+export function extractCheckedArchive(archive, directory, { platform = process.platform, systemRoot = process.env.SystemRoot ?? "C:\\Windows", run = spawnSync } = {}) {
+  checkArchiveMembers(archive, { platform, systemRoot, run });
+  const command = browserExtractionCommand(archive, directory, { platform, systemRoot });
+  const result = run(command.file, command.args, {
     encoding: "utf8", windowsHide: true, timeout: 120_000,
   });
   if (result.error || result.status !== 0) throw new Error(`Browser archive extraction failed: ${result.error?.message ?? result.stderr ?? result.status}`);
 }
 
-export async function stageBrowserTarget(root, target, { cacheDirectory = process.env.OMB_BROWSER_ARCHIVE_DIR ?? join(root, "dist-native", "browser-archives") } = {}) {
+export async function stageBrowserTarget(root, target, { desktop = false, cacheDirectory = process.env.OMB_BROWSER_ARCHIVE_DIR ?? join(root, "dist-native", "browser-archives") } = {}) {
   const spec = browserBundleSpec(target);
-  const parent = join(root, "dist-native", "browser");
+  const parent = join(root, "dist-native", desktop ? "browser-automation" : "browser");
   mkdirSync(parent, { recursive: true });
   const scratch = mkdtempSync(join(parent, `.prepare-${target}-`));
   const stage = join(scratch, "bundle");
   const destination = join(parent, target);
   try {
-    const [engine, chrome] = await Promise.all([releaseBytes(spec.engine, cacheDirectory), releaseBytes(spec.chrome, cacheDirectory)]);
-    mkdirSync(join(stage, "chrome"), { recursive: true });
+    const engine = await releaseBytes(spec.engine, cacheDirectory);
+    mkdirSync(stage);
     const paths = browserBundlePaths(stage, target);
     writeFileSync(paths.engine, engine, { mode: 0o755 });
-    const archive = join(scratch, spec.chrome.asset);
-    writeFileSync(archive, chrome);
-    extract(archive, join(stage, "chrome"));
-    if (process.platform !== "win32") {
-      chmodSync(paths.engine, 0o755);
-      chmodSync(paths.chrome, 0o755);
+    if (!desktop) {
+      const archive = join(scratch, spec.chrome.asset);
+      writeFileSync(archive, await releaseBytes(spec.chrome, cacheDirectory));
+      mkdirSync(join(stage, "chrome"));
+      extractCheckedArchive(archive, join(stage, "chrome"));
+      if (process.platform !== "win32") chmodSync(paths.chrome, 0o755);
     }
     mkdirSync(paths.licenses);
     for (const name of BROWSER_LICENSE_FILES) copyFileSync(join(sourceRoot, "third_party", "browser", name), join(paths.licenses, name));
-    writeFileSync(paths.manifest, `${JSON.stringify({ ...spec, files: bundleInventory(stage) }, null, 2)}\n`);
-    verifyBrowserBundle(stage, target);
+    const manifest = desktop ? { schemaVersion: spec.schemaVersion, target, engine: spec.engine, browserSource: "installed" } : spec;
+    writeFileSync(paths.manifest, `${JSON.stringify({ ...manifest, files: bundleInventory(stage) }, null, 2)}\n`);
+    verifyBrowserBundle(stage, target, { desktop });
     // Keep the previous complete tree until the new one passes every check.
     const previous = join(scratch, "previous");
     if (existsSync(destination)) renameSync(destination, previous);
@@ -189,7 +238,7 @@ export async function stageBrowserTarget(root, target, { cacheDirectory = proces
       if (existsSync(previous)) renameSync(previous, destination);
       throw error;
     }
-    console.log(`Browser ready: agent-browser ${spec.engine.version} + Chromium headless ${spec.chrome.version} (${target})`);
+    console.log(`Browser ready: agent-browser ${spec.engine.version} (${target}), ${desktop ? "operator-installed browser" : spec.chrome.version}`);
     return destination;
   } finally {
     rmSync(scratch, { recursive: true, force: true });
@@ -197,5 +246,6 @@ export async function stageBrowserTarget(root, target, { cacheDirectory = proces
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  for (const target of targetsForPreparation(parsePrepareBrowserArgs(process.argv.slice(2)))) await stageBrowserTarget(sourceRoot, target);
+  const options = parsePrepareBrowserArgs(process.argv.slice(2));
+  for (const target of targetsForPreparation(options)) await stageBrowserTarget(sourceRoot, target, { desktop: options.desktop });
 }

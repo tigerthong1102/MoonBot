@@ -80,12 +80,30 @@ describe("a typed stop", () => {
     expect(w.rows.map((row) => row.tool?.name ?? row.text)).toEqual(["@everyone alles stoppen", "Stop was attempted where permitted. Check any remaining work."]);
   });
 
-  it("said to @everyone stops all of the bot's work, in whichever thread", async () => {
+  it.each(["@everyone stop", "@all stop"])("stops all of the bot's work, in whichever thread, for %s", async (text) => {
     const w = world({ working: ["other"] });
-    expect(await w.send("@everyone stop")).toMatchObject({ ok: true });
+    expect(await w.send(text)).toMatchObject({ ok: true });
     expect(w.stopped).toEqual(["other"]);
     expect(w.rows.at(-1)?.tool?.name).toBe("Stop was attempted where permitted. Check any remaining work.");
   });
+
+  it.each(["stop @Todo", "stop @Now", "@Adaplease stop", "@Ada.stop stop", "@Ada+Todo stop", "@all+Please stop", "@everyone stop @Todo"])(
+    "leaves the current turn running when the stop names someone else: %s", async (text) => {
+      const w = world({ working: ["t", "other"] });
+      expect(await w.send(text, { busy: true })).toBeNull();
+      expect(w.stopped).toEqual([]);
+      expect(w.rows).toEqual([]);
+    },
+  );
+
+  it.each(["@aDa stop", "(**@Ada**) STOP!"])(
+    "still stops work addressed to the bot: %s", async (text) => {
+      const w = world({ working: ["t"] });
+      expect(await w.send(text, { busy: true })).toMatchObject({ ok: true });
+      expect(w.stopped).toEqual(["t"]);
+      expect(w.rows).toHaveLength(1);
+    },
+  );
 
   it("leaves a real sentence, another's tag, an app's message, a routine and a spoken line alone", async () => {
     const quiet = async (text: string, input: Partial<TypedStop> = {}, over = {}) => {

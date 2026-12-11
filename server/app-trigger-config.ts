@@ -40,6 +40,7 @@ export interface AppTriggerPatch {
   config?: Record<string, unknown>;
   enabled?: boolean;
   sameConversation?: boolean;
+  preferredThreadId?: string | null;
   /** Undo: the config exactly as it was saved, filter already folded in. */
   restoreConfig?: Record<string, unknown>;
 }
@@ -71,7 +72,9 @@ export function triggerConfig(type: BrokerTriggerType, config: Record<string, un
   return next;
 }
 
-export async function resolveAccount(connectedApps: () => Promise<ConnectedApps>, app: string, wanted: string | undefined): Promise<{ id: string; alias?: string }> {
+const names = (accounts: Array<{ id: string; alias?: string }>) => accounts.map(account => account.alias ?? account.id).join(", ");
+
+export async function resolveAccount(connectedApps: () => Promise<ConnectedApps>, app: string, wanted: string | undefined, mayUse: (id: string) => boolean): Promise<{ id: string; alias?: string }> {
   let apps: ConnectedApps;
   try {
     apps = await connectedApps();
@@ -81,16 +84,22 @@ export async function resolveAccount(connectedApps: () => Promise<ConnectedApps>
   const accounts = (apps[app]?.accounts ?? []).filter((account) => active(account.status));
   const label = appLabel(app);
   if (!accounts.length) throw new AppTriggerError(`${label} is not connected. Ask the person to connect ${label} first (COMPOSIO_MANAGE_CONNECTIONS shows them a card for it), then create the automation.`, 409);
+  const allowed = accounts.filter((account) => mayUse(account.id));
+  const refusal = () => new AppTriggerError(allowed.length
+    ? `This bot may use only ${names(allowed)} in ${label}. Watch one of those, or ask the person to allow another account under the bot's Access settings.`
+    : `This bot may use none of the connected ${label} accounts. Ask the person to allow one under the bot's Access settings.`, 403);
   if (wanted?.trim()) {
     const key = wanted.trim().toLowerCase();
     const match = accounts.find((account) => account.id === wanted.trim() || account.alias?.toLowerCase() === key);
-    if (!match) throw new AppTriggerError(`No connected ${label} account is called ${wanted}. The accounts are: ${accounts.map((account) => account.alias ?? account.id).join(", ")}.`);
+    if (!match) throw allowed.length < accounts.length ? refusal() : new AppTriggerError(`No connected ${label} account is called ${wanted}. The accounts are: ${names(accounts)}.`);
+    if (!allowed.includes(match)) throw refusal();
     return match;
   }
-  if (accounts.length > 1) {
-    throw new AppTriggerError(`The person has ${accounts.length} ${label} accounts (${accounts.map((account) => account.alias ?? account.id).join(", ")}). Ask which one, then pass account.`);
+  if (!allowed.length) throw refusal();
+  if (allowed.length > 1) {
+    throw new AppTriggerError(`${allowed.length === accounts.length ? "The person has" : "This bot may use"} ${allowed.length} ${label} accounts (${names(allowed)}). Ask which one, then pass account.`);
   }
-  return accounts[0]!;
+  return allowed[0]!;
 }
 
 export async function waitForAppEvents(ms: number, signal: AbortSignal): Promise<void> {

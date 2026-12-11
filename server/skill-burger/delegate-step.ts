@@ -15,13 +15,17 @@ export interface DelegationState {
   requests: Array<{ part: string; botId: string; name: string; requestId: string; resultContract?: ResultContract }>;
   replies: Record<string, { name: string; ok: boolean; text: string; round: number; data?: unknown }>;
   pendingRedo?: Record<string, string>;
+  /** A round still being sent; its requests already accepted work, and only the remaining parts may be sent. */
+  pendingSend?: { fixes?: Record<string, string> };
 }
+
+type DelegateReceipt = { botId: string; name: string; requestId: string };
 
 export interface DelegateExecutors {
   /** The teammates this bot can hand work to now. */
   teammates(signal: AbortSignal): Promise<Teammate[]>;
   /** One coordinate_bots call as this turn: its receipts, or why it was refused. */
-  delegate(input: { botIds: string[]; message: string; doneWhen?: string; rework?: boolean; consult?: boolean; signal: AbortSignal }): Promise<{ ok: true; receipts: Array<{ botId: string; name: string; requestId: string }> } | { ok: false; error: string; definitive?: boolean }>;
+  delegate(input: { botIds: string[]; message: string; doneWhen?: string; rework?: boolean; consult?: boolean; signal: AbortSignal }): Promise<{ ok: true; receipts: DelegateReceipt[] } | { ok: false; error: string; definitive?: boolean; receipts?: DelegateReceipt[] }>;
   /** A hand-off's status and result, once it can be read. */
   assignment(id: string, signal: AbortSignal): Promise<Settled | null>;
 }
@@ -83,19 +87,19 @@ export function missingPrompt(missing: DelegateStep["tasks"]): string {
 /** Sends the round's work: each part's message to whoever does it now, one call per distinct message (at most four
  * teammates a call). Returns the hand-offs, or why a call was refused. */
 export async function sendRound(step: DelegateStep, state: DelegationState, fill: (ref: WorkflowRef) => unknown, exec: DelegateExecutors, signal: AbortSignal,
-  fixes?: Record<string, string>): Promise<{ ok: true; requests: DelegationState["requests"] } | { ok: false; error: string; unsafeToRetry?: boolean }> {
+  fixes?: Record<string, string>, accepted: DelegationState["requests"] = []): Promise<{ ok: true; requests: DelegationState["requests"] } | { ok: false; error: string; unsafeToRetry?: boolean; requests: DelegationState["requests"] }> {
   const calls = new Map<string, { parts: string[]; botIds: string[]; message: string; correction?: string; doneWhen?: string }>();
   for (const task of step.tasks) {
     const to = Object.hasOwn(state.who, task.bot.name) ? state.who[task.bot.name] : undefined;
-    if (!to || (fixes && !(task.bot.name in fixes))) continue;
+    if (!to || (fixes && !(task.bot.name in fixes)) || accepted.some((request) => request.part === task.bot.name)) continue;
     const base = delegateMessage(textOf(task.message, fill), task.resultContract);
     let message = fixes ? `${fixes[task.bot.name]}\n\nThe work, as first asked:\n${base}` : base;
     const doneWhen = task.doneWhen ? textOf(task.doneWhen, fill) : undefined;
-    if (doneWhen && doneWhen.length > 1_000) return { ok: false, error: "The completed criteria exceed 1,000 characters." };
+    if (doneWhen && doneWhen.length > 1_000) return { ok: false, requests: accepted, error: "The completed criteria exceed 1,000 characters." };
     if (task.resultContract) {
       const input = { botIds: [to.id], message, doneWhen, rework: fixes ? true : undefined, consult: step.consult || undefined };
       if (fixes && !handoffFits(input)) message = fixes[task.bot.name]!;
-      if (!handoffFits({ ...input, message })) return { ok: false, error: HANDOFF_TOO_LONG };
+      if (!handoffFits({ ...input, message })) return { ok: false, requests: accepted, error: HANDOFF_TOO_LONG };
     }
     let key = `${message}\u0000${doneWhen ?? ""}`;
     if (task.resultContract || calls.get(key)?.botIds.includes(to.id)) key += `\u0000${task.bot.name}`;
@@ -103,25 +107,25 @@ export async function sendRound(step: DelegateStep, state: DelegationState, fill
     call.parts.push(task.bot.name); call.botIds.push(to.id);
     calls.set(key, call);
   }
-  const requests: DelegationState["requests"] = [];
+  const requests: DelegationState["requests"] = [...accepted];
   for (const call of calls.values()) {
     for (let at = 0; at < call.botIds.length; at += 4) {
       const botIds = call.botIds.slice(at, at + 4);
       const summary = { botIds, message: call.message, doneWhen: call.doneWhen, rework: fixes ? true : undefined, consult: step.consult ? true : undefined };
       const message = call.correction && !handoffFits(summary) ? call.correction : call.message;
-      const sent = await exec.delegate({ botIds, message, ...(call.doneWhen ? { doneWhen: call.doneWhen } : {}), ...(fixes ? { rework: true } : {}), ...(step.consult ? { consult: true } : {}), signal }).catch((error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : String(error), definitive: false }));
-      if (!sent.ok) return { ...sent, unsafeToRetry: requests.length > 0 || !sent.definitive };
-      if (botIds.some((botId) => !sent.receipts.some((receipt) => receipt.botId === botId && receipt.requestId))) {
-        return { ok: false, error: "the coordinator did not confirm every hand-off", unsafeToRetry: true };
-      }
+      const sent = await exec.delegate({ botIds, message, ...(call.doneWhen ? { doneWhen: call.doneWhen } : {}), ...(fixes ? { rework: true } : {}), ...(step.consult ? { consult: true } : {}), signal }).catch((error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : String(error), receipts: [], definitive: false }));
       for (const [index, botId] of botIds.entries()) {
-        const receipt = sent.receipts.find((one) => one.botId === botId);
+        const receipt = sent.receipts?.find((one) => one.botId === botId);
         const contract = step.tasks.find(task => task.bot.name === call.parts[at + index])?.resultContract;
         if (receipt?.requestId) requests.push({ ...(contract ? { resultContract: contract } : {}), part: call.parts[at + index]!, botId, name: receipt.name, requestId: receipt.requestId });
       }
+      if (!sent.ok) return { ok: false, error: sent.error, requests, unsafeToRetry: !sent.definitive };
+      if (botIds.some(botId => !sent.receipts.some(r => r.botId === botId && r.requestId))) {
+        return { ok: false, error: "the coordinator did not confirm every hand-off", requests, unsafeToRetry: true };
+      }
     }
   }
-  return requests.length ? { ok: true, requests } : { ok: false, error: "no teammate took the work" };
+  return requests.length ? { ok: true, requests } : { ok: false, error: "no teammate took the work", requests };
 }
 
 /** The replies, once every hand-off of the round has settled; the names still working while some haven't. */

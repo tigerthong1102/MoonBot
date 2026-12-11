@@ -1,10 +1,5 @@
-// Which engine each bot runs on, on a Cloud home with the trial's Claude credit. While nothing of the person's own has
-// ever been signed in there, a bot on an engine that can't run (a copied bot's desktop engine, signed out here) runs on
-// the credit, and where it came from is remembered under providers/, which never travels in a backup or a move. Once an
-// engine of the person's own is signed in, every bot on the credit moves to it: back to the engine and model it came from
-// when that one can run, otherwise to the new-bot default among the person's own engines. From then on the credit takes
-// no bot by itself: when the person signs out of their last engine (or its sign-in lapses) the bots stay where they are,
-// a message to one says to sign in again, and routines wait (host/routine-holds-host.ts) instead of spending the credit.
+// Credit fallback is available only until a personal engine has been connected. Losing that sign-in must never
+// resume spending the trial credit automatically.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { writeFileAtomic } from "./atomic.ts";
@@ -160,7 +155,9 @@ export function createCreditMoves(options: CreditMovesOptions) {
     /** The person had an AI of their own here and none of theirs can run now, for sure (one whose sign-in can't be read
      * yet might): the credit takes none of their bots, so their routines wait. */
     away(instances: readonly SelectableInstance[]): boolean {
-      return everOwn() && !instances.some(instance => !context.company?.(instance.instanceId) && readyToRun(instance, context));
+      const unread = (instance: SelectableInstance) => instance.enabled !== false && context.refusal?.(instance) === undefined
+        && (instance.snapshot.unverified === true || instance.snapshot.busy === true);
+      return everOwn() && !instances.some(instance => !context.company?.(instance.instanceId) && (readyToRun(instance, context) || unread(instance)));
     },
     /** The credit's default model changed (the Admin's list): bots and defaults on the old default follow it. */
     followDefault(from: string, to: string): void {

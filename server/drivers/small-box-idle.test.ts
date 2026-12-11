@@ -11,7 +11,7 @@ import { ensureDirs, NATIVE_DIR } from "../config.ts";
 import type { ProviderInstance } from "../contracts.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { recordEvents, type EventRecorder } from "../testing/events.ts";
-import { GrokAgentDriver } from "./acp/grok.ts";
+import { CustomAcpDriver } from "./acp/custom.ts";
 import { ClaudeDriver } from "./claude.ts";
 
 const GB = 1024 ** 3;
@@ -50,7 +50,7 @@ const turn = async (threadId: string, resumeCursor?: string) => {
 };
 
 it("closes Claude's longest-idle engine when a second goes idle, and resumes it on the next turn", async () => {
-  instance = await ClaudeDriver.create({ instanceId: "small-claude", displayName: "Claude", environment: {}, enabled: true, config: { cli: FAKE_CLAUDE, permissionMode: "acceptEdits" } });
+  instance = await ClaudeDriver.create({ instanceId: "small-claude", displayName: "Claude", environment: { ANTHROPIC_API_KEY: "fixture-small-box" }, enabled: true, config: { cli: FAKE_CLAUDE, permissionMode: "acceptEdits" } });
   recorder = recordEvents(instance.adapter);
   const [first, second] = threads();
   await turn(first!);
@@ -67,7 +67,7 @@ it("closes Claude's longest-idle engine when a second goes idle, and resumes it 
 }, 30_000);
 
 it("closes an ACP engine's longest-idle session when a second goes idle", async () => {
-  instance = await GrokAgentDriver.create({ instanceId: "small-acp", displayName: "Grok", environment: {}, enabled: true, config: { cli: FAKE_ACP, fullAuto: true } });
+  instance = await CustomAcpDriver.create({ instanceId: "small-acp", displayName: "Small ACP", environment: {}, enabled: true, config: { cli: FAKE_ACP, fullAuto: true } });
   recorder = recordEvents(instance.adapter);
   const [first, second] = threads();
   await turn(first!);

@@ -79,6 +79,36 @@ describe("runtime store", () => {
     expect(store.all({ rootId: "a", nonTerminal: true }).map(x => x.id)).toEqual(["a1"]);
   });
 
+  it("returns only unreported terminal IDs in creation and insertion order", () => {
+    const store = open();
+    const completed = { status: "completed", outcome: "done", finishedAt: 3_000 } as const;
+    for (const row of [
+      assignment("late", { ...completed, createdAt: 2_000 }),
+      assignment("early", completed),
+      assignment("same-time", completed),
+      assignment("reported", { ...completed, reportedAt: 0 }),
+      assignment("live"),
+    ]) store.insert(row, { kind: "enqueued" });
+    expect(store.unreportedTerminalIds()).toEqual(["early", "same-time", "late"]);
+  });
+
+  it("finds work in the same assignee thread from another root at or after the cutoff", () => {
+    const store = open();
+    const root = assignment("root");
+    store.insert(root, { kind: "enqueued" });
+    store.insert(child("same-root", root, { assignee: root.assignee, createdAt: 2_000 }), { kind: "enqueued" });
+    store.insert(assignment("other-thread", {
+      createdAt: 2_000,
+      assignee: { botId: "chief", destination: { kind: "standing_thread", threadId: "other-chat" } },
+    }), { kind: "enqueued" });
+    store.insert(assignment("older", { createdAt: 1_999 }), { kind: "enqueued" });
+    expect(store.hasOtherRootInThreadSince("chief-chat", 2_000, root.id)).toBe(false);
+
+    store.insert(assignment("newer", { status: "completed", outcome: "done", createdAt: 2_000, startedAt: 2_000, finishedAt: 2_001 }), { kind: "enqueued" });
+    expect(store.hasOtherRootInThreadSince("chief-chat", 2_000, root.id)).toBe(true);
+    expect(store.hasOtherRootInThreadSince("chief-chat", 2_001, root.id)).toBe(false);
+  });
+
   it("joins nested transactions and rolls an inner failure back to its savepoint", () => {
     const store = open();
     const root = assignment("root");
@@ -178,6 +208,9 @@ describe("runtime store", () => {
       const store = openRuntimeStore(path);
       expect(store.path).toBe(path);
       store.insert(assignment("root"), { kind: "enqueued" });
+      store.insert(assignment("routed", { workBotRequestId: "receipt-id" }), { kind: "enqueued" });
+      store.insert(assignment("checker", { checkWorkRunId: "checker-run" }), { kind: "enqueued" });
+      store.insert(assignment("ordinary", { workBotRequestId: null, checkWorkRunId: null }), { kind: "enqueued" });
       store.close();
       if (process.platform !== "win32") {
         expect(statSync(path).mode & 0o777).toBe(0o600);
@@ -187,6 +220,11 @@ describe("runtime store", () => {
       expect((probe.prepare("PRAGMA journal_mode").get() as { journal_mode: string }).journal_mode).toBe("wal");
       probe.close();
       const again = openRuntimeStore(path);
+      expect(again.get("routed")?.workBotRequestId).toBe("receipt-id");
+      expect(again.get("checker")?.checkWorkRunId).toBe("checker-run");
+      expect(again.get("ordinary")).toMatchObject({ workBotRequestId: null, checkWorkRunId: null });
+      expect(again.get("root")).not.toHaveProperty("checkWorkRunId");
+      expect(again.get("root")).not.toHaveProperty("workBotRequestId");
       expect(again.get("root")?.brief).toBe("Ship it");
       again.close();
     } finally {

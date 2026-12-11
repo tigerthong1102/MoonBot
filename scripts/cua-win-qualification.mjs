@@ -14,8 +14,8 @@ import { RecipeStore } from "../server/saved-steps/store.ts";
 import { matchWindow } from "../server/saved-steps/resolve.ts";
 import { buildRecipe } from "../server/saved-steps/rules.ts";
 
-const PIN = "0.45.4";
-const CONTRACT = "0.8.0";
+const PIN = "0.63.3";
+const CONTRACT = "0.9.0";
 const TOKEN = /^s[0-9a-f]{8}:\d+$/u;
 const FIELDS = {
   list_apps: [],
@@ -41,7 +41,7 @@ export function checkWindowsContract(connection, tools) {
   assert.ok(snapshot.tree_format.enum?.includes("elements"), "structured UIA view is unavailable");
 }
 
-export function fixtureSnapshot(result, target) {
+function parseFixtureSnapshot(result, target, starting) {
   assert.ok(Array.isArray(result?.content) && result.content.every((item) => item?.type === "text") && !result.isError, "expected screenshot-free UIA result");
   const tree = result.structuredContent;
   assert.equal(tree?.pid, target.pid, "snapshot PID mismatch");
@@ -51,6 +51,10 @@ export function fixtureSnapshot(result, target) {
     elements: Array.isArray(tree.elements) ? tree.elements.length : null,
     reported: Number.isSafeInteger(tree.total_element_count) ? tree.total_element_count : null,
   };
+  if (starting && !tree.refusal && tree.elements_complete === false && treeEvidence.truncated && treeEvidence.degraded
+      && treeEvidence.elements === 0 && treeEvidence.reported === 0
+      && [tree.returned_element_count, tree.element_count, tree.filtered_element_count]
+        .every((count) => count === undefined || count === 0)) return null;
   assert.ok(Array.isArray(tree.elements) && wholeTree(tree) && !treeDegraded(tree) && !tree.refusal,
     "snapshot is partial or degraded " + JSON.stringify(treeEvidence));
   assert.ok(tree.elements.every((row) => row && Number.isSafeInteger(row.element_index) && typeof row.role === "string"), "invalid UIA row");
@@ -69,6 +73,17 @@ export function fixtureSnapshot(result, target) {
   assert.equal(state.role.toLowerCase(), "edit", "unexpected fixture state role");
   assert.ok(typeof state.value === "string" && state.value.length > 0, "UIA value unavailable");
   return { token: button.element_token, value: state.value };
+}
+
+export function fixtureSnapshot(result, target) {
+  return parseFixtureSnapshot(result, target, false);
+}
+
+export async function waitForInitialFixture(read, target) {
+  const state = await waitFor(async () => parseFixtureSnapshot(await read(), target, true), Boolean,
+    "fixture did not expose a complete initial UIA tree");
+  assert.equal(state.value, "Before navigation", "unexpected initial fixture value");
+  return state;
 }
 
 function structured(result) {
@@ -119,7 +134,10 @@ export async function withFixture(call, title, exercise) {
     const target = discovered;
     const snapshot = async (invoke = call) => fixtureSnapshot(await invoke("get_window_state", target), target);
     const verify = (invoke = call) => waitFor(() => snapshot(invoke), (state) => state.value === "After navigation", "navigation postcondition was not observed");
-    const first = await snapshot();
+    const first = await waitForInitialFixture(() => {
+      assert.equal(fixture.exitCode, null, "WinForms fixture exited before its controls became ready");
+      return call("get_window_state", target);
+    }, target);
     const current = await snapshot();
     assert.equal(current.value, "Before navigation");
     assert.notEqual(first.token, current.token, "snapshot token did not rotate");

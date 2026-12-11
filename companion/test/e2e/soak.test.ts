@@ -7,6 +7,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { freePort, pairViaRelay, spawnRelay, startRig, waitFor, type RelayProcess, type Rig } from "./rig.ts";
 
+process.env.STARTUPBOT_RELAY_HOSTS = "relay1.startupbot.test,relay2.startupbot.test";
+
 const ENABLED = process.env.OMB_E2E_SOAK === "1";
 const TOTAL = Number(process.env.OMB_E2E_SOAK_BYTES) || 10 * 1024 ** 3;
 const rssMb = (pid: number) => Number(execFileSync("ps", ["-o", "rss=", "-p", String(pid)], { encoding: "utf8" }).trim()) / 1024;
@@ -49,12 +51,12 @@ describe.skipIf(!ENABLED)("a long screen stream through the relay", () => {
             }
             if (!refreshed && fraction > 0.3) {
               refreshed = true;
-              void rig.control("PUT", "/e2e/relay", { hostId: rig.hid, nodes: ["relay1.openmausbot.com"], relayToken: rig.relayToken() });
+              void rig.control("PUT", "/e2e/relay", { hostId: rig.hid, nodes: ["relay1.startupbot.test"], relayToken: rig.relayToken() });
             }
             if (!replaced && fraction > 0.6) {
               replaced = true;
               // A different node list makes the sidecar redial: a new control socket replaces the old one.
-              void rig.control("PUT", "/e2e/relay", { hostId: rig.hid, nodes: ["relay1.openmausbot.com", "relay2.openmausbot.com"], relayToken: rig.relayToken() });
+              void rig.control("PUT", "/e2e/relay", { hostId: rig.hid, nodes: ["relay1.startupbot.test", "relay2.startupbot.test"], relayToken: rig.relayToken() });
             }
           });
           res.on("end", resolve);

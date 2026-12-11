@@ -37,7 +37,7 @@ export interface McpKeysDeps {
   /** A linked password manager's secrets, read from the manager only when `warm` asks. */
   linked: {
     fresh(): Promise<void>;
-    byId(id: string): { bots: LoginBots; read(): Promise<string> } | null;
+    byId(id: string): { bots: LoginBots; version?: string; read(botId?: string): Promise<string> } | null;
   };
   now?: () => number;
 }
@@ -48,7 +48,11 @@ const UNREAD: McpKeyOff = { ok: false, reason: "unread", why: "its key could not
 
 export function createMcpKeys(deps: McpKeysDeps) {
   const now = deps.now ?? Date.now;
-  const linked = new Map<string, { value: string; at: number }>();
+  const linked = new Map<string, { value: string; at: number; binding: string }>();
+  const pending = new Map<string, { binding: string; promise?: Promise<string> }>();
+  const latest = new Map<string, number>();
+  let sequence = 0;
+  const bindingOf = (item: { bots: LoginBots; version?: string }) => JSON.stringify([item.version, item.bots === "all" ? "all" : [...item.bots].sort()]);
   const lastMarked = new Map<string, number>();
 
   function valueOf(server: string, item: string, botId: string | undefined): string | McpKeyOff {
@@ -58,7 +62,7 @@ export function createMcpKeys(deps: McpKeysDeps) {
       if (!found) return REMOVED;
       if (botId !== undefined && !loginUsableBy(found, botId)) return KEPT;
       const kept = linked.get(item);
-      return kept && now() - kept.at < LINKED_KEPT_MS ? kept.value : UNREAD;
+      return kept && kept.binding === bindingOf(found) && now() - kept.at < LINKED_KEPT_MS ? kept.value : UNREAD;
     }
     const secret = deps.store.secret(item);
     // Security: an MCP server serves the whole team, so a member's own secret is never its key.
@@ -113,24 +117,60 @@ export function createMcpKeys(deps: McpKeysDeps) {
     return typeof secret === "string" ? { ...rest, clientSecret: secret } : rest;
   }
 
-  /** Reads a linked manager's values `server` points at, so `resolve` finds them: a turn, a Test or a start check asks
-   * this first. Never logged; held only in this process, and masked as every linked value is. */
-  async function warm(name: string, server: KeyedServer): Promise<void> {
+  function pointers(server: KeyedServer): string[] {
     const raw = "url" in server ? [...Object.values(server.headers), server.oauth?.clientSecret ?? ""] : Object.values(server.env);
-    const items = [...new Set(raw.flatMap((text) => [...text.matchAll(POINTER)].map((match) => match[1]!)))].filter((item) => LINKED_ID.test(item) && deps.store.mcpServerKeys(name).includes(item));
-    if (!items.length || items.every((item) => now() - (linked.get(item)?.at ?? -Infinity) < LINKED_FRESH_MS)) return;
-    await deps.linked.fresh().catch(() => {});
+    return [...new Set(raw.flatMap(text => [...text.matchAll(POINTER)].map(match => match[1]!)))];
+  }
+
+  function allowed(name: string, server: KeyedServer, botId?: string): boolean {
+    return pointers(server).every(item => {
+      if (!deps.store.mcpServerKeys(name).includes(item)) return false;
+      const current = LINKED_ID.test(item) ? deps.linked.byId(item) : deps.store.secret(item);
+      return Boolean(current && !("person" in current && current.person) && (botId === undefined || loginUsableBy(current, botId)));
+    });
+  }
+
+  async function warm(name: string, server: KeyedServer, botId?: string): Promise<void> {
+    const items = pointers(server).filter(item => LINKED_ID.test(item) && deps.store.mcpServerKeys(name).includes(item));
+    if (!items.length) return;
+    const order = ++sequence;
+    try { await deps.linked.fresh(); }
+    catch {
+      if (allowed(name, server, botId)) for (const item of items) {
+        if ((latest.get(item) ?? 0) > order) continue;
+        latest.set(item, order);
+        pending.delete(item);
+        linked.delete(item);
+      }
+      return;
+    }
     for (const item of items) {
-      if (now() - (linked.get(item)?.at ?? -Infinity) < LINKED_FRESH_MS) continue;
+      if (!allowed(name, server, botId)) return;
+      const found = deps.linked.byId(item);
+      if (!found) continue;
+      const binding = bindingOf(found), kept = linked.get(item);
+      const previous = latest.get(item) ?? 0;
+      latest.set(item, Math.max(previous, order));
+      if (kept?.binding === binding && now() - kept.at < LINKED_FRESH_MS) continue;
+      let read = pending.get(item);
+      if (!read?.promise || read.binding !== binding) {
+        if (previous > order) continue;
+        read = { binding, promise: found.read(botId) };
+        pending.set(item, read);
+      }
       try {
-        const found = deps.linked.byId(item);
-        if (found) linked.set(item, { value: await found.read(), at: now() });
-        else linked.delete(item);
-      } catch { linked.delete(item); }
+        const value = await read.promise!;
+        const current = deps.linked.byId(item);
+        if (pending.get(item) === read && current && bindingOf(current) === binding && allowed(name, server, botId)) {
+          linked.set(item, { value, at: now(), binding });
+        }
+      } catch { if (pending.get(item) === read) linked.delete(item); }
+      finally { read.promise = undefined; }
     }
   }
 
   return {
+    allowed,
     resolve,
     oauthClient,
     warm,

@@ -19,7 +19,40 @@ const worker = createWorker((async () => new Response('{"success":false,"errors"
 const seed = crypto.getRandomValues(new Uint8Array(32));
 
 function relayEnv(extra: Record<string, string> = {}): Env {
-  return { ...env, RELAY_TOKEN_SIGNING_KEY: b64u(seed), RELAY_ROLLOUT_PERCENT: "100", ...extra } as unknown as Env;
+  return { ...env, RELAY_NODES: "relay1.startupbot.test,relay2.startupbot.test", RELAY_TOKEN_SIGNING_KEY: b64u(seed), RELAY_ROLLOUT_PERCENT: "100", ...extra } as unknown as Env;
+}
+
+const RAW_STATEMENT = Symbol("raw-statement");
+function countD1Trips(baseEnv: Env): { env: Env; getTrips: () => number; reset: () => void } {
+  let trips = 0;
+  const wrap = (statement: D1PreparedStatement): D1PreparedStatement => new Proxy(statement, {
+    get(target, property) {
+      if (property === RAW_STATEMENT) return target;
+      if (property === "bind") return (...values: unknown[]) => wrap(target.bind(...values));
+      if (property === "first" || property === "all" || property === "run" || property === "raw") {
+        return (...args: unknown[]) => {
+          trips += 1;
+          return (target[property] as (...rest: unknown[]) => unknown).apply(target, args);
+        };
+      }
+      const value: unknown = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  const db = new Proxy(baseEnv.DB, {
+    get(target, property) {
+      if (property === "prepare") return (sql: string) => wrap(target.prepare(sql));
+      if (property === "batch") {
+        return (statements: D1PreparedStatement[]) => {
+          trips += 1;
+          return target.batch(statements.map((each) => (each as unknown as Record<symbol, D1PreparedStatement>)[RAW_STATEMENT] ?? each));
+        };
+      }
+      const value: unknown = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  return { env: { ...baseEnv, DB: db } as Env, getTrips: () => trips, reset: () => { trips = 0; } };
 }
 
 async function call(testEnv: Env, path: string, options: { body?: unknown; token?: string; method?: string; via?: TestWorker } = {}) {
@@ -89,7 +122,7 @@ describe("relay host tokens", () => {
 
   it("answer 503 relay_unavailable until the signing key exists, and while the kill switch is on", async () => {
     const { credential } = await installation("unset@example.test");
-    for (const testEnv of [env, relayEnv({ RELAY_DISABLED: "1" }), relayEnv({ RELAY_NODES: "relay.example.com" })]) {
+    for (const testEnv of [env, relayEnv({ RELAY_DISABLED: "1" }), relayEnv({ RELAY_NODES: "relay1.openmausbot.com" })]) {
       const response = await ask(testEnv, credential);
       expect(response.status).toBe(503);
       expect(await response.json()).toEqual({ error: "relay_unavailable" });
@@ -100,7 +133,7 @@ describe("relay host tokens", () => {
     const { credential, id } = await installation("mint@example.test");
     const before = Math.floor(Date.now() / 1000);
     // Two nodes, whatever wrangler.jsonc lists today, so the order is still tested.
-    const twoNodes = relayEnv({ RELAY_NODES: "relay1.openmausbot.com,relay2.openmausbot.com" });
+    const twoNodes = relayEnv({ RELAY_NODES: "relay1.startupbot.test,relay2.startupbot.test" });
     const first = await (await ask(twoNodes, credential)).json<Issued>();
     const second = await (await ask(twoNodes, credential)).json<Issued>();
     expect(second.hostId).toBe(first.hostId);
@@ -113,7 +146,17 @@ describe("relay host tokens", () => {
     expect(claims.iat as number).toBeGreaterThanOrEqual(before);
     expect(first.expiresAt).toBe((claims.exp as number) * 1000);
     expect(first.refreshAfter).toBe(((claims.iat as number) + 3600) * 1000);
-    expect(first.nodes).toEqual(await orderNodes(fromB64u(first.hostId), { nodes: ["relay1.openmausbot.com", "relay2.openmausbot.com"], americasNodes: new Set() }, null));
+    expect(first.nodes).toEqual(await orderNodes(fromB64u(first.hostId), { nodes: ["relay1.startupbot.test", "relay2.startupbot.test"], americasNodes: new Set() }, null));
+  });
+
+  it("issues a steady-state token refresh in 3 D1 round trips", async () => {
+    const { credential } = await installation("trips@example.test");
+    const counted = countD1Trips(relayEnv());
+    // First call assigns relay_host_id; second call is the steady-state hourly refresh.
+    expect((await ask(counted.env, credential)).status).toBe(200);
+    counted.reset();
+    expect((await ask(counted.env, credential)).status).toBe(200);
+    expect(counted.getTrips()).toBe(3);
   });
 
   it("admit by rollout bucket, or by name, and never a blocked installation", async () => {
@@ -203,7 +246,7 @@ describe("relay usage per UTC day", () => {
 });
 
 describe("node order", () => {
-  const nodes = ["relay1.openmausbot.com", "relay2.openmausbot.com", "relay3.openmausbot.com"];
+  const nodes = ["relay1.startupbot.test", "relay2.startupbot.test", "relay3.startupbot.test"];
 
   it("is the rendezvous hash: highest SHA256(hostId ‖ node)[0:8] first", async () => {
     const hostId = crypto.getRandomValues(new Uint8Array(16));
@@ -217,8 +260,8 @@ describe("node order", () => {
 
   it("puts an Americas node first for a computer in the Americas only", async () => {
     const hostId = crypto.getRandomValues(new Uint8Array(16));
-    const settings = { nodes, americasNodes: new Set(["relay3.openmausbot.com"]) };
-    expect((await orderNodes(hostId, settings, "SA"))[0]).toBe("relay3.openmausbot.com");
+    const settings = { nodes, americasNodes: new Set(["relay3.startupbot.test"]) };
+    expect((await orderNodes(hostId, settings, "SA"))[0]).toBe("relay3.startupbot.test");
     expect(await orderNodes(hostId, settings, "EU")).toEqual(await orderNodes(hostId, { nodes, americasNodes: new Set() }, null));
   });
 });

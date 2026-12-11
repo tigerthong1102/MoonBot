@@ -9,7 +9,7 @@ import { cleanupEndpointRow, sweepManagedEndpointCleanup } from "../src/endpoint
 import { createWorker } from "../src/index";
 import { forgetCachedCapacity } from "../src/tunnel-capacity";
 import { rolloutBucket } from "../src/relay";
-import { forgetTunnelRelease } from "../src/tunnel-release";
+import { forgetTunnelRelease, releaseTunnels } from "../src/tunnel-release";
 
 const BASE_URL = "https://auth.openmausbot.test";
 const CONNECTOR_TOKEN = "eyJhbGciOiJIUzI1NiJ9.test-only-connector-token.signature";
@@ -694,7 +694,7 @@ describe("installation check-in round trips", () => {
     expect(counted.trips).toHaveLength(14);
   });
 
-  it("records a reported app version with one write, and only when it changed", async () => {
+  it("records a reported app version in the check-in, and only when it changed", async () => {
     const worker = createWorker(new FakeCloudflare().fetch);
     const owner = await signIn(worker, "version-trips@example.com");
     const installation = await createInstallation(worker, owner.token, "version-trips", "0.1.102");
@@ -717,11 +717,13 @@ describe("installation check-in round trips", () => {
       .bind(installation.installation.id).first<{ app_version: string; updated_at: number }>());
     const registered = await version();
 
-    expect(await provision({ appVersion: "0.1.102" })).toHaveLength(14);
+    const soloReleaseWrite = (trips: string[][]) => trips.filter((trip) => trip.length === 1 && trip[0] === "UPDATE installations");
+    expect(soloReleaseWrite(await provision({ appVersion: "0.1.102" }))).toEqual([]);
     expect(await provision({})).toHaveLength(14);
     const changed = await provision({ appVersion: "0.1.103" });
-    expect(changed).toHaveLength(15);
-    expect(changed[3]).toEqual(["UPDATE installations"]);
+    expect(changed).toHaveLength(14);
+    expect(soloReleaseWrite(changed)).toEqual([]);
+    expect(changed.some((trip) => trip.includes("UPDATE installation_credentials") && trip.includes("UPDATE installations"))).toBe(true);
     expect(await version()).toEqual({ app_version: "0.1.103", updated_at: registered?.updated_at });
   });
 });
@@ -2259,7 +2261,7 @@ describe("managed endpoint provider capacity", () => {
 const ENDPOINT_PATH = "/v1/installations/self/endpoint";
 const SECOND_ACCOUNT_ID = "2b".repeat(16);
 const SECOND_ZONE_ID = "3c".repeat(16);
-const SECOND_SUFFIX = "mausbot.si";
+const SECOND_SUFFIX = "secondary-startupbot.test";
 const SECOND_TOKEN_SECRET = "CLOUDFLARE_API_TOKEN_MAUSBOT_SI";
 const SECOND_TOKEN = "test-only-mausbot-si-api-token-with-no-real-access";
 
@@ -2273,7 +2275,7 @@ interface AccountsFixture {
   worker: TestWorker;
 }
 
-/** The primary account plus mausbot.si in a second account, each with its
+/** The primary account plus secondary-startupbot.test in a second account, each with its
  * own fake API behind a router that checks every request's token. */
 function twoAccounts(entry: Record<string, unknown> = {}): AccountsFixture {
   const first = new FakeCloudflare();
@@ -2420,7 +2422,7 @@ async function orphanIn(
   return { hostname, installationId, tunnelName };
 }
 
-const ON_SECOND_ACCOUNT = /^c-[0-9a-f]{32}\.mausbot\.si$/;
+const ON_SECOND_ACCOUNT = /^c-[0-9a-f]{32}\.secondary-startupbot\.test$/;
 
 describe("managed endpoints in several Cloudflare accounts", () => {
   afterEach(() => {
@@ -2720,7 +2722,7 @@ describe("managed endpoints in several Cloudflare accounts", () => {
   it("moves a new endpoint in the same request when its zone refuses the DNS record, giving its tunnel back", async () => {
     const fixture = twoAccounts({ dnsRecordLimit: 200 });
     const owner = await signIn(fixture.worker, "accounts-dns-full@example.com");
-    // At the last scan mausbot.si had the most room; its zone has filled since.
+    // At the last scan secondary-startupbot.test had the most room; its zone has filled since.
     await setSnapshot(PRIMARY_ACCOUNT, { dns_record_count: 995, tunnel_count: 974 });
     await setSnapshot(SECOND_ACCOUNT_ID, { dns_record_count: 150, tunnel_count: 230 });
     fixture.second.providerErrors.set("create_dns", 81_045);
@@ -2767,7 +2769,7 @@ describe("managed endpoints in several Cloudflare accounts", () => {
   it("gives back the tunnel of a row stranded without a DNS record, then moves it or answers locally", async () => {
     const fixture = twoAccounts({ dnsRecordLimit: 200 });
     const owner = await signIn(fixture.worker, "accounts-stranded@example.com");
-    // What an interrupted request leaves in mausbot.si: a tunnel that never
+    // What an interrupted request leaves in secondary-startupbot.test: a tunnel that never
     // connected, no DNS record, and a row its app keeps retrying.
     const stranded = async (clientInstanceId: string, opaque: string) => {
       const installation = await createInstallation(fixture.worker, owner.token, clientInstanceId);
@@ -2840,7 +2842,7 @@ describe("managed endpoints in several Cloudflare accounts", () => {
         (installation_id, provider_account, hostname, tunnel_name, status, last_error_code, created_at, updated_at)
        VALUES (?, ?, ?, ?, 'error', 'cf_api_81045', ?, ?)`,
     ).bind(waiting.installation.id, SECOND_ACCOUNT_ID, `c-${opaque}.${SECOND_SUFFIX}`, `omb-c-${opaque}`, now, now).run();
-    // mausbot.si refused it a record eleven minutes ago: that refusal no
+    // secondary-startupbot.test refused it a record eleven minutes ago: that refusal no
     // longer closes the account, but its zone is still full.
     await setSnapshot(PRIMARY_ACCOUNT, { dns_record_count: 995, tunnel_count: 974 });
     await setSnapshot(SECOND_ACCOUNT_ID, {
@@ -3000,7 +3002,7 @@ describe("managed endpoints in several Cloudflare accounts", () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    // Registered by a release that cannot pair a desktop with mausbot.si: it
+    // Registered by a release that cannot pair a desktop with secondary-startupbot.test: it
     // stays with the full account.
     const old = await provisionIn(fixture, owner.token, "accounts-version", { appVersion: "0.1.102" });
     expect(old.response.status).toBe(503);
@@ -3044,6 +3046,9 @@ describe("managed endpoints in several Cloudflare accounts", () => {
       ...options,
     });
 
+    const seenAt = Date.now() - 3 * DAY_MS;
+    await env.DB.prepare("UPDATE installations SET last_seen_at = ? WHERE id = ?")
+      .bind(seenAt, installation.installation.id).run();
     for (const body of [{ appVersion: 103 }, { appVersion: " " }, { appVersion: "0.1.103", name: "Mac" }, ["0.1.103"]]) {
       const rejected = await post({ body });
       expect(rejected.status, JSON.stringify(body)).toBe(400);
@@ -3057,8 +3062,11 @@ describe("managed endpoints in several Cloudflare accounts", () => {
     expect(fixture.second.calls).toEqual([]);
     expect(await env.DB.prepare("SELECT 1 FROM installation_endpoints WHERE installation_id = ?")
       .bind(installation.installation.id).first()).toBeNull();
-    expect(await env.DB.prepare("SELECT app_version FROM installations WHERE id = ?")
-      .bind(installation.installation.id).first()).toEqual({ app_version: "0.1.102" });
+    // A rejected body is still a sighting, as on the relay-token route, but it never stores a release.
+    const stored = await env.DB.prepare("SELECT app_version, last_seen_at FROM installations WHERE id = ?")
+      .bind(installation.installation.id).first<{ app_version: string; last_seen_at: number }>();
+    expect(stored?.app_version).toBe("0.1.102");
+    expect(stored?.last_seen_at).toBeGreaterThan(seenAt);
   });
 
   it("gives a new account no endpoints until its first capacity scan", async () => {
@@ -3120,7 +3128,7 @@ describe("managed endpoints in several Cloudflare accounts", () => {
     const fixture = twoAccounts({ dnsRecordLimit: 200, minAppVersion: "0.1.104" });
     const owner = await signIn(fixture.worker, "accounts-free-room@example.com");
     // The scans of 2026-10-20: the primary had 26 tunnels free and 1,878
-    // dormant endpoints; mausbot.si had 770 tunnels free, 207 dormant
+    // dormant endpoints; secondary-startupbot.test had 770 tunnels free, 207 dormant
     // endpoints, and every record of its Free zone used.
     const scans = async (primaryTunnels: number) => {
       await setSnapshot(PRIMARY_ACCOUNT, { dns_record_count: 995, dormant_endpoints: 1878, tunnel_count: primaryTunnels });
@@ -3664,6 +3672,7 @@ const RELAY_SEED = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8A
 function relayVars(extra: Record<string, string> = {}): Record<string, string> {
   return {
     RELAY_TOKEN_SIGNING_KEY: RELAY_SEED,
+    RELAY_NODES: "relay1.startupbot.test,relay2.startupbot.test",
     RELAY_ROLLOUT_PERCENT: "100",
     RELAY_DISABLED: "0",
     RELAY_CAPABLE_MIN_VERSION: "0.1.145",
@@ -4488,5 +4497,98 @@ describe("self-hosted servers keep their tunnel", () => {
     const old = await createInstallation(worker, owner.token, "desktop-old", "0.1.140");
     expect(await answer(await provision(worker, old.credential, { appVersion: "0.1.140", legacyDevices: 0 })))
       .toEqual({ status: 426, body: { error: "update_required" } });
+  });
+});
+
+const RELEASE_WRITE = Symbol("release-write");
+
+/** An installations update that sets app_version fails before it runs. */
+function releaseWriteFails(db: D1Database): D1Database {
+  const failing = (sql: string) => /UPDATE\s+installations\b[\s\S]*\bapp_version\s*=/i.test(sql);
+  const wrap = (statement: D1PreparedStatement, sql: string): D1PreparedStatement => new Proxy(statement, {
+    get(target, property) {
+      if (property === RELEASE_WRITE) return { fail: failing(sql), statement: target };
+      if (property === "bind") return (...values: unknown[]) => wrap(target.bind(...values), sql);
+      if (property === "run" && failing(sql)) return () => Promise.reject(new Error("release write failed"));
+      const value: unknown = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  return new Proxy(db, {
+    get(target, property) {
+      if (property === "prepare") return (sql: string) => wrap(target.prepare(sql), sql);
+      if (property === "batch") {
+        return (statements: D1PreparedStatement[]) => {
+          const marked = statements.map((each) => (each as unknown as Record<symbol, { fail: boolean; statement: D1PreparedStatement }>)[RELEASE_WRITE]);
+          if (marked.some((each) => each?.fail)) return Promise.reject(new Error("release write failed"));
+          return target.batch(marked.map((each) => each.statement));
+        };
+      }
+      const value: unknown = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
+describe("an endpoint request that does not store the running release", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    forgetTunnelRelease();
+  });
+
+  const minimum = () => relayEnv({ TUNNEL_MIN_APP_VERSION: "0.1.145" });
+
+  async function quietOldComputer() {
+    const cloudflare = new FakeCloudflare();
+    const worker = createWorker(cloudflare.fetch);
+    const owner = await signIn(worker, `endpoint-sighting-${crypto.randomUUID()}@example.com`);
+    const computer = await computerWithTunnel(worker, cloudflare, owner.token, "endpoint-sighting", "0.1.140");
+    const seenAt = Date.now() - 3 * DAY_MS;
+    await env.DB.prepare("UPDATE installations SET app_version = ?, last_seen_at = ? WHERE id = ?")
+      .bind("0.1.140", seenAt, computer.id).run();
+    return { worker, computer, seenAt };
+  }
+
+  async function storedRelease(id: string) {
+    return env.DB.prepare("SELECT app_version, last_seen_at FROM installations WHERE id = ?").bind(id).first();
+  }
+
+  async function cutoffLeavesReady(id: string) {
+    const live = minimum();
+    forgetTunnelRelease();
+    await releaseTunnels(live, readConfig(live), "endpoint-sighting");
+    expect(await env.DB.prepare("SELECT status FROM installation_endpoints WHERE installation_id = ?").bind(id).first())
+      .toEqual({ status: "ready" });
+  }
+
+  it("checks in for a rejected body without storing a release", async () => {
+    const { worker, computer, seenAt } = await quietOldComputer();
+    const response = await call(worker, "/v1/installations/self/endpoint", {
+      body: { appVersion: 103 },
+      env: minimum(),
+      method: "POST",
+      token: computer.credential,
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_request" });
+    const stored = await storedRelease(computer.id) as { app_version: string; last_seen_at: number } | null;
+    expect(stored?.app_version).toBe("0.1.140");
+    expect(stored?.last_seen_at).toBeGreaterThan(seenAt);
+  });
+
+  it("does not count the computer as recently seen when the release write fails", async () => {
+    const { worker, computer, seenAt } = await quietOldComputer();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const live = minimum();
+    const response = await call(worker, "/v1/installations/self/endpoint", {
+      body: { appVersion: "0.1.151", legacyDevices: 1 },
+      env: { ...live, DB: releaseWriteFails(env.DB) } as unknown as Env,
+      method: "POST",
+      token: computer.credential,
+    });
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: "internal_error" });
+    expect(await storedRelease(computer.id)).toEqual({ app_version: "0.1.140", last_seen_at: seenAt });
+    await cutoffLeavesReady(computer.id);
   });
 });

@@ -181,6 +181,13 @@ describe("routeDirectTurn", () => {
     expect(routeDirectTurn(bot, {}, worked, message, instance, false).tier).toBe("complex");
   });
 
+  it("keeps a message whose only attachment is a video on the configured model", () => {
+    const video = { text: "and the other one?", images: [], videos: [{ path: "/attachments/clip.mp4" }] };
+    const route = routeDirectTurn(bot, {}, [], video, instance, false);
+    expect(route.tier).toBe("complex");
+    expect(route.quickModel).toBeUndefined();
+  });
+
   it("never moves a short line when the sign-in can refuse a catalog model, as Codex on a ChatGPT account does", () => {
     const codex = { models: mixed, adapter: { capabilities: { effortLevels: ["low", "high"] as const } } };
     const own = { replyStyle: "conversational" as const, modelSelection: { instanceId: "codex", model: "gpt-5.4", effort: "high" as const } };
@@ -194,6 +201,47 @@ describe("routeDirectTurn", () => {
   it("leaves a thread with its own model and an automated turn alone", () => {
     expect(routeDirectTurn(bot, { modelSelection: bot.modelSelection }, [], message, instance, false).tier).toBeNull();
     expect(routeDirectTurn(bot, {}, [], message, instance, true).tier).toBeNull();
+  });
+
+  it.each(["Продолжи", "продолжай", "давай дальше", "дальше"])(
+    "keeps a Russian continuation on the configured model and effort: %s",
+    (text) => {
+      const codexBot = { replyStyle: "conversational" as const, modelSelection: { instanceId: "codex", model: "gpt-6.1-sol", effort: "high" as const } };
+      const codexInstance = {
+        models: {
+          default: "gpt-6.1-sol",
+          options: [
+            { id: "gpt-6.1-sol", label: "GPT-6.1-Sol" },
+            { id: "glm-5.3-flash", label: "GLM-5.3-Flash" },
+          ],
+        },
+        adapter: { capabilities: { effortLevels: ["low", "high"] as const } },
+      };
+      expect(routeDirectTurn(codexBot, {}, [{ role: "bot", kind: "compaction" }], { text, images: [] }, codexInstance, false)).toEqual({
+        tier: "complex",
+        model: "gpt-6.1-sol",
+        effort: "high",
+        variant: undefined,
+      });
+    },
+  );
+
+  it("respects per-model effortLevels when stepping down a conversational turn", () => {
+    const codexBot = { replyStyle: "conversational" as const, modelSelection: { instanceId: "codex", model: "gpt-5.4", effort: "ultra" as const } };
+    const codexInstance = {
+      models: {
+        default: "gpt-5.4",
+        options: [{ id: "gpt-5.4", label: "GPT-5.4", effortLevels: ["medium", "high", "ultra"] as const }],
+      },
+      adapter: { capabilities: { effortLevels: ["low", "medium", "high", "ultra"] as const } },
+    };
+    const hi = { text: "hey, how are you?", images: [] };
+    expect(routeDirectTurn(codexBot, {}, [], hi, codexInstance, false)).toEqual({
+      tier: "simple",
+      model: "gpt-5.4",
+      effort: "ultra",
+      variant: undefined,
+    });
   });
 
   it.each(["Продолжи", "продолжай", "давай дальше", "дальше"])(

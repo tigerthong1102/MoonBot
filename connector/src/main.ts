@@ -19,6 +19,7 @@ import { serveRequest } from "./home-requests.ts";
 import { Home } from "./home.ts";
 import { hostChecks, hostFacts, hostHealth, probeBox, type BoxProbeResult, type HostReader } from "./host.ts";
 import { jobDesk, jobRunner, resultEvent } from "./jobs.ts";
+import { LicenceDelivery } from "./licence.ts";
 import { sendLocalJob, serveLocalJobs } from "./local.ts";
 import { POLICY_FILE } from "./policy.ts";
 import { errorText, log, registerSecret } from "./log.ts";
@@ -114,7 +115,7 @@ async function run(): Promise<void> {
   const state = new StateStore(PATHS.state);
   const docker = new SocketDocker(PATHS.docker);
   const instance = process.env.MAUSBOT_INSTANCE || "unknown";
-  log(`MausBot connector ${CONNECTOR_VERSION} starting`);
+  log(`StartupBot connector ${CONNECTOR_VERSION} starting`);
   const audit = auditLog();
   const note = (event: Parameters<AuditLog["append"]>[0]) => {
     try { audit.append(event); } catch (error) { log(`could not write the audit log ${audit.file}: ${errorText(error)}`); }
@@ -128,24 +129,27 @@ async function run(): Promise<void> {
     await sleep(10 * 60_000);
   }
   let record: AgentRecord | null = state.agent();
-  if (!record) log("waiting for this server to be connected: run the install command with the code MausBot shows");
+  if (!record) log("waiting for this server to be connected: run the install command with the code StartupBot shows");
   const enrolledNow = !record;
   while (!record) {
     await sleep(2_000);
     record = state.agent();
   }
   registerSecret(record.privateKey);
-  let current: AgentRecord = record;
+  let current: AgentRecord = { ...record, admin: adminOrigin(record.admin) };
   const mode = serverMode(record);
   if (enrolledNow) note({ event: "connector", what: "enrolled", version: CONNECTOR_VERSION, image: identity().image, boxId: record.boxId, mode });
-  if (mode === "customer-run") log("this server is run by its owner: MausBot may only do what connector/src/customer-run.ts lists");
+  if (mode === "customer-run") log("this server is run by its owner: StartupBot may only do what connector/src/customer-run.ts lists");
   const kept = savedConfig(state.adminConfig(), current);
-  if (kept) log(`going by MausBot's schedule and policy kept on this server (version ${kept.version}) until MausBot answers`);
+  if (kept) log(`going by StartupBot's schedule and policy kept on this server (version ${kept.version}) until StartupBot answers`);
   const host = hostReporter(docker, () => current.admin, mode);
   const adopted = mode === "customer-run" ? new AdoptedHome({
     docker, state, log, diskFree: () => reader.disk().free, updateDir: PATHS.update,
     onStep: ({ id, type, step, detail }) => note({ event: "step", id, type, step, ...(detail ? { detail } : {}) }),
   }) : null;
+  // The licence in MausBot's config goes to the server's data folder, paused or not (customer-run.ts, section 5).
+  const licence = adopted ? new LicenceDelivery({ home: adopted, log, record: (event) => audit.append(event) }) : null;
+  void licence?.offer(kept?.licence);
   const home = adopted ?? new Home({
     docker, state, log, readHealth, seccomp, transfer: httpTransfer,
     diskFree: () => reader.disk().free,
@@ -158,7 +162,9 @@ async function run(): Promise<void> {
   const heartbeat = async (): Promise<Heartbeat> => {
     await home.refreshHealth().catch(() => null);
     const facts = { host: await host.health(false), home: await home.report(), connector: identity() };
-    return adopted ? reducedHeartbeat({ ...facts, paused: state.paused(), seats: adopted.seats }) : { heartbeat: facts };
+    return adopted
+      ? reducedHeartbeat({ ...facts, paused: state.paused(), seats: adopted.seats, environmentId: adopted.environmentId, licence: adopted.licence })
+      : { heartbeat: facts };
   };
   let agent: Agent;
   const runner = jobRunner({
@@ -180,10 +186,13 @@ async function run(): Promise<void> {
     saveAdminKeys: (keys) => {
       current = { ...current, adminKeys: keys };
       state.saveAgent(current);
-      log(`MausBot's signing keys are now ${Object.keys(keys).join(", ")}`);
+      log(`StartupBot's signing keys are now ${Object.keys(keys).join(", ")}`);
     },
     config: { saved: () => state.adminConfig(), save: (config) => state.saveAdminConfig(config) },
-    onConfig: (config) => log(`MausBot's schedule and policy (version ${config.version}) are kept on this server`),
+    onConfig: (config) => {
+      log(`StartupBot's schedule and policy (version ${config.version}) are kept on this server`);
+      void licence?.offer(config.licence);
+    },
     stream: (stream, accept) => (adopted
       ? serveCustomerRunRequest(stream, accept, {
         paused: () => state.paused(), record: note,
@@ -233,6 +242,7 @@ async function run(): Promise<void> {
 
   setInterval(() => {
     home.supervise().catch((error) => log(`supervising the home failed: ${errorText(error)}`));
+    void licence?.tick();
     const latest = state.agent();
     if (latest && serverMode(latest) !== mode) {
       log("this server was connected again in another mode; the connector restarts to take it up");
@@ -242,7 +252,7 @@ async function run(): Promise<void> {
     if (latest && latest.publicKey !== current.publicKey) {
       log("this server was connected again with a new code; reconnecting");
       registerSecret(latest.privateKey);
-      current = latest;
+      current = { ...latest, admin: adminOrigin(latest.admin) };
       note({ event: "connector", what: "enrolled", version: CONNECTOR_VERSION, image: identity().image, boxId: latest.boxId });
       agent.stop();
       agent = makeAgent();
@@ -275,7 +285,7 @@ async function enrollCommand(): Promise<void> {
   state.saveAgent(record);
   // Connected again only once the service has connected with this token.
   state.saveStatus({ connected: false, unauthorized: false, lastError: null });
-  console.log(`This server is connected to MausBot (server ${record.boxId}).`);
+  console.log(`This server is connected to StartupBot (server ${record.boxId}).`);
 }
 
 function statusCommand(): void {
@@ -354,15 +364,15 @@ function auditCommand(): void {
 function pauseCommand(paused: boolean): void {
   const state = new StateStore(PATHS.state);
   if (serverMode(state.agent()) !== "customer-run") {
-    throw new Error("MausBot runs this server, so there is no remote management to pause here. To cut the connection: docker stop mausbot-connector");
+    throw new Error("StartupBot runs this server, so there is no remote management to pause here. To cut the connection: docker stop mausbot-connector");
   }
   if (state.paused() !== paused) {
     state.savePause(paused);
     auditLog().append({ event: "management", what: paused ? "paused" : "resumed", by: "local" });
   }
   console.log(paused
-    ? "Remote management is paused: this server refuses every job and request from MausBot, and logs each one. It still reports its health. To allow them again: mausbot-connector resume"
-    : "Remote management is on again: MausBot may run the jobs this server allows.");
+    ? "Remote management is paused: this server refuses every job and request from StartupBot, and logs each one. It still reports its health. To allow them again: mausbot-connector resume"
+    : "Remote management is on again: StartupBot may run the jobs this server allows.");
 }
 
 const commands: Record<string, () => Promise<void> | void> = {

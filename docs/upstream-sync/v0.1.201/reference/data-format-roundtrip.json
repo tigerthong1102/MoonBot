@@ -1,0 +1,47 @@
+{
+  "case": "Reopen a baseline-created StartupBot data folder with both real server entrypoints on the same host",
+  "baseline": "3500479f095e3e87889b63f83e081c177daede59",
+  "vendor": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "candidate_parent": "36a000427203ed8eb065d20dfbff1476f130f5d9",
+  "candidate_source_sha256": {
+    "server/data-format.ts": "52898a49bc0ee344dad2803818b5688d9f8474042b0838532172cd3bc563821d",
+    "server/data-format-released.json": "9ae434ed41292f532d87b12115874c3e85bf48d900a468faeb0434507d42a448",
+    "server/registry-start.ts": "fd44f589c4cb2be13383c2bd2f2d23783b00ea25b53109d781d1236cb3862759",
+    "server/index.ts": "552f634b93e51a59caa3bf79ef15409ab23adb846b6fe823019b7ce24a1b9861",
+    "server/store.ts": "c96b770da161d8418b09eb9e60a90354aca0909aec40d48b8f66336827329705",
+    "server/main-thread.ts": "c462838e8ac43b9dd0fdfcd18181f8e2c2f87df90e4e5bee063e2f5722568cd1"
+  },
+  "runtime": "macOS, Node 26.4.0, local Node dependencies shared between both source trees. Each subprocess received a sealed engine PATH, fake engine executable, temporary home and fixture data directory. A Node preload allowed only loopback TCP/fetch.",
+  "release_horizon": {
+    "last_released": {
+      "version": "1.0.0",
+      "writes": 1,
+      "reads": 1
+    },
+    "candidate": {
+      "writes": 1,
+      "reads": 2
+    }
+  },
+  "preparation": "Run node server/index.ts in the archived baseline. Wait for /api/health, read /api/bots?messages=0, and stop the server. Add a second synthetic historical task to its existing inline tasks using a unique ID and a non-default title.",
+  "sequence": [
+    "start baseline",
+    "start candidate",
+    "roll back to baseline",
+    "return to candidate",
+    "change marker to synthetic format 3 while stopped",
+    "start candidate and observe exit 1",
+    "start baseline and observe exit 1"
+  ],
+  "assertions": [
+    "Both entrypoints served the same bot ID, name, active thread ID, historical thread ID and its name; the stored array retained both thread IDs and original persisted titles.",
+    "The original format-1 marker was byte-identical after the three transitions.",
+    "For the synthetic newer marker, both entrypoints refused to start, reported cannot read, preserved the marker and bots.json byte-for-byte and left directory entries unchanged."
+  ],
+  "note": "The candidate API renders the automatic main conversation title as Main. Its persisted title and the named historical conversation were preserved. The test used source entrypoints on macOS and a synthetic fixture.",
+  "permanent_regression_suites": {
+    "command": "node_modules/.bin/vitest run --maxWorkers=1 server/data-format.test.ts server/registry-c2-start.e2e.test.ts",
+    "passed": 20,
+    "gated_future_format_cases": 4
+  }
+}

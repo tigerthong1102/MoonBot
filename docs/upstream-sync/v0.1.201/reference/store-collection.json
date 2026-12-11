@@ -1,0 +1,24 @@
+{
+  "filteredVendor": {
+    "passed": 0,
+    "failed": 0,
+    "successful": false,
+    "collected": 0,
+    "suiteMessages": [
+      "Cannot find module './mascot-bodies.ts' imported from packages/phone-protocol/src/bot-body.ts"
+    ]
+  },
+  "neutralCatalogDiagnostic": {
+    "passed": 6,
+    "failed": 0,
+    "successful": true,
+    "collected": 6,
+    "suiteMessages": []
+  },
+  "baseCommit": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "diagnosticSubstitution": {
+    "file": "packages/phone-protocol/src/mascot-bodies.ts",
+    "bodyId": "fixture-circle",
+    "behavior": "single synthetic ID with z.enum; no geometry, SDK, service or store change"
+  }
+}

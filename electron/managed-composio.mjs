@@ -1,5 +1,12 @@
+import { upstreamServiceHost } from "../shared/service-hosts.mjs";
+
 const TOKEN = /^[0-9a-f]{64}$/;
 
+/** Managed credentials are bound to the normalized issuer, including its path. */
+export function sameManagedComposioBroker(issuedBy, current) {
+  const issued = normalizeManagedComposioBrokerUrl(issuedBy);
+  return Boolean(issued && issued === normalizeManagedComposioBrokerUrl(current));
+}
 
 /** OMB_COMPOSIO_BROKER=off: nothing reaches the managed service, whatever else is set. */
 export function managedComposioBrokerOff(environment = process.env) {
@@ -26,7 +33,7 @@ export function normalizeManagedComposioBrokerUrl(value) {
   } catch {
     return "";
   }
-  if (parsed.username || parsed.password || parsed.search || parsed.hash) return "";
+  if (upstreamServiceHost(parsed.hostname) || parsed.username || parsed.password || parsed.search || parsed.hash) return "";
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
   if (parsed.protocol !== "https:" && !(parsed.protocol === "http:" && loopback)) return "";
   return `${parsed.origin}${parsed.pathname.replace(/\/+$/, "")}`;
@@ -36,7 +43,7 @@ export function managedComposioAccess(brokerUrl, credentials) {
   if (managedComposioBrokerOff()) return null;
   const url = normalizeManagedComposioBrokerUrl(brokerUrl);
   const token = credentials?.composioBrokerToken;
-  if (!url || !TOKEN.test(token ?? "")) return null;
+  if (!sameManagedComposioBroker(credentials?.composioBrokerIssuer, url) || !TOKEN.test(token ?? "")) return null;
   return { url, token };
 }
 
@@ -44,11 +51,11 @@ export function managedComposioChildEnvironment(brokerUrl, credentials, environm
   const next = { ...environment };
   delete next.OMB_COMPOSIO_BROKER_URL;
   delete next.OMB_COMPOSIO_BROKER_TOKEN;
+  if (managedComposioBrokerOff()) return next;
+  const url = normalizeManagedComposioBrokerUrl(brokerUrl);
+  if (url) next.OMB_COMPOSIO_BROKER_URL = url;
   const access = managedComposioAccess(brokerUrl, credentials);
-  if (access) {
-    next.OMB_COMPOSIO_BROKER_URL = access.url;
-    next.OMB_COMPOSIO_BROKER_TOKEN = access.token;
-  }
+  if (access) next.OMB_COMPOSIO_BROKER_TOKEN = access.token;
   return next;
 }
 
@@ -68,7 +75,7 @@ export async function ensureManagedComposioCredentials({
     if (brokerUrl) log("connected-apps broker URL rejected: HTTPS or a loopback HTTP URL is required");
     return credentials;
   }
-  if (TOKEN.test(credentials.composioBrokerToken ?? "")) {
+  if (managedComposioAccess(url, credentials)) {
     try {
       const check = await fetchImpl(`${url}/v1/me`, {
         headers: { authorization: `Bearer ${credentials.composioBrokerToken}` },
@@ -78,6 +85,7 @@ export async function ensureManagedComposioCredentials({
       if (check.ok) return credentials;
       // Only a definitive auth failure rotates the credential, so an outage never strands authorized accounts.
       if (check.status !== 401) return credentials;
+      delete credentials.composioBrokerIssuer;
       delete credentials.composioBrokerToken;
       delete credentials.composioInstallationId;
     } catch {
@@ -97,6 +105,7 @@ export async function ensureManagedComposioCredentials({
     if (!TOKEN.test(body?.token ?? "") || typeof body?.installationId !== "string") {
       throw new Error("the connected-apps service returned invalid credentials");
     }
+    credentials.composioBrokerIssuer = url;
     credentials.composioBrokerToken = body.token;
     credentials.composioInstallationId = body.installationId;
     await saveCredentials(credentials);

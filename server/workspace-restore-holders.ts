@@ -74,22 +74,38 @@ for path in sys.argv[1:]:
 
 function checkLinuxFileLeases(files: readonly string[]) {
   const python = existsSync("/usr/bin/python3") ? "/usr/bin/python3" : "python3";
-  const probe = spawnSync(python, ["-I", "-S", "-c", linuxLeaseProbe, ...files], { timeout: 10_000 });
+  const probe = spawnSync(python, ["-I", "-S", "-c", linuxLeaseProbe, ...files], { windowsHide: true, timeout: 10_000 });
   if (probe.status === 2) throw new Error("Another process has a workspace SQLite file open. Close it before restoring.");
   if (probe.status !== 0) throw new Error("Cannot confirm SQLite files are idle: process inspection is restricted and a Linux file lease could not be acquired. Check Python 3, file ownership and filesystem lease support before restoring.");
 }
 
-const windowsProbe = `
-$ErrorActionPreference = 'Stop'
-[Console]::Out.WriteLine('reading input')
-$paths = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd()))
-[Console]::Out.WriteLine('checking files')
-foreach ($file in $paths.Split([char]0)) {
-  try { $handle = [IO.File]::Open($file, 'Open', 'Read', 'None'); $handle.Dispose() }
-  catch [UnauthorizedAccessException] { [Console]::Out.WriteLine('exiting'); exit 3 }
-  catch [IO.IOException] { [Console]::Out.WriteLine('exiting'); exit 2 }
+// libuv's Windows UV_FS_O_EXLOCK (uv/win.h) requests CreateFileW share mode 0.
+// The second read must fail with a sharing violation on the running Node/Electron build and filesystem.
+const windowsProbe = String.raw`
+const { openSync, closeSync, fstatSync, readFileSync, writeSync } = require("node:fs");
+const stage = (name) => writeSync(1, name + "\n");
+function checkFile(path) {
+  let exclusive;
+  try { exclusive = openSync(path, 0x10000000); }
+  catch (error) { return error.code === "EBUSY" ? 2 : 3; }
+  try {
+    const stat = fstatSync(exclusive);
+    if (!stat.isFile() || stat.nlink !== 1) return 3;
+    let reader;
+    try { reader = openSync(path, "r"); }
+    catch (error) { return error.code === "EBUSY" ? 0 : 3; }
+    closeSync(reader);
+    return 3;
+  } finally { closeSync(exclusive); }
 }
-[Console]::Out.WriteLine('exiting')
+stage("reading input");
+const files = JSON.parse(readFileSync(0, "utf8"));
+stage("checking files");
+for (const file of files) {
+  const result = checkFile(file);
+  if (result) { process.exitCode = result; break; }
+}
+stage("exiting");
 `;
 
 function lastWindowsStage(stdout?: Buffer | null) {
@@ -106,15 +122,16 @@ export function assertWindowsRestoreProbe(probe: { status: number | null; error?
     const stage = code === "ETIMEDOUT" ? ` Last reported stage: ${lastWindowsStage(probe.stdout)}.` : "";
     throw new Error(`Cannot access SQLite files for the restore preflight (${detail}).${stage}`);
   }
+  if (lastWindowsStage(probe.stdout) !== "exiting") throw new Error("Cannot access SQLite files: the restore preflight did not report completion.");
 }
 
 export function assertRestoreDatabasesIdle(root: string, names: readonly string[]) {
   const files = filesAt(root, names);
   if (!files.length) return;
   if (process.platform === "win32") {
-    const powershell = join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-    const probe = spawnSync(powershell, ["-NoProfile", "-NonInteractive", "-Command", windowsProbe], {
-      windowsHide: true, timeout: 10_000, input: Buffer.from(files.join("\0"), "utf8").toString("base64"),
+    const probe = spawnSync(process.execPath, ["--input-type=commonjs", "-e", windowsProbe], {
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", NODE_OPTIONS: "" },
+      windowsHide: true, timeout: 10_000, input: JSON.stringify(files),
     });
     assertWindowsRestoreProbe(probe);
     return;
@@ -122,7 +139,7 @@ export function assertRestoreDatabasesIdle(root: string, names: readonly string[
   let holders: number[];
   if (process.platform === "linux") holders = linuxHolders(files);
   else {
-    const probe = spawnSync("/usr/sbin/lsof", ["-nP", "-t", "--", ...files], { encoding: "utf8", timeout: 10_000 });
+    const probe = spawnSync("/usr/sbin/lsof", ["-nP", "-t", "--", ...files], { windowsHide: true, encoding: "utf8", timeout: 10_000 });
     if (probe.error || (probe.status !== 0 && (probe.status !== 1 || probe.stderr.trim()))) {
       throw new Error("Cannot inspect SQLite holders before restore.");
     }

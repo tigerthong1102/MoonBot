@@ -53,15 +53,15 @@ async function boot(extraConfig: Record<string, unknown>) {
   }));
   writeFileSync(join(home, ".startupbot", "config.json"), JSON.stringify({
     instances: {
-      claude: { driver: "claudeAgent", config: { cli: fake("fake-claude-cli.ts"), permissionMode: "bypassPermissions" } },
-      codex: { driver: "codex", config: { cli: fake("fake-codex-app-server.ts") } },
+      claude: { driver: "claudeAgent", environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-helper" }, config: { cli: fake("fake-claude-cli.ts"), permissionMode: "bypassPermissions" } },
+      codex: { driver: "codex", environment: { FAKE_CODEX_COMPACT: "unsupported" }, config: { cli: fake("fake-codex-app-server.ts") } },
       pi: { driver: "piAgent", environment: { FAKE_PI_MODE: "tooluse" }, config: { cli: fake("fake-pi-cli.ts"), fullAuto: true } },
     },
     memory: { captureQuietMs: 1_000 },
     ...extraConfig,
   }));
   let stderr = "";
-  const env: NodeJS.ProcessEnv = { HOME: home, USERPROFILE: home, OMB_PORT: String(port), FAKE_CLAUDE_TEXT_ROUTES: routes };
+  const env: NodeJS.ProcessEnv = { ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}), HOME: home, USERPROFILE: home, OMB_PORT: String(port), FAKE_CLAUDE_TEXT_ROUTES: routes };
   if (process.env.PATH) env.PATH = process.env.PATH;
   const child: ChildProcess = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], { cwd: join(SERVER_DIR, ".."), env, stdio: ["ignore", "pipe", "pipe"] });
   child.stderr!.on("data", (chunk) => (stderr += chunk));

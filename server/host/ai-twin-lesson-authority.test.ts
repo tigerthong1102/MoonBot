@@ -455,9 +455,9 @@ it("hides saved lessons when source ownership cannot be checked within the budge
 });
 
 it("checks saved lessons on long active paths without offering new suggestions", async () => {
-  const f = await fixture();
+  const f = await fixture(false, undefined, false, { closeConnections: true });
   expect((await f.call("/lessons", f.approved)).status).toBe(200);
-  for (let i = 0; i < 2_000; i++) f.store.appendMessage(f.thread, { role: "bot", kind: "text", text: "Acknowledged" });
+  appendBotHistory(f.store, f.thread, 2_000);
   expect((await f.call()).data.lessons).toHaveLength(1);
   expect(((await f.call("/learning")).data as unknown as AiTwinLearningView).incompleteSources).toContain(f.thread);
   f.policy.visible = false;
@@ -1044,23 +1044,26 @@ it("resumes desktop evidence across batches and rechecks a cached source after r
   await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
   expect((await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH")).status).toBe(200);
   const owner = { kind: "loopback", desktopOwner: true, scopes: ["admin"] } as const;
+  const setupEpoch = f.host.desktopProofEpoch();
+  expect(setupEpoch).toBeTruthy();
   const sources: { thread: string; answer: string }[] = [];
   // Five sources span multiple source batches. Each has more than 128 genuine owner receipts.
   for (let source = 0; source < 5; source++) {
     const bot = f.store.createBot({ name: `Owner ${source}` }, { seedMessages: false });
     const thread = bot.threadId;
     desktopTwinProvenance.opened(owner, bot.id, thread, f.host.desktopProofEpoch);
-    const write = async (text: string, replyToId?: string) => {
+    const write = async (text: string, replyToId?: string, currentEpoch = f.host.desktopProofEpoch) => {
       const sendId = randomUUID();
-      const result = await desktopTwinProvenance.capture(owner, thread, sendId, text, f.host.desktopProofEpoch, async () => ({
+      const result = await desktopTwinProvenance.capture(owner, thread, sendId, text, currentEpoch, async () => ({
         ok: true, threadId: thread, message: f.store.appendMessage(thread, { role: "user", kind: "text", sendId, text, replyToId }),
       }));
       if (!("message" in result)) throw new Error("Missing desktop row");
       return result.message;
     };
-    for (let n = 0; n < 130; n++) await write(`Owner note ${source}-${n}.`);
+    for (let n = 0; n < 130; n++) await write(`Owner note ${source}-${n}.`, undefined, () => setupEpoch);
     const question = await write(`When does delivery ${source} arrive?`);
     const answer = await write(`Delivery ${source} arrives on Friday.`, question.id);
+    expect(prepared("SELECT count(*) AS n FROM desktop_twin_sends WHERE thread=? AND epoch=? AND pending IS NULL").get(thread, setupEpoch!)?.n).toBe(132);
     sources.push({ thread, answer: answer.id });
   }
   const inspect = async () => (await f.call("/learning")).data as unknown as AiTwinLearningView;
@@ -1105,7 +1108,7 @@ it("resumes desktop evidence across batches and rechecks a cached source after r
 }, 180_000);
 
 it("checks old and new corrections on a paged desktop transcript and revokes an orphaned receipt", async () => {
-  const f = await fixture(false, undefined, true);
+  const f = await fixture(false, undefined, true, { closeConnections: true });
   await f.call("/learning", { ...f.version(), thread: f.thread, enabled: false }, "PATCH");
   await f.call("/learning/all-personal", { ...f.version(), enabled: true }, "PATCH");
   const bot = f.store.createBot({ name: "Linear history fixture" }, { seedMessages: false });

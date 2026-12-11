@@ -1,14 +1,17 @@
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vitest/config";
 import { unstable_readConfig } from "wrangler";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const TEST_AUTH_SECRET = "test-only-better-auth-secret-with-more-than-32-characters";
 const TEST_CLOUDFLARE_TOKEN = "test-only-cloudflare-api-token-with-no-real-access";
+// Older-worker fixture rows inherit the database migration’s original account, even after an upgrade.
+const historicalPrimary = readFileSync(new URL("./migrations/0007_endpoint_provider_accounts.sql", import.meta.url), "utf8").match(/DEFAULT '([a-f0-9]{32})'/)![1];
 const wranglerPath = fileURLToPath(new URL("./wrangler.jsonc", import.meta.url));
 // The production account list, for the test that checks it parses.
-const productionAccounts = unstable_readConfig({ config: wranglerPath }).vars.CLOUDFLARE_ENDPOINT_ACCOUNTS ?? [];
+const publishedAccounts = unstable_readConfig({ config: wranglerPath }).vars.CLOUDFLARE_ENDPOINT_ACCOUNTS ?? [];
 process.env.BETTER_AUTH_SECRET ??= TEST_AUTH_SECRET;
 process.env.CLOUDFLARE_API_TOKEN ??= TEST_CLOUDFLARE_TOKEN;
 
@@ -23,7 +26,12 @@ export default defineConfig({
           // The suite starts from the primary account alone; the account
           // tests add accounts themselves.
           CLOUDFLARE_ENDPOINT_ACCOUNTS: "",
-          TEST_PRODUCTION_ENDPOINT_ACCOUNTS: JSON.stringify(productionAccounts),
+          TEST_PRODUCTION_ENDPOINT_ACCOUNTS: JSON.stringify(publishedAccounts),
+          BETTER_AUTH_URL: "https://auth.openmausbot.test",
+          EMAIL_FROM: "noreply@startupbot.invalid",
+          CLOUDFLARE_ACCOUNT_ID: historicalPrimary,
+          CLOUDFLARE_ZONE_ID: "d7".repeat(16),
+          COMPANION_HOST_SUFFIX: "startupbot.test",
           ALLOWED_ORIGINS: "https://app.openmausbot.test",
           // Production starts in observe (wrangler.jsonc); the suite exercises reclaiming.
           OMB_TUNNEL_RECLAIM: "on",

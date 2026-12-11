@@ -1,0 +1,699 @@
+{
+  "productRendererCommit": "c001291a1a7c8873621adbad02f06ebf3b571be3",
+  "productRendererBase": "80a397004caf43b6871d73116082cb7d81730b9a",
+  "productRendererChangesGitBlob": {
+    "src/components/browser/BrowserDesktop.tsx": "cb41eecd007ebfae1abf36521e3ae5c361278070",
+    "src/lib/desktop-connection.ts": "9ee4bf63f52a6e74c32a57cf68e5d053a85171de"
+  },
+  "eligibleUpstreamRenderer": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "pinnedUpstream": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3",
+  "host": {
+    "os": "25.6.0",
+    "arch": "arm64",
+    "cpu": "Apple M1 Pro",
+    "logicalCpus": 8,
+    "ramBytes": 17179869184,
+    "node": "v26.4.0"
+  },
+  "browser": "Chrome/158.0.8127.108",
+  "coldReferenceNoVncResponseBodyBytes": 181855,
+  "pairedSyntheticRfbSmoke": {
+    "builtRfbChunks": [
+      "/assets/vendor-novnc-CxsXsMUX.js"
+    ],
+    "configReads": 2,
+    "pairedFixture": true,
+    "canvasWidth": 16,
+    "redPixel": 255,
+    "watcherVerifiedInMs": 1073
+  },
+  "comparisons": [
+    {
+      "reference": "Eligible upstream",
+      "browserLocale": "en-US",
+      "pairs": 5,
+      "capturedAt": "2026-12-11T15:25:49.140Z",
+      "fixtureCommit": "b1d60399299095a2942b6af983e0705ee262751f",
+      "entryHtmlSha256": {
+        "candidate": "2036c59093ca086a09053be3ed74a64d560ec6f2c2f3ba7236aab347992ad3b8",
+        "reference": "a7ba3633125d7c776169a4d1646d127576d1f2a5dd268281fa96cfebe5f5570b"
+      },
+      "medianOfPairedCandidateMinusReference": {
+        "firstContentfulPaintMs": 20,
+        "coldComposerMs": -1.0,
+        "warmComposerMs": -10.7,
+        "switchMs": 1.7,
+        "paletteReadyMs": 3.0,
+        "findBotMs": -2.5,
+        "findMessageMs": -4.8,
+        "openSearchResultMs": 3.9,
+        "coldAssetRequests": 3,
+        "coldAssetBodyBytes": -116503,
+        "coldAssetTransferBytes": -115603
+      },
+      "candidateMedians": {
+        "firstContentfulPaintMs": 300,
+        "coldComposerMs": 603.8,
+        "warmComposerMs": 252,
+        "switchMs": 33.8,
+        "paletteReadyMs": 15.1,
+        "findBotMs": 21.4,
+        "findMessageMs": 207.7,
+        "openSearchResultMs": 27.6,
+        "coldAssetRequests": 111,
+        "coldAssetBodyBytes": 5651154,
+        "coldAssetTransferBytes": 5684454
+      },
+      "referenceMedians": {
+        "firstContentfulPaintMs": 240,
+        "coldComposerMs": 528.2,
+        "warmComposerMs": 252.3,
+        "switchMs": 33.2,
+        "paletteReadyMs": 9.7,
+        "findBotMs": 31.8,
+        "findMessageMs": 206.8,
+        "openSearchResultMs": 24.5,
+        "coldAssetRequests": 108,
+        "coldAssetBodyBytes": 5767657,
+        "coldAssetTransferBytes": 5800057
+      },
+      "externalBlockedAttempts": [
+        "https://www.google.com/s2/favicons"
+      ],
+      "rawSamples": [
+        {
+          "pair": 1,
+          "side": "candidate",
+          "loadAverage1m": 148.96875,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 0,
+          "firstContentfulPaintMs": 328,
+          "coldComposerMs": 865.8,
+          "warmComposerMs": 1022.2,
+          "switchMs": [
+            32.5,
+            251
+          ],
+          "paletteReadyMs": 66.7,
+          "findBotMs": 138.1,
+          "findMessageMs": 407.7,
+          "openSearchResultMs": 494,
+          "coldAssetRequests": 111,
+          "coldAssetBodyBytes": 5651154,
+          "coldAssetTransferBytes": 5684454
+        },
+        {
+          "pair": 1,
+          "side": "reference",
+          "loadAverage1m": 234.49853515625,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 1,
+          "firstContentfulPaintMs": 240,
+          "coldComposerMs": 513,
+          "warmComposerMs": 233.8,
+          "switchMs": [
+            37.5,
+            24.8
+          ],
+          "paletteReadyMs": 9.7,
+          "findBotMs": 60.5,
+          "findMessageMs": 206.8,
+          "openSearchResultMs": 26,
+          "coldAssetRequests": 108,
+          "coldAssetBodyBytes": 5767657,
+          "coldAssetTransferBytes": 5800057
+        },
+        {
+          "pair": 2,
+          "side": "reference",
+          "loadAverage1m": 258.267578125,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 1,
+          "firstContentfulPaintMs": 460,
+          "coldComposerMs": 704.1,
+          "warmComposerMs": 341.4,
+          "switchMs": [
+            51.2,
+            33.6
+          ],
+          "paletteReadyMs": 12.7,
+          "findBotMs": 31.8,
+          "findMessageMs": 202.3,
+          "openSearchResultMs": 22.8,
+          "coldAssetRequests": 108,
+          "coldAssetBodyBytes": 5767657,
+          "coldAssetTransferBytes": 5800057
+        },
+        {
+          "pair": 2,
+          "side": "candidate",
+          "loadAverage1m": 279.97802734375,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 0,
+          "firstContentfulPaintMs": 300,
+          "coldComposerMs": 822.7,
+          "warmComposerMs": 252,
+          "switchMs": [
+            32.3,
+            35.2
+          ],
+          "paletteReadyMs": 28.4,
+          "findBotMs": 18.9,
+          "findMessageMs": 239.8,
+          "openSearchResultMs": 58.4,
+          "coldAssetRequests": 111,
+          "coldAssetBodyBytes": 5651154,
+          "coldAssetTransferBytes": 5684454
+        },
+        {
+          "pair": 3,
+          "side": "candidate",
+          "loadAverage1m": 259.43896484375,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 0,
+          "firstContentfulPaintMs": 360,
+          "coldComposerMs": 603.8,
+          "warmComposerMs": 305.3,
+          "switchMs": [
+            37.8,
+            31.8
+          ],
+          "paletteReadyMs": 15.1,
+          "findBotMs": 40.6,
+          "findMessageMs": 207.7,
+          "openSearchResultMs": 27.6,
+          "coldAssetRequests": 111,
+          "coldAssetBodyBytes": 5651154,
+          "coldAssetTransferBytes": 5684454
+        },
+        {
+          "pair": 3,
+          "side": "reference",
+          "loadAverage1m": 293.537109375,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 1,
+          "firstContentfulPaintMs": 340,
+          "coldComposerMs": 604.8,
+          "warmComposerMs": 252.3,
+          "switchMs": [
+            35.5,
+            30.8
+          ],
+          "paletteReadyMs": 13.2,
+          "findBotMs": 45.8,
+          "findMessageMs": 213.8,
+          "openSearchResultMs": 24.5,
+          "coldAssetRequests": 108,
+          "coldAssetBodyBytes": 5767657,
+          "coldAssetTransferBytes": 5800057
+        },
+        {
+          "pair": 4,
+          "side": "reference",
+          "loadAverage1m": 254.2841796875,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 1,
+          "firstContentfulPaintMs": 212,
+          "coldComposerMs": 528.2,
+          "warmComposerMs": 290.2,
+          "switchMs": [
+            58.2,
+            31.3
+          ],
+          "paletteReadyMs": 8.2,
+          "findBotMs": 20.3,
+          "findMessageMs": 198.5,
+          "openSearchResultMs": 26,
+          "coldAssetRequests": 108,
+          "coldAssetBodyBytes": 5767657,
+          "coldAssetTransferBytes": 5800057
+        },
+        {
+          "pair": 4,
+          "side": "candidate",
+          "loadAverage1m": 196.51611328125,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 0,
+          "firstContentfulPaintMs": 248,
+          "coldComposerMs": 476.9,
+          "warmComposerMs": 202.5,
+          "switchMs": [
+            30,
+            18.1
+          ],
+          "paletteReadyMs": 7.8,
+          "findBotMs": 17.8,
+          "findMessageMs": 190.3,
+          "openSearchResultMs": 25.4,
+          "coldAssetRequests": 111,
+          "coldAssetBodyBytes": 5651154,
+          "coldAssetTransferBytes": 5684454
+        },
+        {
+          "pair": 5,
+          "side": "candidate",
+          "loadAverage1m": 189.427734375,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 0,
+          "firstContentfulPaintMs": 180,
+          "coldComposerMs": 405.3,
+          "warmComposerMs": 201.5,
+          "switchMs": [
+            46.1,
+            19.1
+          ],
+          "paletteReadyMs": 8.2,
+          "findBotMs": 21.4,
+          "findMessageMs": 206.5,
+          "openSearchResultMs": 25.7,
+          "coldAssetRequests": 111,
+          "coldAssetBodyBytes": 5651154,
+          "coldAssetTransferBytes": 5684454
+        },
+        {
+          "pair": 5,
+          "side": "reference",
+          "loadAverage1m": 167.61328125,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 1,
+          "firstContentfulPaintMs": 216,
+          "coldComposerMs": 422.3,
+          "warmComposerMs": 212.2,
+          "switchMs": [
+            19,
+            18.7
+          ],
+          "paletteReadyMs": 5.2,
+          "findBotMs": 17.3,
+          "findMessageMs": 211.3,
+          "openSearchResultMs": 21.8,
+          "coldAssetRequests": 108,
+          "coldAssetBodyBytes": 5767657,
+          "coldAssetTransferBytes": 5800057
+        }
+      ]
+    },
+    {
+      "reference": "Previous product",
+      "browserLocale": "en-US",
+      "pairs": 5,
+      "capturedAt": "2026-12-11T15:28:41.607Z",
+      "fixtureCommit": "b1d60399299095a2942b6af983e0705ee262751f",
+      "entryHtmlSha256": {
+        "candidate": "2036c59093ca086a09053be3ed74a64d560ec6f2c2f3ba7236aab347992ad3b8",
+        "reference": "b12019f0e54c2a9a45c1495d43549c37baaba6a55ec9c4a531da1fd245df50aa"
+      },
+      "medianOfPairedCandidateMinusReference": {
+        "firstContentfulPaintMs": -36,
+        "coldComposerMs": -40.6,
+        "warmComposerMs": -0.5,
+        "switchMs": 3.7,
+        "paletteReadyMs": -2.1,
+        "findBotMs": 1.4,
+        "findMessageMs": 1.4,
+        "openSearchResultMs": 1.9,
+        "coldAssetRequests": -2,
+        "coldAssetBodyBytes": -183143,
+        "coldAssetTransferBytes": -183743
+      },
+      "candidateMedians": {
+        "firstContentfulPaintMs": 196,
+        "coldComposerMs": 423.4,
+        "warmComposerMs": 218,
+        "switchMs": 31.8,
+        "paletteReadyMs": 5.5,
+        "findBotMs": 19.2,
+        "findMessageMs": 207.9,
+        "openSearchResultMs": 25.1,
+        "coldAssetRequests": 111,
+        "coldAssetBodyBytes": 5651154,
+        "coldAssetTransferBytes": 5684454
+      },
+      "referenceMedians": {
+        "firstContentfulPaintMs": 212,
+        "coldComposerMs": 422.5,
+        "warmComposerMs": 206.4,
+        "switchMs": 25.9,
+        "paletteReadyMs": 7.3,
+        "findBotMs": 18,
+        "findMessageMs": 206.2,
+        "openSearchResultMs": 23.2,
+        "coldAssetRequests": 113,
+        "coldAssetBodyBytes": 5834297,
+        "coldAssetTransferBytes": 5868197
+      },
+      "externalBlockedAttempts": [],
+      "rawSamples": [
+        {
+          "pair": 1,
+          "side": "candidate",
+          "loadAverage1m": 148.89990234375,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 0,
+          "firstContentfulPaintMs": 216,
+          "coldComposerMs": 445.9,
+          "warmComposerMs": 203.7,
+          "switchMs": [
+            38,
+            27.4
+          ],
+          "paletteReadyMs": 7.3,
+          "findBotMs": 16.7,
+          "findMessageMs": 207.9,
+          "openSearchResultMs": 23.7,
+          "coldAssetRequests": 111,
+          "coldAssetBodyBytes": 5651154,
+          "coldAssetTransferBytes": 5684454
+        },
+        {
+          "pair": 1,
+          "side": "reference",
+          "loadAverage1m": 130.71533203125,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 1,
+          "firstContentfulPaintMs": 372,
+          "coldComposerMs": 600,
+          "warmComposerMs": 213.4,
+          "switchMs": [
+            47.1,
+            21.6
+          ],
+          "paletteReadyMs": 10,
+          "findBotMs": 20.6,
+          "findMessageMs": 193.8,
+          "openSearchResultMs": 21.9,
+          "coldAssetRequests": 113,
+          "coldAssetBodyBytes": 5834297,
+          "coldAssetTransferBytes": 5868197
+        },
+        {
+          "pair": 2,
+          "side": "reference",
+          "loadAverage1m": 114.4521484375,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 1,
+          "firstContentfulPaintMs": 196,
+          "coldComposerMs": 414.3,
+          "warmComposerMs": 227.5,
+          "switchMs": [
+            35.7,
+            20.9
+          ],
+          "paletteReadyMs": 9.9,
+          "findBotMs": 28.9,
+          "findMessageMs": 207.3,
+          "openSearchResultMs": 23.8,
+          "coldAssetRequests": 113,
+          "coldAssetBodyBytes": 5834297,
+          "coldAssetTransferBytes": 5868197
+        },
+        {
+          "pair": 2,
+          "side": "candidate",
+          "loadAverage1m": 110.25146484375,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 0,
+          "firstContentfulPaintMs": 208,
+          "coldComposerMs": 432.7,
+          "warmComposerMs": 219.6,
+          "switchMs": [
+            47.9,
+            18.9
+          ],
+          "paletteReadyMs": 5.4,
+          "findBotMs": 31.2,
+          "findMessageMs": 208.8,
+          "openSearchResultMs": 26.4,
+          "coldAssetRequests": 111,
+          "coldAssetBodyBytes": 5651154,
+          "coldAssetTransferBytes": 5684454
+        },
+        {
+          "pair": 3,
+          "side": "candidate",
+          "loadAverage1m": 97.82275390625,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 0,
+          "firstContentfulPaintMs": 196,
+          "coldComposerMs": 423.4,
+          "warmComposerMs": 218,
+          "switchMs": [
+            33.2,
+            30.5
+          ],
+          "paletteReadyMs": 5.5,
+          "findBotMs": 19.2,
+          "findMessageMs": 198.1,
+          "openSearchResultMs": 25.1,
+          "coldAssetRequests": 111,
+          "coldAssetBodyBytes": 5651154,
+          "coldAssetTransferBytes": 5684454
+        },
+        {
+          "pair": 3,
+          "side": "reference",
+          "loadAverage1m": 84.86181640625,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 1,
+          "firstContentfulPaintMs": 244,
+          "coldComposerMs": 472.5,
+          "warmComposerMs": 205.5,
+          "switchMs": [
+            30.7,
+            21.1
+          ],
+          "paletteReadyMs": 6.7,
+          "findBotMs": 17.8,
+          "findMessageMs": 206.2,
+          "openSearchResultMs": 23.2,
+          "coldAssetRequests": 113,
+          "coldAssetBodyBytes": 5834297,
+          "coldAssetTransferBytes": 5868197
+        },
+        {
+          "pair": 4,
+          "side": "reference",
+          "loadAverage1m": 80.30810546875,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 1,
+          "firstContentfulPaintMs": 188,
+          "coldComposerMs": 414.9,
+          "warmComposerMs": 206.4,
+          "switchMs": [
+            18.7,
+            29.2
+          ],
+          "paletteReadyMs": 6,
+          "findBotMs": 18,
+          "findMessageMs": 208.1,
+          "openSearchResultMs": 26.6,
+          "coldAssetRequests": 113,
+          "coldAssetBodyBytes": 5834297,
+          "coldAssetTransferBytes": 5868197
+        },
+        {
+          "pair": 4,
+          "side": "candidate",
+          "loadAverage1m": 75.9267578125,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 0,
+          "firstContentfulPaintMs": 176,
+          "coldComposerMs": 394.4,
+          "warmComposerMs": 205.9,
+          "switchMs": [
+            31.2,
+            20.7
+          ],
+          "paletteReadyMs": 6.1,
+          "findBotMs": 17.7,
+          "findMessageMs": 207.9,
+          "openSearchResultMs": 23.5,
+          "coldAssetRequests": 111,
+          "coldAssetBodyBytes": 5651154,
+          "coldAssetTransferBytes": 5684454
+        },
+        {
+          "pair": 5,
+          "side": "candidate",
+          "loadAverage1m": 76.8935546875,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 0,
+          "firstContentfulPaintMs": 176,
+          "coldComposerMs": 381.9,
+          "warmComposerMs": 219.2,
+          "switchMs": [
+            33.8,
+            19.5
+          ],
+          "paletteReadyMs": 5.2,
+          "findBotMs": 27,
+          "findMessageMs": 207.2,
+          "openSearchResultMs": 26.8,
+          "coldAssetRequests": 111,
+          "coldAssetBodyBytes": 5651154,
+          "coldAssetTransferBytes": 5684454
+        },
+        {
+          "pair": 5,
+          "side": "reference",
+          "loadAverage1m": 66.970703125,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 1,
+          "firstContentfulPaintMs": 212,
+          "coldComposerMs": 422.5,
+          "warmComposerMs": 201.9,
+          "switchMs": [
+            27.3,
+            18.7
+          ],
+          "paletteReadyMs": 7.3,
+          "findBotMs": 17.3,
+          "findMessageMs": 205.8,
+          "openSearchResultMs": 23.2,
+          "coldAssetRequests": 113,
+          "coldAssetBodyBytes": 5834297,
+          "coldAssetTransferBytes": 5868197
+        }
+      ]
+    },
+    {
+      "reference": "Eligible upstream",
+      "browserLocale": "fr-FR",
+      "pairs": 2,
+      "capturedAt": "2026-12-11T15:30:03.572Z",
+      "fixtureCommit": "1ef923bfda154dc45ab5be5cf9a12ad1921e1a0f",
+      "entryHtmlSha256": {
+        "candidate": "2036c59093ca086a09053be3ed74a64d560ec6f2c2f3ba7236aab347992ad3b8",
+        "reference": "a7ba3633125d7c776169a4d1646d127576d1f2a5dd268281fa96cfebe5f5570b"
+      },
+      "medianOfPairedCandidateMinusReference": {
+        "firstContentfulPaintMs": -16.0,
+        "coldComposerMs": -8.4,
+        "warmComposerMs": 8.9,
+        "switchMs": 7.4,
+        "paletteReadyMs": -0.6,
+        "findBotMs": 7.7,
+        "findMessageMs": -2.3,
+        "openSearchResultMs": 2.7,
+        "coldAssetRequests": 3.0,
+        "coldAssetBodyBytes": -68742.0,
+        "coldAssetTransferBytes": -67842.0
+      },
+      "candidateMedians": {
+        "firstContentfulPaintMs": 196.0,
+        "coldComposerMs": 416.1,
+        "warmComposerMs": 211.2,
+        "switchMs": 32.2,
+        "paletteReadyMs": 7.2,
+        "findBotMs": 25.4,
+        "findMessageMs": 204.0,
+        "openSearchResultMs": 25.1,
+        "coldAssetRequests": 112.0,
+        "coldAssetBodyBytes": 6081353.0,
+        "coldAssetTransferBytes": 6114953.0
+      },
+      "referenceMedians": {
+        "firstContentfulPaintMs": 212.0,
+        "coldComposerMs": 424.5,
+        "warmComposerMs": 202.3,
+        "switchMs": 24.8,
+        "paletteReadyMs": 7.9,
+        "findBotMs": 17.7,
+        "findMessageMs": 206.3,
+        "openSearchResultMs": 22.4,
+        "coldAssetRequests": 109.0,
+        "coldAssetBodyBytes": 6150095.0,
+        "coldAssetTransferBytes": 6182795.0
+      },
+      "externalBlockedAttempts": [
+        "https://www.google.com/s2/favicons"
+      ],
+      "rawSamples": [
+        {
+          "pair": 1,
+          "side": "candidate",
+          "loadAverage1m": 62.5771484375,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 0,
+          "firstContentfulPaintMs": 204,
+          "coldComposerMs": 416.4,
+          "warmComposerMs": 217.4,
+          "switchMs": [
+            44.1,
+            19.8
+          ],
+          "paletteReadyMs": 5.2,
+          "findBotMs": 28.2,
+          "findMessageMs": 205.9,
+          "openSearchResultMs": 23.4,
+          "coldAssetRequests": 112,
+          "coldAssetBodyBytes": 6081353,
+          "coldAssetTransferBytes": 6114953
+        },
+        {
+          "pair": 1,
+          "side": "reference",
+          "loadAverage1m": 57.68017578125,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 1,
+          "firstContentfulPaintMs": 212,
+          "coldComposerMs": 424,
+          "warmComposerMs": 200.3,
+          "switchMs": [
+            36.2,
+            17.3
+          ],
+          "paletteReadyMs": 7.8,
+          "findBotMs": 18.2,
+          "findMessageMs": 206.4,
+          "openSearchResultMs": 21.5,
+          "coldAssetRequests": 109,
+          "coldAssetBodyBytes": 6150095,
+          "coldAssetTransferBytes": 6182795
+        },
+        {
+          "pair": 2,
+          "side": "reference",
+          "loadAverage1m": 54.18212890625,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 1,
+          "firstContentfulPaintMs": 212,
+          "coldComposerMs": 425,
+          "warmComposerMs": 204.4,
+          "switchMs": [
+            26.4,
+            19.2
+          ],
+          "paletteReadyMs": 8,
+          "findBotMs": 17.2,
+          "findMessageMs": 206.2,
+          "openSearchResultMs": 23.3,
+          "coldAssetRequests": 109,
+          "coldAssetBodyBytes": 6150095,
+          "coldAssetTransferBytes": 6182795
+        },
+        {
+          "pair": 2,
+          "side": "candidate",
+          "loadAverage1m": 47.93701171875,
+          "deepLinkHeld": true,
+          "coldNoVncRequests": 0,
+          "firstContentfulPaintMs": 188,
+          "coldComposerMs": 415.7,
+          "warmComposerMs": 205.1,
+          "switchMs": [
+            37,
+            27.9
+          ],
+          "paletteReadyMs": 9.3,
+          "findBotMs": 22.6,
+          "findMessageMs": 202.1,
+          "openSearchResultMs": 26.8,
+          "coldAssetRequests": 112,
+          "coldAssetBodyBytes": 6081353,
+          "coldAssetTransferBytes": 6114953
+        }
+      ]
+    }
+  ]
+}

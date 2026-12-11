@@ -36,6 +36,15 @@ function view(extra: Partial<NonNullable<Message["card"]>> = {}) {
 beforeEach(() => { fixture.admin = true; fixture.dispatch.mockReset(); });
 
 describe("remembering exact command approvals", () => {
+  it("keeps a host-marked operation on a scripted routine available for approval", () => {
+    const routineRequest = {
+      version: 1 as const, requestId: "request-1", botId: bot.id, threadId: "thread-1", createdAt: 1,
+      operation: { action: "pause" as const, routineId: "routine-1", expectedUpdatedAt: 1 },
+    };
+    expect(pendingApprovals([message({ routineRequest })])).toHaveLength(0);
+    expect(pendingApprovals([message({ routineRequest: { ...routineRequest, scriptApprovalRequired: true } })])).toHaveLength(1);
+  });
+
   it("shows the complete command being remembered even when the provider summary was truncated", () => {
     const fullCommand = `git diff ${"path/to/another-file ".repeat(30)}-- final-file.txt`;
     const summary = fullCommand.slice(0, 200) + "…";

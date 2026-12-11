@@ -1,20 +1,24 @@
+import { openConfiguredChat, openNotificationSettings } from "./smoke-desktop-onboarding.mjs";
 import assert from "node:assert/strict";
+import { verifyDesktopRuntime } from "./verify-desktop-runtime.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { DatabaseSync } from "node:sqlite";
-import { tmpdir } from "node:os";
+import { createDesktopSmokeFixture, removeDesktopSmokeFixture } from "./smoke-desktop-fixture.mjs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { desktopSmokeNetwork } from "./desktop-smoke-network.mjs";
 import { smokeDesktopRestart, waitPortClosed } from "./smoke-desktop-restart.mjs";
 import { smokeGroupUsernames } from "./smoke-group-usernames.mjs";
-import { smokeWindowsQuit } from "./smoke-windows-quit.mjs";
+import { captureWindowsFixtureWindows, smokeWindowsQuit } from "./smoke-windows-quit.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const { values } = parseArgs({ options: { app: { type: "string" }, output: { type: "string" }, "create-upgrade-fixture": { type: "string" }, "require-phone-key": { type: "boolean" } } });
+const { values } = parseArgs({ options: { app: { type: "string" }, output: { type: "string" }, "baseline-source": { type: "string" }, "baseline-scratch": { type: "string" }, "create-upgrade-fixture": { type: "string" }, "require-phone-key": { type: "boolean" } } });
+const baseline = values["baseline-source"];
+assert(!baseline || values["create-upgrade-fixture"], "--baseline-source requires fixture creation");
+const root = baseline ? path.resolve(baseline) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 assert(values.app, "--app must name the packaged application");
 const app = path.resolve(values.app);
 const mac = process.platform === "darwin";
@@ -23,9 +27,10 @@ const executable = mac ? path.join(app, "Contents", "MacOS", "StartupBot") : app
 const evidence = path.resolve(values.output ?? path.join(root, "release", "internal", "smoke"));
 mkdirSync(evidence, { recursive: true });
 assert(existsSync(executable), "The packaged executable is missing");
-for (const entry of ["app.asar", "server/index.js", "ui/index.html", "browser-engine/manifest.json", "licenses/OpenMausBot-LICENSE.txt", "licenses/OpenMausBot-NOTICE.txt"]) {
+for (const entry of ["app.asar", "server/index.js", "ui/index.html", baseline ? "browser-engine/manifest.json" : "browser-automation/manifest.json", "licenses/OpenMausBot-LICENSE.txt", "licenses/OpenMausBot-NOTICE.txt"]) {
   assert(existsSync(path.join(resources, entry)), `Missing packaged resource: ${entry}`);
 }
+if (!baseline) verifyDesktopRuntime(path.join(resources, "app.asar"), root);
 for (const [family, notice] of [["geist", "Geist"], ["geist-mono", "Geist-Mono"], ["inter", "Inter"]]) {
   const original = readFileSync(path.join(root, "node_modules", "@fontsource-variable", family, "LICENSE"));
   assert.deepEqual(readFileSync(path.join(resources, "licenses", `${notice}-OFL.txt`)), original, `Font notice mismatch: ${family}`);
@@ -45,7 +50,7 @@ assert.deepEqual(
   readFileSync(path.join(root, "third_party", "cua-driver", "LICENSE.md")),
   "The installed Cua Driver notice must match the pinned upstream license",
 );
-const fixture = mkdtempSync(path.join(tmpdir(), "startupbot-package-"));
+const fixture = createDesktopSmokeFixture(values);
 const home = path.join(fixture, "home");
 const data = path.join(home, ".startupbot");
 const profile = path.join(fixture, "electron-profile");
@@ -68,7 +73,8 @@ const artifactText = "Synthetic artifact result 4102";
 const reply = "StartupBot packaged agent fixture answered successfully";
 writeFileSync(path.join(data, "config.json"), JSON.stringify({ language: "en", profile: { name: "Fixture Owner" }, features: { smartSetupChoices: false }, instances: {
   claude: { driver: "claudeAgent", displayName: "Internal package fixture", config: { cli: path.join(root, "server", "testing", "fake-claude-cli.ts") },
-    environment: { FAKE_CLAUDE_ROOM_PLAN: plan, FAKE_CLAUDE_TEXT_ROUTES: textRoutes, FAKE_CLAUDE_PROMPTS: prompts } },
+    // Exercise the harness summary used to guard a handoff across compacted file/data context.
+    environment: { ENABLE_TOOL_SEARCH: "false", DISABLE_AUTO_COMPACT: "1", ANTHROPIC_API_KEY: "synthetic-fixture-key", FAKE_CLAUDE_ROOM_PLAN: plan, FAKE_CLAUDE_TEXT_ROUTES: textRoutes, FAKE_CLAUDE_PROMPTS: prompts } },
 } }));
 
 async function freePort() {
@@ -103,10 +109,12 @@ const env = { PATH: process.env.PATH, HOME: mac ? process.env.HOME : home, USERP
   APPDATA: path.join(home, "AppData", "Roaming"), LOCALAPPDATA: path.join(home, "AppData", "Local"),
   XDG_CONFIG_HOME: path.join(home, ".config"), XDG_CACHE_HOME: path.join(home, ".cache"),
   OMB_COMPANION_DIR: path.join(fixture, "phones"), OMB_COMPANION_BONJOUR: "0", OMB_DATA_DIR: data, OMB_SMOKE_HOME: home, OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(webhook),
+  STARTUPBOT_CLAUDE_AGENT_SDK_DIR: path.join(root, "node_modules", "@anthropic-ai", "claude-agent-sdk"),
   OMB_SMOKE_TEST: "1", OMB_SMOKE_KEEP_OPEN: "1", OMB_SMOKE_CUA: "0",
   ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot, WINDIR: process.env.SystemRoot } : {}),
   ...(process.env.TEMP ? { TEMP: process.env.TEMP, TMP: process.env.TEMP } : {}),
 };
+if (process.platform === "win32") for (const folder of [env.APPDATA, env.LOCALAPPDATA]) mkdirSync(folder, { recursive: true });
 const args = [`--user-data-dir=${profile}`, `--remote-debugging-port=${debug}`, "--remote-debugging-address=127.0.0.1", "--no-first-run"];
 if (inspect) args.push(`--inspect=127.0.0.1:${inspect}`);
 const netLog = path.join(fixture, "chromium-netlog.json");
@@ -202,14 +210,7 @@ try {
   const capabilities = await evaluate("window.ogb.getCapabilities()");
   const catalog = await request("/api/instances");
   assert.equal(catalog.status, 200); assert(JSON.stringify(catalog.body).includes("Internal package fixture"));
-  await until(() => evaluate("Boolean(document.querySelector('[data-welcome=meet]'))"), "the first-run welcome");
-  assert.doesNotMatch(await evaluate("document.body.innerText"), /\b(?:OpenMausBot|MausBot)\b/);
-  await until(() => evaluate(`(() => { const next = document.querySelector('[data-welcome=meet] [data-primary]:not([data-sign-in]):not([disabled])'); if (!next) return false; next.click(); return true; })()`), "the connected fixture's Next action");
-  await until(() => evaluate(`(() => {
-    const button = document.querySelector('[data-chief-create]:not([disabled])');
-    return button?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window })) === true;
-  })()`), "the StartupBot helper introduction to accept Create");
-  await until(() => evaluate("!document.querySelector('[data-welcome], [data-chief-intro]') && Boolean(document.querySelector('[data-startupbot-avatar]'))"), "the StartupBot chat and branded helper avatar");
+  await openConfiguredChat({ baseline, evaluate, until });
   const helperText = await evaluate("document.body.innerText");
   assert.match(helperText, /StartupBot/);
   assert.doesNotMatch(helperText, /\b(?:OpenMausBot|MausBot)\b/);
@@ -243,9 +244,10 @@ try {
     await until(() => evaluate("Boolean(document.querySelector('[data-tour=computer]'))"), "the computer panel entry");
     computerPanelVisible = true;
     await evaluate("document.querySelector('[data-tour=computer]').click()");
-    await until(() => evaluate("Boolean(document.querySelector('[data-computer-panel-close]'))"), "the computer panel");
-    await evaluate("document.querySelector('[data-computer-panel-close]').click()");
-    await until(() => evaluate("!document.querySelector('[data-computer-panel-close]')"), "the computer panel to close");
+    const leaveComputer = "[data-computer-panel] [data-computer-panel-back=panel], [data-computer-panel] [data-computer-panel-close]";
+    await until(() => evaluate(`Boolean(document.querySelector(${JSON.stringify(leaveComputer)})?.getClientRects().length)`), "the computer panel");
+    await evaluate(`document.querySelector(${JSON.stringify(leaveComputer)}).click()`);
+    await until(() => evaluate("!document.querySelector('[data-computer-panel]')"), "the computer panel to close");
     computerPanelVisible = false;
   }
   const initialBots = await roster();
@@ -263,7 +265,7 @@ try {
   await until(() => evaluate(`Boolean(${lightRadio})`), "the light appearance choice");
   await evaluate(`(${lightRadio}).click()`);
   await until(() => evaluate("localStorage.getItem('omb-skin') === 'daylight' && document.documentElement.dataset.skin === 'daylight'"), "the chosen light appearance");
-  await evaluate("document.querySelector('[data-settings-sheet] [data-settings-page=app]').click()");
+  await openNotificationSettings({ baseline, evaluate, until });
   const notificationSwitch = `document.querySelector('[data-settings-sheet] [aria-label="Show the notification feed"]')`;
   await until(() => evaluate(`Boolean(${notificationSwitch})`), "the notification feed preference");
   await evaluate(`if ((${notificationSwitch}).getAttribute('aria-checked') !== 'true') (${notificationSwitch}).click()`);
@@ -286,20 +288,19 @@ try {
     const helperRow = `document.querySelector('[data-sidebar-bot-row="${helper.id}"]')`;
     await until(() => evaluate(`Boolean(${helperRow})`), "the baseline helper row");
     await evaluate(`${helperRow}.click()`);
-    await send(workMessage);
-    const legacyOffer = await until(async () => {
-      const rows = (await request(`/api/threads/${helper.threadId}/messages`)).body.messages;
-      const source = rows.find(row => row.role === "user" && row.text === workMessage);
-      const offer = rows.find(row => row.card?.teamSetupRequest?.workBotOffer?.sourceMessageId === source?.id && !row.card.answered);
-      return source && offer && rows.some(row => row.role === "bot" && row.text === "Synthetic legacy work result.") && { requestId: offer.card.requestId, messageId: source.id };
-    }, "the baseline pending offer and completed original work");
-    assert(!(await roster()).find(row => row.id === helper.id)?.busy);
     await send(oldText);
     const oldMessage = await until(async () => {
       const rows = (await request(`/api/threads/${helper.threadId}/messages`)).body.messages;
       const sources = rows.filter(row => row.role === "user" && row.text === oldText), source = sources[0];
       return sources.length === 1 && source?.requestPending === false && rows.some(row => row.role === "bot" && row.text === oldReply && row.turnTerminal && row.turnSucceeded && row.requestMessageId === source.id) && source;
     }, "the baseline message and reply");
+    await send(workMessage);
+    const routedOffer = await until(async () => {
+      const rows = (await request(`/api/threads/${helper.threadId}/messages`)).body.messages;
+      const source = rows.find(row => row.role === "user" && row.text === workMessage);
+      const offer = rows.find(row => row.card?.teamSetupRequest?.workBotOffer?.sourceMessageId === source?.id && !row.card.answered);
+      return source?.workBotRouting?.state === "waiting_choice" && offer && { requestId: offer.card.requestId, messageId: source.id, text: workMessage };
+    }, "the routed baseline offer waiting for consent");
     const routine = await request("/api/routines", { name: "Synthetic paused reminder", prompt: "Fixture only", botId: helper.id, enabled: false, schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 86_400_000 } });
     assert.equal(routine.status, 201, JSON.stringify(routine.body));
     assert.equal(routine.body.routine.enabled, false);
@@ -319,7 +320,7 @@ try {
     mkdirSync(destination);
     try {
       for (const entry of readdirSync(fixture)) cpSync(path.join(fixture, entry), path.join(destination, entry), { recursive: true, errorOnExist: true, force: false });
-      writeFileSync(path.join(destination, "expected.json"), JSON.stringify({ botId: helper.id, threadId: helper.threadId, oldText, oldReply, messageId: oldMessage.id, routineId: routine.body.routine.id, expectedSkin: "daylight", expectedWorkspace: "home", stablePort: port, legacyOffer, usernameGroup: { groupId: legacyGroup.body.group.id, botId: helper.id } }));
+      writeFileSync(path.join(destination, "expected.json"), JSON.stringify({ botId: helper.id, threadId: helper.threadId, oldText, oldReply, messageId: oldMessage.id, routineId: routine.body.routine.id, expectedSkin: "daylight", expectedWorkspace: "home", stablePort: port, routedOffer, usernameGroup: { groupId: legacyGroup.body.group.id, botId: helper.id } }));
     } catch (error) { rmSync(destination, { recursive: true, force: true }); throw error; }
     report = { ...report, status: "PASS", baselineFixture: destination };
   } else {
@@ -797,7 +798,7 @@ try {
     assert.equal(permissionEvidence.length, 1);
     assert.equal(permissionEvidence[0].approval?.behavior, item.decision === "deny" ? "deny" : "allow");
     assert.equal(permissionEvidence[0].permissionMode, item.mode === "full" ? "bypassPermissions" : "default");
-    assert.equal(permissionEvidence[0].permissionPromptTool, item.mode === "ask");
+    assert.equal(permissionEvidence[0].permissionPromptTool, true, "The SDK carries permission requests over stdio in both modes");
     const copiedSource = rows.find(row => row.id === completion.requestId);
     assert.equal(copiedSource?.workBotHandoffSource?.messageId, offer.teamSetupRequest.workBotOffer.sourceMessageId);
     assert.equal(copiedSource.workBotHandoffSource.threadId, helper.threadId);
@@ -960,6 +961,7 @@ try {
   }
 } catch (error) {
   report.error = error.stack;
+  captureWindowsFixtureWindows(child.pid, path.join(evidence, "desktop-failure-windows.json"));
   if (socket?.readyState === WebSocket.OPEN) await captureFailure().catch(failure => { report.diagnosticsError = failure.message; });
   else report.diagnosticsSkipped = "Renderer debugging connection is not open";
   throw error;
@@ -991,7 +993,7 @@ try {
     writeFileSync(path.join(evidence, "desktop-smoke.json"), JSON.stringify(report, null, 2) + "\n");
     const appLog = path.join(profile, "logs", "server.log");
     writeFileSync(launchLog, output + (existsSync(appLog) ? `\n${readFileSync(appLog, "utf8")}` : ""));
-    if (!report.retainedFixture) rmSync(fixture, { recursive: true, force: true, maxRetries: 15, retryDelay: 200 });
+    if (!report.retainedFixture) removeDesktopSmokeFixture(fixture, values["baseline-scratch"], report, evidence);
   }
 }
 assert.equal(report.status, "PASS", report.error);

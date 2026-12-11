@@ -79,7 +79,7 @@ export function botSettingsFor(file: string | undefined, cwd: string, processEnv
     extraKnownMarketplaces: entriesOf(parsed.extraKnownMarketplaces, (marketplace) => isObject(marketplace) ? marketplace : undefined),
     permissions: entriesOf(parsed.permissions, (rules, key) => ["allow", "ask", "deny", "additionalDirectories"].includes(key) && Array.isArray(rules)
       ? nonEmpty(rules.filter((rule) => typeof rule === "string")) : undefined),
-    env: entriesOf(parsed.env, (value, name) => typeof value === "string" && !Object.hasOwn(processEnv, name) ? value : undefined),
+    env: entriesOf(parsed.env, (value, name) => typeof value === "string" && !/^(?:ANTHROPIC_|CLAUDE_CODE_(?:USE_|OAUTH_|API_KEY_|.*FILE_DESCRIPTOR)|AWS_|GOOGLE_APPLICATION_CREDENTIALS$|AZURE_)/i.test(name) && !Object.hasOwn(processEnv, name) ? value : undefined),
   };
   return Object.fromEntries(Object.entries(carried).filter(([, value]) => value !== undefined));
 }

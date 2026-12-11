@@ -10,7 +10,7 @@ import { run, commitOf } from "./command.ts";
 
 const label = "ai.startupbot.dev-task";
 function docker(args: string[], input?: Buffer) {
-  const r = spawnSync("docker", args, { input, timeout: 60_000, maxBuffer: 2_048_000 });
+  const r = spawnSync("docker", args, { windowsHide: true, input, timeout: 60_000, maxBuffer: 2_048_000 });
   if (r.error) throw r.error;
   if (r.status !== 0) throw new Error(r.stderr.toString().trim() || "Docker operation failed.");
   return r.stdout.toString().trim();
@@ -28,7 +28,7 @@ export async function sandboxCommand(ctx: VerbContext) {
     const image = String(ctx.flags.image || ""), minutes = Number(ctx.flags.minutes || 30);
     if (!image || image.startsWith("-") || !Number.isSafeInteger(minutes) || minutes < 1 || minutes > 1440) throw new Error("Choose a local Docker image and a lifetime of 1–1440 minutes.");
     const head = commitOf(repo, "HEAD");
-    const archive = spawnSync("git", ["archive", "--format=tar", head], { cwd: repo, timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
+    const archive = spawnSync("git", ["archive", "--format=tar", head], { windowsHide: true, cwd: repo, timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
     if (archive.error || archive.status !== 0) throw new Error("The committed task archive could not be prepared within 64 MiB.");
     const hosts = egressHosts(ctx.flags["allow-host"]);
     const broker = hosts.length ? launchEgress(docker, owner, hosts, minutes) : undefined;

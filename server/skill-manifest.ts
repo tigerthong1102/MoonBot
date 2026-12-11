@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { githubSkillOriginSchema, skillFolderRecordSchema } from "./skill-folder.ts";
 
-const skillManifestEntrySchema = z.object({
+export const skillManifestEntrySchema = z.object({
+  allBots: z.object({ store: z.string().max(64), sha256: z.string().max(200), adopted: z.literal(true).optional() }).optional(),
   maintenancePinned: z.boolean().optional(),
   archivedFrom: z.object({ enabled: z.boolean(), revision: z.string().max(129) }).optional(),
   description: z.string(),
@@ -32,3 +33,5 @@ export const skillManifestSchema = z.record(z.string(), skillManifestEntrySchema
 export type SkillManifestEntry = z.infer<typeof skillManifestEntrySchema>;
 export type SkillManifest = z.infer<typeof skillManifestSchema>;
 export type SkillPackageStamp = NonNullable<SkillManifestEntry["package"]>;
+
+export type SharedSkillMark = NonNullable<SkillManifestEntry["allBots"]>;

@@ -24,6 +24,9 @@ async function enqueue(data?: Message["dataContext"]) {
   const trigger = { kind: "user" } as const;
   const queued = withWorkBotUploadSend(owner, threadId, sendId, text, [token], () => queueSteeredMessage(botId, threadId, text, { sendId, trigger, dataContext: data, prompt: promptWithDataContext(text, data), workBotOfferSource: source.id, workBotOfferOwner: "" }));
   expect(JSON.stringify(chatFollowups("bot"))).not.toContain(token);
+  const live = workBotQueuedFollowups(botId, threadId, source.id)[0]!;
+  expect(portableWorkBotUpload(threadId, workBotQueuedMessage(live))?.files[0]?.path).toBe(file.path);
+  expect(safeWorkBotFollowups(botId, threadId, source, row => row.dataContext?.cardId === data?.cardId)).toBe(true);
   closeMessageDb();
   restoreSteeredMessages();
   const item = workBotQueuedFollowups(botId, threadId, source.id)[0]!;

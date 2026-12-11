@@ -40,11 +40,11 @@ const render = async (messages: RunMessage[], busy = false, team = false) => {
 };
 const card = () => host.querySelector<HTMLElement>("[data-skill-burger]");
 const rows = () => [...host.querySelectorAll("[data-burger-layer]")].map((row) => `${row.getAttribute("data-status")} ${row.textContent?.replace(/\s+/g, " ").trim()}`);
-const button = (text: string) => [...host.querySelectorAll("button")].find((node) => node.textContent?.includes(text));
+const button = (text: string) => [...host.querySelectorAll("button")].find((node) => node.textContent?.includes(text) || node.title.includes(text));
 
 beforeEach(() => {
   fixture.api.mockReset();
-  fixture.api.mockImplementation(async (path: string) => (path.includes("?runner=") ? { workflow, everyChat: false } : {}));
+  fixture.api.mockImplementation(async (path: string) => (path.includes("?runner=") ? { workflow } : {}));
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -81,19 +81,32 @@ it("cooks the running step, greys the case not taken and a skipped step, and end
   await render([ask, step("s1", "done"), step("d1", "done", { case: "support" }), step("c1", "done"), step("c2", "not_taken"), step("s2", "skipped")]);
   expect(card()?.dataset.skillBurger).toBe("ran");
   expect(rows()).toEqual([
-    "done Fetch emails", "done Decide: What kind of emailsupportsalesspam", "done If supportCreate issue", "not_taken If salesCreate dealnot this time", "skipped Tell the teamskipped",
+    "done Fetch emails", "done Decide: What kind of emailsupportsalesspam", "done If supportCreate issue", "not_taken If salesCreate dealnot this time", "skipped STell the teamskipped",
   ]);
   expect(button("Add the")).toBeUndefined();
 });
 
+it("keeps the run a closed pill while it runs, after it ends and when it fails, until someone taps it", async () => {
+  const folded = () => host.querySelector(".burger-fold")?.getAttribute("data-folded");
+  await render([ask, step("s1", "done"), step("d1")], true);
+  expect(folded()).toBe("true");
+  expect(host.querySelector("[data-burger-pill]")?.textContent).toContain("Running… 1");
+  await render([ask, step("s1", "done"), step("d1", "done", { case: "support" }), step("c1", "failed", { error: "nope" })]);
+  expect(card()?.dataset.skillBurger).toBe("failed");
+  expect(folded()).toBe("true");
+  expect(host.querySelector("[data-burger-pill] .text-danger")?.textContent).toContain("Stopped");
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-burger-pill] button[aria-controls]")!.click());
+  expect(folded()).toBe("false");
+});
+
 it("offers to keep what the bot did for a case nobody saved, once it's done, with an Undo", async () => {
   const handed: RunMessage = { id: "call-1", role: "bot", kind: "activity", tool: { name: "mcp__agents__run_workflow", ok: true, input: "{}", output: 'resume "run-1"' } };
-  const messages = [ask, step("s1", "done"), step("d1", "done", { case: "spam" }), handed];
+  const messages = [ask, step("s1", "done"), step("d1", "done", { case: "spam", botId: "scout" }), handed];
   await render(messages, true);
   expect(button("Add the")).toBeUndefined();
   await render(messages);
   fixture.api.mockImplementation(async (path: string) => {
-    if (path.includes("?runner=")) return { workflow, everyChat: false };
+    if (path.includes("?runner=")) return { workflow };
     if (path.endsWith("/paths")) return { skill: {}, undo: "u-1" };
     return {};
   });
@@ -132,7 +145,7 @@ it("keeps the path Undo available when the first undo request fails", async () =
     if (init?.method === "PATCH" && refused) throw new Error("Temporary failure");
     return {};
   });
-  await render([ask, step("s1", "done"), step("d1", "done", { case: "spam" }), handed]);
+  await render([ask, step("s1", "done"), step("d1", "done", { case: "spam", botId: "scout" }), handed]);
   await act(async () => button("Add the “spam” path")!.click());
   await act(async () => button("Undo")!.click());
   expect(host.textContent).toContain("Temporary failure");
@@ -162,7 +175,7 @@ it("offers Undo after keeping a workflow fix", async () => {
 
 it("shows the audience when adding conversation-derived steps to a team's workflow", async () => {
   const handed: RunMessage = { id: "call-1", role: "bot", kind: "activity", tool: { name: "mcp__agents__run_workflow", ok: true, input: "{}", output: 'resume "run-1"' } };
-  const messages = [ask, step("s1", "done"), step("d1", "done", { case: "spam" }), handed];
+  const messages = [ask, step("s1", "done"), step("d1", "done", { case: "spam", botId: "scout" }), handed];
   fixture.api.mockImplementation(async (path: string) => path.includes("?runner=") ? { workflow, everyChat: false } : path.endsWith("/paths") ? { skill: {}, undo: "u-1" } : {});
   await render(messages, false, true);
   expect(host.textContent).toContain("People who can view this bot can see it");

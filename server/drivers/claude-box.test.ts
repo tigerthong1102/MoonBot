@@ -70,7 +70,7 @@ describe("a Claude turn in the bot box", () => {
   });
 
   // The box's gates listen on unix sockets, which Windows refuses at a file path; the box runs only on a Linux Cloud home.
-  it.skipIf(process.platform === "win32")("puts the turn's permission socket in the box, so the bot's question reaches the person", async () => {
+  it.skipIf(process.platform === "win32")("carries the bot's question out of the box over the engine's own pipe, with no socket mounted", async () => {
     ensureDirs();
     chmodSync(FAKE_CLI, 0o755);
     const scratch = mkdtempSync(join(tmpdir(), "omb-claude-box-"));
@@ -90,7 +90,7 @@ describe("a Claude turn in the bot box", () => {
     const dump = join(scratch, "dump.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
     process.env.FAKE_CLAUDE_TOOL_CALLS = JSON.stringify([{ name: "ask_user", server: "ogb", input: { question: "Which account?" } }]);
-    instance = await ClaudeDriver.create({ instanceId: "claude-box", displayName: "Claude", environment: {}, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
+    instance = await ClaudeDriver.create({ instanceId: "claude-box", displayName: "Claude", environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key" }, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
     const recorder = recordEvents(instance.adapter);
     const cwd = join(DATA_DIR, "task-workspaces", "bot-a", "t-boxed-ask");
     mkdirSync(cwd, { recursive: true });
@@ -103,9 +103,9 @@ describe("a Claude turn in the bot box", () => {
 
     const boxed = wrap.mock.results.map((result) => result.value as WrappedSpawn | null).find((spawned) => spawned?.plan.botId === "bot-a");
     expect(boxed, "the engine ran in the box").toBeTruthy();
-    const socket = JSON.parse(readFileSync(dump, "utf8")).mcpConfig.mcpServers.ogb.args[1] as string;
+    // The question tool is served in the server's process; the box needs no socket or helper for it.
+    expect(JSON.parse(readFileSync(dump, "utf8")).mcpConfig?.mcpServers?.ogb, "no question server is launched in the box").toBeUndefined();
     expect(visibleInBox(boxed!.plan, join(DATA_DIR, "messages.db")), "the data folder is empty in the box, as on a Cloud").toBe("none");
-    expect(visibleInBox(boxed!.plan, socket), "the question tool's socket is in the box").toBe("rw");
   }, 60_000);
 
   it.skipIf(process.platform === "win32")("puts only the conversation's hook token in the box, read-only, so its hooks fire from inside", async () => {
@@ -136,7 +136,7 @@ describe("a Claude turn in the bot box", () => {
     await new Promise<void>((resolve) => harness.listen(0, "127.0.0.1", resolve));
     try {
       process.env.FAKE_CLAUDE_HOOKS = "1";
-      instance = await ClaudeDriver.create({ instanceId: "claude-box", displayName: "Claude", environment: {}, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
+      instance = await ClaudeDriver.create({ instanceId: "claude-box", displayName: "Claude", environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key" }, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
       const recorder = recordEvents(instance.adapter);
       const cwd = join(DATA_DIR, "task-workspaces", "bot-a", "t-boxed-hooks");
       mkdirSync(cwd, { recursive: true });
@@ -145,7 +145,7 @@ describe("a Claude turn in the bot box", () => {
       await instance.adapter.sendTurn({ threadId: "t-boxed-hooks", botId: "bot-a", text: "hi", approvalMode: "full", cwd, integrations: { hooks: { url, token: "hook-bearer-1" } } });
       await recorder.until((event) => event.type === "turn.completed", 30_000);
 
-      expect(hooks.map((hook) => hook.event), "the hooks fired from inside the box").toEqual(expect.arrayContaining(["PostToolUse", "Stop"]));
+      expect(hooks.map((hook) => hook.event), "the hooks fired from inside the box").toEqual(["PostToolUse"]);
       for (const hook of hooks) expect(hook.authorization).toBe("Bearer hook-bearer-1");
       const boxed = wrap.mock.results.map((result) => result.value as WrappedSpawn | null).find((spawned) => spawned?.plan.botId === "bot-a");
       expect(boxed, "the engine ran in the box").toBeTruthy();
@@ -218,7 +218,7 @@ describe("a Claude turn in the bot box", () => {
     delete process.env.TMPDIR;
     const dump = join(scratch, "dump.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
-    instance = await ClaudeDriver.create({ instanceId: "claude-box", displayName: "Claude", environment: {}, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
+    instance = await ClaudeDriver.create({ instanceId: "claude-box", displayName: "Claude", environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key" }, enabled: true, config: { cli: FAKE_CLI, permissionMode: "acceptEdits" } });
     const recorder = recordEvents(instance.adapter);
     const cwd = join(DATA_DIR, "task-workspaces", "bot-a", "t-boxed-defer");
     mkdirSync(cwd, { recursive: true });

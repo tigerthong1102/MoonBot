@@ -1,0 +1,216 @@
+{
+  "baseline": "3500479f095e3e87889b63f83e081c177daede59",
+  "reviewedCheckpoint": "5fff560626238c826af490ae255da921a817c711",
+  "addedProductionModules": 91,
+  "editedProductionModules": 40,
+  "scope": "Compared the added production server/host TypeScript modules with the repository comment rule. Person names, conversation folder cleanup and check-work had separate owners. Retained licensing, external behavior, public contracts, security boundaries and data-loss warnings.",
+  "compiler": "esbuild transformSync with loader ts, minifyWhitespace true and legalComments none. For every edited module, output matched the reviewed checkpoint byte for byte.",
+  "modules": {
+    "server/host/archived-waits.ts": {
+      "candidateSha256": "17cb78abc1f385ff2a24b26566f77ac1b6233b6bd59ae6a27223d29ccfdf8c84",
+      "emittedJsSha256": "b7ac0f5a62fe00e8e3c6a0a415adb0c94ab8b154c2a94fd05387235b83597bec",
+      "suite": "server/host/archived-waits.test.ts"
+    },
+    "server/host/bitwarden-secrets.ts": {
+      "candidateSha256": "aacb804b0f819f510e6ceccecfb88554a5cf0a031c71fb2725390044b2ef3f7d",
+      "emittedJsSha256": "680426cff4be6b0329a27e8e9c885a26e84bcea7b75fe46c98e50cb0dea76533",
+      "suite": "server/host/bitwarden-secrets.test.ts"
+    },
+    "server/host/bitwarden-uri-match.ts": {
+      "candidateSha256": "9288a524ac9951a370fccd946d1e75b2d550df9cd14a28e600c57063d7a2468f",
+      "emittedJsSha256": "7a28ad1460c5f07f7c483d9b8a583035fb075f9bd4b9fbfb420c4f8f27860df8",
+      "suite": "server/host/bitwarden-uri-match.test.ts"
+    },
+    "server/host/bitwarden-vault.ts": {
+      "candidateSha256": "b515ef7a6493e09a099c862989484a2172ed386644b578fd587308a66b9779d4",
+      "emittedJsSha256": "4a4d259c99b032b284f8bd511a799963500ec5e6fdb6b5edace21553df9fcbcc",
+      "suite": "server/host/bitwarden-vault.test.ts"
+    },
+    "server/host/bot-footprint-owners.ts": {
+      "candidateSha256": "ebfcc10d8fb3792e70932a72ad87629ebfaa526d9ef6f19b4a6ddd8fabdbc428",
+      "emittedJsSha256": "2a5365c645a3449f8203b3da2196ef80af125899c685864f5b1775c6a7667750",
+      "suite": "server/perf/bot-footprint.test.ts"
+    },
+    "server/host/bot-memory-cap-host.ts": {
+      "candidateSha256": "a6630239f5f38dbe8fbc96f18cec48e9d969f0772cd80a477ba48e73541fdf1f",
+      "emittedJsSha256": "9863e5d31386815f8d3b638a1a1ae26164122f871992ead63d6f536a6d82fd0d",
+      "suite": "server/bot-memory-cap.test.ts"
+    },
+    "server/host/browser-daemons.ts": {
+      "candidateSha256": "4c10b4037b42ee526f341c49804afe4cd2613a33540b419230ccd690c23fddde",
+      "emittedJsSha256": "dacadc88514b3ba3e0d3f03ae5bc6c4cd2700df767de96720f398695bfdb1e31",
+      "suite": "server/host/browser-daemons.test.ts"
+    },
+    "server/host/browser-reclaim.ts": {
+      "candidateSha256": "dbe14fcb272de86a0a12d0696053c3a482d913247684390c8a2dbe3c54c5c5f4",
+      "emittedJsSha256": "9a31aa18bf2bbe0c80a090bbbc9ca0f41d402e92027eb77859c8ca490473e10e",
+      "suite": "server/host/browser-reclaim.test.ts"
+    },
+    "server/host/check-backs.ts": {
+      "candidateSha256": "2654107745a096d040edcdc5ee921951e79d5a33bcf1e1c79f65707de55d6ddd",
+      "emittedJsSha256": "2fc00f126e82fe7f856534f9a62c9c3d4d07a2e00be822e356d057ec54fb24db",
+      "suite": "server/host/check-backs.test.ts"
+    },
+    "server/host/checkpoint-seeds.ts": {
+      "candidateSha256": "022e4f62779d40a7ac7e0046b5ea3e72ffd986999fcfb847f54d62575a9e8185",
+      "emittedJsSha256": "f554bc9be4cf4df2e9f90c62cc8948869f11a161cfb0ea3c860e4bff6b9b47da",
+      "suite": "server/host/checkpoint-seeds.test.ts"
+    },
+    "server/host/connector-gate-host.ts": {
+      "candidateSha256": "f4c448dec2a2a8073f558bfbd6ddfe3c9d46387e2f78aebd90f656a9f832c421",
+      "emittedJsSha256": "d813fa0912c144191fea9b345488d5731ef0aeeb13641d9a5e2bf964ff0b13be",
+      "suite": "server/host/connector-gate-host.test.ts"
+    },
+    "server/host/conversation-compaction.ts": {
+      "candidateSha256": "d3e9208fe2fd3b70be395d64d6d624d363bc8289682e1e5873486358f20b3a35",
+      "emittedJsSha256": "3b615784a6d0217ca87a8cc78634526be237cc719ed50f19abbce237ab6c8d9f",
+      "suite": "server/host/conversation-compaction.test.ts"
+    },
+    "server/host/dispatch-claims.ts": {
+      "candidateSha256": "d0d69ba64c261be49499c20cc600e1f7d58c041830e11c09a3ba1198aa3f0bc0",
+      "emittedJsSha256": "d0f65f726a38fc6a792ef663db82764e48a108c43e2c9e0f8d81baf8c5c08e1e",
+      "suite": "server/host/dispatch-claims.test.ts"
+    },
+    "server/host/engine-hints.ts": {
+      "candidateSha256": "8e12ab250eb315046a1380df68ae217941dba158d6d29f4af175a5ebf04572a9",
+      "emittedJsSha256": "d03f14c0aaf756d5c2123f9720ff4294ba1b53c078b7e7e462dfef32ebf13b47",
+      "suite": "server/host/engine-hints.test.ts"
+    },
+    "server/host/github-sign-in-cards.ts": {
+      "candidateSha256": "87226f680390b5286a742a72efd17d2119424b7b479779503962c53dc929ce6c",
+      "emittedJsSha256": "6a2eed605e0e0ae4221d4b9f7ed92b09721d97fb1e0cbcb7a68505b206c81d36",
+      "suite": "server/host/github-sign-in-cards.test.ts"
+    },
+    "server/host/handed-line.ts": {
+      "candidateSha256": "4056a6e636b3dc4f6cd06760618f91b22438f91fba71eccc3221be1fa00a32c6",
+      "emittedJsSha256": "cd3bdec3201d1b792227e934d83ba0aa4ca1ec0d94f8051abd7c6331df881aff",
+      "suite": "server/host/handed-line.test.ts"
+    },
+    "server/host/handoff-requests.ts": {
+      "candidateSha256": "a203ed497e39add5c515d2b74bc01ce6ec4fba891560b1e1f970bc2df7d40df6",
+      "emittedJsSha256": "ad9c94e61a82a643c9b0fb3c94b9363968465ea94478c137eeaa59e75a4f2536",
+      "suite": "server/host/handoff-requests.test.ts"
+    },
+    "server/host/handoff-status.ts": {
+      "candidateSha256": "4d106e8f98f3b58f8fe7b5d5bec4e861d60064fb01fcd1677b70301b5ec907d5",
+      "emittedJsSha256": "facb00cbd7c8bdd9f36c3e26d64e30dec54620448e69a6fdc9c678b7ef96fe7f",
+      "suite": "server/host/handoff-status.test.ts"
+    },
+    "server/host/idle-reclaim.ts": {
+      "candidateSha256": "9fddb946a2e2f04a8a07203b57f693f3b578d1427431a7041228c977d7c47da9",
+      "emittedJsSha256": "369bd3c38d9795a3f18b243dbd6631076c2595d4fbcfc9102fdde3f324d52c63",
+      "suite": "server/host/idle-reclaim.test.ts"
+    },
+    "server/host/linked-roster.ts": {
+      "candidateSha256": "87e17aed7d8519a8f53353e54d934172bc8d13af1846c25aaa0a19f80247ef15",
+      "emittedJsSha256": "2fd2a453c9ff3a278f11f11cd6b2fe1a8779c0f73fd7db7d8c82368f4cb52dc5",
+      "suite": "server/host/linked-roster.test.ts"
+    },
+    "server/host/mcp-url-checks.ts": {
+      "candidateSha256": "9141986b78f13ae1bc2afaab0787fc7aa72bd851321522daedb5c853ae0e9a30",
+      "emittedJsSha256": "bafd11e9bcdc7b76c20332c36c0a2598d3a8a9fc492b4163751aa910c501251e",
+      "suite": "server/host/mcp-url-checks.test.ts"
+    },
+    "server/host/no-terminal.ts": {
+      "candidateSha256": "98da2377bfcc187320c94c51822057a97201060ba6f4cc68a21a678224551d29",
+      "emittedJsSha256": "adb50818a6e711b2d1c0b79754e75983a109185cdd3bf1e2d77cb7b628c7fa9c",
+      "suite": "server/host/no-terminal.test.ts"
+    },
+    "server/host/place-move.ts": {
+      "candidateSha256": "6c5d63e10ab1057643d97529e32863f5a6b85bf3ecc57678cce08c1fa482ad91",
+      "emittedJsSha256": "943f1c9b85a851662820220405a4ccc07873b95a00546931bcd6af9f6db35d93",
+      "suite": "server/host/place-move.test.ts"
+    },
+    "server/host/refused-lending.ts": {
+      "candidateSha256": "5b54cacbfe83a5fc133838c3bb7367a4d43b82d9f7aba5b5fd4d0cd7f0b29bbb",
+      "emittedJsSha256": "296088cb99edb7e393966aa2d8daae05076ee9759e85a9766f2ac3ff9877cd42",
+      "suite": "server/host/refused-lending.test.ts"
+    },
+    "server/host/room-post-thread.ts": {
+      "candidateSha256": "491e70de7cb45623c1c0d2a7dac02b8c6c722c68a1012af90648226bc50a5f23",
+      "emittedJsSha256": "e40a4cd473ecd0195b7b94ab38c390b4cb312a2eb141fe26bb4daf10179b5d95",
+      "suite": "server/host/room-post-thread.test.ts"
+    },
+    "server/host/room-queued-reason.ts": {
+      "candidateSha256": "4099a3079efb1a36b5a3938faf7ae6e00f6b29f60be892d52543df04d8476b26",
+      "emittedJsSha256": "d7d3188a035e998a4f590608bc3326e34c5dd2b059bb7f574027f2898a9c1307",
+      "suite": "server/host/room-queued-reason.test.ts"
+    },
+    "server/host/room-speaker.ts": {
+      "candidateSha256": "28528d684bbd2493f3d5dff2fb128d3149596157194ae4794950660d2de6c708",
+      "emittedJsSha256": "c661d00c5c57c6c002fa7dc54bdfbb80281ab70c629478f6be674487fda159da",
+      "suite": "server/host/room-speaker.test.ts"
+    },
+    "server/host/routine-script-fetch.ts": {
+      "candidateSha256": "0a9e3d344cd3e8cab4640fa16c0df4b1697392d906806e727c5d30e1540f2e96",
+      "emittedJsSha256": "c8bdef8bd52db87b33183da1e8ee80834b8b771e1efe2eca9a61b1129755e5b8",
+      "suite": "server/host/routine-script-fetch.test.ts"
+    },
+    "server/host/routine-script-host.ts": {
+      "candidateSha256": "ec87157a017946b76516c9e6f723ef5df14b157129d74baf3758ab98e1f97ece",
+      "emittedJsSha256": "6664650c02c95f35bcaab028fc13a3798682298f096b2b0e9ab2146799a7c9d3",
+      "suite": "server/host/routine-script-host.test.ts"
+    },
+    "server/host/routine-script-tools.ts": {
+      "candidateSha256": "aa5957f6f4146ceb88474d02ee10f93c810441b9ae6e44fe305943225e197eac",
+      "emittedJsSha256": "8529a76b0ccfd16835cacbf8eae34690f0a89072c091ae3ee13c195f80c632fa",
+      "suite": "server/host/routine-script-tools.test.ts"
+    },
+    "server/host/routine-scripts.ts": {
+      "candidateSha256": "0ef447a2d1bcbecfd0c45cff4ab1eadfc38434ba689d168564855d4b6465a14c",
+      "emittedJsSha256": "c35376fc8216f399d67581145ed6d7e5f6f82a59e41fa5fa2da565a5f226f6e0",
+      "suite": "server/host/routine-scripts.test.ts"
+    },
+    "server/host/setup-recovered.ts": {
+      "candidateSha256": "79d313de27202e41f0018b3168caa7f3770869f4c80a0a0136ce9f5892a04306",
+      "emittedJsSha256": "c783a05b1f19c31444432208b025055aa7cac4702b258f421f8f4b6dd643adcb",
+      "suite": "server/host/setup-recovered.test.ts"
+    },
+    "server/host/sign-in-activity.ts": {
+      "candidateSha256": "56811efb596b32a0cff8ad385634550bc6c678e58a0c20ac9c80eb50340e7ac1",
+      "emittedJsSha256": "d0caf3d6fc36dc32b2991a17905a7728b8701833845d82bbd341ae8af0fbeb9b",
+      "suite": "server/host/sign-in-activity.test.ts"
+    },
+    "server/host/skills-for-all-bots-host.ts": {
+      "candidateSha256": "361900985f633775cc0a054e6361c69375b2a78e6cd7fa5475cad1b9f3443452",
+      "emittedJsSha256": "7835ba7bb91cce0a88c53fa4d92af162098ea243e73bd23dd4c890edf269bc8d",
+      "suite": "server/skills-for-all-bots.test.ts"
+    },
+    "server/host/snapshot-tail.ts": {
+      "candidateSha256": "04ae7c9ea6e54b8ecb83dd7a967171f1223a16bfb7f0cee9120dad8a6cabf54f",
+      "emittedJsSha256": "ceb3d91eeb79e647a8c20fc17213a9661b43860ade0ac610ca522cf5371c569b",
+      "suite": "server/routes/threads-snapshot-tail.test.ts"
+    },
+    "server/host/spawn-level.ts": {
+      "candidateSha256": "6d02edd3affe55b50f9e619e3a6786b356f2d130f5babcedf8bb042dbaf19135",
+      "emittedJsSha256": "4d7c3f10d08190e2d18134e25d12b0e57d938b95f89daf752825874f40b0dcc0",
+      "suite": "server/host/spawn-level.test.ts"
+    },
+    "server/host/suggested-selection.ts": {
+      "candidateSha256": "0369e5f4e16a0979eb6cd8c7e9aa4b61ad83c42dd0ca235cc198a1f171785d53",
+      "emittedJsSha256": "f4fc0da86ca78ce89e22ac37898591de0dcb7d8b6a2ba285edebc5077689e83b",
+      "suite": "server/host/suggested-selection.test.ts"
+    },
+    "server/host/team-box-scope.ts": {
+      "candidateSha256": "f1117a539c2e886d3379fee97d79cdfd32c231e8239ea1345a3226a882d77deb",
+      "emittedJsSha256": "f5e2c847b343528c40ed5c37e6edda2b7e3a695cf8feb0ad2ae3ca4c8c447693",
+      "suite": "server/host/team-box-scope.test.ts"
+    },
+    "server/host/team-files.ts": {
+      "candidateSha256": "52f4867bb440d4d984f5f8468cb45eb942ab316b1728f04aca97f4acb2828251",
+      "emittedJsSha256": "dda5f6b83886fb1a16d80e2b7c21b30541a80676da05aaa6d70d5f2f81723392",
+      "suite": "server/host/team-files.test.ts"
+    },
+    "server/host/thread-pages-host.ts": {
+      "candidateSha256": "3f5d0984aac41fa6d69d6098e3ef027a9997dd8e4ac54c0eb0f108a4273f796e",
+      "emittedJsSha256": "8bf5f3b0e94f205356f8eda872a532ec98fcd0de834e7c74f6a2f347fb26dcd9",
+      "suite": "server/host/thread-deletions.test.ts"
+    }
+  },
+  "tests": {
+    "numTotalTests": 431,
+    "numPassedTests": 431,
+    "numFailedTests": 0,
+    "numPendingTests": 0
+  }
+}

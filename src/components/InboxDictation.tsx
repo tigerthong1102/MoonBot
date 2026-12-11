@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { fishSpeech, fishSpeechBusy } from "@/lib/fish-speech";
+import { useStoreSelector } from "@/state/store-select";
 import { speechBridge } from "@/lib/speech";
 import { useComposerDictation } from "@/lib/use-composer-dictation";
 
 type Bridge = NonNullable<NonNullable<Window["ogb"]>["inboxDictation"]>;
 
 function Session({ bridge, id, finish, clear }: { bridge: Bridge; id: string; finish: boolean; clear(id: string): void }) {
+  const config = useStoreSelector(s => s.config);
   const [transcript, setTranscript] = useState("");
   const report = useCallback((result: Parameters<Bridge["report"]>[1]) => {
     void bridge.report(id, result).catch(() => {});
@@ -18,7 +20,7 @@ function Session({ bridge, id, finish, clear }: { bridge: Bridge; id: string; fi
   const { recording, ready, speechError, toggle } = useComposerDictation({ draftId: id, text: transcript, onText: update });
   const heard = useRef(false);
   const start = useEffectEvent(() => {
-    if (ready && (speechBridge() !== fishSpeech || !fishSpeechBusy())) toggle();
+    if (ready && (speechBridge(config) !== fishSpeech || !fishSpeechBusy())) toggle();
     else report({ status: "unavailable" });
   });
   const finishCapture = useEffectEvent(toggle);

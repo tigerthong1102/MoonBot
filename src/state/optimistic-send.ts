@@ -24,15 +24,30 @@ export function optimisticUserMessage(
   };
 }
 
+// A child can reach the renderer before its parent.
+export function leafAfterOptimisticRollback(messages: readonly Message[], optimistic: Message): string | null {
+  const later = messages.slice(messages.indexOf(optimistic) + 1)
+    .filter((message) => !(message.sendId && message.id === optimisticMessageId(message.sendId)));
+  let leafId = optimistic.parentId ?? null;
+  const seen = new Set<string | null>([leafId]);
+  for (;;) {
+    const child = later.find((message) => (message.parentId ?? null) === leafId);
+    if (!child || seen.has(child.id)) return leafId;
+    seen.add(child.id);
+    leafId = child.id;
+  }
+}
+
 /** Whether the server's copy of a send is in these messages. */
 export function sendArrived(messages: readonly Message[] | undefined, sendId: string): boolean {
   return Boolean(messages?.some((message) => message.sendId === sendId && message.id !== optimisticMessageId(sendId)));
 }
 
-export const LOST_SEND_RETRY_MS = [1_000, 3_000] as const;
+export const LOST_SEND_RETRY_MS = [1_000, 3_000, 10_000, 30_000, 60_000, 120_000] as const;
 
 /** A send whose answer was lost may still have reached the server. It is asked again with the same sendId, which the
- * server never delivers twice, until it answers, refuses, or its copy arrives on the live stream. */
+ * server never delivers twice, until it answers, refuses, its copy arrives on the live stream, or the retries above
+ * run out. */
 export async function sendReconciled<T>(
   post: () => Promise<T>,
   arrived: () => boolean,

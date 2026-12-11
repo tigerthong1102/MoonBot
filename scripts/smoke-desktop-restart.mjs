@@ -41,7 +41,7 @@ export async function waitPortClosed(port, label) {
   }), label, 15_000);
 }
 
-export async function smokeDesktopRestart({ executable, profile, fixture, env, helper, workBot, workMessage, workRequestId, replyText, followupText, followupReply, prompts, workspaceFile, fileContents = "synthetic report", botIds, evidence, lifecycle, routineId, legacyOffer, blockedWork, canceledHandoff, expectedSkin, expectedWorkspace, stablePort, usernameGroup, expectedPhoneKey }) {
+export async function smokeDesktopRestart({ executable, profile, fixture, env, helper, workBot, workMessage, workRequestId, replyText, followupText, followupReply, prompts, workspaceFile, fileContents = "synthetic report", botIds, evidence, lifecycle, routineId, legacyOffer, routedOffer, blockedWork, canceledHandoff, expectedSkin, expectedWorkspace, stablePort, usernameGroup, expectedPhoneKey }) {
   if (canceledHandoff && followupText) throw new Error("The handoff and upgrade follow-ups need separate fixtures");
   if (stablePort !== undefined && (!Number.isInteger(stablePort) || stablePort < 1024 || stablePort > 65535)) throw new Error("Invalid saved renderer port");
   if (expectedSkin && stablePort === undefined) throw new Error("Saved renderer port required for appearance verification");
@@ -103,7 +103,7 @@ export async function smokeDesktopRestart({ executable, profile, fixture, env, h
       await evaluate("window.ogb.companion.stop()");
     }
     if (expectedSkin) await until(() => evaluate(`localStorage.getItem('omb-skin') === ${JSON.stringify(expectedSkin)} && document.documentElement.dataset.skin === ${JSON.stringify(expectedSkin)}`), "the restored appearance choice");
-    const request = route => evaluate(`(async()=>{const r=await fetch(${JSON.stringify(route)});return {status:r.status,body:await r.json()};})()`);
+    const request = (route, body) => evaluate(`(async()=>{const r=await fetch(${JSON.stringify(route)},${JSON.stringify(body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })});return {status:r.status,body:await r.json()};})()`);
     const bots = await until(async () => { const response = await request("/api/bots?messages=0"); return response.status === 200 && response.body.bots; }, "the restored bots");
     if (usernameGroup) {
       const snapshot = await request("/api/bots?messages=0");
@@ -150,6 +150,20 @@ export async function smokeDesktopRestart({ executable, profile, fixture, env, h
     assert.equal(readFileSync(prompts, "utf8"), promptsBeforeRestart, "Restart must not issue another provider call");
     await new Promise(resolve => setTimeout(resolve, 3_000));
     assert.equal(readFileSync(prompts, "utf8"), promptsBeforeRestart, "Restart must not replay a pending request");
+    if (routedOffer) {
+      const source = rows.find(row => row.id === routedOffer.messageId);
+      assert.equal(source?.workBotRouting?.state, "waiting_choice");
+      assert.equal(source.workBotRouting.requestId, routedOffer.requestId);
+      assert(rows.some(row => row.card?.requestId === routedOffer.requestId && !row.card.answered));
+      const decision = await request(`/api/threads/${workBot.threadId}/respond`, { requestId: routedOffer.requestId, behavior: "deny" });
+      assert.equal(decision.status, 200);
+      await until(async () => {
+        const messages = (await request(`/api/threads/${workBot.threadId}/messages`)).body.messages;
+        return messages.some(row => row.requestMessageId === source.id && row.turnTerminal && row.turnSucceeded && row.text === "Synthetic resumed work result.");
+      }, "the restored offer to continue in its original thread");
+      assert.equal(readFileSync(prompts, "utf8").slice(promptsBeforeRestart.length).trim().split("\n").filter(Boolean).length, 1);
+      assert.deepEqual((await request("/api/bots?messages=0")).body.bots.map(bot => bot.id).sort(), [...botIds].sort());
+    }
     if (canceledHandoff) {
       const source = (await request(`/api/threads/${helper.threadId}/messages`)).body.messages.find(row => row.id === canceledHandoff.sourceId);
       const target = (await request(`/api/threads/${canceledHandoff.threadId}/messages`)).body.messages.find(row => row.id === canceledHandoff.requestId);

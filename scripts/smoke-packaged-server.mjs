@@ -3,17 +3,22 @@
 // walking up to ./node_modules.
 import { execFile, spawn } from "node:child_process";
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
 import { bundledBrowserTarget, browserBundlePaths, browserBundleSpec } from "../server/browser-bundle-release.ts";
+import { STARTER_APPS } from "../server/local-apps/starters.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const { values } = parseArgs({ options: { "browser-bundle": { type: "string" } } });
-const browserBundle = values["browser-bundle"];
+const { values } = parseArgs({ options: { "browser-bundle": { type: "string" }, "template-evidence": { type: "string" } } });
+const requestedBundle = values["browser-bundle"];
+// Release jobs from before the external-browser migration pass the original sibling.
+const desktopBundle = requestedBundle && join(dirname(requestedBundle), "browser-automation");
+const browserBundle = requestedBundle && basename(requestedBundle) === "browser-engine" && existsSync(desktopBundle) ? desktopBundle : requestedBundle;
+const desktop = browserBundle && basename(browserBundle) === "browser-automation";
 let browserSpec;
 if (browserBundle !== undefined) {
   assert(isAbsolute(browserBundle), "--browser-bundle must be an absolute staged browser target directory");
@@ -22,7 +27,8 @@ if (browserBundle !== undefined) {
   assert.equal(manifest.target, bundledBrowserTarget(process.platform, process.arch), "--browser-bundle must match this Node host's platform and architecture");
   assert.equal(manifest.schemaVersion, browserSpec.schemaVersion, "Unsupported browser bundle manifest");
   const paths = browserBundlePaths(browserBundle, manifest.target);
-  for (const component of ["engine", "chrome"]) {
+  if (desktop) assert.equal(manifest.browserSource, "installed");
+  for (const component of desktop ? ["engine"] : ["engine", "chrome"]) {
     assert.equal(manifest[component]?.version, browserSpec[component].version);
     assert.equal(manifest[component]?.executable, browserSpec[component].executable);
     assert(statSync(paths[component]).isFile(), `Missing bundled ${component}`);
@@ -58,7 +64,7 @@ try {
   // A desktop install can live beneath a user's CommonJS package scope.
   writeFileSync(join(staging, "package.json"), '{"type":"commonjs"}\n');
   cpSync(process.env.OMB_SMOKE_DIST ?? join(root, "dist-server"), join(staging, "server"), { recursive: true });
-  if (browserBundle) cpSync(resolve(browserBundle), join(staging, "browser-engine"), { recursive: true });
+  if (browserBundle) cpSync(resolve(browserBundle), join(staging, desktop ? "browser-automation" : "browser-engine"), { recursive: true });
   const linkedServer = join(staging, "linked-server");
   symlinkSync(join(staging, "server"), linkedServer, process.platform === "win32" ? "junction" : "dir");
   for (const command of ["twin-rollback", "twin-sqlite-backup"]) {
@@ -90,10 +96,17 @@ const fixtureEnv = {
   OMB_LICENSE_KEY: "omb1.not.real",
   ...(browserBundle ? {
     OMB_RESOURCES_PATH: staging,
+    ...(process.env.ProgramFiles ? { ProgramFiles: process.env.ProgramFiles } : {}),
+    ...(process.env["ProgramFiles(x86)"] ? { "ProgramFiles(x86)": process.env["ProgramFiles(x86)"] } : {}),
+    ...(process.env.OMB_CHROME_PATH ? { OMB_CHROME_PATH: process.env.OMB_CHROME_PATH } : {}),
     // A global engine on the developer's PATH must not make this test pass.
     PATH: process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32") : "/usr/bin:/bin",
   } : {}),
 };
+
+if (process.platform === "win32") {
+  for (const folder of [fixtureEnv.APPDATA, fixtureEnv.LOCALAPPDATA]) mkdirSync(folder, { recursive: true });
+}
 
 const child = spawn(process.execPath, [join(staging, "server", "index.js")], {
   cwd: staging,
@@ -146,6 +159,17 @@ if (listening) {
     const response = await fetch(`http://127.0.0.1:${port}/api/search?q=packaged-worker-probe`, { signal: AbortSignal.timeout(10_000) });
     searchReport = { status: response.status, body: await response.json() };
   } catch (error) { searchReport = { error: String(error) }; }
+}
+
+// The starter apps' pages are files beside the bundle: a fresh data folder lists them, each page served.
+let startersReport = null;
+if (listening) {
+  try {
+    const { apps } = await (await fetch(`http://127.0.0.1:${port}/api/local-apps`, { signal: AbortSignal.timeout(5_000) })).json();
+    const samples = apps.filter((app) => app.sample);
+    const pages = await Promise.all(samples.map(async (app) => (await fetch(`http://127.0.0.1:${port}/api/local-apps/${app.id}/app`, { signal: AbortSignal.timeout(5_000) })).ok));
+    startersReport = { ids: samples.map((app) => app.id), served: pages.filter(Boolean).length };
+  } catch (error) { startersReport = { error: String(error) }; }
 }
 
 let browserReport = null;
@@ -441,7 +465,14 @@ if (listening) {
   }
 }
 
-cleanup();
+try {
+  if (listening && values["template-evidence"]) {
+    const { smokePackagedTemplate } = await import("./smoke-packaged-template.mjs");
+    await smokePackagedTemplate(port, values["template-evidence"]);
+  }
+} finally {
+  cleanup();
+}
 
 if (launcherReport && (launcherReport.error || !launcherReport.serverPid || launcherReport.serverPid === launcherReport.launcherPid ||
   !launcherReport.cached || launcherReport.exit?.code !== 0 || launcherReport.stillServing)) {
@@ -472,6 +503,11 @@ if (!process.env.OMB_SMOKE_DIST && versionReport !== repoVersion) {
 
 if (searchReport?.status !== 200 || !Array.isArray(searchReport.body?.hits)) {
   console.error("The packaged read-only search worker did not respond:", searchReport);
+  process.exit(1);
+}
+
+if (!startersReport || startersReport.error || startersReport.ids.join() !== STARTER_APPS.map((app) => app.id).join() || startersReport.served !== STARTER_APPS.length) {
+  console.error("the packaged server did not list and serve its starter apps:", startersReport);
   process.exit(1);
 }
 
@@ -531,6 +567,7 @@ console.log(`packaged server started with no node_modules in reach (port ${port}
 console.log(`all ${count} spawned proxy paths resolve inside the packaged server dir ✓`);
 console.log("packaged MCP stdio server reached the API and flushed its final frames ✓");
 console.log("packaged openmausbot doctor and bots answered from the bundle ✓");
+console.log(`packaged server listed and served its ${startersReport.served} starter apps on a fresh data folder ✓`);
 console.log("packaged backup worker exported an encrypted archive ✓");
 console.log("packaged loopback trust gate: health serves, a public mutation is refused at service trust ✓");
 if (launcherReport) console.log("packaged container launcher ran the server as its child and stopped it cleanly ✓");

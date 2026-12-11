@@ -377,6 +377,8 @@ data class PairingInvite(val connection: Connection, val credential: String) {
                 }
             }
 
+            // This client cannot honor a QR-pinned Noise transport key.
+            if ("e2e" in values) return null
             val address = values["address"] ?: return null
             val credential = credential(values) ?: return null
             var connection = Connection.parse(address) ?: return null

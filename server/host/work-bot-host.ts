@@ -1,4 +1,6 @@
+import { matchesStoredBrief } from "./stored-brief.ts";
 import { promptWithDataContext } from "../../shared/data-context.ts";
+import type { Assignment } from "../runtime/types.ts";
 import { routedWorkMarker } from "../delta-context.ts";
 import { workBotGrantsMatch } from "../work-bot-permissions.ts";
 import { parseToolScope, toolScopeWidens } from "../../shared/tool-scope.ts";
@@ -76,6 +78,29 @@ export function hasUncertainWorkBotStop(rows: readonly Message[], sendId: string
     const pending = row.workBotRouting?.stopPending;
     return Boolean(pending && ((sendId && pending.sendId === sendId) || (isTypedStop && (!sendId || !pending.sendId))));
   });
+}
+
+function unsettledRoutedRequest(row: Message, threadId: string): boolean {
+  const route = row.workBotRouting;
+  return Boolean(row.workBotExecutionUncertain || row.workBotRecoveryPending || (row.workBotHandoffSource && row.requestPending) ||
+    (route?.targetThreadId === threadId && (route.state === "dispatching" || row.requestPending)));
+}
+
+export function interruptedWorkBotRoot(root: Pick<Assignment, "workBotRequestId" | "brief" | "createdAt" | "assignee">, messagesFor: (threadId: string) => readonly Message[]): boolean {
+  const threadId = root.assignee.destination.threadId;
+  if (root.workBotRequestId === null || root.assignee.destination.kind === "room_thread") return false;
+  const rows = messagesFor(threadId);
+  if (root.workBotRequestId !== undefined) {
+    const row = rows.find(message => message.id === root.workBotRequestId);
+    return !row || unsettledRoutedRequest(row, threadId);
+  }
+  let newest = -Infinity, uncertain = false;
+  for (const row of rows) {
+    if (row.role !== "user" || row.queueId || !row.text || row.at > root.createdAt || row.at < newest || !matchesStoredBrief(row.text, root.brief)) continue;
+    uncertain = (row.at === newest && uncertain) || unsettledRoutedRequest(row, threadId);
+    newest = row.at;
+  }
+  return uncertain;
 }
 
 export function unambiguousWorkBotRequest(path: readonly Message[], ownerMessageId: string | undefined, verified: (message: Message) => boolean): boolean {

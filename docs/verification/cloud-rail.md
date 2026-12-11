@@ -219,12 +219,12 @@ some views and `--size 1338x870` sets the window (1280x800 by default). Without
 This computer's card, with no colour or picture yet
 (`evidence/sidebar-look-everyone/`):
 
-![This computer's Sidebar color and Sidebar picture in Settings, plain](evidence/sidebar-look-everyone/after-card-simple-daylight.png)
+[This computer's Sidebar color and Sidebar picture in Settings, plain](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/sidebar-look-everyone/after-card-simple-daylight.png)
 
 The sidebar's button for the rail, with the rail shown and hidden
 (`evidence/rail-collapse/`):
 
-![The sidebar's button for the rail on the same spot, the rail shown and hidden](evidence/rail-collapse/after-button-spot-daylight.png)
+[The sidebar's button for the rail on the same spot, the rail shown and hidden](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/rail-collapse/after-button-spot-daylight.png)
 
 This is not production qualification: the places and the purchase are the
 preview's fixtures, and no Admin, browser checkout or desktop window is

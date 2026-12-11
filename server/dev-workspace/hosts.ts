@@ -80,7 +80,7 @@ export async function hostCommand(ctx: VerbContext) {
       const args = [...prefix, "-o", "ExitOnForwardFailure=yes", "-N", "-T", "-L", "127.0.0.1:" + local + ":127.0.0.1:" + remote, host];
       if (!ctx.flags.connect) result = { host, local, remote, preview: "http://127.0.0.1:" + local, args, connected: false };
       else {
-        const child = spawn("ssh", args, { stdio: "inherit" });
+        const child = spawn("ssh", args, { windowsHide: true, stdio: "inherit" });
         const stop = () => { child.kill("SIGTERM"); };
         const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
         for (const signal of signals) process.once(signal, stop);

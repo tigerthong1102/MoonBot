@@ -284,6 +284,7 @@ describe("control-omb isolated verification loop", () => {
     try {
       const doctor = await run(["doctor"]) as any;
       expect(doctor.ok).toBe(true);
+      // The inherited xAI credential is excluded from this isolated workspace.
       expect(doctor.availableEngines).toEqual(["claude"]);
 
       const created = await run(["new-bot", "--name", "Verification Probe"]) as any;

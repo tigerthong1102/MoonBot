@@ -2,12 +2,14 @@ import { useRef, useState } from "react";
 import { supportsReadOnlyRoutine } from "../../../shared/routines";
 import { buildBusinessRoutine, businessDemo, businessTemplates, templateSources, type BlueprintFields, type BusinessTemplate } from "@/lib/business-automations";
 import { t } from "@/lib/i18n";
-import { api, useStore, type Bot } from "@/state/store";
+import { api, type Bot } from "@/state/store";
+import { useStoreDispatch, useStoreSelector, sameFields } from "@/state/store-select";
 import { Select } from "../Select";
 import { ResultsDestination, resultsOfPlace, RoutineAudience } from "../routines/ResultsDestination";
 
 export function BusinessBlueprintForm({ bot, onBack, onClose }: { bot: Bot; onBack(): void; onClose(): void }) {
-  const { state, dispatch } = useStore();
+  const dispatch = useStoreDispatch();
+  const state = useStoreSelector(({ config, instances, bots, selectedId, activeView }) => ({ config, instances, bots, selectedId, activeView }), sameFields);
   const [fields, setFields] = useState<BlueprintFields>({ template: "receivables", source: "Gmail", days: 7, recurrence: "weekdays",
     time: "08:00", timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" });
   const [destination, setDestination] = useState<string | null | undefined>(() => resultsOfPlace(state, bot.id) ?? null);

@@ -95,7 +95,7 @@ it("edits the selected conversation's notes independently of the bot-wide file",
   files["memory/threads/acme.md"] = "- 2026-11-22 · Acme: NDA, 2-year term\n";
   await show(bot("acme"));
   const scopes = [...host.querySelectorAll("[data-memory-scope]")].map((element) => element.getAttribute("data-memory-scope"));
-  expect(scopes).toEqual(["thread"]);
+  expect(scopes).toEqual(["thread", "everywhere"]);
   expect(host.textContent).toContain("This thread");
   expect(host.textContent).toContain("Prefers short replies.");
   await type("thread", "- 2026-11-22 · Acme: NDA, 3-year term\n");

@@ -20,7 +20,7 @@ static class NavigationFixture {
     // This check verifies inherited desktop isolation before the fixture creates any window.
     if (!desktop.ToString().StartsWith("StartupBotRpa_", StringComparison.Ordinal)) return 4;
     Application.EnableVisualStyles();
-    using (var form = new Form { Text = args[0], AccessibleName = args[0], Width = 420, Height = 180 }) {
+    using (var form = new Form { Width = 420, Height = 180 }) {
       var state = new TextBox {
         AccessibleName = "Fixture state", Text = "Before navigation", ReadOnly = true,
         Width = 300, Left = 16, Top = 16
@@ -35,6 +35,12 @@ static class NavigationFixture {
       };
       form.Controls.Add(state);
       form.Controls.Add(button);
+      form.Shown += delegate {
+        form.BeginInvoke((MethodInvoker)delegate {
+          form.AccessibleName = args[0];
+          form.Text = args[0];
+        });
+      };
       using (var timer = new Timer { Interval = 25000 }) {
         timer.Tick += delegate { form.Close(); };
         timer.Start();

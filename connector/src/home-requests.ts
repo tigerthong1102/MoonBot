@@ -21,7 +21,7 @@ export interface RequestHead {
 export function parseHead(head: string): { ok: true; head: RequestHead } | { ok: false; why: string } {
   const lines = head.split("\r\n");
   const match = /^([A-Z]{3,7}) (\/[^\s]*) HTTP\/1\.1$/.exec(lines[0] ?? "");
-  if (!match || !METHODS.has(match[1]!)) return { ok: false, why: "not an HTTP/1.1 request MausBot may send" };
+  if (!match || !METHODS.has(match[1]!)) return { ok: false, why: "not an HTTP/1.1 request StartupBot may send" };
   let length = 0;
   for (const line of lines.slice(1)) {
     const colon = line.indexOf(":");
@@ -77,6 +77,9 @@ export class RequestGate extends Transform {
       if (this.#body && this.#bodyBytes + rest.length <= MAX_RECORDED_BODY) {
         this.#body.push(rest);
         this.#bodyBytes += rest.length;
+      } else if (this.#body) {
+        // Too large to record: drop what was kept, so a cut-off (or gapped) body is never audited as the whole one.
+        this.#body = null;
       }
       this.push(rest);
       if (this.#remaining === 0) this.#ended();

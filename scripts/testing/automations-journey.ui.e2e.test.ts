@@ -56,7 +56,7 @@ type App = Awaited<ReturnType<typeof openApp>>;
       return response.json();
     };
     const bot = (await api("GET", "/api/bots?messages=0")).bots[0];
-    const setReply = (fail: boolean) => writeFileSync(server.planPath, JSON.stringify({ [bot.id]: { script: [{ key: "check", match: ["Check notification history."], repeat: true, steps: [], ...(fail ? { failWith: "Provider disconnected." } : { reply: "Nothing new." }) }] } }));
+    const setReply = (fail: boolean) => writeFileSync(server.planPath, JSON.stringify({ [bot.id]: { script: [{ key: "check", match: [fail ? "" : "Check notification history."], repeat: true, steps: [], ...(fail ? { failWith: "Provider disconnected." } : { reply: "Nothing new." }) }] } }));
     const { routine } = await api("POST", "/api/routines", { name: "Keep an eye on my day", prompt: "Check notification history.", botId: bot.id, schedule: { type: "interval", everyMinutes: 1440, anchorAt: Date.now() + 86_400_000 } });
     let failedId = "";
     for (let index = 0; index < 7; index++) {
@@ -70,12 +70,12 @@ type App = Awaited<ReturnType<typeof openApp>>;
     app = await openApp(server, { shots: join(SHOTS, "notification"), bots: { [bot.name]: bot.id } });
     await app.openAutomations();
     await expect.poll(() => app!.rowText(routine.name)).toContain("Provider disconnected.");
-    expect(await app.evaluate('Boolean(document.querySelector(\'[data-testid="routines-attention"]\'))')).toBe(true);
+    expect(await app.automationAttention()).toBe(true);
     await app.screenshot("unread-failure-explained");
     await app.openRow(routine.name);
     await expect.poll(app.panel).toContain("Provider disconnected.");
     await expect.poll(async () => Boolean((await api("GET", "/api/routines")).runs.find((run: { id: string }) => run.id === failedId)?.seenAt)).toBe(true);
-    await expect.poll(() => app!.evaluate('Boolean(document.querySelector(\'[data-testid="routines-attention"]\'))')).toBe(false);
+    await expect.poll(() => app!.automationAttention()).toBe(false);
     await app.screenshot("failure-read");
     await app.close();
     app = undefined;
@@ -85,7 +85,7 @@ type App = Awaited<ReturnType<typeof openApp>>;
     await app.openAutomations();
     await expect.poll(() => app!.rowText(routine.name)).toContain("Keep an eye on my day");
     expect(await app.rowText(routine.name)).not.toContain("Provider disconnected.");
-    expect(await app.evaluate('Boolean(document.querySelector(\'[data-testid="routines-attention"]\'))')).toBe(false);
+    expect(await app.automationAttention()).toBe(false);
     await app.screenshot("notification-cleared-after-restart");
   } finally {
     await app?.close();
@@ -133,15 +133,38 @@ async function openApp(server: { url: string; port: number; dataDir: string; log
   const card = (sentence: string) => `[...document.querySelectorAll("[data-trigger-card]")].find((item) => item.innerText.includes(${JSON.stringify(sentence)}))`;
   const cardText = (sentence: string) => evaluate(`${card(sentence)}?.innerText ?? ""`) as Promise<string>;
   const clickCard = (sentence: string, label: string) => evaluate(`(() => { const button = [...(${card(sentence)}?.querySelectorAll("button") ?? [])].find((candidate) => candidate.textContent.trim() === ${JSON.stringify(label)}); button?.click(); return Boolean(button); })()`);
-  const reload = async () => { await evaluate("location.reload(); true"); await expect.poll(() => evaluate("Boolean(document.querySelector('nav'))"), { timeout: 30_000 }).toBe(true); };
+  const reload = async () => {
+    const previous = await evaluate("performance.timeOrigin");
+    await evaluate("location.reload(); true");
+    await expect.poll(() => evaluate(`performance.timeOrigin !== ${Number(previous)} && Boolean(document.querySelector("main"))`), { timeout: 30_000 }).toBe(true);
+  };
+  const automationAttention = async () => {
+    await evaluate(`document.querySelector("[data-sidebar-account]").closest("button").click(); true`);
+    try {
+      await expect.poll(() => evaluate(`Boolean(document.querySelector('[data-menu-key="automations"]'))`)).toBe(true);
+      return await evaluate(`Boolean(document.querySelector('[data-menu-key="automations"] .bg-danger'))`);
+    } finally {
+      await browser("press", "Escape");
+    }
+  };
   const openAutomations = async () => {
+    await evaluate('document.querySelector("[data-mausbot-welcome-later]")?.click(); true');
     // A narrow window keeps the sidebar behind its menu button.
     await evaluate(`document.querySelector('button[aria-label="Open bot list"]')?.click(); true`);
-    await expect.poll(() => evaluate(`(() => { const entry = [...document.querySelectorAll("nav button")].find((button) => button.textContent.trim() === "Automations"); entry?.click(); return Boolean(entry); })()`)).toBe(true);
+    await expect.poll(() => evaluate(`(() => {
+      const entry = document.querySelector('[data-sidebar-nav="automations"]') ??
+        [...document.querySelectorAll('[role="menuitem"]')].find(button => button.textContent.trim() === "Automations");
+      if (entry) { entry.click(); return true; }
+      const menu = document.querySelector('[data-sidebar-phone-bar] button[aria-haspopup="menu"]') ??
+        document.querySelector("[data-sidebar-account]")?.closest("button");
+      if (menu && menu.getAttribute("aria-expanded") !== "true") menu.click();
+      return false;
+    })()`), { timeout: 15_000 }).toBe(true);
     await expect.poll(() => text("main h1"), { timeout: 15_000 }).toBe("Automations");
   };
   /** Opens a bot's chat; with `thread`, that conversation, as a person would from the bot's thread list. */
   const openChat = async (bot: string, thread?: string) => {
+    await evaluate(`(() => { const menu = document.querySelector('button[aria-label="Open bot list"][aria-expanded="false"]'); if (menu?.getClientRects().length) menu.click(); })(); true`);
     const id = options.bots[bot];
     await expect.poll(() => evaluate(`(() => { const row = document.querySelector('[data-sidebar-bot-row="${id}"]'); row?.click(); return Boolean(row); })()`), { timeout: 15_000 }).toBe(true);
     await expect.poll(() => evaluate("document.querySelector('textarea')?.getAttribute('placeholder') ?? ''"), { timeout: 15_000 }).toBe(`Message ${bot}`);
@@ -156,7 +179,7 @@ async function openApp(server: { url: string; port: number; dataDir: string; log
     await browser("close").catch(() => {});
     await preview.close();
   };
-  return { ui, evaluate, click, screenshot, text, clickIn, fill, select, rowText, rowStatus, flip, switchState, openRow, panel, card, cardText, clickCard, reload, openAutomations, openChat, say, noOverflow, browser, close };
+  return { automationAttention, ui, evaluate, click, screenshot, text, clickIn, fill, select, rowText, rowStatus, flip, switchState, openRow, panel, card, cardText, clickCard, reload, openAutomations, openChat, say, noOverflow, browser, close };
 }
 
 (enabled ? it : it.skip)("a person sets up, uses, pauses, edits, breaks, deletes and restarts automations in the real app", async () => {
@@ -192,11 +215,11 @@ async function openApp(server: { url: string; port: number; dataDir: string; log
     await select("Who should do it?", "Scout");
     await screenshot("new-box");
     await click("Set it up");
-    await expect.poll(() => cardText(SCHEDULE), { timeout: 30_000 }).toContain("Next: today 9:00 AM");
-    expect(await cardText(SCHEDULE)).toMatch(/^Set up: Every day at 9 AM, Scout sends you a summary of your inbox\nNext: (today|tomorrow) 9:00 AM/);
+    await expect.poll(() => cardText(SCHEDULE), { timeout: 30_000 }).toMatch(/First run (today|tomorrow) 9:00 AM/);
+    expect(await cardText(SCHEDULE)).toMatch(/^Set up: Every day at 9 AM, Scout sends you a summary of your inbox\nFirst run (today|tomorrow) 9:00 AM/);
     await screenshot("chat-card");
     await openAutomations();
-    await expect.poll(() => rowText(SCHEDULE)).toMatch(/Working · hasn't run yet · next: (today|tomorrow) 9:00 AM/);
+    await expect.poll(() => rowText(SCHEDULE)).toMatch(/First run (today|tomorrow) 9:00 AM/);
     await screenshot("list-one");
 
     // 2. From chat: "whenever our form sends a lead" → the card → Copy address → a real call with the right secret runs
@@ -218,7 +241,7 @@ async function openApp(server: { url: string; port: number; dataDir: string; log
     const wrong = await fetch(address.replace(/whsec_[\w-]+$/, "whsec_not-the-secret"), { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     expect(wrong.status).toBe(401);
     await openAutomations();
-    await expect.poll(() => rowText(FORM)).toMatch(/Working · last ran today/);
+    await expect.poll(() => rowText(FORM)).toMatch(/On · last ran today/);
     await openRow(FORM);
     await expect.poll(panel).toMatch(/recent runs/i);
     await evaluate(`document.querySelector('aside[aria-label="Automation"] details summary').click(); true`);
@@ -241,7 +264,7 @@ async function openApp(server: { url: string; port: number; dataDir: string; log
       expect(await flip(sentence)).toBe("true");
       await expect.poll(() => switchState(sentence)).toBe("false");
       await expect.poll(() => rowStatus(sentence)).toBe("paused");
-      expect(await rowText(sentence)).toMatch(/^.+\nPaused · /);
+      expect(await rowText(sentence)).toMatch(/\nPaused · /);
       expect(await rowText(sentence)).not.toContain("next:");
       if (sentence === SCHEDULE) await screenshot("list-switched-off");
       await reload();
@@ -249,7 +272,7 @@ async function openApp(server: { url: string; port: number; dataDir: string; log
       expect(await rowStatus(sentence)).toBe("paused");
       expect(await flip(sentence)).toBe("false");
       await expect.poll(() => rowStatus(sentence)).toBe("working");
-      if (sentence === SCHEDULE) expect(await rowText(sentence)).toMatch(/Working · hasn't run yet · next: (today|tomorrow) 9:00 AM/);
+      if (sentence === SCHEDULE) expect(await rowText(sentence)).toMatch(/First run (today|tomorrow) 9:00 AM/);
       await reload();
       await openAutomations();
       expect(await rowStatus(sentence)).toBe("working");
@@ -261,16 +284,16 @@ async function openApp(server: { url: string; port: number; dataDir: string; log
 
     await openRow(SCHEDULE);
     await clickIn('aside[aria-label="Automation"]', "Pause");
-    await expect.poll(panel).toMatch(/^.+\nPaused\n/);
+    await expect.poll(() => text("aside [data-automation-status]")).toBe("Paused");
     await expect.poll(() => rowText(SCHEDULE)).toMatch(/Paused · /);
     await screenshot("panel-paused");
     await reload();
     await openAutomations();
     await openRow(SCHEDULE);
-    expect(await panel()).toMatch(/^.+\nPaused\n/);
+    expect(await text("aside [data-automation-status]")).toBe("Paused");
     await clickIn('aside[aria-label="Automation"]', "Resume");
-    await expect.poll(panel).toMatch(/^.+\nWorking\n/);
-    await expect.poll(() => rowText(SCHEDULE)).toMatch(/next: (today|tomorrow) 9:00 AM/);
+    await expect.poll(() => text("aside [data-automation-status]")).toBe("On");
+    await expect.poll(() => rowText(SCHEDULE)).toMatch(/First run (today|tomorrow) 9:00 AM/);
     await click("Close");
 
     await openChat("Scout", MAIN);
@@ -281,7 +304,7 @@ async function openApp(server: { url: string; port: number; dataDir: string; log
     await openChat("Scout", MAIN);
     await expect.poll(() => cardText(SCHEDULE)).toMatch(/\nPaused\nResume/);
     expect(await clickCard(SCHEDULE, "Resume")).toBe(true);
-    await expect.poll(() => cardText(SCHEDULE)).toMatch(/\nNext: (today|tomorrow) 9:00 AM\nPause/);
+    await expect.poll(() => cardText(SCHEDULE)).toMatch(/\nFirst run (today|tomorrow) 9:00 AM\nPause/);
     expect(await clickCard(FORM, "Pause")).toBe(true);
     await expect.poll(() => cardText(FORM)).toMatch(/\nPaused\nResume/);
     expect(await clickCard(FORM, "Resume")).toBe(true);
@@ -292,7 +315,7 @@ async function openApp(server: { url: string; port: number; dataDir: string; log
     await openRow(SCHEDULE);
     await clickIn('aside[aria-label="Automation"]', "Run now");
     await expect.poll(panel, { timeout: 30_000 }).toMatch(/Today [^\n]*\n✓\nInbox: 3 new emails, nothing urgent\./);
-    await expect.poll(() => rowText(SCHEDULE)).toMatch(/Working · last ran today [^·]+ · next: /);
+    await expect.poll(() => rowText(SCHEDULE)).toMatch(/On · last ran today [^·]+ · next: /);
     await screenshot("run-now");
     await clickIn('aside[aria-label="Automation"]', "Edit");
     await expect.poll(() => text("[role=dialog]")).toContain("Edit automation");
@@ -302,7 +325,7 @@ async function openApp(server: { url: string; port: number; dataDir: string; log
     await clickIn("[role=dialog]", "Save");
     await expect.poll(() => evaluate("Boolean(document.querySelector('[role=dialog]'))")).toBe(false);
     await expect.poll(() => rowText(EDITED)).toMatch(/next: (today|tomorrow) 10:30 AM/);
-    expect(await panel()).toContain(EDITED);
+    expect(await panel()).toMatch(/Every day at 10:30 AM · Scout[\s\S]*Send me a summary of my inbox and my calendar[.]/);
     await screenshot("edited");
     await click("Close");
 
@@ -311,7 +334,7 @@ async function openApp(server: { url: string; port: number; dataDir: string; log
     await expect.poll(() => evaluate(`document.querySelectorAll('[data-event-card][aria-label^="Morning inbox summary"]').length`)).toBeGreaterThan(0);
     await screenshot("calendar-week");
     await evaluate(`[...document.querySelectorAll('[data-event-card][aria-label^="Morning inbox summary"]')].at(-1).click(); true`);
-    await expect.poll(panel).toContain(EDITED);
+    await expect.poll(panel).toMatch(/Every day at 10:30 AM · Scout[\s\S]*Send me a summary of my inbox and my calendar[.]/);
     await screenshot("calendar-event-panel");
     await click("Close");
     await click("List");
@@ -319,7 +342,7 @@ async function openApp(server: { url: string; port: number; dataDir: string; log
     // 6. A run that fails because the bot is signed out puts it first under Needs you, with the one button that fixes it,
     // and its future days on the calendar say so too.
     await say("Scout", "every day at 5pm, check the sales inbox", MAIN);
-    await expect.poll(() => cardText(FAILING), { timeout: 30_000 }).toContain("Next:");
+    await expect.poll(() => cardText(FAILING), { timeout: 30_000 }).toContain("First run ");
     await openAutomations();
     await openRow(FAILING);
     await clickIn('aside[aria-label="Automation"]', "Run now");
@@ -355,7 +378,7 @@ async function openApp(server: { url: string; port: number; dataDir: string; log
 
     // 8. Deleting a bot takes its automations with it: off the list, off the calendar, and nothing of it runs.
     await say("Ledger", "every morning, summarize my inbox");
-    await expect.poll(() => cardText("Every day at 9 AM, Ledger sends you a summary of your inbox"), { timeout: 30_000 }).toContain("Next:");
+    await expect.poll(() => cardText("Every day at 9 AM, Ledger sends you a summary of your inbox"), { timeout: 30_000 }).toContain("First run ");
     await say("Ledger", "whenever our form sends a lead, draft a follow-up");
     await expect.poll(() => cardText("When your sales form sends something, Ledger drafts a follow-up for the lead"), { timeout: 30_000 }).toContain("Hasn't run yet");
     await openAutomations();
@@ -382,14 +405,14 @@ async function openApp(server: { url: string; port: number; dataDir: string; log
     // 9. Restart the server mid-way: everything is still there, in the same state, and a schedule still runs on time.
     const dueAt = Date.now() + 45_000;
     await api("POST", "/api/routines", { name: "Lead count", prompt: "Count the new leads.", botId: scout, schedule: { type: "interval", everyMinutes: 60, anchorAt: dueAt } });
-    await expect.poll(() => rowText("Scout counts the new leads")).toContain("next: today");
+    await expect.poll(() => rowText("Scout counts the new leads")).toContain("First run today");
     const before = await evaluate(`[...document.querySelectorAll("[data-automation]")].map((item) => item.dataset.automationStatus + " " + item.innerText.split("\\n")[0])`);
     await live.stop();
     await live.start();
     await reload();
     await openAutomations();
     await expect.poll(() => evaluate(`[...document.querySelectorAll("[data-automation]")].map((item) => item.dataset.automationStatus + " " + item.innerText.split("\\n")[0])`), { timeout: 30_000 }).toEqual(before);
-    await expect.poll(() => rowText("Scout counts the new leads"), { timeout: 90_000, interval: 2_000 }).toMatch(/Working · last ran today [^·]+ · next: today/);
+    await expect.poll(() => rowText("Scout counts the new leads"), { timeout: 90_000, interval: 2_000 }).toMatch(/On · last ran today [^·]+ · next: today/);
     await screenshot("after-restart");
     expect((await state()).runs.filter((run) => run.botId === ledger)).toEqual([]);
 
@@ -462,7 +485,7 @@ await import(${JSON.stringify(pathToFileURL(join(ROOT, "server", "testing", "fak
 `, { mode: 0o755 });
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({ language: "en", instances: {
     ...Object.fromEntries(["cursor", "githubCopilot", "openaiCompat", "qwen", "hermes", "pi"].map((id) => [id, { driver: "not-a-real-driver" }])),
-    claude: { driver: "claudeAgent", displayName: "Claude", config: { cli: claude }, environment: { FAKE_CLAUDE_ROOM_PLAN: planPath } },
+    claude: { driver: "claudeAgent", displayName: "Claude", config: { cli: claude }, environment: { ANTHROPIC_API_KEY: "fixture-local-key", FAKE_CLAUDE_ROOM_PLAN: planPath } },
   } }));
   const port = await freePortBlock([0, 1]);
   const secret = randomBytes(32).toString("base64url");
@@ -532,11 +555,11 @@ await import(${JSON.stringify(pathToFileURL(join(ROOT, "server", "testing", "fak
     app = await openApp({ url: cloud.url, port: cloud.port, dataDir: cloud.dataDir, logPath: cloud.logPath }, { shots, bots: { Scout: scout, Ledger: ledger }, proxyHeaders: cloud.owner });
     const { evaluate, click, screenshot, text, clickIn, rowText, rowStatus, flip, switchState, panel, cardText, clickCard, openAutomations, openChat, say } = app;
 
-    await expect.poll(() => evaluate(`(() => { const skip = [...document.querySelectorAll("button")].find((button) => button.textContent.trim() === "Skip setup"); skip?.click(); return Boolean(skip); })()`), { timeout: 30_000 }).toBe(true);
+    await openChat("Scout");
 
     // The owner sets up a schedule and a webhook from chat; the address to paste is the Cloud's public one.
     await say("Scout", "every morning, summarize my inbox");
-    await expect.poll(() => cardText(SCHEDULE), { timeout: 30_000 }).toContain("Next:");
+    await expect.poll(() => cardText(SCHEDULE), { timeout: 30_000 }).toContain("First run ");
     await say("Scout", "whenever our form sends a lead, draft a follow-up");
     await expect.poll(() => cardText(FORM), { timeout: 30_000 }).toContain("Hasn't run yet");
     await evaluate("window.__copied = []; navigator.clipboard.writeText = async (value) => { window.__copied.push(value); }; true");
@@ -552,10 +575,10 @@ await import(${JSON.stringify(pathToFileURL(join(ROOT, "server", "testing", "fak
     await expect.poll(async () => (await state()).routines.some((routine) => routine.name === "Hourly orders"), { timeout: 30_000 }).toBe(true);
     expect((await fetch(local.replace(/whsec_[\w-]+$/, "whsec_wrong"), { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(401);
     await openAutomations();
-    await expect.poll(() => rowText(FORM), { timeout: 30_000 }).toMatch(/Working · last ran today/);
+    await expect.poll(() => rowText(FORM), { timeout: 30_000 }).toMatch(/On · last ran today/);
     await evaluate(`${"[...document.querySelectorAll('[data-automation]')]"}.find((item) => item.innerText.includes(${JSON.stringify(FORM)})).querySelector("button").click(); true`);
     await expect.poll(panel).toContain("Copy address");
-    expect(await panel()).not.toContain("Keep OpenMausBot open");
+    expect(await panel()).not.toMatch(/Keep .+ open so it can receive[.]/);
     await evaluate(`document.querySelector('aside[aria-label="Automation"] details summary').click(); true`);
     await expect.poll(() => evaluate(`[...document.querySelectorAll('aside[aria-label="Automation"] [data-call]')].map((item) => item.innerText.replace(/\\n/g, " "))`))
       .toEqual([expect.stringMatching(/✗ Wrong secret$/), expect.stringMatching(/✓ Received$/)]);
@@ -597,9 +620,11 @@ await import(${JSON.stringify(pathToFileURL(join(ROOT, "server", "testing", "fak
     await expect.poll(async () => (await api("GET", `/api/threads/${ordersThread}/messages`)).messages.find((message: any) => message.card?.held)?.card.held, { timeout: 30_000 }).toBe(OUTSIDE_WHY);
     await expect.poll(panel).toContain("Needs you");
     await clickIn('aside[aria-label="Automation"]', "Answer");
-    await expect.poll(() => evaluate(`Boolean(document.querySelector('[role=region] button[aria-expanded="false"][aria-controls^="approval-details-"]'))`), { timeout: 15_000 }).toBe(true);
+    await expect.poll(() => text('[data-ask-card="approval"] .text-warning'), { timeout: 15_000 }).toBe(OUTSIDE_WHY);
+    expect(await evaluate(`Boolean(document.querySelector('[role=region] button[aria-expanded="false"][aria-controls^="approval-details-"]'))`)).toBe(true);
     await evaluate(`document.querySelector('[role=region] button[aria-controls^="approval-details-"]').click(); true`);
-    await expect.poll(() => evaluate(`document.querySelector('[id^="approval-details-"]:not([hidden]) .text-warning')?.innerText ?? ""`)).toBe(OUTSIDE_WHY);
+    await expect.poll(() => evaluate(`Boolean(document.querySelector('[id^="approval-details-"]:not([hidden])'))`)).toBe(true);
+    expect(await text('[data-ask-card="approval"] .text-warning')).toBe(OUTSIDE_WHY);
     await screenshot("cloud-webhook-made-routine-held");
 
     // Deleting a bot takes its automations with it, on a Cloud too.

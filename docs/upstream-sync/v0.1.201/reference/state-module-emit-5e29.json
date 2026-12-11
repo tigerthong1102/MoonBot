@@ -1,0 +1,167 @@
+{
+  "before": "5e29cdd6b68acaf9c1dd6b928d14b272b2199c45",
+  "typescript": "7.0.2",
+  "esbuild": "0.28.2",
+  "results": {
+    "src/state/chat-snapshot.ts": {
+      "before": {
+        "esbuild": "fb2620cdda920f98e24048c46532263d6f4438bcfb4ca7d007ab38aa2f2eee2b",
+        "typescript": "73bb33ff46777c3007c7a981dc2c7c4e9308b975189a6a6feb2433b17b94c0bc"
+      },
+      "after": {
+        "esbuild": "fb2620cdda920f98e24048c46532263d6f4438bcfb4ca7d007ab38aa2f2eee2b",
+        "typescript": "73bb33ff46777c3007c7a981dc2c7c4e9308b975189a6a6feb2433b17b94c0bc"
+      }
+    },
+    "src/state/first-snapshot.ts": {
+      "before": {
+        "esbuild": "30fcf7194a8cca2aa8606f75cc3d595947793907a380667392fa8df901e9092a",
+        "typescript": "15e74a1770fa95516b0942c5c74d192b3d4f330e8c5d6653057c1794560f2af8"
+      },
+      "after": {
+        "esbuild": "30fcf7194a8cca2aa8606f75cc3d595947793907a380667392fa8df901e9092a",
+        "typescript": "15e74a1770fa95516b0942c5c74d192b3d4f330e8c5d6653057c1794560f2af8"
+      }
+    },
+    "src/state/group-queue-actions.ts": {
+      "before": {
+        "esbuild": "a89e1874a6a621a80413987accf21fd4eb8472942e4110cecbd5e475be7d04a0",
+        "typescript": "a58d430bff26d0d816982e65818f9cef353d4bd78a3e051e80fcb00161374909"
+      },
+      "after": {
+        "esbuild": "a89e1874a6a621a80413987accf21fd4eb8472942e4110cecbd5e475be7d04a0",
+        "typescript": "a58d430bff26d0d816982e65818f9cef353d4bd78a3e051e80fcb00161374909"
+      }
+    },
+    "src/state/held-tails.ts": {
+      "before": {
+        "esbuild": "69eb205f42b5e4b2e1938caa9faf3da605958941c61788dffe033138fb96cca1",
+        "typescript": "03dac93e821837998c866fa9be190457672b045bd44588a1087bd3ea6cbfb5e1"
+      },
+      "after": {
+        "esbuild": "69eb205f42b5e4b2e1938caa9faf3da605958941c61788dffe033138fb96cca1",
+        "typescript": "03dac93e821837998c866fa9be190457672b045bd44588a1087bd3ea6cbfb5e1"
+      }
+    },
+    "src/state/live-reply.ts": {
+      "before": {
+        "esbuild": "5dd1cae354d060a1640a594232b6ef32c91e45816fb9fff4bb0baca771f3c178",
+        "typescript": "6820d8b36c666028b4f094d65e224ee53604f8891be0166887d369d8dcd504b2"
+      },
+      "after": {
+        "esbuild": "5dd1cae354d060a1640a594232b6ef32c91e45816fb9fff4bb0baca771f3c178",
+        "typescript": "6820d8b36c666028b4f094d65e224ee53604f8891be0166887d369d8dcd504b2"
+      }
+    },
+    "src/state/message-history.ts": {
+      "before": {
+        "esbuild": "3871db9db731592a3691a9b52ecec4918938f91eb810754a775b5230b5c6ae4c",
+        "typescript": "0de48c16f8c81f27f6c386660d9674ad2c8d45e78c144fa0325f03e6fa6bf02c"
+      },
+      "after": {
+        "esbuild": "3871db9db731592a3691a9b52ecec4918938f91eb810754a775b5230b5c6ae4c",
+        "typescript": "0de48c16f8c81f27f6c386660d9674ad2c8d45e78c144fa0325f03e6fa6bf02c"
+      }
+    },
+    "src/state/new-chat.ts": {
+      "before": {
+        "esbuild": "076b3a81be34e30dc0741a221a80318a182efedbd5172f682ce2d1a387b5c320",
+        "typescript": "8a7d244642a28dc8c7769cbcf874a5040410e9d7e437ab2e45d10b3993b899c2"
+      },
+      "after": {
+        "esbuild": "076b3a81be34e30dc0741a221a80318a182efedbd5172f682ce2d1a387b5c320",
+        "typescript": "8a7d244642a28dc8c7769cbcf874a5040410e9d7e437ab2e45d10b3993b899c2"
+      }
+    },
+    "src/state/optimistic-send.ts": {
+      "before": {
+        "esbuild": "6b214cb1686dd3ce88c3f7babe4d3f4dd5cdbaf1792ed52a9acad64bdc0e44f2",
+        "typescript": "a4f743b83f83714566bb754e31104dd9124d71c6b86f0fdcca3aa74b5dc0385d"
+      },
+      "after": {
+        "esbuild": "6b214cb1686dd3ce88c3f7babe4d3f4dd5cdbaf1792ed52a9acad64bdc0e44f2",
+        "typescript": "a4f743b83f83714566bb754e31104dd9124d71c6b86f0fdcca3aa74b5dc0385d"
+      }
+    },
+    "src/state/read-visible.ts": {
+      "before": {
+        "esbuild": "6c4fda30300de8c2974c0f8c6d63c5cbda2d39ca3ff71d4e97d1652c68c675fe",
+        "typescript": "e56975f97a4709eba65172cc9d136fe9746c9b244dc50125f0f936f9c57dd12a"
+      },
+      "after": {
+        "esbuild": "6c4fda30300de8c2974c0f8c6d63c5cbda2d39ca3ff71d4e97d1652c68c675fe",
+        "typescript": "e56975f97a4709eba65172cc9d136fe9746c9b244dc50125f0f936f9c57dd12a"
+      }
+    },
+    "src/state/same-json.ts": {
+      "before": {
+        "esbuild": "c0a1e95dfdf363bbb3cc21df4025bc1e4ab42adcfe6393fbbac30b0c7fda1c3a",
+        "typescript": "f1726cba9a553584e2db5f1629ea32ab68d294bfac3ec8ebfd5a5f01c449f319"
+      },
+      "after": {
+        "esbuild": "c0a1e95dfdf363bbb3cc21df4025bc1e4ab42adcfe6393fbbac30b0c7fda1c3a",
+        "typescript": "f1726cba9a553584e2db5f1629ea32ab68d294bfac3ec8ebfd5a5f01c449f319"
+      }
+    },
+    "src/state/snapshot-navigation.ts": {
+      "before": {
+        "esbuild": "3ebbfae52a663f240733769a4fd1a4b690cc29fd271215a5b9d8282af40f6a3f",
+        "typescript": "64dd0bd01e79c28bab5b027787100e43169adff4381346a828829bf8d2a927b2"
+      },
+      "after": {
+        "esbuild": "3ebbfae52a663f240733769a4fd1a4b690cc29fd271215a5b9d8282af40f6a3f",
+        "typescript": "64dd0bd01e79c28bab5b027787100e43169adff4381346a828829bf8d2a927b2"
+      }
+    },
+    "src/state/store-select.ts": {
+      "before": {
+        "esbuild": "73425a7074f1b76f44939a7d5b80e414224c500007f4e5bf1e655b59a1439c15",
+        "typescript": "71a4ad583be4692b4fb0ba973288cea91eee5364cfa4735cccbebfb0a5fd543e"
+      },
+      "after": {
+        "esbuild": "73425a7074f1b76f44939a7d5b80e414224c500007f4e5bf1e655b59a1439c15",
+        "typescript": "71a4ad583be4692b4fb0ba973288cea91eee5364cfa4735cccbebfb0a5fd543e"
+      }
+    },
+    "src/state/store.tsx": {
+      "before": {
+        "esbuild": "316cdde896d9e25f7cad8349386c6f9cf5e23f1a36226f2f2fd82ca196686d58",
+        "typescript": "f146d88fef2805a4237d18c848fecca931cadd7f655b7cfde34356f5512e99e1"
+      },
+      "after": {
+        "esbuild": "316cdde896d9e25f7cad8349386c6f9cf5e23f1a36226f2f2fd82ca196686d58",
+        "typescript": "f146d88fef2805a4237d18c848fecca931cadd7f655b7cfde34356f5512e99e1"
+      }
+    },
+    "src/state/thread-navigation.ts": {
+      "before": {
+        "esbuild": "5d6892220f8feb3e54d40d497eb3574bda086115d5f796713bbfe3f9c510fd79",
+        "typescript": "43847a934abd010ecd214bc58ff28d8cad28dfd12ef93cbd2dc124ff071afc0e"
+      },
+      "after": {
+        "esbuild": "5d6892220f8feb3e54d40d497eb3574bda086115d5f796713bbfe3f9c510fd79",
+        "typescript": "43847a934abd010ecd214bc58ff28d8cad28dfd12ef93cbd2dc124ff071afc0e"
+      }
+    },
+    "src/state/turn-status.ts": {
+      "before": {
+        "esbuild": "46a49fa16cd52d2ad5e8ada6b37c89eff9f74efacb07de01ca2c4ac17047e30c",
+        "typescript": "b0147c1a6eec6222b39464fd9eabcdd2abfa49737442ba3d2f615e94dbac693b"
+      },
+      "after": {
+        "esbuild": "46a49fa16cd52d2ad5e8ada6b37c89eff9f74efacb07de01ca2c4ac17047e30c",
+        "typescript": "b0147c1a6eec6222b39464fd9eabcdd2abfa49737442ba3d2f615e94dbac693b"
+      }
+    },
+    "src/state/use-thread-prefetch.ts": {
+      "before": {
+        "esbuild": "cca890415440e35cfecb30441a829c171057577e6c1a9f490d558bce15641f76",
+        "typescript": "aca990965bcd07b085392bf08f4cbd96d8920ac6803d815e744f6c64d9c9a7da"
+      },
+      "after": {
+        "esbuild": "cca890415440e35cfecb30441a829c171057577e6c1a9f490d558bce15641f76",
+        "typescript": "aca990965bcd07b085392bf08f4cbd96d8920ac6803d815e744f6c64d9c9a7da"
+      }
+    }
+  }
+}

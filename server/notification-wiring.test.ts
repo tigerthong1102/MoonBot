@@ -58,9 +58,9 @@ posixOnly("routine failure notification wiring", () => {
       JSON.stringify({
         instances: {
           grok: {
-            driver: "grokAgent",
+            driver: "customAcp",
             // a partial answer before failing: with a non-empty reply only the routine-failed/done dedup suppresses the generic done
-            environment: { FAKE_ACP_MODE: "fail-after-text" },
+            environment: { FAKE_ACP_MODELS: "fake-model", FAKE_ACP_MODE: "fail-after-text" },
             config: { cli: FAKE_CLI, fullAuto: false },
           },
         },
@@ -68,6 +68,7 @@ posixOnly("routine failure notification wiring", () => {
     );
 
     const env: NodeJS.ProcessEnv = {
+      ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
       HOME: home,
       USERPROFILE: home,
       OMB_PORT: String(PORT),
@@ -103,7 +104,7 @@ posixOnly("routine failure notification wiring", () => {
   it(
     "emits one routine-failed notification linking the chat that says the run failed, and no generic done notification",
     async () => {
-      expect((await api("GET", "/api/instances")).body.instances).toEqual(expect.arrayContaining([expect.objectContaining({ instanceId: "grok", driverKind: "grokAgent", cli: FAKE_CLI })]));
+      expect((await api("GET", "/api/instances")).body.instances).toEqual(expect.arrayContaining([expect.objectContaining({ instanceId: "grok", driverKind: "customAcp", cli: FAKE_CLI })]));
       const listed = await api("GET", "/api/bots");
       const bot = listed.body.bots[0];
       expect(

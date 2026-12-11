@@ -1,0 +1,357 @@
+{
+  "qualification": "Focused server driver source review and independently installed Claude SDK fixtures",
+  "code_checkpoint": "cdc6dd231ec51d5e5706f568603c06b48b672339",
+  "founder_baseline": "3500479f095e3e87889b63f83e081c177daede59",
+  "vendor": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "platform": "Darwin arm64",
+  "vitest": "4.1.12",
+  "runner": "node node_modules/vitest/vitest.mjs run --maxWorkers=2 --reporter=json --outputFile=<report> <listed suite paths>",
+  "case_hash_method": "SHA256 of each suite’s lexically sorted full Vitest case names joined with newline, UTF-8, no final newline. Each source_sha256 hashes the suite file bytes.",
+  "scope": "Temporary homes and data. Synthetic credentials, fake subprocesses and loopback endpoints. No real model, tenant or paid service.",
+  "findings": [
+    {
+      "source": "server/drivers/codex-instructions.ts",
+      "coverage": "Verified managed AGENTS.md replacement and cleared-context messages identify StartupBot."
+    },
+    {
+      "source": "server/drivers/agents-catalog-goldens/antigravity-cli.tools-list.json",
+      "coverage": "Regenerated the exact CLI schema with both named workflow tools enabled, tested both Chief and non-Chief session budgets."
+    },
+    {
+      "source": "server/connected-reads.ts",
+      "coverage": "Removed a duplicate Outlook entry and verified uniqueness of documented connected-read adapters with a dedicated regression."
+    },
+    {
+      "source": "server/drivers/claude-login-auth.test.ts",
+      "coverage": "The initial 34-file run had one failure before cancellation because the synthetic login subprocess did not publish its PID by the default Vitest poll deadline. The revised test bounds PID readiness at 10 seconds, checks the cancellation error and requires process exit. The focused 19-case and full 34-file reruns passed with this revision."
+    }
+  ],
+  "batches": {
+    "driver_review": {
+      "isolation": "OS sandbox denied external network and allowed localhost and UNIX sockets.",
+      "passed": 1392,
+      "skipped": 0,
+      "failed": 0,
+      "suites": {
+        "server/drivers/agents-app-settings-tool.test.ts": {
+          "source_sha256": "4f957e38dcdbe0d353e2e276a58774c1b846890211a085d94e12fccd554f21ab",
+          "passed": 3,
+          "case_names_sha256": "d6fdfa385c2f296ddf7100028346219e8b3175efc2304c8cb7391b26351a58cc"
+        },
+        "server/drivers/agents-bridge-wire.test.ts": {
+          "source_sha256": "2b02460876737fae153b5e4ff1bbdda10d375e3cabbd60aa2fd3140c9db08cf8",
+          "passed": 48,
+          "case_names_sha256": "850204f3e1486f2813b949f517be10dd8e7fb958b3d64633776973635af1f2b7"
+        },
+        "server/drivers/agents-call.test.ts": {
+          "source_sha256": "14dc1f8b7fa274dc7f9dfd0d0a474df26aeadfd8076bc60c1a377899f4fae587",
+          "passed": 72,
+          "case_names_sha256": "c859d067f103da78b2c6dd7a1db5717399a0631fd8c5dd4eccc9182f6a2d0f56"
+        },
+        "server/drivers/agents-catalog-wire.test.ts": {
+          "source_sha256": "9b219137ce997797aca3bebcdd57fd58dc098e000bcbbe621efd6a7e1a02d83e",
+          "passed": 64,
+          "case_names_sha256": "1f196299fdaa75d641d32741ab2159e9b2567f754947282b42b344acf4bf3e39"
+        },
+        "server/drivers/agents-proxy.test.ts": {
+          "source_sha256": "cc794a3c5561da5c1391ee3164240f2cebf7ea1c0ea88dcaad80c82c9ae7ccb2",
+          "passed": 183,
+          "case_names_sha256": "e7c64b3a306819d102988e2c24c8076ab4fc40bf2d09586b45146b9e2e83bd1f"
+        },
+        "server/drivers/agents-tool-groups.test.ts": {
+          "source_sha256": "9bf62c48c05464b64094de7b4548f366b0724c48c5c0369fa556dcc1fb104d25",
+          "passed": 7,
+          "case_names_sha256": "8b34140a165bf515a4d8c8f0972ebe74e1f56174681e1750c73b18c1ca3fb118"
+        },
+        "server/drivers/antigravity-turn-outcome.test.ts": {
+          "source_sha256": "e10b74ec963679ff6b99ea0ac685f615d2c9858efe4dde577dcdeeb7082dfaa1",
+          "passed": 12,
+          "case_names_sha256": "82e11f9f3bd8cf1fda9e084f505a07dc916811595e68e0480f5665c992b84ac0"
+        },
+        "server/drivers/antigravity.test.ts": {
+          "source_sha256": "fe10173740e9122f04e18fc866bce4a23916295e074332db6ac2627937329e6a",
+          "passed": 81,
+          "case_names_sha256": "636908ca09579749107ef4ba990c22151d5b18cb71d8996dbfd715bc554adcc0"
+        },
+        "server/drivers/chat-mcp-browser-args.test.ts": {
+          "source_sha256": "5b823e9a77554fa5b083d067b53e298c2a4a0bea8f6f1995eb3090ada408fd28",
+          "passed": 6,
+          "case_names_sha256": "1fe475ccd5e417a874eeae64d8f9ae19166b6dfcf7a9a00fe74d7d7eed1eb9a0"
+        },
+        "server/drivers/codex-instructions.test.ts": {
+          "source_sha256": "809b6a27b1fc655820ed6e80715757d7682cbcbf4f3992ef55da77d802ee0cde",
+          "passed": 23,
+          "case_names_sha256": "01ef4fb26adf746154fef0fd871405d7df3748fb5ab3e33238433fd62d18e741"
+        },
+        "server/drivers/codex-shared-home.test.ts": {
+          "source_sha256": "2804e86b759d683fa96ddde62a74a10e164a40703b0b813f66b184c9ac5f727e",
+          "passed": 17,
+          "case_names_sha256": "37a88b860de06638f6e724e36dc83321738c02d4e88f7f3602ddd7a8c9c71a1b"
+        },
+        "server/drivers/codex.test.ts": {
+          "source_sha256": "e95717b144306405715a1e77d5edb4ab71002421c22cc9abdc1ad80d1b12fd38",
+          "passed": 6,
+          "case_names_sha256": "46dc07b8b11c682801698e28d01eeb201fef4a8def7894bf8de4e355578ea590"
+        },
+        "server/drivers/openai-chat-tools.test.ts": {
+          "source_sha256": "59830c9648320a96601672a2b0f054bffbac1ed251384310149fd636c48129b4",
+          "passed": 249,
+          "case_names_sha256": "1f4c57610ee8cb4f7abab8b14a59faeb88ad17cac707bfc280803d1df790354d"
+        },
+        "server/drivers/own-mcp-session-budget.test.ts": {
+          "source_sha256": "503ef760619988671b0979ebf55a92c25320749b8f29facd242a41b22bb06b95",
+          "passed": 25,
+          "case_names_sha256": "ace636be7f3bbaa4bdf465249db4f99fb97d1cb841635b0e6308543b8bc2ea31"
+        },
+        "server/drivers/phone-proxy.test.ts": {
+          "source_sha256": "d49dbf4f47a6f47c20815781685d64bf2e5d61bcca5ffb8dd86b5d0b8c6939fd",
+          "passed": 260,
+          "case_names_sha256": "c90ce063fcb6787b76aa134b515f4675ab7ff072e5f5a7bfbeef60b9cbdd7cb7"
+        },
+        "server/drivers/turn-mcp.test.ts": {
+          "source_sha256": "3bda7463f33fed45976329f1d598c814943bd6e292573dd76fa25d869eb7b268",
+          "passed": 15,
+          "case_names_sha256": "96df41eaaeda755d0ec5887b7b74eee4ed9ac1c0408fba4ecdbb4747e92d2ac2"
+        },
+        "server/drivers/acp/acp.test.ts": {
+          "source_sha256": "e265fa1334cd149bb0622e13aba1501ccd4ad3e46aa363241de4d59803169a4f",
+          "passed": 216,
+          "case_names_sha256": "878b2e8317e8ad10b225331040cf433b3b237b791d275bb4a0881d4be7fea58b"
+        },
+        "server/drivers/acp/background-text.test.ts": {
+          "source_sha256": "603e3022cfa57480fef6bbf219c1e184a95d1b4193b8b8eff731eb1420a70e8a",
+          "passed": 35,
+          "case_names_sha256": "216140410501dd44fe0a9d1cfed5c6fb5fbbd516c3b03b005310700b7cf7878b"
+        },
+        "server/drivers/acp/deepseek.test.ts": {
+          "source_sha256": "23da7e22e1c6504118101b7f1c10de7afe5ad429004375f7346056474f708cbd",
+          "passed": 70,
+          "case_names_sha256": "007aef5c828fc4345c7dcdd3528954d2244619ab963acf0ed71dd570778427f9"
+        }
+      }
+    },
+    "chat_mcp": {
+      "isolation": "The suite invokes /bin/ps to check fixture bridge children; macOS sandbox-exec prevented the setuid ps binary from executing. Ran in the local synthetic environment with private home and data and its normal ps access.",
+      "passed": 152,
+      "skipped": 0,
+      "failed": 0,
+      "suites": {
+        "server/drivers/chat-mcp-tools.test.ts": {
+          "source_sha256": "53c3bed6fa492b3794a40f439e74c1cbc3f93de3b7a410f2195980fb96953e06",
+          "passed": 152,
+          "case_names_sha256": "d246172b5115b220b30821f71670864a9f5d50fe0d3d16e0745e93afb826e4e2"
+        }
+      }
+    },
+    "split_claude": {
+      "isolation": "OS sandbox denied external network and allowed localhost and UNIX sockets. Explicit synthetic per-provider credentials, real SDK protocol and fixture CLI. One real Linux sandbox case was skipped on Darwin.",
+      "passed": 575,
+      "skipped": 1,
+      "failed": 0,
+      "suites": {
+        "server/drivers/claude-account-read.test.ts": {
+          "source_sha256": "da2a6c5911b5fd9c11bd0bdace40137ce6f54a2440dff8e242fc9bdb371bf491",
+          "passed": 2,
+          "case_names_sha256": "9720d58138921a4e4e2645de6fca82b9d6977acfb1c1155054e7317adda5b7eb"
+        },
+        "server/drivers/claude-accounts.test.ts": {
+          "source_sha256": "decdce3cc46d4940a6b41b2ea180c15062d7b05f14f70790b9ac096c1f2027da",
+          "passed": 12,
+          "case_names_sha256": "92ecb4a0a6204f06d9a8b179ad7d4b4240946f934f57f56ee0e5cfc50907eb24"
+        },
+        "server/drivers/claude-asks.test.ts": {
+          "source_sha256": "874f105852ddea39ed6f797e26e8b56e39cbe03f7118584990460abffacab74d",
+          "passed": 9,
+          "case_names_sha256": "76c5e5fcec106cfdf9293e9ff03944a5ba691ab36cf173499cbce864a4d50bf5"
+        },
+        "server/drivers/claude-auth-recovery.test.ts": {
+          "source_sha256": "a7355c26ff53df329b163cd1c343537db75878a3a4343fddabffa29947407a43",
+          "passed": 26,
+          "case_names_sha256": "71ec0c23be6095c74123d4c7db8962319e61f863c0f8c509f813a0f016f4cdeb"
+        },
+        "server/drivers/claude-auth.test.ts": {
+          "source_sha256": "a207848b91c80c58aa2b75fbb70f9ade7cd8dba616f520582a54311d65c1e6be",
+          "passed": 21,
+          "case_names_sha256": "59f43faaac3008f62e61e02d4166ef2e8e8715c8dfdb9093731f2b88d8d1fc92"
+        },
+        "server/drivers/claude-background.test.ts": {
+          "source_sha256": "7a32cbd677d85b27707f52562ce6f36c62b5ebeab1bbf8b15905f718c7be2e9d",
+          "passed": 1,
+          "case_names_sha256": "cba4658b41e610e06dab71693c904131bdc965724e795adbda649ed8ecad0e33"
+        },
+        "server/drivers/claude-bedrock-aws.test.ts": {
+          "source_sha256": "1c4ebb91968c31d4abe913e338efe0b14d934ef4328544403d1555d69fb3a8ff",
+          "passed": 4,
+          "case_names_sha256": "3005914c68058361f4f5de8166e25c9f985e538024fc7af66a2195e10c718e10"
+        },
+        "server/drivers/claude-billing.test.ts": {
+          "source_sha256": "bf137e2bd4e069c841115b5016cf6ff0e4b5fa957c1d70ce74cd4c224556112e",
+          "passed": 3,
+          "case_names_sha256": "2b0ef2f6e93de92648cb07c473302f0adda1d90f6b0f81d4f89ed6edd7835e7a"
+        },
+        "server/drivers/claude-bot-settings.test.ts": {
+          "source_sha256": "d528d056fe783490b101069d47e9c03241b2eab4ba42d578d37540d690f6b208",
+          "passed": 8,
+          "case_names_sha256": "af2043de262d9363f4711cb3423c4064a3d45c6119abdd7c411efec99f40b77b"
+        },
+        "server/drivers/claude-box.test.ts": {
+          "source_sha256": "a4d695ca2d5af5d6cd92122314cdeb796efd7da4cfd852104be808c784d52dc0",
+          "passed": 4,
+          "case_names_sha256": "9e1331b32c310ad3683c20a88c4d30fe5ec8c058dce7b8c53adaa548f81ee720"
+        },
+        "server/drivers/claude-catalog.test.ts": {
+          "source_sha256": "1fa6306875bcdf68e4656d0e7da4295a82847ddf90493e850803fe93133b5cdc",
+          "passed": 13,
+          "case_names_sha256": "239848ccace7435cf7f4a31704d1847ba6809659e986800e585776dde5e18108"
+        },
+        "server/drivers/claude-compact-window.test.ts": {
+          "source_sha256": "10d31350bd14f48c57933c2cb088d1f42557cd613e7cee463eebd0ee5680b85f",
+          "passed": 4,
+          "case_names_sha256": "f5a9102e87fbf27d3f3cd9fe7c46a2ed14c1cb2d87d3129e9ce906453c11b085"
+        },
+        "server/drivers/claude-context-usage.test.ts": {
+          "source_sha256": "25f67de79037dfecbdeb37afb97bb2055f7c348a9d95c9312f206616f8629245",
+          "passed": 6,
+          "case_names_sha256": "8b209ecfd3f64cdfa39382b6855fa24301ecf72547b408ee5d6deb8d7e349e5c"
+        },
+        "server/drivers/claude-elicitation.test.ts": {
+          "source_sha256": "c5ee245dc6332755b10ba7d833d68c3f3c763cea0c32540671fe4a0c68dc3b21",
+          "passed": 27,
+          "case_names_sha256": "377c8e851aeccaece7b916459fb1b295aaae3150ed4e85384ab26476c5d88895"
+        },
+        "server/drivers/claude-endpoint-folder.test.ts": {
+          "source_sha256": "012eb1181d181a516f8cf97e0b9478f40f0effd1537ca2912809ab0a44fa752b",
+          "passed": 3,
+          "case_names_sha256": "e5af0fe0f1496bf42af927fc84e9463d3dfa23e878fb507fdcf8d97a0cfc4c03"
+        },
+        "server/drivers/claude-keepwarm-box.test.ts": {
+          "source_sha256": "8517d2126d505f5bbb0c1645e0f82f9c5dc967740fc1e3cfbe516ac94cf2b18d",
+          "passed": 4,
+          "case_names_sha256": "d7819c0eea4f692e244cb3380e971a181fcc5f407e52acdfcb611dd4e9826661",
+          "skipped_cases": [
+            "keep-warm forks in a real box (skipped: not-linux) the bot's command server a ping or a summary starts cannot read the data folder"
+          ]
+        },
+        "server/drivers/claude-keepwarm.test.ts": {
+          "source_sha256": "88b14ef5aa4ea2340856f1134b12dce3cf9b9bda31d308b691e78d7af89d898d",
+          "passed": 5,
+          "case_names_sha256": "472966fb041f3a6eb383a530d1310c6fb6e6c881d710590c6ed7f6f21dd1dbce"
+        },
+        "server/drivers/claude-live-reply.test.ts": {
+          "source_sha256": "395d3e29623901cd2cf5bad01d1eb0debf530127c5817679dc43530fa1a699ca",
+          "passed": 13,
+          "case_names_sha256": "754bf5d8997ca6f1e1c994d8756533ad23a466816477da82dc134127e25cda3c"
+        },
+        "server/drivers/claude-login-auth.test.ts": {
+          "source_sha256": "2a65880e513e171e62affcf1dd028011b94c74463a580bac961104f4d100572b",
+          "passed": 19,
+          "case_names_sha256": "2c129d6a3a1d3f6326f345d34c02c48f5394b3c9bad18df6292fc9e57ab88646"
+        },
+        "server/drivers/claude-model-access.test.ts": {
+          "source_sha256": "b56fb9c9bd71b2d0f502ab9e0d7c577427f9538a0009ceb9c372b9c3b3f5d416",
+          "passed": 29,
+          "case_names_sha256": "adad0945f4c80ace6937857ac931cea873445eeb2c1e95842a2507cdbba6ce78"
+        },
+        "server/drivers/claude-prestart.test.ts": {
+          "source_sha256": "64e0e43b0b54ad4e428ef67828ce22537a8dcdfccf90d36c2489e44ebe44d490",
+          "passed": 26,
+          "case_names_sha256": "7f389f2a4c63cb93944bced3067fc846ee8e61dae8e5b402708307bf218e0a24"
+        },
+        "server/drivers/claude-sdk-payer.test.ts": {
+          "source_sha256": "6af6762d59972df41e5f705026920d708810c9e34ed7fcc940bdd3679c81d68c",
+          "passed": 2,
+          "case_names_sha256": "1f6c7fad50df7d6915159081a62d60706309b12f166ecf71aebc52222623ef4f"
+        },
+        "server/drivers/claude-sign-in.test.ts": {
+          "source_sha256": "85b1e2fdb9974efac709de9f51b51232b0a65a6105ebb13878f04a789d5f46c3",
+          "passed": 5,
+          "case_names_sha256": "32475725df975aca6adca787961ca7849b43d3fc88f6116b50ee8b49fd3144a3"
+        },
+        "server/drivers/claude-subagent.test.ts": {
+          "source_sha256": "1630be6cf4aa349956d819e4944e32cdec19e1c144244147e985cc01c9728ae8",
+          "passed": 2,
+          "case_names_sha256": "55e2c377ce93bb41470e33099d598b687737f56eaa356657cd64ae6f72125b17"
+        },
+        "server/drivers/claude-tool-search.test.ts": {
+          "source_sha256": "316cc6acc754d90a6ad9cd1c09a1699a0921ea6dcc2d449268058128d97d6c72",
+          "passed": 6,
+          "case_names_sha256": "5fcc5d7214985efb46fbf4b696f2d7abba29675fe578d031eff304becb5396cd"
+        },
+        "server/drivers/claude-transcript-images.test.ts": {
+          "source_sha256": "e794966f6e40f93a1fa5d70d80695e4ea4d0b4d4ed036b9254e8aaef0cb1e5a3",
+          "passed": 12,
+          "case_names_sha256": "2fc37907d89fec8eb5cf4da9f8d8fa017490c7156c19b2fc364ea452ddec6f69"
+        },
+        "server/drivers/claude-turns-2.test.ts": {
+          "source_sha256": "34c02c7a472b68ceec4c6db677d48fc61a9eb9b5b62db7201ced2ac04a3bceee",
+          "passed": 49,
+          "case_names_sha256": "a8046a74155346195447e917c830adf198781726146f89cfeeac9f58c0d7d7dd"
+        },
+        "server/drivers/claude-turns-3.test.ts": {
+          "source_sha256": "d08c5d57cd7387f6f98ac3c6f5b6704fbc1113d1d04f34e0a179c2b4dbb81cb3",
+          "passed": 45,
+          "case_names_sha256": "4d84ae08898204b032c142becf71f00fd47675a7e4adf6fed769aab32782d6de"
+        },
+        "server/drivers/claude-turns-4.test.ts": {
+          "source_sha256": "d2e9b892ea3c524688e3127eb1c3ad7142a3239cceaf30d5d9f0bb5718275b49",
+          "passed": 41,
+          "case_names_sha256": "891aaa8840bd57a2719b8a0f967033da812d64f069b26a8cf2f16266e39e26f7"
+        },
+        "server/drivers/claude-turns-5.test.ts": {
+          "source_sha256": "39aaddc470114f09868d3136f0aae20c9a102ff2771485feddccc79b81c414ba",
+          "passed": 49,
+          "case_names_sha256": "dc533e408e7b70fa92505c04fca1c93edefb78766965163745e5155a5abf160b"
+        },
+        "server/drivers/claude-turns.test.ts": {
+          "source_sha256": "c4c33858e4529680c4abb258be4a939a7be7d98cd8c1adf32261dfbac82d1603",
+          "passed": 60,
+          "case_names_sha256": "4347c1976111a2e843448813d1f09802b42a4eb5b6723a0c039cd7f88207953c"
+        },
+        "server/drivers/claude-unusable-tools.test.ts": {
+          "source_sha256": "d02c31825783e2ee0e68554366c8400101d336951dce9607bb6072e00c559af8",
+          "passed": 6,
+          "case_names_sha256": "863880b9fdb55c8ca2e4df9c396f562613c4798bc80c910370c7009ff7af9566"
+        },
+        "server/drivers/claude-warm-summary.test.ts": {
+          "source_sha256": "e9d095f4392fa11aebd53e2bf52070020d5b65533057eb356ccde96b53f3b486",
+          "passed": 10,
+          "case_names_sha256": "7f2ebc6da7e527c0a5938b3ff4368e760623c3189ea3c9c9cf418207d1581170"
+        },
+        "server/drivers/claude.test.ts": {
+          "source_sha256": "55eb615c3ff0d23e4894294a282db7e1c3d9cf62448af83190eee90a124ce7c4",
+          "passed": 49,
+          "case_names_sha256": "7eeab96962cdaf3330eb0d3854386ebece86a04e99c83fc2c52bd3b1518f217e"
+        }
+      }
+    },
+    "additional_engine_paths": {
+      "isolation": "OS sandbox denied external network and allowed localhost and UNIX sockets. Synthetic relay destination, passkey notice and local Codex voice fixtures.",
+      "passed": 20,
+      "skipped": 0,
+      "failed": 0,
+      "suites": {
+        "server/cli-relay.test.ts": {
+          "source_sha256": "378c6b57728ba3d808afcf50a1eb416b7a8a50bc8d97b03bf5a4ff7dda5c1356",
+          "passed": 7,
+          "case_names_sha256": "7a6c430fa8ac65eab0889b397454fc29abeeae9a3f9ffc10e919e3f56c9c9e03"
+        },
+        "server/live-codex.test.ts": {
+          "source_sha256": "46134eedf42787f646a07d8456eb84e8995d5139b6ea38454411ab131a698bbf",
+          "passed": 5,
+          "case_names_sha256": "9893496762f3319ebf200d9ee4e90eb25f8fac15d2f7b0f57c692b5350ac3eff"
+        },
+        "server/browser/passkey-notice.test.ts": {
+          "source_sha256": "33dab14b2ece67fe5b3d94ec997597aa94a35ae8ee446e19601044d974216524",
+          "passed": 8,
+          "case_names_sha256": "78b5447759a8e3f5e09ccb8489812f257c25d6cff97735934d0a6bb75aa75c7f"
+        }
+      }
+    }
+  },
+  "total": {
+    "suite_files": 57,
+    "passed": 2139,
+    "skipped": 1,
+    "failed": 0
+  }
+}

@@ -6,6 +6,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { posix, resolve, win32 } from "node:path";
 
+import { DESKTOP_BROWSER_SETUP, desktopBrowserExecutable } from "../desktop-executable.ts";
 import { chromeForTestingExecutable, chromeForTestingPin, type ChromeForTestingPin } from "./install.ts";
 
 export type ChromeSource = "installed" | "downloaded" | "named" | "agent-browser";
@@ -141,6 +142,12 @@ export function resolveChromePlan(host: ChromeHost, engine: ChromeEngine | null,
     return { kind: "chrome", chrome: { path: paths(platform).isAbsolute(named) ? named : resolve(named), source: "named" }, fallback: null };
   }
   if (!engine?.managed) return { kind: "legacy", reason: "agent-browser was named, so it picks its own browser" };
+  if (env.OMB_RESOURCES_PATH && host.exists(paths(platform).join(env.OMB_RESOURCES_PATH, "browser-automation"))) {
+    const installed = desktopBrowserExecutable(env, platform);
+    if (!installed) return { kind: "legacy", reason: DESKTOP_BROWSER_SETUP, noChrome: true };
+    if (chromePolicyManaged(host)) return { kind: "legacy", reason: "the browser is managed by an organization" };
+    return { kind: "chrome", chrome: { path: installed, source: "installed" }, fallback: null };
+  }
   // The Linux desktop app keeps its bundled browser; a Linux server downloads Chrome for Testing like a Mac.
   const linuxDesktop = platform === "linux" && Boolean(env.OMB_RESOURCES_PATH);
   const pin = linuxDesktop ? null : chromeForTestingPin(platform, host.arch);

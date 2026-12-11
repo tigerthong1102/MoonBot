@@ -1,0 +1,32 @@
+{
+  "candidate": "6a4b8847bd342cc001926689d25c2e75b5c08e82",
+  "fixture": "server/drivers/claude-turns-4.test.ts",
+  "test_sha256": "d2e9b892ea3c524688e3127eb1c3ad7142a3239cceaf30d5d9f0bb5718275b49",
+  "runtime": "v26.4.0",
+  "vitest": "4.1.12",
+  "mutation": "if (!turn.settled && turn.continuationGrace) turn.armGrace?.();",
+  "original": {
+    "exit": 0,
+    "cases": {
+      "ClaudeDriver turns (fake CLI) gives a steer that lands while a result is held the whole grace (continue)": "passed",
+      "ClaudeDriver turns (fake CLI) gives a steer that lands while a result is held the whole grace (expire)": "passed"
+    },
+    "driver_sha256": "847d90f9195127f10135feff244ce5dd640df1d77d57f672e64637e98e199896"
+  },
+  "mutant": {
+    "exit": 1,
+    "cases": {
+      "ClaudeDriver turns (fake CLI) gives a steer that lands while a result is held the whole grace (continue)": "failed",
+      "ClaudeDriver turns (fake CLI) gives a steer that lands while a result is held the whole grace (expire)": "failed"
+    },
+    "driver_sha256": "6c587c6a61da90cc48c634263c1f5c4abac542cd531fdef62b85a27d4d55cbe0"
+  },
+  "restored": {
+    "exit": 0,
+    "cases": {
+      "ClaudeDriver turns (fake CLI) gives a steer that lands while a result is held the whole grace (continue)": "passed",
+      "ClaudeDriver turns (fake CLI) gives a steer that lands while a result is held the whole grace (expire)": "passed"
+    },
+    "driver_sha256": "847d90f9195127f10135feff244ce5dd640df1d77d57f672e64637e98e199896"
+  }
+}

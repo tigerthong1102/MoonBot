@@ -4,7 +4,8 @@ import { sameModelSelection } from "../../../shared/thread-model";
 import { isEffortLevel, type ModelSelection } from "../../../shared/wire";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { intlLocale, t } from "@/lib/i18n";
-import { useStore, type Bot } from "@/state/store";
+import { type Bot } from "@/state/store";
+import { useStoreActions, useStoreSelector } from "@/state/store-select";
 import { useBotEditor } from "./BotEditorContext";
 import { Select } from "../Select";
 import { inputCls } from "./field";
@@ -14,7 +15,8 @@ const blankCase = () => ({ question: "", expected: "" });
 
 export function InstructionStudio({ bot }: { bot: Bot }) {
   const { draft: creation, request } = useBotEditor();
-  const { flushBotPatches, state } = useStore();
+  const { flushBotPatches } = useStoreActions();
+  const instances = useStoreSelector(state => state.instances);
   const owner = useOwnerOrAdmin();
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<InstructionStudioView | null>(null);
@@ -33,8 +35,8 @@ export function InstructionStudio({ bot }: { bot: Bot }) {
   const dirty = view && (view.draft.soul !== soul || !sameModelSelection(view.draft.selection, selection) || JSON.stringify(view.draft.cases) !== JSON.stringify(cases));
   const stale = view && view.revision !== view.draft.baseRevision;
   const valid = cases.every(item => item.question.trim() && item.expected.trim());
-  const instance = state.instances.find(item => item.instanceId === selection.instanceId);
-  const choices = state.instances.filter(item => item.snapshot.state === "available" && !item.policy).flatMap(item => item.models.options
+  const instance = instances.find(item => item.instanceId === selection.instanceId);
+  const choices = instances.filter(item => item.snapshot.state === "available" && !item.policy).flatMap(item => item.models.options
     .filter(option => !option.orgBlocked && !option.needsCliUpdate)
     .map(option => ({ id: JSON.stringify([item.instanceId, option.id]), label: item.displayName + " · " + option.id })));
   const selected = JSON.stringify([selection.instanceId, selection.model]);

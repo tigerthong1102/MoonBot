@@ -25,8 +25,20 @@ adb shell am start -W -n ai.startupbot.android/com.openmausbot.companion.MainAct
 sleep 4
 adb shell pidof ai.startupbot.android > mobile-artifacts/android/pid.txt
 test -s mobile-artifacts/android/pid.txt
-adb shell uiautomator dump /sdcard/startupbot-ui.xml
-adb pull /sdcard/startupbot-ui.xml mobile-artifacts/android/ui.xml
+capture_ui() {
+  adb shell uiautomator dump /sdcard/startupbot-ui.xml
+  adb pull /sdcard/startupbot-ui.xml mobile-artifacts/android/ui.xml
+}
+capture_ui
+if grep -Fq 'resource-id="android:id/alertTitle"' mobile-artifacts/android/ui.xml &&
+   grep -Fq "Pixel Launcher isn't responding" mobile-artifacts/android/ui.xml; then
+  cp mobile-artifacts/android/ui.xml mobile-artifacts/android/launcher-anr.xml
+  adb logcat -d > mobile-artifacts/android/launcher-anr-logcat.txt
+  adb shell am force-stop com.google.android.apps.nexuslauncher
+  adb shell am start -W -n ai.startupbot.android/com.openmausbot.companion.MainActivity
+  capture_ui
+fi
+grep -Fq 'package="ai.startupbot.android"' mobile-artifacts/android/ui.xml
 grep -q 'StartupBot' mobile-artifacts/android/ui.xml
 if grep -Eqi 'MausBot|OpenMausMobile' mobile-artifacts/android/ui.xml; then exit 1; fi
 adb exec-out screencap -p > mobile-artifacts/android/startupbot-android.png

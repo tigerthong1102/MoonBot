@@ -4,6 +4,7 @@ import { useCloudSendNotice } from "@/components/CloudSendStrip";
 import { countedList } from "@/lib/cloud-send";
 import { WindowDragStrip } from "@/components/DesktopCapabilities";
 import { track } from "@/lib/analytics";
+import { teamPeoplePage } from "@/lib/app-links";
 import { reopenCloudIntent } from "@/lib/cloud-intent";
 import {
   CLOUD_SETUP_MOVE_SKIPPED, CLOUD_WELCOME_DONE, CLOUD_WELCOME_SHOWN, WELCOME_STEPS, welcomeStepFinished, welcomeStepHint, welcomeView, welcomeViewAfter,
@@ -16,9 +17,9 @@ import { hintSeen, type OnboardingStatus } from "@/lib/onboarding";
 import { useShowThreads } from "@/lib/thread-preferences";
 import type { LocaleKey } from "@/locales";
 import type { CloudSendNotice } from "../../../electron/cloud-send.mjs";
-import { openBot, useStore } from "@/state/store";
+import { openBot } from "@/state/store";
+import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { useCloudName } from "./parts";
-import { teamPeoplePage } from "@/components/SidebarPeople";
 import { useTeamPeople } from "@/state/team-people";
 import { WelcomeBring, type BringOutcome } from "./WelcomeBring";
 import { WelcomeDone, WelcomeEngine, WelcomeFiles } from "./WelcomeSteps";
@@ -62,7 +63,13 @@ const requestedView = (value: string | null): WelcomeView | null =>
   value === "done" || WELCOME_STEPS.includes(value as WelcomeStep) ? value as WelcomeView : null;
 
 export function CloudWelcome() {
-  const { state, dispatch } = useStore();
+  const state = useStoreSelector((s) => ({
+    config: s.config,
+    bots: s.bots,
+    groupsLength: s.groups.length,
+    selectedId: s.selectedId,
+  }), sameFields);
+  const dispatch = useStoreDispatch();
   const showThreads = useShowThreads();
   const welcome = useCloudWelcome();
   const people = useTeamPeople();
@@ -74,7 +81,7 @@ export function CloudWelcome() {
   const visible = state.bots.filter((bot) => !bot.hidden);
   const bot = visible.find((candidate) => candidate.chiefOfStaff) ?? visible[0] ?? null;
   const team = Boolean(state.config?.team);
-  const cloudHasWork = visible.filter((candidate) => !candidate.defaultBot?.person).length > 1 || state.groups.length > 0;
+  const cloudHasWork = visible.filter((candidate) => !candidate.defaultBot?.person).length > 1 || state.groupsLength > 0;
   const sendBridge = window.ogb?.remoteClient?.active ? undefined : window.ogb?.cloudSendPage;
   // An older app still offers Copy this computer by hand: it moves bots here by itself only once updated.
   const older = Boolean(sendBridge && window.ogb && "cloudMove" in window.ogb);

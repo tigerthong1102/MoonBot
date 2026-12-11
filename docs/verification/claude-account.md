@@ -9,7 +9,7 @@ node --experimental-strip-types scripts/verify-claude-account.ts
 
 The launcher prints its API URL, preview URL, command log, disposable home,
 and `failLogoutMarker`. Run Doctor against that exact API URL, then open the
-preview. In Settings → Engines, the synthetic **Claude review** account is
+preview. In Settings → AI → Providers, the synthetic **Claude review** account is
 connected as `ada@example.test`.
 
 1. Open the account's **⋯** menu → **Sign out**. Cancel once and confirm the
@@ -43,7 +43,7 @@ pnpm build
 
 Confirmation after a forced error; the real Settings surface remains retryable:
 
-![Claude sign-out confirmation](evidence/claude-account/confirmation.png)
+[Claude sign-out confirmation](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/claude-account/confirmation.png)
 
 This offline check does not prove a real Anthropic account login or OS
 credential-store operation. No provider login was used for this review.

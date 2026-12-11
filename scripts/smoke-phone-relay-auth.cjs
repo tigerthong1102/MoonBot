@@ -59,7 +59,7 @@ app.whenReady().then(async () => {
   while (ports.size < 4) ports.add(await freePort());
   const [harnessPort, webhookPort, phonePort, controlPort] = [...ports];
   writeFileSync(join(home, "config.json"), JSON.stringify({ instances: {
-    claude: { driver: "claudeAgent", config: { cli: join(root, "server/testing/fake-claude-cli.ts") } },
+    claude: { driver: "claudeAgent", config: { cli: join(root, "server/testing/fake-claude-cli.ts") }, environment: { ANTHROPIC_API_KEY: "synthetic-fixture-key" } },
   } }));
   const env = {
     HOME: home, USERPROFILE: home, OMB_DATA_DIR: home, PATH: "",
@@ -68,7 +68,9 @@ app.whenReady().then(async () => {
     OMB_COMPANION_PORT: String(phonePort), OMB_CONTROL_PORT: String(controlPort), OMB_COMPANION_ROUTES: "wifi",
     FAKE_CLAUDE_MODE: "happy",
   };
-  const harness = fork("dist-server/index.js", { ...env, OMB_DESKTOP_PARENT: "1" });
+  const harness = fork("dist-server/index.js", { ...env, OMB_DESKTOP_PARENT: "1",
+    STARTUPBOT_CLAUDE_AGENT_SDK_DIR: join(root, "node_modules", "@anthropic-ai", "claude-agent-sdk"),
+  });
   await until(() => api(harnessPort, "/api/health").catch(() => null));
   assert.equal((await api(harnessPort, "/api/bots", "POST", {})).status, 403);
   harness.postMessage({ type: "openmausbot:desktop-mutation-token", token: owner, companionToken: relay });

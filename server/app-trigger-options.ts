@@ -14,12 +14,14 @@ export interface AppTriggerManagerOptions {
   service: () => { available: true } | { available: false; reason: "self-hosted" | "unavailable" | "off" };
   connectedApps: () => Promise<ConnectedApps>;
   botState: (botId: string) => "ready" | "busy" | "missing";
+  accountLimit?: (botId: string, app: string) => string[] | undefined;
+  canChooseEventThread?: (botId: string, threadId: string) => boolean;
   linkedBots?: (first: string, second: string) => boolean;
   acknowledgmentScope?: () => string | null;
   installationScope?: (signal?: AbortSignal) => Promise<string | null>;
   runs: {
-    enqueue(input: { webhookId: string; webhookName: string; prompt: string; botId: string; runOn: RoutineRunOn; deliveryId: string; receivedAt: number; eventSource: "app"; sameConversation?: boolean }): { id: string };
-    merge(triggerId: string, eventId: string, sameConversation: boolean, merge: (prompt: string) => string | null): { id: string } | null;
+    enqueue(input: { webhookId: string; webhookName: string; prompt: string; botId: string; runOn: RoutineRunOn; deliveryId: string; receivedAt: number; eventSource: "app"; sameConversation?: boolean; resultsThreadId?: string }): { id: string };
+    merge(triggerId: string, eventId: string, sameConversation: boolean, merge: (prompt: string) => string | null, resultsThreadId?: string): { id: string } | null;
     receipt(triggerId: string, eventId: string): { id: string } | null;
     eventRecipients?(eventId: string): Array<string | null>;
     pending(triggerId: string): number;

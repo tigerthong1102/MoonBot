@@ -3,10 +3,12 @@
 // own. `npx openmausbot serve` then needs Node 24+ and nothing else.
 //
 //   pnpm build:server && pnpm exec vite build && node scripts/build-npm-package.mjs
-//   cd release/npm && npm pack        # or npm publish --access public
+//   cd release/npm && npm pack
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { verifyEnginePayload } from "./verify-engine-payload.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "release", "npm");
@@ -21,19 +23,9 @@ for (const required of ["dist-server/index.js", "dist-server/openmausbot.js", "d
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-cpSync(join(root, "dist-server"), join(out, "dist-server"), { recursive: true });
+cpSync(join(root, "dist-server"), join(out, "dist-server"), { recursive: true, filter: (file) => file !== join(root, "dist-server", "enterprise") });
 cpSync(join(root, "dist"), join(out, "dist"), { recursive: true });
 if (existsSync(join(root, "skills"))) cpSync(join(root, "skills"), join(out, "skills"), { recursive: true });
-// The enterprise layer, under the path the server loads it from.
-// Source-available under its own license; inert without OMB_LICENSE_KEY.
-const enterpriseBundle = join(root, "dist-server", "enterprise", "server", "index.js");
-if (existsSync(enterpriseBundle)) {
-  mkdirSync(join(out, "enterprise", "server"), { recursive: true });
-  copyFileSync(enterpriseBundle, join(out, "enterprise", "server", "index.js"));
-  for (const file of ["LICENSE", "README.md"]) {
-    if (existsSync(join(root, "enterprise", file))) copyFileSync(join(root, "enterprise", file), join(out, "enterprise", file));
-  }
-}
 for (const file of ["LICENSE", "NOTICE"]) copyFileSync(join(root, file), join(out, file));
 
 // The bin lives next to the bundle so serverEntry() finds index.js by path.
@@ -45,20 +37,16 @@ writeFileSync(
     {
       name: "openmausbot",
       version: app.version,
-      description: "Run the OpenMausBot server anywhere and pair your devices to it",
+      description: "Run the StartupBot server and pair your devices",
       license: "Apache-2.0",
       type: "module",
       bin: { openmausbot: "cli.js" },
-      // Never bundled, so npm installs them beside the server: DuckDB and
-      // resvg are native addons that npm picks per platform from their
-      // optional packages, and the 1Password SDK reads its WebAssembly core
-      // from beside itself.
       dependencies: {
         "@1password/sdk": app.dependencies["@1password/sdk"],
         "@duckdb/node-api": app.dependencies["@duckdb/node-api"],
         "@resvg/resvg-js": app.dependencies["@resvg/resvg-js"],
       },
-      files: ["cli.js", "dist-server", "dist", "skills", "enterprise", "LICENSE", "NOTICE", "README.md"],
+      files: ["cli.js", "dist-server", "dist", "skills", "LICENSE", "NOTICE", "README.md"],
       engines: { node: ">=24" },
       repository: { type: "git", url: "https://github.com/tigerthong1102/MoonBot.git" },
       homepage: "https://github.com/tigerthong1102/MoonBot#readme",
@@ -71,23 +59,23 @@ writeFileSync(
 
 writeFileSync(
   join(out, "README.md"),
-  `# openmausbot
+  `# StartupBot
 
 Your own team of AI bots, with guided terminal setup. Requires Node 24+.
 
 \`\`\`sh
-npm install -g openmausbot
+npm install -g ./openmausbot-${app.version}.tgz
 openmausbot
 \`\`\`
 
-Or run \`npx openmausbot\` without a global install. Use the same command next
-time; \`openmausbot start\` is an alias for the bare command.
+Run \`openmausbot\` again for the same installation. \`openmausbot start\` is an alias for the bare command.
 
-First launch: use arrow keys and Enter (numbered choices in plain terminals) to choose
-ChatGPT/Codex, Claude Code, or an API service; sign in or paste a hidden API
-key; choose a model and save. Setup asks before installing a missing Codex
-or Claude CLI. The saved model applies only to new bots; existing bots and
-conversations keep their settings.
+Guided setup configures Codex or an API service. Claude uses the operator's separately
+installed unmodified Claude CLI, the official Agent SDK, and an explicit Anthropic API key
+or authorized cloud provider. Set \`STARTUPBOT_CLAUDE_AGENT_SDK_DIR\` to the absolute
+directory of your authorized \`@anthropic-ai/claude-agent-sdk@0.3.321\` installation.
+Grok Build uses an authorized \`@cursor/sdk@1.5.3\` installation selected through
+\`STARTUPBOT_GROK_BUILD_SDK_DIR\`. Restart StartupBot after configuring an SDK.
 
 One optional step connects your phone, defaulting to Skip for now. Choose
 an explicitly approved managed public HTTPS endpoint protected by pairing,
@@ -99,7 +87,7 @@ Tailscale must already be installed and signed in on both devices.
 
 After the HTTPS connection is checked, scan the QR with your phone. When
 you pair an Android phone the QR is an app link, so scan it inside the
-OpenMausBot app; the web address is printed beside it if you would rather
+StartupBot app; the web address is printed beside it if you would rather
 use a browser. On iPhone or iPad, scan with Camera for Safari, or use the
 app's own scanner. Choose Connect on the phone; scanning alone is not a
 completed pairing. Codes
@@ -107,7 +95,7 @@ are private, single-use, and expire after five minutes. Guided phone
 access permits chat and approvals, not settings or pairing administration.
 Localhost and a bare LAN address cannot connect your phone to this server.
 
-Later launches reuse your saved choices and open OpenMausBot on this computer.
+Later launches reuse your saved choices and open StartupBot on this computer.
 Keep the terminal open: this is a foreground server, not a background
 service. Ctrl-C stops the server without deleting saved work. Automatic
 browser opening uses only the local address; it is skipped for SSH and
@@ -163,4 +151,5 @@ openmausbot help run       # every verb: doctor, run, wait, send, export, events
 · [Hosting guide](https://github.com/tigerthong1102/MoonBot/blob/main/docs/self-hosting.md)
 `,
 );
+verifyEnginePayload(out);
 console.log(`npm package assembled at ${out} (openmausbot@${app.version})`);

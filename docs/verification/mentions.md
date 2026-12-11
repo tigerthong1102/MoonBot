@@ -23,6 +23,7 @@ stops the fixture servers and removes their temporary data directory.
 | Long draft | Paste 12 lines, choose Display in chat box, scroll inside the textarea and edit at the end | Mirror and textarea widths, wrapped heights and scroll offsets agree; 12 mentions retained |
 | Direct chat | Switch to Direct chat; select Juniper by mouse and send | User bubble highlights the mention and the task settles |
 | Direct chat scope | Enter `@everyone @Atlas @Juniper` in Atlas's direct chat | Only Juniper is highlighted |
+| Tagged teammate answers | In Atlas's direct chat, ask `@Juniper …` with a live engine; Atlas consults Juniper | Juniper's answer appears under Juniper's name and avatar, not as a folded teammate row; Atlas does not repeat it (`server/direct-coordination.e2e.test.ts`, `src/components/ChatView.team.test.ts`) |
 | Responsive draft | Resize from desktop to 390px with the multiple-mention draft | Input grows to three lines; mirror and textarea both measure 80px |
 | Skins | Switch Dark → Light → Dark | Names remain legible in the composer and sent bubbles |
 | Bot identity colors | Compare Juniper (red) and Atlas (blue) with their avatars | Each mention uses its bot's MAUS_COLORS value; everyone remains neutral |
@@ -47,9 +48,9 @@ together. Known Bot colors and Unicode-negative matches were also checked.
 
 The actual composer send settled, with the mixed-script text preserved in the
 user bubble and colored mentions in the fake-engine reply. Evidence:
-[before](evidence/mentions/rtl-before.png),
-[after](evidence/mentions/rtl-after.png),
-[sent/light](evidence/mentions/rtl-sent-light.png),
+[before](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mentions/rtl-before.png),
+[after](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mentions/rtl-after.png),
+[sent/light](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mentions/rtl-sent-light.png),
 [DOM](evidence/mentions/rtl-dom.json),
 [wait](evidence/mentions/rtl-wait.json), and
 [transcript](evidence/mentions/rtl-messages.json).
@@ -117,8 +118,8 @@ mixes all ten palette colors with repeated/reversed names and reversed roster
 order in both MentionText and ChatMarkdown. All 26 focused tests, typecheck and
 targeted lint passed; no additional production-code change was needed.
 
-Evidence: [dark screenshot](evidence/mentions/multi-bot-dark.png),
-[light screenshot](evidence/mentions/multi-bot-light.png),
+Evidence: [dark screenshot](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mentions/multi-bot-dark.png),
+[light screenshot](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mentions/multi-bot-light.png),
 [computed styles](evidence/mentions/multi-bot-dom.json),
 [wait](evidence/mentions/multi-bot-wait.json) and
 [transcript](evidence/mentions/multi-bot-messages.json).
@@ -179,8 +180,8 @@ Recorded on 2026-09-07; printed log:
 The channel settled. Evidence: [wait](evidence/mentions/bot-reply-wait.json),
 [transcript](evidence/mentions/bot-reply-messages.json),
 [DOM palettes](evidence/mentions/bot-reply-dom.json),
-[dark screenshot](evidence/mentions/bot-reply-dark.png) and
-[light screenshot](evidence/mentions/bot-reply-light.png).
+[dark screenshot](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mentions/bot-reply-dark.png) and
+[light screenshot](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mentions/bot-reply-light.png).
 All 792 renderer tests (102 files), typecheck, renderer build and targeted
 oxlint passed. The full server/Electron suite was not repeated for these
 renderer and fixture changes.
@@ -192,5 +193,5 @@ roster; historical names no longer in that roster stay plain text.
 
 | Skin | Before | After |
 | --- | --- | --- |
-| Midnight | ![Before: plain mentions](evidence/mentions/before-dark.png) | ![After: highlighted mentions](evidence/mentions/after-dark.png) |
-| Atelier | ![Before: plain mentions](evidence/mentions/before-light.png) | ![After: highlighted mentions](evidence/mentions/after-light.png) |
+| Midnight | [Before: plain mentions](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mentions/before-dark.png) | [After: highlighted mentions](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mentions/after-dark.png) |
+| Atelier | [Before: plain mentions](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mentions/before-light.png) | [After: highlighted mentions](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mentions/after-light.png) |

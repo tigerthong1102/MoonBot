@@ -22,5 +22,5 @@ const OWN_CAUSES: ReadonlySet<string> = new Set(["auth", "quota", "unknown_model
 export function namesOwnCause(failure: string): boolean {
   if (engineFailureKind(failure) !== null || OWN_CAUSES.has(classifyError({ text: failure }).reason)) return true;
   const fault = hostFaultOf(failure);
-  return fault === "signed_out" || fault === "tool_server" || fault === "disk_full";
+  return fault === "signed_out" || fault === "tool_server" || fault === "disk_full" || fault === "bot_memory";
 }

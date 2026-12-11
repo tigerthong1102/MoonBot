@@ -1,27 +1,32 @@
 import { shareableReportOrigin } from "@/lib/report-link";
 // A bot's page in the chat, artifact-style: its version stepper, Point, Share, Open in new tab and Full screen.
+import { api } from "@/state/api";
+import { useStoreDispatch } from "@/state/store-select";
 import { createContext, useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Copy, Crosshair, Download, Globe, Loader2, Maximize2, Pin, PinOff, Share2, Trash2, X } from "lucide-react";
-import { api, useStore } from "@/state/store";
-import { openExternalLink } from "@/lib/app-links";
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Copy, Crosshair, Download, Globe, Loader2, Lock, Maximize2, Pin, PinOff, Share2, Trash2, X } from "lucide-react";
+
 import { cn } from "@/lib/cn";
 import { InternalReportSections } from "./InternalReportSections";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePageOpener } from "@/lib/page-open";
 import { serverErrorText } from "@/lib/server-error";
 import { addPointedChip, usePointedChips } from "@/lib/pointed-chips";
+import { browserPicksFor } from "@/lib/browser-picks";
 import { latestWebPanels, setWebPanels, useWebPanels } from "@/lib/web-panel-preferences";
 import { findPinnedPage, MAX_WEB_PANELS, togglePinnedPage, type PinnedChatPage } from "@/lib/web-panels";
 import type { AppDocument, AppPayload } from "../../../shared/app";
-import { marksMessage, pointMessage, readPointEvent } from "../../../shared/app-frame/point";
-import type { PublishedPageCard } from "../../../shared/published-page";
+import { marksMessage, POINT_LIMITS, pointMessage, readPointEvent, type PointMark, type PointSelectionState } from "../../../shared/app-frame/point";
+import type { PublishedPageCard, PublishedPageVisibility } from "../../../shared/published-page";
 import { canonicalDownloadFilename } from "../AttachmentPreview";
 import { appDocumentPath, appDownloadPath, fetchReportShareOrigins, publishAppPage, unpublishPage } from "./app-api";
 import { AppFrame, type AppFrameHandle } from "./AppFrame";
 import type { AppSelection } from "./app-frame-host";
 import { ASK_CHIP, ASK_CHIP_IDLE, ASK_CHIP_PICKED, ASK_PRIMARY_BUTTON } from "../AskCard";
+import { serverFetch } from "@/lib/relay-server";
+import { SaveAsAppButton, type useSaveAsApp } from "./SaveAsApp";
 
 /** A page starts at this height in the chat and grows to its content up to the cap, then scrolls inside. */
 export const PAGE_HEIGHT = { start: 520, cap: 560 } as const;
@@ -61,8 +66,8 @@ type Share =
   | { kind: "unpublishing" }
   | { kind: "unpublish-failed" };
 
-/** The page's public link, as the row's published card says (publish_page's, or this card's own Share), and Share and
- * Unpublish. The server patches the card, so every window sees the same link. */
+/** The page's link, as the row's published card says (publish_page's, or this card's own Share), who may open it, and
+ * Share and Unpublish. The server patches the card, so every window sees the same link. */
 export function usePageShare(threadId: string, messageId: string, published: PublishedPageCard | undefined, released = false) {
   const [share, setShare] = useState<Share>({ kind: "idle" });
   const [again, setAgain] = useState(false);
@@ -95,13 +100,19 @@ export function usePageShare(threadId: string, messageId: string, published: Pub
       setInternalLive(rev !== null); setShare({ kind: "idle" });
     } catch { setShare({ kind: "refused", text: t("knowledge.reportFailed") }); }
   };
+  const [visibility, setVisibility] = useState<PublishedPageVisibility>(published?.visibility ?? "public");
+  useEffect(() => { setVisibility(published?.visibility ?? "public"); }, [published?.visibility]);
   const live = published?.state === "live" && published.url ? published : null;
-  const run = async (rev: number) => {
+  const run = async (rev: number, next: PublishedPageVisibility = visibility) => {
+    const sameLink = next === (published?.visibility ?? "public");
     setShare({ kind: "busy" });
-    const outcome = await publishAppPage(threadId, messageId, rev);
-    setAgain(Boolean(live) && outcome.ok);
-    if (outcome.ok) setShare({ kind: "idle" });
-    else setShare({ kind: "refused", text: outcome.card?.message ?? outcome.error, ...(outcome.card ? { card: outcome.card } : {}) });
+    const outcome = await publishAppPage(threadId, messageId, rev, next);
+    // A visibility switch publishes to a new link: "updated at the same link" would be false.
+    setAgain(Boolean(live) && outcome.ok && sameLink);
+    if (outcome.ok) {
+      setVisibility(next);
+      setShare({ kind: "idle" });
+    } else setShare({ kind: "refused", text: outcome.card?.message ?? outcome.error, ...(outcome.card ? { card: outcome.card } : {}) });
   };
   const unpublish = async () => {
     if (!live?.pageId) return;
@@ -109,7 +120,8 @@ export function usePageShare(threadId: string, messageId: string, published: Pub
     setShare(await unpublishPage(live.pageId) ? { kind: "idle" } : { kind: "unpublish-failed" });
     setAgain(false);
   };
-  return { share, internal, reportUrl, previewUrl, findingReportOrigin: origin === null, reportOriginFailed: origin?.failed === true, retryReportOrigin: () => retryOrigin(count => count + 1), threadId, messageId, url: live?.url, again, unpublished: published?.state === "unpublished", run, unpublish };
+  const toggleVisibility = () => setVisibility((current) => (current === "owner" ? "public" : "owner"));
+  return { share, internal, reportUrl, previewUrl, findingReportOrigin: origin === null, reportOriginFailed: origin?.failed === true, retryReportOrigin: () => retryOrigin(count => count + 1), threadId, messageId, url: live?.url, visibility, again, unpublished: published?.state === "unpublished", run, unpublish, toggleVisibility };
 }
 
 /** On a phone the OS share sheet (Save to Files, Share); elsewhere a download, which Electron turns into its save dialog. */
@@ -145,7 +157,7 @@ export function usePageSave(threadId: string, messageId: string, title: string) 
     setBusy(true);
     setReason("");
     try {
-      const response = await fetch(appDownloadPath(threadId, messageId, rev));
+      const response = await serverFetch(appDownloadPath(threadId, messageId, rev));
       if (!response.ok) throw new Error(serverErrorText(await response.json().catch(() => null), t("chat.preview.saveFailed")));
       const name = canonicalDownloadFilename({ contentDisposition: response.headers.get("content-disposition"), fallback: `${title}.html` });
       await saveToDevice(new File([await response.blob()], name, { type: "text/html" }));
@@ -161,8 +173,9 @@ export function usePageSave(threadId: string, messageId: string, title: string) 
 /** Point mode on whichever frame shows the page. Security: a pick counts only from that frame's own window and only
  * while the person has Point on, so a page cannot fill the composer by itself. Point stays on after a pick so several
  * parts can be marked in one pass; once it ends after any pick, `picked` runs and the composer takes focus. */
-export function usePagePoint(args: { frame(): HTMLIFrameElement | null | undefined; view?: string; frameKey?: string; threadId: string; appId: string; rev: number; title: string; picked(): void }) {
+export function usePagePoint(args: { frame(): HTMLIFrameElement | null | undefined; view?: string; frameKey?: string; ready: boolean; threadId: string; appId: string; rev: number; title: string; picked(): void }) {
   const [pointing, setPointing] = useState(false);
+  const [selection, setSelection] = useState<PointSelectionState>("none");
   const on = useRef(false);
   on.current = pointing;
   const pickedAny = useRef(false);
@@ -172,6 +185,7 @@ export function usePagePoint(args: { frame(): HTMLIFrameElement | null | undefin
   const set = useCallback((next: boolean) => {
     on.current = next;
     setPointing(next);
+    setSelection("none");
     say(next);
     if (next || !pickedAny.current) return;
     pickedAny.current = false;
@@ -180,11 +194,14 @@ export function usePagePoint(args: { frame(): HTMLIFrameElement | null | undefin
   }, [say]);
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      const heard = readPointEvent({ source: event.source, data: event.data }, latest.current.frame()?.contentWindow ?? null);
-      if (!heard || !on.current) return;
+      if (!on.current) return;
+      const heard = readPointEvent(event, latest.current.frame()?.contentWindow ?? null);
+      if (!heard) return;
       if (heard.kind === "ended") return set(false);
-      const { threadId, appId, rev, title } = latest.current;
-      if (addPointedChip(threadId, { appId, rev, title, ...heard.part })) pickedAny.current = true;
+      const { threadId, appId, rev, title, ready } = latest.current;
+      if (!ready) return;
+      if (heard.kind === "selection") return setSelection(heard.state);
+      if (addPointedChip(threadId, { appId, rev, title, ...heard.part }, POINT_LIMITS.perMessage - browserPicksFor(threadId).length)) pickedAny.current = true;
       else set(false);
     };
     const onKey = (event: KeyboardEvent) => {
@@ -197,24 +214,31 @@ export function usePagePoint(args: { frame(): HTMLIFrameElement | null | undefin
       window.removeEventListener("keydown", onKey);
     };
   }, [set]);
-  // Numbered outlines on this version's parts waiting in the composer; a chip from another page or version keeps its
-  // number with an empty selector, so the page's numbers match the composer's.
+  // An empty selector preserves the numbering for chips from other pages and versions.
   const chips = usePointedChips(args.threadId);
-  const marks = JSON.stringify(chips.map((chip) => (chip.appId === args.appId && chip.rev === args.rev ? chip.selector : "")));
+  const marks = JSON.stringify(args.ready ? chips.map((chip): PointMark => {
+    if (chip.appId !== args.appId || chip.rev !== args.rev) return "";
+    return chip.range ? { selector: chip.selector, range: chip.range } : chip.selector;
+  }) : []);
+  useEffect(() => setSelection("none"), [args.view, args.frameKey, args.ready]);
   useEffect(() => {
     const iframe = latest.current.frame();
-    const send = () => iframe?.contentWindow?.postMessage(marksMessage(JSON.parse(marks) as string[]), "*");
+    const send = () => iframe?.contentWindow?.postMessage(marksMessage(JSON.parse(marks) as PointMark[]), "*");
     send();
     // A new frame (full screen, a reload) starts with Point off: once its page has loaded it gets the Point state, then
     // the outlines again; `frameKey` changes with each frame.
     const loaded = () => {
+      setSelection("none");
       say(on.current);
       send();
     };
     iframe?.addEventListener("load", loaded);
     return () => iframe?.removeEventListener("load", loaded);
   }, [marks, pointing, args.view, args.frameKey, say]);
-  return { pointing, toggle: () => set(!on.current), stop: () => { if (on.current) set(false); } };
+  return {
+    pointing, selection: args.ready ? selection : "none" as const,
+    toggle: () => set(!on.current), stop: () => { if (on.current) set(false); },
+  };
 }
 
 /** Pin to sidebar: the page joins the sidebar's pinned panels, which show in Advanced mode, so the button does too. */
@@ -240,12 +264,14 @@ export interface PageToolsProps {
   /** Shown in a room: the page acts for nobody, so no Share; Point sends the pick to the bot that made the page. */
   room?: boolean;
   pin?: ReturnType<typeof usePagePin>;
+  saveApp?: ReturnType<typeof useSaveAsApp>;
 }
 
 /** The card's toolbar: ‹ v2 › and Updated on the left; Point, Share, Open in new tab and Full screen on the right. */
-export function PageToolbar({ version, point, share, save, ready, fullScreen, room, pin, className }: PageToolsProps & { className?: string }) {
+export function PageToolbar({ version, point, share, save, ready, fullScreen, room, pin, saveApp, className }: PageToolsProps & { className?: string }) {
+  const openPage = usePageOpener();
   const label = version.latest ? t("chat.preview.version", { n: version.rev + 1 }) : t("chat.preview.versionOf", { n: version.rev + 1, count: version.last + 1 });
-  const busy = share.share.kind === "busy";
+  const busy = share.share.kind === "busy", owner = share.visibility === "owner";
   return (
     <div data-page-tools className={cn("flex flex-wrap items-center gap-x-1.5 gap-y-2", className)}>
       <div className="flex items-center gap-0.5 text-[13px] text-ink-secondary">
@@ -266,9 +292,16 @@ export function PageToolbar({ version, point, share, save, ready, fullScreen, ro
           <Share2 size={14} />{t("knowledge.reportShare")}
         </button>
         {!room && <>
+          {!share.url && (
+            <button type="button" data-page-visibility aria-pressed={owner} onClick={share.toggleVisibility} disabled={busy}
+              title={t(owner ? "chat.page.makePublicHint" : "chat.page.makeOwnerHint")} className={cn(ASK_CHIP, owner ? ASK_CHIP_PICKED : ASK_CHIP_IDLE)}>
+              {owner ? <Lock size={14} /> : <Globe size={14} />}{t(owner ? "chat.page.ownerOnly" : "chat.page.anyoneLink")}
+            </button>
+          )}
           <button type="button" onClick={() => void share.run(version.rev)} disabled={busy} className={cn(ASK_CHIP, ASK_CHIP_IDLE)}>
             {busy ? <Loader2 size={14} className="animate-spin" /> : <Share2 size={14} />}{t("chat.preview.share")}
           </button>
+          {saveApp && <SaveAsAppButton app={saveApp} />}
           {pin?.show && (
             <button type="button" data-page-pin aria-pressed={pin.pinned} onClick={pin.toggle} disabled={pin.full}
               title={pin.full ? t("chat.preview.pinFull", { max: MAX_WEB_PANELS }) : t(pin.pinned ? "chat.preview.unpinHint" : "chat.preview.pinHint")}
@@ -281,7 +314,7 @@ export function PageToolbar({ version, point, share, save, ready, fullScreen, ro
           aria-label={t("chat.preview.save")} title={t("chat.preview.save")}>
           {save.busy ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
         </button>
-        <button type="button" className={TOOL} disabled={!share.url} onClick={() => share.url && void openExternalLink(share.url)}
+        <button type="button" className={TOOL} disabled={!share.url} onClick={() => share.url && openPage(share.url)}
           aria-label={t("chat.preview.openTab")} title={share.url ? t("chat.preview.openTab") : t("chat.preview.openTabNeedsLink")}>
           <ArrowUpRight size={15} />
         </button>
@@ -290,6 +323,7 @@ export function PageToolbar({ version, point, share, save, ready, fullScreen, ro
           {fullScreen.open ? <X size={16} /> : <Maximize2 size={14} />}
         </button>
       </div>
+      {saveApp?.failed && <p role="alert" data-page-save-app-failed className="basis-full text-end text-xs text-danger">{t("localApps.page.saveFailed")}</p>}
       {!room && pin?.show && pin.full && <p data-page-pin-full className="basis-full text-end text-xs text-ink-secondary">{t("chat.preview.pinFull", { max: MAX_WEB_PANELS })}</p>}
     </div>
   );
@@ -298,10 +332,11 @@ export function PageToolbar({ version, point, share, save, ready, fullScreen, ro
 /** Under the toolbar: the public link with Copy, Update link and Unpublish once shared, or why sharing failed; the Point
  * hint. */
 export function PageNotes({ version, point, share, save, room, className }: Pick<PageToolsProps, "version" | "point" | "share" | "save" | "room"> & { className?: string }) {
-  const { dispatch } = useStore();
+  const openPage = usePageOpener();
+  const dispatch = useStoreDispatch();
   const { state: copied, copy } = useCopyFeedback(share.url ?? "");
   const internalCopy = useCopyFeedback(share.reportUrl ?? "");
-  const state = share.share;
+  const state = share.share, owner = share.visibility === "owner";
   const rows: ReactNode[] = [];
   if (share.previewUrl) rows.push(<div key="internal" className="flex flex-wrap items-center gap-2 rounded-lg bg-inset p-2">
     <a href={share.previewUrl} target="_blank" rel="noopener noreferrer" className="text-accent-text hover:underline">{t("knowledge.reportOpen")}</a>
@@ -316,13 +351,20 @@ export function PageNotes({ version, point, share, save, room, className }: Pick
   if (share.url) {
     rows.push(
       <div key="link" data-page-link className="flex min-w-0 flex-wrap items-center gap-2 rounded-2xl bg-inset px-3 py-2 text-[13px]">
-        <Globe size={14} className="shrink-0 text-ink-tertiary" aria-hidden="true" />
-        <span className="shrink-0 font-medium text-ink">{share.again ? t("chat.preview.updatedLink") : t("chat.preview.published")}</span>
-        <a href={share.url} dir="ltr" onClick={(event) => { event.preventDefault(); void openExternalLink(share.url!); }}
+        {owner ? <Lock size={14} className="shrink-0 text-ink-tertiary" aria-hidden="true" /> : <Globe size={14} className="shrink-0 text-ink-tertiary" aria-hidden="true" />}
+        <span className="shrink-0 font-medium text-ink">{share.again ? t("chat.preview.updatedLink") : t(owner ? "chat.page.ownerPublished" : "chat.preview.published")}</span>
+        <a href={share.url} dir="ltr" onClick={(event) => { event.preventDefault(); openPage(share.url!); }}
           className="min-w-0 flex-1 truncate text-accent-text hover:underline">{share.url}</a>
         <button type="button" onClick={copy} className={cn(ASK_CHIP, ASK_CHIP_IDLE)}>
           {copied === "copied" ? <Check size={14} /> : <Copy size={14} />}{t(copied === "copied" ? "chat.page.copied" : "chat.page.copyLink")}
         </button>
+        {!room && (
+          <button type="button" data-page-visibility aria-pressed={owner} disabled={state.kind === "busy"}
+            title={t(owner ? "chat.page.makePublicHint" : "chat.page.makeOwnerHint")}
+            onClick={() => void share.run(version.rev, owner ? "public" : "owner")} className={cn(ASK_CHIP, owner ? ASK_CHIP_PICKED : ASK_CHIP_IDLE)}>
+            {owner ? <Lock size={14} /> : <Globe size={14} />}{t(owner ? "chat.page.ownerOnly" : "chat.page.anyoneLink")}
+          </button>
+        )}
         {!room && (
           <button type="button" onClick={() => void share.run(version.rev)} disabled={state.kind === "busy"} className={cn(ASK_CHIP, ASK_CHIP_IDLE)}>
             {t("chat.preview.republish")}
@@ -347,7 +389,7 @@ export function PageNotes({ version, point, share, save, room, className }: Pick
     );
   }
   if (save.reason) rows.push(<p key="save" role="alert" dir="auto" className="px-1 text-[13px] text-danger">{save.reason}</p>);
-  if (point.pointing) rows.push(<div key="hint" role="status" className="rounded-2xl bg-accent/10 px-3 py-2 text-[13px] text-ink">{t("chat.preview.pointHint")}</div>);
+  if (point.pointing) rows.push(<div key="hint" role="status" className="rounded-2xl bg-accent/10 px-3 py-2 text-[13px] text-ink">{t(point.selection === "too-long" ? "chat.preview.pointSelectionTooLong" : "chat.preview.pointSelectionHint")}</div>);
   return rows.length ? <div className={cn("flex flex-col gap-2", className)}>{rows}</div> : null;
 }
 
@@ -360,8 +402,8 @@ function fullScreenLabel({ open, pane }: PageToolsProps["fullScreen"]): string {
 /** The chat's page pane: the messages area, above the transcript and below the message box. null outside a bot chat. */
 export const PagePaneContext = createContext<HTMLElement | null>(null);
 
-/** How tall the compact card in the chat is when a page opens in the pane. */
-export const PAGE_PREVIEW_HEIGHT = 220;
+/** How tall the preview on a page's compact card is, at most. */
+export const PAGE_PREVIEW_HEIGHT = 296;
 
 function typing(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"));
@@ -376,8 +418,9 @@ export function PageFullScreen(props: PageToolsProps & {
   close(): void;
   /** Open in this pane, leaving the message box usable, rather than over the whole window. */
   pane?: HTMLElement | null;
-  /** Text the person selected in the page, to cite it: never in a room. */
+  /** Text the person selected in the page, to cite it. */
   onSelection?(selection: AppSelection | null): void;
+  onDraft?(text: string): void;
 }) {
   const { point, close, pane } = props;
   const closer = useRef<HTMLDivElement | null>(null);
@@ -407,7 +450,8 @@ export function PageFullScreen(props: PageToolsProps & {
       <div className={cn("relative min-h-0 flex-1 bg-app", point.pointing && "ring-2 ring-inset ring-accent/60")}>
         <AppFrame doc={props.doc} botId={props.botId} threadId={props.threadId} title={props.title} height={600} handle={props.handle}
           onHeight={() => {}} onProblem={() => {}} onTeardownRequested={close} fill
-          {...(props.onSelection ? { onSelection: props.onSelection } : {})} />
+          {...(props.onSelection ? { onSelection: props.onSelection } : {})}
+          {...(props.onDraft ? { onDraft: props.onDraft } : {})} />
       </div>
     </div>,
     pane ?? document.body,

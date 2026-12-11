@@ -3,6 +3,7 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { writeFileAtomic } from "../atomic.ts";
+import { LINK_NOT_PASSED_ON, inARoom } from "../bot-link/owner-lineage.ts";
 import { isLinkedId, parseLinked } from "../bot-link/protocol.ts";
 import type { Coordinator, HandoffOpener, HandoffView } from "../coordinator.ts";
 import { OUTSIDE, workOrigin, type WorkOrigin } from "../peer-provenance.ts";
@@ -26,7 +27,10 @@ const LINE_MAX = 3_000;
 const FILE = "bot-link-rooms.json";
 const RECORDS_MAX = 2_000;
 
-interface Known { name: string; color?: string; place: string; placeName: string; botId: string; kind?: "computer" | "cloud"; title?: string; mascotBody?: string; mascotFaceColor?: string }
+/** What a far member was last known as, kept so that it can be named while its place cannot be asked. */
+interface Known { name: string; color?: string; place: string; placeName: string; botId: string; kind?: "computer" | "cloud" | "server"; title?: string; mascotBody?: string; mascotFaceColor?: string; mascotBodyColor?: string; mascotMaterial?: string }
+/** One turn handed over: where its words started and ended, so that the same turn sent again says the same and more, never
+ * less; and how many members' answers led to it. */
 interface Turn { seat: string; hop: number; at: number; composed?: boolean; after?: string; through?: string }
 interface Kept {
   v: 1;
@@ -44,14 +48,20 @@ export interface LinkedRoomsDeps {
   on(): boolean;
   linked(peer: string): boolean;
   online(peer: string): boolean;
-  linkedBots(): ReadonlyArray<{ id: string; peer: string; place: { name: string }; kind?: "computer" | "cloud"; bot: { id: string; name: string; color?: string; title?: string; mascotBody?: string; mascotFaceColor?: string } }>;
+  /** The bots the linked places have now, by their address here. */
+  linkedBots(): ReadonlyArray<{ id: string; peer: string; place: { name: string }; kind?: "computer" | "cloud" | "server"; bot: { id: string; name: string; color?: string; title?: string; mascotBody?: string; mascotFaceColor?: string; mascotBodyColor?: string; mascotMaterial?: string } }>;
   selfName(): string;
-  wanted(): void;
+  /** There is work for a place that is not connected: a computer asks its Cloud for it now, as for any hand-off. */
+  /** `person`: the room's last line is a person's own, so they wait on the turn. */
+  wanted(person: boolean, peer?: string): void;
   personName(threadId: string): string | undefined;
   line(threadId: string, key: ServerLineKey, params: Record<string, string>): string;
   window(threadId: string, readerBotId: string): { lines: ReadonlyArray<{ id: string; text: string }>; order: readonly string[]; readable: readonly string[] };
   opener?(botId: string, threadId: string): HandoffOpener | undefined;
+  /** After a member's answer is in the room: the members it names take their turns, as after any member's answer. */
   follow?(groupId: string, threadId: string, speaker: BotRecord, text: string, hop: number, source: HandoffView): void;
+   // A room may send work to a far member only when its history belongs to the owner.
+  stays?(threadId: string): string | null;
   maxHops?: number;
   now?: () => number;
   log?(line: string): void;
@@ -137,7 +147,8 @@ export function createLinkedRooms(deps: LinkedRoomsDeps) {
     for (const id of ids) {
       const one = live.get(id);
       if (one) kept.members[id] = { name: one.bot.name, place: one.peer, placeName: one.place.name, botId: one.bot.id, ...(one.kind ? { kind: one.kind } : {}), ...(one.bot.color ? { color: one.bot.color } : {}),
-        ...(one.bot.title ? { title: one.bot.title } : {}), ...(one.bot.mascotBody ? { mascotBody: one.bot.mascotBody } : {}), ...(one.bot.mascotFaceColor ? { mascotFaceColor: one.bot.mascotFaceColor } : {}) };
+        ...(one.bot.title ? { title: one.bot.title } : {}), ...(one.bot.mascotBody ? { mascotBody: one.bot.mascotBody } : {}), ...(one.bot.mascotFaceColor ? { mascotFaceColor: one.bot.mascotFaceColor } : {}),
+        ...(one.bot.mascotBodyColor ? { mascotBodyColor: one.bot.mascotBodyColor } : {}), ...(one.bot.mascotMaterial ? { mascotMaterial: one.bot.mascotMaterial } : {}) };
     }
     for (const id of Object.keys(kept.members)) if (!ids.has(id)) delete kept.members[id];
     if (JSON.stringify([kept.members, Object.keys(kept.seats)]) !== before) save();
@@ -146,8 +157,20 @@ export function createLinkedRooms(deps: LinkedRoomsDeps) {
   return {
     forwards: (bot: Pick<BotRecord, "id" | "home"> | null | undefined): boolean => Boolean(bot?.home) && isLinkedId(bot!.id),
 
-    memberTurn(group: GroupRecord, threadId: string, member: BotRecord, hop: number, suppliedOrigin?: WorkOrigin): boolean {
+    /**
+     * A room member that lives elsewhere takes its turn: handed over the link, never run here. Returns at once (the
+     * room goes on with its other members); the answer is posted when it comes. A turn that still waits to be sent is
+     * not queued a second time: it is sent with everything said up to the moment it goes.
+     * Security: `from`, the place of the far member whose answer named this one. A member of another place takes no turn
+     * for it: there the turn would arrive as this place's own work, though a third place's words started it.
+     */
+    memberTurn(group: GroupRecord, threadId: string, member: BotRecord, hop: number, fromOrOrigin?: string | WorkOrigin, suppliedOrigin?: WorkOrigin): boolean {
+      const from = typeof fromOrOrigin === "string" ? fromOrOrigin : undefined;
+      const handedOrigin = typeof fromOrOrigin === "object" ? fromOrOrigin : suppliedOrigin;
       const address = parseLinked(member.id);
+      const stays = from !== undefined && address && address.peer !== from ? LINK_NOT_PASSED_ON : deps.stays?.(threadId);
+      if (stays) { note(threadId, member.id, "server.rooms.linkedNotSent", { output: inARoom(stays) }); return true; }
+      // It stays a member while it cannot be reached, and takes no turn: the room says why.
       if (member.home?.gone || !deps.on() || !address || !deps.linked(address.peer)) {
         note(threadId, member.id, member.home?.gone === "missing" ? "server.rooms.linkedMissing" : "server.rooms.linkedGone");
         return true;
@@ -165,7 +188,7 @@ export function createLinkedRooms(deps: LinkedRoomsDeps) {
         const path = store.activePath(threadId);
         const latest = path.findLast((message) => message.kind === "text" && Boolean(message.text))?.text ?? "";
         const opener = deps.opener?.(seatHere.botId, threadId);
-        const origin = suppliedOrigin ?? workOrigin(path.findLast((message) => message.role === "user" && message.kind === "text" && Boolean(message.text)));
+        const origin = handedOrigin ?? workOrigin(path.findLast((message) => message.role === "user" && message.kind === "text" && Boolean(message.text)));
         try {
           coordinator.beginTurn({ id: root, address: seatHere, brief: latest.slice(0, 2_000), level: "full", ...(opener ? { opener } : {}), origin });
           const { node } = coordinator.enqueue(seatHere, root, undefined, { botId: member.id, threadId: thread }, latest.slice(0, 2_000) || `Your turn in the room ${group.name}`, { mode: "work", reply: "poll", thread: "standing" });
@@ -180,7 +203,8 @@ export function createLinkedRooms(deps: LinkedRoomsDeps) {
           return true;
         }
       }
-      if (!online) deps.wanted();
+      if (!online) deps.wanted((handedOrigin ?? workOrigin(store.activePath(threadId).findLast((message) => message.role === "user" && message.kind === "text" && Boolean(message.text)))).kind === "user", address.peer);
+      // Said once for each wait: a second message written while the place is away adds no second line.
       if (!online && !waiting) note(threadId, member.id, "server.rooms.linkedAway", { ok: true });
       return true;
     },
@@ -279,7 +303,8 @@ export type LinkedRooms = ReturnType<typeof createLinkedRooms>;
 export interface RoomFollowPorts<Operation extends { cancelled: boolean }> {
   members(groupId: string): BotRecord[];
   mentioned(text: string, members: BotRecord[]): BotRecord[];
-  begin(groupId: string, threadId: string, botIds: string[], source: HandoffView): Operation;
+  /** `speaker`: the far member whose answer these turns follow. */
+  begin(groupId: string, threadId: string, botIds: string[], speaker: BotRecord, source: HandoffView): Operation;
   finish(groupId: string, operation: Operation): void;
   queue: Map<string, Promise<void>>;
   wait(operation: Operation, threadId: string, bot: BotRecord): Promise<"run" | "skip" | "stop">;
@@ -290,7 +315,7 @@ export function followRoomMentions<Operation extends { cancelled: boolean }>(por
   return (groupId, threadId, speaker, text, hop, source) => {
     const next = ports.mentioned(text, ports.members(groupId).filter((member) => member.id !== speaker.id));
     if (!next.length) return;
-    const operation = Object.assign(ports.begin(groupId, threadId, next.map((member) => member.id), source), { personStarted: source.origin?.kind === "user", origin: source.origin ?? OUTSIDE });
+    const operation = Object.assign(ports.begin(groupId, threadId, next.map((member) => member.id), speaker, source), { personStarted: source.origin?.kind === "user", origin: source.origin ?? OUTSIDE });
     const turns = (ports.queue.get(threadId) ?? Promise.resolve()).then(async () => {
       const spoken = new Set<string>([speaker.id]);
       for (const member of next) {

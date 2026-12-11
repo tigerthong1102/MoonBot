@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const execute = promisify(execFile);
-const run = async (args) => (await execute("/usr/bin/xcrun", args, { timeout: 30000, maxBuffer: 2 * 1024 * 1024 })).stdout;
+const run = async (args) => (await execute("/usr/bin/xcrun", args, { windowsHide: true, timeout: 30000, maxBuffer: 2 * 1024 * 1024 })).stdout;
 
 // Device parsing copied from stablyai/orca src/main/emulator/simctl-simulator-devices.ts.
 // Copyright (c) 2026 Lovecast Inc. See public/licenses/orca.txt.

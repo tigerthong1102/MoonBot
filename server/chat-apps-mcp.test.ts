@@ -8,6 +8,7 @@ import { APP_LIMITS, APP_MIME, type AppPayload } from "../shared/app.ts";
 import { createChatApps, type ChatApps } from "./chat-apps.ts";
 import { APP_WRITE_DECLINED, createChatAppsMcp, type ChatAppsMcp, type ChatAppsMcpOAuth, type ChatAppsMcpStore } from "./chat-apps-mcp.ts";
 import { createAgentCard } from "./chat-widgets.ts";
+import { createConnectorGate, type ConnectorCaller } from "./connector-gate.ts";
 import type { McpServerSpec } from "./contracts.ts";
 import { McpOAuthManager, withMcpSignIn } from "./mcp-oauth.ts";
 import { probeMcpServer, SIGN_IN_CHECK_TOOL } from "./mcp-probe.ts";
@@ -35,7 +36,7 @@ const REPORT = {
 const cleanup: Array<() => Promise<void> | void> = [];
 afterEach(async () => { for (const step of cleanup.splice(0).reverse()) await step(); });
 
-function setup(options: { keys?: Parameters<typeof createChatAppsMcp>[0]["keys"]; servers?: Record<string, Record<string, unknown>>; scope?: BotRecord["toolScope"]; approval?: "ask" | "full"; needsSignIn?: string[]; probe?: typeof probeMcpServer; oauth?: ChatAppsMcpOAuth; startupProbes?: boolean; probeAs?: (server: { bot?: string }) => { id?: string; cwd?: string } } = {}) {
+function setup(options: { mayProbe?: (name: string, botId: string) => boolean; mountedServers?: Parameters<typeof createChatAppsMcp>[0]["mountedServers"]; keys?: Parameters<typeof createChatAppsMcp>[0]["keys"]; servers?: Record<string, Record<string, unknown>>; scope?: BotRecord["toolScope"]; approval?: "ask" | "full"; needsSignIn?: string[]; probe?: typeof probeMcpServer; oauth?: ChatAppsMcpOAuth; startupProbes?: boolean; probeAs?: (server: { bot?: string }) => { id?: string; cwd?: string } } = {}) {
   const dataDir = mkdtempSync(join(tmpdir(), "omb-chat-apps-mcp-"));
   cleanup.push(() => removeTempDir(dataDir));
   const threads = new Map<string, Message[]>();
@@ -67,11 +68,12 @@ function setup(options: { keys?: Parameters<typeof createChatAppsMcp>[0]["keys"]
   const mcp: ChatAppsMcp = createChatAppsMcp({
     store, apps,
     storedServers: () => servers,
-    mountedServers: () => Object.fromEntries(Object.entries(servers).filter(([, server]) => server.enabled !== false).map(([name, server]) => {
+    mayProbe: options.mayProbe,
+    mountedServers: options.mountedServers ?? (() => Object.fromEntries(Object.entries(servers).filter(([, server]) => server.enabled !== false).map(([name, server]) => {
       const { enabled: _enabled, apps: _apps, ...spec } = server;
       return [name, ("url" in spec ? { headers: {}, ...spec } : { args: [], env: {}, ...spec }) as McpServerSpec];
-    })),
-    oauth: options.oauth ?? { authState: (name) => (options.needsSignIn?.includes(name) ? "needs-sign-in" : "none"), accessToken: async () => null, requireSignIn: () => {} },
+    }))),
+    oauth: options.oauth ?? { authState: (name) => (options.needsSignIn?.includes(name) ? "needs-sign-in" : "none"), accessToken: async () => null, signInRecord: () => undefined, requireSignIn: () => {} },
     startupProbes: options.startupProbes ?? false,
     ...(options.probe ? { probe: options.probe } : {}),
     ...(options.probeAs ? { probeAs: options.probeAs } : {}),
@@ -365,6 +367,46 @@ describe("mounts and probes", () => {
     expect(Object.keys(servers)).toEqual(["board", "own"]);
   });
 
+  it("binds catalogue probe keys and execution to the requesting turn", async () => {
+    const server = { ...board(), enabled: true };
+    const probe = vi.fn<typeof probeMcpServer>(async () => ({ ok: true, tools: [] }));
+    const warm = vi.fn(async () => {});
+    const resolve = vi.fn((_name, spec, botId) => ({ ok: botId === "bot-scout", server: spec }));
+    const { mcp } = setup({ servers: { board: server }, keys: { warm, resolve } as never, probe });
+    mcp.turnMounts({ board: board() }, undefined, "unknown-bot");
+    mcp.turnMounts({ board: board() }, undefined, "bot-scout");
+    await vi.waitFor(() => expect(probe).toHaveBeenCalledOnce());
+    expect(warm).toHaveBeenCalledExactlyOnceWith("board", expect.anything(), "bot-scout");
+    expect(resolve).toHaveBeenCalledExactlyOnceWith("board", expect.anything(), "bot-scout");
+    expect(probe.mock.calls[0]?.[3]?.asBot?.id).toBe("bot-scout");
+  });
+
+  it("discovers a bot-owned URL server with a cold linked key before any turn mounts it", async () => {
+    const server = { type: "http", url: "https://fixture.invalid/mcp", enabled: true, bot: "bot-scout" };
+    const mayProbe = vi.fn((_name: string, bot: string) => bot === "bot-scout");
+    let ready = false;
+    const warm = vi.fn(async () => { ready = true; });
+    const resolve = vi.fn((_name, server) => ({ ok: ready, server }));
+    const probe = vi.fn<typeof probeMcpServer>(async () => ({ ok: true, tools: [] }));
+    const { mcp } = setup({ servers: { board: server }, mayProbe, mountedServers: () => ({}), keys: { warm, resolve } as never, probe });
+    mcp.serverChanged("board");
+    await vi.waitFor(() => expect(probe).toHaveBeenCalledOnce());
+    expect(warm).toHaveBeenCalledExactlyOnceWith("board", expect.anything(), "bot-scout");
+    expect(mayProbe).toHaveBeenCalledWith("board", "bot-scout");
+  });
+
+  it("drops a queued probe when its server is replaced while keys are loading", async () => {
+    const servers = { board: { ...board(), enabled: true } };
+    const probe = vi.fn<typeof probeMcpServer>();
+    const warm = vi.fn(async () => { servers.board = { ...servers.board, enabled: false }; });
+    const resolve = vi.fn();
+    const { mcp } = setup({ servers, probe, keys: { warm, resolve } as never });
+    mcp.turnMounts({ board: board() }, undefined, "bot-scout");
+    await vi.waitFor(() => expect(warm).toHaveBeenCalledOnce());
+    expect(resolve).not.toHaveBeenCalled();
+    expect(probe).not.toHaveBeenCalled();
+  });
+
   it("tells Settings which stored servers have been seen to offer an app", () => {
     const { mcp, servers } = setup({ probe: vi.fn(async () => ({ ok: false as const, error: "offline" })) });
     servers.board = { ...board(), enabled: true };
@@ -438,7 +480,7 @@ describe("a server whose key is kept in the Vault", () => {
     probe.mockClear();
     open = false;
     mcp.serverChanged("board");
-    await vi.waitFor(() => expect(keys.resolve).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(keys.warm).toHaveBeenCalledTimes(2));
     await new Promise<void>((done) => { setTimeout(done, 20); });
     expect(probe).not.toHaveBeenCalled();
   });
@@ -482,6 +524,26 @@ describe("a server that lists tools before anyone signs in", () => {
     expect(fake.calls).toEqual([]);
   });
 
+  it("withdraws a running catalog probe when the saved OAuth token is replaced", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "startupbot-probe-token-"));
+    cleanup.push(() => removeTempDir(dataDir));
+    const oauth = new McpOAuthManager({ file: join(dataDir, "mcp-oauth.json") });
+    cleanup.push(() => oauth.dispose());
+    const url = "https://fixture.invalid/mcp";
+    const signIn = (access: string) => oauth.adopt("notes", url, { url, state: "signed-in", tokens: { access, expiresAt: Date.now() + 60 * 60_000 } });
+    signIn("test-first");
+    const probe = vi.fn<typeof probeMcpServer>(async () => ({ ok: true, tools: [] }));
+    const { mcp } = setup({ servers: { notes: { type: "http", url, enabled: true } }, oauth, probe });
+    mcp.serverChanged("notes");
+    await vi.waitFor(() => expect(probe).toHaveBeenCalledOnce());
+    const current = probe.mock.calls[0]?.[3]?.current;
+    expect(current?.()).toBe(true);
+    oauth.forget("notes");
+    signIn("test-second");
+    expect(oauth.authState("notes", url)).toBe("signed-in");
+    expect(current?.()).toBe(false);
+  });
+
   it("never signs a signed-in server out when its Bearer is refused in the background", async () => {
     const issuer = await startFakeOAuth();
     const fake = await startFakeHttpMcp({ guard: "every-request", acceptBearer: () => false, wwwAuthenticate: issuer.challenge, tools: [buy] });
@@ -517,5 +579,40 @@ describe("a server that lists tools before anyone signs in", () => {
     const { oauth, result } = await startupProbe({ open: { type: "http", url: fake.url, enabled: true } });
     expect(result).toMatchObject({ ok: true });
     expect(oauth.authState("open", fake.url)).toBe("none");
+  });
+});
+
+describe("a bot page's call to one of its bot's MCP servers, through the connector gate", () => {
+  const gateFor = (mcp: ChatAppsMcp, bot: BotRecord, full = false) => {
+    const gate = createConnectorGate({ bot: (id) => (id === bot.id ? bot : undefined), servers: { open: mcp.openServer }, decide: () => {}, log: () => {} });
+    const caller = (engaged = false): ConnectorCaller => ({
+      botId: bot.id, person: null, declared: [{ server: "board", tools: ["show_board", "paint_board", "save_board", "peek_board"] }],
+      fullAccess: () => full, engaged, audit: { label: "page m1", key: `${THREAD}:m1`, threadId: THREAD },
+    });
+    return { gate, caller };
+  };
+
+  it("reads with a tool its own listing marks read-only, and changes only at Full access after a click", async () => {
+    const { mcp, bot } = setup();
+    const { gate, caller } = gateFor(mcp, bot);
+    expect(await gate.call(caller(), { server: "board", tool: "show_board" }, { cards: 5 })).toEqual({ ok: true, result: { cards: 5 } });
+    expect(await gate.call(caller(), { server: "board", tool: "peek_board" }, {})).toEqual({ ok: true, result: "3 cards" });
+    expect(await gate.call(caller(true), { server: "board", tool: "paint_board" }, { color: "red" })).toMatchObject({ ok: false, reason: "needs-access" });
+    const full = gateFor(mcp, bot, true);
+    expect(await full.gate.call(full.caller(false), { server: "board", tool: "paint_board" }, { color: "red" })).toMatchObject({ ok: false, reason: "needs-click" });
+    expect(await full.gate.call(full.caller(true), { server: "board", tool: "paint_board" }, { color: "red" })).toEqual({ ok: true, result: "Painted red" });
+    // A tool only the server's own app may call is not one of the bot's.
+    expect(await full.gate.call(full.caller(true), { server: "board", tool: "save_board" }, {})).toMatchObject({ ok: false, reason: "not-granted" });
+    expect(await gate.list(caller())).toEqual([{ server: "board", label: "board", connected: true, tools: ["show_board", "paint_board", "save_board", "peek_board"] }]);
+  }, 30_000);
+
+  it("refuses a server the bot's selection leaves out, one switched off, and one waiting for a sign-in", async () => {
+    const scoped = setup({ scope: { allow: ["mcp:other:*"] } });
+    expect(await gateFor(scoped.mcp, scoped.bot).gate.call(gateFor(scoped.mcp, scoped.bot).caller(), { server: "board", tool: "show_board" }, {})).toMatchObject({ ok: false, reason: "not-granted" });
+    const off = setup({ servers: { board: { ...board(), enabled: false } } });
+    expect(await gateFor(off.mcp, off.bot).gate.call(gateFor(off.mcp, off.bot).caller(), { server: "board", tool: "show_board" }, {})).toMatchObject({ ok: false, reason: "not-connected" });
+    const signedOut = setup({ servers: { board: { url: "https://mcp.example/board", enabled: true } }, needsSignIn: ["board"] });
+    expect(await gateFor(signedOut.mcp, signedOut.bot).gate.call(gateFor(signedOut.mcp, signedOut.bot).caller(), { server: "board", tool: "show_board" }, {}))
+      .toEqual({ ok: false, reason: "not-connected", status: 409, message: "Connect board in Settings first." });
   });
 });

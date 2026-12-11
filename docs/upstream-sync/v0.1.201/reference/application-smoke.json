@@ -1,0 +1,400 @@
+{
+  "reference": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "candidate": "6a4b8847bd342cc001926689d25c2e75b5c08e82",
+  "host": {
+    "os": "Darwin",
+    "release": "25.6.0",
+    "arch": "arm64",
+    "cpu": "Apple M1 Pro",
+    "logicalCpus": 8,
+    "ramGiB": 16,
+    "node": "v26.4.0",
+    "loadStart": [
+      8.46044921875,
+      8.7685546875,
+      8.86962890625
+    ],
+    "loadEnd": [
+      6.31103515625,
+      8.05224609375,
+      8.5888671875
+    ]
+  },
+  "startedAt": "2026-12-11T05:10:34.394Z",
+  "compileCache": false,
+  "conditions": "Three paired trials, alternating which side runs first. Six fresh temporary server homes. Same installed candidate dependencies for both sides. Source server, loopback HTTP, real app store and driver with repository fake Claude executable. Warm filesystem possible, uncontrolled shared host load. Startup includes readiness polling and starter profile initialization. Chat polling every 25 ms. Real React components in happy-dom with mocked clipboard, settings API and UI mode. No model, paid account, production bundle, browser painting or physical device in this workload.",
+  "versions": {
+    "vitest": "4.1.12",
+    "react": "19.2.8",
+    "happy-dom": "21.0.4"
+  },
+  "samples": [
+    {
+      "side": "reference",
+      "startupMs": 3119.5,
+      "createBotMs": 21.3,
+      "sendAckMs": 24.1,
+      "sendToSettledReplyMs": 216.2
+    },
+    {
+      "side": "candidate",
+      "startupMs": 3273.5,
+      "createBotMs": 23,
+      "sendAckMs": 25.7,
+      "sendToSettledReplyMs": 302.5
+    },
+    {
+      "side": "candidate",
+      "startupMs": 2640.8,
+      "createBotMs": 20.3,
+      "sendAckMs": 23.2,
+      "sendToSettledReplyMs": 294.6
+    },
+    {
+      "side": "reference",
+      "startupMs": 2495.4,
+      "createBotMs": 23.1,
+      "sendAckMs": 28.6,
+      "sendToSettledReplyMs": 225.4
+    },
+    {
+      "side": "reference",
+      "startupMs": 2498.3,
+      "createBotMs": 22.1,
+      "sendAckMs": 26.2,
+      "sendToSettledReplyMs": 213.5
+    },
+    {
+      "side": "candidate",
+      "startupMs": 2641.6,
+      "createBotMs": 22.1,
+      "sendAckMs": 25.3,
+      "sendToSettledReplyMs": 304.6
+    }
+  ],
+  "ui": {
+    "reference": [
+      {
+        "suite": "ChatMarkdown.block-actions.test.ts",
+        "sha256": "306633a4c9a9e75254b22caf83dd9756c554b4c4bbb2f0b47adb29d1126b397e",
+        "passed": [
+          "copies only the chosen block, retaining indentation and deliberate blank lines",
+          "wraps and unwraps one block without changing its neighbor or copied content",
+          "updates the existing live status on only that block and allows a successful retry"
+        ]
+      },
+      {
+        "suite": "ChatMarkdown.stream-fade.test.ts",
+        "sha256": "43fe4db7f3a974434ffa1dfbec730214fbb45f27f19c1c16ad0b6d75e998b2a9",
+        "passed": [
+          "marks the reply as streaming only while it streams",
+          "keeps a paragraph the same element as words arrive and as it finishes",
+          "keeps a list and a table when they finish",
+          "keeps a code block when its fence closes",
+          "fades with opacity only, once, while streaming, and not with reduced motion"
+        ]
+      },
+      {
+        "suite": "ChatMarkdown.stream-identity.test.ts",
+        "sha256": "e2783311336c93b2471f6b2a1366109937b5fc5e64f16d4be42046bc39f63fac",
+        "passed": [
+          "tight bullets: every prefix draws as the whole text does",
+          "tight ordered: every prefix draws as the whole text does",
+          "ordered from above one: every prefix draws as the whole text does",
+          "ordered with parens: every prefix draws as the whole text does",
+          "loose bullets: every prefix draws as the whole text does",
+          "loose ordered with bodies: every prefix draws as the whole text does",
+          "tight then loose: every prefix draws as the whole text does",
+          "blank inside one item only: every prefix draws as the whole text does",
+          "blank inside a nested list: every prefix draws as the whole text does",
+          "nested lists: every prefix draws as the whole text does",
+          "ordered with nested bullets: every prefix draws as the whole text does",
+          "nested under ten: every prefix draws as the whole text does",
+          "under-indented child: every prefix draws as the whole text does",
+          "list with a fence: every prefix draws as the whole text does",
+          "item opening with a fence: every prefix draws as the whole text does",
+          "fence broken by the next item: every prefix draws as the whole text does",
+          "loose list with a fence: every prefix draws as the whole text does",
+          "list with a blockquote: every prefix draws as the whole text does",
+          "list with indented code: every prefix draws as the whole text does",
+          "indented code before what cannot interrupt: every prefix draws as the whole text does",
+          "indented code inside a numbered list: every prefix draws as the whole text does",
+          "indented code inside bullets: every prefix draws as the whole text does",
+          "indented code inside a tight list: every prefix draws as the whole text does",
+          "task list: every prefix draws as the whole text does",
+          "loose task list: every prefix draws as the whole text does",
+          "marker changes: every prefix draws as the whole text does",
+          "thematic breaks in a list: every prefix draws as the whole text does",
+          "setext under an item: every prefix draws as the whole text does",
+          "lazy continuation: every prefix draws as the whole text does",
+          "lazy digits: every prefix draws as the whole text does",
+          "empty items: every prefix draws as the whole text does",
+          "empty first item: every prefix draws as the whole text does",
+          "list after a paragraph: every prefix draws as the whole text does",
+          "numbers that do not start a list: every prefix draws as the whole text does",
+          "list after a heading: every prefix draws as the whole text does",
+          "list after other blocks: every prefix draws as the whole text does",
+          "paragraph after a tight list: every prefix draws as the whole text does",
+          "list with pipes and at signs: every prefix draws as the whole text does",
+          "list with links and images: every prefix draws as the whole text does",
+          "list with right-to-left text: every prefix draws as the whole text does",
+          "list with html: every prefix draws as the whole text does",
+          "long tight list: every prefix draws as the whole text does",
+          "table: every prefix draws as the whole text does",
+          "table with alignment: every prefix draws as the whole text does",
+          "table with code and pipes: every prefix draws as the whole text does",
+          "table with ragged rows: every prefix draws as the whole text does",
+          "table header first: every prefix draws as the whole text does",
+          "table with a growing delimiter: every prefix draws as the whole text does",
+          "table without outer pipes: every prefix draws as the whole text does",
+          "table rows without a leading pipe: every prefix draws as the whole text does",
+          "table ended by other blocks: every prefix draws as the whole text does",
+          "table of one column: every prefix draws as the whole text does",
+          "table needing repair: every prefix draws as the whole text does",
+          "table with right-to-left text: every prefix draws as the whole text does",
+          "table with breaks: every prefix draws as the whole text does",
+          "table after an image: every prefix draws as the whole text does",
+          "html block: every prefix draws as the whole text does",
+          "html that runs past blank lines: every prefix draws as the whole text does",
+          "html left open: every prefix draws as the whole text does",
+          "html inside a paragraph: every prefix draws as the whole text does",
+          "display math: every prefix draws as the whole text does",
+          "display math at the top: every prefix draws as the whole text does",
+          "display math left open: every prefix draws as the whole text does",
+          "display math inside text: every prefix draws as the whole text does",
+          "display math across paragraphs: every prefix draws as the whole text does",
+          "display math with a tag: every prefix draws as the whole text does",
+          "display math in a list: every prefix draws as the whole text does",
+          "inline math: every prefix draws as the whole text does",
+          "math and code: every prefix draws as the whole text does",
+          "list with dollars: every prefix draws as the whole text does",
+          "footnotes: every prefix draws as the whole text does",
+          "reference links: every prefix draws as the whole text does",
+          "container marks: every prefix draws as the whole text does",
+          "code fences: every prefix draws as the whole text does",
+          "blank-looking lines: every prefix draws as the whole text does",
+          "mixed: every prefix draws as the whole text does",
+          "html directly above a list: every prefix draws as the whole text does",
+          "pipe line above a list: every prefix draws as the whole text does",
+          "item text opening with a marker: every prefix draws as the whole text does",
+          "html named inline and in a fence: every prefix draws as the whole text does",
+          "quoted comment: every prefix draws as the whole text does",
+          "right-to-left first letter in a later row: every prefix draws as the whole text does",
+          "long html opener inside a short html block: every prefix draws as the whole text does",
+          "first item indented by one: every prefix draws as the whole text does",
+          "random documents: every sampled prefix draws as the whole text does",
+          "leaves text without math delimiters as it came when it is normalized in full",
+          "cuts lists and tables into pieces along the way"
+        ]
+      },
+      {
+        "suite": "ChatMarkdown.streaming.test.ts",
+        "sha256": "75bb79478d6b102b60b652d4c99b95a444db75cd98bf67943b14695ac7fa764a",
+        "passed": [
+          "starts a long one-line block wrapped only once its fence closes, so a second line never unwraps it mid-stream",
+          "parses each finished block once and only the last block again as text arrives",
+          "draws the same page as the finished reply, so the saved message replaces it without a change",
+          "falls back to one parse of the whole text when its syntax ties blocks together",
+          "shows an open code fence as plain code with no actions, and offers them once it closes",
+          "keeps a fence's actions hidden while it is open inside a parsed block",
+          "parses only the item being written of a long list",
+          "parses only the item being written of a long loose list under a lead line",
+          "parses only the row being written of a long table",
+          "keeps parsing block by block under an HTML line and after display math",
+          "normalizes text without math delimiters without parsing it, to the same result"
+        ]
+      },
+      {
+        "suite": "PinnedPanelsSettings.dom.test.ts",
+        "sha256": "821126a02b483805b4d1b99a50c43ae50c6af4e7bc042d89ffdf3b6f73fd1e89",
+        "passed": [
+          "keeps the existing add-page flow working",
+          "saves a new name and retains the chat page reference and other panels",
+          "keeps the draft after a composing Enter and saves on ordinary Enter",
+          "keeps the draft after an Enter with the IME key code and saves on ordinary Enter",
+          "renames a web URL without losing an edit made while the dialog was open",
+          "keeps the old name on invalid input or cancel"
+        ]
+      },
+      {
+        "suite": "ThreadCleanupSettings.dom.test.ts",
+        "sha256": "d380759ed490b226b64e292efd0cf96e8447368e3526d01d62c4851bdcc0f321",
+        "passed": [
+          "shows an invalid retention under the retention row",
+          "shows a failed retention save under the retention row"
+        ]
+      }
+    ],
+    "candidate": [
+      {
+        "suite": "ChatMarkdown.block-actions.test.ts",
+        "sha256": "306633a4c9a9e75254b22caf83dd9756c554b4c4bbb2f0b47adb29d1126b397e",
+        "passed": [
+          "copies only the chosen block, retaining indentation and deliberate blank lines",
+          "wraps and unwraps one block without changing its neighbor or copied content",
+          "updates the existing live status on only that block and allows a successful retry"
+        ]
+      },
+      {
+        "suite": "ChatMarkdown.stream-fade.test.ts",
+        "sha256": "43fe4db7f3a974434ffa1dfbec730214fbb45f27f19c1c16ad0b6d75e998b2a9",
+        "passed": [
+          "marks the reply as streaming only while it streams",
+          "keeps a paragraph the same element as words arrive and as it finishes",
+          "keeps a list and a table when they finish",
+          "keeps a code block when its fence closes",
+          "fades with opacity only, once, while streaming, and not with reduced motion"
+        ]
+      },
+      {
+        "suite": "ChatMarkdown.stream-identity.test.ts",
+        "sha256": "e2783311336c93b2471f6b2a1366109937b5fc5e64f16d4be42046bc39f63fac",
+        "passed": [
+          "tight bullets: every prefix draws as the whole text does",
+          "tight ordered: every prefix draws as the whole text does",
+          "ordered from above one: every prefix draws as the whole text does",
+          "ordered with parens: every prefix draws as the whole text does",
+          "loose bullets: every prefix draws as the whole text does",
+          "loose ordered with bodies: every prefix draws as the whole text does",
+          "tight then loose: every prefix draws as the whole text does",
+          "blank inside one item only: every prefix draws as the whole text does",
+          "blank inside a nested list: every prefix draws as the whole text does",
+          "nested lists: every prefix draws as the whole text does",
+          "ordered with nested bullets: every prefix draws as the whole text does",
+          "nested under ten: every prefix draws as the whole text does",
+          "under-indented child: every prefix draws as the whole text does",
+          "list with a fence: every prefix draws as the whole text does",
+          "item opening with a fence: every prefix draws as the whole text does",
+          "fence broken by the next item: every prefix draws as the whole text does",
+          "loose list with a fence: every prefix draws as the whole text does",
+          "list with a blockquote: every prefix draws as the whole text does",
+          "list with indented code: every prefix draws as the whole text does",
+          "indented code before what cannot interrupt: every prefix draws as the whole text does",
+          "indented code inside a numbered list: every prefix draws as the whole text does",
+          "indented code inside bullets: every prefix draws as the whole text does",
+          "indented code inside a tight list: every prefix draws as the whole text does",
+          "task list: every prefix draws as the whole text does",
+          "loose task list: every prefix draws as the whole text does",
+          "marker changes: every prefix draws as the whole text does",
+          "thematic breaks in a list: every prefix draws as the whole text does",
+          "setext under an item: every prefix draws as the whole text does",
+          "lazy continuation: every prefix draws as the whole text does",
+          "lazy digits: every prefix draws as the whole text does",
+          "empty items: every prefix draws as the whole text does",
+          "empty first item: every prefix draws as the whole text does",
+          "list after a paragraph: every prefix draws as the whole text does",
+          "numbers that do not start a list: every prefix draws as the whole text does",
+          "list after a heading: every prefix draws as the whole text does",
+          "list after other blocks: every prefix draws as the whole text does",
+          "paragraph after a tight list: every prefix draws as the whole text does",
+          "list with pipes and at signs: every prefix draws as the whole text does",
+          "list with links and images: every prefix draws as the whole text does",
+          "list with right-to-left text: every prefix draws as the whole text does",
+          "list with html: every prefix draws as the whole text does",
+          "long tight list: every prefix draws as the whole text does",
+          "table: every prefix draws as the whole text does",
+          "table with alignment: every prefix draws as the whole text does",
+          "table with code and pipes: every prefix draws as the whole text does",
+          "table with ragged rows: every prefix draws as the whole text does",
+          "table header first: every prefix draws as the whole text does",
+          "table with a growing delimiter: every prefix draws as the whole text does",
+          "table without outer pipes: every prefix draws as the whole text does",
+          "table rows without a leading pipe: every prefix draws as the whole text does",
+          "table ended by other blocks: every prefix draws as the whole text does",
+          "table of one column: every prefix draws as the whole text does",
+          "table needing repair: every prefix draws as the whole text does",
+          "table with right-to-left text: every prefix draws as the whole text does",
+          "table with breaks: every prefix draws as the whole text does",
+          "table after an image: every prefix draws as the whole text does",
+          "html block: every prefix draws as the whole text does",
+          "html that runs past blank lines: every prefix draws as the whole text does",
+          "html left open: every prefix draws as the whole text does",
+          "html inside a paragraph: every prefix draws as the whole text does",
+          "display math: every prefix draws as the whole text does",
+          "display math at the top: every prefix draws as the whole text does",
+          "display math left open: every prefix draws as the whole text does",
+          "display math inside text: every prefix draws as the whole text does",
+          "display math across paragraphs: every prefix draws as the whole text does",
+          "display math with a tag: every prefix draws as the whole text does",
+          "display math in a list: every prefix draws as the whole text does",
+          "inline math: every prefix draws as the whole text does",
+          "math and code: every prefix draws as the whole text does",
+          "list with dollars: every prefix draws as the whole text does",
+          "footnotes: every prefix draws as the whole text does",
+          "reference links: every prefix draws as the whole text does",
+          "container marks: every prefix draws as the whole text does",
+          "code fences: every prefix draws as the whole text does",
+          "blank-looking lines: every prefix draws as the whole text does",
+          "mixed: every prefix draws as the whole text does",
+          "html directly above a list: every prefix draws as the whole text does",
+          "pipe line above a list: every prefix draws as the whole text does",
+          "item text opening with a marker: every prefix draws as the whole text does",
+          "html named inline and in a fence: every prefix draws as the whole text does",
+          "quoted comment: every prefix draws as the whole text does",
+          "right-to-left first letter in a later row: every prefix draws as the whole text does",
+          "long html opener inside a short html block: every prefix draws as the whole text does",
+          "first item indented by one: every prefix draws as the whole text does",
+          "random documents: every sampled prefix draws as the whole text does",
+          "leaves text without math delimiters as it came when it is normalized in full",
+          "cuts lists and tables into pieces along the way"
+        ]
+      },
+      {
+        "suite": "ChatMarkdown.streaming.test.ts",
+        "sha256": "75bb79478d6b102b60b652d4c99b95a444db75cd98bf67943b14695ac7fa764a",
+        "passed": [
+          "starts a long one-line block wrapped only once its fence closes, so a second line never unwraps it mid-stream",
+          "parses each finished block once and only the last block again as text arrives",
+          "draws the same page as the finished reply, so the saved message replaces it without a change",
+          "falls back to one parse of the whole text when its syntax ties blocks together",
+          "shows an open code fence as plain code with no actions, and offers them once it closes",
+          "keeps a fence's actions hidden while it is open inside a parsed block",
+          "parses only the item being written of a long list",
+          "parses only the item being written of a long loose list under a lead line",
+          "parses only the row being written of a long table",
+          "keeps parsing block by block under an HTML line and after display math",
+          "normalizes text without math delimiters without parsing it, to the same result"
+        ]
+      },
+      {
+        "suite": "PinnedPanelsSettings.dom.test.ts",
+        "sha256": "821126a02b483805b4d1b99a50c43ae50c6af4e7bc042d89ffdf3b6f73fd1e89",
+        "passed": [
+          "keeps the existing add-page flow working",
+          "saves a new name and retains the chat page reference and other panels",
+          "keeps the draft after a composing Enter and saves on ordinary Enter",
+          "keeps the draft after an Enter with the IME key code and saves on ordinary Enter",
+          "renames a web URL without losing an edit made while the dialog was open",
+          "keeps the old name on invalid input or cancel"
+        ]
+      },
+      {
+        "suite": "ThreadCleanupSettings.dom.test.ts",
+        "sha256": "d380759ed490b226b64e292efd0cf96e8447368e3526d01d62c4851bdcc0f321",
+        "passed": [
+          "shows an invalid retention under the retention row",
+          "shows a failed retention save under the retention row"
+        ]
+      }
+    ]
+  },
+  "referenceAdapter": {
+    "purpose": "Neutral single-ID catalog and inert face-module imports for commercially excluded avatars. This workload does not exercise avatar rendering.",
+    "bodySha256": "e183bc17bc308b58ae0caaec56210c93cbab8c9e099e7b15855e414bb5fa7e8b",
+    "faceSha256": "22ea406d8d34c3c867db317f2c6428b334796a7bb4a2616bd270928f80ae5311"
+  },
+  "mediansMs": {
+    "reference": {
+      "startupMs": 2498.3,
+      "createBotMs": 22.1,
+      "sendAckMs": 26.2,
+      "sendToSettledReplyMs": 216.2
+    },
+    "candidate": {
+      "startupMs": 2641.6,
+      "createBotMs": 22.1,
+      "sendAckMs": 25.3,
+      "sendToSettledReplyMs": 302.5
+    }
+  }
+}

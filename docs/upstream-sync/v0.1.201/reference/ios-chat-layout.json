@@ -1,0 +1,477 @@
+{
+  "base": "b1d60399299095a2942b6af983e0705ee262751f",
+  "productionInputs": {
+    "ios/App/ChatView.swift": "132f7a26d8ed83ffaa7233b39709257f65378fcf10705c5c04cf98d024f9b035",
+    "ios/App/MarkdownText.swift": "1a723077093d5244c9e151c7cec0f8ea65d5aea1f794fef22df6d638c9ca6167",
+    "ios/Sources/CompanionCore/ChatPreferences.swift": "e67f132718999b195507262cf20be25a144f2d709453b509cb302b883bcaa1b9",
+    "ios/Tests/CompanionCoreTests/RosterPreviewTests.swift": "8f3f47ea7bafe95168221c9dae6b06ea52187d0d2ecc67a4f5d49a3bf50fb711"
+  },
+  "host": "Apple M1 Pro arm64; isolated iPhone 17, iOS 27.2 Simulator; native Swift -O",
+  "workload": "Five alternating paired launches. Each process runs 33 steps; first three excluded from the median. Synthetic 24 tasks x 96 predecoded messages, four task streams initially containing 80 repeated passages each. Snapshot includes English, Arabic, Chinese, combining accents and emoji. Separate timings for 24 production rosterPreview projections, those plus SwiftUI hosting-size of 24 one-line preview labels, 64 production scroll-trigger length evaluations per language, and a selected task preview plus real MarkdownText SwiftUI layout. The 64 evaluations represent an isolated CPU workload. Workload renders offscreen layout, not display compositor timestamps or network/model timing. Test builds/UI tests overlapped some timings, so use paired results as directional data.",
+  "fixtures": {
+    "chatSwitchUITests": [
+      "Test Case '-[StartupBotUITests.ThreadNavigationUITests testRosterShowsFolderThreadsAndSwitchesLocally]' passed (38.933 seconds).",
+      "Test Case '-[StartupBotUITests.ThreadNavigationUITests testSwitchingThreadsKeepsSeparateUnsentDrafts]' passed (37.688 seconds).",
+      "Test Case '-[StartupBotUITests.ThreadNavigationUITests testUpdatesKeepSiblingThreadsSeparate]' passed (35.346 seconds)."
+    ],
+    "focusedCoreTests": "78 passed",
+    "capturedReportFiles": [
+      "main.swift",
+      "selectors.swift",
+      "MarkdownText.swift",
+      "paired-layout.jsonl",
+      "core.log",
+      "real-switch.log",
+      "real-switch.xcresult"
+    ]
+  },
+  "medianMs": {
+    "roster24x96": {
+      "before": 2.12683,
+      "after": 0.008,
+      "pairedDelta": -2.11879
+    },
+    "roster24x96WithSwiftUILayout": {
+      "before": 9.75071,
+      "after": 5.44042,
+      "pairedDelta": -3.05658
+    },
+    "scroll.Arabic": {
+      "before": 1.79133,
+      "after": 0.00133,
+      "pairedDelta": -1.79
+    },
+    "scroll.Chinese": {
+      "before": 0.71825,
+      "after": 0.00142,
+      "pairedDelta": -0.71671
+    },
+    "scroll.combining": {
+      "before": 1.04238,
+      "after": 0.00154,
+      "pairedDelta": -1.04096
+    },
+    "scroll.English": {
+      "before": 0.48475,
+      "after": 0.00146,
+      "pairedDelta": -0.48329
+    },
+    "switchAndLayout": {
+      "before": 6.41875,
+      "after": 5.43721,
+      "pairedDelta": -0.92138
+    }
+  },
+  "samples": [
+    {
+      "after": false,
+      "checksum": 19444393,
+      "metricsMs": {
+        "roster24x96": {
+          "median": 8.558708,
+          "p90": 38.900667
+        },
+        "roster24x96WithSwiftUILayout": {
+          "median": 24.108291,
+          "p90": 132.37875
+        },
+        "scroll.Arabic": {
+          "median": 3.121459,
+          "p90": 11.199333
+        },
+        "scroll.Chinese": {
+          "median": 1.930167,
+          "p90": 4.651959
+        },
+        "scroll.combining": {
+          "median": 2.245375,
+          "p90": 6.889459
+        },
+        "scroll.English": {
+          "median": 0.556,
+          "p90": 3.153
+        },
+        "switchAndLayout": {
+          "median": 17.465833,
+          "p90": 88.351875
+        }
+      },
+      "observedTextChanges": [
+        false,
+        false,
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "after": true,
+      "checksum": 31227817,
+      "metricsMs": {
+        "roster24x96": {
+          "median": 0.007875,
+          "p90": 0.009167
+        },
+        "roster24x96WithSwiftUILayout": {
+          "median": 5.522958,
+          "p90": 13.07775
+        },
+        "scroll.Arabic": {
+          "median": 0.001583,
+          "p90": 0.002917
+        },
+        "scroll.Chinese": {
+          "median": 0.001375,
+          "p90": 0.003083
+        },
+        "scroll.combining": {
+          "median": 0.001375,
+          "p90": 0.002542
+        },
+        "scroll.English": {
+          "median": 0.001458,
+          "p90": 0.001667
+        },
+        "switchAndLayout": {
+          "median": 5.1635,
+          "p90": 16.105334
+        }
+      },
+      "observedTextChanges": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "after": true,
+      "checksum": 31227817,
+      "metricsMs": {
+        "roster24x96": {
+          "median": 0.008208,
+          "p90": 0.009708
+        },
+        "roster24x96WithSwiftUILayout": {
+          "median": 5.323791,
+          "p90": 10.419625
+        },
+        "scroll.Arabic": {
+          "median": 0.001334,
+          "p90": 0.001667
+        },
+        "scroll.Chinese": {
+          "median": 0.001583,
+          "p90": 0.002791
+        },
+        "scroll.combining": {
+          "median": 0.002291,
+          "p90": 0.003125
+        },
+        "scroll.English": {
+          "median": 0.002459,
+          "p90": 0.003542
+        },
+        "switchAndLayout": {
+          "median": 5.437208,
+          "p90": 23.521542
+        }
+      },
+      "observedTextChanges": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "after": false,
+      "checksum": 19444393,
+      "metricsMs": {
+        "roster24x96": {
+          "median": 1.543125,
+          "p90": 1.873708
+        },
+        "roster24x96WithSwiftUILayout": {
+          "median": 5.679667,
+          "p90": 7.790625
+        },
+        "scroll.Arabic": {
+          "median": 1.45925,
+          "p90": 1.952834
+        },
+        "scroll.Chinese": {
+          "median": 0.687417,
+          "p90": 0.763416
+        },
+        "scroll.combining": {
+          "median": 0.971417,
+          "p90": 1.525625
+        },
+        "scroll.English": {
+          "median": 0.377292,
+          "p90": 0.407375
+        },
+        "switchAndLayout": {
+          "median": 4.212833,
+          "p90": 14.839583
+        }
+      },
+      "observedTextChanges": [
+        false,
+        false,
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "after": false,
+      "checksum": 19444393,
+      "metricsMs": {
+        "roster24x96": {
+          "median": 1.672959,
+          "p90": 2.10875
+        },
+        "roster24x96WithSwiftUILayout": {
+          "median": 7.062708,
+          "p90": 9.731375
+        },
+        "scroll.Arabic": {
+          "median": 1.511125,
+          "p90": 2.61775
+        },
+        "scroll.Chinese": {
+          "median": 0.71825,
+          "p90": 1.0505
+        },
+        "scroll.combining": {
+          "median": 1.042375,
+          "p90": 3.070625
+        },
+        "scroll.English": {
+          "median": 0.379583,
+          "p90": 0.59125
+        },
+        "switchAndLayout": {
+          "median": 5.501666,
+          "p90": 17.73125
+        }
+      },
+      "observedTextChanges": [
+        false,
+        false,
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "after": true,
+      "checksum": 31227817,
+      "metricsMs": {
+        "roster24x96": {
+          "median": 0.007542,
+          "p90": 0.009041
+        },
+        "roster24x96WithSwiftUILayout": {
+          "median": 4.006125,
+          "p90": 6.110291
+        },
+        "scroll.Arabic": {
+          "median": 0.001333,
+          "p90": 0.001583
+        },
+        "scroll.Chinese": {
+          "median": 0.001542,
+          "p90": 0.003625
+        },
+        "scroll.combining": {
+          "median": 0.001417,
+          "p90": 0.002916
+        },
+        "scroll.English": {
+          "median": 0.001417,
+          "p90": 0.002375
+        },
+        "switchAndLayout": {
+          "median": 4.2305,
+          "p90": 16.743375
+        }
+      },
+      "observedTextChanges": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "after": true,
+      "checksum": 31227817,
+      "metricsMs": {
+        "roster24x96": {
+          "median": 0.008041,
+          "p90": 0.00925
+        },
+        "roster24x96WithSwiftUILayout": {
+          "median": 5.440416,
+          "p90": 6.99025
+        },
+        "scroll.Arabic": {
+          "median": 0.001375,
+          "p90": 0.00275
+        },
+        "scroll.Chinese": {
+          "median": 0.001334,
+          "p90": 0.002542
+        },
+        "scroll.combining": {
+          "median": 0.002,
+          "p90": 0.002792
+        },
+        "scroll.English": {
+          "median": 0.001458,
+          "p90": 0.0015
+        },
+        "switchAndLayout": {
+          "median": 5.497375,
+          "p90": 18.188625
+        }
+      },
+      "observedTextChanges": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "after": false,
+      "checksum": 19444393,
+      "metricsMs": {
+        "roster24x96": {
+          "median": 2.126834,
+          "p90": 5.235958
+        },
+        "roster24x96WithSwiftUILayout": {
+          "median": 9.750709,
+          "p90": 21.774458
+        },
+        "scroll.Arabic": {
+          "median": 2.1055,
+          "p90": 3.610625
+        },
+        "scroll.Chinese": {
+          "median": 0.884583,
+          "p90": 1.572958
+        },
+        "scroll.combining": {
+          "median": 1.287291,
+          "p90": 2.85625
+        },
+        "scroll.English": {
+          "median": 0.48475,
+          "p90": 0.806
+        },
+        "switchAndLayout": {
+          "median": 6.41875,
+          "p90": 25.191083
+        }
+      },
+      "observedTextChanges": [
+        false,
+        false,
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "after": false,
+      "checksum": 19444393,
+      "metricsMs": {
+        "roster24x96": {
+          "median": 2.87325,
+          "p90": 6.392375
+        },
+        "roster24x96WithSwiftUILayout": {
+          "median": 10.409208,
+          "p90": 15.10475
+        },
+        "scroll.Arabic": {
+          "median": 1.791334,
+          "p90": 3.519083
+        },
+        "scroll.Chinese": {
+          "median": 0.714875,
+          "p90": 1.508625
+        },
+        "scroll.combining": {
+          "median": 1.00575,
+          "p90": 2.339
+        },
+        "scroll.English": {
+          "median": 0.505167,
+          "p90": 1.274375
+        },
+        "switchAndLayout": {
+          "median": 7.031708,
+          "p90": 25.296416
+        }
+      },
+      "observedTextChanges": [
+        false,
+        false,
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "after": true,
+      "checksum": 31227817,
+      "metricsMs": {
+        "roster24x96": {
+          "median": 0.008,
+          "p90": 0.037167
+        },
+        "roster24x96WithSwiftUILayout": {
+          "median": 10.584542,
+          "p90": 14.271917
+        },
+        "scroll.Arabic": {
+          "median": 0.001333,
+          "p90": 0.001625
+        },
+        "scroll.Chinese": {
+          "median": 0.001417,
+          "p90": 0.002583
+        },
+        "scroll.combining": {
+          "median": 0.001541,
+          "p90": 0.00275
+        },
+        "scroll.English": {
+          "median": 0.001417,
+          "p90": 0.003084
+        },
+        "switchAndLayout": {
+          "median": 9.263333,
+          "p90": 29.042125
+        }
+      },
+      "observedTextChanges": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    }
+  ]
+}

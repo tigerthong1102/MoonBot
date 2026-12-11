@@ -37,11 +37,11 @@ What it looks like when the recipe passes: both rows in the room, the page witho
 (`evidence/room-pages/clicked-send.png`); and the board after a click on "Paint it red", answered by the host with the
 room's refusal (`evidence/room-pages/clicked-app.png`).
 
-![Pepper's page and Basil's MCP app in a room, view-only](evidence/room-pages/shown.png)
+[Pepper's page and Basil's MCP app in a room, view-only](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/room-pages/shown.png)
 
-![The page after its send button was clicked: send() resolved and posted nothing](evidence/room-pages/clicked-send.png)
+[The page after its send button was clicked: send() resolved and posted nothing](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/room-pages/clicked-send.png)
 
-![The MCP app after its server button was clicked: the host's room refusal](evidence/room-pages/clicked-app.png)
+[The MCP app after its server button was clicked: the host's room refusal](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/room-pages/clicked-app.png)
 
 ## Who may load a room's page
 

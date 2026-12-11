@@ -3,6 +3,14 @@ import XCTest
 @testable import CompanionCore
 
 final class ConnectionTests: XCTestCase {
+    func testEncryptedInviteCannotFallBackToPlainLAN() throws {
+        let direct = "startupbot://pair?address=mac.local&code=123456"
+        XCTAssertNotNil(PairingInvite.parse(try XCTUnwrap(URL(string: direct))))
+        for descriptor in ["", "invalid", "eyJ2IjoyfQ"] {
+            XCTAssertNil(PairingInvite.parse(try XCTUnwrap(URL(string: direct + "&e2e=" + descriptor))))
+        }
+    }
+
     func testParsesHostnamesAndPorts() {
         let implicit = Connection.parse("macbook.tailnet.ts.net")
         XCTAssertEqual(implicit?.host, "macbook.tailnet.ts.net")

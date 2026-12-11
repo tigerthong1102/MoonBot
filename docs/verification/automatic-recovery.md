@@ -81,11 +81,11 @@ left `automaticRecovery` at `{ enabled: false }`.
 
 | Before | After |
 | --- | --- |
-| ![Bot settings before](evidence/simple-backup-models/before-bot-settings.png) | ![Bot settings with one backup](evidence/simple-backup-models/after-bot-settings.png) |
+| [Bot settings before](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/simple-backup-models/before-bot-settings.png) | [Bot settings with one backup](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/simple-backup-models/after-bot-settings.png) |
 
 | Adding | Changing | At 390px |
 | --- | --- | --- |
-| ![The Simple model menu for a new backup](evidence/simple-backup-models/after-add-menu.png) | ![The same menu with the backup checked](evidence/simple-backup-models/after-change-menu.png) | ![The card at phone width](evidence/simple-backup-models/after-phone-390.png) |
+| [The Simple model menu for a new backup](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/simple-backup-models/after-add-menu.png) | [The same menu with the backup checked](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/simple-backup-models/after-change-menu.png) | [The card at phone width](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/simple-backup-models/after-phone-390.png) |
 
 Advanced shows the same list under Model, with words that no longer depend on
-the switch: ![Advanced Model section](evidence/simple-backup-models/after-advanced-model.png)
+the switch: [Advanced Model section](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/simple-backup-models/after-advanced-model.png)

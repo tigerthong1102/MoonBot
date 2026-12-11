@@ -17,10 +17,9 @@ export function createJobSlots(limit: number): JobSlots {
   const waiting: Array<{ start: () => void; interactive: boolean }> = [];
   const release = () => {
     running -= 1;
-    if (running < limit) {
-      const next = waiting.shift();
-      if (next) { running += 1; next.start(); }
-    }
+    if (running >= limit) return;
+    const next = waiting.shift();
+    if (next) { running += 1; next.start(); }
   };
   const slot = ({ signal, urgent, interactive = false, onWait }: SlotOptions): Promise<void> => {
     signal?.throwIfAborted();
@@ -53,13 +52,19 @@ export function createJobSlots(limit: number): JobSlots {
         }, 250);
         poll.unref?.();
       }
-      onWait?.();
+      try {
+        onWait?.();
+      } catch (error) {
+        unwait();
+        reject(error);
+      }
     });
   };
   return {
     async run(job, options = {}) {
       await slot(options);
       try {
+        options.signal?.throwIfAborted();
         return await job();
       } finally {
         release();

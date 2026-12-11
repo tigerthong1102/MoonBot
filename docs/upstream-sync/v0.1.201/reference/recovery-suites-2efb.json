@@ -1,0 +1,49 @@
+{
+  "reference": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "candidate": "2efb145b2fd7231e5f462b1124f7b20ca9fbb07a",
+  "versions": {
+    "vitest": "4.1.12",
+    "react": "19.2.8",
+    "happy-dom": "21.0.4"
+  },
+  "conditions": "Original filtered vendor test files executed verbatim in both trees. Fresh application data and homes, same candidate dependency installation.",
+  "fixtures": {
+    "server/atomic.test.ts": "27b92f9be6aab761847387d703d43710a286dac92eba5a9e9b1a17cf08a615dc",
+    "server/compaction-summary.test.ts": "57819967fa55f467d21b0d9dd4cb9db08ebba0ab40fb6ba7ce9c6f08f7ac6ac3",
+    "server/host/conversation-compaction.test.ts": "3ed43768db60e58baab902c8d0b0a42981d78838671244464ddd498542d49bac",
+    "server/headless/events-reconnect.test.ts": "526ebfee9d5c48b0eab9c9aae693851dbda5eab7c13d0cfd46e97e2bda2dafae",
+    "server/team-memory-search-cost.test.ts": "dac7c2b1f5eefe275c7bad82cd0b251c23fcb618422614d9431941f35c8651c0",
+    "server/data/sheet.test.ts": "ef458a4542b6f4a8957726ba29e857a5a764edc4a2e7650b220d2c4c0cba01e0",
+    "src/components/file-viewers/pdf-viewer.dom.test.ts": "823f594a6a4edc8936112c4197242418a5bb72395bb21da761b82f07cfa854bd",
+    "src/lib/pdf-view.test.ts": "3bb44534455c44fdc79e054d612dffa5c364d79342d4669a00a390fbb77664be",
+    "src/lib/sheet-cells.test.ts": "2e442045d18b5a147e8e9f42aed7055d239a19599026e6689609cfeff3b4fc7c",
+    "src/state/data-sheets.test.ts": "503452853170d8ad08133abca2792eb05d240c8eb933c0b847a054d1e62f7072",
+    "src/components/bot-settings/skill-import.dom.test.ts": "513f075de72e3044239ba0c81852152ff817286e4304c5ce705187e6744e95d3"
+  },
+  "actualDifferences": [
+    {
+      "suite": "server/team-memory-search-cost.test.ts",
+      "name": "snapshots only the requested matching notes, with full revisions and independent results",
+      "reference": "passed",
+      "candidate": "failed"
+    }
+  ],
+  "results": {
+    "reference": {
+      "exit": 0,
+      "passed": 98,
+      "failed": 0
+    },
+    "candidate": {
+      "exit": 1,
+      "passed": 97,
+      "failed": 1
+    },
+    "candidateOwnTests": {
+      "exit": 0,
+      "passed": 98,
+      "failed": 0
+    }
+  },
+  "reason": "The original team-memory search cost assertion mutates source.botName, which the StartupBot search API intentionally withholds. The candidate assertion verifies that source, history and replaces stay private and authorized listing retains provenance."
+}

@@ -40,7 +40,7 @@ function engineHome(config: Record<string, unknown> = {}) {
   ].join("\n"), { mode: 0o755 });
   writeFileSync(join(home, "config.json"), JSON.stringify({
     features: { browser: true },
-    instances: { claude: { driver: "claudeAgent", displayName: "Verification fixture", config: { cli: FAKE_CLI } } },
+    instances: { claude: { driver: "claudeAgent", displayName: "Verification fixture", environment: { ANTHROPIC_API_KEY: "fixture-local-key" }, config: { cli: FAKE_CLI } } },
     ...config,
   }));
   // Each start is a new daemon with a pid of its own, which no process has.

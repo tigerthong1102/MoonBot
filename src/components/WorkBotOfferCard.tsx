@@ -1,16 +1,18 @@
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useCloudGuest } from "@/lib/cloud-guest";
 import { t } from "@/lib/i18n";
-import { useStore, type OptionCardData } from "@/state/store";
+import { type OptionCardData } from "@/state/store";
+import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { ASK_SECONDARY_BUTTON, askPrimary } from "./AskCard";
 
 export function WorkBotOfferCard({ card, threadId }: { card: OptionCardData; threadId?: string }) {
-  const { state, dispatch } = useStore();
+  const dispatch = useStoreDispatch();
+  const bots = useStoreSelector(state => state.bots);
   const guest = useCloudGuest();
   const canAnswer = useOwnerOrAdmin() !== false && !guest;
   const result = card.teamSetupRequest?.result;
   const created = result?.bots.find(bot => bot.action === "created");
-  const available = created && state.bots.some(bot => bot.id === created.id && !bot.hidden);
+  const available = created && bots.some(bot => bot.id === created.id && !bot.hidden);
   const pending = !card.answered && !card.dismissed && !card.expired && !result;
   const decide = (behavior: "allow" | "deny") => {
     if (threadId && card.requestId) dispatch({ type: "decideRequest", threadId, requestId: card.requestId, behavior, openCreatedBot: behavior === "allow" });

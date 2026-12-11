@@ -26,7 +26,7 @@ import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { Select } from "../Select";
 import { ZaloKnowledgeDraft, type ZaloKnowledgeExcerpt } from "./ZaloKnowledgeDraft";
 import { SourceCitation } from "./SourceCitation";
-import { useStore } from "@/state/store";
+import { useStoreDispatch, useStoreSelector, sameFields } from "@/state/store-select";
 import { closeConversationDialog } from "../conversation-share/conversation-share";
 
 const field = "my-1 block w-full rounded-lg border border-hairline bg-inset p-2 text-ink";
@@ -34,7 +34,8 @@ const field = "my-1 block w-full rounded-lg border border-hairline bg-inset p-2 
 export default function BrainDialog({ threadId, selection, initialQuery = "", zaloExcerpt, close = closeConversationDialog }: { threadId: string; selection?: BrainSelection; initialQuery?: string; zaloExcerpt?: ZaloKnowledgeExcerpt; close?: () => void }) {
   const panel = useRef<HTMLDivElement>(null);
   useModalDialog(panel, close);
-  const { state, dispatch } = useStore();
+  const dispatch = useStoreDispatch();
+  const state = useStoreSelector(({ bots, config }) => ({ bots, config }), sameFields);
   const [pages, setPages] = useState<VerifiedPage[]>([]);
   const [draft, setDraft] = useState<VerifiedPage | null>(null);
   const [query, setQuery] = useState(initialQuery);

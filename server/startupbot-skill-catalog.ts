@@ -8,6 +8,7 @@ import { installBundledLibrarySkills, readSkillLibraryIndex, retireLibrarySkill,
 
 // Replace only verified copies of these bundled folders with superseded scripts.
 const supersededFolders = new Map([
+  ["90b8b34902247bfe9b2a792d0284b76a79c9ac4afc575c3532dede6213b2f6b2", "media-use"],
   ["d53d46e6f757465b11ba154d3e705da339e93c81308422b3634f13f6cbd1a9fe", "google-ads-api-mcp-setup"],
   ["02a1482cdc9f46d6a8c7657f13506bfe30e54e9a336cb0a4c5478424740d986c", "byted-kickart-video-subtitler"],
   ["1f44959dfd38c7a81a9757e99227fccec48a7f2039927e4049ada5cf1e17cc09", "apify-ecommerce"],

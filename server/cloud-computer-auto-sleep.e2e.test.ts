@@ -81,6 +81,7 @@ describe("a cloud computer goes to sleep after use and wakes on the next", () =>
     child = spawn(process.execPath, [join(ROOT, "server/index.ts")], {
       cwd: ROOT,
       env: {
+        ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
         PATH: process.env.PATH, ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
         HOME: home, USERPROFILE: home, OMB_DATA_DIR: data, TEMP: home, TMP: home, TMPDIR: home,
         OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1),
@@ -130,10 +131,11 @@ describe("a cloud computer goes to sleep after use and wakes on the next", () =>
           row.name = body.name;
           return send(200, { ok: true, box: row });
         }
+        // A computer starting or waking is ready by the first look: the server's next look is 2.5 s later
+        // (boat.ts waitReady), which every wake here would otherwise wait out.
         if (!verb && req.method === "GET") {
-          const seen = { ...row };
           if (row.state === "provisioning" || row.state === "resuming") row.state = "ready";
-          return send(200, { ok: true, box: seen });
+          return send(200, { ok: true, box: { ...row } });
         }
         if (verb === "resume" && req.method === "POST") {
           row.state = "resuming";
@@ -172,11 +174,12 @@ describe("a cloud computer goes to sleep after use and wakes on the next", () =>
     chmodSync(join(home, "bin", "ssh"), 0o755);
     writeFileSync(join(data, "config.json"), JSON.stringify({ instances: {
       // Every turn first takes one screenshot through the cloud computer's tools, as a model's first computer call does.
-      uses: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE }, environment: { FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1" } },
+      uses: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE }, environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-turn", FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1" } },
       // Works until the gate file exists, touching no computer.
-      slow: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE }, environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate } },
+      slow: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE }, environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-turn", FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate } },
       // One screenshot, then works until its own gate file exists.
       usesSlow: { driver: "claudeAgent", config: { cli: FAKE_CLAUDE }, environment: {
+        ANTHROPIC_API_KEY: "sk-ant-fixture-turn",
         FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1", FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: usesGate,
       } },
     } }));

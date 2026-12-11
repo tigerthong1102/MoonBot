@@ -3,10 +3,12 @@
 // that refuses a team claim. The engine is the synthetic Claude CLI, so this proves the plumbing, not a model's judgement.
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { launchCloudSendFixture, type CloudSendFixture, type CloudTeamFixture } from "../scripts/testing/cloud-send-fixture.ts";
+import { memberAudience } from "./audience.ts";
 import { TEAM_SESSION_MAX_MS } from "./cloud-team.ts";
+import { audienceHome, homedSpawn } from "./engine-homes/layout.ts";
 import { personKey } from "./person-key.ts";
 import { startBrokerFake, type BrokerFake } from "./testing/broker-fake.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
@@ -298,8 +300,8 @@ it("a person's own connected apps cannot be brought into the team, and the team'
   const teamInstallation = broker.installationIds().filter((id) => broker.actingUser(id) === broker.userFor(id) && id !== fx.desktopInstallation?.id).at(-1)!;
   expect(teamInstallation).toBeTruthy();
   broker.account(broker.userFor(teamInstallation), "gmail");
-  expect((await team.as(ada, "GET", "/api/config")).body.composio).toEqual({ configured: true, mode: "managed" });
-  expect((await team.as(cleo, "GET", "/api/config")).body.composio).toEqual({ configured: true, mode: "managed" });
+  expect((await team.as(ada, "GET", "/api/config")).body.composio).toEqual({ configured: true, mode: "managed", personalKeysOff: true });
+  expect((await team.as(cleo, "GET", "/api/config")).body.composio).toEqual({ configured: true, mode: "managed", personalKeysOff: true });
   const seen = await turn(cleo, await newThread(cleo, "Cleo and Scout"), "Check my mail.");
   expect(Object.keys(seen.mcpConfig.mcpServers)).toContain("composio");
 }, hostTimeout(120_000));
@@ -319,6 +321,48 @@ it("a member cannot save a login from a sign-in card: the team's refusal arrives
   });
   expect((await team.as(admin, "GET", "/api/logins")).body.logins).toEqual(before.body.logins);
 }, hostTimeout(120_000));
+
+it("isolates each member's terminal sign-in and refuses SDK use without an authorized payer", async () => {
+  const added = await team.as(owner, "POST", "/api/instances/claude-accounts", { displayName: "Plan" });
+  expect(added.status, JSON.stringify(added.body)).toBe(201);
+  const instanceId = added.body.instanceId as string;
+  const listed = async (token: string) => ((await team.as(token, "GET", "/api/instances")).body.instances as Array<{ instanceId: string; ownSignIn?: boolean; snapshot: { authenticated?: boolean }; models: { default: string } }>)
+    .find((entry) => entry.instanceId === instanceId);
+  for (const token of [ada, cleo]) {
+    expect(await listed(token)).toMatchObject({ snapshot: { state: "unavailable" } });
+    expect((await listed(token))?.ownSignIn).toBeUndefined();
+    expect((await team.as(token, "GET", `/api/instances/${instanceId}/own-auth/status?flowId=none`)).status).toBe(404);
+    expect((await team.as(token, "POST", `/api/instances/${instanceId}/auth/start`, {})).status).toBe(403);
+  }
+  expect((await team.as(ada, "POST", "/api/instances/claude/own-auth/start", {})).status).toBe(404);
+  // A terminal sign-in may remain in an upgraded member's home. It cannot supply SDK billing for either member.
+  const dataDir = join(team.home, ".openmausbot");
+  const at = (person: string) => homedSpawn({ HOME: team.home, CLAUDE_CONFIG_DIR: join(dataDir, "providers", instanceId) },
+    { dataDir, serverHome: team.home, home: audienceHome(dataDir, memberAudience(person)) }).personal[0]!.target;
+  mkdirSync(dirname(at(adaKey)), { recursive: true });
+  writeFileSync(at(adaKey), JSON.stringify({ claudeAiOauth: { accessToken: "ada-own" } }));
+  const planner = (await team.as(owner, "POST", "/api/bots", { name: "Planner", visibility: "everyone" })).body.bot as { id: string };
+  const model = (await listed(owner))!.models.default;
+  expect((await team.as(owner, "PATCH", `/api/bots/${planner.id}/model`, { instanceId, model })).status).toBe(200);
+  const chat = async (token: string, title: string) => {
+    const created = await team.as(token, "POST", `/api/bots/${planner.id}/tasks`, { title });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const threadId = created.body.task.threadId as string;
+    expect((await team.as(token, "POST", `/api/bots/${planner.id}/messages`, { text: "Plan my week.", threadId })).status).toBe(202);
+    return threadId;
+  };
+  const rows = async (token: string, threadId: string) => JSON.stringify((await messages(token, threadId)).body.messages);
+  rmSync(join(team.home, "dump.json"), { force: true });
+  const hers = await chat(ada, "Ada plans");
+  await expect.poll(() => rows(ada, hers), { timeout: 60_000, interval: 200 }).toContain("Configure an API key or authorized cloud provider");
+  expect(existsSync(join(team.home, "dump.json"))).toBe(false);
+  expect(await rows(ada, hers)).not.toContain("chat.notice.engineOwnSignIn");
+  const his = await chat(cleo, "Cleo plans");
+  await expect.poll(() => rows(cleo, his), { timeout: 60_000, interval: 200 }).toContain("Configure an API key or authorized cloud provider");
+  expect(existsSync(join(team.home, "dump.json"))).toBe(false);
+  expect(JSON.stringify(await listed(cleo))).not.toContain("ada-own");
+  expect(existsSync(at(personKey({ id: "", email: MEMBER_C.email })))).toBe(false);
+}, hostTimeout(180_000));
 
 it("a member's private chat keeps its own folder when the team's bot is given a working folder; the Owner's own thread moves there", async () => {
   const ownFolder = (threadId: string) => realpathSync(join(team.home, ".openmausbot", "task-workspaces", bot.id, threadId));

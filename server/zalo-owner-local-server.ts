@@ -27,7 +27,7 @@ async function verifyRunner(app: string, signal: AbortSignal) {
     }
   }
   await promisify(execFile)("/usr/bin/codesign", ["--verify", "--deep", "--strict", "-R=anchor apple generic and certificate leaf[subject.OU] = \"3MU9H2V9Y9\" and identifier \"com.electron.ollama\"", app],
-    { timeout: 30_000, maxBuffer: 4096, signal });
+    { windowsHide: true, timeout: 30_000, maxBuffer: 4096, signal });
 }
 
 async function resolveModel(home: string, model: string) {
@@ -87,13 +87,13 @@ export async function startZaloLocalServer(signal: AbortSignal, model: string): 
     const statDir = await stat(dir), socket = join(dir, "model.sock");
     if ((statDir.mode & 0o777) !== 0o700 || statDir.uid !== process.getuid?.()) throw new Error("local-only-unavailable");
     const app = join(dir, "Ollama.app");
-    await promisify(execFile)("/bin/cp", ["-cR", "/Applications/Ollama.app", app], { timeout: 30_000, maxBuffer: 4096, signal });
+    await promisify(execFile)("/bin/cp", ["-cR", "/Applications/Ollama.app", app], { windowsHide: true, timeout: 30_000, maxBuffer: 4096, signal });
     await verifyRunner(app, signal);
     const runner = join(app, "Contents/Resources/llama-server");
     if (await realpath(runner) !== runner) throw new Error("local-only-unavailable");
     const ext = import.meta.url.endsWith(".ts") ? "ts" : "js";
     const supervisor = fileURLToPath(new URL(`./zalo-owner-ollama-supervisor.${ext}`, import.meta.url));
-    const child = spawn(process.execPath, ["--experimental-strip-types", supervisor], { env: {
+    const child = spawn(process.execPath, ["--experimental-strip-types", supervisor], { windowsHide: true, env: {
       ELECTRON_RUN_AS_NODE: "1", PATH: "/usr/bin:/bin", HOME: homedir(), ZALO_LOCAL_RUNNER: runner,
       ZALO_LOCAL_MODEL: blob, ZALO_LOCAL_SOCKET: socket, ZALO_LOCAL_DIR: dir, ...(stockLlama ? { ZALO_LOCAL_TEMPLATE: llama32Template } : {}) }, stdio: ["pipe", "ignore", "pipe"] });
     started = true; child.on("error", () => {});

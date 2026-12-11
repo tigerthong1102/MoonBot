@@ -3,11 +3,11 @@
 import { randomUUID } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer, type Server, type ServerResponse } from "node:http";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { freePortBlock } from "./testing/ports.ts";
 
@@ -22,7 +22,8 @@ const STILL_STARTING = "The cloud computer is still starting. This call was not 
 
 describe("a slow cloud computer start", () => {
   let home = "";
-  let dumpFile = "";
+  let dumpDir = "";
+  const testBots: string[] = [];
   let finishFile = "";
   let base = "";
   let child: ChildProcess | null = null;
@@ -58,28 +59,36 @@ describe("a slow cloud computer start", () => {
   const creates = () => requests.filter(request => request === "POST /boxes").length;
   const task = async (botId: string) => (await api("GET", "/api/bots?messages=40")).bots.find((bot: any) => bot.id === botId);
   const failedRows = async (botId: string) => (await task(botId))?.messages.filter((message: any) => message.tool?.name?.startsWith("error:")) ?? [];
-  const startTurn = async (botId: string, text: string, threadId?: string) => {
-    rmSync(dumpFile, { force: true });
-    if (!threadId) rmSync(finishFile, { force: true });
-    await api("POST", `/api/bots/${botId}/messages`, { text, ...(threadId ? { threadId } : {}) });
+  const startTurn = async (bot: { id: string; threadId: string }, text: string, threadId = bot.threadId) => {
+    if (threadId === bot.threadId) rmSync(finishFile, { force: true });
+    const seen = new Set(readdirSync(dumpDir));
+    await api("POST", `/api/bots/${bot.id}/messages`, { text, threadId });
     return until((): any => {
-      if (!existsSync(dumpFile)) return null;
-      try { return JSON.parse(readFileSync(dumpFile, "utf8")); } catch { return null; }
+      for (const file of readdirSync(dumpDir)) {
+        if (seen.has(file) || !file.endsWith(".json")) continue;
+        seen.add(file);
+        const turn = JSON.parse(readFileSync(join(dumpDir, file), "utf8"));
+        if (turn.mcpConfig?.mcpServers?.agents?.env?.OMB_THREAD_ID === threadId && JSON.stringify(turn.prompt).includes(text)) return turn;
+      }
+      return null;
     }, Boolean);
   };
   const screenshot = async (sent: any) => {
-    const env = sent.mcpConfig.mcpServers.computer.env;
+    const env = sent.mcpConfig.mcpServers.computer?.env;
+    expect(Boolean(env?.OMB_HARNESS_URL && env?.OMB_MCP_TOKEN_COMPUTER), "the requested cloud turn has a computer mount").toBe(true);
     const response = await fetch(new URL("/api/internal/computer/mcp", env.OMB_HARNESS_URL), {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${env.OMB_MCP_TOKEN_COMPUTER}` },
       body: JSON.stringify({ method: "tools/call", params: { name: "screenshot", arguments: {} } }),
     });
+    expect(response.status).toBe(200);
     const body = await response.json() as any;
     expect(body.result, `${response.status} ${JSON.stringify(body)}\n${output.slice(-3000)}`).toBeDefined();
     return body.result as { isError?: boolean; content: Array<{ type: string; text?: string }> };
   };
   const cloudBot = async (name: string) => {
-    const { bot } = await api("POST", "/api/bots", { name });
+    const { bot } = await api("POST", "/api/bots", { name, modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
+    testBots.push(bot.id);
     await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, browser: false, computer: "cloud" });
     return bot as { id: string; threadId: string };
   };
@@ -136,13 +145,14 @@ describe("a slow cloud computer start", () => {
 
     home = mkdtempSync(join(tmpdir(), "omb-cloud-slow-"));
     const data = join(home, "data");
-    dumpFile = join(home, "dump.json");
+    dumpDir = join(home, "turns");
+    mkdirSync(dumpDir);
     finishFile = join(home, "finish");
     mkdirSync(data, { recursive: true });
     writeFileSync(join(data, "config.json"), JSON.stringify({ instances: {
       claude: {
         driver: "claudeAgent", config: { cli: FAKE_CLAUDE },
-        environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
+        environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-slow-start", FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_HISTORY_DIR: dumpDir, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
       },
     } }));
     const port = await freePortBlock([0, 1]);
@@ -150,6 +160,7 @@ describe("a slow cloud computer start", () => {
     child = spawn(process.execPath, [join(ROOT, "server/index.ts")], {
       cwd: ROOT,
       env: {
+        ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
         PATH: process.env.PATH, ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
         HOME: home, USERPROFILE: home, OMB_DATA_DIR: data, TEMP: home, TMP: home, TMPDIR: home,
         OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1),
@@ -169,6 +180,16 @@ describe("a slow cloud computer start", () => {
     }, Boolean, 30_000);
   }, 60_000);
 
+  afterEach(async () => {
+    writeFileSync(finishFile, "finish");
+    for (const botId of testBots.splice(0)) await api("DELETE", `/api/bots/${botId}`);
+    hold.provisioning = false;
+    hold.dropLists = 0;
+    for (const res of held.splice(0)) res.destroy();
+    rows.length = 0;
+    requests.length = 0;
+  });
+
   afterAll(async () => {
     if (child) await waitForExit(child, { signal: "SIGTERM" });
     for (const res of held) res.destroy();
@@ -179,7 +200,7 @@ describe("a slow cloud computer start", () => {
   it("a call that outwaits its share is told the computer is still starting; a later call works, one create", async () => {
     hold.provisioning = true;
     const bot = await cloudBot("Slow starter");
-    const sent = await startTurn(bot.id, "Open the cloud desktop");
+    const sent = await startTurn(bot, "Open the cloud desktop");
     expect(await screenshot(sent)).toEqual({ isError: true, content: [{ type: "text", text: STILL_STARTING }] });
     expect(creates()).toBe(1);
 
@@ -190,14 +211,13 @@ describe("a slow cloud computer start", () => {
     writeFileSync(finishFile, "finish");
     await until(() => task(bot.id), current => current?.busy === false);
     expect(await failedRows(bot.id)).toEqual([]);
-    await api("DELETE", `/api/bots/${bot.id}`);
   }, 45_000);
 
   it("a call that cannot reach the relay is told to try again, and a later call in the same turn claims the computer", async () => {
     const bot = await cloudBot("Unreachable starter");
     const before = creates();
     hold.dropLists = 2;
-    const sent = await startTurn(bot.id, "Open the cloud desktop");
+    const sent = await startTurn(bot, "Open the cloud desktop");
     const first = await screenshot(sent);
     expect(first.isError).toBe(true);
     expect(first.content[0]?.text).toMatch(/^This turn could not reach the cloud computer just now \(.+\)\. This call was not performed; try it again in a moment\.$/);
@@ -209,29 +229,27 @@ describe("a slow cloud computer start", () => {
     writeFileSync(finishFile, "finish");
     await until(() => task(bot.id), current => current?.busy === false);
     expect(await failedRows(bot.id)).toEqual([]);
-    await api("DELETE", `/api/bots/${bot.id}`);
   }, 45_000);
 
   it("while another conversation has the computer, a call says so, not that it is starting", async () => {
     const bot = await cloudBot("Shared starter");
-    const first = await startTurn(bot.id, "Open the cloud desktop");
+    const first = await startTurn(bot, "Open the cloud desktop");
     await until(() => screenshot(first), result => !result.isError, 20_000);
     // A second conversation of the same bot, while the first holds the computer.
     const { task: sibling } = await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Second look" });
-    const second = await startTurn(bot.id, "Look at the cloud desktop too", sibling.threadId);
+    const second = await startTurn(bot, "Look at the cloud desktop too", sibling.threadId);
     const answer = await screenshot(second);
     expect(answer.isError).toBe(true);
     expect(answer.content[0]?.text).toMatch(/^Another thread is using this computer\. This call was not performed\./);
     writeFileSync(finishFile, "finish");
     await until(() => task(bot.id), current => current?.busy === false && current.tasks.every((entry: any) => !entry.busy), 30_000);
-    await api("DELETE", `/api/bots/${bot.id}`);
   }, 60_000);
 
   it("a start that stalls ends at the start budget with one row that says it didn't start, and the turn ends", async () => {
     hold.desktop = true;
     try {
       const bot = await cloudBot("Stuck starter");
-      const sent = await startTurn(bot.id, "Open the cloud desktop");
+      const sent = await startTurn(bot, "Open the cloud desktop");
       const started = Date.now();
       expect(await screenshot(sent)).toEqual({ isError: true, content: [{ type: "text", text: STILL_STARTING }] });
       const [row] = await until(() => failedRows(bot.id), found => found.length > 0, START_BUDGET_MS + 15_000);
@@ -240,7 +258,6 @@ describe("a slow cloud computer start", () => {
       expect(row.tool.place).toEqual({ state: "cc-no-start", params: { bot: "Stuck starter" }, source: "works-on" });
       await until(() => task(bot.id), current => current?.busy === false, 20_000);
       expect(await failedRows(bot.id)).toHaveLength(1);
-      await api("DELETE", `/api/bots/${bot.id}`);
     } finally {
       hold.desktop = false;
     }
@@ -252,13 +269,14 @@ describe("a slow cloud computer start", () => {
     hold.limit = { ok: false, type: "sandbox.error", status: 429, code: "limit_reached", message, ...fields, error: { code: "limit_reached", message, status: 429, ...fields } };
     try {
       const bot = await cloudBot("Hours spent");
-      const answer = await screenshot(await startTurn(bot.id, "Open the cloud desktop"));
+      const answer = await screenshot(await startTurn(bot, "Open the cloud desktop"));
       expect(answer).toEqual({ isError: true, content: [{ type: "text", text: "The cloud computer could not be started. This Cloud's cloud computer hours for this month are used up; "
         + "they reset on 1 December. This call was not performed. Do not retry computer work in this turn; tell the person what you could not do." }] });
       const [row] = await until(() => failedRows(bot.id), found => found.length > 0);
       expect(row.tool.place).toEqual({ state: "cc-no-hours", params: { bot: "Hours spent", plan: "Pro", hours: 200, month: "December" }, source: "works-on" });
       await until(() => task(bot.id), current => current?.busy === false, 20_000);
-      await api("DELETE", `/api/bots/${bot.id}`);
+      expect(await failedRows(bot.id)).toHaveLength(1);
+      expect(creates()).toBe(1);
     } finally {
       hold.limit = null;
     }
@@ -268,14 +286,13 @@ describe("a slow cloud computer start", () => {
     hold.refuseCreate = true;
     try {
       const bot = await cloudBot("Refused starter");
-      const sent = await startTurn(bot.id, "Open the cloud desktop");
+      const sent = await startTurn(bot, "Open the cloud desktop");
       const answer = await screenshot(sent);
       expect(answer.isError).toBe(true);
       expect(answer.content[0]?.text).toMatch(/^The cloud computer could not be started: .*the sandbox image is unavailable.*\. This call was not performed\./);
       const [row] = await until(() => failedRows(bot.id), found => found.length > 0);
       expect(row.tool.place).toMatchObject({ params: { bot: "Refused starter" } });
       await until(() => task(bot.id), current => current?.busy === false, 20_000);
-      await api("DELETE", `/api/bots/${bot.id}`);
     } finally {
       hold.refuseCreate = false;
     }

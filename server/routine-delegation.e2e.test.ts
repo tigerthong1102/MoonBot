@@ -71,7 +71,11 @@ describe("routine delegation through the isolated harness", () => {
   /** The isolated fake runs every bot: one slot per bot makes "busy" mean busy. */
   const oneSlotPerBot = () => api("PATCH", "/api/config", { threads: { maxConcurrentPerBot: 1 } });
   beforeEach(async () => {
-    fixture = await launchVerificationServer();
+    fixture = await launchVerificationServer(process.env, undefined, undefined, undefined, undefined, undefined, [], undefined, undefined, (cfg) => {
+      // This fixture exercises changes to the workspace key, so its fake CLI uses that key like a configured user instance.
+      cfg.anthropic = { key: "fixture-starting-key", url: "http://127.0.0.1:9" };
+      delete cfg.instances.claude.environment.ANTHROPIC_API_KEY;
+    });
     evidence = [{ fixture: fixture.info }];
     source = (await control(["new-bot", "--name", "Routine owner"]) as any).bot;
     peer = (await control(["new-bot", "--name", "Routine peer"]) as any).bot;

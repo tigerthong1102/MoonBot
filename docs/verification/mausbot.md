@@ -69,14 +69,14 @@ finish the first-run welcome and its tour, then:
 3. Its sidebar menu offers **Hide from sidebar**, not Archive or Delete; the
    switch in Settings → General brings it back.
 
-Evidence: [popup, light](evidence/mausbot/welcome-light.png),
-[popup, dark](evidence/mausbot/welcome-dark.png),
-[customise panel](evidence/mausbot/welcome-customize-light.png),
-[uploaded picture](evidence/mausbot/welcome-upload-light.png),
-[the fly-in](evidence/mausbot/fly-in.gif), [slowed](evidence/mausbot/fly-in-slow.gif),
-[compact, icon rail and reduced motion](evidence/mausbot/fly-in-compact-rail-reduced.png),
-[intro and setup](evidence/mausbot/added-light.png),
-[menu](evidence/mausbot/menu-light.png),
-[Settings, switched off](evidence/mausbot/settings-off.png),
-[chrome picture, light](evidence/mausbot/chrome-picture-daylight.png),
-[chrome picture, dark](evidence/mausbot/chrome-picture-midnight.png).
+Evidence: [popup, light](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mausbot/welcome-light.png),
+[popup, dark](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mausbot/welcome-dark.png),
+[customise panel](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mausbot/welcome-customize-light.png),
+[uploaded picture](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mausbot/welcome-upload-light.png),
+[the fly-in](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mausbot/fly-in.gif), [slowed](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mausbot/fly-in-slow.gif),
+[compact, icon rail and reduced motion](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mausbot/fly-in-compact-rail-reduced.png),
+[intro and setup](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mausbot/added-light.png),
+[menu](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mausbot/menu-light.png),
+[Settings, switched off](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mausbot/settings-off.png),
+[chrome picture, light](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mausbot/chrome-picture-daylight.png),
+[chrome picture, dark](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/mausbot/chrome-picture-midnight.png).

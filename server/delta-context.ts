@@ -1,5 +1,6 @@
 // What a resumed provider session has not received yet. Whenever the record cannot say what the session holds, the turn replays.
 
+import { withoutCitationMarkers } from "../src/lib/citations.ts";
 import { randomUUID } from "node:crypto";
 import { promptWithDataContext } from "../shared/data-context.ts";
 import type { RuntimeEvent } from "./contracts.ts";
@@ -21,10 +22,7 @@ export function voiceNoteTexts(m: Pick<Message, "attachments">): string[] {
     attachment.kind === "audio" && attachment.text?.trim() ? [attachment.text.trim()] : []);
 }
 
-/** What a provider reads for a message: its text, then each voice note's words. This is the exact string the
- * turn fold used to store as the message text, so moving the words onto the attachment changed no replay.
- * A room post (`peerPost`, stamped on every post_to_room append) or a webhook post (`webhookPost`) never had
- * its note folded in — the note is usually the caption itself — so those keep their post text alone. */
+/** Replace held or uncertain work with its status before building provider context. */
 export function routedWorkMarker(m: Pick<Message, "workBotReviewHold" | "workBotRouting" | "workBotExecutionUncertain" | "workBotRecoveryPending" | "workBotHandoffSource" | "requestCancelled" | "requestPending" | "workBotCopy">): string | undefined {
   if (m.workBotReviewHold) return "[This work is held for review. Do not execute it automatically.]";
   if (m.workBotRouting?.state === "cancelled" || m.workBotCopy?.status === "cancelled" || (m.requestCancelled && (m.workBotRouting || m.workBotHandoffSource))) return "[This earlier request was stopped. Its execution status may be uncertain. Do not execute or repeat it automatically; check its results and ask before retrying.]";
@@ -37,12 +35,18 @@ export function routedWorkMarker(m: Pick<Message, "workBotReviewHold" | "workBot
     : "[This request was assigned to another bot. Do not execute or repeat it here; continue the work in the assigned bot.]";
 }
 
+/** What a provider reads for a message: its text, then each voice note's words, with hidden citation payloads
+ * removed. The text and note order match what the turn fold used to store as the message text, so moving the words
+ * onto the attachment changed no replay. A room post (`peerPost`, stamped on every post_to_room append) or a webhook
+ * post (`webhookPost`) never had its note folded in — the note is usually the caption itself — so those keep their
+ * post text alone. */
 export function contextText(m: Pick<Message, "dataContext" | "text" | "attachments" | "peerPost" | "webhookPost" | "workBotReviewHold" | "workBotRouting" | "workBotExecutionUncertain" | "workBotRecoveryPending" | "workBotHandoffSource" | "requestCancelled" | "requestPending" | "workBotCopy">): string {
   const routed = routedWorkMarker(m);
   if (routed) return routed;
-  if (m.workBotCopy && m.dataContext) return promptWithDataContext(m.text ?? "", m.dataContext);
+  if (m.workBotCopy && m.dataContext) return withoutCitationMarkers(promptWithDataContext(m.text ?? "", m.dataContext));
   const spoken = m.peerPost !== undefined || m.webhookPost ? [] : voiceNoteTexts(m);
-  return spoken.length ? [m.text?.trim(), ...spoken].filter(Boolean).join("\n\n") : m.text ?? "";
+  const text = withoutCitationMarkers(m.text ?? "");
+  return spoken.length ? [text.trim(), ...spoken].filter(Boolean).join("\n\n") : text;
 }
 
 /** A Live call's row (kind "call") and an engine's own compaction marker (kind "compaction", engineCompaction) are
@@ -155,8 +159,10 @@ export function renderUnseen(unseen: readonly UnseenMessage[]): { block: string;
 /** Ends the unseen block, so the turn's own message never reads as one more line of it. */
 export const UNSEEN_END = "[End of those messages. Now reply to the user's latest message:]";
 
-export function withUnseenMessages(block: string, text: string): string {
-  return block ? `${block}\n\n${UNSEEN_END}\n\n${text}` : text;
+export function withUnseenMessages(block: string, text: string, continuation = false): string {
+  if (!block) return text;
+  const end = continuation ? "[End of those messages. Current continuation follows.]" : UNSEEN_END;
+  return `${block}\n\n${end}\n\n${text}`;
 }
 
 export function recordHanded(state: HandedState, order: readonly string[], received: Iterable<string>): HandedState {

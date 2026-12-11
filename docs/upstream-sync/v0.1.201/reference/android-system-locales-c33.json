@@ -1,0 +1,174 @@
+{
+  "scope": "Native internal APK on a disposable Android 15 ARM64 emulator with system en-US and pt-BR across three offline entry screens.",
+  "status": "English verified, Portuguese welcome and unpaired home fall back to English, email entry partially localized.",
+  "artifact": {
+    "artifactId": 16539496656,
+    "workflowRun": 48815336849,
+    "archiveSha256": "d5448726659ea8f245f3c96b69e115327ff1ed5a493b3777c577cc389cf90f9a",
+    "sourceCommit": "e65b80634868953ca8344816d00787a9121124d7",
+    "comparedCommit": "c33fb5d1a0d307f7ae9d6fec4458a6732beba632",
+    "matchingGitObjects": {
+      "android": "ec5ac722976928fcd6705413fb8fa7c4e2493274",
+      "android/app/src/main/assets": "053d0e7926aa619b21990c21914029d579e2933c",
+      ".github/workflows/package-linux.yml": "d58b39f5f3ef389269e553abf7357bb302a8565c",
+      "scripts/stage-android-internal.py": "ac40aa3a8481fd8d3d67dff7c271fedb8f034db2",
+      "scripts/mobile_package_origin.py": "465a446c8e000b389f74673578dd2bd1a4196f95",
+      "scripts/verify-android-apk-payload.py": "01bed110f6f795480c5d0c767bd2cd658620c33d",
+      "scripts/generate-mobile-question-vectors.ts": "43a1ede6b393f9db6f12459605b280df1482f151",
+      "ios/Tests/CompanionCoreTests/Fixtures": "78491cccbd0465f8c6e32b6a3fa63aaf38926e8b",
+      "scripts/verify-startupbot-mobile.mjs": "9e8c34f517a907b73ce23f152b01a4d10aad09a5"
+    },
+    "apkSha256": "21caeb275a4d28d435b8535ca115da5d08db91bc21468771b15c5793ba5309d4",
+    "architecture": "arm64-v8a",
+    "zipBytes": 34667900,
+    "apkBytes": 33189630,
+    "includedHostedSignatureCheck": "APK Signature Scheme v2 passed",
+    "mode": {
+      "mode": "standalone",
+      "embeddedOriginMatches": true
+    }
+  },
+  "device": {
+    "os": "Android 15 API 35",
+    "architecture": "arm64-v8a",
+    "appId": "ai.startupbot.android",
+    "versionName": "1.0.0",
+    "versionCode": 10000,
+    "packageManagerInstall": "Success",
+    "standaloneBuild": true
+  },
+  "method": "Installed the signed APK from the verified hosted artifact on a fresh ARM Android emulator. Read system language order via am get-config. Promoted Português (Brasil) through Android Settings. The app had no language override. Tapped the standalone chat action, observed its empty email form, returned to welcome and chose Not now to view the unpaired chat home. Captured the native accessibility hierarchy and framebuffer on every screen. Repeated for both locales.",
+  "network": "The emulator process was sandboxed with outbound access restricted to localhost. Mobile data and Wi-Fi were disabled. No email, code, pairing or provider request was submitted.",
+  "observations": {
+    "en-US": {
+      "preferredSystemLanguages": [
+        "en-US"
+      ],
+      "appLocaleOverride": [],
+      "scenes": {
+        "welcome": {
+          "renderedText": [
+            "StartupBot",
+            "Welcome to StartupBot",
+            "Open chats, approve actions, and send new work from your phone.",
+            "Your chats, in your pocket",
+            "Pick up the same conversations from your computer.",
+            "Respond when a bot needs you",
+            "Review approvals without going back to your desk.",
+            "Private by design",
+            "You choose which trusted computer this phone connects to.",
+            "Chat without a computer",
+            "Connect my computer",
+            "Not now"
+          ],
+          "hierarchy": "android-en-US-welcome.json",
+          "hierarchySha256": "53ad6bd81591822dd2696309d0ba6ce8c05071be2d4efc49e64187153eb1f567",
+          "screenshot": "android-en-US-welcome.png",
+          "screenshotSha256": "3f1575d0e72407862c83183da7f9c48075f5c9ebe0f31b3e386ae7f2f0bc1ee7"
+        },
+        "standalone-entry": {
+          "renderedText": [
+            "Chat without a computer",
+            "Email",
+            "Cancel",
+            "Send email code"
+          ],
+          "hierarchy": "android-en-US-standalone-entry.json",
+          "hierarchySha256": "0f9f860a4949e9d93b8886a76aba87e7c0feb2325e579e7ea495ed1edd6eb8f0",
+          "screenshot": "android-en-US-standalone-entry.png",
+          "screenshotSha256": "6355b48aad60e2dd52606bde40a2a906071a512dd69b0cb72a955ba6b83d0dd9"
+        },
+        "unpaired": {
+          "renderedText": [
+            "StartupBot",
+            "Settings",
+            "On-device AI Twin",
+            "Connect when you're ready",
+            "Pair this phone with StartupBot to see your chats and respond to your bots.",
+            "On your computer, open StartupBot → Settings → Phone.",
+            "Chat without a computer",
+            "Connect computer"
+          ],
+          "hierarchy": "android-en-US-unpaired.json",
+          "hierarchySha256": "ca975f1a7b0759e1bd8268d87a0319a5fa9f98b13d5c5df06932f4a7026a1df8",
+          "screenshot": "android-en-US-unpaired.png",
+          "screenshotSha256": "2b93b3e9847eaf40ab307659ba9417238f2be1563a4fa5456de920b8ce236a4f"
+        }
+      }
+    },
+    "pt-BR": {
+      "preferredSystemLanguages": [
+        "pt-BR",
+        "en-US"
+      ],
+      "appLocaleOverride": [],
+      "scenes": {
+        "welcome": {
+          "renderedText": [
+            "StartupBot",
+            "Welcome to StartupBot",
+            "Open chats, approve actions, and send new work from your phone.",
+            "Your chats, in your pocket",
+            "Pick up the same conversations from your computer.",
+            "Respond when a bot needs you",
+            "Review approvals without going back to your desk.",
+            "Private by design",
+            "You choose which trusted computer this phone connects to.",
+            "Chat without a computer",
+            "Connect my computer",
+            "Not now"
+          ],
+          "hierarchy": "android-pt-BR-welcome.json",
+          "hierarchySha256": "53ad6bd81591822dd2696309d0ba6ce8c05071be2d4efc49e64187153eb1f567",
+          "screenshot": "android-pt-BR-welcome.png",
+          "screenshotSha256": "aa0f7d785f51a2d48cd3da07dcc67f5477d7961a25a6eef11f8b1ae3ce33dd16"
+        },
+        "standalone-entry": {
+          "renderedText": [
+            "Chat without a computer",
+            "Email",
+            "Cancelar",
+            "Send email code"
+          ],
+          "hierarchy": "android-pt-BR-standalone-entry.json",
+          "hierarchySha256": "7ca9c95b4efc837ba7fd897552503077656831f1cb3b38948fb7213053a284a7",
+          "screenshot": "android-pt-BR-standalone-entry.png",
+          "screenshotSha256": "c5e4e3221b82eecfa5a547dbcce63b7767aee945e0fc731f92d0ab0c37a051ca"
+        },
+        "unpaired": {
+          "renderedText": [
+            "StartupBot",
+            "Settings",
+            "On-device AI Twin",
+            "Connect when you're ready",
+            "Pair this phone with StartupBot to see your chats and respond to your bots.",
+            "On your computer, open StartupBot → Settings → Phone.",
+            "Chat without a computer",
+            "Connect computer"
+          ],
+          "hierarchy": "android-pt-BR-unpaired.json",
+          "hierarchySha256": "ca975f1a7b0759e1bd8268d87a0319a5fa9f98b13d5c5df06932f4a7026a1df8",
+          "screenshot": "android-pt-BR-unpaired.png",
+          "screenshotSha256": "820bf019270db65bfd563e26294e7d73f060833b3bec4e4c42e4d8a76c35cdb0"
+        }
+      }
+    }
+  },
+  "englishFallback": {
+    "ptBrWelcomeAndHome": "All visible app text matched en-US.",
+    "ptBrStandaloneEntry": "Cancel was rendered as Cancelar. Chat without a computer and Send email code remained English. Email is shared between the languages."
+  },
+  "restoration": {
+    "originalLanguageOrderRestored": [
+      "en-US"
+    ],
+    "verifiedConfigurationMatchesInitial": true,
+    "devicePoweredOff": true,
+    "physicalDevicesTouched": false,
+    "disposableGuestDisksDeleted": true
+  },
+  "limits": [
+    "No paired backend or signed-in account was attached to this APK. The Android roster readback covers the unpaired chat home. A populated paired Android roster was not observed.",
+    "Android source and embedded assets are Git-tree equivalent between the hosted artifact revision and the current product revision. The APK itself was built at the earlier exact revision in the artifact record."
+  ]
+}

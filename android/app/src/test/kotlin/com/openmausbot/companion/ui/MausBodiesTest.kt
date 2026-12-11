@@ -35,6 +35,8 @@ class MausBodiesTest {
 
     @Test
     fun `an unknown body falls back to the cursor`() {
+        assertEquals(21, MausBodies.order.count { it.startsWith("obj-") })
+        assertEquals("obj-mug", MausBodies.body("obj-mug").id)
         assertEquals("cursor", MausBodies.body("hexagram").id)
         assertEquals("cursor", MausBodies.body(null).id)
         assertEquals("cursor", MausBodies.body("").id)
@@ -54,7 +56,7 @@ class MausBodiesTest {
         for (id in MausBodies.order) {
             val anchor = MausSilhouette.anchor(id)
             assertTrue(anchor.scale > 0f, "$id has no face")
-            assertTrue(anchor.scale <= 1f, "$id inflates the face")
+            assertTrue(anchor.scale <= 1.5f, "$id inflates the face")
             val bounds = MausSilhouette.faceBoxBounds(id)
             assertTrue(anchor.x in bounds.left - 1f..bounds.right + 1f, "$id anchors its face outside its own body")
             assertTrue(anchor.y in bounds.top - 1f..bounds.bottom + 1f, "$id anchors its face outside its own body")
@@ -62,9 +64,9 @@ class MausBodiesTest {
     }
 
     @Test
-    fun `every body wears the same size face`() {
-        val scales = MausBodies.order.map { MausSilhouette.anchor(it).scale }.toSet()
-        assertEquals(1, scales.size, "face scales differ across bodies: $scales")
+    fun `every classic shape has room for at least the default face`() {
+        val scales = MausBodies.order.filterNot { it.startsWith("obj-") }.map { MausSilhouette.anchor(it).scale }.toSet()
+        assertTrue(scales.all { it >= MausSilhouette.anchor("cursor").scale })
     }
 
     @Test

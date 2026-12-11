@@ -9,9 +9,10 @@ import { cloudSendManifest } from "./cloud-send-manifest.ts";
 import { attachmentNamesOf, linkedPath, threadLinks } from "./cloud-send-rows.ts";
 import { DATA_DIR } from "./config.ts";
 import { deleteThread, threadHeads } from "./message-db.ts";
-import { Store, type Message } from "./store.ts";
-import { batchSaves } from "./save-batch.ts";
+import { Store, type Message, type TaskRecord } from "./store.ts";
 import { buildTask } from "./task-record.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
+import { batchSaves } from "./save-batch.ts";
 
 const BOTS = 100, TASKS = 20, ROWS = 12;
 
@@ -29,17 +30,20 @@ function counted(store: Store) {
 }
 
 /** 100 bots with 20 conversations each, 12 rows to a conversation, every fourth line with a stored attachment; a few rows
- * stored without a parent, as an old app stored them. */
+ * stored without a parent, as an old app stored them. Each bot is saved once with all its threads, newest first as
+ * createTask leaves them: a save per thread would rewrite the whole of bots.json 2,000 times (464 MB, each synced). */
 function bigWorkspace() {
   const store = new Store(() => ({ instanceId: "fixture", model: "fixture-model" }));
   const threads: string[] = [];
   let at = 1_000, attachment = 0;
   batchSaves(() => {
     for (let b = 0; b < BOTS; b++) {
-      const bot = store.createBot({ name: `Bot ${b}` }, { seedMessages: false });
-      const tasks = Array.from({ length: TASKS - 1 }, (_, i) => buildTask(bot, `Task ${i}`));
-      store.patchBot(bot.id, { tasks: [...tasks].reverse().concat(bot.tasks ?? []) });
-      const conversations = [bot.threadId, ...tasks.map((task) => task.threadId)];
+      const added: TaskRecord[] = [];
+      const bot = store.createBot({ name: `Bot ${b}` }, { seedMessages: false, settle: (made) => {
+        added.push(...Array.from({ length: TASKS - 1 }, (_, i) => buildTask(made, `Task ${i}`)));
+        made.tasks = [...[...added].reverse(), ...made.tasks!];
+      } });
+      const conversations = [bot.threadId, ...added.map((task) => task.threadId)];
       for (const threadId of conversations) {
         const rows: Message[] = [];
         for (let r = 0; r < ROWS; r++) {
@@ -58,7 +62,8 @@ function bigWorkspace() {
 
 describe("a move's check of a big workspace", () => {
   let base: Store, threads: string[];
-  beforeAll(() => { ({ store: base, threads } = bigWorkspace()); }, 120_000);
+  // Building the large workspace took 154 s on a loaded Windows runner.
+  beforeAll(() => { ({ store: base, threads } = bigWorkspace()); }, hostTimeout(120_000));
 
   it("persists all 100 bots and 2000 conversations before the read checks", () => {
     const loaded = new Store(() => ({ instanceId: "fixture", model: "fixture-model" }));

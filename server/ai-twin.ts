@@ -428,7 +428,7 @@ export function createAiTwinStore(dataDir: string, workspace: string, checkSourc
       return view(read(undefined, releaseDetails()));
     },
     desktopProofEpoch() {
-      const state = read();
+      const state = read(undefined, false);
       return state.allPersonal && state.twin && !state.twin.paused ? state.scopeEpoch : undefined;
     },
     reviewContext() {

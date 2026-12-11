@@ -1,0 +1,234 @@
+{
+  "qualification": "StartupBot v1.0.0 packaged providers in the OpenMausBot v0.1.201 integration candidate",
+  "date": "2026-12-11",
+  "ancestor": "676c29f",
+  "founder_baseline": "3500479f095e3e87889b63f83e081c177daede59",
+  "vendor": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "candidate_parent": "cdc6dd231ec51d5e5706f568603c06b48b672339",
+  "source_sha256": {
+    "Dockerfile": "bfda9a34e3510e1cffdf62a9e0d6f4964cef056b3ed21790720b7c6f51b37451",
+    "deploy/podman/Containerfile": "ab1f416ce22cb0c0472309a6d396b29b82bf7aff3e4a22de61ece1c1ff7d1612",
+    "NOTICE": "d42b837b2bee99045f28e3c8e9099e94a4c7a5f0de736dec09a0a264679de168",
+    "package.json": "45513301affae6634a5cd531de9ca2505d8fb30cc2bf16e20e77f3fcad696e4f",
+    "pnpm-lock.yaml": "234354340d845c081c5deb96360cf403779dceeafbf3c73a647245949f57ee8b",
+    "vite.config.ts": "7890f7ca4811b66d4fb04cc85b2e0217e5e0578158d6d4bc4395021e2c9344bc",
+    "scripts/verify-engine-payload.mjs": "d42383ea1a7d287ed6468dee6e9fcb480be7820499c79786f994554c9d17d2e8",
+    "scripts/bundle-server.mjs": "d855e683ea0d0c764a7e6c7ba4c7cc18c08d98ffabb7516fd14659c1c116953d",
+    "scripts/after-pack.mjs": "f97e54deb6d2e25c847a4275c54d223fb08451a751112f1675b66399f81b2b97",
+    "scripts/build-npm-package.mjs": "70f7f1da302206c0b4ff16b501b41400ab9217122b719ccd631ab1a77017c024",
+    "scripts/prepare-duckdb.mjs": "75459ae184064d2e64f26eedd7ae073dd3fb67eb5d281f75c53bb0ac9dfd0be8",
+    "server/drivers/claude-sdk.ts": "edf4bee19c8a5b913293284e42abf6de089857add630d9e9fa014fa8063c1f91",
+    "server/drivers/claude.ts": "a8c614bcd81742b692f75ff525abe50e774f21b14e3820bfe2ad7e68f91ce4fd",
+    "server/drivers/grok-build/bridge.ts": "99a57ce710fb049b1c33f48e4559cd93c34aca9da1a73c283b5015ba94314493",
+    "server/drivers/grok-build/local-sdk.ts": "2ec765d58ab3acea9f0613f6dec98370683b276f68bd11e9718c2c5422866256",
+    "scripts/smoke-packaged-providers.mjs": "cb97e09cb50412c311694b9d714ca35b038faf32c2b30b694e39eb8ac4b5ae49",
+    "scripts/bundle-notices.mjs": "149d9b1a8534a20fd7a0a5d32e1618c5f9ed36797962a239e2475f1f8f7546ea",
+    "third_party/bundle-licenses/saxes-6.0.0.txt": "0fac2374380621b22e6b50451057721a9c52935b02d16d106a9f04897f061d0e",
+    "third_party/bundle-licenses/remark-math.txt": "cb992262f361a5359e6771c28740d33c7041e15332ae8537fae40538992591a9",
+    "scripts/smoke-packaged-server.mjs": "60a388522f559b7786b68c48a7329c2dc6ea7571c23048d740c95594b0d9b91e",
+    "server/testing/fake-claude-cli.ts": "3d4dca1cb14efefaef8c6f9fd47f04bc88638959cb87600018d69c9254be3da6"
+  },
+  "platform": "Darwin 25.6.0 arm64, Node v26.4.0, npm 11.17.0, pnpm 10.33.0",
+  "vendors": {
+    "claude": {
+      "name": "@anthropic-ai/claude-agent-sdk",
+      "version": "0.3.321",
+      "package_license_field": "SEE LICENSE IN README.md",
+      "license_file": "LICENSE.md",
+      "license_sha256": "8ce94b9478bb9868f9641f818e06cd722fbe55d4c22e2d2ed11971b20146173a",
+      "license_notice": "© Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance.",
+      "resolved_entry": "sdk.mjs",
+      "entry_sha256": "20524b5de1d5e69f4b98005994e0970f0426c99ec55e9b9dae1af1f270d86ab7",
+      "primary_sources": [
+        "https://code.claude.com/docs/en/agent-sdk/overview",
+        "https://www.anthropic.com/legal/commercial-terms",
+        "https://code.claude.com/docs/en/legal-and-compliance",
+        "https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk/-/claude-agent-sdk-0.3.321.tgz"
+      ],
+      "terms": "SDK overview permits operating the SDK to power customer products using authorized SDK credentials. Commercial Terms A.1 permits service use in products; D.4 restricts duplication; F reserves other IP rights. The Claude Code legal guide expressly permits preinstallation of the unmodified CLI binary subject to its conditions and preserves its native authentication methods.",
+      "open_question": "No express grant identified for StartupBot to republish the proprietary JS SDK files as a public npm, container or installer payload. The express preinstallation provision names the Claude Code binary. A separate contract or written authorization could resolve redistribution.",
+      "loader": "STARTUPBOT_CLAUDE_AGENT_SDK_DIR selects an absolute directory; verify package name, exact version and fixed sdk.mjs. A source checkout may load its dev dependency. A packaged server has no automatic dependency fallback. Requires an expressly configured API payer or authorized cloud provider and independently installed CLI. Consumer subscription login in the CLI stays separate."
+    },
+    "cursor": {
+      "name": "@cursor/sdk",
+      "version": "1.5.3",
+      "package_license_field": "SEE LICENSE IN LICENSE.md",
+      "license_file": "LICENSE.md",
+      "license_sha256": "8d17330e28e36f8fef39ccc6facd4b7ddc2855313b679b394f0547dde44408c4",
+      "license_notice": "# Cursor SDK License\n\n© Anysphere Inc. All rights reserved. Use is subject to Cursor's [Terms of Service](https://cursor.com/terms-of-service).",
+      "resolved_entry": "dist/cjs/index.js",
+      "entry_sha256": "3e703b8e83234f01d6ea0523d5cb3fadd05949846567e6c69e1cabbb617d8d88",
+      "primary_sources": [
+        "https://cursor.com/terms-of-service",
+        "https://cursor.com/changelog/sdk-release",
+        "https://docs.grok.com/build/agents-window/sdk/typescript",
+        "https://registry.npmjs.org/@cursor/sdk/-/sdk-1.5.3.tgz"
+      ],
+      "terms": "Cursor Terms §1.5 restricts reproduction and modification subject to applicable law. The April 2026 SDK announcement identified a public beta; §1.6 limits specifically designated Beta Services to evaluation. Grok Build documents the TypeScript SDK for running agents.",
+      "open_question": "An express right to redistribute proprietary SDK/platform files or a production grant for a specifically designated beta was not established. Operators supply a separately authorized installation for their intended use.",
+      "loader": "STARTUPBOT_GROK_BUILD_SDK_DIR selects the absolute official @cursor/sdk 1.5.3 directory and fixed dist/cjs/index.js. Production bridge ignores test-only module injection. The xAI Grok CLI is a separate provider."
+    }
+  },
+  "npm_archive": {
+    "build": [
+      "node scripts/bundle-server.mjs",
+      "node node_modules/vite/bin/vite.js build",
+      "node scripts/build-npm-package.mjs",
+      "cd release/npm && npm pack --offline --ignore-scripts --pack-destination <fixture> --json",
+      "tar -xzf openmausbot-1.0.0.tgz",
+      "node scripts/verify-engine-payload.mjs <fixture>/package"
+    ],
+    "name": "openmausbot@1.0.0",
+    "sha256": "3ddf2f71e1961261d7247a6bea76bcbe61889b6b74aefa4683628b326bf791db",
+    "bytes": 27125585,
+    "unpacked_bytes": 97082279,
+    "entries": 1836,
+    "root_license_and_notice_present": true,
+    "runtime_dependencies": {
+      "@1password/sdk": "0.5.0",
+      "@duckdb/node-api": "1.5.6-r.1",
+      "@resvg/resvg-js": "2.6.2"
+    },
+    "runtime_lock_closure_including_optional_platforms": [
+      "@1password/sdk-core@0.5.0",
+      "@1password/sdk@0.5.0",
+      "@duckdb/node-api@1.5.6-r.1",
+      "@duckdb/node-bindings-darwin-arm64@1.5.6-r.1",
+      "@duckdb/node-bindings-darwin-x64@1.5.6-r.1",
+      "@duckdb/node-bindings-linux-arm64-musl@1.5.6-r.1",
+      "@duckdb/node-bindings-linux-arm64@1.5.6-r.1",
+      "@duckdb/node-bindings-linux-x64-musl@1.5.6-r.1",
+      "@duckdb/node-bindings-linux-x64@1.5.6-r.1",
+      "@duckdb/node-bindings-win32-arm64@1.5.6-r.1",
+      "@duckdb/node-bindings-win32-x64@1.5.6-r.1",
+      "@duckdb/node-bindings@1.5.6-r.1",
+      "@resvg/resvg-js-android-arm-eabi@2.6.2",
+      "@resvg/resvg-js-android-arm64@2.6.2",
+      "@resvg/resvg-js-darwin-arm64@2.6.2",
+      "@resvg/resvg-js-darwin-x64@2.6.2",
+      "@resvg/resvg-js-linux-arm-gnueabihf@2.6.2",
+      "@resvg/resvg-js-linux-arm64-gnu@2.6.2",
+      "@resvg/resvg-js-linux-arm64-musl@2.6.2",
+      "@resvg/resvg-js-linux-x64-gnu@2.6.2",
+      "@resvg/resvg-js-linux-x64-musl@2.6.2",
+      "@resvg/resvg-js-win32-arm64-msvc@2.6.2",
+      "@resvg/resvg-js-win32-ia32-msvc@2.6.2",
+      "@resvg/resvg-js-win32-x64-msvc@2.6.2",
+      "@resvg/resvg-js@2.6.2",
+      "detect-libc@2.1.2"
+    ],
+    "external_engine_packages": [],
+    "cli_version_observed": "1.0.0",
+    "registry_publication": "No active .github/workflows/*.yml or *.yaml contains an npm/pnpm publish command. The upstream publish job exists only as .github/workflows/npm-package.yml.disabled; the workspace package is private. The generated local archive keeps its historical openmausbot CLI. No artifact was published.",
+    "integrity": "sha512-qMJJEWc6h5xxzwc1FY72OPtNMEygPVbGn0M5pMO69hC9m+c66AYDGv+1yJou2nTI4wP4SJq+TU3HcUCAoGCdBQ==",
+    "bundled_notices": {
+      "dist-server/THIRD-PARTY-NOTICES.json": {
+        "sha256": "08e7ca9fb54e4fbe1dd9f7bfa4040dd574a876e141277e8bf3dba9221cb5d402",
+        "components": 191,
+        "distinct_license_texts": 111,
+        "verified_references_and_text_hashes": true
+      },
+      "dist/licenses/renderer-components.json": {
+        "sha256": "34321ff60901419cd244fdc7036ba383322f09eb4713883e3decd026574b8d61",
+        "components": 253,
+        "distinct_license_texts": 110,
+        "verified_references_and_text_hashes": true
+      }
+    }
+  },
+  "packaged_smoke": {
+    "command": "node scripts/smoke-packaged-providers.mjs --dist <extracted>/package/dist-server --claude-sdk <external>/node_modules/@anthropic-ai/claude-agent-sdk --cursor-sdk <external>/node_modules/@cursor/sdk",
+    "os_network_policy": "macOS sandbox-exec denied network-outbound except localhost and UNIX sockets, including child processes. Temporary HOME, data directory, synthetic payer, separate synthetic CLI. No provider tokens, real login, model requests or paid tests.",
+    "observed": {
+      "absentClaude": "setup-required",
+      "absentCursor": "setup-required",
+      "cursor": "ACP initialize",
+      "claude": "metered SDK turn with synthetic CLI"
+    },
+    "general_command": "OMB_SMOKE_DIST=<extracted>/package/dist-server node scripts/smoke-packaged-server.mjs",
+    "general_checks": [
+      "packaged server started with no node_modules in reach",
+      "all 13 spawned proxy paths resolve inside the packaged server dir",
+      "packaged MCP stdio server reached the API and flushed its final frames",
+      "packaged openmausbot doctor and bots answered from the bundle",
+      "packaged server listed and served its 4 starter apps on a fresh data folder",
+      "packaged backup worker exported an encrypted archive",
+      "packaged loopback trust gate: health serves, a public mutation is refused at service trust",
+      "packaged container launcher ran the server as its child and stopped it cleanly",
+      "packaged desktop entry started the server twice on its compile cache (104 entries)"
+    ]
+  },
+  "macos_native_stage": {
+    "command": "stageDuckdb({root, targets:[{platform:'darwin',arch:'arm64'}], pack:throwIfNetworkRequired})",
+    "verified_scopes": [
+      "@1password",
+      "@duckdb",
+      "@resvg"
+    ],
+    "packages": {
+      "@1password": [
+        "sdk",
+        "sdk-core"
+      ],
+      "@duckdb": [
+        "node-api",
+        "node-bindings",
+        "node-bindings-darwin-arm64"
+      ],
+      "@resvg": [
+        "resvg-js",
+        "resvg-js-darwin-arm64"
+      ]
+    }
+  },
+  "tests": {
+    "isolated_vitest": {
+      "scripts/after-pack.test.mjs": {
+        "passed": 12,
+        "sha256": "1528546371587a4affd1d815f6e7a237c9b9ab715e04514bfb19cd30f58b2fbe"
+      },
+      "scripts/packaged-native-modules.test.mjs": {
+        "passed": 5,
+        "sha256": "61947f204b3df5f370b13540b09afbe6279fb496dca20c0be5355fe69e72bcd7"
+      },
+      "scripts/prepare-duckdb.test.mjs": {
+        "passed": 19,
+        "sha256": "e85b5d7edbbf879784b7e0cdb80d9419751ef6f3db9e1e4c1a0314fe49bb1d85"
+      },
+      "server/drivers/claude.test.ts": {
+        "passed": 49,
+        "sha256": "55eb615c3ff0d23e4894294a282db7e1c3d9cf62448af83190eee90a124ce7c4"
+      },
+      "server/drivers/grok-build/acp-updates.test.ts": {
+        "passed": 10,
+        "sha256": "dcf92910bb8c40149213d842218e0303ac540fa6d3796fdf9d494fc9a806e1cd"
+      },
+      "server/drivers/grok-build/agent-store.test.ts": {
+        "passed": 8,
+        "sha256": "c8e77720ca17efff292f2eb82dadd25ea8d399f68c4a0b53dd8fcb67fb3ee42f"
+      },
+      "server/drivers/grok-build/grok-build.test.ts": {
+        "passed": 24,
+        "sha256": "80079dc418d6f5a89211786209fdcaaf92c28f78a3a63c0e5141b8a281e710c0"
+      },
+      "server/drivers/grok-build/plan.test.ts": {
+        "passed": 4,
+        "sha256": "0e73485dc4dc395b542a310a31817804ade30f732da952f508d4312a6c092914"
+      }
+    },
+    "passed": 131,
+    "negative_cases": [
+      "Real ASAR containing an aliased @cursor/sdk manifest was rejected by afterPack before signing.",
+      "Actual Vite builds statically importing either restricted SDK failed. Clean builds succeeded with each fixture.",
+      "Nested aliased SDK in native dependency tree and stale Cursor files in npm output were rejected.",
+      "Wrong Claude package name or version prevented snapshot availability and turn execution, including when a payer was explicitly selected."
+    ],
+    "other_evidence": "Both cloud sign-in and team engine-home E2E suites passed 10/10. See claude-steer-grace.json for #327 and feature-preservation.json for AI Twin, Zalo, billing, Inbox/Mobile and local cloud fixtures."
+  },
+  "limits": [
+    "macOS arm64 package staging and desktop entry were tested. Full signed desktop installers, other native platforms, physical devices and live model or account authorization are separate qualifications.",
+    "The Docker daemon socket was unavailable. Docker's cloud-home/server and Podman's final image definitions call the shared verifier for /app, the global npm root and /usr/local/bin. No resulting container image was inspected in this run."
+  ],
+  "candidate_tree": "d88aa47d3bfb85a2893f6052e978fe564119e142",
+  "source_snapshot": "git archive of candidate_parent, extracted to a new directory with the frozen workspace node_modules supplied for compilation"
+}

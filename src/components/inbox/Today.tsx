@@ -6,7 +6,8 @@ import type { InboxRow, InboxView } from "../../../shared/inbox";
 import type { TodayLine, TodayReport } from "../../../shared/today";
 import { t } from "@/lib/i18n";
 import { useShowThreads } from "@/lib/thread-preferences";
-import { api, openThread, useStore } from "@/state/store";
+import { api, openThread } from "@/state/store";
+import { useStoreDispatch, useStoreSelector, sameFields } from "@/state/store-select";
 import { closeInbox } from "@/state/inbox";
 import { AttentionThreadRows, attentionJumpAction, crossBotAttentionThreads } from "../SidebarBotActivity";
 import { NeedsYouLine } from "../TeamOwner";
@@ -23,7 +24,8 @@ function TodaySection({ title, children }: { title: string; children: ReactNode 
 }
 
 export function Today({ view, now, onOpen }: { view: InboxView | null; now: number; onOpen: (row: InboxRow) => void }) {
-  const { state, dispatch } = useStore();
+  const dispatch = useStoreDispatch();
+  const state = useStoreSelector(({ bots, config, groups, pendingQueued, routines }) => ({ bots, config, groups, pendingQueued, routines }), sameFields);
   const showThreads = useShowThreads();
   const { run } = useInboxActions(view);
   const [report, setReport] = useState<TodayReport | null>(null);

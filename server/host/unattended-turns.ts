@@ -71,11 +71,34 @@ function over(turn: Counted, limits: UnattendedLimits): Stop | undefined {
 }
 
 export function createUnattendedTurns(deps: UnattendedTurnDeps): UnattendedTurns {
-  const now = deps.now ?? Date.now;
+  // Wall-clock adjustments and suspend time must not count as active work.
+  const now = deps.now ?? (() => performance.now());
   const limits = deps.limits ?? (() => unattendedLimits());
   const loops = createLoopGuard({ ...deps, settings: (threadId) => deps.settings(deps.unattended(threadId)) });
   const turns = new Map<string, Counted>();
   let sweptAt = now();
+  let closed = false;
+  let timer: ReturnType<typeof setInterval> | undefined;
+
+  const disarm = () => {
+    if (!timer) return;
+    clearInterval(timer);
+    timer = undefined;
+  };
+  const arm = () => {
+    if (closed || deps.timer === false || timer) return;
+    timer = setInterval(sweep, SWEEP_MS);
+    timer.unref?.();
+  };
+  const track = (threadId: string, turn: Counted) => {
+    if (turns.size === 0) sweptAt = now();
+    turns.set(threadId, turn);
+    arm();
+  };
+  const forget = (threadId: string) => {
+    turns.delete(threadId);
+    if (turns.size === 0) disarm();
+  };
 
   const stop = (threadId: string, turn: Counted, text: Stop) => {
     turn.stopped = true;
@@ -106,18 +129,19 @@ export function createUnattendedTurns(deps: UnattendedTurnDeps): UnattendedTurns
       turn.workedMs += passed;
       check(threadId, turn);
     }
+    if (turns.size === 0) disarm();
   };
-
-  const timer = deps.timer === false ? undefined : setInterval(sweep, SWEEP_MS);
-  timer?.unref?.();
 
   const onEvent = (event: RuntimeEvent) => {
     loops.onEvent(event);
     const { threadId } = event;
-    if (event.type === "turn.completed" || event.type === "session.exited") return void turns.delete(threadId);
-    if (event.type === "turn.started") return void turns.set(threadId, fresh(event.turnId));
+    if (event.type === "turn.completed" || event.type === "session.exited") return void forget(threadId);
+    if (event.type === "turn.started") return void track(threadId, fresh(event.turnId));
     let turn = turns.get(threadId);
-    if (!turn || (event.turnId !== undefined && turn.turnId !== undefined && turn.turnId !== event.turnId)) turns.set(threadId, (turn = fresh(event.turnId)));
+    if (!turn || (event.turnId !== undefined && turn.turnId !== undefined && turn.turnId !== event.turnId)) {
+      turn = fresh(event.turnId);
+      track(threadId, turn);
+    }
     if (event.type === "thread.token-usage.updated") {
       const contextOnly = event.itemId === undefined && event.input === 0 && event.output === 0
         && (event.cachedInput ?? 0) === 0 && (event.reasoning ?? 0) === 0
@@ -133,7 +157,7 @@ export function createUnattendedTurns(deps: UnattendedTurnDeps): UnattendedTurns
 
   return {
     onEvent, sweep,
-    settle: (threadId) => { loops.settle(threadId); turns.delete(threadId); },
-    close: () => { if (timer) clearInterval(timer); },
+    settle: (threadId) => { loops.settle(threadId); forget(threadId); },
+    close: () => { closed = true; disarm(); },
   };
 }

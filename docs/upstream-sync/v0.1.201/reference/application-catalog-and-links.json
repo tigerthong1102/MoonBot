@@ -1,0 +1,2526 @@
+{
+  "catalogCpuProfile": {
+    "sampleIntervalUs": 500,
+    "type": "Single fresh source server before the scan optimization, profiled from launch through fixture shutdown; inclusive sampled milliseconds from CPU stack frames.",
+    "inclusiveMs": {
+      "seedStartupBotSkillCatalog": 420.7,
+      "prepareSkillFolder": 168.0,
+      "scanSkillText": 155.2,
+      "stageLibrarySkill": 153.2
+    },
+    "base64PatternSelfMs": 145.8
+  },
+  "catalogScan": {
+    "source": "Source files under skills/catalog decoded as UTF-8 without NULs, including the catalog index. Created a fresh Node process for each side of each pair. Timed scanSkillText on pre-read, sorted text. Digest covers paths and ordered warning codes.",
+    "samples": [
+      {
+        "side": "before",
+        "ms": 213,
+        "files": 528,
+        "warnings": 0,
+        "digest": "332162defc8fa0160c54962be50e3a0df45b80a9140275b09df00628d045cb0c"
+      },
+      {
+        "side": "after",
+        "ms": 33.4,
+        "files": 528,
+        "warnings": 0,
+        "digest": "332162defc8fa0160c54962be50e3a0df45b80a9140275b09df00628d045cb0c"
+      },
+      {
+        "side": "after",
+        "ms": 31.4,
+        "files": 528,
+        "warnings": 0,
+        "digest": "332162defc8fa0160c54962be50e3a0df45b80a9140275b09df00628d045cb0c"
+      },
+      {
+        "side": "before",
+        "ms": 190.4,
+        "files": 528,
+        "warnings": 0,
+        "digest": "332162defc8fa0160c54962be50e3a0df45b80a9140275b09df00628d045cb0c"
+      },
+      {
+        "side": "before",
+        "ms": 189.4,
+        "files": 528,
+        "warnings": 0,
+        "digest": "332162defc8fa0160c54962be50e3a0df45b80a9140275b09df00628d045cb0c"
+      },
+      {
+        "side": "after",
+        "ms": 29.4,
+        "files": 528,
+        "warnings": 0,
+        "digest": "332162defc8fa0160c54962be50e3a0df45b80a9140275b09df00628d045cb0c"
+      },
+      {
+        "side": "after",
+        "ms": 29.3,
+        "files": 528,
+        "warnings": 0,
+        "digest": "332162defc8fa0160c54962be50e3a0df45b80a9140275b09df00628d045cb0c"
+      },
+      {
+        "side": "before",
+        "ms": 181.8,
+        "files": 528,
+        "warnings": 0,
+        "digest": "332162defc8fa0160c54962be50e3a0df45b80a9140275b09df00628d045cb0c"
+      },
+      {
+        "side": "before",
+        "ms": 184.5,
+        "files": 528,
+        "warnings": 0,
+        "digest": "332162defc8fa0160c54962be50e3a0df45b80a9140275b09df00628d045cb0c"
+      },
+      {
+        "side": "after",
+        "ms": 32.8,
+        "files": 528,
+        "warnings": 0,
+        "digest": "332162defc8fa0160c54962be50e3a0df45b80a9140275b09df00628d045cb0c"
+      },
+      {
+        "side": "after",
+        "ms": 44.7,
+        "files": 528,
+        "warnings": 0,
+        "digest": "332162defc8fa0160c54962be50e3a0df45b80a9140275b09df00628d045cb0c"
+      },
+      {
+        "side": "before",
+        "ms": 171.2,
+        "files": 528,
+        "warnings": 0,
+        "digest": "332162defc8fa0160c54962be50e3a0df45b80a9140275b09df00628d045cb0c"
+      },
+      {
+        "side": "before",
+        "ms": 188.4,
+        "files": 528,
+        "warnings": 0,
+        "digest": "332162defc8fa0160c54962be50e3a0df45b80a9140275b09df00628d045cb0c"
+      },
+      {
+        "side": "after",
+        "ms": 36.6,
+        "files": 528,
+        "warnings": 0,
+        "digest": "332162defc8fa0160c54962be50e3a0df45b80a9140275b09df00628d045cb0c"
+      },
+      {
+        "side": "after",
+        "ms": 40.8,
+        "files": 528,
+        "warnings": 0,
+        "digest": "332162defc8fa0160c54962be50e3a0df45b80a9140275b09df00628d045cb0c"
+      },
+      {
+        "side": "before",
+        "ms": 179.8,
+        "files": 528,
+        "warnings": 0,
+        "digest": "332162defc8fa0160c54962be50e3a0df45b80a9140275b09df00628d045cb0c"
+      }
+    ]
+  },
+  "registry": {
+    "source": "24 alternating pairs of calls to writeManagedLinks for a fresh bot and task in the same temporary data directory and Node process. Both files read back as empty.",
+    "samples": [
+      {
+        "pair": 1,
+        "side": "before",
+        "ms": 11.043
+      },
+      {
+        "pair": 1,
+        "side": "after",
+        "ms": 0.066
+      },
+      {
+        "pair": 2,
+        "side": "after",
+        "ms": 0.025
+      },
+      {
+        "pair": 2,
+        "side": "before",
+        "ms": 11.338
+      },
+      {
+        "pair": 3,
+        "side": "before",
+        "ms": 11.418
+      },
+      {
+        "pair": 3,
+        "side": "after",
+        "ms": 0.051
+      },
+      {
+        "pair": 4,
+        "side": "after",
+        "ms": 0.015
+      },
+      {
+        "pair": 4,
+        "side": "before",
+        "ms": 14.625
+      },
+      {
+        "pair": 5,
+        "side": "before",
+        "ms": 13.327
+      },
+      {
+        "pair": 5,
+        "side": "after",
+        "ms": 0.023
+      },
+      {
+        "pair": 6,
+        "side": "after",
+        "ms": 0.017
+      },
+      {
+        "pair": 6,
+        "side": "before",
+        "ms": 12.144
+      },
+      {
+        "pair": 7,
+        "side": "before",
+        "ms": 7.856
+      },
+      {
+        "pair": 7,
+        "side": "after",
+        "ms": 0.021
+      },
+      {
+        "pair": 8,
+        "side": "after",
+        "ms": 0.013
+      },
+      {
+        "pair": 8,
+        "side": "before",
+        "ms": 10.232
+      },
+      {
+        "pair": 9,
+        "side": "before",
+        "ms": 8.712
+      },
+      {
+        "pair": 9,
+        "side": "after",
+        "ms": 0.029
+      },
+      {
+        "pair": 10,
+        "side": "after",
+        "ms": 0.014
+      },
+      {
+        "pair": 10,
+        "side": "before",
+        "ms": 28.205
+      },
+      {
+        "pair": 11,
+        "side": "before",
+        "ms": 12.471
+      },
+      {
+        "pair": 11,
+        "side": "after",
+        "ms": 0.022
+      },
+      {
+        "pair": 12,
+        "side": "after",
+        "ms": 0.014
+      },
+      {
+        "pair": 12,
+        "side": "before",
+        "ms": 30.206
+      },
+      {
+        "pair": 13,
+        "side": "before",
+        "ms": 40.747
+      },
+      {
+        "pair": 13,
+        "side": "after",
+        "ms": 0.025
+      },
+      {
+        "pair": 14,
+        "side": "after",
+        "ms": 0.012
+      },
+      {
+        "pair": 14,
+        "side": "before",
+        "ms": 12.103
+      },
+      {
+        "pair": 15,
+        "side": "before",
+        "ms": 24.806
+      },
+      {
+        "pair": 15,
+        "side": "after",
+        "ms": 0.089
+      },
+      {
+        "pair": 16,
+        "side": "after",
+        "ms": 0.021
+      },
+      {
+        "pair": 16,
+        "side": "before",
+        "ms": 23.516
+      },
+      {
+        "pair": 17,
+        "side": "before",
+        "ms": 10.511
+      },
+      {
+        "pair": 17,
+        "side": "after",
+        "ms": 0.032
+      },
+      {
+        "pair": 18,
+        "side": "after",
+        "ms": 0.017
+      },
+      {
+        "pair": 18,
+        "side": "before",
+        "ms": 8.799
+      },
+      {
+        "pair": 19,
+        "side": "before",
+        "ms": 11.644
+      },
+      {
+        "pair": 19,
+        "side": "after",
+        "ms": 0.017
+      },
+      {
+        "pair": 20,
+        "side": "after",
+        "ms": 0.016
+      },
+      {
+        "pair": 20,
+        "side": "before",
+        "ms": 10.787
+      },
+      {
+        "pair": 21,
+        "side": "before",
+        "ms": 11.004
+      },
+      {
+        "pair": 21,
+        "side": "after",
+        "ms": 0.09
+      },
+      {
+        "pair": 22,
+        "side": "after",
+        "ms": 0.023
+      },
+      {
+        "pair": 22,
+        "side": "before",
+        "ms": 9.775
+      },
+      {
+        "pair": 23,
+        "side": "before",
+        "ms": 8.39
+      },
+      {
+        "pair": 23,
+        "side": "after",
+        "ms": 0.04
+      },
+      {
+        "pair": 24,
+        "side": "after",
+        "ms": 0.019
+      },
+      {
+        "pair": 24,
+        "side": "before",
+        "ms": 10.582
+      }
+    ],
+    "fullServerFsyncs": {
+      "before": [
+        {
+          "registry": "task",
+          "turn": 1,
+          "ms": 8.993
+        },
+        {
+          "registry": "bot",
+          "turn": 1,
+          "ms": 7.644
+        }
+      ],
+      "after": []
+    }
+  },
+  "sdkImport": {
+    "source": "Fresh Node processes evaluating loadClaudeSdk without constructing a query or starting a provider. Baseline with compile cache disabled, followed throughout by an alternating warmed temporary cache. First process primes the cache.",
+    "samples": [
+      {
+        "ms": 132.5,
+        "version": "0.3.321",
+        "side": "prime"
+      },
+      {
+        "ms": 174.3,
+        "version": "0.3.321",
+        "side": "cold"
+      },
+      {
+        "ms": 80.4,
+        "version": "0.3.321",
+        "side": "cached"
+      },
+      {
+        "ms": 92,
+        "version": "0.3.321",
+        "side": "cached"
+      },
+      {
+        "ms": 115,
+        "version": "0.3.321",
+        "side": "cold"
+      },
+      {
+        "ms": 134.9,
+        "version": "0.3.321",
+        "side": "cold"
+      },
+      {
+        "ms": 74,
+        "version": "0.3.321",
+        "side": "cached"
+      },
+      {
+        "ms": 80,
+        "version": "0.3.321",
+        "side": "cached"
+      },
+      {
+        "ms": 109.1,
+        "version": "0.3.321",
+        "side": "cold"
+      },
+      {
+        "ms": 113.7,
+        "version": "0.3.321",
+        "side": "cold"
+      },
+      {
+        "ms": 100.1,
+        "version": "0.3.321",
+        "side": "cached"
+      },
+      {
+        "ms": 105.5,
+        "version": "0.3.321",
+        "side": "cached"
+      },
+      {
+        "ms": 128.7,
+        "version": "0.3.321",
+        "side": "cold"
+      },
+      {
+        "ms": 87.4,
+        "version": "0.3.321",
+        "side": "cold"
+      },
+      {
+        "ms": 154.5,
+        "version": "0.3.321",
+        "side": "cached"
+      },
+      {
+        "ms": 89.1,
+        "version": "0.3.321",
+        "side": "cached"
+      },
+      {
+        "ms": 86.7,
+        "version": "0.3.321",
+        "side": "cold"
+      }
+    ]
+  },
+  "comparisons": [
+    {
+      "name": "isolated",
+      "reference": "d035b5d01a35165fee5b09f8f5fffa2f7cdaddb0",
+      "candidate": "c125e9931bcee84db902fe17a7ff8a83f3555a10",
+      "host": {
+        "os": "Darwin",
+        "release": "25.6.0",
+        "arch": "arm64",
+        "cpu": "Apple M1 Pro",
+        "logicalCpus": 8,
+        "ramGiB": 16,
+        "node": "v26.4.0",
+        "loadStart": [
+          9.8857421875,
+          7.98681640625,
+          8.2265625
+        ],
+        "loadEnd": [
+          14.33642578125,
+          9.7021484375,
+          8.84765625
+        ]
+      },
+      "compileCache": false,
+      "startedAt": "2026-12-11T14:17:34.201Z",
+      "providerSha256": "3d4dca1cb14efefaef8c6f9fd47f04bc88638959cb87600018d69c9254be3da6",
+      "conditions": "Eight alternating paired fresh server homes, common source fake executable and packages. One first turn and two subsequent turns on each thread using the original default fake reply and fixture tool events. Times represent application SSE and idle HTTP read in a synthetic workload. Filesystem cache and background load uncontrolled.",
+      "samples": [
+        {
+          "pair": 1,
+          "side": "reference",
+          "readyMs": 4026.9,
+          "firstTextSseMs": [
+            310.7,
+            44.2,
+            41.2
+          ],
+          "idleReadMs": [
+            314,
+            45.9,
+            44.5
+          ],
+          "driverMs": [
+            87,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            25,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            67,
+            16,
+            15
+          ]
+        },
+        {
+          "pair": 1,
+          "side": "candidate",
+          "readyMs": 3090.4,
+          "firstTextSseMs": [
+            301.6,
+            41.7,
+            39.2
+          ],
+          "idleReadMs": [
+            305.2,
+            45,
+            42.3
+          ],
+          "driverMs": [
+            85,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            22,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            59,
+            16,
+            16
+          ]
+        },
+        {
+          "pair": 2,
+          "side": "candidate",
+          "readyMs": 3092,
+          "firstTextSseMs": [
+            309.2,
+            101.4,
+            38
+          ],
+          "idleReadMs": [
+            315.1,
+            121.4,
+            41
+          ],
+          "driverMs": [
+            83,
+            3,
+            2
+          ],
+          "workspaceMs": [
+            22,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            59,
+            77,
+            14
+          ]
+        },
+        {
+          "pair": 2,
+          "side": "reference",
+          "readyMs": 4654.9,
+          "firstTextSseMs": [
+            383.3,
+            66.4,
+            44.9
+          ],
+          "idleReadMs": [
+            386.8,
+            70.9,
+            55.5
+          ],
+          "driverMs": [
+            134,
+            2,
+            3
+          ],
+          "workspaceMs": [
+            37,
+            4,
+            3
+          ],
+          "wholeSetupMs": [
+            78,
+            25,
+            15
+          ]
+        },
+        {
+          "pair": 3,
+          "side": "reference",
+          "readyMs": 4179.1,
+          "firstTextSseMs": [
+            349,
+            56.5,
+            51.3
+          ],
+          "idleReadMs": [
+            353.5,
+            60.2,
+            58
+          ],
+          "driverMs": [
+            103,
+            2,
+            4
+          ],
+          "workspaceMs": [
+            24,
+            4,
+            2
+          ],
+          "wholeSetupMs": [
+            68,
+            22,
+            15
+          ]
+        },
+        {
+          "pair": 3,
+          "side": "candidate",
+          "readyMs": 3706.3,
+          "firstTextSseMs": [
+            300.8,
+            44.7,
+            39.6
+          ],
+          "idleReadMs": [
+            303.8,
+            48.7,
+            42.7
+          ],
+          "driverMs": [
+            81,
+            3,
+            1
+          ],
+          "workspaceMs": [
+            22,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            60,
+            16,
+            15
+          ]
+        },
+        {
+          "pair": 4,
+          "side": "candidate",
+          "readyMs": 3244.2,
+          "firstTextSseMs": [
+            386.3,
+            56.8,
+            55.2
+          ],
+          "idleReadMs": [
+            401.2,
+            61.5,
+            67.6
+          ],
+          "driverMs": [
+            100,
+            3,
+            2
+          ],
+          "workspaceMs": [
+            30,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            81,
+            21,
+            17
+          ]
+        },
+        {
+          "pair": 4,
+          "side": "reference",
+          "readyMs": 4196.9,
+          "firstTextSseMs": [
+            386.7,
+            36,
+            82.2
+          ],
+          "idleReadMs": [
+            401.1,
+            64.7,
+            98
+          ],
+          "driverMs": [
+            90,
+            3,
+            4
+          ],
+          "workspaceMs": [
+            32,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            74,
+            18,
+            31
+          ]
+        },
+        {
+          "pair": 5,
+          "side": "reference",
+          "readyMs": 4020.6,
+          "firstTextSseMs": [
+            326.5,
+            54.8,
+            62.9
+          ],
+          "idleReadMs": [
+            329.3,
+            64.8,
+            65.9
+          ],
+          "driverMs": [
+            89,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            21,
+            3,
+            2
+          ],
+          "wholeSetupMs": [
+            61,
+            18,
+            27
+          ]
+        },
+        {
+          "pair": 5,
+          "side": "candidate",
+          "readyMs": 3703.6,
+          "firstTextSseMs": [
+            313.4,
+            50.7,
+            44.4
+          ],
+          "idleReadMs": [
+            317.4,
+            54.3,
+            52.9
+          ],
+          "driverMs": [
+            83,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            24,
+            3,
+            2
+          ],
+          "wholeSetupMs": [
+            62,
+            20,
+            18
+          ]
+        },
+        {
+          "pair": 6,
+          "side": "candidate",
+          "readyMs": 3402.9,
+          "firstTextSseMs": [
+            338.8,
+            58.6,
+            57.1
+          ],
+          "idleReadMs": [
+            345,
+            61.6,
+            66.1
+          ],
+          "driverMs": [
+            82,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            30,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            80,
+            20,
+            19
+          ]
+        },
+        {
+          "pair": 6,
+          "side": "reference",
+          "readyMs": 4148.1,
+          "firstTextSseMs": [
+            295.8,
+            43.8,
+            42.1
+          ],
+          "idleReadMs": [
+            298.4,
+            46.6,
+            44.7
+          ],
+          "driverMs": [
+            76,
+            2,
+            3
+          ],
+          "workspaceMs": [
+            23,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            60,
+            16,
+            15
+          ]
+        },
+        {
+          "pair": 7,
+          "side": "reference",
+          "readyMs": 3248.5,
+          "firstTextSseMs": [
+            297.3,
+            43.6,
+            41.4
+          ],
+          "idleReadMs": [
+            300,
+            47.1,
+            44.2
+          ],
+          "driverMs": [
+            87,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            22,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            56,
+            17,
+            17
+          ]
+        },
+        {
+          "pair": 7,
+          "side": "candidate",
+          "readyMs": 3713.8,
+          "firstTextSseMs": [
+            370.4,
+            66,
+            48.9
+          ],
+          "idleReadMs": [
+            386.1,
+            68,
+            51.8
+          ],
+          "driverMs": [
+            87,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            36,
+            3,
+            2
+          ],
+          "wholeSetupMs": [
+            79,
+            23,
+            17
+          ]
+        },
+        {
+          "pair": 8,
+          "side": "candidate",
+          "readyMs": 3252.5,
+          "firstTextSseMs": [
+            340,
+            58.2,
+            54.8
+          ],
+          "idleReadMs": [
+            342.6,
+            61.1,
+            67.1
+          ],
+          "driverMs": [
+            83,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            30,
+            3,
+            2
+          ],
+          "wholeSetupMs": [
+            73,
+            24,
+            19
+          ]
+        },
+        {
+          "pair": 8,
+          "side": "reference",
+          "readyMs": 3393.5,
+          "firstTextSseMs": [
+            304.2,
+            42.9,
+            46.9
+          ],
+          "idleReadMs": [
+            307.1,
+            45.9,
+            54.7
+          ],
+          "driverMs": [
+            83,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            29,
+            2,
+            3
+          ],
+          "wholeSetupMs": [
+            66,
+            16,
+            18
+          ]
+        }
+      ],
+      "successfulTurns": 48
+    },
+    {
+      "name": "vendor",
+      "reference": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+      "candidate": "c125e9931bcee84db902fe17a7ff8a83f3555a10",
+      "host": {
+        "os": "Darwin",
+        "release": "25.6.0",
+        "arch": "arm64",
+        "cpu": "Apple M1 Pro",
+        "logicalCpus": 8,
+        "ramGiB": 16,
+        "node": "v26.4.0",
+        "loadStart": [
+          16.31103515625,
+          10.1884765625,
+          9.02392578125
+        ],
+        "loadEnd": [
+          24.62353515625,
+          14.65234375,
+          10.8505859375
+        ]
+      },
+      "compileCache": false,
+      "startedAt": "2026-12-11T14:19:00.968Z",
+      "providerSha256": "788037243aaa55b0e0edd90147c45f1599ead9b1db4479e58b16606334999fb8",
+      "conditions": "Eight alternating paired fresh server homes, common source fake executable and packages. One first turn and two subsequent turns on each thread using the original default fake reply and fixture tool events. Times represent application SSE and idle HTTP read in a synthetic workload. Filesystem cache and background load uncontrolled.",
+      "samples": [
+        {
+          "pair": 1,
+          "side": "reference",
+          "readyMs": 2809.6,
+          "firstTextSseMs": [
+            238.7,
+            93,
+            34.1
+          ],
+          "idleReadMs": [
+            242.1,
+            96.2,
+            35.6
+          ],
+          "driverMs": [
+            21,
+            2,
+            1
+          ],
+          "workspaceMs": [
+            21,
+            1,
+            1
+          ],
+          "wholeSetupMs": [
+            53,
+            11,
+            10
+          ]
+        },
+        {
+          "pair": 1,
+          "side": "candidate",
+          "readyMs": 2968.6,
+          "firstTextSseMs": [
+            276.4,
+            38.2,
+            35.9
+          ],
+          "idleReadMs": [
+            279.6,
+            42.2,
+            37.6
+          ],
+          "driverMs": [
+            76,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            21,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            55,
+            15,
+            15
+          ]
+        },
+        {
+          "pair": 2,
+          "side": "candidate",
+          "readyMs": 2960,
+          "firstTextSseMs": [
+            285.6,
+            36.5,
+            35.9
+          ],
+          "idleReadMs": [
+            290.1,
+            39.4,
+            39.3
+          ],
+          "driverMs": [
+            87,
+            2,
+            1
+          ],
+          "workspaceMs": [
+            21,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            55,
+            14,
+            14
+          ]
+        },
+        {
+          "pair": 2,
+          "side": "reference",
+          "readyMs": 2798.3,
+          "firstTextSseMs": [
+            221.9,
+            42.1,
+            42.6
+          ],
+          "idleReadMs": [
+            229.7,
+            44.2,
+            53.6
+          ],
+          "driverMs": [
+            22,
+            2,
+            1
+          ],
+          "workspaceMs": [
+            16,
+            1,
+            1
+          ],
+          "wholeSetupMs": [
+            48,
+            13,
+            18
+          ]
+        },
+        {
+          "pair": 3,
+          "side": "reference",
+          "readyMs": 2802,
+          "firstTextSseMs": [
+            252.6,
+            60.1,
+            49.1
+          ],
+          "idleReadMs": [
+            255.7,
+            73.6,
+            52.1
+          ],
+          "driverMs": [
+            22,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            20,
+            1,
+            1
+          ],
+          "wholeSetupMs": [
+            54,
+            18,
+            15
+          ]
+        },
+        {
+          "pair": 3,
+          "side": "candidate",
+          "readyMs": 3703.5,
+          "firstTextSseMs": [
+            358.3,
+            78.7,
+            86.6
+          ],
+          "idleReadMs": [
+            393.3,
+            85.4,
+            91.5
+          ],
+          "driverMs": [
+            125,
+            3,
+            2
+          ],
+          "workspaceMs": [
+            32,
+            3,
+            2
+          ],
+          "wholeSetupMs": [
+            88,
+            19,
+            21
+          ]
+        },
+        {
+          "pair": 4,
+          "side": "candidate",
+          "readyMs": 6116.8,
+          "firstTextSseMs": [
+            406.9,
+            69.4,
+            58.1
+          ],
+          "idleReadMs": [
+            414.6,
+            75.9,
+            61
+          ],
+          "driverMs": [
+            119,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            28,
+            7,
+            2
+          ],
+          "wholeSetupMs": [
+            85,
+            28,
+            14
+          ]
+        },
+        {
+          "pair": 4,
+          "side": "reference",
+          "readyMs": 4680.2,
+          "firstTextSseMs": [
+            255.2,
+            42.7,
+            68
+          ],
+          "idleReadMs": [
+            258,
+            47.7,
+            80.8
+          ],
+          "driverMs": [
+            21,
+            1,
+            2
+          ],
+          "workspaceMs": [
+            23,
+            1,
+            3
+          ],
+          "wholeSetupMs": [
+            62,
+            11,
+            18
+          ]
+        },
+        {
+          "pair": 5,
+          "side": "reference",
+          "readyMs": 2795.5,
+          "firstTextSseMs": [
+            294.3,
+            79.4,
+            78.4
+          ],
+          "idleReadMs": [
+            305.2,
+            81.7,
+            81.3
+          ],
+          "driverMs": [
+            23,
+            1,
+            2
+          ],
+          "workspaceMs": [
+            39,
+            1,
+            1
+          ],
+          "wholeSetupMs": [
+            73,
+            16,
+            16
+          ]
+        },
+        {
+          "pair": 5,
+          "side": "candidate",
+          "readyMs": 2945.1,
+          "firstTextSseMs": [
+            317.5,
+            86.1,
+            154.4
+          ],
+          "idleReadMs": [
+            320.8,
+            90.6,
+            161
+          ],
+          "driverMs": [
+            83,
+            11,
+            34
+          ],
+          "workspaceMs": [
+            26,
+            4,
+            4
+          ],
+          "wholeSetupMs": [
+            71,
+            25,
+            22
+          ]
+        },
+        {
+          "pair": 6,
+          "side": "candidate",
+          "readyMs": 2958.1,
+          "firstTextSseMs": [
+            320,
+            75.4,
+            71.9
+          ],
+          "idleReadMs": [
+            331.1,
+            78.2,
+            74.7
+          ],
+          "driverMs": [
+            78,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            23,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            60,
+            20,
+            18
+          ]
+        },
+        {
+          "pair": 6,
+          "side": "reference",
+          "readyMs": 2820.4,
+          "firstTextSseMs": [
+            396,
+            26.7,
+            37
+          ],
+          "idleReadMs": [
+            398.2,
+            44.5,
+            39.9
+          ],
+          "driverMs": [
+            71,
+            3,
+            1
+          ],
+          "workspaceMs": [
+            26,
+            1,
+            1
+          ],
+          "wholeSetupMs": [
+            60,
+            11,
+            10
+          ]
+        },
+        {
+          "pair": 7,
+          "side": "reference",
+          "readyMs": 2643.3,
+          "firstTextSseMs": [
+            263.3,
+            44.2,
+            46
+          ],
+          "idleReadMs": [
+            269.9,
+            47.1,
+            50.9
+          ],
+          "driverMs": [
+            25,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            23,
+            1,
+            1
+          ],
+          "wholeSetupMs": [
+            56,
+            9,
+            11
+          ]
+        },
+        {
+          "pair": 7,
+          "side": "candidate",
+          "readyMs": 2794.2,
+          "firstTextSseMs": [
+            291.8,
+            50.1,
+            40.4
+          ],
+          "idleReadMs": [
+            295.8,
+            53,
+            43.1
+          ],
+          "driverMs": [
+            77,
+            1,
+            2
+          ],
+          "workspaceMs": [
+            21,
+            3,
+            2
+          ],
+          "wholeSetupMs": [
+            68,
+            21,
+            16
+          ]
+        },
+        {
+          "pair": 8,
+          "side": "candidate",
+          "readyMs": 2796.7,
+          "firstTextSseMs": [
+            272.5,
+            34.9,
+            32.3
+          ],
+          "idleReadMs": [
+            275.5,
+            37.5,
+            35
+          ],
+          "driverMs": [
+            75,
+            1,
+            2
+          ],
+          "workspaceMs": [
+            22,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            55,
+            14,
+            13
+          ]
+        },
+        {
+          "pair": 8,
+          "side": "reference",
+          "readyMs": 2643.4,
+          "firstTextSseMs": [
+            245.3,
+            37.7,
+            36.4
+          ],
+          "idleReadMs": [
+            249.3,
+            40.1,
+            43.4
+          ],
+          "driverMs": [
+            23,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            20,
+            1,
+            1
+          ],
+          "wholeSetupMs": [
+            55,
+            12,
+            11
+          ]
+        }
+      ],
+      "successfulTurns": 48
+    },
+    {
+      "name": "links-isolated",
+      "reference": "50747123db0cde92135c4becb5b5801cf3747402",
+      "candidate": "d3838e8c18dda427b3280d574e74f9da83f362e7",
+      "host": {
+        "os": "Darwin",
+        "release": "25.6.0",
+        "arch": "arm64",
+        "cpu": "Apple M1 Pro",
+        "logicalCpus": 8,
+        "ramGiB": 16,
+        "node": "v26.4.0",
+        "loadStart": [
+          28.60009765625,
+          16.22314453125,
+          11.5029296875
+        ],
+        "loadEnd": [
+          38.59912109375,
+          25.662109375,
+          16.11572265625
+        ]
+      },
+      "compileCache": false,
+      "startedAt": "2026-12-11T14:20:37.023Z",
+      "providerSha256": "3d4dca1cb14efefaef8c6f9fd47f04bc88638959cb87600018d69c9254be3da6",
+      "conditions": "Eight alternating paired fresh server homes, common source fake executable and packages. One first turn and two subsequent turns on each thread using the original default fake reply and fixture tool events. Times represent application SSE and idle HTTP read in a synthetic workload. Filesystem cache and background load uncontrolled.",
+      "samples": [
+        {
+          "pair": 1,
+          "side": "reference",
+          "readyMs": 10282.1,
+          "firstTextSseMs": [
+            420.6,
+            50.1,
+            47
+          ],
+          "idleReadMs": [
+            426.2,
+            54.7,
+            57.3
+          ],
+          "driverMs": [
+            147,
+            2,
+            3
+          ],
+          "workspaceMs": [
+            33,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            81,
+            20,
+            17
+          ]
+        },
+        {
+          "pair": 1,
+          "side": "candidate",
+          "readyMs": 5464.8,
+          "firstTextSseMs": [
+            400.7,
+            77.2,
+            48.4
+          ],
+          "idleReadMs": [
+            409.5,
+            81.1,
+            69.2
+          ],
+          "driverMs": [
+            105,
+            13,
+            2
+          ],
+          "workspaceMs": [
+            20,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            55,
+            19,
+            17
+          ]
+        },
+        {
+          "pair": 2,
+          "side": "candidate",
+          "readyMs": 3897.2,
+          "firstTextSseMs": [
+            369.5,
+            70.2,
+            71.4
+          ],
+          "idleReadMs": [
+            424.8,
+            78.3,
+            74.5
+          ],
+          "driverMs": [
+            118,
+            2,
+            3
+          ],
+          "workspaceMs": [
+            28,
+            3,
+            2
+          ],
+          "wholeSetupMs": [
+            62,
+            22,
+            20
+          ]
+        },
+        {
+          "pair": 2,
+          "side": "reference",
+          "readyMs": 7291.5,
+          "firstTextSseMs": [
+            654.4,
+            179.3,
+            110.5
+          ],
+          "idleReadMs": [
+            665.3,
+            187.6,
+            117.6
+          ],
+          "driverMs": [
+            193,
+            22,
+            3
+          ],
+          "workspaceMs": [
+            31,
+            4,
+            4
+          ],
+          "wholeSetupMs": [
+            147,
+            69,
+            25
+          ]
+        },
+        {
+          "pair": 3,
+          "side": "reference",
+          "readyMs": 12225.8,
+          "firstTextSseMs": [
+            1038.3,
+            214.7,
+            97.1
+          ],
+          "idleReadMs": [
+            1046.5,
+            225.2,
+            119.8
+          ],
+          "driverMs": [
+            322,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            30,
+            4,
+            2
+          ],
+          "wholeSetupMs": [
+            257,
+            33,
+            25
+          ]
+        },
+        {
+          "pair": 3,
+          "side": "candidate",
+          "readyMs": 7886.7,
+          "firstTextSseMs": [
+            551.6,
+            78,
+            141.8
+          ],
+          "idleReadMs": [
+            576.4,
+            87.5,
+            145.8
+          ],
+          "driverMs": [
+            154,
+            6,
+            19
+          ],
+          "workspaceMs": [
+            22,
+            5,
+            2
+          ],
+          "wholeSetupMs": [
+            59,
+            28,
+            24
+          ]
+        },
+        {
+          "pair": 4,
+          "side": "candidate",
+          "readyMs": 4568.8,
+          "firstTextSseMs": [
+            514.2,
+            115.3,
+            71
+          ],
+          "idleReadMs": [
+            533.7,
+            120.8,
+            76.8
+          ],
+          "driverMs": [
+            150,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            24,
+            15,
+            3
+          ],
+          "wholeSetupMs": [
+            186,
+            43,
+            22
+          ]
+        },
+        {
+          "pair": 4,
+          "side": "reference",
+          "readyMs": 7670.8,
+          "firstTextSseMs": [
+            435.5,
+            60.9,
+            70.2
+          ],
+          "idleReadMs": [
+            449.6,
+            69,
+            79.3
+          ],
+          "driverMs": [
+            99,
+            3,
+            4
+          ],
+          "workspaceMs": [
+            33,
+            2,
+            3
+          ],
+          "wholeSetupMs": [
+            80,
+            21,
+            26
+          ]
+        },
+        {
+          "pair": 5,
+          "side": "reference",
+          "readyMs": 4579.4,
+          "firstTextSseMs": [
+            459.8,
+            99.2,
+            53.2
+          ],
+          "idleReadMs": [
+            474.9,
+            105.7,
+            55.4
+          ],
+          "driverMs": [
+            142,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            29,
+            3,
+            2
+          ],
+          "wholeSetupMs": [
+            70,
+            34,
+            20
+          ]
+        },
+        {
+          "pair": 5,
+          "side": "candidate",
+          "readyMs": 5570.8,
+          "firstTextSseMs": [
+            538.7,
+            83.3,
+            93.5
+          ],
+          "idleReadMs": [
+            550.6,
+            89.5,
+            100.9
+          ],
+          "driverMs": [
+            122,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            32,
+            2,
+            3
+          ],
+          "wholeSetupMs": [
+            96,
+            21,
+            34
+          ]
+        },
+        {
+          "pair": 6,
+          "side": "candidate",
+          "readyMs": 9041.6,
+          "firstTextSseMs": [
+            776.6,
+            187,
+            109.2
+          ],
+          "idleReadMs": [
+            784.2,
+            191.1,
+            113.3
+          ],
+          "driverMs": [
+            350,
+            3,
+            2
+          ],
+          "workspaceMs": [
+            29,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            84,
+            99,
+            15
+          ]
+        },
+        {
+          "pair": 6,
+          "side": "reference",
+          "readyMs": 7646.1,
+          "firstTextSseMs": [
+            387.3,
+            58.3,
+            51.1
+          ],
+          "idleReadMs": [
+            393,
+            62.1,
+            60.8
+          ],
+          "driverMs": [
+            208,
+            3,
+            2
+          ],
+          "workspaceMs": [
+            31,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            81,
+            16,
+            15
+          ]
+        },
+        {
+          "pair": 7,
+          "side": "reference",
+          "readyMs": 6539.9,
+          "firstTextSseMs": [
+            433.9,
+            77.4,
+            67.4
+          ],
+          "idleReadMs": [
+            456.1,
+            83.8,
+            70.9
+          ],
+          "driverMs": [
+            156,
+            2,
+            3
+          ],
+          "workspaceMs": [
+            27,
+            12,
+            5
+          ],
+          "wholeSetupMs": [
+            87,
+            33,
+            25
+          ]
+        },
+        {
+          "pair": 7,
+          "side": "candidate",
+          "readyMs": 6410.5,
+          "firstTextSseMs": [
+            466,
+            68.9,
+            52.6
+          ],
+          "idleReadMs": [
+            484.4,
+            122.5,
+            57.3
+          ],
+          "driverMs": [
+            138,
+            2,
+            3
+          ],
+          "workspaceMs": [
+            22,
+            4,
+            2
+          ],
+          "wholeSetupMs": [
+            77,
+            45,
+            16
+          ]
+        },
+        {
+          "pair": 8,
+          "side": "candidate",
+          "readyMs": 4990.4,
+          "firstTextSseMs": [
+            439.7,
+            84.4,
+            40.5
+          ],
+          "idleReadMs": [
+            446.9,
+            94.3,
+            44.4
+          ],
+          "driverMs": [
+            113,
+            2,
+            3
+          ],
+          "workspaceMs": [
+            23,
+            3,
+            2
+          ],
+          "wholeSetupMs": [
+            71,
+            18,
+            17
+          ]
+        },
+        {
+          "pair": 8,
+          "side": "reference",
+          "readyMs": 5190.9,
+          "firstTextSseMs": [
+            401.1,
+            74.8,
+            52.3
+          ],
+          "idleReadMs": [
+            404.9,
+            78.5,
+            64.1
+          ],
+          "driverMs": [
+            112,
+            3,
+            2
+          ],
+          "workspaceMs": [
+            27,
+            3,
+            2
+          ],
+          "wholeSetupMs": [
+            74,
+            30,
+            19
+          ]
+        }
+      ],
+      "successfulTurns": 48
+    },
+    {
+      "name": "combined-vendor",
+      "reference": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+      "candidate": "d3838e8c18dda427b3280d574e74f9da83f362e7",
+      "host": {
+        "os": "Darwin",
+        "release": "25.6.0",
+        "arch": "arm64",
+        "cpu": "Apple M1 Pro",
+        "logicalCpus": 8,
+        "ramGiB": 16,
+        "node": "v26.4.0",
+        "loadStart": [
+          37.58984375,
+          25.66748046875,
+          16.17333984375
+        ],
+        "loadEnd": [
+          32.8359375,
+          26.43359375,
+          17.19580078125
+        ]
+      },
+      "compileCache": false,
+      "startedAt": "2026-12-11T14:23:07.454Z",
+      "providerSha256": "788037243aaa55b0e0edd90147c45f1599ead9b1db4479e58b16606334999fb8",
+      "conditions": "Eight alternating paired fresh server homes, common source fake executable and packages. One first turn and two subsequent turns on each thread using the original default fake reply and fixture tool events. Times represent application SSE and idle HTTP read in a synthetic workload. Filesystem cache and background load uncontrolled.",
+      "samples": [
+        {
+          "pair": 1,
+          "side": "reference",
+          "readyMs": 2977.1,
+          "firstTextSseMs": [
+            266.8,
+            46.6,
+            55
+          ],
+          "idleReadMs": [
+            269.5,
+            48.4,
+            59.8
+          ],
+          "driverMs": [
+            24,
+            1,
+            2
+          ],
+          "workspaceMs": [
+            25,
+            1,
+            4
+          ],
+          "wholeSetupMs": [
+            59,
+            12,
+            21
+          ]
+        },
+        {
+          "pair": 1,
+          "side": "candidate",
+          "readyMs": 3111.7,
+          "firstTextSseMs": [
+            332.5,
+            50.1,
+            58
+          ],
+          "idleReadMs": [
+            336.4,
+            54.2,
+            65.4
+          ],
+          "driverMs": [
+            102,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            18,
+            3,
+            3
+          ],
+          "wholeSetupMs": [
+            48,
+            20,
+            17
+          ]
+        },
+        {
+          "pair": 2,
+          "side": "candidate",
+          "readyMs": 3287,
+          "firstTextSseMs": [
+            414.2,
+            50,
+            51.2
+          ],
+          "idleReadMs": [
+            418.5,
+            53.1,
+            57.6
+          ],
+          "driverMs": [
+            86,
+            2,
+            5
+          ],
+          "workspaceMs": [
+            21,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            60,
+            19,
+            16
+          ]
+        },
+        {
+          "pair": 2,
+          "side": "reference",
+          "readyMs": 3450.6,
+          "firstTextSseMs": [
+            296.4,
+            53.2,
+            54.3
+          ],
+          "idleReadMs": [
+            301.6,
+            60.7,
+            58.1
+          ],
+          "driverMs": [
+            24,
+            1,
+            1
+          ],
+          "workspaceMs": [
+            28,
+            1,
+            1
+          ],
+          "wholeSetupMs": [
+            69,
+            12,
+            20
+          ]
+        },
+        {
+          "pair": 3,
+          "side": "reference",
+          "readyMs": 2967.5,
+          "firstTextSseMs": [
+            243.3,
+            51.6,
+            64.8
+          ],
+          "idleReadMs": [
+            251.9,
+            54.4,
+            68.5
+          ],
+          "driverMs": [
+            21,
+            2,
+            1
+          ],
+          "workspaceMs": [
+            17,
+            2,
+            1
+          ],
+          "wholeSetupMs": [
+            51,
+            14,
+            14
+          ]
+        },
+        {
+          "pair": 3,
+          "side": "candidate",
+          "readyMs": 3112.5,
+          "firstTextSseMs": [
+            283,
+            47.9,
+            38
+          ],
+          "idleReadMs": [
+            286.2,
+            50.7,
+            41
+          ],
+          "driverMs": [
+            85,
+            2,
+            1
+          ],
+          "workspaceMs": [
+            19,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            51,
+            17,
+            15
+          ]
+        },
+        {
+          "pair": 4,
+          "side": "candidate",
+          "readyMs": 3133.4,
+          "firstTextSseMs": [
+            279.4,
+            42.8,
+            39
+          ],
+          "idleReadMs": [
+            282.4,
+            44.7,
+            41.9
+          ],
+          "driverMs": [
+            82,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            17,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            47,
+            16,
+            16
+          ]
+        },
+        {
+          "pair": 4,
+          "side": "reference",
+          "readyMs": 2807.6,
+          "firstTextSseMs": [
+            235.3,
+            36.3,
+            44.1
+          ],
+          "idleReadMs": [
+            237.3,
+            39.3,
+            55.6
+          ],
+          "driverMs": [
+            20,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            18,
+            1,
+            2
+          ],
+          "wholeSetupMs": [
+            51,
+            12,
+            15
+          ]
+        },
+        {
+          "pair": 5,
+          "side": "reference",
+          "readyMs": 2796.6,
+          "firstTextSseMs": [
+            266.5,
+            37.3,
+            41.3
+          ],
+          "idleReadMs": [
+            269.4,
+            39,
+            42.9
+          ],
+          "driverMs": [
+            25,
+            1,
+            1
+          ],
+          "workspaceMs": [
+            40,
+            1,
+            1
+          ],
+          "wholeSetupMs": [
+            74,
+            12,
+            10
+          ]
+        },
+        {
+          "pair": 5,
+          "side": "candidate",
+          "readyMs": 3446.5,
+          "firstTextSseMs": [
+            342.1,
+            82.3,
+            52.8
+          ],
+          "idleReadMs": [
+            346.1,
+            90.8,
+            60.4
+          ],
+          "driverMs": [
+            101,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            19,
+            4,
+            2
+          ],
+          "wholeSetupMs": [
+            64,
+            38,
+            16
+          ]
+        },
+        {
+          "pair": 6,
+          "side": "candidate",
+          "readyMs": 5448,
+          "firstTextSseMs": [
+            363.1,
+            52,
+            78.5
+          ],
+          "idleReadMs": [
+            373.9,
+            54.7,
+            82.1
+          ],
+          "driverMs": [
+            89,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            36,
+            3,
+            3
+          ],
+          "wholeSetupMs": [
+            85,
+            18,
+            33
+          ]
+        },
+        {
+          "pair": 6,
+          "side": "reference",
+          "readyMs": 3136.6,
+          "firstTextSseMs": [
+            262.6,
+            88.3,
+            46.1
+          ],
+          "idleReadMs": [
+            269.4,
+            96.5,
+            64.3
+          ],
+          "driverMs": [
+            21,
+            4,
+            1
+          ],
+          "workspaceMs": [
+            19,
+            6,
+            1
+          ],
+          "wholeSetupMs": [
+            57,
+            30,
+            20
+          ]
+        },
+        {
+          "pair": 7,
+          "side": "reference",
+          "readyMs": 3279.9,
+          "firstTextSseMs": [
+            292.1,
+            35.9,
+            49.9
+          ],
+          "idleReadMs": [
+            296.2,
+            55.4,
+            59.5
+          ],
+          "driverMs": [
+            23,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            26,
+            1,
+            1
+          ],
+          "wholeSetupMs": [
+            63,
+            13,
+            14
+          ]
+        },
+        {
+          "pair": 7,
+          "side": "candidate",
+          "readyMs": 3353.2,
+          "firstTextSseMs": [
+            351.4,
+            78.2,
+            69.4
+          ],
+          "idleReadMs": [
+            363.5,
+            81.9,
+            72.2
+          ],
+          "driverMs": [
+            84,
+            2,
+            2
+          ],
+          "workspaceMs": [
+            19,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            58,
+            27,
+            23
+          ]
+        },
+        {
+          "pair": 8,
+          "side": "candidate",
+          "readyMs": 3262.2,
+          "firstTextSseMs": [
+            305.1,
+            45.1,
+            42.3
+          ],
+          "idleReadMs": [
+            308.5,
+            48.1,
+            49.4
+          ],
+          "driverMs": [
+            81,
+            2,
+            1
+          ],
+          "workspaceMs": [
+            16,
+            2,
+            2
+          ],
+          "wholeSetupMs": [
+            49,
+            16,
+            14
+          ]
+        },
+        {
+          "pair": 8,
+          "side": "reference",
+          "readyMs": 2798.5,
+          "firstTextSseMs": [
+            238.9,
+            35.3,
+            38.9
+          ],
+          "idleReadMs": [
+            241.9,
+            38.3,
+            42.3
+          ],
+          "driverMs": [
+            19,
+            1,
+            2
+          ],
+          "workspaceMs": [
+            17,
+            1,
+            1
+          ],
+          "wholeSetupMs": [
+            48,
+            12,
+            14
+          ]
+        }
+      ],
+      "successfulTurns": 48
+    }
+  ]
+}

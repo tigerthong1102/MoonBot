@@ -7,16 +7,17 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Events = { connected(): void; disconnected(): void };
+type Scope = { threadId?: string; lease?: { botId: string; controlLeaseId: string } };
 const fixture = vi.hoisted(() => ({
-  attempts: [] as Array<{ target: string; events: Events; client: { focus: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn> } }>,
+  attempts: [] as Array<Scope & { target: string; events: Events; client: { focus: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn> } }>,
   refuse: false,
   typed: [] as string[],
 }));
 vi.mock("@/lib/desktop-connection", () => ({
-  connectDesktop: async (_screen: HTMLElement, target: string, options: { events: Events }) => {
+  connectDesktop: async (_screen: HTMLElement, target: string, options: Scope & { events: Events }) => {
     if (fixture.refuse) throw new Error("unreachable");
     const client = { focus: vi.fn(), disconnect: vi.fn() };
-    fixture.attempts.push({ target, events: options.events, client });
+    fixture.attempts.push({ target, ...options, client });
     return client;
   },
   typeOnDesktop: (_client: unknown, text: string) => fixture.typed.push(text),
@@ -66,6 +67,19 @@ describe("the live desktop", () => {
     flushSync(() => fixture.attempts[0]!.events.connected());
     expect(state()).toBe("connected");
     expect(fixture.attempts[0]!.client.focus).toHaveBeenCalled();
+  });
+
+  it("reconnects with the new view's lease when its conversation changes", async () => {
+    const lease = { botId: "scout", controlLeaseId: "ab".repeat(18) };
+    draw(lease);
+    await settle();
+    const first = fixture.attempts.at(-1)!;
+    expect(first).toMatchObject({ threadId: "thread", lease });
+    const replacement = { ...lease, controlLeaseId: "cd".repeat(18) };
+    draw({ ...replacement, threadId: "next" });
+    await settle();
+    expect(first.client.disconnect).toHaveBeenCalledOnce();
+    expect(fixture.attempts.at(-1)).toMatchObject({ threadId: "next", lease: replacement });
   });
 
   it("a desktop that never answers is reported, so the computer goes back to the bot", () => {

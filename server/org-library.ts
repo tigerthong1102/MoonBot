@@ -1,3 +1,4 @@
+import { upstreamServiceHost } from "../shared/service-hosts.mjs";
 import { capabilityReview, newerRelease, type OrgCapabilityReview } from "../shared/org-capabilities.ts";
 import {
   closeSync,
@@ -123,7 +124,7 @@ function adminOrigin(value: unknown): string | null {
     const url = new URL(value);
     const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
     if (!(url.protocol === "https:" || (url.protocol === "http:" && loopback))) return null;
-    return url.origin === value ? value : null;
+    return !upstreamServiceHost(url.hostname) && url.origin === value ? value : null;
   } catch {
     return null;
   }

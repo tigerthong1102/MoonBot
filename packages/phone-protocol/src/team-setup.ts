@@ -12,6 +12,8 @@ export interface TeamSetupFields {
   section?: string;
   modelSelection?: ModelSelection;
   chiefOfStaff?: boolean;
+  /** Update only: the bot's MCP servers by name. Applies like the plan's other changes. */
+  mcpServers?: string[];
 }
 
 export interface TeamSetupOperation {
@@ -29,7 +31,7 @@ export interface TeamSetupResult {
   error?: string;
 }
 
-/** The complete, reviewed operation. It never accepts executable permissions. */
+/** The complete, reviewed operation. Of the execution permissions it changes only a bot's MCP server list. */
 export interface TeamSetupRequest {
   version: 1;
   requestId: string;

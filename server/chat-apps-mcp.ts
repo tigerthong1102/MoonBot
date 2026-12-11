@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { approvalModeFor } from "../shared/approval-mode.ts";
 import { APP_LIMITS, APP_MIME, appBlockedText, appDoneOf, mcpAppFallbackText, oneLine, type AppBlockedReason, type AppCan, type AppDocument, type AppDoneState, type AppPayload, type AppToolResult } from "../shared/app.ts";
 import { mcpAppNetwork } from "../shared/app-frame/csp.ts";
@@ -13,11 +14,12 @@ import type { McpOAuthManager } from "./mcp-oauth.ts";
 import { withMcpSignIn } from "./mcp-oauth.ts";
 import { probeMcpServer, sendsCredentials, type McpProbeOptions } from "./mcp-probe.ts";
 import type { McpKeys } from "./vault/mcp-keys.ts";
-import { isRemoteMcpServer, parseStoredMcpServer, type StoredMcpServer } from "./mcp-registry.ts";
+import { isRemoteMcpServer, mcpServerServes, parseStoredMcpServer, type StoredMcpServer } from "./mcp-registry.ts";
 import { lenientToolValidator, schemaProblems } from "./mcp-schema-validator.ts";
 import { redactSecretsInText } from "./redact.ts";
 import type { McpRpcAnswer, McpRpcRequest } from "./routes/chat-apps.ts";
 import type { BotRecord, Message, Store } from "./store.ts";
+import type { GateServers } from "./connector-gate.ts";
 
 export const APP_RESOURCE_CACHE_MS = 10 * 60_000;
 const STARTUP_PROBE_DELAY_MS = 20_000;
@@ -37,7 +39,7 @@ function isRecord(value: unknown): value is Json {
 
 export type ChatAppsMcpStore = Pick<Store, "bot" | "botByThread" | "groupByThread" | "messagesFor" | "appendMessage" | "patchMessage" | "projectBotForTask">;
 
-export type ChatAppsMcpOAuth = Pick<McpOAuthManager, "authState" | "accessToken" | "requireSignIn">;
+export type ChatAppsMcpOAuth = Pick<McpOAuthManager, "authState" | "accessToken" | "requireSignIn" | "signInRecord">;
 
 export interface ChatAppsMcpDeps {
   store: ChatAppsMcpStore;
@@ -45,9 +47,9 @@ export interface ChatAppsMcpDeps {
   storedServers(): Record<string, unknown>;
   /** A server's `vault:<id>` keys, read when it is probed. */
   keys?: McpKeys;
+  mayProbe?(name: string, botId: string): boolean;
   mountedServers(bot: BotRecord): Record<string, McpServerSpec>;
   personMcp?(): readonly string[];
-  /** How a command server is started outside a turn: as the turns of its bot, or of any bot (server/mcp-probe.ts `asBot`). */
   probeAs?(server: { bot?: string }): NonNullable<McpProbeOptions["asBot"]>;
   oauth: ChatAppsMcpOAuth;
   dataDir?: string;
@@ -72,9 +74,13 @@ export interface ChatAppsMcp {
   recordMcpAppCall(args: McpAppCallArgs): Promise<AgentCardResult>;
   access(row: Message & { app: AppPayload }, threadId: string): { can: AppCan; blocked?: AppDocument["blocked"] };
   rpc(request: McpRpcRequest): Promise<McpRpcAnswer>;
-  turnMounts(custom: Record<string, McpServerSpec>, toolScope?: unknown): { mcpApps?: Record<string, { extension: boolean }> };
+  turnMounts(custom: Record<string, McpServerSpec>, toolScope?: unknown, requestingBot?: string): { mcpApps?: Record<string, { extension: boolean }> };
   hasApps(name: string): boolean | undefined;
   probeOptions(name: string, server: StoredMcpServer): McpProbeOptions;
+  /** One of the bot's MCP servers for a call made outside a turn, through the same connection an app's own calls use. A
+   * server each person connects for themselves is not reached this way. */
+  openServer: GateServers["open"];
+  signedInServer(name: string, server: McpServerSpec): Promise<McpServerSpec | null>;
   serverChanged(name: string): void;
   forgetServer(name: string): void;
   close(): void;
@@ -109,13 +115,19 @@ function mcpToolTitle(definition: Json): string {
 }
 
 /** The note is stored and shown, so a secret in the result never is; a link a secret was found in is dropped. */
-function redactedDone(done: AppDoneState): AppDoneState {
+function redactedDone(done: AppDoneState, botId?: string): AppDoneState {
   const { text, url, ...rest } = done;
-  const clean = text && redactSecretsInText(text);
-  return { ...rest, ...(clean ? { text: clean } : {}), ...(url && redactSecretsInText(url) === url ? { url } : {}) };
+  const clean = text && redactSecretsInText(text, botId);
+  return { ...rest, ...(clean ? { text: clean } : {}), ...(url && redactSecretsInText(url, botId) === url ? { url } : {}) };
 }
 
 const rpcError = (status: number, code: number, message: string, extra: Json = {}): McpRpcAnswer => ({ status, body: { error: { code, message }, ...extra } });
+
+/** Whether the bot, in this conversation, runs a change without asking: what an app's change outside a turn follows. */
+export function botApproval(store: Pick<Store, "projectBotForTask">, botId: string, threadId: string): "full" | "confirm" {
+  const task = store.projectBotForTask(botId, threadId);
+  return task && approvalModeFor({ ...task, threadId }) === "full" ? "full" : "confirm";
+}
 
 export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
   const { store, apps } = deps;
@@ -241,7 +253,7 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
       payload = { v: 1, source: "mcp", title: toolTitle, doc: "", rev: 0, bytes: 0, border: true, network: { connect: [], resources: [] }, mcp: ref, blocked: read.reason };
     }
     const message = store.appendMessage(threadId, {
-      role: "bot", kind: "app", text: redactSecretsInText(mcpAppFallbackText(serverTitle, toolTitle, toolResult)), app: payload, ...speakerIn(store, threadId, bot),
+      role: "bot", kind: "app", text: redactSecretsInText(mcpAppFallbackText(serverTitle, toolTitle, toolResult), bot.id), app: payload, ...speakerIn(store, threadId, bot),
     });
     args.authored?.(message.id);
     catalog.recordTool(name, server, definition);
@@ -270,17 +282,14 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
     return { can: { ...CLOSED }, blocked: { reason, text: appBlockedText(reason, ref?.serverTitle ?? ref?.server) } };
   }
 
-  const approvalOf = (botId: string, threadId: string): "full" | "confirm" => {
-    const task = store.projectBotForTask(botId, threadId);
-    return task && approvalModeFor({ ...task, threadId }) === "full" ? "full" : "confirm";
-  };
+  const approvalOf = (botId: string, threadId: string) => botApproval(store, botId, threadId);
 
   /** Nothing configured and nothing secret-shaped reaches the view. */
-  const serverErrorText = (detail: string, server: McpServerSpec): string => {
+  const serverErrorText = (detail: string, server: McpServerSpec, botId?: string): string => {
     let text = detail.slice(0, REMOTE_ERROR_CHARS * 4);
     const configured = "url" in server ? [server.url, ...Object.values(server.headers)] : Object.values(server.env);
     for (const value of configured) if (value && value.length >= 4) text = text.split(value).join("«redacted»");
-    return clip(redactSecretsInText(text).trim(), REMOTE_ERROR_CHARS) || "The app's server refused this.";
+    return clip(redactSecretsInText(text, botId).trim(), REMOTE_ERROR_CHARS) || "The app's server refused this.";
   };
 
   async function answer(request: McpRpcRequest, name: string, server: McpServerSpec): Promise<McpRpcAnswer> {
@@ -333,10 +342,41 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
     // A change the card made itself stays on its row, so the reopened conversation says it is done.
     if (visibility.includes("model") && annotations.readOnlyHint !== true && body.isError !== true) {
       const row = appRow(store, request.threadId, request.row.id);
-      if (row) store.patchMessage(request.threadId, row.id, { app: { ...row.app, done: redactedDone(appDoneOf(mcpToolTitle(tool), body, now())) } });
+      if (row) store.patchMessage(request.threadId, row.id, { app: { ...row.app, done: redactedDone(appDoneOf(mcpToolTitle(tool), body, now()), request.bot.id) } });
     }
     return { status: 200, body };
   }
+
+  const openServer: GateServers["open"] = async (bot, _person, name) => {
+    const stored = storedServer(name, deps.storedServers()[name]);
+    const label = name;
+    if (!stored) return { ok: false, reason: "not-granted", label };
+    if (deps.personMcp?.().includes(name) || !stored.enabled) return { ok: false, reason: "not-connected", label };
+    if (isRemoteMcpServer(stored) && deps.oauth.authState(name, stored.url) === "needs-sign-in") return { ok: false, reason: "not-connected", label };
+    const full = store.bot(bot.id);
+    const mounted = full ? deps.mountedServers(full) : {};
+    if (!full || !Object.hasOwn(mounted, name) || !canUseMcpServer(full.toolScope, name)) return { ok: false, reason: "not-granted", label };
+    const server = await signedIn(name, mounted[name]!);
+    if (!server) return { ok: false, reason: "not-connected", label };
+    const extension = extensionFor(name, server);
+    return {
+      ok: true,
+      server: {
+        label,
+        tools: (signal) => connections.tools(name, server, signal, extension),
+        async call(tool, args, signal) {
+          try {
+            const result = await connections.request(name, server, "tools/call", { name: tool, arguments: args }, signal, extension);
+            return { ok: true, body: isRecord(result) ? result : { content: [] } };
+          } catch (error) {
+            if (error instanceof McpRpcError) return { ok: false, text: serverErrorText(error.detail, server, bot.id) };
+            if (error instanceof McpHttpError && error.status === 401) return { ok: false, text: `Sign in to ${name} again.` };
+            throw error;
+          }
+        },
+      },
+    };
+  };
 
   async function rpc(request: McpRpcRequest): Promise<McpRpcAnswer> {
     const { bot, threadId, row, method, params } = request;
@@ -361,7 +401,7 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
       return done(await answer(request, ref.server, server));
     } catch (error) {
       if (error instanceof McpHttpError && error.status === 401) return done(signIn());
-      if (error instanceof McpRpcError) return done(rpcError(502, error.code ?? -32603, serverErrorText(error.detail, server)));
+      if (error instanceof McpRpcError) return done(rpcError(502, error.code ?? -32603, serverErrorText(error.detail, server, request.bot.id)));
       return done(rpcError(502, -32603, "The app's server could not be reached."));
     }
   }
@@ -371,11 +411,12 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
 
   const queued = new Map<string, "automatic" | "changed">();
   const lastAutomatic = new Map<string, number>();
-  const probeStale = (name: string) => {
-    const last = lastAutomatic.get(name);
+  const probeStale = (name: string, requestingBot?: string) => {
+    const key = JSON.stringify([name, requestingBot]);
+    const last = lastAutomatic.get(key);
     if (last !== undefined && now() - last < AUTOMATIC_PROBE_EVERY_MS) return;
-    lastAutomatic.set(name, now());
-    queueProbe(name, "automatic");
+    lastAutomatic.set(key, now());
+    queueProbe(name, "automatic", requestingBot);
   };
   const remote = (name: string) => {
     const stored = storedServer(name, deps.storedServers()[name]);
@@ -396,40 +437,69 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
     if (remote(name)) queueProbe(name, "changed");
   }
 
-  function queueProbe(name: string, reason: "automatic" | "changed"): void {
+  function queueProbe(name: string, reason: "automatic" | "changed", requestingBot?: string): void {
+    const key = JSON.stringify([name, requestingBot]);
     if (closed) return;
-    if (queued.has(name)) {
-      if (reason === "changed") queued.set(name, reason);
+    if (queued.has(key)) {
+      if (reason === "changed") queued.set(key, reason);
       return;
     }
-    queued.set(name, reason);
+    const requested = requestingBot ? deps.storedServers()[name] : undefined;
+    queued.set(key, reason);
     probing = probing.then(async () => {
-      const automatic = queued.get(name) === "automatic";
-      queued.delete(name);
+      const automatic = queued.get(key) === "automatic";
+      queued.delete(key);
       if (closed || deps.personMcp?.().includes(name)) return;
-      const stored = storedServer(name, deps.storedServers()[name]);
+      const raw = deps.storedServers()[name];
+      if (requestingBot && raw !== requested) return;
+      const stored = storedServer(name, raw);
       if (!stored?.enabled || stored.apps === false || stored.runsOn) return;
       if (automatic && !catalog.stale(name, stored)) return;
       if (isRemoteMcpServer(stored) && deps.oauth.authState(name, stored.url) === "needs-sign-in") return;
-      await deps.keys?.warm(name, stored);
-      const keyed = deps.keys ? deps.keys.resolve(name, stored) : { ok: true as const, server: stored };
+      const botId = requestingBot ?? stored.bot;
+      const current = () => {
+        if (closed || raw !== deps.storedServers()[name] || deps.personMcp?.().includes(name)) return false;
+        if (!botId) return true;
+        const bot = store.bot(botId);
+        return Boolean(bot && mcpServerServes(stored, botId) && canUseMcpServer(bot.toolScope, name)
+          && (deps.mayProbe?.(name, botId) ?? Object.hasOwn(deps.mountedServers(bot), name)));
+      };
+      if (!current()) return;
+      await deps.keys?.warm(name, stored, botId);
+      if (!current()) return;
+      const keyed = deps.keys ? deps.keys.resolve(name, stored, botId) : { ok: true as const, server: stored };
       if (!keyed.ok) return;
+      const authState = isRemoteMcpServer(stored) ? deps.oauth.authState(name, stored.url) : null;
       const target = isRemoteMcpServer(keyed.server) ? await signedIn(name, keyed.server) : keyed.server;
-      if (!target) return;
+      if (!target || !current()) return;
+      const authorized = () => {
+        if (!current() || (isRemoteMcpServer(stored) && deps.oauth.authState(name, stored.url) !== authState)) return false;
+        if (authState === "signed-in" && "url" in target) {
+          const token = deps.oauth.signInRecord(name, target.url)?.tokens?.access;
+          if (!token || target.headers.Authorization !== `Bearer ${token}`) return false;
+        }
+        if (!deps.keys) return true;
+        const latest = deps.keys.resolve(name, stored, botId);
+        return latest.ok && isDeepStrictEqual(latest.server, keyed.server);
+      };
+      if (isRemoteMcpServer(stored) && !authorized()) return;
+      const execBot = isRemoteMcpServer(target) ? undefined : (deps.probeAs?.({ bot: botId }) ?? (botId ? { id: botId } : {}));
+      if (execBot && execBot.id !== botId) return;
       const probed = { ...target, enabled: true } as StoredMcpServer;
-      const result = await probe(probed, BACKGROUND_PROBE_MS, undefined, { ...probeOptions(name, keyed.server), ...(isRemoteMcpServer(probed) ? {} : { asBot: asBot(name) }) });
+      const result = await probe(probed, BACKGROUND_PROBE_MS, undefined, { ...probeOptions(name, keyed.server), current: authorized, ...(execBot && { asBot: execBot }) });
+      if (!current()) return;
       if (!result.ok && result.auth === "required" && isRemoteMcpServer(probed) && !sendsCredentials(probed)) deps.oauth.requireSignIn(name, probed.url);
       log(`probed ${name}: ${result.ok ? `apps=${catalog.get(name, stored)?.apps === true}` : result.auth === "required" ? "needs sign-in" : "failed"}`);
     }).catch((error: unknown) => log(`probe of ${name} failed: ${String(error)}`));
   }
 
-  function turnMounts(custom: Record<string, McpServerSpec>, toolScope?: unknown): { mcpApps?: Record<string, { extension: boolean }> } {
+  function turnMounts(custom: Record<string, McpServerSpec>, toolScope?: unknown, requestingBot?: string): { mcpApps?: Record<string, { extension: boolean }> } {
     const mcpApps: Record<string, { extension: boolean }> = {};
     const stored = deps.storedServers();
     for (const [name, server] of Object.entries(custom)) {
       if (storedServer(name, stored[name])?.apps === false) continue;
       const entry = catalog.get(name, server);
-      if (catalog.stale(name, server) && canUseMcpServer(toolScope, name)) probeStale(name);
+      if (catalog.stale(name, server) && canUseMcpServer(toolScope, name)) probeStale(name, requestingBot);
       if (entry?.apps) mcpApps[name] = { extension: entry.uiExtension !== "refused" };
     }
     return Object.keys(mcpApps).length ? { mcpApps } : {};
@@ -446,7 +516,7 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
   startup?.unref?.();
 
   const service: ChatAppsMcp = {
-    catalog, connections, recordMcpAppCall, access, rpc, turnMounts, probeOptions, serverChanged,
+    catalog, connections, recordMcpAppCall, access, rpc, turnMounts, probeOptions, serverChanged, openServer, signedInServer: signedIn,
     hasApps(name) {
       const raw = deps.storedServers()[name];
       return raw && typeof raw === "object" ? catalog.get(name, raw as Record<string, unknown>)?.apps : undefined;

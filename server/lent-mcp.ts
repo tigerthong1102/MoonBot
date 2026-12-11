@@ -8,6 +8,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { connect } from "node:net";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import { canUseMcpServer } from "../shared/tool-scope.ts";
 import type { AppConfig } from "./config.ts";
@@ -18,7 +19,7 @@ import type { McpProbeResult } from "./mcp-probe.ts";
 import { isRemoteMcpServer, mcpServerServes, parseStoredMcpServer, type McpRunsOn, type StoredMcpServer } from "./mcp-registry.ts";
 import { PASS } from "./routes/table.ts";
 import type { LentMcpServer, McpCaller, SharedComputers } from "./shared-computers.ts";
-import type { McpKeys } from "./vault/mcp-keys.ts";
+import { holdsVaultPointer, type McpKeys } from "./vault/mcp-keys.ts";
 
 export const LENT_MCP_PATH = "/api/internal/lent/mcp/";
 export const isLentMcpPath = (path: string): boolean => path.startsWith(LENT_MCP_PATH);
@@ -149,6 +150,8 @@ export interface LentMcpDeps {
   notice(turn: Turn): string | null;
   /** The same, for a call the bot made: where the person can allow it on a card, the card goes up too. */
   refusal(turn: Turn): string | null;
+  /** Settles what those read for this turn without holding the event loop, just before they are asked. */
+  ready?(turn: Turn): Promise<void>;
   /** This turn's bearer for LENT_MCP_PATH, minted only while it runs. */
   mint(turn: Turn): string;
   active(turn: Turn): boolean;
@@ -174,21 +177,52 @@ export function createLentMcp(deps: LentMcpDeps) {
   const listings = new Map<string, { at: number; tools: Promise<unknown[]> }>();
   const words = { personal: deps.personal, place: deps.place };
 
+  const configured = (bot: Bot) => deps.policy(Object.fromEntries(elsewhereServers(deps.cfg(), bot)));
+  const selected = (name: string, botId: string) => {
+    const bot = deps.bot(botId), mine = bot && configured(bot);
+    return mine && Object.hasOwn(mine, name) ? mine[name] : undefined;
+  };
+  const resolve = (name: string, server: ElsewhereServer, botId?: string) => {
+    if (deps.keys) return deps.keys.resolve(name, server, botId);
+    if (holdsVaultPointer(isRemoteMcpServer(server) ? [server.headers, server.oauth?.clientSecret] : server.env)) {
+      return { ok: false as const, why: "This server cannot use its Vault key." };
+    }
+    return { ok: true as const, server };
+  };
+  const changed = "Access to this MCP server or lent computer changed.";
+  const sameComputer = (server: ElsewhereServer, principal: string, computerId: string) => {
+    const live = lentState(deps.computers, principal, server);
+    return live.kind === "ready" && live.computerId === computerId;
+  };
+  const sameKey = (name: string, stored: ElsewhereServer, resolved: ElsewhereServer, botId?: string) => {
+    const live = resolve(name, stored, botId);
+    return live.ok && isDeepStrictEqual(live.server, resolved);
+  };
+  const turnAccess = (name: string, stored: ElsewhereServer, turn: Turn, principal: string, computerId: string) => {
+    const raw = deps.cfg().mcpServers?.[name];
+    return () => deps.active(turn) && deps.principal(turn) === principal && deps.cfg().mcpServers?.[name] === raw &&
+      isDeepStrictEqual(selected(name, turn.botId), stored) && sameComputer(stored, principal, computerId);
+  };
   const servers = (bot: Bot) => {
-    const mine = deps.policy(Object.fromEntries(elsewhereServers(deps.cfg(), bot)));
-    if (!deps.keys) return mine;
+    const mine = configured(bot);
     return Object.fromEntries(Object.entries(mine).flatMap(([name, server]): Array<[string, ElsewhereServer]> => {
-      const resolved = deps.keys!.resolve(name, server, bot.id);
+      const resolved = resolve(name, server, bot.id);
       return resolved.ok ? [[name, resolved.server]] : [];
     }));
   };
 
   /** The tools a computer lists for a server, kept ten minutes, since every turn's engine asks again as it starts. */
-  function tools(computerId: string, definition: LentMcpServer, principal: string, active: () => boolean, fresh = false): Promise<unknown[]> {
-    const key = `${computerId}\n${definitionKey(definition)}`;
+  async function tools(computerId: string, definition: LentMcpServer, principal: string, active: () => boolean, fresh = false): Promise<unknown[]> {
+    if (!active()) throw new Error(changed);
+    const key = JSON.stringify([principal, computerId, definitionKey(definition)]);
     const known = listings.get(key);
-    if (!fresh && known && Date.now() - known.at < LISTING_MS) return known.tools;
+    if (!fresh && known && Date.now() - known.at < LISTING_MS) {
+      const list = await known.tools;
+      if (!active()) throw new Error(changed);
+      return list;
+    }
     const listed = deps.computers.request({ computer_id: computerId, action: "mcp_tools", server: definition }, principal, active).then((result) => {
+      if (!active()) throw new Error(changed);
       const error = failed(result);
       if (error) throw new Error(error);
       const list = (result as { tools?: unknown })?.tools;
@@ -213,25 +247,42 @@ export function createLentMcp(deps: LentMcpDeps) {
     if (method === "ping") return reply(id, {});
     if (method !== "tools/list" && method !== "tools/call") return rpcError(id, "Method not found.", -32601);
     const refuse = (text: string) => (method === "tools/call" ? callError(id, text) : rpcError(id, text));
-    const bot = deps.bot(turn.botId);
-    const mine = bot ? servers(bot) : {};
-    const server = Object.hasOwn(mine, name) ? mine[name] : undefined;
+    const server = selected(name, turn.botId);
     if (!server) return refuse(`${name} isn't one of your MCP servers on another computer now.`);
+    if (!deps.active(turn)) return refuse(changed);
+    const raw = deps.cfg().mcpServers?.[name], before = deps.principal(turn);
+    if (deps.keys && !deps.keys.allowed(name, server, turn.botId)) return refuse(changed);
+    await deps.ready?.(turn);
+    if (!deps.active(turn) || deps.cfg().mcpServers?.[name] !== raw || !isDeepStrictEqual(selected(name, turn.botId), server)) return refuse(changed);
     const principal = deps.principal(turn);
+    if (before && principal !== before) return refuse(changed);
     if (!principal) return refuse((method === "tools/call" ? deps.refusal(turn) : deps.notice(turn)) ?? `This conversation can't use ${server.runsOn.label}.`);
     const state = lentState(deps.computers, principal, server);
     if (state.kind !== "ready") return refuse(lentLine(name, state, words));
-    const definition = lentDefinition(name, server);
-    const active = () => deps.active(turn);
+    const permitted = turnAccess(name, server, turn, principal, state.computerId);
+    if (deps.keys) {
+      if (!deps.keys.allowed(name, server, turn.botId)) return refuse(changed);
+      await deps.keys.warm(name, server, turn.botId);
+      if (!permitted()) return refuse(changed);
+    }
+    const keyed = resolve(name, server, turn.botId);
+    if (!keyed.ok) return refuse(keyed.why);
+    const definition = lentDefinition(name, keyed.server);
+    const active = () => permitted() && sameKey(name, server, keyed.server, turn.botId);
+    const bot = deps.bot(turn.botId);
     try {
-      if (method === "tools/list") return reply(id, { tools: await tools(state.computerId, definition, principal, active) });
+      if (!active()) return refuse(changed);
+      if (method === "tools/list") {
+        const list = await tools(state.computerId, definition, principal, active);
+        return active() ? reply(id, { tools: list }) : refuse(changed);
+      }
       const params = (message.params ?? {}) as { name?: unknown; arguments?: unknown };
       if (typeof params.name !== "string" || !params.name) return callError(id, "Name the tool to call.");
       const args = params.arguments && typeof params.arguments === "object" && !Array.isArray(params.arguments) ? params.arguments as Record<string, unknown> : {};
       const result = await deps.computers.request({ computer_id: state.computerId, action: "mcp_call", server: definition, tool_name: params.name, arguments: args, ...callerOf(turn) }, principal, active, bot?.name && bot.color ? { name: bot.name, color: bot.color } : null);
-      return reply(id, result && typeof result === "object" ? result : { content: [] });
+      return active() ? reply(id, result && typeof result === "object" ? result : { content: [] }) : refuse(changed);
     } catch (error) {
-      return refuse(error instanceof Error ? error.message : `${name} did not answer.`);
+      return refuse(active() && error instanceof Error ? error.message : changed);
     }
   }
 
@@ -243,8 +294,24 @@ export function createLentMcp(deps: LentMcpDeps) {
 
     /** A turn's servers that run on a lent computer it may use now, as servers at this server's address. One it can't
      * reach is left out, and lines() says why. */
+    /** Whether mounts() asks the lending gates for this bot: it has a server on another computer. */
+    elsewhere(bot: Bot): boolean { return Object.keys(configured(bot)).length > 0; },
+    async prepare(bot: Bot, turn: Turn): Promise<void> {
+      if (!deps.keys || bot.id !== turn.botId || !deps.active(turn)) return;
+      const elsewhere = Object.entries(configured(bot));
+      const principal = elsewhere.length ? deps.principal(turn) : null;
+      if (!principal) return;
+      for (const [name, server] of elsewhere) {
+        const state = lentState(deps.computers, principal, server);
+        if (state.kind !== "ready") continue;
+        const permitted = turnAccess(name, server, turn, principal, state.computerId);
+        if (!permitted() || !deps.keys.allowed(name, server, turn.botId)) continue;
+        await deps.keys.warm(name, server, turn.botId);
+      }
+    },
     mounts(bot: Bot, turn: Turn): Record<string, McpServerSpec> {
-      const elsewhere = Object.entries(servers(bot));
+      if (turn.botId !== bot.id || !deps.active(turn)) return {};
+      const elsewhere = Object.entries(configured(bot));
       const principal = elsewhere.length ? deps.principal(turn) : null;
       if (!principal) return {};
       const mounted: Record<string, McpServerSpec> = {};
@@ -252,9 +319,14 @@ export function createLentMcp(deps: LentMcpDeps) {
       for (const [name, server] of elsewhere) {
         const state = lentState(deps.computers, principal, server);
         if (state.kind !== "ready") continue;
+        const permitted = turnAccess(name, server, turn, principal, state.computerId);
+        if (!permitted()) continue;
+        const keyed = resolve(name, server, turn.botId);
+        if (!keyed.ok) continue;
+        const active = () => permitted() && sameKey(name, server, keyed.server, turn.botId);
         token ??= deps.mint(turn);
         mounted[name] = { type: "http", url: `${deps.origin}${LENT_MCP_PATH}${name}`, headers: { authorization: `Bearer ${token}` } };
-        void tools(state.computerId, lentDefinition(name, server), principal, () => deps.active(turn)).catch(() => {});
+        void tools(state.computerId, lentDefinition(name, keyed.server), principal, active).catch(() => {});
       }
       return mounted;
     },
@@ -283,19 +355,37 @@ export function createLentMcp(deps: LentMcpDeps) {
       ctx.json(ctx.res, 200, answer);
     },
 
-    async test(name: string, server: StoredMcpServer & { runsOn: McpRunsOn }, principal: string | null, signal: AbortSignal): Promise<{ status: 200; body: McpProbeResult } | { status: 409; error: string }> {
+    async test(name: string, server: StoredMcpServer & { runsOn: McpRunsOn }, principal: string | null, signal: AbortSignal, current?: () => boolean, botId?: string): Promise<{ status: 200; body: McpProbeResult } | { status: 409; error: string }> {
       const state = lentState(deps.computers, principal, server);
       if (!principal) return { status: 409, error: `${name} runs on ${server.runsOn.label}, so it is checked there the next time one of your conversations uses it.` };
       if (state.kind !== "ready") return { status: 409, error: lentLine(name, state, words) };
-      await deps.keys?.warm(name, server);
-      const keyed = deps.keys ? deps.keys.resolve(name, server) : { ok: true as const, server };
+      const subject = botId ?? server.bot;
+      const raw = deps.cfg().mcpServers?.[name];
+      const authorized = () => {
+        if (signal.aborted || current?.() === false || (subject && (!deps.bot(subject) || !mcpServerServes(server, subject)))) return false;
+        if (deps.cfg().mcpServers?.[name] !== raw) return false;
+        const saved = parseStoredMcpServer(name, raw);
+        return saved.ok && isDeepStrictEqual(saved.server, server) && Object.hasOwn(deps.policy({ [name]: server }), name) &&
+          sameComputer(server, principal, state.computerId);
+      };
+      const stopped = { status: 409 as const, error: changed };
+      if (!authorized()) return stopped;
+      if (deps.keys) {
+        if (!deps.keys.allowed(name, server, subject)) return { status: 200, body: { ok: false, reason: "keys", error: "This server cannot use its Vault key." } };
+        await deps.keys.warm(name, server, subject);
+        if (!authorized()) return stopped;
+      }
+      const keyed = resolve(name, server, subject);
       if (!keyed.ok) return { status: 200, body: { ok: false, reason: "keys", error: keyed.why } };
+      const active = () => authorized() && sameKey(name, server, keyed.server, subject);
       try {
-        const listed = await tools(state.computerId, lentDefinition(name, keyed.server), principal, () => !signal.aborted, true);
+        const listed = await tools(state.computerId, lentDefinition(name, keyed.server), principal, active, true);
+        if (!active()) return stopped;
         const named = listed.flatMap((tool) => (tool && typeof tool === "object" && typeof (tool as { name?: unknown }).name === "string" ? [tool as { name: string; description?: unknown }] : []));
         const shown = named.slice(0, MAX_TOOLS).map((tool) => ({ name: tool.name, ...(typeof tool.description === "string" ? { description: tool.description.slice(0, 500) } : {}) }));
         return { status: 200, body: { ok: true, tools: shown, ...(named.length > shown.length ? { total: named.length } : {}) } };
       } catch (error) {
+        if (!active()) return stopped;
         return { status: 200, body: { ok: false, reason: "unreachable", error: error instanceof Error ? error.message : `${name} did not answer.` } };
       }
     },

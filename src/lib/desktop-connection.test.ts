@@ -1,5 +1,8 @@
 // @vitest-environment happy-dom
 // One connection path for every in-app desktop: the panel's live desktop and the full-page viewer.
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const clients = vi.hoisted(() => [] as Array<{
@@ -76,6 +79,44 @@ describe("connecting to a desktop", () => {
     clients[0]!.emit("clipboard", "copied");
     expect(on.connected).toHaveBeenCalledTimes(1);
     expect(on.clipboard).toHaveBeenCalledWith("copied");
+  });
+
+  it("binds the credential read and socket to the same bot, thread and owned lease", async () => {
+    const target = `local/bot-${"a".repeat(64)}`;
+    const lease = { botId: "scout", controlLeaseId: "1b".repeat(18) };
+    await connectDesktop(document.createElement("div"), target, { lease, threadId: "thread", signal: new AbortController().signal, events: events() });
+    const query = new URLSearchParams({ ...lease, threadId: "thread" }).toString();
+    expect(asked).toEqual([`GET /api/desktop-viewer/${target}?${query}`]);
+    expect(clients[0]!.url).toBe(`ws://${location.host}/api/desktop-viewer/${target}/websockify?${query}`);
+  });
+
+  it("opens a full-page viewer using the scope in its fragment", async () => {
+    const { DesktopViewer } = await import("../components/DesktopViewer");
+    const fragment = new URLSearchParams({ target: "local/shared", threadId: "thread", botId: "scout", controlLeaseId: "ab".repeat(18) });
+    const original = location.href;
+    history.replaceState(null, "", `/desktop-viewer#${fragment}`);
+    const root = createRoot(document.createElement("div"));
+    try {
+      flushSync(() => root.render(createElement(DesktopViewer)));
+      await vi.waitFor(() => expect(clients).toHaveLength(1));
+      const socket = new URL(clients[0]!.url);
+      expect(Object.fromEntries(socket.searchParams)).toEqual({ threadId: "thread", botId: "scout", controlLeaseId: "ab".repeat(18) });
+      expect(asked).toEqual([`GET /api/desktop-viewer/local/shared${socket.search}`]);
+    } finally {
+      root.unmount();
+      history.replaceState(null, "", original);
+    }
+    expect(clients[0]!.disconnected).toBe(1);
+  });
+
+  it("never retries a rejected lease without credentials or opens its socket", async () => {
+    const fetch = vi.fn(async () => new Response(null, { status: 403 }));
+    vi.stubGlobal("fetch", fetch);
+    await expect(connectDesktop(document.createElement("div"), "local/shared", {
+      lease: { botId: "scout", controlLeaseId: "1b".repeat(18) }, threadId: "thread", signal: new AbortController().signal, events: events(),
+    })).rejects.toBeInstanceOf(DesktopUnreachable);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(clients).toHaveLength(0);
   });
 
   it("opens a VPS's tunnel for this conversation first", async () => {

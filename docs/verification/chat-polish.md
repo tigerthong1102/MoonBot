@@ -29,7 +29,7 @@ No personal provider account, real credentials, or user workspace is used.
 5. Open Settings: search has focus. General uses aligned language/analytics
    rows; Appearance retains the existing skins and flattens simple switches.
    Search for Appearance, press Escape to clear search, then Escape to close.
-   New or share displays the actual platform shortcut next to New Bot.
+   New or share displays the actual platform shortcut next to New bot.
 6. Check 1280×900 and 390×844, in Midnight and Atelier. Controls must remain
    reachable, filenames/results wrap or truncate within their surfaces, and the
    document must not overflow horizontally. Restore the viewport afterward.
@@ -54,14 +54,14 @@ Attachment tests cover existing file authorization, MIME checks, a 25 MB cap
 
 Manually driven with computer use against the isolated fixture:
 
-- [Desktop settings](evidence/chat-polish/settings-desktop.png)
-- [Narrow, light settings](evidence/chat-polish/settings-narrow.png)
-- [Expanded tool input/result](evidence/chat-polish/chat-details.png)
+- [Desktop settings](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/chat-polish/settings-desktop.png)
+- [Narrow, light settings](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/chat-polish/settings-narrow.png)
+- [Expanded tool input/result](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/chat-polish/chat-details.png)
 
 Successful, failed, and missing tool results were observed; redacted details
 survived reload. The local MP4 decoded at 1592×1524, duration 14.03 s, and playback
 advanced without a media error. Both gallery expansion directions, the image
-dialog, settings search/Escape, and the New Bot shortcut hint were exercised.
+dialog, settings search/Escape, and the New bot shortcut hint were exercised.
 At 390 px, document scroll width remained 390 px. No browser console errors were
 reported in this run. The retained fixture log was
 `server-1789307799660-26000.log` in the temporary `openmausbot-verification-evidence`

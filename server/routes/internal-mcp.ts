@@ -5,6 +5,7 @@ import type { McpChangeRequest } from "../../shared/mcp-request.ts";
 import type { WireMessage as Message } from "../../shared/wire.ts";
 import type { AppConfig } from "../config.ts";
 import { audienceWithin } from "../bot-visibility.ts";
+import { audienceOf } from "../department-access.ts";
 import { SERVER_PREFIXES } from "../drivers/agents-bridge.ts";
 import { MCP_CONFIG_BUSY, runsElsewhere, type McpConfig, type McpConfigRefusal } from "../host/mcp-config.ts";
 import { MCP_KEY_EXPIRED, type McpApplied, type McpCardAction, type McpUpdateFields } from "../host/mcp-requests.ts";
@@ -101,7 +102,7 @@ export type McpCall = { action: McpAction; name?: string };
 /** The names of the other bots `given` holds, leaving out hidden ones and any whose audience is narrower than the
  * sender's: everyone who sees the sender's chat or room may see the names, so a restricted bot's name stays with its own audience. */
 export function otherBotsGiven(bots: readonly BotRecord[], sender: BotRecord, given: (bot: BotRecord) => boolean): string[] {
-  return bots.filter((bot) => bot.id !== sender.id && !bot.hidden && audienceWithin(sender.visibility, bot.visibility) && given(bot)).map((bot) => bot.name);
+  return bots.filter((bot) => bot.id !== sender.id && !bot.hidden && audienceWithin(audienceOf(sender), audienceOf(bot)) && given(bot)).map((bot) => bot.name);
 }
 
 export function createInternalMcpRoutes(deps: InternalMcpDeps): RouteHandler {
@@ -434,18 +435,22 @@ function turnOnText(deps: Deps, server: StoredMcpServer): string {
 const when = (deps: Ctx) => (deps.approved ? WHEN.approved : WHEN.live);
 
 async function test(deps: Deps, name: string, server: StoredMcpServer, signal: AbortSignal): Promise<Outcome> {
+  if (!deps.canUse(name) || (deps.sender.mcpServers && !deps.sender.mcpServers.includes(name))) {
+    return { status: 403, error: `Your tool selection leaves ${name} out.` };
+  }
   if (!server.enabled && !deps.fullAccess()) {
     return { status: 403, error: `${name} is off, and testing it would start it. Call mcp_server with action enable to ask the person to turn it on.` };
   }
-  const outcome = await probe(deps, name, server, signal);
+  const outcome = await probe(deps, name, server, signal, () => server.enabled || deps.fullAccess());
   say(deps, { action: "test", name }, ["server.mcp.tested", { name }], outcome.line);
   return { status: 200, text: `MCP server ${name}: ${outcome.text}` };
 }
 
-async function probe(deps: Deps, name: string, server: StoredMcpServer, signal: AbortSignal): Promise<{ text: string; line: Line }> {
+async function probe(deps: Deps, name: string, server: StoredMcpServer, signal: AbortSignal, stillAllowed?: () => boolean): Promise<{ text: string; line: Line }> {
   const result = await deps.config.test(name, {
     signal,
     asBot: { id: deps.sender.id, cwd: deps.ownCwd() },
+    current: () => !deps.guestDriven() && stillAllowed?.() !== false,
     person: (url) => deps.testAs(name, url),
     lender: deps.lender?.() ?? null,
   });

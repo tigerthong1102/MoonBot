@@ -4,6 +4,7 @@ import { promisify } from "node:util";
 import { z } from "zod";
 import type { LoginSummary } from "../../shared/logins.ts";
 import type { VaultProvider } from "./providers.ts";
+import { bitwardenItemMatches, bitwardenUriRules } from "../host/bitwarden-uri-match.ts";
 import { personKey } from "../person-key.ts";
 import { isJson } from "../routes/logins.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
@@ -12,7 +13,7 @@ const exec = promisify(execFile);
 const grantSchema = z.object({ item: z.uuid(), host: z.hostname(), bots: z.array(z.string().regex(/^[\w-]{1,128}$/)).min(1).max(100),
   session: z.string().min(1).max(4096) }).strict();
 const response = z.object({ id: z.uuid(), type: z.literal(1), login: z.object({
-  username: z.string().max(512), password: z.string().min(1).max(4096), uris: z.array(z.object({ uri: z.string().nullable() })).nullable(),
+  username: z.string().max(512), password: z.string().min(1).max(4096), uris: z.array(z.object({ uri: z.string().nullable(), match: z.number().nullable().optional() })).nullable(),
 }) });
 
 async function readItem(binary: string, item: string, session: string) {
@@ -56,13 +57,22 @@ export class BitwardenLogins implements VaultProvider {
     const login = this.grants.get(id)?.login;
     if (login) login.lastUsedAt = Date.now();
   }
-  async read(id: string) {
+  async read(id: string, _field?: string, pageUrl?: string) {
     const grant = this.grants.get(id);
     if (!grant || grant.until <= Date.now()) throw new Error("Bitwarden grant expired.");
     const item = await this.get(this.binary, id.slice(3), grant.session);
     if (this.grants.get(id) !== grant || grant.until <= Date.now() || !itemMatches(item, id.slice(3), grant.login.hosts[0]!) || item.login.username !== grant.login.username)
       throw new Error("The Bitwarden login or its grant changed.");
-    return { password: item.login.password };
+    const host = grant.login.hosts[0]!;
+    const rules = bitwardenUriRules(item.login.uris).filter(rule => {
+      try { const uri = new URL(rule.uri); return uri.origin === "https://" + host && !uri.username && !uri.password; }
+      catch { return false; }
+    });
+    const acceptsPage = (url: string) => {
+      try { return new URL(url).origin === "https://" + host && bitwardenItemMatches(rules, url); } catch { return false; }
+    };
+    if (!pageUrl || !acceptsPage(pageUrl)) throw new Error("The Bitwarden login or its grant changed.");
+    return { password: item.login.password, acceptsPage };
   }
   private async grant(input: z.infer<typeof grantSchema>) {
     const id = "bw:" + input.item, op = {};

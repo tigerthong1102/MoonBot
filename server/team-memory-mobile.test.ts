@@ -14,7 +14,7 @@ it.each([["Skip", "deny", false], ["Remember", "allow", true]] as const)("the na
     const speaker = { id: "bot", name: "Fixture", color: "blue" };
     let message: { id: string; card: OptionCardData } | undefined;
     const requests = createTeamMemoryRequests({
-      teamMemory: memory,
+      teamMemory: memory, language: () => undefined,
       store: {
         messagesFor: () => message ? [message] : [],
         appendMessage: (_thread, value) => { message = { id: "memory-card", card: value.card }; return message; },

@@ -1,8 +1,4 @@
-// Keeps the occurrence ledger (routine-ledger.ts) in step with the run rows. Every save of routines.json hands its rows
-// here, and each scheduled row's record is made again from the row and the record before it: the row says what
-// happened, the record remembers how often the occurrence started and when it first did. An occurrence's key is what
-// makes its start happen once: the scheduler asks `decided` before it makes a row for an occurrence and
-// `startedElsewhere` before it starts one, and a start is written and flushed here before its turn begins.
+// A scheduled occurrence's start must be durable before its turn begins, including across restarts.
 import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 
@@ -25,9 +21,12 @@ type Row = Pick<RoutineRun, "id" | "routineId" | "scheduledFor" | "status" | "ma
   "retried" | "skipped" | "error" | "errorCode" | "errorParams" | "attentionCode">;
 type Scheduled = Pick<Routine, "id" | "enabled" | "nextRunAt" | "updatedAt">;
 
+/** A run its schedule started (its checks included): not one a person, a start-up or an outside event started. */
+export const isScheduledRun = (run: Pick<RoutineRun, "manual" | "triggerSource">): boolean => (run.triggerSource ?? (run.manual ? "manual" : "schedule")) === "schedule";
+
 /** A run row made for a scheduled occurrence: not one a person, a start-up, an event or a routine's checks made. */
 export const isOccurrenceRun = (run: Pick<RoutineRun, "manual" | "triggerSource" | "checkKey" | "webhookId">): boolean =>
-  (run.triggerSource ?? (run.manual ? "manual" : "schedule")) === "schedule" && run.checkKey === undefined && run.webhookId === undefined;
+  isScheduledRun(run) && run.checkKey === undefined && run.webhookId === undefined;
 
 const ACTIVE = new Set<RoutineRun["status"]>(["queued", "running", "waiting"]);
 const signature = (run: Row) => [run.status, run.startedAt, run.finishedAt, run.attentionCode, run.errorCode, run.error === undefined ? "" : run.error.length, run.skipped?.count, run.skipped?.lastAt].join("|");

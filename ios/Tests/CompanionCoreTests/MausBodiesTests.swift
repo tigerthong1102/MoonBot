@@ -28,6 +28,12 @@ final class MausBodiesTests: XCTestCase {
         XCTAssertEqual(MausBodies.body("").id, "cursor")
     }
 
+    func testObjectProfilesResolveToTheirOwnOutlines() {
+        XCTAssertEqual(MausBodies.order.filter { $0.hasPrefix("obj-") }.count, 21)
+        XCTAssertEqual(MausBodies.body("obj-mug").id, "obj-mug")
+        XCTAssertFalse(MausSilhouette.usesDefaultBody("obj-mug"))
+    }
+
     func testAnUnknownBodyDrawsTheCursor() {
         XCTAssertEqual(
             MausSilhouette.faceBoxBounds("hexagram"), MausSilhouette.faceBoxBounds("cursor"))
@@ -44,7 +50,10 @@ final class MausBodiesTests: XCTestCase {
         for id in MausBodies.order {
             let anchor = MausSilhouette.anchor(id)
             XCTAssertGreaterThan(anchor.scale, 0, "\(id) has no face")
-            XCTAssertLessThanOrEqual(anchor.scale, 1, "\(id) inflates the face")
+            if !id.hasPrefix("obj-") {
+                XCTAssertGreaterThanOrEqual(anchor.scale, MausSilhouette.anchor("cursor").scale)
+            }
+            XCTAssertLessThanOrEqual(anchor.scale, 1.5)
 
             let bounds = MausSilhouette.faceBoxBounds(id)
             XCTAssertTrue(

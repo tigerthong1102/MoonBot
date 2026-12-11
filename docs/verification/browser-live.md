@@ -98,10 +98,12 @@ UI and harness, then removes its temporary data; the server log remains.
    snapshot shows `••••••`.
 10. 1Password (only with a test account and a test vault, never a real one):
    connect a service account limited to one vault holding a test Login item
-   for the test page's site. Its row appears read-only, marked From
-   1Password; `fill_login` fills it like a saved login. Pick another bot for
-   the vault under 1Password in Settings → Vault: Pepper no longer lists or
-   fills it. Unit tests use a fake SDK and reach no network.
+   for the test page's site. The dialog checks the pasted key first and
+   names the vaults it reads (*This key can read: …*) before **Connect
+   1Password** keeps it. Its row appears read-only, marked From
+   1Password; `fill_login` fills it like a saved login. In Advanced mode,
+   pick another bot for the vault under 1Password in Settings → Vault:
+   Pepper no longer lists or fills it. Unit tests use a fake SDK and reach no network.
 
 11. Page dialogs: give the test page a button that calls `confirm()`, take control and press it. The question shows over
    the page within a second, with Dismiss and Accept, only in the view that holds the browser. Answering lets the click
@@ -119,15 +121,26 @@ from the menu (new engine) still shows bands on purpose.
 
 | | Midnight | Daylight |
 | --- | --- | --- |
-| Before: 1280x720 with bands | ![Before, Midnight](images/browser-fill/before-midnight-simple.png) | ![Before, Daylight](images/browser-fill/before-daylight-simple.png) |
-| After: 1280x2406, the panel's shape | ![After, Midnight](images/browser-fill/after-midnight-simple.png) | ![After, Daylight](images/browser-fill/after-daylight-simple.png) |
+| Before: 1280x720 with bands | [Before, Midnight](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/images/browser-fill/before-midnight-simple.png) | [Before, Daylight](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/images/browser-fill/before-daylight-simple.png) |
+| After: 1280x2406, the panel's shape | [After, Midnight](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/images/browser-fill/after-midnight-simple.png) | [After, Daylight](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/images/browser-fill/after-daylight-simple.png) |
 
 | Maximized, before | Maximized, after | A wider Advanced panel | Tablet preset (new engine) |
 | --- | --- | --- | --- |
-| ![Before](images/browser-fill/before-midnight-maximized.png) | ![After](images/browser-fill/after-midnight-maximized.png) | ![Wide](images/browser-fill/after-midnight-advanced-wide.png) | ![Tablet](images/browser-fill/after-new-engine-tablet-preset.png) |
+| [Before](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/images/browser-fill/before-midnight-maximized.png) | [After](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/images/browser-fill/after-midnight-maximized.png) | [Wide](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/images/browser-fill/after-midnight-advanced-wide.png) | [Tablet](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/images/browser-fill/after-new-engine-tablet-preset.png) |
 
 `scripts/testing/browser-fill.e2e.test.ts` runs the agent-browser side against the pinned engine and
 `server/browser/viewers/viewers.e2e.test.ts` the new engine's (`OMB_CDP_CHROME`).
+
+`scripts/testing/browser-input.e2e.test.ts` drives input on the pinned engine through the real server: a person takes
+control, clicks a button and types a word with the action requests the panel sends, and a bot's click and fill tools
+change the page; a refused action leaves a `browser input:` line in the server log. Keys reach the page with their
+key, code, key code and modifiers (letters, Shift, arrows, Backspace, Escape, Tab, F2, Ctrl and Cmd shortcuts, in a
+field and in rich text), and a press on a `<select>` opens the view's own list (`selectPopup`) whose choice
+(`select_choose`) reaches the page. CI's `ui-smoke` job runs it.
+
+Input that does not reach a page is logged as `browser input: <who> <what> dropped reason=<code> engine=<engine>
+transport=<v1|v2|tools> session=<id>`, counted since the server started, and the counts go into a `@devs` report.
+The codes are listed in `server/browser/input-log.ts`. A line never carries page content, typed text or an address.
 
 Focused automated coverage:
 

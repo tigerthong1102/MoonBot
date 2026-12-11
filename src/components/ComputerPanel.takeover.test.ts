@@ -8,11 +8,13 @@ import type { Action, AppState, Bot, InstanceInfo } from "@/state/store";
 import { viewerClosedRelease } from "./computer-takeover";
 
 const fixture = vi.hoisted(() => ({
+  advanced: false,
   held: false,
   /** Whether a take with a lease gets it: false plays a hold someone else already has. */
   owned: true,
   /** True plays a take the server turns down. */
   refuse: false,
+  pendingTake: null as Promise<void> | null,
   controls: [] as Array<{ action?: string; controlLeaseId?: string }>,
   controlPaths: [] as string[],
   posts: [] as string[],
@@ -33,7 +35,7 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
     },
   }),
 }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => false, setAdvancedMode: () => {} }));
+vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: () => {} }));
 vi.mock("./CloudScreenPreview", () => ({
   CloudScreenPreview: ({ onOpen }: { onOpen: () => void }) => createElement("button", { "data-preview": "", onClick: onOpen }, "preview"),
 }));
@@ -58,6 +60,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
       const body = JSON.parse(String(init.body));
       fixture.controls.push(body);
       if (body.action === "take") {
+        if (fixture.pendingTake) await fixture.pendingTake;
         if (fixture.refuse) return { held: false, helpReason: null };
         const owned = !fixture.held || fixture.owned;
         fixture.held = true;
@@ -152,10 +155,12 @@ beforeEach(() => {
     setItem: (key: string, value: string) => void saved.set(key, value),
     removeItem: (key: string) => void saved.delete(key),
   });
+  fixture.advanced = false;
   fixture.held = false;
   fixture.owned = true;
   fixture.refuse = false;
   fixture.controls = [];
+  fixture.pendingTake = null;
   fixture.controlPaths = [];
   fixture.posts = [];
   fixture.beacons = [];
@@ -188,6 +193,68 @@ function pressEscape() {
 }
 
 describe("taking control of a Local VM", () => {
+  it.each([
+    ["Local VM", { computer: "vm" }],
+    ["VPS", { computer: "cloud", cloudBackend: "vps" }],
+    ["provider-hosted cloud", { computer: "cloud" }],
+  ] as const)("Advanced watches %s full screen without taking control", async (_label, config) => {
+    fixture.advanced = true;
+    await open(makeBot(config));
+    await press("Full screen");
+    const watch = () => document.querySelector<HTMLElement>("[data-watch-full-screen]");
+    expect(watch()).not.toBeNull();
+    expect(fixture.controls).toEqual([]);
+    pressEscape();
+    await settle();
+    expect(watch()).toBeNull();
+    expect(fixture.controls).toEqual([]);
+    await press("Full screen");
+    const take = [...watch()!.querySelectorAll("button")].find((candidate) => candidate.textContent?.trim() === "Take control")!;
+    flushSync(() => take.click());
+    await settle();
+    expect(fixture.controls.map((control) => control.action)).toEqual(["take"]);
+  });
+
+  it.each(["before opening", "while watching"] as const)("Advanced can watch a Local VM full screen when sign-in is requested %s", async (timing) => {
+    fixture.advanced = true;
+    await open(makeBot({ computer: "vm" }));
+    const watch = () => document.querySelector<HTMLElement>("[data-watch-full-screen]");
+    const trigger = button("Full screen")!;
+    trigger.focus();
+    if (timing === "while watching") {
+      await press("Full screen");
+      expect(watch()).not.toBeNull();
+    }
+
+    state = {
+      ...state,
+      computerControl: {
+        ...state.computerControl,
+        scout: {
+          held: false,
+          helpReason: "Sign in to the fixture",
+          help: { botId: "scout", threadId: "thread", messageId: "sign-in", site: "fixture.invalid", place: "vm" },
+        },
+      },
+    };
+    draw();
+    await settle();
+    expect(document.querySelector('[data-testid="sign-in-banner"]')?.textContent).toContain("fixture.invalid");
+    expect(fixture.controls).toEqual([]);
+    if (timing === "before opening") await press("Full screen");
+    expect(watch()).not.toBeNull();
+    expect(fixture.controls).toEqual([]);
+
+    pressEscape();
+    await settle();
+    expect(watch()).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(fixture.controls).toEqual([]);
+    const takeButtons = [...document.querySelectorAll("button")].filter((candidate) => candidate.textContent?.trim() === "Take control");
+    expect(takeButtons).toHaveLength(1);
+    expect(takeButtons[0]!.closest('[data-testid="sign-in-banner"]')).not.toBeNull();
+  });
+
   it("turns the panel's own picture into the live desktop at once; no window or tab opens", async () => {
     await open(makeBot({ computer: "vm" }));
     await press("Take control");
@@ -196,6 +263,7 @@ describe("taking control of a Local VM", () => {
     expect(window.ogb!.desktopViewer!.open, "nothing may open in another window").not.toHaveBeenCalled();
     expect(window.open).not.toHaveBeenCalled();
     expect(fixture.controls).toEqual([{ action: "take", controlLeaseId: expect.stringMatching(/^[0-9a-f]{36}$/), target: `local/bot-${"a".repeat(64)}` }]);
+    expect(fixture.live).toMatchObject({ botId: "scout", threadId: "thread", controlLeaseId: fixture.controls[0]!.controlLeaseId });
     expect(document.body.textContent).toContain("You're in control");
     expect(button("Hand control back")).toBeDefined();
   });
@@ -216,6 +284,7 @@ describe("taking control of a Local VM", () => {
     await open(makeBot({ computer: "vm" }));
     await press("Full screen");
     await shownLive();
+    expect(fixture.live).toMatchObject({ controlLeaseId: null });
     await press("Hand control back");
     expect(fixture.controls.at(-1)).toEqual({ action: "release", target: `local/bot-${"a".repeat(64)}` });
   });
@@ -331,11 +400,30 @@ describe("taking control of a Local VM", () => {
     expect(releases(), "leaving the Screen view left the bot waiting").toHaveLength(1);
 
     fixture.beacons = [];
-    await press("Screen");
+    const backToScreen = document.querySelector<HTMLElement>('[data-computer-panel-back="screen"]');
+    expect(backToScreen, "Simple's Browser view has no way back to Screen").not.toBeNull();
+    flushSync(() => backToScreen!.click());
+    await settle();
     await press("Take control");
     window.dispatchEvent(new Event("pagehide"));
     await settle();
     expect(releases(), "closing the page left the bot waiting").toHaveLength(1);
+    expect(liveDesktop()).toBeNull();
+  });
+
+  it("gives back a late grant on its original thread after switching conversations", async () => {
+    await open(makeBot({ computer: "vm" }));
+    let finish!: () => void;
+    fixture.pendingTake = new Promise<void>((resolve) => { finish = resolve; });
+    await press("Take control");
+    shown = makeBot({ computer: "vm", threadId: "next" });
+    draw();
+    await settle();
+    finish();
+    await settle();
+    expect(fixture.controls.map(({ action }) => action)).toEqual(["take", "release"]);
+    expect(fixture.controls[1]!.controlLeaseId).toBe(fixture.controls[0]!.controlLeaseId);
+    expect(fixture.controlPaths.at(-1)).toBe("/api/bots/scout/computer/control?threadId=thread");
     expect(liveDesktop()).toBeNull();
   });
 

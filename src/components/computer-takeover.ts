@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LocalizedPanelError } from "@/lib/computer-messages";
+import { safeHttpUrl } from "@/lib/app-links";
+import { serverFetch } from "@/lib/relay-server";
 
 export interface TakeoverSnapshot {
   held: boolean;
@@ -74,13 +76,17 @@ export async function openProviderDesktop({ botId, title, request, join, current
     if (mine && window.ogb?.desktopViewer) recordViewerLease(botId, mine);
     if (!current()) throw changed();
     const { joinUrl } = await join(AbortSignal.timeout(JOIN_TIMEOUT_MS), mine);
-    const viewerUrl = typeof joinUrl === "string" && joinUrl ? joinUrl : null;
+    // A server reached over the network hands back its own viewer page as a path; the native viewer window
+    // (and any consumer of the link) needs a whole address, so resolve it against the page this is.
+    const viewerUrl = typeof joinUrl === "string" && joinUrl ? new URL(joinUrl, location.href).toString() : null;
     if (!current()) throw changed();
     if (!viewerUrl) throw new LocalizedPanelError("computer.err.noDesktopLink");
     if (window.ogb?.desktopViewer) {
       if (!(await window.ogb.desktopViewer.open(viewerUrl, title, botId))) throw new LocalizedPanelError("computer.err.openDesktop");
     } else if (fallbackTab) {
-      fallbackTab.location.replace(viewerUrl);
+      const safe = safeHttpUrl(viewerUrl);
+      if (!safe) throw new LocalizedPanelError("computer.err.noDesktopLink");
+      fallbackTab.location.replace(safe);
       if (mine) releaseWhenClosed(fallbackTab, () => void request("release", mine).catch(() => {}));
     } else if (window.ogb?.openExternal) {
       if (!(await window.ogb.openExternal(viewerUrl))) throw new LocalizedPanelError("computer.err.openDesktopLink");
@@ -96,7 +102,7 @@ export async function openProviderDesktop({ botId, title, request, join, current
 }
 
 function post(path: string, body: unknown): void {
-  void fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive: true })
+  void serverFetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive: true })
     .catch(() => {});
 }
 
@@ -114,7 +120,9 @@ export function useComputerTakeover({ botId, session, held, request, viewerClose
   /** A VPS keeps its viewer tunnel until told; the Local VM's viewer runs with the VM. */
   viewerClose: string | null;
 }) {
-  const [here, setHere] = useState(false);
+  const [view, setView] = useState<{ session: string; controlLeaseId: string | null } | null>(null);
+  const here = view?.session === session;
+  const generation = useRef(0);
   const [expanded, setExpanded] = useState(false);
   const [handingBack, setHandingBack] = useState(false);
   const lease = useRef<{ id: string; viewerClose: string | null } | null>(null);
@@ -122,11 +130,12 @@ export function useComputerTakeover({ botId, session, held, request, viewerClose
   closeRef.current = viewerClose;
 
   const end = useCallback(() => {
-    setHere(false);
+    setView(null);
     setExpanded(false);
   }, []);
 
   const leave = useCallback(() => {
+    generation.current++;
     const mine = lease.current;
     lease.current = null;
     end();
@@ -136,13 +145,18 @@ export function useComputerTakeover({ botId, session, held, request, viewerClose
   }, [botId, end]);
 
   const take = useCallback(async (expand = false) => {
+    const current = generation.current;
     const id = newLeaseId();
     const snap = await request("take", id);
     if (!snap.held) throw new LocalizedPanelError("computer.err.confirmControl");
+    if (current !== generation.current) {
+      if (snap.owned) await request("release", id);
+      return;
+    }
     lease.current = snap.owned ? { id, viewerClose: closeRef.current } : null;
-    setHere(true);
+    setView({ session, controlLeaseId: lease.current?.id ?? null });
     setExpanded(expand);
-  }, [request]);
+  }, [request, session]);
 
   /** A hold this view took is found by its lease wherever it sits; without one, this hands back another viewer's hold. */
   const handBack = useCallback(async () => {
@@ -173,5 +187,5 @@ export function useComputerTakeover({ botId, session, held, request, viewerClose
     return () => clearTimeout(timer);
   }, [here, held, end]);
 
-  return { here, expanded, setExpanded, handingBack, take, handBack, leave };
+  return { here, controlLeaseId: here ? view.controlLeaseId : null, expanded, setExpanded, handingBack, take, handBack, leave };
 }

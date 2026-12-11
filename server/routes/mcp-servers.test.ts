@@ -320,7 +320,7 @@ describe("a bot's tool budget and a command server's Test", () => {
   it("starts a command server for Test as its bot's turn would", async () => {
     const seen: Array<string | undefined> = [];
     const fake = fileURLToPath(new URL("../testing/fake-mcp-server.ts", import.meta.url));
-    const { cfg, post } = await serve({ probeAs: (server) => { seen.push(server.bot ?? "any bot"); return {}; } });
+    const { cfg, post } = await serve({ probeAs: (server) => { seen.push(server.bot ?? "any bot"); return server.bot ? { id: server.bot } : {}; } });
     cfg.mcpServers = {
       notes: { command: process.execPath, args: ["--experimental-strip-types", fake], env: {}, enabled: true },
       own: { command: process.execPath, args: ["--experimental-strip-types", fake], env: {}, enabled: true, bot: "ada" },

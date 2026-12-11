@@ -1,19 +1,37 @@
 import { join, sep } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
-import { createUpdateChecker, installKind, isNewerVersion, LATEST_RELEASE_URL, STABLE_CHANNEL_URL, updateChannel } from "./update-check.ts";
+import { createUpdateChecker, installKind, isNewerVersion, LATEST_RELEASE_URL, STABLE_CHANNEL_URL, updateChannel, updateCommand } from "./update-check.ts";
 
 const release = (tag: string) =>
-  ({ ok: true, status: 200, json: async () => ({ tag_name: tag, html_url: `https://github.com/milind-soni/OpenMausBot/releases/tag/${tag}` }) }) as Response;
+  ({ ok: true, status: 200, json: async () => ({ tag_name: tag, html_url: `https://github.com/tigerthong1102/MoonBot/releases/tag/${tag}` }) }) as Response;
 
 const promoted = (version: string) =>
-  ({ ok: true, status: 200, json: async () => ({ channel: "stable", version, image: `ghcr.io/milind-soni/openmausbot@sha256:${"a".repeat(64)}`, releaseUrl: `https://github.com/milind-soni/OpenMausBot/releases/tag/v${version}` }) }) as Response;
+  ({ ok: true, status: 200, json: async () => ({ channel: "stable", version, image: `ghcr.io/tigerthong1102/moonbot@sha256:${"a".repeat(64)}`, releaseUrl: `https://github.com/tigerthong1102/MoonBot/releases/tag/v${version}` }) }) as Response;
 const missing = { ok: false, status: 404, json: async () => ({}) } as Response;
 /** GitHub's newest release is `newest`; the stable channel names `stable`, or does not exist yet. */
 const github = (newest: string, stable: string | null) => vi.fn(async (url: string | URL | Request) =>
   String(url) === STABLE_CHANNEL_URL ? (stable ? promoted(stable) : missing) : release(newest));
 
 describe("server update check", () => {
+  it("requires a canonical release for commands and rejects substituted or malformed channel replies", async () => {
+    expect(updateCommand("npm")).toBeUndefined();
+    for (const version of ["latest", "01.2.3", "1.2.3 ", "1.2.3\n", "1.2.3-rc..1", "1.2.3-01", "1.2.3; echo wrong"]) {
+      expect(updateCommand("npm", { version, stable: false })).toBeUndefined();
+      expect(updateCommand("docker", { version, stable: false })).toBeUndefined();
+      const check = createUpdateChecker({ install: "npm", current: "1.0.0", fetch: github("v" + version, null) });
+      await expect(check()).rejects.toThrow();
+    }
+    for (const link of ["https://github.com/example/other/releases/tag/v1.2.3", "https://github.com/tigerthong1102/MoonBot/releases/tag/v1.2.2"]) {
+      for (const channel of ["stable", "newest"] as const) {
+        const result = channel === "stable" ? { version: "1.2.3", releaseUrl: link } : { tag_name: "v1.2.3", html_url: link };
+        const fetcher = vi.fn(async () => Response.json(result));
+        await expect(createUpdateChecker({ install: "npm", current: "1.0.0", channel, fetch: fetcher })()).rejects.toThrow(/exact StartupBot release/);
+        expect(fetcher.mock.calls).toHaveLength(1);
+      }
+    }
+  });
+
   it("tells how this server was installed", () => {
     const none = () => false;
     const root = ["", "srv", "StartupBot", "server"].join(sep);
@@ -27,6 +45,30 @@ describe("server update check", () => {
     })).toBe("npm");
     expect(installKind({ desktopManaged: false, managed: false, serverRoot: root, exists: (path) => path === join(root, "..", ".git") })).toBe("git");
     expect(installKind({ desktopManaged: false, managed: false, serverRoot: root, exists: none })).toBe("unknown");
+  });
+
+  it("knows a server the desktop app set up over ssh by its unit's mark, and names no command: that app updates it", () => {
+    const npm = ["", "home", "maus", ".openmausbot-server", "current", "node_modules", "openmausbot", "dist-server"].join(sep);
+    expect(installKind({ desktopManaged: false, managed: false, serverRoot: npm, exists: () => false, env: { OMB_INSTALLED_BY: "desktop-ssh" } })).toBe("desktop-ssh");
+    expect(installKind({ desktopManaged: false, managed: false, serverRoot: npm, exists: () => false, env: {} })).toBe("npm");
+    expect(updateCommand("desktop-ssh", { version: "0.1.194", stable: true })).toBeUndefined();
+  });
+
+  it("knows the rootless Podman service by its unit's mark, and gives its own update.sh, not the Compose recipe", () => {
+    const root = ["", "app", "dist-server"].join(sep);
+    const env = { OMB_PODMAN_SERVICE: "~/.local/share/openmausbot" };
+    expect(installKind({ desktopManaged: false, managed: false, serverRoot: root, exists: (path) => path === "/run/.containerenv", env })).toBe("podman-service");
+    expect(installKind({ desktopManaged: false, managed: false, serverRoot: root, exists: (path) => path === "/run/.containerenv", env: {} })).toBe("podman");
+    expect(installKind({ desktopManaged: false, managed: true, serverRoot: root, exists: () => false, env })).toBe("managed");
+    expect(updateCommand("podman-service", undefined, env)).toEqual({ command: "~/.local/share/openmausbot/update.sh", restart: false });
+    expect(updateCommand("podman-service", { version: "0.1.170", stable: false }, env)?.command).toBe("~/.local/share/openmausbot/update.sh --version 0.1.170");
+    expect(updateCommand("podman-service", { version: "0.1.170", stable: true }, { OMB_PODMAN_SERVICE: "/srv/omb@corp/" })?.command).toBe("/srv/omb@corp/update.sh");
+    // Anything but a plain path stands for nothing: the installer's own folder.
+    for (const bad of ["1", "~/x; rm -rf /", "/srv/../etc", "relative/dir", "$(id)"]) {
+      expect(updateCommand("podman-service", undefined, { OMB_PODMAN_SERVICE: bad })?.command, bad).toBe("~/.local/share/openmausbot/update.sh");
+    }
+    expect(updateCommand("docker", { version: "0.1.170", stable: false })?.command).toBe("git pull && ./update.sh --version 0.1.170");
+    expect(updateCommand("docker", { version: "0.1.170", stable: true })?.command).toBe("git pull && ./update.sh");
   });
 
   it("compares release versions numerically and never reports a malformed one", () => {
@@ -54,13 +96,13 @@ describe("server update check", () => {
       channel: "stable",
       latest: "0.1.93",
       available: true,
-      releaseUrl: "https://github.com/milind-soni/OpenMausBot/releases/tag/v0.1.93",
+      releaseUrl: "https://github.com/tigerthong1102/MoonBot/releases/tag/v0.1.93",
       command: "git pull && ./update.sh",
       restart: false,
     });
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledWith(STABLE_CHANNEL_URL, expect.anything());
-    expect(await createUpdateChecker({ current: "0.1.92", install: "npm", fetch })()).toMatchObject({ latest: "0.1.93", command: "npm install -g openmausbot@0.1.93", restart: true });
+    expect(await createUpdateChecker({ current: "0.1.92", install: "npm", fetch })()).toMatchObject({ latest: "0.1.93", command: "npm install -g https://github.com/tigerthong1102/MoonBot/releases/download/v0.1.93/openmausbot-0.1.93.tgz", restart: true });
   });
 
   it("offers nothing to a server that is already on the stable version or past it", async () => {
@@ -110,13 +152,58 @@ describe("server update check", () => {
     let now = 0;
     const fetch = github("v0.1.92", "0.1.92");
     const check = createUpdateChecker({ current: "0.1.92", install: "npm", fetch, now: () => now });
-    expect(await check()).toMatchObject({ available: false, latest: "0.1.92", command: "npm install -g openmausbot@0.1.92", restart: true });
+    expect(await check()).toMatchObject({ available: false, latest: "0.1.92", command: "npm install -g https://github.com/tigerthong1102/MoonBot/releases/download/v0.1.92/openmausbot-0.1.92.tgz", restart: true });
     now = 59 * 60_000;
     await check();
     expect(fetch).toHaveBeenCalledTimes(1);
     now = 61 * 60_000;
     await check();
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("looks again when someone presses Check for updates, unless the last lookup is under five minutes old", async () => {
+    let now = 0;
+    let newest = "v0.1.177";
+    const fetch = vi.fn(async () => release(newest));
+    const check = createUpdateChecker({ current: "0.1.177", install: "docker", channel: "newest", fetch, now: () => now });
+    expect(await check()).toMatchObject({ available: false, latest: "0.1.177" });
+    newest = "v0.1.178";
+    now = 34 * 60_000;
+    expect(await check()).toMatchObject({ available: false, latest: "0.1.177" });
+    expect(await check({ fresh: true })).toMatchObject({ available: true, latest: "0.1.178" });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    now += 4 * 60_000;
+    await check({ fresh: true });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells a press of Check for updates that the lookup failed, instead of giving the old answer", async () => {
+    let now = 0;
+    const fetch = vi.fn(async () => release("v0.1.177"));
+    const check = createUpdateChecker({ current: "0.1.177", install: "docker", channel: "newest", fetch, now: () => now });
+    await check();
+    fetch.mockImplementation(async () => ({ ok: false, status: 403, json: async () => ({}) }) as Response);
+    now = 10 * 60_000;
+    await expect(check({ fresh: true })).rejects.toThrow("GitHub answered 403");
+    now = 2 * 60 * 60_000;
+    expect(await check()).toMatchObject({ available: false, latest: "0.1.177" });
+  });
+
+  it("keeps presses of Check for updates to one lookup per five minutes after a failed one too", async () => {
+    let now = 0;
+    const fetch = vi.fn(async () => release("v0.1.177"));
+    const check = createUpdateChecker({ current: "0.1.177", install: "docker", channel: "newest", fetch, now: () => now });
+    await check();
+    fetch.mockImplementation(async () => ({ ok: false, status: 403, json: async () => ({}) }) as Response);
+    now = 10 * 60_000;
+    await expect(check({ fresh: true })).rejects.toThrow("GitHub answered 403");
+    now += 4 * 60_000;
+    await expect(check({ fresh: true })).rejects.toThrow("GitHub answered 403");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    now += 2 * 60_000;
+    fetch.mockImplementation(async () => release("v0.1.178"));
+    expect(await check({ fresh: true })).toMatchObject({ available: true, latest: "0.1.178" });
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 
   it("does not look anything up for a desktop or hosted server", async () => {

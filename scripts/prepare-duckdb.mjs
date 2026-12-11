@@ -1,8 +1,9 @@
 // Stage the Data engine's native modules outside ASAR, one tree per platform
 // and CPU (dist-native/duckdb/<platform>-<arch>/node_modules/): DuckDB, resvg,
-// and the 1Password SDK, which reads its WebAssembly core from beside itself so
-// cannot be bundled either. Each tree holds exactly the pinned DuckDB version: a
-// binding and its libduckdb must come from the same release. Each single-arch
+// the 1Password SDK, which reads its WebAssembly core from beside itself so
+// cannot be bundled either.
+// The Claude engine runs the person's own installed CLI.
+// A DuckDB binding and its libduckdb must come from the same release. Each single-arch
 // mac app keeps only its slice of the universal libduckdb.dylib and re-signs it.
 import { execFile } from "node:child_process";
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
@@ -11,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { resolveCuaMacArches } from "./cua-mac-arches.mjs";
 import { LIPO_ARCH, isMachO, machOArchs, writeThinMachO } from "./mac-thin.mjs";
+import { verifyEnginePayload } from "./verify-engine-payload.mjs";
 
 const run = promisify(execFile);
 const SCOPE = "@duckdb";
@@ -133,6 +135,7 @@ function requireRegularFile(file) {
 /** A staged or packaged tree is complete, pinned, and holds only this
  *  platform's and arch's native code. */
 export async function verifyDuckdbTree(directory, platform, arch, version, resvgVersion = null, onePasswordVersion = null) {
+  verifyEnginePayload(directory);
   const scope = join(directory, "node_modules", SCOPE);
   const native = platformPackage(platform, arch);
   for (const name of [...DUCKDB_PACKAGES, native]) {

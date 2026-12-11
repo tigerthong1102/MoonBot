@@ -1,0 +1,342 @@
+{
+  "reference": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "candidate": "8921a01e27fd45ac6d835659d6bb6509ea252cdf",
+  "versions": {
+    "vitest": "4.1.12",
+    "react": "19.2.8",
+    "happy-dom": "21.0.4"
+  },
+  "conditions": "Original filtered vendor test files executed verbatim in both trees. Fresh application data and homes, same candidate dependency installation.",
+  "fixtures": {
+    "server/drivers/acp/custom-model-catalog.test.ts": "88dc5b1f5197838c924a3e13b95046caf544bf4a3cfb7cd9b8217bb337adc5ff",
+    "server/drivers/acp/session-model-controls.test.ts": "bc36a74e2891971ab3e6a12a0fc1d9a2e845b2615eb4303028be0839d9227c68",
+    "server/drivers/acp/retry-cancellation.test.ts": "31a28a942ee86792f9a2fa878a7a00f1581c4da6411da8d5c5c0eb9a8b8ed758",
+    "server/drivers/chat-tool-approval.test.ts": "21ee3a97f634da17ba6b73a1ff5d4f73d988209bf169501d7f2ccbb8f81c699d",
+    "server/mcp-app-cancellation.test.ts": "d04226ab25a9a32d49f3e0f2ca010917dabf901891f09f85852674c07559b6e1",
+    "server/request-auth.test.ts": "f75cd930ed9f6c3d40314427caa1d6bc6b468cd902a7192aa3bdd9d25a4bdce6",
+    "server/routine-interval-gap.test.ts": "3f887ca855aea86fccd6ee050f0257e3d760bab2b8b5c083afc5ff1db245ed7e",
+    "server/saved-steps/dispatch.test.ts": "3798b3d1975dc6dfe4441d3bef5b278b73db03d60ce633baf7ea2b1f32b688cb",
+    "server/saved-steps/journal.test.ts": "db8fb1bf547f34949b446b96d990404f872413ee1c2667d75221df456f2713d1",
+    "server/saved-steps/replay.test.ts": "30a7fb6ac0f7bb1a4bc81e49a40ccda04d597777e28c2000684ebdbcc7261dad",
+    "server/thread-archive.test.ts": "a12a3dae50992023a24e3ae91cbccb754982a828ae31a434e136cce21a22149e",
+    "server/routes/notifications.test.ts": "bdfddd2d49ce227e3810ede6eed8b91819252c10b6e5bb15f25d36b7edb4818e",
+    "src/components/model-picker-reasoning.test.ts": "4fbf48c1a110819d613e985ae564c7169572db574b1c62b437f4968e43f0b0d5",
+    "src/components/skills-finder/finder-model.test.ts": "2d461242ec135d3f3823b2fc770f549eb7b422d15c5c0235308e2d26e80abc12",
+    "src/lib/phone-pairing.test.ts": "8053d603aaa6614ec28e048bdc30bb4f8d6b678c1f85ad8810683c2d102ac08d",
+    "src/lib/companion-pairing.test.ts": "b59c6d6bbd6ab535e19cac976383fb1acc321818aead934a98a36139aaa1dd9b",
+    "src/lib/skill-import.test.ts": "2b223ec894ce90375717092e6dc486ffb30935273b57d2e430be79dcb3f7668b",
+    "src/lib/websocket-events.test.ts": "2ff49554383ec44bba63da6868c7bb228c142b2ec29e81f3e4098ed60de815e8"
+  },
+  "actualDifferences": [
+    {
+      "suite": "server/request-auth.test.ts",
+      "name": "loopback trust: owner on one person's machine, service on a shared workspace ignores service trust while the desktop capability is in force",
+      "reference": "passed",
+      "candidate": "failed"
+    },
+    {
+      "suite": "server/request-auth.test.ts",
+      "name": "loopback trust: owner on one person's machine, service on a shared workspace marks the desktop app's own main process apart from its pages, a paired phone and any other program here",
+      "reference": "passed",
+      "candidate": "failed"
+    },
+    {
+      "suite": "server/request-auth.test.ts",
+      "name": "loopback trust: owner on one person's machine, service on a shared workspace is always service on an OMB Cloud home, where a local request is only ever a process on the machine",
+      "reference": "passed",
+      "candidate": "failed"
+    },
+    {
+      "suite": "server/saved-steps/dispatch.test.ts",
+      "name": "SavedStepsDispatch.sendTurn answers a saved request with no engine call",
+      "reference": "passed",
+      "candidate": "failed"
+    },
+    {
+      "suite": "server/saved-steps/dispatch.test.ts",
+      "name": "SavedStepsDispatch.sendTurn still ends the turn with its reply when the conversation cannot be marked",
+      "reference": "passed",
+      "candidate": "failed"
+    },
+    {
+      "suite": "server/saved-steps/dispatch.test.ts",
+      "name": "SavedStepsDispatch.answering keeps an engine's usage-limit hold through a replay, and lets an AI turn end it",
+      "reference": "passed",
+      "candidate": "failed"
+    },
+    {
+      "suite": "server/saved-steps/replay.test.ts",
+      "name": "runSteps asks once per action, resolves afresh and reports each step",
+      "reference": "passed",
+      "candidate": "failed"
+    },
+    {
+      "suite": "server/saved-steps/replay.test.ts",
+      "name": "runSteps words each approval with the keys a step presses, never what it types",
+      "reference": "passed",
+      "candidate": "failed"
+    },
+    {
+      "suite": "server/saved-steps/replay.test.ts",
+      "name": "runSteps never names what a step types, in its approval, its item or the reply",
+      "reference": "passed",
+      "candidate": "failed"
+    },
+    {
+      "suite": "server/saved-steps/replay.test.ts",
+      "name": "runSteps tells each step's item who ran it and what it did",
+      "reference": "passed",
+      "candidate": "failed"
+    },
+    {
+      "suite": "server/saved-steps/replay.test.ts",
+      "name": "runSteps waits for a target an earlier step brings up",
+      "reference": "passed",
+      "candidate": "failed"
+    }
+  ],
+  "results": {
+    "reference": {
+      "exit": 0,
+      "passed": 338,
+      "failed": 0,
+      "suites": {
+        "server/mcp-app-cancellation.test.ts": {
+          "passed": 9,
+          "failed": 0
+        },
+        "server/request-auth.test.ts": {
+          "passed": 82,
+          "failed": 0
+        },
+        "server/routine-interval-gap.test.ts": {
+          "passed": 3,
+          "failed": 0
+        },
+        "server/thread-archive.test.ts": {
+          "passed": 4,
+          "failed": 0
+        },
+        "src/lib/companion-pairing.test.ts": {
+          "passed": 24,
+          "failed": 0
+        },
+        "src/lib/phone-pairing.test.ts": {
+          "passed": 25,
+          "failed": 0
+        },
+        "src/lib/skill-import.test.ts": {
+          "passed": 1,
+          "failed": 0
+        },
+        "src/lib/websocket-events.test.ts": {
+          "passed": 1,
+          "failed": 0
+        },
+        "src/components/model-picker-reasoning.test.ts": {
+          "passed": 2,
+          "failed": 0
+        },
+        "server/drivers/chat-tool-approval.test.ts": {
+          "passed": 13,
+          "failed": 0
+        },
+        "server/routes/notifications.test.ts": {
+          "passed": 9,
+          "failed": 0
+        },
+        "server/saved-steps/dispatch.test.ts": {
+          "passed": 68,
+          "failed": 0
+        },
+        "server/saved-steps/journal.test.ts": {
+          "passed": 22,
+          "failed": 0
+        },
+        "server/saved-steps/replay.test.ts": {
+          "passed": 19,
+          "failed": 0
+        },
+        "src/components/skills-finder/finder-model.test.ts": {
+          "passed": 5,
+          "failed": 0
+        },
+        "server/drivers/acp/custom-model-catalog.test.ts": {
+          "passed": 21,
+          "failed": 0
+        },
+        "server/drivers/acp/retry-cancellation.test.ts": {
+          "passed": 14,
+          "failed": 0
+        },
+        "server/drivers/acp/session-model-controls.test.ts": {
+          "passed": 16,
+          "failed": 0
+        }
+      }
+    },
+    "candidate": {
+      "exit": 1,
+      "passed": 327,
+      "failed": 11,
+      "suites": {
+        "server/mcp-app-cancellation.test.ts": {
+          "passed": 9,
+          "failed": 0
+        },
+        "server/request-auth.test.ts": {
+          "passed": 79,
+          "failed": 3
+        },
+        "server/routine-interval-gap.test.ts": {
+          "passed": 3,
+          "failed": 0
+        },
+        "server/thread-archive.test.ts": {
+          "passed": 4,
+          "failed": 0
+        },
+        "src/lib/companion-pairing.test.ts": {
+          "passed": 24,
+          "failed": 0
+        },
+        "src/lib/phone-pairing.test.ts": {
+          "passed": 25,
+          "failed": 0
+        },
+        "src/lib/skill-import.test.ts": {
+          "passed": 1,
+          "failed": 0
+        },
+        "src/lib/websocket-events.test.ts": {
+          "passed": 1,
+          "failed": 0
+        },
+        "src/components/model-picker-reasoning.test.ts": {
+          "passed": 2,
+          "failed": 0
+        },
+        "server/drivers/chat-tool-approval.test.ts": {
+          "passed": 13,
+          "failed": 0
+        },
+        "server/saved-steps/dispatch.test.ts": {
+          "passed": 65,
+          "failed": 3
+        },
+        "server/saved-steps/journal.test.ts": {
+          "passed": 22,
+          "failed": 0
+        },
+        "server/saved-steps/replay.test.ts": {
+          "passed": 14,
+          "failed": 5
+        },
+        "server/routes/notifications.test.ts": {
+          "passed": 9,
+          "failed": 0
+        },
+        "src/components/skills-finder/finder-model.test.ts": {
+          "passed": 5,
+          "failed": 0
+        },
+        "server/drivers/acp/custom-model-catalog.test.ts": {
+          "passed": 21,
+          "failed": 0
+        },
+        "server/drivers/acp/retry-cancellation.test.ts": {
+          "passed": 14,
+          "failed": 0
+        },
+        "server/drivers/acp/session-model-controls.test.ts": {
+          "passed": 16,
+          "failed": 0
+        }
+      }
+    },
+    "candidateOwnTests": {
+      "exit": 0,
+      "passed": 343,
+      "failed": 0,
+      "suites": {
+        "server/mcp-app-cancellation.test.ts": {
+          "passed": 9,
+          "failed": 0
+        },
+        "server/request-auth.test.ts": {
+          "passed": 82,
+          "failed": 0
+        },
+        "server/routine-interval-gap.test.ts": {
+          "passed": 3,
+          "failed": 0
+        },
+        "server/thread-archive.test.ts": {
+          "passed": 4,
+          "failed": 0
+        },
+        "src/lib/companion-pairing.test.ts": {
+          "passed": 24,
+          "failed": 0
+        },
+        "src/lib/phone-pairing.test.ts": {
+          "passed": 25,
+          "failed": 0
+        },
+        "src/lib/skill-import.test.ts": {
+          "passed": 1,
+          "failed": 0
+        },
+        "src/lib/websocket-events.test.ts": {
+          "passed": 1,
+          "failed": 0
+        },
+        "src/components/model-picker-reasoning.test.ts": {
+          "passed": 2,
+          "failed": 0
+        },
+        "server/drivers/chat-tool-approval.test.ts": {
+          "passed": 13,
+          "failed": 0
+        },
+        "server/saved-steps/dispatch.test.ts": {
+          "passed": 71,
+          "failed": 0
+        },
+        "server/saved-steps/journal.test.ts": {
+          "passed": 22,
+          "failed": 0
+        },
+        "server/saved-steps/replay.test.ts": {
+          "passed": 20,
+          "failed": 0
+        },
+        "server/routes/notifications.test.ts": {
+          "passed": 9,
+          "failed": 0
+        },
+        "src/components/skills-finder/finder-model.test.ts": {
+          "passed": 5,
+          "failed": 0
+        },
+        "server/drivers/acp/custom-model-catalog.test.ts": {
+          "passed": 21,
+          "failed": 0
+        },
+        "server/drivers/acp/retry-cancellation.test.ts": {
+          "passed": 14,
+          "failed": 0
+        },
+        "server/drivers/acp/session-model-controls.test.ts": {
+          "passed": 17,
+          "failed": 0
+        }
+      }
+    }
+  },
+  "reviewedDifferences": {
+    "server/request-auth.test.ts": "Two exact equality checks omit the StartupBot desktopOwner capability marker. The candidate tests also verify its absence for ordinary local programs and relay requests. The third comparison expects the upstream cloud service display name.",
+    "server/saved-steps/dispatch.test.ts": "Three original successful-replay cases return no observed field change from their fake computer. StartupBot refuses to acknowledge completion without readback. Its own fixture updates the simulated field on set_value.",
+    "server/saved-steps/replay.test.ts": "Five original cases use static readback, expect earlier element tokens, or expect a sent action to be called done without independent readback. StartupBot checks the field in the same window and does not blindly repeat writes. Its stale-readback test proves it stops after one write."
+  }
+}

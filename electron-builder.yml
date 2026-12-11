@@ -25,6 +25,7 @@ directories:
 # electron-builder makes copied directories group-writable by default. The
 # Linux CUA trust boundary requires root-owned package ancestors to be 0755.
 beforePack: ./scripts/package-inbox-origin.mjs
+afterExtract: ./scripts/preserve-electron-notices.mjs
 afterPack: ./scripts/after-pack.mjs
 
 # The app is three self-contained pieces, none needing node_modules at
@@ -33,6 +34,8 @@ afterPack: ./scripts/after-pack.mjs
 # shipped in Resources and run on Electron's own Node via
 # ELECTRON_RUN_AS_NODE (the agentcal-hq pattern).
 files:
+  - shared/service-hosts.mjs
+  - shared/startupbot-release.mjs
   - electron/**
   - "!electron/**/*.test.*"
   - "!electron/**/*.node-test.*"
@@ -56,6 +59,8 @@ asar: true
 
 extraResources:
   # Ship the app's own license terms in every desktop distribution.
+  - from: NOTICE
+    to: licenses/StartupBot-NOTICE.txt
   - from: LICENSE
     to: licenses/OpenMausBot-LICENSE.txt
   - from: node_modules/@fontsource-variable/geist
@@ -80,11 +85,11 @@ extraResources:
   # Cua Driver and its JS SDK are bundled from the 0.45.4 release.
   - from: third_party/cua-driver/LICENSE.md
     to: licenses/cua-driver-LICENSE.txt
-  # cloudflared is distributed under Apache-2.0 as a separate executable.
-  # OpenMausBot itself uses the same full license text; ship another named
-  # copy so the third-party executable's terms remain unambiguous.
-  - from: LICENSE
+  # The cloudflared release and its independently licensed Go dependencies.
+  - from: third_party/cloudflared/LICENSE
     to: licenses/cloudflared-LICENSE.txt
+  - from: third_party/cloudflared/go-component-notices.json
+    to: licenses/cloudflared-components.json
   - from: third_party/cloudflared/README.md
     to: licenses/cloudflared-README.md
   - from: third_party/hpke-js/core-LICENSE.txt
@@ -96,18 +101,25 @@ extraResources:
     to: licenses/models-dev-LICENSE.txt
   - from: third_party/opencode/LICENSE
     to: licenses/opencode-LICENSE.txt
+  # Orca (MIT): the Google cookies a sign-in import never copies.
+  - from: third_party/orca/LICENSE
+    to: licenses/orca-LICENSE.txt
   # Code adapted from T3 Code (MIT): the bots' browser egress gate, the Antigravity runtime, citations.
   - from: third_party/t3-code/LICENSE
     to: licenses/t3-code-LICENSE.txt
   # The 1Password SDK and its WebAssembly core (MIT; saved logins from
   # 1Password, staged in the duckdb resource tree). Neither npm package
   # carries its license text, so the upstream file travels here.
+  - from: third_party/native-runtime/README.md
+    to: licenses/native-sources.md
   - from: third_party/onepassword-sdk/LICENSE
     to: licenses/1password-sdk-LICENSE.txt
   - from: dist
     to: ui
   - from: dist-server
     to: server
+    # The Windows hook signs this helper before binding its final bytes to the server.
+    filter: ["**/*", "!team-directory-pin.exe"]
   # the companion sidecar — a separate process because it is the only part
   # of the app that listens off this machine, and it stays off until asked
   - from: dist-companion
@@ -144,8 +156,8 @@ mac:
       to: cua-sdk
     - from: dist-native/cloudflared/darwin-${arch}/cloudflared
       to: cloudflared/cloudflared
-    - from: dist-native/browser/darwin-${arch}
-      to: browser-engine
+    - from: dist-native/browser-automation/darwin-${arch}
+      to: browser-automation
     # The Data engine's native modules (DuckDB, resvg; server/data/engine.ts)
     # as a node_modules tree the server requires at runtime; prepare-duckdb
     # stages this arch's slice. The copy names the node_modules directory
@@ -158,6 +170,9 @@ mac:
     NSSpeechRecognitionUsageDescription: StartupBot transcribes your voice on-device to type messages for you.
     NSAccessibilityUsageDescription: StartupBot uses Accessibility when you let a bot control this Mac.
     NSLocalNetworkUsageDescription: StartupBot connects to your phones and your other computers on this network and on Tailscale.
+    NSRemindersFullAccessUsageDescription: StartupBot lets your bots read and create Reminders on this Mac with your approval.
+    # macOS 13 and older still read the legacy Reminders key.
+    NSRemindersUsageDescription: StartupBot lets your bots read and create Reminders on this Mac with your approval.
     NSBonjourServices:
       - _openmausbot._tcp
     NSScreenCaptureUsageDescription: StartupBot uses Screen Recording so bots can see this Mac before acting.
@@ -194,8 +209,8 @@ win:
   extraResources:
     - from: dist-native/cloudflared/win32-x64/cloudflared.exe
       to: cloudflared/cloudflared.exe
-    - from: dist-native/browser/win32-x64
-      to: browser-engine
+    - from: dist-native/browser-automation/win32-x64
+      to: browser-automation
     - from: dist-native/duckdb/win32-${arch}/node_modules
       to: duckdb/node_modules
     # CUA driver and SDK for Windows — must live outside ASAR for native modules
@@ -230,7 +245,11 @@ linux:
       arch: x64
     - target: deb
       arch: x64
-  icon: build/startupbot.png
+    - target: rpm
+      arch: x64
+  # Keep the vector source in the freedesktop scalable icon hierarchy. A
+  # lone 1024px PNG is not indexed by GNOME's hicolor theme on Ubuntu 24.04.
+  icon: build/icon.svg
   category: Utility
   executableName: startupbot
   synopsis: Your own team of AI bots, in a chat app
@@ -241,14 +260,12 @@ linux:
   # The reviewed x64 CLI runtime is staged before packaging and remains
   # outside ASAR so executable modes and adjacent sidecars are preserved.
   extraResources:
-    - from: dist-native/android-platform-tools
-      to: android-platform-tools
     - from: dist-native/cua-linux-x64
       to: cua-linux-x64
     - from: dist-native/cloudflared/linux-x64/cloudflared
       to: cloudflared/cloudflared
-    - from: dist-native/browser/linux-x64
-      to: browser-engine
+    - from: dist-native/browser-automation/linux-x64
+      to: browser-automation
     - from: dist-native/duckdb/linux-x64/node_modules
       to: duckdb/node_modules
     - from: build/linux-openmausbot-browser.apparmor
@@ -266,6 +283,17 @@ deb:
   fpm: ["--depends", "apparmor", "--depends", "libasound2t64 | libasound2"]
   # dpkg can preserve legacy directory modes during an upgrade. This
   # idempotent hook repairs only the exact package-owned CUA path.
+  afterInstall: build/linux-after-install.sh
+  afterRemove: build/linux-after-remove.sh
+
+# Fedora (other RPM distributions are untested). The same hooks as the DEB
+# secure the package directories and the Chromium sandbox; the browser policy
+# step only acts on hosts that have AppArmor, so no apparmor dependency here.
+rpm:
+  # Own the install folder as well, so removing the package leaves no empty directories.
+  # No /usr/lib/.build-id links: another RPM bundling the same Electron binary
+  # would own the same link paths and the install would fail with a file conflict.
+  fpm: ["--directories", "/opt/StartupBot", "--rpm-rpmbuild-define", "_build_id_links none"]
   afterInstall: build/linux-after-install.sh
   afterRemove: build/linux-after-remove.sh
 

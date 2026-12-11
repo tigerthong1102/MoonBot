@@ -7,7 +7,7 @@ import type { Bot, Message } from "@/state/store";
 
 vi.mock("@/state/store", async (original) => ({
   ...await original<typeof import("@/state/store")>(),
-  useStore: () => ({ dispatch: vi.fn() }),
+  useStore: () => ({ state: { groups: [], config: {} }, dispatch: vi.fn() }),
 }));
 
 import { ComputerFilesPane, recentChangedFiles, sharedFileReferences } from "./ComputerFilesPane";

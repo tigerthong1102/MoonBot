@@ -150,7 +150,7 @@ describe("who may look for an earlier installation's user", () => {
     sessionsRefused = true;
     const replies: Array<{ status: number; body: unknown }> = [];
     const deps = {
-      sharedMembership: () => shared,
+      composioProjectShared: () => shared,
       cfg: {},
       hostedModels: false,
       cloudHome: false,

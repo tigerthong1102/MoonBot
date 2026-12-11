@@ -1,6 +1,7 @@
-import RFB from "@novnc/novnc";
+import type RFB from "@novnc/novnc";
 import { DESKTOP_VIEWER_TARGET } from "../../shared/desktop-viewer";
 import { isMacPlatform } from "./keyboard-shortcuts";
+import { serverFetch } from "./relay-server";
 
 export interface DesktopConnectionEvents {
   connected(): void;
@@ -21,28 +22,62 @@ export class DesktopUnreachable extends Error {
  * desktop proxy; the VM never supplies page code. A VPS opens its tunnel first; a Local VM's viewer runs with it. */
 export async function connectDesktop(screen: HTMLElement, target: string, options: {
   threadId?: string | null;
+  lease?: { botId: string; controlLeaseId: string };
   signal: AbortSignal;
   events: DesktopConnectionEvents;
 }): Promise<RFB> {
   if (!DESKTOP_VIEWER_TARGET.test(target)) throw new DesktopUnreachable(true);
   const { signal: cancelled, events } = options;
   const signal = AbortSignal.any([cancelled, AbortSignal.timeout(30_000)]);
+  const path = `/api/desktop-viewer/${target}`;
+  let query = "";
+  if (options.lease) {
+    const { botId, controlLeaseId } = options.lease;
+    if (!target.startsWith("local/") || !botId || !controlLeaseId) throw new DesktopUnreachable(true);
+    query = "?" + new URLSearchParams({ botId, controlLeaseId, ...(options.threadId ? { threadId: options.threadId } : {}) });
+  }
   if (target.startsWith("vps/")) {
     const query = options.threadId ? `?${new URLSearchParams({ threadId: options.threadId })}` : "";
-    const joined = await fetch(`/api/bots/${target.slice(4)}/computer/join${query}`, {
+    const joined = await serverFetch(`/api/bots/${target.slice(4)}/computer/join${query}`, {
       method: "POST", headers: { "content-type": "application/json" }, body: "{}", signal,
     });
     if (!joined.ok) throw new DesktopUnreachable();
   }
-  const path = `/api/desktop-viewer/${target}`;
-  const response = await fetch(path, { signal, credentials: "same-origin", cache: "no-store" });
+  const response = await serverFetch(path + query, { signal, credentials: "same-origin", cache: "no-store" });
   if (!response.ok) throw new DesktopUnreachable();
   const config = await response.json();
-  cancelled.throwIfAborted();
-  const websocket = new URL(`${path}/websockify`, location.href);
+  const Client = await loadDesktopClient(signal);
+  signal.throwIfAborted();
+  return openDesktop(Client, screen, socketUrl(`${path}/websockify${query}`), { password: config.password ?? "", signal: cancelled, events });
+}
+
+function loadDesktopClient(signal: AbortSignal): Promise<typeof RFB> {
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    signal.addEventListener("abort", abort, { once: true });
+    import("@novnc/novnc")
+      .then(({ default: Client }) => resolve(Client), reject)
+      .finally(() => signal.removeEventListener("abort", abort));
+  });
+}
+
+/** A same-origin WebSocket address for `path`. */
+export function socketUrl(path: string): string {
+  const websocket = new URL(path, location.href);
   websocket.protocol = location.protocol === "https:" ? "wss:" : "ws:";
-  const client = new RFB(screen, websocket.href, {
-    credentials: { password: config.password ?? "", username: "", target: "" },
+  return websocket.href;
+}
+
+/** The app's noVNC client on an RFB WebSocket the server proxies, scaled into `screen`, with the local paste shortcut
+ * carried over. A bot's computer and a bot's browser window on a Cloud both show through it. */
+export function openDesktop(Client: typeof RFB, screen: HTMLElement, socket: string | WebSocket, { password = "", signal: cancelled, events }: {
+  password?: string;
+  signal: AbortSignal;
+  events: DesktopConnectionEvents;
+}): RFB {
+  const client = new Client(screen, socket, {
+    credentials: { password, username: "", target: "" },
   });
   client.scaleViewport = true;
   client.background = "var(--color-inset)";

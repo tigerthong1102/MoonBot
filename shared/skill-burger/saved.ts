@@ -1,3 +1,4 @@
+/** Workflows stay scoped to the originating bot unless explicitly shared. */
 import type { LayerKind } from "./layers.ts";
 
 export interface SavedWorkflowLayer {
@@ -13,13 +14,16 @@ export interface SavedWorkflowLayer {
 export interface SavedWorkflow {
   name: string;
   summary: string;
+  /** Revision of the instructions and executable workflow, used to reject stale edits. */
   sha256: string;
   savedAt: string;
   layers: SavedWorkflowLayer[];
   args: string[];
-  everyChat: boolean;
   /** The bot it was made with; unknown for one whose bot is gone. */
   botId?: string;
+  everyChat: boolean;
+  /** Whether the person reading the list may rename or remove it: whoever saved it, or an admin. */
+  canChange?: boolean;
 }
 
 export const burgerSource = (botId: string) => `skill-burger:${botId}`;

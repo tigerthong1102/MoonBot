@@ -180,7 +180,9 @@ public struct PairingInvite: Equatable, Sendable {
             guard values[item.name] == nil, let value = item.value else { return nil }
             values[item.name] = value
         }
-        guard let address = values["address"],
+        // These clients cannot honor a QR-pinned Noise transport key.
+        guard values["e2e"] == nil,
+              let address = values["address"],
               let credential = Self.credential(from: values),
               var connection = Connection.parse(address)
         else { return nil }

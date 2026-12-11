@@ -1,6 +1,6 @@
 import { fork, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdtempSync, openSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -10,7 +10,8 @@ import { assertRestoreDatabasesIdle, assertWindowsRestoreProbe } from "./workspa
 const procView = vi.hoisted(() => ({ mode: "normal", systemPython: true }));
 
 it("classifies a Windows probe refusal, timeout and failure without opening the restore gate", () => {
-  expect(() => assertWindowsRestoreProbe({ status: 0 })).not.toThrow();
+  expect(() => assertWindowsRestoreProbe({ status: 0, stdout: Buffer.from("reading input\nchecking files\nexiting\n") })).not.toThrow();
+  expect(() => assertWindowsRestoreProbe({ status: 0 })).toThrow("Cannot access SQLite files");
   expect(() => assertWindowsRestoreProbe({ status: 2 })).toThrow("Another process has a workspace SQLite file open");
   expect(() => assertWindowsRestoreProbe({ status: null, error: Object.assign(new Error("private path"), { code: "ETIMEDOUT" }) }))
     .toThrow("Cannot access SQLite files for the restore preflight (ETIMEDOUT)");
@@ -32,6 +33,19 @@ it.each([
   expect(() => assertWindowsRestoreProbe(probe)).toThrow(timeoutMessage(stage));
   expect(() => assertWindowsRestoreProbe({ ...probe, error: undefined, status: 1 }))
     .toThrow(new Error("Cannot access SQLite files for the restore preflight (exit 1)."));
+});
+
+it.skipIf(process.platform !== "win32")("requires every existing SQLite sidecar to have no readers on Windows", () => {
+  const dir = mkdtempSync(join(tmpdir(), "restore kiểm tra "));
+  try {
+    const name = "messages.db", sidecar = join(dir, name + "-wal");
+    writeFileSync(join(dir, name), "unchanged");
+    writeFileSync(sidecar, "existing WAL");
+    const reader = openSync(sidecar, "r");
+    try { expect(() => assertRestoreDatabasesIdle(dir, [name])).toThrow("Another process has a workspace SQLite file open"); }
+    finally { closeSync(reader); }
+    assertRestoreDatabasesIdle(dir, [name]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 vi.mock("node:child_process", async importOriginal => {

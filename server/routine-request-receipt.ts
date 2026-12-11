@@ -1,3 +1,4 @@
+// Replaying the same approval card must never apply a routine change twice.
 import type { RoutineRequestOperation } from "../shared/routine-request.ts";
 
 export interface RoutineRequestReceipt {
@@ -30,4 +31,3 @@ export type RoutineRequestOwner = Pick<RoutineRequestReceipt, "requestId" | "mes
 export function routineRequestOwnerKey(owner: RoutineRequestOwner): string {
   return JSON.stringify([owner.requestId, owner.messageId, owner.botId, owner.threadId]);
 }
-

@@ -1,0 +1,398 @@
+{
+  "productRendererCommit": "2aa2807ce3c1e36b4bfb050cb05cc3a054693404",
+  "desktopConnectionGitBlob": "72f35fe1a06268b5b32ef8e1e3965a54ea046152",
+  "eligibleUpstreamRenderer": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "pinnedUpstream": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3",
+  "entryHtmlSha256": {
+    "candidate": "f94ec3273eae18e3824d27b2f86062e726da346ad28e385f2e321c3c55828ba1",
+    "reference": "a7ba3633125d7c776169a4d1646d127576d1f2a5dd268281fa96cfebe5f5570b"
+  },
+  "environment": {
+    "os": "25.6.0",
+    "arch": "arm64",
+    "cpu": "Apple M1 Pro",
+    "logicalCpus": 8,
+    "ramBytes": 17179869184,
+    "node": "v26.4.0",
+    "browser": "Chrome/158.0.8127.108",
+    "viewportCssPixels": [
+      1440,
+      900
+    ],
+    "appLanguage": "en",
+    "browserLocale": "en-US",
+    "assetHttpEncoding": "identity",
+    "provider": "synthetic fixture"
+  },
+  "earlierCandidate": {
+    "commit": "c001291a1a7c8873621adbad02f06ebf3b571be3",
+    "source": "desktop-tasks.json",
+    "changeVsEarlierEnglishCandidateMedians": {
+      "coldAssetRequests": 2,
+      "coldAssetBodyBytes": 10004,
+      "coldAssetTransferBytes": 10604
+    }
+  },
+  "initialChromeSession": {
+    "completedObservations": 0,
+    "status": "Closed after remaining at about:blank. The retry used the same renderer tasks with phase logging and a timeout for DevTools commands."
+  },
+  "singlePairSmoke": {
+    "capturedAt": "2026-12-11T15:42:52.432Z",
+    "fixtureCommit": "2aa2807ce3c1e36b4bfb050cb05cc3a054693404",
+    "pairs": 1,
+    "candidateMedians": {
+      "firstContentfulPaintMs": 276,
+      "coldComposerMs": 630.2,
+      "warmComposerMs": 314.4,
+      "switchMs": 44.8,
+      "paletteReadyMs": 22.2,
+      "findBotMs": 69,
+      "findMessageMs": 231.5,
+      "openSearchResultMs": 32.2,
+      "coldAssetRequests": 113,
+      "coldAssetBodyBytes": 5661158,
+      "coldAssetTransferBytes": 5695058
+    },
+    "referenceMedians": {
+      "firstContentfulPaintMs": 536,
+      "coldComposerMs": 749.1,
+      "warmComposerMs": 385.6,
+      "switchMs": 36.25,
+      "paletteReadyMs": 9.6,
+      "findBotMs": 40.4,
+      "findMessageMs": 249.4,
+      "openSearchResultMs": 28.8,
+      "coldAssetRequests": 108,
+      "coldAssetBodyBytes": 5767657,
+      "coldAssetTransferBytes": 5800057
+    },
+    "medianOfPairedCandidateMinusReference": {
+      "firstContentfulPaintMs": -260,
+      "coldComposerMs": -118.9,
+      "warmComposerMs": -71.2,
+      "switchMs": 8.55,
+      "paletteReadyMs": 12.6,
+      "findBotMs": 28.6,
+      "findMessageMs": -17.9,
+      "openSearchResultMs": 3.4,
+      "coldAssetRequests": 5,
+      "coldAssetBodyBytes": -106499,
+      "coldAssetTransferBytes": -104999
+    },
+    "rawSamples": [
+      {
+        "pair": 1,
+        "side": "candidate",
+        "browserLanguage": "en-US",
+        "loadAverage1m": 57.403,
+        "firstContentfulPaintMs": 276,
+        "coldComposerMs": 630.2,
+        "warmComposerMs": 314.4,
+        "switchMs": [
+          46.6,
+          43
+        ],
+        "paletteReadyMs": 22.2,
+        "findBotMs": 69,
+        "findMessageMs": 231.5,
+        "openSearchResultMs": 32.2,
+        "coldAssetRequests": 113,
+        "coldAssetBodyBytes": 5661158,
+        "coldAssetTransferBytes": 5695058,
+        "deepLinkHeld": true
+      },
+      {
+        "pair": 1,
+        "side": "reference",
+        "browserLanguage": "en-US",
+        "loadAverage1m": 56.338,
+        "firstContentfulPaintMs": 536,
+        "coldComposerMs": 749.1,
+        "warmComposerMs": 385.6,
+        "switchMs": [
+          28.3,
+          44.2
+        ],
+        "paletteReadyMs": 9.6,
+        "findBotMs": 40.4,
+        "findMessageMs": 249.4,
+        "openSearchResultMs": 28.8,
+        "coldAssetRequests": 108,
+        "coldAssetBodyBytes": 5767657,
+        "coldAssetTransferBytes": 5800057,
+        "deepLinkHeld": true
+      }
+    ]
+  },
+  "fivePairedEnglish": {
+    "capturedAt": "2026-12-11T15:43:43.762Z",
+    "fixtureCommit": "2aa2807ce3c1e36b4bfb050cb05cc3a054693404",
+    "pairs": 5,
+    "candidateMedians": {
+      "firstContentfulPaintMs": 200,
+      "coldComposerMs": 519.5,
+      "warmComposerMs": 299.9,
+      "switchMs": 37.25,
+      "paletteReadyMs": 12.8,
+      "findBotMs": 38.1,
+      "findMessageMs": 207.9,
+      "openSearchResultMs": 29.2,
+      "coldAssetRequests": 113,
+      "coldAssetBodyBytes": 5661158,
+      "coldAssetTransferBytes": 5695058
+    },
+    "referenceMedians": {
+      "firstContentfulPaintMs": 224,
+      "coldComposerMs": 488.5,
+      "warmComposerMs": 274.8,
+      "switchMs": 34.6,
+      "paletteReadyMs": 11.7,
+      "findBotMs": 30.1,
+      "findMessageMs": 213.2,
+      "openSearchResultMs": 25.5,
+      "coldAssetRequests": 108,
+      "coldAssetBodyBytes": 5767657,
+      "coldAssetTransferBytes": 5800057
+    },
+    "medianOfPairedCandidateMinusReference": {
+      "firstContentfulPaintMs": -8,
+      "coldComposerMs": 54.7,
+      "warmComposerMs": 15.9,
+      "switchMs": 5.25,
+      "paletteReadyMs": 6.4,
+      "findBotMs": 7.5,
+      "findMessageMs": -0.3,
+      "openSearchResultMs": 2.0,
+      "coldAssetRequests": 5,
+      "coldAssetBodyBytes": -106499,
+      "coldAssetTransferBytes": -104999
+    },
+    "rawSamples": [
+      {
+        "pair": 1,
+        "side": "candidate",
+        "browserLanguage": "en-US",
+        "loadAverage1m": 66.356,
+        "firstContentfulPaintMs": 428,
+        "coldComposerMs": 587.1,
+        "warmComposerMs": 423.1,
+        "switchMs": [
+          61.7,
+          115.9
+        ],
+        "paletteReadyMs": 32.4,
+        "findBotMs": 57.8,
+        "findMessageMs": 214.6,
+        "openSearchResultMs": 69.4,
+        "coldAssetRequests": 113,
+        "coldAssetBodyBytes": 5661158,
+        "coldAssetTransferBytes": 5695058,
+        "deepLinkHeld": true
+      },
+      {
+        "pair": 1,
+        "side": "reference",
+        "browserLanguage": "en-US",
+        "loadAverage1m": 63.344,
+        "firstContentfulPaintMs": 236,
+        "coldComposerMs": 488.5,
+        "warmComposerMs": 379.1,
+        "switchMs": [
+          35.5,
+          34.6
+        ],
+        "paletteReadyMs": 26,
+        "findBotMs": 45.7,
+        "findMessageMs": 213.2,
+        "openSearchResultMs": 37.1,
+        "coldAssetRequests": 108,
+        "coldAssetBodyBytes": 5767657,
+        "coldAssetTransferBytes": 5800057,
+        "deepLinkHeld": true
+      },
+      {
+        "pair": 2,
+        "side": "reference",
+        "browserLanguage": "en-US",
+        "loadAverage1m": 58.614,
+        "firstContentfulPaintMs": 440,
+        "coldComposerMs": 541.9,
+        "warmComposerMs": 293.9,
+        "switchMs": [
+          41.9,
+          27.3
+        ],
+        "paletteReadyMs": 11.7,
+        "findBotMs": 36.6,
+        "findMessageMs": 236.3,
+        "openSearchResultMs": 25.5,
+        "coldAssetRequests": 108,
+        "coldAssetBodyBytes": 5767657,
+        "coldAssetTransferBytes": 5800057,
+        "deepLinkHeld": true
+      },
+      {
+        "pair": 2,
+        "side": "candidate",
+        "browserLanguage": "en-US",
+        "loadAverage1m": 54.263,
+        "firstContentfulPaintMs": 196,
+        "coldComposerMs": 550.2,
+        "warmComposerMs": 299.9,
+        "switchMs": [
+          50.2,
+          24.3
+        ],
+        "paletteReadyMs": 12.1,
+        "findBotMs": 38.1,
+        "findMessageMs": 206.5,
+        "openSearchResultMs": 23.4,
+        "coldAssetRequests": 113,
+        "coldAssetBodyBytes": 5661158,
+        "coldAssetTransferBytes": 5695058,
+        "deepLinkHeld": true
+      },
+      {
+        "pair": 3,
+        "side": "candidate",
+        "browserLanguage": "en-US",
+        "loadAverage1m": 47.938,
+        "firstContentfulPaintMs": 200,
+        "coldComposerMs": 519.5,
+        "warmComposerMs": 319.1,
+        "switchMs": [
+          39.8,
+          31.1
+        ],
+        "paletteReadyMs": 14.2,
+        "findBotMs": 34.8,
+        "findMessageMs": 207.9,
+        "openSearchResultMs": 29.6,
+        "coldAssetRequests": 113,
+        "coldAssetBodyBytes": 5661158,
+        "coldAssetTransferBytes": 5695058,
+        "deepLinkHeld": true
+      },
+      {
+        "pair": 3,
+        "side": "reference",
+        "browserLanguage": "en-US",
+        "loadAverage1m": 43.754,
+        "firstContentfulPaintMs": 208,
+        "coldComposerMs": 449,
+        "warmComposerMs": 267.1,
+        "switchMs": [
+          37.2,
+          23.2
+        ],
+        "paletteReadyMs": 7.8,
+        "findBotMs": 27.3,
+        "findMessageMs": 208.2,
+        "openSearchResultMs": 27.6,
+        "coldAssetRequests": 108,
+        "coldAssetBodyBytes": 5767657,
+        "coldAssetTransferBytes": 5800057,
+        "deepLinkHeld": true
+      },
+      {
+        "pair": 4,
+        "side": "reference",
+        "browserLanguage": "en-US",
+        "loadAverage1m": 41.412,
+        "firstContentfulPaintMs": 212,
+        "coldComposerMs": 444.6,
+        "warmComposerMs": 274.8,
+        "switchMs": [
+          64.4,
+          36.4
+        ],
+        "paletteReadyMs": 12,
+        "findBotMs": 21.7,
+        "findMessageMs": 218.6,
+        "openSearchResultMs": 24.2,
+        "coldAssetRequests": 107,
+        "coldAssetBodyBytes": 5526210,
+        "coldAssetTransferBytes": 5558310,
+        "deepLinkHeld": true
+      },
+      {
+        "pair": 4,
+        "side": "candidate",
+        "browserLanguage": "en-US",
+        "loadAverage1m": 43.701,
+        "firstContentfulPaintMs": 220,
+        "coldComposerMs": 499.3,
+        "warmComposerMs": 239.1,
+        "switchMs": [
+          42,
+          30.7
+        ],
+        "paletteReadyMs": 9.7,
+        "findBotMs": 47.1,
+        "findMessageMs": 218.4,
+        "openSearchResultMs": 24.5,
+        "coldAssetRequests": 113,
+        "coldAssetBodyBytes": 5661158,
+        "coldAssetTransferBytes": 5695058,
+        "deepLinkHeld": true
+      },
+      {
+        "pair": 5,
+        "side": "candidate",
+        "browserLanguage": "en-US",
+        "loadAverage1m": 39.784,
+        "firstContentfulPaintMs": 192,
+        "coldComposerMs": 427.7,
+        "warmComposerMs": 281.9,
+        "switchMs": [
+          48.3,
+          31.8
+        ],
+        "paletteReadyMs": 12.8,
+        "findBotMs": 32.8,
+        "findMessageMs": 195.4,
+        "openSearchResultMs": 29.2,
+        "coldAssetRequests": 111,
+        "coldAssetBodyBytes": 5586126,
+        "coldAssetTransferBytes": 5619426,
+        "deepLinkHeld": true
+      },
+      {
+        "pair": 5,
+        "side": "reference",
+        "browserLanguage": "en-US",
+        "loadAverage1m": 35.506,
+        "firstContentfulPaintMs": 224,
+        "coldComposerMs": 496.6,
+        "warmComposerMs": 266,
+        "switchMs": [
+          40.8,
+          23.4
+        ],
+        "paletteReadyMs": 5.8,
+        "findBotMs": 30.1,
+        "findMessageMs": 210.4,
+        "openSearchResultMs": 24.3,
+        "coldAssetRequests": 108,
+        "coldAssetBodyBytes": 5767657,
+        "coldAssetTransferBytes": 5800057,
+        "deepLinkHeld": true
+      }
+    ]
+  },
+  "lastFivePairColdTraceNoVncRequests": {
+    "candidate": 0,
+    "reference": 1
+  },
+  "pairedSyntheticRfbSmoke": {
+    "builtRfbChunks": [
+      "/assets/vendor-novnc-CxsXsMUX.js"
+    ],
+    "configReads": 2,
+    "pairedFixture": true,
+    "canvasWidth": 16,
+    "redPixel": 255,
+    "watcherVerifiedInMs": 1034
+  }
+}

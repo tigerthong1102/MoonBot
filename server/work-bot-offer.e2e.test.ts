@@ -5,6 +5,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
 import { launchVerificationServer } from "../scripts/control-omb.ts";
+import { storedThread } from "./testing/registry.ts";
 import type { BotRecord, Message } from "./store.ts";
 
 it("does not hand off a compacted conversation without its summary", async () => {
@@ -17,7 +18,10 @@ it("does not hand off a compacted conversation without its summary", async () =>
   globalThis.fetch = (input, init = {}) => originalFetch(input, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "x-openmausbot-desktop-owner": ownerToken } });
   let fixture: Awaited<ReturnType<typeof launchVerificationServer>> | undefined;
   try {
-    fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_TEXT_ROUTES: routes, FAKE_CLAUDE_PROMPTS: prompts, OMB_TEST_DESKTOP_OWNER_TOKEN: ownerToken });
+    // A native engine fold stays inside its session. Exercise the durable summary used for replay.
+    fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_TEXT_ROUTES: routes, FAKE_CLAUDE_PROMPTS: prompts, OMB_TEST_DESKTOP_OWNER_TOKEN: ownerToken },
+      undefined, undefined, undefined, undefined, undefined, [], undefined, undefined,
+      (config) => { config.instances.claude.environment.DISABLE_COMPACT = "1"; });
     const base = fixture.info.url;
     const request = (path: string, body?: unknown) => fetch(base + path, { method: body ? "POST" : "GET", headers: { origin: base, "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const bots = async () => (await (await request("/api/bots?messages=0")).json() as { bots: BotRecord[] }).bots;
@@ -28,7 +32,7 @@ it("does not hand off a compacted conversation without its summary", async () =>
       await expect.poll(async () => (await rows()).some(row => row.role === "user" && row.text === text && row.requestPending === false), { timeout: 15000 }).toBe(true);
     }
     expect((await request(`/api/bots/${main.id}/compact`, { threadId: main.threadId })).ok).toBe(true);
-    await expect.poll(async () => (await rows()).some(row => row.kind === "compaction" && !row.compaction?.fresh), { timeout: 20000 }).toBe(true);
+    await expect.poll(async () => (await rows()).some(row => row.compaction?.by === "person" && !row.compaction.fresh), { timeout: 20000 }).toBe(true);
     await expect.poll(async () => !(await bots()).find(bot => bot.id === main.id)?.busy, { timeout: 15000 }).toBe(true);
     const summary = (await rows()).findLast(row => row.kind === "compaction" && row.compaction?.by === "person" && !row.compaction.fresh)?.compaction?.summary;
     expect(summary?.trim()).toBeTruthy();
@@ -568,10 +572,7 @@ it.each([["allow", "button"], ["deny", "button"], ["allow", "typed"], ["deny", "
     const worker = behavior === "deny" ? main : (await api<{ bots: BotRecord[] }>("/api/bots?messages=0")).bots.find(bot => bot.id === response.result.bots[0]?.id)!;
     await expect.poll(async () => (await rows(worker.threadId)).some(row => row.role === "user" && row.text === text), { timeout: 15000 }).toBe(true);
     await expect.poll(() => existsSync(prompts) && readFileSync(prompts, "utf8").includes(text), { timeout: 15000 }).toBe(true);
-    await expect.poll(() => {
-      const saved = JSON.parse(readFileSync(join(fixture!.info.dataDir, "bots.json"), "utf8")) as BotRecord[];
-      return Boolean(saved.find(bot => bot.id === worker.id)?.tasks?.find(task => task.threadId === worker.threadId)?.resumeCursors?.claude);
-    }, { timeout: 15000 }).toBe(true);
+    await expect.poll(() => Boolean(storedThread(fixture!.info.dataDir, worker.id, worker.threadId)?.resumeCursors?.claude), { timeout: 15000 }).toBe(true);
     if (method === "typed") await api(`/api/bots/${main.id}/messages`, { threadId: main.threadId, text: "stop", sendId: randomUUID() });
     else await api(`/api/bots/${main.id}/interrupt`, { threadId: main.threadId });
     await expect.poll(async () => (await rows(worker.threadId)).find(row => row.role === "user" && row.text === text)?.requestCancelled, { timeout: 15000 }).toBe(true);

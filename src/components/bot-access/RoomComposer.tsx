@@ -15,7 +15,7 @@ export function RoomComposer(props: ComponentProps<typeof Composer>) {
   const { group, members } = props;
   const editors = members?.filter(member => !member.yourAccess || member.yourAccess === "edit") ?? [];
   return <>
-    {workflowAvailable && group && editors.length > 0 && !props.locked &&
+    {workflowAvailable && group && editors.length > 0 && !props.bot?.awaitingThreadSnapshot &&
       <WorkflowWaits key={group.threadId} room={{ id: group.id, members: editors }} threadId={group.threadId} busy={roomThreadWorking(group, group.threadId)} />}
     <Composer {...props} />
   </>;

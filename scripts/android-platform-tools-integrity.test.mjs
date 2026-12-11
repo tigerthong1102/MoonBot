@@ -11,7 +11,7 @@ const digest = (value) => createHash("sha256").update(value).digest("hex");
 test("selects versioned archives and rejects altered archive bytes", () => {
   for (const [platform, suffix] of [["win32", "win"], ["darwin", "darwin"], ["linux", "linux"]]) {
     const pin = platformToolsPin(platform);
-    assert.equal(pin.url, `https://dl.google.com/android/repository/platform-tools_r37.0.1-${suffix}.zip`);
+    assert.equal(pin.url, `https://dl.google.com/android/repository/platform-tools_r37.0.3-${suffix}.zip`);
     assert.match(pin.treeHash, /^[a-f0-9]{64}$/);
     assert.throws(() => verifyPlatformToolsArchive(Buffer.from("mismatch"), pin.archiveHash), /SHA-256 mismatch/);
   }

@@ -43,7 +43,7 @@ export class LocalVmWorld extends BaseWorld {
         claude: {
           driver: "claudeAgent",
           config: { cli: join(ROOT, "server", "testing", "fake-claude-cli.ts") },
-          environment: { FAKE_CLAUDE_ROOM_PLAN: this.planPath, FAKE_CLAUDE_DUMP: this.dumpFile },
+          environment: { ANTHROPIC_API_KEY: "fixture-local-key", FAKE_CLAUDE_ROOM_PLAN: this.planPath, FAKE_CLAUDE_DUMP: this.dumpFile },
         },
       },
     }));
@@ -88,7 +88,7 @@ export class LocalVmWorld extends BaseWorld {
     // skills from; anywhere else and installed skills never reach the prompt.
     await this.initBase(base, this.planPath + ".evidence.jsonl", join(data, "eval-gates"));
     for (const bot of scenario.bots) {
-      const created = await this.api.post("/api/bots", { name: bot.name });
+      const created = await this.api.post("/api/bots", { name: bot.name, modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
       if (created.status >= 300) throw new Error("bot create failed: " + JSON.stringify(created.body));
       this.bots.set(bot.key, { id: created.body.bot.id, threadId: created.body.bot.threadId });
       const patch: Record<string, unknown> = {};

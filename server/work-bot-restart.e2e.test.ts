@@ -1,3 +1,4 @@
+import { storedThread } from "./testing/registry.ts";
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -110,7 +111,7 @@ it.each(["none", "files"])("reopens a pending work-bot choice without dispatchin
     expect(readFileSync(prompts, "utf8").trim().split("\n").map(line => JSON.parse(line) as unknown).filter(prompt => JSON.stringify(prompt).includes(text))).toHaveLength(1);
     restarted.kill("SIGTERM");
     await new Promise<void>(resolve => restarted!.once("exit", () => resolve()));
-    const savedTask = () => (JSON.parse(readFileSync(join(fixture!.info.dataDir, "bots.json"), "utf8")) as BotRecord[]).find(row => row.id === bot.id)!.tasks!.find(task => task.threadId === bot.threadId)!;
+    const savedTask = () => storedThread(fixture!.info.dataDir, bot.id, bot.threadId);
     const cursor = structuredClone(savedTask().resumeCursors);
     restarted = spawn(process.execPath, verificationServerArgs(childEnv), { cwd: process.cwd(), env: childEnv, stdio: "ignore" });
     await expect.poll(async () => {

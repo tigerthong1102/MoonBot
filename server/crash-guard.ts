@@ -16,6 +16,7 @@ export const outsideTurn = <T>(run: () => T): T => scope.exit(run);
 export function withTurnScope<I extends Pick<ProviderInstance, "adapter">>(instance: I): I {
   const adapter = instance.adapter;
   const active = activeExecutions;
+  const prestarts = new Map<string, TurnScope>();
   (instance as { adapter: ProviderInstance["adapter"] }).adapter = {
     ...adapter,
     sendTurn: (input) => {
@@ -24,6 +25,9 @@ export function withTurnScope<I extends Pick<ProviderInstance, "adapter">>(insta
       const watched = watchedIdentity?.(input.threadId);
       turn.isCurrent = () => active.get(input.threadId) === entry &&
         (!watchedIdentity || (watched !== undefined && watchedIdentity(input.threadId) === watched));
+      const ahead = prestarts.get(input.threadId);
+      if (ahead && adapter.prestart?.held(input.threadId)) ahead.isCurrent = turn.isCurrent;
+      prestarts.delete(input.threadId);
       active.set(input.threadId, entry);
       return runInTurn(turn, () => adapter.sendTurn(input).then(result => { entry.turnId = result.turnId; return result; }, error => {
         if (active.get(input.threadId) === entry) active.delete(input.threadId);
@@ -36,6 +40,18 @@ export function withTurnScope<I extends Pick<ProviderInstance, "adapter">>(insta
           (origin?.executionId ? origin.executionId === entry.scope.executionId : event.turnId !== undefined && event.turnId === entry.turnId)) active.delete(event.threadId);
       return outsideTurn(() => listener(event));
     }),
+    ...(adapter.prestart ? { prestart: {
+      ...adapter.prestart,
+      async start(input, waitMs) {
+        const prestart = adapter.prestart!;
+        for (const key of prestarts.keys()) if (!prestart.held(key) && !prestart.running(key)) prestarts.delete(key);
+        const turn = prestarts.get(input.threadId) ?? { botId: input.botId ?? "", threadId: input.threadId, isCurrent: () => false };
+        prestarts.set(input.threadId, turn);
+        try { return await runInTurn(turn, () => prestart.start(input, waitMs)); }
+        finally { if (!prestart.held(input.threadId) && prestarts.get(input.threadId) === turn) prestarts.delete(input.threadId); }
+      },
+      drop(threadId) { prestarts.delete(threadId); adapter.prestart!.drop(threadId); },
+    } } : {}),
   };
   return instance;
 }

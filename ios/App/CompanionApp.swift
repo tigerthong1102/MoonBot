@@ -10,7 +10,7 @@ struct CompanionApp: App {
     @State private var liveActivities = LiveActivityCoordinator()
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
 
-    #if DEBUG && targetEnvironment(simulator)
+    #if DEBUG
     init() {
         if ProcessInfo.processInfo.arguments.contains("--startupbot-test-fresh-welcome") {
             UserDefaults.standard.removeObject(forKey: CompanionOnboardingPreferences.welcomeSeenKey)

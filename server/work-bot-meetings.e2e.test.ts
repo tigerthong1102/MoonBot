@@ -1,3 +1,4 @@
+import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,14 +12,15 @@ it.each(["source", "target"])("rejects the linked meeting schedule over HTTP whe
   const dir = mkdtempSync(join(tmpdir(), "work-bot-meetings-http-"));
   const routes = join(dir, "routes.json"), text = "Follow synthetic meeting notes each week";
   writeFileSync(routes, JSON.stringify({ [text]: JSON.stringify({ name: "Meeting notes", icon: "calendar" }) }));
+  const finish = join(dir, "finish");
   const owner = randomBytes(32).toString("base64url"), capabilityKey = randomBytes(32).toString("base64url");
   const originalFetch = globalThis.fetch;
   const ownerFetch: typeof fetch = (input, init = {}) => originalFetch(input, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "x-openmausbot-desktop-owner": owner } });
   let fixture: Awaited<ReturnType<typeof launchVerificationServer>> | undefined;
   let restarted: ChildProcess | undefined;
-  const env = { ...process.env, FAKE_CLAUDE_TEXT_ROUTES: routes, OMB_TEST_DESKTOP_OWNER_TOKEN: owner, OMB_TEST_INTERNAL_CAPABILITY_KEY: capabilityKey };
+  const env = { ...process.env, FAKE_CLAUDE_TEXT_ROUTES: routes, FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: finish, OMB_TEST_DESKTOP_OWNER_TOKEN: owner, OMB_TEST_INTERNAL_CAPABILITY_KEY: capabilityKey };
   try {
-    fixture = await launchVerificationServer(env, undefined, undefined, undefined, undefined, { scripted: true });
+    fixture = await launchVerificationServer(env);
     const base = fixture.info.url;
     const api = async (path: string, body?: unknown, headers: Record<string, string> = {}) => {
       const response = await ownerFetch(base + path, { method: body === undefined ? "GET" : "POST", headers: { origin: base, "content-type": "application/json", ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -38,6 +40,17 @@ it.each(["source", "target"])("rejects the linked meeting schedule over HTTP whe
       expect(response.status).toBe(201);
       return response.body.token as string;
     };
+    const handoff = async () => {
+      const rows: Message[] = (await api(`/api/threads/${target.threadId}/messages`)).body.messages;
+      const request = rows.find(row => row.role === "user" && row.text === text && row.workBotHandoffSource?.threadId === main.threadId);
+      return request && {
+        pending: request.requestPending,
+        succeeded: rows.some(row => row.requestMessageId === request.id && row.turnTerminal && row.turnSucceeded),
+      };
+    };
+    await expect.poll(handoff, { timeout: 20000 }).toEqual({ pending: true, succeeded: false });
+    writeFileSync(finish, "release");
+    await expect.poll(handoff, { timeout: 20000 }).toEqual({ pending: false, succeeded: true });
     const sourceToken = await mint(main), targetToken = await mint(target);
     const invoke = (token: string) => api("/api/internal/meetings/join", { every_calendar_meeting: true }, { authorization: `Bearer ${token}` });
     const unauthorized = await fetch(base + "/api/internal/meetings/join", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ every_calendar_meeting: true }) });
@@ -69,4 +82,3 @@ it.each(["source", "target"])("rejects the linked meeting schedule over HTTP whe
     rmSync(dir, { recursive: true, force: true });
   }
 }, 90000);
-import { spawn, type ChildProcess } from "node:child_process";

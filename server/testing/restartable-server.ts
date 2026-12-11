@@ -36,7 +36,7 @@ export async function launchRestartableServer(options: { scripted?: boolean; dat
   if (options.scripted) writeFileSync(planPath, "{}");
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({ language: "en", instances: { claude: {
     driver: "claudeAgent", displayName: "Verification fixture", config: { cli: join(ROOT, "server", "testing", "fake-claude-cli.ts") },
-    ...(options.scripted ? { environment: { FAKE_CLAUDE_ROOM_PLAN: planPath } } : {}),
+    environment: { ANTHROPIC_API_KEY: "fixture-local-key", ...(options.scripted ? { FAKE_CLAUDE_ROOM_PLAN: planPath } : {}) },
   } } }, null, 2));
   // Kept after close, for a failed run's evidence.
   const evidenceDir = join(tmpdir(), "openmausbot-verification-evidence");

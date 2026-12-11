@@ -105,6 +105,9 @@ describe("skills the engine loads by itself", () => {
     installSkill(bot.id, "local", [{ path: "SKILL.md", content: skillMd("mine") }]);
     setSkillEnabled(bot.id, "mine", true);
     expect(listed(host.listBotSkills(bot))).toEqual(["mine:own", "personal-notes:native", "growth-data-expert:native"]);
+    const mine = host.listBotSkills(bot).find(skill => skill.name === "mine")!;
+    expect(host.readBotSkillFile(bot, "mine", { ...mine, sha256: "0".repeat(64) })).toBeNull();
+    expect(host.readBotSkillFile(bot, "growth-data-expert", { ...mine, name: "growth-data-expert", origin: "native" })).toBeNull();
     const team = skillExport(host).collectTeamSkills([bot], "all");
     expect(team.ok && [...team.skillsByBot.values()].flat().map((skill) => skill.name)).toEqual(["mine"]);
     expect(skillExport(host).checkedExportSkillNames(["personal-notes"], [bot])).toMatchObject({ ok: false });

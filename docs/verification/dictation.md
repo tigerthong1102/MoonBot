@@ -4,7 +4,7 @@ The same two synthetic utterances in the isolated browser fixture:
 
 | Before: the first sentence is lost | After: both sentences and the stop control remain |
 | --- | --- |
-| ![Original composer](../screenshots/dictation/before.png) | ![Fixed composer](../screenshots/dictation/after.png) |
+| [Original composer](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/screenshots/dictation/before.png) | [Fixed composer](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/screenshots/dictation/after.png) |
 
 Run the regression tests with synthetic Japanese text:
 

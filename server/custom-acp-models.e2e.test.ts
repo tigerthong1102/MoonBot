@@ -228,7 +228,7 @@ it("discovers custom ACP models and preserves independent bot and thread choices
     await save(a.id, threadA, chosen.a);
     expect((await api("POST", taskPath + "/title", {}, 409)).error).toContain("Rename this conversation manually");
     const legacy = await api("POST", `/api/bots/${a.id}/tasks/${sibling}/title`, {}, 409);
-    expect(legacy.error).toContain("model can't generate a title");
+    expect(legacy.error).toBe("No available model can generate a title for this thread.");
     await api("POST", `/api/instances/${engineId}/refresh-models`, {});
     const pinned = await api("PATCH", taskPath, { modelSelection: chosen.a, requireAvailableModel: "variant" });
     expect(pinned.bot.modelSelection).toEqual(chosen.a);

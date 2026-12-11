@@ -33,6 +33,8 @@ const storedSchema = z.object({
     z.object({ kind: z.literal("error"), text: z.string(), at: z.number() }),
   ]).optional().catch(undefined),
   sourceThreadId: z.string().optional(),
+  preferredThreadId: z.string().min(1).optional(),
+  lastReportedThreadId: z.string().min(1).optional(),
   sameConversation: z.boolean().optional().catch(undefined),
   received: z.number().int().nonnegative(),
   filtered: z.number().int().nonnegative(),

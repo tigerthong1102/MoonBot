@@ -1,12 +1,13 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+
 
 const SCRIPT = join(import.meta.dirname, "..", "..", "deploy", "update.sh");
 const FAKE = join(import.meta.dirname, "fake-compose-docker.mjs");
-const REPO = "ghcr.io/milind-soni/openmausbot";
+const REPO = "ghcr.io/tigerthong1102/moonbot";
 const posix = process.platform !== "win32";
 
 const id = (letter: string) => `sha256:${letter.repeat(64)}`;
@@ -21,6 +22,24 @@ const dirs: string[] = [];
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
+
+// One fake docker for the whole file, answering over loopback: an update makes about 60 docker calls, and starting Node
+// for each was most of this file's time. Each install keeps its own state folder (FAKE_DOCKER_DIR), as before.
+let fakeDocker: ChildProcess | undefined;
+let fakeDockerPort = 0;
+// Loaded only where the file runs: Windows skips it, and loading it there failed with a SyntaxError.
+let client: (port: number) => string;
+beforeAll(async () => {
+  if (!posix) return;
+  ({ client } = await import("./fake-compose-docker.mjs"));
+  fakeDocker = spawn(process.execPath, [FAKE], { env: { ...process.env, FAKE_DOCKER_SERVE: "1" }, stdio: ["pipe", "pipe", "inherit"] });
+  fakeDockerPort = await new Promise<number>((resolve, reject) => {
+    let said = "";
+    fakeDocker!.stdout!.on("data", (chunk) => { said += chunk; if (said.includes("\n")) resolve(Number(said.trim())); });
+    fakeDocker!.once("exit", (code) => reject(new Error(`the fake docker exited (${code}) before it listened`)));
+  });
+});
+afterAll(() => { fakeDocker?.stdin?.end(); fakeDocker?.kill(); });
 
 /** Every file under `dir` with its content: what "the data as it was" means. */
 function tree(dir: string, prefix = ""): Record<string, string> {
@@ -54,7 +73,7 @@ function install(target: Record<string, unknown> = {}, extra: Record<string, unk
   copyFileSync(SCRIPT, join(deploy, "update.sh"));
   writeFileSync(join(deploy, "docker-compose.yml"), "services: {}\n");
   writeFileSync(join(deploy, ".env"), ENV);
-  writeFileSync(join(root, "bin", "docker"), `#!/bin/sh\nexec "${process.execPath}" "${FAKE}" "$@"\n`);
+  writeFileSync(join(root, "bin", "docker"), client(fakeDockerPort));
   chmodSync(join(root, "bin", "docker"), 0o755);
   const next = { ...NEW, ...target };
   const wait = next.behaviour === "silent" ? { OMB_UPDATE_WAIT_S: "2" } : {};
@@ -148,6 +167,51 @@ describe.skipIf(!posix)("deploy/update.sh", () => {
     expect(calls.slice(calls.indexOf("compose stop"), calls.findIndex((call) => call.includes("--entrypoint cp"))).some((call) => call.includes("{{.State.Running}}"))).toBe(true);
   });
 
+  it("never moves an install whose bots run in the sandbox to an image without it, --allow-older or not", () => {
+    const boxed = "DOMAIN=maus.example.test\nCOMPOSE_FILE=docker-compose.yml:compose.box.yaml\n";
+    const refused = install();
+    writeFileSync(join(refused.deploy, ".env"), boxed);
+    for (const args of [[], ["--image", NEW.refs[1]!, "--allow-older"]]) {
+      const run = refused.run(args);
+      expect(run.status, run.stdout + run.stderr).toBe(4);
+      expect(run.said.at(-1)).toBe("This install runs its bots in the sandbox, and 0.1.151 has none, so it would run them without it. Nothing was changed. To move to it anyway, first take the sandbox away: run the install command again with --no-sandbox (only on a server you alone sign in to), then run this again.");
+    }
+    expect(refused.env()).toBe(boxed);
+    expect(refused.copies()).toEqual([]);
+    expect(refused.calls()).not.toContain("compose stop");
+    expect(refused.state().containers.omb).toMatchObject({ image: OLD.id, status: "running" });
+    expect(refused.journal()).toBe(false);
+    // An image with the sandbox goes ahead, and so does any image where the install has no sandbox to lose.
+    const sandboxed = install({ env: ["PATH=/usr/bin", "OMB_SERVER_IMAGE=1"] });
+    writeFileSync(join(sandboxed.deploy, ".env"), boxed);
+    const updated = sandboxed.run();
+    expect(updated.status, updated.stdout + updated.stderr).toBe(0);
+    expect(sandboxed.state().containers.omb).toMatchObject({ image: NEW.id, status: "running" });
+    const plain = install();
+    expect(plain.run().status).toBe(0);
+  });
+
+  it("takes the sandbox's settings out of .env when a rollback puts back a version without the sandbox", () => {
+    const box = install({ env: ["PATH=/usr/bin", "OMB_SERVER_IMAGE=1"] });
+    writeFileSync(join(box.deploy, ".env"), "DOMAIN=maus.example.test\nCOMPOSE_FILE=docker-compose.yml:compose.box.yaml\n");
+    expect(box.run().status).toBe(0);
+    const back = box.run(["--rollback", "--yes"]);
+    expect(back.status, back.stdout + back.stderr).toBe(0);
+    expect(back.said).toContain("0.1.150 has no bots' sandbox, so its settings (compose.box.yaml) were taken out of .env: its bots run beside the server, as they did before. Run the install command again once you update to a version with the sandbox.");
+    expect(box.env()).not.toContain("compose.box.yaml");
+    expect(box.env()).toContain("COMPOSE_FILE=docker-compose.yml\n");
+    expect(box.state().containers.omb).toMatchObject({ image: OLD.id, status: "running" });
+    // A version with the sandbox keeps its settings when it is the one put back.
+    const kept = install({ env: ["PATH=/usr/bin", "OMB_SERVER_IMAGE=1"] }, {});
+    const state = kept.state();
+    state.images[0].env = ["PATH=/usr/bin", "OMB_SERVER_IMAGE=1"];
+    writeFileSync(join(kept.fake, "state.json"), JSON.stringify(state));
+    writeFileSync(join(kept.deploy, ".env"), "DOMAIN=maus.example.test\nCOMPOSE_FILE=docker-compose.yml:compose.box.yaml\n");
+    expect(kept.run().status).toBe(0);
+    expect(kept.run(["--rollback", "--yes"]).status).toBe(0);
+    expect(kept.env()).toContain("COMPOSE_FILE=docker-compose.yml:compose.box.yaml\n");
+  });
+
   it("changes nothing when it is run again", () => {
     const box = install();
     expect(box.run().status).toBe(0);
@@ -176,6 +240,29 @@ describe.skipIf(!posix)("deploy/update.sh", () => {
     expect(box.journal()).toBe(false);
   });
 
+  it("reads a container's state again when a read answers nothing, and the update goes on", () => {
+    const box = install({ behaviour: "inspect-fails-once" });
+    const done = box.run();
+    expect(done.status, done.stdout + done.stderr).toBe(0);
+    expect(done.said).toContain("Updated from 0.1.150 to 0.1.151.");
+  });
+
+  it("says a container that never answers a read could not be inspected, never that it is gone", () => {
+    const box = install({ behaviour: "uninspectable" });
+    const failed = box.run([], { env: { OMB_UPDATE_WAIT_S: "2" } });
+    expect(failed.status).toBe(1);
+    expect(failed.said.at(-3)).toMatch(/^The update to 0\.1\.151 did not work: its container could not be inspected \(Docker answered nothing about omb-\d+\)\.$/);
+    expect(failed.said.at(-1)).toBe("Your server runs 0.1.150 again, with its data as it was before the update.");
+  });
+
+  it("counts three answers in a row only from one container", () => {
+    // Each read finds another container that answers: no one of them has answered three times.
+    const box = install({ behaviour: "replaced" });
+    const failed = box.run([], { env: { OMB_UPDATE_WAIT_S: "2" } });
+    expect(failed.status).toBe(1);
+    expect(failed.said.at(-3)).toBe("The update to 0.1.151 did not work: it did not answer within 2 seconds.");
+  });
+
   it("says why in the server's own last words when the new version stops as it starts", () => {
     const box = install({ behaviour: "crashes", lastWords: "This data was written by a newer MausBot." });
     const failed = box.run();
@@ -183,6 +270,51 @@ describe.skipIf(!posix)("deploy/update.sh", () => {
     expect(failed.stdout).toContain("The update to 0.1.151 did not work: it kept stopping as it started (This data was written by a newer MausBot.).");
     expect(failed.said.at(-1)).toBe("Your server runs 0.1.150 again, with its data as it was before the update.");
     expect(tree(box.data)["started-by.txt"]).toBe("0.1.150\n0.1.150\n");
+  });
+
+  it("runs the new version's doctor on data that stops it from starting, and keeps the update when it then starts", () => {
+    const box = install({ behaviour: "repairable", doctor: "repairs" });
+    const done = box.run();
+    expect(done.status, done.stdout + done.stderr).toBe(0);
+    expect(done.said).toEqual([
+      "Downloading 0.1.151…",
+      "Stopping the server and copying its data aside…",
+      "Starting 0.1.151…",
+      "Waiting for it to answer and to be able to start bots…",
+      "Running 0.1.151's doctor on the data before going back…",
+      expect.stringMatching(/^The doctor repaired the data \(see .*\)\. Starting 0\.1\.151 once more…$/),
+      "Updated from 0.1.150 to 0.1.151.",
+      `The data from before the update is kept in the Docker volume ${box.copies()[0]} until the next update.`,
+      "To go back to it: ./update.sh --rollback",
+    ]);
+    // It kept stopping as it started, so it ran in its own container with the server stopped.
+    expect(box.state().doctorRuns).toEqual(["run"]);
+    expect(box.calls()).toContain("compose run --rm --no-deps -T omb openmausbot doctor --data --fix --json");
+    expect(box.state().containers.omb).toMatchObject({ image: NEW.id, status: "running" });
+    expect(box.env()).toBe(`${ENV}OMB_IMAGE=${NEW.refs[0]}\n`);
+  });
+
+  it("rolls back as before when the doctor repairs nothing, or the new version has none", () => {
+    for (const target of [{ behaviour: "crashes", doctor: "nothing" }, { behaviour: "crashes" }, { behaviour: "silent", doctor: "nothing" }]) {
+      const box = install(target);
+      const failed = box.run();
+      expect(failed.status, JSON.stringify(target)).toBe(1);
+      expect(failed.said).toContain("Running 0.1.151's doctor on the data before going back…");
+      expect(failed.stdout).not.toContain("once more");
+      expect(failed.said.at(-1)).toBe("Your server runs 0.1.150 again, with its data as it was before the update.");
+      expect(box.state().containers.omb.image).toBe(OLD.id);
+      // A server still up is asked in its own container; one that stopped, in a one-off container.
+      expect(box.state().doctorRuns).toEqual([target.behaviour === "silent" ? "exec" : "run"]);
+    }
+  });
+
+  it("rolls back when the version the doctor repaired still does not start", () => {
+    const box = install({ behaviour: "crashes", doctor: "repairs", lastWords: "still broken" });
+    const failed = box.run();
+    expect(failed.status).toBe(1);
+    expect(failed.stdout).toContain("once more");
+    expect(failed.stdout).toContain("The update to 0.1.151 did not work: it kept stopping as it started (still broken).");
+    expect(box.state().containers.omb.image).toBe(OLD.id);
   });
 
   it.each([

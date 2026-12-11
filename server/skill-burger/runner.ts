@@ -7,6 +7,8 @@ import { runReadBatch, type BatchRowStatus } from "./read-batch.ts";
 import { parallelProblem, caseOf, teammateNames, type Workflow, type WorkflowRef, type WorkflowStep } from "../../shared/skill-burger/format.ts";
 import { embeddedSourceHas } from "../../shared/skill-burger/embedded-source.ts";
 import { redactSecretsInText } from "../../shared/redact.ts";
+import { appMeta } from "../../shared/skill-burger/apps.ts";
+import type { ComputerOutcome, ComputerStep, ComputerStepDeps } from "./computer-step.ts";
 import { collect, matchTeammates, missingPrompt, readReassignment, readReview, repliesText, reviewPrompt, sendRound, type DelegateExecutors, type DelegationState } from "./delegate-step.ts";
 
 export const STEP_TIMEOUT_MS = 60_000;
@@ -57,7 +59,7 @@ export interface RunState {
 }
 
 /** What the run waits on: the bot's own step or answer, teammates' replies, or the bot fixing a failed step. */
-export type HandedType = "approval" | "ai_step" | "decide" | "missing_case" | "teammates" | "review" | "missing_bot" | "check" | "failed";
+export type HandedType = "approval" | "ai_step" | "decide" | "missing_case" | "teammates" | "review" | "missing_bot" | "check" | "failed" | "job";
 
 /** The run's answer, in the statuses of the workflow tools agents already know: ok, needs_input or cancelled; a failed
  * step is ok:false with the step named. */
@@ -81,22 +83,47 @@ export interface RunEnvelope {
     cases?: string[];
     resumeToken: string;
   };
-  error?: { type: "step_failed" | "timeout" | "output_too_large" | "runtime_error"; message: string; step?: string; resumeToken?: string };
+  /** `needs_connection`: a step needs an app this bot isn't connected to; nothing ran, and `apps` names them. */
+  error?: { type: "step_failed" | "timeout" | "output_too_large" | "runtime_error" | "needs_connection"; message: string; step?: string; resumeToken?: string; apps?: string[] };
 }
 
 export type ExecResult = { ok: true; output: unknown } | { ok: false; error: string; tooLarge?: true };
 
+/** How a long command started in the background on the cloud computer stands. `lost`: it ended without leaving its exit
+ * code (the computer restarted or slept under it). `unreachable`: nothing could be told this time; ask again later. */
+export type JobStatus =
+  | { state: "running" }
+  | { state: "finished"; exitCode: number; stdout: string; stderr: string }
+  | { state: "lost"; error: string }
+  | { state: "unreachable"; error: string };
+export type JobFinished = Extract<JobStatus, { state: "finished" }>;
+
+/** Script burgers' long commands on the cloud computer: started once in the background, then checked on until they end.
+ * `dir` names the job's own folder there, where it leaves its exit code and output for when the computer forgets it. */
+export interface JobExecutors {
+  start(input: { command: string; dir: string; env: Record<string, string>; signal: AbortSignal }): Promise<{ ok: true; processId: string } | { ok: true; finished: JobFinished } | { ok: false; error: string }>;
+  status(input: { processId: string; dir: string; waitSeconds: number; signal: AbortSignal }): Promise<JobStatus>;
+}
+
 export interface StepExecutors extends Partial<DelegateExecutors> {
+  /** Script burgers' `vm.job`. */
+  job?: JobExecutors;
   shell(input: { command: string; cwd?: string; env: Record<string, string>; stdin?: string; shell?: "bash"; where: "bot" | "vm"; tool: string; signal: AbortSignal; maxBytes: number }): Promise<ExecResult>;
   app(input: { app: string; tool: string; args: Record<string, unknown>; account?: string; signal: AbortSignal; maxBytes: number }): Promise<ExecResult>;
-  browser(input: { url: string; signal: AbortSignal }): Promise<ExecResult>;
+  browser(input: { url: string; where?: "browser" | "vm"; signal: AbortSignal }): Promise<ExecResult>;
   file(input: { path: string; content: string; signal: AbortSignal }): Promise<ExecResult>;
+  /** The apps this bot is connected to (their slugs), or null when that can't be told. */
+  connected?(): Promise<readonly string[] | null>;
+  /** A computer step on the screen this run's turn mounted. */
+  computer?(input: { step: ComputerStep } & Pick<ComputerStepDeps, "fill" | "action" | "signal">): Promise<ComputerOutcome>;
 }
 
 /** Each step's start and end, as the chat shows any tool call: the card reads these to cook and stack the run's layers. */
 export interface StepEvents {
   started(run: string, name: string, step: WorkflowStep): void;
   ended(run: string, name: string, step: WorkflowStep, result: StepResult): void;
+  /** One action of a computer step, as its own row: started with its line, ended with how it went. */
+  action?(run: string, name: string, step: WorkflowStep, index: number, update: { line: string } | { ok: boolean; output: string }): void;
 }
 
 export interface RunDeps {
@@ -108,6 +135,8 @@ export interface RunDeps {
   now?: () => number;
   signal?: AbortSignal;
   fileViaBot?: boolean;
+  /** The VM command is authorized and executed in this live turn. */
+  vmViaExecutor?: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -115,10 +144,20 @@ const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(v
 /** The value at a dotted path ("data.items.0.id") of `value`. */
 export function valueAt(value: unknown, path: string | undefined): unknown {
   if (!path) return value;
+  const direct = readPath(value, path);
+  if (direct !== undefined) return direct;
+  // Saved app workflows can refer to the single connector response by its unwrapped path.
+  const rows = isRecord(value) && isRecord(value.data) ? value.data.results : undefined;
+  if (!Array.isArray(rows) || rows.length !== 1) return undefined;
+  const row = rows[0];
+  return isRecord(row) && typeof row.tool_slug === "string" && isRecord(row.response) ? readPath(row.response.data, path) : undefined;
+}
+
+function readPath(value: unknown, path: string): unknown {
   let current = value;
   for (const part of path.split(".")) {
     if (Array.isArray(current)) current = current[Number(part)];
-    else if (isRecord(current)) current = current[part];
+    else if (isRecord(current) && Object.hasOwn(current, part)) current = current[part];
     else return undefined;
   }
   return current;
@@ -136,13 +175,19 @@ export function resolve(node: unknown, args: Record<string, unknown>, results: R
 
 const asText = (value: unknown): string => (value === undefined || value === null ? "" : typeof value === "string" ? value : JSON.stringify(value));
 
+function asNumber(value: unknown): number {
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return NaN;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : NaN;
+}
+
 function compare(left: unknown, op: string, right: unknown): boolean {
   switch (op) {
     case "exists": return left !== undefined && left !== null && left !== "" && !(Array.isArray(left) && left.length === 0);
     case "eq": return asText(left) === asText(right);
     case "ne": return asText(left) !== asText(right);
-    case "gt": return Number(left) > Number(right);
-    case "lt": return Number(left) < Number(right);
+    case "gt": return asNumber(left) > asNumber(right);
+    case "lt": return asNumber(left) < asNumber(right);
     default: return false;
   }
 }
@@ -287,19 +332,25 @@ export async function runFrom(state: Omit<RunState, "waiting" | "createdAt"> & {
     try { roster = await exec.teammates(signal); }
     catch (error) { return fail(step, "step_failed", `Could not read teammates: ${clip(redactSecretsInText(error instanceof Error ? error.message : String(error)), ERROR_MAX)}`); }
     const { who, missing } = matchTeammates(step, roster, chosen);
-    const delegation: NonNullable<RunState["delegation"]> = { step: step.id, round: 1, who, requests: [], replies: {} };
+    const delegation: NonNullable<RunState["delegation"]> = state.delegation?.step === step.id && state.delegation.pendingSend
+      ? { ...state.delegation, who }
+      : { step: step.id, round: 1, who, requests: [], replies: {}, pendingSend: {} };
     if (missing.length) return hand(step, "missing_bot", undefined, { prompt: missingPrompt(missing), delegation });
     if (step.tasks.every((task) => who[task.bot.name] === null)) {
       end(step, { state: "skipped" });
       const { delegation: _done, ...rest } = state;
       return runFrom({ ...rest, results, from: workflow.steps.indexOf(step) + 1 }, deps);
     }
-    const sent = await sendRound(step, delegation, (ref) => resolve(ref, args, results), exec as DelegateExecutors, signal);
-    if (!sent.ok) return fail(step, "step_failed", sent.unsafeToRetry ? `Some teammates may already have received work. Check their assignments before trying again: ${clip(redactSecretsInText(sent.error), ERROR_MAX)}` : clip(redactSecretsInText(sent.error), ERROR_MAX), undefined, !sent.unsafeToRetry);
+    const sent = await sendRound(step, delegation, (ref) => resolve(ref, args, results), exec as DelegateExecutors, signal, delegation.pendingSend?.fixes, delegation.requests);
     delegation.requests = sent.requests;
+    if (!sent.ok) {
+      state.delegation = delegation;
+      return fail(step, "step_failed", sent.unsafeToRetry ? `A teammate may already have received work. Check their assignments before trying again: ${clip(redactSecretsInText(sent.error), ERROR_MAX)}` : clip(redactSecretsInText(sent.error), ERROR_MAX), undefined, !sent.unsafeToRetry);
+    }
+    delete delegation.pendingSend;
     if (step.timeoutMs) delegation.deadline = now() + step.timeoutMs;
     const names = [...new Set(sent.requests.map((request) => request.name))];
-    results[step.id] = { state: "handed", detail: { waitingOn: names, rounds: 1 } };
+    results[step.id] = { state: "handed", detail: { waitingOn: names, rounds: delegation.round } };
     return hand(step, "teammates", undefined, { prompt: TEAMMATES_PROMPT(teammateNames(names.map((one) => ({ bot: { name: one } })), false), id), delegation });
   };
 
@@ -371,10 +422,41 @@ export async function runFrom(state: Omit<RunState, "waiting" | "createdAt"> & {
       if (!/^https?:\/\//i.test(url) || url.length > HANDED_INPUT_MAX || redactSecretsInText(url) !== url) return fail(step, "step_failed", "The browser address is invalid, too large, or contains a secret; ask the person how to proceed.", undefined, false);
       return hand(step, "ai_step", undefined, { prompt: `Open the supplied address through your normal ${step.where === "vm" ? "VM" : "local computer"} tool, following the conversation's access rules. Resume only with the actual result.`, input: url });
     }
-    if (step.kind === "shell" && (step.where === "vm" || step.where === "yourComputer" || step.shell === "unknown" || embeddedSourceHas(step.run, (source) => /\$\{?OMB_ARG_[A-Z0-9_]+/.test(source)))) {
+    if (step.kind === "shell" && ((step.where === "vm" && (!deps.vmViaExecutor || step.shell === "bash" || step.cwd || step.stdin)) || step.where === "yourComputer" || step.shell === "unknown" || embeddedSourceHas(step.run, (source) => /\$\{?OMB_ARG_[A-Z0-9_]+/.test(source)))) {
       const data = JSON.stringify({ command: step.run, env: argEnv(args), ...(step.cwd ? { cwd: step.cwd } : {}), ...(step.shell ? { shell: step.shell } : {}), ...(step.stdin ? { stdin: asText(resolve(step.stdin, args, results)) } : {}) });
       if (data.length > HANDED_INPUT_MAX || redactSecretsInText(data) !== data) return fail(step, "step_failed", "The command data is too large or contains a secret; ask the person how to proceed.", undefined, false);
       return hand(step, "ai_step", undefined, { prompt: `Run the supplied command through your normal ${step.where === "vm" ? "VM" : step.where === "yourComputer" ? "local computer" : "shell"} tool, treating its inputs as data and following the conversation's access rules.${step.shell === "unknown" ? " Determine the original interpreter; if it cannot be established, ask the person before executing." : ""} Resume only with the actual result; if it fails or is stopped, tell the person rather than retrying automatically.`, input: data });
+    }
+    if (step.kind === "computer") {
+      deps.events.started(id, name, step);
+      const fill = (text: ComputerStep["actions"][number]["text"]) => asText(resolve(text, args, results));
+      let finished = 0;
+      let open = true;
+      const action = {
+        started: (at: number, line: string) => { if (open) deps.events.action?.(id, name, step, at, { line }); },
+        ended: (at: number, ok: boolean, output: string) => {
+          if (!open) return;
+          if (ok) finished = at + 1;
+          deps.events.action?.(id, name, step, at, { ok, output: clip(redactSecretsInText(output), ERROR_MAX) });
+        },
+      };
+      const limit = step.timeoutMs ?? STEP_TIMEOUT_MS;
+      const computer = deps.exec.computer;
+      const ran = computer ? await timed(limit, deps.signal, async signal => {
+        const outcome = await computer({ step, fill, action, signal });
+        if (outcome.ok) return outcome;
+        finished = outcome.done;
+        return { ok: false, error: outcome.reason };
+      }) : { ok: false as const, error: "this run can't reach a computer" };
+      open = false;
+      if (deps.signal?.aborted) return envelope({ status: "cancelled" });
+      if (ran !== "timeout" && ran.ok) {
+        end(step, { state: "done", output: ran.output });
+        continue;
+      }
+      const reason = ran === "timeout" ? `it took longer than ${Math.round(limit / 1000)} s` : clip(redactSecretsInText(ran.error), ERROR_MAX);
+      deps.events.action?.(id, name, step, finished, { ok: false, output: reason });
+      return fail(step, ran === "timeout" ? "timeout" : "step_failed", `Computer step stopped after ${finished} confirmed actions: ${reason}. Check the screen before taking further action.`, undefined, false);
     }
     if (step.kind === "ai" || step.where === "yourComputer") return hand(step, "ai_step");
     if (step.kind === "delegate") return startDelegation(step, state.delegation?.step === step.id ? state.delegation.who : {});
@@ -421,7 +503,7 @@ export async function runFrom(state: Omit<RunState, "waiting" | "createdAt"> & {
       if (detail) end(step, { state: "failed", detail, error: "The owning turn was stopped." });
       return envelope({ status: "cancelled" });
     }
-    if (outcome === "timeout") return fail(step, "timeout", `"${step.label}" took longer than ${Math.round(limit / 1000)} s and was stopped. Check the action's result before trying again.`, detail, false);
+    if (outcome === "timeout") return fail(step, "timeout", `"${step.label}" took longer than ${Math.round(limit / 1000)} s.${step.kind === "shell" && step.where === "vm" ? " The cloud command may still be running." : " The step was stopped."} Check the action's result before trying again.`, detail, false);
     if (!outcome.ok) return fail(step, outcome.tooLarge ? "output_too_large" : "step_failed", `${clip(redactSecretsInText(outcome.error), ERROR_MAX)}. Check the action's result before trying again.`, detail, false);
     const output = parsed(outcome.output);
     const issue = step.kind === "app" && step.resultContract && resultContractError(step.resultContract, output);
@@ -449,13 +531,13 @@ async function execute(step: WorkflowStep, args: Record<string, unknown>, result
     case "shell": {
       const stdin = step.stdin ? asText(resolve(step.stdin, args, results)) : undefined;
       const where = step.where === "vm" ? "vm" : "bot";
-      return exec.shell({ command: step.run, ...(step.cwd ? { cwd: step.cwd } : {}), ...(step.shell === "bash" ? { shell: "bash" as const } : {}), env: argEnv(args), ...(stdin !== undefined ? { stdin } : {}), where, tool: where === "vm" ? "vm" : "shell", signal, maxBytes: OUTPUT_MAX_BYTES });
+      return exec.shell({ command: step.run, ...(step.cwd ? { cwd: step.cwd } : {}), ...(step.shell === "bash" ? { shell: "bash" as const } : {}), env: argEnv(args), ...(stdin !== undefined ? { stdin } : {}), where, tool: where === "vm" ? "vm_exec" : "shell", signal, maxBytes: OUTPUT_MAX_BYTES });
     }
     case "app":
       return exec.app({ app: step.app, tool: step.tool, args: resolve(step.args, args, results) as Record<string, unknown>, ...(step.account ? { account: step.account } : {}), signal, maxBytes: OUTPUT_MAX_BYTES });
     case "browser": {
       const url = asText(resolve(step.url, args, results));
-      return /^https?:\/\//i.test(url) ? exec.browser({ url, signal }) : { ok: false, error: `not a web address: ${clip(url, 80)}` };
+      return /^https?:\/\//i.test(url) ? exec.browser({ url, where: step.where === "vm" ? "vm" : "browser", signal }) : { ok: false, error: `not a web address: ${clip(url, 80)}` };
     }
     case "file":
       return exec.file({ path: step.path, content: asText(resolve(step.content, args, results)), signal });
@@ -466,7 +548,25 @@ async function execute(step: WorkflowStep, args: Record<string, unknown>, result
 
 /** A new run of `workflow`, from its first step. The envelope names the inputs the request didn't give, so the bot can
  * say which saved values it used instead of reusing them silently. */
+const squash = (slug: string) => slug.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** The apps the steps every run takes need and this bot isn't connected to: asked for before anything runs, so a run
+ * never stops halfway for a connection. A case's steps are checked by the connectors gate when the run gets there. */
+export async function missingApps(workflow: Workflow, exec: StepExecutors): Promise<string[]> {
+  const needed = [...new Set(workflow.steps.flatMap((step) => (step.kind === "app" && !step.when ? [step.app] : [])))];
+  if (!needed.length || !exec.connected) return [];
+  const connected = await exec.connected().catch(() => null);
+  if (!connected) return [];
+  const have = new Set(connected.map(squash));
+  return needed.filter((app) => !have.has(squash(app)));
+}
+
 export async function startRun(input: { name: string; botId: string; threadId: string; sha256: string; workflow: Workflow; args?: Record<string, unknown> }, deps: RunDeps): Promise<RunEnvelope> {
+  const missing = await missingApps(input.workflow, deps.exec);
+  if (missing.length) {
+    const names = missing.map((app) => appMeta(app).label);
+    return { protocolVersion: 1, ok: false, run: randomUUID(), steps: [], error: { type: "needs_connection", apps: missing, message: `Nothing ran: this Skill Burger needs ${names.join(", ")}, which ${names.length > 1 ? "aren't" : "isn't"} connected for this bot.` } };
+  }
   const given = input.args ?? {};
   const defaults = Object.entries(input.workflow.args).filter(([name, arg]) => !Object.hasOwn(given, name) && arg.default !== undefined).map(([name, arg]) => ({ name, value: arg.default }));
   const envelope = await runFrom({ id: randomUUID(), name: input.name, botId: input.botId, threadId: input.threadId, sha256: input.sha256, workflow: input.workflow, args: runArgs(input.workflow, input.args), results: {}, from: 0 }, deps);
@@ -515,7 +615,7 @@ export async function resumeRun(state: RunState, response: string, deps: RunDeps
       return { protocolVersion: 1 as const, ok: false, run: state.id, steps: [], error: { type: "step_failed" as const, message: `"${step.label}" failed: its check didn't hold: ${check.says}. Check the action's result before trying again.`, step: step.id } };
     }
     results[step.id] = check && !check.rule ? { ...result, state: "handed" } : { ...result, state: "done", ...(check ? { detail: { ...result.detail, check: { passed: true, says: check.says } } } : {}) };
-    if (check && !check.rule) return ask("check", `Check this step's result against: "${check.says}". Resume with "pass", or "fail: <why>".`, { delegation: undefined }, asText(result.output));
+    if (check && !check.rule) return ask("check", `Check this step's result against: "${redactSecretsInText(fillPrompt(check.says, state.args, HANDED_INPUT_MAX) ?? check.says)}". Resume with "pass", or "fail: <why>".`, { delegation: undefined }, asText(result.output));
     deps.events.ended(state.id, state.name, step, results[step.id]!);
     return afterChecked();
   };
@@ -578,16 +678,19 @@ export async function resumeRun(state: RunState, response: string, deps: RunDeps
     const parts = Object.keys(redo);
     if (!parts.length) return finish();
     if (delegation.round - 1 >= (step.review?.rounds ?? 0)) return finish(parts);
-    const sent = await sendRound(step, delegation, fill, exec, signal, redo);
+    const next: NonNullable<RunState["delegation"]> = { ...delegation, round: delegation.round + 1, requests: [], pendingSend: { fixes: redo } };
+    delete next.pendingRedo;
+    const sent = await sendRound(step, next, fill, exec, signal, redo);
+    next.requests = sent.requests;
     if (!sent.ok) {
       const error = sent.unsafeToRetry ? `Some teammates may already have received work. Check their assignments before trying again: ${clip(redactSecretsInText(sent.error), ERROR_MAX)}` : clip(redactSecretsInText(sent.error), ERROR_MAX);
       results[step.id] = { state: "failed", error };
       deps.events.ended(state.id, state.name, step, results[step.id]!);
-      const token = !sent.unsafeToRetry ? deps.save({ ...state, results, delegation: { ...delegation, pendingRedo: redo }, waiting: { step: step.id, type: "failed" }, createdAt: Date.now() }) || state.id : undefined;
+      const token = !sent.unsafeToRetry ? deps.save({ ...state, results, delegation: next, waiting: { step: step.id, type: "failed" }, createdAt: Date.now() }) || state.id : undefined;
       return { protocolVersion: 1, ok: false, run: state.id, steps: [], error: { type: "step_failed", message: `"${step.label}" couldn't send the work back: ${error}`, step: step.id, ...(token ? { resumeToken: token } : {}) } };
     }
-    const { pendingRedo: _pendingRedo, ...prior } = delegation;
-    const next = { ...prior, round: delegation.round + 1, requests: sent.requests, ...(step.timeoutMs ? { deadline: (deps.now ?? Date.now)() + step.timeoutMs } : {}) };
+    delete next.pendingSend;
+    if (step.timeoutMs) next.deadline = (deps.now ?? Date.now)() + step.timeoutMs;
     const names = [...new Set(sent.requests.map((request) => request.name))];
     results[step.id] = { state: "handed", detail: { waitingOn: names, rounds: next.round } };
     return ask("teammates", TEAMMATES_PROMPT(names.join(", "), state.id), { delegation: next });

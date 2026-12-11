@@ -1,8 +1,13 @@
+import { groupDisplayName } from "@/lib/group-name";
 import { t } from "@/lib/i18n";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { MessageSquare, Search, Users } from "lucide-react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { MessageSquare, Search, Sparkles, SunMoon, Users } from "lucide-react";
 import { BotAvatar } from "./Avatar";
-import { api, openBot, useStore, type Bot, type Group } from "@/state/store";
+import { api, openBot } from "@/state/store";
+import { useBotsApartFromTurns, useGroupsApartFromTurns, type BotApartFromTurns, type GroupApartFromTurns } from "@/state/apart-from-turns";
+import { useStoreSelector } from "@/state/store-select";
+import { useStoreRef } from "@/state/store-ref";
+import { useActiveLocale } from "@/lib/use-active-locale";
 import { workspaceTargets, type WorkspaceTarget } from "@/lib/workspace-quick-open";
 import { rankByName } from "@/lib/palette-rank";
 import { useShowThreads } from "@/lib/thread-preferences";
@@ -10,10 +15,14 @@ import { cn } from "@/lib/cn";
 import type { SearchHit } from "@/lib/search-hit";
 import { landOnSearchHit } from "@/lib/focus-message";
 import { imeComposing } from "@/lib/send-key";
+import { readColorScheme } from "@/lib/color-scheme";
+import { applySkinChoice, THEME_SKINS } from "@/lib/skins";
 
 type PaletteEntry =
-  | { kind: "bot"; bot: Bot }
-  | { kind: "room"; group: Group }
+  | { kind: "bot"; bot: BotApartFromTurns }
+  | { kind: "room"; group: GroupApartFromTurns }
+  | { kind: "skills" }
+  | { kind: "theme" }
   | { kind: "message"; hit: SearchHit }
   | WorkspaceTarget;
 
@@ -23,8 +32,9 @@ export function openCommandPalette() {
   window.dispatchEvent(new Event(OPEN_EVENT));
 }
 
-export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
-  const { state, dispatch } = useStore();
+export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
+  const store = useStoreRef(), dispatch = store.dispatch, allBots = useBotsApartFromTurns(), groups = useGroupsApartFromTurns();
+  useActiveLocale();
   const showThreads = useShowThreads();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -85,34 +95,45 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
     selectedRef.current?.scrollIntoView({ block: "nearest" });
   }, [cursor, messageHits]);
 
-  const resources = useMemo(() => open ? workspaceTargets(state.bots, state.groups) : [], [open, state.bots, state.groups]);
+  const resourceBots = useStoreSelector(s => open && q ? s.bots : null);
+  const resourceGroups = useStoreSelector(s => open && q ? s.groups : null);
+  const resources = useMemo(() => resourceBots && resourceGroups ? workspaceTargets(resourceBots, resourceGroups) : [], [resourceBots, resourceGroups]);
   if (!open) return null;
   const matches = q ? rankByName(resources, q).slice(0, 20) : [];
 
-  const bots = rankByName(state.bots.filter((b) => !b.hidden), q);
-  const rooms = rankByName(state.groups, q);
+  const bots = rankByName(allBots.filter((b) => !b.hidden), q);
+  const rooms = rankByName(groups.map((group) => ({ ...group, name: groupDisplayName(group) })), q);
+  const skillsCommand = t("sidebar.nav.skills").toLowerCase().includes(q) || "skills".includes(q);
+  const themeCommand = t("palette.toggleTheme").toLowerCase().includes(q);
   const entries: PaletteEntry[] = [
     ...bots.map((bot): PaletteEntry => ({ kind: "bot", bot })),
     ...rooms.map((group): PaletteEntry => ({ kind: "room", group })),
     ...matches,
+    ...(skillsCommand ? [{ kind: "skills" } as const] : []),
+    ...(themeCommand ? [{ kind: "theme" } as const] : []),
     ...(q ? messageHits.map((hit): PaletteEntry => ({ kind: "message", hit })) : []),
   ];
   const selected = entries.length ? Math.min(cursor, entries.length - 1) : 0;
 
   const activate = async (entry: PaletteEntry) => {
     if (entry.kind === "task") {
-      if (entry.group || showThreads || state.bots.find(bot => bot.id === entry.id)?.threadId === entry.threadId) dispatch({ type: "select", id: entry.id });
+      if (entry.group || showThreads || allBots.find(bot => bot.id === entry.id)?.threadId === entry.threadId) dispatch({ type: "select", id: entry.id });
       if (entry.group) dispatch({ type: "switchGroupTask", groupId: entry.id, threadId: entry.threadId });
       else dispatch({ type: "switchTask", botId: entry.id, threadId: entry.threadId, ...(!showThreads ? { whole: true } : {}) });
     } else if (entry.kind === "message" || entry.kind === "report") {
       const hit = entry.hit;
       try {
-        await landOnSearchHit(hit, state, dispatch, showThreads);
+        await landOnSearchHit(hit, store.state(), dispatch, showThreads);
       } catch (error) {
         dispatch({ type: "error", message: error instanceof Error ? error.message : String(error) });
       }
+    } else if (entry.kind === "skills") {
+      dispatch({ type: "showSkills" });
+    } else if (entry.kind === "theme") {
+      applySkinChoice(readColorScheme() === "dark" ? THEME_SKINS.light : THEME_SKINS.dark);
     } else if (entry.kind === "bot") {
-      openBot(dispatch, entry.bot, showThreads);
+      const bot = store.state().bots.find((candidate) => candidate.id === entry.bot.id);
+      if (bot) openBot(dispatch, bot, showThreads);
     } else {
       dispatch({ type: "select", id: entry.group.id });
     }
@@ -140,7 +161,9 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
 
   const roomOffset = bots.length;
   const resourceOffset = bots.length + rooms.length;
-  const messageOffset = resourceOffset + matches.length;
+  const skillsOffset = resourceOffset + matches.length;
+  const themeOffset = skillsOffset + (skillsCommand ? 1 : 0);
+  const messageOffset = themeOffset + (themeCommand ? 1 : 0);
 
   const row = (key: string, index: number, onPick: () => void, children: React.ReactNode, twoLine = false) => (
     <button
@@ -221,14 +244,39 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
               roomOffset + i,
               () => void activate({ kind: "room", group }),
               <>
-                <Users size={16} strokeWidth={1.75} className="mx-[3px] shrink-0 text-ink-secondary" />
-                <span className="truncate text-[14px] text-ink">{group.name}</span>
+                <Users size={16} className="mx-[3px] shrink-0 text-ink-secondary" />
+                <span className="truncate text-[14px] text-ink">{groupDisplayName(group)}</span>
               </>,
             ),
           )}
           {matches.length > 0 && <div className="px-3 pb-1 pt-2 text-[12px] font-medium text-ink-tertiary">{t("palette.resources")}</div>}
           {matches.map((resource, index) => row(resource.kind === "report" ? "report:" + resource.hit.messageId : JSON.stringify([resource.id, resource.threadId]), resourceOffset + index,
             () => void activate(resource), <><span className="truncate text-sm">{resource.name}</span><span className="ms-auto truncate text-xs text-ink-secondary">{resource.owner}</span></>))}
+          {(skillsCommand || themeCommand) && (
+            <div className="px-3 pb-1 pt-2 text-[12px] font-medium text-ink-tertiary">
+              {t("palette.commands")}
+            </div>
+          )}
+          {skillsCommand &&
+            row(
+              "command:skills",
+              skillsOffset,
+              () => void activate({ kind: "skills" }),
+              <>
+                <Sparkles size={16} className="mx-[3px] shrink-0 text-ink-secondary" />
+                <span className="truncate text-[14px] text-ink">{t("sidebar.nav.skills")}</span>
+              </>,
+            )}
+          {themeCommand &&
+            row(
+              "command:theme",
+              themeOffset,
+              () => void activate({ kind: "theme" }),
+              <>
+                <SunMoon size={16} className="mx-[3px] shrink-0 text-ink-secondary" />
+                <span className="truncate text-[14px] text-ink">{t("palette.toggleTheme")}</span>
+              </>,
+            )}
           {q && messageHits.length > 0 && (
             <div className="px-3 pb-1 pt-2 text-[12px] font-medium text-ink-tertiary">
               {t("palette.messages")}
@@ -260,4 +308,4 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
       </div>
     </div>
   );
-}
+});

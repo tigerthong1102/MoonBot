@@ -50,6 +50,27 @@ it("refuses imported and phone-created conversation origins", () => {
   expect(proof.ownsThread(f.epoch, f.bot.id, f.thread)).toBe(false);
 });
 
+it.each(["scope", "thread"])("withdraws the complete %s in one durable generation per source", async mode => {
+  const f = fixture();
+  for (let n = 0; n < 8; n++) {
+    const sendId = randomUUID(), text = `Owner note ${n}.`;
+    await proof.capture(owner, f.thread, sendId, text, () => f.epoch, async () => ({
+      ok: true, threadId: f.thread, message: f.store.appendMessage(f.thread, { role: "user", kind: "text", text, sendId }),
+    }));
+  }
+  const receipts = prepared("SELECT count(*) AS n FROM desktop_twin_sends WHERE thread=?");
+  expect(receipts.get(f.thread)?.n).toBe(8);
+  prepared("CREATE TEMP TABLE observed_twin_rotation(thread TEXT)").run();
+  prepared(`CREATE TEMP TRIGGER count_twin_rotation AFTER UPDATE OF token ON twin_source_generations
+    WHEN NEW.token != OLD.token BEGIN INSERT INTO observed_twin_rotation VALUES(NEW.thread); END`).run();
+  if (mode === "scope") proof.retainEpoch(randomUUID());
+  else proof.forgetThread(f.thread);
+  expect(prepared("SELECT count(*) AS n FROM observed_twin_rotation WHERE thread=?").get(f.thread)?.n).toBe(1);
+  expect(receipts.get(f.thread)?.n).toBe(0);
+  expect(proof.ownsThread(f.epoch, f.bot.id, f.thread)).toBe(false);
+  expect(proof.sourceCurrent(f.thread)).toBe(true);
+});
+
 it("checks receipt batches beyond 128 messages and refuses a missing receipt in a later batch", async () => {
   const f = fixture();
   const rows: Message[] = [];

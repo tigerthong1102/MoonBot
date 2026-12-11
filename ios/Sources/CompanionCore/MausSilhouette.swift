@@ -54,6 +54,9 @@ public enum MausSilhouette {
             case "M":
                 guard numbers.count >= 2 else { break }
                 raw.move(to: CGPoint(x: numbers[0], y: numbers[1]))
+            case "L":
+                guard numbers.count == 2 else { break }
+                raw.addLine(to: CGPoint(x: numbers[0], y: numbers[1]))
             case "C":
                 var i = 0
                 while i + 5 < numbers.count {

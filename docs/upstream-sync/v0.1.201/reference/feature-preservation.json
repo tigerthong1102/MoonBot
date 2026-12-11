@@ -1,0 +1,358 @@
+{
+  "candidate_head_at_report": "f52e1aebaacd1902a5894d6a340ea9dff6a4d5c3",
+  "baseline": "3500479f095e3e87889b63f83e081c177daede59",
+  "vendor": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "runtime": "macOS arm64, Node 26.4.0, Vitest 4.1.11. Same local workspace and dependencies, temporary HOME/USERPROFILE/OMB_DATA_DIR per group. Worker suite used local workerd/Miniflare, fresh D1 and the committed test configuration.",
+  "groups": {
+    "ai-twin": {
+      "coverage": "Account creation, consented provider preview, offline recall, persistent grants, revocation and private Inbox releases.",
+      "cwd": ".",
+      "command": "node_modules/.bin/vitest run --maxWorkers=1 server/ai-twin-generated.e2e.test.ts server/ai-twin-inbox-authority.test.ts server/ai-twin-inbox-release.test.ts server/ai-twin-profile-tombstones.test.ts server/ai-twin-recall-consent.test.ts server/ai-twin-sqlite.test.ts server/ai-twin.e2e.test.ts server/phone-twin-grants.e2e.test.ts",
+      "test_files": {
+        "server/ai-twin-generated.e2e.test.ts": {
+          "sha256": "e019e816c181e2a5227e78628f824529023f4c7934f62195ad423d030f457ddc",
+          "passed": 1,
+          "skipped": 0,
+          "case_names_sha256": "3a29cea2546366210bb5d8f878e35452e2f404803889e7cbe389ef020b771160"
+        },
+        "server/ai-twin-inbox-authority.test.ts": {
+          "sha256": "9248c71a17995aad19c9d4cd3938f3721eac8242e344c6727804254753e241ef",
+          "passed": 2,
+          "skipped": 0,
+          "case_names_sha256": "4bd0221bb585577a98e35edb617c2b8684f6700ed2ceb3752f6f42128ab25196"
+        },
+        "server/ai-twin-inbox-release.test.ts": {
+          "sha256": "aec30f75c1dc2d05510578d66ede758f8909c833c41f60c72404cf6322ee6361",
+          "passed": 18,
+          "skipped": 0,
+          "case_names_sha256": "b981c5c8dfbb94b799fe2571acc26aa7bbecb3f0c40e30e0b53238500fa06f2a"
+        },
+        "server/ai-twin-profile-tombstones.test.ts": {
+          "sha256": "bc4c0f35f56e00433dec7b48c489a5364cedfb17b622cc178ae108bd8730bebc",
+          "passed": 14,
+          "skipped": 0,
+          "case_names_sha256": "00650eb4fbefe13c6da3032d6a945612b812987e4d445719a3c8595cfaadbd76"
+        },
+        "server/ai-twin-recall-consent.test.ts": {
+          "sha256": "83af15d30b3a9bb0a34e3118f5e221bebc832624f0388248f536b25508f882c1",
+          "passed": 17,
+          "skipped": 0,
+          "case_names_sha256": "f2004a420667c3a73aa57b03001bb2046df2ad33774b8b6e97a13b65a203c822"
+        },
+        "server/ai-twin-sqlite.test.ts": {
+          "sha256": "e99fe13f75b6b0756f6747cd85aea298a0fc85b8bc2140ebd0ff242577ae3dea",
+          "passed": 42,
+          "skipped": 0,
+          "case_names_sha256": "0b2f6d4281bc334d66ec2aa534df1b3c73829ce2367737810385e85c0594945f"
+        },
+        "server/ai-twin.e2e.test.ts": {
+          "sha256": "ed77d49f4b60beb43932eb811c905b4a2a98a4d1edfde0865db2cb87752f8e7a",
+          "passed": 15,
+          "skipped": 0,
+          "case_names_sha256": "03c575414d70b6efd77a78620f5be2c4840fbc6648538a5beb7a8090bac7101d"
+        },
+        "server/phone-twin-grants.e2e.test.ts": {
+          "sha256": "68d7d2ce2964ae71581a7b1aa53dfa1e77a2ca459e05db8b28065c2c194fece7",
+          "passed": 1,
+          "skipped": 0,
+          "case_names_sha256": "82c662c30f04bcf47386b7e7e1ec91f3291ac844e456e5fa42e6a7c97ec245c7"
+        }
+      },
+      "main_sources_sha256": {
+        "server/ai-twin.ts": "dc7259111bca3d37e7b06cd8adc5f5b40c8fda05c9899d654186144882ad0b61",
+        "server/ai-twin-inbox-release.ts": "ea8995b3321f7d79cf7a30fe961b73c81520ea46a1f4605a5f101c1247153eb2",
+        "shared/ai-twin-sensitive.ts": "92cf150ded02d24849aa5c7aa4f28ddf2fad7c3cb4a87482646e271039cd5e87",
+        "shared/app-language-names.json": "71473602ac0fc5fe718e8d3854f9502006d4ced2f5634f02fd948e3685ad7bfc"
+      },
+      "passed": 110,
+      "failed": 0,
+      "skipped": 0
+    },
+    "zalo": {
+      "coverage": "Official and Personal fixture send flows, identity approval, webhook runs, concurrent delivery, erasure and offline roundtrip.",
+      "cwd": ".",
+      "command": "node_modules/.bin/vitest run --maxWorkers=1 server/routes/zalo-approved-send.test.ts server/routes/zalo-erasure.test.ts server/zalo-approved-send.test.ts server/zalo-oa-approved-reply.test.ts server/zalo-official-roundtrip.test.ts server/zalo-owner-concurrency.integration.test.ts server/zalo-owner-poll-reply.integration.test.ts server/zalo-personal-runtime.test.ts server/zalo-personal-send.test.ts server/zalo-webhook-routine.integration.test.ts",
+      "test_files": {
+        "server/zalo-approved-send.test.ts": {
+          "sha256": "f3f06c8e4dd1f4587ffb28e385ba0f0e879b7a82cb3d68325156e2222639c220",
+          "passed": 20,
+          "skipped": 0,
+          "case_names_sha256": "a514036696af190c8096d99e4b0e6d0f3e07c13970d04baf1e6f5b15f25f9c49"
+        },
+        "server/zalo-oa-approved-reply.test.ts": {
+          "sha256": "325c65320355a03d37f4c0b044c7c6626e018cbd8b9921b2f3e4dfc411c1610a",
+          "passed": 4,
+          "skipped": 0,
+          "case_names_sha256": "50cedfb66bd6e2b8c01b422dec98972f7a2c74c09bf2472a36f85b496378a7a4"
+        },
+        "server/zalo-official-roundtrip.test.ts": {
+          "sha256": "cc80eff7c3aefde77fbe89e1f65f603d08f73940cf887382fa674669015b76bf",
+          "passed": 31,
+          "skipped": 0,
+          "case_names_sha256": "760bbd6fcb7dd579fdfb77bfe444e3fdc49178347686c5de54b1b872d6f3ba5c"
+        },
+        "server/zalo-owner-concurrency.integration.test.ts": {
+          "sha256": "9d770664c96d87c1d78f0ad1023c6ba787544e35cd69175052a4cd28bebaae1e",
+          "passed": 7,
+          "skipped": 0,
+          "case_names_sha256": "059d9894ae18e367c7eac68648193e2df320bac33955f421ca5030b5d5f7e4d4"
+        },
+        "server/zalo-owner-poll-reply.integration.test.ts": {
+          "sha256": "e453ff70fb6aad337937e407ade9d6c8cfc8043d3ae100de6596328f944c6164",
+          "passed": 12,
+          "skipped": 0,
+          "case_names_sha256": "4b7c3201590651912e07633ef97df9c7ea875a109bfbd84b4200391044fb05fc"
+        },
+        "server/zalo-personal-runtime.test.ts": {
+          "sha256": "b4bece16215bebf16fe211d6ae3bc7db49b46f77f30328e272282683b833da64",
+          "passed": 4,
+          "skipped": 0,
+          "case_names_sha256": "49b0ec78a19b9eddc6fe25f6cde4d56e3a57ea2e04be8fd97dec16901cdcde7d"
+        },
+        "server/zalo-personal-send.test.ts": {
+          "sha256": "3e5a0df07a96256bb54fc5d83128a2ca98f3a6d457a7ac6a7babd37a061ad57b",
+          "passed": 5,
+          "skipped": 0,
+          "case_names_sha256": "588757e246abf12603eb44988829dc61ffacca5fd73b38f202370559e73fdf19"
+        },
+        "server/zalo-webhook-routine.integration.test.ts": {
+          "sha256": "cb954c664f3f687eb4dee21efd6fbcc1876b95c792892da3886e65ea2f1e3e0d",
+          "passed": 1,
+          "skipped": 0,
+          "case_names_sha256": "ec0bc4b1e29a9a441a7ad4fd68d2c6b0b9c98130078cddefc104a957b2821e27"
+        },
+        "server/routes/zalo-approved-send.test.ts": {
+          "sha256": "944e596ccad45199d6ed41e3b7a7c920a7fab05b9369a410f1527dd9c1e3c6ca",
+          "passed": 1,
+          "skipped": 0,
+          "case_names_sha256": "fa70dcbc096bbfcf8f8cf4812f372798a08fdc12d92d43867940f8fa27ad833d"
+        },
+        "server/routes/zalo-erasure.test.ts": {
+          "sha256": "0b1cb4ac55fdd58391065c75bf88d05fff755cc8051f5f874c25a0369063a87c",
+          "passed": 2,
+          "skipped": 0,
+          "case_names_sha256": "72eed24f6a991004fdb2f42dd1cd01ce11c71d7d6bd2e87761d94f201d3e9e36"
+        }
+      },
+      "main_sources_sha256": {
+        "server/zalo-approved-send.ts": "60eb2b7cfdb73677b8c0d4da32dff9fedf8d5ade36b991e8b2af100dfaf491d9",
+        "server/zalo-personal-runtime.ts": "e1dd762184956dcfb6d372614edc47f71df435dd4ccf668d51c2eeebce655d5e",
+        "server/zalo-oa-approved-reply.ts": "ef3c9f7a690530f4e800ed6c1dcabb0a7d8c2fba5c6f1b9ba948c7a237a1d4ad",
+        "server/routes/zalo-approved-send.ts": "9e63ecf3e4af95e1d1cc60c4c6083411aeb425ddc9e3ecb1d86aeb3cfac6e518"
+      },
+      "passed": 87,
+      "failed": 0,
+      "skipped": 0
+    },
+    "inbox-mobile": {
+      "coverage": "Inbox room identities, phone drafting, native-chat gateway, local mobile standalone runs, retries and explicit desktop handoff.",
+      "cwd": ".",
+      "command": "node_modules/.bin/vitest run --maxWorkers=1 scripts/inbox-group-twin.test.mjs scripts/inbox-identities.test.mjs scripts/inbox-twin-pairing.test.mjs scripts/inbox-voice-composer.test.mjs scripts/testing/mobile-composer-retry.test.mjs scripts/testing/mobile-explicit-handoff.test.mjs scripts/testing/mobile-first-ui.test.mjs scripts/testing/mobile-native-chat.test.mjs scripts/testing/mobile-standalone.test.mjs server/routes/inbox-bot-identity.test.ts server/routes/inbox-bot-text.test.ts",
+      "test_files": {
+        "scripts/inbox-group-twin.test.mjs": {
+          "sha256": "1454590624dd4c2fb05ae086bb6d48055e5ade38be6128141741a8c89151763e",
+          "passed": 10,
+          "skipped": 0,
+          "case_names_sha256": "1fddf15352399a853ed318a91b458a93b09151e4d57a84060ea75ecbfe70aa35"
+        },
+        "scripts/inbox-identities.test.mjs": {
+          "sha256": "6041c5f1e1a8ee45deec39c7a8ad09fdc55d9036053debb0cc8ee010f3a3db8c",
+          "passed": 1,
+          "skipped": 0,
+          "case_names_sha256": "4ba5fe8a7a3a279d644651287481b5b6b1174d7f0e63a7a444efb811a53fd2ac"
+        },
+        "scripts/inbox-twin-pairing.test.mjs": {
+          "sha256": "e22d94d37b45d71251853affa4a6b05eebf26e69f5143ebadeebd3bb89062014",
+          "passed": 2,
+          "skipped": 0,
+          "case_names_sha256": "d305747d19ba147d7c53ba50dc13135de1b88a5fcbaf8cd8b8b9c0fa9b0051d2"
+        },
+        "scripts/inbox-voice-composer.test.mjs": {
+          "sha256": "09c073142d5a6548cd0875e52967651996767748272c3edcfecfa4527bf896df",
+          "passed": 1,
+          "skipped": 0,
+          "case_names_sha256": "1b516a971ee1fbc426d08628841524101a06aec7a72e50e2bb78da14981b9a50"
+        },
+        "scripts/testing/mobile-composer-retry.test.mjs": {
+          "sha256": "3eedbc67984cd8f7ba633b8711559c4b653d7a4491c4c749b75b5309f160eba7",
+          "passed": 12,
+          "skipped": 0,
+          "case_names_sha256": "0dd931ba80b5cd4fb31b80e3cac5eca418552faf13e76a3a300e213ecc48b9fb"
+        },
+        "scripts/testing/mobile-explicit-handoff.test.mjs": {
+          "sha256": "64cf5a6d5e3a3734437d718bcf8cd8cf4c3b2e306a4f497cb87ee3553b515e30",
+          "passed": 19,
+          "skipped": 0,
+          "case_names_sha256": "b4dd05f760bf729438dd6a40acfd19c6f62fec1444e18d14173939e5bbe5321f"
+        },
+        "scripts/testing/mobile-first-ui.test.mjs": {
+          "sha256": "171f19b20b909f83fcce712d20a33c19f199f7a1c49486f9789513cfc30390c4",
+          "passed": 20,
+          "skipped": 0,
+          "case_names_sha256": "823e3ff336d202b921c4acc9453bfa19a45b12bbb8122d5f2768a01599caf3ef"
+        },
+        "scripts/testing/mobile-native-chat.test.mjs": {
+          "sha256": "b466c6a7ca233169a761b859eb4c896bcdf82b92567f4bf2ae8311ca6a1b1b28",
+          "passed": 61,
+          "skipped": 0,
+          "case_names_sha256": "11cef028590193affe5ffa0f0780937d85f81c51d6d8b7c26424b1b10cc2c166"
+        },
+        "scripts/testing/mobile-standalone.test.mjs": {
+          "sha256": "48b5862d4b860741e146c1f75d8b47b1b84f7ef3c5417d68b5623fa6668c9e20",
+          "passed": 64,
+          "skipped": 0,
+          "case_names_sha256": "24e4d6a2705f17f1a8151168049bb096998cebad3b3ee4ae51a41661867280ae"
+        },
+        "server/routes/inbox-bot-identity.test.ts": {
+          "sha256": "0e0907951244937db93613d53f72393267c6c45733a825bd91be0ffd795d3ce9",
+          "passed": 2,
+          "skipped": 0,
+          "case_names_sha256": "70c80cfb8b78a15b432f70a71921523bd0874177f5aa6f3b1a103534ac522ced"
+        },
+        "server/routes/inbox-bot-text.test.ts": {
+          "sha256": "7b175c2a310d2d88982158d59007e8693b4235098862e29a60ecc1c40747d67f",
+          "passed": 1,
+          "skipped": 0,
+          "case_names_sha256": "7e52252023d6925f36904c0f7a47f15742c831101c5969dbf62024dff505c8fa"
+        }
+      },
+      "main_sources_sha256": {
+        "apps/ai-pilot/mobile.mjs": "2157e689b3e90611595d887a0de3fb8d424b73a5f60eb7409026f7233b505ac8",
+        "apps/ai-pilot/native-chat.mjs": "ecc133adfce179d595205114bc9f46c11f13bf32f3a4c3dfe2f023eecbc20818",
+        "apps/ai-pilot/mobile-ui.js": "92ef72a6e6de775db4266765ac0069c8e0aa2ec257dbb1e2331ed086d828d5a9",
+        "server/routes/inbox-bot-text.ts": "82574dd58263ec98dff89b4e158f5dec42922b39f5135ceb92ea8cff0b4f1812"
+      },
+      "passed": 193,
+      "failed": 0,
+      "skipped": 0
+    },
+    "inbox-worker": {
+      "coverage": "Local Cloudflare worker and D1 migrations, invitations, independent private identities, Twin grants, mobile-desktop draft transport.",
+      "cwd": "cloudflare/control-plane",
+      "command": "node_modules/.bin/vitest run --maxWorkers=1 test/inbox-twin-username-upgrade.test.ts test/mobile-desktop-drafts.test.ts test/personal-inbox.test.ts",
+      "test_files": {
+        "cloudflare/control-plane/test/inbox-twin-username-upgrade.test.ts": {
+          "sha256": "8b086495a72f55dbc8c443a8690972bec803636b2cbb9dccef73da46d3dfda0c",
+          "passed": 1,
+          "skipped": 0,
+          "case_names_sha256": "12200e52c813f51ae6feb1e6a34d0268f8c9551287eb31df16c5fef5063bcc41"
+        },
+        "cloudflare/control-plane/test/mobile-desktop-drafts.test.ts": {
+          "sha256": "b2c5d91c7a4f2652b78031b5de6c60a17bd4d4683e5167e2b8c53ad797818ff8",
+          "passed": 2,
+          "skipped": 0,
+          "case_names_sha256": "3625b680c8bd29b68d1c0dc0b095ed9a043b530fbe48a8b6fc36aa4cfcfef99f"
+        },
+        "cloudflare/control-plane/test/personal-inbox.test.ts": {
+          "sha256": "9ec79d16df7a814c401ba497de364580d078a6ee3256b8e31a000a9b76d135c0",
+          "passed": 94,
+          "skipped": 0,
+          "case_names_sha256": "a237f0bbdc2753f4756e067ad7f70ce9e943ee1f392ecd5e1aab3b60f131d532"
+        }
+      },
+      "main_sources_sha256": {
+        "cloudflare/control-plane/src/personal-inbox-worker.ts": "59069b529058b599314e9400f9e8a3e10aa075da07469296684043f6994c8b55",
+        "cloudflare/control-plane/vitest.config.ts": "a29213d39de59fbc9553241ff21374ea2e2ac4ef849757037f7d8f18590e3eff"
+      },
+      "passed": 97,
+      "failed": 0,
+      "skipped": 0
+    },
+    "billing": {
+      "coverage": "Synthetic Stripe events and readback, account scopes, payer selection, wallet allocation, concurrency, retries, uncertain BYOK and gateway outcomes.",
+      "cwd": ".",
+      "command": "node_modules/.bin/vitest run --maxWorkers=1 scripts/testing/ai-pilot.test.mjs scripts/testing/mobile-byok-ledger.test.mjs scripts/testing/mobile-byok-reconcile.test.mjs scripts/testing/mobile-gateway-execution.test.mjs scripts/testing/mobile-payer.test.mjs scripts/testing/mobile-wallet-transaction.test.mjs server/cloud-credit-moves.test.ts server/cloud-credit-provider.test.ts server/drivers/claude-sdk-payer.test.ts",
+      "test_files": {
+        "scripts/testing/ai-pilot.test.mjs": {
+          "sha256": "09ac24ce1d6d68d62f3029102f50f84ff3f9ee344311e79c14a99a2e8b859b73",
+          "passed": 20,
+          "skipped": 0,
+          "case_names_sha256": "1ebd7894f8d11845c55f3e0a30590c46a7d8ead22ee4ec4a2e395e588b15b91b"
+        },
+        "scripts/testing/mobile-byok-ledger.test.mjs": {
+          "sha256": "38869018d1d4f6fb5988c5a5704a183261798a0f5464fb8419a599e670946bd9",
+          "passed": 14,
+          "skipped": 0,
+          "case_names_sha256": "60fdfc34cac834474e37afde3c478ac05dd394e92f76003721f5349ec713441c"
+        },
+        "scripts/testing/mobile-byok-reconcile.test.mjs": {
+          "sha256": "b90572dfac500436fdbddcf2f01fd0021bafdb1a9650beeb58a6ef5f42869123",
+          "passed": 51,
+          "skipped": 0,
+          "case_names_sha256": "dfa42c63309504fb98a285e3920fb8e561a783d545d45b307ced8afd8f76413a"
+        },
+        "scripts/testing/mobile-gateway-execution.test.mjs": {
+          "sha256": "e4d28601585cdd553602da64b63e70326b9ae222d5864db2828d65f715265bba",
+          "passed": 57,
+          "skipped": 0,
+          "case_names_sha256": "9b99c8b50ac93c95b01c52246c1ade88949d66716e1b90550c9a9c137aa439ea"
+        },
+        "scripts/testing/mobile-payer.test.mjs": {
+          "sha256": "0506e9a384ed63542a2f07879d6d369ec9928ac998d3fed9086cd5b944704dde",
+          "passed": 15,
+          "skipped": 0,
+          "case_names_sha256": "9780eaaf12495744a034f166514d29a24e5ccc3c57952cdce2c35c50a6b3c17a"
+        },
+        "scripts/testing/mobile-wallet-transaction.test.mjs": {
+          "sha256": "f0cb64776f1be605a1007bb977592f5ecd9de2b0aa1b8d01fea01f2162d3d6b2",
+          "passed": 18,
+          "skipped": 0,
+          "case_names_sha256": "f4d658049a6ef197f3fff1677de7255d52bdb5646cf179f22cd063291d0669bb"
+        },
+        "server/cloud-credit-moves.test.ts": {
+          "sha256": "242b325ef47ff0d7f423d0dd4381b5612d645133cd1bab5a1cd4a2d7e916e5ef",
+          "passed": 10,
+          "skipped": 0,
+          "case_names_sha256": "08bd17067a91cefc3a05c0805afb9046220f3f6ba7fb132d7f5ed5664e4c3664"
+        },
+        "server/cloud-credit-provider.test.ts": {
+          "sha256": "389720a5107702c4e5d1eccc7d39f47c2c5052cdedac8cf579de558f78e3bf2d",
+          "passed": 11,
+          "skipped": 0,
+          "case_names_sha256": "a1e042d5bc0f1321abff5b6842350c108f2382527d0aad5e9537783c12ff5942"
+        },
+        "server/drivers/claude-sdk-payer.test.ts": {
+          "sha256": "6af6762d59972df41e5f705026920d708810c9e34ed7fcc940bdd3679c81d68c",
+          "passed": 2,
+          "skipped": 0,
+          "case_names_sha256": "1f6c7fad50df7d6915159081a62d60706309b12f166ecf71aebc52222623ef4f"
+        }
+      },
+      "main_sources_sha256": {
+        "apps/ai-pilot/ledger.mjs": "430b8dbe21b7a8963c2d7989afdc5d1e34f32cb794f2870eea11a332d01e9b9b",
+        "apps/ai-pilot/router.mjs": "635118f0bd5781d40cbd403e0d4094bf1608bb93c90ede153c8dd7e23c89eaa5",
+        "apps/ai-pilot/mobile-byok-ledger.mjs": "3a07d79309209e82fddef7b9218be03ac1f3453323d2f1f23b250927f05ae52a",
+        "server/drivers/claude-sdk-payer.ts": "72ee170d2040ac78a7989dd5529e07078797454120a1f9f92f5edf876b4c00e5"
+      },
+      "passed": 198,
+      "failed": 0,
+      "skipped": 0
+    },
+    "desktop-adapters": {
+      "coverage": "Zalo desktop credential fences, Inbox claims and voice handling, mobile draft receiver and Twin owner review.",
+      "cwd": ".",
+      "command": "node --test electron/mobile-draft-receiver.node-test.mjs electron/personal-inbox-claims.node-test.mjs electron/personal-inbox-voice.node-test.mjs electron/twin-owner-review.node-test.mjs electron/zalo-oa-credential-store.node-test.mjs electron/zalo-personal-credential-store.node-test.mjs",
+      "test_sources_sha256": {
+        "electron/mobile-draft-receiver.node-test.mjs": "9ba14d0de5daa66bb086628a6122423a39e09495630006500b58856c12a46e08",
+        "electron/personal-inbox-claims.node-test.mjs": "224a47c196f631cdb0bdb8afa4e3140b733729c7acbc40788bd1c93edafb06bb",
+        "electron/personal-inbox-voice.node-test.mjs": "ef17df7bf739f704fd638c14a8bba9aba890da4f2c79f86f448e61dfd97123f1",
+        "electron/twin-owner-review.node-test.mjs": "12f96ba4668585cc46b9c87b99634a812408bbeaa570dd6e5e91e6e848233527",
+        "electron/zalo-oa-credential-store.node-test.mjs": "076be8aac1fe913d12025943506e0012330e5b366364f55f42ff4e5665e82585",
+        "electron/zalo-personal-credential-store.node-test.mjs": "9c1ea83477ead6cb25e564cbd2838a510984e7ffeb51dd3186a31273f66af9a5"
+      },
+      "passed": 17,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "initial_finding": "The AI Twin private release suite exposed missing credential labels for three newly shipped app locales. Before repair 109 passed and 1 failed. The independent release fixture and production classifier now cover Thai, Persian and Indonesian.",
+  "limits": [
+    "Uses injected providers, mock Zalo clients and local billing services. No real provider, recipient, card, account balance, subscription or customer data was exercised.",
+    "DOM and local desktop adapters were verified on macOS. These runs do not verify physical Android/iPhone, Windows, native Linux, remote deployment, signed release packages or associated runtime licenses."
+  ],
+  "totals": {
+    "passed": 702,
+    "failed": 0,
+    "skipped": 0
+  }
+}

@@ -41,7 +41,7 @@ async function withEngines(check: (fixture: Fixture) => Promise<void>) {
     const config = JSON.parse(readFileSync(configPath, "utf8"));
     const signedOut = { FAKE_CLAUDE_AUTH: "out", FAKE_CLAUDE_MODE: "not-logged-in" };
     config.instances.claude = { ...config.instances.claude, environment: {
-      FAKE_CLAUDE_PROMPTS: promptFile("claude"), ...(engines.claude === "signed-out" ? signedOut : {}),
+      ANTHROPIC_API_KEY: "sk-ant-fixture-thread-primary", FAKE_CLAUDE_PROMPTS: promptFile("claude"), ...(engines.claude === "signed-out" ? signedOut : {}),
     } };
     delete config.instances[SPARE];
     if (engines.spare !== "missing") {
@@ -50,7 +50,7 @@ async function withEngines(check: (fixture: Fixture) => Promise<void>) {
       config.instances[SPARE] = {
         driver: "claudeAgent", displayName: "Spare Claude", config: { cli: FAKE_CLI, configDir },
         ...(engines.spare === "disabled" ? { enabled: false } : {}),
-        environment: { FAKE_CLAUDE_PROMPTS: promptFile(SPARE), ...(engines.spare === "signed-out" ? signedOut : {}) },
+        environment: { ...(engines.spare === "signed-out" ? {} : { ANTHROPIC_API_KEY: "sk-ant-fixture-thread-spare" }), FAKE_CLAUDE_PROMPTS: promptFile(SPARE), ...(engines.spare === "signed-out" ? signedOut : {}) },
       };
     }
     writeFileSync(configPath, JSON.stringify(config));
@@ -109,10 +109,10 @@ it.each([
     expect(fixture.prompts(SPARE)).toHaveLength(0);
     expect(messages.filter(notice)).toHaveLength(1);
     expect(messages.find(notice).tool.name).toBe(
-      `notice: This thread's model (${ownName}) isn't available, so it now uses Ada's model (Verification fixture · Claude Sonnet 5).`,
+      `notice: This thread's model (${ownName}) isn't available, so it now uses Ada's model (Verification fixture · Claude Sonnet 5.5).`,
     );
     expect(messages.findLast((message) => message.role === "bot" && message.kind === "text")).toMatchObject({ turnSucceeded: true });
-    expect(bot.modelSelection).toEqual({ instanceId: "claude", model: "claude-sonnet-5" });
+    expect(bot.modelSelection).toEqual({ instanceId: "claude", model: "claude-sonnet-5-5" });
     expect(await thread()).toMatchObject({ modelSelection: bot.modelSelection, followsBotModel: true });
     const again = await sendAndSettle(fixture, bot.id, threadId, "STILL_FOLLOWING_5L");
     expect(again.filter(notice)).toHaveLength(1);
@@ -137,7 +137,7 @@ it("keeps the sign-in failure when the bot's model is on the same signed-out eng
   await withEngines(async (fixture) => {
     const { bot, threadId, thread } = await botWithOwnModel(fixture, { instanceId: "claude", model: "claude-opus-5" });
     await fixture.restart({ claude: "signed-out" });
-    const messages = await sendAndSettle(fixture, bot.id, threadId, "SAME_ENGINE_SIGN_IN_7N", "failed");
+    const messages = await sendAndSettle(fixture, bot.id, threadId, "SAME_ENGINE_SIGN_IN_7N", "needs-user");
     expect(messages.filter(notice)).toHaveLength(0);
     expect(messages.findLast((message) => message.kind === "activity" && message.tool?.name?.startsWith("error:"))?.tool)
       .toMatchObject({ ok: false, setup: true });

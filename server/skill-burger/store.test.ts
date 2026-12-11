@@ -1,12 +1,13 @@
-import { mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { WORKFLOW_FILE, type Workflow } from "../../shared/skill-burger/format.ts";
 import { librarySkillDirectory, readSkillLibraryIndex, setLibrarySkillReviewState, setLibrarySkillEveryBot, setLibrarySkillOptOut } from "../skill-library.ts";
-import { installSkill, listMigratableSkills, listSkills, setSkillEnabled, skillsSystemPrompt } from "../skills.ts";
-import { findWorkflowSkill, inspectWorkflowDependencies, listWorkflowSkills, readWorkflowSkill, removeWorkflowSkill, renameWorkflowSkill, replaceWorkflowSkill, saveWorkflowSkill, setWorkflowEveryChat, workflowSkillsPrompt } from "./store.ts";
+import { installSkill, listMigratableSkills, listSkills, setSkillEnabled } from "../skills.ts";
+import { skillsSystemPrompt } from "../skills-index.ts";
+import { findWorkflowSkill, inspectWorkflowDependencies, listWorkflowSkills, readWorkflowSkill, removeWorkflowSkill, renameWorkflowSkill, replaceWorkflowSkill, saverOf, saveWorkflowSkill, setWorkflowEveryChat, workflowSkillsPrompt } from "./store.ts";
 
 const workflow: Workflow = {
   version: 1,
@@ -35,7 +36,7 @@ describe("saved burgers", () => {
     expect(listSkills(bot)).toEqual([expect.objectContaining({ name: saved.name, enabled: true, source: `skill-burger:${bot}` })]);
     expect(readSkillLibraryIndex(root)).toEqual({});
     expect(readWorkflowSkill({ botId: bot }, saved.name, root)).toMatchObject({ workflow });
-    expect(skillsSystemPrompt(bot)).toContain(`- ${saved.name}: ${workflow.summary}`);
+    expect(skillsSystemPrompt({ id: bot })).toContain(`- ${saved.name}: ${workflow.summary}`);
     expect(workflowSkillsPrompt(bot, root)).toBe("");
     expect(listWorkflowSkills(botIds, root).map((skill) => [skill.name, skill.everyChat])).toEqual([[saved.name, false]]);
   });
@@ -155,7 +156,16 @@ describe("saved burgers", () => {
     const saved = saveWorkflowSkill({ workflow: original, name: "stale-workflow", place: { everyChat: true }, botIds, root });
     if ("error" in saved) throw new Error(saved.error);
     const changed = { ...original, steps: [{ ...original.steps[0]!, run: `printf first\n${"x".repeat(150)} new` }] };
-    writeFileSync(join(librarySkillDirectory(root, saved.name), WORKFLOW_FILE), JSON.stringify(changed));
+    const file = join(librarySkillDirectory(root, saved.name), WORKFLOW_FILE);
+    const prior = readFileSync(file, "utf8");
+    const stamp = new Date(1_700_000_000_000);
+    utimesSync(file, stamp, stamp);
+    expect(listWorkflowSkills(botIds, root)).toContainEqual(saved);
+    const size = statSync(file).size;
+    writeFileSync(file, prior.replace(" old", " new"));
+    utimesSync(file, stamp, stamp);
+    expect(statSync(file)).toMatchObject({ size, mtimeMs: stamp.getTime() });
+    expect(listWorkflowSkills(botIds, root)).toEqual([]);
     expect(replaceWorkflowSkill({ place: { everyChat: true }, name: saved.name, workflow: original, sha256: saved.sha256, root })).toEqual({ stale: true });
     expect(removeWorkflowSkill({ everyChat: true }, saved.name, saved.sha256, root)).toEqual({ stale: true });
     expect(JSON.parse(readFileSync(join(librarySkillDirectory(root, saved.name), WORKFLOW_FILE), "utf8"))).toEqual(changed);
@@ -222,4 +232,16 @@ it("inspects a disabled library workflow with verified bytes and keeps it unavai
   expect(readWorkflowSkill(place, saved.name, root)).toBeNull();
   writeFileSync(join(librarySkillDirectory(root, saved.name), WORKFLOW_FILE), JSON.stringify({ ...workflow, summary: "Different revision" }));
   expect(inspectWorkflowDependencies(place, saved.name, root)).toBeNull();
+});
+
+it("preserves the saver on a renamed explicitly shared workflow", () => {
+  const { root, bot, botIds } = fixture();
+  const place = { everyChat: true } as const;
+  const saved = saveWorkflowSkill({ workflow, place, origin: bot, savedBy: "ada@acme.test", botIds, root });
+  if ("error" in saved) throw new Error(saved.error);
+  expect(saverOf(saved.name, root)).toBe("ada@acme.test");
+  const renamed = renameWorkflowSkill({ place, name: saved.name, to: "weekly-sales", botIds, root });
+  expect(renamed).toMatchObject({ name: "weekly-sales" });
+  expect(saverOf("weekly-sales", root)).toBe("ada@acme.test");
+  expect(saverOf(saved.name, root)).toBeUndefined();
 });

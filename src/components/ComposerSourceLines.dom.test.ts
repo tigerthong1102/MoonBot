@@ -20,10 +20,10 @@ it("pins a selected file and drops an unfinished attachment after switching conv
   try {
     await render("mine");
     expect(host.querySelector("select")?.textContent).toBe("invoices.csv");
-    await act(async () => host.querySelector("button")!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>("[data-attach-source-lines]")!.click());
     expect(attached).toHaveBeenCalledWith(expect.objectContaining({ resource: { threadId: "mine", messageId: "m1", name: "invoices.csv", path: "file:///workspace/invoices.csv", sha256, start: 1, end: 1 } }));
     expect(attached.mock.calls[0][0].text).not.toContain("original source bytes");
-    await act(async () => host.querySelector("button")!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>("[data-attach-source-lines]")!.click());
     expect(isDraftAttachmentPending("mine")).toBe(true);
     await render("other");
     expect(isDraftAttachmentPending("other")).toBe(false);
@@ -31,7 +31,7 @@ it("pins a selected file and drops an unfinished attachment after switching conv
     expect(attached).toHaveBeenCalledTimes(1);
     expect(isDraftAttachmentPending("mine")).toBe(false);
     fetcher.mockRejectedValueOnce(new Error("File removed"));
-    await act(async () => host.querySelector("button")!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>("[data-attach-source-lines]")!.click());
     expect(host.querySelector('[role="alert"]')?.textContent).toBe("File removed");
     expect(isDraftAttachmentPending("other")).toBe(false);
   } finally { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); }

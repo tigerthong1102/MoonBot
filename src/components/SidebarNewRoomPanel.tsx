@@ -1,6 +1,9 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { isPlaceId } from "@/lib/place-chat";
+import { jevRoomRoutingOn } from "@/lib/group-routing";
+import { newRoomName, newRoomResponder } from "../../shared/new-room";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { track } from "@/lib/analytics";
-import { useStore } from "@/state/store";
+import { useStoreDispatch, useStoreSelector, sameFields } from "@/state/store-select";
 import { t } from "@/lib/i18n";
 import { imeComposing } from "@/lib/send-key";
 import { randomUuid } from "@/lib/random-uuid";
@@ -12,7 +15,8 @@ import { useModalDialog } from "@/hooks/use-modal-dialog";
 import type { LocaleKey } from "@/locales";
 
 export function NewRoomPanel({ onClose }: { onClose: () => void }) {
-  const { state, dispatch } = useStore();
+  const dispatch = useStoreDispatch();
+  const state = useStoreSelector(({ bots, config, groups }) => ({ bots, config, groups }), sameFields);
   const bridge = window.ogb?.personalInbox;
   const account = window.ogb?.personalAccount;
   const dialog = useRef<HTMLDivElement>(null);
@@ -25,9 +29,10 @@ export function NewRoomPanel({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<LocaleKey | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   useModalDialog(dialog, () => { if (!busy) onClose(); });
+  useEffect(() => { if (!bridge) dialog.current?.querySelector<HTMLButtonElement>("button[role=checkbox]")?.focus(); }, [bridge]);
   const emails = [...new Set(addressees.trim().toLowerCase().split(/[\s,;]+/).filter(Boolean).map(address => address.replace(/^@/, "")))];
   const withPeople = Boolean(bridge && emails.length);
-  const bots = state.bots.filter((b) => !b.hidden);
+  const bots = state.bots.filter((b) => !b.hidden && !isPlaceId(b.id));
   const toggle = (id: string) =>
     setPicked((prev) => {
       const next = new Set(prev);
@@ -67,11 +72,16 @@ export function NewRoomPanel({ onClose }: { onClose: () => void }) {
       return;
     }
     if (!picked.size) return;
+    const members = bots.filter(b => picked.has(b.id));
+    const memberIds = members.map(b => b.id);
+    const sections = new Set(members.map(b => b.section?.trim() ?? ""));
+    const department = section.trim() || (sections.size === 1 ? [...sections][0] : undefined);
     dispatch({
       type: "createGroup",
-      memberIds: [...picked],
-      name: name.trim() || undefined,
-      section: section.trim() || undefined,
+      memberIds,
+      name: name.trim() || newRoomName(bots.filter(b => picked.has(b.id)).map(b => b.name), state.groups.map(g => g.name)),
+      section: department || undefined,
+      setup: { bulletin: "", defaultResponder: newRoomResponder(memberIds, jevRoomRoutingOn(state.config)) },
     });
     track("room_created", { members: picked.size, context: Boolean(section.trim()) });
     onClose();
@@ -102,8 +112,7 @@ export function NewRoomPanel({ onClose }: { onClose: () => void }) {
             onKeyDown={enter} />
         </label>}
         {withPeople && <small id="new-group-recipients-hint" className="text-xs text-ink-secondary">{t("personalInbox.emailRecipientsHint")}</small>}
-        <input
-          autoFocus={!bridge}
+        {bridge && <input
           maxLength={withPeople ? 80 : 100}
           value={name}
           disabled={busy}
@@ -112,9 +121,9 @@ export function NewRoomPanel({ onClose }: { onClose: () => void }) {
           aria-label={t("sidebar.newChannel.nameLabel")}
           placeholder={t(withPeople ? "personalInbox.groupName" : "sidebar.newChannel.name")}
           className={FIELD}
-        />
+        />}
         {!withPeople && <>
-        <input
+        {bridge && <input
           value={section}
           maxLength={60}
           onChange={(e) => setSection(e.target.value)}
@@ -122,7 +131,7 @@ export function NewRoomPanel({ onClose }: { onClose: () => void }) {
           placeholder={t("sidebar.newChannel.context")}
           aria-label={t("sidebar.newChannel.contextAria")}
           className={FIELD}
-        />
+        />}
         <BotPickerList
           bots={bots}
           allBots={state.bots}

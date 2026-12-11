@@ -1,0 +1,56 @@
+/* Text layer rules adapted from PDF.js 6.5 web/pdf_viewer.css (Apache-2.0, Mozilla Foundation). */
+[data-pdf-viewer] .textLayer {
+  position: absolute;
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  text-align: initial;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 1;
+}
+[data-pdf-viewer] .textLayer[data-main-rotation="90"] {
+  transform: rotate(90deg) translateY(-100%);
+}
+[data-pdf-viewer] .textLayer[data-main-rotation="180"] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+[data-pdf-viewer] .textLayer[data-main-rotation="270"] {
+  transform: rotate(270deg) translateX(-100%);
+}
+[data-pdf-viewer] .textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+[data-pdf-viewer] .textLayer > :not(.markedContent),
+[data-pdf-viewer] .textLayer .markedContent span:not(.markedContent) {
+  font-size: calc(var(--text-scale-factor) * var(--font-height, 0px));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(calc(1 / var(--min-font-size)));
+}
+[data-pdf-viewer] .textLayer .markedContent {
+  display: contents;
+}
+[data-pdf-viewer] .textLayer ::selection {
+  background: rgb(0 90 255 / 0.3);
+}
+[data-pdf-viewer] .textLayer br::selection {
+  background: transparent;
+}
+[data-pdf-viewer] .textLayer mark {
+  color: transparent;
+  background: rgb(255 200 0 / 0.45);
+  border-radius: 2px;
+}
+[data-pdf-viewer] .textLayer mark[data-current] {
+  background: rgb(255 120 0 / 0.6);
+}

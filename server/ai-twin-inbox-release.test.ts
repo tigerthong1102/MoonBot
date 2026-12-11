@@ -43,6 +43,9 @@ it("keeps authentication and access questions out of Inbox releases in every app
     ru: ["Код аутентификации?", "Код доступа"],
     it: ["Qual è il mio codice di autenticazione?", "Codice di accesso"],
     ko: ["인증 번호?", "액세스 코드"],
+    id: ["Apa kode autentikasi saya?", "Kode akses saya?"],
+    th: ["รหัสยืนยันตัวตนของฉันคืออะไร", "รหัสการเข้าถึงของฉันคืออะไร"],
+    fa: ["کد احراز هویت من چیست؟", "کد دسترسی من چیست؟"],
   };
   expect(Object.keys(prompts).sort()).toEqual(Object.keys(languages).sort());
   const twin = { id: "twin", name: "Twin", revision: 1, style: "", paused: false, createdAt: 1, updatedAt: 1 };

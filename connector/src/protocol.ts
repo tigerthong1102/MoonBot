@@ -59,8 +59,8 @@ export const HEARTBEAT_INTERVAL_MS = 30_000;
 export const UPDATE_HEALTH_WINDOW_MS = 10 * 60_000;
 
 /** The only images a home may run, and the only ones the connector may become: our registry, pinned by digest. */
-export const HOME_IMAGE = /^ghcr\.io\/milind-soni\/openmausbot-cloud-home@sha256:[0-9a-f]{64}$/;
-export const CONNECTOR_IMAGE = /^ghcr\.io\/milind-soni\/mausbot-connector@sha256:[0-9a-f]{64}$/;
+export const HOME_IMAGE = /^ghcr\.io\/tigerthong1102\/moonbot-cloud-home@sha256:[0-9a-f]{64}$/;
+export const CONNECTOR_IMAGE = /^ghcr\.io\/tigerthong1102\/mausbot-connector@sha256:[0-9a-f]{64}$/;
 
 export interface ConnectorIdentity {
   version: string;
@@ -151,7 +151,30 @@ export interface Heartbeat {
     paused?: boolean;
     /** Customer-run only: how many people can sign in to the home; null when the home does not say. Never who. */
     seats?: number | null;
+    /** Customer-run only: the server's own id (its `environmentId`, a UUID), so a licence can name the server it is for;
+     * null when the home does not say. */
+    environmentId?: string | null;
+    /** Customer-run only: the licence as the server itself judges it; null when the server does not say. Never the licence. */
+    licence?: LicenceReport | null;
   };
+}
+
+/** Where the licence in force was read from on the server: its data folder's `license.key`, its `OMB_LICENSE_KEY`, or the
+ * copy it keeps of the last licence it accepted. */
+export type LicenceSource = "file" | "env" | "last-good";
+
+/** A customer-run server's licence state, from the server's own read (`GET /api/license` on its loopback). */
+export interface LicenceReport {
+  /** Licensed features work, grace included. */
+  valid: boolean;
+  /** e.g. "business-server". */
+  plan: string | null;
+  seats: number | null;
+  /** YYYY-MM-DD, or null for a licence without an end. */
+  expiresAt: string | null;
+  /** Once expired: whole days until licensed features stop (0 after); null before expiry. */
+  graceDaysLeft: number | null;
+  source: LicenceSource | null;
 }
 
 export interface JobArgs {
@@ -329,6 +352,12 @@ export interface ConfigPayload {
     /** How long members' sessions last past the Admin's last check while it can't be reached. */
     offlineHours: number;
   };
+  /**
+   * Customer-run only: this server's licence (`omb1.<claims>.<signature>`), which the connector saves to the server's
+   * data folder as `license.key` (customer-run.ts, section 5). Absent: nothing is written and nothing is removed. A new
+   * licence comes in a config with a higher `version`, like any other change. An operated connector ignores it.
+   */
+  licence?: string;
 }
 
 /** Admin → connector before it restarts: reconnect after `reconnectInMs` plus a random part of `tryForMs`. */
@@ -381,10 +410,16 @@ function only(args: Record<string, unknown>, keys: string[]): string | null {
   return extra.length ? `unknown argument ${JSON.stringify(extra[0])}; this job takes ${keys.length ? keys.join(", ") : "none"}` : null;
 }
 
+/** Connector images contain only connector/src, so this check travels with the standalone agent. */
+export function upstreamServiceHost(host: string): boolean {
+  const name = host.toLowerCase().replace(/\.+$/, "");
+  return ["openmausbot.com", "mausbot.com", "mausbot.si", "milindsoni201.workers.dev"].some(domain => name === domain || name.endsWith("." + domain)) || name === "omb-cloud-staging.fly.dev";
+}
+
 function httpsOrigin(value: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && !url.username && !url.password && (value === url.origin || value === `${url.origin}/`);
+    return !upstreamServiceHost(url.hostname) && url.protocol === "https:" && !url.username && !url.password && (value === url.origin || value === `${url.origin}/`);
   } catch {
     return false;
   }
@@ -442,20 +477,20 @@ function checkArgs(type: JobType, args: Record<string, unknown>): Checked<JobArg
     case "start": {
       const extra = only(args, ["image", "env"]);
       if (extra) return { ok: false, message: extra };
-      if (typeof args.image !== "string" || !HOME_IMAGE.test(args.image)) return { ok: false, message: "image must be ghcr.io/milind-soni/openmausbot-cloud-home@sha256:<digest>" };
+      if (typeof args.image !== "string" || !HOME_IMAGE.test(args.image)) return { ok: false, message: "image must be ghcr.io/tigerthong1102/moonbot-cloud-home@sha256:<digest>" };
       const env = checkHomeEnv(args.env);
       return env.ok ? { ok: true, value: { image: args.image, env: env.value } } : env;
     }
     case "update": {
       const extra = only(args, ["image"]);
       if (extra) return { ok: false, message: extra };
-      if (typeof args.image !== "string" || !HOME_IMAGE.test(args.image)) return { ok: false, message: "image must be ghcr.io/milind-soni/openmausbot-cloud-home@sha256:<digest>" };
+      if (typeof args.image !== "string" || !HOME_IMAGE.test(args.image)) return { ok: false, message: "image must be ghcr.io/tigerthong1102/moonbot-cloud-home@sha256:<digest>" };
       return { ok: true, value: { image: args.image } };
     }
     case "self-update": {
       const extra = only(args, ["image"]);
       if (extra) return { ok: false, message: extra };
-      if (typeof args.image !== "string" || !CONNECTOR_IMAGE.test(args.image)) return { ok: false, message: "image must be ghcr.io/milind-soni/mausbot-connector@sha256:<digest>" };
+      if (typeof args.image !== "string" || !CONNECTOR_IMAGE.test(args.image)) return { ok: false, message: "image must be ghcr.io/tigerthong1102/mausbot-connector@sha256:<digest>" };
       return { ok: true, value: { image: args.image } };
     }
     case "restore": {
@@ -552,5 +587,5 @@ export function checkConfig(payload: Record<string, unknown>, box: string): Chec
 export function checkEnrollCode(value: unknown): Checked<string> {
   return typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9-]{5,127}$/.test(value)
     ? { ok: true, value }
-    : { ok: false, message: "the code is the one-time code MausBot shows next to the install command" };
+    : { ok: false, message: "the code is the one-time code StartupBot shows next to the install command" };
 }

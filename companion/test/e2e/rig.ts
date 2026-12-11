@@ -13,6 +13,7 @@ import { admission, b64u, credentialHash, ed25519RawPublicKey, fromB64u, keyId, 
 import { TRANSPORT_DIRECT, TRANSPORT_RELAY } from "../../src/e2e/noise.ts";
 import { dial } from "../../src/e2e/phone.ts";
 import type { E2ESession } from "../../src/e2e/session.ts";
+import { waitFor } from "./wait.ts";
 import { startFakeHarness, type FakeHarness } from "./fake-harness.ts";
 
 const ENTRY = fileURLToPath(new URL("../../src/index.ts", import.meta.url));
@@ -31,15 +32,7 @@ export async function freePorts(count: number): Promise<number[]> {
 
 export const freePort = async () => (await freePorts(1))[0];
 
-export const waitFor = async <T>(check: () => Promise<T | null | undefined | false> | T | null | undefined | false, ms = 5_000): Promise<T> => {
-  const deadline = Date.now() + ms;
-  for (;;) {
-    const value = await check();
-    if (value) return value;
-    if (Date.now() > deadline) throw new Error("timed out waiting");
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
-};
+export { waitFor };
 
 export interface RelayProcess {
   url: string;
@@ -115,6 +108,7 @@ export async function startRig(relayUrl: (signingPublicKey: Buffer) => Promise<s
   const dir = mkdtempSync(join(tmpdir(), "omb-e2e-sidecar-"));
   const sidecar: ChildProcess = spawn(process.execPath, [ENTRY], {
     env: {
+      STARTUPBOT_RELAY_HOSTS: "relay1.startupbot.test,relay2.startupbot.test",
       PATH: process.env.PATH,
       HOME: dir,
       OMB_PORT: String(harness.port),
@@ -153,7 +147,7 @@ export async function startRig(relayUrl: (signingPublicKey: Buffer) => Promise<s
     if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${await res.text()}`);
     return (await res.json()) as State;
   };
-  await control("PUT", "/e2e/relay", { hostId: hid, nodes: ["relay1.openmausbot.com"], relayToken: relayToken() });
+  await control("PUT", "/e2e/relay", { hostId: hid, nodes: ["relay1.startupbot.test"], relayToken: relayToken() });
   await waitFor(async () => (await control("GET", "/state")).e2e.relay === "connected", 10_000);
   const transportKey = (state: State) => fromB64u(state.e2e.descriptor!.k)!;
   return {

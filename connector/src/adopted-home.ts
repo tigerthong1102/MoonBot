@@ -6,12 +6,14 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { CUSTOMER_HOME_IMAGE, HOME_READS_COMMAND, VERSION_LABEL, boxReport, olderVersionRefusal, parseHomeReads, type HomeFacts, type JobSource } from "./customer-run.ts";
+import {
+  CUSTOMER_HOME_IMAGE, LICENCE_EXIT, VERSION_LABEL, boxReport, homeReadsCommand, licenceCommand, olderVersionRefusal, parseHomeReads, type HomeFacts, type JobSource,
+} from "./customer-run.ts";
 import type { ContainerInfo, Docker, Mount } from "./docker.ts";
 import { JobFailure } from "./failure.ts";
 import { backupId, helperSpec } from "./home.ts";
 import { errorText, type Log } from "./log.ts";
-import type { CopyInfo, HomeHealth, HomeReport, HomeState, JobError, JobReply, JobResults, ServerMode } from "./protocol.ts";
+import type { CopyInfo, HomeHealth, HomeReport, HomeState, JobError, JobReply, JobResults, LicenceReport, ServerMode } from "./protocol.ts";
 import { BACKUPS_KEPT, HOME_STOP_TIMEOUT_S, LABELS, NAMES } from "./settings.ts";
 import type { HomeRecord, Operation, StateStore } from "./state.ts";
 
@@ -20,7 +22,7 @@ const SERVICE = "omb";
 const FRONT = "caddy";
 const PROJECT_LABEL = "com.docker.compose.project";
 const SERVICE_LABEL = "com.docker.compose.service";
-const HOME_REPOSITORY = "ghcr.io/milind-soni/openmausbot";
+const HOME_REPOSITORY = "ghcr.io/tigerthong1102/moonbot";
 const COPY_CAPS = ["CHOWN", "DAC_OVERRIDE", "DAC_READ_SEARCH", "FOWNER", "FSETID"];
 const READ_CAPS = ["DAC_READ_SEARCH"];
 const DELETE_CAPS = ["DAC_OVERRIDE", "DAC_READ_SEARCH"];
@@ -35,6 +37,9 @@ const MADE_BY_LABEL = "com.mausbot.by";
 const lastLine = (text: string) => text.trim().split("\n").pop()?.slice(0, 300) ?? "";
 const gb = (bytes: number) => Math.round((bytes / 1e9) * 10) / 10;
 
+/** What licenceFile found or did. */
+export type LicenceFileState = "no_home" | "same" | "recent" | "differs" | "written";
+
 export interface Install {
   container: ContainerInfo;
   /** The folder on the server that the home mounts at /data. */
@@ -45,13 +50,13 @@ export interface Install {
 export async function findInstall(docker: Docker): Promise<{ ok: true; install: Install } | { ok: false; why: string }> {
   const [found] = await docker.listContainers({ [PROJECT_LABEL]: COMPOSE_PROJECT, [SERVICE_LABEL]: SERVICE });
   const container = found ? await docker.containerInspect(found.Id) : null;
-  if (!container) return { ok: false, why: "MausBot is not installed on this server yet. Install it first with the server's install command, then connect it." };
+  if (!container) return { ok: false, why: "StartupBot is not installed on this server yet. Install it first with the server's install command, then connect it." };
   const image = container.Config.Image;
   if (!image.startsWith(`${HOME_REPOSITORY}:`) && !image.startsWith(`${HOME_REPOSITORY}@`)) {
-    return { ok: false, why: "The MausBot on this server was built here, not downloaded from MausBot's registry, so MausBot cannot update it. Move it to the published image first: ./update.sh --replace-local-build" };
+    return { ok: false, why: "The StartupBot on this server was built here, not downloaded from StartupBot's registry, so StartupBot cannot update it. Move it to the published image first: ./update.sh --replace-local-build" };
   }
   const data = (container.Mounts ?? []).find((mount) => mount.Destination === "/data");
-  if (!data || data.Type !== "bind") return { ok: false, why: "The MausBot on this server does not keep its data in a folder beside its Compose file, so it is not one the server installer made. Install it with the server's install command, then connect it." };
+  if (!data || data.Type !== "bind") return { ok: false, why: "The StartupBot on this server does not keep its data in a folder beside its Compose file, so it is not one the server installer made. Install it with the server's install command, then connect it." };
   return { ok: true, install: { container, dataDir: data.Source } };
 }
 
@@ -70,7 +75,7 @@ export async function enrolmentRefusal(mode: ServerMode, docker: Docker): Promis
     return found.ok ? null : found.why;
   }
   return (await standaloneServerPresent(docker))
-    ? "MausBot already runs on this server, installed by its owner. Connecting it this way would start a second MausBot beside it. Run the install command again and it connects the one that is here, keeping its data."
+    ? "StartupBot already runs on this server, installed by its owner. Connecting it this way would start a second StartupBot beside it. Run the install command again and it connects the one that is here, keeping its data."
     : null;
 }
 
@@ -102,6 +107,10 @@ export class AdoptedHome {
   private readonly pollMs: number;
   private lastHealth: HomeHealth | null = null;
   private lastSeats: number | null = null;
+  private lastEnvironmentId: string | null = null;
+  private lastLicence: LicenceReport | null = null;
+  /** customer-run.ts `licenceProof` of the licence the connector saved, presented on the licence-state read. */
+  licenceProof: string | null = null;
   private chain: Promise<unknown> = Promise.resolve();
   private active = 0;
 
@@ -124,6 +133,33 @@ export class AdoptedHome {
   /** How many people can sign in, as the home last said; null when it does not say. */
   get seats(): number | null {
     return this.lastSeats;
+  }
+
+  /** The server's own id, as the home last said; null when it does not say. */
+  get environmentId(): string | null {
+    return this.lastEnvironmentId;
+  }
+
+  /** The server's licence state, as the home last said; null when it does not say. */
+  get licence(): LicenceReport | null {
+    return this.lastLicence;
+  }
+
+  /**
+   * Compares `licence` with license.key in the home's data folder (`check`), or saves it there (`write`), from inside the
+   * home's container as the user it runs as (customer-run.ts, section 5). "no_home": the home is not running, so nothing
+   * was read or written and the caller tries again later. Throws when the file cannot be written. Not exclusive with jobs:
+   * it touches nothing a job does, and a long update must not hold up a licence.
+   */
+  async licenceFile(mode: "check" | "write", licence: string): Promise<LicenceFileState> {
+    const container = await this.container(SERVICE);
+    if (!container?.State.Running) return "no_home";
+    const { code, output } = await this.docker.exec(container.Id, licenceCommand(mode, licence), 30_000);
+    if (code === LICENCE_EXIT.same) return "same";
+    if (code === LICENCE_EXIT.recent) return "recent";
+    if (code === LICENCE_EXIT.differs && mode === "check") return "differs";
+    if (code === LICENCE_EXIT.written && mode === "write") return "written";
+    throw new Error(`the home could not save its licence (exit ${code}${output.trim() ? `: ${lastLine(output)}` : ""})`);
   }
 
   get previousImage(): string | null {
@@ -162,6 +198,8 @@ export class AdoptedHome {
     }
     const facts = await this.read(container);
     this.lastSeats = facts.seats;
+    this.lastEnvironmentId = facts.environmentId;
+    this.lastLicence = facts.licence;
     this.lastHealth = { ok: facts.answers, version: facts.version, image: await this.imageOf(container), box: boxReport(facts.box), at: this.now() };
     return this.lastHealth;
   }
@@ -210,12 +248,12 @@ export class AdoptedHome {
    */
   update(jobId: string, image: string): Promise<JobResults["update"]> {
     return this.exclusive(async () => {
-      if (!CUSTOMER_HOME_IMAGE.test(image)) throw new JobFailure("image_refused", `${image} is not MausBot's server image pinned by digest. Nothing was changed.`);
+      if (!CUSTOMER_HOME_IMAGE.test(image)) throw new JobFailure("image_refused", `${image} is not StartupBot's server image pinned by digest. Nothing was changed.`);
       const { container } = await this.install();
       const previous = await this.imageOf(container);
       const dir = this.options.updateDir;
       if (!existsSync(join(dir, UPDATE_FILES.runner))) {
-        throw new JobFailure("update_unavailable", "This server has no updater for MausBot to hand an update to. Run the connector's install command again to add it; until then, update with ./update.sh on the server.");
+        throw new JobFailure("update_unavailable", "This server has no updater for StartupBot to hand an update to. Run the connector's install command again to add it; until then, update with ./update.sh on the server.");
       }
       await this.refuseOlder(image, container);
       const wasRunning = container.State.Running;
@@ -406,9 +444,9 @@ export class AdoptedHome {
 
   private async read(container: ContainerInfo): Promise<HomeFacts> {
     try {
-      return parseHomeReads((await this.docker.exec(container.Id, [...HOME_READS_COMMAND], 30_000)).output);
+      return parseHomeReads((await this.docker.exec(container.Id, homeReadsCommand(this.licenceProof), 30_000)).output);
     } catch {
-      return { answers: false, version: null, seats: null, box: null };
+      return { answers: false, version: null, seats: null, box: null, environmentId: null, licence: null };
     }
   }
 
@@ -424,7 +462,7 @@ export class AdoptedHome {
 
   private async bringUp(): Promise<void> {
     const home = await this.container(SERVICE);
-    if (!home) throw new JobFailure("no_home", "MausBot's container is gone from this server. Run the server's install command again to repair it.");
+    if (!home) throw new JobFailure("no_home", "StartupBot's container is gone from this server. Run the server's install command again to repair it.");
     const wasRunning = home.State.Running;
     try {
       await this.docker.startContainer(home.Id);
@@ -524,7 +562,7 @@ function updateFailure(code: number | null, previous: string | null): JobFailure
     case UPDATE_EXIT.busy: return new JobFailure("busy", "Another update is already running on this server.");
     case UPDATE_EXIT.notStarted: return new JobFailure("update_not_started", `The server's updater did not start the update, and nothing was changed. ${log}`);
     case UPDATE_EXIT.older: return new JobFailure("older_version", "The server's updater refused the image: it is older than the version running, or names no version. Nothing was changed.");
-    case UPDATE_EXIT.missing: return new JobFailure("update_unavailable", "This server has no update.sh in its install folder, so MausBot cannot update it. Add deploy/update.sh there, or update by hand.");
+    case UPDATE_EXIT.missing: return new JobFailure("update_unavailable", "This server has no update.sh in its install folder, so StartupBot cannot update it. Add deploy/update.sh there, or update by hand.");
     case null: return new JobFailure("interrupted", "The server's updater did not answer in time. It finishes or undoes an update by itself; ask for the status to see which version runs.");
     default: return new JobFailure("docker", `The server's updater stopped with code ${code}. ${log}`);
   }

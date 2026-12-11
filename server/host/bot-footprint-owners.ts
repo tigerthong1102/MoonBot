@@ -1,0 +1,21 @@
+import { engineOwners as allEngineOwners, type EngineOwners } from "../engine-owners.ts";
+import type { FootprintOwner } from "../perf/bot-footprint.ts";
+
+/** Where a conversation's bot can't be told (deleted since, a group's: several bots take turns in one), its engine counts
+ * as shared: never one bot's. */
+const UNKNOWN = "?";
+
+export function footprintOwners(deps: { botOf: (threadId: string) => string | null; browsers: () => readonly FootprintOwner[]; engines?: Pick<EngineOwners, "list"> }): () => FootprintOwner[] {
+  const engines = deps.engines ?? allEngineOwners;
+  return () => [
+    ...engines.list().map((engine): FootprintOwner => ({
+      pid: engine.pid, start: engine.start, kind: "engine", ...(engine.exited ? { exited: true } : {}), ...(engine.shareable ? { shareable: true } : {}),
+      threads: [...engine.threads.keys()],
+      botIds: [...engine.threads].flatMap(([threadId, turnBot]) => {
+        const owner = deps.botOf(threadId) ?? UNKNOWN;
+        return turnBot && turnBot !== owner ? [owner, turnBot] : [owner];
+      }),
+    })),
+    ...deps.browsers(),
+  ];
+}

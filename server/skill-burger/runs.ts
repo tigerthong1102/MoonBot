@@ -11,6 +11,8 @@ import { authorizeWorkflowAction, checkedExecutors, guardedExecutors, type Workf
 import { createRunHistory } from "./history.ts";
 import { createRunStates } from "./run-state.ts";
 import { interpolatedActionHash, reviewAction, resumeRun, startRun, type RunDeps, type RunEnvelope, type StepExecutors, type StepResult } from "./runner.ts";
+import { createScriptBurgers, type ScriptTurn } from "./script/burger.ts";
+import { createScriptRuns } from "./script/state.ts";
 import { findWorkflowSkill, replaceWorkflowSkill } from "./store.ts";
 import { burgerTurn, type BurgerHostDeps, type CallingTurn } from "./turn-host.ts";
 
@@ -29,7 +31,7 @@ export interface StepEvent {
   output?: string;
 }
 
-export interface BurgerTurn extends Pick<ExecutorContext, "internal"> {
+export interface BurgerTurn extends Pick<ExecutorContext, "internal" | "connected" | "desk"> {
   botId: string;
   threadId: string;
   cwd: string;
@@ -65,6 +67,16 @@ function stepEvents(turn: BurgerTurn, open: Map<string, Set<string>>): RunDeps["
   };
   return {
     started: start,
+    action(run, name, step, index, update) {
+      const id = `${itemId(run, step)}-a${index}`;
+      const seen = open.get(run) ?? new Set<string>();
+      open.set(run, seen);
+      if ("line" in update || !seen.has(id)) {
+        seen.add(id);
+        turn.publish({ type: "item.started", itemId: id, title: "line" in update ? update.line : step.label, input: JSON.stringify({ [RUN_STEP_MARK]: run, name, step: step.id, action: index }) });
+      }
+      if (!("line" in update)) turn.publish({ type: "item.completed", itemId: id, ok: update.ok, output: JSON.stringify({ state: update.ok ? "done" : "failed", ...(update.ok ? {} : { error: update.output }) }) });
+    },
     ended(run: string, name: string, step: WorkflowStep, result: StepResult) {
       start(run, name, step);
       turn.publish({
@@ -75,23 +87,33 @@ function stepEvents(turn: BurgerTurn, open: Map<string, Set<string>>): RunDeps["
   };
 }
 
-export function createSkillBurgerRuns(deps: { dataDir: string; root?: string; host?: BurgerHostDeps; executors?: (turn: BurgerTurn) => StepExecutors }) {
+/** A script Skill Burger the bot may run by this name: its approved program, why it can't run, or null for none. */
+export type ScriptLookup = (botId: string, name: string) => { source: string; sha256: string } | { error: string } | null;
+
+export function createSkillBurgerRuns(deps: {
+  dataDir: string; root?: string; host?: BurgerHostDeps; executors?: (turn: BurgerTurn) => StepExecutors; scripts?: ScriptLookup;
+  ran?: (use: { name: string; botId: string; threadId: string }) => void;
+}) {
   const states = createRunStates(join(deps.dataDir, "skill-burger-runs"));
+  const scriptRuns = createScriptRuns(join(deps.dataDir, "skill-burger-scripts"));
+  const scripts = createScriptBurgers(scriptRuns);
   const history = createRunHistory(join(deps.dataDir, "skill-burger-runs"));
   const claims = new Set<string>();
   const open = new Map<string, Set<string>>();
-  const runDeps = (turn: BurgerTurn): RunDeps => {
-    const exec = deps.executors?.(turn) ?? createExecutors({ botId: turn.botId, threadId: turn.threadId, cwd: turn.cwd, internal: turn.internal });
+  const runDeps = (turn: BurgerTurn, signal: AbortSignal): RunDeps => {
+    const exec = deps.executors?.(turn) ?? createExecutors({ botId: turn.botId, threadId: turn.threadId, cwd: turn.cwd, internal: turn.internal, cloudFallbackGuard: turn.guard, connected: turn.connected, desk: turn.desk });
     const noop: StepExecutors = { shell: async () => ({ ok: true, output: null }), app: async () => ({ ok: true, output: null }), browser: async () => ({ ok: true, output: null }), file: async () => ({ ok: true, output: null }) };
     return {
     exec: turn.guard ? guardedExecutors(exec, turn.guard) : exec,
     ...(turn.guard ? { authorizationExec: guardedExecutors(noop, turn.guard), actionExec: checkedExecutors(exec, turn.guard) } : {}),
     events: stepEvents(turn, open),
     save: (state, preserve) => states.save(state, preserve),
-    signal: turn.signal,
+    signal,
     fileViaBot: Boolean(turn.guard),
+    vmViaExecutor: Boolean(turn.guard),
     };
   };
+  const scriptTurn = (turn: BurgerTurn, signal: AbortSignal): ScriptTurn => ({ botId: turn.botId, threadId: turn.threadId, exec: runDeps(turn, signal).exec, publish: (event) => turn.publish(event), signal });
   const finished = (turn: BurgerTurn, name: string | undefined, envelope: RunEnvelope) => {
     if (envelope.status !== "needs_input") open.delete(envelope.run);
     if (name) history.record({ name, botId: turn.botId, threadId: turn.threadId }, envelope);
@@ -100,21 +122,55 @@ export function createSkillBurgerRuns(deps: { dataDir: string; root?: string; ho
 
   const internalRoutes = (turn: BurgerTurn): RouteHandler => async ({ req, res, path, method, json, readBody }) => {
     if (method !== "POST" || ![RUN_PATH, RESUME_PATH, EDIT_PATH, UNDO_PATH].includes(path)) return PASS;
+    const controller = new AbortController();
+    res.once("close", () => { if (!res.writableEnded) controller.abort(); });
+    if (res.destroyed) controller.abort();
+    const signal = turn.signal ? AbortSignal.any([turn.signal, controller.signal]) : controller.signal;
     const body = await readBody(req);
-    if ((path === EDIT_PATH || path === UNDO_PATH) && turn.guard && !await authorizeWorkflowAction(turn.guard, "edit", "workflow_edit", body, turn.signal ?? new AbortController().signal)) {
+    if ((path === EDIT_PATH || path === UNDO_PATH) && turn.guard && !await authorizeWorkflowAction(turn.guard, "edit", "workflow_edit", body, signal)) {
       return json(res, 403, { error: "Permission denied, unavailable, or expired; the workflow was not changed." });
     }
     if (path === RUN_PATH) {
       const parsed = runBody.safeParse(body);
       if (!parsed.success) return json(res, 400, { error: "run_workflow needs the Skill Burger's name." });
       const found = findWorkflowSkill(turn.botId, parsed.data.name, deps.root, turn.assignedSkills, turn.sharedSkillsEnabled);
-      if (!found) return json(res, 404, { error: `No Skill Burger named "${parsed.data.name}" here. Check the names in your skills index.` });
-      const envelope = await startRun({ name: parsed.data.name, botId: turn.botId, threadId: turn.threadId, sha256: found.sha256, workflow: found.workflow, ...(parsed.data.args ? { args: parsed.data.args } : {}) }, runDeps(turn));
+      if (!found) {
+        // A script Skill Burger: a skill of this bot's whose references/script.md holds an approved program.
+        const script = deps.scripts?.(turn.botId, parsed.data.name) ?? null;
+        if (!script) return json(res, 404, { error: `No Skill Burger named "${parsed.data.name}" here. Check the names in your skills index.` });
+        if ("error" in script) return json(res, 422, { error: script.error });
+        deps.ran?.({ name: parsed.data.name, botId: turn.botId, threadId: turn.threadId });
+        const envelope = await scripts.start({ name: parsed.data.name, source: script.source, ...(parsed.data.args ? { args: parsed.data.args } : {}) }, scriptTurn(turn, signal));
+        return json(res, 200, finished(turn, parsed.data.name, envelope));
+      }
+      deps.ran?.({ name: parsed.data.name, botId: turn.botId, threadId: turn.threadId });
+      const envelope = await startRun({ name: parsed.data.name, botId: turn.botId, threadId: turn.threadId, sha256: found.sha256, workflow: found.workflow, ...(parsed.data.args ? { args: parsed.data.args } : {}) }, runDeps(turn, signal));
       return json(res, 200, finished(turn, parsed.data.name, envelope));
     }
     if (path === RESUME_PATH) {
       const parsed = resumeBody.safeParse(body);
       if (!parsed.success) return json(res, 400, { error: "Resume needs the run's token and your response." });
+      if (scriptRuns.has(parsed.data.run)) {
+        const run = scriptRuns.take(parsed.data.run, turn.botId, turn.threadId);
+        if (!run) return json(res, 404, { error: "That run can't be resumed: it finished, was resumed already, or is more than a day old." });
+        // The bot must still have the skill, by the same lookup a new run uses: one taken from it meanwhile (unassigned,
+        // switched off, or no longer given to its department) ends the run. A skill that is only broken for now keeps it
+        // waiting, so the run goes on once its script is fixed.
+        let still: ReturnType<ScriptLookup>;
+        try {
+          still = deps.scripts?.(turn.botId, run.name) ?? null;
+        } catch (error) {
+          console.warn("skill burger: could not look up a paused run's script", error);
+          still = { error: "The skill couldn't be read just now." };
+        }
+        if (!still) return json(res, 404, { error: `No Skill Burger named "${run.name}" here any more, so this run has ended.` });
+        if ("error" in still) {
+          scriptRuns.save(run);
+          return json(res, 422, { error: `${still.error} The run still waits: resume it again once that is fixed.` });
+        }
+        if (still.source !== run.source) return json(res, 409, { error: "The script changed since it paused. Review the current skill before starting again." });
+        return json(res, 200, finished(turn, run.name, await scripts.resume(run, parsed.data.response, scriptTurn(turn, signal))));
+      }
       const { run, response } = parsed.data;
       const paused = states.peek(run, turn.botId, turn.threadId);
       if (!paused) return json(res, 404, { error: "That run can't be resumed: it finished, was resumed already, or is more than a day old." });
@@ -126,7 +182,7 @@ export function createSkillBurgerRuns(deps: { dataDir: string; root?: string; ho
       const claimed = state.waiting.type === "approval" && state.approvalDecision === "allow";
       if (claimed) claims.add(run);
       try {
-        const envelope = finished(turn, state.name, await resumeRun(state, response, runDeps(turn)));
+        const envelope = finished(turn, state.name, await resumeRun(state, response, runDeps(turn, signal)));
         if (claimed) states.settleClaim(run);
         return json(res, 200, envelope);
       } finally { claims.delete(run); }

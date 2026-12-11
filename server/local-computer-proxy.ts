@@ -1,10 +1,11 @@
 // The descriptor and turn token travel in environment variables, never argv or logs.
 import { homedir } from "node:os";
 import { runMcpBridge } from "./mcp-bridge.ts";
+import { LIST_CACHE_ENV } from "./mcp-list-front.ts";
 import { augmentedPath } from "./env-path.ts";
 import { HOST_FILE_TOOLS, hostFileRelay } from "./host-file-tools.ts";
 import { localComputerCallQuery, localComputerRelay, localComputerResultLine, macSavedStepsWindowRequest } from "./local-computer-guidance.ts";
-import { journalUrl } from "./saved-steps/journal-tap.ts";
+import { bridgeJournal } from "./saved-steps/journal-tap.ts";
 import { COMPUTER_HELPER_STOPPED } from "../shared/your-computer.ts";
 
 const {
@@ -15,6 +16,7 @@ const {
   OMB_CONTROL_TOKEN: token,
   OMB_COMPUTER_JOURNAL: journal,
   OMB_HOST_FILES: hostFiles,
+  [LIST_CACHE_ENV]: listCache,
   ...childEnv
 } = process.env;
 
@@ -34,6 +36,7 @@ try {
   process.exit(2);
 }
 
+const tap = bridgeJournal(journal, { url, token });
 const nativePlatform = platform ?? process.platform;
 const journalledWindows = nativePlatform === "win32" && journal === "1";
 const screenRelay = localComputerRelay(nativePlatform, journalledWindows);
@@ -45,10 +48,11 @@ runMcpBridge({
   env: { ...childEnv, PATH: augmentedPath() },
   label: "Local Cua Driver",
   gate: { url: url!, token: token!, describe: localComputerCallQuery },
-  ...(journal === "1" ? { journal: { url: journalUrl(url!), token: token!, ...(journalledWindows ? { platform: "win32" as const } : {}) } } : {}),
+  ...(tap ? { journal: { ...tap, ...(journalledWindows ? { platform: "win32" as const } : {}) } } : {}),
   rewriteResponse: (line) => localComputerResultLine(line, journalledWindows),
   ...(journal === "1" && nativePlatform === "darwin" ? { rewriteRequest: macSavedStepsWindowRequest } : {}),
   relay: fileRelay ? (call, child) => fileRelay(call) ?? screenRelay(call, child) : screenRelay,
   ...(fileRelay ? { ownTools: HOST_FILE_TOOLS } : {}),
   respawn: { stopped: COMPUTER_HELPER_STOPPED },
+  ...(listCache ? { listCache } : {}),
 });

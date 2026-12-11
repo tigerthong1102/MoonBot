@@ -31,9 +31,9 @@ function freshHome(extra: Record<string, unknown> = {}): string {
   writeFileSync(join(home, "config.json"), JSON.stringify({
     instances: {
       claude: { driver: "claudeAgent", displayName: "Silent Claude", config: { cli: FAKE_CLI },
-        environment: { FAKE_CLAUDE_CHECK: "fail", FAKE_CLAUDE_CHECK_LOG: join(home, "claude-checks.jsonl") } },
+        environment: { ANTHROPIC_API_KEY: "fixture-first-account", FAKE_CLAUDE_CHECK: "fail", FAKE_CLAUDE_CHECK_LOG: join(home, "claude-checks.jsonl") } },
       spare: { driver: "claudeAgent", displayName: "Spare Claude", config: { cli: FAKE_CLI, configDir: join(home, "spare-claude") },
-        environment: { FAKE_CLAUDE_CHECK_LOG: join(home, "spare-checks.jsonl") } },
+        environment: { ANTHROPIC_API_KEY: "fixture-spare-account", FAKE_CLAUDE_CHECK_LOG: join(home, "spare-checks.jsonl") } },
     },
     ...extra,
   }));

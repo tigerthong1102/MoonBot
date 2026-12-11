@@ -67,7 +67,7 @@ permissions:
 jobs:
   package:
     if: ${{ !inputs.desktop && !inputs.mobile && !inputs.upgrade_baseline }}
-    name: DEB + AppImage (Ubuntu 24.04 x64)
+    name: DEB + RPM + AppImage (Ubuntu 24.04 x64)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -85,8 +85,9 @@ jobs:
           printf '%s\n' https://mirrors.edge.kernel.org/ubuntu https://mirror.math.princeton.edu/pub/ubuntu https://archive.ubuntu.com/ubuntu |
             sudo tee /etc/apt/startupbot-ubuntu-mirrors.txt >/dev/null
           sudo sed -Ei 's#https?://([a-z0-9.-]+\.)?ubuntu\.com/ubuntu/?#mirror+file:/etc/apt/startupbot-ubuntu-mirrors.txt#g' /etc/apt/sources.list.d/ubuntu.sources
-          sudo apt-get -o Acquire::Retries=2 update
-          sudo apt-get -o Acquire::Retries=2 install -y at-spi2-core dbus-x11 desktop-file-utils libxi6 libxkbcommon0 openbox squashfs-tools x11-utils xdotool xvfb
+          ubuntu_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=2)
+          sudo apt-get "${ubuntu_sources[@]}" update
+          sudo apt-get "${ubuntu_sources[@]}" install -y at-spi2-core cpio dbus-x11 desktop-file-utils libxi6 libxkbcommon0 openbox rpm squashfs-tools x11-utils xdotool xvfb
       - run: pnpm install --frozen-lockfile
       - name: Clean generated output
         run: pnpm clean
@@ -147,9 +148,11 @@ jobs:
           version="$(node -p "require('./package.json').version")"
           appimage="release/StartupBot-${version}-x86_64.AppImage"
           deb="release/StartupBot-${version}-amd64.deb"
+          rpm="release/StartupBot-${version}-x86_64.rpm"
           test -f "$appimage"
           test -f "$deb"
-          (cd release && sha256sum "${appimage#release/}" "${deb#release/}" > SHA256SUMS-ubuntu-x64.txt)
+          test -f "$rpm"
+          (cd release && sha256sum "${appimage#release/}" "${deb#release/}" "${rpm#release/}" > SHA256SUMS-ubuntu-x64.txt)
           cp docs/STARTUPBOT_LINUX_VI.md release/
           echo "artifact-name=StartupBot-ubuntu-${version}-x64" >> "$GITHUB_OUTPUT"
           echo "version: $version"
@@ -174,6 +177,7 @@ jobs:
             release/StartupBot-*-amd64.deb
             release/StartupBot-*-x86_64.AppImage
             release/STARTUPBOT_LINUX_VI.md
+            release/StartupBot-*-x86_64.rpm
             release/SHA256SUMS-ubuntu-x64.txt
           if-no-files-found: error
           retention-days: 14
@@ -182,7 +186,7 @@ jobs:
     if: inputs.desktop && (inputs.desktop_os == 'all' || inputs.desktop_os == 'macos')
     name: StartupBot macOS internal DMGs
     runs-on: ${{ inputs.macos_runner || 'macos-26-intel' }}
-    timeout-minutes: 60
+    timeout-minutes: 100
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       NODE_OPTIONS: --max-old-space-size=4096
@@ -231,14 +235,9 @@ jobs:
       - name: Test the packaged browser and server
         shell: bash
         run: |
-          case "$(uname -m)" in
-            arm64) app_directory=mac-arm64 ;;
-            x86_64) app_directory=mac ;;
-            *) echo "Unsupported native macOS architecture" >&2; exit 1 ;;
-          esac
-          resources="$PWD/release/internal/$app_directory/StartupBot.app/Contents/Resources"
+          resources="$RUNNER_TEMP/StartupBotInstalled/StartupBot.app/Contents/Resources"
           node scripts/smoke-browser-bundle.mjs --resources "$resources"
-          OMB_SMOKE_DIST="$resources/server" node scripts/smoke-packaged-server.mjs --browser-bundle "$resources/browser-engine"
+          OMB_SMOKE_DIST="$resources/server" node scripts/smoke-packaged-server.mjs --browser-bundle "$resources/browser-automation" --template-evidence release/internal/smoke
       - run: node scripts/internal-build-metadata.mjs
       - name: Stage separate verified architecture downloads
         run: |
@@ -298,6 +297,7 @@ jobs:
           node scripts/smoke-cua-win-embedded.mjs
       - run: pnpm package:prepare
       - name: Build for the selected Windows architecture
+        shell: pwsh
         env:
           TARGET_ARCH: ${{ inputs.windows_arch || 'x64' }}
         run: |
@@ -334,12 +334,13 @@ jobs:
           node scripts/smoke-packaged-inbox-identity.mjs --app "$env:RUNNER_TEMP/StartupBotInstalled/StartupBot.exe" --output release/internal/smoke
           if ($LASTEXITCODE -ne 0) { throw 'Signed Inbox invitation smoke failed' }
       - name: Test the packaged browser and server
+        shell: pwsh
         env:
           OMB_SMOKE_DIST: ${{ runner.temp }}/StartupBotInstalled/resources/server
         run: |
           node scripts/smoke-browser-bundle.mjs --resources "$env:RUNNER_TEMP/StartupBotInstalled/resources"
           if ($LASTEXITCODE -ne 0) { throw 'Packaged browser smoke failed' }
-          node scripts/smoke-packaged-server.mjs --browser-bundle "$env:RUNNER_TEMP/StartupBotInstalled/resources/browser-engine"
+          node scripts/smoke-packaged-server.mjs --browser-bundle "$env:RUNNER_TEMP/StartupBotInstalled/resources/browser-automation" --template-evidence release/internal/smoke
           if ($LASTEXITCODE -ne 0) { throw 'Packaged server smoke failed' }
       - run: node scripts/internal-build-metadata.mjs
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -358,7 +359,10 @@ jobs:
         if: failure()
         with:
           name: StartupBot-Windows-failure-${{ github.run_id }}-${{ github.run_attempt }}
-          path: release/internal/smoke/
+          compression-level: 0
+          path: |
+            release/internal/smoke/
+            release/internal/*-Setup.exe
           retention-days: 7
 
   android:
@@ -655,8 +659,28 @@ jobs:
           node scripts/package-payload.mjs --source "$env:GITHUB_WORKSPACE/baseline/release/internal/win-unpacked" --installed "$baselineDestination" --report "$logs/baseline-payload.json"
           if ($LASTEXITCODE -ne 0) { throw 'Baseline installed payload differs' }
           $baseline = Join-Path $baselineDestination 'StartupBot.exe'
-          node scripts/smoke-internal-desktop.mjs --app "$baseline" --output "$logs/baseline" --create-upgrade-fixture "$fixture"
+          $scratch = Join-Path $env:RUNNER_TEMP ("startupbot-baseline-" + [Guid]::NewGuid().ToString("N"))
+          node scripts/smoke-internal-desktop.mjs --baseline-scratch "$scratch" --baseline-source "$env:GITHUB_WORKSPACE/baseline" --app "$baseline" --output "$logs/baseline" --create-upgrade-fixture "$fixture"
           if ($LASTEXITCODE -ne 0) { throw 'Baseline fixture creation failed' }
+          for ($attempt = 0; $attempt -lt 30; $attempt++) {
+            try {
+              $attributes = [IO.File]::GetAttributes($scratch)
+            } catch [IO.FileNotFoundException] { break } catch [IO.DirectoryNotFoundException] { break }
+            if (($attributes -band [IO.FileAttributes]::ReparsePoint) -or -not ($attributes -band [IO.FileAttributes]::Directory)) {
+              throw 'Unexpected baseline scratch entry'
+            }
+            if ([IO.Directory]::GetFileSystemEntries($scratch).Length -ne 0) { throw 'Baseline scratch still contains data' }
+            try {
+              [IO.Directory]::Delete($scratch, $false)
+            } catch {
+              if (($_.Exception.GetBaseException().HResult -band 0xffff) -notin 5, 32, 33) { throw }
+            }
+            Start-Sleep -Milliseconds 500
+          }
+          try {
+            $null = [IO.File]::GetAttributes($scratch)
+            throw 'Baseline scratch still exists after smoke process exit'
+          } catch [IO.FileNotFoundException] { } catch [IO.DirectoryNotFoundException] { }
           $install = Start-Process -FilePath $candidateInstaller[0].FullName -ArgumentList '/S', "/D=$candidateDestination" -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "Candidate installer failed: $($install.ExitCode)" }
           node scripts/package-payload.mjs --source "$env:GITHUB_WORKSPACE/candidate/release/internal/win-unpacked" --installed "$candidateDestination" --report "$logs/candidate-payload.json"

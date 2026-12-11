@@ -13,6 +13,27 @@ and the report that resumes the requester. Long-running native Bash commands can
 auto-background past the owning turn. This does not change approval modes or
 disable sandbox protections.
 
+Native subagents stay visible without becoming OpenMausBot threads. The driver
+emits `subagent.started`, `subagent.updated` and `subagent.completed` for each
+top-level Agent/Task call and links them by its tool-use id. Child narration,
+tool calls, results, model and usage stay out of the parent's reply and tool
+list. The parent chat persists a bounded redacted record per child; its Agent
+chip expands to the children's status, elapsed time and transcript. A running
+child is failed if its parent turn ends without its result or if the server
+restarts before one arrives. Subagent events count as watchdog activity.
+
+```sh
+pnpm exec vitest run server/drivers/claude.test.ts -t "parallel subagents|still running when the parent"
+pnpm exec vitest run server/host/subagent-messages.test.ts server/turn-watchdog.test.ts
+pnpm exec vitest run src/components/SubagentActivity.dom.test.ts
+pnpm exec vitest run server/claude-subagents.e2e.test.ts
+```
+
+The isolated end-to-end fixture runs two children through the real server and
+fake Claude, then restarts on the same temporary data directory. It checks
+parent links, parallel status, expanded records and secret redaction. It does
+not run a real Claude account or prove the exact event cadence of a live CLI.
+
 Claude can emit a synthetic result with `origin.kind = "task-notification"`.
 That result must not settle a submitted user turn or consume its permissions.
 The regression fixture emits this result, then asks for WebFetch permission,
@@ -107,6 +128,22 @@ customer's running app to create test bots, approve requests, or rotate tools.
 These fixture checks do not prove that a customer's real provider account or
 network is healthy. Ask for their app version, Claude CLI version, and a
 redacted diagnostic export if failures remain; do not request credentials.
+
+`start_thread` refuses unknown arguments before opening work. A misspelled
+recipient such as `bot` must not turn a teammate assignment into a task on the
+sender. A valid legacy `bot_id` remains supported, but an empty or non-string
+one is refused instead of defaulting to the sender.
+
+```sh
+pnpm exec vitest run server/drivers/agents-proxy.test.ts server/start-thread-routing.e2e.test.ts
+```
+
+The isolated fixture sends the malformed call through the real agents proxy,
+checks that neither bot gained a task, then sends the corrected
+`coordinate_bots` call and reads the recipient's completed conversation. It
+retains the commands, waits, transcript and resulting task IDs beside the
+server log as `.log.json`. It uses a scripted provider and does not establish
+why a real model or relay produced the malformed arguments.
 
 ## Rebuilt conversations
 

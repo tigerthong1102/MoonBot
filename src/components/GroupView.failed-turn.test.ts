@@ -45,10 +45,10 @@ const room = (message: Message) => renderToStaticMarkup(createElement(RoomToolCh
 describe("a member's failed turn in a room", () => {
   const signedOut = failed("error: Not logged in · Please run /login", { setup: true });
 
-  it("says the engine is signed out and offers the sign-in, not the CLI's /login text", () => {
+  it("offers the SDK key and keeps legacy CLI diagnostics under Details", () => {
     const markup = room(signedOut);
-    expect(markup).toContain("Claude isn&#x27;t signed in yet. Sign in below, then send your message again.");
-    expect(markup).toContain("Sign in to Claude");
+    expect(markup).toContain("Claude needs an API key");
+    expect(markup).not.toContain("Sign in to Claude");
     expect(markup).not.toContain('data-testid="tool-activity"');
     expect(markup).not.toContain("truncate font-mono");
     const details = markup.indexOf("<details");

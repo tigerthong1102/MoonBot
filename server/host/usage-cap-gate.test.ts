@@ -46,7 +46,7 @@ describe("the usage cap gate", () => {
     const started: string[] = [], refused: unknown[] = [], sources: HandoffView[] = [];
     const follow = followRoomMentions<{ cancelled: boolean; personStarted?: boolean }>({
       members: () => [member], mentioned: () => [member], queue,
-      begin: (_group, _thread, _bots, assignment) => { sources.push(assignment); return { cancelled: false }; },
+      begin: (_group, _thread, _bots, _speaker, assignment) => { sources.push(assignment); return { cancelled: false }; },
       finish: () => {}, wait: async () => "run",
       run: async (_group, _thread, botId, _hop, _spoken, operation) => {
         try { open.assertTurn(botId, personWaitingInRoom(operation, undefined)); started.push(botId); }
@@ -118,7 +118,7 @@ describe("the usage cap gate", () => {
     let refused: unknown;
     try { open.assertTurn("a", false); } catch (error) { refused = error; }
     expect(refused).toMatchObject({ status: 409, code: "spend_cap", resetsAt: Date.parse("2026-10-01T00:00:00Z"),
-      message: `Not started: Ada’s monthly usage cap (5,000 tokens) is reached. New work starts again by itself after ${capResets(Date.parse("2026-10-01T00:00:00Z"))}, or sooner if the owner raises the cap in Settings → Usage.` });
+      message: `Not started: Ada’s monthly usage cap (5,000 tokens) is reached. New work starts again by itself after ${capResets(Date.parse("2026-10-01T00:00:00Z"))}, or sooner if the owner raises the cap in Settings → Spending.` });
     expect(notices).toHaveLength(1);
     expect(notices[0]).toMatchObject({ about: "a" });
 

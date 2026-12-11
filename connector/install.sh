@@ -1,17 +1,17 @@
 #!/bin/sh
-# MausBot on a server of your own: checks the server, installs the bot box's two security profiles, starts the MausBot
-# connector and connects it to MausBot with the one-time code MausBot shows. Running it again repairs the install.
+# StartupBot on a server of your own: checks the server, installs the bot box's two security profiles, starts the StartupBot
+# connector and connects it to StartupBot with the one-time code StartupBot shows. Running it again repairs the install.
 #
-#   curl -fsSL https://cloud.openmausbot.com/install.sh | sudo sh -s -- <code>
+#   curl -fsSL "$STARTUPBOT_ADMIN_URL/install.sh" | sudo sh -s -- <code>
 #
-# On a server where you already installed MausBot yourself (deploy/install.sh, in /opt/openmausbot) it connects that
-# MausBot instead of starting another: the connector then runs in customer-run mode, where MausBot may only start,
+# On a server where you already installed StartupBot yourself (deploy/install.sh, in /opt/openmausbot) it connects that
+# StartupBot instead of starting another: the connector then runs in customer-run mode, where StartupBot may only start,
 # stop, update and back up your server and learns only its versions, health and seat count (connector/src/customer-run.ts).
 #
-#   curl -fsSL https://cloud.openmausbot.com/install.sh | sudo sh -s -- uninstall               (keeps your data)
-#   curl -fsSL https://cloud.openmausbot.com/install.sh | sudo sh -s -- uninstall --delete-data (deletes it too)
+#   curl -fsSL "$STARTUPBOT_ADMIN_URL/install.sh" | sudo sh -s -- uninstall               (keeps your data)
+#   curl -fsSL "$STARTUPBOT_ADMIN_URL/install.sh" | sudo sh -s -- uninstall --delete-data (deletes it too)
 #
-# MausBot serves this file with its own address and the connector's image (pinned by digest) filled in below.
+# StartupBot serves this file with its own address and the connector's image (pinned by digest) filled in below.
 set -eu
 
 ADMIN_URL="${MAUSBOT_ADMIN_URL:-@MAUSBOT_ADMIN_URL@}"
@@ -58,11 +58,18 @@ need_root() {
 
 need_settings() {
   case "$ADMIN_URL" in
-    @*) fail "This installer was not downloaded from MausBot. Copy the install command from MausBot and run that." ;;
+    @*) fail "This installer was not downloaded from StartupBot. Copy the install command from StartupBot and run that." ;;
+  esac
+  if ! printf '%s\n' "$ADMIN_URL" | grep -Eqx 'https://([A-Za-z0-9.-]+|\[([0-9a-fA-F:]+)\])(:[0-9]{1,5})?/?|http://(127\.0\.0\.1|localhost|\[::1\])(:[0-9]{1,5})?/?'; then
+    fail "Use an exact HTTPS origin for your StartupBot administrator."
+  fi
+  case "$(printf '%s' "$ADMIN_URL" | tr 'A-Z' 'a-z' | sed -E 's@^[a-z]+://@@;s@[/?:#].*@@;s@\.+$@@')" in
+    openmausbot.com|*.openmausbot.com|mausbot.com|*.mausbot.com|milindsoni201.workers.dev|*.milindsoni201.workers.dev|mausbot.si|*.mausbot.si|omb-cloud-staging.fly.dev) fail "Use your StartupBot administrator's install address." ;;
   esac
   case "$CONNECTOR_IMAGE" in
-    @*) fail "This installer was not downloaded from MausBot. Copy the install command from MausBot and run that." ;;
+    @*) fail "This installer was not downloaded from StartupBot. Copy the install command from StartupBot and run that." ;;
   esac
+  printf '%s\n' "$CONNECTOR_IMAGE" | grep -Eqx 'ghcr\.io/tigerthong1102/mausbot-connector@sha256:[0-9a-f]{64}' || fail "Use a digest-pinned StartupBot connector image."
 }
 
 tty_available() {
@@ -71,7 +78,7 @@ tty_available() {
 }
 
 check_os() {
-  [ -r /etc/os-release ] || fail "This server's operating system can't be identified. MausBot runs on Ubuntu 22.04 or 24.04, or Debian 12."
+  [ -r /etc/os-release ] || fail "This server's operating system can't be identified. StartupBot runs on Ubuntu 22.04 or 24.04, or Debian 12."
   os_id=$(. /etc/os-release && printf '%s' "${ID:-}")
   os_version=$(. /etc/os-release && printf '%s' "${VERSION_ID:-}")
   os_name=$(. /etc/os-release && printf '%s' "${PRETTY_NAME:-$os_id $os_version}")
@@ -79,9 +86,9 @@ check_os() {
     "ubuntu 22.04" | "ubuntu 24.04" | "debian 12") note "operating system: $os_name" ;;
     *)
       if [ "${MAUSBOT_ALLOW_UNTESTED_OS:-}" = 1 ]; then
-        note "operating system: $os_name (not one MausBot is tested on; going on as asked)"
+        note "operating system: $os_name (not one StartupBot is tested on; going on as asked)"
       else
-        fail "MausBot runs on Ubuntu 22.04 or 24.04, or Debian 12. This server runs $os_name. Please pick one of those, or run again with MAUSBOT_ALLOW_UNTESTED_OS=1 to try anyway."
+        fail "StartupBot runs on Ubuntu 22.04 or 24.04, or Debian 12. This server runs $os_name. Please pick one of those, or run again with MAUSBOT_ALLOW_UNTESTED_OS=1 to try anyway."
       fi
       ;;
   esac
@@ -89,7 +96,7 @@ check_os() {
 
 check_arch() {
   arch=$(uname -m)
-  [ "$arch" = x86_64 ] || fail "This server has an ARM processor ($arch). MausBot runs on Intel or AMD (x86-64) servers for now. Please pick an x86-64 server."
+  [ "$arch" = x86_64 ] || fail "This server has an ARM processor ($arch). StartupBot runs on Intel or AMD (x86-64) servers for now. Please pick an x86-64 server."
   note "processor: x86-64"
 }
 
@@ -132,13 +139,13 @@ check_docker() {
   docker_server
   # Debian 12's own Docker is 20.10: Docker's script replaces it with the current one, keeping its containers and volumes.
   if [ "$major" -lt "$MIN_DOCKER" ]; then
-    offer_docker "Docker $server is too old; MausBot needs Docker $MIN_DOCKER or newer."
+    offer_docker "Docker $server is too old; StartupBot needs Docker $MIN_DOCKER or newer."
     docker_server
     [ "$major" -ge "$MIN_DOCKER" ] || fail "Docker is still $server after the update (Docker's output is above). Fix that, then run this command again."
   fi
   security=$(docker info --format '{{json .SecurityOptions}}' 2>/dev/null || true)
   case "$security" in
-    *rootless*) fail "Docker runs in rootless mode here. MausBot needs the standard Docker service: run curl -fsSL https://get.docker.com | sudo sh" ;;
+    *rootless*) fail "Docker runs in rootless mode here. StartupBot needs the standard Docker service: run curl -fsSL https://get.docker.com | sudo sh" ;;
   esac
   note "Docker: $server"
 }
@@ -171,15 +178,15 @@ check_userns() {
 
 check_resources() {
   cpus=$(nproc 2>/dev/null || echo 1)
-  [ "$cpus" -ge "$MIN_CPUS" ] || fail "This server has $cpus processor core. MausBot needs at least $MIN_CPUS. Please pick a bigger server."
+  [ "$cpus" -ge "$MIN_CPUS" ] || fail "This server has $cpus processor core. StartupBot needs at least $MIN_CPUS. Please pick a bigger server."
   memory_mb=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
   memory_gb=$(awk -v m="$memory_mb" 'BEGIN { printf "%.1f", m / 1024 }')
-  [ "$memory_mb" -ge "$MIN_MEMORY_MB" ] || fail "This server has $memory_gb GB of memory. MausBot needs at least 4 GB (and 32 GB for a team of five). Please pick a bigger server."
+  [ "$memory_mb" -ge "$MIN_MEMORY_MB" ] || fail "This server has $memory_gb GB of memory. StartupBot needs at least 4 GB (and 32 GB for a team of five). Please pick a bigger server."
   root=$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || echo /var/lib/docker)
   [ -d "$root" ] || root=/
   free_gb=$(df -Pk "$root" | awk 'NR == 2 { print int($4 / 1048576) }')
   used_pct=$(df -Pk "$root" | awk 'NR == 2 { sub("%", "", $5); print $5 }')
-  [ "$free_gb" -ge "$MIN_DISK_GB" ] || fail "Your server has only $free_gb GB free. MausBot needs at least $MIN_DISK_GB GB: free some space or add a disk."
+  [ "$free_gb" -ge "$MIN_DISK_GB" ] || fail "Your server has only $free_gb GB free. StartupBot needs at least $MIN_DISK_GB GB: free some space or add a disk."
   note "size: $cpus cores, $memory_gb GB memory, $free_gb GB free disk"
   if [ "$memory_mb" -lt 7500 ]; then note "note: with $memory_gb GB of memory, bots will be slow when several work at once. We suggest at least 8 GB."; fi
   if [ "${used_pct:-0}" -ge 85 ]; then note "note: the disk is $used_pct% full. Free some space or add a disk before it fills up."; fi
@@ -199,11 +206,11 @@ check_network() {
   done
   if [ -n "$blocked" ]; then
     if [ -n "${https_proxy:-}${HTTPS_PROXY:-}" ]; then
-      fail "This server reaches the internet only through a web proxy, and MausBot can't use a web proxy yet. It needs direct outbound HTTPS (port 443) to:$blocked"
+      fail "This server reaches the internet only through a web proxy, and StartupBot can't use a web proxy yet. It needs direct outbound HTTPS (port 443) to:$blocked"
     fi
     fail "Your network blocks outbound HTTPS (port 443) to:$blocked. Ask your IT team to allow it, then run this command again."
   fi
-  note "network: MausBot, ghcr.io and Cloudflare reachable"
+  note "network: StartupBot, ghcr.io and Cloudflare reachable"
 }
 
 check_clock() {
@@ -214,7 +221,7 @@ check_clock() {
       skew=$(( $(date +%s) - theirs ))
       [ "$skew" -lt 0 ] && skew=$(( -skew ))
       if [ "$skew" -gt 300 ]; then
-        fail "Your server's clock is $(( skew / 60 )) minutes off, so it can't check MausBot's messages. Run: sudo timedatectl set-ntp true  and then run this command again."
+        fail "Your server's clock is $(( skew / 60 )) minutes off, so it can't check StartupBot's messages. Run: sudo timedatectl set-ntp true  and then run this command again."
       fi
     fi
   fi
@@ -225,7 +232,7 @@ check_clock() {
 
 pull_connector() {
   if ! docker image inspect "$CONNECTOR_IMAGE" >/dev/null 2>&1; then
-    docker pull -q "$CONNECTOR_IMAGE" >/dev/null || fail "The MausBot connector could not be downloaded from ghcr.io. Check that this server can reach https://ghcr.io, then run this command again."
+    docker pull -q "$CONNECTOR_IMAGE" >/dev/null || fail "The StartupBot connector could not be downloaded from ghcr.io. Check that this server can reach https://ghcr.io, then run this command again."
   fi
 }
 
@@ -244,7 +251,7 @@ install_profiles() {
   fi
 }
 
-# A MausBot its owner installed is here: the connector attaches to it and never starts a second one.
+# A StartupBot its owner installed is here: the connector attaches to it and never starts a second one.
 own_server_here() {
   [ -f "$INSTALL_DIR/compose.yaml" ]
 }
@@ -255,7 +262,7 @@ install_updater() {
   install -d -m 0700 "$UPDATE_DIR"
   rm -f "$UPDATE_DIR/runner"
   if ! command -v systemctl >/dev/null 2>&1 || [ ! -d "$SYSTEMD_DIR" ]; then
-    note "note: this server has no systemd, so MausBot cannot update it for you. Update it yourself with: $INSTALL_DIR/update.sh"
+    note "note: this server has no systemd, so StartupBot cannot update it for you. Update it yourself with: $INSTALL_DIR/update.sh"
     return
   fi
   install -d -m 0755 "$SBIN_DIR"
@@ -265,7 +272,7 @@ install_updater() {
   mv "$SBIN_DIR/$UPDATE_RUNNER.tmp" "$SBIN_DIR/$UPDATE_RUNNER"
   cat >"$SYSTEMD_DIR/$UPDATE_UNIT.path" <<UNIT
 [Unit]
-Description=Runs MausBot's updater when the MausBot connector asks for an update
+Description=Runs StartupBot's updater when the StartupBot connector asks for an update
 
 [Path]
 PathExists=$UPDATE_DIR/request
@@ -275,7 +282,7 @@ WantedBy=multi-user.target
 UNIT
   cat >"$SYSTEMD_DIR/$UPDATE_UNIT.service" <<UNIT
 [Unit]
-Description=MausBot's updater ($INSTALL_DIR/update.sh), for an update the MausBot connector asked for
+Description=StartupBot's updater ($INSTALL_DIR/update.sh), for an update the StartupBot connector asked for
 
 [Service]
 Type=oneshot
@@ -286,10 +293,10 @@ UNIT
   if systemctl enable --now "$UPDATE_UNIT.path" >/dev/null 2>&1; then
     echo 1 >"$UPDATE_DIR/runner"
   else
-    note "note: the updater could not be switched on, so MausBot cannot update this server for you. Update it yourself with: $INSTALL_DIR/update.sh"
+    note "note: the updater could not be switched on, so StartupBot cannot update this server for you. Update it yourself with: $INSTALL_DIR/update.sh"
   fi
   if [ ! -f "$INSTALL_DIR/update.sh" ]; then
-    note "note: there is no update.sh in $INSTALL_DIR yet. Until it is there, MausBot's updates are refused and nothing is changed."
+    note "note: there is no update.sh in $INSTALL_DIR yet. Until it is there, StartupBot's updates are refused and nothing is changed."
   fi
 }
 
@@ -301,10 +308,10 @@ remove_updater() {
 }
 
 start_connector() {
-  say "Starting the MausBot connector..."
+  say "Starting the StartupBot connector..."
   docker volume create "$STATE_VOLUME" >/dev/null
   install -d -m 0755 "$ETC_DIR"
-  # The audit log: every job MausBot runs here, root's, for you to read (mausbot-connector audit).
+  # The audit log: every job StartupBot runs here, root's, for you to read (mausbot-connector audit).
   install -d -m 0750 "$AUDIT_DIR"
   docker rm -f "$CONNECTOR" "$CONNECTOR_NEXT" >/dev/null 2>&1 || true
   instance=$(cat /proc/sys/kernel/random/uuid)
@@ -321,12 +328,12 @@ start_connector() {
     --security-opt no-new-privileges=true --cap-drop ALL --read-only --tmpfs /tmp \
     -v /var/run/docker.sock:/var/run/docker.sock -v "$STATE_VOLUME:/state" -v "$ETC_DIR:/etc/mausbot:ro" -v "$AUDIT_DIR:/var/log/mausbot" \
     --log-opt max-size=10m --log-opt max-file=3 \
-    "$@" "$CONNECTOR_IMAGE" run >/dev/null || fail "The MausBot connector could not be started (Docker's message is above). Run this command again."
+    "$@" "$CONNECTOR_IMAGE" run >/dev/null || fail "The StartupBot connector could not be started (Docker's message is above). Run this command again."
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     if docker exec "$CONNECTOR" mausbot-connector version >/dev/null 2>&1; then return; fi
     sleep 1
   done
-  fail "The MausBot connector did not start. Its log: $(docker logs --tail 5 "$CONNECTOR" 2>&1 | tr '\n' ' ')"
+  fail "The StartupBot connector did not start. Its log: $(docker logs --tail 5 "$CONNECTOR" 2>&1 | tr '\n' ' ')"
 }
 
 check_box() {
@@ -342,13 +349,13 @@ check_box() {
 connect() {
   code=$1
   if [ -n "$code" ]; then
-    say "Connecting to MausBot..."
+    say "Connecting to StartupBot..."
     # The code works once: its refusal is read from this one attempt.
     if ! refusal=$(printf '%s\n' "$code" | docker exec -i -e "MAUSBOT_ADMIN_URL=$ADMIN_URL" "$CONNECTOR" mausbot-connector enroll 2>&1 >/dev/null); then
       fail "$(printf '%s\n' "$refusal" | tail -n 1)"
     fi
   elif ! docker exec "$CONNECTOR" mausbot-connector status | grep -q '"enrolled":true'; then
-    fail "Add the one-time code MausBot shows next to the install command, like this: $(command_line '<code>')"
+    fail "Add the one-time code StartupBot shows next to the install command, like this: $(command_line '<code>')"
   fi
   waited=0
   while [ "$waited" -lt 60 ]; do
@@ -356,7 +363,7 @@ connect() {
     sleep 1
     waited=$((waited + 1))
   done
-  fail "The connector could not reach MausBot at $ADMIN_URL. Its log: $(docker logs --tail 5 "$CONNECTOR" 2>&1 | tr '\n' ' ')"
+  fail "The connector could not reach StartupBot at $ADMIN_URL. Its log: $(docker logs --tail 5 "$CONNECTOR" 2>&1 | tr '\n' ' ')"
 }
 
 install_connector() {
@@ -370,21 +377,21 @@ install_connector() {
     esac
   done
   case "$code" in
-    *[!A-Za-z0-9-]*) fail "That code doesn't look right. Copy the install command from MausBot again." ;;
+    *[!A-Za-z0-9-]*) fail "That code doesn't look right. Copy the install command from StartupBot again." ;;
   esac
   need_root "${code:-<code>}"
   need_settings
   if own_server_here; then
     MODE=customer-run
   elif [ "$MODE" = customer-run ]; then
-    fail "MausBot isn't installed in $INSTALL_DIR yet. Install it first with the server's install command, then run this again to connect it."
+    fail "StartupBot isn't installed in $INSTALL_DIR yet. Install it first with the server's install command, then run this again to connect it."
   fi
   say "Checking this server..."
   check_os
   check_arch
   check_docker
   if [ "$MODE" = customer-run ]; then
-    note "MausBot is already installed in $INSTALL_DIR: connecting that server, as it is"
+    note "StartupBot is already installed in $INSTALL_DIR: connecting that server, as it is"
     check_resources
     check_network
     check_clock
@@ -393,8 +400,8 @@ install_connector() {
     start_connector
     connect "$code"
     say ""
-    say "Connected. Your server shows up in MausBot in a minute, for your team's Owner to accept."
-    say "You run this server: MausBot can start, stop, update and back it up, and sees its versions, health and seat count."
+    say "Connected. Your server shows up in StartupBot in a minute, for your team's Owner to accept."
+    say "You run this server: StartupBot can start, stop, update and back it up, and sees its versions, health and seat count."
     say "  What it was asked to do:  sudo docker exec $CONNECTOR mausbot-connector audit"
     say "  Pause remote management:  sudo docker exec $CONNECTOR mausbot-connector pause"
     say "Only you can replace the connector or restore a backup: sudo docker exec $CONNECTOR mausbot-connector job <self-update|restore>"
@@ -411,7 +418,7 @@ install_connector() {
   check_box
   connect "$code"
   say ""
-  say "Connected. Your server shows up in MausBot in a minute, for your team's Owner to accept."
+  say "Connected. Your server shows up in StartupBot in a minute, for your team's Owner to accept."
 }
 
 # Removal never deletes the data, its safety copy or its backups unless --delete-data is typed.
@@ -424,9 +431,9 @@ uninstall() {
     esac
   done
   need_root uninstall
-  command -v docker >/dev/null 2>&1 || fail "Docker isn't installed here, so MausBot isn't either."
+  command -v docker >/dev/null 2>&1 || fail "Docker isn't installed here, so StartupBot isn't either."
   if own_server_here; then
-    say "Disconnecting this server from MausBot..."
+    say "Disconnecting this server from StartupBot..."
     docker rm -f "$CONNECTOR" "$CONNECTOR_NEXT" >/dev/null 2>&1 || true
     for container in $(docker ps -aq --filter "label=$ROLE_LABEL=helper" 2>/dev/null); do
       docker rm -f "$container" >/dev/null 2>&1 || true
@@ -438,14 +445,14 @@ uninstall() {
         docker volume rm "$volume" >/dev/null 2>&1 || true
       done
       rm -rf "$AUDIT_DIR"
-      say "This server is disconnected. The backups MausBot made and the audit log are deleted."
+      say "This server is disconnected. The backups StartupBot made and the audit log are deleted."
     else
-      say "This server is disconnected. The backups MausBot made are kept as Docker volumes, and the audit log in $AUDIT_DIR."
+      say "This server is disconnected. The backups StartupBot made are kept as Docker volumes, and the audit log in $AUDIT_DIR."
     fi
-    say "Your MausBot in $INSTALL_DIR and its data were not touched, and it keeps running."
+    say "Your StartupBot in $INSTALL_DIR and its data were not touched, and it keeps running."
     return
   fi
-  say "Stopping MausBot on this server..."
+  say "Stopping StartupBot on this server..."
   docker rm -f "$CONNECTOR" "$CONNECTOR_NEXT" >/dev/null 2>&1 || true
   docker stop -t 30 "$HOME_CONTAINER" >/dev/null 2>&1 || true
   for container in "$HOME_CONTAINER" $(docker ps -aq --filter "label=$ROLE_LABEL=helper" 2>/dev/null); do
@@ -461,9 +468,9 @@ uninstall() {
       docker volume rm "$volume" >/dev/null 2>&1 || true
     done
     rm -rf "$AUDIT_DIR"
-    say "MausBot is removed from this server, and so is its data."
+    say "StartupBot is removed from this server, and so is its data."
   else
-    say "MausBot is removed from this server. Your data is kept in the Docker volume $DATA_VOLUME, with its backups, and the audit log in $AUDIT_DIR."
+    say "StartupBot is removed from this server. Your data is kept in the Docker volume $DATA_VOLUME, with its backups, and the audit log in $AUDIT_DIR."
     say "To delete the data too, run: $(command_line uninstall --delete-data)"
   fi
 }

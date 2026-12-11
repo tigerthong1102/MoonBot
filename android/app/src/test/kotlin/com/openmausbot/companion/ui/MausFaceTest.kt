@@ -131,7 +131,7 @@ class MausFaceEngineTest {
 
         val target = MausGolden.RESTING.getValue(MausState.LAUGHING.id)
         MausFaceData.copyRing(target, 0, ring)
-        assertTrue(kotlin.math.abs(engine.ring(0)[0] - ring[0]) > 1f, "morphed with no morph in")
+        assertTrue(ring.indices.any { kotlin.math.abs(engine.ring(0)[it] - ring[it]) > 1f }, "morphed with no morph in")
 
         for (frame in 1..30) engine.advance(frame * FRAME_NANOS)
 

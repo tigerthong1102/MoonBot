@@ -1,0 +1,88 @@
+{
+  "sourceCommit": "491a570514ad9ef4de0ee4d1cae1ae11111da379",
+  "platform": "Windows x64",
+  "installedEngine": "agent-browser 0.36.0-omb.1",
+  "installedChrome": "158.0.8127.108",
+  "installer": {
+    "artifactId": 16554161761,
+    "archiveSha256": "28156de706166fd030bafd17ae99af920eb57f27331f1da1e3ae25146df68248",
+    "exeSha256": "003959a0f94a7515b397bcca43e6e0323e5db94e6542b6a20046342090202803"
+  },
+  "originalFailure": {
+    "job": "https://github.com/tigerthong1102/MoonBot/actions/runs/48838649307/job/150172236751",
+    "toolTimeoutMs": 30000,
+    "fixtureHttpRequests": 0,
+    "daemonAlive": true
+  },
+  "coldStartMeasurement": {
+    "job": "https://github.com/tigerthong1102/MoonBot/actions/runs/48842474016/job/150185940327",
+    "clock": "Elapsed milliseconds since each first open. Each guest used a fresh daemon and Chrome profile on the same runner.",
+    "stageTimesMs": [
+      {
+        "stage": "daemon pid",
+        "firstGuest": 205,
+        "secondGuest": 208
+      },
+      {
+        "stage": "Chrome profile created",
+        "firstGuest": 409,
+        "secondGuest": 413
+      },
+      {
+        "stage": "DevToolsActivePort written",
+        "firstGuest": 21520,
+        "secondGuest": 615
+      },
+      {
+        "stage": "gate received loopback connection",
+        "firstGuest": 27827,
+        "secondGuest": 651
+      },
+      {
+        "stage": "fixture received HTTP request",
+        "firstGuest": 30163,
+        "secondGuest": 2890
+      },
+      {
+        "stage": "MCP result received",
+        "firstGuest": 31510,
+        "secondGuest": 3084
+      }
+    ],
+    "firstUseObservation": "Most of the measured first-use delay elapsed before Chrome wrote its DevTools port. The sampled Defender CPU counter stayed constant. The Chrome or OS component responsible remains undetermined."
+  },
+  "smokeContract": {
+    "sourceBlob": "cdaaf7475ecf451dfa2afab4596f71c60f8968e4",
+    "defaultMcpTimeoutMs": 120000,
+    "source": "https://github.com/vercel-labs/agent-browser/blob/eb05921bad874cd2a1b4fa5d1149f1ed26576cae/cli/src/mcp.rs#L179",
+    "outerColdOpenTimeoutMs": 130000,
+    "otherToolTimeoutMs": 30000,
+    "otherRpcTimeoutMs": 45000,
+    "attemptsPerAction": 1
+  },
+  "installedRetest": {
+    "job": "https://github.com/tigerthong1102/MoonBot/actions/runs/48844767727/job/150194036461",
+    "result": "PASS",
+    "browserOpenMs": [
+      6476,
+      1565,
+      2178
+    ],
+    "browserChecks": [
+      "navigation, form input and click",
+      "two-guest cookie and localStorage isolation",
+      "close, fresh daemon, reopen and screenshot",
+      "loopback relay and snapshot references"
+    ],
+    "serverChecks": [
+      "packaged server, worker and MCP startup",
+      "encrypted backup export",
+      "loopback service trust",
+      "desktop compile cache restart",
+      "template ZIP export, download and skill-content verification"
+    ],
+    "templateExportMs": 563,
+    "templateEvidenceArtifactId": 16555726351,
+    "templateEvidenceArchiveSha256": "ab59bbeb169d5787af100e9a704127816e7857ce29604d6277f6a4d2977e7651"
+  }
+}

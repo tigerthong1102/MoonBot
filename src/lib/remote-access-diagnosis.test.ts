@@ -13,7 +13,7 @@ const companion = (overrides: Partial<Companion> = {}): Companion => ({
   devices: [],
   routes: { wifi: route(true), relay: route(true), tailscale: route(false), https: route(false) },
   endpoints: [{ url: "http://192.168.1.23:8810", kind: "lan", priority: 0 }],
-  e2e: { enabled: true, relay: "connected", node: "relay1.openmausbot.com", relayProblem: null, descriptor: null },
+  e2e: { enabled: true, relay: "connected", node: "relay1.startupbot.test", relayProblem: null, descriptor: null },
   relayToken: { state: "ready", code: null },
   ...overrides,
 });
@@ -48,7 +48,9 @@ describe("the remote access diagnosis", () => {
   });
 
   it("asks to sign in when signed out, or when the relay refused this computer's sign-in", () => {
-    expect(diagnoseRemoteAccess({ account: { available: true, status: "signed-out" }, companion: companion() }).headline).toBe("Not signed in.");
+    const signedOut = diagnoseRemoteAccess({ account: { available: true, status: "signed-out" }, companion: companion() });
+    expect(signedOut.headline).toBe("Not signed in.");
+    expect(signedOut.next).toEqual(["Sign in under Anywhere, through StartupBot in Devices. It is a separate sign-in from Your account."]);
     const refused = diagnoseRemoteAccess({ account: signedIn, companion: companion({ relayToken: { state: "waiting", code: "sign_in" }, e2e: { enabled: true, relay: "off", node: null, descriptor: null } }) });
     expect(refused.headline).toBe("This computer's sign-in was not accepted.");
     expect(refused.next).toEqual(["StartupBot asks again on its own within the hour, or as soon as you pair a phone."]);
@@ -168,7 +170,7 @@ describe("the remote access diagnosis", () => {
       routes: { wifi: route(true), relay: route(true), tailscale: route(true, "mac.tailnet.ts.net"), https: route(true) },
       pairing: { code: "482913", token: "pairtoken_secret", expiresAt: 1 },
       devices: [{ id: "device-secret-id", name: "Ana's iPhone", createdAt: 1, lastSeenAt: 1, cloudDesktopAccess: false }],
-      e2e: { enabled: true, relay: "connecting", node: "relay9.example.com", relayProblem: "no_answer", descriptor: { v: 1, k: "PUBKEY_secret", h: "hhash_secret", r: ["relay1.openmausbot.com"] } },
+      e2e: { enabled: true, relay: "connecting", node: "relay9.example.com", relayProblem: "no_answer", descriptor: { v: 1, k: "PUBKEY_secret", h: "hhash_secret", r: ["relay1.startupbot.test"] } },
       relayToken: { state: "failed", code: "eyJ2IjoxfQ.c2lnbmF0dXJl" },
       error: undefined,
     } as unknown as Companion;

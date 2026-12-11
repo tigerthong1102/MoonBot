@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 
 import { caseName, caseOf, onCase, workflowStepSchema, type Workflow, type WorkflowStep } from "../../shared/skill-burger/format.ts";
@@ -30,7 +31,8 @@ export function mergeDraftInputs(workflow: Workflow, draft: Workflow): { workflo
   let steps = draft.steps;
   for (const [name, arg] of Object.entries(draft.args)) {
     let target = name;
-    if (name in args) {
+    if (Object.hasOwn(args, name)) {
+      if (isDeepStrictEqual(args[name]!.default, arg.default)) continue;
       let number = 2;
       do { const suffix = `_${number++}`; target = name.slice(0, 40 - suffix.length) + suffix; } while (reserved.has(target));
       reserved.add(target);
@@ -51,7 +53,7 @@ function rewriteRefs(node: unknown, renamed: ReadonlyMap<string, string>): unkno
   if (!node || typeof node !== "object") return node;
   const record = node as Record<string, unknown>;
   if (typeof record.$step === "string" && renamed.has(record.$step)) return { ...record, $step: renamed.get(record.$step) };
-  return Object.fromEntries(Object.entries(record).map(([key, value]) => [key, key === "id" ? value : rewriteRefs(value, renamed)]));
+  return Object.fromEntries(Object.entries(record).map(([key, value]) => [key, rewriteRefs(value, renamed)]));
 }
 
 export function applyEdit(workflow: Workflow, edit: WorkflowEdit): Workflow | { error: string } {
@@ -68,12 +70,20 @@ export function applyEdit(workflow: Workflow, edit: WorkflowEdit): Workflow | { 
     const at = steps.findIndex((step) => step.id === edit.decide);
     const decide = steps[at];
     if (decide?.kind !== "decide") return { error: `there is no decide step ${edit.decide}` };
-    const kept = steps.filter((step) => { const on = caseOf(step); return !(on?.decide === edit.decide && on.case === edit.case); });
+    const removed = new Set<string>();
+    const kept = steps.filter((step) => {
+      const on = caseOf(step);
+      if (on && ((on.decide === edit.decide && on.case === edit.case) || removed.has(on.decide))) {
+        removed.add(step.id);
+        return false;
+      }
+      return true;
+    });
     const cases = decide.cases.filter((one) => one !== edit.case);
     const rules = decide.rules?.filter((rule) => rule.case !== edit.case);
     const next = { ...decide, cases, ...(rules ? { rules } : {}), ...(decide.otherwise === edit.case ? { otherwise: undefined } : {}) };
     const remaining = cases.length ? kept.map((step) => (step.id === edit.decide ? next : step)) : kept.filter((step) => step.id !== edit.decide);
-    const removed = new Set(steps.filter((step) => !remaining.some((one) => one.id === step.id)).map((step) => step.id));
+    if (!cases.length) removed.add(edit.decide);
     const dependent = remaining.find((step) => needsOf(step).some((id) => removed.has(id)));
     return dependent ? { error: `The step "${dependent.label}" depends on a step in the removed case.` } : { ...workflow, steps: remaining };
   }

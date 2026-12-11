@@ -19,9 +19,10 @@ it("permits eight explicit rooms and lets the reviewer change the selection", as
     await act(async () => root.render(createElement(AiTwinGeneratedRelease, { paired: true })));
     await act(async () => host.querySelector("button")!.click());
     const scope = host.querySelector<HTMLSelectElement>("select")!;
-    expect([...scope.labels].map(label => label.textContent)).toEqual(["Room scope"]);
-    scope.focus();
-    expect(document.activeElement).toBe(scope);
+    const scopeButton = scope.parentElement!.querySelector<HTMLButtonElement>("[data-select-trigger]")!;
+    expect([...scopeButton.labels!].map(label => label.textContent)).toEqual(["Room scope"]);
+    scopeButton.focus();
+    expect(document.activeElement).toBe(scopeButton);
     const choices = Array.from(host.querySelectorAll<HTMLInputElement>("input"));
     expect(choices).toHaveLength(9);
     for (const box of choices.slice(0, 8)) await act(async () => box.click());
@@ -30,7 +31,7 @@ it("permits eight explicit rooms and lets the reviewer change the selection", as
     await act(async () => choices[0]!.click());
     expect(choices[8]!.disabled).toBe(false);
     await act(async () => choices[8]!.click());
-    const offer = host.querySelectorAll("button")[1]!;
+    const offer = [...host.querySelectorAll("button")].find(button => button.textContent === "Request Inbox approval")!;
     await act(async () => offer.click());
     expect(offerGenerated).toHaveBeenCalledWith(provider, rooms.slice(1).map(room => room.ref));
   } finally {
@@ -54,10 +55,11 @@ it("requires a separate while-open choice and a valid rolling daily limit", asyn
     await act(async () => root.render(createElement(AiTwinGeneratedRelease, { paired: true })));
     await act(async () => host.querySelector("button")!.click());
     const duration = host.querySelector<HTMLSelectElement>("[data-duration]")!;
-    expect([...duration.labels].map(label => label.textContent)).toEqual(["Duration"]);
-    duration.focus();
-    expect(document.activeElement).toBe(duration);
-    const submit = host.querySelectorAll("button")[1]!;
+    const durationButton = duration.parentElement!.querySelector<HTMLButtonElement>("[data-select-trigger]")!;
+    expect([...durationButton.labels!].map(label => label.textContent)).toEqual(["Duration"]);
+    durationButton.focus();
+    expect(document.activeElement).toBe(durationButton);
+    const submit = [...host.querySelectorAll("button")].find(button => button.textContent === "Request Inbox approval")!;
     expect(duration.value).toBe("once");
     expect(host.querySelector("input[type=number]")).toBeNull();
     await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());

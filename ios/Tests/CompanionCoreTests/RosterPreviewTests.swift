@@ -89,6 +89,18 @@ final class RosterPreviewTests: XCTestCase {
         }
     }
 
+    func testLatestVisiblePreviewAcrossLanguagesAndActivityModes() {
+        for body in ["Review the invoice", "مراجعة الفاتورة", "请审核发票", "Cafe\u{301}"] {
+            let turn = [text("1", body), activity("2", "review"), activity("3", "save")]
+            XCTAssertEqual(rosterPreview(turn, detail: .full), "save")
+            XCTAssertEqual(rosterPreview(turn, detail: .reduced), "Ran 2 steps")
+            XCTAssertEqual(rosterPreview(turn, detail: .hidden), body)
+            for detail in ActivityDetail.allCases {
+                XCTAssertEqual(rosterPreview(turn + [text("4", body)], detail: detail), body)
+            }
+        }
+    }
+
     func testEmptyThreadPreviewsAsEmptyAtEveryLevel() {
         for detail in ActivityDetail.allCases {
             XCTAssertEqual(rosterPreview([], detail: detail), "")

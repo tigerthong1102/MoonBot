@@ -4296,5 +4296,15 @@
       "server/vault/mcp-keys.ts"
     ],
     "candidate_sha256": "902c6e9cb901c39549105a88310670d1da51cd2340ed967de4135e97757c68a2"
+  },
+  "server/work-bot-meetings.e2e.test.ts": {
+    "category": "startupbot_preserved",
+    "reason": "The HTTP fixture waits for the linked target request to finish successfully before opening the test turns. It checks anonymous denial, duplicate prevention in both creation orders, restart persistence and a separate bot’s permitted schedule.",
+    "evidence": [
+      "server/work-bot-meetings.e2e.test.ts",
+      "server/session-credentials.e2e.test.ts",
+      "scripts/control-omb.ts"
+    ],
+    "candidate_sha256": "ff8c39a7d181e7d1984bbc2af9a567282ec6d3cc6c15b30ef9c714381767ee9f"
   }
 }

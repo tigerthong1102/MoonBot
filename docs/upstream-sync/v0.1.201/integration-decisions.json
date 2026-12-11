@@ -1898,5 +1898,32 @@
       "server/limit-reset.e2e.test.ts"
     ],
     "candidate_sha256": "c6360a4aaa2eec3a0521fd7a911155e7cbf8888fba5f92eb6b2879751765087e"
+  },
+  "server/host/team-files-host.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The host, route and wire declarations follow repository comment policy while retaining the file-serving security contract.",
+    "evidence": [
+      "AGENTS.md",
+      "server/host/team-files-host.test.ts"
+    ],
+    "candidate_sha256": "66a90c6280f731d362255d0f227735696d741bc1b532614090d8b9d01ba4cb6e"
+  },
+  "shared/team-files.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The host, route and wire declarations follow repository comment policy while retaining the file-serving security contract.",
+    "evidence": [
+      "AGENTS.md",
+      "server/host/team-files-host.test.ts"
+    ],
+    "candidate_sha256": "ee892498b05d7dead27c175d3cad54706c3c17e8ea652514ac298721fae71a1f"
+  },
+  "server/routes/team-files.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The host, route and wire declarations follow repository comment policy while retaining the file-serving security contract.",
+    "evidence": [
+      "AGENTS.md",
+      "server/host/team-files-host.test.ts"
+    ],
+    "candidate_sha256": "31b3300abd9112d8e0ecad8aaae3f541d6e8a99f134b30ac6f9542b04c1b25bc"
   }
 }

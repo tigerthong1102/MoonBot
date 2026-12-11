@@ -1,4 +1,3 @@
-// What the Team files routes answer (server/routes/team-files.ts) and the page reads (src/components/team-files).
 export type TeamFileAction = "uploaded" | "added" | "changed" | "deleted" | "renamed" | "folder";
 
 /** The last change of a file or of anything in a folder, by name: the person who did it, or for whom the bot did it. */

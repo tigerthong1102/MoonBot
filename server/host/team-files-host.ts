@@ -1,6 +1,3 @@
-// Team files on a Team Cloud at run time (server/host/team-files.ts is the folder itself): what each bot's box gets of
-// the folder, the one line a bot's prompt says about it, and the before-and-after of every turn that could write it, so
-// the page says "Changed by Mira with Payroll". Off a Team Cloud there is no folder, no line and no route.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 

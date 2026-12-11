@@ -1,11 +1,3 @@
-// Team files' routes, for every member and admin of a Team Cloud (server/host/team-files.ts). Off a Team Cloud none of
-// them exists: they answer 404 like any unknown path.
-//   GET  /api/team-files?path=<folder>            the folder's entries, who changed each last, the space used and the caps
-//   GET  /api/team-files/file?path=<file>         the file (?download=1 always as an attachment)
-//   PUT  /api/team-files/file?path=<folder>&name=  an upload, the request body as is (at most 100 MB)
-//   POST /api/team-files/folder {path}            a new folder
-//   POST /api/team-files/rename {from, to}
-//   POST /api/team-files/delete {path}            an admin anything; a member what they uploaded
 // Security: every path goes through teamFilePath (no `..`, no control characters) and the folder never follows a link;
 // a file is served as an attachment unless it is text or a common picture, and text is never served as HTML.
 import { pipeline } from "node:stream/promises";

@@ -312,8 +312,8 @@ export function AddDevicePanel(props: AddDeviceProps) {
               onFinished={(id) => onBack(id ? `place:${id}` : undefined)} manual={<Steps>
               <Step n={1} title={t("devicesPage.addFlow.serverRunTerminal")}>
                 <p data-add-server-why="" className={BODY}>{t("devicesPage.addFlow.serverCommandsLine", { app: productName() })}</p>
-                <CommandRow label={t("devicesPage.route.anywhere", { app: productName() })} command={SERVER_COMMANDS.anywhere} />
-                <CommandRow label={t("devicesPage.addFlow.serverPrivate")} command={SERVER_COMMANDS.tailscale} />
+                {SERVER_COMMANDS && <><CommandRow label={t("devicesPage.route.anywhere", { app: productName() })} command={SERVER_COMMANDS.anywhere} />
+                <CommandRow label={t("devicesPage.addFlow.serverPrivate")} command={SERVER_COMMANDS.tailscale} /></>}
               </Step>
               <Step n={2} title={t("devicesPage.addFlow.pasteLink")}>
                 {canConnectServer

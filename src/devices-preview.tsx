@@ -124,7 +124,7 @@ const updateView = updateAllShot === "running" ? { running: true, rows: {
 } } : { running: false, rows: {} };
 const updateSurvey = {
   servers: [
-    { id: "mini", plan: { updates: false, why: "by-hand", current: "0.1.171", latest: "0.1.175", command: "npm install -g openmausbot@0.1.175" } },
+    { id: "mini", plan: { updates: false, why: "by-hand", current: "0.1.171", latest: "0.1.175", command: "npm install -g https://github.com/tigerthong1102/MoonBot/releases/download/v0.1.175/openmausbot-0.1.175.tgz" } },
     { id: "vps", plan: { updates: true, current: "0.1.170", latest: "0.1.175", activeTurns: 1 },
       engines: [{ driverKind: "claudeAgent", name: "Claude Code", current: "2.1.301", latest: "2.1.319" }, { driverKind: "codex", name: "Codex", current: "0.160.0", latest: "0.167.0" }] },
     { id: "lan", plan: { updates: true, current: "0.1.171", latest: "0.1.175", activeTurns: 0 },

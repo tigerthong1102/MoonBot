@@ -16308,7 +16308,17 @@
       "personalInbox.emailOpen": "88539f387fc2283927f69f7f63a94de3712d250e8e1e4b89444d3876607a19f7",
       "personalInbox.emailStop": "475adc83125fb16c3599ac8a9ec441b829ad2d19c9c44462af6c34f0d3cb191f",
       "personalInbox.otpSubject": "f6049f044881171de40dc3231a51c61fb19d83ba86822d13d0d66415609e726f",
-      "personalInbox.otpBody": "3c7a4aeea8f7c1586ba717dd8a62a2b1b07845a0af435dd8855ec681d54c2671"
+      "personalInbox.otpBody": "3c7a4aeea8f7c1586ba717dd8a62a2b1b07845a0af435dd8855ec681d54c2671",
+      "mobileChat.desktopListen": "8caf382b358c71d2b26da234eeda1d6331271f5a70970856c8a4120e5eadc563",
+      "phone.signIn.emailPrompt": "0c91e2952306b3536ba91adf09e0372ed536919f1341882e50ea4ed0a5c08171",
+      "pilot.open": "db097c4be136397797db8189d56020d0199ed2f63790cf7e9b6fae18c20398cd",
+      "pilot.wallet": "a1b38332b8903182d88774286d05c77001b616d0c855d0fbf39fe74d40bca9a7",
+      "settings.account.connectionFailed": "9539ee51beda9f83854eed4298575245a226c3d1f54b5818d18e05e3b87dd150",
+      "settings.account.emailAccess": "f2fe3e7a3a873d49fbd53e61d00da6b195c801022eb9929aff825c6668284b5a",
+      "settings.aiTwin.menuHint": "78bda465292ce336251d9517eeaf09a161a7a45a31e459d8f03c86a3ff88d072",
+      "settings.aiTwin.title": "4127df60c2d05e12060141603a724782fc54042274d4e5f1839b0e16ec83aa5a",
+      "skills.library.title": "aca53aff85cbba60079ab850d397b72e615e5f0ba5aefeb7d51ac9db90e2ff8b",
+      "update.error.unavailable": "b33761d788fbe92e8c8d5bbc9922c104968c9b85e5aea15fa7e8f4eab672e8c9"
     },
     "fr": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -40410,7 +40420,14 @@
       "personalInbox.emailOpen": "88539f387fc2283927f69f7f63a94de3712d250e8e1e4b89444d3876607a19f7",
       "personalInbox.emailStop": "475adc83125fb16c3599ac8a9ec441b829ad2d19c9c44462af6c34f0d3cb191f",
       "personalInbox.otpSubject": "f6049f044881171de40dc3231a51c61fb19d83ba86822d13d0d66415609e726f",
-      "personalInbox.otpBody": "3c7a4aeea8f7c1586ba717dd8a62a2b1b07845a0af435dd8855ec681d54c2671"
+      "personalInbox.otpBody": "3c7a4aeea8f7c1586ba717dd8a62a2b1b07845a0af435dd8855ec681d54c2671",
+      "mobileChat.desktopListen": "8caf382b358c71d2b26da234eeda1d6331271f5a70970856c8a4120e5eadc563",
+      "pilot.open": "db097c4be136397797db8189d56020d0199ed2f63790cf7e9b6fae18c20398cd",
+      "pilot.wallet": "a1b38332b8903182d88774286d05c77001b616d0c855d0fbf39fe74d40bca9a7",
+      "settings.account.connectionFailed": "9539ee51beda9f83854eed4298575245a226c3d1f54b5818d18e05e3b87dd150",
+      "settings.account.emailAccess": "f2fe3e7a3a873d49fbd53e61d00da6b195c801022eb9929aff825c6668284b5a",
+      "settings.aiTwin.menuHint": "78bda465292ce336251d9517eeaf09a161a7a45a31e459d8f03c86a3ff88d072",
+      "settings.aiTwin.title": "4127df60c2d05e12060141603a724782fc54042274d4e5f1839b0e16ec83aa5a"
     },
     "it": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -99457,9 +99474,6 @@
       "chat.clearMessages.expired": "54d8c502187bf060adcddfb9edfe1e0f1084b8d21435b538b4ce15a5bca6bcd4",
       "grokMove.connect.private": "3a750386dc6db798472e9e2b2808e393db3fe7e8e4a4db308c983d1790b354ac",
       "teamImport.newer": "6d01faf852c96d38674513fedc6d4b427fb7fecd9348a193a82961085281e5be",
-      "native.connect.desktopApp": "2135e7f470b91e2f672b5f4307f721d9f0c6d6ad88bcbb735cbbbdb5f1d0acc8",
-      "native.connect.desktopAppTailnet": "ff5f2153840e56d33eaac8fae8d161e514247ce0955b0d8d4ec68f352fa8e2e3",
-      "native.connect.tailnetSilent": "6d4c6caeb19e28b0de4acb08994713486b57f9b2c7e574f9e0df437c2847e1a5",
       "chat.notice.waitRun.completed": "a76d9ba348fc029a0ac71188c25506ba708c657f30bae330b6eb62b3c88bf853",
       "chat.notice.waitRun.failed": "ca0cd332bf8b2f35d16bfa96edef27a627b50dc08d99a10b4e48ccb8ddb83bb4",
       "chat.notice.waitRun.cancelled": "17c94b5272a576f2f175fa3482937bbaa46cf9ed3cc4cf96d6735005254b0527",
@@ -121387,7 +121401,14 @@
       "personalInbox.emailOpen": "88539f387fc2283927f69f7f63a94de3712d250e8e1e4b89444d3876607a19f7",
       "personalInbox.emailStop": "475adc83125fb16c3599ac8a9ec441b829ad2d19c9c44462af6c34f0d3cb191f",
       "personalInbox.otpSubject": "f6049f044881171de40dc3231a51c61fb19d83ba86822d13d0d66415609e726f",
-      "personalInbox.otpBody": "3c7a4aeea8f7c1586ba717dd8a62a2b1b07845a0af435dd8855ec681d54c2671"
+      "personalInbox.otpBody": "3c7a4aeea8f7c1586ba717dd8a62a2b1b07845a0af435dd8855ec681d54c2671",
+      "mobileChat.desktopListen": "8caf382b358c71d2b26da234eeda1d6331271f5a70970856c8a4120e5eadc563",
+      "pilot.open": "db097c4be136397797db8189d56020d0199ed2f63790cf7e9b6fae18c20398cd",
+      "pilot.wallet": "a1b38332b8903182d88774286d05c77001b616d0c855d0fbf39fe74d40bca9a7",
+      "settings.account.connectionFailed": "9539ee51beda9f83854eed4298575245a226c3d1f54b5818d18e05e3b87dd150",
+      "settings.account.emailAccess": "f2fe3e7a3a873d49fbd53e61d00da6b195c801022eb9929aff825c6668284b5a",
+      "settings.aiTwin.menuHint": "78bda465292ce336251d9517eeaf09a161a7a45a31e459d8f03c86a3ff88d072",
+      "settings.aiTwin.title": "4127df60c2d05e12060141603a724782fc54042274d4e5f1839b0e16ec83aa5a"
     },
     "tr": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -146209,9 +146230,6 @@
       "chat.settingsCard.elsewhere": "634063d385d84e554516209903fb093b2d90ca9f7848a69cb1312e18a4f4253a",
       "grokMove.connect.private": "3a750386dc6db798472e9e2b2808e393db3fe7e8e4a4db308c983d1790b354ac",
       "teamImport.newer": "6d01faf852c96d38674513fedc6d4b427fb7fecd9348a193a82961085281e5be",
-      "native.connect.desktopApp": "2135e7f470b91e2f672b5f4307f721d9f0c6d6ad88bcbb735cbbbdb5f1d0acc8",
-      "native.connect.desktopAppTailnet": "ff5f2153840e56d33eaac8fae8d161e514247ce0955b0d8d4ec68f352fa8e2e3",
-      "native.connect.tailnetSilent": "6d4c6caeb19e28b0de4acb08994713486b57f9b2c7e574f9e0df437c2847e1a5",
       "personalInbox.voiceMessage": "f6933dae4ef88c16276f078d4c799776e085e125d684ceb71b9cb58d9721c984",
       "personalInbox.recordVoice": "dbb8dce1e037ab409a0b3d5f99ac50cae395c6ec0657cefe243385a92759ba0b",
       "personalInbox.stopRecording": "3d591e826d5459191fd5be2539bd138b17318f021ed3c687c6975e4089a0bcec",

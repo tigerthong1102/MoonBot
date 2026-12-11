@@ -13980,5 +13980,12 @@
   "personalInbox.startingVoice": "Membuka mikrofon…",
   "personalInbox.dictatingVoice": "Mengubah ucapan menjadi teks…",
   "personalInbox.microphoneUnavailable": "Mikrofon tidak tersedia. Periksa izin mikrofon.",
-  "personalInbox.recordingFailed": "Rekaman gagal. Coba lagi."
+  "personalInbox.recordingFailed": "Rekaman gagal. Coba lagi.",
+  "mobileChat.desktopListen": "Terima tugas dari ponsel saya",
+  "pilot.open": "Buka dompet uji coba",
+  "pilot.wallet": "Dompet uji coba AI",
+  "settings.account.connectionFailed": "Tidak dapat terhubung ke StartupBot. Silakan coba lagi.",
+  "settings.account.emailAccess": "Masuk atau buat akun",
+  "settings.aiTwin.menuHint": "Simpan jawaban dengan kata-kata Anda sendiri",
+  "settings.aiTwin.title": "Kembaran AI"
 }

@@ -3002,5 +3002,15 @@
   "personalInbox.startingVoice": "در حال باز کردن میکروفون…",
   "personalInbox.dictatingVoice": "در حال تبدیل گفتار به متن…",
   "personalInbox.microphoneUnavailable": "میکروفون در دسترس نیست. مجوزهای میکروفون را بررسی کنید.",
-  "personalInbox.recordingFailed": "ضبط ناموفق بود. دوباره تلاش کنید."
+  "personalInbox.recordingFailed": "ضبط ناموفق بود. دوباره تلاش کنید.",
+  "mobileChat.desktopListen": "دریافت کار از تلفن من",
+  "phone.signIn.emailPrompt": "یک کد یک‌بارمصرف برایتان ایمیل می‌کنیم. نیازی به گذرواژه نیست.",
+  "pilot.open": "باز کردن کیف پول آزمایشی",
+  "pilot.wallet": "کیف پول آزمایشی هوش مصنوعی",
+  "settings.account.connectionFailed": "اتصال به StartupBot ممکن نشد. لطفاً دوباره تلاش کنید.",
+  "settings.account.emailAccess": "ورود یا ایجاد حساب",
+  "settings.aiTwin.menuHint": "پاسخ‌ها را با بیان خودتان ذخیره کنید",
+  "settings.aiTwin.title": "همزاد هوش مصنوعی",
+  "skills.library.title": "کتابخانهٔ مهارت‌ها",
+  "update.error.unavailable": "ابزار به‌روزرسانی در دسترس نیست"
 }

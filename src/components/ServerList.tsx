@@ -1,6 +1,7 @@
 // Settings → Servers: what this app connects to. Each server saved by hand says how it is reached and how it is doing,
 // with the one thing to do when it needs the person; My Cloud and teams are the Admin's. This app never stops a server:
 // Remove only forgets it here and signs this app out.
+import { startupbotRelease } from "../../shared/startupbot-release";
 import { useEffect, useState } from "react";
 import { Check, Copy, Laptop, Plus, X } from "lucide-react";
 import { serverTransport } from "../../electron/server-address.mjs";
@@ -24,20 +25,22 @@ const TRANSPORT = { https: "servers.transport.https", tailscale: "servers.transp
 const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 /** The update command that fits how the server was installed, pinned to this app's version. */
-export function updateCommand(install: ServerInstall | null, version: string): string {
+export function updateCommand(install: ServerInstall | null, version: string): string | null {
   if (install === "docker") return "git pull && ./update.sh";
   // The rootless Podman service's own update.sh, in the folder its installer uses unless told another.
   if (install === "podman-service") return "~/.local/share/openmausbot/update.sh";
-  if (install === "global") return `npm install -g openmausbot@${version}`;
   if (install === "source") return "git pull && pnpm install";
-  return `npx openmausbot@${version} serve`;
+  const release = startupbotRelease(version);
+  if (!release) return null;
+  return install === "global" ? `npm install -g ${release.archiveUrl}` : `npx --package=${release.archiveUrl} openmausbot serve`;
 }
 
 function UpdateNote({ name, status, appVersion, onHide }: { name: string; status: ServerStatus; appVersion: string; onHide: () => void }) {
-  const { state, copy } = useCopyFeedback(updateCommand(status.install, appVersion));
+  const command = updateCommand(status.install, appVersion);
+  const { state, copy } = useCopyFeedback(command ?? "");
   return <div data-server-behind className="mt-2 flex items-center gap-2 rounded-lg bg-inset px-3 py-2 text-[12px] text-ink">
     <span className="min-w-0 flex-1">{t("servers.behind", { name, server: status.version ?? "", app: appVersion })}</span>
-    <button type="button" onClick={copy} className="shrink-0 font-medium text-accent-text hover:underline">{t(state === "copied" ? "servers.copied" : "servers.behind.copy")}</button>
+    {command && <button type="button" onClick={copy} className="shrink-0 font-medium text-accent-text hover:underline">{t(state === "copied" ? "servers.copied" : "servers.behind.copy")}</button>}
     <button type="button" onClick={onHide} aria-label={t("servers.behind.hide")} className="shrink-0 text-ink-secondary hover:text-ink"><X size={13} /></button>
   </div>;
 }

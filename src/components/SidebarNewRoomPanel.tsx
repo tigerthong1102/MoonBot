@@ -3,7 +3,7 @@ import { jevRoomRoutingOn } from "@/lib/group-routing";
 import { newRoomName, newRoomResponder } from "../../shared/new-room";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { track } from "@/lib/analytics";
-import { useStore } from "@/state/store";
+import { useStoreDispatch, useStoreSelector, sameFields } from "@/state/store-select";
 import { t } from "@/lib/i18n";
 import { imeComposing } from "@/lib/send-key";
 import { randomUuid } from "@/lib/random-uuid";
@@ -15,7 +15,8 @@ import { useModalDialog } from "@/hooks/use-modal-dialog";
 import type { LocaleKey } from "@/locales";
 
 export function NewRoomPanel({ onClose }: { onClose: () => void }) {
-  const { state, dispatch } = useStore();
+  const dispatch = useStoreDispatch();
+  const state = useStoreSelector(({ bots, config, groups }) => ({ bots, config, groups }), sameFields);
   const bridge = window.ogb?.personalInbox;
   const account = window.ogb?.personalAccount;
   const dialog = useRef<HTMLDivElement>(null);

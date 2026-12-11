@@ -13355,5 +13355,12 @@
   "personalInbox.startingVoice": "กำลังเปิดไมโครโฟน…",
   "personalInbox.dictatingVoice": "กำลังแปลงเสียงเป็นข้อความ…",
   "personalInbox.microphoneUnavailable": "ใช้ไมโครโฟนไม่ได้ โปรดตรวจสอบสิทธิ์ไมโครโฟน",
-  "personalInbox.recordingFailed": "บันทึกเสียงไม่สำเร็จ โปรดลองอีกครั้ง"
+  "personalInbox.recordingFailed": "บันทึกเสียงไม่สำเร็จ โปรดลองอีกครั้ง",
+  "mobileChat.desktopListen": "รับงานจากโทรศัพท์ของฉัน",
+  "pilot.open": "เปิดกระเป๋าเงินทดลอง",
+  "pilot.wallet": "กระเป๋าเงินสำหรับทดลองใช้ AI",
+  "settings.account.connectionFailed": "เชื่อมต่อกับ StartupBot ไม่สำเร็จ โปรดลองอีกครั้ง",
+  "settings.account.emailAccess": "ลงชื่อเข้าใช้หรือสร้างบัญชี",
+  "settings.aiTwin.menuHint": "บันทึกคำตอบด้วยคำพูดของคุณเอง",
+  "settings.aiTwin.title": "ฝาแฝด AI"
 }

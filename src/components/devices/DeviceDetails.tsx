@@ -131,6 +131,7 @@ export function DeviceDetails({ device, onAction, onRemoved, now, pairing, onPai
   const vps = vpsOf(device);
   const lend = lendsHere(device);
   const [version] = useState(() => window.ogb?.app?.version ?? "");
+  const command = update?.type === "copy-update" && updateCommand(update.install, version);
   const pairForm = useRef<HTMLDivElement>(null);
   // Pair again keeps the device it is for in view: the row's own name sits right above its form.
   useEffect(() => { if (pairing) pairForm.current?.closest("[data-device-row]")?.scrollIntoView?.({ block: "start" }); }, [pairing]);
@@ -152,10 +153,10 @@ export function DeviceDetails({ device, onAction, onRemoved, now, pairing, onPai
         ? <PlaceConnectionCheck device={device} />
         : device.note === "unreachable" && !device.tailnetMismatch && <p data-device-unreachable="" className="text-[13px] leading-[18px] text-ink-secondary">{t("devicesPage.detail.unreachableLine", { name: device.name })}</p>}
       {extra?.controls}
-      {update?.type === "copy-update" && (
+      {command && (
         <div data-device-update="" className="flex flex-col gap-1.5">
           <p className="text-[13px] leading-[18px] text-ink">{t("devicesPage.update.runPlain", { name: device.name, app: productName() })}</p>
-          <CommandRow label="" command={updateCommand(update.install, version)} />
+          <CommandRow label="" command={command} />
         </div>
       )}
       {device.usesThisComputer && !lend && <p className="text-[13px] leading-[18px] text-ink-secondary">{t("servers.share.on", { name: device.name })}</p>}

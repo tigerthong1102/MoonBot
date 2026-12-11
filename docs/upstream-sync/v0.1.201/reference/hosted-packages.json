@@ -1,7 +1,7 @@
 {
   "founder_baseline": "3500479f095e3e87889b63f83e081c177daede59",
   "upstream": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3",
-  "observed_at": "2026-12-11T06:22:24+00:00",
+  "observed_at": "2026-12-11T06:33:20+00:00",
   "scope": "GitHub-hosted internal packages and Actions artifact archive digests. source_sha identifies the checkout; workflow_sha identifies the dispatch. Platform success applies to that checkout. Simulator and unsigned device archive evidence do not establish physical-device acceptance or production signing.",
   "runs": [
     {
@@ -10,18 +10,26 @@
       "scope": "Linux x64 after Sentinel split bundle repair",
       "source_sha": "b10e8653ad4af6b097031b19ab27c8e26e61d0a5",
       "workflow_sha": "b10e8653ad4af6b097031b19ab27c8e26e61d0a5",
-      "status": "in_progress",
-      "conclusion": null,
+      "status": "completed",
+      "conclusion": "success",
       "jobs": [
         {
           "name": "DEB + RPM + AppImage (Ubuntu 24.04 x64)",
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48727526526/job/149788587840",
-          "status": "in_progress",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "failed_steps": []
         }
       ],
-      "artifacts": []
+      "artifacts": [
+        {
+          "id": 16493513580,
+          "name": "StartupBot-ubuntu-1.0.0-x64",
+          "sha256": "b42e4e1c7860b9fdbacd316ce73cb20c3610d0228b7e7629ee10a859faf10abd",
+          "size_bytes": 582633499,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48727526526/artifacts/16493513580"
+        }
+      ]
     },
     {
       "run_id": 48727526204,
@@ -29,15 +37,17 @@
       "scope": "Windows x64 with exact installed-path diagnostics",
       "source_sha": "b10e8653ad4af6b097031b19ab27c8e26e61d0a5",
       "workflow_sha": "b10e8653ad4af6b097031b19ab27c8e26e61d0a5",
-      "status": "in_progress",
-      "conclusion": null,
+      "status": "completed",
+      "conclusion": "failure",
       "jobs": [
         {
           "name": "StartupBot Windows internal EXE",
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48727526204/job/149788588382",
-          "status": "in_progress",
-          "conclusion": null,
-          "failed_steps": []
+          "status": "completed",
+          "conclusion": "failure",
+          "failed_steps": [
+            "Install EXE and test the installed application"
+          ]
         }
       ],
       "artifacts": []

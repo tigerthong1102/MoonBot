@@ -1,6 +1,3 @@
--- An existing receipt identifies the automated question even after it expires.
--- Earlier selected answers retain the peer account. Its username at the time
--- of the answer was never recorded.
 UPDATE inbox_rooms SET revision = revision + 1 WHERE id IN (
   SELECT q.room FROM inbox_routine_questions q
   JOIN inbox_posts p ON p.seq = q.post

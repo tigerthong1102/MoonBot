@@ -1039,6 +1039,14 @@
     ],
     "candidate_sha256": "d154d355ce7d617825f94d8b3ba86ca2825127dd5bf63070d2cef32dcffc2a1d"
   },
+  "server/bot-visibility.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Uses the server's persisted StartupBot environment ID for scoped WebSocket upgrades. The visibility checks still exercise allowed and hidden bots over a real connection.",
+    "evidence": [
+      "server/bot-visibility.e2e.test.ts"
+    ],
+    "candidate_sha256": "91e6beec7d496880e35be75e6e489baf051b51ddc294ab040b46e33f4681d4b5"
+  },
   "server/bounded-active-path.ts": {
     "category": "stronger_startupbot",
     "reason": "Maintains the Twin evidence row and byte budgets and rejects an incomplete or cyclic ancestry. The general path traversal also accepts an explicit branch leaf and stops on revisiting a message.",
@@ -1101,6 +1109,14 @@
     ],
     "candidate_sha256": "28f56281abd50a676016bcc602eeb3d16f1052290841e0ce11a0f1a9d6e16ecd"
   },
+  "server/cloud-computer-slow-start.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Selects the fixture Claude engine with a synthetic API key so the slow loopback computer startup and cancellation assertions reach the production turn.",
+    "evidence": [
+      "server/cloud-computer-slow-start.e2e.test.ts"
+    ],
+    "candidate_sha256": "fa358a7ccb47cdd91eda20b12dcbf240584e8011954ce4390b197e1344162014"
+  },
   "server/cloud-home.ts": {
     "category": "stronger_startupbot",
     "reason": "Validates exact HTTPS public and admin origins, including legacy service aliases, before cloud-home authentication or configuration can use them.",
@@ -1109,6 +1125,22 @@
       "shared/service-hosts.test.ts"
     ],
     "candidate_sha256": "db44ae3251479f16b93ef8a24bcc9e402f3dd2eeb3a9d8b0d28867c1ef6e27e2"
+  },
+  "server/cloud-lending-chrome.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Authenticates the synthetic local Claude driver explicitly. The browser lending, disconnection and subsequent refusal checks run through the real cloud host with isolated Chrome profiles.",
+    "evidence": [
+      "server/cloud-lending-chrome.e2e.test.ts"
+    ],
+    "candidate_sha256": "f818b87bb5489a638375768b74f58abec6bbb7ff20affd033cc654126a846276"
+  },
+  "server/cloud-lent-mcp.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Authenticates the synthetic local Claude driver so the cloud team actually launches a turn and exercises lent MCP tool availability and revocation.",
+    "evidence": [
+      "server/cloud-lent-mcp.e2e.test.ts"
+    ],
+    "candidate_sha256": "33a019cba516dcd69ac6f57c7c2a080dc076876c2686e4fcb4a4fb2fc7be0d6d"
   },
   "server/cloud-owner.test.ts": {
     "category": "imported_unchanged",
@@ -1125,6 +1157,14 @@
       "server/cloud-send-big.test.ts"
     ],
     "candidate_sha256": "91539fc80148c7c67a18914ead15159a6326b476627d8c69683648b59355e169"
+  },
+  "server/cloud-team-admin.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Checks that a shared team API key reports API-key authentication without exposing a personal email address. The test retains its secret-redaction checks.",
+    "evidence": [
+      "server/cloud-team-admin.e2e.test.ts"
+    ],
+    "candidate_sha256": "9d0d2edc9b92f3a8422350163924eef062bb5568261e7b4660f9648b25d258b5"
   },
   "server/composio-broker-access.test.ts": {
     "category": "stronger_startupbot",
@@ -1294,6 +1334,22 @@
     ],
     "candidate_sha256": "a2ee889439ad6bf2c26637caea5fb527fbe8f4dbfd27c9d333a79dbaba7d803b"
   },
+  "server/direct-coordination.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Enables the optional model-generated thread titles in the five scenarios that assert them, and rotates the shared credential of the running engine in the cancellation case. The original handoff, recipient isolation and resumption assertions stay active.",
+    "evidence": [
+      "server/direct-coordination.e2e.test.ts"
+    ],
+    "candidate_sha256": "80565ae16f8adb0e64f06f83caee320305d525f7bc06fd4db23190d61cc6408f"
+  },
+  "server/email-signin.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercises revocation through the active StartupBot sign-in list. The extension consent page names the Chrome extension, keeps its installation and redirect binding, and rejects an untrusted origin.",
+    "evidence": [
+      "server/email-signin.test.ts"
+    ],
+    "candidate_sha256": "ea50e34fcb70ec2f0481cf7687c5bc2db16984c07476d48a467bd98b96f36318"
+  },
   "server/email/drafts-attachments.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Exercises attaching only accessible files and preventing draft publication when attachment validation fails.",
@@ -1431,6 +1487,14 @@
       "server/headless/fleet.ts"
     ],
     "candidate_sha256": "b15dd6bc03b3a272f4d68dabcec9e943e50bac2765a9018a56bb7a3df0514aa4"
+  },
+  "server/headless/login.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Checks the StartupBot terminal consent prompt while keeping the explicit app approval and bot-shell isolation assertions.",
+    "evidence": [
+      "server/headless/login.e2e.test.ts"
+    ],
+    "candidate_sha256": "8deb24bc7b16778acbe0c68be566086ea88a1dadc9b3c72600f97bbc906eadff"
   },
   "server/host/bot-holds.test.ts": {
     "category": "stronger_startupbot",
@@ -1881,6 +1945,14 @@
     ],
     "candidate_sha256": "cc7ce408ee53613aaf7d9678ad56562b265e1d1bc18e508e86d9bde96a216330"
   },
+  "server/lent-folders.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Uses synthetic credentials for the fake Claude process so the local fixture exercises actual lent-folder tool access.",
+    "evidence": [
+      "server/lent-folders.e2e.test.ts"
+    ],
+    "candidate_sha256": "378105b42d1830eba29dd43a6d7c8588334c9fec54ba2a181226420e9a4f1457"
+  },
   "server/main-thread.ts": {
     "category": "imported_unchanged",
     "reason": "The candidate matches the filtered vendor source. Preserves the existing memory home thread selector and current upstream task routing with a single exported selector.",
@@ -2142,6 +2214,14 @@
       "server/phone-relay.e2e.test.ts"
     ],
     "candidate_sha256": "e4c6edda53f2ac99097ceb4d923ed88aa035f88562aca5f107409355705da67f"
+  },
+  "server/place-view.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Selects and authenticates the fixture Claude driver so the suite exercises cloud computer startup and refusal messages through the real server against a loopback provider.",
+    "evidence": [
+      "server/place-view.e2e.test.ts"
+    ],
+    "candidate_sha256": "9a2c11f82d6a164c4c04e7b4fc20214074b64a64a4eebc0b1b483cba296534d3"
   },
   "server/post-to-room.test.ts": {
     "category": "imported_with_adaptation",
@@ -3146,6 +3226,14 @@
       "server/vps-computer.runner.test.ts"
     ],
     "candidate_sha256": "fe9e99266934b2daf4edaca23d2695845e5ddb2248e59239003fd767e865cc8a"
+  },
+  "server/vps-routing.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Uses the persisted StartupBot environment ID in the VPS viewer fixture so stale identities are still rejected and authorized VPS viewer requests exercise scoped routing.",
+    "evidence": [
+      "server/vps-routing.test.ts"
+    ],
+    "candidate_sha256": "36923fc15de53087a3b86c293c09ea237b1397a6ebdf9268df77a0853a3646cc"
   },
   "server/wait-host.ts": {
     "category": "stronger_startupbot",

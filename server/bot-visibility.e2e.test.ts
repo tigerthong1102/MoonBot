@@ -117,7 +117,7 @@ function openStream(as: string, lastEventId?: string) {
 function openSocket(as: string, since?: string): ReturnType<typeof openStream> {
   const url = new URL("/api/events", BASE);
   if (since) url.searchParams.set("since", since);
-  const cookie = sessionCookieName(Number(url.port), loadEnvironmentId(join(home, ".openmausbot")));
+  const cookie = sessionCookieName(Number(url.port), loadEnvironmentId(join(home, ".startupbot")));
   const ws = new WebSocket(url, { origin: BASE, headers: { cookie: `${cookie}=${tokens[as]}` } });
   const frames: ReturnType<typeof openStream>["frames"] = [];
   const state: ReturnType<typeof openStream>["state"] = { hello: null, ended: false };

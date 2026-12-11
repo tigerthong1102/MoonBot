@@ -79,7 +79,7 @@ describe("a slow cloud computer start", () => {
     return body.result as { isError?: boolean; content: Array<{ type: string; text?: string }> };
   };
   const cloudBot = async (name: string) => {
-    const { bot } = await api("POST", "/api/bots", { name });
+    const { bot } = await api("POST", "/api/bots", { name, modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
     await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, browser: false, computer: "cloud" });
     return bot as { id: string; threadId: string };
   };
@@ -142,7 +142,7 @@ describe("a slow cloud computer start", () => {
     writeFileSync(join(data, "config.json"), JSON.stringify({ instances: {
       claude: {
         driver: "claudeAgent", config: { cli: FAKE_CLAUDE },
-        environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
+        environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-slow-start", FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
       },
     } }));
     const port = await freePortBlock([0, 1]);

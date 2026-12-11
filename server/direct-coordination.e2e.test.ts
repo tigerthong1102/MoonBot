@@ -23,16 +23,16 @@ const withHandedLine = (before: any[], botId: string, threadId: string) => [...b
   expect.objectContaining({ role: "bot", kind: "activity", threadRef: expect.objectContaining({ botId, threadId }), tool: expect.objectContaining({ nameCode: "chat.notice.askedMe" }) })];
 
 /** With OMB_TEST_DESKTOP_OWNER_TOKEN it runs as the desktop app runs it, every change carrying the app's owner capability. */
-async function fixture(test: (f: any) => Promise<void>, fakeEnv: NodeJS.ProcessEnv = {}) {
+async function fixture(test: (f: any) => Promise<void>, fakeEnv: NodeJS.ProcessEnv = {}, configure?: (config: Record<string, any>) => void) {
   const desktopOwner = fakeEnv.OMB_TEST_DESKTOP_OWNER_TOKEN;
   const realFetch = globalThis.fetch;
   if (desktopOwner) globalThis.fetch = (input, init = {}) => realFetch(input, { ...init,
     headers: { ...Object.fromEntries(new Headers(init.headers)), "x-openmausbot-desktop-owner": desktopOwner } });
-  try { await fixtureSession(test, fakeEnv); } finally { globalThis.fetch = realFetch; }
+  try { await fixtureSession(test, fakeEnv, configure); } finally { globalThis.fetch = realFetch; }
 }
 
-async function fixtureSession(test: (f: any) => Promise<void>, fakeEnv: NodeJS.ProcessEnv) {
-  const session = await launchVerificationServer({ ...process.env, ...fakeEnv }, undefined, undefined, undefined, undefined, { scripted: true });
+async function fixtureSession(test: (f: any) => Promise<void>, fakeEnv: NodeJS.ProcessEnv, configure?: (config: Record<string, any>) => void) {
+  const session = await launchVerificationServer({ ...process.env, ...fakeEnv }, undefined, undefined, undefined, undefined, { scripted: true }, [], undefined, undefined, configure);
   const cli = (...args: string[]) => runControlOmb(args, { env: { OPENMAUSBOT_URL: session.info.url } }) as Promise<any>;
   const api = (path: string, body?: unknown, method = "POST") => request(path, body === undefined ? {} : { method, body: JSON.stringify(body) }, session.info.url) as Promise<any>;
   try {
@@ -764,6 +764,7 @@ const sendReceipts = (f: any, botId: string) => f.evidence().filter((turn: any) 
   .map((entry: any) => JSON.parse(entry.response.result.content[0].text).receipts[0]);
 
 it("continues one recipient thread for every follow-up from the same conversation", () => fixture(async f => {
+  await f.api("/api/config", { features: { llmThreadTitles: true } }, "PATCH");
   f.plan[f.lead.id] = { turns: [{ reply: "Export implemented" }, { reply: "Header row added" }, { reply: "Write-up published" }] };
   f.plan[f.chief.id] = { turns: [
     { steps: [{ arguments: { bot_ids: [f.lead.id], message: "Implement the CSV export" } }], reply: "Assigned the build" },
@@ -850,6 +851,7 @@ it.each<[string, NodeJS.ProcessEnv]>([
 }, env), 60_000);
 
 it("runs two assignments to one teammate from one turn in its thread, one after the other", () => fixture(async f => {
+  await f.api("/api/config", { features: { llmThreadTitles: true } }, "PATCH");
   f.plan[f.lead.id] = { turns: [{ reply: "Export implemented" }, { reply: "Benchmark finished" }] };
   f.plan[f.chief.id] = { steps: [
     { arguments: { bot_ids: [f.lead.id], message: "Implement the CSV export" } },
@@ -870,6 +872,7 @@ it("runs two assignments to one teammate from one turn in its thread, one after 
 }), 60_000);
 
 it("starts a later send in a parallel work thread while the teammate's standing thread is busy, instead of queueing it", () => fixture(async f => {
+  await f.api("/api/config", { features: { llmThreadTitles: true } }, "PATCH");
   const gate = join(f.session.info.dataDir, "first-assignment.gate");
   f.plan[f.lead.id] = { gateFile: gate, reply: "Done" };
   f.plan[f.chief.id] = { turns: [
@@ -1068,6 +1071,7 @@ it("parks a message behind outstanding teammate work when the bot opts in, then 
 }), 60_000);
 
 it("runs a teammate's hand-off to the Chief in the Chief's work thread for that sender, cancelling no live coordination", () => fixture(async f => {
+  await f.api("/api/config", { features: { llmThreadTitles: true } }, "PATCH");
   const ops = (await f.cli("new-bot", "--name", "Ops", "--section", "Leadership")).bot;
   const assign = structuredClone(f.plan[f.chief.id].steps);
   f.plan[f.lead.id] = { delayMs: 6000, reply: "CSV export implemented" };
@@ -1350,6 +1354,10 @@ it("tells the Chief a teammate's turn stopped because its engine's settings chan
   const resumed = f.evidence().find((turn: any) => turn.botId === f.chief.id && turn.resumed);
   expect(resumed.prompt.message.content).toContain("Turn interrupted — provider settings changed.");
   expect(resumed.prompt.message.content).not.toContain("The coordinated turn was interrupted");
+}, {}, config => {
+  // This turn uses the shared provider key whose replacement the test exercises.
+  config.anthropic = { key: config.instances.claude.environment.ANTHROPIC_API_KEY };
+  delete config.instances.claude.environment.ANTHROPIC_API_KEY;
 }), 45_000);
 
 // Each title reply is keyed to the job it names, so a thread named from the wrong message would show it.
@@ -1365,6 +1373,7 @@ const titledHandoffs = () => {
 };
 
 it("names a thread a teammate opened from the job it was handed, once, unless the sender named it", () => fixture(async f => {
+  await f.api("/api/config", { features: { llmThreadTitles: true } }, "PATCH");
   f.plan[f.lead.id] = { turns: [{ reply: "Export implemented" }, { reply: "Header row added" }] };
   f.plan[f.specialist.id] = { turns: [{ reply: "PDF spec written" }, { reply: "QA passed" }] };
   f.plan[f.chief.id] = { turns: [

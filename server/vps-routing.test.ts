@@ -289,7 +289,7 @@ global.setTimeout = (fn, ms, ...args) => schedule(fn, ms === ${TEST_IDLE_MINUTES
     const template = join(dir, "container.json.tpl");
     const original = readFileSync(template, "utf8");
     const container = JSON.parse(original);
-    container[0].Config.Labels[VPS_ENVIRONMENT_LABEL] = loadEnvironmentId(join(home, ".openmausbot"));
+    container[0].Config.Labels[VPS_ENVIRONMENT_LABEL] = loadEnvironmentId(join(home, ".startupbot"));
     const unreachable = join(dir, "unreachable.production-vps");
     try {
       writeFileSync(template, JSON.stringify(container));
@@ -327,7 +327,7 @@ global.setTimeout = (fn, ms, ...args) => schedule(fn, ms === ${TEST_IDLE_MINUTES
     const template = join(dir, "container.json.tpl");
     const original = readFileSync(template, "utf8");
     const container = JSON.parse(original);
-    container[0].Config.Labels[VPS_ENVIRONMENT_LABEL] = loadEnvironmentId(join(home, ".openmausbot"));
+    container[0].Config.Labels[VPS_ENVIRONMENT_LABEL] = loadEnvironmentId(join(home, ".startupbot"));
     const running = () => writeFileSync(template, JSON.stringify(container));
     const downA = join(dir, "unreachable.production-vps");
     const downB = join(dir, "unreachable.alpha-vps");

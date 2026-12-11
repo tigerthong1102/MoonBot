@@ -121,7 +121,7 @@ it("the Admin reads a Team Cloud's shared connections and AI by a signed request
   }, { timeout: 20_000, interval: 200 }).toBe(true);
   expect(summary.mcp).toEqual([{ name: "linear", transport: "http", host: "mcp.linear.app", enabled: true, signedIn: null, secrets: ["Authorization"], bots: expect.any(Array) }]);
   expect(summary.keys.find((key: { id: string }) => key.id === "treg")).toEqual({ id: "treg", configured: true });
-  expect(summary.ai.engines.find((engine: { id: string }) => engine.id === "claude")).toMatchObject({ name: "Claude", authenticated: true, account: { email: "mira@gmail.com" } });
+  expect(summary.ai.engines.find((engine: { id: string }) => engine.id === "claude")).toMatchObject({ name: "Claude", authenticated: true, account: { email: null, method: "api-key" } });
   expect(JSON.stringify(summary)).not.toMatch(/never-shown|token=|Bearer/);
   // Unsigned, or with any other key: nothing.
   expect((await call("GET", CLOUD_TEAM_ADMIN_PATH)).status).toBe(401);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   TWIN_ROUTINES_PATH,
   type TwinRoutineAssignment,
@@ -7,11 +7,13 @@ import {
 import type { AiTwinProfile } from "../../shared/ai-twin";
 import { TWIN_REVIEW_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
 import { AiTwinRoutineQuestion } from "./AiTwinRoutineQuestion";
+import { SettingsDisclosureRow } from "./SettingsPrimitives";
 import { Select } from "./Select";
 import { t } from "@/lib/i18n";
 import { api } from "@/state/api";
 
 export function AiTwinRoutineAssignments({ twin }: { twin: AiTwinProfile }) {
+  const panelId = useId();
   const [open, setOpen] = useState(false);
   const [choices, setChoices] = useState<TwinRoutineChoices>();
   const [selected, select] = useState("");
@@ -73,86 +75,86 @@ export function AiTwinRoutineAssignments({ twin }: { twin: AiTwinProfile }) {
     }
   }
   return (
-    <details
-      className="mt-3 rounded-xl border border-hairline p-3"
-      onToggle={(e) => setOpen(e.currentTarget.open)}
+    <SettingsDisclosureRow
+      id="twin-routines"
+      panelId={panelId}
+      title={t("settings.aiTwin.routines")}
+      open={open}
+      onToggle={() => setOpen((value) => !value)}
     >
-      <summary className="cursor-pointer font-medium">
-        {t("settings.aiTwin.routines")}
-      </summary>
-      {open && (
-        <div className="mt-3 space-y-3 text-sm">
-          <p>{t("settings.aiTwin.routineHelp")}</p>
-          <Select
-            aria-label={t("settings.aiTwin.routines")}
-            value={selected}
-            onChange={(e) => choose(e.target.value)}
-            disabled={pending}
-          >
-            <option value="">{t("settings.aiTwin.routinePick")}</option>
-            {choices?.routines.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name} · {r.executor}
-              </option>
-            ))}
-          </Select>
-          {routine && (
-            <>
-              {routine.assignment?.mode === "each-step" && !twin.paused && <AiTwinRoutineQuestion key={routine.id} routine={routine.id} />}
-              <label className="block">
-                {t("settings.aiTwin.routineWork")}
-                <textarea
-                  className="block w-full rounded border border-hairline bg-inset p-2"
-                  rows={3}
-                  value={job}
-                  maxLength={3000}
-                  disabled={pending}
-                  onChange={(e) => setJob(e.target.value)}
-                />
-              </label>
-              <Select
-                aria-label={t("settings.aiTwin.routineMode")}
-                value={mode}
+      <div className="space-y-3 px-4 py-3 text-sm">
+        <p>{t("settings.aiTwin.routineHelp")}</p>
+        <Select
+          aria-label={t("settings.aiTwin.routines")}
+          value={selected}
+          onChange={(e) => choose(e.target.value)}
+          disabled={pending}
+        >
+          <option value="">{t("settings.aiTwin.routinePick")}</option>
+          {choices?.routines.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name} · {r.executor}
+            </option>
+          ))}
+        </Select>
+        {routine && (
+          <>
+            {routine.assignment?.mode === "each-step" && !twin.paused && <AiTwinRoutineQuestion key={routine.id} routine={routine.id} />}
+            <label className="block">
+              {t("settings.aiTwin.routineWork")}
+              <textarea
+                className="block w-full rounded border border-hairline bg-inset p-2"
+                rows={3}
+                value={job}
+                maxLength={3000}
                 disabled={pending}
-                onChange={(e) =>
-                  setMode(e.target.value as TwinRoutineAssignment["mode"])
+                onChange={(e) => setJob(e.target.value)}
+              />
+            </label>
+            <Select
+              aria-label={t("settings.aiTwin.routineMode")}
+              value={mode}
+              disabled={pending}
+              onChange={(e) =>
+                setMode(e.target.value as TwinRoutineAssignment["mode"])
+              }
+            >
+              <option value="each-step">
+                {t("settings.aiTwin.routineAsk")}
+              </option>
+              <option value="automatic" disabled={!routine.automatic}>
+                {t("settings.aiTwin.routineAuto")}
+              </option>
+            </Select>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                className="ui-button ui-button-primary"
+                disabled={
+                  pending ||
+                  twin.paused ||
+                  !job.trim() ||
+                  (mode === "automatic" && !routine.automatic)
                 }
+                onClick={() => void save(false)}
               >
-                <option value="each-step">
-                  {t("settings.aiTwin.routineAsk")}
-                </option>
-                <option value="automatic" disabled={!routine.automatic}>
-                  {t("settings.aiTwin.routineAuto")}
-                </option>
-              </Select>
-              <div className="flex flex-wrap gap-3">
+                {t("settings.aiTwin.routineAssign")}
+              </button>
+              {routine.assignment && (
                 <button
                   type="button"
-                  disabled={
-                    pending ||
-                    twin.paused ||
-                    !job.trim() ||
-                    (mode === "automatic" && !routine.automatic)
-                  }
-                  onClick={() => void save(false)}
+                  className="ui-button"
+                  disabled={pending}
+                  onClick={() => void save(true)}
                 >
-                  {t("settings.aiTwin.routineAssign")}
+                  {t("settings.aiTwin.routineRemove")}
                 </button>
-                {routine.assignment && (
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => void save(true)}
-                  >
-                    {t("settings.aiTwin.routineRemove")}
-                  </button>
-                )}
-              </div>
-            </>
-          )}
-          {message && <p role="status">{message}</p>}
-        </div>
-      )}
-    </details>
+              )}
+            </div>
+          </>
+        )}
+        {message && <p role="status">{message}</p>}
+      </div>
+    </SettingsDisclosureRow>
   );
 }

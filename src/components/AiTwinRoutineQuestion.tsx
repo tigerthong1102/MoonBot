@@ -40,6 +40,7 @@ export function AiTwinRoutineQuestion({ routine }: { routine: string }) {
       <p>{t("personalInbox.routineTerms")}</p>
       <button
         type="button"
+        className="ui-button"
         disabled={busy}
         onClick={() => void act(() => load())}
       >
@@ -78,6 +79,7 @@ export function AiTwinRoutineQuestion({ routine }: { routine: string }) {
       {peer && (
         <button
           type="button"
+          className="ui-button ui-button-primary"
           disabled={busy}
           onClick={() =>
             void act(async () => {
@@ -93,6 +95,7 @@ export function AiTwinRoutineQuestion({ routine }: { routine: string }) {
       )}
       <button
         type="button"
+        className="ui-button"
         disabled={busy}
         onClick={() =>
           void act(async () => {

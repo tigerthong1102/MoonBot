@@ -54,7 +54,7 @@ async function withUnselectedStarter(check: (fixture: Fixture) => Promise<void>)
     const config = JSON.parse(readFileSync(configPath, "utf8"));
     config.instances.claude = { ...config.instances.claude, enabled: options.enabled ?? true,
       config: { ...config.instances.claude.config, cli: lateCli },
-      environment: options.signedOut ? { FAKE_CLAUDE_AUTH: "out", FAKE_CLAUDE_MODE: "not-logged-in" } : {},
+      environment: options.signedOut ? { FAKE_CLAUDE_AUTH: "out", FAKE_CLAUDE_MODE: "not-logged-in" } : { ANTHROPIC_API_KEY: "sk-ant-fixture-onboarding" },
     };
     writeFileSync(configPath, JSON.stringify(config));
     const log = openSync(logPath, "a", 0o600);
@@ -160,7 +160,10 @@ it.each(["signed-out", "disabled"] as const)("does not select a %s provider for 
     fixture.makeCliAvailable();
     await fixture.restart({ clearStarter: true, signedOut: state === "signed-out", enabled: state !== "disabled" });
     const claude = (await fixture.api("GET", "/api/instances")).instances.find((instance: any) => instance.instanceId === "claude");
-    if (state === "signed-out") expect(claude.snapshot.authenticated).toBe(false);
+    if (state === "signed-out") {
+      expect(claude.snapshot.state).toBe("unavailable");
+      expect(claude.snapshot.reason).toContain("Configure an API key or authorized cloud provider");
+    }
     else expect(claude.enabled).toBe(false);
     expect((await fixture.api("GET", "/api/bots")).bots[0].modelSelection).toEqual(EMPTY);
     expect(fixture.saved()[0].modelSelection).toEqual(EMPTY);
@@ -212,7 +215,8 @@ it.each(["permissions", "branch"] as const)("rechecks guarded %s after held firs
 }, 120_000);
 
 it("a genuine first install stays unset until its provider account becomes ready", async () => {
-  const fixture = await launchVerificationServer({ FAKE_CLAUDE_AUTH: "out", FAKE_CLAUDE_MODE: "not-logged-in" });
+  const fixture = await launchVerificationServer({ FAKE_CLAUDE_AUTH: "out", FAKE_CLAUDE_MODE: "not-logged-in" },
+    undefined, undefined, undefined, undefined, undefined, [], undefined, undefined, (config) => { delete config.instances.claude.environment.ANTHROPIC_API_KEY; });
   const { url, dataDir, logPath } = fixture.info;
   const api = async (method: string, path: string, body?: unknown): Promise<any> => {
     const response = await fetch(url + path, { method, headers: { "content-type": "application/json", origin: url },
@@ -230,6 +234,8 @@ it("a genuine first install stays unset until its provider account becomes ready
       `#!/usr/bin/env node\nprocess.env.FAKE_CLAUDE_AUTH = "in";\nprocess.env.FAKE_CLAUDE_MODE = "happy";\nawait import(${JSON.stringify(new URL("./testing/fake-claude-cli.ts", import.meta.url).href)});\n`,
       { mode: 0o700 });
     await api("PATCH", "/api/instances/claude", { cli: signedInCli });
+    expect((await api("GET", "/api/bots")).bots[0].modelSelection).toEqual(EMPTY);
+    await api("PATCH", "/api/config", { anthropic: { key: "sk-ant-fixture-onboarding" } });
     expect((await api("GET", "/api/bots")).bots[0].modelSelection).toEqual(DEFAULT);
     const target = ["--bot", starter.id, "--task", starter.threadId, "--url", url];
     await runControlOmb(["send", ...target, "--text", "FIRST_INSTALL_PROVIDER_READY_1R"]);

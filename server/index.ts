@@ -11710,6 +11710,7 @@ async function reloadProviders(before: Record<string, unknown>) {
   }
   // Killed turns settle without turn.completed: drain what queued behind them onto the new fleet.
   drainQueuedSends();
+  if (store.bots.some((bot) => !bot.modelSelection.instanceId && !bot.modelSelection.model)) await refreshUnsetModelSelections();
 }
 
 // Config writes replace the engines they change. Single-flight, so two settings requests cannot drop each other's changes.

@@ -672,12 +672,12 @@
   },
   "server/ai-twin-routine.e2e.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Verifies stored Twin assignment and preserves the waiting state and active run ID when the same assignment continues. Standard installed routines retain their established assignment contract.",
+    "reason": "Verifies stored Twin assignment and preserves the waiting state and active run ID when the same assignment continues. Standard installed routines retain their established assignment contract. Exercises the SDK permission handshake through the synthetic provider socket, retaining Twin same-run identity, signed question answers and pause revocation checks.",
     "evidence": [
       "server/ai-twin-routine.e2e.test.ts",
       "server/host/twin-routines.test.ts"
     ],
-    "candidate_sha256": "05b688df783d5f3e198abfb3965935c5aa39f504acf823688c5e593537398d9e"
+    "candidate_sha256": "9c18743d89b0d64f64fcce679d19cf36e78e97488873b015336f7355c675c412"
   },
   "server/announcements/prompts.test.ts": {
     "category": "stronger_startupbot",
@@ -1074,6 +1074,14 @@
     ],
     "candidate_sha256": "a933a207961d70db9a30cc9a9eae90884891fb0f2c24684cf8cadd42bd725fd9"
   },
+  "server/cache-keepwarm-waits.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Enables keep-warm on the isolated opted-in custom endpoint, allowing the scheduler to exercise both wait recovery and check-backs without warming an ordinary metered API account.",
+    "evidence": [
+      "server/cache-keepwarm-waits.e2e.test.ts"
+    ],
+    "candidate_sha256": "c5749d7a66966fca6df6bb8ed1419e28aabba1e545689de71b0af60091cdfd1a"
+  },
   "server/cli-invocation.test.ts": {
     "category": "stronger_startupbot",
     "reason": "Uses a disposable package manifest to check the exact cached invocation, refusal to resolve an unknown package via npm, and behavior of global, Docker and checkout commands.",
@@ -1245,6 +1253,14 @@
       "server/cloud-team-admin.e2e.test.ts"
     ],
     "candidate_sha256": "9d0d2edc9b92f3a8422350163924eef062bb5568261e7b4660f9648b25d258b5"
+  },
+  "server/cloud-team.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Tests SDK access for two separate team members when one retains a previous terminal subscription token. Both remain ineligible without a provider payer, and neither can open or administer the other member’s authentication.",
+    "evidence": [
+      "server/cloud-team.e2e.test.ts"
+    ],
+    "candidate_sha256": "b55f05d71720ea0ce95fcc66dc2d3b827072d2ad7a8161c3d4ada29f866eecf5"
   },
   "server/composio-broker-access.test.ts": {
     "category": "stronger_startupbot",
@@ -2033,7 +2049,7 @@
   },
   "server/index.ts": {
     "category": "stronger_startupbot",
-    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer. The Cloud memory routes use current device authority when approving a fingerprint or writing notes after an asynchronous scan. Provider setup failures retain their setup action on direct and room turns.",
+    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer. The Cloud memory routes use current device authority when approving a fingerprint or writing notes after an asynchronous scan. Provider setup failures retain their setup action on direct and room turns. Reconciles empty model selections after the first eligible provider is connected through workspace configuration.",
     "evidence": [
       "server/ai-twin-routine.e2e.test.ts",
       "server/bot-link.e2e.test.ts",
@@ -2044,9 +2060,10 @@
       "server/outside-lineage.e2e.test.ts",
       "server/routes/bot-memory.test.ts",
       "server/routine-delegation.e2e.test.ts",
-      "server/cloud-computer-lazy.e2e.test.ts"
+      "server/cloud-computer-lazy.e2e.test.ts",
+      "server/onboarding-model-default.e2e.test.ts"
     ],
-    "candidate_sha256": "964f122e5f055d26128c4d2ff8e173a0be738aba9c413684137450479507d680"
+    "candidate_sha256": "411af280724476bec23fc7ba81066c746a5e05402ccf6dd349c2d6e52c4d269c"
   },
   "server/installed-server-release.ts": {
     "category": "stronger_startupbot",
@@ -2271,6 +2288,14 @@
       "server/notification-routing.e2e.test.ts"
     ],
     "candidate_sha256": "13bc1b9bf130756ec892b3a76b8854ba564d5fdce2fac5739fabf2026146bd91"
+  },
+  "server/onboarding-model-default.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Separates installed CLI availability, terminal sign-in and authorized SDK billing. Verifies that a first provider key fills the unset starter without replacing a pinned or explicitly selected model.",
+    "evidence": [
+      "server/onboarding-model-default.e2e.test.ts"
+    ],
+    "candidate_sha256": "daeeeea982f594bf487b4b12797c0d0e88a4b222338a82d6073a595a4ca0c2bd"
   },
   "server/org-library.ts": {
     "category": "stronger_startupbot",

@@ -322,25 +322,25 @@ it("a member cannot save a login from a sign-in card: the team's refusal arrives
   expect((await team.as(admin, "GET", "/api/logins")).body.logins).toEqual(before.body.logins);
 }, hostTimeout(120_000));
 
-it("a Claude subscription sign-in is each person's own: hers runs her chats, another member is told to sign in with his own", async () => {
+it("isolates each member's terminal sign-in and refuses SDK use without an authorized payer", async () => {
   const added = await team.as(owner, "POST", "/api/instances/claude-accounts", { displayName: "Plan" });
   expect(added.status, JSON.stringify(added.body)).toBe(201);
   const instanceId = added.body.instanceId as string;
   const listed = async (token: string) => ((await team.as(token, "GET", "/api/instances")).body.instances as Array<{ instanceId: string; ownSignIn?: boolean; snapshot: { authenticated?: boolean }; models: { default: string } }>)
     .find((entry) => entry.instanceId === instanceId);
-  await expect.poll(async () => (await listed(ada))?.ownSignIn, { timeout: 30_000, interval: 200 }).toBe(true);
-  // Her own sign-in route answers her (no flow is open yet); the account's team route stays an admin's.
-  expect(await team.as(ada, "GET", `/api/instances/${instanceId}/own-auth/status?flowId=none`)).toMatchObject({ status: 404, body: { error: expect.stringMatching(/no longer available/) } });
-  expect((await team.as(ada, "POST", `/api/instances/${instanceId}/auth/start`, {})).status).toBe(403);
+  for (const token of [ada, cleo]) {
+    expect(await listed(token)).toMatchObject({ snapshot: { state: "unavailable" } });
+    expect((await listed(token))?.ownSignIn).toBeUndefined();
+    expect((await team.as(token, "GET", `/api/instances/${instanceId}/own-auth/status?flowId=none`)).status).toBe(404);
+    expect((await team.as(token, "POST", `/api/instances/${instanceId}/auth/start`, {})).status).toBe(403);
+  }
   expect((await team.as(ada, "POST", "/api/instances/claude/own-auth/start", {})).status).toBe(404);
-  // Her sign-in, where her own engine home keeps it (what `claude auth login` writes there).
+  // A terminal sign-in may remain in an upgraded member's home. It cannot supply SDK billing for either member.
   const dataDir = join(team.home, ".openmausbot");
   const at = (person: string) => homedSpawn({ HOME: team.home, CLAUDE_CONFIG_DIR: join(dataDir, "providers", instanceId) },
     { dataDir, serverHome: team.home, home: audienceHome(dataDir, memberAudience(person)) }).personal[0]!.target;
   mkdirSync(dirname(at(adaKey)), { recursive: true });
   writeFileSync(at(adaKey), JSON.stringify({ claudeAiOauth: { accessToken: "ada-own" } }));
-  await expect.poll(async () => (await listed(ada))?.snapshot.authenticated, { timeout: 30_000, interval: 200 }).toBe(true);
-  expect((await listed(cleo))?.snapshot.authenticated).toBe(false);
   const planner = (await team.as(owner, "POST", "/api/bots", { name: "Planner", visibility: "everyone" })).body.bot as { id: string };
   const model = (await listed(owner))!.models.default;
   expect((await team.as(owner, "PATCH", `/api/bots/${planner.id}/model`, { instanceId, model })).status).toBe(200);
@@ -354,10 +354,13 @@ it("a Claude subscription sign-in is each person's own: hers runs her chats, ano
   const rows = async (token: string, threadId: string) => JSON.stringify((await messages(token, threadId)).body.messages);
   rmSync(join(team.home, "dump.json"), { force: true });
   const hers = await chat(ada, "Ada plans");
-  await expect.poll(() => existsSync(join(team.home, "dump.json")), { timeout: 60_000, interval: 100 }).toBe(true);
+  await expect.poll(() => rows(ada, hers), { timeout: 60_000, interval: 200 }).toContain("Configure an API key or authorized cloud provider");
+  expect(existsSync(join(team.home, "dump.json"))).toBe(false);
   expect(await rows(ada, hers)).not.toContain("chat.notice.engineOwnSignIn");
   const his = await chat(cleo, "Cleo plans");
-  await expect.poll(() => rows(cleo, his), { timeout: 60_000, interval: 200 }).toContain("chat.notice.engineOwnSignIn");
+  await expect.poll(() => rows(cleo, his), { timeout: 60_000, interval: 200 }).toContain("Configure an API key or authorized cloud provider");
+  expect(existsSync(join(team.home, "dump.json"))).toBe(false);
+  expect(JSON.stringify(await listed(cleo))).not.toContain("ada-own");
   expect(existsSync(at(personKey({ id: "", email: MEMBER_C.email })))).toBe(false);
 }, hostTimeout(180_000));
 

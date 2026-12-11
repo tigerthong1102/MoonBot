@@ -5,9 +5,16 @@ import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.
 import type { WireBot } from "../shared/wire.ts";
 import type { RoutineRun } from "./routines.ts";
 
+function enableVerifiedCacheEndpoint(config: Record<string, any>) {
+  const entry = config.instances.claude;
+  entry.environment.ANTHROPIC_BASE_URL = "http://127.0.0.1:9";
+  entry.config.endpointModels = ["claude-sonnet-5-5"];
+  entry.config.cacheKeepWarm = true;
+}
+
 it("ends a wait follow-up's paused cache window and keeps the person's next turn warm", async () => {
   const fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_CONTEXT_TOKENS: "100000" },
-    undefined, undefined, undefined, undefined, { scripted: true });
+    undefined, undefined, undefined, undefined, { scripted: true }, [], undefined, undefined, enableVerifiedCacheEndpoint);
   const { url, dataDir } = fixture.info;
   const control = (...args: string[]) => runControlOmb([...args, "--url", url]);
   const api = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
@@ -59,7 +66,7 @@ it("ends a wait follow-up's paused cache window and keeps the person's next turn
 it("ends a check-back's cache window without a routine run and re-arms for the next person turn", async () => {
   // The check-backs' clock moves on a minute once the turn has settled (server/testing/check-back-clock-hooks.mjs).
   const fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_CONTEXT_TOKENS: "100000", OMB_TEST_CHECK_BACK_CLOCK: "1" },
-    undefined, undefined, undefined, undefined, { scripted: true });
+    undefined, undefined, undefined, undefined, { scripted: true }, [], undefined, undefined, enableVerifiedCacheEndpoint);
   const { url, dataDir } = fixture.info;
   const control = (...args: string[]) => runControlOmb([...args, "--url", url]);
   const api = async <T>(method: string, path: string, body?: unknown): Promise<T> => {

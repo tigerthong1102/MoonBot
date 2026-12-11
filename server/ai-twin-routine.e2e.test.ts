@@ -137,7 +137,8 @@ it("runs the assigned owner's job via the routine engine and stops it when the T
     const call = JSON.parse(readFileSync(dump, "utf8"));
     expect(call.argv).toContain("--permission-prompt-tool");
     expect(call.argv).not.toContain("bypassPermissions");
-    broker = connect(call.mcpConfig.mcpServers.ogb.args.at(-1));
+    expect(call.askSocket).toEqual(expect.any(String));
+    broker = connect(call.askSocket);
     await new Promise<void>((resolve, reject) =>
       broker!.once("connect", resolve).once("error", reject),
     );

@@ -2498,7 +2498,6 @@ it("keeps human authorship separate from automation and preserves earlier userna
   const beforeText = "AI Twin · @Twin.old";
   expect((await post(beforeText)).ok).toBe(true);
   expect((await read()).posts).toMatchObject([{body:beforeText,authorUsername:owner.username}]);
-  // Simulate a changed live record so the test detects any read-time attribution lookup.
   await env.INBOX_DB.prepare("UPDATE inbox_twin_handles SET handle='tigerthong' WHERE owner=?").bind(owner.id).run();
   expect((await post("New human label")).ok).toBe(true);
   await env.INBOX_DB.prepare("INSERT INTO inbox_posts(room,author,nonce,kind,body,created,bot_name) VALUES(?,?,?,'text',?,?,'Notes bot')")

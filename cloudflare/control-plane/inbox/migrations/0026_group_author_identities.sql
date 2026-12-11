@@ -1,7 +1,6 @@
 ALTER TABLE inbox_posts ADD COLUMN author_username TEXT;
 ALTER TABLE inbox_posts ADD COLUMN twin_handle TEXT;
 
--- Name changes refresh the live member roster but never alter published labels.
 CREATE TRIGGER inbox_username_roster_changed AFTER UPDATE OF handle ON inbox_twin_handles
   WHEN NEW.handle!=OLD.handle BEGIN
     UPDATE inbox_rooms SET revision=revision+1 WHERE kind='group' AND id IN(
@@ -29,9 +28,6 @@ WHEN OLD.ready=0 AND NEW.ready=1 BEGIN
   UPDATE inbox_uploads SET post=last_insert_rowid() WHERE id=NEW.id;
 END;
 
--- Only a verified generated receipt and its signed, named group seat can
--- publish a qualified Twin address. Legacy exact and generic bot posts keep
--- their original classification.
 DROP TRIGGER inbox_generated_publish;
 CREATE TRIGGER inbox_generated_publish AFTER INSERT ON inbox_generated_receipts BEGIN
   INSERT INTO inbox_posts(room,author,nonce,kind,body,created,bot_name,generated_reply,twin_handle)

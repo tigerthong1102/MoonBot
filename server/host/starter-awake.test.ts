@@ -95,8 +95,6 @@ describe("which of a Starter Cloud's bots stay awake", () => {
 });
 
 describe("a routine's bot on a Starter Cloud", () => {
-  /** Seven bots: b2–b6 awake (written down before any routine), b0 and b1 paused; `routines` have an enabled routine and
-   * `busy` are working. */
   const seven = (dir = dataDir(), routines: string[] = ["b0"], busy: string[] = [], options: { held?: string[]; now?: number } = {}) => {
     const awake = createStarterAwake({ dataDir: dir, starter: () => true, bots: () => bots(7), ...(options.now === undefined ? {} : { now: () => options.now! }) });
     awake.paused();
@@ -112,7 +110,6 @@ describe("a routine's bot on a Starter Cloud", () => {
     expect(awake.paused()).toEqual(["b1", "b2"]);
     expect(written(dir).awake).toEqual(expect.arrayContaining(["b0", "b3", "b4", "b5", "b6"]));
     expect(createStarterAwake({ dataDir: dir, starter: () => true, bots: () => bots(7) }).paused()).toEqual(["b1", "b2"]);
-    // Awake now: its next run changes nothing.
     expect(awake.wakeForRoutine("b0", true)).toEqual({ kind: "awake" });
   });
 
@@ -123,12 +120,10 @@ describe("a routine's bot on a Starter Cloud", () => {
   });
 
   it("takes the place only of a bot idle for an hour or more; otherwise the routine runs and its bot stays paused", () => {
-    // b2–b6 were last active at minutes 2–6.
     const minute = 60_000, hour = STARTER_SWAP_MIN_IDLE_MS;
     expect(hour).toBe(60 * minute);
     expect(seven(dataDir(), ["b0"], [], { now: 2 * minute + hour - 1 }).wakeForRoutine("b0", true)).toEqual({ kind: "ran", why: "full", first: true });
     expect(seven(dataDir(), ["b0"], [], { now: 2 * minute + hour }).wakeForRoutine("b0", true)).toEqual({ kind: "woke", out: "b2" });
-    // b3 is idle long enough, b2 is not counted as it works: b3 goes.
     expect(seven(dataDir(), ["b0"], ["b2"], { now: 3 * minute + hour }).wakeForRoutine("b0", true)).toEqual({ kind: "woke", out: "b3" });
     expect(seven(dataDir(), ["b0"], ["b2"], { now: 3 * minute + hour - 1 }).wakeForRoutine("b0", true)).toMatchObject({ kind: "ran", why: "full" });
   });
@@ -152,12 +147,9 @@ describe("a routine's bot on a Starter Cloud", () => {
     expect(awake.wakeForRoutine("b0", true)).toEqual({ kind: "ran", why: "chosen", first: true });
     expect(awake.wakeForRoutine("b0", true)).toEqual({ kind: "ran", why: "chosen", first: false });
     expect(awake.paused()).toEqual(["b0", "b1"]);
-    // Across a restart too.
     expect(seven(dir, routines).wakeForRoutine("b0", true)).toEqual({ kind: "ran", why: "chosen", first: false });
-    // b1 had no routine when they chose, so a routine made for it later wakes it.
     routines.push("b1");
     expect(awake.wakeForRoutine("b1", false)).toEqual({ kind: "woke", out: "b2" });
-    // Choosing b0 again lets it be woken later.
     expect(awake.choose(["b0", "b1", "b4", "b5", "b6"])).toEqual({ ok: true });
     expect(written(dir).left).toBeUndefined();
   });

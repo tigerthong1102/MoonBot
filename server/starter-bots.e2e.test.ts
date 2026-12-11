@@ -215,33 +215,28 @@ describe("a Starter Cloud's bots, on a real server", () => {
       .filter((message) => message.kind === "activity" && String(message.tool?.name).startsWith("notice: ")).map((message) => message.tool.name as string);
     const runs = async () => (await cloud.api("GET", "/api/routines")).body.runs as any[];
 
-    // Made for the paused sixth bot: every awake bot was made moments ago, so none gives up its place and nothing is said yet.
     const created = await cloud.api("POST", "/api/routines", { name: "Every three hours", prompt: "Check the inbox.", botId: sixth.id, enabled: true,
       schedule: { type: "interval", everyMinutes: 180, anchorAt: Date.now() + 3 * 3_600_000 } });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     expect(await paused()).toEqual([sixth.id]);
     expect(await notices()).toEqual([]);
 
-    // Its scheduled run still runs, in its own conversation, told once.
     const soon = await cloud.api("POST", "/api/routines", { name: "In a moment", prompt: "Check the inbox.", botId: sixth.id, enabled: true, schedule: { type: "once", at: Date.now() + 2_000 } });
     expect(soon.status, JSON.stringify(soon.body)).toBe(201);
     await expect.poll(async () => (await runs()).find((run) => run.routineId === soon.body.routine.id)?.status, { timeout: 30_000 }).toBe("running");
     expect(await paused()).toEqual([sixth.id]);
     expect(await notices()).toEqual([expect.stringMatching(/^notice: @Sixth is taking care of “In a moment” and otherwise stays paused: this Cloud's Starter plan keeps 5 bots awake\./)]);
-    // A message to it in its own chat is still refused for the plan; one in the run's conversation joins the run, unless option A.
     expect(await cloud.api("POST", `/api/bots/${sixth.id}/messages`, { text: "Hello", threadId: sixth.threadId })).toMatchObject({ status: 409, body: { code: "bot_paused" } });
     const runThread = (await runs()).find((run) => run.routineId === soon.body.routine.id).threadId;
     expect((await cloud.api("POST", `/api/bots/${sixth.id}/messages`, { text: "Also this", threadId: runThread })).status).toBe(PAUSED_RUN_ROUTINE_TURNS_ONLY ? 409 : 202);
     cloud.finishTurn();
     await expect.poll(async () => (await runs()).find((run) => run.routineId === soon.body.routine.id)?.status, { timeout: 30_000 }).toBe("completed");
-    // And Run now, with nothing more said.
     const started = await cloud.api("POST", `/api/routines/${created.body.routine.id}/run`);
     expect(started.status, JSON.stringify(started.body)).toBe(201);
     await expect.poll(async () => (await runs()).find((run) => run.id === started.body.run.id)?.status, { timeout: 30_000 }).toBe("completed");
     expect(await paused()).toEqual([sixth.id]);
     expect(await notices()).toHaveLength(1);
 
-    // Run now of a switched-off routine: no swap, and it runs; with option A it is refused in the paused line, no conversation made.
     const off = await cloud.api("POST", "/api/routines", { name: "Switched off", prompt: "Check the inbox.", botId: sixth.id, enabled: false,
       schedule: { type: "interval", everyMinutes: 180, anchorAt: Date.now() + 3 * 3_600_000 } });
     const offRun = await cloud.api("POST", `/api/routines/${off.body.routine.id}/run`);
@@ -250,7 +245,6 @@ describe("a Starter Cloud's bots, on a real server", () => {
     if (PAUSED_RUN_ROUTINE_TURNS_ONLY) expect([offDone.error, offDone.threadId]).toEqual([expect.stringMatching(/^Paused: Starter keeps 5 bots awake/), undefined]);
     expect(await paused()).toEqual([sixth.id]);
 
-    // A bot the person paused is not woken by its routine, and a run they start by hand fails in the pause's words.
     expect((await cloud.api("POST", "/api/paused", { kind: "bot", id: sixth.id, paused: true })).status).toBe(200);
     const held = await cloud.api("POST", `/api/routines/${created.body.routine.id}/run`);
     await expect.poll(async () => (await runs()).find((run) => run.id === held.body.run.id)?.status, { timeout: 30_000 }).toBe("failed");

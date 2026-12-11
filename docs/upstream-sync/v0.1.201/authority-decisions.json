@@ -3421,7 +3421,7 @@
     "evidence": [
       "server/starter-bots.e2e.test.ts"
     ],
-    "candidate_sha256": "dddcb0da49b7a0c466c18a55d16f74504e738a20db0a08a890e30f6749cef4cf"
+    "candidate_sha256": "603ec26c49fb7dae1ffdf724f96a9d5c05714d763d39fa29b2bcbadeaa246df8"
   },
   "server/steer-e2e.test.ts": {
     "category": "imported_with_adaptation",

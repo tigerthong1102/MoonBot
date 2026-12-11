@@ -2227,11 +2227,12 @@
   },
   "server/host/starter-routine-wake.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the starter routine wake header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Preserve the routine turn and schedule gates, work-in-flight checks, and user pause precedence. Remove commentary duplicating the policy or pointing to its implementation. The executable source and assertions match the preceding checkpoint.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "server/host/starter-routine-wake.test.ts",
+      "server/starter-bots.e2e.test.ts"
     ],
-    "candidate_sha256": "42e231059137bb49f713371fc393e89bd02ca0a15fdcf37e01f251c413544821"
+    "candidate_sha256": "f1ac0fda6f749160d12422670a5b3ff12ce44c1c86dd68e85662e1a8500097f7"
   },
   "server/host/thread-pages-host.ts": {
     "category": "imported_with_adaptation",
@@ -2483,11 +2484,12 @@
   },
   "server/host/starter-awake.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the starter awake header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Preserve the awake-bot quota, persistence of the user’s choices and routine wake eligibility. Remove commentary duplicating the policy or pointing to its implementation. The executable source and assertions match the preceding checkpoint.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "server/host/starter-awake.test.ts",
+      "server/starter-bots.e2e.test.ts"
     ],
-    "candidate_sha256": "fe2290e686cd74c0a1e513a24f5574892665c5bb1bd61f34888518be9beff57a"
+    "candidate_sha256": "32e57fdca7b364cb2a080784957214a874a3b3f979c5c7f7271318566d4acdf2"
   },
   "server/host/team-box-scope.linux.test.ts": {
     "category": "imported_with_adaptation",
@@ -2807,5 +2809,41 @@
       "server/index.ts"
     ],
     "candidate_sha256": "391c01e037fad3ea5f2547be67a0e04ca2aff8c2dbffe9fbad0a0bd2cf882b23"
+  },
+  "server/host/starter-routine-wake.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserve the routine turn and schedule gates, work-in-flight checks, and user pause precedence. Remove commentary duplicating the policy or pointing to its implementation. The executable source and assertions match the preceding checkpoint.",
+    "evidence": [
+      "server/host/starter-routine-wake.test.ts",
+      "server/starter-bots.e2e.test.ts"
+    ],
+    "candidate_sha256": "5eeac3be59e0564e0e98a236af16e184febc54dacb8933d6392268f3c37e4f2d"
+  },
+  "server/host/starter-awake.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserve the awake-bot quota, persistence of the user’s choices and routine wake eligibility. Remove commentary duplicating the policy or pointing to its implementation. The executable source and assertions match the preceding checkpoint.",
+    "evidence": [
+      "server/host/starter-awake.test.ts",
+      "server/starter-bots.e2e.test.ts"
+    ],
+    "candidate_sha256": "8b68d6493376b7a3f2a0903f38916a58c20f827445574c4b36f6d7055de34895"
+  },
+  "server/host/starter-caps.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserve the engine and handoff limits and paused conversation admission. Remove commentary duplicating the policy or pointing to its implementation. The executable source and assertions match the preceding checkpoint.",
+    "evidence": [
+      "server/host/starter-caps.test.ts",
+      "server/starter-bots.e2e.test.ts"
+    ],
+    "candidate_sha256": "b7ad6f56631dcbb76db9e65d98c12606bee003bb1b75713cc463b5f07ab0aa12"
+  },
+  "server/host/starter-caps.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserve the engine and handoff limits and paused conversation admission. Remove commentary duplicating the policy or pointing to its implementation. The executable source and assertions match the preceding checkpoint.",
+    "evidence": [
+      "server/host/starter-caps.test.ts",
+      "server/starter-bots.e2e.test.ts"
+    ],
+    "candidate_sha256": "98428b22a1d1c7bf4bb56e805626dcd4fc42b9b0756d2de4339cd85c6ffc796d"
   }
 }

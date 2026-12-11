@@ -9,8 +9,6 @@ import { writeFileAtomic } from "../atomic.ts";
 /** How many bots a Starter Cloud keeps awake, not counting its MausBot or chief of staff. The one number to change. */
 export const STARTER_AWAKE_LIMIT = 5;
 export const STARTER_AWAKE_FILE = "starter-awake.json";
-/** A routine takes the place only of a bot idle at least this long: one used a moment ago may be about to hear from the
- * person, whose next message would then meet the picker. */
 export const STARTER_SWAP_MIN_IDLE_MS = 60 * 60_000;
 const botIds = z.array(z.string().min(1).max(200));
 /** `left`: bots with a routine the person left paused in their own last choice. `told`: bots already told once that their
@@ -29,11 +27,8 @@ export type AwakeBot = CountedBot & { id: string; chiefOfStaff?: boolean; create
 export type RoutineWake = { kind: "awake" } | { kind: "woke"; out: string } | { kind: "ran"; why: "chosen" | "full" | "off"; first: boolean };
 
 export interface RoutineSource {
-  /** Bots with at least one enabled routine or trigger. */
   routineBots(): ReadonlySet<string>;
-  /** The bot has work in flight or waits on the person (starter-routine-wake.ts `workInFlight`). */
   busy(botId: string): boolean;
-  /** The person paused it (bot-holds.ts): it keeps its place for when they resume it. */
   held(botId: string): boolean;
 }
 
@@ -45,9 +40,7 @@ export interface StarterAwake {
   isPaused(botId: string): boolean;
   /** Keeps exactly these awake; an error when they are not this Cloud's bots or not as many as the plan keeps. */
   choose(ids: readonly string[]): { ok: true } | { ok: false; error: string };
-  /** A routine of this bot runs now (`run`), or was just made or switched on: see the top of this file. */
   wakeForRoutine(botId: string, run: boolean): RoutineWake;
-  /** Which bots have a routine and which are working; until it is set no bot has one. */
   useRoutines(source: RoutineSource): void;
 }
 
@@ -82,7 +75,6 @@ export function createStarterAwake(deps: { dataDir: string; starter(): boolean; 
     if (most === undefined) return null;
     const ids = new Set(bots.map((bot) => bot.id));
     if (bots.length <= most) {
-      // Every bot fits, so no choice is in force: a bot made past the limit later starts paused, the others stay awake.
       if (chosen?.length !== ids.size || chosen.some((id) => !ids.has(id)) || left.length || told.length) save([...ids], { left: [], told: [] });
       return null;
     }

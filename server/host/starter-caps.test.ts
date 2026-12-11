@@ -46,7 +46,6 @@ describe("how much work a Starter Cloud runs at once", () => {
   it("lets a limit-paused bot's turn through only in the conversation of its own routine run under way", () => {
     const { made } = caps({ paused: ["sleepy"], routineThreads: { "run-thread": "sleepy", "other-run": "someone" } });
     expect(made.pausedText("sleepy", "de", "run-thread", true)).toBeNull();
-    // A turn there that is not the routine's own (a person's new message) passes only without option A.
     expect(made.pausedText("sleepy", "de", "run-thread")).toBe(PAUSED_RUN_ROUTINE_TURNS_ONLY ? "de: paused, 5 awake" : null);
     expect(made.pausedText("sleepy", "de", "main-thread", true)).toBe("de: paused, 5 awake");
     expect(made.pausedText("sleepy", "de", "main-thread")).toBe("de: paused, 5 awake");

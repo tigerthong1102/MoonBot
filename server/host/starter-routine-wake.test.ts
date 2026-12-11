@@ -11,7 +11,6 @@ import { createStarterRoutineWake, PAUSED_RUN_ROUTINE_TURNS_ONLY, PAUSED_RUN_SCH
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
-/** Seven bots made a minute apart, Bot 0 first: Bots 2–6 awake on Starter, Bots 0 and 1 paused. */
 function cloud(options: { starter?: boolean; held?: number } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "starter-routine-wake-")); dirs.push(dir);
   const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }));
@@ -36,7 +35,6 @@ describe("a routine's bot on a Starter Cloud", () => {
     wake.emitted({ kind: "routine", routine });
     expect(awake.paused()).toEqual([id(1), id(2)]);
     expect(notices(0)).toEqual(["notice: Woke @Bot 0 for “Morning report”: this Cloud's Starter plan keeps 5 bots awake, so @Bot 2, idle for a while, is paused to make room. To swap them back, send @Bot 2 a message and choose which bots stay awake."]);
-    // Its runs and later saves change nothing more and say nothing more.
     wake.emitted({ kind: "routine", routine });
     wake.running(id(0), "Morning report");
     expect([awake.paused(), notices(0).length]).toEqual([[id(1), id(2)], 1]);
@@ -88,13 +86,10 @@ describe("a routine's bot on a Starter Cloud", () => {
     items.push({ id: "off", botId: id(0), name: "Switched off", enabled: false }, { id: "on", botId: id(0), name: "Switched on", enabled: true });
     triggers.push({ id: "hook", botId: id(1), name: "New lead", enabled: true }, { id: "hook-off", botId: id(1), name: "Old lead", enabled: false });
     const paused = "Paused: Starter keeps 5 bots awake. Upgrade to wake it, or swap which bots are awake.";
-    // Option A: Run now of a switched-off routine, or a person's test of a switched-off trigger.
     expect(wake.refusal({ botId: id(0), routineId: "off", manual: true })).toBe(PAUSED_RUN_ROUTINE_TURNS_ONLY ? paused : null);
-    // Option B: any webhook, app-event or wait run.
     expect(wake.refusal({ botId: id(1), routineId: "hook", manual: false, triggerSource: "webhook" })).toBe(PAUSED_RUN_SCHEDULES_ONLY ? paused : null);
     expect(wake.refusal({ botId: id(1), routineId: "hook-off", manual: false, byPerson: true, triggerSource: "webhook" }))
       .toBe(PAUSED_RUN_ROUTINE_TURNS_ONLY || PAUSED_RUN_SCHEDULES_ONLY ? paused : null);
-    // Never: Run now of an enabled routine, a scheduled run, or any run of an awake bot.
     expect(wake.refusal({ botId: id(0), routineId: "on", manual: true })).toBeNull();
     expect(wake.refusal({ botId: id(0), routineId: "off", manual: false, triggerSource: "schedule" })).toBeNull();
     expect(wake.refusal({ botId: id(6), routineId: "off", manual: true })).toBeNull();
@@ -120,8 +115,6 @@ const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 describe("which awake bot a routine may not pause, with the real coordinator", () => {
   type Ask = "outstandingFor" | "activeDirect" | "parkedFor";
-  /** A coordinator whose turns answer with `answer(node)`, and `busy` reading it through `asks` only (all by default), so each
-   * of its answers is shown to count on its own. */
   function coordinated(answer: (node: HandoffView) => HostTurnResult) {
     const host: CoordinatorHost = {
       validate: vi.fn(() => undefined), busy: vi.fn(() => false), run: vi.fn(async (node: HandoffView) => answer(node)), report: vi.fn(), changed: vi.fn(),

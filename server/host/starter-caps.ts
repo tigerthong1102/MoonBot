@@ -17,8 +17,6 @@ export interface StarterCaps {
   handoffs: HandoffLimit;
   /** What the app shows: the limits, and when work was last refused for one. Undefined off Starter. */
   status(): { running: number; waiting: number; refusedAt?: number; refused?: PlanLimitReason } | undefined;
-  /** The words a paused bot's turn is refused with, in the person's language; null when the bot is awake, or when the turn is in
-   * the conversation of a routine run of that bot under way (a routine always runs for a bot only the plan's limit paused). */
   pausedText(botId: string, language: string | undefined, threadId?: string, routineTurn?: boolean): string | null;
   /** What a bot that just made this one is told when it starts paused; null when it is awake. */
   createdPaused(botId: string): string | null;
@@ -32,7 +30,6 @@ export function createStarterCaps(deps: {
   /** Whether a burst's lane runs this thread: it has a limit of its own. */
   laneOwned?(threadId: string): boolean;
   botName(botId: string): string | undefined;
-  /** This thread is the conversation of a routine run of this bot that is under way. */
   routineThread?(botId: string, threadId: string): boolean;
   /** The paused bot's line in this language. */
   pausedLine(language: string | undefined, limit: number): string;

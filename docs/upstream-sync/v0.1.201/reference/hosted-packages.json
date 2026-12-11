@@ -1,9 +1,477 @@
 {
   "founder_baseline": "3500479f095e3e87889b63f83e081c177daede59",
   "upstream": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3",
-  "observed_at": "2026-12-11T07:50:17+00:00",
+  "observed_at": "2026-12-11T09:04:08+00:00",
   "scope": "GitHub-hosted internal packages and Actions artifact archive digests. source_sha identifies the checkout; workflow_sha identifies the dispatch. Platform success applies to that checkout. Simulator and unsigned device archive evidence do not establish physical-device acceptance or production signing.",
   "runs": [
+    {
+      "run_id": 48750256631,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48750256631",
+      "scope": "Linux packages after server and Git credential changes",
+      "source_sha": "33f59b2c1fadaaad289b1a946fddf97057dfb702",
+      "workflow_sha": "33f59b2c1fadaaad289b1a946fddf97057dfb702",
+      "status": "in_progress",
+      "conclusion": null,
+      "jobs": [
+        {
+          "name": "DEB + RPM + AppImage (Ubuntu 24.04 x64)",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48750256631/job/149863946617",
+          "status": "in_progress",
+          "conclusion": null,
+          "failed_steps": []
+        }
+      ],
+      "artifacts": []
+    },
+    {
+      "run_id": 48750261771,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48750261771",
+      "scope": "Mac ARM64, Windows x64 and frozen Windows upgrade after server and Git credential changes",
+      "source_sha": "33f59b2c1fadaaad289b1a946fddf97057dfb702",
+      "workflow_sha": "33f59b2c1fadaaad289b1a946fddf97057dfb702",
+      "status": "queued",
+      "conclusion": null,
+      "jobs": [
+        {
+          "name": "StartupBot Windows internal EXE",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48750261771/job/149863968818",
+          "status": "in_progress",
+          "conclusion": null,
+          "failed_steps": []
+        },
+        {
+          "name": "StartupBot macOS internal DMGs",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48750261771/job/149863969295",
+          "status": "queued",
+          "conclusion": null,
+          "failed_steps": []
+        },
+        {
+          "name": "Windows packaged old-profile upgrade",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48750261771/job/149863969330",
+          "status": "in_progress",
+          "conclusion": null,
+          "failed_steps": []
+        }
+      ],
+      "artifacts": []
+    },
+    {
+      "run_id": 48750267811,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48750267811",
+      "scope": "Mac Intel and Windows ARM64 after server and Git credential changes",
+      "source_sha": "33f59b2c1fadaaad289b1a946fddf97057dfb702",
+      "workflow_sha": "33f59b2c1fadaaad289b1a946fddf97057dfb702",
+      "status": "queued",
+      "conclusion": null,
+      "jobs": [
+        {
+          "name": "StartupBot Windows internal EXE",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48750267811/job/149863985308",
+          "status": "in_progress",
+          "conclusion": null,
+          "failed_steps": []
+        },
+        {
+          "name": "StartupBot macOS internal DMGs",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48750267811/job/149863985965",
+          "status": "queued",
+          "conclusion": null,
+          "failed_steps": []
+        }
+      ],
+      "artifacts": []
+    },
+    {
+      "run_id": 48747540817,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48747540817",
+      "scope": "Mac ARM64 and Windows x64 with updater fix",
+      "source_sha": "7da28a3d297e385aac368627384fe0888b8e2778",
+      "workflow_sha": "7da28a3d297e385aac368627384fe0888b8e2778",
+      "status": "queued",
+      "conclusion": null,
+      "jobs": [
+        {
+          "name": "StartupBot Windows internal EXE",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48747540817/job/149854872077",
+          "status": "completed",
+          "conclusion": "success",
+          "failed_steps": []
+        },
+        {
+          "name": "StartupBot macOS internal DMGs",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48747540817/job/149854872615",
+          "status": "queued",
+          "conclusion": null,
+          "failed_steps": []
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16502013644,
+          "name": "StartupBot-Windows-x64-INTERNAL-7da28a3d297e385aac368627384fe0888b8e2778-1",
+          "sha256": "d22703b63f854c04a383cba3d1841e13ca6e6510a10618f3a068f9ea700093bf",
+          "size_bytes": 158172685,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48747540817/artifacts/16502013644"
+        }
+      ],
+      "verified_windows_payload": {
+        "architecture": "x64",
+        "installer": "StartupBot-1.0.0-Setup.exe",
+        "installer_sha256": "58acf1efd0ff7048376fc6e61fd53679777a2c2b42a942585dc9bca69078dc9f",
+        "status": "PASS",
+        "files": 2375,
+        "bytes": 720101470,
+        "manifestSha256": "2d138d22818b3711ede32d8c07bdd1a58c558f01cb3a84e74250f28ddd1a0b93",
+        "installerExtras": [
+          "Uninstall StartupBot.exe"
+        ],
+        "packaged_desktop": "PASS",
+        "restart": "PASS",
+        "signed_inbox": {
+          "signedInvites": 1,
+          "unsignedInvites": 0,
+          "invalidProofs": 0
+        }
+      }
+    },
+    {
+      "run_id": 48747545390,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48747545390",
+      "scope": "Mac Intel and Windows ARM64 with updater fix",
+      "source_sha": "7da28a3d297e385aac368627384fe0888b8e2778",
+      "workflow_sha": "7da28a3d297e385aac368627384fe0888b8e2778",
+      "status": "queued",
+      "conclusion": null,
+      "jobs": [
+        {
+          "name": "StartupBot macOS internal DMGs",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48747545390/job/149854888173",
+          "status": "queued",
+          "conclusion": null,
+          "failed_steps": []
+        },
+        {
+          "name": "StartupBot Windows internal EXE",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48747545390/job/149854888450",
+          "status": "completed",
+          "conclusion": "success",
+          "failed_steps": []
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16502434915,
+          "name": "StartupBot-Windows-arm64-INTERNAL-7da28a3d297e385aac368627384fe0888b8e2778-1",
+          "sha256": "d984c847b112e79c90648d85c3bf80b0d3fc8a3ebe6b74ba849ca74ba29d574b",
+          "size_bytes": 163291509,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48747545390/artifacts/16502434915"
+        }
+      ],
+      "verified_windows_payload": {
+        "architecture": "arm64",
+        "installer": "StartupBot-1.0.0-arm64-Setup.exe",
+        "installer_sha256": "65a3ac1d4b77a05aff9ef01822c771c7d1ab2923bcc1aea5ecbdbf5619de2140",
+        "status": "PASS",
+        "files": 2375,
+        "bytes": 712792161,
+        "manifestSha256": "83d0c7ee79d4fe47ddb2cfa9946ba840d7b66b847430e0356241a9560cf321f9",
+        "installerExtras": [
+          "Uninstall StartupBot.exe"
+        ],
+        "packaged_desktop": "PASS",
+        "restart": "PASS",
+        "signed_inbox": {
+          "signedInvites": 1,
+          "unsignedInvites": 0,
+          "invalidProofs": 0
+        }
+      }
+    },
+    {
+      "run_id": 48746006786,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746006786",
+      "scope": "Linux x64 DEB, RPM and AppImage",
+      "source_sha": "a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13",
+      "workflow_sha": "a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "DEB + RPM + AppImage (Ubuntu 24.04 x64)",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746006786/job/149849658441",
+          "status": "completed",
+          "conclusion": "success",
+          "failed_steps": []
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16502511126,
+          "name": "StartupBot-ubuntu-1.0.0-x64",
+          "sha256": "2dffdd01e79951959d159b826cad57d4c23e3a78c48eaaa1de7197097e4fd7e6",
+          "size_bytes": 582634251,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746006786/artifacts/16502511126"
+        }
+      ],
+      "verified_linux_checksums": {
+        "StartupBot-1.0.0-x86_64.AppImage": "5cc9d26269380454a417b6446a96916f86f0bc96bd3adbb69a5c0b7c8929139a",
+        "StartupBot-1.0.0-amd64.deb": "6b25ef471ed0bd39945be0bf9ba5f886ecbe67b10ffc816a97fe6914780f6e70",
+        "StartupBot-1.0.0-x86_64.rpm": "f9b5ecde977fa645cf6b58bd466e95dcdcbb0831b78e87a55a1c7928765ed94c"
+      }
+    },
+    {
+      "run_id": 48746011717,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746011717",
+      "scope": "Mac ARM64, Windows x64, and founder-baseline Windows upgrade",
+      "source_sha": "a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13",
+      "workflow_sha": "a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13",
+      "status": "in_progress",
+      "conclusion": null,
+      "jobs": [
+        {
+          "name": "Windows packaged old-profile upgrade",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746011717/job/149849673591",
+          "status": "completed",
+          "conclusion": "success",
+          "failed_steps": []
+        },
+        {
+          "name": "StartupBot macOS internal DMGs",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746011717/job/149849673873",
+          "status": "in_progress",
+          "conclusion": null,
+          "failed_steps": []
+        },
+        {
+          "name": "StartupBot Windows internal EXE",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746011717/job/149849673946",
+          "status": "completed",
+          "conclusion": "success",
+          "failed_steps": []
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16501806403,
+          "name": "StartupBot-Windows-x64-INTERNAL-a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13-1",
+          "sha256": "bf7f4b83eb1f5c42f0f669a888587320ac63678423dc4fd5d32d52b9d0e6dd86",
+          "size_bytes": 158169801,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746011717/artifacts/16501806403"
+        },
+        {
+          "id": 16501219223,
+          "name": "work-bot-windows-upgrade-48746011717-1",
+          "sha256": "7da94aafc052ac1829c751a12ab2c5c1fde5b40088cd692e6b0e582af5227ac3",
+          "size_bytes": 54563,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746011717/artifacts/16501219223"
+        }
+      ],
+      "verified_upgrade": {
+        "installers": {
+          "candidate": {
+            "sha256": "DB531067629DA7BF38976A1F85860FBE681DA0FAEEC0DD3B8961274582AEE4BF",
+            "commit": "a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13"
+          },
+          "baseline": {
+            "sha256": "102E38A255D992A5C02050533C78A4DDAA0858B2A6F5FB530FC84DD8544335C2",
+            "commit": "3500479f095e3e87889b63f83e081c177daede59"
+          }
+        },
+        "baseline_payload": {
+          "status": "PASS",
+          "files": 4400,
+          "bytes": 1022696185,
+          "manifestSha256": "3ffec9367a6eed426e20c3252c7344b4cf99073cff5785dd65d7bf6d878f61cc",
+          "installerExtras": [
+            "Uninstall StartupBot.exe"
+          ]
+        },
+        "candidate_payload": {
+          "status": "PASS",
+          "files": 2375,
+          "bytes": 720101536,
+          "manifestSha256": "2794391c12f1c9c62bd80d2d61e2b6c5886b7699e8121661587adc64ee4e4e9a",
+          "installerExtras": [
+            "Uninstall StartupBot.exe"
+          ]
+        },
+        "candidate_launches": {
+          "status": "PASS",
+          "first": {
+            "status": "PASS",
+            "phoneKeyRecovery": "NOT RUN",
+            "sameBotAndThread": true,
+            "workRequestId": "b9a7bc35-c711-400c-a513-156b55876d04",
+            "noReplayObservedMs": 3000,
+            "fileRetained": true,
+            "fullAccessRetained": true,
+            "theme": "PASS",
+            "workspace": "PASS"
+          },
+          "second": {
+            "status": "PASS",
+            "phoneKeyRecovery": "NOT RUN",
+            "sameBotAndThread": true,
+            "workRequestId": "b9a7bc35-c711-400c-a513-156b55876d04",
+            "noReplayObservedMs": 3000,
+            "fileRetained": true,
+            "fullAccessRetained": true,
+            "theme": "PASS",
+            "workspace": "PASS"
+          },
+          "limits": "Synthetic profile; theme PASS; workspace PASS; no due-time routine, companion, or live-provider test"
+        }
+      },
+      "verified_windows_payload": {
+        "architecture": "x64",
+        "installer": "StartupBot-1.0.0-Setup.exe",
+        "installer_sha256": "984f836c7012e418989874649beb31d21c6722c7a1dd3ee3741253f8938256bc",
+        "status": "PASS",
+        "files": 2375,
+        "bytes": 720101536,
+        "manifestSha256": "2794391c12f1c9c62bd80d2d61e2b6c5886b7699e8121661587adc64ee4e4e9a",
+        "installerExtras": [
+          "Uninstall StartupBot.exe"
+        ],
+        "packaged_desktop": "PASS",
+        "restart": "PASS",
+        "signed_inbox": {
+          "signedInvites": 1,
+          "unsignedInvites": 0,
+          "invalidProofs": 0
+        }
+      }
+    },
+    {
+      "run_id": 48746017123,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746017123",
+      "scope": "Mac Intel and Windows ARM64",
+      "source_sha": "a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13",
+      "workflow_sha": "a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13",
+      "status": "in_progress",
+      "conclusion": null,
+      "jobs": [
+        {
+          "name": "StartupBot macOS internal DMGs",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746017123/job/149849693069",
+          "status": "in_progress",
+          "conclusion": null,
+          "failed_steps": []
+        },
+        {
+          "name": "StartupBot Windows internal EXE",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746017123/job/149849693283",
+          "status": "completed",
+          "conclusion": "success",
+          "failed_steps": []
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16501193644,
+          "name": "StartupBot-Windows-arm64-INTERNAL-a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13-1",
+          "sha256": "47bb920b04065c2352c2624a98e520ca186a869fd85394c0ea1ef035abfec495",
+          "size_bytes": 163305963,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746017123/artifacts/16501193644"
+        }
+      ],
+      "verified_windows_payload": {
+        "architecture": "arm64",
+        "installer": "StartupBot-1.0.0-arm64-Setup.exe",
+        "installer_sha256": "077731ecf9d0eab2128c9522807f0f426862da5e75581f03a4a4e38d76277229",
+        "status": "PASS",
+        "files": 2375,
+        "bytes": 712792227,
+        "manifestSha256": "123436418ae7662562bcd3dffc863479ba9c1287e57c916291856e851ff91f1c",
+        "installerExtras": [
+          "Uninstall StartupBot.exe"
+        ],
+        "packaged_desktop": "PASS",
+        "restart": "PASS",
+        "signed_inbox": {
+          "signedInvites": 1,
+          "unsignedInvites": 0,
+          "invalidProofs": 0
+        }
+      }
+    },
+    {
+      "run_id": 48746022108,
+      "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746022108",
+      "scope": "Standalone Android APK/AAB, iOS simulators and unsigned device archive",
+      "source_sha": "a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13",
+      "workflow_sha": "a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13",
+      "status": "queued",
+      "conclusion": null,
+      "jobs": [
+        {
+          "name": "StartupBot iOS internal simulator",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746022108/job/149849708964",
+          "status": "in_progress",
+          "conclusion": null,
+          "failed_steps": []
+        },
+        {
+          "name": "StartupBot iOS unsigned device Release archive",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746022108/job/149849709187",
+          "status": "queued",
+          "conclusion": null,
+          "failed_steps": []
+        },
+        {
+          "name": "StartupBot Android internal APK and AAB",
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746022108/job/149849709215",
+          "status": "completed",
+          "conclusion": "success",
+          "failed_steps": []
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16502715902,
+          "name": "StartupBot-Android-bundle-INTERNAL-standalone-a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13-1",
+          "sha256": "80213a9972a238856e654e4d9aa2781e28ca1b574119c54224c56ab758af91f5",
+          "size_bytes": 39063805,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746022108/artifacts/16502715902"
+        },
+        {
+          "id": 16502039449,
+          "name": "StartupBot-Android-armeabi-v7a-INTERNAL-standalone-a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13-1",
+          "sha256": "fc83374ab88b6c0e4ec31c5729c72536885efedbe685c4d339a01b2a0c4c3082",
+          "size_bytes": 30706791,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746022108/artifacts/16502039449"
+        },
+        {
+          "id": 16501824980,
+          "name": "StartupBot-Android-universal-INTERNAL-standalone-a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13-1",
+          "sha256": "85907866c37a08406d69d719468919628338c9c2dbaad08b6bfa8b9e5bcdece0",
+          "size_bytes": 69703830,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746022108/artifacts/16501824980"
+        },
+        {
+          "id": 16501814983,
+          "name": "StartupBot-Android-x86_64-INTERNAL-standalone-a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13-1",
+          "sha256": "71667f38a7433a2b1085f113b8e2522bc5f4a355f65a17328d6699e448f79670",
+          "size_bytes": 36196807,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746022108/artifacts/16501814983"
+        },
+        {
+          "id": 16501804777,
+          "name": "StartupBot-Android-x86-INTERNAL-standalone-a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13-1",
+          "sha256": "3bb3d9511a708d5b8e0ff5a058c9bc6de1b9ba5ba1b63976ae42f1c4a8270653",
+          "size_bytes": 35736935,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746022108/artifacts/16501804777"
+        },
+        {
+          "id": 16501779934,
+          "name": "StartupBot-Android-arm64-v8a-INTERNAL-standalone-a4e2a7110ed6dd2c742db4f5d1d5bd20ee5ecf13-1",
+          "sha256": "754a940c0491440027533b4d1be05d53d845efbc754cc84971fcb190be0fac88",
+          "size_bytes": 34853355,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48746022108/artifacts/16501779934"
+        }
+      ]
+    },
     {
       "run_id": 48737490343,
       "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737490343",
@@ -93,7 +561,7 @@
       "scope": "Mac Intel and Windows ARM Simple computer panel qualification",
       "source_sha": "99686533e5ac46f2cc08927d3c70425ecaf5053b",
       "workflow_sha": "99686533e5ac46f2cc08927d3c70425ecaf5053b",
-      "status": "queued",
+      "status": "in_progress",
       "conclusion": null,
       "jobs": [
         {
@@ -106,7 +574,7 @@
         {
           "name": "StartupBot macOS internal DMGs",
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737490185/job/149821393215",
-          "status": "queued",
+          "status": "in_progress",
           "conclusion": null,
           "failed_steps": []
         }
@@ -146,14 +614,14 @@
       "scope": "Mac ARM and Windows x64 Simple computer panel qualification",
       "source_sha": "99686533e5ac46f2cc08927d3c70425ecaf5053b",
       "workflow_sha": "99686533e5ac46f2cc08927d3c70425ecaf5053b",
-      "status": "queued",
-      "conclusion": null,
+      "status": "completed",
+      "conclusion": "success",
       "jobs": [
         {
           "name": "StartupBot macOS internal DMGs",
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737490300/job/149821399965",
-          "status": "queued",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "failed_steps": []
         },
         {
@@ -165,6 +633,20 @@
         }
       ],
       "artifacts": [
+        {
+          "id": 16502272886,
+          "name": "StartupBot-macOS-arm64-INTERNAL-99686533e5ac46f2cc08927d3c70425ecaf5053b-1",
+          "sha256": "bc1f78d21beccb1ac98a3053172c991f2ab12df1634c7f5c94df7e8d3e0676ca",
+          "size_bytes": 175064242,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737490300/artifacts/16502272886"
+        },
+        {
+          "id": 16501558983,
+          "name": "StartupBot-macOS-x64-INTERNAL-99686533e5ac46f2cc08927d3c70425ecaf5053b-1",
+          "sha256": "c2f1388afb72e85ee00f4b7a4ab006ebf554845750544720d04ff561c0ebcb6e",
+          "size_bytes": 196202165,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48737490300/artifacts/16501558983"
+        },
         {
           "id": 16498735489,
           "name": "StartupBot-Windows-x64-INTERNAL-99686533e5ac46f2cc08927d3c70425ecaf5053b-1",
@@ -191,6 +673,24 @@
           "unsignedInvites": 0,
           "invalidProofs": 0
         }
+      },
+      "verified_macos_payload": {
+        "architecture": "arm64",
+        "installer": "StartupBot-1.0.0-arm64.dmg",
+        "installer_sha256": "cbbf5e0af62d9c3cf095c356d5efd2aafc4d1787b7d986291b027903e137281f",
+        "status": "PASS",
+        "files": 2571,
+        "bytes": 615905714,
+        "manifestSha256": "1de8085514f7f45693eefa2a4ff8de6e9ce9fedbd4ea4e06b4e335ce2cce7495",
+        "installerExtras": [],
+        "packaged_desktop": "PASS",
+        "restart": "PASS",
+        "signed_inbox": {
+          "signedInvites": 1,
+          "unsignedInvites": 0,
+          "invalidProofs": 0
+        },
+        "qualification": "native-smoke-pass"
       }
     },
     {
@@ -231,14 +731,14 @@
       "scope": "Frozen baseline upgrade before consent-held fixture correction",
       "source_sha": "1fea58ebb3e3813b68137a8cf92bfb531767eaec",
       "workflow_sha": "1fea58ebb3e3813b68137a8cf92bfb531767eaec",
-      "status": "in_progress",
-      "conclusion": null,
+      "status": "completed",
+      "conclusion": "failure",
       "jobs": [
         {
           "name": "Windows packaged old-profile upgrade",
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48736430042/job/149817903016",
-          "status": "in_progress",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "failure",
           "failed_steps": [
             "Create closed baseline fixture and test candidate twice"
           ]
@@ -286,8 +786,8 @@
       "scope": "Mac ARM and Windows x64 before Simple panel fixture correction",
       "source_sha": "1fea58ebb3e3813b68137a8cf92bfb531767eaec",
       "workflow_sha": "1fea58ebb3e3813b68137a8cf92bfb531767eaec",
-      "status": "in_progress",
-      "conclusion": null,
+      "status": "completed",
+      "conclusion": "failure",
       "jobs": [
         {
           "name": "StartupBot Windows internal EXE",
@@ -301,12 +801,21 @@
         {
           "name": "StartupBot macOS internal DMGs",
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48736429847/job/149817900846",
-          "status": "in_progress",
-          "conclusion": null,
-          "failed_steps": []
+          "status": "completed",
+          "conclusion": "failure",
+          "failed_steps": [
+            "Test the installed DMG on its native host"
+          ]
         }
       ],
       "artifacts": [
+        {
+          "id": 16499846005,
+          "name": "StartupBot-macOS-failure-48736429847-1",
+          "sha256": "56de56559ba89c7d32fb3bf7021b36fd8e31bef6bb89859f83d55ce3f4f29137",
+          "size_bytes": 89865,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48736429847/artifacts/16499846005"
+        },
         {
           "id": 16498115736,
           "name": "StartupBot-Windows-failure-48736429847-1",
@@ -409,8 +918,8 @@
       "scope": "native macOS ARM64 and Windows x64; configured SDK and direct first-run chat",
       "source_sha": "d28499d65566016ddd43e454fc66dea483eb8bd3",
       "workflow_sha": "d28499d65566016ddd43e454fc66dea483eb8bd3",
-      "status": "in_progress",
-      "conclusion": null,
+      "status": "completed",
+      "conclusion": "failure",
       "jobs": [
         {
           "name": "StartupBot Windows internal EXE",
@@ -424,12 +933,21 @@
         {
           "name": "StartupBot macOS internal DMGs",
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48732632048/job/149805409991",
-          "status": "in_progress",
-          "conclusion": null,
-          "failed_steps": []
+          "status": "completed",
+          "conclusion": "failure",
+          "failed_steps": [
+            "Test the installed DMG on its native host"
+          ]
         }
       ],
       "artifacts": [
+        {
+          "id": 16497493685,
+          "name": "StartupBot-macOS-failure-48732632048-1",
+          "sha256": "8c6b5ccd6a08ad0c4182343d43a272233d9b511af34d9369e87f28c2555c47fe",
+          "size_bytes": 89920,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48732632048/artifacts/16497493685"
+        },
         {
           "id": 16495084175,
           "name": "StartupBot-Windows-failure-48732632048-1",
@@ -458,15 +976,17 @@
       "scope": "native macOS Intel and Windows ARM64; configured SDK and direct first-run chat",
       "source_sha": "d28499d65566016ddd43e454fc66dea483eb8bd3",
       "workflow_sha": "d28499d65566016ddd43e454fc66dea483eb8bd3",
-      "status": "in_progress",
-      "conclusion": null,
+      "status": "completed",
+      "conclusion": "failure",
       "jobs": [
         {
           "name": "StartupBot macOS internal DMGs",
           "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48732637734/job/149805429288",
-          "status": "in_progress",
-          "conclusion": null,
-          "failed_steps": []
+          "status": "completed",
+          "conclusion": "failure",
+          "failed_steps": [
+            "Test the installed DMG on its native host"
+          ]
         },
         {
           "name": "StartupBot Windows internal EXE",
@@ -479,6 +999,13 @@
         }
       ],
       "artifacts": [
+        {
+          "id": 16498548327,
+          "name": "StartupBot-macOS-failure-48732637734-1",
+          "sha256": "4487bb91ba6ec0c8ea612e96a071d2489155c92587b5b2336fba061c1b693412",
+          "size_bytes": 96942,
+          "url": "https://github.com/tigerthong1102/MoonBot/actions/runs/48732637734/artifacts/16498548327"
+        },
         {
           "id": 16495847280,
           "name": "StartupBot-Windows-failure-48732637734-1",

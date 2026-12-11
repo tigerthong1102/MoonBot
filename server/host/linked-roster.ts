@@ -71,8 +71,6 @@ export function createLinkedRoster(deps: LinkedRosterDeps) {
   const cloudSide = () => deps.link.role() === "acceptor";
 
   const farChiefs = () => known().filter((row) => row.bot.chief === true && !row.bot.paused);
-  /** The far Chief that is the person's Chief instead of this place's own: only on the Cloud, only over the Cloud's own
-   * seeded MausBot, and only for a Chief a linked computer reports that takes work now. */
   function personChief(): LinkedRow | null {
     if (!cloudSide()) return null;
     const mine = ownChief();
@@ -132,8 +130,6 @@ export function createLinkedRoster(deps: LinkedRosterDeps) {
   }
 
   const waits = () => !cloudSide() && deps.link.sleeps() ? "My Cloud sleeps when idle: work sent there while it is asleep or offline waits until it is back" : "Work sent there while that place is offline waits until it is back";
-  /** The far bots `reader` may be told of, for its system prompt's roster; undefined when there are none, so the prompt
-   * is exactly what it was without the link. `about`: a Chief's, with each bot's description while the list is short. */
   function far(reader: { visibility?: unknown }, about: boolean): FarRoster | undefined {
     const rows = reachable(reader);
     if (!rows.length) return undefined;

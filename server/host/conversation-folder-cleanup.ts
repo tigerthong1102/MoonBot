@@ -66,8 +66,6 @@ export const inside = (root: string, path: string) => {
   const rel = relative(fold(root), fold(path));
   return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
 };
-/** `inside` for paths already absolute and normalized (resolve, realpath): a string compare, for the checks that run
- * over every live folder. */
 const within = (root: string, path: string) => {
   const a = fold(root), b = fold(path);
   return a === b || b.startsWith(a.endsWith(sep) ? a : a + sep);

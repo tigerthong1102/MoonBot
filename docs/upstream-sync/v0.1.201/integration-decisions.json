@@ -2419,13 +2419,13 @@
   },
   "server/host/conversation-folder-cleanup.ts": {
     "category": "imported_with_adaptation",
-    "reason": "At the first quarantine rename, synchronously revalidate the latest pause, idle eligibility, live workspace records or colliding tool-result names, and filesystem identity. Unverified entries remain outside the drain queue. The cleanup names for stored hook output and MCP gate output are checked against the producing helpers.",
+    "reason": "At the first quarantine rename, synchronously revalidate the latest pause, idle eligibility, live workspace records or colliding tool-result names, and filesystem identity. Unverified entries remain outside the drain queue. The cleanup names for stored hook output and MCP gate output are checked against the producing helpers. Remove private helper narration while retaining the original host behavior.",
     "evidence": [
       "server/host/conversation-folder-cleanup.test.ts",
       "server/host/idle-reclaim.test.ts",
       "server/host/idle-reclaim-reinstall.test.ts"
     ],
-    "candidate_sha256": "b7a6a692cbdfb823e48b32972724fb879fcc45d091292ef1585d5c4df3d24d5d"
+    "candidate_sha256": "15afc75fcbf1bdde19fba28ee58f08feaaac02edd8f57b60a6575e58d082af5f"
   },
   "server/host/email-draft-host.ts": {
     "category": "imported_with_adaptation",
@@ -2503,23 +2503,23 @@
   },
   "server/host/linked-roster.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the linked roster header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
+    "reason": "Applied the repository comment rules to the linked roster header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite. Remove private helper narration while retaining the original host behavior.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
       "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
       "server/host/linked-roster.test.ts"
     ],
-    "candidate_sha256": "87e17aed7d8519a8f53353e54d934172bc8d13af1846c25aaa0a19f80247ef15"
+    "candidate_sha256": "7dda0cb3dbb760459f8654eab04d39f37138274f81a313d94e32f21d879663ff"
   },
   "server/host/no-terminal.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the no terminal header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
+    "reason": "Applied the repository comment rules to the no terminal header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite. Remove private helper narration while retaining the original host behavior.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
       "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
       "server/host/no-terminal.test.ts"
     ],
-    "candidate_sha256": "98da2377bfcc187320c94c51822057a97201060ba6f4cc68a21a678224551d29"
+    "candidate_sha256": "fcc9a7d0e359b72553e3d017417e4cda7ba50581d8fbb07b6a45b7c207dad656"
   },
   "server/host/orphan-sweep.ts": {
     "category": "imported_with_adaptation",

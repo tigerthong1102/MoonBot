@@ -1605,7 +1605,7 @@
     "source_sha256": "b1024221bfcfed98a6eaef2ba6a23cb1b8fd0c52a402eec04cc46ae56a323fbd"
   },
   "server/host/skills-for-all-bots-host.ts": {
-    "candidate_blob": "8f5d49e19b6af8c287642c2aa2385d0a15c2b8ea",
+    "candidate_blob": "84c02c9be072dcbcc3bb37f047f1902a0e628574",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
@@ -1614,8 +1614,8 @@
       "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
       "server/skills-for-all-bots.test.ts"
     ],
-    "reason": "Use StartupBot or the explicit Chrome extension role in workspace-wide skill integrity warnings. Keep stored identifiers, permission decisions and transport contracts. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
-    "source_sha256": "361900985f633775cc0a054e6361c69375b2a78e6cd7fa5475cad1b9f3443452"
+    "reason": "Use StartupBot or the explicit Chrome extension role in workspace-wide skill integrity warnings. Keep stored identifiers, permission decisions and transport contracts. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite. Remove private helper narration while retaining the original host behavior.",
+    "source_sha256": "065de2b032d836a609b4e212f350557a6c9d004cfbcbfbbb88b2cf7d37489578"
   },
   "server/host/tool-results-sweep.test.ts": {
     "candidate_blob": "260ab7cb44858b4ca134742b86e006f286780d0a",

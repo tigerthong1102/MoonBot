@@ -82,8 +82,6 @@ export function createSkillsForAllBotsHost(deps: SkillsForAllBotsHostDeps) {
   const dropRecord = (requestId: string) => rmSync(recordPath(requestId), { force: true });
   const botNames = (ids: readonly string[]) => ids.map((id) => store.bot(id)?.name ?? id);
 
-  /** The new files a create or update brings, checked as a bot's own learned skill is. An update keeps the files beside
-   * SKILL.md it does not mention, and a reference sent empty removes that one, as a bot's own update does. */
   function proposed(body: Record<string, unknown>, action: "create" | "update", name: string, current: SkillCopy | null): { copy: SkillCopy; name: string; gist: string; warnings: string[] } | { error: string } {
     const skillMd = redactSecretsInText(typeof body.skill_md === "string" ? body.skill_md : "");
     if (!skillMd.trim()) return { error: "skill_manage needs skill_md: the full SKILL.md including YAML frontmatter" };
@@ -220,8 +218,6 @@ export function createSkillsForAllBotsHost(deps: SkillsForAllBotsHostDeps) {
     return { status: 201, body: { state: "pending", name: record.name, action: claim.action, allBots: true, warnings, summary } };
   }
 
-  /** The Skills page's "Use on all bots": one of this bot's own skills, on, put on all of the person's bots, with the same
-   * receipt and Undo in the bot's main conversation. A copy already there with the same files is only adopted. */
   function fromSkillsPage(bot: BotRecord, name: string, scope: string): { status: number; body: Record<string, unknown> } {
     const own = listSkills(bot.id).find((skill) => skill.name === name);
     if (!own) return { status: 404, body: { error: `This bot has no skill of its own named "${name}".` } };
@@ -271,8 +267,6 @@ export function createSkillsForAllBotsHost(deps: SkillsForAllBotsHostDeps) {
     return { claimed: true, outcome: "allowed-once" };
   }
 
-  /** Puts things back as they were before the change, while nothing has changed the skill since. Bots it could not put
-   * back are named in the answer; the rest are put back. */
   function undo(botId: string, threadId: string, message: Message, request: SkillRequestCardData):
     | { claimed: true; state: "undone" }
     | { claimed: true; state: "invalid"; error: string; status: number; stale?: true } {

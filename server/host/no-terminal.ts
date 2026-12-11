@@ -74,13 +74,9 @@ export interface NoTerminalDeps<Bot> {
 const FLAGS_KEPT = 2_000;
 
 export function createNoTerminal<Bot>(deps: NoTerminalDeps<Bot>) {
-  /** Conversations whose latest turn started with no way to run commands, with the model and place that turn had. */
   const flagged = new Map<string, { at: number; model: string; cloudDesktop: boolean }>();
-  /** Routine and model pairs the app has said it for, so a routine that runs every hour says it once. */
   const said = new Set<string>();
 
-  /** The app's sentence for a run, null unless a turn of it had no way to run commands, the bot then tried one, its
-   * reply says something, and this routine on this model was not told before. */
   const noteFor = (run: Run, language: string | undefined): { key: string; text: string } | null => {
     const turn = run.threadId ? flagged.get(run.threadId) : undefined, started = run.startedAt ?? 0;
     if (!turn || turn.at < started || said.has(`${run.routineId}\0${turn.model}`)) return null;

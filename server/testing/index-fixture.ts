@@ -407,7 +407,7 @@ export const statusWithHeaders = (headers: Record<string, string>): Promise<numb
  * adopts every new section. When this suite was one file, an early test (a team-goal lead in index.test.ts) moved the
  * Chief role to a bot it then deleted, and every later test ran with no Chief. Each file starts that way too, unless it
  * asks for the starter as it comes (`starterChief`), as index.test.ts does since that test is its own. */
-export function useIndexServer(options: { starterChief?: boolean } = {}): void {
+export function useIndexServer(options: { starterChief?: boolean; generatedTitles?: boolean } = {}): void {
   beforeAll(async () => {
     home = mkdtempSync(join(tmpdir(), "omb-api-test-"));
     writeFileSync(join(home, "fake-agent-browser"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
@@ -501,7 +501,7 @@ export function useIndexServer(options: { starterChief?: boolean } = {}): void {
       join(home, ".startupbot", "config.json"),
       JSON.stringify({
         // this suite owns the one-shot's reply file (FAKE_CLAUDE_TEXT_FILE below); the setup card's tests turn its answers on
-        features: { browser: false, smartSetupChoices: false, llmThreadTitles: true },
+        features: { browser: false, smartSetupChoices: false, ...(options.generatedTitles !== false ? { llmThreadTitles: true } : {}) },
         instances: {
           ghost: { driver: "not-a-real-driver", displayName: "Ghost" },
           claude: { driver: "claudeAgent", displayName: "Fixture Claude", environment: { ANTHROPIC_API_KEY: "fixture-only-synthetic-key" }, config: { cli: FAKE_CLAUDE_CLI } },

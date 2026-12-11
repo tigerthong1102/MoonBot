@@ -1984,12 +1984,12 @@
   },
   "server/index-10.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “injects the bot's standing instructions (soul) into a real turn, directly after the persona” and “does not coach an ordinary request even when the bot profile is blank”.",
+    "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “injects the bot's standing instructions (soul) into a real turn, directly after the persona” and “does not coach an ordinary request even when the bot profile is blank”. Uses an unconfigured title feature and confirms its key is absent on disk, preserving the exact default feature assertion.",
     "evidence": [
       "server/index-10.test.ts",
       "server/testing/index-fixture.ts"
     ],
-    "candidate_sha256": "859aaf3ded4f47164ca5db5f72c9300d2361741907e6fccaa22c183b41ec3f4a"
+    "candidate_sha256": "75013b8616ddd4b8f29b087490fbe59ff6baf3fa3d2fb7d0b22e6e44356dd2d9"
   },
   "server/index-11.test.ts": {
     "category": "imported_with_adaptation",
@@ -3390,7 +3390,7 @@
   },
   "server/testing/index-fixture.ts": {
     "category": "imported_with_adaptation",
-    "reason": "The real-server fixture uses an isolated synthetic provider billing identity for each cloned instance to preserve production rejection of ambiguous payer mappings. The disposable HTTP workspace opts into model-generated titles using its own synthetic Claude driver and serves the branded packaged HTML fixture.",
+    "reason": "The real-server fixture uses an isolated synthetic provider billing identity for each cloned instance to preserve production rejection of ambiguous payer mappings. The disposable HTTP workspace opts into model-generated titles using its own synthetic Claude driver and serves the branded packaged HTML fixture. Can omit the generated-title opt-in for suites testing untouched feature defaults.",
     "evidence": [
       "server/testing/index-fixture.ts",
       "server/index-9.test.ts",
@@ -3398,7 +3398,7 @@
       "server/index.test.ts",
       "server/index-2.test.ts"
     ],
-    "candidate_sha256": "1abc3b865726443edfc0da54762e9331f62e4274e46d64ca34d0a8c07ae12934"
+    "candidate_sha256": "e6b29994c482572e81a84a43e6065f6c3f79934fc25f516898e4828abe5691fc"
   },
   "server/testing/phone-relay-rig.ts": {
     "category": "stronger_startupbot",

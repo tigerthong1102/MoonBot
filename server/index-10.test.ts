@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { BASE, FAKE_MCP_SERVER, api, drainSharedServer, fakeClaudeDump, home, mintTestCapability, readJsonFileWhenReady, releaseTurn, useIndexServer } from "./testing/index-fixture.ts";
-useIndexServer();
+useIndexServer({ generatedTitles: false });
 
 describe("harness HTTP API", () => {
   afterEach(drainSharedServer);
@@ -718,6 +718,7 @@ describe("harness HTTP API", () => {
     expect(before.status).toBe(200);
     expect(before.body.features).toEqual({ browser: false, skillAuthoring: true, skillReview: false, skillReviewSteps: 10, skillsLibrary: true, shareLearnedSkills: "off", showToolCalls: false, sharedComputers: false, claudeUserMcp: false, continueAfterLimit: false, claudeUserSkills: false, autoRecall: true, roomMemoryCapture: false, parallelRoomJobs: true, llmThreadTitles: false, savedSteps: !["win32", "linux"].includes(process.platform), savedStepsHere: ["darwin", "win32", "linux"].includes(process.platform), skillBurger: true, threadTabs: false, suggestedReplies: true, promotions: true, allPlaces: false, placesWorkTogether: false, moveBetweenPlaces: false, roomFeed: true, roomFeedSince: expect.any(Number), usbPhoneTakeover: false });
     const untouched = JSON.parse(readFileSync(join(home, ".startupbot", "config.json"), "utf8"));
+    expect(untouched.features?.llmThreadTitles).toBeUndefined();
     expect(untouched.features?.skillAuthoring).toBeUndefined();
     expect(untouched.features?.skillReview).toBeUndefined();
     expect(untouched.features?.sharedComputers).toBeUndefined();

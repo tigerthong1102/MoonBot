@@ -2351,8 +2351,8 @@
       "scripts/server-installer.test.ts",
       "deploy/e2e/run.sh"
     ],
-    "source_sha256": "54dd5a5d1394039e592c27b22542277c1e05b24e5d2b31b2ae44d5478e6e7284",
-    "candidate_blob": "1d3e47dc37455752594d25ceb18fbe650129d235"
+    "source_sha256": "e3cbf655f5b6308193044924c0b7fb46322a30de9b010db42fe0eddafcac6290",
+    "candidate_blob": "7e1daac4fe8da2a1e6f684b721ba225bbab4f23a"
   },
   "deploy/podman/install.sh": {
     "category": "imported_with_adaptation",
@@ -2465,8 +2465,8 @@
       "scripts/server-installer.test.ts",
       "deploy/e2e/run.sh"
     ],
-    "source_sha256": "a5edd564ec00f9376697a56e9846981b5c6561b68b2f4f3d940efa30d638d4d9",
-    "candidate_blob": "908224c3f4e5aea1b9893b48b5456ce3eb388275"
+    "source_sha256": "29fda5ac27a7336c31dd4668c638c082633a4c2dd43b4dc803271a6af4d5acf7",
+    "candidate_blob": "aa4838d31a7ead9828c351efd1bfcc2096008017"
   },
   "scripts/smoke-browser-bundle.mjs": {
     "category": "imported_with_adaptation",

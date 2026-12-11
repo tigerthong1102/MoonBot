@@ -147,7 +147,9 @@ parse() {
     case "$authority" in
       *:*) port=${authority##*:}; host=${authority%:*}
            case "$port" in "" | *[!0-9]*) fail "Invalid connector port." ;; esac
-           [ -n "$host" ] && [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || fail "Invalid connector origin." ;;
+           if ! { [ -n "$host" ] && [ "$port" -ge 1 ] && [ "$port" -le 65535 ]; }; then
+             fail "MAUSBOT_ADMIN_URL must name a host with a port between 1 and 65535."
+           fi ;;
     esac
   fi
   case "$LICENSE_KEY" in

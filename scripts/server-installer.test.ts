@@ -184,7 +184,7 @@ describe.skipIf(!posix)("deploy/install.sh", () => {
   });
 
   it("requires an operator's HTTPS connector origin before sending an enrollment code", () => {
-    for (const origin of ["", "http://admin.example.test", "https://admin.example.test/path", "https://u@admin.example.test"]) {
+    for (const origin of ["", "http://admin.example.test", "https://admin.example.test/path", "https://u@admin.example.test", "https://:443", "https://admin.example.test:0", "https://admin.example.test:65536", "https://admin.example.test:999999999999999999999999999"]) {
       const result = run([CODE], { env: { MAUSBOT_ADMIN_URL: origin } });
       expect(result.status).toBe(1);
       expect(result.all).toMatch(/MAUSBOT_ADMIN_URL/);

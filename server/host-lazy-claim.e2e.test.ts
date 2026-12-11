@@ -96,8 +96,12 @@ describe("lazy host claim and pin on use (issue #1650)", () => {
         OMB_DISABLE_MODEL_MANIFEST_FETCH: "1", OMB_DISABLE_ANNOUNCEMENTS: "1",
         OMB_COMPUTER_CALL_WAIT_MS: String(CALL_WAIT_MS),
         OMB_COMPUTER_CALL_ACT_WITHIN_MS: String(ACT_WITHIN_MS), ...env,
-      }, stdio: "ignore",
+      }, stdio: ["ignore", "pipe", "pipe"],
     });
+    let output = "";
+    for (const stream of [proc.stdout, proc.stderr]) {
+      stream.on("data", (chunk) => { output = (output + chunk.toString()).slice(-4000); });
+    }
     child = proc;
     const bootTimeout = hostTimeout(20_000);
     await until(async () => {
@@ -142,7 +146,7 @@ describe("lazy host claim and pin on use (issue #1650)", () => {
     }), { mode: 0o600 });
     writeFileSync(join(data, "config.json"), JSON.stringify({ instances: { claude: {
       driver: "claudeAgent", config: { cli: join(ROOT, "server/testing/fake-claude-cli.ts") },
-      environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
+      environment: { ANTHROPIC_API_KEY: "fixture-only-synthetic-key", FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
     } } }));
   });
   afterAll(async () => {
@@ -167,7 +171,7 @@ describe("lazy host claim and pin on use (issue #1650)", () => {
       const answered = await fetch(`${base.replace(/:(\d+)$/, (_, port) => `:${Number(port) + 1}`)}/hooks/api/bots/${bot.id}/messages`, {
         method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: JSON.stringify({ message: marker, wait: 0 }),
       });
-      expect(answered.status).toBe(202);
+      expect(answered.status, await answered.clone().text()).toBe(202);
       const sent: any = await until((): any => { try { const dump = JSON.parse(readFileSync(dumpFile, "utf8")); return JSON.stringify(dump.prompt).includes(marker) ? dump : null; } catch { return null; } }, Boolean);
       expect(sent.mcpConfig?.mcpServers?.computer).toBeUndefined();
       writeFileSync(finishFile, "finish");

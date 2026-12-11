@@ -145,7 +145,7 @@ describe("a skill on all of the person's bots", () => {
   it("gives a saved Skill Burger of the same name no second index line", () => {
     const chief = bot("Chief");
     const root = mkdtempSync(join(tmpdir(), "burger-"));
-    const saved = saveWorkflowSkill({ workflow: { version: 1, summary: "Send the weekly report", args: {}, steps: [{ id: "s1", kind: "ai", deterministic: false, label: "Write it", prompt: "Write it." }] } as never, botIds: [chief.id], name: "weekly-report", root });
+    const saved = saveWorkflowSkill({ workflow: { version: 1, summary: "Send the weekly report", args: {}, steps: [{ id: "s1", kind: "ai", deterministic: false, label: "Write it", prompt: "Write it." }] } as never, place: { botId: chief.id }, botIds: [chief.id], name: "weekly-report", root });
     if ("error" in saved) throw new Error(saved.error);
     expect(workflowSkillsPrompt(chief.id, root)).toContain("- weekly-report:");
     expect(workflowSkillsPrompt(chief.id, root, new Set(["weekly-report"]))).toBe("");

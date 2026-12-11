@@ -42,6 +42,9 @@ def bind(repo, inventory, documents, structural=()):
                 if target not in final:
                     issues.append(f"{doc.name}: missing relocation {target} for {name}")
                     continue
+                if decision.get("target_entry") != final[target]:
+                    issues.append(f"{doc.name}: missing or stale relocation entry for {name} at {target}")
+                    continue
                 identity["relocation_evidence"] = {**identity.get("relocation_evidence", {}), target: final[target]}
             destination[name].append({**decision, "fingerprint": fingerprint(identity)})
     output = {}

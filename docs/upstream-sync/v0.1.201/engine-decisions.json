@@ -648,7 +648,8 @@
     "source_sha256": null,
     "candidate_blob": null,
     "comparison": "absent in vendor and candidate",
-    "target": "server/drivers/grok-build/grok-build.test.ts"
+    "target": "server/drivers/grok-build/grok-build.test.ts",
+    "target_entry": "100644:b620c8aebc4888399d60a7181fe9614ebada7a43"
   },
   "server/drivers/acp/cursor.ts": {
     "category": "imported_unchanged",
@@ -660,7 +661,8 @@
     "source_sha256": null,
     "candidate_blob": null,
     "comparison": "absent in vendor and candidate",
-    "target": "server/drivers/grok-build/driver.ts"
+    "target": "server/drivers/grok-build/driver.ts",
+    "target_entry": "100644:8c5ee5657ba87c7af6c0bdc111db3f6bfa4dc274"
   },
   "server/drivers/acp/deepseek.test.ts": {
     "category": "imported_with_adaptation",
@@ -1727,7 +1729,8 @@
     "source_sha256": null,
     "candidate_blob": null,
     "comparison": "absent in vendor and candidate",
-    "target": "server/grok-link.test.ts"
+    "target": "server/grok-link.test.ts",
+    "target_entry": "100644:abba1369bc79eea7a9e81435a86516892690d775"
   },
   "server/harness/registry.ts": {
     "category": "imported_with_adaptation",

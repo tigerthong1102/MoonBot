@@ -43,7 +43,8 @@
       ".github/workflows/npm-package.yml.disabled"
     ],
     "reason": "Retain the upstream workflow under a disabled extension to keep npm publication and package credentials under separate founder authorization.",
-    "target": ".github/workflows/npm-package.yml.disabled"
+    "target": ".github/workflows/npm-package.yml.disabled",
+    "target_entry": "100644:924c91ab2a46d99fd85b0c2f671ab55f3989cd3f"
   },
   ".github/workflows/npm-package.yml.disabled": {
     "candidate_sha256": "353530eab4eee330c548f4cd22110e8536d48de951d03c93c6f87dbfa1386c3e",
@@ -68,7 +69,8 @@
       ".github/workflows/prepare-release.yml.disabled"
     ],
     "reason": "Retain the upstream workflow under a disabled extension to keep product release numbering under separate founder authorization.",
-    "target": ".github/workflows/prepare-release.yml.disabled"
+    "target": ".github/workflows/prepare-release.yml.disabled",
+    "target_entry": "100644:4bff86ea2b7dceabdd3b9075e9e45350d34f96b5"
   },
   ".github/workflows/prepare-release.yml.disabled": {
     "candidate_sha256": "28d75b2548539312bfdfa4ad4cfdb775a0f1da64b7281969d582e31218f42433",
@@ -93,7 +95,8 @@
       ".github/workflows/release.yml.disabled"
     ],
     "reason": "Retain the upstream workflow under a disabled extension to keep release signing, uploads and feed promotion under separate founder authorization.",
-    "target": ".github/workflows/release.yml.disabled"
+    "target": ".github/workflows/release.yml.disabled",
+    "target_entry": "100644:eaa5ceebde884f55b24ce307d797f0913bb55578"
   },
   ".github/workflows/release.yml.disabled": {
     "candidate_sha256": "14cc986f62a445dac6687fa472b07ecc529e58df78214db2866a120e794dd182",
@@ -110,7 +113,8 @@
       ".github/workflows/sync-published-release.yml.disabled"
     ],
     "reason": "Retain the upstream workflow under a disabled extension to keep release mirroring under separate founder authorization.",
-    "target": ".github/workflows/sync-published-release.yml.disabled"
+    "target": ".github/workflows/sync-published-release.yml.disabled",
+    "target_entry": "100644:0c083b80e192339dc7951aa42d4f442b9d462029"
   },
   ".github/workflows/sync-published-release.yml.disabled": {
     "candidate_sha256": "3408a09835f025f00ac5125d4fb43bb650edb81e6c565a5fb43b96c362509fc9",

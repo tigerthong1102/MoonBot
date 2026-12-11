@@ -1,4 +1,5 @@
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -102,6 +103,37 @@ class Fixture(unittest.TestCase):
         self.write(self.repo, {"shared": "changed again\n"})
         self.assertIn("invalid or stale decision: shared",
                       self.report(decisions=decision, candidate=self.merge_tree())["issues"])
+
+    def test_preserved_product_contract_is_scoped_to_product_only_changes(self):
+        self.write(self.repo, {"startup": "adapted local dispatcher registration\n"})
+        candidate = self.merge_tree()
+        rows = self.rows(self.report(candidate=candidate))
+        decision = self.root / "preserved.json"
+        decision.write_text(json.dumps({name: {
+            "category": "startupbot_preserved", "fingerprint": rows[name]["fingerprint"],
+            "reason": "Preserve the local dispatcher contract", "evidence": ["acceptance.txt"],
+        } for name in ["startup", "shared"]}))
+        result = self.report(candidate=candidate, decisions=decision)
+        self.assertEqual(self.rows(result)["startup"]["category"], "startupbot_preserved")
+        self.assertIn("invalid or stale decision: shared", result["issues"])
+
+    def test_relocated_target_requires_its_reviewed_bytes_and_mode(self):
+        row = {
+            "category": audit.ADAPTED,
+            "reason": "Retain verified behavior at the new location",
+            "evidence": ["acceptance.txt"],
+            "candidate_sha256": hashlib.sha256((self.repo / "shared").read_bytes()).hexdigest(),
+            "target": "new-name",
+            "target_entry": audit.tree(self.repo, self.candidate)["new-name"],
+        }
+        document = self.root / "move.json"
+        document.write_text(json.dumps({"shared": row}))
+        self.assertFalse(bind(self.repo, self.report(), [document])[1])
+        (self.repo / "new-name").chmod(0o755)
+        changed = self.report(candidate=self.merge_tree())
+        decisions, issues = bind(self.repo, changed, [document])
+        self.assertNotIn("shared", decisions)
+        self.assertTrue(any("stale relocation" in issue for issue in issues))
 
     def test_structural_proof_corroborates_but_cannot_override_semantic_reviews(self):
         report = self.report()

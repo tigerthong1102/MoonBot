@@ -19,7 +19,8 @@
       "cloudflare/control-plane/test/push-cloud-homes.test.ts"
     ],
     "candidate_sha256": null,
-    "target": "cloudflare/control-plane/migrations/0021_cloud_home_push.sql"
+    "target": "cloudflare/control-plane/migrations/0021_cloud_home_push.sql",
+    "target_entry": "100644:a7748072254011eea69bc8c30a3c82ebd172505b"
   },
   "cloudflare/control-plane/migrations/0021_cloud_home_push.sql": {
     "category": "imported_with_adaptation",

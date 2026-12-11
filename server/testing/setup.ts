@@ -1,6 +1,6 @@
 // Every test file gets a throwaway home, so DATA_DIR (~/.openmausbot) never touches the real one;
 // os.homedir() reads HOME / USERPROFILE at call time, and this runs before server/config.ts is imported.
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach } from "vitest";
@@ -14,6 +14,11 @@ process.env.NODE_COMPILE_CACHE ??= join(tmpdir(), "omb-node-compile-cache");
 const home = mkdtempSync(join(tmpdir(), "omb-test-home-"));
 process.env.HOME = home;
 process.env.USERPROFILE = home;
+if (process.platform === "win32") {
+  const localAppData = join(home, "AppData", "Local");
+  mkdirSync(localAppData, { recursive: true });
+  process.env.LOCALAPPDATA = localAppData;
+}
 // A test server with the host's PATH can adopt and recreate the installed app's Local VM.
 Object.assign(process.env, noHostContainerEnv(home));
 // A provider that answers 5xx retries with backoff: no test should wait out real seconds.

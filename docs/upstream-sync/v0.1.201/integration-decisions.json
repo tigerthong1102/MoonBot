@@ -3152,5 +3152,25 @@
       "src/lib/focus-message.ts"
     ],
     "candidate_sha256": "d96b005a073846afd73cb392e8f4050ef90b82e48f47882c5a840be2b4533eaa"
+  },
+  "server/testing/setup.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/host/team-files-directory.test.ts",
+      "server/host/team-files-windows.node-test.mjs",
+      "server/host/team-files.test.ts"
+    ],
+    "reason": "Provision the LocalApplicationData known folder within the disposable Windows test profile. The real directory-pin compiler retains its owner-only ACL, reparse-point checks and fail-closed behavior when the OS profile is unavailable.",
+    "candidate_sha256": "30df33c8ac7ad050f35888dcc001f2c3d254eb09d6d7f1129de7c43eb76f52d3"
+  },
+  "server/host/team-files-directory.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/host/team-files-directory.test.ts",
+      "server/host/team-files-windows.node-test.mjs",
+      "server/host/team-files.test.ts"
+    ],
+    "reason": "Ask Windows PowerShell for the same LocalApplicationData known folder used by the real directory-pin compiler. Assert it resolves underneath the isolated profile, and exercise actual directory pinning and handle release.",
+    "candidate_sha256": "342f6b6a6c8d5dc1ebfab491ffb2f83cfb2ad8dd7e362f77f28ba10a09ec9487"
   }
 }

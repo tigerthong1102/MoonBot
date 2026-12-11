@@ -1,8 +1,17 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { join, relative } from "node:path";
 import { expect, it } from "vitest";
 import { withTeamDirectory } from "./team-files-directory.ts";
+
+it.runIf(process.platform === "win32")("resolves LocalApplicationData inside the disposable Windows profile", () => {
+  const powershell = join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  const command = "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); [Console]::Write([Environment]::GetFolderPath('LocalApplicationData'))";
+  const actual = execFileSync(powershell, ["-NoProfile", "-NonInteractive", "-Command", command], { encoding: "utf8" });
+  expect(actual).not.toBe("");
+  expect(relative(join(homedir(), "AppData", "Local"), actual)).toBe("");
+});
 
 it("keeps the selected directory identity until the operation finishes", () => {
   const root = mkdtempSync(join(tmpdir(), "team-directory-"));

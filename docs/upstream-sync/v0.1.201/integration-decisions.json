@@ -3994,7 +3994,7 @@
       "shared/skill-md.scan.test.ts",
       "server/startupbot-skill-catalog.test.ts"
     ],
-    "candidate_sha256": "94846896ddbaadcf74a00b42a41a2100b80d795030180fad5952f6bf762cf63a"
+    "candidate_sha256": "9fede703c89f8ed0d4fe3eb1da0d2316a605cb830ab255d3ec24f2a6ac0c8336"
   },
   "shared/skill-md.scan.test.ts": {
     "category": "imported_with_adaptation",
@@ -4019,7 +4019,7 @@
     "evidence": [
       "server/skills.test.ts"
     ],
-    "candidate_sha256": "860e1c34c6802e618982529a2356c12aa7b4f0e90db360202564de33da576451"
+    "candidate_sha256": "176b5f33d63e039d5e1fb1966ee0ea07c3d7466b0ed49c82e2be676d3c9ab9e3"
   },
   "server/skills.test.ts": {
     "category": "imported_with_adaptation",

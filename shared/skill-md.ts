@@ -140,8 +140,6 @@ for (const char of "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz01234567
   base64Alphabet[char.charCodeAt(0)] = 1;
 }
 
-// A wrapped blob has a first run of at least 60 characters and a continuation
-// occupying the entire next line. Check the continuation only at a run's end.
 function hasBase64Blob(raw: string): boolean {
   const continuation = /={0,2}\r?\n[A-Za-z0-9+/]+={0,2}(?=\r?\n|$)/y;
   let length = 0;

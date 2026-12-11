@@ -25,8 +25,7 @@ export function readManagedLinks(botId: string, threadId?: string): string[] {
 
 export function writeManagedLinks(botId: string, names: string[], threadId?: string): void {
   const path = managedLinksPath(botId, threadId);
-  // No links to remember on a new workspace. An existing record, including a
-  // dangling link, still goes through the atomic writer when clearing the set.
+  // A dangling symlink must still be replaced by the atomic writer.
   if (!names.length && !lstatSync(path, { throwIfNoEntry: false })) return;
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   writeFileAtomicIfChanged(path, `${JSON.stringify([...new Set(names)].sort(), null, 2)}\n`, { mode: 0o600 });

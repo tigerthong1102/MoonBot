@@ -167,13 +167,11 @@ function callQueue(input: ScriptInput, worker: Worker, signal: AbortSignal) {
 let unmeasured = false;
 
 /** Said once: where the runtime can't measure one thread's memory, a run is held to the process's growth instead. */
-function processGrowth(why: string): () => Promise<number> {
+function warnProcessGrowth(why: string): void {
   if (!unmeasured) {
     unmeasured = true;
     console.warn(`[routines] a script's own memory can't be measured here (${why}), so a run is held to the server's memory growth while it runs instead`);
   }
-  const start = process.memoryUsage.rss();
-  return () => Promise.resolve(process.memoryUsage.rss() - start);
 }
 
 /** Ends the run when its thread holds more than the cap, typed arrays and other memory outside the heap included. Never
@@ -182,24 +180,37 @@ function processGrowth(why: string): () => Promise<number> {
  * still going when the run ends or its thread exits fails ("Worker instance not running"): that says nothing about the
  * runtime, so it is let go. Exported for tests. */
 export function watchMemory(worker: Worker, over: () => void): () => void {
-  let measure = typeof worker.getHeapStatistics === "function"
-    ? () => worker.getHeapStatistics().then((heap) => heap.used_heap_size + heap.external_memory)
-    : processGrowth("no worker.getHeapStatistics");
+  const start = process.memoryUsage.rss();
+  const growth = () => process.memoryUsage.rss() - start;
   let checking = false, ended = false;
+  async function measureHeap(): Promise<number> {
+    try {
+      const heap = await worker.getHeapStatistics();
+      return heap.used_heap_size + heap.external_memory;
+    } catch (error) {
+      if (ended) return 0;
+      // Node can report a non-running worker before its lifecycle event arrives. Keep the cap on this tick and retry.
+      if ((error as NodeJS.ErrnoException | null)?.code !== "ERR_WORKER_NOT_RUNNING") {
+        measure = growth;
+        warnProcessGrowth(`worker.getHeapStatistics failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      return growth();
+    }
+  }
+  let measure: () => number | Promise<number> = typeof worker.getHeapStatistics === "function" ? measureHeap : growth;
+  if (measure === growth) warnProcessGrowth("no worker.getHeapStatistics");
   worker.once("exit", () => {
     ended = true;
   });
-  const timer = setInterval(() => {
-    if (checking) return;
+  const timer = setInterval(async () => {
+    if (checking || ended) return;
     checking = true;
-    measure().then((bytes) => {
-      if (bytes > MEMORY_BYTES) over();
-    }, (error: unknown) => {
-      if (ended) return;
-      measure = processGrowth(`worker.getHeapStatistics failed: ${error instanceof Error ? error.message : String(error)}`);
-    }).finally(() => {
+    try {
+      const bytes = await measure();
+      if (!ended && bytes > MEMORY_BYTES) over();
+    } finally {
       checking = false;
-    });
+    }
   }, MEMORY_CHECK_MS);
   timer.unref?.();
   return () => {

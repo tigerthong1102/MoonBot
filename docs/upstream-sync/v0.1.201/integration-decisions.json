@@ -2956,8 +2956,8 @@
     "evidence": [
       "server/routine-script.test.ts"
     ],
-    "reason": "Retain the module boundary expressed by this header: Untrusted programs run off the server thread under time, memory and concurrency limits. Every tool call must match the approved slug and, for connected apps, its actual toolkit. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
-    "candidate_sha256": "2dd3235482a4cb365478d748e6ce6943aed47f97f7e380e4df29baebaec5ff68"
+    "reason": "Preserve upstream worker confinement and capability checks. Across an unavailable or failed per-thread memory sample, enforce growth from the start of the run. Retry the worker API after a transient lifecycle error and suppress reports for ended runs.",
+    "candidate_sha256": "3f897bebf2e6fa07257e2e5458af849ca543d50fed8a6b979463d82afda73d82"
   },
   "server/routine-script-thread.ts": {
     "category": "imported_with_adaptation",
@@ -3071,5 +3071,13 @@
     ],
     "reason": "Generic unboxed child processes retain their independent OS Git settings. Their cwd and remotes can be child-controlled, so spawning one neither delegates an owner repository nor issues a credential-export capability.",
     "candidate_sha256": "0a5b45ba64215daef04be094a39853b04670c54b141dbad65426fdea0c7ad73f"
+  },
+  "server/routine-script.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/routine-script.test.ts"
+    ],
+    "reason": "Retain real worker tests for per-thread and process-growth caps. Isolate the one-time diagnostic for older runtimes and verify that transient and persistent sample failures both count memory from the start of the run.",
+    "candidate_sha256": "e0e11db0e1e5d2fd461e3f0e1907e3f0d6ce72532bcb13f13dcc3f665346e1c7"
   }
 }

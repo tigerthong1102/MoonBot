@@ -295,19 +295,51 @@ describe("what a run may reach", () => {
     }
   });
 
+  it.each(["ERR_WORKER_NOT_RUNNING", "ERR_UNSUPPORTED_OPERATION"])("counts growth since the run started when a heap sample rejects with %s", async (code) => {
+    vi.resetModules();
+    const { watchMemory } = await import("./routine-script-runner.ts");
+    vi.useFakeTimers();
+    const rss = vi.spyOn(process.memoryUsage, "rss").mockReturnValue(100);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const sample = vi.fn()
+      .mockRejectedValueOnce(Object.assign(new Error("no heap sample"), { code }))
+      .mockResolvedValue({ used_heap_size: 1, external_memory: 0 });
+    const over = vi.fn();
+    const stop = watchMemory(Object.assign(new EventEmitter(), { getHeapStatistics: sample }) as unknown as Worker, over);
+    try {
+      rss.mockReturnValue(101 + SCRIPT_MEMORY_MB * 1024 * 1024);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(over).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(100);
+      const transient = code === "ERR_WORKER_NOT_RUNNING";
+      expect(sample).toHaveBeenCalledTimes(transient ? 2 : 1);
+      expect(over).toHaveBeenCalledTimes(transient ? 1 : 2);
+      expect(warn).toHaveBeenCalledTimes(transient ? 0 : 1);
+    } finally {
+      stop();
+      rss.mockRestore();
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("measures the process's growth where the runtime can't measure one thread, and says so once", async () => {
+    vi.resetModules();
+    const { runScript } = await import("./routine-script-runner.ts");
     const own = Object.getOwnPropertyDescriptor(Worker.prototype, "getHeapStatistics");
     Object.defineProperty(Worker.prototype, "getHeapStatistics", { value: undefined, configurable: true, writable: true });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       for (let i = 0; i < 2; i++) {
-        expect(await run("const kept = []; while (true) kept.push(new Uint8Array(4 * 1024 * 1024).fill(1));", { timeoutMs: 20_000 }))
+        const code = "const kept = []; while (true) kept.push(new Uint8Array(4 * 1024 * 1024).fill(1));";
+        expect(await runScript({ code, uses: [], state: null, now: 1_000, runs: 0, tools: tools(), timeoutMs: 20_000 }))
           .toEqual({ ok: false, error: `The script used more than the ${SCRIPT_MEMORY_MB} MB of memory a routine script may use.` });
       }
       expect(warn.mock.calls.filter(([line]) => String(line).includes("can't be measured here"))).toHaveLength(1);
     } finally {
       warn.mockRestore();
       if (own) Object.defineProperty(Worker.prototype, "getHeapStatistics", own);
+      else Reflect.deleteProperty(Worker.prototype, "getHeapStatistics");
     }
   });
 

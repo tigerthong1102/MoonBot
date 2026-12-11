@@ -136,12 +136,12 @@ const deferred = () => {
 
 export function createUpdateAll({ fetch: fetchImpl, app = null, onChange = () => {}, now = Date.now, sleep = (ms) => new Promise((done) => setTimeout(done, ms)), pollMs = UPDATE_ALL.pollMs, giveUpMs = UPDATE_ALL.giveUpMs, waitMs = UPDATE_ALL.waitMs, timeoutMs = UPDATE_ALL.timeoutMs }) {
   let rows = {};
-  let running = null;
+  let pendingBatches = 0;
   let local = null;
   const tasks = new Map();
   const engineTasks = new Map();
 
-  const view = () => ({ running: Boolean(running), rows: structuredClone(rows) });
+  const view = () => ({ running: pendingBatches > 0, rows: structuredClone(rows) });
   const set = (id, patch) => {
     const before = rows[id];
     const next = { ...before, ...patch, since: !before || (patch.phase && patch.phase !== before.phase) ? now() : before.since };
@@ -168,12 +168,12 @@ export function createUpdateAll({ fetch: fetchImpl, app = null, onChange = () =>
       if (status === 202 || (status === 409 && code === "running")) ours = body.status?.run?.at ?? null;
       else if (status === 409 && code === "up-to-date") {
         const version = await server.version();
-        return version === latest ? finish(id, version) : fail(id, { why: "mismatch", version: version ?? body.status?.current ?? null });
-      } else if (status === 409 && code === "unavailable") return fail(id, { why: "by-hand", ...(body.status?.command ? { command: body.status.command } : {}) });
-      else if (status === 429) return fail(id, { why: "too-soon" });
-      else if (status === 401) return fail(id, { why: "signed-out" });
-      else if (status === 403) return fail(id, { why: "admin-only" });
-      else return fail(id, { why: "failed" });
+        return version === latest ? { version } : { failure: { why: "mismatch", version: version ?? body.status?.current ?? null } };
+      } else if (status === 409 && code === "unavailable") return { failure: { why: "by-hand", ...(body.status?.command ? { command: body.status.command } : {}) } };
+      else if (status === 429) return { failure: { why: "too-soon" } };
+      else if (status === 401) return { failure: { why: "signed-out" } };
+      else if (status === 403) return { failure: { why: "admin-only" } };
+      else return { failure: { why: "failed" } };
     } catch {
       // A server restart can interrupt the response after the update has already been accepted.
     }
@@ -188,21 +188,21 @@ export function createUpdateAll({ fetch: fetchImpl, app = null, onChange = () =>
         downSince ??= now();
         wentDown = true;
         const version = await server.version();
-        if (version === latest) return finish(id, version);
-        if (now() - downSince >= giveUpMs) return fail(id, { why: "not-back" });
+        if (version === latest) return { version };
+        if (now() - downSince >= giveUpMs) return { failure: { why: "not-back" } };
         continue;
       }
       downSince = null;
-      if (!wentDown) void server.hold();
       const run = isOurs(status.run) ? status.run : null;
       if (run?.outcome === "running") handOff();
-      if (run && FAILED_RUNS.has(run.outcome)) return fail(id, { why: "run", status });
+      if (run && FAILED_RUNS.has(run.outcome)) return { failure: { why: "run", status } };
       const going = run?.outcome === "requested" || run?.outcome === "running";
       if (!going && (run || status.current === latest)) {
         const version = await server.version();
-        if (version === latest) return finish(id, version);
-        if (version !== null) return fail(id, { why: "mismatch", version, status });
-      } else if (!going) return fail(id, { why: "failed" });
+        if (version === latest) return { version };
+        if (version !== null) return { failure: { why: "mismatch", version, status } };
+      } else if (!going) return { failure: { why: "failed" } };
+      if (going && !wentDown) await server.hold();
       if (rows[id]?.phase !== "updating") set(id, { phase: "updating" });
     }
   }
@@ -275,8 +275,9 @@ export function createUpdateAll({ fetch: fetchImpl, app = null, onChange = () =>
   }
 
   async function confirmCurrent(id, origin) {
-    const version = await serverClient(origin, fetchImpl, timeoutMs).version();
     const latest = rows[id]?.latest;
+    set(id, { phase: "updating" });
+    const version = await serverClient(origin, fetchImpl, timeoutMs).version();
     if (latest && version === latest) finish(id, version);
     else fail(id, { why: version ? "mismatch" : "unreachable", ...(version ? { version } : {}) });
   }
@@ -290,8 +291,14 @@ export function createUpdateAll({ fetch: fetchImpl, app = null, onChange = () =>
       const done = await chatsDone(server.id, server.origin, server.anyway === true);
       if (done === "no-hold") return fail(server.id, { why: "no-hold" });
       if (!done) return fail(server.id, { why: "chats" });
-      await updateServer(server, gate.resolve);
-      void serverClient(server.origin, fetchImpl, timeoutMs).hold({ release: true });
+      let result;
+      try {
+        result = await updateServer(server, gate.resolve);
+      } finally {
+        await serverClient(server.origin, fetchImpl, timeoutMs).hold({ release: true });
+      }
+      if (result.failure) fail(server.id, result.failure);
+      else finish(server.id, result.version);
     };
     const done = update().catch(() => fail(server.id, { why: "failed" })).finally(gate.resolve);
     tasks.set(server.id, { server, gate: gate.promise, done });
@@ -320,9 +327,9 @@ export function createUpdateAll({ fetch: fetchImpl, app = null, onChange = () =>
     const origin = local;
     if ((await chatsDone("app", origin)) !== true) return fail("app", { why: "chats" });
     set("app", { phase: "restarting", latest: ready.version ?? undefined, turns: undefined });
-    const installFailed = () => {
+    const installFailed = async () => {
+      if (origin) await serverClient(origin, fetchImpl, timeoutMs).hold({ release: true });
       fail("app", { why: "install" });
-      if (origin) void serverClient(origin, fetchImpl, timeoutMs).hold({ release: true });
     };
     try {
       await app.install();
@@ -331,7 +338,7 @@ export function createUpdateAll({ fetch: fetchImpl, app = null, onChange = () =>
     } catch {
       return installFailed();
     }
-    installFailed();
+    return installFailed();
   }
 
   async function appTask() {
@@ -341,21 +348,36 @@ export function createUpdateAll({ fetch: fetchImpl, app = null, onChange = () =>
     await updateApp().catch(() => fail("app", { why: "install" }));
   }
 
+  function trackJobs(start) {
+    pendingBatches++;
+    try {
+      Promise.allSettled(start()).then(() => {
+        pendingBatches--;
+        onChange(view());
+      });
+    } catch (error) {
+      pendingBatches--;
+      throw error;
+    }
+    onChange(view());
+    return view();
+  }
+
   return {
     view,
     /** A start during an active run joins that run. */
     start({ servers, withApp, engines = [], here = null }) {
-      if (running) return view();
+      if (pendingBatches) return view();
       rows = {};
       tasks.clear();
       engineTasks.clear();
       local = here;
-      const jobs = engines.map(({ id, origin }) => enginesTask(id, origin));
-      jobs.push(...servers.map(serverTask));
-      if (withApp && app) jobs.push(appTask());
-      running = Promise.allSettled(jobs).then(() => { running = null; onChange(view()); });
-      onChange(view());
-      return view();
+      return trackJobs(() => {
+        const jobs = engines.map(({ id, origin }) => enginesTask(id, origin));
+        jobs.push(...servers.map(serverTask));
+        if (withApp && app) jobs.push(appTask());
+        return jobs;
+      });
     },
     /** Tries one failed row again: this app with `id` "app", or a server with `next` from a fresh look: its new
      * `{ origin, latest }`; `{ origin, current: true }` when it says it is up to date, settled by reading its version back;
@@ -366,14 +388,11 @@ export function createUpdateAll({ fetch: fetchImpl, app = null, onChange = () =>
         fail(id, next.failure);
         return view();
       }
-      const job = id === "app" ? (app ? updateApp().catch(() => fail("app", { why: "install" })) : null)
-        : id.startsWith("engines:") ? (next?.origin ? enginesTask(id.slice("engines:".length), next.origin) : null)
-        : next?.origin && next.current ? confirmCurrent(id, next.origin).catch(() => fail(id, { why: "failed" }))
-        : next?.origin && next.latest ? serverTask({ id, origin: next.origin, latest: next.latest, anyway: rows[id]?.failure?.why === "no-hold" }) : null;
-      if (!job) return view();
-      const all = running ?? Promise.resolve();
-      running = Promise.allSettled([all, job]).then(() => { running = null; onChange(view()); });
-      onChange(view());
+      if (id === "app") return app ? trackJobs(() => [updateApp().catch(() => fail(id, { why: "install" }))]) : view();
+      if (!next?.origin) return view();
+      if (id.startsWith("engines:")) return trackJobs(() => [enginesTask(id.slice("engines:".length), next.origin)]);
+      if (next.current) return trackJobs(() => [confirmCurrent(id, next.origin).catch(() => fail(id, { why: "failed" }))]);
+      if (next.latest) return trackJobs(() => [serverTask({ id, origin: next.origin, latest: next.latest, anyway: rows[id]?.failure?.why === "no-hold" })]);
       return view();
     },
   };

@@ -72,11 +72,14 @@ describe("questions parked in an archived thread", () => {
       active: () => { calls.push("active"); return [node("t-archived", "waiting")]; },
       releaseParkedIn: (threadId: string) => { calls.push(threadId); },
     };
-    const watched = { ...store, onChange: (next: (change: StoreChange) => void) => { listener = next; return () => { listener = undefined; }; } };
+    const watched = { ...store, onChange: (next: (change: StoreChange) => void) => { calls.push("watch"); listener = next; return () => { listener = undefined; }; } };
     expect(listener).toBeUndefined();
-    startArchivedWaits(watched, coordinator);
-    expect(calls).toEqual(["active", "t-archived"]);
+    expect(calls).toEqual([]);
+    const stop = startArchivedWaits(watched, coordinator);
+    expect(calls).toEqual(["active", "t-archived", "watch"]);
     listener!({ type: "bot", botId: "ops", threadId: "t-archived" });
-    expect(calls).toEqual(["active", "t-archived", "t-archived"]);
+    expect(calls).toEqual(["active", "t-archived", "watch", "t-archived"]);
+    stop();
+    expect(listener).toBeUndefined();
   });
 });

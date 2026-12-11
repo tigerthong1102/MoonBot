@@ -3012,22 +3012,22 @@
     "candidate_sha256": "87dfe44b43b92d4f1d77d63e291ee3b100c967ea82abb1be187930b4b7aa333a"
   },
   "electron/update-all-run.mjs": {
-    "candidate_sha256": "c4b100666402e54bfe37450fa3c8cd11851047fd86cc305772d85ab6e406a509",
+    "candidate_sha256": "0f2007fb597abdcd9eb14aacea9d5d2a339f7aae46f2fbb6e4362a146285876f",
     "category": "imported_with_adaptation",
     "evidence": [
       "electron/update-all-run.node-test.mjs",
       "electron/updater-staged-recheck.node-test.mjs"
     ],
-    "reason": "Wait for desktop installation's asynchronous work check before observing its terminal state. A rejected or declined installation releases the acquired restart hold. A missing local origin prevents installation and hold release on both the initial run and retry. Retain public and external constraints while removing implementation narration. Comment-free emitted JavaScript is identical to the preceding revision."
+    "reason": "Wait for desktop installation's asynchronous work check before observing its terminal state. A rejected or declined installation releases the acquired restart hold. A missing local origin prevents installation and hold release on both the initial run and retry. Retain public and external constraints. Keep retries active until all outstanding work settles. Await nonterminal restart-hold renewals and finalize hold release before publishing a failed row or accepting another attempt."
   },
   "electron/update-all-run.node-test.mjs": {
-    "candidate_sha256": "64470f2f2331cad853ba7c53205b0680957b8dcddc30860091038dfb3506b71a",
+    "candidate_sha256": "9cf24cfdfb1dbe3621f1cff7de2b852f22ed188d12401c98fda64b6cd3a94bfb",
     "category": "imported_with_adaptation",
     "evidence": [
       "electron/update-all-run.node-test.mjs",
       "electron/updater-staged-recheck.node-test.mjs"
     ],
-    "reason": "Hold the installer pending across an event-loop turn and assert the restart hold and row remain active until handoff, refusal or rejection. A missing local origin prevents installation and hold release on both the initial run and retry. Retain public and external constraints while removing implementation narration. Comment-free emitted JavaScript is identical to the preceding revision."
+    "reason": "Hold the installer pending across an event-loop turn and assert the restart hold and row remain active until handoff, refusal or rejection. A missing local origin prevents installation and hold release on both the initial run and retry. Retain public and external constraints. Keep retries active until all outstanding work settles. Await nonterminal restart-hold renewals and finalize hold release before publishing a failed row or accepting another attempt."
   },
   "apps/docs/content/docs/connected-apps/github-sign-in.mdx": {
     "category": "imported_with_adaptation",
@@ -3125,5 +3125,23 @@
       "server/host/thread-log-sweep.test.ts"
     ],
     "candidate_sha256": "8a69d93a2a4fd5dc17759ec95ff41d21f77cd97c6b97391cbe236a7dbf0a79eb"
+  },
+  "server/host/archived-waits.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/host/archived-waits.test.ts",
+      "server/coordinator-restart-report.e2e.test.ts"
+    ],
+    "reason": "Recover archived waits before subscribing to changes, release the watcher on disposal, and keep the boot ordering requirement in executable tests.",
+    "candidate_sha256": "6a075d7a1a9b99ffc44f2cfc2cb29853788391e81ff35da63a6df5987556f0d1"
+  },
+  "server/host/archived-waits.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/host/archived-waits.test.ts",
+      "server/coordinator-restart-report.e2e.test.ts"
+    ],
+    "reason": "Recover archived waits before subscribing to changes, release the watcher on disposal, and keep the boot ordering requirement in executable tests.",
+    "candidate_sha256": "4022a7629f40de4938671715deecdad277aa58d0ef0753a9c8820375d45a1ad2"
   }
 }

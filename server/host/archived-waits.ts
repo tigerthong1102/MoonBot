@@ -33,8 +33,6 @@ export function watchArchivedWaits(store: Threads & { onChange(listener: (change
   });
 }
 
-/** At boot, once the coordinator may open (after the engines are read): end what archived threads hold, then keep
- * watching. Watching earlier would open the coordinator from a store change before its restart reconcile may run. */
 export function startArchivedWaits(store: Parameters<typeof watchArchivedWaits>[0], coordinator: Pick<Coordinator, "active" | "releaseParkedIn">): () => void {
   releaseArchivedWaits(store, coordinator);
   return watchArchivedWaits(store, coordinator);

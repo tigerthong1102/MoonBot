@@ -629,3 +629,83 @@ test("Retry on a server that now says it is up to date settles it by reading its
   const end = await finished();
   assert.deepEqual({ phase: end.rows.vps.phase, version: end.rows.vps.version }, { phase: "done", version: "0.1.175" });
 });
+
+test("an original engine job finishing cannot end a pending retry or allow another Update all", async () => {
+  const original = Promise.withResolvers();
+  const retry = Promise.withResolvers();
+  const retried = Promise.withResolvers();
+  let calls = 0;
+  const fetch = async (url) => {
+    if (new URL(url).hostname === "second.test") await original.promise;
+    else if (++calls === 1) return new Response(null, { status: 503 });
+    else { retried.resolve(); await retry.promise; }
+    return Response.json({ running: false, activeTurns: 0, engines: [] });
+  };
+  const { run, finished } = runner(world({}), null, { fetch });
+  const engines = [{ id: "first", origin: "https://first.test" }, { id: "second", origin: "https://second.test" }];
+  run.start({ servers: [], engines });
+  await new Promise((done) => setImmediate(done));
+  assert.equal(run.view().rows["engines:first"].phase, "failed");
+  run.retry("engines:first", { origin: engines[0].origin });
+  await retried.promise;
+  original.resolve();
+  await new Promise((done) => setImmediate(done));
+  assert.equal(run.view().running, true);
+  assert.equal(run.start({ servers: [], engines: [] }).rows["engines:first"].phase, "updating");
+  retry.resolve();
+  const end = await finished();
+  assert.deepEqual(Object.values(end.rows).map((row) => row.phase), ["done", "done"]);
+});
+
+test("a failed app install keeps its row busy until the local hold release has completed", async () => {
+  const entered = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const hold = holdAt(() => 0);
+  const w = world({ "127.0.0.1:29270": { ...CALM_HERE, hold: async (method, body) => {
+    if (method === "DELETE") { entered.resolve(); await release.promise; }
+    return hold.handle(method, body);
+  } } });
+  const app = fakeApp();
+  app.install = () => { app.events.push("install"); throw new Error("declined"); };
+  const { run, finished } = runner(w, app);
+  run.start({ servers: [], withApp: true });
+  await entered.promise;
+  assert.equal(run.retry("app").rows.app.phase, "restarting");
+  assert.equal(run.view().running, true);
+  assert.equal(hold.by, "update-all");
+  release.resolve();
+  assert.equal((await finished()).rows.app.failure.why, "install");
+  assert.deepEqual(app.events, ["install"]);
+  assert.equal(hold.by, null);
+});
+
+test("a delayed hold renewal settles before rollback and release, and a terminal poll never renews", async () => {
+  const entered = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const releasing = Promise.withResolvers();
+  const hold = holdAt(() => 0);
+  let acquisitions = 0;
+  const w = world({ "delayed.test": { steps: [running, backOn("0.1.170", "rolled-back")], engines: CALM_HERE.engines,
+    hold: async (method, body) => {
+      if (method === "DELETE") { releasing.resolve(); await release.promise; }
+      else if (++acquisitions === 2) { entered.resolve(); await resume.promise; }
+      return hold.handle(method, body);
+    },
+  } });
+  const { run, finished } = runner(w);
+  run.start({ servers: [{ id: "desk", origin: "https://delayed.test", latest: "0.1.175" }] });
+  await entered.promise;
+  await new Promise((done) => setImmediate(done));
+  assert.equal(hold.released, 0);
+  assert.equal(run.view().rows.desk.phase, "updating");
+  resume.resolve();
+  await releasing.promise;
+  assert.equal(run.view().running, true);
+  assert.equal(run.view().rows.desk.phase, "updating");
+  release.resolve();
+  assert.equal((await finished()).rows.desk.failure.why, "run");
+  assert.equal(acquisitions, 2);
+  assert.equal(hold.by, null);
+  assert.equal(hold.released, 1);
+});

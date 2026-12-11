@@ -1,0 +1,251 @@
+{
+  "candidate": "2aa2807ce3c1e36b4bfb050cb05cc3a054693404",
+  "ios_source": "c001291a1a7c8873621adbad02f06ebf3b571be3",
+  "ios_archive": {
+    "artifact_id": 16538117430,
+    "job": 150086172252,
+    "archive_sha256": "ab81db135e5fcf19beafaef8dbd0e8b5a80a0f39733bf2187908eb40dc3a710b",
+    "xcarchive_sha256": "7c754baf80eea5ecf76030767d2c517201c58a5c4896615a014b44c00f053f21",
+    "app": {
+      "CFBundleIdentifier": "ai.startupbot.ios",
+      "CFBundleShortVersionString": "1.0.0",
+      "CFBundleVersion": "17",
+      "CFBundleSupportedPlatforms": [
+        "iPhoneOS"
+      ]
+    },
+    "scope": {
+      "qualification": "device-sdk-release-archive-build-only",
+      "signing": "UNSIGNED",
+      "installation": "BLOCKED: owner provisioning required",
+      "TestFlight": "NOT UPLOADED"
+    }
+  },
+  "ios_input_tree": "f7f23674a44772a831bc6d2d346af437fd110c7e",
+  "android_input_tree": "ec5ac722976928fcd6705413fb8fa7c4e2493274",
+  "android_artifacts": [
+    {
+      "id": 16540361838,
+      "name": "StartupBot-Android-x86_64-INTERNAL-standalone-e65b80634868953ca8344816d00787a9121124d7-1",
+      "digest": "sha256:38c1eccf611d4c97deae5b14029823fdba0e67f5d4de9215ded0d83daf355c32",
+      "size_in_bytes": 36011352
+    },
+    {
+      "id": 16540247209,
+      "name": "StartupBot-Android-armeabi-v7a-INTERNAL-standalone-e65b80634868953ca8344816d00787a9121124d7-1",
+      "digest": "sha256:e9cc9731c60ddd382a9297ebd06662621bdbb7bdf3e7ac637de435c40d2b224a",
+      "size_in_bytes": 30521336
+    },
+    {
+      "id": 16539836419,
+      "name": "StartupBot-Android-bundle-INTERNAL-standalone-e65b80634868953ca8344816d00787a9121124d7-1",
+      "digest": "sha256:f992dbbd595202d1d5474bc8750c1d0beeea1ecd9025e48306f371fdb5dd6874",
+      "size_in_bytes": 38878197
+    },
+    {
+      "id": 16539721433,
+      "name": "StartupBot-Android-universal-INTERNAL-standalone-e65b80634868953ca8344816d00787a9121124d7-1",
+      "digest": "sha256:5c61f3b3542f390d12d8b8240d8db7db802362b090303279ec8a10b18b148666",
+      "size_in_bytes": 69518375
+    },
+    {
+      "id": 16539691564,
+      "name": "StartupBot-Android-x86-INTERNAL-standalone-e65b80634868953ca8344816d00787a9121124d7-1",
+      "digest": "sha256:4d3631760cc9a78ad93c03ab05229d451859b6d6f65c1a48bff9fa515df4ced3",
+      "size_in_bytes": 35551480
+    },
+    {
+      "id": 16539496656,
+      "name": "StartupBot-Android-arm64-v8a-INTERNAL-standalone-e65b80634868953ca8344816d00787a9121124d7-1",
+      "digest": "sha256:d5448726659ea8f245f3c96b69e115327ff1ed5a493b3777c577cc389cf90f9a",
+      "size_in_bytes": 34667900
+    }
+  ],
+  "ios_artifacts": [
+    {
+      "id": 16538117430,
+      "name": "StartupBot-iOS-DEVICE-UNSIGNED-standalone-c001291a1a7c8873621adbad02f06ebf3b571be3-1",
+      "digest": "sha256:ab81db135e5fcf19beafaef8dbd0e8b5a80a0f39733bf2187908eb40dc3a710b",
+      "size_in_bytes": 30484167
+    }
+  ],
+  "android_job": 150089398392,
+  "android_hosted_steps": [
+    {
+      "name": "Set up job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 1,
+      "started_at": "2026-12-11T15:36:08Z",
+      "completed_at": "2026-12-11T15:36:11Z"
+    },
+    {
+      "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 2,
+      "started_at": "2026-12-11T15:36:11Z",
+      "completed_at": "2026-12-11T15:36:23Z"
+    },
+    {
+      "name": "Validate optional Inbox origin",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 3,
+      "started_at": "2026-12-11T15:36:23Z",
+      "completed_at": "2026-12-11T15:36:26Z"
+    },
+    {
+      "name": "Require the selected mobile configuration",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 4,
+      "started_at": "2026-12-11T15:36:26Z",
+      "completed_at": "2026-12-11T15:36:26Z"
+    },
+    {
+      "name": "Run actions/setup-node@820762786026740c76f36085b0efc47a31fe5020",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 5,
+      "started_at": "2026-12-11T15:36:26Z",
+      "completed_at": "2026-12-11T15:36:31Z"
+    },
+    {
+      "name": "Verify canonical native question fixtures",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 6,
+      "started_at": "2026-12-11T15:36:31Z",
+      "completed_at": "2026-12-11T15:36:31Z"
+    },
+    {
+      "name": "Select Java 17 and verify native boundaries",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 7,
+      "started_at": "2026-12-11T15:36:31Z",
+      "completed_at": "2026-12-11T15:36:32Z"
+    },
+    {
+      "name": "Build and test native Android code",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 8,
+      "started_at": "2026-12-11T15:36:32Z",
+      "completed_at": "2026-12-11T15:43:13Z"
+    },
+    {
+      "name": "Test APK on a clean emulator",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 9,
+      "started_at": "2026-12-11T15:43:13Z",
+      "completed_at": "2026-12-11T15:44:45Z"
+    },
+    {
+      "name": "Verify every ABI payload and APK signature",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 10,
+      "started_at": "2026-12-11T15:44:45Z",
+      "completed_at": "2026-12-11T15:44:49Z"
+    },
+    {
+      "name": "Prepare separate verified internal downloads",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 11,
+      "started_at": "2026-12-11T15:44:49Z",
+      "completed_at": "2026-12-11T15:44:49Z"
+    },
+    {
+      "name": "Verify the origin embedded in every staged package",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 12,
+      "started_at": "2026-12-11T15:44:49Z",
+      "completed_at": "2026-12-11T15:44:50Z"
+    },
+    {
+      "name": "Run actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 13,
+      "started_at": "2026-12-11T15:44:50Z",
+      "completed_at": "2026-12-11T15:44:52Z"
+    },
+    {
+      "name": "Run actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 14,
+      "started_at": "2026-12-11T15:44:52Z",
+      "completed_at": "2026-12-11T15:44:53Z"
+    },
+    {
+      "name": "Run actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 15,
+      "started_at": "2026-12-11T15:44:53Z",
+      "completed_at": "2026-12-11T15:44:54Z"
+    },
+    {
+      "name": "Run actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 16,
+      "started_at": "2026-12-11T15:44:54Z",
+      "completed_at": "2026-12-11T15:44:55Z"
+    },
+    {
+      "name": "Run actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 17,
+      "started_at": "2026-12-11T15:44:55Z",
+      "completed_at": "2026-12-11T15:44:57Z"
+    },
+    {
+      "name": "Run actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 18,
+      "started_at": "2026-12-11T15:44:57Z",
+      "completed_at": "2026-12-11T15:44:58Z"
+    },
+    {
+      "name": "Run actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+      "status": "completed",
+      "conclusion": "skipped",
+      "number": 19,
+      "started_at": "2026-12-11T15:44:58Z",
+      "completed_at": "2026-12-11T15:44:58Z"
+    },
+    {
+      "name": "Post Run actions/setup-node@820762786026740c76f36085b0efc47a31fe5020",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 37,
+      "started_at": "2026-12-11T15:44:58Z",
+      "completed_at": "2026-12-11T15:44:58Z"
+    },
+    {
+      "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 38,
+      "started_at": "2026-12-11T15:44:58Z",
+      "completed_at": "2026-12-11T15:44:59Z"
+    },
+    {
+      "name": "Complete job",
+      "status": "completed",
+      "conclusion": "success",
+      "number": 39,
+      "started_at": "2026-12-11T15:44:59Z",
+      "completed_at": "2026-12-11T15:44:59Z"
+    }
+  ]
+}

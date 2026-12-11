@@ -309,9 +309,13 @@ export function createTeamFiles(options: TeamFilesOptions) {
       resolve(folder, "folder");
       const path = folder ? `${folder}/${name}` : name;
       mayAdd(path, actor);
-      const target = resolve(path, "maybe");
-      if (target.stat?.isDirectory()) throw new TeamFilesError(409, "exists", "A folder with that name is already there.");
-      if (target.stat && !mayRemove(path, actor)) throw new TeamFilesError(409, "exists", "A file with that name is already there, and it isn't yours to replace.");
+      const currentTarget = () => {
+        const target = resolve(path, "maybe");
+        if (target.stat?.isDirectory()) throw new TeamFilesError(409, "exists", "A folder with that name is already there.");
+        if (target.stat && !mayRemove(path, actor)) throw new TeamFilesError(409, "exists", "A file with that name is already there, and it isn't yours to replace.");
+        return target;
+      };
+      const target = currentTarget();
       if (declared !== null && declared > uploadMax) throw new TeamFilesError(413, "too_large", `A file may be at most ${Math.round(uploadMax / 1024 ** 2)} MB.`);
       const room = cap - used() + (target.stat?.size ?? 0);
       if (room <= 0 || (declared !== null && declared > room)) throw new TeamFilesError(507, "full", `Team files are full (${Math.round(cap / 1024 ** 3)} GB). Remove files to make room.`);
@@ -329,17 +333,24 @@ export function createTeamFiles(options: TeamFilesOptions) {
         if (taken > limit) throw new TeamFilesError(507, "full", `Team files are full (${Math.round(cap / 1024 ** 3)} GB). Remove files to make room.`);
         throw error instanceof TeamFilesError ? error : new TeamFilesError(400, "incomplete", "The file did not arrive whole.");
       }
-      // Checked again just before it lands: the folder may have changed while the file arrived.
-      const again = resolve(path, "maybe");
-      if (again.stat?.isDirectory()) { rmSync(temp, { force: true }); throw new TeamFilesError(409, "exists", "A folder with that name is already there."); }
-      try { settledParent(again.full); } catch (error) { rmSync(temp, { force: true }); throw error; }
-      renameSync(temp, again.full);
+      try {
+        const current = currentTarget();
+        settledParent(current.full);
+        // Recheck committed bytes and ownership synchronously with the replacement.
+        changedSize();
+        if (taken > cap - used() + (current.stat?.size ?? 0)) {
+          throw new TeamFilesError(507, "full", `Team files are full (${Math.round(cap / 1024 ** 3)} GB). Remove files to make room.`);
+        }
+        renameSync(temp, current.full);
+      } finally {
+        rmSync(temp, { force: true });
+      }
       changedSize();
       const file = readActivity();
       file.owners[path] = actor.person;
       record([{ at: now(), path, action: "uploaded", person: actor.person }]);
       settle([path]);
-      const stat = statSync(again.full);
+      const stat = statSync(target.full);
       return { name, path, kind: "file", size: stat.size, modifiedAt: Math.round(stat.mtimeMs), owner: actor.person, last: file.changes.at(-1)! };
     },
 

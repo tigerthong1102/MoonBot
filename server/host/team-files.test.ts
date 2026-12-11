@@ -91,6 +91,25 @@ describe("the folder", () => {
     expect(files.used()).toBe(60);
   });
 
+  it("commits only one member's upload when two members choose the same name", async () => {
+    const results = await Promise.allSettled([MIRA, BEN].map(actor =>
+      files.upload("", "brief.txt", body(actor.person), null, actor)));
+    expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.find(result => result.status === "rejected")).toMatchObject({ reason: { status: 409, code: "exists" } });
+    const [entry] = files.list("", ADA).entries;
+    expect(readFileSync(join(dataDir, TEAM_FILES_DIR, "brief.txt"), "utf8")).toEqual(entry!.owner);
+  });
+
+  it("accounts for bytes committed by another upload before installing a file", async () => {
+    await files.upload("", "existing.txt", body("one"), 3, ADA);
+    const results = await Promise.allSettled(["first", "second"].map(name =>
+      files.upload("", name, body("a".repeat(32)), null, MIRA)));
+    expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect(results.find(result => result.status === "rejected")).toMatchObject({ reason: { status: 507, code: "full" } });
+    expect(files.used()).toBe(35);
+    expect(files.list("", ADA).entries).toHaveLength(2);
+  });
+
   it("refuses names that are taken, and a folder into itself", async () => {
     files.folder("a", ADA);
     expect(await refused(() => files.folder("a", ADA))).toEqual({ status: 409, code: "exists" });

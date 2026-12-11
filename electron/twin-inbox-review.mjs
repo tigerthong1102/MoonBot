@@ -19,9 +19,9 @@ export async function confirmInboxPages({ fields, current, signal, show, transla
   const room = translate("server.teammates.room");
   const question = translate("studio.question");
   const publishing = purpose === "publish", releasing = purpose === "release";
-  const heading = releasing ? "personalInbox.personalizedScope" : publishing ? "personalInbox.reviewGenerated" : "personalInbox.confirmGeneration";
-  const approve = releasing ? "personalInbox.shareLesson" : publishing ? "personalInbox.publishReviewed" : "personalInbox.allowGeneration";
-  const labels = publishing ? [room, room + " ID", question, translate("automations.fix.answer")] : releasing ?
+  const heading = purpose === "mandate" ? "native.twin.delegateGroupMentions" : releasing ? "personalInbox.personalizedScope" : publishing ? "personalInbox.reviewGenerated" : "personalInbox.confirmGeneration";
+  const approve = purpose === "mandate" ? "personalInbox.generatedOffer" : releasing ? "personalInbox.shareLesson" : publishing ? "personalInbox.publishReviewed" : "personalInbox.allowGeneration";
+  const labels = purpose === "mandate" ? [] : publishing ? [room, room + " ID", question, translate("automations.fix.answer")] : releasing ?
     [translate("commandAllowlist.provider"), translate("model.simple.model"), "URL", room, room + " ID", translate("activity.to") + " ID", question, translate("automations.fix.answer"), "Format"] :
     [translate("commandAllowlist.provider"), translate("model.simple.model"), "URL", room, room + " ID", question];
   const pages = reviewPages(fields, labels);

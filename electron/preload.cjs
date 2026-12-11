@@ -209,7 +209,7 @@ const bridge = {
     openPersonalInbox: () => ipcRenderer.invoke("personal-inbox:open"),
     personalInbox: {
       generatedChoices: () => ipcRenderer.invoke("personal-inbox:twin-generated-choices"),
-      offerGenerated: (provider, rooms, dailyLimit) => ipcRenderer.invoke("personal-inbox:twin-generated-offer", provider, rooms, dailyLimit),
+      offerGenerated: (provider, rooms, dailyLimit, mandate) => ipcRenderer.invoke("personal-inbox:twin-generated-offer", provider, rooms, dailyLimit, mandate),
       stopGenerated: target => ipcRenderer.invoke("personal-inbox:twin-generated-stop", target),
       generatedStatus: () => ipcRenderer.invoke("personal-inbox:twin-generated-status"),
       exactChoices: () => ipcRenderer.invoke("personal-inbox:twin-exact-choices"),

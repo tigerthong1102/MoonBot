@@ -1,3 +1,5 @@
+import { groupMissionLabels } from "./group-mission.js";
+
 export function visibleReviewText(value) {
   return JSON.stringify(value).replace(/[\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu,
     char => char.split("").map(unit => "\\u" + unit.charCodeAt(0).toString(16).padStart(4, "0")).join(""));
@@ -41,6 +43,8 @@ export function installExactReview({ api, me, t, el, generated = false }) {
         return;
       }
       const delegated = generated && g.provider?.delegatedGroup === true;
+      const mission = g.provider?.mandate;
+      const missionLabels = groupMissionLabels(mission, t);
       const ongoing = generated && g.dailyLimit !== undefined;
       if (ongoing && (!Number.isInteger(g.dailyLimit) || g.dailyLimit < 1 || g.dailyLimit > 720)) throw Error("limit");
       const lapsed = g.expires <= result.now;
@@ -90,7 +94,8 @@ export function installExactReview({ api, me, t, el, generated = false }) {
         location.origin,
         me().email,
         ...(generated ? [g.provider.name, g.provider.model, g.provider.destination] : g.reviewer ? [g.question, g.answer] : []),
-        ...(delegated ? [t("personalInbox.groupTwinApprovalNotice")] : []),
+        ...(missionLabels ? [t("personalInbox.groupMissionTerms"), visibleReviewText(mission.name), visibleReviewText(mission.instructions), ...missionLabels]
+          : delegated ? [t("personalInbox.groupTwinApprovalNotice")] : []),
         ...(g.provider?.release ? [t("personalInbox.personalizedScope"), t("personalInbox.temporaryLesson"), ...(g.reviewer && g.provider.lesson ? [visibleReviewText(g.provider.lesson.question), visibleReviewText(g.provider.lesson.answer), t("personalInbox.format" + g.provider.lesson.format)] : [])] : []),
         names,
         ongoing ? t("personalInbox.generatedLeaseAt", {time:new Date(g.expires).toLocaleString()}) : new Date(g.expires).toLocaleString(),
@@ -112,9 +117,9 @@ export function installExactReview({ api, me, t, el, generated = false }) {
       if ((generated && (result.manageOnly || me().generatedManageOnly)) || g.enabled || !g.reviewer || selected.some((r) => !r) || (g.provider?.release && !g.provider.lesson)) return;
       const inspected = await post("inspect");
       if (!live() || inspected.id !== g.id) return;
-      if (delegated && (ongoing || future || selected.length !== 1)) return;
-      button(delegated ? "personalInbox.groupTwinApprove" : generated ? "personalInbox.generatedAllow" : "personalInbox.exactAllow", () =>
-        post("approve", { review: inspected.review, purpose: delegated ? "generated-delegated-group-v6" : g.provider?.release ? "generated-approved-lesson-v5" : ongoing ? "generated-while-online-v3" : future ? "generated-current-and-future-inbox-v2" : generated ? "generated-inbox-answer-v1" : "one-exact-owner-lesson-v1" }),
+      if ((mission && !(delegated && missionLabels)) || (delegated && (ongoing || future || selected.length !== 1))) return;
+      button(missionLabels ? "personalInbox.groupMissionApprove" : delegated ? "personalInbox.groupTwinApprove" : generated ? "personalInbox.generatedAllow" : "personalInbox.exactAllow", () =>
+        post("approve", { review: inspected.review, purpose: missionLabels ? "generated-group-mandate-v7" : delegated ? "generated-delegated-group-v6" : g.provider?.release ? "generated-approved-lesson-v5" : ongoing ? "generated-while-online-v3" : future ? "generated-current-and-future-inbox-v2" : generated ? "generated-inbox-answer-v1" : "one-exact-owner-lesson-v1" }),
       );
     } catch {
       if (live()) status.textContent = t("personalInbox.exactUnavailable");

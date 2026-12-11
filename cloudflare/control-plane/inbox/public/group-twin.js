@@ -1,3 +1,4 @@
+import { groupMissionLabels } from "./group-mission.js";
 import { isPartialGroupTwinMention } from "./twin-generated-notice.js";
 
 export function groupTwin({ room, actor, node, button, api, refresh, active, status, t }) {
@@ -11,7 +12,7 @@ export function groupTwin({ room, actor, node, button, api, refresh, active, sta
   async function render() {
     const generation = ++request;
     try {
-      const { twin, canInvite, canRemove } = await api(endpoint);
+      const { twin, canInvite, canRemove, mandate } = await api(endpoint);
       if (!active() || !panel.isConnected || !panel.open || generation !== request) return;
       function change(key, action, stamp) {
         return button(t(key), async () => {
@@ -26,9 +27,23 @@ export function groupTwin({ room, actor, node, button, api, refresh, active, sta
       content.replaceChildren();
       if (twin) {
         content.append(node("p", t("personalInbox.groupTwinOwner", { owner: twin.email })));
+        const labels = groupMissionLabels(mandate, t);
+        if (labels) {
+          content.append(node("strong", mandate.name), node("p", mandate.instructions), node("p", labels.join(" · ")));
+          if (mandate.context !== "none" && mandate.provider?.name && mandate.provider.model && mandate.provider.destination) {
+            content.append(node("p", t("personalInbox.groupMissionHistoryPermission", mandate.provider)));
+            const key = mandate.historyAllowed ? "personalInbox.groupMissionHistoryStop" : "personalInbox.groupMissionHistoryAllow";
+            content.append(button(t(key), async () => {
+              if (!active() || !panel.isConnected) return;
+              ++request;
+              await api(endpoint, { action: "history", actor, grant: mandate.id, enabled: !mandate.historyAllowed });
+              if (active() && panel.isConnected && panel.open) await render();
+            }));
+          }
+        }
         if (canRemove && typeof twin.stamp === "string") {
-          content.append(node("p", t("personalInbox.groupTwinSetup")),
-            change("personalInbox.groupTwinRemove", "remove", twin.stamp));
+          if (!labels) content.append(node("p", t("personalInbox.groupTwinSetup")));
+          content.append(change("personalInbox.groupTwinRemove", "remove", twin.stamp));
         }
       } else {
         content.append(node("p", t("personalInbox.groupTwinEmpty")));

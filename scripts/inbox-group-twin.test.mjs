@@ -28,7 +28,7 @@ it("opts in to delegated notices and only sends consent for an explicit leading 
   const api = vi.fn().mockResolvedValue({ notice: { id: "group-notice", provider, delegatedGroup: true } });
   const { composer, input } = mountComposer(api);
   await composer.refresh();
-  expect(api).toHaveBeenCalledWith("twin-generated?notice=group-a&delegatedGroup=1");
+  expect(api).toHaveBeenCalledWith("twin-generated?notice=group-a&delegatedGroup=1&mandate=1");
   expect(el("generated-notice").textContent).toBe("personalInbox.groupTwinProviderNotice");
 
   for (const text of ["Ordinary message", "Try @Twin now", "@Twins why?", "@Twin\twhy?", "@Twin "]) {
@@ -62,13 +62,18 @@ it("preserves the question and requires the sender to reselect @Twin after the n
   expect(el("group-twin-ask").hidden).toBe(true);
 });
 
-it("binds the second approval to the stamped invited group and the delegated purpose", async () => {
+const mandate = { name: "Route support requests", instructions: "Find the team responsible for this request.", context: "recent", approval: "each-step" };
+
+it.each([
+  [undefined, "groupTwinApprovalNotice", "groupTwinApprove", "generated-delegated-group-v6"],
+  [mandate, "groupMissionTerms", "groupMissionApprove", "generated-group-mandate-v7"],
+])("binds second approval to the stamped group with mission '%j'", async (mission, notice, action, purpose) => {
   document.body.innerHTML = `
     <details id="twin-generated" open><summary>Generated</summary>
       <button id="generated-check"></button><div id="generated-terms"></div><p id="generated-status"></p>
     </details>`;
   const me = { id: "owner", email: "owner@example.test" };
-  const grant = { id: "grant", provider: { ...provider, delegatedGroup: true }, rooms: ["group-a.seat"], expires: 60_000, count: 0, reviewer: true };
+  const grant = { id: "grant", provider: { ...provider, delegatedGroup: true, ...(mission && { mandate: mission }) }, rooms: ["group-a.seat"], expires: 60_000, count: 0, reviewer: true };
   const api = vi.fn(async (path, body) => {
     if (path.endsWith("?rooms=1")) return { owner: me.id, rooms: [{ kind: "group", id: "group-a", ref: "group-a", delegatedRef: "group-a.seat", title: "Synthetic group" }] };
     if (body?.action === "inspect") return { id: grant.id, review: "review" };
@@ -79,13 +84,14 @@ it("binds the second approval to the stamped invited group and the delegated pur
   try {
     el("generated-check").click();
     await flush();
-    expect(el("generated-terms").textContent).toContain("personalInbox.groupTwinApprovalNotice");
+    expect(el("generated-terms").textContent).toContain("personalInbox." + notice);
+    if (mission) expect(el("generated-terms").textContent).toContain(mission.instructions);
     expect(el("generated-terms").textContent).toContain("Synthetic group");
-    const approve = [...el("generated-terms").querySelectorAll("button")].find(button => button.textContent === "personalInbox.groupTwinApprove");
+    const approve = [...el("generated-terms").querySelectorAll("button")].find(button => button.textContent === "personalInbox." + action);
     expect(approve).toBeDefined();
     approve.click();
     await flush();
-    expect(api).toHaveBeenCalledWith("twin-generated", { owner: me.id, id: grant.id, action: "approve", review: "review", purpose: "generated-delegated-group-v6" });
+    expect(api).toHaveBeenCalledWith("twin-generated", { owner: me.id, id: grant.id, action: "approve", review: "review", purpose });
   } finally {
     el("twin-generated").remove();
     reset();
@@ -140,4 +146,32 @@ it("removes only the invited Twin seat rendered in group details", async () => {
   panel.querySelector("button").click();
   await flush();
   expect(api).toHaveBeenLastCalledWith("rooms/group/twin", { action: "remove", actor: "owner", stamp: "first-seat" });
+});
+
+it("lets a member grant or withdraw only their own history for the displayed mission", async () => {
+  const mission = { ...mandate, id: "mission", provider, historyAllowed: false };
+  const api = vi.fn(async (_route, body) => {
+    if (body?.action === "history") mission.historyAllowed = body.enabled;
+    return { twin: { email: "qa@example.test", stamp: "first-seat" }, canRemove: false, mandate: mission };
+  });
+  const node = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  const panel = groupTwin({
+    room: { id: "group" }, actor: "member", node, api, refresh: vi.fn(), active: () => true, status: vi.fn(), t,
+    button: (text, onclick) => Object.assign(node("button", text), { onclick }),
+  });
+  document.body.replaceChildren(panel);
+  panel.open = true;
+  panel.ontoggle();
+  await flush();
+  expect(panel.textContent).toContain(mission.instructions);
+  expect(panel.textContent).toContain("personalInbox.groupMissionContextRecent");
+  const control = () => panel.querySelector("button");
+  expect(control().textContent).toBe("personalInbox.groupMissionHistoryAllow");
+  control().click();
+  await flush();
+  expect(api).toHaveBeenCalledWith("rooms/group/twin", { action: "history", actor: "member", grant: "mission", enabled: true });
+  expect(control().textContent).toBe("personalInbox.groupMissionHistoryStop");
+  control().click();
+  await flush();
+  expect(api).toHaveBeenCalledWith("rooms/group/twin", { action: "history", actor: "member", grant: "mission", enabled: false });
 });

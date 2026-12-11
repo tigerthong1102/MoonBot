@@ -547,6 +547,8 @@ export interface TextGenerationUsage {
 }
 
 export interface TextGenerationOptions {
+  /** Output budget for a bounded one-off text request. */
+  outputTokenLimit?: number;
   /** Conversation whose selected provider route a tool-free follow-up must reuse. */
   sourceThreadId?: string;
   signal?: AbortSignal;

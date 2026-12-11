@@ -143,6 +143,16 @@ it("checks the owner-approved provider release and source on dispatch and before
     expect((await call(path, fields)).status).toBe(409);
     expect(calls).toHaveLength(1);
     expect(calls[0]).not.toMatch(/PRIVATE_STYLE_SECRET|PRIVATE_LESSON_SECRET|Secret fixture identity|"tools"/);
+    const mandate = {name:"Meeting notes", instructions:"Report deadlines and open items.",context:"recent",approval:"automatic"};
+    const context = [{seq:9,text:"The review is due Friday."}];
+    const assigned = await call(path, {...fields, job:randomUUID(), mandate, context});
+    expect(await assigned.json()).toEqual({answer:"General fixture answer."});
+    expect(JSON.parse(calls.at(-1)!)).toHaveProperty("max_tokens",512);
+    expect(calls.at(-1)).toContain(mandate.instructions);
+    expect(calls.at(-1)).toContain(context[0]!.text);
+    expect(calls.at(-1)).not.toMatch(/PRIVATE_STYLE_SECRET|PRIVATE_LESSON_SECRET/);
+    expect((await call(path,{...fields,job:randomUUID(),mandate:{...mandate,context:"none"},context})).status).toBe(400);
+    expect((await call(path,{...fields,job:randomUUID(),mandate,context:[{seq:9,text:"My PIN is 1234"}]})).status).toBe(400);
     const unsafe = await call(path, { ...fields, job: randomUUID(), question: "UNSAFE_OUTPUT" });
     expect(await unsafe.json()).toEqual({ answer: "This request needs the owner's review." });
     const releaseView = await (await call(path + "?release=choices")).json() as { choices: {question: string; digest: string}[] };
@@ -173,7 +183,7 @@ it("checks the owner-approved provider release and source on dispatch and before
     ).toBe(200);
     finish();
     expect((await inflight).status).toBe(409);
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(4);
   } finally {
     finish();
     await fixture.close();

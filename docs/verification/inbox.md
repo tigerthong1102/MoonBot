@@ -131,3 +131,7 @@ node --experimental-strip-types scripts/verify-twin-inbox-pairing.mjs --generate
 node --experimental-strip-types scripts/verify-twin-inbox-pairing.mjs --generated-rollback
 node --experimental-strip-types scripts/verify-twin-inbox-pairing.mjs --generated-renewal-cycle
 ```
+
+### Named group missions
+
+Invite the Twin to a group, assign a mission, then approve the displayed terms. Exercise both automatic and per-step replies. Test a mention after a member consents to share earlier posts, then withdraw consent during a pending reply. Check that a plain message causes no generation and a pending reply cannot publish against changed context. Summary mode selects excerpts locally. The generation request limits output to 512 tokens. Group replies produce text. External actions need an authorized automation with the relevant tools.

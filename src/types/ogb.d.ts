@@ -1,5 +1,12 @@
 // The narrow bridge the Electron preload exposes. Absent in the browser.
 
+export interface InboxGroupTwinMandate {
+  name: string;
+  instructions: string;
+  context: "none" | "recent" | "summary";
+  approval: "automatic" | "each-step";
+}
+
 declare global {
   type CompanyBackupEntry = Omit<import("../../electron/company-backups.mjs").CompanyBackupMetadata, "status"> & { status: "creating" | "uploading" | "completing" | "ready" | "cleanup" };
   interface CompanyBackupScheduleState {
@@ -139,8 +146,8 @@ const __APP_VERSION__: string;
       };
       openPersonalInbox?: () => Promise<void>;
       personalInbox?: {
-        generatedChoices?(): Promise<{rooms:{id:string;kind:string;title:string;ref:string}[];provider:{key:string;name:string;model:string;destination:string}}>;
-        offerGenerated?(provider:{key:string;name:string;model:string;destination:string},rooms:string[],dailyLimit?:number): Promise<boolean>;
+        generatedChoices?(): Promise<{rooms:{id:string;kind:string;title:string;ref:string;delegatedGroup?:true}[];provider:{key:string;name:string;model:string;destination:string}}>;
+        offerGenerated?(provider:{key:string;name:string;model:string;destination:string},rooms:string[],dailyLimit?:number,mandate?:InboxGroupTwinMandate): Promise<boolean>;
         stopGenerated?(target?:{owner:string;id:string}): Promise<{available:boolean;manageOnly?:boolean;pendingRecovery?:boolean;owner?:string;local?:boolean;remote?:{id:string;enabled:boolean;expires:number;count:number;dailyLimit?:number;usedToday?:number;authorizedUntil?:number;leaseActive?:boolean}|null}>;
         generatedStatus?(): Promise<{available:boolean;manageOnly?:boolean;pendingRecovery?:boolean;owner?:string;local?:boolean;remote?:{id:string;enabled:boolean;expires:number;count:number;dailyLimit?:number;usedToday?:number;authorizedUntil?:number;leaseActive?:boolean}|null}>;
         exactChoices?(): Promise<{rooms:{id:string;kind:string;title:string;ref:string}[];lessons:{id:string;question:string}[]}>;

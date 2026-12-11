@@ -84,6 +84,12 @@ where they belong instead of adding new places.
   in Inbox. Members see the provider before invoking the Twin. The provider
   receives the current message, and the posted reply identifies the delegating
   owner. Removing the Twin or stopping its permission ends this access.
+  In an invited group, the owner can set a named mission with instructions,
+  choose whether the Twin uses recent history, a summary, or only the current
+  request, and decide whether the Twin acts within that mission or asks them
+  at each step. Both approvals show the mission, room and provider. Members
+  can separately allow or withdraw use of their own recent messages for that
+  mission. Only text from members who gave permission can enter its history.
   In desktop Twin preview, the owner can ask a private question using individually approved Second brain pages.
   Each lookup checks up to twelve pages and offers the next group when more remain. Each grant binds
   one page revision to one Twin. A unique keyword match in that group shows the approved

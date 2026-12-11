@@ -63,7 +63,7 @@ export interface SideJobText {
   generateText: (prompt: string, options?: SideJobTextOptions) => Promise<string>;
 }
 
-export type SideJobTextOptions = Pick<TextGenerationOptions, "signal" | "timeoutMs" | "beforeRequest"> & { waiting?(): void; started?(): void };
+export type SideJobTextOptions = Pick<TextGenerationOptions, "outputTokenLimit" | "signal" | "timeoutMs" | "beforeRequest"> & { waiting?(): void; started?(): void };
 export type VerifiedSideJobText = Omit<SideJobText, "generateText"> & {
   destination: string;
   generateText(prompt: string, options?: SideJobTextOptions & { beforeRequest?(): void }): Promise<string>;

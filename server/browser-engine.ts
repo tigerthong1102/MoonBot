@@ -13,6 +13,7 @@ import { BROWSER_VIEWPORT, viewportArgs, type PageSize } from "./browser-page-si
 import { browserRuntimeEnv, ownsBrowserViewport } from "./browser-runtime.ts";
 import { spawnBotWork } from "./oom-score.ts";
 import { SIGN_IN_PROMPT } from "./system-prompt.ts";
+import { DESKTOP_BROWSER_SETUP, desktopBrowserExecutable } from "./browser/desktop-executable.ts";
 import { devShmIsSmall } from "./browser/chrome/shm.ts";
 import { gateChromeSettings } from "./browser/egress/gate.ts";
 import {
@@ -413,14 +414,17 @@ function packagedBrowser(options: BrowserLookupOptions) {
   const resources = (options.env ?? process.env).OMB_RESOURCES_PATH;
   if (!resources) return null;
   try {
-    return browserBundlePaths(join(resolve(resources), "browser-engine"), bundledBrowserTarget(options.platform ?? process.platform, options.arch ?? process.arch));
+    const directory = join(resolve(resources), "browser-automation");
+    const desktop = (options.exists ?? existsSync)(directory);
+    const paths = browserBundlePaths(desktop ? directory : join(resolve(resources), "browser-engine"), bundledBrowserTarget(options.platform ?? process.platform, options.arch ?? process.arch));
+    return { ...paths, desktop };
   } catch {
     return null;
   }
 }
 
 function completePackage(bundle: NonNullable<ReturnType<typeof packagedBrowser>>, exists: (p: string) => boolean) {
-  return [bundle.manifest, bundle.engine, bundle.chrome, bundle.licenses].every(exists);
+  return [bundle.manifest, bundle.engine, bundle.licenses].every(exists) && (bundle.desktop || exists(bundle.chrome));
 }
 
 export function resolveAgentBrowserBinary(options: BrowserLookupOptions = {}): string | null {
@@ -506,7 +510,8 @@ export async function installAgentBrowserBinary(options: {
 export function ensureChrome(binaryPath: string, options: { withDeps?: boolean; env?: NodeJS.ProcessEnv; platform?: NodeJS.Platform; arch?: string; log?: (line: string) => void } = {}): Promise<void> {
   const bundle = packagedBrowser(options);
   if (!options.withDeps && bundle && resolve(binaryPath) === bundle.engine && completePackage(bundle, existsSync)) {
-    options.log?.("agent-browser: the bundled browser is ready; no download needed");
+    if (bundle.desktop && !desktopBrowserExecutable(options.env ?? process.env, options.platform)) return Promise.reject(new Error(DESKTOP_BROWSER_SETUP));
+    options.log?.("agent-browser: the browser is ready; no download needed");
     return Promise.resolve();
   }
   const args = ["install", ...(options.withDeps ? ["--with-deps"] : [])];
@@ -563,6 +568,9 @@ export function browserEngineStatus(options: BrowserLookupOptions = {}): Browser
   const bundle = packagedBrowser(options);
   if (binaryPath) {
     const platform = options.platform ?? process.platform;
+    if (binaryPath === bundle?.engine && bundle.desktop && !desktopBrowserExecutable(options.env ?? process.env, platform)) {
+      return { kind: "unavailable", reason: DESKTOP_BROWSER_SETUP, installable: false };
+    }
     const managed = binaryPath === bundle?.engine || binaryPath === pinnedBinaryPath(options.dataDir, platform, options.arch);
     if (managed) {
       const version = agentBrowserReleaseVersion(resolveAgentBrowserReleaseAsset(platform, options.arch));
@@ -659,8 +667,10 @@ export function agentBrowserIntegration(input: {
     if (sourceEnv[name]) env[name] = sourceEnv[name];
   }
   const bundle = packagedBrowser({ env: sourceEnv, platform: input.platform, arch: input.arch });
-  if (!env.AGENT_BROWSER_EXECUTABLE_PATH && bundle && resolve(input.binaryPath) === bundle.engine && completePackage(bundle, existsSync)) {
-    env.AGENT_BROWSER_EXECUTABLE_PATH = bundle.chrome;
+  if (bundle && (bundle.desktop || !env.AGENT_BROWSER_EXECUTABLE_PATH) && resolve(input.binaryPath) === bundle.engine && completePackage(bundle, existsSync)) {
+    const executable = bundle.desktop ? desktopBrowserExecutable(sourceEnv, input.platform) : bundle.chrome;
+    if (!executable) throw new Error(DESKTOP_BROWSER_SETUP);
+    env.AGENT_BROWSER_EXECUTABLE_PATH = executable;
   }
   // The gate goes last, so nothing the launcher sets can route Chrome around it; launcher arguments are kept beside its own.
   if (!input.attach) {

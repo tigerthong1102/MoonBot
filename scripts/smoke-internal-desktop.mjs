@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { verifyDesktopRuntime } from "./verify-desktop-runtime.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -23,9 +24,10 @@ const executable = mac ? path.join(app, "Contents", "MacOS", "StartupBot") : app
 const evidence = path.resolve(values.output ?? path.join(root, "release", "internal", "smoke"));
 mkdirSync(evidence, { recursive: true });
 assert(existsSync(executable), "The packaged executable is missing");
-for (const entry of ["app.asar", "server/index.js", "ui/index.html", "browser-engine/manifest.json", "licenses/OpenMausBot-LICENSE.txt", "licenses/OpenMausBot-NOTICE.txt"]) {
+for (const entry of ["app.asar", "server/index.js", "ui/index.html", "browser-automation/manifest.json", "licenses/OpenMausBot-LICENSE.txt", "licenses/OpenMausBot-NOTICE.txt"]) {
   assert(existsSync(path.join(resources, entry)), `Missing packaged resource: ${entry}`);
 }
+verifyDesktopRuntime(path.join(resources, "app.asar"), root);
 for (const [family, notice] of [["geist", "Geist"], ["geist-mono", "Geist-Mono"], ["inter", "Inter"]]) {
   const original = readFileSync(path.join(root, "node_modules", "@fontsource-variable", family, "LICENSE"));
   assert.deepEqual(readFileSync(path.join(resources, "licenses", `${notice}-OFL.txt`)), original, `Font notice mismatch: ${family}`);

@@ -241,7 +241,7 @@ jobs:
           esac
           resources="$PWD/release/internal/$app_directory/StartupBot.app/Contents/Resources"
           node scripts/smoke-browser-bundle.mjs --resources "$resources"
-          OMB_SMOKE_DIST="$resources/server" node scripts/smoke-packaged-server.mjs --browser-bundle "$resources/browser-engine"
+          OMB_SMOKE_DIST="$resources/server" node scripts/smoke-packaged-server.mjs --browser-bundle "$resources/browser-automation"
       - run: node scripts/internal-build-metadata.mjs
       - name: Stage separate verified architecture downloads
         run: |
@@ -342,7 +342,7 @@ jobs:
         run: |
           node scripts/smoke-browser-bundle.mjs --resources "$env:RUNNER_TEMP/StartupBotInstalled/resources"
           if ($LASTEXITCODE -ne 0) { throw 'Packaged browser smoke failed' }
-          node scripts/smoke-packaged-server.mjs --browser-bundle "$env:RUNNER_TEMP/StartupBotInstalled/resources/browser-engine"
+          node scripts/smoke-packaged-server.mjs --browser-bundle "$env:RUNNER_TEMP/StartupBotInstalled/resources/browser-automation"
           if ($LASTEXITCODE -ne 0) { throw 'Packaged server smoke failed' }
       - run: node scripts/internal-build-metadata.mjs
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

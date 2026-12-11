@@ -37,10 +37,9 @@ umask 022
 # update half-way. Output to a terminal that has gone is lost; .update/update.log keeps it.
 trap '' HUP PIPE
 
-REPO="ghcr.io/milind-soni/openmausbot"
-PINNED="^ghcr\.io/milind-soni/openmausbot@sha256:[0-9a-f]{64}$"
-STABLE_URL=${OMB_STABLE_URL:-https://raw.githubusercontent.com/milind-soni/OpenMausBot/channels/stable.json}
-NEWEST_URL=${OMB_NEWEST_URL:-https://api.github.com/repos/milind-soni/OpenMausBot/releases/latest}
+REPO="ghcr.io/tigerthong1102/moonbot"
+STABLE_URL=${OMB_STABLE_URL:-https://raw.githubusercontent.com/tigerthong1102/MoonBot/channels/stable.json}
+NEWEST_URL=${OMB_NEWEST_URL:-https://api.github.com/repos/tigerthong1102/MoonBot/releases/latest}
 SERVICE=${OMB_UPDATE_SERVICE:-omb}
 # A healthy server answers within seconds of starting; two minutes leaves room for a slow first start after an update,
 # and is how long the server is down before a version that never answers is rolled back. OMB_UPDATE_WAIT_S for more.
@@ -801,7 +800,7 @@ resolve_target() {
         CHANNEL=stable
         J_target=$(printf '%s' "$BODY" | json_top image)
         J_version=$(printf '%s' "$BODY" | json_top version)
-        printf '%s' "$J_target" | grep -Eq "$PINNED" && is_version "$J_version" || refuse "The stable channel names no image this script accepts. Nothing was changed."
+        [[ "$J_target" == "$REPO@sha256:"* && ${J_target#"$REPO@sha256:"} =~ ^[0-9a-f]{64}$ ]] && is_version "$J_version" || refuse "The stable channel names no image this script accepts. Nothing was changed."
         ;;
       1)
         # No version has been made stable yet: the newest release, as the server's own update check says then.

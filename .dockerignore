@@ -8,6 +8,7 @@ dist-native
 dist-companion
 dist-updater
 release
+mobile-artifacts
 coverage
 test-results
 tmp
@@ -44,7 +45,11 @@ docs
 # The pages scripts/bundle-server.mjs ships beside the server (shipAboutDocs) stay.
 !docs/*.md
 evals
-third_party
+third_party/*
+!third_party/bundle-licenses
+!third_party/cloudflared
+!third_party/onepassword-sdk
+!third_party/native-runtime
 integrations
 
 # Test files, dev previews, and translation hash metadata (~11 MB, build-irrelevant)

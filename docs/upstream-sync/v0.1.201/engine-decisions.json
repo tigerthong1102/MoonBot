@@ -1,13 +1,13 @@
 {
   "Dockerfile": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps the upstream cloud-home and self-hosted multistage images, Linux architecture selection, process supervisor and native dependencies. Both final runtime targets inspect the app, global npm modules and executable directory. Operator-supplied Claude and Cursor stay outside the published layers. Each final target also copies the StartupBot LICENSE and NOTICE.",
+    "reason": "Keeps the upstream cloud-home and self-hosted multistage images, Linux architecture selection, process supervisor and native dependencies. Both final runtime targets inspect the app, global npm modules and executable directory. Operator-supplied Claude and Cursor stay outside the published layers. Each final target also copies the StartupBot LICENSE and NOTICE. Both architectures select Debian Chromium and ship native source and component notices.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
       "Dockerfile"
     ],
-    "source_sha256": "bfda9a34e3510e1cffdf62a9e0d6f4964cef056b3ed21790720b7c6f51b37451",
-    "candidate_blob": "af62234bda2ff8713c6a2b95a5dc61fd7d5b1c57"
+    "source_sha256": "b497874b170256d6daf6f6c8045b2b37aa430248d39336fef0323138f8d74bda",
+    "candidate_blob": "5cbcdf9cdb2d16bd18ef67d6bcd4ccfe9c25972f"
   },
   "NOTICE": {
     "category": "imported_with_adaptation",
@@ -31,13 +31,13 @@
   },
   "apps/docs/content/docs/providers/index.mdx": {
     "category": "imported_with_adaptation",
-    "reason": "Preserves upstream provider discovery and selection guidance. The Claude setup documents the official externally installed SDK, unmodified CLI and API/cloud payer. Grok Build setup points to the separately authorized Cursor SDK.",
+    "reason": "Preserves upstream provider discovery and selection guidance. The Claude setup documents the official externally installed SDK, unmodified CLI and API/cloud payer. Grok Build setup points to the separately authorized Cursor SDK. The model-picker explanation is present as text.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
       "apps/docs/content/docs/providers/index.mdx"
     ],
-    "source_sha256": "fbb09be067e44d92c66f7e6a3e67b8f7b59609c6a8a17d448a2cc70a0afc5b80",
-    "candidate_blob": "cca7f36023c1bc73fc18096b8254c8e880001b40"
+    "source_sha256": "89a9a9c14c2500624c072e3d69134129572f0dbdc00a772c7c811235367ae61b",
+    "candidate_blob": "5efb72602770dbde114b0d1ba3e7d29ff7261c44"
   },
   "companion/test/tailscale-opt-in.test.ts": {
     "category": "imported_with_adaptation",
@@ -51,23 +51,23 @@
   },
   "deploy/podman/Containerfile": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps the upstream build-time native staging and separate runtime image. Copies the hook installer before frozen pnpm installation and verifies the final payload, including the npm global dependency tree.",
+    "reason": "Keeps the upstream build-time native staging and separate runtime image. Copies the hook installer before frozen pnpm installation and verifies the final payload, including the npm global dependency tree. Includes the 1Password license and native source references.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
       "deploy/podman/Containerfile"
     ],
-    "source_sha256": "ab1f416ce22cb0c0472309a6d396b29b82bf7aff3e4a22de61ece1c1ff7d1612",
-    "candidate_blob": "4b0c31680404b2bfb4aa33fd05e3c4bf9325ac4b"
+    "source_sha256": "005e8cc511e2361cbeaddf262370926faa66ceb42e7e60591123b12d374de3d5",
+    "candidate_blob": "c10fda8167aa5fb63c855af2c5928ca0a85908c5"
   },
   "package.json": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps the released StartupBot 1.0.0 identity and fork build/verification entry points alongside upstream provider, compiler and native dependencies. Both proprietary JS SDK pins are development dependencies. The actual local npm manifest is assembled separately.",
+    "reason": "Keeps the released StartupBot 1.0.0 identity and fork build/verification entry points alongside upstream provider, compiler and native dependencies. Both proprietary JS SDK pins are development dependencies. The actual local npm manifest is assembled separately. Desktop preparation stages agent-browser and leaves Chrome and adb to the operator.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
       "package.json"
     ],
-    "source_sha256": "45513301affae6634a5cd531de9ca2505d8fb30cc2bf16e20e77f3fcad696e4f",
-    "candidate_blob": "1bd5da842b52682ccdc4fdd07a9e615c560eaf8c"
+    "source_sha256": "e645333f209631dba20ca95618b40a924ae07dfc1b5239a2eb9bb91f0b21e732",
+    "candidate_blob": "40e0980d2365cdf606f6a051f484baf21d5d775c"
   },
   "pnpm-lock.yaml": {
     "category": "imported_with_adaptation",
@@ -81,24 +81,25 @@
   },
   "scripts/after-pack.mjs": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps upstream target architecture, DuckDB and native resource verification. Checks the desktop Inbox origin, actual ASAR entries and extra resources before signing, and applies the fork's browser/CUA qualification.",
+    "reason": "Keeps upstream target architecture, DuckDB and native resource verification. Checks the desktop Inbox origin, actual ASAR entries and extra resources before signing, and applies the fork's browser/CUA qualification. Rejects bundled Chrome and Android Platform Tools and validates Electron release modules in the ASAR.",
     "evidence": [
       "scripts/after-pack.test.mjs",
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "scripts/after-pack.mjs"
+      "scripts/after-pack.mjs",
+      "docs/upstream-sync/v0.1.201/reference/desktop-package-smoke.json"
     ],
-    "source_sha256": "f97e54deb6d2e25c847a4275c54d223fb08451a751112f1675b66399f81b2b97",
-    "candidate_blob": "0c74bf2bb805c31fba00d1b201d622461d5b81e8"
+    "source_sha256": "3bf565f518aed53c5a87c6451740e3d1b3bccb8dc0e2dbcadea74d3a3ce1a50c",
+    "candidate_blob": "c18914174f0fa4b46c8af0e78222e1fbdba53b79"
   },
   "scripts/after-pack.test.mjs": {
     "category": "stronger_startupbot",
-    "reason": "Retains packaged native mode, architecture and macOS thinning checks. An actual ASAR containing an aliased Cursor package exercises the release rejection path independently of directory naming.",
+    "reason": "The tests exercise package modes, native architecture checks and rejection of an actual ASAR containing an aliased external Cursor SDK. The external-browser release path rejects stale Google browser and SDK trees before signing.",
     "evidence": [
       "scripts/after-pack.test.mjs",
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
-    "source_sha256": "1528546371587a4affd1d815f6e7a237c9b9ab715e04514bfb19cd30f58b2fbe",
-    "candidate_blob": "5902adef405a84258302852320145070ac89385a"
+    "source_sha256": "cc148f0605b91a9625f8efaf367fcc263b14932a124658c0f7d21c6766e93de6",
+    "candidate_blob": "eb325902ab55d6aeb15026ca13eff6ce7acfc8ff"
   },
   "scripts/build-npm-package.mjs": {
     "category": "imported_with_adaptation",
@@ -163,13 +164,13 @@
   },
   "scripts/smoke-packaged-server.mjs": {
     "category": "imported_with_adaptation",
-    "reason": "Retains upstream packaged server, launcher, headless, starter app, trust and MCP probes. Also executes the fork's rollback and SQLite backup entry points through a linked installation directory.",
+    "reason": "Retains upstream packaged server, launcher, headless, starter app, trust and MCP probes. Also executes the fork's rollback and SQLite backup entry points through a linked installation directory. Both legacy browser staging and the operator-installed browser layout exercise isolated startup.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
       "scripts/smoke-packaged-server.mjs"
     ],
-    "source_sha256": "60a388522f559b7786b68c48a7329c2dc6ea7571c23048d740c95594b0d9b91e",
-    "candidate_blob": "840df62d398f393006ddc1ec314ffd40ea964002"
+    "source_sha256": "0bac69dc02059afa89671e6c2456829a5373ba7ed17f2426d92715bda6cd0ada",
+    "candidate_blob": "c14f006c71fba04d3cadc1ca364a0db5932bf9a0"
   },
   "scripts/testing/cloud-send-fixture.ts": {
     "category": "imported_with_adaptation",
@@ -267,15 +268,14 @@
   },
   "server/browser/chrome/resolve.ts": {
     "category": "imported_with_adaptation",
-    "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for linuxPath,linuxChromeOnPath,engineFindsLinuxBrowser. Differences are confined to comments or printer-normalized formatting.",
+    "reason": "Retains Linux PATH lookup, machine-policy selection and managed cache discovery. Desktop resolution accepts an explicit installed executable and the managed browser profile uses the same selection.",
     "evidence": [
       "server/browser/chrome/resolve.test.ts",
       "server/browser/service.test.ts",
       "server/browser/cdp/s4-pages.e2e.test.ts"
     ],
-    "source_sha256": "758d3b3edef014f66fa4c6e1619c9b5c47e16c25094a44e62e1ee5fee862ebea",
-    "candidate_blob": "b1623bf2053f532e972351f0dfb287cd8ce0d7fe",
-    "comparison": "TypeScript 6 syntax tree printed without comments"
+    "source_sha256": "1702185b630a52c4591adbe14f8be5ee8a90a32c2cd90181dc4c0c25e625e783",
+    "candidate_blob": "f933c184532765a199802fe72b1a3a128fb6e8b6"
   },
   "server/browser/chrome/wrapper.test.ts": {
     "category": "imported_with_adaptation",
@@ -625,14 +625,14 @@
   },
   "server/drivers/acp/core.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Retains upstream ACP sessions, authentication, tool bridges and streaming. Adds verified native model/variant selection to foreground and one-shot calls and permits read-only lookup of the configured injected model.",
+    "reason": "Retains upstream ACP sessions, authentication, tool bridges and streaming. Adds verified native model/variant selection to foreground and one-shot calls and permits read-only lookup of the configured injected model. Bounded image reads and configuration decoding live in their respective helpers and the original core type exports are available.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/acp/acp.test.ts",
       "server/drivers/acp/background-text.test.ts"
     ],
-    "source_sha256": "41a490e66ea0823e804e1d8226cbaeb2e3004bff42961554267f4ca18b36dd59",
-    "candidate_blob": "66dac5dc855bd5156befd419d5464e846ce0e522"
+    "source_sha256": "d44dc4e4b9d2c8940bf0a58c1d9a9ac77f1ed45dc3521c0e8def7f668c6f1c4d",
+    "candidate_blob": "ae347007bab9485d904f8dbc679d0e9ef18310be"
   },
   "server/drivers/acp/cursor.test.ts": {
     "category": "imported_unchanged",
@@ -1261,14 +1261,14 @@
   },
   "server/drivers/claude.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Uses the complete upstream SDK turn/session/steer implementation. Preserves StartupBot delivery-only reconciliation, strict previews, cancellation and final request authorization, and routes SDK billing exclusively through explicit authorized payers.",
+    "reason": "Uses the complete upstream SDK turn/session/steer implementation. Preserves StartupBot delivery-only reconciliation, strict previews, cancellation and final request authorization, and routes SDK billing exclusively through explicit authorized payers. The extracted result-error classifier retains the driver export.",
     "evidence": [
       "server/drivers/claude.test.ts",
       "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "docs/upstream-sync/v0.1.201/reference/claude-steer-grace.json"
     ],
-    "source_sha256": "a8c614bcd81742b692f75ff525abe50e774f21b14e3820bfe2ad7e68f91ce4fd",
-    "candidate_blob": "6e16242dc583bf98e3bbf8f40bdc2e57069d9626"
+    "source_sha256": "847d90f9195127f10135feff244ce5dd640df1d77d57f672e64637e98e199896",
+    "candidate_blob": "d75e7963abeaa08fb9618f756c431d46431c8493"
   },
   "server/drivers/codex-instructions.test.ts": {
     "category": "imported_with_adaptation",
@@ -2250,5 +2250,344 @@
     ],
     "source_sha256": "7890f7ca4811b66d4fb04cc85b2e0217e5e0578158d6d4bc4395021e2c9344bc",
     "candidate_blob": "ee78eb04c9c382fb546d2f0a151698e794e97d8a"
+  },
+  ".dockerignore": {
+    "category": "imported_with_adaptation",
+    "reason": "The build context includes the licenses copied to the images. Container tests verify Debian Chromium and cache keys on both architectures, native modules, and each final target.",
+    "evidence": [
+      "scripts/docker-image.test.ts",
+      "Dockerfile"
+    ],
+    "source_sha256": "acd4cc05c91fb252a4d03bbf8f0d1a30c235e4c35f74fc80cf9eeea7abfc94a2",
+    "candidate_blob": "1d9ae933bdfbefa7d7b35ce14c1d68dac95a5915"
+  },
+  ".github/workflows/docker.yml": {
+    "category": "imported_with_adaptation",
+    "reason": "The build context includes the licenses copied to the images. Container tests verify Debian Chromium and cache keys on both architectures, native modules, and each final target.",
+    "evidence": [
+      "scripts/docker-image.test.ts",
+      "Dockerfile"
+    ],
+    "source_sha256": "f6a41f696ab0f81a47e7279c69a6ea34d15f5d5017008748dc3b18f1267eeba8",
+    "candidate_blob": "3c05fab406483cf4ee82b1e78bf337b2eab2d770"
+  },
+  ".github/workflows/package-win.yml": {
+    "category": "imported_with_adaptation",
+    "reason": "Desktop builds package the pinned browser automation engine and source notices. They use separately installed Chrome and Android Platform Tools. The post-pack hook checks the Electron release modules in the actual ASAR before signing.",
+    "evidence": [
+      "electron-builder.yml",
+      "scripts/after-pack.mjs",
+      "scripts/customer-signing.test.ts"
+    ],
+    "source_sha256": "d5e6cfefdc1ce2b9ca4283b9b0b8c15a863d5614de1e96c0977a544aa98a74be",
+    "candidate_blob": "69cd72a23dee8dbb0e3994a70e2848b59737c825"
+  },
+  ".github/workflows/podman-service.yml": {
+    "category": "imported_with_adaptation",
+    "reason": "Rootless Podman installs use the fork's release registry. The systemd smoke uses two local fixture versions of this checkout for install, restart, update and rollback.",
+    "evidence": [
+      "deploy/e2e/podman.sh",
+      "scripts/testing/podman-installer.test.ts"
+    ],
+    "source_sha256": "9a82bc7fc5af0e5f54ddb40319e8edda4b9cafae1b76d806df0461b437af3e96",
+    "candidate_blob": "5ea17cfc5a96bc984ed88878496338ebe9889e73"
+  },
+  ".github/workflows/server-installer.yml": {
+    "category": "imported_with_adaptation",
+    "reason": "The fork's self-hosted installer retains the Compose, sandbox, reinstall and recovery paths. Enrollment requires the operator's HTTPS connector origin. The CI job uses a local registry and a candidate image with and without the sandbox marker.",
+    "evidence": [
+      "scripts/server-installer.test.ts",
+      "deploy/e2e/run.sh"
+    ],
+    "source_sha256": "aadd3ceea46af229765f4697c4670afc220f43dbddd57151f6599084bf1258be",
+    "candidate_blob": "270b8f87fa988c1c05c14e0923eb02049f174d75"
+  },
+  "deploy/docker-compose.yml": {
+    "category": "imported_with_adaptation",
+    "reason": "The fork's self-hosted installer retains the Compose, sandbox, reinstall and recovery paths. Enrollment requires the operator's HTTPS connector origin. The CI job uses a local registry and a candidate image with and without the sandbox marker.",
+    "evidence": [
+      "scripts/server-installer.test.ts",
+      "deploy/e2e/run.sh"
+    ],
+    "source_sha256": "149aada48b3c49fa5a3743412e77bddddd0930d22e9286e04bdc966ca2e46657",
+    "candidate_blob": "51664f5b692b12a5a3df610a76d96482d1541357"
+  },
+  "deploy/e2e/podman.sh": {
+    "category": "imported_with_adaptation",
+    "reason": "Rootless Podman installs use the fork's release registry. The systemd smoke uses two local fixture versions of this checkout for install, restart, update and rollback.",
+    "evidence": [
+      "deploy/e2e/podman.sh",
+      "scripts/testing/podman-installer.test.ts"
+    ],
+    "source_sha256": "d82959fc2daf154c969b24982de0975c8885ba8bcd23fa17affd1be84a9021b1",
+    "candidate_blob": "08786d5c6878fbe385b9855e2e04dcc5caa72467"
+  },
+  "deploy/e2e/run.sh": {
+    "category": "imported_with_adaptation",
+    "reason": "The fork's self-hosted installer retains the Compose, sandbox, reinstall and recovery paths. Enrollment requires the operator's HTTPS connector origin. The CI job uses a local registry and a candidate image with and without the sandbox marker.",
+    "evidence": [
+      "scripts/server-installer.test.ts",
+      "deploy/e2e/run.sh"
+    ],
+    "source_sha256": "3abc14f817991f5d7745ac29a2ba12f997e5fcd879a17500f9af4bf08d505bd4",
+    "candidate_blob": "c32c57286a6feead1d96987b786daf8f548f0efa"
+  },
+  "deploy/e2e/update-npm.sh": {
+    "category": "imported_with_adaptation",
+    "reason": "The npm service retains its offline fixture, history and recovery checks. Stable channel lookup, tarball URL and repository validation now identify the StartupBot fork.",
+    "evidence": [
+      "deploy/e2e/update-npm.sh",
+      "deploy/update-npm.sh"
+    ],
+    "source_sha256": "9f625a0165339ee1692a2907ffc69a0df8d46a540ae8e846228d6df918e65f16",
+    "candidate_blob": "9c65c9a0efc18ee0b688859ce9aed479f2bd6f86"
+  },
+  "deploy/install.sh": {
+    "category": "imported_with_adaptation",
+    "reason": "The fork's self-hosted installer retains the Compose, sandbox, reinstall and recovery paths. Enrollment requires the operator's HTTPS connector origin. The CI job uses a local registry and a candidate image with and without the sandbox marker.",
+    "evidence": [
+      "scripts/server-installer.test.ts",
+      "deploy/e2e/run.sh"
+    ],
+    "source_sha256": "54dd5a5d1394039e592c27b22542277c1e05b24e5d2b31b2ae44d5478e6e7284",
+    "candidate_blob": "1d3e47dc37455752594d25ceb18fbe650129d235"
+  },
+  "deploy/podman/install.sh": {
+    "category": "imported_with_adaptation",
+    "reason": "Rootless Podman installs use the fork's release registry. The systemd smoke uses two local fixture versions of this checkout for install, restart, update and rollback.",
+    "evidence": [
+      "deploy/e2e/podman.sh",
+      "scripts/testing/podman-installer.test.ts"
+    ],
+    "source_sha256": "9c0de785bc927ccefcfef2a968a13053ff4f7779c4113d88e94672b6609910d0",
+    "candidate_blob": "7d9c3de80e63236e4aa2d222ff13d4a8e4a8e80a"
+  },
+  "deploy/update-npm.sh": {
+    "category": "imported_with_adaptation",
+    "reason": "The npm service retains its offline fixture, history and recovery checks. Stable channel lookup, tarball URL and repository validation now identify the StartupBot fork.",
+    "evidence": [
+      "deploy/e2e/update-npm.sh",
+      "deploy/update-npm.sh"
+    ],
+    "source_sha256": "b908a14a008a9d96297ac99c7ec8c844f4dfb19e884929b9552c1734d274a99f",
+    "candidate_blob": "35b68c0670e2414746e6cc03f9f5a1aeccfe6ac1"
+  },
+  "deploy/update.sh": {
+    "category": "imported_with_adaptation",
+    "reason": "The updater accepts digest-pinned stable records for the fork registry. The Docker and Podman fixtures exercise rollback and recovery with private test state and the Compose test uses two versions of the same candidate from a loopback registry.",
+    "evidence": [
+      "deploy/e2e/update.sh",
+      "scripts/testing/deploy-update.test.ts",
+      "scripts/testing/deploy-update-podman.test.ts"
+    ],
+    "source_sha256": "b51154addb83bc7091d7ab70335109e6e8d500af8a5bace54f5bcdcce3f8626d",
+    "candidate_blob": "5671d98a05c42b2339bf4e83ff5bac055a9448bf"
+  },
+  "electron-builder.yml": {
+    "category": "imported_with_adaptation",
+    "reason": "Desktop builds package the pinned browser automation engine and source notices. They use separately installed Chrome and Android Platform Tools. The post-pack hook checks the Electron release modules in the actual ASAR before signing.",
+    "evidence": [
+      "electron-builder.yml",
+      "scripts/after-pack.mjs",
+      "scripts/customer-signing.test.ts"
+    ],
+    "source_sha256": "eafe6a7206b303f9301affde23b939dae9926391eca4e56703d6a3c7369619a4",
+    "candidate_blob": "1d078b371a64fb197062735361cb9aa3123cfb3f"
+  },
+  "scripts/bundle-notices.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "The updater bundle reports the dependencies selected by esbuild. License text includes the pinned lazy-val fallback.",
+    "evidence": [
+      "scripts/bundle-updater.mjs",
+      "electron/vendor/updater-components.json"
+    ],
+    "source_sha256": "35e14f7fe4934205144a1f4f1d146753574234f65456d508aa3b361f1f6b85a5",
+    "candidate_blob": "5a903bc57b4cd3e9a8658f2f3e8c34892c921c68"
+  },
+  "scripts/bundle-updater.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "The updater bundle reports the dependencies selected by esbuild. License text includes the pinned lazy-val fallback.",
+    "evidence": [
+      "scripts/bundle-updater.mjs",
+      "electron/vendor/updater-components.json"
+    ],
+    "source_sha256": "1b39a9cf412ea5e4cf6dc30918b17b8fa7e3b7c9bfe37035ef9bc8180c17a220",
+    "candidate_blob": "72bbe0ff1a1fd40cf33d6a0c110bb5e0003dbb9f"
+  },
+  "scripts/customer-signing.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Desktop builds package the pinned browser automation engine and source notices. They use separately installed Chrome and Android Platform Tools. The post-pack hook checks the Electron release modules in the actual ASAR before signing.",
+    "evidence": [
+      "electron-builder.yml",
+      "scripts/after-pack.mjs",
+      "scripts/customer-signing.test.ts"
+    ],
+    "source_sha256": "f7f1b4cbf482f1b83a119edbaca0931b74514ebf29aff0c72f15782e0cbed9de",
+    "candidate_blob": "7e096eb880ce5030ee8d87a4008991b8ecc1f7dc"
+  },
+  "scripts/docker-image.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The build context includes the licenses copied to the images. Container tests verify Debian Chromium and cache keys on both architectures, native modules, and each final target.",
+    "evidence": [
+      "scripts/docker-image.test.ts",
+      "Dockerfile"
+    ],
+    "source_sha256": "9068d6e73913409b4bd554e95e0a4997184b65935f6302a9fc0b7ed673aad022",
+    "candidate_blob": "132418861fe1fccba0df035587c67fe8c8064370"
+  },
+  "scripts/prepare-android-tools.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "Desktop builds package the pinned browser automation engine and source notices. They use separately installed Chrome and Android Platform Tools. The post-pack hook checks the Electron release modules in the actual ASAR before signing.",
+    "evidence": [
+      "electron-builder.yml",
+      "scripts/after-pack.mjs",
+      "scripts/customer-signing.test.ts"
+    ],
+    "source_sha256": "b61c70842ad6500755901f7e4a0ac83f23354c7ce290c8bce60556d688d312b1",
+    "candidate_blob": "be95ebc7469191c3c4c92e704fe69d2bfe185b55"
+  },
+  "scripts/prepare-browser.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "The desktop artifact contains the pinned agent-browser engine and its notices. Runtime lookup selects the operator's browser. The existing full browser bundle remains supported for previously staged tools. The MCP smoke checks isolated bot profiles, navigation, screenshot and reopen.",
+    "evidence": [
+      "scripts/smoke-browser-bundle.mjs",
+      "server/browser/desktop-executable.test.ts"
+    ],
+    "source_sha256": "7be74e6471e7cac732c362ea27c54d07454dc137caa38eebbae0377dc7b13eb9",
+    "candidate_blob": "4c3d646fdd21441484cc12da4215d6813db00871"
+  },
+  "scripts/server-installer.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The fork's self-hosted installer retains the Compose, sandbox, reinstall and recovery paths. Enrollment requires the operator's HTTPS connector origin. The CI job uses a local registry and a candidate image with and without the sandbox marker.",
+    "evidence": [
+      "scripts/server-installer.test.ts",
+      "deploy/e2e/run.sh"
+    ],
+    "source_sha256": "a5edd564ec00f9376697a56e9846981b5c6561b68b2f4f3d940efa30d638d4d9",
+    "candidate_blob": "908224c3f4e5aea1b9893b48b5456ce3eb388275"
+  },
+  "scripts/smoke-browser-bundle.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "The desktop artifact contains the pinned agent-browser engine and its notices. Runtime lookup selects the operator's browser. The existing full browser bundle remains supported for previously staged tools. The MCP smoke checks isolated bot profiles, navigation, screenshot and reopen.",
+    "evidence": [
+      "scripts/smoke-browser-bundle.mjs",
+      "server/browser/desktop-executable.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/desktop-package-smoke.json"
+    ],
+    "source_sha256": "070a1a140baa7954b93b0e53ce8442e2bd6cf71998ac9fb4dda20bada853d668",
+    "candidate_blob": "89410bcdac55e3043e77695eca16cff37659d917"
+  },
+  "scripts/testing/deploy-update-podman.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The updater accepts digest-pinned stable records for the fork registry. The Docker and Podman fixtures exercise rollback and recovery with private test state and the Compose test uses two versions of the same candidate from a loopback registry.",
+    "evidence": [
+      "deploy/e2e/update.sh",
+      "scripts/testing/deploy-update.test.ts",
+      "scripts/testing/deploy-update-podman.test.ts"
+    ],
+    "source_sha256": "82cec0a7b86054638cbe441c577c5f8b004bb794a2af10bd27346aae1eda97d9",
+    "candidate_blob": "9ac526c3ff84af090a03d7949b2350f61cbf5a85"
+  },
+  "scripts/testing/deploy-update.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The updater accepts digest-pinned stable records for the fork registry. The Docker and Podman fixtures exercise rollback and recovery with private test state and the Compose test uses two versions of the same candidate from a loopback registry.",
+    "evidence": [
+      "deploy/e2e/update.sh",
+      "scripts/testing/deploy-update.test.ts",
+      "scripts/testing/deploy-update-podman.test.ts"
+    ],
+    "source_sha256": "e4bf73652976c73f866b2273817ee41e19cb9fa37fe8c21c7757028d480785e9",
+    "candidate_blob": "2f7f73eba3082078da79679166581cedea755cb7"
+  },
+  "scripts/testing/podman-installer.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Rootless Podman installs use the fork's release registry. The systemd smoke uses two local fixture versions of this checkout for install, restart, update and rollback.",
+    "evidence": [
+      "deploy/e2e/podman.sh",
+      "scripts/testing/podman-installer.test.ts"
+    ],
+    "source_sha256": "0353f92985a67eb50b27f41ddf403bc94bfec02e5e9569730bc60c2aab92412b",
+    "candidate_blob": "dfbce6c5c3e1a4bf3d071b974f819053ef740bfa"
+  },
+  "server/browser-engine.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The desktop artifact contains the pinned agent-browser engine and its notices. Runtime lookup selects the operator's browser. The existing full browser bundle remains supported for previously staged tools. The MCP smoke checks isolated bot profiles, navigation, screenshot and reopen.",
+    "evidence": [
+      "scripts/smoke-browser-bundle.mjs",
+      "server/browser/desktop-executable.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/desktop-package-smoke.json"
+    ],
+    "source_sha256": "993988e6a389f80b369e342393400ded97c72c883e0ed624a2dbc25523c649ba",
+    "candidate_blob": "9961c9df34758a8e7308942eb3ffebecae2aee4e"
+  },
+  "server/browser/chrome/launcher.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The desktop artifact contains the pinned agent-browser engine and its notices. Runtime lookup selects the operator's browser. The existing full browser bundle remains supported for previously staged tools. The MCP smoke checks isolated bot profiles, navigation, screenshot and reopen.",
+    "evidence": [
+      "scripts/smoke-browser-bundle.mjs",
+      "server/browser/desktop-executable.test.ts"
+    ],
+    "source_sha256": "63790788fc5264e74682626352666bddaaf1471fbbde888ea626cb21e97be165",
+    "candidate_blob": "d168081822f708833d82eb9f8899a7c854776f1a"
+  },
+  "third_party/browser/README.md": {
+    "category": "imported_with_adaptation",
+    "reason": "The desktop artifact contains the pinned agent-browser engine and its notices. Runtime lookup selects the operator's browser. The existing full browser bundle remains supported for previously staged tools. The MCP smoke checks isolated bot profiles, navigation, screenshot and reopen.",
+    "evidence": [
+      "scripts/smoke-browser-bundle.mjs",
+      "server/browser/desktop-executable.test.ts"
+    ],
+    "source_sha256": "0fe3fa1262664d89b62e6ce2837df097ae9caadac4058874ee090528ac9d4452",
+    "candidate_blob": "c075c75930183dfdf654f64f176ae9fbb59d52f5"
+  },
+  "third_party/bundle-licenses/README.md": {
+    "category": "imported_with_adaptation",
+    "reason": "The updater bundle reports the dependencies selected by esbuild. License text includes the pinned lazy-val fallback.",
+    "evidence": [
+      "scripts/bundle-updater.mjs",
+      "electron/vendor/updater-components.json"
+    ],
+    "source_sha256": "5cd2d3ac493ca1d0249c6970d19af60030efd42aba5436e028a2c181d2b3c229",
+    "candidate_blob": "c2516abaf6a0a74917d5cc569ea1066fd43576a5"
+  },
+  "build/linux-after-install.sh": {
+    "category": "imported_with_adaptation",
+    "reason": "Secures the packaged automation executable without installing an AppArmor policy for an operator-owned browser. The original managed browser layout keeps its existing path-specific policy.",
+    "evidence": [
+      "build/linux-after-install.sh",
+      "docs/upstream-sync/v0.1.201/reference/desktop-package-smoke.json"
+    ],
+    "source_sha256": "2795a7c218aaef9cdffde104691a1c8091aed7ca60fd3b529c4127764087bce8",
+    "candidate_blob": "925e9319e69f2aba0770ffd2ec93df8fbadd18d7"
+  },
+  "scripts/linux-after-install.test.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "Adds coverage for the new Linux desktop resource layout alongside the legacy file and profile permission checks.",
+    "evidence": [
+      "scripts/linux-after-install.test.mjs",
+      "docs/upstream-sync/v0.1.201/reference/desktop-package-smoke.json"
+    ],
+    "source_sha256": "c8d0b976af0cbfa4f26184973f0f7f3911d8cdf41fcde280755f98ba6fec7d27",
+    "candidate_blob": "dfea386b57deb5d4a491b7dab1334ae2d8f17661"
+  },
+  "scripts/smoke-internal-desktop.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "Checks the installed desktop automation manifest and compares both release modules inside the installed ASAR with their source files.",
+    "evidence": [
+      "scripts/smoke-internal-desktop.mjs",
+      "docs/upstream-sync/v0.1.201/reference/desktop-package-smoke.json"
+    ],
+    "source_sha256": "946618ef7f7e5e6c5413381a1101da0326a3f6e474ac5b4bf4b54ac0747bc4ef",
+    "candidate_blob": "b2acd436d762e1716afdf2cb1c02b20fe1f2adee"
+  },
+  "scripts/verify-linux-package.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "The RPM scriptlet verification checks the actual StartupBot-owned policy removal path.",
+    "evidence": [
+      "scripts/verify-linux-package.mjs",
+      "docs/upstream-sync/v0.1.201/reference/desktop-package-smoke.json"
+    ],
+    "source_sha256": "ad8581abf1e5482994629308be584433221762d23d33227b6ed0c918a90396b2",
+    "candidate_blob": "b2a6c626d21862e5ee60cae484875d580efd3b7b"
   }
 }

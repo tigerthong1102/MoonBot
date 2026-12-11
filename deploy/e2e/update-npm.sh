@@ -55,7 +55,7 @@ JS
 chmod 755 "$fixture/package/cli.js"
 for version in 0.1.1 0.1.2 0.1.3 0.1.4 0.1.5; do
   jq -n --arg version "$version" --arg dep "file:$fixture/update-fixture-dependency-1.0.0.tgz" \
-    '{name:"openmausbot", $version, bin:{openmausbot:"cli.js"}, dependencies:{"update-fixture-dependency":$dep}}' >"$fixture/package/package.json"
+    '{name:"openmausbot", $version, repository:{url:"https://github.com/tigerthong1102/MoonBot.git"}, bin:{openmausbot:"cli.js"}, dependencies:{"update-fixture-dependency":$dep}}' >"$fixture/package/package.json"
   "$npm_bin" pack --quiet --pack-destination "$fixture" "$fixture/package"
 done
 as_account "$npm_bin" install --offline --global --prefix "$home/.local" "$fixture/openmausbot-0.1.1.tgz"
@@ -63,7 +63,8 @@ ln -s "$npm_bin" "$fixture/npm"
 cat >"$home/.local/bin/npm" <<'EOF'
 #!/bin/bash
 args=("$@")
-release=${args[-1]#openmausbot@}
+[[ ${args[-1]} =~ ^https://github\.com/tigerthong1102/MoonBot/releases/download/v([0-9.]+)/openmausbot-([0-9.]+)\.tgz$ ]] && [[ ${BASH_REMATCH[1]} == "${BASH_REMATCH[2]}" ]] || exit 1
+release=${BASH_REMATCH[1]}
 unset 'args[-1]'
 exec /var/lib/omb-npm-update-fixture/npm "${args[@]}" --offline "/var/lib/omb-npm-update-fixture/openmausbot-$release.tgz"
 EOF
@@ -71,7 +72,7 @@ chmod 755 "$home/.local/bin/npm"
 chown "$account:$account" "$home/.local/bin/npm"
 cat >/usr/sbin/curl <<'EOF'
 #!/bin/bash
-if [[ "${!#}" == https://raw.githubusercontent.com/milind-soni/OpenMausBot/channels/stable.json ]]; then
+if [[ "${!#}" == https://raw.githubusercontent.com/tigerthong1102/MoonBot/channels/stable.json ]]; then
   cat /var/lib/omb-npm-update-fixture/stable.json
 else
   exec /usr/bin/curl "$@"

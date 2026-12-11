@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 const SCRIPT = join(import.meta.dirname, "..", "..", "deploy", "update.sh");
 const FAKE = join(import.meta.dirname, "fake-compose-docker.mjs");
-const REPO = "ghcr.io/milind-soni/openmausbot";
+const REPO = "ghcr.io/tigerthong1102/moonbot";
 const posix = process.platform !== "win32";
 
 const id = (letter: string) => `sha256:${letter.repeat(64)}`;
@@ -174,7 +174,7 @@ describe.skipIf(!posix)("deploy/update.sh on a Podman install", () => {
     expect(box.unit()).toBe(unitText(OLD.refs[1]!));
   });
 
-  it("names systemctl and journalctl, never docker compose, when a person has to step in", () => {
+  it("names the systemctl command when the data cannot be restored", () => {
     // The data cannot be put back: the way to run the server on the data as it is.
     const restore = install({ behaviour: "silent" }, { failRestore: true });
     const failed = restore.run([], { OMB_UPDATE_WAIT_S: "2" });
@@ -182,13 +182,17 @@ describe.skipIf(!posix)("deploy/update.sh on a Podman install", () => {
     expect(failed.stdout).toContain("To run the server on the data as it is instead: systemctl --user start openmausbot (that starts 0.1.151 again).");
     expect(failed.stdout).not.toContain("docker compose");
 
-    // The old version is back but does not become healthy either: its log.
+  });
+
+  it("names the journal when the restored version stays unhealthy", () => {
     const unhealthy = install({ behaviour: "silent" }, {}, { behaviour: "crashes", lastWords: "the old one fails too" });
     const back = unhealthy.run([], { OMB_UPDATE_WAIT_S: "2" });
     expect(back.status).toBe(2);
     expect(back.said.at(-1)).toBe("0.1.150 and its data are back, but it did not become healthy either (it kept stopping as it started (the old one fails too)). See: journalctl --user -u openmausbot");
 
-    // The new version cannot be stopped to roll back: the command to stop it.
+  });
+
+  it("names the stop command when the new version cannot be stopped for rollback", () => {
     const stuck = install({ behaviour: "silent" });
     writeFileSync(join(stuck.fake, "stop-fails-on-new"), "");
     const kept = stuck.run([], { OMB_UPDATE_WAIT_S: "2" });

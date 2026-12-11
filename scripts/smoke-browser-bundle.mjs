@@ -6,6 +6,8 @@ import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, mkdir, readFile, readdir, rm, stat } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { DESKTOP_BROWSER_SETUP, desktopBrowserExecutable } from "../server/browser/desktop-executable.ts";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
@@ -28,18 +30,24 @@ if (values.help) {
 assert(values.resources && isAbsolute(values.resources), "--resources must be an absolute packaged Resources/resources directory");
 const target = values.target ?? bundledBrowserTarget(process.platform, process.arch);
 const spec = browserBundleSpec(target);
-const paths = browserBundlePaths(join(resolve(values.resources), "browser-engine"), target);
+const desktop = existsSync(join(values.resources, "browser-automation"));
+const paths = browserBundlePaths(join(resolve(values.resources), desktop ? "browser-automation" : "browser-engine"), target);
 const manifest = JSON.parse(await readFile(paths.manifest, "utf8"));
 assert.equal(manifest.schemaVersion, spec.schemaVersion);
 assert.equal(manifest.target, target);
-for (const component of ["engine", "chrome"]) {
+for (const component of desktop ? ["engine"] : ["engine", "chrome"]) {
   assert.equal(manifest[component]?.version, spec[component].version);
   assert.equal(manifest[component]?.executable, spec[component].executable);
   assert((await stat(paths[component])).isFile(), `Missing bundled ${component}`);
 }
 assert((await readdir(paths.licenses)).length > 0, "Missing bundled third-party notices");
-assert((await stat(join(paths.directory, spec.chrome.license))).size > 0, "Missing Chromium license");
-assert((await stat(join(paths.directory, spec.chrome.about))).size > 0, "Missing Chromium notice");
+if (desktop) {
+  assert.equal(manifest.browserSource, "installed");
+  assert(!existsSync(join(paths.directory, "chrome")), "Desktop artifact includes a Google browser");
+} else {
+  assert((await stat(join(paths.directory, spec.chrome.license))).size > 0, "Missing Chromium license");
+  assert((await stat(join(paths.directory, spec.chrome.about))).size > 0, "Missing Chromium notice");
+}
 let enginePath = paths.engine;
 let engineVersionExpected = spec.engine.version;
 if (values["engine-candidate"] !== undefined) {
@@ -86,6 +94,8 @@ if (process.platform === "linux") {
   assert(!/docker|kubepods|lxc/.test(cgroup), "Sandbox verification requires a non-container Linux host; upstream agent-browser disables Chromium's sandbox for this cgroup");
 }
 
+const chromePath = desktop ? desktopBrowserExecutable(process.env) : paths.chrome;
+assert(chromePath, DESKTOP_BROWSER_SETUP);
 const fixture = await mkdtemp(join(tmpdir(), "omb-browser-smoke-"));
 const fixtureHome = join(fixture, "home");
 const env = {
@@ -96,7 +106,8 @@ const env = {
   XDG_DATA_HOME: join(fixture, "data"), XDG_RUNTIME_DIR: join(fixture, "run"),
   TMPDIR: join(fixture, "tmp"), TMP: join(fixture, "tmp"), TEMP: join(fixture, "tmp"),
   OMB_DATA_DIR: join(fixture, "omb"), OMB_RESOURCES_PATH: resolve(values.resources),
-  ...(values["engine-candidate"] ? { OMB_AGENT_BROWSER_PATH: enginePath, AGENT_BROWSER_EXECUTABLE_PATH: paths.chrome } : {}),
+  ...(desktop ? { OMB_CHROME_PATH: chromePath } : {}),
+  ...(values["engine-candidate"] ? { OMB_AGENT_BROWSER_PATH: enginePath, AGENT_BROWSER_EXECUTABLE_PATH: chromePath } : {}),
   // macOS's per-user temp directory is long; keep Unix socket paths <104 bytes.
   AGENT_BROWSER_SOCKET_DIR: join(fixture, "s"),
   AGENT_BROWSER_DEFAULT_TIMEOUT: "15000", LANG: "en_US.UTF-8", NO_COLOR: "1",
@@ -272,9 +283,10 @@ try {
   assert.equal(status.kind, "ready", `Fresh-home runtime did not discover the bundle: ${JSON.stringify(status)}`);
   assert.equal(resolve(status.binaryPath), resolve(enginePath), "Runtime did not select the engine under test");
   const engineVersion = await run(enginePath, ["--version"], env);
-  const chromeVersion = await run(paths.chrome, ["--version"], env);
+  const chromeVersion = await run(chromePath, ["--version"], env);
   assert.equal(engineVersion, `agent-browser ${engineVersionExpected}`, `Unexpected engine version: ${engineVersion}`);
-  assert(chromeVersion.includes(spec.chrome.version), `Unexpected Chromium version: ${chromeVersion}`);
+  if (desktop) assert(/\d+\.\d+\.\d+/.test(chromeVersion), `Missing installed browser version: ${chromeVersion}`);
+  else assert(chromeVersion.includes(spec.chrome.version), `Unexpected Chromium version: ${chromeVersion}`);
 
   const title = `OpenMausBot bundled browser ${randomBytes(6).toString("hex")}`;
   server = createServer((_request, response) => {
@@ -298,7 +310,7 @@ try {
     const integration = agentBrowserIntegration({ binaryPath: status.binaryPath,
       session: `omb-${name[0]}-${randomBytes(4).toString("hex")}`,
       encryptionKey: randomBytes(32).toString("hex"), persistent: false, env, egressPort: gate.port });
-    assert.equal(resolve(integration.env.AGENT_BROWSER_EXECUTABLE_PATH ?? ""), resolve(paths.chrome), "MCP did not receive bundled Chromium");
+    assert.equal(resolve(integration.env.AGENT_BROWSER_EXECUTABLE_PATH ?? ""), resolve(chromePath), "MCP did not receive the selected browser executable");
     assert.equal(integration.env.AGENT_BROWSER_RESTORE_SAVE, "never");
     // Use the production preparation path. Guest preparation creates only
     // managed config; it must not prewarm a daemon and mask cold-start bugs.

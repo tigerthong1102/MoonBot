@@ -15,14 +15,24 @@ set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 OUT=${OUT:-$(mktemp -d)}
 LAYOUT=${LAYOUT:-installer}
-REPO=ghcr.io/milind-soni/openmausbot
-FROM=${FROM_VERSION:-0.1.150}
-TO=${TO_VERSION:-0.1.151}
+REPO=localhost:15852/startupbot
+FROM=1.0.0
+TO=1.0.1
 mkdir -p "$OUT"
+fixture=$(mktemp -d)
+registry=$(docker run -d -p 127.0.0.1:15852:5000 registry:2.8.3) || exit 1
+trap 'docker rm -f "$registry" >/dev/null; rm -rf "$fixture"' EXIT
+sed "s|ghcr.io/tigerthong1102/moonbot|$REPO|g" "$ROOT/deploy/update.sh" >"$fixture/update.sh"
+docker build --target server -q -t startupbot-update-e2e:local "$ROOT" || exit 1
+for fixture_version in "$FROM" "$TO"; do
+  printf 'FROM startupbot-update-e2e:local\nENV OMB_APP_VERSION=%s\nLABEL org.opencontainers.image.version=%s\n' "$fixture_version" "$fixture_version" |
+    docker build -q -t "$REPO:v$fixture_version" - || exit 1
+  docker push -q "$REPO:v$fixture_version" || exit 1
+done
 if [ "$LAYOUT" = installer ]; then DIR=/opt/openmausbot DATA=/opt/openmausbot/data
 else DIR=/srv/openmausbot-e2e/deploy DATA=deploy_data; fi
 # Under umask 000, as a root shell may have it: what update.sh writes must not take its modes from there.
-UPDATE=(bash -c "umask 000; exec bash \"\$0\" \"\$@\"" "$ROOT/deploy/update.sh" --dir "$DIR")
+UPDATE=(bash -c "umask 000; exec bash \"\$0\" \"\$@\"" "$fixture/update.sh" --dir "$DIR")
 
 step() { printf '\n== %s\n' "$*"; }
 fail() {
@@ -269,7 +279,7 @@ cp "$DIR/.update/update.log" "$OUT/update.log"
 step "11. the Update server button: the server asks with a file, systemd runs the standard update, the outcome is written back"
 "${UPDATE[@]}" --rollback --yes >"$OUT/11-back.txt" 2>&1 || fail "could not go back to $FROM for the button's run"
 [ "$(version)" = "$FROM" ] || fail "not on $FROM before the button's run"
-cp "$ROOT/deploy/update.sh" "$DIR/update.sh"
+cp "$fixture/update.sh" "$DIR/update.sh"
 OMB_RUNNER_GAP_S=0 OMB_RUNNER_QUIET_S=0 bash "$ROOT/deploy/update-runner.sh" --install --dir "$DIR" | tee "$OUT/11-install.txt"
 [ "${PIPESTATUS[0]}" = 0 ] || fail "update-runner.sh --install failed"
 systemctl is-active --quiet openmausbot-update.path || fail "the path unit is not watching"

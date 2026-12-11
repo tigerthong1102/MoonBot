@@ -1,0 +1,33 @@
+{
+  "founder_baseline": "3500479f095e3e87889b63f83e081c177daede59",
+  "upstream": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3",
+  "host": "macOS arm64",
+  "browser_stage": "dist-native/browser-automation/darwin-arm64 exposed as browser-automation in an isolated Resources directory",
+  "browser_smoke": {
+    "ok": true,
+    "target": "darwin-arm64",
+    "engineMode": "packaged",
+    "engineVersion": "agent-browser 0.45.0",
+    "chromeVersion": "Google Chrome 158.0.8127.108",
+    "checks": [
+      "fresh-home auto-discovery",
+      "real MCP cold-start navigation",
+      "title",
+      "input and click",
+      "loopback relay reads, ref box and screenshot",
+      "same-MCP close and reopen",
+      "PNG screenshot after restart",
+      "two-bot cookie and localStorage isolation"
+    ],
+    "screenshot": {
+      "width": 1280,
+      "height": 633,
+      "bytes": 22449,
+      "sha256": "ba6d309109a3b4a3e04a2f2d479a4655208f79ce1d88b29710887913bc7e3322"
+    },
+    "cleanup": "owned browsers, local HTTP server, and isolated home removed"
+  },
+  "asar_check": "Actual fixture ASAR assembled with both shared modules selected by electron-builder.yml. Extraction matched the source bytes. The post-pack hook reached the next native-resource check. Hosted installer jobs exercise the same checks on their own app.asar.",
+  "shellcheck": "Installer, Podman, Docker update and Linux postinstall scripts passed the applicable CI ShellCheck checks.",
+  "container_verification": "Container images and rootless systemd E2E require their hosted Linux jobs. The installer, Podman and updater fixtures push only to a registry bound to 127.0.0.1 on the test runner."
+}

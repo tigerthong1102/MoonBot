@@ -1,7 +1,7 @@
 #!/bin/sh
 # MausBot's server as your own user's service, with rootless Podman: no root, no Docker. One line, run as yourself:
 #
-#   curl -fsSL https://raw.githubusercontent.com/milind-soni/OpenMausBot/main/deploy/podman/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/deploy/podman/install.sh | sh
 #   ... | sh -s -- --lan                 also answer other devices on this network (private addresses only)
 #   ... | sh -s -- --local-vm            also run per-bot Linux desktops (Local VM) through your Podman
 #   ... | sh -s -- --uninstall           stops and removes the service; keeps your data
@@ -21,11 +21,11 @@
 set -eu
 
 settings() {
-  IMAGE_REPO=ghcr.io/milind-soni/openmausbot
-  STABLE_URL=https://raw.githubusercontent.com/milind-soni/OpenMausBot/channels/stable.json
-  RELEASES_URL=https://api.github.com/repos/milind-soni/OpenMausBot/releases/latest
-  REPOSITORY_FILES=https://raw.githubusercontent.com/milind-soni/OpenMausBot
-  PINNED='^ghcr\.io/milind-soni/openmausbot@sha256:[0-9a-f]{64}$'
+  IMAGE_REPO=ghcr.io/tigerthong1102/moonbot
+  STABLE_URL=https://raw.githubusercontent.com/tigerthong1102/MoonBot/channels/stable.json
+  RELEASES_URL=https://api.github.com/repos/tigerthong1102/MoonBot/releases/latest
+  REPOSITORY_FILES=https://raw.githubusercontent.com/tigerthong1102/MoonBot
+  PINNED='^ghcr\.io/tigerthong1102/moonbot@sha256:[0-9a-f]{64}$'
   # One copy of this repository's files to use instead (https://… or file:///…), as deploy/install.sh takes it.
   SOURCE_ASKED="${OMB_INSTALL_SOURCE:-}"
   INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/openmausbot"
@@ -469,7 +469,7 @@ unit_text() {
 # settings are in $INSTALL_DIR/server.env; update.sh changes Image= below.
 [Unit]
 Description=MausBot server (rootless Podman)
-Documentation=https://github.com/milind-soni/OpenMausBot/blob/main/docs/self-hosting.md#podman-rootless-as-a-service$(local_vm_needs)
+Documentation=https://github.com/tigerthong1102/MoonBot/blob/main/docs/self-hosting.md#podman-rootless-as-a-service$(local_vm_needs)
 
 [Container]
 ContainerName=$NAME
@@ -598,7 +598,7 @@ finish() {
   say "  - Every account and program on this machine counts as the owner on port $SERVER_PORT, and can attach to Chrome's"
   say "    debugging port."
   say "Use it on a machine only you sign in to, behind a host firewall:"
-  say "https://github.com/milind-soni/OpenMausBot/blob/main/docs/self-hosting.md#podman-rootless-as-a-service"
+  say "https://github.com/tigerthong1102/MoonBot/blob/main/docs/self-hosting.md#podman-rootless-as-a-service"
   say ""
   if linger_on; then
     say "It starts at boot, without anyone logged in."
@@ -637,7 +637,7 @@ run_uninstall() {
   say "To remove the data too (some files belong to the container's other ids, so through Podman):"
   say "  podman unshare rm -rf $INSTALL_DIR"
   say "The copies of the data update.sh kept: podman volume ls --filter label=com.mausbot.role=update-backup"
-  say "The downloaded images: podman image ls ghcr.io/milind-soni/openmausbot"
+  say "The downloaded images: podman image ls ghcr.io/tigerthong1102/moonbot"
   if [ "$LOCAL_VM_BEFORE" = 1 ]; then desktops_left; fi
 }
 

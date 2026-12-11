@@ -658,10 +658,8 @@ jobs:
           CLOUD_HOME_ENGINES: "@openai/codex"
         run: |
           today="date-$(date -u +%F)"
-          chrome=$(curl -fsSL --max-time 30 https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json | jq -er .channels.Stable.version) || chrome=""
-          [[ "$chrome" =~ ^[0-9]+(\.[0-9]+)+$ ]] || chrome=$today
-          # An arm64 image takes Debian's Chromium instead: key it on the newest bookworm build, security updates included.
-          chromium=$(curl -fsSL --max-time 30 'https://qa.debian.org/madison.php?package=chromium&s=bookworm,bookworm-security&a=arm64&text=on' | awk -F'|' '{gsub(/ /, "", $2); print $2}' | sort -V | tail -n 1) || chromium=""
+          # Both target architectures take Debian Chromium, including bookworm security updates.
+          chromium=$(curl -fsSL --max-time 30 'https://qa.debian.org/madison.php?package=chromium&s=bookworm,bookworm-security&a=amd64,arm64&text=on' | awk -F'|' '{gsub(/ /, "", $2); print $2}' | sort -V | tail -n 1) || chromium=""
           [[ "$chromium" =~ ^[0-9][0-9A-Za-z.+~:-]*$ ]] || chromium=$today
           engines="" engines_tag=""
           for package in $CLOUD_HOME_ENGINES; do
@@ -669,7 +667,7 @@ jobs:
             if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9][0-9A-Za-z.+-]*$ ]]; then engines=$CLOUD_HOME_ENGINES engines_tag=$today; break; fi
             engines="$engines $package@$version"
           done
-          { echo "chrome=$chrome"; echo "chromium=$chromium"; echo "engines=${engines# }"; echo "engines_tag=$engines_tag"; } | tee -a "$GITHUB_OUTPUT"
+          { echo "chromium=$chromium"; echo "engines=${engines# }"; echo "engines_tag=$engines_tag"; } | tee -a "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
         with:
           context: .
@@ -678,7 +676,6 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            CHROME_CACHE_TAG=${{ steps.keys.outputs.chrome }}
             CHROMIUM_CACHE_TAG=${{ steps.keys.outputs.chromium }}
           cache-from: type=gha
           cache-to: type=gha,mode=min
@@ -704,7 +701,6 @@ jobs:
           context: .
           target: cloud-home
           build-args: |
-            CHROME_CACHE_TAG=${{ steps.keys.outputs.chrome }}
             CHROMIUM_CACHE_TAG=${{ steps.keys.outputs.chromium }}
             CLOUD_HOME_ENGINES=${{ steps.keys.outputs.engines }}
             ENGINES_CACHE_TAG=${{ steps.keys.outputs.engines_tag }}

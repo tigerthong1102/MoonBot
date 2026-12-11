@@ -17,12 +17,16 @@ fi
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 OUT=${OUT:-$(mktemp -d)}
 mkdir -p "$OUT"
-REPO=ghcr.io/milind-soni/openmausbot
-OLD_VERSION=${OMB_E2E_OLD_VERSION:-0.1.165}
-NEW_VERSION=${OMB_E2E_NEW_VERSION:-0.1.166}
+REPO=localhost:15852/startupbot
+OLD_VERSION=1.0.0
+NEW_VERSION=1.0.1
 DIR="$HOME/.local/share/openmausbot"
 UNIT="$HOME/.config/containers/systemd/openmausbot.container"
-INSTALL=(env "OMB_INSTALL_SOURCE=file://$ROOT" sh "$ROOT/deploy/podman/install.sh")
+fixture=$(mktemp -d)
+mkdir -p "$fixture/deploy"
+# Only the disposable updater's registry changes. It still selects and pins a real digest.
+sed "s|ghcr.io/tigerthong1102/moonbot|$REPO|g" "$ROOT/deploy/update.sh" >"$fixture/deploy/update.sh"
+INSTALL=(env "OMB_INSTALL_SOURCE=file://$fixture" sh "$ROOT/deploy/podman/install.sh")
 FINDINGS="$OUT/findings.txt"
 if [ -e "$DIR" ] || [ -e "$UNIT" ]; then
   echo "This user already has a MausBot Podman install ($DIR or $UNIT). This test replaces and removes it: run it on a throwaway host." >&2
@@ -72,6 +76,18 @@ new_outside() { outside | comm -13 "$OUT/outside-before.txt" -; }
 finding "host: $(sed -n 's/^PRETTY_NAME=//p' /etc/os-release | tr -d '"'), kernel $(uname -r), $(uname -m), Podman $(podman version --format '{{.Client.Version}}'), $(podman info --format '{{.Host.NetworkBackend}} network, {{.Host.CgroupsVersion}}, rootless={{.Host.Security.Rootless}}')"
 finding "host: kernel.apparmor_restrict_unprivileged_userns=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo absent)"
 
+step "two digest-pinned versions of this checkout in a loopback registry"
+registry=$(docker run -d -p 127.0.0.1:15852:5000 registry:2.8.3)
+trap 'docker rm -f "$registry" >/dev/null; rm -rf "$fixture"' EXIT
+docker build --target server -q -t startupbot-podman-e2e:local "$ROOT"
+for version in "$OLD_VERSION" "$NEW_VERSION"; do
+  printf 'FROM startupbot-podman-e2e:local\nENV OMB_APP_VERSION=%s\nLABEL org.opencontainers.image.version=%s\n' "$version" "$version" |
+    docker build -q -t "$REPO:v$version" -
+  docker push -q "$REPO:v$version"
+done
+mkdir -p "$HOME/.config/containers/registries.conf.d"
+printf '[[registry]]\nlocation = "localhost:15852"\ninsecure = true\n' >"$HOME/.config/containers/registries.conf.d/99-startupbot-e2e.conf"
+
 step "the repository's fake engine, wired into the data folder before the first start"
 fake="$DIR/data/.openmausbot/fake-engine"
 mkdir -p "$fake"
@@ -86,13 +102,13 @@ copy_fake() { # path from the repository root
   while read -r dep; do copy_fake "$(realpath -m --relative-to="$ROOT" "$ROOT/$(dirname "$1")/$dep")"; done <"$fake/$1.imports"
   rm -f "$fake/$1.imports"
 }
-copy_fake server/testing/fake-claude-cli.ts
-chmod 755 "$fake/server/testing/fake-claude-cli.ts"
+copy_fake server/testing/fake-codex-app-server.ts
+chmod 755 "$fake/server/testing/fake-codex-app-server.ts"
 cat >"$DIR/data/.openmausbot/config.json" <<'JSON'
 {
   "features": { "smartSetupChoices": false },
   "instances": {
-    "claude": { "driver": "claudeAgent", "displayName": "E2E fake engine", "config": { "cli": "/data/.openmausbot/fake-engine/server/testing/fake-claude-cli.ts" } }
+    "codex": { "driver": "codex", "displayName": "E2E fake engine", "config": { "cli": "/data/.openmausbot/fake-engine/server/testing/fake-codex-app-server.ts" } }
   }
 }
 JSON
@@ -108,7 +124,7 @@ STUB
 printf '#!/bin/sh\necho "sudo $*" >>"%s/sudo-called"\nexit 97\n' "$stubs" >"$stubs/sudo"
 chmod 755 "$stubs/loginctl" "$stubs/sudo"
 # Piped, as the one-line install runs it.
-PATH="$stubs:$PATH" OMB_INSTALL_IMAGE="$REPO:v$OLD_VERSION" OMB_INSTALL_SOURCE="file://$ROOT" sh -s -- <"$ROOT/deploy/podman/install.sh" >"$OUT/install-no-linger.txt" 2>&1 || { cat "$OUT/install-no-linger.txt"; fail "the install without linger failed"; }
+PATH="$stubs:$PATH" OMB_INSTALL_IMAGE="$REPO:v$OLD_VERSION" OMB_INSTALL_SOURCE="file://$fixture" sh -s -- <"$ROOT/deploy/podman/install.sh" >"$OUT/install-no-linger.txt" 2>&1 || { cat "$OUT/install-no-linger.txt"; fail "the install without linger failed"; }
 contains "$OUT/install-no-linger.txt" "  sudo loginctl enable-linger $(id -un)" "the install did not print the linger line"
 [ ! -e "$stubs/sudo-called" ] || fail "the installer ran sudo: $(cat "$stubs/sudo-called")"
 rm -rf "$stubs"
@@ -140,7 +156,7 @@ grep -q "127.0.0.1:8800 " "$OUT/listening.txt" || fail "the webhook port 8800 is
 [ "$(stat -c %u "$DIR/data")" = "$(id -u)" ] || fail "the data folder is not this user's"
 [ -z "$(find "$DIR/data" ! -user "$(id -u)" -print -quit)" ] || fail "the server wrote files that are not this user's on the host: $(find "$DIR/data" ! -user "$(id -u)" | head -n 5)"
 { [ "$(stat -c %a "$DIR/.env")" = 600 ] && [ "$(stat -c %a "$DIR/server.env")" = 600 ]; } || fail "the settings are readable by others"
-{ [ -x "$DIR/update.sh" ] && cmp -s "$ROOT/deploy/update.sh" "$DIR/update.sh"; } || fail "update.sh was not placed"
+{ [ -x "$DIR/update.sh" ] && cmp -s "$fixture/deploy/update.sh" "$DIR/update.sh"; } || fail "update.sh was not placed"
 finding "install: service active, 127.0.0.1:8799 only, image pinned by digest, data owned by the user on the host"
 
 step "running it again changes nothing"
@@ -151,10 +167,10 @@ contains "$OUT/install-again.txt" "the one already installed" "the second run di
 finding "idempotent: a second run kept the version and did not restart the server"
 
 step "a bot turn with the fake engine"
-in_server openmausbot new-bot Probe --json >"$OUT/new-bot.json" 2>"$OUT/new-bot.err" || { cat "$OUT/new-bot.json" "$OUT/new-bot.err"; fail "new-bot failed"; }
+in_server openmausbot new-bot Probe --model codex/gpt-fake-default --json >"$OUT/new-bot.json" 2>"$OUT/new-bot.err" || { cat "$OUT/new-bot.json" "$OUT/new-bot.err"; fail "new-bot failed"; }
 in_server openmausbot run Probe "hello from the podman e2e" --json --timeout 2m >"$OUT/run.json" 2>"$OUT/run.err" || { cat "$OUT/run.json" "$OUT/run.err"; fail "the turn failed"; }
-contains "$OUT/run.json" "hello from fake claude" "the turn did not answer with the fake engine's reply"
-finding "turn: new-bot + run answered \"hello from fake claude\" through the server in the rootless container"
+contains "$OUT/run.json" "done from fake codex" "the turn did not answer with the fake engine's reply"
+finding "turn: new-bot + run answered \"done from fake codex\" through the server in the rootless container"
 
 step "Chrome in the server's container"
 # agent-browser, run directly in the server's container, as a bot's browser call runs it.

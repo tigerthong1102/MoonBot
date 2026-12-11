@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
 import { bundledBrowserTarget, browserBundlePaths, browserBundleSpec } from "../server/browser-bundle-release.ts";
@@ -14,7 +14,11 @@ import { STARTER_APPS } from "../server/local-apps/starters.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const { values } = parseArgs({ options: { "browser-bundle": { type: "string" } } });
-const browserBundle = values["browser-bundle"];
+const requestedBundle = values["browser-bundle"];
+// Release jobs from before the external-browser migration pass the original sibling.
+const desktopBundle = requestedBundle && join(dirname(requestedBundle), "browser-automation");
+const browserBundle = requestedBundle && basename(requestedBundle) === "browser-engine" && existsSync(desktopBundle) ? desktopBundle : requestedBundle;
+const desktop = browserBundle && basename(browserBundle) === "browser-automation";
 let browserSpec;
 if (browserBundle !== undefined) {
   assert(isAbsolute(browserBundle), "--browser-bundle must be an absolute staged browser target directory");
@@ -23,7 +27,8 @@ if (browserBundle !== undefined) {
   assert.equal(manifest.target, bundledBrowserTarget(process.platform, process.arch), "--browser-bundle must match this Node host's platform and architecture");
   assert.equal(manifest.schemaVersion, browserSpec.schemaVersion, "Unsupported browser bundle manifest");
   const paths = browserBundlePaths(browserBundle, manifest.target);
-  for (const component of ["engine", "chrome"]) {
+  if (desktop) assert.equal(manifest.browserSource, "installed");
+  for (const component of desktop ? ["engine"] : ["engine", "chrome"]) {
     assert.equal(manifest[component]?.version, browserSpec[component].version);
     assert.equal(manifest[component]?.executable, browserSpec[component].executable);
     assert(statSync(paths[component]).isFile(), `Missing bundled ${component}`);
@@ -59,7 +64,7 @@ try {
   // A desktop install can live beneath a user's CommonJS package scope.
   writeFileSync(join(staging, "package.json"), '{"type":"commonjs"}\n');
   cpSync(process.env.OMB_SMOKE_DIST ?? join(root, "dist-server"), join(staging, "server"), { recursive: true });
-  if (browserBundle) cpSync(resolve(browserBundle), join(staging, "browser-engine"), { recursive: true });
+  if (browserBundle) cpSync(resolve(browserBundle), join(staging, desktop ? "browser-automation" : "browser-engine"), { recursive: true });
   const linkedServer = join(staging, "linked-server");
   symlinkSync(join(staging, "server"), linkedServer, process.platform === "win32" ? "junction" : "dir");
   for (const command of ["twin-rollback", "twin-sqlite-backup"]) {
@@ -91,6 +96,9 @@ const fixtureEnv = {
   OMB_LICENSE_KEY: "omb1.not.real",
   ...(browserBundle ? {
     OMB_RESOURCES_PATH: staging,
+    ...(process.env.ProgramFiles ? { ProgramFiles: process.env.ProgramFiles } : {}),
+    ...(process.env["ProgramFiles(x86)"] ? { "ProgramFiles(x86)": process.env["ProgramFiles(x86)"] } : {}),
+    ...(process.env.OMB_CHROME_PATH ? { OMB_CHROME_PATH: process.env.OMB_CHROME_PATH } : {}),
     // A global engine on the developer's PATH must not make this test pass.
     PATH: process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32") : "/usr/bin:/bin",
   } : {}),

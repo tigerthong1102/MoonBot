@@ -31,3 +31,10 @@ and Windows packages retain the exact reviewed upstream executable bytes.
 cloudflared is licensed under Apache License 2.0. The distribution includes a
 separately named copy of the complete Apache 2.0 text at
 `resources/licenses/cloudflared-LICENSE.txt`.
+
+The desktop distribution also carries `licenses/cloudflared-components.json`.
+It includes the Go 1.27.3 toolchain notice and the license and notice files from
+the release's direct and indirect modules across its supported target platforms.
+Module ZIP entries were hashed using Go's directory-hash algorithm and checked
+against the source release's `go.sum`, including its selected replacement modules.
+Each component links its source archive. License texts are indexed by SHA-256.

@@ -240,6 +240,8 @@ openmausbot team apply team.yaml
 openmausbot run "Room Lead" "Rehearse the launch of https://example.com" --export ./out
 ```
 
+Desktop browser automation uses a separately installed Chrome or Chromium with an isolated bot profile. For a custom installation, set `OMB_CHROME_PATH` to its absolute executable path. Android USB control uses the local Android Platform Tools installation. Set `OMB_ADB_PATH` if adb is outside the SDK's standard location and your PATH.
+
 See [Run StartupBot from scripts and CI](docs/headless-cli.md).
 
 ## Quick start

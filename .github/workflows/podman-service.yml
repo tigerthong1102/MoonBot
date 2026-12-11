@@ -1,7 +1,7 @@
 name: Podman service
 
 # The rootless Podman install (deploy/podman/install.sh) on a stock ubuntu-24.04 runner, as its own user runs it: the
-# published server image as the user's systemd service, a turn with the repository's fake engine, Chrome, restarts,
+# candidate server image as the user's systemd service, a turn with the repository's fake engine, Chrome, restarts,
 # the LAN switch, an update and a rolled-back one through deploy/update.sh, and an uninstall (deploy/e2e/podman.sh).
 # It talks to no production service and needs no secret.
 on:
@@ -24,7 +24,7 @@ jobs:
   e2e:
     name: install, restart, update and roll back as a rootless user service on Ubuntu 24.04
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

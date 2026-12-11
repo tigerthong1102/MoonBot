@@ -1,4 +1,5 @@
 import { chmod, lstat, readFile, readdir } from "node:fs/promises";
+import { verifyDesktopRuntime } from "./verify-desktop-runtime.mjs";
 import { extractFile, listPackage } from "@electron/asar";
 import { packageInboxOrigin } from "./package-inbox-origin.mjs";
 import { spawnSync } from "node:child_process";
@@ -13,7 +14,6 @@ import { bundledBrowserTarget } from "../server/browser-bundle-release.ts";
 import { verifyBrowserBundle } from "./prepare-browser.mjs";
 import { verifyEngineEntry, verifyEnginePayload } from "./verify-engine-payload.mjs";
 import { pinnedDuckdbVersion, pinnedOnePasswordVersion, pinnedResvgVersion, verifyDuckdbTree } from "./prepare-duckdb.mjs";
-import { LIPO_ARCH, isMachO, writeThinMachO } from "./mac-thin.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -98,25 +98,6 @@ async function validateDuckdb(resources, platform, arch, required) {
   await verifyDuckdbTree(duckdb, platform, arch, pinnedDuckdbVersion(root), pinnedResvgVersion(root), pinnedOnePasswordVersion(root));
 }
 
-// Google ships macOS Platform Tools universal, and the shared top-level
-// extraResources entry copies that tree into both single-arch apps. Keep only
-// this app's slice, before electron-builder signs the nested code.
-async function thinMacPlatformTools(resources, arch) {
-  const root = path.join(resources, "android-platform-tools", "darwin");
-  let entries;
-  try {
-    entries = await readdir(root, { recursive: true, withFileTypes: true });
-  } catch (error) {
-    if (error?.code === "ENOENT") return;
-    throw error;
-  }
-  if (!arch) throw new Error("Unsupported macOS package architecture for Android Platform Tools");
-  for (const entry of entries) {
-    const file = path.join(entry.parentPath, entry.name);
-    if (entry.isFile() && await isMachO(file)) await writeThinMachO(file, file, LIPO_ARCH[arch]);
-  }
-}
-
 // electron-builder normalizes copied resource directories to 0775. That is
 // unsafe for a root-owned executable path after DEB/AppImage installation, so
 // repair and revalidate the exact tree after resources are copied and before
@@ -127,31 +108,44 @@ export default async function afterPack(context) {
       ? path.join(context.appOutDir, "StartupBot.app", "Contents", "Resources")
       : path.join(context.appOutDir, "resources")
   );
+  // Older build directories can still contain the complete Google SDK distribution.
+  const sdk = path.join(resources, "android-platform-tools");
+  if (await lstat(sdk).catch(error => { if (error.code !== "ENOENT") throw error; })) {
+    throw new Error("Android Platform Tools must be installed separately from the desktop package");
+  }
   if (context.packager) {
     verifyEnginePayload(resources);
     const archive = path.join(resources, "app.asar");
     for (const file of listPackage(archive)) {
       verifyEngineEntry(file, () => extractFile(archive, file.replace(/^[/\\]+/, "")).toString("utf8"));
     }
+    verifyDesktopRuntime(archive, root);
     const metadata = JSON.parse(extractFile(archive, "package.json"));
     if ((metadata.startupbotInboxOrigin ?? "") !== packageInboxOrigin()) throw new Error("Packaged Inbox origin differs from configuration");
   }
   await validateCloudflared(resources, context.electronPlatformName, Boolean(context.packager));
-  const browserRoot = path.join(resources, "browser-engine");
+  if (await lstat(path.join(resources, "browser-engine")).catch(error => { if (error.code !== "ENOENT") throw error; })) {
+    throw new Error("The desktop package must use an operator-installed browser");
+  }
+  const browserRoot = path.join(resources, "browser-automation");
   const hasBrowser = await lstat(browserRoot).then(() => true, (error) => {
     if (error?.code === "ENOENT") return false;
     throw error;
   });
   const arch = { 1: "x64", 3: "arm64" }[context.arch];
   // electron-builder warns and skips missing extraResources. A real package
-  // must fail here, before signing, rather than silently ship without Chrome.
+  // must fail here, before signing, when the required automation executable is absent.
   if (hasBrowser || context.packager) {
     if (!arch) throw new Error(`Unsupported desktop browser package architecture: ${context.arch}`);
-    await verifyBrowserBundle(browserRoot, bundledBrowserTarget(context.electronPlatformName, arch));
+    await verifyBrowserBundle(browserRoot, bundledBrowserTarget(context.electronPlatformName, arch), { desktop: true });
   }
   await validateDuckdb(resources, context.electronPlatformName, arch, Boolean(context.packager));
-  if (context.electronPlatformName === "darwin") await thinMacPlatformTools(resources, arch);
 
+  if (context.packager && context.electronPlatformName === "darwin") {
+    for (const file of ["Electron-LICENSE", "Electron-LICENSES.chromium.html"]) {
+      await requireRegularFile(path.join(resources, "licenses", file), 0o644);
+    }
+  }
   if (context.electronPlatformName !== "linux") return;
 
   const cuaRoot = path.join(resources, "cua-linux-x64");

@@ -7,6 +7,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join, sep } from "node:path";
 
+import { bundleNotices } from "./bundle-notices.mjs";
 import { patchAppImageUpdater } from "./patch-appimage-updater.mjs";
 import { patchMacUpdater } from "./patch-mac-updater.mjs";
 import { patchOrganizationUpdater } from "./patch-organization-updater.mjs";
@@ -17,11 +18,13 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outfile = join(root, "electron/vendor/electron-updater.cjs");
 const entryPoint = require.resolve("electron-updater");
 
-await build({
+const workingDir = entryPoint.split(`${sep}node_modules${sep}`)[0];
+const result = await build({
   entryPoints: [entryPoint],
   // Keep source labels reproducible when an isolated worktree reuses the
   // identical node_modules tree through a symlink.
-  absWorkingDir: entryPoint.split(`${sep}node_modules${sep}`)[0],
+  absWorkingDir: workingDir,
+  metafile: true,
   bundle: true,
   platform: "node",
   target: "node20",
@@ -30,6 +33,9 @@ await build({
   outfile,
   logLevel: "info",
 });
+
+const notices = bundleNotices(Object.keys(result.metafile.inputs).map(file => join(workingDir, file)));
+await writeFile(join(dirname(outfile), "updater-components.json"), notices);
 
 // Throws when upstream's shape moved, so a bundle that would silently break
 // AppImage launchers never reaches a release.

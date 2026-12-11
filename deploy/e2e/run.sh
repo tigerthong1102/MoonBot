@@ -31,7 +31,12 @@ PLAIN_INSTALL=("${AS_ROOT[@]}" env "${SETTINGS[@]}" "${UMASK_000[@]}" "$ROOT/dep
 if [ -n "${OMB_INSTALL_IMAGE:-}" ]; then SETTINGS+=("OMB_INSTALL_IMAGE=$OMB_INSTALL_IMAGE"); fi
 INSTALL=("${AS_ROOT[@]}" env "${SETTINGS[@]}" "${UMASK_000[@]}" "$ROOT/deploy/install.sh")
 box_check() { (cd "$DIR" && sudo docker compose exec -T omb node dist-server/bot-box/box-check.js --public=none "$@"); }
-OLD_IMAGE=${OLD_IMAGE:-ghcr.io/milind-soni/openmausbot:v0.1.182}
+# Both cases run this checkout. The legacy-layout fixture has its sandbox marker cleared.
+: "${OLD_IMAGE:?provide the loopback fixture image without the sandbox marker}"
+: "${OMB_INSTALL_IMAGE:?provide the loopback candidate server image}"
+for fixture_image in "$OLD_IMAGE" "$OMB_INSTALL_IMAGE"; do
+  [[ $fixture_image =~ ^localhost:[0-9]+/startupbot:[a-z0-9-]+$ ]] || { echo "Expected a loopback StartupBot fixture: $fixture_image" >&2; exit 2; }
+done
 OS_VERSION=$(sed -n 's/^VERSION_ID="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/os-release)
 # The botSandbox field of /api/config, as an admin's session reads it (Settings shows it).
 sandbox_status() {
@@ -148,7 +153,7 @@ step "install: the server is healthy behind Caddy, on a pinned release, with its
 install_until_https "$OUT/install.txt"
 image=$(sudo sed -n 's/^OMB_IMAGE=//p' "$DIR/.env")
 case "$image" in
-  ghcr.io/milind-soni/openmausbot:stable | ghcr.io/milind-soni/openmausbot:v[0-9]*) ;;
+  ghcr.io/tigerthong1102/moonbot:stable | ghcr.io/tigerthong1102/moonbot:v[0-9]*) ;;
   *) [ "$image" = "${OMB_INSTALL_IMAGE:-}" ] || fail "the install pinned $image" ;;
 esac
 [ "$(sudo stat -c %a "$DIR/.env")" = 600 ] || fail ".env is readable by others"
@@ -344,16 +349,16 @@ if [ -n "${OMB_INSTALL_IMAGE:-}" ]; then
 fi
 
 if [ -n "${OMB_INSTALL_IMAGE:-}" ]; then
-  step "an install from before the sandbox ($OLD_IMAGE), updated with update.sh to this version: it keeps working and says how to turn the sandbox on"
+  step "a candidate install with the legacy sandbox marker ($OLD_IMAGE), updated with update.sh to this version: it keeps working and says how to turn the sandbox on"
   sudo rm -rf "$DIR"
   BEFORE=("${AS_ROOT[@]}" env "${SETTINGS[@]}" "OMB_INSTALL_IMAGE=$OLD_IMAGE" "${UMASK_000[@]}" "$ROOT/deploy/install.sh")
   install_until_https "$OUT/before.txt" "${BEFORE[@]}"
-  contains "$OUT/before.txt" "has no bots' sandbox yet." "the release before the sandbox was installed with it"
+  contains "$OUT/before.txt" "has no bots' sandbox yet." "the legacy-layout fixture was installed with the sandbox"
   if sudo grep -q '^COMPOSE_FILE=' "$DIR/.env"; then fail "an install without the sandbox names Compose files"; fi
   echo kept-through-update | sudo tee "$DIR/data/e2e-update-marker" >/dev/null
   status=0
   # shellcheck disable=SC2024 # the evidence file is the runner's, not root's
-  sudo "$DIR/update.sh" --image "$OMB_INSTALL_IMAGE" --allow-older >"$OUT/update.txt" 2>&1 || status=$?
+  sudo "$DIR/update.sh" --image "$OMB_INSTALL_IMAGE" --allow-older --replace-local-build >"$OUT/update.txt" 2>&1 || status=$?
   cat "$OUT/update.txt"
   [ "$status" = 0 ] || fail "update.sh exited $status"
   healthy_again

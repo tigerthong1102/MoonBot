@@ -7,7 +7,7 @@ umask 077
 unit=openmausbot.service
 state_dir=/var/lib/openmausbot-npm-update
 journal=$state_dir/pending.json
-stable_url=https://raw.githubusercontent.com/milind-soni/OpenMausBot/channels/stable.json
+stable_url=https://raw.githubusercontent.com/tigerthong1102/MoonBot/channels/stable.json
 local_url=http://127.0.0.1:8799
 version_pattern='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 restore_inode=
@@ -23,7 +23,7 @@ physical_dir() {
   service_test -d "$1" && [[ $(as_service /usr/bin/readlink -f -- "$1") == "$1" ]]
 }
 package_version() {
-  as_service /usr/bin/jq -er 'select(.name == "openmausbot" and .bin.openmausbot == "cli.js") | .version | strings' "$1/package.json"
+  as_service /usr/bin/jq -er 'select(.name == "openmausbot" and .bin.openmausbot == "cli.js" and .repository.url == "https://github.com/tigerthong1102/MoonBot.git") | .version | strings' "$1/package.json"
 }
 
 read_service() {
@@ -262,7 +262,7 @@ rmdir -- "$run_slot"
 set_work_paths
 as_service /usr/bin/mkdir -m 0700 -- "$data_work" "$package_work"
 printf 'Staging OpenMausBot %s for %s.\n' "$target_version" "$unit"
-as_service npm install --global --prefix "$package_work/install" --no-audit --no-fund "openmausbot@$target_version" ||
+as_service npm install --global --prefix "$package_work/install" --no-audit --no-fund "https://github.com/tigerthong1102/MoonBot/releases/download/v$target_version/openmausbot-$target_version.tgz" ||
   die "npm could not stage OpenMausBot $target_version. The service was not stopped."
 [[ $(package_version "$staged_package") == "$target_version" ]] ||
   die "The staged package did not report version $target_version. The service was not stopped."

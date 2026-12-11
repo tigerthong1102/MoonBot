@@ -94,30 +94,16 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/* \
   && useradd --create-home --home-dir /data --shell /bin/bash maus
 # The bots' browser (docs/plans/browser-engine.md): the pinned agent-browser
-# and a Chrome for Testing with its libraries, so a server bot can browse.
-# Pin here and in server/browser-engine-release.ts together.
+# and Debian's Chromium, with the distribution's copyright and source records.
 ARG AGENT_BROWSER_VERSION=0.45.0
-# `agent-browser install` fetches Chrome for Testing's last-known-good Stable;
-# the publish job passes that version so a Chrome release rebuilds this layer.
-ARG CHROME_CACHE_TAG=""
-# Chrome for Testing has no Linux ARM64 build, so an arm64 image takes
-# Debian's Chromium instead, linked at the same path; the publish job passes
-# its newest bookworm version so a Debian security update rebuilds it too.
-# A browser on a private display reads Chrome's lock-down policy from a folder
-# its own mount namespace covers (server/browser/desktop/policy.ts); Debian's
-# Chromium makes no /etc/chromium/policies, so the image does.
 ARG CHROMIUM_CACHE_TAG=""
-ARG TARGETARCH
 # The global link must be the native binary for this platform (agent-browser's
 # postinstall points it there); the other platforms' binaries are never run.
-RUN echo "agent-browser ${AGENT_BROWSER_VERSION}, Chrome for Testing ${CHROME_CACHE_TAG:-Stable}, Debian Chromium ${CHROMIUM_CACHE_TAG:-latest}" \
+RUN echo "agent-browser ${AGENT_BROWSER_VERSION}, Debian Chromium ${CHROMIUM_CACHE_TAG:-latest}" \
   && npm install -g --cache /tmp/npm-cache agent-browser@${AGENT_BROWSER_VERSION} --no-audit --no-fund \
-  && if [ "$TARGETARCH" = arm64 ]; then \
-       apt-get update && apt-get install -y --no-install-recommends chromium && rm -rf /var/lib/apt/lists/* \
-       && mkdir -p /opt/openmausbot-browser /etc/chromium/policies && ln -s /usr/lib/chromium/chromium /opt/openmausbot-browser/chrome; \
-     else HOME=/opt/openmausbot-browser agent-browser install \
-       && ln -s /opt/openmausbot-browser/.agent-browser/browsers/chrome-*/chrome /opt/openmausbot-browser/chrome; \
-     fi \
+  && apt-get update && apt-get install -y --no-install-recommends chromium && rm -rf /var/lib/apt/lists/* \
+  && mkdir -p /opt/openmausbot-browser /etc/chromium/policies \
+  && ln -s /usr/lib/chromium/chromium /opt/openmausbot-browser/chrome \
   && native="$(readlink -f "$(command -v agent-browser)")" \
   && case "$native" in */agent-browser/bin/agent-browser-linux-*) ;; *) echo "agent-browser is not a native binary: $native" >&2; exit 1;; esac \
   && [ "$(head -c 4 "$native")" = "$(printf '\177ELF')" ] \
@@ -137,6 +123,8 @@ ENV AGENT_BROWSER_EXECUTABLE_PATH=/opt/openmausbot-browser/chrome \
     OMB_WEBHOOK_PORT=8800 \
     NODE_ENV=production
 COPY --from=build /src/scripts/verify-engine-payload.mjs /usr/local/lib/startupbot-verify-engines.mjs
+COPY --from=build /src/third_party/onepassword-sdk/LICENSE /usr/share/doc/onepassword-sdk/copyright
+COPY --from=build /src/third_party/native-runtime/README.md /usr/share/doc/startupbot/native-sources.md
 WORKDIR /app
 
 FROM runtime AS cloud-home
@@ -167,6 +155,7 @@ RUN apt-get update \
 # Caddy is pinned, so it sits beneath the engines, which change more often.
 COPY --from=edge /caddy /usr/local/bin/caddy
 COPY --from=tunnel /cloudflared /usr/local/bin/cloudflared
+COPY --from=build /src/third_party/cloudflared /usr/share/doc/cloudflared
 # cloudflared's own user: its token rides its environment, which maus can't read.
 RUN useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin omb-tunnel
 # Engine CLIs baked into the image (space-separated npm packages). The publish

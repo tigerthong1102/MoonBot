@@ -4,6 +4,7 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { userInfo } from "node:os";
+import { join } from "node:path";
 
 import { browserEngineStatus } from "../../browser-engine.ts";
 import { attachesToChrome, ownsBrowserViewport, type BrowserLaunch } from "../../browser-runtime.ts";
@@ -364,7 +365,9 @@ export class ChromeLauncher implements BrowserLaunch {
   private engineBrowser(): string {
     const named = this.options.env.AGENT_BROWSER_EXECUTABLE_PATH?.trim();
     if (named) return named;
-    return this.options.env.OMB_RESOURCES_PATH ? "the bundled Chromium headless shell" : "agent-browser's own browser";
+    const resources = this.options.env.OMB_RESOURCES_PATH;
+    if (resources && existsSync(join(resources, "browser-automation"))) return "the operator-installed browser";
+    return resources ? "the bundled Chromium headless shell" : "agent-browser's own browser";
   }
 
   private log(line: string): void {

@@ -31,12 +31,12 @@ describe("customer installers", () => {
     }
   });
 
-  it("leaves Android Platform Tools to the user on macOS and Windows", () => {
+  it("leaves Android Platform Tools to the operator on all desktop platforms", () => {
     const base = parse(readFileSync("electron-builder.yml", "utf8"));
-    for (const platform of [base, base.mac, base.win]) {
+    for (const platform of [base, base.mac, base.win, base.linux]) {
       expect(platform.extraResources).not.toContainEqual(expect.objectContaining({ to: "android-platform-tools" }));
     }
-    expect(base.linux.extraResources).toContainEqual(expect.objectContaining({ to: "android-platform-tools" }));
+    expect(JSON.parse(readFileSync("package.json", "utf8")).scripts["package:prepare"]).not.toContain("build:android-tools");
   });
 
   it.skipIf(process.platform !== "darwin")("rejects an intact unsigned DMG", () => {

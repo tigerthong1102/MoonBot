@@ -74,22 +74,18 @@ jobs:
         id: image
         run: |
           set -euo pipefail
-          if ! grep -q 'OMB_SERVER_IMAGE=1' Dockerfile; then
-            echo "this checkout's image has no hardened profile; installing the published release"
-            exit 0
-          fi
-          docker run -d --name installer-registry -p 127.0.0.1:5000:5000 registry:2 >/dev/null
-          docker build -q -t localhost:5000/openmausbot:e2e .
-          docker push -q localhost:5000/openmausbot:e2e
-          docker image rm localhost:5000/openmausbot:e2e >/dev/null
-          echo "image=localhost:5000/openmausbot:e2e" >> "$GITHUB_OUTPUT"
+          docker run -d --name installer-registry -p 127.0.0.1:5000:5000 registry:2.8.3 >/dev/null
+          repo=localhost:5000/startupbot
+          docker build --target server -q -t "$repo:candidate" .
+          printf 'FROM %s\nENV OMB_SERVER_IMAGE=0\n' "$repo:candidate" | docker build -q -t "$repo:legacy-layout" -
+          for tag in candidate legacy-layout; do docker push -q "$repo:$tag"; done
+          echo "image=$repo:candidate" >> "$GITHUB_OUTPUT"
+          echo "old_image=$repo:legacy-layout" >> "$GITHUB_OUTPUT"
       - name: Check, install, run again and uninstall
         env:
           OUT: ${{ runner.temp }}/server-installer
           OMB_INSTALL_IMAGE: ${{ steps.image.outputs.image }}
-          # The installer's lookup of the newest release, authenticated: unauthenticated, api.github.com refuses this
-          # runner's shared address once others have used up its hourly reads. A person's install sends no token.
-          OMB_INSTALL_GITHUB_TOKEN: ${{ github.token }}
+          OLD_IMAGE: ${{ steps.image.outputs.old_image }}
         run: bash deploy/e2e/run.sh
       - name: Keep the evidence
         if: always()

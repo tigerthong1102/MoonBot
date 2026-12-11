@@ -86,6 +86,17 @@ describe("Linux DEB sandbox policy", () => {
 });
 
 describe.skipIf(process.platform !== "linux")("Linux DEB upgrade hook", () => {
+  it("secures the desktop automation engine without configuring a browser policy", () => {
+    const { appRoot, resources, browserRoot, apparmorDir } = fixture();
+    fs.rmSync(browserRoot, { recursive: true });
+    const automation = path.join(resources, "browser-automation");
+    fs.mkdirSync(automation);
+    fs.writeFileSync(path.join(automation, "agent-browser"), "fixture", { mode: 0o664 });
+    const result = runHook(appRoot);
+    expect(result.status, result.stderr).toBe(0);
+    expect(fs.statSync(path.join(automation, "agent-browser")).mode & 0o777).toBe(0o755);
+    expect(fs.existsSync(path.join(apparmorDir, "startupbot-browser"))).toBe(false);
+  });
   it("skips an unsupported optional policy on legacy hosts without userns restriction", () => {
     const { appRoot, systemRoot, parser, apparmorDir } = fixture();
     fs.rmSync(path.join(apparmorDir, "abi"), { recursive: true });

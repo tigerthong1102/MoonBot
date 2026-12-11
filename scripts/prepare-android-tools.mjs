@@ -1,5 +1,5 @@
-// Stage Google's official Android Platform Tools beside the packaged app so
-// USB phone support works on a clean machine without Homebrew or an SDK.
+// Optional local SDK staging for developers who have obtained the tools under Google's terms.
+// Set OMB_ADB_PATH to the resulting adb to use it. Release packages do not copy this tree.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { cloudHomeConfiguration } from "../server/cloud-home.ts";
@@ -43,10 +43,7 @@ function chain(target: string): Step[] {
 }
 const shipped = () => all.filter(s => s.name !== "build" && s.name !== "edge" && s.name !== "tunnel").flatMap(s => s.steps);
 const npmInstall = (step: Step) => step.op === "RUN" && /\bnpm install\b/.test(step.args);
-const browserRun = () => chain("runtime").find(step => step.op === "RUN" && step.args.includes("agent-browser install"))!;
-// The keys step parses Chrome for Testing's JSON with jq, as on GitHub's runners.
-const jq = process.platform === "win32" ? "" : spawnSync("sh", ["-c", "command -v jq"], { encoding: "utf8" }).stdout.trim();
-
+const browserRun = () => chain("runtime").find(step => step.op === "RUN" && step.args.includes("npm install -g --cache /tmp/npm-cache agent-browser@"))!;
 const temporaryDirectories: string[] = [];
 afterEach(() => {
   for (const directory of temporaryDirectories.splice(0)) rmSync(directory, { recursive: true, force: true });
@@ -84,18 +81,17 @@ describe("container images", () => {
     for (const target of ["server", "cloud-home"]) {
       const steps = chain(target);
       const heavy = steps.flatMap((step, i) => (npmInstall(step) ? [i] : []));
-      const app = steps.flatMap((step, i) => (step.op === "COPY" && !/--from=(?:edge|tunnel) /.test(step.args) ? [i] : []));
+      const app = steps.flatMap((step, i) => (step.op === "COPY" && /\/src\/(?:dist-native|dist-server|dist |skills )/.test(step.args) ? [i] : []));
       // agent-browser + Chrome, then (Cloud home only) pnpm in the tools layer, then the engines, then the app files
       // (and the Cloud home's Caddyfile)
       expect(heavy, target).toHaveLength(target === "cloud-home" ? 3 : 2);
-      const fromBuild = steps.flatMap((step, i) => (step.op === "COPY" && step.args.includes("--from=build") ? [i] : []));
-      expect(fromBuild, target).toHaveLength(4);
+      expect(app, target).toHaveLength(4);
       expect(Math.max(...heavy), target).toBeLessThan(Math.min(...app));
       // The Data engine's native tree (DuckDB, resvg) changes on a version bump,
       // not per commit, so it is copied before the per-commit app files.
       const native = steps.findIndex(step => step.op === "COPY" && step.args.includes("/dist-native/duckdb/"));
       expect(native, target).toBeGreaterThan(-1);
-      expect(native, target).toBeLessThan(Math.min(...fromBuild.filter(i => i !== native)));
+      expect(native, target).toBeLessThan(Math.min(...app.filter(i => i !== native)));
     }
   });
 
@@ -131,10 +127,10 @@ describe("container images", () => {
       { op: "COPY", args: "--from=tunnel /cloudflared /usr/local/bin/cloudflared" },
     ]);
     expect(home.findIndex(step => step.args.startsWith("--from=tunnel "))).toBeLessThan(home.findLastIndex(npmInstall));
-    expect(home.filter(step => step.args.includes("--from=build")).map(step => step.args)).toEqual([
+    expect(home.filter(step => step.op === "COPY" && /\/src\/(?:dist-native|dist-server|dist |skills )/.test(step.args)).map(step => step.args)).toEqual([
       "/src/dist-native/duckdb/target ./duckdb", "/src/dist-server ./dist-server", "/src/dist ./dist", "/src/skills ./skills",
     ].map(path => `--from=build ${path}`));
-    expect(chain("server").filter(step => step.args.includes("--from=build")).every(step => step.args.startsWith("--from=build --chown=maus:maus "))).toBe(true);
+    expect(chain("server").filter(step => step.op === "COPY" && /\/src\/(?:dist-native|dist-server|dist |skills )/.test(step.args)).every(step => step.args.startsWith("--from=build --chown=maus:maus "))).toBe(true);
   });
 
   it("scans the saved images for every throwaway build directory", () => {
@@ -242,10 +238,10 @@ describe("container images", () => {
         expect(readFileSync(join(root, "dist-native/duckdb/target/arch"), "utf8"), targetArch).toBe(arch);
       }
     }
-    // Chrome for Testing has no Linux ARM64 build: an arm64 image takes Debian's Chromium at the same path.
-    const runtime = chain("runtime");
-    expect(runtime.slice(0, runtime.indexOf(browserRun()))).toContainEqual({ op: "ARG", args: "TARGETARCH" });
-    expect(browserRun().args).toMatch(/if \[ "\$TARGETARCH" = arm64 \]; then .*apt-get install -y --no-install-recommends chromium .*ln -s \/usr\/lib\/chromium\/chromium \/opt\/openmausbot-browser\/chrome; +else .*agent-browser install .*; +fi/);
+    // Both target architectures get the unbranded Debian browser and its package notices.
+    expect(browserRun().args).toContain("apt-get install -y --no-install-recommends chromium");
+    expect(browserRun().args).toContain("ln -s /usr/lib/chromium/chromium /opt/openmausbot-browser/chrome");
+    expect(browserRun().args).not.toContain("agent-browser install");
     // Published for both CPUs; the Cloud home (Fly, amd64) stays as it is.
     const steps = workflow.jobs.publish.steps as { id?: string; uses?: string; with?: Record<string, string> }[];
     const server = steps.findIndex(step => step.uses?.startsWith("docker/build-push-action@") && step.id !== "home");
@@ -275,7 +271,6 @@ describe("container images", () => {
     expect(home.with!["cache-from"].split("\n")).toEqual(expect.arrayContaining(["type=gha", "type=gha,scope=cloud-home"]));
     expect(home.with!["cache-to"]).toBe("type=gha,scope=cloud-home,mode=min");
     // Both builds key the browser layer on the same Chrome, so they share it.
-    for (const build of [server, home]) expect(build.with!["build-args"]).toContain("CHROME_CACHE_TAG=${{ steps.keys.outputs.chrome }}");
     // and the arm64 one on Debian's newest Chromium, so a security update rebuilds it
     for (const build of [server, home]) expect(build.with!["build-args"]).toContain("CHROMIUM_CACHE_TAG=${{ steps.keys.outputs.chromium }}");
     expect(home.with!["build-args"]).toContain("CLOUD_HOME_ENGINES=${{ steps.keys.outputs.engines }}");
@@ -303,11 +298,10 @@ describe("container images", () => {
 
   it("keys the browser and engine layers on the versions they install, so a release rebuilds them", () => {
     const runtime = all.find(s => s.name === "runtime")!.steps;
-    const declared = runtime.findIndex(step => step.op === "ARG" && step.args.startsWith("CHROME_CACHE_TAG="));
+    const declared = runtime.findIndex(step => step.op === "ARG" && step.args.startsWith("CHROMIUM_CACHE_TAG="));
     // declared after the apt step, so a Chrome release rebuilds only the browser layer
     expect(declared).toBeGreaterThan(runtime.findIndex(step => step.op === "RUN" && step.args.startsWith("apt-get update")));
     expect(declared).toBeLessThan(runtime.indexOf(browserRun()));
-    expect(browserRun().args).toContain("${CHROME_CACHE_TAG");
     expect(runtime.findIndex(step => step.op === "ARG" && step.args.startsWith("CHROMIUM_CACHE_TAG="))).toBeLessThan(runtime.indexOf(browserRun()));
     expect(browserRun().args).toContain("${CHROMIUM_CACHE_TAG");
     const home = all.find(s => s.name === "cloud-home")!.steps;
@@ -348,30 +342,29 @@ describe("container images", () => {
     }
   });
 
-  it.skipIf(!jq)("resolves the current Chrome and engine releases, and keys on the date when a lookup fails", () => {
+  it.skipIf(process.platform === "win32")("resolves the current Debian Chromium and engine releases, and keys on the date when a lookup fails", () => {
     const keys = (workflow.jobs.publish.steps as { id?: string; run?: string; env?: Record<string, string> }[]).find(step => step.id === "keys")!;
     const resolve = (ok: boolean) => {
       const root = mkdtempSync(join(tmpdir(), "omb-docker-keys-"));
       temporaryDirectories.push(root);
       const fake = (name: string, body: string) => writeFileSync(join(root, name), `#!/bin/sh\n${ok ? body : "exit 1"}\n`, { mode: 0o755 });
-      fake("curl", `case "$*" in *madison*) printf ' chromium | 150.0.7871.100-1~deb12u1 | bookworm          | arm64\\n chromium | 156.0.8078.73-1~deb12u1  | bookworm-security | arm64\\n';; *) echo '{"channels":{"Stable":{"version":"154.0.8037.92","downloads":{}}}}';; esac`);
+      fake("curl", `case "$*" in *madison*) printf ' chromium | 150.0.7871.100-1~deb12u1 | bookworm          | arm64\\n chromium | 156.0.8078.73-1~deb12u1  | bookworm-security | arm64\\n';; *) exit 1;; esac`);
       fake("npm", `case "$2" in @openai/codex@latest) echo 0.160.1;; *) exit 1;; esac`);
       const output = join(root, "output");
       writeFileSync(output, "");
       const result = spawnSync("bash", ["-e", "-c", keys.run!], {
-        env: { ...keys.env, PATH: `${root}:${dirname(jq)}:/usr/bin:/bin`, GITHUB_OUTPUT: output }, encoding: "utf8",
+        env: { ...keys.env, PATH: `${root}:/usr/bin:/bin`, GITHUB_OUTPUT: output }, encoding: "utf8",
       });
       expect(result.status, result.stderr).toBe(0);
       return Object.fromEntries(readFileSync(output, "utf8").trim().split("\n").map(line => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]));
     };
     expect(resolve(true)).toEqual({
-      chrome: "154.0.8037.92",
       chromium: "156.0.8078.73-1~deb12u1",
       engines: "@openai/codex@0.160.1",
       engines_tag: "",
     });
     const today = `date-${new Date().toISOString().slice(0, 10)}`;
-    expect(resolve(false)).toEqual({ chrome: today, chromium: today, engines: "@openai/codex", engines_tag: today });
+    expect(resolve(false)).toEqual({ chromium: today, engines: "@openai/codex", engines_tag: today });
   });
 
   // An init collects browser processes whose parents exit, and Chrome gets the

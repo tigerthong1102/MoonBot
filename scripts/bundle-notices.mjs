@@ -37,6 +37,7 @@ export function bundleNotices(ids) {
       files[file.name] = key;
     }
     const supplement = {
+      "lazy-val@1.0.5": "lazy-val-1.0.5.txt",
       "saxes@6.0.0": "saxes-6.0.0.txt",
       "remark-math@6.0.0": "remark-math.txt",
       "rehype-katex@7.0.1": "remark-math.txt",

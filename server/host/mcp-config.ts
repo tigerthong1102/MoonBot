@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { userError, type UserError } from "../user-errors.ts";
 import { withMcpSignIn, type McpOAuthManager } from "../mcp-oauth.ts";
 import { brokeredServer, type BrokerPath } from "../bot-box/broker-probe.ts";
-import { probeMcpServer, sendsCredentials, type McpProbeOptions, type McpProbeResult } from "../mcp-probe.ts";
+import { probeMcpServer, sendsCredentials, SIGN_IN_REQUIRED, type McpProbeOptions, type McpProbeResult } from "../mcp-probe.ts";
 import { isRemoteMcpServer, mcpServerLimitError, mcpServerNotFound, parseStoredMcpServer, type McpRunsOn, type StoredMcpServer, type StoredRemoteMcpServer } from "../mcp-registry.ts";
 import { postizKeyHeaders } from "../postiz/connection.ts";
 import type { AppConfig } from "../config.ts";
@@ -297,13 +297,6 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
           if (keyed.server !== target) cataloged = target = keyed.server;
         }
         const keyedTarget = target;
-        let sentSignIn = false;
-        if (isRemoteMcpServer(target) && oauth.authState(name, target.url) === "signed-in") {
-          const signedIn = (await withMcpSignIn({ [name]: target }, oauth))[name];
-          if (!signedIn) return { status: 200, body: refused() };
-          target = { ...signedIn, enabled: target.enabled } as typeof target;
-          sentSignIn = true;
-        }
         const authorized = () => {
           if (!current() || !personalCurrent()) return false;
           if (personal || !deps.keys) return true;
@@ -312,6 +305,21 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
           return latest.ok && isDeepStrictEqual(latest.server, keyedTarget);
         };
         if (!authorized()) return { status: 200, body: refused() };
+        let sentSignIn = false;
+        if (isRemoteMcpServer(target)) {
+          const previous = oauth.signInRecord(name, target.url);
+          if (previous?.state === "signed-in" && previous.tokens) {
+            const signedIn = (await withMcpSignIn({ [name]: target }, oauth))[name];
+            if (!authorized()) return { status: 200, body: refused() };
+            if (!signedIn) {
+              const latest = oauth.signInRecord(name, target.url);
+              if (latest?.state !== "needs-sign-in" && !isDeepStrictEqual(previous, latest)) return { status: 200, body: refused() };
+              return { status: 200, body: { ok: false, auth: "required", error: SIGN_IN_REQUIRED } satisfies McpProbeResult };
+            }
+            target = { ...signedIn, enabled: target.enabled } as typeof target;
+            sentSignIn = true;
+          }
+        }
         const options = { tryReadOnlyTool: true, ...(personal ? {} : appCatalog?.probeOptions(name, cataloged) ?? {}), ...(execBot && { asBot: execBot }) };
         const viaBots = isRemoteMcpServer(target) ? deps.botsPath?.() ?? null : null;
         const probe = (server: typeof target) => {

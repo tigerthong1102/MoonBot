@@ -3732,13 +3732,14 @@
   },
   "server/host/mcp-config.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Explicit bot connection tests enforce current tool selection, server ownership, policy and key grants at probe dispatch and after asynchronous work. Owner connection tests can still qualify a disabled server. A personal key or OAuth token used by a probe must remain current through transport and response delivery.",
+    "reason": "Explicit bot connection tests enforce current tool selection, server ownership, policy and key grants at probe dispatch and after asynchronous work. Owner connection tests can still qualify a disabled server. A personal key or OAuth token used by a probe must remain current through transport and response delivery. Fixtures change bot selection, sign out and replace an OAuth grant while refresh is pending. Each case checks refusal before transport.",
     "evidence": [
       "server/host/mcp-config.test.ts",
       "server/routes/internal-mcp.test.ts",
-      "server/routes/mcp-servers.test.ts"
+      "server/routes/mcp-servers.test.ts",
+      "server/index-9.test.ts"
     ],
-    "candidate_sha256": "b4026588ce10a6a93392bd98f5510547b31b69a37231a6288b25116ff1832756"
+    "candidate_sha256": "3b82bdd03ccfee86cf5099677848a244c955031cd7423ef02c448278875fdb78"
   },
   "server/routes/mcp-servers.test.ts": {
     "category": "imported_with_adaptation",
@@ -3764,13 +3765,14 @@
   },
   "server/host/mcp-config.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Explicit bot connection tests enforce current tool selection, server ownership, policy and key grants at probe dispatch and after asynchronous work. Owner connection tests can still qualify a disabled server. A personal key or OAuth token used by a probe must remain current through transport and response delivery.",
+    "reason": "Explicit bot connection tests enforce current tool selection, server ownership, policy and key grants at probe dispatch and after asynchronous work. Owner connection tests can still qualify a disabled server. A personal key or OAuth token used by a probe must remain current through transport and response delivery. An unavailable OAuth refresh returns the sign-in response for a current caller. The probe rechecks permission, server identity and stored credentials before reporting the result.",
     "evidence": [
       "server/host/mcp-config.test.ts",
       "server/routes/internal-mcp.test.ts",
-      "server/routes/mcp-servers.test.ts"
+      "server/routes/mcp-servers.test.ts",
+      "server/index-9.test.ts"
     ],
-    "candidate_sha256": "da3b0eece9e1a9df08d01bd207ef159c2f2502af2e7e50586d3677db97d1e22a"
+    "candidate_sha256": "1c8f1d82ada4af5de670ed9054ff5be4b2d82f3bb833f984cc6d7600e28945ba"
   },
   "server/vault-store.test.ts": {
     "category": "imported_with_adaptation",

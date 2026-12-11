@@ -2229,12 +2229,13 @@
   },
   "server/index-9.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “retires a journaled Boat proven gone before clearing and later restoring credentials” and “rejects a Boat token change while create and rename own the lifecycle lane”.",
+    "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “retires a journaled Boat proven gone before clearing and later restoring credentials” and “rejects a Boat token change while create and rename own the lifecycle lane”. The HTTP fixture verifies a single refresh attempt, retained refresh credentials and zero MCP requests after a temporary token endpoint failure.",
     "evidence": [
       "server/index-9.test.ts",
-      "server/testing/index-fixture.ts"
+      "server/testing/index-fixture.ts",
+      "server/host/mcp-config.test.ts"
     ],
-    "candidate_sha256": "9b2f33bb92aa04472a12d4b4eec74a6b80d96f6543d3a97416778f41b13fb4fd"
+    "candidate_sha256": "308d8963185e07b4c36f432a4b328b7f67b8358b29c3cd8fe99fb83dc6643a45"
   },
   "server/index.test.ts": {
     "category": "imported_with_adaptation",

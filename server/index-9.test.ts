@@ -524,13 +524,16 @@ describe("harness HTTP API", () => {
       expect((await api("POST", "/api/mcp/servers", { name: "refusing", url: refusing.url })).status).toBe(201);
       await signInThroughBrowser("flaky");
       await signInThroughBrowser("refusing");
-      expect(tokensOf("flaky").refresh).toEqual(expect.any(String));
+      const refresh = tokensOf("flaky").refresh;
+      expect(refresh).toEqual(expect.any(String));
       expire("flaky");
+      const requests = flaky.seenHeaders.length;
 
       expect((await api("POST", "/api/mcp/servers/flaky/test")).body).toMatchObject({ ok: false, auth: "required" });
-      expect(oauth.counts.refresh).toBeGreaterThan(0);
+      expect(oauth.counts.refresh).toBe(1);
+      expect(flaky.seenHeaders).toHaveLength(requests);
       expect(await serverListing("flaky")).toMatchObject({ auth: "signed-in" });
-      expect(tokensOf("flaky").refresh).toEqual(expect.any(String));
+      expect(tokensOf("flaky").refresh).toBe(refresh);
 
       expect((await api("POST", "/api/mcp/servers/refusing/test")).body).toMatchObject({ ok: false, auth: "required" });
       expect(ending.counts.refresh).toBeGreaterThan(0);

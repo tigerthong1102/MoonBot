@@ -137,6 +137,33 @@ describe("an MCP server's key kept in the Vault", () => {
     }
   });
 
+  it.each(["server selection", "sign-out", "replacement sign-in"])("keeps a %s change during an unavailable refresh separate from a sign-in request", async (change) => {
+    const url = "https://data.example.com/mcp";
+    const dir = mkdtempSync(join(tmpdir(), "mcp-refresh-change-"));
+    const oauth = new McpOAuthManager({ file: join(dir, "oauth.json") });
+    let selected = true;
+    const { cfg, config } = fixture({ mcpOAuth: oauth, canTestAs: () => selected });
+    cfg.mcpServers = { warehouse: remote(url) };
+    const grant = (access: string) => oauth.adopt("warehouse", url, { url, state: "signed-in", tokens: { access } }, () => true);
+    grant("first");
+    vi.spyOn(oauth, "accessToken").mockImplementationOnce(async () => {
+      if (change === "server selection") selected = false;
+      else if (change === "sign-out") await oauth.signOut("warehouse", url);
+      else grant("replacement");
+      return null;
+    });
+    const probe = vi.spyOn(probeModule, "probeMcpServer");
+    try {
+      const result = await config.test("warehouse", { asBot: { id: "iris", cwd: "/" }, signal: new AbortController().signal });
+      expect(result).toMatchObject({ body: { ok: false, reason: "keys" } });
+      expect(probe).not.toHaveBeenCalled();
+    } finally {
+      probe.mockRestore();
+      oauth.dispose();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("stops a shared probe if the server becomes personal while its key is loading", async () => {
     const personal: string[] = [];
     const resolve = vi.fn();

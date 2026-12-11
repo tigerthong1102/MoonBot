@@ -42,12 +42,13 @@ try {
   }
   writeFileSync(botsPath, JSON.stringify(bots));
   config.instances.claude.config = { cli: fileURLToPath(new URL("../server/testing/fake-claude-cli.ts", import.meta.url)) };
-  config.instances.claude.environment = { FAKE_CLAUDE_ROOM_PLAN: path.join(fixture, "chat-plan.json"), FAKE_CLAUDE_TEXT_ROUTES: path.join(fixture, "work-topic.json"), FAKE_CLAUDE_PROMPTS: path.join(fixture, "provider-prompts.jsonl") };
+  config.instances.claude.environment = { ANTHROPIC_API_KEY: "synthetic-fixture-key", FAKE_CLAUDE_ROOM_PLAN: path.join(fixture, "chat-plan.json"), FAKE_CLAUDE_TEXT_ROUTES: path.join(fixture, "work-topic.json"), FAKE_CLAUDE_PROMPTS: path.join(fixture, "provider-prompts.jsonl") };
   writeFileSync(configPath, JSON.stringify(config));
   const followupText = "Synthetic followup after upgrade 4102", followupReply = "Synthetic followup result 4102";
   writeFileSync(config.instances.claude.environment.FAKE_CLAUDE_ROOM_PLAN, JSON.stringify({ [expected.botId]: { script: [{ key: "followup", match: [followupText], reply: followupReply }] } }));
   const env = { PATH: process.env.PATH, HOME: process.platform === "darwin" ? process.env.HOME : home, USERPROFILE: home,
     APPDATA: path.join(home, "AppData", "Roaming"), LOCALAPPDATA: path.join(home, "AppData", "Local"), XDG_CONFIG_HOME: path.join(home, ".config"), XDG_CACHE_HOME: path.join(home, ".cache"),
+    STARTUPBOT_CLAUDE_AGENT_SDK_DIR: fileURLToPath(new URL("../node_modules/@anthropic-ai/claude-agent-sdk", import.meta.url)),
     OMB_COMPANION_DIR: path.join(fixture, "phones"), OMB_COMPANION_BONJOUR: "0", OMB_DATA_DIR: data, OMB_SMOKE_HOME: home, OMB_SMOKE_TEST: "1", OMB_SMOKE_KEEP_OPEN: "1", OMB_SMOKE_CUA: "0",
     ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot, WINDIR: process.env.SystemRoot } : {}), ...(process.env.TEMP ? { TEMP: process.env.TEMP, TMP: process.env.TEMP } : {}) };
   mkdirSync(output, { recursive: true });

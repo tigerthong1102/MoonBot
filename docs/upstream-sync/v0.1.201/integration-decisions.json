@@ -54,12 +54,12 @@
     "reason": "Keep the original npm publication and package credentials workflow available for review without a runnable Actions event."
   },
   ".github/workflows/package-linux.yml": {
-    "candidate_sha256": "c17f5875b7bc781f81700dde2a0d846e36ba04f14aabe6f65673cc5076132805",
+    "candidate_sha256": "ac185bbdbc74906c44787d9e60c35f02af78ae43cddfc17fdf5b6e3f703dd9fa",
     "category": "imported_with_adaptation",
     "evidence": [
       ".github/workflows/package-linux.yml"
     ],
-    "reason": "Build internal StartupBot packages with platform-specific identity, x86_64 and arm64 simulator support and privacy checks. Publish no app or update feeds. The installed macOS and Windows server smoke locates the packaged browser automation module under browser-automation. Package builds install Ubuntu tooling from the configured official Ubuntu source to avoid unrelated third-party repository outages."
+    "reason": "Build internal StartupBot packages with platform-specific identity, x86_64 and arm64 simulator support and privacy checks. Publish no app or update feeds. The installed macOS and Windows server smoke locates the packaged browser automation module under browser-automation. Package builds install Ubuntu tooling from the configured official Ubuntu source to avoid unrelated third-party repository outages. Create the baseline profile using its own pinned smoke script and installed release."
   },
   ".github/workflows/prepare-release.yml": {
     "candidate_sha256": null,
@@ -1805,5 +1805,41 @@
       "cloudflare/composio-broker/src/index.test.ts"
     ],
     "candidate_sha256": "69ab1779e86348a67de7b65cc7c7fb9245c57ea111c6e6e75f30850ca9d8d6cf"
+  },
+  "scripts/smoke-upgrade-profile.mjs": {
+    "candidate_sha256": "eb76ceb2447f82ea4537c26345039d819e5cb5335de0fc879f38b719bcac63b9",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "scripts/smoke-upgrade-profile.mjs",
+      "server/drivers/claude-sdk-payer.test.ts"
+    ],
+    "reason": "Rebind the copied synthetic profile to the candidate SDK and a fixture payer before checking its retained data and follow-up conversation."
+  },
+  "scripts/smoke-packaged-inbox-identity.mjs": {
+    "candidate_sha256": "6b81f919b1f26590aef75d18fb068701c44c7acd5bbf46580b73cccc1c5fb1b6",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "scripts/smoke-packaged-inbox-identity.mjs",
+      "src/components/onboarding/WelcomeFlow.tsx"
+    ],
+    "reason": "Configure the fake provider and wait for the real direct-to-chat onboarding completion before testing the signed invitation."
+  },
+  "scripts/testing/update-runner.test.ts": {
+    "candidate_sha256": "b180bf67dad883a8051a93065b15e62e97dc3a880b8452ce5a6d7624197bef54",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/testing/update-runner.test.ts",
+      "deploy/update.sh"
+    ],
+    "reason": "Exercise the real update acceptance rules against fake images from the approved StartupBot registry repository."
+  },
+  "electron/cua-windows-isolation.test.mjs": {
+    "candidate_sha256": "6d5ce8917f9445b3bd839502035a59b01d2d6b918edbfacb0cb12e2ff7308130",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/cua-windows-isolation.test.mjs",
+      "electron/cua.mjs"
+    ],
+    "reason": "Check the exact string false required by the CUA helper to disable telemetry and update checks in its owned Windows host."
   }
 }

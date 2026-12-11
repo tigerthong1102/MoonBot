@@ -2568,23 +2568,23 @@
   },
   "scripts/linux-after-install.test.mjs": {
     "category": "imported_with_adaptation",
-    "reason": "Adds coverage for the new Linux desktop resource layout alongside the legacy file and profile permission checks.",
+    "reason": "Adds coverage for the new Linux desktop resource layout alongside the legacy file and profile permission checks. Assert RPM lifecycle operations against the StartupBot profile owned by this installer.",
     "evidence": [
       "scripts/linux-after-install.test.mjs",
       "docs/upstream-sync/v0.1.201/reference/desktop-package-smoke.json"
     ],
-    "source_sha256": "c8d0b976af0cbfa4f26184973f0f7f3911d8cdf41fcde280755f98ba6fec7d27",
-    "candidate_blob": "dfea386b57deb5d4a491b7dab1334ae2d8f17661"
+    "source_sha256": "29b2f3857878380bd356555346cadb21717c3a59788bd7448eb46917ff1adbcc",
+    "candidate_blob": "ee7381662b16a319fe7576f0b4824e588f46063c"
   },
   "scripts/smoke-internal-desktop.mjs": {
     "category": "imported_with_adaptation",
-    "reason": "Checks the installed desktop automation manifest and compares both release modules inside the installed ASAR with their source files.",
+    "reason": "Checks the installed desktop automation manifest and compares both release modules inside the installed ASAR with their source files. The synthetic payer and external SDK exercise the direct-to-chat first run and its recorded completion.",
     "evidence": [
       "scripts/smoke-internal-desktop.mjs",
       "docs/upstream-sync/v0.1.201/reference/desktop-package-smoke.json"
     ],
-    "source_sha256": "946618ef7f7e5e6c5413381a1101da0326a3f6e474ac5b4bf4b54ac0747bc4ef",
-    "candidate_blob": "b2acd436d762e1716afdf2cb1c02b20fe1f2adee"
+    "source_sha256": "ba11137f37e46a012ca2688571ac80cd71f1868579da6b09f35661bbf62103e5",
+    "candidate_blob": "f34bcd97411c0b24bbadf566d19b8571f7aeb010"
   },
   "scripts/verify-linux-package.mjs": {
     "category": "imported_with_adaptation",

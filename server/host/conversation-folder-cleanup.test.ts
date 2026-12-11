@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -9,7 +9,7 @@ import { spillDir } from "../mcp-gate-config.ts";
 import { createConversationFolderCleanup, deleteTimeCleanup, folderMentions, gateResultsName, hookResultsName, indexNames, plainFolderUnder, REMOVING_DIR, type FolderCleanupDeps, type LiveRecords } from "./conversation-folder-cleanup.ts";
 
 /** Hooks into the file calls the cleanup makes, to swap a folder for a link at the worst moment. */
-const fsHooks = vi.hoisted(() => ({ renames: 0 } as { renames: number; afterRename?: (n: number, from: string, to: string) => void; beforeReaddir?: (path: string) => void }));
+const fsHooks = vi.hoisted(() => ({ renames: 0 } as { renames: number; afterRename?: (n: number, from: string, to: string) => void; beforeReaddir?: (path: string) => void; unreadableGitDir?: string }));
 vi.mock("node:fs", async (importOriginal) => {
   const real = await importOriginal<typeof import("node:fs")>();
   return { ...real, renameSync: (from: string, to: string) => {
@@ -21,6 +21,10 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   const real = await importOriginal<typeof import("node:fs/promises")>();
   return {
     ...real,
+    lstat: async (...args: Parameters<typeof real.lstat>) => {
+      if (args[0] === fsHooks.unreadableGitDir) throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+      return real.lstat(...args);
+    },
     rename: async (from: string, to: string) => { await real.rename(from, to); fsHooks.renames++; fsHooks.afterRename?.(fsHooks.renames, from, to); },
     readdir: (async (path: string, options?: unknown) => { fsHooks.beforeReaddir?.(String(path)); return (real.readdir as (path: string, options?: unknown) => Promise<unknown>)(path, options); }) as typeof real.readdir,
   };
@@ -30,6 +34,7 @@ const made: string[] = [];
 afterEach(() => {
   delete fsHooks.afterRename;
   delete fsHooks.beforeReaddir;
+  delete fsHooks.unreadableGitDir;
   fsHooks.renames = 0;
   for (const dir of made.splice(0)) {
     try { chmodSync(dir, 0o700); } catch {}
@@ -139,8 +144,7 @@ describe("a deleted conversation's folder", () => {
     expect(f.logs.join("\n")).toMatch(/kept .*analysis.\.venv: holds my_analysis\.py/);
   });
 
-  it("takes a venv whole when only its top level is a venv's own, the person's files deeper inside included", async () => {
-    // An owner decision, stated in the PR: only top-level foreign entries keep a venv.
+  it("takes an untracked venv with a standard top level, including files deeper inside", async () => {
     const f = fixture();
     const venv = join(f.folder("scout", "t1"), "py", ".venv");
     put(join(venv, "pyvenv.cfg"));
@@ -170,19 +174,58 @@ describe("a deleted conversation's folder", () => {
     for (const path of [...a.kept, ...b.kept]) expect(existsSync(path)).toBe(true);
   });
 
-  it.runIf(gitAvailable)("keeps a node_modules git tracks, and takes one git ignores", async () => {
+  it.runIf(gitAvailable)("keeps tracked installs and removes ignored installs of the same kind", async () => {
     const f = fixture();
     const repo = join(f.folder("scout", "t1"), "repo2");
     const vendored = f.install(join(repo, "vendored"));
     const ignored = f.install(join(repo, "ignored"));
-    put(join(repo, ".gitignore"), "ignored/node_modules/\n");
+    const pythonEnvs = [".venv", "venv"];
+    for (const name of pythonEnvs) {
+      for (const parent of ["vendored", "ignored"]) {
+        put(join(repo, parent, name, "pyvenv.cfg"));
+        put(join(repo, parent, name, "lib", "project.py"));
+      }
+    }
+    put(join(repo, ".gitignore"), "ignored/node_modules/\nignored/.venv/\nignored/venv/\n");
     const git = (...args: string[]) => execFileSync("git", ["-c", "core.fsmonitor=false", ...args], { cwd: repo, stdio: "ignore", env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: join(f.sandbox, "no-gitconfig") } });
     git("init", "-q");
     git("add", "-f", "vendored", "ignored/package.json", ".gitignore");
+    git("-C", "vendored", "init", "-q");
+    git("-C", "vendored", "add", "package.json");
+    for (const name of pythonEnvs) put(join(repo, "vendored", name, "lib", "project.py"), "local edits");
+    const candidates = await f.cleanup.rebuildable(f.folder("scout", "t1"));
+    expect(candidates.map(tree => tree.path).sort()).toEqual([ignored, ...pythonEnvs.map(name => join(repo, "ignored", name))].sort());
     await deleteAndWait(f, "t1");
     expect(existsSync(join(vendored, "left-pad", "index.js"))).toBe(true);
     expect(existsSync(ignored)).toBe(false);
+    for (const name of pythonEnvs) {
+      expect(readFileSync(join(repo, "vendored", name, "lib", "project.py"), "utf8")).toBe("local edits");
+      expect(existsSync(join(repo, "ignored", name))).toBe(false);
+    }
     expect(f.logs.join("\n")).toMatch(/kept .*vendored.node_modules: git tracks it/);
+  });
+
+  it("keeps a Python environment when an ancestor cannot be checked for a Git checkout", async () => {
+    const f = fixture();
+    const folder = f.folder("scout", "t1");
+    const env = join(folder, "app", ".venv");
+    put(join(env, "pyvenv.cfg"));
+    fsHooks.unreadableGitDir = join(folder, ".git");
+    const report = vi.fn();
+    expect(await f.cleanup.rebuildable(folder, report)).toEqual([]);
+    expect(report).toHaveBeenCalledWith(env, "inside a git checkout whose index cannot be read");
+  });
+
+  it("keeps both Python environment names when the Git index cannot be read", async () => {
+    const f = fixture();
+    const repo = f.folder("scout", "t1");
+    mkdirSync(join(repo, ".git", "index"), { recursive: true });
+    for (const name of [".venv", "venv"]) put(join(repo, "project", name, "pyvenv.cfg"));
+    const report = vi.fn();
+    expect(await f.cleanup.rebuildable(repo, report)).toEqual([]);
+    for (const name of [".venv", "venv"]) {
+      expect(report).toHaveBeenCalledWith(join(repo, "project", name), "inside a git checkout whose index cannot be read");
+    }
   });
 });
 
@@ -639,6 +682,15 @@ describe("a git index", () => {
     expect(indexNames(index(2, ["a.txt"], "link"), "app/node_modules")).toBeNull();
     expect(indexNames(index(2, ["a.txt"], "sdir"), "app/node_modules")).toBeNull();
     expect(indexNames(Buffer.from("not an index"), "x")).toBeNull();
+    const empty = index(2, []);
+    expect(indexNames(empty, ".venv")).toBe(false);
+    expect(indexNames(empty.subarray(0, 31), ".venv")).toBeNull();
+    const partialHeader = Buffer.concat([empty.subarray(0, 12), Buffer.from("TRE"), empty.subarray(12)]);
+    expect(indexNames(partialHeader, "venv")).toBeNull();
+    const extension = index(2, [], "TREE");
+    expect(indexNames(extension, "venv")).toBe(false);
+    extension.writeUInt32BE(1, 16);
+    expect(indexNames(extension, "venv")).toBeNull();
   });
 });
 

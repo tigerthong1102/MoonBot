@@ -318,9 +318,9 @@ describe("idle reclaim policy", () => {
     execFileSync("git", ["-C", repo, "add", "-f", ".venv/bin/activate"]);
     age(f.dataDir, 30);
     f.fill(0.95);
-    await reclaimIdle(f.deps);
+    const report = await reclaimIdle(f.deps);
     expect(existsSync(venv)).toBe(true);
-    expect(f.logs.join("\n")).toMatch(/git does not ignore it/);
+    expect(report.keptBecause["git tracks it"]).toBe(1);
   });
 
   it("after a pass with nothing to shed, waits before looking again unless the volume fills further", async () => {

@@ -1561,15 +1561,16 @@
     "source_sha256": "62a1bd5ee44542cbc070f61898266b3a8e162c82983cbfb8156c7681248327bf"
   },
   "server/host/idle-reclaim.test.ts": {
-    "candidate_blob": "aa1d8ae0262d650e1af318721401d3c2a57203df",
+    "candidate_blob": "50fb184be6035dd5ed4fc8f9f75610ab61be02f3",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
       "server/host/idle-reclaim.test.ts",
-      "server/host/idle-reclaim.ts"
+      "server/host/idle-reclaim.ts",
+      "server/host/conversation-folder-cleanup.ts"
     ],
-    "reason": "Assert the current product identity in idle session reclaim notices while retaining expected outcomes and identifiers. The scheduler waits for its initial delay, then checks the current operator mode on each interval. Controlled-clock tests exercise mode changes during startup and subsequent ticks. The real cleanup fixture consumes and expires a note while its drain is suspended, then checks that pass completion leaves the note consumed.",
-    "source_sha256": "a3468a833fd432a4b1bdc2ce45033adccfebf251236a6c857a70d13f7a675cb8"
+    "reason": "Assert the current product identity in idle session reclaim notices while retaining expected outcomes and identifiers. The scheduler waits for its initial delay, then checks the current operator mode on each interval. Controlled-clock tests exercise mode changes during startup and subsequent ticks. The real cleanup fixture consumes and expires a note while its drain is suspended, then checks that pass completion leaves the note consumed. Verify that idle reclaim reports the tracked-file safeguard for an ignored virtual environment with tracked contents.",
+    "source_sha256": "b5e484b14f3ff8740ac26fe8887e844b48a5711b3cc1f5ffaf3645c95e74df61"
   },
   "server/host/idle-reclaim.ts": {
     "candidate_blob": "1ff3571034a8f2c1de74e5ca6b088ff63cf50b60",
@@ -1594,15 +1595,15 @@
     "source_sha256": "f30da5c15d7aeeb2179a3e2a680a44cc6ae440afe35e0e5bfb166939308424a3"
   },
   "server/host/remote-teammate-handoff.ts": {
-    "candidate_blob": "640c80687ef0df6f3b45d009dffef5748d7acda3",
+    "candidate_blob": "f10126effb11ec8ad3eae00abdd6d78017dae01f",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
       "server/host/remote-teammate-handoff.test.ts",
       "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
     ],
-    "reason": "Use StartupBot or the explicit Chrome extension role in remote delegation provenance. Keep stored identifiers, permission decisions and transport contracts.",
-    "source_sha256": "b1024221bfcfed98a6eaef2ba6a23cb1b8fd0c52a402eec04cc46ae56a323fbd"
+    "reason": "Use StartupBot or the explicit Chrome extension role in remote delegation provenance. Keep stored identifiers, permission decisions and transport contracts. Verify remote delivery, standing-thread continuity and ambiguous send handling in executable tests.",
+    "source_sha256": "c5b1218f2c48cd3337144932615948ee827f5c10f5b745719c0418d825044be7"
   },
   "server/host/skills-for-all-bots-host.ts": {
     "candidate_blob": "84c02c9be072dcbcc3bb37f047f1902a0e628574",

@@ -1,0 +1,84 @@
+{
+  "sourceCommit": "b90b001dbf469dc7d44ca33d062ee76acc7c5eff",
+  "comparedInstalledCommit": "8b095c55b11514303579c132a94427482989b0a9",
+  "evidence": "Fresh offline production Vite build from an isolated Git archive. Compared every output path and per-file SHA-256 with the 8b095 native ARM DMG installed in an isolated location.",
+  "changedRuntimeSources": [
+    "src/state/use-thread-prefetch.ts"
+  ],
+  "otherSourceChanges": "Upstream sync evidence files and one DOM regression test. The production source change removed comments.",
+  "addedRendererPaths": 0,
+  "removedRendererPaths": 0,
+  "changedRendererFileContents": 0,
+  "builtFiles": 866,
+  "totalBytes": 46768863,
+  "treeHashAlgorithm": "SHA-256 of sorted sha256sum records using relative paths",
+  "rendererTreeSha256": "9116cc9a30e09974861b33a400a2db165568b919b13ac6298b7aa37a07c1f79d",
+  "entryHtmlSha256": "44e113d81964b9d958a4226a6d900948a76a4ee90baf258e06ca7800df64be99",
+  "verifiedPriorDmgSha256": "188e42a6b0d75ffe30adff47d5d640e0a5be01dad2b8dbae6f8b0c21c098279a",
+  "verifiedPriorDmgBytes": 174048534,
+  "priorFreshInstallPayloadFiles": 2740,
+  "priorUpdaterCasesPassed": 47,
+  "rendererReadback": {
+    "status": "PASS",
+    "sourceCommit": "8b095c55b11514303579c132a94427482989b0a9",
+    "rendererEntrySha256": "44e113d81964b9d958a4226a6d900948a76a4ee90baf258e06ca7800df64be99",
+    "scenario": "Focused desktop Chrome with an English local verification server, synthetic replies and the exact production renderer. Open a blank chat via the keyboard, deliver another reply to the conversation it covers, then reopen the conversation through the sidebar.",
+    "focusedWhileCovered": true,
+    "hiddenReplyServed": true,
+    "hiddenServerUnread": true,
+    "hiddenReadPosts": 0,
+    "visibleTranscriptReadBack": true,
+    "reopenedServerUnread": false,
+    "reopenedReadPosts": 1,
+    "uncaughtRendererOrLocalAssetErrors": 0,
+    "localHttpFailures": 0,
+    "placeholderGetCounts": {
+      "job": 0,
+      "workflowApprovals": 0
+    },
+    "blankGetCounts": {
+      "job": 0,
+      "workflowApprovals": 0
+    },
+    "persistedChat": {
+      "verifiedThread": "Actual conversation thread ID matched the local server record",
+      "controls": [
+        {
+          "route": "GET /api/bots/<botId>/workflow-approvals?threadId=<threadId>",
+          "phase": "reopened",
+          "status": 200,
+          "initiator": "script"
+        },
+        {
+          "route": "GET /api/threads/<threadId>/job",
+          "phase": "reopened",
+          "status": 200,
+          "initiator": "script"
+        }
+      ]
+    },
+    "externalAttempts": []
+  },
+  "rendererObservationsReused": {
+    "en-US": 10,
+    "es-ES": 2,
+    "ja-JP": 2,
+    "fa-IR": 2
+  },
+  "qualificationScope": "Identical renderer output supports reuse of the earlier UI benchmarks and the recorded blank-chat and persisted-chat network checks. Installed application lifecycle and updater tests ran on the 8b095 package; this check produced only a b90 renderer.",
+  "changedPathsPackagedAsFiles": {
+    "checkedPaths": [
+      "docs/upstream-sync/v0.1.201/acceptance.md",
+      "docs/upstream-sync/v0.1.201/engine-decisions.json",
+      "docs/upstream-sync/v0.1.201/integration-decisions.json",
+      "docs/upstream-sync/v0.1.201/reference/desktop-tasks-8b095.json",
+      "src/state/use-thread-prefetch.dom.test.ts",
+      "src/state/use-thread-prefetch.ts"
+    ],
+    "foundAtChangedSourcePaths": [],
+    "checkedLocations": [
+      "Installed StartupBot.app/Contents/Resources",
+      "Installed app.asar entries"
+    ]
+  }
+}

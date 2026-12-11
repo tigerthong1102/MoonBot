@@ -2420,13 +2420,13 @@
   },
   "server/host/conversation-folder-cleanup.ts": {
     "category": "imported_with_adaptation",
-    "reason": "At the first quarantine rename, synchronously revalidate the latest pause, idle eligibility, live workspace records or colliding tool-result names, and filesystem identity. Unverified entries remain outside the drain queue. The cleanup names for stored hook output and MCP gate output are checked against the producing helpers. Remove private helper narration while retaining the original host behavior.",
+    "reason": "At the first quarantine rename, synchronously revalidate the latest pause, idle eligibility, live workspace records or colliding tool-result names, and filesystem identity. Unverified entries remain outside the drain queue. The cleanup names for stored hook output and MCP gate output are checked against the producing helpers. Remove private helper narration while retaining the original host behavior. Check every ancestor Git index within the workspace before retiring a Node or Python install. Retain installs when Git metadata cannot be inspected or an index is truncated.",
     "evidence": [
       "server/host/conversation-folder-cleanup.test.ts",
       "server/host/idle-reclaim.test.ts",
       "server/host/idle-reclaim-reinstall.test.ts"
     ],
-    "candidate_sha256": "15afc75fcbf1bdde19fba28ee58f08feaaac02edd8f57b60a6575e58d082af5f"
+    "candidate_sha256": "c280864e45130bf48b6f1652fc431e86ca768d1d506d01e23e25450033f44b7b"
   },
   "server/host/email-draft-host.ts": {
     "category": "imported_with_adaptation",
@@ -3287,12 +3287,13 @@
   },
   "server/host/conversation-folder-cleanup.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Exercise a newly busy thread, live workspace reference, colliding tool-result thread, and backup pause before the first quarantine move. Preserve existing filesystem substitution, rollback, partial reclamation and quarantine draining coverage. The cleanup names for stored hook output and MCP gate output are checked against the producing helpers.",
+    "reason": "Exercise a newly busy thread, live workspace reference, colliding tool-result thread, and backup pause before the first quarantine move. Preserve existing filesystem substitution, rollback, partial reclamation and quarantine draining coverage. The cleanup names for stored hook output and MCP gate output are checked against the producing helpers. Exercise edited tracked installs under nested checkouts, untracked installs, unreadable Git metadata and malformed index boundaries.",
     "evidence": [
       "server/host/conversation-folder-cleanup.test.ts",
-      "server/host/idle-reclaim.test.ts"
+      "server/host/idle-reclaim.test.ts",
+      "server/host/conversation-folder-cleanup.ts"
     ],
-    "candidate_sha256": "f153882082238c152d295f79b44e8e202f646b8bc3bc1576a50fd510430ebae6"
+    "candidate_sha256": "b3e6900d835f081d2e7b46929cfeb4d2e31337beb867fcf59c81397dd356f7be"
   },
   "server/host/person-names.ts": {
     "category": "imported_with_adaptation",

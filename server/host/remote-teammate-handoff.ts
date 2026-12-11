@@ -18,18 +18,14 @@ export const REMOTE_PREFIX = "remote-";
 export const remoteBotId = (id: string): string => `${REMOTE_PREFIX}${id}`;
 export const isRemoteBotId = (botId: string | undefined): boolean => typeof botId === "string" && botId.startsWith(REMOTE_PREFIX);
 
-/** The Bot API allows ten calls a minute for a key: reads start at this pause and double up to the next. */
+/** The Bot API permits ten calls per minute per key. */
 const FIRST_READ_MS = 30_000;
 const LONGEST_READ_MS = 120_000;
-/** The other server's own retry-after is waited for, up to this. */
 const LONGEST_RETRY_MS = 300_000;
-/** Answers in a row that were no answer (unreachable, rate limited, busy) before the hand-off fails. */
 const MAX_MISSES = 5;
 const SEND_WAIT_S = 50;
 const REPLY_CHARS = 20_000;
-/** A sent hand-off's thread is kept this long, so a restart reads its reply instead of sending the work again. */
 const KEEP_MS = 30 * 24 * 60 * 60_000;
-/** The work thread of a hand-off with `thread: "new"` starts with this, after the teammate's address: it never goes on in an earlier conversation. */
 const NEW_THREAD = "new:";
 /** Rework sent to one teammate on another server under one request. Each round is a turn there on its owner's key and
  * nothing there sees the loop, so a worker here and a checker there that never agree stop after this many. */
@@ -92,7 +88,6 @@ export function createRemoteHandoff(deps: RemoteHandoffDeps) {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") deps.log(`remote teammates: ignoring unreadable ${deps.file}`);
   }
-  /** False when the record could not be written; the file on disk then still holds the last record that was. */
   const save = (): boolean => {
     try { writeFileAtomic(deps.file, JSON.stringify({ version: 1, work: sent, conversations }), { mode: 0o600 }); return true; } catch (error) { deps.log(`remote teammates: could not save sent work: ${error instanceof Error ? error.message : String(error)}`); return false; }
   };
@@ -163,7 +158,6 @@ export function createRemoteHandoff(deps: RemoteHandoffDeps) {
     return withTargetsHere(call, here, { receipts, refused, message: `Handed to a teammate on another server. ${call.reply === "none" ? "Nothing comes back from a one-way notice." : "Finish your turn now: its reply resumes you when it is back."}` }, local);
   }
 
-  /** What the other bot reads: who hands it what, and when it is done. */
   function brief(node: HandoffView): string {
     const parent = node.parentId ? deps.coordinator().node(node.parentId) : undefined;
     const from = (parent && deps.botName(parent.botId)) || "A bot";
@@ -185,7 +179,6 @@ export function createRemoteHandoff(deps: RemoteHandoffDeps) {
     }
   }
 
-  /** The teammate's turn: the work goes to the other server once, then its thread is read until the reply is there. */
   async function runRemote(node: HandoffView, signal: AbortSignal): Promise<HostTurnResult> {
     const teammate = teammateOf(node.botId);
     if (!teammate) return failed("That teammate on another server was removed, so the work was not sent.");
@@ -196,7 +189,6 @@ export function createRemoteHandoff(deps: RemoteHandoffDeps) {
       return failed(`This server stopped while sending the work to ${name}, so it may have arrived there; it was not sent again. Ask ${name} what it got before handing it on again.`);
     }
     let thread = earlier?.thread;
-    // Standing work goes on in the conversation the last hand-off in this thread had there, so a follow-up has its context.
     const standing = !node.threadId.startsWith(`${node.botId}:${NEW_THREAD}`);
     let goOn = standing && conversations[node.threadId]?.teammate === teammate.id ? conversations[node.threadId]!.thread : undefined;
     let pause = FIRST_READ_MS, misses = 0;
@@ -228,7 +220,6 @@ export function createRemoteHandoff(deps: RemoteHandoffDeps) {
           pause = Math.min(pause * 2, LONGEST_READ_MS);
           continue;
         }
-        // The other server no longer has that conversation, and took nothing: the work starts a new one there.
         if (!thread && goOn && result.problem === "no_thread") { goOn = undefined; delete conversations[node.threadId]; save(); continue; }
         // Sending again after a send that may have arrived would start the work twice; a read is safe to repeat.
         const retry = result.problem === "rate_limited" || result.problem === "busy" || (thread !== undefined && (result.problem === "unreachable" || result.problem === "failed"));
@@ -242,7 +233,6 @@ export function createRemoteHandoff(deps: RemoteHandoffDeps) {
     }
   }
 
-  /** The coordinator's host with teammates on other servers in it: their nodes run there, every other node as before. */
   function host(inner: CoordinatorHost): CoordinatorHost {
     const remote = (node: HandoffView) => isRemoteBotId(node.botId);
     return {
@@ -261,7 +251,6 @@ export function createRemoteHandoff(deps: RemoteHandoffDeps) {
     };
   }
 
-  /** Teammates on other servers as list_bots names them. */
   const agents = () => deps.teammates.list().map((teammate) => ({ id: remoteBotId(teammate.id), name: teammate.name, section: "", model: "", busy: false,
     status: "remote", statusText: `on another server (${new URL(teammate.base).host})` }));
 

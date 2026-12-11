@@ -186,7 +186,7 @@ async function gitTracks(indexFile: string, rel: string): Promise<boolean | null
 }
 
 export function indexNames(data: Buffer, rel: string): boolean | null {
-  if (data.length < 12 || data.toString("latin1", 0, 4) !== "DIRC") return null;
+  if (data.length < 32 || data.toString("latin1", 0, 4) !== "DIRC") return null;
   const version = data.readUInt32BE(4);
   if (version !== 2 && version !== 3) return null;
   const count = data.readUInt32BE(8);
@@ -198,7 +198,7 @@ export function indexNames(data: Buffer, rel: string): boolean | null {
     const extended = version === 3 && (flags & 0x4000) !== 0;
     const nameAt = at + 62 + (extended ? 2 : 0);
     const nul = data.indexOf(0, nameAt);
-    if (nul < 0 || nul > end) return null;
+    if (nul < 0 || nul >= end) return null;
     const name = data.toString("utf8", nameAt, nul);
     if (name === rel || name.startsWith(`${rel}/`)) tracked = true;
     // An entry is padded with 1 to 8 NULs so its length from its start is a multiple of 8.
@@ -209,7 +209,7 @@ export function indexNames(data: Buffer, rel: string): boolean | null {
     if (signature === "link" || signature === "sdir") return null;
     at += 8 + data.readUInt32BE(at + 4);
   }
-  return tracked;
+  return at === end ? tracked : null;
 }
 
 export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
@@ -371,22 +371,27 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
       for (const marker of NODE_MARKERS) if (await isFile(join(path, marker))) marked = true;
       if (!marked) return "no package manager's record in it";
       if (!await isFile(join(dirname(path), "package.json"))) return "no package.json beside it";
-      // A repository that commits its node_modules keeps it.
-      for (let at = dirname(path); inside(folder, at); at = dirname(at)) {
-        const dotGit = await lstat(join(at, ".git")).catch(() => null);
-        if (!dotGit) { if (at === folder) break; continue; }
-        if (!dotGit.isDirectory()) return "inside a git checkout whose index cannot be read";
-        const tracked = await gitTracks(join(at, ".git", "index"), relative(at, path).split(sep).join("/"));
-        if (tracked === null) return "inside a git checkout whose index cannot be read";
-        if (tracked) return "git tracks it";
-        break;
-      }
-      return null;
+    } else {
+      let entries: string[];
+      try { entries = await readdir(path); } catch { return "cannot be read"; }
+      const other = entries.filter((entry) => !VENV_ENTRIES.has(entry));
+      if (other.length) return `holds ${other.slice(0, 3).join(", ")}${other.length > 3 ? ", …" : ""}`;
     }
-    let entries: string[];
-    try { entries = await readdir(path); } catch { return "cannot be read"; }
-    const other = entries.filter((entry) => !VENV_ENTRIES.has(entry));
-    return other.length ? `holds ${other.slice(0, 3).join(", ")}${other.length > 3 ? ", …" : ""}` : null;
+    const unreadable = "inside a git checkout whose index cannot be read";
+    for (let at = dirname(path); inside(folder, at); at = dirname(at)) {
+      let dotGit;
+      try { dotGit = await lstat(join(at, ".git")); } catch (error) {
+        if (code(error) !== "ENOENT") return unreadable;
+      }
+      if (dotGit) {
+        if (!dotGit.isDirectory()) return unreadable;
+        const tracked = await gitTracks(join(at, ".git", "index"), relative(at, path).split(sep).join("/"));
+        if (tracked === null) return unreadable;
+        if (tracked) return "git tracks it";
+      }
+      if (at === folder) break;
+    }
+    return null;
   }
 
   async function rebuildable(folder: string, report = (_path: string, _why: string) => {}): Promise<FoundTree[]> {

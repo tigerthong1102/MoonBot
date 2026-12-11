@@ -4080,5 +4080,32 @@
       "server/skill-review-now.test.ts"
     ],
     "candidate_sha256": "2c434ef0c643fa9c3565fca1183227503c7eadbb295c62701b502f38aa529232"
+  },
+  "electron/boot.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserve the compile-cache lifecycle in executable tests and remove internal entry-point narration.",
+    "evidence": [
+      "electron/main-compile-cache.node-test.mjs",
+      "scripts/smoke-packaged-server.mjs"
+    ],
+    "candidate_sha256": "57e3e6d82ba34e6d28240a929d47dd58fbf121d4cab5626f2df961d2b4b1a067"
+  },
+  "electron/main-compile-cache.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserve the compile-cache lifecycle in executable tests and remove internal entry-point narration.",
+    "evidence": [
+      "electron/main-compile-cache.node-test.mjs",
+      "scripts/smoke-packaged-server.mjs"
+    ],
+    "candidate_sha256": "cce40be124ff96f393cf414965c3696ede02f1e5df90d9fe66d4c9a1823fab41"
+  },
+  "scripts/desktop-server-entry.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserve the compile-cache lifecycle in executable tests and remove internal entry-point narration.",
+    "evidence": [
+      "electron/main-compile-cache.node-test.mjs",
+      "scripts/smoke-packaged-server.mjs"
+    ],
+    "candidate_sha256": "1817de3c6223514b625b3b19e6b07699e393f3de5e99ae137d08ef3e9b769e2b"
   }
 }

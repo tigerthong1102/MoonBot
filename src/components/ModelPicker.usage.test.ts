@@ -28,24 +28,24 @@ vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("./Avatar", () => ({ BotAvatar: () => null }));
 
-const claude: InstanceInfo = {
-  instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude", access: "subscription",
+const work: InstanceInfo = {
+  instanceId: "work", driverKind: "codex", displayName: "Work", access: "subscription",
   snapshot: { state: "available", version: "2.1.300", authenticated: true },
-  models: { default: "claude-sonnet-5", options: [{ id: "claude-sonnet-5", label: "Claude Sonnet 5" }] },
+  models: { default: "gpt-work", options: [{ id: "gpt-work", label: "Work model" }] },
 };
 const student: InstanceInfo = {
-  ...claude, instanceId: "student", driverKind: "codex", displayName: "student",
-  snapshot: { ...claude.snapshot, authenticated: true, chatgptPlan: true, billing: "subscription" },
+  ...work, instanceId: "student", driverKind: "codex", displayName: "student",
+  snapshot: { ...work.snapshot, authenticated: true, chatgptPlan: true, billing: "subscription" },
   models: { default: "gpt-fixture", options: [{ id: "gpt-fixture", label: "GPT fixture" }] },
 };
 const scout: Bot = {
   id: "scout", threadId: "thread-scout", name: "Scout", title: "", description: "", notifications: true,
-  color: "green", unread: false, messages: [], modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
+  color: "green", unread: false, messages: [], modelSelection: { instanceId: "work", model: "gpt-work" },
 };
 const NOW = new Date(2026, 9, 19, 10, 0, 0).getTime();
 const RESET = new Date(2026, 9, 19, 15, 40, 0).getTime();
 const usage = (used: number, blocked = false): EngineLimit => ({
-  engine: "claude", name: "Claude", driver: "claude", window: "5-hour", usedPercent: used, resetsAt: RESET, blocked,
+  engine: "work", name: "Work", driver: "codex", window: "5-hour", usedPercent: used, resetsAt: RESET, blocked,
   windows: [{ window: "5-hour", usedPercent: used, resetsAt: RESET }, { window: "weekly", usedPercent: 12, resetsAt: RESET + 96 * 3_600_000 }],
 });
 
@@ -68,7 +68,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   fixture.advanced = false;
-  fixture.instances = [claude];
+  fixture.instances = [work];
   remember([usage(38)]);
   document.documentElement.dataset.reducedMotion = "true";
   vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
@@ -89,8 +89,8 @@ describe("the model button's usage bars", () => {
       render();
       const parts = [...chip().querySelectorAll("[data-usage-bars], svg.lucide-chevron-down")];
       expect(parts.map((part) => part.hasAttribute("data-usage-bars") ? "bars" : "chevron")).toEqual(["bars", "chevron"]);
-      expect(chip().textContent).toContain("Claude Sonnet 5");
-      expect(chip().textContent?.indexOf("Claude Sonnet 5")).toBeLessThan(chip().textContent!.indexOf("Claude: 38% used, resets 3:40 PM"));
+      expect(chip().textContent).toContain("Work model");
+      expect(chip().textContent?.indexOf("Work model")).toBeLessThan(chip().textContent!.indexOf("Work: 38% used, resets 3:40 PM"));
     });
   }
 
@@ -102,10 +102,10 @@ describe("the model button's usage bars", () => {
       flushSync(() => root.render(createElement(ModelPicker, { bot: { ...scout, modelSelection: { instanceId: "codex", model: "gpt-5" } }, threadId: scout.threadId })));
       expect(chip().querySelector("[data-usage-bars]")?.getAttribute("data-usage-bars")).toBe("near");
       expect(chip().textContent).toContain("Codex: 91% used");
-      expect(chip().textContent).not.toContain("Claude: 38% used");
+      expect(chip().textContent).not.toContain("Work: 38% used");
       render(true);
       expect(chip().querySelector("[data-usage-bars]")?.getAttribute("data-usage-bars")).toBe("fine");
-      expect(chip().textContent).toContain("Claude: 38% used");
+      expect(chip().textContent).toContain("Work: 38% used");
     });
   }
 
@@ -116,14 +116,20 @@ describe("the model button's usage bars", () => {
     expect(bars?.getAttribute("data-usage-bars")).toBe("fine");
     expect(bars?.querySelector("[data-usage-glyph]")?.getAttribute("data-usage-glyph")).toBe("3");
     expect(chip().closest("[class*='@container/chathead']")).toBeNull();
-    expect(chip().textContent).toContain("Claude: 38% used, resets 3:40 PM");
+    expect(chip().textContent).toContain("Work: 38% used, resets 3:40 PM");
   });
 
   it("draw nothing for an engine that reports no usage", () => {
     remember([{ ...usage(0), usedPercent: null, window: null, resetsAt: null, windows: [] }]);
     render();
     expect(chip().querySelector("[data-usage-bars]")).toBeNull();
-    expect(chip().textContent).toBe("Claude Sonnet 5");
+    expect(chip().textContent).toBe("OpenAI Work model");
+  });
+
+  it("discards cached Claude consumer limits when the SDK supplies no subscription quota", () => {
+    remember([{ ...usage(99), engine: "claude", name: "Claude", driver: "claude" }]);
+    render();
+    expect(chip().querySelector("[data-usage-bars]")).toBeNull();
   });
 
   it("hide in the narrow header while there is room, and widen its square to warn", () => {
@@ -186,9 +192,9 @@ describe("the model menu's usage rings", () => {
       const menu = await openMenu();
       expect(menu.firstElementChild?.hasAttribute("data-usage-menu")).toBe(true);
       expect(rings(menu).map((ring) => [ring.dataset.usageEngine, ring.textContent, ring.querySelector("[data-usage-ring]")?.getAttribute("data-usage-ring")]))
-        .toEqual([["claude", "Claude", "fine"], ["codex", "Codex", "near"], ["gemini", "Gemini", "out"]]);
+        .toEqual([["work", "Work", "fine"], ["codex", "Codex", "near"], ["gemini", "Gemini", "out"]]);
       expect(rings(menu).map((ring) => ring.querySelector("[data-usage-ring]")?.getAttribute("class")?.match(/text-\w+/)?.[0])).toEqual(["text-success", "text-warning", "text-danger"]);
-      expect(rings(menu).map((ring) => ring.getAttribute("aria-label"))).toEqual(["Claude: 38% used, resets 3:40 PM", "Codex: 91% used, resets 3:40 PM", "Gemini: at its limit, resets 3:40 PM"]);
+      expect(rings(menu).map((ring) => ring.getAttribute("aria-label"))).toEqual(["Work: 38% used, resets 3:40 PM", "Codex: 91% used, resets 3:40 PM", "Gemini: at its limit, resets 3:40 PM"]);
     });
   }
 
@@ -238,7 +244,7 @@ describe("the model menu's usage rings", () => {
       windows: [{ window: "5-hour", usedPercent: 100, resetsAt: RESET }, { window: "weekly", usedPercent: 40, resetsAt: RESET }] }]);
     const menu = await openMenu();
     expect(rings(menu).map((ring) => [ring.dataset.usageEngine, ring.querySelector("[data-usage-ring]")?.getAttribute("data-usage-ring")]))
-      .toEqual([["claude", "fine"], ["antigravity", "out"]]);
+      .toEqual([["work", "fine"], ["antigravity", "out"]]);
     expect(rings(menu)[1]!.getAttribute("aria-label")).toBe("Antigravity (Gemini): 100% used, resets 3:40 PM");
     flushSync(() => rings(menu)[1]!.click());
     expect(shownRows(menu)).toEqual(["5-hour", "weekly"]);
@@ -259,10 +265,10 @@ describe("the model menu's usage rings", () => {
   });
 
   it("shows a direct ChatGPT plan as unavailable instead of borrowing another account's quota", async () => {
-    fixture.instances = [claude, student];
+    fixture.instances = [work, student];
     remember([usage(38), other("codex", "Codex", 91)]);
     const menu = await openMenu();
-    expect(rings(menu).map((ring) => ring.dataset.usageEngine)).toEqual(["claude", "codex", "student"]);
+    expect(rings(menu).map((ring) => ring.dataset.usageEngine)).toEqual(["work", "codex", "student"]);
     const unavailable = menu.querySelector<HTMLButtonElement>('[data-usage-engine="student"]')!;
     expect(unavailable.hasAttribute("data-usage-unavailable")).toBe(true);
     expect(unavailable.getAttribute("aria-label")).toBe("student: quota unavailable");
@@ -275,8 +281,8 @@ describe("the model menu's usage rings", () => {
   });
 
   it("shows a signed-in Grok Build account as unavailable, with a link to Cursor's dashboard", async () => {
-    const grok: InstanceInfo = { ...claude, instanceId: "grokBuild", driverKind: "grokBuild", displayName: "Grok Build" };
-    fixture.instances = [claude, grok];
+    const grok: InstanceInfo = { ...work, instanceId: "grokBuild", driverKind: "grokBuild", displayName: "Grok Build" };
+    fixture.instances = [work, grok];
     remember([usage(38)]);
     const menu = await openMenu();
     const unavailable = menu.querySelector<HTMLButtonElement>('[data-usage-engine="grokBuild"]')!;
@@ -288,8 +294,8 @@ describe("the model menu's usage rings", () => {
   });
 
   it("shows a signed-in Grok (SuperGrok) account as unavailable, with no page to open", async () => {
-    const superGrok: InstanceInfo = { ...claude, instanceId: "grok", driverKind: "grokAgent", displayName: "Grok (SuperGrok)" };
-    fixture.instances = [claude, superGrok];
+    const superGrok: InstanceInfo = { ...work, instanceId: "grok", driverKind: "grokAgent", displayName: "Grok (SuperGrok)" };
+    fixture.instances = [work, superGrok];
     remember([usage(38)]);
     const menu = await openMenu();
     const unavailable = menu.querySelector<HTMLButtonElement>('[data-usage-engine="grok"]')!;
@@ -316,7 +322,7 @@ describe("the model menu's usage rings", () => {
   });
 
   it("does not list a direct ChatGPT plan until it is signed in", async () => {
-    fixture.instances = [claude, { ...student, snapshot: { ...student.snapshot, authenticated: false } }];
+    fixture.instances = [work, { ...student, snapshot: { ...student.snapshot, authenticated: false } }];
     remember([usage(38)]);
     const menu = await openMenu();
     expect(menu.querySelector("[data-usage-unavailable]")).toBeNull();
@@ -324,7 +330,7 @@ describe("the model menu's usage rings", () => {
   });
 
   it("does not duplicate a direct ChatGPT plan that already has a refusal-based limit row", async () => {
-    fixture.instances = [claude, student];
+    fixture.instances = [work, student];
     remember([usage(38), other("student", "student", 100, true)]);
     const menu = await openMenu();
     const studentRings = rings(menu).filter((ring) => ring.dataset.usageEngine === "student");

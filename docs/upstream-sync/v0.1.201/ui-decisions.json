@@ -2430,6 +2430,15 @@
     "reason": "Retains the live browser view and handles sign-in or takeover only inside the selected bot browser.",
     "source_sha256": "ff8fd063e261a94c5d6316dd2e958f29ba16ec409072e25ee36430c339aba7df"
   },
+  "src/components/BrowserSettingsRows.test.ts": {
+    "candidate_blob": "b0357a8eafede13a7b1c39bb9039ab1d21713979",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/locales/en.json"
+    ],
+    "reason": "Checks visible StartupBot product copy while preserving the underlying action, recovery and integration assertions.",
+    "source_sha256": "a765e2753a0705f59300d54f00436d7ae62012d09b28ec3ab772e81a5ac628a2"
+  },
   "src/components/CallView.tsx": {
     "candidate_blob": "419b8c2bc6e47cb4bdc7bc00333e7ebb51ff30e6",
     "category": "imported_with_adaptation",
@@ -2465,17 +2474,18 @@
     "source_sha256": "0fdfcb28f76b5061ab88aac33f4aaca45a830ee424303ced7d25542441a7d253"
   },
   "src/components/ChatView.tsx": {
-    "candidate_blob": "5df06bd4f9f57aecd88ecaba44e107f2facd2544",
+    "candidate_blob": "52caa09ee742f83e0aa87685101ea64cabe1c340",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/ChatView.apps.test.ts",
       "src/components/ChatView.automation.test.ts",
       "src/components/ChatView.user-bubble.test.ts",
       "src/components/ChatView.tsx",
-      "src/components/ChatView.controls.test.ts"
+      "src/components/ChatView.controls.test.ts",
+      "src/components/ChatView.switch.test.ts"
     ],
-    "reason": "Preserves the fork chat skill library and the user’s bubble appearance while passing the attachment queue and message context into transcript rendering. The trial-credit localization map now infers literal key types. Authentication error cards reuse the provider-specific setup headline in direct and room conversations.",
-    "source_sha256": "e30509b8bb932292ba2d9000d8f7f47118f7a741f76d8fc656c1e48c2a8eaa7f"
+    "reason": "Preserves the fork chat skill library and the user’s bubble appearance while passing the attachment queue and message context into transcript rendering. The trial-credit localization map now infers literal key types. Authentication error cards reuse the provider-specific setup headline in direct and room conversations. Ordinary messages skip the routing-status component while messages carrying routing, held or uncertain state retain their status and controls.",
+    "source_sha256": "f34e450decf80afe3760736e3c87fd961a7235e22c4e361b66e371e961d452a8"
   },
   "src/components/ChatView.user-bubble.test.ts": {
     "candidate_blob": "60c2e1d6ea838ef10b1c05b10e64e285287f4687",
@@ -2498,13 +2508,14 @@
     "source_sha256": "9666dd73f81b62270a81a0dc5659c7d8e19ee19da6aa383acfcba04db9abf007"
   },
   "src/components/CloudAddDialog.test.ts": {
-    "candidate_blob": "efda0062b5e78e47ff6a3c5f8de8926cbe743447",
+    "candidate_blob": "58de3e1c89a47cea6c1da9619dbc480c1ed68fdc",
     "category": "imported_with_adaptation",
     "evidence": [
-      "src/components/CloudAddDialog.test.ts"
+      "src/components/CloudAddDialog.test.ts",
+      "src/locales/en.json"
     ],
-    "reason": "Retains the behavior checked by the CloudAddDialog.test.ts suite. Its assertions include “Choose tells someone with bots on this computer that a bot lives in one place, under the lede, and nobody else” and “the view comes from the one state → view function”.",
-    "source_sha256": "58870fdf442257494136cb9d75b50f966b279d4e31755373ad47eb964c3e9849"
+    "reason": "Retains the behavior checked by the CloudAddDialog.test.ts suite. Its assertions include “Choose tells someone with bots on this computer that a bot lives in one place, under the lede, and nobody else” and “the view comes from the one state → view function”. Checks visible StartupBot product copy while preserving the underlying action, recovery and integration assertions.",
+    "source_sha256": "dda4ea7ca1453ba65e3f206b76bf42382cc8b5a6d5b2d674475ab036e22c83fa"
   },
   "src/components/CloudEngineSignIn.test.ts": {
     "candidate_blob": "e45083a430e2a916f3627098d07d33faa59c82e4",
@@ -2526,6 +2537,15 @@
     ],
     "reason": "Preserves engine setup and supported sign-in and quota displays while hiding consumer Claude subscription and quota flows. Claude uses the authorized API configuration.",
     "source_sha256": "b7ad2b52033f7bda94ff8df70a34bab949571defeeb2cdfbe8b88ca3a1f82d46"
+  },
+  "src/components/CloudUpgradePopup.dom.test.ts": {
+    "candidate_blob": "ec9f3d3d46de488e79deb919a687bd646cd4c733",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/locales/en.json"
+    ],
+    "reason": "Checks visible StartupBot product copy while preserving the underlying action, recovery and integration assertions.",
+    "source_sha256": "45da9f2ed857d217c7e03ea3f20bbb729bb68c3e56c50a3bc253db08a4c8b2c9"
   },
   "src/components/CommandPalette.tsx": {
     "candidate_blob": "1d155c26b9c96a8c30860789500a12be7f8d4c73",
@@ -2604,6 +2624,24 @@
     "reason": "Merges computer and workspace views with mounted-device permission handling and the fork’s bounded screen controls.",
     "source_sha256": "9c2613f2540618ae877d43c24614f2d2da5dbecd85def113e85dad65453d4c39"
   },
+  "src/components/CursorAvatar.clock.test.ts": {
+    "candidate_blob": "f03036b7f8dbc6431a078c098a6e7af9f9fe58af",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/Avatar.tsx"
+    ],
+    "reason": "Animation, pointer and clock budgets exercise an explicitly customized launch pod using its independently authored vector face.",
+    "source_sha256": "ecda3bd2c35a56c80a59593d3be033914d9d25623ad188e28423ad3511ff018f"
+  },
+  "src/components/CursorAvatar.motion.test.ts": {
+    "candidate_blob": "636116a72115304c0efe9388cb96561dd551c2cc",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/Avatar.tsx"
+    ],
+    "reason": "Animation, pointer and clock budgets exercise an explicitly customized launch pod using its independently authored vector face.",
+    "source_sha256": "872ac1eb694ca6bf6defe80afe8deaeffd67060169b423c9fb7f6201b05107b2"
+  },
   "src/components/EngineSetup.cursor.test.ts": {
     "candidate_blob": "1259eb908ca3b8acce42a9344c96cf9692aa6104",
     "category": "stronger_startupbot",
@@ -2613,6 +2651,15 @@
     ],
     "reason": "Retains the fork regression for user-supplied Cursor setup and paths. The desktop does not redistribute the proprietary executable.",
     "source_sha256": "9d1145ce7458fa07c15e17debda4f2689d4bbc5c374e521a6707ed18d442471b"
+  },
+  "src/components/EngineSetup.server-place.test.ts": {
+    "candidate_blob": "4deaf5d8c634154aff643ea3e445eed7bb1bf170",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/locales/en.json"
+    ],
+    "reason": "Checks visible StartupBot product copy while preserving the underlying action, recovery and integration assertions.",
+    "source_sha256": "a09ba287854ae5b1c69d9610fc4d34b36ba0acc5225b6c3256bae365629d999a"
   },
   "src/components/EngineSetup.test.ts": {
     "candidate_blob": "704e67e6ad0ea6ec60161b0aee6016e20ccd49d9",
@@ -2649,6 +2696,15 @@
     ],
     "reason": "Preserves engine setup and supported sign-in and quota displays while hiding consumer Claude subscription and quota flows. Claude uses the authorized API configuration.",
     "source_sha256": "5a47561d1ec8b6cace5f201bfab01b049ff590a1da17f9695386d9c7b0e9ecb2"
+  },
+  "src/components/EnginesSettings.gemini.dom.test.ts": {
+    "candidate_blob": "d8a10b250ff177d1b4f45650523fc1b5bfc50a0c",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/modelgo-offer.ts"
+    ],
+    "reason": "Provider ordering is qualified both in a sponsor-enabled test fixture and in the standard StartupBot build with promotion disabled.",
+    "source_sha256": "05b8bcbbdfd153f329d1d81b0ab1d8a75c54e6244ba2376a6b69953a8ce6c766"
   },
   "src/components/EnginesSettings.tsx": {
     "candidate_blob": "31601b2c6368bcb5216990e260011128a344c265",
@@ -2691,6 +2747,15 @@
     ],
     "reason": "Candidate file is byte-identical to the filtered vendor version. Its rendering or protocol consumers are checked through the listed paths.",
     "source_sha256": "fb2a20e94ab5482df8f05d1e7a2f786a58d6c1d16f3576c29af7e0a0a54d0777"
+  },
+  "src/components/ImageGenerationSettings.test.ts": {
+    "candidate_blob": "3707042440ca0ec13f8a3b8ca8bf1992a4cf0663",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/locales/en.json"
+    ],
+    "reason": "Checks visible StartupBot product copy while preserving the underlying action, recovery and integration assertions.",
+    "source_sha256": "37220b24f9d6a501069c74f91fab55f492f5a9ec247e8316974581cc22bdcacc"
   },
   "src/components/ImportSettings.tsx": {
     "candidate_blob": "6426217addf73d4e35a9bba967be5c0e1a2145e1",
@@ -2758,6 +2823,42 @@
     "reason": "Resolves the attachment dialog from its defining module, avoiding the cyclic barrel dependency while retaining media preview and file handling.",
     "source_sha256": "2f2a656038f227abab99b5882d5ebd3ac9c82136d900eebcd1b8c0b35cb9084c"
   },
+  "src/components/ModelPicker.interaction.test.ts": {
+    "candidate_blob": "e6def2ddc3010e19d0de5d8d0af41c6eb68eacdf",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/EngineSetup.tsx"
+    ],
+    "reason": "The Claude SDK picker offers its API key form on its host and preserves the remote fallback.",
+    "source_sha256": "acb4960667de0e6cf3f512fa32585e80620512c4180fe9495f88e3f82010e278"
+  },
+  "src/components/ModelPicker.usage.test.ts": {
+    "candidate_blob": "611e8637748a94f148691eed09a72224a7924dc6",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/limit-resets.ts"
+    ],
+    "reason": "Usage rings use real supported Codex account semantics and exclude legacy consumer Claude quota.",
+    "source_sha256": "9304e4e1f08985a810bdb53961c084e0594bbc342d05fcb4d282d0dec9b7e272"
+  },
+  "src/components/MoveToMyCloud.dom.test.ts": {
+    "candidate_blob": "c1be5456a3c4f73461175f163649302f1eb94297",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/locales/en.json"
+    ],
+    "reason": "Checks visible StartupBot product copy while preserving the underlying action, recovery and integration assertions.",
+    "source_sha256": "b0d15aedd335727361fe87acd55b8bf5f74724722aa1cecd6c7630bebb25ba65"
+  },
+  "src/components/NotificationSettingsRows.status.test.ts": {
+    "candidate_blob": "32e2fccded888190b0d2273541e03bed54d718b4",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/locales/en.json"
+    ],
+    "reason": "Checks visible StartupBot product copy while preserving the underlying action, recovery and integration assertions.",
+    "source_sha256": "019ebdc8192bc466c49e45db49a62c785568512240930de5c45ed1932870fce6"
+  },
   "src/components/PairedPhones.tsx": {
     "candidate_blob": "609d7fbff4bb4efe57f6a6d42528996c3b2e34ac",
     "category": "imported_with_adaptation",
@@ -2790,14 +2891,15 @@
     "source_sha256": "9f094117f7180429bad82d1c802c10ee8607cc5a75fbea4f81cb07537b9337e1"
   },
   "src/components/PhoneDevicesSection.page.test.ts": {
-    "candidate_blob": "bdb5eb6bb4614738d548d67a186856330795e5c4",
+    "candidate_blob": "a202693642bb4d31287a0e6f8e0277507c760bd1",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/PhoneDevicesSection.page.test.ts",
-      "ios/Tests/CompanionCoreTests/ConnectionTests.swift"
+      "ios/Tests/CompanionCoreTests/ConnectionTests.swift",
+      "src/components/AccountCodeFields.tsx"
     ],
-    "reason": "Combines the Devices and pairing UI with the fork’s verified account session, native onboarding and explicit access choices. Direct and strongly pinned pairing paths have distinct handling.",
-    "source_sha256": "ad850da0b23bdfa130ed74a893b2be2684e9040ba15a6ac829af83f573c9e520"
+    "reason": "Combines the Devices and pairing UI with the fork’s verified account session, native onboarding and explicit access choices. Direct and strongly pinned pairing paths have distinct handling. The isolated mobile pilot fixture supplies the empty email field of the real phone setup controller.",
+    "source_sha256": "1574beb73bfe4146f1531d57782c38e8f94d08c13279ed7ff9f103d16ebee53f"
   },
   "src/components/PhoneDevicesSection.tsx": {
     "candidate_blob": "f9815342a8b4553bd47fd35533fc3abf474e4c08",

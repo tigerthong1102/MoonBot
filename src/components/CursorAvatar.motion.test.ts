@@ -49,7 +49,7 @@ afterEach(() => {
 });
 
 const render = (avatars: Array<Partial<MausAvatarProps> & { ref?: React.Ref<MausAvatarHandle> }>) =>
-  act(() => root.render(avatars.map((props, key) => createElement(MausAvatar, { key, color: "green", ...props }))));
+  act(() => root.render(avatars.map((props, key) => createElement(MausAvatar, { key, color: "green", bodyId: "cursor", bodyColor: "#207455", ...props }))));
 const run = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
 const svgs = () => [...host.querySelectorAll("svg")];
 const bodyOf = (svg: SVGSVGElement) => svg.querySelector(":scope > g > g:nth-child(2)")!;
@@ -283,7 +283,7 @@ describe("CursorAvatar at rest and under the pointer", () => {
   it("follows from anywhere in its row and lets go when the pointer leaves the row", () => {
     const adds = vi.spyOn(document, "addEventListener");
     const removes = vi.spyOn(document, "removeEventListener");
-    act(() => root.render(createElement("button", { type: "button" }, createElement(MausAvatar, { color: "green", state: "idle", size: 36, animated: false }))));
+    act(() => root.render(createElement("button", { type: "button" }, createElement(MausAvatar, { color: "green", bodyId: "cursor", bodyColor: "#207455", state: "idle", size: 36, animated: false }))));
     run(200);
     const svg = svgs()[0]!;
     placeAt(svg, 36);

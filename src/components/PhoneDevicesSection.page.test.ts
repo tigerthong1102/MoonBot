@@ -28,7 +28,7 @@ const routes = (on: Partial<Record<"wifi" | "relay" | "tailscale" | "https", boo
 });
 const phone = { id: "p1", name: "Ada's iPhone", createdAt: 1, lastSeenAt: Date.now() - 60_000, cloudDesktopAccess: false, routes: "any" as const };
 const state = (overrides: Partial<CompanionState> = {}): CompanionState => ({ enabled: false, keepAwake: false, port: 8810, devices: [], pairing: null, routes: routes(), notices: [], ...overrides });
-const c = () => ({ busy: false, accountBusy: false, account: f.account, accountError: null, act: vi.fn(), useLocal: vi.fn(), start: vi.fn(), cancel: vi.fn(), refreshTailscale: vi.fn() }) as unknown as PhoneSetupController;
+const c = () => ({ email: "", busy: false, accountBusy: false, account: f.account, accountError: null, act: vi.fn(), useLocal: vi.fn(), start: vi.fn(), cancel: vi.fn(), refreshTailscale: vi.fn() }) as unknown as PhoneSetupController;
 const page = (simple = false, moreWaysAsked = false) =>
   renderToStaticMarkup(createElement(ReachSection, { c: c(), state: f.state as CompanionState, simple, moreWaysAsked, managedBy: null, onPair: () => {} })).replaceAll("&#x27;", "'");
 

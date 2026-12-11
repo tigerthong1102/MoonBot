@@ -228,7 +228,7 @@ describe("each screen of the sheet says one thing and offers one next step", () 
   it("a sign-in that can't start says why truthfully, never 'couldn't reach', with its one way on", () => {
     const email = (problem: any): CloudAddView => ({ kind: "sign-in", phase: { step: "email", intent: false, problem } });
     const saved = panel(email("saved"));
-    expect(text(saved.html)).toContain("This computer has a saved MausBot Cloud sign-in that it can't read, so a new sign-in can't start.");
+    expect(text(saved.html)).toContain("This computer has a saved StartupBot Cloud sign-in that it can't read, so a new sign-in can't start.");
     expect(text(saved.html)).not.toContain("Couldn't reach");
     button(saved.tree, "Clear it and send the code")!.props.onClick(); expect(saved.handlers.resetSaved).toHaveBeenCalledOnce();
     const waiting = panel(email("saved-wait"));
@@ -237,7 +237,7 @@ describe("each screen of the sheet says one thing and offers one next step", () 
     expect(text(browser.html)).toContain("A sign-in is still under way in your browser.");
     button(browser.tree, "Cancel it and send the code")!.props.onClick(); expect(browser.handlers.cancelBrowser).toHaveBeenCalledOnce();
     expect(text(panel(email("busy")).html)).toContain("Try again in a moment.");
-    expect(text(panel(email("failed")).html)).toContain("Couldn't reach MausBot Cloud. Check your connection and try again.");
+    expect(text(panel(email("failed")).html)).toContain("Couldn't reach StartupBot Cloud. Check your connection and try again.");
   });
 
   it("Sign in: the Admin's answers in plain words, with the one way on", () => {
@@ -451,7 +451,7 @@ describe("the sheet", () => {
     bridge.resetSaved = vi.fn(async () => ({ status: "signed-out" }));
     tree().find(node => node.type === "form")!.props.onSubmit({ preventDefault() {} }); await flush();
     const html = await settle();
-    expect(html).toContain("saved MausBot Cloud sign-in that it can't read"); expect(html).not.toContain("Couldn't reach");
+    expect(html).toContain("saved StartupBot Cloud sign-in that it can't read"); expect(html).not.toContain("Couldn't reach");
     await press("Clear it and send the code");
     expect(bridge.resetSaved).toHaveBeenCalledOnce();
     expect(bridge.signInStart).toHaveBeenCalledTimes(2);

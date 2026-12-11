@@ -6,7 +6,8 @@ import type { Bot, InstanceInfo } from "@/state/store";
 import { setLocale } from "@/lib/i18n";
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
-const fixture = vi.hoisted(() => ({ state: { instances: [] as InstanceInfo[], bots: [] as Bot[], config: {} as Record<string, unknown> }, posts: [] as Array<{ path: string; body: unknown }>, hidden: [] as unknown[] }));
+const fixture = vi.hoisted(() => ({ promotions: false, state: { instances: [] as InstanceInfo[], bots: [] as Bot[], config: {} as Record<string, unknown> }, posts: [] as Array<{ path: string; body: unknown }>, hidden: [] as unknown[] }));
+vi.mock("@/lib/brand", async (original) => ({ ...await original<typeof import("@/lib/brand")>(), upstreamPromotionsEnabled: () => fixture.promotions }));
 vi.mock("@/state/store", async (original) => ({
   ...await original<typeof import("@/state/store")>(),
   useStore: () => ({
@@ -36,6 +37,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   setLocale("en");
   fixture.state = { instances: [], bots: [], config: {} };
+  fixture.promotions = false;
   fixture.posts = [];
   fixture.hidden = [];
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);
@@ -125,6 +127,17 @@ describe("Settings → AI → Providers: ModelGo sits in the main list, among it
   const order = () => [...container.querySelectorAll("[data-simple-engine]")].map((row) => row.getAttribute("data-simple-engine"));
   const moreCount = () => [...container.querySelectorAll("button")].find((button) => button.textContent?.includes("More providers"))?.textContent;
 
+  beforeEach(() => { fixture.promotions = true; });
+
+  it("keeps the sponsor in More providers on a standard StartupBot build", async () => {
+    fixture.promotions = false;
+    fixture.state = { ...fixture.state, instances: [provider("modelgo", "modelgo")] };
+    await closed();
+    expect(order()).toEqual(["google-ai-studio"]);
+    await render();
+    expect(order()).toContain("modelgo");
+  });
+
   it("follows Google AI Studio when nothing else leads, outside More providers, which no longer counts it", async () => {
     fixture.state = { ...fixture.state, instances: [provider("groq", "groq"), provider("modelgo", "modelgo"), provider("mistral", "mistral")] };
     await closed();
@@ -161,6 +174,7 @@ describe("Settings → AI → Providers: ModelGo sits in the main list, among it
 });
 
 describe("Settings → AI → Providers: ModelGo stands directly above Grok Build, within the first three rows", () => {
+  beforeEach(() => { fixture.promotions = true; });
   // The rows a fresh install lists first, in the server's order: sign-in agents lead the Simple list, Droid has no sign-in.
   const agent = (instanceId: string, driverKind: string, signIn = true) => ({
     instanceId, driverKind, displayName: instanceId, access: "subscription", cliDefault: instanceId, snapshot: { state: "unavailable", reason: "Not installed" },

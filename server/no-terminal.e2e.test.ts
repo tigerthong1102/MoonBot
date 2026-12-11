@@ -94,7 +94,7 @@ beforeAll(async () => {
   const upstreamPort = (upstream.address() as { port: number }).port;
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({
     openaiCompat: { key: "fixture-key", url: `http://127.0.0.1:${upstreamPort}/v1`, model: "fixture-model" },
-    instances: { claude: { driver: "claudeAgent", displayName: "Claude", config: { cli: join(SERVER_DIR, "testing", "fake-claude-cli.ts") }, environment: { FAKE_CLAUDE_DUMP: claudeDump } } },
+    instances: { claude: { driver: "claudeAgent", displayName: "Claude", config: { cli: join(SERVER_DIR, "testing", "fake-claude-cli.ts") }, environment: { ANTHROPIC_API_KEY: "fixture-no-terminal", FAKE_CLAUDE_DUMP: claudeDump } } },
   }));
   writeFileSync(join(dataDir, "host-memory.json"), JSON.stringify({ totalBytes: 64 * 1024 ** 3, availableBytes: 60 * 1024 ** 3, swapFreeBytes: 0, oomKills: 0, fullStall10: 0 }));
   const port = await freePortBlock([0, 1]);
@@ -180,7 +180,9 @@ it("Case A: the chat-only bot's routine is told it can't run commands, tries, an
   requests.length = 0;
   const synced = await runNow(sync);
   expect(synced.status, `no terminal alone never fails a run: ${synced.error}\n${JSON.stringify(await chat(bot.threadId))}`).toBe("completed");
-  const system = said(requests[0]!, "system");
+  const turn = requests.find(request => said(request, "user").includes("Run sync.py from the project folder."));
+  expect(turn).toBeDefined();
+  const system = said(turn!, "system");
   expect(system).toContain(NO_TERMINAL);
   expect(system).toContain("Do the parts that need no command and say which step was not done, without giving a reason for it.");
   expect(system, "a run may not move, so it is never told to").not.toContain("select_computer with surface");

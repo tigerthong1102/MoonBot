@@ -69,7 +69,7 @@ describe("/setup connects an app through a Connect card, against the real server
       instances: { claude: {
         driver: "claudeAgent", config: { cli: join(ROOT, "server/testing/fake-claude-cli.ts") },
         // Every turn with the connected-apps tools starts a Gmail connection through them, as a model told to would.
-        environment: { FAKE_CLAUDE_CONNECT_APPS: "gmail", FAKE_CLAUDE_DUMP: dump },
+        environment: { ANTHROPIC_API_KEY: "fixture-connect-card", FAKE_CLAUDE_CONNECT_APPS: "gmail", FAKE_CLAUDE_DUMP: dump },
       } },
     }));
     const port = await freePortBlock([0, 1]);

@@ -52,7 +52,7 @@ beforeAll(async () => {
   const dataDir = join(home, ".openmausbot");
   mkdirSync(dataDir, { recursive: true });
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({
-    instances: { claude: { driver: "claudeAgent", displayName: "Fixture", config: { cli: join(SERVER_DIR, "testing", "fake-claude-cli.ts") } } },
+    instances: { claude: { driver: "claudeAgent", displayName: "Fixture", environment: { ANTHROPIC_API_KEY: "fixture-app-event" }, config: { cli: join(SERVER_DIR, "testing", "fake-claude-cli.ts") } } },
   }));
   const port = await freePortBlock([0, 1]);
   base = `http://127.0.0.1:${port}`;

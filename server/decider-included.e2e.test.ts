@@ -107,7 +107,7 @@ beforeAll(async () => {
     instances: {
       quick: {
         driver: "claudeAgent", displayName: "Quick fixture", config: { cli: FAKE_CLAUDE },
-        environment: { FAKE_CLAUDE_MODE: "happy", FAKE_CLAUDE_DUMP: engineDump },
+        environment: { ANTHROPIC_API_KEY: "fixture-decider-turn", FAKE_CLAUDE_MODE: "happy", FAKE_CLAUDE_DUMP: engineDump },
       },
     },
     // Where an own key goes: never where the included token goes.

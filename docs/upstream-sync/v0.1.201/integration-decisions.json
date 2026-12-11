@@ -2456,5 +2456,77 @@
       "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
     ],
     "candidate_sha256": "b5c0b41da988b2009152df64876b0ea61f6f3db9dbf9b1f525231cd1ff83220c"
+  },
+  "server/phone-push.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "An isolated synthetic SDK payer permits the scripted provider turns without implicit access to a terminal account.",
+    "evidence": [
+      "server/phone-push.e2e.test.ts",
+      "server/drivers/claude.test.ts"
+    ],
+    "candidate_sha256": "616370f61026752af727b0c7f82d2a4bcdff1b7e692204ef2dca188ffbe1134c"
+  },
+  "server/tested-ai.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "An isolated synthetic SDK payer permits the scripted provider turns without implicit access to a terminal account.",
+    "evidence": [
+      "server/tested-ai.e2e.test.ts",
+      "server/drivers/claude.test.ts"
+    ],
+    "candidate_sha256": "f58acb16bacc08b5a9d69a345b22291f23e01e054d3f300f45b6df40f55b8a20"
+  },
+  "server/decider-included.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "An isolated synthetic SDK payer permits the scripted provider turns without implicit access to a terminal account.",
+    "evidence": [
+      "server/decider-included.e2e.test.ts",
+      "server/drivers/claude.test.ts"
+    ],
+    "candidate_sha256": "66024a8473152eb236c52b6f125af2be087f9b64e1025ccd788c7e4160be9ef1"
+  },
+  "server/setup-connect-card.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "An isolated synthetic SDK payer permits the scripted provider turns without implicit access to a terminal account.",
+    "evidence": [
+      "server/setup-connect-card.e2e.test.ts",
+      "server/drivers/claude.test.ts"
+    ],
+    "candidate_sha256": "1538e4a5a9d5ea0797c7afd5c65b00f81b6909b622c70005a9d6fb64aa69c8f7"
+  },
+  "server/first-hour.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "An isolated synthetic SDK payer permits the scripted provider turns without implicit access to a terminal account.",
+    "evidence": [
+      "server/first-hour.e2e.test.ts",
+      "server/drivers/claude.test.ts"
+    ],
+    "candidate_sha256": "8686c832b65c36b97367f0a553335110c15760481a4f5b6eb36b4284f9a281f9"
+  },
+  "server/cloud-sync.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "An isolated synthetic SDK payer permits the scripted provider turns without implicit access to a terminal account.",
+    "evidence": [
+      "server/cloud-sync.e2e.test.ts",
+      "server/drivers/claude.test.ts"
+    ],
+    "candidate_sha256": "125369255fd4f0c3bf654c86e509f8cecea69e8c9c5b3969ce02bb0f6d9492bd"
+  },
+  "server/app-events-cloud.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "An isolated synthetic SDK payer permits the scripted provider turns without implicit access to a terminal account.",
+    "evidence": [
+      "server/app-events-cloud.e2e.test.ts",
+      "server/drivers/claude.test.ts"
+    ],
+    "candidate_sha256": "c434f8652941d45f28f8df22d2c554f0da5a475d19d14ad8b0f38de315f7e1db"
+  },
+  "server/no-terminal.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "An isolated synthetic SDK payer permits the scripted provider turns without implicit access to a terminal account. The command denial assertion inspects the routine request rather than an unrelated onboarding suggestion.",
+    "evidence": [
+      "server/no-terminal.e2e.test.ts",
+      "server/drivers/claude.test.ts"
+    ],
+    "candidate_sha256": "b5a3cfb343ad997771128e5989287228e91e2abff4941055e44e1041e5697637"
   }
 }

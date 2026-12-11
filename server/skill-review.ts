@@ -464,6 +464,8 @@ export interface SkillReviewDeps {
   bot: (botId: string) => { id: string; name: string } | undefined;
   engine: (botId: string) => ReviewEngine | null;
   busy: (botId: string) => boolean;
+  requireSession?: boolean;
+  mayReview?: (sessionId: string, botId: string, threadId: string) => boolean;
   claim?: (botId: string, threadId: string) => boolean;
   transcript: (botId: string, threadId: string) => { messages: readonly ReviewMessage[]; room: boolean } | null;
   skills: (botId: string) => ReviewSkill[];
@@ -493,6 +495,7 @@ interface Counter {
   askedAt?: number;
   recoveredAt?: number;
   focus?: string;
+  sessionId?: string;
   failedAt?: number;
   failures?: number;
 }
@@ -504,6 +507,7 @@ type Covered = Pick<Counter, "steps" | "signals">;
 interface PendingApply {
   threadId: string;
   changes: ReviewChange[];
+  sessionId?: string;
   covered: Covered;
   note: string;
 }
@@ -511,7 +515,7 @@ interface PendingApply {
 export interface SkillReview {
   noteTurn(botId: string, threadId: string, steps: number, signal?: ReviewSignal | null, focus?: string): void;
   /** `later` hears the final report of a request that answered "queued" or "deferred", once a review has covered it. */
-  reviewNow(botId: string, threadId: string, focus?: string, later?: (report: ReviewReport) => void): Promise<ReviewReport>;
+  reviewNow(botId: string, threadId: string, focus?: string, later?: (report: ReviewReport) => void, sessionId?: string): Promise<ReviewReport>;
   noteSkillChange(botId: string, threadId: string): void;
   botSettled(botId: string): void;
   dropBot(botId: string): void;
@@ -552,6 +556,7 @@ export function createSkillReview(deps: SkillReviewDeps): SkillReview {
           steps: Math.max(0, Math.floor(raw.steps)),
           at: typeof raw.at === "number" ? raw.at : 0,
           ...(signal ? { signal } : {}),
+          ...(typeof raw.sessionId === "string" ? { sessionId: raw.sessionId } : signal === "asked" && deps.requireSession ? { sessionId: "" } : {}),
           ...(signals ? { signals } : {}),
           ...(askedAt ? { askedAt } : {}),
           ...(recoveredAt ? { recoveredAt } : {}),
@@ -601,6 +606,7 @@ export function createSkillReview(deps: SkillReviewDeps): SkillReview {
     if (askedSince(counter, covered)) counter.signal = "asked";
     else {
       delete counter.focus;
+      delete counter.sessionId;
       if ((counter.recoveredAt ?? 0) > (covered.signals ?? 0)) counter.signal = "tool-recovery";
       else delete counter.signal;
     }
@@ -624,8 +630,17 @@ export function createSkillReview(deps: SkillReviewDeps): SkillReview {
     return { state: "failed", applied: [], note };
   };
 
+  const permitted = (sessionId: string | undefined, botId: string, threadId: string) =>
+    sessionId === undefined || deps.mayReview?.(sessionId, botId, threadId) === true;
+
+  const accessLost = (botId: string, threadId: string, covered: Covered): ReviewReport => {
+    settleCounter(botId, threadId, covered);
+    return { state: "skipped", applied: [], note: "conversation access changed" };
+  };
+
   const applyPending = (botId: string, pending: PendingApply): ReviewReport => {
     waiting.delete(botId);
+    if (!permitted(pending.sessionId, botId, pending.threadId)) return accessLost(botId, pending.threadId, pending.covered);
     if (!deps.enabled() || !deps.bot(botId)) return { state: "skipped", applied: [], note: "switched off" };
     if (!deps.transcript(botId, pending.threadId)) {
       counters.delete(key(botId, pending.threadId));
@@ -689,7 +704,8 @@ export function createSkillReview(deps: SkillReviewDeps): SkillReview {
     const bot = deps.bot(botId);
     if (!bot || !deps.enabled()) return { state: "skipped", applied: [], note: "switched off" };
     const covered = coveredNow(botId, threadId);
-    const focus = counters.get(key(botId, threadId))?.focus;
+    const { focus, sessionId } = counters.get(key(botId, threadId)) ?? {};
+    if (!permitted(sessionId, botId, threadId)) return accessLost(botId, threadId, covered);
     const conversation = deps.transcript(botId, threadId);
     if (!conversation) {
       counters.delete(key(botId, threadId));
@@ -710,6 +726,7 @@ export function createSkillReview(deps: SkillReviewDeps): SkillReview {
       const aborted = new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(new Error(controller.signal.aborted ? "cancelled" : "timed out")), { once: true }));
       aborted.catch(() => {});
       for (let calls = 0; ; calls += 1) {
+        if (!permitted(sessionId, botId, threadId)) return accessLost(botId, threadId, covered);
         const left = MAX_REVIEW_TOOL_CALLS - calls;
         const prompt = [skillReviewPrompt({ botName: bot.name, transcript, skills, kept, toolCalls: left, ...(focus ? { focus } : {}) }), ...lookups].join("\n");
         const reply = await Promise.race([engine.generateText(prompt, { signal, timeoutMs: REVIEW_TIMEOUT_MS }), aborted]);
@@ -731,7 +748,8 @@ export function createSkillReview(deps: SkillReviewDeps): SkillReview {
     }
     if (controller.signal.aborted) return { state: "cancelled", applied: [] };
     const { changes, note } = parseSkillReview(answer, skills, shown, kept, seen);
-    const pending: PendingApply = { threadId, changes, covered, note };
+    if (!permitted(sessionId, botId, threadId)) return accessLost(botId, threadId, covered);
+    const pending: PendingApply = { threadId, changes, covered, note, sessionId };
     if (!changes.length) {
       settleCounter(botId, threadId, covered);
       log(`${botId}: ${note || "Nothing to save."}`);
@@ -859,10 +877,12 @@ export function createSkillReview(deps: SkillReviewDeps): SkillReview {
       };
     },
     run,
-    async reviewNow(botId, threadId, focus, onLater) {
+    async reviewNow(botId, threadId, focus, onLater, sessionId) {
+      if ((deps.requireSession && !sessionId) || !permitted(sessionId, botId, threadId)) return { state: "skipped", applied: [], note: "conversation access changed" };
       if (stopped || !deps.enabled() || !deps.bot(botId)) return { state: "skipped", applied: [], note: "switched off" };
       const id = key(botId, threadId);
       const counter = counters.get(id) ?? { botId, threadId, steps: 0, at: 0 };
+      counter.sessionId = sessionId;
       counter.signal = "asked";
       counter.signals = (counter.signals ?? 0) + 1;
       counter.askedAt = counter.signals;

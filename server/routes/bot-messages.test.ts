@@ -123,6 +123,7 @@ async function fixture(over: Partial<Record<keyof BotMessageRouteDeps, unknown>>
     parksBehindCoordination: () => false,
     activeGroupTurnForBot: () => null,
     cloudThreadRefusal: () => null,
+    mayReviewSkills: () => true,
     phoneSecretSubmissions: { hasThread: () => false },
     turnSelection: () => undefined,
     registry: { get: () => ({ instanceId: "claude", driverKind: "claudeAgent" }) },
@@ -248,7 +249,7 @@ describe("a /refine message", () => {
     const text = "/refine Check whether the saved weekly sales brief already puts net sales above gross sales.";
     const answer = await post({ threadId, text });
     expect(answer.status).toBe(202);
-    expect(asked).toEqual([[bot.id, threadId, "Check whether the saved weekly sales brief already puts net sales above gross sales.", expect.any(Function)]]);
+    expect(asked).toEqual([[bot.id, threadId, "Check whether the saved weekly sales brief already puts net sales above gross sales.", expect.any(Function), undefined]]);
     expect(sent().map((message) => message.text)).toEqual([text]);
     expect(state.accepted).toEqual([]);
     expect(state.started).toEqual([]);
@@ -298,6 +299,14 @@ describe("a /refine message", () => {
 });
 
 describe("POST /api/bots/:id/skill-review", () => {
+  it("requires current chat access for a review requested by button or command", async () => {
+    const reviewSkillsNow = vi.fn();
+    const { reviewSkills, post, threadId } = await fixture({ mayReviewSkills: () => false, reviewSkillsNow });
+    expect((await reviewSkills()).status).toBe(403);
+    expect((await post({ threadId, text: "/refine" })).status).toBe(403);
+    expect(reviewSkillsNow).not.toHaveBeenCalled();
+  });
+
   it("is refused while skill review is off", async () => {
     const { reviewSkills } = await fixture({ reviewSkillsNow: () => null });
     expect(await reviewSkills()).toEqual({ status: 409, body: { error: "Skill review is off." } });
@@ -309,7 +318,7 @@ describe("POST /api/bots/:id/skill-review", () => {
       reviewSkillsNow: (...args: unknown[]) => { asked.push(args); return Promise.resolve({ state: "applied", applied: ["chart-making"] }); },
     });
     expect(await reviewSkills({ focus: "the chart colours" })).toEqual({ status: 200, body: { threadId, state: "applied", applied: ["chart-making"] } });
-    expect(asked).toEqual([[bot.id, threadId, "the chart colours", expect.any(Function)]]);
+    expect(asked).toEqual([[bot.id, threadId, "the chart colours", expect.any(Function), undefined]]);
   });
 
   it("answers queued, then writes the review's final result in the chat once it runs", async () => {

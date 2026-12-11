@@ -5185,8 +5185,18 @@ bus.subscribe((event: RuntimeEvent) => {
   }
 });
 
+function sessionMayReviewSkills(id: string, botId: string, threadId: string): boolean {
+  const session = sessions.record(id);
+  if (!session || session.token || !session.scopes.some(scope => scope === "client" || scope === "admin")) return false;
+  const auth: RequestAuth = { kind: "session", via: "bearer", session, scopes: session.scopes };
+  return visibleTo(viewerFor(auth)).thread(threadId) && ["chat", "edit"].includes(levelOf(auth, botId))
+    && !cloudThreadRefusal(auth, threadId) && !cloudGuestSendRefusal(auth, threadId);
+}
+
 const routineReviewGate = createRoutineReviewGate({ statePath: join(DATA_DIR, "skill-review-routines.json") }); const skillReview = createSkillReview({
   enabled: () => skillReviewEnabled(cfg),
+  requireSession: Boolean(CLOUD_TEAM),
+  mayReview: sessionMayReviewSkills,
   threshold: () => skillReviewSteps(cfg),
   bot: (botId) => store.bot(botId) ?? undefined,
   engine: (botId) => sideJobs.text("skill-review", botId),
@@ -11778,7 +11788,10 @@ ROUTES.push(createBotMessageRoutes({
     writer: (auth, bot, threadId) => sourceWriter(turnSelection(bot.id, threadId), { instance: id => registry.get(id), held: id => heldKeys?.refusal(id), allowed: selection => checkedModelSelection(selection, undefined, true).ok, refused: policyModelRefusal, write: selection => sideJobs.sourceAnswer(bot.id, selection, threadId, usageTriggerFor(auth)) }) },
   store, registry, handoffs, liveTurn: (threadId) => liveTurns.running(threadId), phoneSecretSubmissions, directTurnDispatchClaims, groupSpeakers,
   transferredSend: (botId, threadId, sendId) => Boolean(transferredChatFollowup(botId, threadId, sendId)),
-  routines: () => routines, reviewSkillsNow: (botId, threadId, focus, later) => skillReviewEnabled(cfg) ? skillReview.reviewNow(botId, threadId, focus, later) : null, reviewSkillsLine: (botId, threadId, state) => { store.appendMessage(threadId, { role: "bot", kind: "text", text: serverLine(threadLanguage(threadId), state === "started" ? "server.skillReview.started" : state === "nothing" ? "server.skillReview.nothing" : state === "queued" ? "server.skillReview.queued" : "server.skillReview.failed"), from: { botId, name: store.bot(botId)?.name ?? "" } } as Parameters<typeof store.appendMessage>[1]); },
+  routines: () => routines,
+  mayReviewSkills: (auth, botId, threadId) => auth.kind === "session" ? sessionMayReviewSkills(auth.session.id, botId, threadId) : !CLOUD_TEAM && auth.trust !== "service",
+  reviewSkillsNow: (botId, threadId, focus, later, sessionId) => skillReviewEnabled(cfg) ? skillReview.reviewNow(botId, threadId, focus, later, sessionId) : null,
+  reviewSkillsLine: (botId, threadId, state) => { store.appendMessage(threadId, { role: "bot", kind: "text", text: serverLine(threadLanguage(threadId), state === "started" ? "server.skillReview.started" : state === "nothing" ? "server.skillReview.nothing" : state === "queued" ? "server.skillReview.queued" : "server.skillReview.failed"), from: { botId, name: store.bot(botId)?.name ?? "" } } as Parameters<typeof store.appendMessage>[1]); },
   fromPhone: phones.fromPhone, notePhoneSend: phones.noteSend,
   desktopManaged: DESKTOP_MANAGED, cloudHome: Boolean(CLOUD_HOME), DirectSendRefused,
   acceptDirectSend, directSendRefusal, startTurn, botApiRetry: botApi.retry, usageTriggerFor, messageSender, cloudGuestSendRefusal, cloudThreadRefusal, runOwners, runActor, resolveAccessRequest: (threadId, requestId, behavior, message) => lendingLifts?.resolve(threadId, requestId, behavior) ?? accessRequests.resolve(threadId, requestId, behavior, message), relayRefusal: CLOUD_TEAM ? (bot, email) => relayedSendRefusal(bot, email, Boolean(email && teamOwners.people?.list().some((one) => one.email === email && one.role !== "member"))) : undefined,

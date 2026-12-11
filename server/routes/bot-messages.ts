@@ -77,7 +77,8 @@ export interface BotMessageRouteDeps {
   /** On a Team Cloud shared bot chat: true when a line @-tags teammates without tagging the bot, so the line is posted without waking the bot. */
   skipBotForPersonMention?(bot: BotRecord, threadId: string, text: string, mentions?: readonly string[]): boolean;
   routines(): RoutineManager | null;
-  reviewSkillsNow?(botId: string, threadId: string, focus?: string, later?: (report: ReviewReport) => void): Promise<ReviewReport> | null;
+  mayReviewSkills(auth: RequestAuth, botId: string, threadId: string): boolean;
+  reviewSkillsNow?(botId: string, threadId: string, focus?: string, later?: (report: ReviewReport) => void, sessionId?: string): Promise<ReviewReport> | null;
   reviewSkillsLine?(botId: string, threadId: string, state: "started" | "nothing" | "queued" | "failed"): void;
   handoffs: Pick<Handoffs, "current" | "steered">;
   /** The turn running in a thread now, as its runtime events name it. */
@@ -369,13 +370,14 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const sender = messageSender(auth);
       const refine = !guarded && !press && !appSent && !pointed && !pageAttached ? refineFocus(text) : null;
       // A resent /refine answers with the line already saved and starts no second review.
+      if (refine !== null && !deps.mayReviewSkills(auth, bot.id, threadId)) return json(res, 403, { error: "Chat access required." });
       const resent = refine !== null && retried && sendId ? acceptedSendMatch(store.messagesFor(threadId), sendId, text) : null;
       if (resent?.kind === "match") return json(res, 202, { ok: true, threadId, message: resent.message });
       const reviewLine = (report: ReviewReport) => {
         const line = reviewLineState(report);
-        if (line) deps.reviewSkillsLine?.(bot.id, threadId, line);
+        if (line && deps.mayReviewSkills(auth, bot.id, threadId)) deps.reviewSkillsLine?.(bot.id, threadId, line);
       };
-      const review = refine !== null && !retried ? deps.reviewSkillsNow?.(bot.id, threadId, refine || undefined, reviewLine) ?? null : null;
+      const review = refine !== null && !retried ? deps.reviewSkillsNow?.(bot.id, threadId, refine || undefined, reviewLine, auth.kind === "session" ? auth.session.id : undefined) ?? null : null;
       if (review) {
         const message = store.appendMessage(threadId, {
           role: "user", kind: "text", text,
@@ -383,7 +385,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           ...(sendId ? { sendId } : {}),
         });
         deps.reviewSkillsLine?.(bot.id, threadId, "started");
-        void review.then(reviewLine, () => deps.reviewSkillsLine?.(bot.id, threadId, "failed"));
+        void review.then(reviewLine, () => reviewLine({ state: "failed", applied: [] }));
         return json(res, 202, { ok: true, threadId, message });
       }
       if (!guarded && !press && !appSent && !pointed && !pageAttached && deps.skipBotForPersonMention?.(bot, threadId, text, mentions)) {
@@ -613,13 +615,16 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (notYours) return json(res, 403, { error: notYours });
       const refused = directSendRefusal(bot.id, bot.threadId);
       if (refused) return json(res, refused.status, refused.body);
+      if (!deps.mayReviewSkills(auth, bot.id, bot.threadId)) return json(res, 403, { error: "Chat access required." });
       const focus = typeof body?.focus === "string" ? body.focus.slice(0, 500) : undefined;
       const report = deps.reviewSkillsNow?.(bot.id, bot.threadId, focus, (later) => {
         const line = reviewLineState(later);
-        if (line) deps.reviewSkillsLine?.(bot.id, bot.threadId, line);
-      });
+        if (line && deps.mayReviewSkills(auth, bot.id, bot.threadId)) deps.reviewSkillsLine?.(bot.id, bot.threadId, line);
+      }, auth.kind === "session" ? auth.session.id : undefined);
       if (!report) return json(res, 409, { error: "Skill review is off." });
-      return json(res, 200, { threadId: bot.threadId, ...(await report) });
+      const result = await report;
+      if (!deps.mayReviewSkills(auth, bot.id, bot.threadId)) return json(res, 403, { error: "Chat access required." });
+      return json(res, 200, { threadId: bot.threadId, ...result });
     }
 
     m = path.match(/^\/api\/bots\/([\w-]+)\/context$/);

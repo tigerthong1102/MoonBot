@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { refineFocus } from "./review-signals.ts";
 import { createSkillReview, type ReviewChange, type ReviewMessage, type SkillReviewDeps } from "./skill-review.ts";
@@ -52,6 +52,49 @@ describe("Review this now", () => {
     expect(state.prompts[0]).toContain("The person explicitly requested this review with the following focus");
     expect(state.prompts[0]).toContain("<focus>\nthe chart colours\n</focus>");
     expect(JSON.parse(readFileSync(join(dir, "skill-review.json"), "utf8")).counters[0]).not.toHaveProperty("focus");
+  });
+
+  it("rechecks the requesting session before saving a running review", async () => {
+    let allowed = true;
+    const { review, state } = harness({ mayReview: session => allowed && session === "member" });
+    let finish!: () => void;
+    state.hold = new Promise(resolve => { finish = resolve; });
+    const work = review.reviewNow(BOT.id, "thread-a", "charts", undefined, "member");
+    expect(state.prompts).toHaveLength(1);
+    allowed = false;
+    finish();
+    expect(await work).toMatchObject({ state: "skipped" });
+    expect(state.applied).toEqual([]);
+  });
+
+  it("checks the saved session after restart before running a queued request", async () => {
+    const first = harness({ requireSession: true, mayReview: () => true });
+    first.state.busy = true;
+    expect(await first.review.reviewNow(BOT.id, "thread-a", "charts", undefined, "member")).toMatchObject({ state: "queued" });
+    first.review.stop();
+    const checked: string[] = [];
+    const next = harness({ requireSession: true, mayReview: session => { checked.push(session); return false; } });
+    expect(await next.review.run(BOT.id, "thread-a")).toMatchObject({ state: "skipped" });
+    expect(checked).toEqual(["member"]);
+    expect(next.state.prompts).toEqual([]);
+    expect(next.state.applied).toEqual([]);
+  });
+
+  it("rechecks access when a deferred change can finally be applied", async () => {
+    let allowed = true;
+    const { review, state } = harness({ mayReview: () => allowed });
+    let finish!: () => void;
+    state.hold = new Promise(resolve => { finish = resolve; });
+    const work = review.reviewNow(BOT.id, "thread-a", undefined, undefined, "member");
+    state.busy = true;
+    finish();
+    expect(await work).toMatchObject({ state: "deferred" });
+    state.busy = false;
+    allowed = false;
+    review.botSettled(BOT.id);
+    await vi.waitFor(() => expect(review.status(BOT.id, "thread-a").waiting).toBe(false));
+    expect(state.applied).toEqual([]);
+    review.stop();
   });
 
   it("goes through the same write path, so a refused change stays refused", async () => {

@@ -4028,5 +4028,35 @@
       "server/skills.test.ts"
     ],
     "candidate_sha256": "2e145bc62cfdb3fc51954236a5bb63cd01cdb5af9579c822888675b331d273ca"
+  },
+  "server/skill-review.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Require current chat access for explicit skill review, bind queued work to the requesting session across restart and recheck before model calls and writes.",
+    "evidence": [
+      "server/routes/bot-messages.test.ts",
+      "server/skill-review-now.test.ts",
+      "server/cloud-team-bot-access.e2e.test.ts"
+    ],
+    "candidate_sha256": "3e787f27b76b9e2948557aca49fedeea33e0e6e514f8f3e35e1a6b20120c11ef"
+  },
+  "server/skill-review-now.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Require current chat access for explicit skill review, bind queued work to the requesting session across restart and recheck before model calls and writes.",
+    "evidence": [
+      "server/routes/bot-messages.test.ts",
+      "server/skill-review-now.test.ts",
+      "server/cloud-team-bot-access.e2e.test.ts"
+    ],
+    "candidate_sha256": "a9ba6ca3259caf4d94b33c56e24402e18222415bab5dafde3e0010fb2749c61b"
+  },
+  "server/cloud-team-bot-access.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Require current chat access for explicit skill review, bind queued work to the requesting session across restart and recheck before model calls and writes.",
+    "evidence": [
+      "server/routes/bot-messages.test.ts",
+      "server/skill-review-now.test.ts",
+      "server/cloud-team-bot-access.e2e.test.ts"
+    ],
+    "candidate_sha256": "dafb2721139efc8e7203f954c90d8237470a8c78716414f05a0f98f098359e6f"
   }
 }

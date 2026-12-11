@@ -166,6 +166,25 @@ describe("a team bot shared with a level per person", () => {
     expect((await as("ada", "GET", "/api/routines")).body.routines.filter((one: { botId?: string }) => one.botId === payroll.id)).toHaveLength(2);
   });
 
+  it("applies current sharing to skill review in a conversation the member opened", async () => {
+    const created = await as("ada", "POST", "/api/bots", { name: "Review access" });
+    expect(created.status).toBe(201);
+    const id = created.body.bot.id as string;
+    const setLevel = (level: string) => share("ada", id, { everyone: "none", people: { [CARA.email]: level } });
+    expect((await setLevel("chat")).status).toBe(200);
+    const task = await as("cara", "POST", `/api/bots/${id}/tasks`, { title: "My review" });
+    expect(task.status).toBe(201);
+    const threadId = task.body.task.threadId as string;
+    const request = () => as("cara", "POST", `/api/bots/${id}/skill-review`, { threadId });
+    const admitted = await request();
+    if (admitted.status === 409) expect(admitted.body.error).toBe("Skill review is off.");
+    else expect(admitted.status).toBe(200);
+    expect((await setLevel("view")).status).toBe(200);
+    expect((await request()).status).toBe(403);
+    expect((await share("ada", id, { everyone: "none", people: {} })).status).toBe(200);
+    expect([403, 404]).toContain((await request()).status);
+  }, hostTimeout(60_000));
+
   it("lets Cara chat and keep her own routine, but not change the bot, its sharing or someone else's routine", async () => {
     const sent = await as("cara", "POST", `/api/bots/${payroll.id}/messages`, { text: "When is payday?", threadId: payroll.threadId });
     expect(sent.status, JSON.stringify(sent.body)).toBe(202);

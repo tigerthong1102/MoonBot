@@ -2193,11 +2193,12 @@
   },
   "server/host/finished-work.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the finished work header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Retain user archive provenance, pending waits, scoped stop causes, deferred handoff closure and restart recovery. Remove implementation narration from the host lifecycle helpers. Executable code matches the preceding checkpoint.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "server/host/finished-work.test.ts",
+      "server/host/finished-work-restart.test.ts"
     ],
-    "candidate_sha256": "c39862ccb214d39655ef903634e75ad1e4964f9a8f2999c67b0900fe2a5b9414"
+    "candidate_sha256": "4b9bb42bc306fd44cfd1b272c3c5469747b66fca9ad396eedf6781a98ca6b274"
   },
   "server/host/first-hour.ts": {
     "category": "imported_with_adaptation",

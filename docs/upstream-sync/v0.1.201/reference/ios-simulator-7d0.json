@@ -1,0 +1,113 @@
+{
+  "measuredAt": "2026-12-11T16:37:00.373387+00:00",
+  "sourceRevision": "7d08a4d7892108303487cfba3a8c4e69f28d3431",
+  "identicalIosSourceTrees": {
+    "c001291a1a7c8873621adbad02f06ebf3b571be3": "f7f23674a44772a831bc6d2d346af437fd110c7e",
+    "70e11aef1a5997c467dbf1d1e5983e73bc68976c": "f7f23674a44772a831bc6d2d346af437fd110c7e",
+    "7d08a4d7892108303487cfba3a8c4e69f28d3431": "f7f23674a44772a831bc6d2d346af437fd110c7e"
+  },
+  "xcode": [
+    "Xcode 27.2",
+    "Build version 27B52"
+  ],
+  "configuration": "Debug; standalone origin mobile.example.invalid; empty Inbox origin; cached pinned dependencies; serial execution; disposable simulator; full StartupBot scheme",
+  "swiftPackage": {
+    "passed": 490,
+    "failed": 0
+  },
+  "installed": {
+    "status": "PASS",
+    "installExitCodes": [
+      0
+    ],
+    "verifiedInstalledPayload": {
+      "bundleId": "ai.startupbot.ios",
+      "version": "1.0.0",
+      "build": "17",
+      "binariesSha256": {
+        "StartupBot": "c85c39b51d7c536cc5f4def4a144227e8aaea9afdab8d25ee113c2114ebfaf97",
+        "StartupBot.debug.dylib": "d3ba4b8471c3ed739d34fb6a4e7f7eea2caea9b10f565d59cd1edc3fc3738afd"
+      }
+    }
+  },
+  "startupSecurity": {
+    "appGroup": "PASS",
+    "keychain": "PASS",
+    "status": "PASS"
+  },
+  "firstRun": {
+    "result": "Failed",
+    "passedTests": 71,
+    "failedTests": 1,
+    "skippedTests": 0,
+    "expectedFailures": 0,
+    "startTime": 1797006413.499,
+    "finishTime": 1797006764.255,
+    "simulator": {
+      "modelName": "iPhone 18 Pro",
+      "osVersion": "27.2",
+      "osBuildNumber": "24B8117",
+      "architecture": "arm64"
+    },
+    "bundles": {
+      "StartupBotAppTests": {
+        "Passed": 61,
+        "Failed": 1
+      },
+      "StartupBotUITests": {
+        "Passed": 10
+      }
+    },
+    "isolatedPdfImport": {
+      "result": "Failed",
+      "durationSeconds": 83.503
+    }
+  },
+  "warmRun": {
+    "result": "Passed",
+    "passedTests": 72,
+    "failedTests": 0,
+    "skippedTests": 0,
+    "expectedFailures": 0,
+    "startTime": 1797006780.127,
+    "finishTime": 1797007010.306,
+    "simulator": {
+      "modelName": "iPhone 18 Pro",
+      "osVersion": "27.2",
+      "osBuildNumber": "24B8117",
+      "architecture": "arm64"
+    },
+    "bundles": {
+      "StartupBotAppTests": {
+        "Passed": 62
+      },
+      "StartupBotUITests": {
+        "Passed": 10
+      }
+    },
+    "isolatedPdfImport": {
+      "result": "Passed",
+      "durationSeconds": 5.574
+    }
+  },
+  "firstRunFailure": "MobilePDFDestinationTests/testIsolatedPDFImportRunsInsideTheIOSApp returned limit.",
+  "priorSamePdfCase": [
+    {
+      "source": "fa42081bc",
+      "environment": "local arm64 iOS 27.2 simulator",
+      "passedInSeconds": 9.399
+    },
+    {
+      "source": "61333f92e",
+      "environment": "hosted Intel iOS simulator",
+      "job": "150018788802",
+      "passedInSeconds": 17.289
+    }
+  ],
+  "physical": {
+    "observedAt": "2026-12-11T16:33:49.970745+00:00",
+    "queryExit": 0,
+    "passcodeRequired": true,
+    "existingIsolatedBuild": "c001291a1a7c8873621adbad02f06ebf3b571be3"
+  }
+}

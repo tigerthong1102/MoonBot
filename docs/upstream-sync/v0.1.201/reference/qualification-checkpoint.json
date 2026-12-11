@@ -3,7 +3,7 @@
   "vendor": "52116a9baf08ea860f2a21fe0293842a27e608f8",
   "comparison": {
     "original": {
-      "candidate": "2aa2807ce3c1e36b4bfb050cb05cc3a054693404",
+      "candidate": "7d08a4d7892108303487cfba3a8c4e69f28d3431",
       "fixtures": {
         "server/drivers/acp/custom-model-catalog.test.ts": "88dc5b1f5197838c924a3e13b95046caf544bf4a3cfb7cd9b8217bb337adc5ff",
         "server/drivers/acp/session-model-controls.test.ts": "bc36a74e2891971ab3e6a12a0fc1d9a2e845b2615eb4303028be0839d9227c68",
@@ -112,7 +112,7 @@
       ]
     },
     "recovery": {
-      "candidate": "2aa2807ce3c1e36b4bfb050cb05cc3a054693404",
+      "candidate": "7d08a4d7892108303487cfba3a8c4e69f28d3431",
       "fixtures": {
         "server/atomic.test.ts": "27b92f9be6aab761847387d703d43710a286dac92eba5a9e9b1a17cf08a615dc",
         "server/compaction-summary.test.ts": "57819967fa55f467d21b0d9dd4cb9db08ebba0ab40fb6ba7ce9c6f08f7ac6ac3",
@@ -154,7 +154,7 @@
       ]
     },
     "engine": {
-      "candidate": "2aa2807ce3c1e36b4bfb050cb05cc3a054693404",
+      "candidate": "7d08a4d7892108303487cfba3a8c4e69f28d3431",
       "fixtures": {
         "server/drivers/acp/grok-session.test.ts": "2e79b5caea3c01ffc9d8be5089c4ad593366e8732e944bc7610b337eb5fe284e",
         "server/drivers/acp/session-modes.test.ts": "6c24a023f53bbb5534f60e022b33b1ac7f3980fc65564f01b1982c147f8f7499",
@@ -191,7 +191,7 @@
       "actual_differences": []
     },
     "navigation": {
-      "candidate": "2aa2807ce3c1e36b4bfb050cb05cc3a054693404",
+      "candidate": "7d08a4d7892108303487cfba3a8c4e69f28d3431",
       "fixtures": {
         "src/components/Sidebar.simple-mode.test.ts": "1390d0dcf5a09c95969cc6c6391d00cc9cd573c2d90a183ecfdd42560a7f00ca",
         "src/components/Sidebar.conversation-preview.dom.test.ts": "142d01bdda5a550257bd1c39e18b4cdb2de56ca13f99129aff7fb3b513086550",
@@ -277,7 +277,7 @@
     }
   },
   "preservation": {
-    "candidate": "2aa2807ce3c1e36b4bfb050cb05cc3a054693404",
+    "candidate": "7d08a4d7892108303487cfba3a8c4e69f28d3431",
     "groups": {
       "ai-twin": {
         "exit": 0,
@@ -337,7 +337,7 @@
     }
   },
   "renewal_mutation": {
-    "candidate": "2aa2807ce3c1e36b4bfb050cb05cc3a054693404",
+    "candidate": "7d08a4d7892108303487cfba3a8c4e69f28d3431",
     "fixture": "server/drivers/claude-turns-4.test.ts",
     "test_sha256": "dedd96a171c7fe91583255c833af58adf36aa11defa58316c81fc00abe88c1f7",
     "runtime": "v26.4.0",
@@ -371,7 +371,7 @@
   "migration": {
     "sqlite": "3.54.1",
     "baseline": "3500479f095e3e87889b63f83e081c177daede59",
-    "candidate": "2aa2807ce3c1e36b4bfb050cb05cc3a054693404",
+    "candidate": "7d08a4d7892108303487cfba3a8c4e69f28d3431",
     "fixture": "local SQLite",
     "databases": [
       {

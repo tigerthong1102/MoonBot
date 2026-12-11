@@ -1,0 +1,519 @@
+{
+  "kind": "Desktop renderer functional smoke",
+  "productRendererCommit": "2aa2807ce3c1e36b4bfb050cb05cc3a054693404",
+  "currentProductCommit": "7d08a4d7892108303487cfba3a8c4e69f28d3431",
+  "filteredUpstreamRenderer": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "matchedRendererInputsAcrossProductCommits": [
+    "src",
+    "shared",
+    "public",
+    "index.html",
+    "vite.config.ts",
+    "pnpm-lock.yaml",
+    "package.json"
+  ],
+  "entryHtmlSha256": {
+    "candidate": "f94ec3273eae18e3824d27b2f86062e726da346ad28e385f2e321c3c55828ba1",
+    "reference": "a7ba3633125d7c776169a4d1646d127576d1f2a5dd268281fa96cfebe5f5570b"
+  },
+  "productRendererSource": {
+    "type": "UI extracted from read-only mounted internal ARM64 DMG",
+    "dmgSha256": "5f960b7239d99adbb467d0e2802d681670f0e940258f5f6c2330d4d13ee8dfec"
+  },
+  "fixture": "Local macOS Chrome at 1440 x 900. Real production browser UI and synthetic provider on one local 7d0 application server per observation; loopback-only fixture requests. English fixture bot names and queries. One product/reference pair per locale. No live model requests or speed comparisons. The repeated deep-link check confirms the final target and its transcript after at least 2.2 seconds from first editable composer.",
+  "catalogMatchPolicy": "Examples match distinct rendered text or attributes of on-screen controls to that renderer’s own locale catalog, requiring a difference from its English catalog. Shared strings may have multiple catalog keys. Palette labels/placeholders and composer aria labels are checked separately against their exact keys.",
+  "observations": [
+    {
+      "renderer": "candidate",
+      "fixtureCommit": "7d08a4d7892108303487cfba3a8c4e69f28d3431",
+      "recordedAt": "2026-12-11T16:23:02.762Z",
+      "browser": "Chrome/158.0.8127.108",
+      "browserLocale": "es-ES",
+      "appLanguage": "es",
+      "documentDir": "ltr",
+      "bodyCssDirection": "ltr",
+      "composer": {
+        "ariaLabel": "Mensaje para Fixture Starter",
+        "computedDirection": "ltr",
+        "translatedInCatalog": true
+      },
+      "palette": {
+        "ariaLabel": "Search bots, group chats and messages",
+        "placeholder": "Search bots, group chats, messages…",
+        "computedDirection": "ltr",
+        "ariaLabelFallbackToEnglish": true,
+        "placeholderFallbackToEnglish": true
+      },
+      "visibleLocalizedStrings": {
+        "total": 1,
+        "examples": [
+          {
+            "key": "skills.library.title",
+            "text": "Biblioteca de habilidades"
+          }
+        ]
+      },
+      "localizedAttributesOnScreen": {
+        "total": 15,
+        "examples": [
+          {
+            "key": "orgLibrary.add",
+            "text": "Añadir"
+          },
+          {
+            "key": "sidebar.aria",
+            "text": "Bots y navegación"
+          },
+          {
+            "key": "sidebar.searchAria",
+            "text": "Buscar bots y mensajes"
+          },
+          {
+            "key": "inbox.panel.title",
+            "text": "Bandeja de entrada"
+          },
+          {
+            "key": "sidebar.resize",
+            "text": "Cambiar el tamaño de la barra lateral"
+          },
+          {
+            "key": "sidebar.newOrShare",
+            "text": "Nuevo o compartir"
+          },
+          {
+            "key": "sidebar.profile.you",
+            "text": "Tú"
+          },
+          {
+            "key": "chat.messageActions",
+            "text": "Acciones del mensaje"
+          },
+          {
+            "key": "chat.botScreen",
+            "text": "Pantalla del bot"
+          },
+          {
+            "key": "chat.openProfileAria",
+            "text": "Abrir el perfil de Fixture Starter"
+          }
+        ]
+      },
+      "verified": {
+        "coldDraft": true,
+        "warmDraft": true,
+        "sidebarSwitches": 2,
+        "paletteFocus": true,
+        "findBot": true,
+        "searchMessage": true,
+        "openMatchedConversation": true,
+        "finalDeepLinkTarget": true,
+        "zeroUncaughtRendererErrors": true,
+        "zeroFailedLocalAssets": true
+      },
+      "blockedExternalRequests": [],
+      "rawReport": "es-ES.json"
+    },
+    {
+      "renderer": "reference",
+      "fixtureCommit": "7d08a4d7892108303487cfba3a8c4e69f28d3431",
+      "recordedAt": "2026-12-11T16:23:02.762Z",
+      "browser": "Chrome/158.0.8127.108",
+      "browserLocale": "es-ES",
+      "appLanguage": "es",
+      "documentDir": "ltr",
+      "bodyCssDirection": "ltr",
+      "composer": {
+        "ariaLabel": "Mensaje para Fixture Starter",
+        "computedDirection": "ltr",
+        "translatedInCatalog": true
+      },
+      "palette": {
+        "ariaLabel": "Search bots, group chats and messages",
+        "placeholder": "Search bots, group chats, messages…",
+        "computedDirection": "ltr",
+        "ariaLabelFallbackToEnglish": true,
+        "placeholderFallbackToEnglish": true
+      },
+      "visibleLocalizedStrings": {
+        "total": 0,
+        "examples": []
+      },
+      "localizedAttributesOnScreen": {
+        "total": 15,
+        "examples": [
+          {
+            "key": "orgLibrary.add",
+            "text": "Añadir"
+          },
+          {
+            "key": "sidebar.aria",
+            "text": "Bots y navegación"
+          },
+          {
+            "key": "sidebar.searchAria",
+            "text": "Buscar bots y mensajes"
+          },
+          {
+            "key": "inbox.panel.title",
+            "text": "Bandeja de entrada"
+          },
+          {
+            "key": "sidebar.resize",
+            "text": "Cambiar el tamaño de la barra lateral"
+          },
+          {
+            "key": "sidebar.newOrShare",
+            "text": "Nuevo o compartir"
+          },
+          {
+            "key": "sidebar.profile.you",
+            "text": "Tú"
+          },
+          {
+            "key": "chat.messageActions",
+            "text": "Acciones del mensaje"
+          },
+          {
+            "key": "chat.botScreen",
+            "text": "Pantalla del bot"
+          },
+          {
+            "key": "chat.openProfileAria",
+            "text": "Abrir el perfil de Fixture Starter"
+          }
+        ]
+      },
+      "verified": {
+        "coldDraft": true,
+        "warmDraft": true,
+        "sidebarSwitches": 2,
+        "paletteFocus": true,
+        "findBot": true,
+        "searchMessage": true,
+        "openMatchedConversation": true,
+        "finalDeepLinkTarget": true,
+        "zeroUncaughtRendererErrors": true,
+        "zeroFailedLocalAssets": true
+      },
+      "blockedExternalRequests": [
+        "https://www.google.com/s2/favicons"
+      ],
+      "rawReport": "es-ES.json"
+    },
+    {
+      "renderer": "candidate",
+      "fixtureCommit": "7d08a4d7892108303487cfba3a8c4e69f28d3431",
+      "recordedAt": "2026-12-11T16:23:27.393Z",
+      "browser": "Chrome/158.0.8127.108",
+      "browserLocale": "ja-JP",
+      "appLanguage": "ja",
+      "documentDir": "ltr",
+      "bodyCssDirection": "ltr",
+      "composer": {
+        "ariaLabel": "Fixture Starter へのメッセージ",
+        "computedDirection": "ltr",
+        "translatedInCatalog": true
+      },
+      "palette": {
+        "ariaLabel": "ボット、グループチャット、メッセージを検索",
+        "placeholder": "ボット、グループチャット、メッセージを検索…",
+        "computedDirection": "ltr",
+        "ariaLabelFallbackToEnglish": false,
+        "placeholderFallbackToEnglish": false
+      },
+      "visibleLocalizedStrings": {
+        "total": 5,
+        "examples": [
+          {
+            "key": "cloudWelcome.files.apps",
+            "text": "アプリを接続"
+          },
+          {
+            "key": "skills.library.title",
+            "text": "スキルライブラリー"
+          },
+          {
+            "key": "helperIntro.hello",
+            "text": "こんにちは！Fixture Starter です。ここに来たばかりです。"
+          },
+          {
+            "key": "helperIntro.lead.chiefOfStaff",
+            "text": "チーフ・オブ・スタッフとしてお手伝いします。ほかのボットの管理もできます。何でも任せてください。ふさわしいボットに確実に届けます。"
+          },
+          {
+            "key": "helperIntro.lookingAround",
+            "text": "引き受けられることがないか、ひと通り確認しています。少ししたらまたお知らせします。"
+          }
+        ]
+      },
+      "localizedAttributesOnScreen": {
+        "total": 16,
+        "examples": [
+          {
+            "key": "orgLibrary.add",
+            "text": "追加"
+          },
+          {
+            "key": "sidebar.aria",
+            "text": "ボットとナビゲーション"
+          },
+          {
+            "key": "sidebar.searchAria",
+            "text": "ボットとメッセージを検索"
+          },
+          {
+            "key": "sidebar.room.renameAria",
+            "text": "Fixture Starter の名前を変更"
+          },
+          {
+            "key": "inbox.panel.title",
+            "text": "受信トレイ"
+          },
+          {
+            "key": "inbox.you",
+            "text": "あなた"
+          },
+          {
+            "key": "sidebar.resize",
+            "text": "サイドバーのサイズを変更"
+          },
+          {
+            "key": "sidebar.newOrShare",
+            "text": "新規または共有"
+          },
+          {
+            "key": "chat.messageActions",
+            "text": "メッセージの操作"
+          },
+          {
+            "key": "chat.botScreen",
+            "text": "ボットの画面"
+          }
+        ]
+      },
+      "verified": {
+        "coldDraft": true,
+        "warmDraft": true,
+        "sidebarSwitches": 2,
+        "paletteFocus": true,
+        "findBot": true,
+        "searchMessage": true,
+        "openMatchedConversation": true,
+        "finalDeepLinkTarget": true,
+        "zeroUncaughtRendererErrors": true,
+        "zeroFailedLocalAssets": true
+      },
+      "blockedExternalRequests": [],
+      "rawReport": "ja-JP.json"
+    },
+    {
+      "renderer": "reference",
+      "fixtureCommit": "7d08a4d7892108303487cfba3a8c4e69f28d3431",
+      "recordedAt": "2026-12-11T16:23:27.393Z",
+      "browser": "Chrome/158.0.8127.108",
+      "browserLocale": "ja-JP",
+      "appLanguage": "ja",
+      "documentDir": "ltr",
+      "bodyCssDirection": "ltr",
+      "composer": {
+        "ariaLabel": "Fixture Starter へのメッセージ",
+        "computedDirection": "ltr",
+        "translatedInCatalog": true
+      },
+      "palette": {
+        "ariaLabel": "ボット、グループチャット、メッセージを検索",
+        "placeholder": "ボット、グループチャット、メッセージを検索…",
+        "computedDirection": "ltr",
+        "ariaLabelFallbackToEnglish": false,
+        "placeholderFallbackToEnglish": false
+      },
+      "visibleLocalizedStrings": {
+        "total": 4,
+        "examples": [
+          {
+            "key": "cloudWelcome.files.apps",
+            "text": "アプリを接続"
+          },
+          {
+            "key": "helperIntro.hello",
+            "text": "こんにちは！Fixture Starter です。ここに来たばかりです。"
+          },
+          {
+            "key": "helperIntro.lead.chiefOfStaff",
+            "text": "チーフ・オブ・スタッフとしてお手伝いします。ほかのボットの管理もできます。何でも任せてください。ふさわしいボットに確実に届けます。"
+          },
+          {
+            "key": "helperIntro.lookingAround",
+            "text": "引き受けられることがないか、ひと通り確認しています。少ししたらまたお知らせします。"
+          }
+        ]
+      },
+      "localizedAttributesOnScreen": {
+        "total": 16,
+        "examples": [
+          {
+            "key": "orgLibrary.add",
+            "text": "追加"
+          },
+          {
+            "key": "sidebar.aria",
+            "text": "ボットとナビゲーション"
+          },
+          {
+            "key": "sidebar.searchAria",
+            "text": "ボットとメッセージを検索"
+          },
+          {
+            "key": "sidebar.room.renameAria",
+            "text": "Fixture Starter の名前を変更"
+          },
+          {
+            "key": "inbox.panel.title",
+            "text": "受信トレイ"
+          },
+          {
+            "key": "inbox.you",
+            "text": "あなた"
+          },
+          {
+            "key": "sidebar.resize",
+            "text": "サイドバーのサイズを変更"
+          },
+          {
+            "key": "sidebar.newOrShare",
+            "text": "新規または共有"
+          },
+          {
+            "key": "chat.messageActions",
+            "text": "メッセージの操作"
+          },
+          {
+            "key": "chat.botScreen",
+            "text": "ボットの画面"
+          }
+        ]
+      },
+      "verified": {
+        "coldDraft": true,
+        "warmDraft": true,
+        "sidebarSwitches": 2,
+        "paletteFocus": true,
+        "findBot": true,
+        "searchMessage": true,
+        "openMatchedConversation": true,
+        "finalDeepLinkTarget": true,
+        "zeroUncaughtRendererErrors": true,
+        "zeroFailedLocalAssets": true
+      },
+      "blockedExternalRequests": [
+        "https://www.google.com/s2/favicons"
+      ],
+      "rawReport": "ja-JP.json"
+    },
+    {
+      "renderer": "candidate",
+      "fixtureCommit": "7d08a4d7892108303487cfba3a8c4e69f28d3431",
+      "recordedAt": "2026-12-11T16:23:50.257Z",
+      "browser": "Chrome/158.0.8127.108",
+      "browserLocale": "fa-IR",
+      "appLanguage": "fa",
+      "documentDir": "rtl",
+      "bodyCssDirection": "rtl",
+      "composer": {
+        "ariaLabel": "Message Fixture Starter",
+        "computedDirection": "ltr",
+        "translatedInCatalog": false
+      },
+      "palette": {
+        "ariaLabel": "Search bots, group chats and messages",
+        "placeholder": "Search bots, group chats, messages…",
+        "computedDirection": "rtl",
+        "ariaLabelFallbackToEnglish": true,
+        "placeholderFallbackToEnglish": true
+      },
+      "visibleLocalizedStrings": {
+        "total": 1,
+        "examples": [
+          {
+            "key": "skills.library.title",
+            "text": "کتابخانهٔ مهارت‌ها"
+          }
+        ]
+      },
+      "localizedAttributesOnScreen": {
+        "total": 1,
+        "examples": [
+          {
+            "key": "sidebar.profile.you",
+            "text": "شما"
+          }
+        ]
+      },
+      "verified": {
+        "coldDraft": true,
+        "warmDraft": true,
+        "sidebarSwitches": 2,
+        "paletteFocus": true,
+        "findBot": true,
+        "searchMessage": true,
+        "openMatchedConversation": true,
+        "finalDeepLinkTarget": true,
+        "zeroUncaughtRendererErrors": true,
+        "zeroFailedLocalAssets": true
+      },
+      "blockedExternalRequests": [],
+      "rawReport": "fa-IR.json"
+    },
+    {
+      "renderer": "reference",
+      "fixtureCommit": "7d08a4d7892108303487cfba3a8c4e69f28d3431",
+      "recordedAt": "2026-12-11T16:23:50.257Z",
+      "browser": "Chrome/158.0.8127.108",
+      "browserLocale": "fa-IR",
+      "appLanguage": "fa",
+      "documentDir": "rtl",
+      "bodyCssDirection": "rtl",
+      "composer": {
+        "ariaLabel": "Message Fixture Starter",
+        "computedDirection": "ltr",
+        "translatedInCatalog": false
+      },
+      "palette": {
+        "ariaLabel": "Search bots, group chats and messages",
+        "placeholder": "Search bots, group chats, messages…",
+        "computedDirection": "rtl",
+        "ariaLabelFallbackToEnglish": true,
+        "placeholderFallbackToEnglish": true
+      },
+      "visibleLocalizedStrings": {
+        "total": 0,
+        "examples": []
+      },
+      "localizedAttributesOnScreen": {
+        "total": 1,
+        "examples": [
+          {
+            "key": "sidebar.profile.you",
+            "text": "شما"
+          }
+        ]
+      },
+      "verified": {
+        "coldDraft": true,
+        "warmDraft": true,
+        "sidebarSwitches": 2,
+        "paletteFocus": true,
+        "findBot": true,
+        "searchMessage": true,
+        "openMatchedConversation": true,
+        "finalDeepLinkTarget": true,
+        "zeroUncaughtRendererErrors": true,
+        "zeroFailedLocalAssets": true
+      },
+      "blockedExternalRequests": [
+        "https://www.google.com/s2/favicons"
+      ],
+      "rawReport": "fa-IR.json"
+    }
+  ]
+}

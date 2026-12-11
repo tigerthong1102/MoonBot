@@ -14,13 +14,14 @@ import type { TeamConnectionsHost } from "./team-connections-host.ts";
 
 const remote = (url = "https://data.example.com/mcp"): StoredMcpServer => ({ type: "http", url, headers: {}, enabled: false }) as StoredMcpServer;
 
-function fixture(options: { refuse?: (name: string) => string | undefined; personal?: string[]; keys?: Parameters<typeof createMcpConfig>[0]["keys"]; mcpOAuth?: McpOAuthManager } = {}) {
+function fixture(options: { canTestAs?: (botId: string, name: string) => boolean; refuse?: (name: string) => string | undefined; personal?: string[]; keys?: Parameters<typeof createMcpConfig>[0]["keys"]; mcpOAuth?: McpOAuthManager } = {}) {
   const cfg: Pick<AppConfig, "mcpServers" | "postiz"> = { mcpServers: {} };
   const mcpOAuth = options.mcpOAuth ?? new McpOAuthManager({ file: join(DATA_DIR, "mcp-config-oauth.json") });
   const forget = vi.spyOn(mcpOAuth, "forget");
   const changed = vi.fn();
   let busy = false;
   const config = createMcpConfig({
+    canTestAs: options.canTestAs ?? (() => true),
     cfg,
     sessions: { isLive: () => true },
     mcpOAuth,
@@ -73,6 +74,37 @@ describe("an MCP server's key kept in the Vault", () => {
       expect(await config.test("keyed", { signal })).toMatchObject({ body: { ok: true } });
       expect(warm).toHaveBeenCalledExactlyOnceWith("keyed", expect.anything(), "iris");
       expect(probe.mock.calls[0]?.[3]?.asBot).toEqual({ id: "iris" });
+    } finally { probe.mockRestore(); }
+  });
+
+  it("rechecks bot selection before resolving a warmed key", async () => {
+    let selected = true;
+    const resolve = vi.fn();
+    const { cfg, config } = fixture({
+      canTestAs: () => selected,
+      keys: { warm: async () => { selected = false; }, resolve, allowed: () => true } as never,
+    });
+    cfg.mcpServers = { keyed: server };
+    expect(await config.test("keyed", { signal: new AbortController().signal, asBot: { id: "iris", cwd: "/" } })).toMatchObject({ body: { ok: false } });
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  it("gives transports live bot selection and discards a result after revocation", async () => {
+    let selected = true;
+    const { cfg, config } = fixture({ canTestAs: () => selected });
+    cfg.mcpServers = { fresh: remote() };
+    const probe = vi.spyOn(probeModule, "probeMcpServer").mockImplementation(async (_server, _fetch, _signal, options) => {
+      expect(options?.current?.()).toBe(true);
+      await Promise.resolve();
+      selected = false;
+      expect(options?.current?.()).toBe(false);
+      return { ok: true, tools: [] };
+    });
+    try {
+      const signal = new AbortController().signal;
+      expect(await config.test("fresh", { signal, asBot: { id: "iris", cwd: "/" } })).toMatchObject({ body: { ok: false } });
+      probe.mockResolvedValue({ ok: true, tools: [] });
+      expect(await config.test("fresh", { signal })).toMatchObject({ body: { ok: true } });
     } finally { probe.mockRestore(); }
   });
 

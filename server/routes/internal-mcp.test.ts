@@ -61,6 +61,7 @@ function fixture(options: Options = {}) {
   const mcpOAuth = new McpOAuthManager({ file: join(dataDir, "mcp-oauth.json") });
   let busy = false;
   const config = createMcpConfig({
+    canTestAs: (id, name) => id === sender.id && !options.leftOut?.includes(name) && (!sender.mcpServers || sender.mcpServers.includes(name)),
     cfg, sessions: { isLive: () => true }, mcpOAuth,
     teamConnections: { personMcp: () => options.personal ?? [], people: {} as TeamConnectionsHost["people"] },
     cloudHome: null, fallbackPublicUrl: null,
@@ -111,7 +112,10 @@ function fixture(options: Options = {}) {
     signOut: (name, url) => mcpOAuth.signOut(name, url),
     testAs: () => null,
     redeem: (raw) => vault.redeem(raw, owner, (path) => path.length === 2 && (path[0] === "env" || path[0] === "headers" || (path[0] === "oauth" && path[1] === "clientSecret")), "mcp_server's env, headers and oauth.clientSecret"),
-    addToBotList: (name) => { listedOn.push({ bot: sender.id, name }); },
+    addToBotList: (name) => {
+      if (sender.mcpServers && !sender.mcpServers.includes(name)) sender.mcpServers.push(name);
+      listedOn.push({ bot: sender.id, name });
+    },
     botAdd: (current, raw) => addBotMcpServer(current, raw, BOT, dataDir, options.boxed ?? false),
     botKeep: (server) => keepForBot(server, BOT, dataDir, options.boxed ?? false),
     ownCwd: () => dataDir,
@@ -378,6 +382,13 @@ describe("internal mcp_server route, Full access", () => {
     expect(mcpOAuth.authState("linear", linear.url)).toBe("none");
   });
 
+  it.each([{ leftOut: ["linear"] }, { mcpServers: ["other"] }])("refuses Test when the bot cannot use the selected server", async (selection) => {
+    const probe = probeWith({ ok: true, tools: [] });
+    const { post } = fixture({ ...selection, servers: { linear } });
+    expect((await post({ action: "test", name: "linear" })).status).toBe(403);
+    expect(probe).not.toHaveBeenCalled();
+  });
+
   it("test runs with asBot and is refused on a server that is off when not Full access", async () => {
     const probe = probeWith({ ok: true, tools: [{ name: "search" }] });
     const full = fixture({ servers: { notes: { ...notes, enabled: false } } });
@@ -443,7 +454,7 @@ describe("internal mcp_server route, Full access", () => {
     const testElsewhere = vi.fn<NonNullable<McpConfigDeps["testElsewhere"]>>(async () => ({ status: 200, body: { ok: true, tools: [{ name: "search_notes" }] } }));
     const { post } = fixture({ servers: { notes: { ...notes, runsOn: MAC } }, testElsewhere, lender: "cloud-home" });
     expect((await post({ action: "test", name: "notes" })).body.text).toBe("MCP server notes: Test: it started and listed its tools: search_notes. That does not show what they return: call one to check.");
-    expect(testElsewhere).toHaveBeenCalledWith("notes", expect.objectContaining({ command: "npx", runsOn: MAC }), "cloud-home", expect.any(AbortSignal));
+    expect(testElsewhere).toHaveBeenCalledWith("notes", expect.objectContaining({ command: "npx", runsOn: MAC }), "cloud-home", expect.any(AbortSignal), expect.any(Function), BOT);
     expect(probe).not.toHaveBeenCalled();
 
     testElsewhere.mockResolvedValueOnce({ status: 409, error: "notes runs on your Mac (Ada's Mac), which is offline right now: StartupBot on it is closed, or the Mac is asleep or off." });
@@ -466,7 +477,7 @@ describe("internal mcp_server route, Full access", () => {
     expect(chat).toHaveLength(1);
     expect((await respond("allow"))?.status).toBe(200);
     expect(stored("local")?.enabled).toBe(true);
-    expect(testElsewhere).toHaveBeenCalledWith("local", expect.objectContaining({ runsOn: MAC }), "cloud-home", expect.any(AbortSignal));
+    expect(testElsewhere).toHaveBeenCalledWith("local", expect.objectContaining({ runsOn: MAC }), "cloud-home", expect.any(AbortSignal), expect.any(Function), BOT);
   });
 
   it("an add that can't tell which lent computer runs it saves nothing and says what to ask; a named one is passed on", async () => {

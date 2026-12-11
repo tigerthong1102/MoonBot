@@ -3725,13 +3725,13 @@
   },
   "server/host/mcp-config.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Bind automatic discovery and explicit connection tests to the current MCP server, requesting bot and vault grants.",
+    "reason": "Explicit bot connection tests enforce current tool selection, server ownership, policy and key grants at probe dispatch and after asynchronous work. Owner connection tests can still qualify a disabled server.",
     "evidence": [
-      "server/chat-apps-mcp.test.ts",
       "server/host/mcp-config.test.ts",
+      "server/routes/internal-mcp.test.ts",
       "server/routes/mcp-servers.test.ts"
     ],
-    "candidate_sha256": "a8e1f0d46bbffa4670d88e084240647d43b9a33d762d5311544bf44b7c66c994"
+    "candidate_sha256": "93e45965e3154e8b067b29fba06da29148ab4c45acd23b1af196863a25cb618c"
   },
   "server/routes/mcp-servers.test.ts": {
     "category": "imported_with_adaptation",
@@ -3757,13 +3757,13 @@
   },
   "server/host/mcp-config.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Bind automatic discovery and explicit connection tests to the current MCP server, requesting bot and vault grants.",
+    "reason": "Explicit bot connection tests enforce current tool selection, server ownership, policy and key grants at probe dispatch and after asynchronous work. Owner connection tests can still qualify a disabled server.",
     "evidence": [
-      "server/chat-apps-mcp.test.ts",
       "server/host/mcp-config.test.ts",
+      "server/routes/internal-mcp.test.ts",
       "server/routes/mcp-servers.test.ts"
     ],
-    "candidate_sha256": "d213e3a80441d6d9fcc5a4bb9dc9bed3c6ad2e23c673f9669df2563dc392c853"
+    "candidate_sha256": "d7a57b0e79bcfe596fc4086e89757fd67dd0ea6e446f43e5a6654b28c2cfcc18"
   },
   "server/vault-store.test.ts": {
     "category": "imported_with_adaptation",
@@ -3821,5 +3821,25 @@
       "server/host/mcp-health-authority.test.ts"
     ],
     "candidate_sha256": "808331d045bc9d93515091cd9662c252499f2c564301a8780323f211c948f46a"
+  },
+  "server/routes/internal-mcp.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Explicit bot connection tests enforce current tool selection, server ownership, policy and key grants at probe dispatch and after asynchronous work. Owner connection tests can still qualify a disabled server.",
+    "evidence": [
+      "server/host/mcp-config.test.ts",
+      "server/routes/internal-mcp.test.ts",
+      "server/routes/mcp-servers.test.ts"
+    ],
+    "candidate_sha256": "79d7d194d865fa37b234dc872bff5eefa288f560048c2c25d02836c9dfa7282e"
+  },
+  "server/routes/internal-mcp.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Explicit bot connection tests enforce current tool selection, server ownership, policy and key grants at probe dispatch and after asynchronous work. Owner connection tests can still qualify a disabled server.",
+    "evidence": [
+      "server/host/mcp-config.test.ts",
+      "server/routes/internal-mcp.test.ts",
+      "server/routes/mcp-servers.test.ts"
+    ],
+    "candidate_sha256": "842261179e6d7f8a5fd4ba7dea8b1b6062c2c61e55dfecd0ec633d8477c7ef5b"
   }
 }

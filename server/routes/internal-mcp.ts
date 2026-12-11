@@ -435,18 +435,22 @@ function turnOnText(deps: Deps, server: StoredMcpServer): string {
 const when = (deps: Ctx) => (deps.approved ? WHEN.approved : WHEN.live);
 
 async function test(deps: Deps, name: string, server: StoredMcpServer, signal: AbortSignal): Promise<Outcome> {
+  if (!deps.canUse(name) || (deps.sender.mcpServers && !deps.sender.mcpServers.includes(name))) {
+    return { status: 403, error: `Your tool selection leaves ${name} out.` };
+  }
   if (!server.enabled && !deps.fullAccess()) {
     return { status: 403, error: `${name} is off, and testing it would start it. Call mcp_server with action enable to ask the person to turn it on.` };
   }
-  const outcome = await probe(deps, name, server, signal);
+  const outcome = await probe(deps, name, server, signal, () => server.enabled || deps.fullAccess());
   say(deps, { action: "test", name }, ["server.mcp.tested", { name }], outcome.line);
   return { status: 200, text: `MCP server ${name}: ${outcome.text}` };
 }
 
-async function probe(deps: Deps, name: string, server: StoredMcpServer, signal: AbortSignal): Promise<{ text: string; line: Line }> {
+async function probe(deps: Deps, name: string, server: StoredMcpServer, signal: AbortSignal, stillAllowed?: () => boolean): Promise<{ text: string; line: Line }> {
   const result = await deps.config.test(name, {
     signal,
     asBot: { id: deps.sender.id, cwd: deps.ownCwd() },
+    current: () => !deps.guestDriven() && stillAllowed?.() !== false,
     person: (url) => deps.testAs(name, url),
     lender: deps.lender?.() ?? null,
   });

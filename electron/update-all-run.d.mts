@@ -33,7 +33,7 @@ export interface ServerSurvey {
   engines?: EnginesAnswer | null;
 }
 
-/** One engine on a machine, as its server reports it (server/engine-updates.ts). */
+/** One engine on a machine, as its server reports it. */
 export interface EngineRow {
   driverKind: string;
   name: string;

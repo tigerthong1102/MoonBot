@@ -5,8 +5,6 @@ import { appPlan, createUpdateAll, enginesPlan, serverPlan, surveyServer, UPDATE
 
 const COMMAND = "cd /opt/mausbot && sudo ./update.sh";
 
-/** A saved server's update routes. Once it was asked to update, each read of GET /api/updates/server first applies the
- * next of `steps` (the host's runner moving on), so a test lays out what the server goes through, poll by poll. */
 function fakeServer(clock, { current = "0.1.170", latest = "0.1.175", mode = "button", admin = true, steps = [], post = null, retryAt, engines = null, hold = null } = {}) {
   const server = { current, latest, mode, admin, run: undefined, down: false, steps: [...steps], calls: [], retryAt, engines,
     hold: hold === false ? null : hold ?? holdAt(() => 0).handle };
@@ -45,7 +43,6 @@ function fakeServer(clock, { current = "0.1.170", latest = "0.1.175", mode = "bu
 const HERE = "http://127.0.0.1:29270";
 const CALM_HERE = { engines: { answer: () => ({ running: false, activeTurns: 0, engines: [] }) } };
 
-/** The saved servers by host, beside this computer's own server at `HERE`, where no chat answers unless a test says so. */
 function world(servers) {
   const clock = { now: 1_000_000 };
   const made = Object.fromEntries(Object.entries({ "127.0.0.1:29270": CALM_HERE, ...servers }).map(([host, options]) => [host, fakeServer(clock, options)]));
@@ -58,7 +55,6 @@ function world(servers) {
   return { clock, servers: made, fetch: fetchImpl };
 }
 
-/** The host's runner: takes the request, then the server goes down while its new version starts, then answers again. */
 const running = (server) => { server.run = { ...server.run, outcome: "running" }; };
 const down = (server) => { server.down = true; };
 const backOn = (version, outcome = "updated") => (server) => {
@@ -90,7 +86,7 @@ function runner(w, app = null, extra = {}) {
     look();
   });
   const finished = () => until((view) => !view.running);
-  /** This app's install quits the process; in a test the run stays open there, so the test waits for this app's row. */
+  // A successful desktop restart exits the real Electron process.
   const restarted = () => until((view) => view.rows.app?.phase === "restarting" && Object.values(view.rows).every((row) => row === view.rows.app || row.phase === "done" || row.phase === "failed"));
   return { run, views, finished, restarted };
 }
@@ -98,7 +94,6 @@ function runner(w, app = null, extra = {}) {
 const survey = async (w, host, options) => serverPlan(await surveyServer(`https://${host}`, w.fetch, options), w.clock.now);
 
 test("a server updates when its own answer says so, to its own stable latest, whatever this app's version", async () => {
-  // This app is on 0.1.182; the server's stable channel is at 0.1.175. The target is the server's latest, never the app's.
   const w = world({ "vps.example.com": { current: "0.1.170", latest: "0.1.175" } });
   assert.deepEqual(await survey(w, "vps.example.com"), { updates: true, current: "0.1.170", latest: "0.1.175", activeTurns: 0 });
 });
@@ -376,7 +371,6 @@ test("a server restarts only once it says no chat answers there, and is left as 
   assert.equal(serverPosted(w.servers["busy.example.com"]), false);
 });
 
-/** A server's restart hold as server/restart-hold.ts keeps it: taken only while `busy()` is 0. */
 function holdAt(busy) {
   const hold = { by: null, taken: 0, released: 0 };
   hold.handle = (method, body) => {
@@ -395,7 +389,6 @@ function holdAt(busy) {
 }
 
 test("a chat that starts between the last count and the restart holds the restart back: it restarts only under the server's hold", async () => {
-  // Every count says no chat answers; the first hold finds the chat that started right after it.
   const lateChat = [1];
   const hold = holdAt(() => lateChat.shift() ?? 0);
   const w = world({ "late.example.com": { steps: [running, down, backOn("0.1.175")], hold: hold.handle, engines: { answer: () => ({ running: false, activeTurns: 0, engines: [] }) } } });

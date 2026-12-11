@@ -3010,22 +3010,22 @@
     "candidate_sha256": "87dfe44b43b92d4f1d77d63e291ee3b100c967ea82abb1be187930b4b7aa333a"
   },
   "electron/update-all-run.mjs": {
-    "candidate_sha256": "01dc9ea5877d10c34ceb735596c597122320c03b86321ea830ff17b47dfe6568",
+    "candidate_sha256": "c4b100666402e54bfe37450fa3c8cd11851047fd86cc305772d85ab6e406a509",
     "category": "imported_with_adaptation",
     "evidence": [
       "electron/update-all-run.node-test.mjs",
       "electron/updater-staged-recheck.node-test.mjs"
     ],
-    "reason": "Wait for desktop installation's asynchronous work check before observing its terminal state. A rejected or declined installation releases the acquired restart hold. A missing local origin prevents installation and hold release on both the initial run and retry."
+    "reason": "Wait for desktop installation's asynchronous work check before observing its terminal state. A rejected or declined installation releases the acquired restart hold. A missing local origin prevents installation and hold release on both the initial run and retry. Retain public and external constraints while removing implementation narration. Comment-free emitted JavaScript is identical to the preceding revision."
   },
   "electron/update-all-run.node-test.mjs": {
-    "candidate_sha256": "f1dcc940e856f2f61b2bfd741886df46ae305345e1014ea36a94e260430a9cba",
+    "candidate_sha256": "64470f2f2331cad853ba7c53205b0680957b8dcddc30860091038dfb3506b71a",
     "category": "imported_with_adaptation",
     "evidence": [
       "electron/update-all-run.node-test.mjs",
       "electron/updater-staged-recheck.node-test.mjs"
     ],
-    "reason": "Hold the installer pending across an event-loop turn and assert the restart hold and row remain active until handoff, refusal or rejection. A missing local origin prevents installation and hold release on both the initial run and retry."
+    "reason": "Hold the installer pending across an event-loop turn and assert the restart hold and row remain active until handoff, refusal or rejection. A missing local origin prevents installation and hold release on both the initial run and retry. Retain public and external constraints while removing implementation narration. Comment-free emitted JavaScript is identical to the preceding revision."
   },
   "apps/docs/content/docs/connected-apps/github-sign-in.mdx": {
     "category": "imported_with_adaptation",
@@ -3079,5 +3079,13 @@
     ],
     "reason": "Retain real worker tests for per-thread and process-growth caps. Isolate the one-time diagnostic for older runtimes and verify that transient and persistent sample failures both count memory from the start of the run.",
     "candidate_sha256": "e0e11db0e1e5d2fd461e3f0e1907e3f0d6ce72532bcb13f13dcc3f665346e1c7"
+  },
+  "electron/update-all-run.d.mts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/update-all-run.node-test.mjs"
+    ],
+    "reason": "Preserve the update status and failure type contract without an implementation-file pointer.",
+    "candidate_sha256": "8a74f425dd8ac1ca87fbcd6895ef2f6ae88d1e9beff621842743643f35ec31f2"
   }
 }

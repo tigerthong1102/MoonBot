@@ -1,6 +1,3 @@
-// Update all, on Settings → Devices: every saved server this app may update, then this app last. Each server is driven by
-// its own answers (`GET /api/updates/check`, `GET/POST /api/updates/server`) and counts as updated only once its
-// descriptor reports the `latest` that server named itself.
 import { allowedServerOrigin } from "./server-address.mjs";
 
 /** `giveUpMs`: how long a server may stay unreachable, the two hours a server itself gives a run before calling it cut off.
@@ -30,7 +27,6 @@ function serverClient(origin, fetchImpl, timeoutMs) {
   });
   return {
     send,
-    /** The status the admin's button reads; null while the server can't answer it (restarting, unreachable). */
     async status() {
       try {
         const response = await send(STATUS);
@@ -44,7 +40,6 @@ function serverClient(origin, fetchImpl, timeoutMs) {
       const response = await send(STATUS, { method: "POST", body: "{}", headers: { "content-type": "application/json" } });
       return { status: response.status, body: (await readJson(response)) ?? {} };
     },
-    /** Update all's engine answer (`{ running, activeTurns, engines }`); null on a server without it, or with no answer. */
     async engines({ fresh = false, press = false } = {}) {
       try {
         const response = await send(`${ENGINES}${fresh ? "?fresh=1" : ""}`, press ? { method: "POST", body: "{}", headers: { "content-type": "application/json" } } : {});
@@ -54,9 +49,7 @@ function serverClient(origin, fetchImpl, timeoutMs) {
         return null;
       }
     },
-    /** Takes (or renews) the server's restart hold for Update all, or lets it go with `release`: `{ held: true }`,
-     * `{ busy }` while work runs there, `{ heldBy }` while another updater holds it, `{ unsupported: true }` on a server
-     * older than the hold (it restarts as it always did), and null with no answer. */
+    /** Older servers can report busy chats without supporting a restart hold. */
     async hold({ release = false } = {}) {
       try {
         const response = await send(HOLD, { method: release ? "DELETE" : "POST", body: JSON.stringify({ by: "update-all" }), headers: { "content-type": "application/json" } });
@@ -70,7 +63,6 @@ function serverClient(origin, fetchImpl, timeoutMs) {
         return null;
       }
     },
-    /** The version the server's public descriptor reports now: the read-back that confirms an update. */
     async version() {
       try {
         const response = await send(DESCRIPTOR, { credentials: "omit" });
@@ -83,11 +75,7 @@ function serverClient(origin, fetchImpl, timeoutMs) {
   };
 }
 
-/**
- * One look at a saved server before Update all. `reach`: `ok`, `unreachable`, `signed-out` (its session is gone), or
- * `insecure` (a public http address, never contacted). With `ok`: its update check, the admin's status (null on a
- * server without the button), and `adminOnly` when this computer's session there is not an admin's.
- */
+/** Public HTTP origins are never contacted, including for an update survey. */
 export async function surveyServer(origin, fetchImpl, { fresh = false, timeoutMs = UPDATE_ALL.timeoutMs } = {}) {
   if (!allowedServerOrigin(origin)) return { reach: "insecure" };
   const server = serverClient(origin, fetchImpl, timeoutMs);
@@ -107,11 +95,7 @@ export async function surveyServer(origin, fetchImpl, { fresh = false, timeoutMs
   }
 }
 
-/**
- * Whether Update all updates this server, from its own answers only (never from how it compares with this app: its
- * updater moves it to its own stable channel's latest). Otherwise `why` it is skipped, with the command to run there
- * when it is updated by hand.
- */
+/** Each server follows its own stable channel and can be on a different version from the desktop app. */
 export function serverPlan(survey, now = Date.now()) {
   if (survey.reach === "signed-out") return { updates: false, why: "signed-out" };
   if (survey.reach !== "ok") return { updates: false, why: "unreachable" };
@@ -129,13 +113,11 @@ export function serverPlan(survey, now = Date.now()) {
   return { updates: true, ...by, activeTurns: status.activeTurns ?? 0 };
 }
 
-/** The engines Update all updates on a machine: each one behind its newest, or that failed or waited last time. */
 export function enginesPlan(answer) {
   return (answer?.engines ?? []).filter((row) => row.state !== "current" && row.state !== "updated" && row.latest)
     .map(({ driverKind, name, current, latest }) => ({ driverKind, name, current, latest }));
 }
 
-/** One look at this computer's own server: only its engines, as the app itself updates through its own updater. */
 export async function surveyEngines(origin, fetchImpl, { fresh = false, timeoutMs = UPDATE_ALL.timeoutMs } = {}) {
   return serverClient(origin, fetchImpl, timeoutMs).engines({ fresh });
 }
@@ -152,16 +134,6 @@ const deferred = () => {
   return { promise, resolve };
 };
 
-/**
- * Runs Update all. Servers go first, in parallel, each settled on its own; this app (`app`: the updater's `state()`,
- * `check()`, `install()` and `onState(cb) → stop`) installs last, once every server is settled or handed to its own
- * updater (it took the request, or dropped the connection as it restarts). `onChange(view)` gets every new view.
- *
- * Row phases: `waiting` (this app, until the servers are handed off), `updating`, `restarting` (no answer while it
- * restarts), `done` (`version` read back), `handed-off` (this app's command is in a terminal), `failed` (`failure`),
- * `turns` (a machine, while `turns` chats still answer there before it restarts), `engines-waiting` (a machine's engine is
- * in use). Nothing restarts until its machine confirms no chat answers there; a machine that cannot is left as it is.
- */
 export function createUpdateAll({ fetch: fetchImpl, app = null, onChange = () => {}, now = Date.now, sleep = (ms) => new Promise((done) => setTimeout(done, ms)), pollMs = UPDATE_ALL.pollMs, giveUpMs = UPDATE_ALL.giveUpMs, waitMs = UPDATE_ALL.waitMs, timeoutMs = UPDATE_ALL.timeoutMs }) {
   let rows = {};
   let running = null;
@@ -203,7 +175,7 @@ export function createUpdateAll({ fetch: fetchImpl, app = null, onChange = () =>
       else if (status === 403) return fail(id, { why: "admin-only" });
       else return fail(id, { why: "failed" });
     } catch {
-      // No answer: the server may already be stopping for the update. It is followed as if it had said so.
+      // A server restart can interrupt the response after the update has already been accepted.
     }
     const isOurs = (run) => Boolean(run) && (ours !== null ? run.at === ours : run.at >= askedAt - CLOCK_SLACK_MS);
     let downSince = null, wentDown = false;
@@ -235,8 +207,6 @@ export function createUpdateAll({ fetch: fetchImpl, app = null, onChange = () =>
     }
   }
 
-  /** True once a machine's engines are all current; `engines-waiting` while one is in use (pressed again once its chats
-   * end), and `failed` when one fails, the machine gives no answer, or it stays in use past `waitMs`. */
   async function updateEngines(id, origin) {
     const key = `engines:${id}`;
     set(key, { phase: "updating" });
@@ -279,8 +249,6 @@ export function createUpdateAll({ fetch: fetchImpl, app = null, onChange = () =>
     return done;
   }
 
-  /** The chats answering on a server now: its engine answer's count, else (a saved server older than that answer) its
-   * update status's; null with neither. */
   async function activeTurnsAt(server, own) {
     const answer = await server.engines();
     if (answer || own) return answer?.activeTurns ?? null;
@@ -288,9 +256,6 @@ export function createUpdateAll({ fetch: fetchImpl, app = null, onChange = () =>
     return typeof status?.activeTurns === "number" ? status.activeTurns : null;
   }
 
-  /** True only once `origin` confirms no chat answers there and holds its restart, so no new chat starts before it; false
-   * when it cannot say, or is still busy after `waitMs`. `"no-hold"`: a server older than the hold, which cannot keep a new
-   * chat from starting; with `anyway` (the person chose to go ahead) its count of zero is enough, as before the hold. */
   async function chatsDone(id, origin, anyway = false) {
     if (!origin) return false;
     const server = serverClient(origin, fetchImpl, timeoutMs);
@@ -378,9 +343,7 @@ export function createUpdateAll({ fetch: fetchImpl, app = null, onChange = () =>
 
   return {
     view,
-    /** `servers`: `{ id, origin, latest }` for each server its plan updates; `withApp`: this app too, last. `engines`:
-     * `{ id, origin }` for each machine whose engines update first (`id` "here" for this computer, whose `origin` is also
-     * where this app reads its running chats). A start while a run is going joins it. */
+    /** A start during an active run joins that run. */
     start({ servers, withApp, engines = [], here = null }) {
       if (running) return view();
       rows = {};

@@ -1834,6 +1834,16 @@
     ],
     "reason": "Drive the pinned founder baseline onboarding and settings screens separately from the candidate configured-provider flow."
   },
+  "scripts/smoke-desktop-fixture.mjs": {
+    "candidate_sha256": "4a992e8efcc12ed88c208152abe8b5835744706ed1c988dc354e650f11b4aa16",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "scripts/smoke-desktop-fixture.mjs",
+      "scripts/smoke-internal-desktop.mjs",
+      ".github/workflows/package-linux.yml"
+    ],
+    "reason": "Use a unique parent-owned scratch directory for the Windows founder upgrade and verify removal after the smoke subprocess exits."
+  },
   "scripts/smoke-desktop-restart.mjs": {
     "candidate_sha256": "00402af7ec548aa2d44070e053ccc17bb80973766e68d80ae477f9c5f5af33ea",
     "category": "stronger_startupbot",

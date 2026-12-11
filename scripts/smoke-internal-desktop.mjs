@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { verifyDesktopRuntime } from "./verify-desktop-runtime.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { DatabaseSync } from "node:sqlite";
-import { tmpdir } from "node:os";
+import { createDesktopSmokeFixture, removeDesktopSmokeFixture } from "./smoke-desktop-fixture.mjs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -50,10 +50,7 @@ assert.deepEqual(
   readFileSync(path.join(root, "third_party", "cua-driver", "LICENSE.md")),
   "The installed Cua Driver notice must match the pinned upstream license",
 );
-const baselineScratch = values["baseline-scratch"];
-assert(!baselineScratch || (process.platform === "win32" && baseline && values["create-upgrade-fixture"]), "--baseline-scratch requires Windows baseline capture");
-const fixture = baselineScratch ? path.resolve(baselineScratch) : mkdtempSync(path.join(tmpdir(), "startupbot-package-"));
-if (baselineScratch) mkdirSync(fixture);
+const fixture = createDesktopSmokeFixture(values);
 const home = path.join(fixture, "home");
 const data = path.join(home, ".startupbot");
 const profile = path.join(fixture, "electron-profile");
@@ -996,18 +993,7 @@ try {
     writeFileSync(path.join(evidence, "desktop-smoke.json"), JSON.stringify(report, null, 2) + "\n");
     const appLog = path.join(profile, "logs", "server.log");
     writeFileSync(launchLog, output + (existsSync(appLog) ? `\n${readFileSync(appLog, "utf8")}` : ""));
-    if (!report.retainedFixture) {
-      try {
-        rmSync(fixture, { recursive: true, force: true, maxRetries: 15, retryDelay: 200 });
-      } catch (error) {
-        const lockedBaselineDirectory = baselineScratch
-          && report.status === "PASS" && error.code === "EPERM" && path.resolve(error.path ?? "") === fixture;
-        if (!lockedBaselineDirectory || readdirSync(fixture).length !== 0) throw error;
-        report.emptyBaselineDirectoryPendingRemoval = fixture;
-        writeFileSync(path.join(evidence, "desktop-smoke.json"), JSON.stringify(report, null, 2) + "\n");
-        console.warn("The closed baseline profile was copied. Windows still holds its empty temporary directory.", fixture);
-      }
-    }
+    if (!report.retainedFixture) removeDesktopSmokeFixture(fixture, values["baseline-scratch"], report, evidence);
   }
 }
 assert.equal(report.status, "PASS", report.error);

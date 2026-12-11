@@ -2606,8 +2606,8 @@
       "scripts/smoke-internal-desktop.mjs",
       "docs/upstream-sync/v0.1.201/reference/desktop-package-smoke.json"
     ],
-    "source_sha256": "6b642112826e3be1657b50bc9ad0b232cb0c0766758a02197363e077082b78c1",
-    "candidate_blob": "2e1d783483807fcdf01e08624847e4ed2605a2a7"
+    "source_sha256": "5b1820ebb74712e39c729926249719b39ccae8c48f2024a52e8b10e1dd970925",
+    "candidate_blob": "84a2c7bd0ddee49a2be654c7859a41736f65f722"
   },
   "scripts/verify-linux-package.mjs": {
     "category": "imported_with_adaptation",

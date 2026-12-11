@@ -1,4 +1,4 @@
-import { offersSignIn } from "@/components/EngineSetup";
+import { needsSignIn, offersSignIn, usesClaudeSdkKey } from "@/components/EngineSetup";
 import { t } from "@/lib/i18n";
 import { plainErrorLine } from "@/lib/plain-error";
 import type { Bot, InstanceInfo, Message } from "@/state/store";
@@ -19,6 +19,12 @@ export function engineSignedOut(engine: InstanceInfo | undefined): boolean {
 
 export function signedOutEngine(tool: ActivityTool, engine: InstanceInfo | undefined): InstanceInfo | undefined {
   return tool.setup && !tool.claudeUpdate && engineSignedOut(engine) ? engine : undefined;
+}
+
+export function setupHeadline(tool: ActivityTool, engine: InstanceInfo | undefined, preview = false): string | undefined {
+  if (!tool.setup || tool.claudeUpdate || !engine) return undefined;
+  if (needsSignIn(engine) && usesClaudeSdkKey(engine)) return t("engineSetup.apiKey.title", { name: engine.displayName });
+  return signedOutEngine(tool, engine) ? t(preview ? "sidebar.preview.signedOut" : "chat.error.signedOut", { name: engine.displayName }) : undefined;
 }
 
 export function claudeUpdateTarget(engine: InstanceInfo | undefined): InstanceInfo | undefined {
@@ -46,6 +52,5 @@ export function activityPreview(tool: ActivityTool, engine: InstanceInfo | undef
   if (cause !== null && tool.partial) return t("chat.error.partialPreview");
   if (cause === null && isNoticeCode(tool.nameCode)) return activityText(tool, tool.name.replace(STATUS_MARKER, ""));
   if (cause === null) return advanced ? tool.name : STATUS_MARKER.test(tool.name) ? tool.name.replace(STATUS_MARKER, "") : toolStepLabel(tool);
-  const signedOut = signedOutEngine(tool, engine);
-  return signedOut ? t("sidebar.preview.signedOut", { name: signedOut.displayName }) : failedTurnText(tool, cause);
+  return setupHeadline(tool, engine, true) ?? failedTurnText(tool, cause);
 }

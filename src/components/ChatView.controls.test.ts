@@ -482,7 +482,7 @@ describe("thread control placement", () => {
     expect(auth).not.toContain("Past usage-limit notice");
     expect(auth).toContain("Not logged in");
   });
-  it("opens a signed-out engine's failed turn with one sentence and the sign-in, the CLI's words under Details", () => {
+  it("offers the Anthropic API key for an SDK authentication failure and keeps raw diagnostics under Details", () => {
     const claude = {
       instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude",
       snapshot: { state: "available", authenticated: false },
@@ -491,8 +491,8 @@ describe("thread control placement", () => {
       models: { default: "sonnet", options: [] },
     } as InstanceInfo;
     const markup = renderToStaticMarkup(createElement(FailedTurnRow, { tool: { name: "error: Not logged in · Please run /login", ok: false, setup: true }, engine: claude, onRetry: () => {} }));
-    expect(markup).toContain(">Claude isn&#x27;t signed in yet. Sign in below, then send your message again.</span>");
-    expect(markup).toContain("Open Claude sign-in</button>");
+    expect(markup).toContain(">Claude needs an API key</span>");
+    expect(markup).not.toContain("Open Claude sign-in");
     expect(markup).toMatch(/<summary[^>]*>Details<\/summary><p[^>]*>Not logged in · Please run \/login<\/p>/);
     expect(markup).not.toContain(">Retry<");
     const update = { name: "error: Claude Code 2.1.268 does not support this model", ok: false, setup: true, claudeUpdate: true };

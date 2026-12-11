@@ -34,7 +34,7 @@ import { CODEX_USAGE_URL, codexUsageLimitReached } from "../../shared/codex-usag
 import { ClaudeUpdatePrompt } from "./ClaudeUpdatePrompt";
 import { MacCuaRecoveryActions } from "./MacCuaRecoveryActions";
 import { macCuaPermissionMessage, missingMacCuaPermissions } from "@/lib/mac-cua-permissions";
-import { claudeUpdateTarget, failedTurnCause, failedTurnNotice, signedOutEngine } from "@/lib/failed-turn";
+import { claudeUpdateTarget, failedTurnCause, failedTurnNotice, setupHeadline } from "@/lib/failed-turn";
 import { plainErrorLine } from "@/lib/plain-error";
 import { openPlaceAction, placeRowViewFor, usePlaceSeat, worksOnSimpleLabel } from "@/lib/place-view";
 import type { PlaceRow } from "../../shared/place-view";
@@ -246,11 +246,10 @@ export function FailedTurnRow({ tool, engine, onRetry, botId, threadId, messageA
   const { cause, notice } = failedTurnNotice(tool);
   if (tool.partial) return <PartlyDoneRow cause={notice ?? cause} onRetry={onRetry} />;
   if (past) return past;
-  const signedOut = signedOutEngine(tool, engine);
   return (
     <ErrorRow
       message={notice ?? cause}
-      headline={signedOut ? t("chat.error.signedOut", { name: signedOut.displayName }) : notice ?? plainErrorLine(cause)}
+      headline={setupHeadline(tool, engine) ?? notice ?? plainErrorLine(cause)}
       onRetry={onRetry}
       action={resume ?? fix.action} control={resume && reviewActions ? <span className="text-xs text-ink-secondary">{t("chat.limit.reviewActions")}</span> : fix.control}
       setupInstance={tool.setup ? engine : undefined}

@@ -3012,5 +3012,6 @@
   "settings.aiTwin.menuHint": "پاسخ‌ها را با بیان خودتان ذخیره کنید",
   "settings.aiTwin.title": "همزاد هوش مصنوعی",
   "skills.library.title": "کتابخانهٔ مهارت‌ها",
-  "update.error.unavailable": "ابزار به‌روزرسانی در دسترس نیست"
+  "update.error.unavailable": "ابزار به‌روزرسانی در دسترس نیست",
+  "servers.state.signedOut": "به کد جدید نیاز دارد"
 }

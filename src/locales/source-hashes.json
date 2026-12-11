@@ -16318,7 +16318,8 @@
       "settings.aiTwin.menuHint": "78bda465292ce336251d9517eeaf09a161a7a45a31e459d8f03c86a3ff88d072",
       "settings.aiTwin.title": "4127df60c2d05e12060141603a724782fc54042274d4e5f1839b0e16ec83aa5a",
       "skills.library.title": "aca53aff85cbba60079ab850d397b72e615e5f0ba5aefeb7d51ac9db90e2ff8b",
-      "update.error.unavailable": "b33761d788fbe92e8c8d5bbc9922c104968c9b85e5aea15fa7e8f4eab672e8c9"
+      "update.error.unavailable": "b33761d788fbe92e8c8d5bbc9922c104968c9b85e5aea15fa7e8f4eab672e8c9",
+      "servers.state.signedOut": "1b09185419c39865ee287b59d37bfef6f4192c869a7f300fd0e14e7060d10e2d"
     },
     "fr": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",

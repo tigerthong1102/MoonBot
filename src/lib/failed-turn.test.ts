@@ -22,10 +22,10 @@ describe("failed turn text", () => {
     expect(failedTurnCause("notice: retrying")).toBeNull();
   });
 
-  it("says a signed-out engine is signed out instead of the CLI's /login instruction", () => {
+  it("previews the API key that the Claude SDK needs", () => {
     const claude = engine();
-    expect(signedOutEngine(loginRow, claude)).toBe(claude);
-    expect(activityPreview(loginRow, engine())).toBe("Claude isn't signed in");
+    expect(signedOutEngine(loginRow, claude)).toBeUndefined();
+    expect(activityPreview(loginRow, engine())).toBe("Claude needs an API key");
   });
 
   it("says Grok Build is signed out through the same rule, now that its card is the in-app code", () => {

@@ -2292,15 +2292,16 @@
     "source_sha256": null
   },
   "src/components/AppNotices.test.ts": {
-    "candidate_blob": "2f5fc9c03aa23534b8f7be5c4a9f264777ed99f4",
+    "candidate_blob": "984b765c3363e2e996cae7a394b236ed875a90cc",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/AppNotices.test.ts",
       "src/lib/whats-new.test.ts",
-      "src/components/whats-new/WhatsNewPopup.test.ts"
+      "src/components/whats-new/WhatsNewPopup.test.ts",
+      "src/components/AppNotices.tsx"
     ],
-    "reason": "Uses the StartupBot account flow for the eligible account and renders plan or team actions only for supported offers. The fork disables unconfigured upstream promotions and removed external checkout targets.",
-    "source_sha256": "148d89c8eea8840770d9951861a9ddcb59c39ea1496d09bd66ab0a89151546b5"
+    "reason": "Uses the StartupBot account flow for the eligible account and renders plan or team actions only for supported offers. The fork disables unconfigured upstream promotions and removed external checkout targets. Campaign tests exercise the local Pro purchase bridge, paid account Team actions, informational fallback and suppression of external checkout.",
+    "source_sha256": "f1adf3b92d8077575622d5fdf877085d2a1c820d67b60d1fbe657b75a99e8bbb"
   },
   "src/components/AppNotices.tsx": {
     "candidate_blob": "d5b28ef87604c33749099be9666aad845be65307",
@@ -2454,17 +2455,27 @@
     "reason": "Preserves local-file resolution and safe link transformation in bot messages as well as the updated attachment previews. The same block direction calculation and public exports now share a separate module.",
     "source_sha256": "ea808531eb7a346d5a522f6039209dbbeb917fc7997f302af690f511779dffe7"
   },
+  "src/components/ChatView.controls.test.ts": {
+    "candidate_blob": "c02873ec88bcd9b7c258747e341d6870fdb0dc92",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/ChatView.tsx"
+    ],
+    "reason": "The failed turn offers the Anthropic API key while keeping raw legacy CLI diagnostics in Details.",
+    "source_sha256": "0fdfcb28f76b5061ab88aac33f4aaca45a830ee424303ced7d25542441a7d253"
+  },
   "src/components/ChatView.tsx": {
-    "candidate_blob": "dd12d5abb00e5cef43fba73fa2aef8da80a357c9",
+    "candidate_blob": "5df06bd4f9f57aecd88ecaba44e107f2facd2544",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/ChatView.apps.test.ts",
       "src/components/ChatView.automation.test.ts",
       "src/components/ChatView.user-bubble.test.ts",
-      "src/components/ChatView.tsx"
+      "src/components/ChatView.tsx",
+      "src/components/ChatView.controls.test.ts"
     ],
-    "reason": "Preserves the fork chat skill library and the user’s bubble appearance while passing the attachment queue and message context into transcript rendering. The trial-credit localization map now infers literal key types.",
-    "source_sha256": "483d8ad34e7b98ef7b6e1aae0352198b1d02edfa772ec14afb01aad2ec48fb3a"
+    "reason": "Preserves the fork chat skill library and the user’s bubble appearance while passing the attachment queue and message context into transcript rendering. The trial-credit localization map now infers literal key types. Authentication error cards reuse the provider-specific setup headline in direct and room conversations.",
+    "source_sha256": "e30509b8bb932292ba2d9000d8f7f47118f7a741f76d8fc656c1e48c2a8eaa7f"
   },
   "src/components/ChatView.user-bubble.test.ts": {
     "candidate_blob": "60c2e1d6ea838ef10b1c05b10e64e285287f4687",
@@ -2615,17 +2626,18 @@
     "source_sha256": "025bc3ab431b494a70fab0c3bab41feb22cadb908dd35b92a81b17108b7da720"
   },
   "src/components/EngineSetup.tsx": {
-    "candidate_blob": "c19225c2c3dc7f865e182ab618d055df74c08876",
+    "candidate_blob": "3cd04a3b30d038cb4b7d54cda3f9dbc6bdb3176f",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/EngineSetup.antigravity.test.ts",
       "src/components/EngineSetup.cursor.test.ts",
       "src/components/CloudEngineSignIn.test.ts",
       "src/components/limit-resets.test.ts",
-      "src/components/EngineSetup.tsx"
+      "src/components/EngineSetup.tsx",
+      "src/components/GroupView.failed-turn.test.ts"
     ],
-    "reason": "Preserves engine setup and supported sign-in and quota displays while hiding consumer Claude subscription and quota flows. Claude uses the authorized API configuration.",
-    "source_sha256": "c1b6cd74e1a43fe8b907b134db0825b7881cbdca46090bf2ea898775f3838a91"
+    "reason": "Preserves engine setup and supported sign-in and quota displays while hiding consumer Claude subscription and quota flows. Claude uses the authorized API configuration. The available, locally managed Claude SDK uses Anthropic key setup consistently for the form and its advertised recovery action.",
+    "source_sha256": "009bbe846efd074afae9d7b5154ef04e6b7582464474e1533980964a46faeaa5"
   },
   "src/components/EngineUsage.tsx": {
     "candidate_blob": "af0ca3209a1980c8de0ec6ee67eff609ed42a548",
@@ -2659,6 +2671,15 @@
     ],
     "reason": "Retains the behavior checked by the GrokMoveDialog.test.ts suite. Its assertions include “the preview names the Bot and counts it, says routines are paused and how many apps, and writes nothing” and “hands drags back to the chat box once it closes”.",
     "source_sha256": "836a9a34bf1bc407548ccede6a315b1ac7942a6232cc1a91af5fca844141dba5"
+  },
+  "src/components/GroupView.failed-turn.test.ts": {
+    "candidate_blob": "36708d14ad45576ab788b8c6ac8f698d1cfa90fc",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/ChatView.tsx"
+    ],
+    "reason": "Room and direct chat regressions compare the rendered API key recovery and expanded provider diagnostics.",
+    "source_sha256": "9ae9ffcecae3415ee1887d104d110f5e929be88352bc2bd1d96687dc0ece60a6"
   },
   "src/components/GroupView.tsx": {
     "candidate_blob": "ec4be384ffed17ec9d259f3fe7c5920721716b79",
@@ -2929,6 +2950,15 @@
     "reason": "Uses local connector artwork or a neutral glyph, with the licensed Whop image limited to its connector. Hosted app identity comes from exact provider URLs; credential entry and user-triggered connection remain intact.",
     "source_sha256": "750f9e727b56aa761f3e8968abb1ef1f02f526ce40dc5e777448aee104ba441e"
   },
+  "src/components/Sidebar.simple-mode.test.ts": {
+    "candidate_blob": "a4c5f45865638f6a2b4d7e759eed404e8825c63b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/Sidebar.simple-mode.test.ts"
+    ],
+    "reason": "The real hover group immediately contains the accessible bot row even if React preloads the StartupBot avatar before it.",
+    "source_sha256": "4f89e0bfd16a7e3c2eff049c40ed275c14f53ce407a2899970dbc48b8b40f124"
+  },
   "src/components/Sidebar.tsx": {
     "candidate_blob": "2e8b1327869386faf2074759398e04bbf71ee469",
     "category": "imported_with_adaptation",
@@ -3109,6 +3139,15 @@
     ],
     "reason": "Retains the behavior checked by the TeamSideSwitch.dom.test.ts suite. Its assertions include “shows no switch, never a disabled one, when the person has one side only” and “lists every conversation as before off a team”.",
     "source_sha256": "5fdfcb75850b09f38481c60ae79d34badfa41996c7469608de417dc1c686ce9b"
+  },
+  "src/components/TemplateCard.test.ts": {
+    "candidate_blob": "ea2a4fc65472f8d2e5cf6eb3143d4770c739b20e",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/TemplateCard.test.ts"
+    ],
+    "reason": "The GitHub upload fallback preserves folder export and uses the StartupBot account name.",
+    "source_sha256": "b0011b505b58d9bd2aa0785aae62d3391134f4fc8d1c7f39b030e409811cc72c"
   },
   "src/components/TriggersPage.tsx": {
     "candidate_blob": "1d99818c75d66b489483784742ec8a97b79bea08",
@@ -4194,6 +4233,24 @@
     "reason": "Keeps upstream relay session and remote-access status semantics. Live relay hosts must match trusted build configuration. The diagnostic and preview examples use reserved test hostnames.",
     "source_sha256": "853ebfab407feb59fa868da96567e42322dc3a58143d403da41aa4187c46fc49"
   },
+  "src/lib/failed-turn.test.ts": {
+    "candidate_blob": "c1fa05bdd6d7c5759ce24a169bb89a878c13d6e3",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/failed-turn.ts"
+    ],
+    "reason": "Provider-specific assertions distinguish the SDK API key recovery from the supported Grok account sign-in.",
+    "source_sha256": "a33a292c77209b66558998dfa8fc3f57563229edcb3b55d31733e05e9df94b62"
+  },
+  "src/lib/failed-turn.ts": {
+    "candidate_blob": "cbdd0d3cd81f46030c3bda647b990997d76acb96",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/failed-turn.test.ts"
+    ],
+    "reason": "SDK authentication failures identify the Anthropic key action in both the sidebar preview and the open conversation.",
+    "source_sha256": "475ada5845ce2ce9f3ea3671f0b63f14467e2935cd854228c4f72a7a9991b319"
+  },
   "src/lib/hosted-mcp-apps.ts": {
     "candidate_blob": "8ab6a20c072d766b13e25e33042b6156db4efd1b",
     "category": "imported_with_adaptation",
@@ -4497,7 +4554,7 @@
     "source_sha256": "0aa99d5690528d7e28dfffe6fd84ab4b9d44d511bbade67232a1e28a3ea1270e"
   },
   "src/locales/fa.json": {
-    "candidate_blob": "665695996eed254b76e49c59594fa9041b412081",
+    "candidate_blob": "88fc77fd8992219e9fce7f93a312f610bb267d23",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
@@ -4506,8 +4563,8 @@
       "src/locales/settings-words.test.ts",
       "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the fa catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Complete the rendered Settings labels in this language.",
-    "source_sha256": "67d5e17d6eeb9d0de889a33f7c8a1b85d0de41756d0e6cf134211a460105b441"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Update the fa catalog’s recovery and support destinations to the product repository, preserving keys and placeholders. Complete the rendered Settings labels in this language. The Persian server status requests a new pairing code after sign-out.",
+    "source_sha256": "19166de473f52757cee22c2eee91ab4c9bae582b748f2a91159c7736beb8ed98"
   },
   "src/locales/fr.json": {
     "candidate_blob": "09d4d7c5482166225e090a36599efc1d49674317",
@@ -4639,7 +4696,7 @@
     "source_sha256": "71238dcd0934d573455d5d40f91587c99ebb430d313b381535aad94312609975"
   },
   "src/locales/source-hashes.json": {
-    "candidate_blob": "d2507a03df390def0303533d94507e9920df17b3",
+    "candidate_blob": "9d56230498e95eddb099fd8385011a800573c0ec",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/vietnamese-locales.test.mjs",
@@ -4648,8 +4705,8 @@
       "src/locales/settings-words.test.ts",
       "scripts/startupbot-runtime-branding.test.ts"
     ],
-    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Bind the translated entries to the revised canonical English text so locale freshness detection covers the changed Settings, recovery and onboarding keys.",
-    "source_sha256": "4a31d6fdbd6c63403b47ab546076a0aa39ca0696ad043dd2011415b3b907ed11"
+    "reason": "Combines the vendor locale keys with fork-only account, mobile and workflow copy. Current navigation uses the Devices, Spending and Skills library destinations. Locale validation checks freshness, format arguments and all supported Inbox and mail catalogs. Bind the translated entries to the revised canonical English text so locale freshness detection covers the changed Settings, recovery and onboarding keys. The Persian translation of the signed-out server state is bound to the existing English source hash.",
+    "source_sha256": "aec4466923691e051bbf8e074767d0ee83a1dd05db9e956277f875c96f690283"
   },
   "src/locales/th.json": {
     "candidate_blob": "2f9bbecffa8de867d8f60f1bd46f0b81a088d30a",

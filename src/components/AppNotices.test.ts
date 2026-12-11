@@ -501,12 +501,12 @@ describe("What's new after the update", () => {
       querySelectorAll: () => modal ? [{ closest: () => null, checkVisibility: () => true }] : [] });
   });
 
-  it("no Cloud plan: once, before every other card, a modal with your own server, then the new Cloud and Team in the Admin's numbers; Get Pro opens Add a Cloud with its tag", async () => {
+  it("no Cloud plan: once, before every other card, a modal with your own server, then the Pro plan from the desktop offer; Get Pro opens Add a Cloud with its tag", async () => {
     returning(); storage.delete(STAR_NOTICE);
     const html = await launch();
     expect(on(html)).toBe("server");
-    expect(slidesOf(html)).toEqual(["server", "pro", "team"]);
-    for (const text of [SERVER, "Add your own server", PRO, TEAM, "Pro · $49/month + tax · 14-day money-back", "Free for 3 days, then $40/month + tax", "Get Pro", "See the new Cloud", "Start a Team", "Next", "Not now"])
+    expect(slidesOf(html)).toEqual(["server", "pro"]);
+    for (const text of [SERVER, "Add your own server", PRO, "Pro · $49/month + tax · 14-day money-back", "Get Pro", "Next", "Not now"])
       expect(html).toContain(text);
     for (const part of ['role="dialog"', 'aria-modal="true"', 'aria-labelledby="whats-new-server-title"']) expect(html).toContain(part);
     for (const other of [STAR, INTRO]) expect(html).not.toContain(other);
@@ -522,33 +522,24 @@ describe("What's new after the update", () => {
     await keptForGood();
   });
 
-  it("Next walks your own server, the new Cloud and Team; Back goes back; each step counted", async () => {
+  it("Next and Back navigate the available slides and count each step", async () => {
     account = free;
     await launch();
     await next(1);
     expect(on(render())).toBe("pro");
-    press("Next");
-    expect(on(render())).toBe("team");
-    f.effects.forEach(effect => effect()); await flush();
     press("Back");
-    expect(on(render())).toBe("pro");
+    expect(on(render())).toBe("server");
     const at = (action: string, slide: string) => step(action, slide, "no_plan", true);
-    expect(steps()).toEqual([at("seen", "server"), at("next", "server"), at("seen", "pro"), at("next", "pro"), at("seen", "team"), at("back", "team")]);
+    expect(steps()).toEqual([at("seen", "server"), at("next", "server"), at("seen", "pro"), at("back", "pro")]);
     expect(f.dispatch).not.toHaveBeenCalled(); expect(seenOnDesktop()).toEqual([]);
   });
 
-  it("See the new Cloud and Start a Team open the Cloud website with their slide's tag, and end it for good", async () => {
-    await launch(); await next(1);
-    press("See the new Cloud"); await flush();
-    expect(window.ogb?.openExternal).toHaveBeenCalledWith("https://cloud.openmausbot.com/cloud?src=app_whats_new_pro");
-    expect(steps().at(-1)).toEqual(step("see_cloud", "pro"));
-    await keptForGood();
-    fresh(); vi.mocked(window.ogb!.openExternal!).mockClear();
-    await relaunch(); await next(2);
-    press("Start a Team"); await flush();
-    expect(window.ogb?.openExternal).toHaveBeenCalledWith("https://cloud.openmausbot.com/pro/buy?plan=team&src=app_whats_new_team");
-    expect(steps().at(-1)).toEqual(step("start_team", "team"));
-    await keptForGood();
+  it("keeps external Cloud and Team checkout actions out of the desktop offer", async () => {
+    const html = await launch();
+    expect(html).toContain("Get Pro");
+    expect(html).not.toContain("See the new Cloud");
+    expect(html).not.toContain("Start a Team");
+    expect(window.ogb?.openExternal).not.toHaveBeenCalled();
   });
 
   it("a Cloud plan of one's own, in no team: your own server and Team, never the new Cloud's sale", async () => {
@@ -566,13 +557,13 @@ describe("What's new after the update", () => {
     await keptForGood();
   });
 
-  it("no plan slides for anyone in a team, nor while a payment is linked or needs attention or a checkout is open: Team on the website where it is news", async () => {
+  it("no plan slides for anyone in a team, nor while a payment is linked or needs attention or a checkout is open", async () => {
     returning();
     const team = { id: "t1", name: "Design Studio", role: "member" as const, machine: null };
     const inTeam: CloudAccountState[] = [paid({ teams: [team] }), { ...free, teams: [{ ...team, role: "owner" }] }, tierPlan("team"), tierPlan("business")];
     const buying: CloudAccountState[] = [{ ...free, purchase: { state: "confirming" as const } }, { ...free, entitlement: { plan: "pro", tier: "pro", status: "inactive", expiresAt: null, version: 3 } },
       { ...free, checkout: { plan: "pro", startedAt: NOW } }];
-    for (const [cases, shown] of [[inTeam, ["server"]], [buying, ["server", "team"]]] as const) {
+    for (const [cases, shown] of [[inTeam, ["server"]], [buying, ["server"]]] as const) {
       for (const state of cases) {
         fresh(); account = state;
         const html = await relaunch();
@@ -583,7 +574,7 @@ describe("What's new after the update", () => {
     expect(steps().filter(props => props.slide === "pro")).toEqual([]);
   });
 
-  it("a plan slide the Admin doesn't sell is left out; offline, Team at its listed price; your own server stays", async () => {
+  it("a plan slide the Admin doesn't sell is left out; offline, no paid offers; your own server stays", async () => {
     returning();
     offer = PLAIN_OFFER;
     const proOnly = await relaunch();
@@ -592,11 +583,11 @@ describe("What's new after the update", () => {
     expect(slidesOf(await relaunch()), "a plan of one's own and no Team plan sold").toEqual(["server"]);
     fresh(); account = signedOut; offer = null;
     const offline = await relaunch();
-    expect(slidesOf(offline)).toEqual(["server", "team"]); expect(offline).toContain("$40 a month for 2 people, $12 for each extra person.");
+    expect(slidesOf(offline)).toEqual(["server"]); expect(offline).not.toContain("$40 a month for 2 people, $12 for each extra person.");
     fresh(); account = { status: "unavailable" }; offer = teamOffer;
-    expect(slidesOf(await relaunch())).toEqual(["server", "team"]);
+    expect(slidesOf(await relaunch())).toEqual(["server"]);
     fresh(); account = signedOut;
-    expect(slidesOf(await relaunch()), "back online").toEqual(["server", "pro", "team"]);
+    expect(slidesOf(await relaunch()), "back online").toEqual(["server", "pro"]);
   });
 
   it("one promo a launch: What's new first; the star card waits for the next launch, a reload in this one included", async () => {
@@ -696,7 +687,7 @@ describe("What's new after the update", () => {
     f.state.config.onboarding.hintsSeen = [...withTourFinished(undefined), ...earlier];
     const html = await relaunch();
     expect(ID).toBe("whats-new-2026-12");
-    expect(slidesOf(html)).toEqual(["server", "pro", "team"]);
+    expect(slidesOf(html)).toEqual(["server", "pro"]);
     press("Not now"); await flush();
     await keptForGood();
     for (const id of [PREVIOUS_WHATS_NEW_NOTICE, OLDER_WHATS_NEW_NOTICE, EARLIER_WHATS_NEW_NOTICE, TEAMS_NOTICE, MODELGO_OFFER_NOTICE]) expect(seenOnDesktop(), id).toContain(id);
@@ -704,11 +695,11 @@ describe("What's new after the update", () => {
 
   it("on every page but a branded build's: the plan slides only on this computer's page of a desktop that sells the Cloud and no organization runs", async () => {
     (window.ogb as Record<string, any>).remoteClient.active = true;
-    expect(slidesOf(await relaunch()), "a remote client's window: no setup of a server from there").toEqual(["team"]);
+    expect(slidesOf(await relaunch()), "a remote client's window: no setup of a server from there").toEqual([]);
     fresh(); showWindow(LOCAL_ORIGIN); f.brand = "file";
     expect(on(await relaunch()), "a branded build").toBeNull();
     fresh(); f.brand = "default"; desk.offered = false;
-    expect(slidesOf(await relaunch()), "a desktop that sells no Cloud").toEqual(["server", "team"]);
+    expect(slidesOf(await relaunch()), "a desktop that sells no Cloud").toEqual(["server"]);
     fresh(); desk.offered = true;
     (window.ogb as Record<string, unknown>).organization = { state: async () => ({ status: "connected", organization: { id: "o", name: "Acme" } }), onState: () => () => {} };
     expect(slidesOf(await relaunch()), "an organization's desktop").toEqual(["server"]);
@@ -1697,7 +1688,7 @@ describe("Update StartupBot on your phone", () => {
 describe("the Teams What's new", () => {
   const TITLE = "StartupBot is better with your team";
   const POINTS = ["One shared bot for everyone: set it up once, everyone uses it.", "Team files and templates everyone&#x27;s bots can use.",
-    "Private chats stay private, even from admins.", "$40 a month for 2 people, $12 for each extra person."];
+    "Private chats stay private, even from admins."];
   const TEAM = { id: "team-acme", name: "Acme", cloudPage: "https://admin.openmausbot.com/cloud" };
   const steps = () => vi.mocked(track).mock.calls.filter(([event, props]) => event === "whats_new" && (props as { slide: string }).slide === "teams")
     .map(([, props]) => (props as { action: string }).action);
@@ -1734,6 +1725,7 @@ describe("the Teams What's new", () => {
     expect(html).toContain(TITLE); expect(html).toContain("Got it");
     for (const gone of ["Invite your team", "Start a team", "Not now", "data-whats-new"]) expect(html).not.toContain(gone);
     for (const text of POINTS) expect(html).toContain(text);
+    expect(html).not.toContain("$40 a month");
     for (const part of ['role="dialog"', 'aria-modal="true"', 'data-teams-popup="got-it"']) expect(html).toContain(part);
     expect(launchNotice(), "it takes the launch").toBe(TEAMS_NOTICE);
     press("Got it"); await flush();
@@ -1743,7 +1735,7 @@ describe("the Teams What's new", () => {
     await keptForGood();
   });
 
-  it("everyone else gets What's new in its place, never this popup: this computer, a plan of one's own, a browser", async () => {
+  it("the desktop shows its own slides and a browser without an offer gets the informational Team popup", async () => {
     storage.delete(WHATS_NEW_NOTICE); desk = desktopMachine();
     for (const setup of [() => {}, () => { account = paid(); }, () => {
       vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn(), open: vi.fn() });
@@ -1752,8 +1744,15 @@ describe("the Teams What's new", () => {
     }]) {
       setup();
       const html = await relaunch();
-      expect(html).toContain("data-whats-new"); expect(html).not.toContain(TITLE);
-      expect(steps()).toEqual([]);
+      if (window.ogb) {
+        expect(html).toContain("data-whats-new");
+        expect(html).not.toContain(TITLE);
+        expect(steps()).toEqual([]);
+      } else {
+        expect(html).toContain('data-teams-popup="got-it"');
+        expect(html).not.toContain("Start a Team");
+        expect(steps()).toContain("seen");
+      }
     }
   });
 
@@ -1889,14 +1888,14 @@ describe("bots together by default", () => {
     expect(await settle()).toContain("This computer&#x27;s bots and their routines now run while the app is open.");
   });
 
-  it("no Cloud plan of the kind sold here: the selling Cloud and Team slides, unchanged, before the notice's", async () => {
+  it("a desktop Pro offer precedes the local notice without external Team checkout", async () => {
     returning(); whatsNewUnseen(); account = signedOut;
     offer = { ...PLAIN_OFFER, plans: [...PLAIN_OFFER.plans, { tier: "team", label: "Team", amount: 4000, trialDays: 3 }] };
     install();
     const html = await launch();
-    expect(slidesOf(html)).toEqual(["server", "pro", "team", "together"]);
+    expect(slidesOf(html)).toEqual(["server", "pro", "together"]);
     expect(html).toContain("Meet the new StartupBot Cloud");
-    expect(html).toContain("Start a Team");
+    expect(html).not.toContain("Start a Team");
   });
 
   it("someone who already saw this What's new never gets the carousel again for the notice: the corner notice, as before", async () => {

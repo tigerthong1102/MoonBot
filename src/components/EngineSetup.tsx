@@ -35,7 +35,7 @@ export function needsSignIn(instance: InstanceInfo | undefined): boolean {
 
 export function offersSignIn(instance: InstanceInfo | undefined): boolean {
   return Boolean(instance && needsSignIn(instance) && instance.install
-    && !instance.snapshot.authenticationUnavailableReason && !instance.snapshot.paidPlanRequired && !apiKeySetup(instance));
+    && !instance.snapshot.authenticationUnavailableReason && !instance.snapshot.paidPlanRequired && !apiKeySetup(instance) && !usesClaudeSdkKey(instance));
 }
 
 export function needsCli(instance: InstanceInfo | undefined): boolean {
@@ -579,6 +579,10 @@ export function hasSavedApiKey(instance: InstanceInfo): boolean {
   return isApiKeyEngine(instance) && instance.serverKind !== "ollama" && instance.snapshot.authenticated === true && (instance.driverKind !== "claudeAgent" || instance.snapshot.account?.method !== "login");
 }
 
+export function usesClaudeSdkKey(instance: InstanceInfo): boolean {
+  return !needsCli(instance) && instance.driverKind === "claudeAgent" && instance.access !== "custom" && !instance.managed;
+}
+
 function apiKeySetup(instance: InstanceInfo): boolean {
   if (!(isApiKeyEngine(instance) || instance.install?.settings === "connections") || instance.snapshot.authenticationUnavailableReason || instance.serverKind === "ollama") return false;
   // A key engine with its own CLI (DeepSeek Harness) is installed first, then given the key.
@@ -748,7 +752,7 @@ export function EngineSetup({
     );
   }
 
-  if (apiKeySetup(instance) || !needsCli(instance) && instance.driverKind === "claudeAgent" && instance.access !== "custom" && !instance.managed) {
+  if (apiKeySetup(instance) || usesClaudeSdkKey(instance)) {
     return <ApiKeyEngineSetup instance={instance} className={className} unframed={unframed} />;
   }
 

@@ -124,7 +124,7 @@ export async function resolveStepSoon(step: RecipeStep, caller: ComputerCaller, 
 
 export function windowStateOptions(platform: NodeJS.Platform, directButton: boolean): Record<string, unknown> {
   if (directButton) return { tree_format: "elements", timeout_ms: 30000, max_elements: 5000 };
-  return platform === "darwin" ? { tree_format: "elements", full_output: true, timeout_ms: 10000 } : {};
+  return platform === "darwin" ? { tree_format: "elements", full_output: true, timeout_ms: 10000 } : { tree_format: "elements" };
 }
 
 export async function resolveStep(step: RecipeStep, caller: ComputerCaller, signal: AbortSignal, observe?: (tree: Record<string, unknown>) => void): Promise<Resolved> {

@@ -2059,24 +2059,24 @@
   },
   "server/saved-steps/resolve.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Retains upstream selector and retry tests. Asserts complete accessibility tree options on macOS and the distinct established Windows and Linux request shapes.",
+    "reason": "Retains upstream selector and retry tests. Asserts complete accessibility tree options on macOS and the distinct established Windows and Linux request shapes. Generic target lookup explicitly requests the structured elements tree on Windows and Linux as well. The macOS full-output flag and bounded projected-button requests stay platform-specific.",
     "evidence": [
       "server/saved-steps/resolve.test.ts",
       "server/saved-steps/saved-steps.test.ts"
     ],
-    "source_sha256": "81ed82f0ec4733cef0c2d0693121fabc4874f8c791ab3094bef399f865b7a3ee",
-    "candidate_blob": "18b76ed3019818933d516fa48e3b5162bbb21a25"
+    "source_sha256": "246223845f3da7a1610f70f749a90c3f57842c3a1d21ea6e213b158848bd7618",
+    "candidate_blob": "4868aa64adec4fcb5085e287d8b5b58760ab6d0c"
   },
   "server/saved-steps/resolve.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Preserves upstream element match/retry and whole-tree handling. Adds Windows window-button identity, verifies held values and asks each supported OS for its native tree shape.",
+    "reason": "Preserves upstream element match/retry and whole-tree handling. Adds Windows window-button identity, verifies held values and asks each supported OS for its native tree shape. Generic target lookup explicitly requests the structured elements tree on Windows and Linux as well. The macOS full-output flag and bounded projected-button requests stay platform-specific.",
     "evidence": [
       "server/saved-steps/resolve.test.ts",
       "server/saved-steps/saved-steps.test.ts",
       "server/saved-steps/resolve.ts"
     ],
-    "source_sha256": "b09a94c7618d199262cdc3bd0011788ef71c945290f5597f64fe373f9892c1fa",
-    "candidate_blob": "fcee942df671596cda816a2c9bfbeff2b1f665c0"
+    "source_sha256": "a1955d059da53f4ee2a5a058aeca9c2f89e3856e7958f891dbe264b5f18fa398",
+    "candidate_blob": "d8c4f069f2d529b26f1b70d752b2b285927a8d0d"
   },
   "server/saved-steps/rules.ts": {
     "category": "imported_with_adaptation",

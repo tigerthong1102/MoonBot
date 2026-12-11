@@ -259,7 +259,10 @@ try {
   await until(() => evaluate(`Boolean(${lightRadio})`), "the light appearance choice");
   await evaluate(`(${lightRadio}).click()`);
   await until(() => evaluate("localStorage.getItem('omb-skin') === 'daylight' && document.documentElement.dataset.skin === 'daylight'"), "the chosen light appearance");
-  await evaluate("document.querySelector('[data-settings-sheet] [data-settings-page=app]').click()");
+  const advancedSwitch = "document.querySelector('[data-settings-advanced-switch]')";
+  await evaluate(`if ((${advancedSwitch}).getAttribute('aria-checked') !== 'true') (${advancedSwitch}).click()`);
+  await until(() => evaluate("Boolean(document.querySelector('[data-settings-page=general]'))"), "Advanced settings navigation");
+  await evaluate("document.querySelector('[data-settings-page=general]').click()");
   const notificationSwitch = `document.querySelector('[data-settings-sheet] [aria-label="Show the notification feed"]')`;
   await until(() => evaluate(`Boolean(${notificationSwitch})`), "the notification feed preference");
   await evaluate(`if ((${notificationSwitch}).getAttribute('aria-checked') !== 'true') (${notificationSwitch}).click()`);

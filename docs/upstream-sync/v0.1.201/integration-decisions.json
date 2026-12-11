@@ -2363,11 +2363,13 @@
   },
   "server/host/engine-session-sweep.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the engine session sweep header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Restores the retained-session liveness check after asynchronous scan, quiet-period and filesystem work, immediately before each same-volume quarantine move. Moves for a session run in one event-loop turn so a newly resumed conversation or handed session cannot lose sibling files between moves.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "server/host/engine-session-sweep.test.ts",
+      "server/host/engine-session-sweep.e2e.test.ts"
     ],
-    "candidate_sha256": "0e1d88549fb30c32bcd85c1b92136d4065e11719e080efa1c8686c8b5d2fd968"
+    "candidate_sha256": "647b7c98f0ad3088206e51b8d9ef0fe7208705ede6c294f518849f3942b729d1"
   },
   "server/host/github-sign-in-cards.ts": {
     "category": "imported_with_adaptation",

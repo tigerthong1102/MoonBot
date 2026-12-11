@@ -199,6 +199,38 @@ describe("sweepEngineSessions", () => {
     for (const file of files.ended) expect(existsSync(file)).toBe(true);
   });
 
+  it("retains all files when a conversation restores its cursor after the candidate scan", async () => {
+    const files = seed();
+    const task = { resumeCursors: { claude: LIVE } };
+    let scanned = false;
+    const result = await sweepEngineSessions(await deps("on", {
+      live: () => {
+        const current = liveSessions([...bots, { tasks: [task] }]);
+        if (!scanned) scanned = true;
+        else queueMicrotask(() => { task.resumeCursors.claude = ENDED; });
+        return current;
+      },
+    }));
+    expect(task.resumeCursors.claude).toBe(ENDED);
+    expect(result.sessions).toBe(0);
+    for (const path of files.ended) expect(existsSync(path)).toBe(true);
+  });
+
+  it("retains a handed session restored during the last filesystem checks before moving it", async () => {
+    const files = seed();
+    const task = { handedMessages: { claude: { session: LIVE } } };
+    const result = await sweepEngineSessions(await deps("on", {
+      live: () => liveSessions([...bots, { tasks: [task] }]),
+      turnsRunning: () => {
+        if (existsSync(join(dataDir, TRASH_DIR, String(NOW)))) task.handedMessages.claude.session = ENDED;
+        return false;
+      },
+    }));
+    expect(task.handedMessages.claude.session).toBe(ENDED);
+    expect(result.sessions).toBe(0);
+    for (const path of files.ended) expect(existsSync(path)).toBe(true);
+  });
+
   it("refuses when no conversation has a session, or none of theirs is where it looks", async () => {
     const files = seed();
     expect((await sweepEngineSessions(await deps("on", { live: () => new Set() }))).refused).toContain("may not have loaded");

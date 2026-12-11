@@ -2,8 +2,8 @@
 // Active turns preclude removal. Stay within the engine folder, reject symlink traversal and verify device and inode
 // before moving entries to same-volume trash. Credentials, settings and project memory are outside the sweep.
 // Claude Code's cleanupPeriodDays expires even resumable sessions by age. Its default is 30 days; preserve explicit settings.
-import { lstat, mkdir, open, readFile, readdir, rename, rm, rmdir, type FileHandle } from "node:fs/promises";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { lstat, mkdir, open, readFile, readdir, rm, rmdir, type FileHandle } from "node:fs/promises";
+import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { setImmediate as yieldNow, setTimeout as sleep } from "node:timers/promises";
 
@@ -352,23 +352,6 @@ export async function sweepEngineSessions(deps: EngineSessionSweepDeps): Promise
   const trash = join(dataDir, TRASH_DIR, String(now));
   let trashReady = false;
   let moved = 0;
-  /** Renames an entry into the trash: only the one listed, only on the trash's volume. */
-  const discard = async (root: string, path: string, listed: { dev: number; ino: number }): Promise<boolean> => {
-    if (!trashReady) {
-      await mkdir(trash, { recursive: true, mode: 0o700 });
-      if (!(await realFolder(trash)) || !plainlyUnder(dataDir, trash)) return false;
-      trashReady = true;
-    }
-    const current = await stat(path);
-    const trashStats = await stat(trash);
-    if (!current || current.dev !== listed.dev || current.ino !== listed.ino || !trashStats || trashStats.dev !== current.dev || !plainlyUnder(root, path)) return false;
-    // A turn, a move or a backup that began during the checks above: nothing more goes in this pass.
-    if (deps.paused?.() || deps.turnsRunning?.()) {
-      result.stopped = true;
-      return false;
-    }
-    return rename(path, join(trash, `${moved++}`)).then(() => true, () => false);
-  };
   for (const [id, session] of bySession) {
     if (now - session.newest < IDLE_MS || deps.live().has(id)) {
       result.kept++;
@@ -390,13 +373,40 @@ export async function sweepEngineSessions(deps: EngineSessionSweepDeps): Promise
       result.kept++;
       continue;
     }
+    if (write && !trashReady) {
+      await mkdir(trash, { recursive: true, mode: 0o700 });
+      if (!(await realFolder(trash)) || !plainlyUnder(dataDir, trash)) continue;
+      trashReady = true;
+    }
     let bytes = 0;
     let gone = 0;
+    // A retained cursor may change during the walk. Keep its final check and all moves for this session in one event-loop turn.
     for (const [index, entry] of session.entries.entries()) {
       if (!plainlyUnder(entry.root, entry.path)) continue;
-      if (write && !(await discard(entry.root, entry.path, entry))) {
-        if (result.stopped) break;
+      try {
+        if (write) {
+          const current = lstatSync(entry.path);
+          const destination = lstatSync(trash);
+          if (current.dev !== entry.dev || current.ino !== entry.ino || !destination.isDirectory() ||
+              destination.dev !== current.dev || !plainlyUnder(dataDir, trash)) continue;
+        }
+      } catch {
         continue;
+      }
+      if (deps.paused?.() || deps.turnsRunning?.()) {
+        result.stopped = true;
+        break;
+      }
+      if (deps.live().has(id)) {
+        result.kept++;
+        break;
+      }
+      if (write) {
+        try {
+          renameSync(entry.path, join(trash, String(moved++)));
+        } catch {
+          continue;
+        }
       }
       bytes += sizes[index]!;
       gone++;

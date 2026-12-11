@@ -101,12 +101,11 @@ export function listPrivateWorkflowSkills(botId: string, root: string = skillsLi
 }
 
 export function listWorkflowSkills(botIds: readonly string[], root: string = skillsLibraryRoot()): SavedWorkflow[] {
-  const index = readSkillLibraryIndex(root);
-  const shared = listLibrarySkills(root)
-    .filter((skill) => skill.enabled && skill.tags?.includes(WORKFLOW_TAG))
+  const shared = listLibrarySkills(root, (entry) => entry.reviewState === "approved" && entry.tags?.includes(WORKFLOW_TAG) === true)
+    .filter((skill) => skill.enabled)
     .flatMap((skill) => {
       const found = readAt({ everyChat: true }, skill.name, root);
-      return found ? [listed(skill.name, found.workflow, found.sha256, index[skill.name]!.importedAt, true, found.botId)] : [];
+      return found ? [listed(skill.name, found.workflow, found.sha256, skill.importedAt, true, found.botId)] : [];
     });
   const own = botIds.flatMap(botId => listPrivateWorkflowSkills(botId, root));
   return [...shared, ...own].sort((a, b) => b.savedAt.localeCompare(a.savedAt));

@@ -2867,5 +2867,125 @@
       "server/starter-bots.e2e.test.ts"
     ],
     "candidate_sha256": "98428b22a1d1c7bf4bb56e805626dcd4fc42b9b0756d2de4339cd85c6ffc796d"
+  },
+  "server/cloud-credit-moves.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/cloud-credit-moves.test.ts"
+    ],
+    "reason": "Retain the module boundary expressed by this header: Credit fallback is available only until a personal engine has been connected. Losing that sign-in must never resume spending the trial credit automatically. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
+    "candidate_sha256": "f852635d82e94df6ad9b725be36fefe4aeca32f57e57da0bcc4eb6f591521015"
+  },
+  "server/host/team-routines.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/host/team-routines.test.ts"
+    ],
+    "reason": "Retain the module boundary expressed by this header: Private routines execute for the conversation owner. Shared-place routines execute for the team, irrespective of who created them. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
+    "candidate_sha256": "7404a92859e49976df915527fc98cdd6c223bb7f6dabfc32f26170763e4b4cec"
+  },
+  "server/host/cloud-computer-run-gate.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/host/cloud-computer-run-gate.test.ts"
+    ],
+    "reason": "Retain the module boundary expressed by this header: An unanswered computer call may have completed its side effect. Losing the response must not cause the unattended run to replay it. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
+    "candidate_sha256": "b7492fbfdad2fce32bbe8743758963bc7ec32eb55b5ffeb57958d655de4f0e59"
+  },
+  "server/routine-due.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/routine-due.test.ts"
+    ],
+    "reason": "Remove the internal module synopsis duplicated by the implementation. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
+    "candidate_sha256": "31dc5522242d5e707ec03f4012a7dd2d8935adcd2a920bf649104054bb688a47"
+  },
+  "server/routine-computer.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/routine-computer.test.ts"
+    ],
+    "reason": "Remove the internal module synopsis duplicated by the implementation. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
+    "candidate_sha256": "e3c58e11bd513c3128e48d1504ae1fb01d1a3cd531f9c3c70ae906a9d66fc75b"
+  },
+  "server/routine-occurrences.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/routine-occurrences.test.ts"
+    ],
+    "reason": "Retain the module boundary expressed by this header: A scheduled occurrence's start must be durable before its turn begins, including across restarts. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
+    "candidate_sha256": "bbd688f6e2f6c64d294d38557ba0c30505f42a5a5a7446d8e02e7e93be4ff087"
+  },
+  "server/routine-request-restore.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/routine-requests.test.ts"
+    ],
+    "reason": "Remove the internal module synopsis duplicated by the implementation. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
+    "candidate_sha256": "3be72c7738886e3b61ce67cae214b54d0ea53360bb989b36688344a8cb792825"
+  },
+  "server/routine-script-api.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/routine-script.test.ts"
+    ],
+    "reason": "Remove the internal module synopsis duplicated by the implementation. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
+    "candidate_sha256": "a0c6be57cabe70e71dd1212da03c91743ed9c3ea39ec5b3323fcb384a150b283"
+  },
+  "server/routine-script-globals.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/routine-script.test.ts"
+    ],
+    "reason": "Retain the module boundary expressed by this header: Scripts may see only tool families that were declared when the program was scanned. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
+    "candidate_sha256": "643d0699f9f8f2cd8ca5865291b3a3520a58ff4ec121434a04892b31cb49bb3a"
+  },
+  "server/routine-script-place.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/host/routine-script-host.test.ts"
+    ],
+    "reason": "Retain the module boundary expressed by this header: A Team Cloud cannot run routine scripts with a member's identity. Executing them as the team would grant access to another principal's apps and browser. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
+    "candidate_sha256": "fc0d08ce6165ae8667897654f08809bd92484b310349957ddcf6c52961bf3519"
+  },
+  "server/routine-script-runner.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/routine-script.test.ts"
+    ],
+    "reason": "Retain the module boundary expressed by this header: Untrusted programs run off the server thread under time, memory and concurrency limits. Every tool call must match the approved slug and, for connected apps, its actual toolkit. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
+    "candidate_sha256": "2dd3235482a4cb365478d748e6ce6943aed47f97f7e380e4df29baebaec5ff68"
+  },
+  "server/routine-script-thread.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/host/routine-script-tools.test.ts"
+    ],
+    "reason": "Retain the module boundary expressed by this header: Script tools must run outside user conversations. A private script thread has no person to answer an approval request. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
+    "candidate_sha256": "975d6f6741adbbe4fe9ae0739abd5196193f22f9077e58ee55eddcc496e5b302"
+  },
+  "server/routine-script.worker.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/routine-script.test.ts"
+    ],
+    "reason": "Retain the module boundary expressed by this header: A non-yielding program must remain interruptible from outside its worker. Tool calls execute under the bot's capabilities on the server. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
+    "candidate_sha256": "2bf662790022a6af6aa239d960e7176cfa83cace861e4136292ba334e9f811b5"
+  },
+  "server/routine-wake-retry.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/routine-wake-retry.test.ts"
+    ],
+    "reason": "Retain the module boundary expressed by this header: Only a scheduled run whose computer did not wake can retry automatically. Once a turn may have started, replay could repeat an external action. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
+    "candidate_sha256": "2801451af0c24c1ce3442d8749d6e371f18c78f12c486a5b7c94896600feac10"
+  },
+  "server/routine-script.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/routine-script.test.ts"
+    ],
+    "reason": "Retain the module boundary expressed by this header: Confined script globals and worker execution The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
+    "candidate_sha256": "76c931340d3404ddae7936b58fa4a7509f79130bc793db0a30bcb46e4b24431d"
   }
 }

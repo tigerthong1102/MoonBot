@@ -1,5 +1,4 @@
-// The globals a routine script's program sees, built inside its worker thread (routine-script.worker.ts): only the tool
-// families its scan listed, each call handed to `tools`, which carries it to the server's thread.
+// Scripts may see only tool families that were declared when the program was scanned.
 import { Host, type Json } from "psychoscript";
 
 import type { RoutineScriptJson } from "../shared/routines.ts";

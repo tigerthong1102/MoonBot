@@ -1,6 +1,5 @@
-// Whether routine scripts run on this server at all. Set once at boot (host/routine-script-host.ts): on a Team Cloud a
-// script run would act as the team, not as the member whose routine it is (their own apps, their browser), so a
-// script is refused when it is saved there, and one that came with a routine fails where the person sees it.
+// A Team Cloud cannot run routine scripts with a member's identity. Executing them as the team would grant
+// access to another principal's apps and browser.
 let refused: string | null = null;
 
 export const TEAM_CLOUD_SCRIPTS = "Routine scripts don't run on a Team Cloud yet. Remove the script, and the routine runs the AI on each tick.";

@@ -1,7 +1,3 @@
-// The routines as the app is sent them: a copy of each with how its runs have gone lately. The whole list is asked for
-// often, and a server holds up to two thousand runs, so the list reads the runs once and gives each routine its own; a
-// caller that wants one routine or one run asks for that one (`routineOf`, `heldRoutineOf`, `runOf`) and never for the
-// list to pick from.
 import { cloneAttachments } from "./routine-attachments.ts";
 import { routineHostWarning } from "./routine-execution.ts";
 import { noStartSpacing } from "./routine-no-start.ts";

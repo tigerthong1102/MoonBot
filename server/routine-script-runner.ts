@@ -1,9 +1,5 @@
-// Runs one routine script in a worker thread of its own (routine-script.worker.ts). Security invariant: the server's
-// thread never runs the program and never waits on it past its limit. Each run's memory (the heap and the typed arrays
-// outside it) is capped, a run has at most 8 tool calls going at once and 500 in all, every call is checked here again
-// against the tools the person approved (the slug that really runs, and for an app the toolkit that slug belongs to by
-// the connected apps' list), and at most 4 scripts run at once across all routines, 3 of one bot's: the others wait
-// for a turn, which always comes since every run ends at its own limit.
+// Untrusted programs run off the server thread under time, memory and concurrency limits. Every tool call must
+// match the approved slug and, for connected apps, its actual toolkit.
 import { existsSync } from "node:fs";
 import { Worker } from "node:worker_threads";
 

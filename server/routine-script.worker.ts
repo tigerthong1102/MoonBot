@@ -1,6 +1,5 @@
-// One run of a routine's script, in a worker thread of its own (routine-script.ts starts it): a program that never
-// yields, a regular expression that backtracks for hours or an allocation loop holds this thread only, and the server
-// ends it at its limit. Each tool call is carried to the server's thread, which runs it through the bot's own doors.
+// A non-yielding program must remain interruptible from outside its worker. Tool calls execute under the bot's
+// capabilities on the server.
 import { parentPort } from "node:worker_threads";
 import { Runtime, type Json } from "psychoscript";
 

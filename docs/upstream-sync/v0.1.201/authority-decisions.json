@@ -3003,12 +3003,12 @@
   },
   "server/routine-check-types.ts": {
     "category": "stronger_startupbot",
-    "reason": "Rechecks the reader’s current connector permission and run-specific access, and carries Gmail revision and judged Outlook message state across routine checks.",
+    "reason": "Rechecks the reader’s current connector permission and run-specific access, and carries Gmail revision and judged Outlook message state across routine checks. Remove the internal module synopsis duplicated by the implementation. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
     "evidence": [
       "server/host/routine-checks.test.ts",
       "server/ai-twin-routine.e2e.test.ts"
     ],
-    "candidate_sha256": "d6ee57616bcdfc3586a0272e7685ae6aa5ef106abf47180f6e607e88cd66eee8"
+    "candidate_sha256": "25a120817df38aa0ac0317dae28993ac736394ec36e00cb05069475ed67620de"
   },
   "server/routine-delegation.e2e.test.ts": {
     "category": "stronger_startupbot",
@@ -3033,13 +3033,14 @@
   },
   "server/routine-failure-spacing.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "reason": "Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy. Remove the internal module synopsis duplicated by the implementation. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
     "evidence": [
       "server/routines.test.ts",
       "server/routine-recovery.e2e.test.ts",
-      "server/ai-twin-routine.e2e.test.ts"
+      "server/ai-twin-routine.e2e.test.ts",
+      "server/routine-failure-spacing.test.ts"
     ],
-    "candidate_sha256": "2f16826e154eb1c640b8e8f17649fb04fd6a1d15cd123d31844526e0b9228747"
+    "candidate_sha256": "3c17c0ea5f5ddfa01c366242ae9205a52add1e5a280c2c833d7d7c079f95126d"
   },
   "server/routine-input.ts": {
     "category": "imported_with_adaptation",
@@ -3053,23 +3054,25 @@
   },
   "server/routine-intervals.ts": {
     "category": "imported_unchanged",
-    "reason": "The candidate matches the filtered vendor source. Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "reason": "The candidate matches the filtered vendor source. Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy. Retain the module boundary expressed by this header: Interval day and hour restrictions use the host's local time. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
     "evidence": [
       "server/routines.test.ts",
       "server/routine-recovery.e2e.test.ts",
-      "server/ai-twin-routine.e2e.test.ts"
+      "server/ai-twin-routine.e2e.test.ts",
+      "server/routine-catch-up.test.ts"
     ],
-    "candidate_sha256": "3440c634709590341111ff8e07e9ed35eefc1a7ab101198f0343d0255966d9ee"
+    "candidate_sha256": "85e3bb757eb3ce0f53d684c15c2cd67fc1459cda28494d02b757b00961b8a219"
   },
   "server/routine-list.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy.",
+    "reason": "Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy. Remove the internal module synopsis duplicated by the implementation. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
     "evidence": [
       "server/routines.test.ts",
       "server/routine-recovery.e2e.test.ts",
-      "server/ai-twin-routine.e2e.test.ts"
+      "server/ai-twin-routine.e2e.test.ts",
+      "server/routine-list.test.ts"
     ],
-    "candidate_sha256": "2adaebe3919cbbfeb671bee7be73e6473f3d52af1837a066ebdb35c5d9d5b9b9"
+    "candidate_sha256": "91f08c6577ecaef83c2655c30c522a6075111292f25975161c30e4af442aafe2"
   },
   "server/routine-load.ts": {
     "category": "imported_with_adaptation",
@@ -3124,12 +3127,13 @@
   },
   "server/routine-request-receipt.ts": {
     "category": "imported_unchanged",
-    "reason": "Keeps the vendor receipt representation for routine proposals, including confirmed script operations. The authority gate is enforced at submission.",
+    "reason": "Keeps the vendor receipt representation for routine proposals, including confirmed script operations. The authority gate is enforced at submission. Retain the module boundary expressed by this header: Replaying the same approval card must never apply a routine change twice. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
     "evidence": [
       "server/routine-request-script.test.ts",
-      "server/routine-requests.ts"
+      "server/routine-requests.ts",
+      "server/routine-requests.test.ts"
     ],
-    "candidate_sha256": "29eba6267245b40634622ed7990a5f03a6ca294d7992ac9a1c2584102ab7610d"
+    "candidate_sha256": "bee7d196faf318e8fca676e22b4772a7a83a34567608247b41598c14c8058675"
   },
   "server/routine-request-schemas.ts": {
     "category": "stronger_startupbot",

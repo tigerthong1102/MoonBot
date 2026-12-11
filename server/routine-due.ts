@@ -1,5 +1,3 @@
-// When routines next need this machine: the desktop's keep-awake (`wakeHold`) and a Cloud home's sleep check
-// (server/cloud-power.ts). Pure over RoutineManager's routines and runs.
 import type { Routine, RoutineRun } from "./routines.ts";
 import { cloneRun } from "./routine-attachments.ts";
 import { runLimitAt } from "./routine-bounds.ts";

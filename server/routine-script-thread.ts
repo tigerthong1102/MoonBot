@@ -1,5 +1,5 @@
-// The thread a routine's script runs its tools in (host/routine-script-tools.ts): never a conversation's, so opening it
-// never ends a live turn, and nobody reads it, so nothing that waits on the person may be posted there.
+// Script tools must run outside user conversations. A private script thread has no person to answer an approval
+// request.
 const PREFIX = "routine-script-";
 
 export const scriptThreadId = (routineId: string): string => `${PREFIX}${routineId}`;

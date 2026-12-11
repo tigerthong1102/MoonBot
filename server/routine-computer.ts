@@ -1,4 +1,3 @@
-// The computer a bot routine keeps from the chat it was made in, and the pin each of its runs starts with.
 import { ROUTINE_COMPUTERS, type RoutineComputer } from "../shared/routines.ts";
 import { chosenPin } from "./surface.ts";
 import type { Routine, RoutineRun } from "./routines.ts";

@@ -1,7 +1,5 @@
-// A Team Cloud's routines and the audience rule (docs/team-cloud.md "Routines"): the person whose private chat a routine
-// lives in (routine-home.ts), whether a bot's turn may know of it, who its runs and results chats are opened as (its
-// person's for a private one, the team's for one of a shared place, whoever made it), what a person may point it at,
-// and what happens to a leaver's routines (team-member-left.ts). Off a team every answer here is the plain one.
+// Private routines execute for the conversation owner. Shared-place routines execute for the team, irrespective
+// of who created them.
 import { basename } from "node:path";
 
 import { RESULTS_JUST_ME } from "../../shared/routines.ts";

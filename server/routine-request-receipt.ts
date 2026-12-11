@@ -1,5 +1,4 @@
-// The receipt a routine change made through a chat card leaves, so the same card never applies twice
-// (RoutineManager's create, update, remove and runNow).
+// Replaying the same approval card must never apply a routine change twice.
 import type { RoutineRequestOperation } from "../shared/routine-request.ts";
 
 export interface RoutineRequestReceipt {

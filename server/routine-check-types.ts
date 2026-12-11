@@ -1,5 +1,3 @@
-// What the scheduler hands code that runs before any AI run (RoutineManager's `checks`): the brief's checks
-// (host/routine-checks.ts) and routine scripts (host/routine-scripts.ts).
 import type { RoutineCheck, RoutineScriptRun } from "../shared/routines.ts";
 import type { CheckHold } from "./routine-check-pacing.ts";
 import type { SleepReads } from "./routine-due.ts";

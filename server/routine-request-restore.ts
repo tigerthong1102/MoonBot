@@ -1,5 +1,3 @@
-// A routine request's schedule as the routine keeps it, and the change Undo makes to put a routine back as its
-// snapshot shows it.
 import type { RoutineRequestSchedule, RoutineRequestSnapshot } from "../shared/routine-request.ts";
 import type { RoutineInput, RoutineSchedule } from "./routines.ts";
 

@@ -1,14 +1,5 @@
-// A scheduled run whose cloud computer did not wake never began: its turn did not start, so nothing of it can be
-// repeated by starting it again. A provider that stops answering for a few minutes would otherwise cost that whole
-// occurrence, so the same run row stays queued and asks for its computer again, a few times, a little later each time
-// (the run gate in cloud-computer-run-gate.ts wakes it afresh). The tries end as soon as one starts, after the last
-// of WAKE_RETRY_AFTER_MS, or once another try could still be under way when the routine's next occurrence is due: that
-// occurrence takes over. A try is never queued outside the hours or days an interval schedule allows. A routine whose
-// schedule has no next occurrence (a once-only one, an interval past its end) keeps its tries, up to the same count.
-// The row is saved queued with its `retryAt` and `wakeRetryUntil` like any other queued run, so a restart in between
-// keeps it, and a try still waiting at `wakeRetryUntil` (the server or the computer it runs on was asleep) is given up.
-// Only the plain "did not wake" reason is tried again: a computer that woke and did not answer was already waited for
-// and restarted, and the provider refusing the wake (a plan or start limit) answers the same way later.
+// Only a scheduled run whose computer did not wake can retry automatically. Once a turn may have started, replay
+// could repeat an external action.
 import { RUN_COMPUTER_LINES } from "../shared/cloud-computer-recovery.ts";
 import { runsOnce } from "../shared/limit-reset.ts";
 import { intervalAllowsOccurrence, isSameLocalDay } from "./routine-intervals.ts";

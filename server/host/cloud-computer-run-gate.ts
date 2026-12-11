@@ -1,11 +1,5 @@
-// An unattended run (a routine, an automation, a webhook) has nobody watching a computer that is awake but silent. Before
-// such a run starts, its cloud computer is woken and has to answer; while it does not, the recovery in boat-recovery.ts
-// waits for a disk restore and restarts it once, and the run either starts or ends with the reason. A run whose computer
-// ended well but whose last computer call got no answer is left as done, with a note: starting it again could repeat
-// what it already did (a message sent, a pull request opened). Only a run nobody started by hand is held.
-//
-// Waking costs computer time, and many routines never touch the bot's cloud computer, so only a routine whose earlier
-// run used the computer is woken for. Which routines those are is remembered across restarts where `remember` is given.
+// An unanswered computer call may have completed its side effect. Losing the response must not cause the
+// unattended run to replay it.
 import { RUN_COMPUTER_LINES, type CloudComputerRecoveryState } from "../../shared/cloud-computer-recovery.ts";
 import type { BoatAnswer } from "../boat-ready.ts";
 import type { RecoveryVerdict } from "../boat-recovery.ts";

@@ -1,7 +1,7 @@
 // A routine's script: a JavaScript program run on each tick with no AI. It calls the bot's tools and returns nothing to
 // stay quiet, or { state?, done?, send? }: `state` is kept for the next run, `done: true` ends the routine, and
 // `send: { prompt }` starts one ordinary AI run of the routine. Programs run in psychoscript's confined VM, in a worker
-// thread of their own (routine-script.worker.ts), and reach only the globals given there.
+// thread of their own, and reach only the globals given there.
 //
 // Security invariant: the tools a program calls are read from its code when it is saved (scanScript), shown to the
 // person, and only those are handed to a run (runScript). A program that names a tool the scan cannot list (`tools[x]`,

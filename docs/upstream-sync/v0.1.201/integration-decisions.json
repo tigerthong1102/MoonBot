@@ -3713,7 +3713,7 @@
   },
   "server/chat-apps-mcp.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Bind automatic discovery and explicit connection tests to the current MCP server, requesting bot and vault grants. Check live bot selection and Vault authority before each credentialed probe request. Permit authorized discovery to warm cold linked keys.",
+    "reason": "Bind automatic discovery and explicit connection tests to the current MCP server, requesting bot and vault grants. Check live bot selection and Vault authority before each credentialed probe request. Permit authorized discovery to warm cold linked keys. Stop an in-flight catalog probe when its OAuth bearer is replaced even if the new account is already signed in.",
     "evidence": [
       "server/chat-apps-mcp.test.ts",
       "server/host/mcp-config.test.ts",
@@ -3721,7 +3721,7 @@
       "server/mcp-probe.test.ts",
       "server/host/mcp-health-authority.test.ts"
     ],
-    "candidate_sha256": "5085a139add497281adc4800b591fac5e7ae2e0cf00b8c49d380cfbc61ba3911"
+    "candidate_sha256": "0840db5a9b0188193f8dbac4c8e55a89818e8de0e2953f966b2891abc33ef074"
   },
   "server/host/mcp-config.test.ts": {
     "category": "imported_with_adaptation",
@@ -3745,7 +3745,7 @@
   },
   "server/chat-apps-mcp.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Bind automatic discovery and explicit connection tests to the current MCP server, requesting bot and vault grants. Check live bot selection and Vault authority before each credentialed probe request. Permit authorized discovery to warm cold linked keys.",
+    "reason": "Bind automatic discovery and explicit connection tests to the current MCP server, requesting bot and vault grants. Check live bot selection and Vault authority before each credentialed probe request. Permit authorized discovery to warm cold linked keys. Stop an in-flight catalog probe when its OAuth bearer is replaced even if the new account is already signed in.",
     "evidence": [
       "server/chat-apps-mcp.test.ts",
       "server/host/mcp-config.test.ts",
@@ -3753,7 +3753,7 @@
       "server/mcp-probe.test.ts",
       "server/host/mcp-health-authority.test.ts"
     ],
-    "candidate_sha256": "ddee421bb8b60fdab2348aefbffb444232fcae66705ecd8920c821feb9f7c745"
+    "candidate_sha256": "6f1b41f30f1fd645d806daf27e518b814852ca1e907f48d3916d6468e875ad3a"
   },
   "server/host/mcp-config.ts": {
     "category": "imported_with_adaptation",

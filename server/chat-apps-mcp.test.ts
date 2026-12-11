@@ -73,7 +73,7 @@ function setup(options: { mayProbe?: (name: string, botId: string) => boolean; m
       const { enabled: _enabled, apps: _apps, ...spec } = server;
       return [name, ("url" in spec ? { headers: {}, ...spec } : { args: [], env: {}, ...spec }) as McpServerSpec];
     }))),
-    oauth: options.oauth ?? { authState: (name) => (options.needsSignIn?.includes(name) ? "needs-sign-in" : "none"), accessToken: async () => null, requireSignIn: () => {} },
+    oauth: options.oauth ?? { authState: (name) => (options.needsSignIn?.includes(name) ? "needs-sign-in" : "none"), accessToken: async () => null, signInRecord: () => undefined, requireSignIn: () => {} },
     startupProbes: options.startupProbes ?? false,
     ...(options.probe ? { probe: options.probe } : {}),
     ...(options.probeAs ? { probeAs: options.probeAs } : {}),
@@ -522,6 +522,26 @@ describe("a server that lists tools before anyone signs in", () => {
     expect(oauth.authState("agentcard", fake.url)).toBe("needs-sign-in");
     expect(await withMcpSignIn({ agentcard: { type: "http", url: fake.url, headers: {} } }, oauth)).toEqual({});
     expect(fake.calls).toEqual([]);
+  });
+
+  it("withdraws a running catalog probe when the saved OAuth token is replaced", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "startupbot-probe-token-"));
+    cleanup.push(() => removeTempDir(dataDir));
+    const oauth = new McpOAuthManager({ file: join(dataDir, "mcp-oauth.json") });
+    cleanup.push(() => oauth.dispose());
+    const url = "https://fixture.invalid/mcp";
+    const signIn = (access: string) => oauth.adopt("notes", url, { url, state: "signed-in", tokens: { access, expiresAt: Date.now() + 60 * 60_000 } });
+    signIn("test-first");
+    const probe = vi.fn<typeof probeMcpServer>(async () => ({ ok: true, tools: [] }));
+    const { mcp } = setup({ servers: { notes: { type: "http", url, enabled: true } }, oauth, probe });
+    mcp.serverChanged("notes");
+    await vi.waitFor(() => expect(probe).toHaveBeenCalledOnce());
+    const current = probe.mock.calls[0]?.[3]?.current;
+    expect(current?.()).toBe(true);
+    oauth.forget("notes");
+    signIn("test-second");
+    expect(oauth.authState("notes", url)).toBe("signed-in");
+    expect(current?.()).toBe(false);
   });
 
   it("never signs a signed-in server out when its Bearer is refused in the background", async () => {

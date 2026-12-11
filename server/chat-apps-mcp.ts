@@ -39,7 +39,7 @@ function isRecord(value: unknown): value is Json {
 
 export type ChatAppsMcpStore = Pick<Store, "bot" | "botByThread" | "groupByThread" | "messagesFor" | "appendMessage" | "patchMessage" | "projectBotForTask">;
 
-export type ChatAppsMcpOAuth = Pick<McpOAuthManager, "authState" | "accessToken" | "requireSignIn">;
+export type ChatAppsMcpOAuth = Pick<McpOAuthManager, "authState" | "accessToken" | "requireSignIn" | "signInRecord">;
 
 export interface ChatAppsMcpDeps {
   store: ChatAppsMcpStore;
@@ -474,6 +474,10 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
       if (!target || !current()) return;
       const authorized = () => {
         if (!current() || (isRemoteMcpServer(stored) && deps.oauth.authState(name, stored.url) !== authState)) return false;
+        if (authState === "signed-in" && "url" in target) {
+          const token = deps.oauth.signInRecord(name, target.url)?.tokens?.access;
+          if (!token || target.headers.Authorization !== `Bearer ${token}`) return false;
+        }
         if (!deps.keys) return true;
         const latest = deps.keys.resolve(name, stored, botId);
         return latest.ok && isDeepStrictEqual(latest.server, keyed.server);

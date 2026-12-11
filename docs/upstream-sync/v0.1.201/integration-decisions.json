@@ -154,14 +154,6 @@
     ],
     "reason": "Preserve the upstream control-plane workspace together with the destination Inbox asset build, Brotli dependency and localized invitation/email verification copy."
   },
-  "companion/test/session-route.test.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "companion/test/session-route.test.ts"
-    ],
-    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
-    "candidate_sha256": "bc9a225029603ec3074e3c2f477db50174b13a3a49455aced58ab6c6e24c90f3"
-  },
   "connector/src/docker.ts": {
     "candidate_sha256": "c6c4c582685bcc22417aeaeeb7a50145da1c0b20627774e979ca4318ec8c2e65",
     "category": "imported_with_adaptation",
@@ -286,22 +278,6 @@
       "electron/desktop-mutation-token.mjs"
     ],
     "reason": "Preserve the local IPC message identifier and make capability synchronization success observable on both send and failure."
-  },
-  "electron/local-simulator.mjs": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/windows-hide.test.ts"
-    ],
-    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
-    "candidate_sha256": "49195b85c936c128377f069c0cf8338ba730454f7e953e9322809b82f7570f6c"
-  },
-  "electron/local-terminal-pane.mjs": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/windows-hide.test.ts"
-    ],
-    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
-    "candidate_sha256": "52ba8147583f57bbdbed26761d5248e50a791bb8d50523328b2b15cccbcf2dea"
   },
   "electron/main.mjs": {
     "candidate_sha256": "e2549517eb0941b5e5f86fbff269ffd736cfbb6159fe493494c8e605a615dd25",
@@ -634,14 +610,6 @@
     ],
     "reason": "Verify the selected leaf through the persisted readThread result after index migration and branch switches."
   },
-  "server/browser/chrome/host-setup.test.ts": {
-    "category": "imported_with_adaptation",
-    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
-    "evidence": [
-      "server/browser/chrome/host-setup.test.ts"
-    ],
-    "candidate_sha256": "e393c908d8dc80e63ba7c61b5bb111533ca4c0b5793f95400d25c3f62d30082a"
-  },
   "server/chat-followup-db.ts": {
     "candidate_sha256": "aae7be49bee13c779c116f5be06f6a93a6a3725896e9702ae07fa420c7bb77a5",
     "category": "imported_with_adaptation",
@@ -667,14 +635,6 @@
       "server/chatgpt-plan-api.test.ts"
     ],
     "reason": "Use host-scaled fixture waits and bounded process output for real service startup and cancellation. Preserve assertions on the actual provider result and ownership."
-  },
-  "server/cli.test.ts": {
-    "category": "imported_with_adaptation",
-    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
-    "evidence": [
-      "server/cli.test.ts"
-    ],
-    "candidate_sha256": "bc97bf3064de6a046aab819b201d0574511e0e4e77620ea8b6e31b7362846c3b"
   },
   "server/cloud-clock.test.ts": {
     "candidate_sha256": "3a9bc36871b07f41e9e8ff9e4f6d953eb2729dc5f5d9436b739018e66eb47d25",
@@ -711,14 +671,6 @@
     ],
     "reason": "Bind installed broker tokens to their issuing origin and installation. A changed provider cannot inherit the previous credential."
   },
-  "server/context-compaction.e2e.test.ts": {
-    "category": "imported_with_adaptation",
-    "reason": "Check the branded context update and confirm the restarted fixture PID before reading the persisted bot.",
-    "evidence": [
-      "server/context-compaction.e2e.test.ts"
-    ],
-    "candidate_sha256": "19e191383f023ac2bc45d4540e6be804e9c55aca0669eb4495eb39482fec6016"
-  },
   "server/data-dir-entry-points.test.ts": {
     "candidate_sha256": "a1642e57b34f48865cdc661258167c7f0a085c861141391657224eba4a9c7cbc",
     "category": "imported_with_adaptation",
@@ -745,86 +697,6 @@
     ],
     "reason": "Keep the installed StartupBot data directory, OMB override, and fail-closed test workspace checks at the real CLI and server entry points."
   },
-  "server/dev-workspace/hosts.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/windows-hide.test.ts"
-    ],
-    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
-    "candidate_sha256": "79f3624f4f7fa3aaa46275a8e258e3bae243ec2e105015081392bb85a906c4e7"
-  },
-  "server/dev-workspace/sandbox.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/windows-hide.test.ts"
-    ],
-    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
-    "candidate_sha256": "5e44ba24efb75b2bafa6f270cd01cf64eb2d72ea75e14a9e8d343aede207ed02"
-  },
-  "server/drivers/codex-turns-2.test.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/drivers/codex-turns-2.test.ts"
-    ],
-    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
-    "candidate_sha256": "976319e04ff7aa900e5445d598f988653105a354ae897a11a5f9f840e425acb0"
-  },
-  "server/drivers/codex-turns-4.test.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/drivers/codex-turns-4.test.ts"
-    ],
-    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
-    "candidate_sha256": "6ce214f45d5b052580afb78c7bf09d325b3f01d8d5c8657320fb5ddcf2b6fa7b"
-  },
-  "server/drivers/codex-turns-5.test.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/drivers/codex-turns-5.test.ts"
-    ],
-    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
-    "candidate_sha256": "15093a01e18de8250e02003ee30af72de94f5275284ebb920f217eeb62effb7e"
-  },
-  "server/drivers/codex-turns-6.test.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/drivers/codex-turns-6.test.ts"
-    ],
-    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
-    "candidate_sha256": "a1b4b4f47ab3871b4433062ea7d7312d33466070fa13dcdc3366ebfaee3f9b01"
-  },
-  "server/drivers/codex-turns.test.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/drivers/codex-turns.test.ts"
-    ],
-    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
-    "candidate_sha256": "76d331b2d232dbd776c58c8c5cb308ec1d33e666bb2fde683713db844534709b"
-  },
-  "server/drivers/openai-chat.test.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/drivers/openai-chat.test.ts"
-    ],
-    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
-    "candidate_sha256": "e7e67a4bf5d6cea6e095064c6492e86d56de7a5a9e48afc24a3d7609b316015d"
-  },
-  "server/drivers/openai-responses.test.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/drivers/openai-responses.test.ts"
-    ],
-    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
-    "candidate_sha256": "bcc008f80bd4aa020df039f85fc90eef5773fbc3137f7366dae4dc7cb6db27ee"
-  },
-  "server/drivers/pi-warm.test.ts": {
-    "category": "imported_with_adaptation",
-    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
-    "evidence": [
-      "server/drivers/pi-warm.test.ts"
-    ],
-    "candidate_sha256": "a9680b1f4051b6e99b31e289942db971c3aefc564cb68e4ccd2c7a5e1c8ea911"
-  },
   "server/email-draft-card.ts": {
     "candidate_sha256": "4b029e4c312c35692270ed602c135da9c5c30eeb1ee3223c7afefa7f28b5fe50",
     "category": "imported_with_adaptation",
@@ -833,22 +705,6 @@
       "server/email-draft-card.ts"
     ],
     "reason": "Keep the upstream MCP framing, transport validation and protocol version. Identify StartupBot in its own connector handshakes and user-facing errors."
-  },
-  "server/grok-handoff.e2e.test.ts": {
-    "category": "imported_with_adaptation",
-    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
-    "evidence": [
-      "server/grok-handoff.e2e.test.ts"
-    ],
-    "candidate_sha256": "5a96c329b64ede104d1cb97718f33dc2f71a44a5c919e53cfde9704882d313b4"
-  },
-  "server/group-exec-supervisor.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/windows-hide.test.ts"
-    ],
-    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
-    "candidate_sha256": "9491400398febc9a4dd341165c5213b235bbcf368896bfce594d9081f80eec66"
   },
   "server/higgsfield-mcp.ts": {
     "candidate_sha256": "d350f2ab1d4831cd731e9d3e7d8135298f98e26ec64484f3a42ff170391b1448",
@@ -867,22 +723,6 @@
     ],
     "reason": "Use host-scaled fixture waits and bounded process output for real service startup and cancellation. Preserve assertions on the actual provider result and ownership."
   },
-  "server/host/check-backs.test.ts": {
-    "category": "imported_with_adaptation",
-    "reason": "Revalidate a queued check-back before dispatch after an earlier asynchronous start to honor completed cancellations.",
-    "evidence": [
-      "server/host/check-backs.test.ts"
-    ],
-    "candidate_sha256": "31c0a9b37537d4756408de2feeaeff7a365f35e7791e6bbabc5686036c1dfae5"
-  },
-  "server/host/check-work.test.ts": {
-    "category": "imported_with_adaptation",
-    "reason": "Use separate source and result copy locations for every attachment, and accept verdict fragments only from messages added for this check.",
-    "evidence": [
-      "server/host/check-work.test.ts"
-    ],
-    "candidate_sha256": "c185c5306da042b969f1d84ba3c10b66d8d3d61c996e153a0039434f5edfef0f"
-  },
   "server/host/checked-model-selection.ts": {
     "candidate_sha256": "aaaf4c27011037967c7aebd9f270c23332d8f0696bf46d393bd33f55286d9cc6",
     "category": "imported_with_adaptation",
@@ -900,22 +740,6 @@
       "server/host/first-hour-words.test.ts"
     ],
     "reason": "Preserve language-specific first-hour messages using the StartupBot product identity, Vietnamese greetings and setup choices."
-  },
-  "server/host/first-hour.test.ts": {
-    "category": "imported_with_adaptation",
-    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
-    "evidence": [
-      "server/host/first-hour.test.ts"
-    ],
-    "candidate_sha256": "6e3af980a1a5859a654f252cbb247ab73b5dfaf431ffe9f080a613f5cebc86a0"
-  },
-  "server/host/self-help-host.test.ts": {
-    "category": "imported_with_adaptation",
-    "reason": "Exercise both explicitly disabled and enabled skill-library settings and verify the product help response.",
-    "evidence": [
-      "server/host/self-help-host.test.ts"
-    ],
-    "candidate_sha256": "1019f4a55a1cad42bfc9bdada48066e32a957a42b7b041a5a285ea3a31120d55"
   },
   "server/host/team-files.test.ts": {
     "candidate_sha256": "bb9775473efd164050b7ee2ff11697cb136aee7d4038db1b67adbdf38374b6dc",
@@ -1028,22 +852,6 @@
     ],
     "reason": "Preserve the upstream event loop stall monitor and the product's exact histogram rank behavior across sparse samples and rolled windows."
   },
-  "server/persistent-cli.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/windows-hide.test.ts"
-    ],
-    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
-    "candidate_sha256": "8093f76c81070ac17305470250e618095515f27f4388b2db28a0db31c26294bf"
-  },
-  "server/process-group.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/windows-hide.test.ts"
-    ],
-    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
-    "candidate_sha256": "af851e16b3ecc92f92aedbbbb8f0bb63942d28bba6ea8cdd6d2114ca2237770e"
-  },
   "server/quota-switch.ts": {
     "candidate_sha256": "274384e29ac4cb2594e5db63c596ecd43b1c38577e34e0e3bc6152172554e86c",
     "category": "imported_with_adaptation",
@@ -1052,14 +860,6 @@
       "server/quota-switch.ts"
     ],
     "reason": "Keep registry model and effort checks with strict variants. Quota changes and model fallback cannot silently send a strict request to an unapproved model family."
-  },
-  "server/reconciliation-document.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/windows-hide.test.ts"
-    ],
-    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
-    "candidate_sha256": "c775fa5fd5c0b9c7eb598bd409a764e6751d96c9a36b9fffdfa5aa4ae4e09eb8"
   },
   "server/reply-habits.ts": {
     "candidate_sha256": "73fb707bde675605c2d8b57dfe6097423617b9132684adc2ba4132d07f3ba40b",
@@ -1123,14 +923,6 @@
     ],
     "reason": "Retain the indexed runtime assignment store and add the fork's worker turn lifecycle visibility, with active versus finished roots distinguished on cross-thread reads."
   },
-  "server/self-help.e2e.test.ts": {
-    "category": "imported_with_adaptation",
-    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
-    "evidence": [
-      "server/self-help.e2e.test.ts"
-    ],
-    "candidate_sha256": "4e15024c03e8d8d2a074651801715ee64e2882d973b640262d984253846d5374"
-  },
   "server/sentinel/cli.ts": {
     "candidate_sha256": "3877147d12101b32811ccfb3c14e87e12d54659dcdaafbc3ba9ca54c36326350",
     "category": "imported_with_adaptation",
@@ -1138,14 +930,6 @@
       "server/sentinel/cli.ts"
     ],
     "reason": "Identify StartupBot in user-facing scanner output while preserving read-only source checks and data-path handling."
-  },
-  "server/share.test.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/share.test.ts"
-    ],
-    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
-    "candidate_sha256": "3d7dfee042fe9b97222d0fb01c7fe539e7870aadd0c94b2605019ff6c9325c31"
   },
   "server/skill-burger/app-failures.test.ts": {
     "candidate_sha256": "f38f635c82e25417c33c5e0995aa36705464af7373f37870365bccf7c9a3fe43",
@@ -1433,14 +1217,6 @@
     ],
     "reason": "Combine the upstream tool catalog and prompt sections with StartupBot action, safe recovery and cost rules. Keep byte-budget checks and stable versus per-turn context."
   },
-  "server/testing/restartable-server.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/main-thread.e2e.test.ts"
-    ],
-    "reason": "Authorize only the fake Claude CLI in the temporary restartable server so upgrade tests exercise persisted conversations.",
-    "candidate_sha256": "f3dd3eeeada41edafede207e0335981ae87294cbd2c3078e71277d429be503c8"
-  },
   "server/thread-bot-index.ts": {
     "candidate_sha256": "3ede5d14d25333689460252ec845ec7b67dd4a6b3c95d7bafe65375357774e3a",
     "category": "imported_with_adaptation",
@@ -1528,14 +1304,6 @@
     ],
     "reason": "Keep the upstream MCP framing, transport validation and protocol version. Identify StartupBot in its own connector handshakes and user-facing errors."
   },
-  "server/workspace-restore-holders.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/windows-hide.test.ts"
-    ],
-    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
-    "candidate_sha256": "96d9724be987dc10b1932a54248ee0693dd651642295caa315745546cba29656"
-  },
   "server/workspace.ts": {
     "candidate_sha256": "56dd1b8fa08ffa7b647fa974017991c5aff261bdb85635aa3a7dc246733f558d",
     "category": "imported_unchanged",
@@ -1544,22 +1312,6 @@
       "server/workspace.ts"
     ],
     "reason": "The upstream workspace implementation includes the pure memory edit function and retains its thread-note caller, with archive and expiry support."
-  },
-  "server/zalo-owner-local-server.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/windows-hide.test.ts"
-    ],
-    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
-    "candidate_sha256": "bc307831a889036dffddd2c58e6c80565f554859cd146a29bac344edff8e838b"
-  },
-  "server/zalo-owner-ollama-supervisor.ts": {
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/windows-hide.test.ts"
-    ],
-    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
-    "candidate_sha256": "0429f8e2ae324124d4ae9b26e1337e2bcf37fd187d055f56521b64dd79d66111"
   },
   "shared/app-frame/app-host.html": {
     "candidate_sha256": "5604adf08569d34d1c89c5ae91e030350106a9eef6c8755c65d7fd550844745d",
@@ -1654,41 +1406,6 @@
     ],
     "reason": "Maintain operator-directed media setup and the supported native StartupBot phone connection instructions, with explicit approved providers and pairing routes."
   },
-  "src/components/app/AppMessage.compact.test.ts": {
-    "category": "imported_with_adaptation",
-    "reason": "Positive iframe events originate at the sandboxed null origin. Source and origin validation continue to reject other senders.",
-    "evidence": [
-      "src/components/app/app-frame-host.test.ts",
-      "src/components/app/AppMessage.compact.test.ts"
-    ],
-    "candidate_sha256": "b370a99d60f8a376b79188270ae8d10d1c76c497baf049f803285c4ab1346159"
-  },
-  "src/components/app/AppMessage.test.ts": {
-    "category": "imported_with_adaptation",
-    "reason": "Positive iframe events originate at the sandboxed null origin. Source and origin validation continue to reject other senders.",
-    "evidence": [
-      "src/components/app/app-frame-host.test.ts",
-      "src/components/app/AppMessage.test.ts"
-    ],
-    "candidate_sha256": "5c5b705f4ac76076bcdcdfb1a4f5246eb2cfd72f0a7866aad264ebbc2ab1c5cf"
-  },
-  "src/components/app/app-frame-host.test.ts": {
-    "category": "imported_with_adaptation",
-    "reason": "Positive iframe events originate at the sandboxed null origin. Source and origin validation continue to reject other senders.",
-    "evidence": [
-      "src/components/app/app-frame-host.test.ts"
-    ],
-    "candidate_sha256": "4bbbbe1294929e4666c94e295da1a080d28ba86da67e885f1698dfb6cb519f98"
-  },
-  "src/components/published-apps/LocalApps.test.ts": {
-    "category": "imported_with_adaptation",
-    "reason": "Model the saved page sandbox origin in the authenticated RPC fixture and keep the foreign-window rejection.",
-    "evidence": [
-      "src/components/app/app-frame-host.test.ts",
-      "src/components/published-apps/LocalApps.test.ts"
-    ],
-    "candidate_sha256": "58a61e104ba12a6f9b7d03493824c3f2dad2d01093b2e4c109aa123601304103"
-  },
   "src/components/widget/WidgetMessage.test.ts": {
     "candidate_sha256": "2091ff164192ae04ca0cb47a03a75a08687c9c2dc2b52df6d9ec2f3f0f2b0648",
     "category": "imported_with_adaptation",
@@ -1705,5 +1422,288 @@
       "third_party/cua-driver/macos-saved-steps.patch"
     ],
     "reason": "Bind native accessibility to the existing StartupBot bundle identity, and build the pinned driver with the macOS Saved Steps changes."
+  },
+  "companion/test/session-route.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "companion/test/session-route.test.ts"
+    ],
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
+    "candidate_sha256": "bc9a225029603ec3074e3c2f477db50174b13a3a49455aced58ab6c6e24c90f3"
+  },
+  "electron/local-simulator.mjs": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "49195b85c936c128377f069c0cf8338ba730454f7e953e9322809b82f7570f6c"
+  },
+  "electron/local-terminal-pane.mjs": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "52ba8147583f57bbdbed26761d5248e50a791bb8d50523328b2b15cccbcf2dea"
+  },
+  "server/dev-workspace/hosts.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "79f3624f4f7fa3aaa46275a8e258e3bae243ec2e105015081392bb85a906c4e7"
+  },
+  "server/dev-workspace/sandbox.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "5e44ba24efb75b2bafa6f270cd01cf64eb2d72ea75e14a9e8d343aede207ed02"
+  },
+  "server/drivers/codex-turns-2.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/drivers/codex-turns-2.test.ts"
+    ],
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
+    "candidate_sha256": "976319e04ff7aa900e5445d598f988653105a354ae897a11a5f9f840e425acb0"
+  },
+  "server/drivers/codex-turns-4.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/drivers/codex-turns-4.test.ts"
+    ],
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
+    "candidate_sha256": "6ce214f45d5b052580afb78c7bf09d325b3f01d8d5c8657320fb5ddcf2b6fa7b"
+  },
+  "server/drivers/codex-turns-5.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/drivers/codex-turns-5.test.ts"
+    ],
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
+    "candidate_sha256": "15093a01e18de8250e02003ee30af72de94f5275284ebb920f217eeb62effb7e"
+  },
+  "server/drivers/codex-turns-6.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/drivers/codex-turns-6.test.ts"
+    ],
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
+    "candidate_sha256": "a1b4b4f47ab3871b4433062ea7d7312d33466070fa13dcdc3366ebfaee3f9b01"
+  },
+  "server/drivers/codex-turns.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/drivers/codex-turns.test.ts"
+    ],
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
+    "candidate_sha256": "76d331b2d232dbd776c58c8c5cb308ec1d33e666bb2fde683713db844534709b"
+  },
+  "server/drivers/openai-chat.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/drivers/openai-chat.test.ts"
+    ],
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
+    "candidate_sha256": "e7e67a4bf5d6cea6e095064c6492e86d56de7a5a9e48afc24a3d7609b316015d"
+  },
+  "server/drivers/openai-responses.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/drivers/openai-responses.test.ts"
+    ],
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
+    "candidate_sha256": "bcc008f80bd4aa020df039f85fc90eef5773fbc3137f7366dae4dc7cb6db27ee"
+  },
+  "server/group-exec-supervisor.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "9491400398febc9a4dd341165c5213b235bbcf368896bfce594d9081f80eec66"
+  },
+  "server/persistent-cli.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "8093f76c81070ac17305470250e618095515f27f4388b2db28a0db31c26294bf"
+  },
+  "server/process-group.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "af851e16b3ecc92f92aedbbbb8f0bb63942d28bba6ea8cdd6d2114ca2237770e"
+  },
+  "server/reconciliation-document.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "c775fa5fd5c0b9c7eb598bd409a764e6751d96c9a36b9fffdfa5aa4ae4e09eb8"
+  },
+  "server/share.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/share.test.ts"
+    ],
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
+    "candidate_sha256": "3d7dfee042fe9b97222d0fb01c7fe539e7870aadd0c94b2605019ff6c9325c31"
+  },
+  "server/testing/restartable-server.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/main-thread.e2e.test.ts"
+    ],
+    "reason": "Authorize only the fake Claude CLI in the temporary restartable server so upgrade tests exercise persisted conversations.",
+    "candidate_sha256": "f3dd3eeeada41edafede207e0335981ae87294cbd2c3078e71277d429be503c8"
+  },
+  "server/workspace-restore-holders.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "96d9724be987dc10b1932a54248ee0693dd651642295caa315745546cba29656"
+  },
+  "server/zalo-owner-local-server.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "bc307831a889036dffddd2c58e6c80565f554859cd146a29bac344edff8e838b"
+  },
+  "server/zalo-owner-ollama-supervisor.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "0429f8e2ae324124d4ae9b26e1337e2bcf37fd187d055f56521b64dd79d66111"
+  },
+  "server/host/check-work.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Use separate source and result copy locations for every attachment, and accept verdict fragments only from messages added for this check.",
+    "evidence": [
+      "server/host/check-work.test.ts"
+    ],
+    "candidate_sha256": "c185c5306da042b969f1d84ba3c10b66d8d3d61c996e153a0039434f5edfef0f"
+  },
+  "server/host/check-backs.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Revalidate a queued check-back before dispatch after an earlier asynchronous start to honor completed cancellations.",
+    "evidence": [
+      "server/host/check-backs.test.ts"
+    ],
+    "candidate_sha256": "31c0a9b37537d4756408de2feeaeff7a365f35e7791e6bbabc5686036c1dfae5"
+  },
+  "server/browser/chrome/host-setup.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
+    "evidence": [
+      "server/browser/chrome/host-setup.test.ts"
+    ],
+    "candidate_sha256": "e393c908d8dc80e63ba7c61b5bb111533ca4c0b5793f95400d25c3f62d30082a"
+  },
+  "server/cli.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
+    "evidence": [
+      "server/cli.test.ts"
+    ],
+    "candidate_sha256": "bc97bf3064de6a046aab819b201d0574511e0e4e77620ea8b6e31b7362846c3b"
+  },
+  "server/context-compaction.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Check the branded context update and confirm the restarted fixture PID before reading the persisted bot.",
+    "evidence": [
+      "server/context-compaction.e2e.test.ts"
+    ],
+    "candidate_sha256": "19e191383f023ac2bc45d4540e6be804e9c55aca0669eb4495eb39482fec6016"
+  },
+  "server/drivers/pi-warm.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
+    "evidence": [
+      "server/drivers/pi-warm.test.ts"
+    ],
+    "candidate_sha256": "a9680b1f4051b6e99b31e289942db971c3aefc564cb68e4ccd2c7a5e1c8ea911"
+  },
+  "server/grok-handoff.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
+    "evidence": [
+      "server/grok-handoff.e2e.test.ts"
+    ],
+    "candidate_sha256": "5a96c329b64ede104d1cb97718f33dc2f71a44a5c919e53cfde9704882d313b4"
+  },
+  "server/host/first-hour.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
+    "evidence": [
+      "server/host/first-hour.test.ts"
+    ],
+    "candidate_sha256": "6e3af980a1a5859a654f252cbb247ab73b5dfaf431ffe9f080a613f5cebc86a0"
+  },
+  "server/host/self-help-host.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercise both explicitly disabled and enabled skill-library settings and verify the product help response.",
+    "evidence": [
+      "server/host/self-help-host.test.ts"
+    ],
+    "candidate_sha256": "1019f4a55a1cad42bfc9bdada48066e32a957a42b7b041a5a285ea3a31120d55"
+  },
+  "server/self-help.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
+    "evidence": [
+      "server/self-help.e2e.test.ts"
+    ],
+    "candidate_sha256": "4e15024c03e8d8d2a074651801715ee64e2882d973b640262d984253846d5374"
+  },
+  "src/components/app/app-frame-host.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Positive iframe events originate at the sandboxed null origin. Source and origin validation continue to reject other senders.",
+    "evidence": [
+      "src/components/app/app-frame-host.test.ts"
+    ],
+    "candidate_sha256": "4bbbbe1294929e4666c94e295da1a080d28ba86da67e885f1698dfb6cb519f98"
+  },
+  "src/components/app/AppMessage.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Positive iframe events originate at the sandboxed null origin. Source and origin validation continue to reject other senders.",
+    "evidence": [
+      "src/components/app/app-frame-host.test.ts",
+      "src/components/app/AppMessage.test.ts"
+    ],
+    "candidate_sha256": "5c5b705f4ac76076bcdcdfb1a4f5246eb2cfd72f0a7866aad264ebbc2ab1c5cf"
+  },
+  "src/components/app/AppMessage.compact.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Positive iframe events originate at the sandboxed null origin. Source and origin validation continue to reject other senders.",
+    "evidence": [
+      "src/components/app/app-frame-host.test.ts",
+      "src/components/app/AppMessage.compact.test.ts"
+    ],
+    "candidate_sha256": "b370a99d60f8a376b79188270ae8d10d1c76c497baf049f803285c4ab1346159"
+  },
+  "src/components/published-apps/LocalApps.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Model the saved page sandbox origin in the authenticated RPC fixture and keep the foreign-window rejection.",
+    "evidence": [
+      "src/components/app/app-frame-host.test.ts",
+      "src/components/published-apps/LocalApps.test.ts"
+    ],
+    "candidate_sha256": "58a61e104ba12a6f9b7d03493824c3f2dad2d01093b2e4c109aa123601304103"
   }
 }

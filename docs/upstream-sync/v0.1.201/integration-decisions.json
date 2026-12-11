@@ -2528,5 +2528,14 @@
       "server/drivers/claude.test.ts"
     ],
     "candidate_sha256": "b5a3cfb343ad997771128e5989287228e91e2abff4941055e44e1041e5697637"
+  },
+  "server/use-my-mac.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The isolated Cloud home authorizes its synthetic SDK payer for the paired Mac handoff, disconnect, and recovery fixtures.",
+    "evidence": [
+      "server/use-my-mac.e2e.test.ts",
+      "server/drivers/claude.test.ts"
+    ],
+    "candidate_sha256": "52f2a8bc1281254f11bdf03ef1dc33ff8e4df72b0eb5f67e8d1459816fd06bee"
   }
 }

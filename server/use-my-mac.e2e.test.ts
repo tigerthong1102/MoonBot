@@ -247,7 +247,7 @@ process.stdout.write(JSON.stringify({ success: true, data: args[0] === "session"
   chmodSync(join(home, "agent-browser"), 0o755);
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({ instances: {
     ...Object.fromEntries(["codex", "cursor", "githubCopilot", "openaiCompat", "qwen", "hermes", "pi", "grok"].map((id) => [id, { driver: "not-a-real-driver" }])),
-    claude: { driver: "claudeAgent", displayName: "Claude", config: { cli } },
+    claude: { driver: "claudeAgent", displayName: "Claude", config: { cli }, environment: { ANTHROPIC_API_KEY: "fixture-use-my-mac" } },
   } }));
   website = createServer((req, res) => {
     visits.push({ peer: req.socket.remotePort!, host: String(req.headers.host) });

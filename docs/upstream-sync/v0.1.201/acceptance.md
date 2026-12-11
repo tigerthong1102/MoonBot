@@ -14,9 +14,9 @@ StartupBot v1.x integrates the filtered OpenMausBot v0.1.201 vendor snapshot. Ea
 | Performance | [Startup, streaming, cancellation and CPU samples](reference/application-results.md), [attachment streaming](reference/attachments-633.json), [resource and routine measurements](reference/resources-a49.json). Scripted provider timings cover local application overhead. |
 | Upgrade and recovery | [Workspace recovery, supported rollback and staged Team Files](recovery.md), [real server data-format round trip](reference/data-format-roundtrip.json), [backup and migration exercises](reference/backup-and-migrations.json). A legacy SSH connection that lacks authenticated pairing must be set up again. |
 
-## Candidate behavior at `592c605bc`
+## Candidate behavior at `e012cfbb6`
 
-The inventory accounts for all 6,903 changes relative to the pinned upstream baseline. StartupBot imported 4,817 unchanged and adapted 1,743. Another 40 were equivalent and 183 retained a stronger StartupBot contract. Licensing accounted for 113 exclusions and unavailable infrastructure for seven. No original upstream delta remains unclassified or technically blocked. The inventory includes path-level evidence and distinguishes original deltas from exclusions in the entire vendor tree. [Source inventory](source-inventory.json.gz)
+The inventory accounts for all 6,903 changes relative to the pinned upstream baseline. StartupBot imported 4,812 unchanged and adapted 1,748. Another 40 were equivalent and 183 retained a stronger StartupBot contract. Licensing accounted for 113 exclusions and unavailable infrastructure for seven. No original upstream delta remains unclassified or technically blocked. The inventory includes path-level evidence and distinguishes original deltas from exclusions in the entire vendor tree. [Source inventory](source-inventory.json.gz)
 
 Across 54 suites, the original reference passed 695/695. The same assertions passed 675/695 on StartupBot. The 20 differing assertions matched the previously recorded differences. The corresponding StartupBot suites passed 700/700, and the seven preservation groups passed 703/703. On the Claude Agent SDK driver, removing deadline renewal caused both #327 tests to fail. Restoring it made both pass. [Exact-commit contracts, migration, preservation and mutation results](reference/qualification-checkpoint.json)
 
@@ -27,6 +27,10 @@ A native macOS arm64 package of `fa42081bc` exported a bot with a skill and retu
 At `9311c48da`, fixture tests required a fetched vault login to match the selected account and the actual password-field URL. The provider's current URL rules also constrained subsequent navigation. All 159 focused and isolated tests passed. [Vault review resolution](https://github.com/tigerthong1102/MoonBot/pull/375#issuecomment-7621175580)
 
 At `592c605bc`, the linked Vault key tests exercise current bot and server grants, delayed connections, removal and explicit reauthorization. A legacy local grant whose item is already absent is dropped on upgrade. To restore access, transfer the MCP connection again or grant its key explicitly. Both arrival orders work for new transfers across restarts. [Vault grant correction](https://github.com/tigerthong1102/MoonBot/pull/375#discussion_r4888261552) · [Bitwarden disconnect correction](https://github.com/tigerthong1102/MoonBot/pull/375#discussion_r4888261370)
+
+The scoped Vault, MCP, first-hour and architecture regression run passed 503/503 at `28c2bdf94`. The first-hour move-before-offer and late-draft rules are covered by tests. The comment cleanup at `e012cfbb6` left the module's emitted JavaScript byte-identical to `61333f92e`. At that parent, the production dependency audit reported zero advisories across 875 dependencies with the recorded frozen lockfile. [Regular review disposition](https://github.com/tigerthong1102/MoonBot/pull/375#issuecomment-7622449165) · [Security review receipt](https://github.com/tigerthong1102/MoonBot/pull/375#issuecomment-7622652752)
+
+Windows x64 passed the installed template ZIP round trip and the upgrade from the frozen baseline at `592c605bc`. Linux packages passed on `61333f92e`. Windows ARM64 passed the directory-handle tests and installed application launch on that revision. Exporting a template from the installed server exceeded the 30-second request deadline. Windows ARM64 package acceptance remains open. [Native Windows validation](https://github.com/tigerthong1102/MoonBot/actions/runs/48795376911/job/150019019332)
 
 ## Distribution and external acceptance
 

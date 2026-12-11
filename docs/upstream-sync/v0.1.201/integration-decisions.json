@@ -163,6 +163,69 @@
     ],
     "reason": "Build both home manifests and the connector from the candidate for digest-to-digest update and rollback on an isolated runner. The copied fixture changes the registry host only."
   },
+  "connector/src/docker.ts": {
+    "candidate_sha256": "c6c4c582685bcc22417aeaeeb7a50145da1c0b20627774e979ca4318ec8c2e65",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "connector/src/docker.ts",
+      "connector/test/install-script.test.ts"
+    ],
+    "reason": "Apply the StartupBot display name to connector installation, status or operator-facing messages. The wire identity, digest allowlist and persisted Docker identifiers retain compatibility."
+  },
+  "connector/src/home-requests.ts": {
+    "candidate_sha256": "bb837bdf2cc4a0cd99412ddec419400a9d25026ddabfbe0babc4f4acd1ea9338",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "connector/src/home-requests.ts",
+      "connector/test/install-script.test.ts"
+    ],
+    "reason": "Apply the StartupBot display name to connector installation, status or operator-facing messages. The wire identity, digest allowlist and persisted Docker identifiers retain compatibility."
+  },
+  "connector/src/home.ts": {
+    "candidate_sha256": "0a67eafe71e6a88cbec809cba567095fe8fa7d11590ef4ca85c26d74df2257db",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "connector/src/home.ts",
+      "connector/test/install-script.test.ts"
+    ],
+    "reason": "Apply the StartupBot display name to connector installation, status or operator-facing messages. The wire identity, digest allowlist and persisted Docker identifiers retain compatibility."
+  },
+  "connector/src/host.ts": {
+    "candidate_sha256": "e67fea25dcf9750dd7c02c704ae3fc4f532fe88482cbbb60b794b759ff6b9d88",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "connector/src/host.ts",
+      "connector/test/install-script.test.ts"
+    ],
+    "reason": "Apply the StartupBot display name to connector installation, status or operator-facing messages. The wire identity, digest allowlist and persisted Docker identifiers retain compatibility."
+  },
+  "connector/src/licence.ts": {
+    "candidate_sha256": "2f8778f0d56cc844468bf7c7e3bf378bbeb065bf6eb11036f07340969bb7f49c",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "connector/src/licence.ts",
+      "connector/test/install-script.test.ts"
+    ],
+    "reason": "Apply the StartupBot display name to connector installation, status or operator-facing messages. The wire identity, digest allowlist and persisted Docker identifiers retain compatibility."
+  },
+  "connector/src/policy.ts": {
+    "candidate_sha256": "33cc3bf6601633062616e1cc449314eab9bee8581821317ab5834b7094cd40fd",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "connector/src/policy.ts",
+      "connector/test/install-script.test.ts"
+    ],
+    "reason": "Apply the StartupBot display name to connector installation, status or operator-facing messages. The wire identity, digest allowlist and persisted Docker identifiers retain compatibility."
+  },
+  "connector/src/self-update.ts": {
+    "candidate_sha256": "5670d418c51fd17ba6065d2cd843fdba5aecf0ad2d1db948fe856e227a1d392e",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "connector/src/self-update.ts",
+      "connector/test/install-script.test.ts"
+    ],
+    "reason": "Apply the StartupBot display name to connector installation, status or operator-facing messages. The wire identity, digest allowlist and persisted Docker identifiers retain compatibility."
+  },
   "deploy/local/Dockerfile": {
     "candidate_sha256": "0abb2a956fbb706bb5dc526af96c24f614ec702bfa16459d9ad93438a9b18777",
     "category": "imported_with_adaptation",
@@ -770,6 +833,15 @@
     ],
     "reason": "Combine the upstream tool catalog and prompt sections with StartupBot action, safe recovery and cost rules. Keep byte-budget checks and stable versus per-turn context."
   },
+  "server/routes/table.ts": {
+    "candidate_sha256": "5454127b96094f9f19b11429373901f7fbf8e26eaf217fd07048e46738a307ae",
+    "category": "imported_unchanged",
+    "evidence": [
+      "server/routes/table.ts",
+      "server/routes/pass.ts"
+    ],
+    "reason": "The upstream route table is byte-identical. The StartupBot model-variant probe type is preserved in routes/pass.ts and is re-exported along with the runtime dispatcher."
+  },
   "server/routes/thread-models.test.ts": {
     "candidate_sha256": "31dceb558b6b0fef41e2a620cc92df62010f11a3d40a15a5178931a04e504814",
     "category": "stronger_startupbot",
@@ -787,6 +859,15 @@
       "server/store.ts"
     ],
     "reason": "Restore a supported saved bot grant only on a verified owner model switch. Automatic recovery, pending grants and unsupported levels stay at Ask."
+  },
+  "server/routes/update-check.ts": {
+    "candidate_sha256": "d5e5a73a2a91e90806ec4a7bfe6604b7bc1596be937094a6fa548e8178767835",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "server/routes/update-check.ts",
+      "server/routes/startupbot-update-check.test.ts"
+    ],
+    "reason": "Maintain the frozen default policy on self-updating the installed server. The discovery API reports disabled and makes no external request. Engine and CLI routes keep the upstream checks."
   },
   "server/runtime/store.test.ts": {
     "candidate_sha256": "b15b309082b6230243befe1bff8288742fcc9db60500ba954bd3f05c39c52f27",

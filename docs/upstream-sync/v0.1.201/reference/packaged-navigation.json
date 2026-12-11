@@ -53,5 +53,12 @@
     "sha": "cc919bee34932d4748723b74584b518952986188",
     "run": "https://github.com/tigerthong1102/MoonBot/actions/runs/48720417548",
     "scope": "Internal APK/AAB build, Android unit tests, API 35 emulator APK install and first launch, onboarding branding, ABI payload and package signing checks. No physical device or live pairing."
+  },
+  "physicalIosAttempt": {
+    "hardware": "iPhone 13 Pro Max",
+    "os": "iOS 27.2.1",
+    "sourceCommit": "a49bdf0b1a4c4ff7dd86b44b108cf0e579396056",
+    "preflight": "Device reachable, paired, Developer Mode enabled. Existing Apple Development profiles were valid for the phone. An isolated app-only Debug variant and XCTest runner built and passed strict code signature checks. Their bundle identities were absent from the device. The app omitted the production keychain and application groups, extensions, pairing URL scheme, and live service origins.",
+    "result": "BLOCKED before launch. Both XCTest runner installation and a separate attempt to install only the app were refused by iOS because the maximum number of installed apps using a free developer profile had been reached. No physical navigation, live pairing or chat result is claimed. No existing app was replaced, uninstalled or revoked."
   }
 }

@@ -14,6 +14,7 @@ const fixture = vi.hoisted(() => ({
   owned: true,
   /** True plays a take the server turns down. */
   refuse: false,
+  pendingTake: null as Promise<void> | null,
   controls: [] as Array<{ action?: string; controlLeaseId?: string }>,
   controlPaths: [] as string[],
   posts: [] as string[],
@@ -59,6 +60,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
       const body = JSON.parse(String(init.body));
       fixture.controls.push(body);
       if (body.action === "take") {
+        if (fixture.pendingTake) await fixture.pendingTake;
         if (fixture.refuse) return { held: false, helpReason: null };
         const owned = !fixture.held || fixture.owned;
         fixture.held = true;
@@ -158,6 +160,7 @@ beforeEach(() => {
   fixture.owned = true;
   fixture.refuse = false;
   fixture.controls = [];
+  fixture.pendingTake = null;
   fixture.controlPaths = [];
   fixture.posts = [];
   fixture.beacons = [];
@@ -260,6 +263,7 @@ describe("taking control of a Local VM", () => {
     expect(window.ogb!.desktopViewer!.open, "nothing may open in another window").not.toHaveBeenCalled();
     expect(window.open).not.toHaveBeenCalled();
     expect(fixture.controls).toEqual([{ action: "take", controlLeaseId: expect.stringMatching(/^[0-9a-f]{36}$/), target: `local/bot-${"a".repeat(64)}` }]);
+    expect(fixture.live).toMatchObject({ botId: "scout", threadId: "thread", controlLeaseId: fixture.controls[0]!.controlLeaseId });
     expect(document.body.textContent).toContain("You're in control");
     expect(button("Hand control back")).toBeDefined();
   });
@@ -280,6 +284,7 @@ describe("taking control of a Local VM", () => {
     await open(makeBot({ computer: "vm" }));
     await press("Full screen");
     await shownLive();
+    expect(fixture.live).toMatchObject({ controlLeaseId: null });
     await press("Hand control back");
     expect(fixture.controls.at(-1)).toEqual({ action: "release", target: `local/bot-${"a".repeat(64)}` });
   });
@@ -403,6 +408,22 @@ describe("taking control of a Local VM", () => {
     window.dispatchEvent(new Event("pagehide"));
     await settle();
     expect(releases(), "closing the page left the bot waiting").toHaveLength(1);
+    expect(liveDesktop()).toBeNull();
+  });
+
+  it("gives back a late grant on its original thread after switching conversations", async () => {
+    await open(makeBot({ computer: "vm" }));
+    let finish!: () => void;
+    fixture.pendingTake = new Promise<void>((resolve) => { finish = resolve; });
+    await press("Take control");
+    shown = makeBot({ computer: "vm", threadId: "next" });
+    draw();
+    await settle();
+    finish();
+    await settle();
+    expect(fixture.controls.map(({ action }) => action)).toEqual(["take", "release"]);
+    expect(fixture.controls[1]!.controlLeaseId).toBe(fixture.controls[0]!.controlLeaseId);
+    expect(fixture.controlPaths.at(-1)).toBe("/api/bots/scout/computer/control?threadId=thread");
     expect(liveDesktop()).toBeNull();
   });
 

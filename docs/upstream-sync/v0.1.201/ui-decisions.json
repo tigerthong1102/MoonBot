@@ -2852,15 +2852,16 @@
     "source_sha256": "5e74ad02c4af13e27e2bde5706158198352228186fe2da0585f204d2c7c4b906"
   },
   "src/components/ComputerPanel.tsx": {
-    "candidate_blob": "ae7531d46766fe65f83cfb7291b9784749c4efac",
+    "candidate_blob": "d6d00b16c5ab0c29044a6e8c1ca7ed7da0e7a7b3",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/ComputerPanel.android.test.ts",
       "src/components/ComputerPanel.browser.test.ts",
-      "src/components/ComputerPanel.tsx"
+      "src/components/ComputerPanel.tsx",
+      "src/components/ComputerPanel.takeover.test.ts"
     ],
-    "reason": "Merges computer and workspace views with mounted-device permission handling and the fork’s bounded screen controls.",
-    "source_sha256": "9c2613f2540618ae877d43c24614f2d2da5dbecd85def113e85dad65453d4c39"
+    "reason": "Merges computer and workspace views with mounted-device permission handling and the fork’s bounded screen controls. The selected local desktop receives the lease granted to this exact takeover and conversation.",
+    "source_sha256": "6e420ab471257f38768ab011955534edca10fed3c0ad9b69b1c0aa412bb0a9ed"
   },
   "src/components/CursorAvatar.clock.test.ts": {
     "candidate_blob": "f03036b7f8dbc6431a078c098a6e7af9f9fe58af",
@@ -5532,5 +5533,68 @@
     ],
     "source_sha256": "2c980e3855c22d4da064ab1f355514051ef10bcf99312df0b8c3637f70ae4014",
     "candidate_blob": "9fd9a1cc6bc5b0aa7f002f37fd2b27d1335b9661"
+  },
+  "src/components/ComputerPanel.takeover.test.ts": {
+    "candidate_blob": "340fe8f812bfec9a941b1e10b21ffb5b4bed2f6f",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/ComputerPanel.takeover.test.ts"
+    ],
+    "reason": "Exercises the owned and observational panel props as well as a delayed take after switching threads, including returning the original lease.",
+    "source_sha256": "ac8ab1db1af6e1f6bef749acf896197b0fd342fe58b336c80a0e8dac03d6397e"
+  },
+  "src/components/DesktopViewer.tsx": {
+    "candidate_blob": "abeed263a71ce1bdc6633726009d60d154709922",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/desktop-connection.test.ts"
+    ],
+    "reason": "Read a scoped full-page viewer fragment and reset the desktop connection and input state when its lease changes.",
+    "source_sha256": "d93efea4469ee805e09981ce1b1b5c1dc57d6e236caf07baf0e58181f9225a71"
+  },
+  "src/components/LiveDesktop.test.ts": {
+    "candidate_blob": "fe275ad94088360629548482436f843c6501842d",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/LiveDesktop.test.ts"
+    ],
+    "reason": "Assert the prior desktop disconnects and the next conversation uses its own granted lease.",
+    "source_sha256": "7270d0a7963fcc9e7d8c0cbc5a410f3c2743d6791cfe53b65652810b64c615ae"
+  },
+  "src/components/LiveDesktop.tsx": {
+    "candidate_blob": "a80073a900dcfd7dcc56e2bf5fd3b24ef33f825f",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/LiveDesktop.test.ts"
+    ],
+    "reason": "Reconnect the local viewer when the active bot or control lease changes. VPS tunnel ownership remains separate.",
+    "source_sha256": "7cf3d9ee98be77db55e932b37bc31188de6673c3ac40f8a99a5094aa6a45be6c"
+  },
+  "src/components/computer-takeover.ts": {
+    "candidate_blob": "0a3222d711bcff5cbf8dc2f8bab049c8fa941778",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/ComputerPanel.takeover.test.ts"
+    ],
+    "reason": "Keep the granted lease with the view and return a delayed grant to its original conversation when navigation has already ended that session.",
+    "source_sha256": "6c641c75e2ecf248ad2d9d79ff8469ac25b017c3809618bee88729dcd11790e2"
+  },
+  "src/lib/desktop-connection.test.ts": {
+    "candidate_blob": "aa75b1ab511761bfb9b0ea3917b0960f845d6967",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/desktop-connection.test.ts"
+    ],
+    "reason": "Exercise the full-page viewer with a synthetic scoped fragment, credential denial and the two scoped local requests, while retaining administrator and VPS coverage.",
+    "source_sha256": "700713b9d14ac4ab9dbdbc9624ae2c17ae9e12cd1bae1d3c78ac5d897e96221f"
+  },
+  "src/lib/desktop-connection.ts": {
+    "candidate_blob": "2d05b2550fa3838b053a99ac488820a3ee324dfb",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/desktop-connection.test.ts"
+    ],
+    "reason": "Use one lease scope for the local desktop credential request and WebSocket upgrade. Preserve administrator access without a lease and the separate VPS join.",
+    "source_sha256": "34b8774bf9843d1077071d1e8e116c1db1e2e2ac3852cac5b861c79d78a096fc"
   }
 }

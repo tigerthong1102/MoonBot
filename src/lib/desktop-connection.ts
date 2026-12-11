@@ -22,12 +22,20 @@ export class DesktopUnreachable extends Error {
  * desktop proxy; the VM never supplies page code. A VPS opens its tunnel first; a Local VM's viewer runs with it. */
 export async function connectDesktop(screen: HTMLElement, target: string, options: {
   threadId?: string | null;
+  lease?: { botId: string; controlLeaseId: string };
   signal: AbortSignal;
   events: DesktopConnectionEvents;
 }): Promise<RFB> {
   if (!DESKTOP_VIEWER_TARGET.test(target)) throw new DesktopUnreachable(true);
   const { signal: cancelled, events } = options;
   const signal = AbortSignal.any([cancelled, AbortSignal.timeout(30_000)]);
+  const path = `/api/desktop-viewer/${target}`;
+  let query = "";
+  if (options.lease) {
+    const { botId, controlLeaseId } = options.lease;
+    if (!target.startsWith("local/") || !botId || !controlLeaseId) throw new DesktopUnreachable(true);
+    query = "?" + new URLSearchParams({ botId, controlLeaseId, ...(options.threadId ? { threadId: options.threadId } : {}) });
+  }
   if (target.startsWith("vps/")) {
     const query = options.threadId ? `?${new URLSearchParams({ threadId: options.threadId })}` : "";
     const joined = await serverFetch(`/api/bots/${target.slice(4)}/computer/join${query}`, {
@@ -35,12 +43,11 @@ export async function connectDesktop(screen: HTMLElement, target: string, option
     });
     if (!joined.ok) throw new DesktopUnreachable();
   }
-  const path = `/api/desktop-viewer/${target}`;
-  const response = await serverFetch(path, { signal, credentials: "same-origin", cache: "no-store" });
+  const response = await serverFetch(path + query, { signal, credentials: "same-origin", cache: "no-store" });
   if (!response.ok) throw new DesktopUnreachable();
   const config = await response.json();
   cancelled.throwIfAborted();
-  return openDesktop(screen, socketUrl(`${path}/websockify`), { password: config.password ?? "", signal: cancelled, events });
+  return openDesktop(screen, socketUrl(`${path}/websockify${query}`), { password: config.password ?? "", signal: cancelled, events });
 }
 
 /** A same-origin WebSocket address for `path`. */

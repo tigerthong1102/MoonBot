@@ -120,7 +120,9 @@ export function useComputerTakeover({ botId, session, held, request, viewerClose
   /** A VPS keeps its viewer tunnel until told; the Local VM's viewer runs with the VM. */
   viewerClose: string | null;
 }) {
-  const [here, setHere] = useState(false);
+  const [view, setView] = useState<{ session: string; controlLeaseId: string | null } | null>(null);
+  const here = view?.session === session;
+  const generation = useRef(0);
   const [expanded, setExpanded] = useState(false);
   const [handingBack, setHandingBack] = useState(false);
   const lease = useRef<{ id: string; viewerClose: string | null } | null>(null);
@@ -128,11 +130,12 @@ export function useComputerTakeover({ botId, session, held, request, viewerClose
   closeRef.current = viewerClose;
 
   const end = useCallback(() => {
-    setHere(false);
+    setView(null);
     setExpanded(false);
   }, []);
 
   const leave = useCallback(() => {
+    generation.current++;
     const mine = lease.current;
     lease.current = null;
     end();
@@ -142,13 +145,18 @@ export function useComputerTakeover({ botId, session, held, request, viewerClose
   }, [botId, end]);
 
   const take = useCallback(async (expand = false) => {
+    const current = generation.current;
     const id = newLeaseId();
     const snap = await request("take", id);
     if (!snap.held) throw new LocalizedPanelError("computer.err.confirmControl");
+    if (current !== generation.current) {
+      if (snap.owned) await request("release", id);
+      return;
+    }
     lease.current = snap.owned ? { id, viewerClose: closeRef.current } : null;
-    setHere(true);
+    setView({ session, controlLeaseId: lease.current?.id ?? null });
     setExpanded(expand);
-  }, [request]);
+  }, [request, session]);
 
   /** A hold this view took is found by its lease wherever it sits; without one, this hands back another viewer's hold. */
   const handBack = useCallback(async () => {
@@ -179,5 +187,5 @@ export function useComputerTakeover({ botId, session, held, request, viewerClose
     return () => clearTimeout(timer);
   }, [here, held, end]);
 
-  return { here, expanded, setExpanded, handingBack, take, handBack, leave };
+  return { here, controlLeaseId: here ? view.controlLeaseId : null, expanded, setExpanded, handingBack, take, handBack, leave };
 }

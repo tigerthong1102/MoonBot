@@ -34,12 +34,14 @@ export function DesktopViewer() {
   const params = new URLSearchParams(hash.slice(1));
   const target = params.get("target");
   const threadId = params.get("threadId");
+  const botId = params.get("botId");
+  const controlLeaseId = params.get("controlLeaseId");
 
   useEffect(() => {
     setClipboard("");
     setText("");
     setPanel(null);
-  }, [target, threadId]);
+  }, [target, threadId, botId, controlLeaseId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -49,6 +51,7 @@ export function DesktopViewer() {
     setConnection("connecting");
     void connectDesktop(screen.current!, target ?? "", {
       threadId,
+      ...(botId !== null || controlLeaseId !== null ? { lease: { botId: botId ?? "", controlLeaseId: controlLeaseId ?? "" } } : {}),
       signal: controller.signal,
       events: { connected: () => setConnection("connected"), disconnected: () => setConnection("disconnected"), clipboard: setClipboard },
     }).then((connected) => {
@@ -73,7 +76,7 @@ export function DesktopViewer() {
       window.removeEventListener("pageshow", restore);
       document.title = oldTitle;
     };
-  }, [target, threadId, attempt]);
+  }, [target, threadId, botId, controlLeaseId, attempt]);
 
   useEffect(() => {
     if (rfb.current) {

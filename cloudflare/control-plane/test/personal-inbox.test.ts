@@ -2458,7 +2458,12 @@ it("requires a chosen username before Inbox and accepts exactly one concurrent c
   const profile = await (await call("me",chosen.cookie)).json();
   expect(profile).toMatchObject({username:"tigerthong",twinHandle:"tigerthong"});
   expect(profile).not.toHaveProperty("usernameRequired");
-  expect((await claim(chosen,"other-name")).status).toBe(409);
+  const stale = await claim(chosen,"other-name");
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toEqual({error:"username_already_selected"});
+  await env.INBOX_DB.prepare("INSERT INTO inbox_retired_twin_usernames(handle) VALUES('retired-preview')").run();
+  const retired = await claim(stillPending,"RETIRED-PREVIEW");
+  expect(await retired.json()).toEqual({error:"twin_handle_unavailable"});
   expect((await claim(chosen,"tigerthong")).status).toBe(200);
   expect((await login(chosen.email)).username).toBe("tigerthong");
   expect((await claim(stillPending,"second-user")).status).toBe(200);

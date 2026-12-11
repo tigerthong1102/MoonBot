@@ -279,6 +279,7 @@ el("twin-username-form").onsubmit = run(async () => {
     if (me?.id === owner) await start();
   } catch (cause) {
     if (me?.id !== owner) return;
+    if (cause.message === "username_already_selected") { await start(); return; }
     if (cause.message !== "twin_handle_unavailable") throw cause;
     error.textContent = t("personalInbox.groupTwinHandleUnavailable");
     error.hidden = false;
@@ -293,6 +294,7 @@ async function start() {
   el("logout").hidden = false;
   el("twin-username-setup").hidden = me.usernameRequired !== true;
   if (me.usernameRequired) {
+    if (!pickedLanguage && el("desktop-back").hidden && me.locale) chooseLanguage(me.locale);
     el("inbox").hidden = true;
     el("join-prompt").hidden = true;
     status("");

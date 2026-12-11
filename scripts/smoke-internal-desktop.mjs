@@ -244,9 +244,10 @@ try {
     await until(() => evaluate("Boolean(document.querySelector('[data-tour=computer]'))"), "the computer panel entry");
     computerPanelVisible = true;
     await evaluate("document.querySelector('[data-tour=computer]').click()");
-    await until(() => evaluate("Boolean(document.querySelector('[data-computer-panel-close]'))"), "the computer panel");
-    await evaluate("document.querySelector('[data-computer-panel-close]').click()");
-    await until(() => evaluate("!document.querySelector('[data-computer-panel-close]')"), "the computer panel to close");
+    const leaveComputer = "[data-computer-panel] [data-computer-panel-back=panel], [data-computer-panel] [data-computer-panel-close]";
+    await until(() => evaluate(`Boolean(document.querySelector(${JSON.stringify(leaveComputer)})?.getClientRects().length)`), "the computer panel");
+    await evaluate(`document.querySelector(${JSON.stringify(leaveComputer)}).click()`);
+    await until(() => evaluate("!document.querySelector('[data-computer-panel]')"), "the computer panel to close");
     computerPanelVisible = false;
   }
   const initialBots = await roster();

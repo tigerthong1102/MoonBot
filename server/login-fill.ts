@@ -16,7 +16,7 @@ export interface FillCandidate extends LoginPlace {
   bots?: LoginBots;
   /** The bot whose turn is filling it. */
   botId?: string;
-  secrets(): Promise<{ password: string; totp: TotpKey | null }>;
+  secrets(pageUrl?: string): Promise<{ password: string; totp: TotpKey | null }>;
   /** When set, this page address must match too. Bitwarden URI match modes. */
   acceptsPage?(pageUrl: string): boolean;
 }
@@ -283,7 +283,8 @@ const FOCUS_FIELD = `((nonce, key, mode, keep) => {
 })`;
 
 // Chromium's Input.insertText follows focus without a DOM node ID. Keep embedded secrets bound to the marked field.
-const WRITE_FRAME_FIELD = `((key, text, keep) => {
+const WRITE_FRAME_FIELD = `((key, text, keep, expectedUrl) => {
+  if (location.href !== expectedUrl) return null;
   ${PAGE_HELPERS}
   const el = marked(key).find((field) => field.getAttribute(MARK) === key);
   if (!usableInput(el)) return JSON.stringify({ written: false });
@@ -814,11 +815,12 @@ class LoginRun {
     };
   }
 
-  private async type(key: string, text: string, keep?: string): Promise<"typed" | "kept" | "missed" | "moved"> {
+  private async type(key: string, text: string, href: string, keep?: string): Promise<"typed" | "kept" | "missed" | "moved"> {
     this.checkActive();
+    if (!this.stillHere(href)) return "moved";
     if (this.frame) {
       if (!key.endsWith(":username")) this.embeddedSecrets.add(this.frame);
-      const result = await this.page(WRITE_FRAME_FIELD, key, text, keep ?? null);
+      const result = await this.page(WRITE_FRAME_FIELD, key, text, keep ?? null, href);
       this.checkActive();
       return result === null ? "moved" : result.same === true ? "kept" : result.written === true ? "typed" : "missed";
     }
@@ -846,13 +848,13 @@ class LoginRun {
     };
     const fill = async (name: string, text: string, keep?: string) => {
       if (moved) return false;
-      const result = await this.type(key + name, text, keep);
+      const result = await this.type(key + name, text, fields.href, keep);
       if (result === "moved") moved = true;
       return result === "typed" || result === "kept";
     };
     if (fields.username && this.login.username && await fill("username", this.login.username, this.login.username)) typed.push(["username", "username"]);
     if (!moved && (fields.password || fields.code > 0)) {
-      this.secrets ??= await this.login.secrets();
+      this.secrets ??= await this.login.secrets(fields.href);
       this.checkActive();
       this.deps.remember(this.secrets.password, "password", this.login.bots);
       if (this.secrets.totp) this.deps.remember(this.secrets.totp.secret, "password", this.login.bots);

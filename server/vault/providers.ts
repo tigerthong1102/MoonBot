@@ -1,6 +1,6 @@
 // A password manager linked to the Vault adds its items to the same list, by name and site only. A value is read from
 // the manager at the moment a bot uses it, never kept or logged, and each item says which bots may use it.
-import { loginMatchesHost, loginUsableBy, type LoginPlace, type LoginSummary } from "../../shared/logins.ts";
+import { loginMatchesHost, loginOriginCheck, loginUsableBy, type LoginPlace, type LoginSummary } from "../../shared/logins.ts";
 import { vaultNameKey, type LinkedSecret } from "../../shared/vault.ts";
 import type { FillCandidate } from "../login-fill.ts";
 import type { TotpKey } from "../totp.ts";
@@ -9,6 +9,7 @@ export type LinkedItem = ({ kind: "login" } & LoginSummary) | ({ kind: "secret" 
 
 export interface LinkedValue {
   password?: string;
+  acceptsPage?(url: string): boolean;
   totp?: TotpKey | null;
   value?: string;
 }
@@ -22,7 +23,7 @@ export interface VaultProvider {
   /** Every item and the bots that may use it, never a value. */
   items(): LinkedItem[];
   /** A login's password and 2FA key, or a secret's main value (or its `field`), read from the manager now. */
-  read(itemId: string, field?: string): Promise<LinkedValue>;
+  read(itemId: string, field?: string, pageUrl?: string): Promise<LinkedValue>;
   markUsed(itemId: string): void;
   /** The secret a reference in the manager's own form names (1Password's `op://…`, Bitwarden's `bw://…`) and the field it
    * reads; the secret may be one the list does not show by name. */
@@ -47,17 +48,23 @@ export function linkedCandidates(provider: VaultProvider, pageHost: string, bots
     if (!pageUrl) return [];
     return provider.candidatesForPage(pageUrl, bots).filter((login) => login.bots !== undefined && loginUsableBy({ bots: login.bots }, bots));
   }
-  return logins(provider, bots).filter((login) => loginMatchesHost(login, pageHost)).map((login) => ({
-    id: login.id, site: login.site, hosts: [...login.hosts], exactHost: login.exactHost, username: login.username, source: login.source, bots: login.bots,
-    secrets: async () => {
-      const stillGranted = () => logins(provider, bots).some(now => now.id === login.id && now.username === login.username && loginMatchesHost(now, pageHost));
-      if (!stillGranted()) throw new Error(`Login access changed. This login is no longer in the set authorized for this bot and site.`);
-      const { password, totp } = await provider.read(login.id);
-      if (!stillGranted()) throw new Error(`Login access changed. This login is no longer in the set authorized for this bot and site.`);
-      if (!password) throw new Error(`This login is no longer in ${provider.label}, or has no password there.`);
-      return { password, totp: totp ?? null };
-    },
-  }));
+  return logins(provider, bots).filter((login) => loginMatchesHost(login, pageHost)).map((login) => {
+    let currentPageRule: LinkedValue["acceptsPage"];
+    const acceptsPage = (url: string) => loginOriginCheck(url, login).ok && currentPageRule?.(url) !== false &&
+      logins(provider, bots).some(now => now.id === login.id && now.username === login.username && loginOriginCheck(url, now).ok);
+    return {
+      id: login.id, site: login.site, hosts: [...login.hosts], exactHost: login.exactHost, username: login.username, source: login.source, bots: login.bots,
+      acceptsPage,
+      secrets: async (url = pageUrl ?? `https://${pageHost}/`) => {
+        if (!acceptsPage(url)) throw new Error("Login access changed. This login is no longer in the set authorized for this bot and site.");
+        const { password, totp, acceptsPage: rule } = await provider.read(login.id, undefined, url);
+        currentPageRule = rule;
+        if (!acceptsPage(url)) throw new Error("Login access changed. This login is no longer in the set authorized for this bot and site.");
+        if (!password) throw new Error(`This login is no longer in ${provider.label}, or has no password there.`);
+        return { password, totp: totp ?? null };
+      },
+    };
+  });
 }
 
 export function linkedSecrets(provider: VaultProvider, botId?: string): LinkedSecret[] {

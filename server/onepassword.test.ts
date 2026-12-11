@@ -155,6 +155,20 @@ describe("1Password logins", () => {
     expect(JSON.stringify(source.items())).not.toContain(VAULT_PASSWORD);
   });
 
+  it("rechecks the fetched login's website and username before filling", async () => {
+    const login = { id: "sample", title: "Work", username: "billing", password: VAULT_PASSWORD, urls: ["https://example.com"] };
+    const { sdk } = fakeOnePasswordSdk({ token: TOKEN, vaults: { work: { title: "Work", items: [login] } } });
+    const source = new OnePasswordLogins({ token: () => TOKEN, connect: value => sdkOnePasswordClient(sdk, value, "9.9.9") });
+    await source.refresh();
+    const candidate = linkedCandidates(source, "example.com", "pepper")[0]!;
+    expect((await candidate.secrets()).password).toBe(VAULT_PASSWORD);
+    login.urls = ["https://example.net"];
+    await expect(candidate.secrets()).rejects.toThrow();
+    login.urls = ["https://example.com"];
+    login.username = "personal";
+    await expect(candidate.secrets()).rejects.toThrow();
+  });
+
   it("says 1Password could not be read, not that an item is gone, when 1Password fails to read that item", async () => {
     const answers: Record<string, Array<{ error: { type: string; message?: string } }>> = {
       internal: [{ error: { type: "internal", message: "fake read failure" } }],

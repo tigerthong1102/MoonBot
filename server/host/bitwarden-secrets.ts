@@ -1,7 +1,4 @@
-// Bitwarden Secrets Manager in the Vault, through a machine account's access token. Its secrets join the Vault's list by
-// name, and a secret whose note names a site is a login: the value is the password. Every value is read from Bitwarden
-// at the moment a bot uses it and never kept. The machine account's own projects are the boundary, so its items are for
-// every bot.
+// Secret values are never retained. The connected machine account scopes access for every bot.
 import type { BitwardenSecretsCredentials, BitwardenSecretsStatus, LoginPlace } from "../../shared/logins.ts";
 import { loginSite, normalizeLoginHost } from "../../shared/logins.ts";
 import type { LinkedSecret } from "../../shared/vault.ts";

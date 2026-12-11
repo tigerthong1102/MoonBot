@@ -2320,13 +2320,12 @@
   },
   "server/host/bitwarden-vault.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the bitwarden vault header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
+    "reason": "Bind the fetched Bitwarden item to the selected identity, account and current fill URL. Intersect catalog and fetched URI rules for subsequent navigation.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
-      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
-      "server/host/bitwarden-vault.test.ts"
+      "server/host/bitwarden-vault.test.ts",
+      "server/login-fill.test.ts"
     ],
-    "candidate_sha256": "b515ef7a6493e09a099c862989484a2172ed386644b578fd587308a66b9779d4"
+    "candidate_sha256": "1fc8cde5217783ae78aff21bbe26e45b59a091e1314e2d15d7b831625f2480b2"
   },
   "server/host/browser-daemons.ts": {
     "category": "imported_with_adaptation",
@@ -3335,12 +3334,11 @@
   },
   "server/host/bitwarden-secrets.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
+    "reason": "Keep secret values ephemeral and authorize access through the connected machine account. Fixture tests retain the listing and note classification contract.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
       "server/host/bitwarden-secrets.test.ts"
     ],
-    "candidate_sha256": "aacb804b0f819f510e6ceccecfb88554a5cf0a031c71fb2725390044b2ef3f7d"
+    "candidate_sha256": "d405f88658ba8843d8354eee177907e21eaf95ce5eac0709e3db446e6a1a27e0"
   },
   "server/host/bitwarden-uri-match.ts": {
     "category": "imported_with_adaptation",
@@ -3582,5 +3580,66 @@
       "server/workspace-backup.test.ts"
     ],
     "candidate_sha256": "00a373f9c673b8bd3e3b33ec2917682cfcbfd9c03276a1ea41b039de300ed524"
+  },
+  "server/host/bitwarden-vault.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercise the selected item before and after ordinary username and URI policy edits using a fixture vault.",
+    "evidence": [
+      "server/host/bitwarden-vault.ts",
+      "server/host/bitwarden-vault.test.ts"
+    ],
+    "candidate_sha256": "882c284c60824fbacbf487c3d16200a9c9a0ccd7b1f202f2cb1bb3fbb2002b8e"
+  },
+  "server/login-fill.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify that a two-step form requests credentials for the password page it reached.",
+    "evidence": [
+      "server/login-fill.ts",
+      "server/login-fill.test.ts"
+    ],
+    "candidate_sha256": "418a652bee7dbf3d60eb53649b0b6e5ac317fae05fb9bd968cc6c7251658932c"
+  },
+  "server/onepassword.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercise current 1Password item metadata when the website or username changes between listing and fill.",
+    "evidence": [
+      "server/onepassword.ts",
+      "server/onepassword.test.ts"
+    ],
+    "candidate_sha256": "657c8cdc873204f958dc13102e587e81358688a2dbfa1b9840123aa180abccda"
+  },
+  "server/onepassword.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Use fetched SDK item websites, category and username to verify the catalog login at fill time, and discard a response after its service account changes.",
+    "evidence": [
+      "server/onepassword.test.ts"
+    ],
+    "candidate_sha256": "b8e3780e0be18e2af8402f05a8a6df57e0fd25f60adc40ff217f933ac15e3f36"
+  },
+  "server/testing/fake-onepassword.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Model the SDK response websites and category alongside the fields used for login checks.",
+    "evidence": [
+      "server/onepassword.test.ts",
+      "server/cloud-team-onepassword.e2e.test.ts"
+    ],
+    "candidate_sha256": "bb52b81364c200208a53a0668f0452b11679a0c6dc9174ffb3af4708b68360a6"
+  },
+  "server/vault/bitwarden.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Verify exact-URL authorization for a host-granted Bitwarden login and refusal after its grant is revoked.",
+    "evidence": [
+      "server/vault/bitwarden.ts",
+      "server/vault/bitwarden.test.ts"
+    ],
+    "candidate_sha256": "893168907b74dd668c9a1d1c45eb57dc60cd3599a63ccc3ca7f46df3b8d795ba"
+  },
+  "server/vault/bitwarden.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Enforce both the administrator grant and the fetched Bitwarden URI match rules on the actual page. Keep exact HTTPS host restrictions.",
+    "evidence": [
+      "server/vault/bitwarden.test.ts"
+    ],
+    "candidate_sha256": "06a56ba789119f81d61d9eeaa4d5a59ab6acd500685f0a3379e0ec32801ae1df"
   }
 }

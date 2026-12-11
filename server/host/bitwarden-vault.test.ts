@@ -92,6 +92,24 @@ describe("Bitwarden through its command line tool", () => {
     expect(fake.calls).toEqual(["get item i-github [session]"]);
   });
 
+  it("checks the selected account and the fill page against the item fetched after listing", async () => {
+    const url = "https://example.com/sign-in", next = "https://example.com/verify";
+    const login = { username: "billing", password: GITHUB_PASSWORD, uris: [{ uri: url, match: 1 }] };
+    const vault = await vaultOf([{ id: "fixture", type: 1, name: "Billing", login }]);
+    const candidate = vault.candidatesForPage(url, "pepper")[0]!;
+    expect(candidate.acceptsPage?.(next)).toBe(true);
+    login.uris = [{ uri: url, match: 3 }];
+    expect((await candidate.secrets(url)).password).toBe(GITHUB_PASSWORD);
+    expect(candidate.acceptsPage?.(next)).toBe(false);
+    const selected = () => vault.candidatesForPage(url, "pepper")[0]!;
+    await expect(selected().secrets(next)).rejects.toThrow(/account and page/);
+    login.username = "work";
+    await expect(selected().secrets(url)).rejects.toThrow(/account and page/);
+    login.username = "billing";
+    login.uris = [{ uri: url, match: 5 }];
+    await expect(selected().secrets(url)).rejects.toThrow(/account and page/);
+  });
+
   it("reads a secret by name or by bw:// reference: password, username, totp, notes or a custom field", async () => {
     const now = Date.UTC(2026, 10, 17, 12);
     const { vault } = setup({ now: () => now });

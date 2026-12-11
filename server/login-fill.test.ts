@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { loginMatchesHost, loginPlace, type LoginPlace } from "../shared/logins.ts";
 import { fillLogin, SECRET_HOLD_MS, type FillCandidate, type FillLoginDeps } from "./login-fill.ts";
@@ -46,7 +46,7 @@ function setup(url: string, html: string, saved: Login[], options: { submit?: bo
     candidates: async (host) => logins.filter((login) => loginMatchesHost(login, host)),
     available: async () => logins.map(({ site, hosts, exactHost, username: name }) => ({ site, hosts, exactHost, username: name })),
   }, deps);
-  return { page, fill, remembered };
+  return { page, fill, remembered, logins };
 }
 
 function embedded(url: string, { declaredUrl = url, origin = new URL(url).origin, parentId = null, id = "login" }: {
@@ -121,8 +121,10 @@ describe("fill_login fills and submits in one call", () => {
   });
 
   it("goes through a two-step login in one call: the username, Next, then the password", async () => {
-    const { page, fill } = setup("https://login.example.com/", `<form><input name="identifier" type="email" autocomplete="username"><button>Next</button></form>`,
+    const { page, fill, logins } = setup("https://login.example.com/", `<form><input name="identifier" type="email" autocomplete="username"><button>Next</button></form>`,
       [{ host: "login.example.com", username: "alice@example.com" }]);
+    const read = vi.fn(async (_url?: string) => ({ password: PASSWORD, totp: null }));
+    logins[0]!.secrets = read;
     page.answer = (fields) => fields.identifier
       ? { navigate: { url: "https://login.example.com/challenge", html: `<form><input name="Passwd" type="password"><button>Next</button></form>` } }
       : { navigate: DASHBOARD };
@@ -132,6 +134,7 @@ describe("fill_login fills and submits in one call", () => {
     expect(page.pressed).toEqual(["Enter", "Enter"]);
     expect(page.window.location.href).toBe(DASHBOARD.url);
     expect(outcome.text).toContain("and submitted it; the page is now https://example.com/dashboard");
+    expect(read).toHaveBeenCalledWith("https://login.example.com/challenge");
   });
 
   it("fills the one-time code made at fill time from the saved 2FA key on the step after the password", async () => {

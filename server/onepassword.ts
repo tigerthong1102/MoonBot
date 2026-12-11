@@ -15,7 +15,7 @@ export interface OnePasswordItemFields {
 }
 
 interface SdkField { id: string; title: string; fieldType: string; value: string }
-export interface OnePasswordItemContent { fields: SdkField[]; notes?: string }
+export interface OnePasswordItemContent { fields: SdkField[]; notes?: string; category?: string; urls?: string[] }
 
 export interface OnePasswordClient {
   vaults(): Promise<Array<{ id: string; title: string }>>;
@@ -28,7 +28,7 @@ interface SdkClient {
   vaults: { list(): Promise<Array<{ id: string; title: string }>> };
   items: {
     list(vaultId: string): Promise<Array<{ id: string; title: string; category: string; websites?: Array<{ url: string }> }>>;
-    getAll(vaultId: string, itemIds: string[]): Promise<{ individualResponses: Array<{ content?: { id: string; fields: SdkField[]; notes?: string }; error?: { type: string } }> }>;
+    getAll(vaultId: string, itemIds: string[]): Promise<{ individualResponses: Array<{ content?: { id: string; fields: SdkField[]; notes?: string; category?: string; websites?: Array<{ url: string }> }; error?: { type: string } }> }>;
   };
 }
 export interface OnePasswordSdk {
@@ -139,7 +139,7 @@ export async function sdkOnePasswordClient(sdk: OnePasswordSdk, token: string, v
       const found = new Map<string, OnePasswordItemContent | null>();
       if (!itemIds.length) return found;
       const { individualResponses } = await client.items.getAll(vaultId, itemIds);
-      for (const { content } of individualResponses) if (content) found.set(content.id, { fields: content.fields, ...(content.notes ? { notes: content.notes } : {}) });
+      for (const { content } of individualResponses) if (content) found.set(content.id, { fields: content.fields, category: content.category, urls: (content.websites ?? []).map(site => site.url), ...(content.notes ? { notes: content.notes } : {}) });
       // An error answer names no item, so every item the batch did not return may be the one 1Password could not read.
       if (individualResponses.some(({ error }) => error?.type === "internal")) for (const id of itemIds) if (!found.has(id)) found.set(id, null);
       return found;
@@ -426,7 +426,8 @@ export class OnePasswordLogins implements VaultProvider {
     if (!token) return undefined;
     try {
       const client = await this.clientFor(token);
-      return (await client.contents(vaultId, [itemId])).get(itemId) ?? undefined;
+      const content = (await client.contents(vaultId, [itemId])).get(itemId);
+      return this.token() === token ? content ?? undefined : undefined;
     } catch (error) {
       this.client = null;
       throw new Error(onePasswordProblem(error));
@@ -439,6 +440,8 @@ export class OnePasswordLogins implements VaultProvider {
       const content = await this.contentOf(login.vaultId, login.itemId);
       if (!content) return {};
       const found = loginFields(content.fields);
+      const hosts = (content.urls ?? []).flatMap(url => normalizeLoginHost(url) ?? []);
+      if (found.username !== login.username || content.category !== "Login" || !hosts.some(host => loginSite(host) === login.site)) return {};
       return { password: found.password, totp: found.totp ? parseTotpKey(found.totp) : null };
     }
     const secret = this.secrets.find((entry) => entry.id === itemId);

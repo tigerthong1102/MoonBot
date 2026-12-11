@@ -2,7 +2,7 @@
 // Bitwarden collections belong to the connected account and are shared by its bots.
 import { join } from "node:path";
 
-import { loginUsableBy, type BitwardenCredentials, type BitwardenStatus, type LoginPlace } from "../../shared/logins.ts";
+import { loginOriginCheck, loginUsableBy, type BitwardenCredentials, type BitwardenStatus, type LoginPlace } from "../../shared/logins.ts";
 import type { LinkedSecret } from "../../shared/vault.ts";
 import type { FillCandidate } from "../login-fill.ts";
 import type { VaultProviderFailure } from "../onepassword.ts";
@@ -361,7 +361,9 @@ export class BitwardenLogins implements VaultProvider {
   }
 
   candidatesForPage(pageUrl: string, bots: string | readonly string[]): FillCandidate[] {
-    if (!this.credentials() || !loginUsableBy({ bots: "all" }, bots)) return [];
+    const connected = this.credentials();
+    if (!connected || !loginUsableBy({ bots: "all" }, bots)) return [];
+    const account = credentialKey(connected);
     const seen = new Set<string>();
     const found: FillCandidate[] = [];
     for (const entry of this.logins) {
@@ -369,14 +371,25 @@ export class BitwardenLogins implements VaultProvider {
       const place = bitwardenPlaceForPage(entry.uris, pageUrl);
       if (!place) continue;
       seen.add(entry.itemId);
-      const uris = entry.uris;
+      let currentRules = entry.uris;
+      const acceptsPage = (url: string) => {
+        const credentials = this.credentials();
+        const listed = this.logins.find(now => now.id === entry.id && now.username === entry.username);
+        return Boolean(credentials && credentialKey(credentials) === account && listed && bitwardenItemMatches(listed.uris, url)
+          && bitwardenItemMatches(entry.uris, url) && bitwardenItemMatches(currentRules, url));
+      };
       found.push({
         id: entry.id, site: place.site, hosts: [...place.hosts], exactHost: place.exactHost, username: entry.username, source: "bitwarden", bots: "all",
-        acceptsPage: (url) => bitwardenItemMatches(uris, url),
-        secrets: async () => {
-          const { password, totp } = await this.read(entry.id);
-          if (!password) throw new Error(`This login is no longer in ${this.label}, or has no password there.`);
-          return { password, totp: totp ?? null };
+        acceptsPage,
+        secrets: async (fillUrl = pageUrl) => {
+          const item = loginOriginCheck(fillUrl, place).ok && acceptsPage(fillUrl) ? await this.item(entry.itemId) : null;
+          currentRules = bitwardenUriRules(item?.login?.uris);
+          if (item?.id !== entry.itemId || item.type !== LOGIN || !item.login?.password ||
+              (item.login.username ?? "") !== entry.username || !acceptsPage(fillUrl)) {
+            currentRules = [];
+            throw new Error("The selected Bitwarden login no longer matches this account and page.");
+          }
+          return { password: item.login.password, totp: parseTotpKey(item.login.totp) };
         },
       });
     }
@@ -407,12 +420,6 @@ export class BitwardenLogins implements VaultProvider {
   }
 
   async read(itemId: string, field?: string): Promise<LinkedValue> {
-    const login = this.logins.find((entry) => entry.id === itemId);
-    if (login) {
-      const item = await this.item(login.itemId);
-      if (!item?.login?.password) return {};
-      return { password: item.login.password, totp: parseTotpKey(item.login.totp) };
-    }
     const id = itemId.startsWith(ID_PREFIX) ? itemId.slice(ID_PREFIX.length) : "";
     const entry = this.entries.get(id);
     if (!entry) return {};

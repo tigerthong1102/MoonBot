@@ -3811,12 +3811,13 @@
   },
   "server/vault/providers.ts": {
     "category": "stronger_startupbot",
-    "reason": "Rechecks provider login ID, username, bot grant and site match immediately before and after the asynchronous secret read. URI-specific candidates retain their provider’s matching rules.",
+    "reason": "Check the selected account, current bot grant, page URL and any fetched URI restrictions before returning linked credentials. Keep the fetched restrictions for subsequent navigation.",
     "evidence": [
       "server/bot-logins.test.ts",
-      "server/host/bitwarden-vault.test.ts"
+      "server/host/bitwarden-vault.test.ts",
+      "server/vault/bitwarden.test.ts"
     ],
-    "candidate_sha256": "af7ab017df42d7e6fcb9266032e9661f36938c85658aff7cce3be0848b30311b"
+    "candidate_sha256": "97c3f9d2c2820b6c02c9bac824f8244d43c8f4bfdbe5fad149364d0ef8db7ba8"
   },
   "server/vps-computer.runner.test.ts": {
     "category": "imported_with_adaptation",

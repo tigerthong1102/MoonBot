@@ -1648,14 +1648,15 @@
     "source_sha256": "37217486f9ac4590e3c9e4b5ce1e3b579510c50f1e06cc8ee8830fa83e89cfa4"
   },
   "server/login-fill.ts": {
-    "candidate_blob": "064f55fa437f118952deba2e8fb135c5e824ba3e",
+    "candidate_blob": "61f91ca4e7c332d920f50f0989f76e4a0f0060ae",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
-      "server/login-fill.test.ts"
+      "server/login-fill.test.ts",
+      "server/host/bitwarden-vault.test.ts"
     ],
-    "reason": "Use StartupBot or the explicit Chrome extension role in sign-in form failure guidance. Keep stored identifiers, permission decisions and transport contracts.",
-    "source_sha256": "250a7352fbbbdb46710f4cf19a67120120deacc3ba9769b71d617d59d4506c44"
+    "reason": "Keep StartupBot and Chrome extension guidance. Use the detected password field URL when obtaining credentials, check provider navigation restrictions and bind embedded writes to that document URL.",
+    "source_sha256": "5e78522e667a09594601958a7a30c2f41b163eec765f2a60881a7ead81a1be9d"
   },
   "server/mcp-gate.ts": {
     "candidate_blob": "5773fe66f3470c0573ff601d4b9fd57cef552541",

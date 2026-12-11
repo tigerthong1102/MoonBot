@@ -479,6 +479,15 @@
     ],
     "reason": "Bind native accessibility to the existing StartupBot bundle identity, and build the pinned driver with the macOS Saved Steps changes."
   },
+  "scripts/smoke-android-internal.sh": {
+    "candidate_sha256": "c1648ceb05b794a2a9885615582d29d29e05e11a41c87862c327ac65c9638471",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/smoke-android-internal.sh",
+      ".github/workflows/package-linux.yml"
+    ],
+    "reason": "The StartupBot APK smoker captures the initial system UI and retries launch only when the named Pixel Launcher ANR appears. It checks the resulting Android package and product title and preserves the abnormal launcher diagnostics."
+  },
   "scripts/testing/cua-win-qualification.test.mjs": {
     "candidate_sha256": "8507bf91c397036ab4d5f690939670bfed0041baa10586f38a0df0531c9524bb",
     "category": "imported_with_adaptation",

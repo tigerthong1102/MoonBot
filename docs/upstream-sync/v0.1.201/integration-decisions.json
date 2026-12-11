@@ -1,0 +1,1004 @@
+{
+  ".gitattributes": {
+    "candidate_sha256": "7d5fe7817816c8de69d7ddd8335f92b54c9d77499b4ead2af19faa0faa3b0809",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/vietnamese-locales.test.mjs",
+      ".gitattributes"
+    ],
+    "reason": "Keep repository text normalization for captured skill fixtures and binary classification for native fonts, audio, PDF and spreadsheet fixtures."
+  },
+  ".github/workflows/ci.yml": {
+    "candidate_sha256": "d055d955023371fa759601f77068ec0c12dc413aae3e5bee44f8decfc556c9c0",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/ci-scope.test.ts",
+      ".github/workflows/ci.yml"
+    ],
+    "reason": "Retain upstream test selection, with StartupBot's native platform coverage, Vietnamese and private automation suites, Windows shard allocation and read-only integration CI. Restricted Enterprise tests do not ship."
+  },
+  ".github/workflows/npm-package.yml": {
+    "candidate_sha256": null,
+    "category": "imported_with_adaptation",
+    "evidence": [
+      ".github/workflows/npm-package.yml.disabled"
+    ],
+    "reason": "Retain the upstream workflow under a disabled extension to keep npm publication and package credentials under separate founder authorization.",
+    "target": ".github/workflows/npm-package.yml.disabled"
+  },
+  ".github/workflows/npm-package.yml.disabled": {
+    "candidate_sha256": "353530eab4eee330c548f4cd22110e8536d48de951d03c93c6f87dbfa1386c3e",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      ".github/workflows/npm-package.yml.disabled"
+    ],
+    "reason": "Keep the original npm publication and package credentials workflow available for review without a runnable Actions event."
+  },
+  ".github/workflows/package-linux.yml": {
+    "candidate_sha256": "534f3f5426e57a989e138cb441822bc27b9a271feb25c7a7e3494b04ee80ba69",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      ".github/workflows/package-linux.yml"
+    ],
+    "reason": "Build internal StartupBot packages with platform-specific identity, x86_64 and arm64 simulator support and privacy checks. Publish no app or update feeds."
+  },
+  ".github/workflows/prepare-release.yml": {
+    "candidate_sha256": null,
+    "category": "imported_with_adaptation",
+    "evidence": [
+      ".github/workflows/prepare-release.yml.disabled"
+    ],
+    "reason": "Retain the upstream workflow under a disabled extension to keep product release numbering under separate founder authorization.",
+    "target": ".github/workflows/prepare-release.yml.disabled"
+  },
+  ".github/workflows/prepare-release.yml.disabled": {
+    "candidate_sha256": "28d75b2548539312bfdfa4ad4cfdb775a0f1da64b7281969d582e31218f42433",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      ".github/workflows/prepare-release.yml.disabled"
+    ],
+    "reason": "Keep the original product release numbering workflow available for review without a runnable Actions event."
+  },
+  ".github/workflows/relay-image.yml": {
+    "candidate_sha256": "ba44c5f7f4fa740d1e0faac7ec8a917e0374be3f6e39f80cf9d3a70a20e0ac96",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      ".github/workflows/relay-image.yml"
+    ],
+    "reason": "Build and smoke-test the relay while disabling publication to registries from the integration branch."
+  },
+  ".github/workflows/release.yml": {
+    "candidate_sha256": null,
+    "category": "imported_with_adaptation",
+    "evidence": [
+      ".github/workflows/release.yml.disabled"
+    ],
+    "reason": "Retain the upstream workflow under a disabled extension to keep release signing, uploads and feed promotion under separate founder authorization.",
+    "target": ".github/workflows/release.yml.disabled"
+  },
+  ".github/workflows/release.yml.disabled": {
+    "candidate_sha256": "14cc986f62a445dac6687fa472b07ecc529e58df78214db2866a120e794dd182",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      ".github/workflows/release.yml.disabled"
+    ],
+    "reason": "Keep the original release signing, uploads and feed promotion workflow available for review without a runnable Actions event."
+  },
+  ".github/workflows/sync-published-release.yml": {
+    "candidate_sha256": null,
+    "category": "imported_with_adaptation",
+    "evidence": [
+      ".github/workflows/sync-published-release.yml.disabled"
+    ],
+    "reason": "Retain the upstream workflow under a disabled extension to keep release mirroring under separate founder authorization.",
+    "target": ".github/workflows/sync-published-release.yml.disabled"
+  },
+  ".github/workflows/sync-published-release.yml.disabled": {
+    "candidate_sha256": "3408a09835f025f00ac5125d4fb43bb650edb81e6c565a5fb43b96c362509fc9",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      ".github/workflows/sync-published-release.yml.disabled"
+    ],
+    "reason": "Keep the original release mirroring workflow available for review without a runnable Actions event."
+  },
+  "LICENSING.md": {
+    "candidate_sha256": "663db4c7cb34d25bb847551d369ca5af823b283527648eb2ceedf4c9b542855e",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/upstream-sync/policy/qualification-v0.1.201.md",
+      "LICENSING.md"
+    ],
+    "reason": "Preserve upstream license boundaries and add a link to StartupBot's sanitized source, notices and exclusions."
+  },
+  "announcements/releases.json": {
+    "candidate_sha256": "8e7a60d9adf888f6e081392d42c1022892400e1d96ccc0958d19e83ebd0e8769",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/announcements/release-notes.test.ts",
+      "announcements/releases.json"
+    ],
+    "reason": "The release catalog and remote updates use the StartupBot source. Scope persisted cache entries to their fetch origin so an old upstream feed cannot reappear."
+  },
+  "apps/docs/package.json": {
+    "candidate_sha256": "66f0046f4c39e25d825e222c0184f679deb9c4e1c1388a5ae6c3a24d0620ce6b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "pnpm-lock.yaml",
+      "apps/docs/package.json"
+    ],
+    "reason": "Use the reconciled Next.js patch in the common frozen lockfile while keeping the documentation application and build."
+  },
+  "cloudflare/control-plane/package.json": {
+    "candidate_sha256": "909f23a3f7296467243e7e4ef37ce6f2e515495fb9390b91a9b9440941eeb581",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "cloudflare/control-plane/package.json"
+    ],
+    "reason": "Preserve the upstream control-plane workspace together with the destination Inbox asset build, Brotli dependency and localized invitation/email verification copy."
+  },
+  "cloudflare/control-plane/src/inbox-mail-text.json": {
+    "candidate_sha256": "8feb5a2b2488f382175c45d5f67a57c073ae7a97236fc73968def2832d88ac28",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "cloudflare/control-plane/package.json",
+      "cloudflare/control-plane/src/inbox-mail-text.json"
+    ],
+    "reason": "Preserve the upstream control-plane workspace together with the destination Inbox asset build, Brotli dependency and localized invitation/email verification copy."
+  },
+  "deploy/local/Dockerfile": {
+    "candidate_sha256": "0abb2a956fbb706bb5dc526af96c24f614ec702bfa16459d9ad93438a9b18777",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/verify-engine-payload.mjs",
+      "deploy/local/Dockerfile"
+    ],
+    "reason": "Pull the customer-owned StartupBot base image. Keep optional OSS engine installation and refuse proprietary runtime redistribution through the build argument."
+  },
+  "docs/architecture/mobile-standalone-assessment.md": {
+    "candidate_sha256": "6099208c23f53ebc4dbf69cf53e1b1b8c46e2baa7ae58aecd57a4fc128f7ec34",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "ios/project.yml",
+      "docs/architecture/mobile-standalone-assessment.md"
+    ],
+    "reason": "Keep native standalone phone authentication and explicit pairing with StartupBot's desktop; the native client retains the established pairing and credential boundaries."
+  },
+  "electron/cloud-account.mjs": {
+    "candidate_sha256": "c74521e922af10c2bd84da2674ce0430aa9d5050c446fe4447fe731863d5eb71",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "electron/cloud-account.mjs"
+    ],
+    "reason": "Use independently configured account infrastructure. An unset origin cannot send StartupBot credentials to upstream Cloud or its staging environment."
+  },
+  "electron/companion-account-service.mjs": {
+    "candidate_sha256": "d8a510a1289a5ed90a6eb01cb78e0f7fcb2486312b76e83d3b7951bcf5ea3bf3",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "electron/cloud-account.mjs",
+      "electron/companion-account-service.mjs"
+    ],
+    "reason": "Use independently configured account infrastructure. An unset origin cannot send StartupBot credentials to upstream Cloud or its staging environment."
+  },
+  "electron/cua.mjs": {
+    "candidate_sha256": "79fa2ed5d0a2013a006ba2e0ae50a6996a3e6915a93955db3187fdaf75c8ebab",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/prepare-cua.mjs",
+      "electron/cua.mjs"
+    ],
+    "reason": "Bind native accessibility to the existing StartupBot bundle identity, and build the pinned driver with the macOS Saved Steps changes."
+  },
+  "electron/data-dir-lease.mjs": {
+    "candidate_sha256": "b663b61b07d3c105916f2e8cfa0f0642f91a860921f1b4eb96a197f662e12813",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/data-dir-lease-identity.node-test.mjs",
+      "electron/data-dir-lease.mjs"
+    ],
+    "reason": "Keep the installed workspace lease and process identity checks alongside upstream stale-owner recovery, platform handling and lock acquisition."
+  },
+  "electron/desktop-mutation-token.mjs": {
+    "candidate_sha256": "6ed954a124bf7a91a3cb108b6592148ce4800a0a5026de283265822f5377f3b1",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/main.mjs",
+      "electron/desktop-mutation-token.mjs"
+    ],
+    "reason": "Preserve the local IPC message identifier and make capability synchronization success observable on both send and failure."
+  },
+  "electron/main.mjs": {
+    "candidate_sha256": "65186522c56df1e006d8942e664203bcc4d2412d429239f56708c2fc3e4ca31c",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/personal-inbox-bots.test.mjs",
+      "electron/main.mjs"
+    ],
+    "reason": "Wire the upstream desktop and tab runtime to StartupBot's local-only personal account and Inbox IPC, keychain shutdown lifecycle, skill navigation and validated cloud and update origins."
+  },
+  "electron/managed-composio.d.mts": {
+    "candidate_sha256": "b9062f7c6eef21aff8a9cfb325ba821f8efdd2a9fb6b5d36075975aa4ffd1219",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "electron/managed-composio.test.mjs",
+      "electron/managed-composio.d.mts"
+    ],
+    "reason": "Bind installed broker tokens to their issuing origin and installation. A changed provider cannot inherit the previous credential."
+  },
+  "electron/managed-composio.test.mjs": {
+    "candidate_sha256": "99c0c7f3364f8208c2e651d838e3e1c81d373b48948a4989a4a21404df43dfac",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "electron/managed-composio.test.mjs"
+    ],
+    "reason": "Bind installed broker tokens to their issuing origin and installation. A changed provider cannot inherit the previous credential."
+  },
+  "electron/menu.mjs": {
+    "candidate_sha256": "7b414b1593a8fbdbd018c7d4a75465ab676bae97542886bfd322d67047788bc6",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/personal-inbox-bots.test.mjs",
+      "electron/menu.mjs"
+    ],
+    "reason": "Wire the upstream desktop and tab runtime to StartupBot's local-only personal account and Inbox IPC, keychain shutdown lifecycle, skill navigation and validated cloud and update origins."
+  },
+  "electron/places-together.mjs": {
+    "candidate_sha256": "cbc0b29bb6bfab47b7e8c4acf6857d24ecd28c53be0df466466a360517bf67d4",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/places-together.node-test.mjs",
+      "electron/places-together.mjs"
+    ],
+    "reason": "Retain the linked-place roster and rail interface while preserving origin-bound list access and the no-wake behavior for idle cloud places."
+  },
+  "electron/preload.cjs": {
+    "candidate_sha256": "410022e38250f3dadf5d4acb8541f129ca9f07e2bca069b5b7a206a4b5522306",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/personal-inbox-bots.test.mjs",
+      "electron/preload.cjs"
+    ],
+    "reason": "Wire the upstream desktop and tab runtime to StartupBot's local-only personal account and Inbox IPC, keychain shutdown lifecycle, skill navigation and validated cloud and update origins."
+  },
+  "electron/updater.mjs": {
+    "candidate_sha256": "0b3eeb14f0d6d21d8fe13a2cb24380c35fb713fc3ac035c234c221832c5843b9",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/updater.test.mjs",
+      "electron/updater.mjs"
+    ],
+    "reason": "Apply existing StartupBot update policy and native version identity to the upstream quiet-update coordinator, staged download events and restart handling."
+  },
+  "electron/updater.test.mjs": {
+    "candidate_sha256": "b0249ee71c48035d90b9b33869e262822ae7d31d2a2ca569d4bfbea4a927b035",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "electron/updater.test.mjs"
+    ],
+    "reason": "Apply existing StartupBot update policy and native version identity to the upstream quiet-update coordinator, staged download events and restart handling."
+  },
+  "evals/tool-choice/run-tool-choice.ts": {
+    "candidate_sha256": "083d34b19687a66fcbe48a0315410a7e2c31ce12865f496605210fb1e4c5bfb4",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "evals/tool-choice/compare.ts",
+      "evals/tool-choice/run-tool-choice.ts"
+    ],
+    "reason": "Keep upstream tool-choice cases and wire StartupBot reproducible trajectory checkpoints and paired cost/fixture comparisons. No provider credentials are required to inspect the evaluator."
+  },
+  "ios/Sources/CompanionCore/Client.swift": {
+    "candidate_sha256": "a0a3e2dd3638f9db30789237ade7996d3c0f981febbbc725bdfe1ebc8c2b8a85",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "ios/project.yml",
+      "ios/Sources/CompanionCore/Client.swift"
+    ],
+    "reason": "Keep native standalone phone authentication and explicit pairing with StartupBot's desktop; the native client retains the established pairing and credential boundaries."
+  },
+  "pnpm-workspace.yaml": {
+    "candidate_sha256": "8da7c799760c1042cd08ab5621fa80bc1236673fe5dd0c5d49a1b0bd48021cb3",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "pnpm-lock.yaml",
+      "pnpm-workspace.yaml"
+    ],
+    "reason": "Reconcile transitive security pins, the native PDF runtime and CommonJS-compatible cookie support for Zalo. Use the shared frozen package lock."
+  },
+  "scripts/android-platform-tools-integrity.mjs": {
+    "candidate_sha256": "a998706a725f750dd9c105033b3dadbe1cd7dc36ac127564a442c0f654ba8830",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/android-platform-tools-integrity.test.mjs",
+      "scripts/android-platform-tools-integrity.mjs"
+    ],
+    "reason": "Keep the independently validated per-platform archive and unpacked file digests, independently of whether a distributor may ship those bytes."
+  },
+  "scripts/android-platform-tools-integrity.test.mjs": {
+    "candidate_sha256": "b877318cf940a7ac9b0b94032db70f704e8acd0bf43f074e708f6c41107592e6",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/android-platform-tools-integrity.test.mjs"
+    ],
+    "reason": "Keep the independently validated per-platform archive and unpacked file digests, independently of whether a distributor may ship those bytes."
+  },
+  "scripts/build-ios-simulators.sh": {
+    "candidate_sha256": "ffd2b44b1410106148b9ab334ccf36d52018b2b6ba76cb565a5fbc1459d03763",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      ".github/workflows/package-linux.yml",
+      "scripts/build-ios-simulators.sh"
+    ],
+    "reason": "Build internal StartupBot packages with platform-specific identity, x86_64 and arm64 simulator support and privacy checks. Publish no app or update feeds."
+  },
+  "scripts/ci-scope.mjs": {
+    "candidate_sha256": "72fd18c0b9ca775ec0c5369ae4a2be1f884e5984f5c996c694deb36f76caf3ab",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/ci-scope.test.ts",
+      "scripts/ci-scope.mjs"
+    ],
+    "reason": "Retain upstream test selection, with StartupBot's native platform coverage, Vietnamese and private automation suites, Windows shard allocation and read-only integration CI. Restricted Enterprise tests do not ship."
+  },
+  "scripts/ci-scope.test.ts": {
+    "candidate_sha256": "8af0bba4c0394dab9aa0204708c37c5526664b84aeb3bafc1d0cc1240082bfdd",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/ci-scope.test.ts"
+    ],
+    "reason": "Retain upstream test selection, with StartupBot's native platform coverage, Vietnamese and private automation suites, Windows shard allocation and read-only integration CI. Restricted Enterprise tests do not ship."
+  },
+  "scripts/ci-workflow.test.ts": {
+    "candidate_sha256": "ef419885f06f793cfb8f9cf5ec93e38d9a919a3e5a6f3fee89b65841fc15ebb7",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/ci-scope.test.ts",
+      "scripts/ci-workflow.test.ts"
+    ],
+    "reason": "Retain upstream test selection, with StartupBot's native platform coverage, Vietnamese and private automation suites, Windows shard allocation and read-only integration CI. Restricted Enterprise tests do not ship."
+  },
+  "scripts/control-omb.ts": {
+    "candidate_sha256": "ccd1feb43fa9b4cd600f72a6b916c7d7df05411c29bd90bf26398642a9d91868",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/control-omb.ts"
+    ],
+    "reason": "Use isolated synthetic homes and explicit local reporting endpoints for real server regression fixtures. Preserve the child environment needed by the qualified fork contracts."
+  },
+  "scripts/cua-win-qualification.mjs": {
+    "candidate_sha256": "c10adabf481c9ae88e0e674e4ead8ea1664b96b276bcdc67fda8dbecf382712f",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/testing/cua-win-qualification.test.mjs",
+      "scripts/cua-win-qualification.mjs"
+    ],
+    "reason": "Stage the upstream 0.63.3 driver for the supported Windows architectures and validate its 0.9.0 contract and archive integrity."
+  },
+  "scripts/mcp-base-url.ts": {
+    "candidate_sha256": "d8739e3b082ef9c3fd9d3e2ec191953c42dc981bb8eb809a4a2365aa20e3712f",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/mcp-base-url.ts"
+    ],
+    "reason": "Keep the upstream MCP framing, transport validation and protocol version. Identify StartupBot in its own connector handshakes and user-facing errors."
+  },
+  "scripts/prepare-cua-win.mjs": {
+    "candidate_sha256": "0b87241b941166d4007d109f7a983b1cdb3861c36c77fe4a8400d3c1a7667f3e",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/testing/cua-win-qualification.test.mjs",
+      "scripts/prepare-cua-win.mjs"
+    ],
+    "reason": "Stage the upstream 0.63.3 driver for the supported Windows architectures and validate its 0.9.0 contract and archive integrity."
+  },
+  "scripts/prepare-cua.mjs": {
+    "candidate_sha256": "cf79d36d99c5e39f079a2db7ab3f319683bdc1f24804b3338799fc8fa4eab231",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/prepare-cua.mjs"
+    ],
+    "reason": "Bind native accessibility to the existing StartupBot bundle identity, and build the pinned driver with the macOS Saved Steps changes."
+  },
+  "scripts/testing/cua-win-qualification.test.mjs": {
+    "candidate_sha256": "8507bf91c397036ab4d5f690939670bfed0041baa10586f38a0df0531c9524bb",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/testing/cua-win-qualification.test.mjs"
+    ],
+    "reason": "Stage the upstream 0.63.3 driver for the supported Windows architectures and validate its 0.9.0 contract and archive integrity."
+  },
+  "scripts/testing/vitest-shard-weights.json": {
+    "candidate_sha256": "f63e9a64e0a16b65389b8d20bafd8e48e6caf6bba204ca2d83d9f254a7853b4d",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/ci-scope.test.ts",
+      "scripts/testing/vitest-shard-weights.json"
+    ],
+    "reason": "Retain upstream test selection, with StartupBot's native platform coverage, Vietnamese and private automation suites, Windows shard allocation and read-only integration CI. Restricted Enterprise tests do not ship."
+  },
+  "scripts/verify-workspace-backup.ts": {
+    "candidate_sha256": "daa515a7e8b3cc0cdd6613d2cad503983e45089f6f5731ce21598dfb165a3abf",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/verify-workspace-backup.ts"
+    ],
+    "reason": "Exercise backup exclusion and atomic state while a real export holds the workspace. Retain the pre-existing credential and recovery boundaries."
+  },
+  "scripts/vietnamese-locales.test.mjs": {
+    "candidate_sha256": "7daaaa8200b39d80f7a35a07ed4be7e5d59a379b3253085c97d143f981eb094b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/vietnamese-locales.test.mjs"
+    ],
+    "reason": "Keep Vietnamese in the shared language catalog and validate desktop locale coverage, placeholders and actual formatting against English."
+  },
+  "server/announcements/feed.ts": {
+    "candidate_sha256": "f89c98d19b34e118020a2d72c5ac6ce81e0211a5953feb89fb0d488d4355f8cc",
+    "category": "imported_unchanged",
+    "evidence": [
+      "server/announcements/remote-file.ts",
+      "server/announcements/feed.ts"
+    ],
+    "reason": "The upstream extraction delegates fetches to remote-file.ts, where the destination-specific cache source and user agent are enforced."
+  },
+  "server/announcements/remote-file.ts": {
+    "candidate_sha256": "69c2e086196b27fe3ffb31348e73afa444206c998acdb327e2eaf20f1b38898d",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/announcements/release-notes.test.ts",
+      "server/announcements/remote-file.ts"
+    ],
+    "reason": "The release catalog and remote updates use the StartupBot source. Scope persisted cache entries to their fetch origin so an old upstream feed cannot reappear."
+  },
+  "server/app-docs.ts": {
+    "candidate_sha256": "49d78015d1c00c1a3f240c4073d07654f579a4d36b7f98cb951dcd4dc847911b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/app-frame/document.ts",
+      "server/app-docs.ts"
+    ],
+    "reason": "Revalidate the source of live app documents and carry read-only room framing through to the generated host; file existence and source remain authorization inputs."
+  },
+  "server/app-settings/cards.test.ts": {
+    "candidate_sha256": "d48465ff14ec969686cb7029f192d3840d6e666e14d8700598fdffeda2de5bed",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/app-settings/cards.test.ts"
+    ],
+    "reason": "Keep upstream settings cards and registry navigation, StartupBot wording and origin restrictions on whether an automated or guest conversation can request a personal settings action."
+  },
+  "server/app-settings/cards.ts": {
+    "candidate_sha256": "2b9aa57b53b46fa89c59146a0024f24d482481925b99581356da64793e0633bb",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/app-settings/cards.test.ts",
+      "server/app-settings/cards.ts"
+    ],
+    "reason": "Keep upstream settings cards and registry navigation, StartupBot wording and origin restrictions on whether an automated or guest conversation can request a personal settings action."
+  },
+  "server/app-settings/registry-window.ts": {
+    "candidate_sha256": "71c95b09ef326879ec1aac993beccde8003dca5e7230a0e6cfd18024d10275bb",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/app-settings/cards.test.ts",
+      "server/app-settings/registry-window.ts"
+    ],
+    "reason": "Keep upstream settings cards and registry navigation, StartupBot wording and origin restrictions on whether an automated or guest conversation can request a personal settings action."
+  },
+  "server/branch-leaf-index.test.ts": {
+    "candidate_sha256": "6d186b589e0324cf84581c1a7b1367552bde4cfcfa27fea84a26083505012992",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/branch-leaf-index.test.ts"
+    ],
+    "reason": "Verify the selected leaf through the persisted readThread result after index migration and branch switches."
+  },
+  "server/chat-followup-db.ts": {
+    "candidate_sha256": "aae7be49bee13c779c116f5be06f6a93a6a3725896e9702ae07fa420c7bb77a5",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/chat-followup-db.ts"
+    ],
+    "reason": "Keep durable follow-up records with StartupBot sender, Twin reply, work-bot upload binding, trigger and origin metadata across dispatch and recovery."
+  },
+  "server/chat-notices.ts": {
+    "candidate_sha256": "5aae332d952dffb921605856bae04c8ef0c9c1863a7e3d6aa57748a088178961",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/today.test.ts",
+      "server/chat-notices.ts"
+    ],
+    "reason": "Keep upstream lifecycle notices and Today schedule semantics alongside StartupBot branding and explicit wait-run completion, cancellation and failure states."
+  },
+  "server/chatgpt-plan-api.test.ts": {
+    "candidate_sha256": "a28af81bef95ad5a6fe3d285ba4a3f1d893a4e193431d4f6958ef2111efaf5ea",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/host-lazy-claim.e2e.test.ts",
+      "server/chatgpt-plan-api.test.ts"
+    ],
+    "reason": "Use host-scaled fixture waits and bounded process output for real service startup and cancellation. Preserve assertions on the actual provider result and ownership."
+  },
+  "server/cloud-clock.test.ts": {
+    "candidate_sha256": "3a9bc36871b07f41e9e8ff9e4f6d953eb2729dc5f5d9436b739018e66eb47d25",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "server/cloud-clock.test.ts"
+    ],
+    "reason": "Use only operator-configured clock origins and retain the multiple-source requirement before trusting a time correction."
+  },
+  "server/cloud-clock.ts": {
+    "candidate_sha256": "07059dd46dc69a995e488257a5c34e29b64a404f3db5ae50471b2892c8b3c611",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "server/cloud-clock.test.ts",
+      "server/cloud-clock.ts"
+    ],
+    "reason": "Use only operator-configured clock origins and retain the multiple-source requirement before trusting a time correction."
+  },
+  "server/cloud-connected-apps.test.ts": {
+    "candidate_sha256": "0f891aea6965ded9a0efbb981fdb5c9f4b0f8963f2d78bf1132d7842bd13a34b",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "electron/managed-composio.test.mjs",
+      "server/cloud-connected-apps.test.ts"
+    ],
+    "reason": "Bind installed broker tokens to their issuing origin and installation. A changed provider cannot inherit the previous credential."
+  },
+  "server/cloud-connected-apps.ts": {
+    "candidate_sha256": "a4904987aeeb47e9b2fa1c483ddc24c77cb13004d5d70e1f3a7b431914660df7",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "electron/managed-composio.test.mjs",
+      "server/cloud-connected-apps.ts"
+    ],
+    "reason": "Bind installed broker tokens to their issuing origin and installation. A changed provider cannot inherit the previous credential."
+  },
+  "server/data-dir-entry-points.test.ts": {
+    "candidate_sha256": "a1642e57b34f48865cdc661258167c7f0a085c861141391657224eba4a9c7cbc",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/data-dir-entry-points.test.ts"
+    ],
+    "reason": "Keep the installed StartupBot data directory, OMB override, and fail-closed test workspace checks at the real CLI and server entry points."
+  },
+  "server/data-dir.test.ts": {
+    "candidate_sha256": "96529a431bce83223f973509a2a82bed5ac025fedc6bc41840b8059507798336",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/data-dir-entry-points.test.ts",
+      "server/data-dir.test.ts"
+    ],
+    "reason": "Keep the installed StartupBot data directory, OMB override, and fail-closed test workspace checks at the real CLI and server entry points."
+  },
+  "server/data-dir.ts": {
+    "candidate_sha256": "2584935e1317ca36064ec48e08d55f0d8a4135089789234b215c46924ae10451",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/data-dir-entry-points.test.ts",
+      "server/data-dir.ts"
+    ],
+    "reason": "Keep the installed StartupBot data directory, OMB override, and fail-closed test workspace checks at the real CLI and server entry points."
+  },
+  "server/email-draft-card.ts": {
+    "candidate_sha256": "4b029e4c312c35692270ed602c135da9c5c30eeb1ee3223c7afefa7f28b5fe50",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/mcp-base-url.ts",
+      "server/email-draft-card.ts"
+    ],
+    "reason": "Keep the upstream MCP framing, transport validation and protocol version. Identify StartupBot in its own connector handshakes and user-facing errors."
+  },
+  "server/higgsfield-mcp.ts": {
+    "candidate_sha256": "d350f2ab1d4831cd731e9d3e7d8135298f98e26ec64484f3a42ff170391b1448",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/mcp-base-url.ts",
+      "server/higgsfield-mcp.ts"
+    ],
+    "reason": "Keep the upstream MCP framing, transport validation and protocol version. Identify StartupBot in its own connector handshakes and user-facing errors."
+  },
+  "server/host-lazy-claim.e2e.test.ts": {
+    "candidate_sha256": "16c396832d753adeb5bde6c0c232cc11b393862159faa0873a18ea97f4934edf",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/host-lazy-claim.e2e.test.ts"
+    ],
+    "reason": "Use host-scaled fixture waits and bounded process output for real service startup and cancellation. Preserve assertions on the actual provider result and ownership."
+  },
+  "server/host/checked-model-selection.ts": {
+    "candidate_sha256": "aaaf4c27011037967c7aebd9f270c23332d8f0696bf46d393bd33f55286d9cc6",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/quota-switch.test.ts",
+      "server/host/checked-model-selection.ts"
+    ],
+    "reason": "Keep registry model and effort checks with strict variants. Quota changes and model fallback cannot silently send a strict request to an unapproved model family."
+  },
+  "server/host/first-hour-words.test.ts": {
+    "candidate_sha256": "2f508a3c9acb3af82730dc547548588f96dc89be2ec9fe1f95efcbcae5da08d0",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/initial-greeting.test.ts",
+      "server/host/first-hour-words.test.ts"
+    ],
+    "reason": "Preserve language-specific first-hour messages using the StartupBot product identity, Vietnamese greetings and setup choices."
+  },
+  "server/initial-greeting.test.ts": {
+    "candidate_sha256": "4d1a81564cac10c3f797d95298ea0b1d59c1185a03af0df1c5ec153b9f5a186c",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/initial-greeting.test.ts"
+    ],
+    "reason": "Preserve language-specific first-hour messages using the StartupBot product identity, Vietnamese greetings and setup choices."
+  },
+  "server/job-slots.test.ts": {
+    "candidate_sha256": "69f148651f98eb521186f9e8f2c9295931c3045d7d4b73ea1471217c9b14a06b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/job-slots.test.ts"
+    ],
+    "reason": "Retain bounded background slots and urgent/interactive scheduling. The local regression verifies retiring overflow capacity before dispatching an ordinary waiter."
+  },
+  "server/job-slots.ts": {
+    "candidate_sha256": "b42ce1dac3f145ee05be17900fd0ed39afa188d759ba08c240d87eccf404271b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/job-slots.test.ts",
+      "server/job-slots.ts"
+    ],
+    "reason": "Retain bounded background slots and urgent/interactive scheduling. The local regression verifies retiring overflow capacity before dispatching an ordinary waiter."
+  },
+  "server/managed-policy.test.ts": {
+    "candidate_sha256": "c078d693e54c8df1208ee666da115b0cc42306e06cc75aadf663315e9b0693a2",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/managed-policy.test.ts"
+    ],
+    "reason": "Extend the upstream policy suite with stale/offline organizational policy lifetime and rejection checks."
+  },
+  "server/meetings/startup-cancellation.test.ts": {
+    "candidate_sha256": "0bb26e45eb520e9b89737b3433cc140745ab2949ec13daa9d71bb4ef6f047410",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/meetings/startup-cancellation.test.ts"
+    ],
+    "reason": "Provide the integrated outside-origin callback in the meeting startup fixture while maintaining cancellation coverage."
+  },
+  "server/message-db-bot-text-indexes.ts": {
+    "candidate_sha256": "2c1738efdc5f9bfea7ed1a864738039a983a126092af7a72dba4fa57a58a242a",
+    "category": "imported_unchanged",
+    "evidence": [
+      "server/bot-library.test.ts",
+      "server/message-db-bot-text-indexes.ts"
+    ],
+    "reason": "The upstream schema includes the fork\u2019s indexed bot text filter and partial index for linked or attached library files."
+  },
+  "server/message-db.test.ts": {
+    "candidate_sha256": "3da746f63f82043616bc973a17eef79b2bf44f7624cbfe6f653cb5136d6eeb43",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/message-db.test.ts"
+    ],
+    "reason": "Combine upstream message storage and hot-path reads with bounded, resumable owner-authorized Twin learning, provenance and transcript lifecycle handling."
+  },
+  "server/message-db.ts": {
+    "candidate_sha256": "2d64d9b57f95dcafc627705b3e2a4b604b159a7251845fae6d40827bdce573ce",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/message-db.test.ts",
+      "server/message-db.ts"
+    ],
+    "reason": "Combine upstream message storage and hot-path reads with bounded, resumable owner-authorized Twin learning, provenance and transcript lifecycle handling."
+  },
+  "server/package-export.ts": {
+    "candidate_sha256": "06e56589b456c8f6ef1127ccb2c5f33cab9365c90d715f2fe20a4a4a9cc294f8",
+    "category": "imported_unchanged",
+    "evidence": [
+      "server/package-export-requirements.test.ts",
+      "server/package-export.ts"
+    ],
+    "reason": "The upstream implementation preserves required-over-optional application precedence; productName supplies StartupBot in exported packages."
+  },
+  "server/perf/loop-stalls.test.ts": {
+    "candidate_sha256": "ac8fe33c3295f93fe1282f31b2ce0be4e799cb4410b483db21f4d6efc5d06371",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/perf/loop-stalls.test.ts"
+    ],
+    "reason": "Preserve the upstream event loop stall monitor and the product's exact histogram rank behavior across sparse samples and rolled windows."
+  },
+  "server/perf/loop-stalls.ts": {
+    "candidate_sha256": "324a0c6c7309fa3c769b653fec57470436fb62f66d12520a6c5ad818baa04b71",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/perf/loop-stalls.test.ts",
+      "server/perf/loop-stalls.ts"
+    ],
+    "reason": "Preserve the upstream event loop stall monitor and the product's exact histogram rank behavior across sparse samples and rolled windows."
+  },
+  "server/quota-switch.ts": {
+    "candidate_sha256": "274384e29ac4cb2594e5db63c596ecd43b1c38577e34e0e3bc6152172554e86c",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/quota-switch.test.ts",
+      "server/quota-switch.ts"
+    ],
+    "reason": "Keep registry model and effort checks with strict variants. Quota changes and model fallback cannot silently send a strict request to an unapproved model family."
+  },
+  "server/reply-habits.ts": {
+    "candidate_sha256": "73fb707bde675605c2d8b57dfe6097423617b9132684adc2ba4132d07f3ba40b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/turn-prompt-budget.test.ts",
+      "server/reply-habits.ts"
+    ],
+    "reason": "Combine the upstream tool catalog and prompt sections with StartupBot action, safe recovery and cost rules. Keep byte-budget checks and stable versus per-turn context."
+  },
+  "server/runtime/store.test.ts": {
+    "candidate_sha256": "b15b309082b6230243befe1bff8288742fcc9db60500ba954bd3f05c39c52f27",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/runtime/store.test.ts"
+    ],
+    "reason": "Retain the indexed runtime assignment store and add the fork's worker turn lifecycle visibility, with active versus finished roots distinguished on cross-thread reads."
+  },
+  "server/runtime/store.ts": {
+    "candidate_sha256": "bff4907087df94be4733b989316d1b38c21834c03b666ae4ac05ebca95d712f5",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/runtime/store.test.ts",
+      "server/runtime/store.ts"
+    ],
+    "reason": "Retain the indexed runtime assignment store and add the fork's worker turn lifecycle visibility, with active versus finished roots distinguished on cross-thread reads."
+  },
+  "server/sentinel/cli.ts": {
+    "candidate_sha256": "3877147d12101b32811ccfb3c14e87e12d54659dcdaafbc3ba9ca54c36326350",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/sentinel/cli.ts"
+    ],
+    "reason": "Identify StartupBot in user-facing scanner output while preserving read-only source checks and data-path handling."
+  },
+  "server/skill-manifest.ts": {
+    "candidate_sha256": "f01882a63315e9717a7fa32eb36b2089e76439734f7c14b24b848fd93d5ab8c6",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-manifest.ts"
+    ],
+    "reason": "Extract the validated skill manifest schema from the shared runtime; keep repository origin metadata, pinned maintenance records and all-bot adoption while integrating upstream skill discovery."
+  },
+  "server/skills.ts": {
+    "candidate_sha256": "0b77d4a190f6bddbfd5b7a4666fb65d6af2bfa8c27ef00c257301928ed6e1fd2",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/skill-manifest.ts",
+      "server/skills.ts"
+    ],
+    "reason": "Extract the validated skill manifest schema from the shared runtime; keep repository origin metadata, pinned maintenance records and all-bot adoption while integrating upstream skill discovery."
+  },
+  "server/store-thread-reads.ts": {
+    "candidate_sha256": "5063565786a5bb4fcb77f705e8b08e442bd5fc4b181011c00fead9455d6846a7",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/message-db.test.ts",
+      "server/store-thread-reads.ts"
+    ],
+    "reason": "Combine upstream message storage and hot-path reads with bounded, resumable owner-authorized Twin learning, provenance and transcript lifecycle handling."
+  },
+  "server/store.test.ts": {
+    "candidate_sha256": "b88925e406e25d8878fa4e5739f3c8a1b7207ac516aac746b27f0eef40ec1237",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/store.test.ts"
+    ],
+    "reason": "Combine upstream models, tasks, thread indexes and durable registry writes with StartupBot stable identities, protected Twin history and independent strict versus owner-selected model handling."
+  },
+  "server/store.ts": {
+    "candidate_sha256": "11890fd961c07847bd320f93bd0117bcb2f12ae2111ff6d014e1e29bf96c5a42",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/store.test.ts",
+      "server/store.ts"
+    ],
+    "reason": "Combine upstream models, tasks, thread indexes and durable registry writes with StartupBot stable identities, protected Twin history and independent strict versus owner-selected model handling."
+  },
+  "server/system-prompt.test.ts": {
+    "candidate_sha256": "c059771991d5dd9a575d505ef7e9f6ef8a5d0c4b11145c79ca900bbdf9af2dce",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/turn-prompt-budget.test.ts",
+      "server/system-prompt.test.ts"
+    ],
+    "reason": "Combine the upstream tool catalog and prompt sections with StartupBot action, safe recovery and cost rules. Keep byte-budget checks and stable versus per-turn context."
+  },
+  "server/system-prompt.ts": {
+    "candidate_sha256": "8bca544e8544cf07859fdc18eac73a06ddecec15ee1aee8317c26a9851c5c260",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/turn-prompt-budget.test.ts",
+      "server/system-prompt.ts"
+    ],
+    "reason": "Combine the upstream tool catalog and prompt sections with StartupBot action, safe recovery and cost rules. Keep byte-budget checks and stable versus per-turn context."
+  },
+  "server/thread-bot-index.ts": {
+    "candidate_sha256": "3ede5d14d25333689460252ec845ec7b67dd4a6b3c95d7bafe65375357774e3a",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/thread-lookup-cache.test.ts",
+      "server/thread-bot-index.ts"
+    ],
+    "reason": "Index stable Store snapshots and bounded owner membership while preserving first-match behavior for mutable arrays and duplicate task IDs."
+  },
+  "server/thread-lookup.test.ts": {
+    "candidate_sha256": "cc60cd8b9d6055e1a06ddefadafca2d5fef518c2e58c179ffdc4abde7b634256",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/thread-lookup-cache.test.ts",
+      "server/thread-lookup.test.ts"
+    ],
+    "reason": "Index stable Store snapshots and bounded owner membership while preserving first-match behavior for mutable arrays and duplicate task IDs."
+  },
+  "server/thread-lookup.ts": {
+    "candidate_sha256": "d2968a333b845df86d65755de8ac12da42da05aa95dd17117d00f8c70323f611",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/thread-lookup-cache.test.ts",
+      "server/thread-lookup.ts"
+    ],
+    "reason": "Index stable Store snapshots and bounded owner membership while preserving first-match behavior for mutable arrays and duplicate task IDs."
+  },
+  "server/thread-memory.e2e.test.ts": {
+    "candidate_sha256": "9795f614d0471515158877099bb70d00213efbc4b87451fdc5c54990e60fed76",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/thread-memory.e2e.test.ts"
+    ],
+    "reason": "Exercise upstream compaction and notes on actual server turns with StartupBot's cross-bot full-message refusal and explicit source scope."
+  },
+  "server/thread-title-generate.ts": {
+    "candidate_sha256": "6380b3956921da31ec9c2bb330a23fdce91b74220db0627a9c6d868a5e1ea8a6",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/thread-title-generate.test.ts",
+      "server/thread-title-generate.ts"
+    ],
+    "reason": "Keep the opt-in background title policy, bounded concurrency and cancellation, and hold a slot until the provider settles."
+  },
+  "server/today.test.ts": {
+    "candidate_sha256": "3bd75501ec8bd194ec4ce8fdb8db6dcae2ca8b264a207b38eca7c6d7d91ddbb6",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/today.test.ts"
+    ],
+    "reason": "Keep upstream lifecycle notices and Today schedule semantics alongside StartupBot branding and explicit wait-run completion, cancellation and failure states."
+  },
+  "server/turn-prompt-budget.test.ts": {
+    "candidate_sha256": "f4f9e00866a6cb4ead857d5a81f9cf782c2c6a3f22dc07bacc333d85d0a96deb",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/turn-prompt-budget.test.ts"
+    ],
+    "reason": "Combine the upstream tool catalog and prompt sections with StartupBot action, safe recovery and cost rules. Keep byte-budget checks and stable versus per-turn context."
+  },
+  "server/turn-route.ts": {
+    "candidate_sha256": "4e4c2d33d15a6bbf0e23524177b8468730d844c42207b28823f99aa09e252305",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/quota-switch.test.ts",
+      "server/turn-route.ts"
+    ],
+    "reason": "Keep registry model and effort checks with strict variants. Quota changes and model fallback cannot silently send a strict request to an unapproved model family."
+  },
+  "server/vps-computer-rpc.ts": {
+    "candidate_sha256": "fad77e110f1eaa59a82038457533be2c17c493762cce6a9a06bf8ded92cd8071",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/mcp-base-url.ts",
+      "server/vps-computer-rpc.ts"
+    ],
+    "reason": "Keep the upstream MCP framing, transport validation and protocol version. Identify StartupBot in its own connector handshakes and user-facing errors."
+  },
+  "server/workspace.ts": {
+    "candidate_sha256": "56dd1b8fa08ffa7b647fa974017991c5aff261bdb85635aa3a7dc246733f558d",
+    "category": "imported_unchanged",
+    "evidence": [
+      "server/thread-notes.ts",
+      "server/workspace.ts"
+    ],
+    "reason": "The upstream workspace implementation includes the pure memory edit function and retains its thread-note caller, with archive and expiry support."
+  },
+  "shared/app-frame/app-host.html": {
+    "candidate_sha256": "5604adf08569d34d1c89c5ae91e030350106a9eef6c8755c65d7fd550844745d",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/app-frame/document.ts",
+      "shared/app-frame/app-host.html"
+    ],
+    "reason": "Revalidate the source of live app documents and carry read-only room framing through to the generated host; file existence and source remain authorization inputs."
+  },
+  "shared/app-frame/document.ts": {
+    "candidate_sha256": "126fbc35d1ff75d503a9273ed4642adcf2db9453314c390752970bdedf711721",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/app-frame/document.ts"
+    ],
+    "reason": "Revalidate the source of live app documents and carry read-only room framing through to the generated host; file existence and source remain authorization inputs."
+  },
+  "shared/app-language-names.json": {
+    "candidate_sha256": "71473602ac0fc5fe718e8d3854f9502006d4ced2f5634f02fd948e3685ad7bfc",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/vietnamese-locales.test.mjs",
+      "shared/app-language-names.json"
+    ],
+    "reason": "Keep Vietnamese in the shared language catalog and validate desktop locale coverage, placeholders and actual formatting against English."
+  },
+  "shared/bot-library.ts": {
+    "candidate_sha256": "1d252621fea9d0dbe1d42c56f324f13741f89ea8376464fa1016aa946bcff4a8",
+    "category": "imported_unchanged",
+    "evidence": [
+      "server/bot-library.test.ts",
+      "shared/bot-library.ts"
+    ],
+    "reason": "The vendor schema preserves the destination pages, apps and file-message result types and adds the supported shared-folder result."
+  },
+  "shared/cloud-computer-recovery.ts": {
+    "candidate_sha256": "645b5ae2bfcb8c866e1c7f54f58a299525bbab8b652ad2a8aea327d87f524e4f",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/cloud-computer-recovery.ts"
+    ],
+    "reason": "Retain refusal and uncertain-result recovery instructions for remote operations, with StartupBot customer-visible identity."
+  },
+  "shared/release-notes.ts": {
+    "candidate_sha256": "b44d882af6749a7b4103846a269086d00ab4b2875435c94e0807f8a2edb7488e",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/announcements/release-notes.test.ts",
+      "shared/release-notes.ts"
+    ],
+    "reason": "The release catalog and remote updates use the StartupBot source. Scope persisted cache entries to their fetch origin so an old upstream feed cannot reappear."
+  },
+  "shared/run-command.ts": {
+    "candidate_sha256": "a901625094017e8bc95e0c4bf9ce6c99d06e9ee99ba582ab1b55e7248dbc3479",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/run-command.ts"
+    ],
+    "reason": "Combine upstream shell classification with the fork's directory key normalization and conservative side-effect handling."
+  },
+  "shared/settings-places.ts": {
+    "candidate_sha256": "efbf98d9bf438a1cbc64f84d3129b21611a54816dcd0a3c908dce747315a59e3",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/settings-places.ts"
+    ],
+    "reason": "Preserve generated settings navigation for Vietnamese Skills library and the actual device/relay routes."
+  },
+  "skills/catalog/media-use/references/setup-providers.md": {
+    "candidate_sha256": "d8c1ff5e69f48e945f5ed63b6112b98fac93b7230bfb623f685a8575f255dfac",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "skills/phone-connection/SKILL.md",
+      "skills/catalog/media-use/references/setup-providers.md"
+    ],
+    "reason": "Maintain operator-directed media setup and the supported native StartupBot phone connection instructions, with explicit approved providers and pairing routes."
+  },
+  "skills/phone-connection/SKILL.md": {
+    "candidate_sha256": "c8ad5160bcf71a08bbaed5d31f6a8b696cf69581a1c6a4d74fb2969b472712ca",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "skills/phone-connection/SKILL.md"
+    ],
+    "reason": "Maintain operator-directed media setup and the supported native StartupBot phone connection instructions, with explicit approved providers and pairing routes."
+  },
+  "third_party/cua-driver/macos-saved-steps.patch": {
+    "candidate_sha256": "44be231a2751edc738a50c192483aaeaa861db987e46fc8172e9d057a500fc2a",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/prepare-cua.mjs",
+      "third_party/cua-driver/macos-saved-steps.patch"
+    ],
+    "reason": "Bind native accessibility to the existing StartupBot bundle identity, and build the pinned driver with the macOS Saved Steps changes."
+  }
+}

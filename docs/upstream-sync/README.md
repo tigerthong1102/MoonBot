@@ -28,14 +28,13 @@ The builder uses a temporary Git index. It compares the entire filtered tree to 
 
 ## Verify the result
 
-From the product worktree run the inventory against an immutable product commit containing the vendor merge. Supply the path to the full original-source object store and the decision file. The inventory CLI documents the per-path decision fingerprint and requires repository evidence for manual exceptions. Store the acceptance attestation in a subsequent evidence commit or outside the candidate so it can reference the exact tested SHA.
+From the product worktree run the inventory against an immutable product commit containing the vendor merge. Supply the full original-source object store, installed frozen workspace dependencies and Mergiraf 0.20.0. The runner reproduces structural merges and parsed TypeScript source comparisons, then binds the content-reviewed decision ledgers beside the manifest. Any open row or stale decision produces a failure status. The inventory CLI documents the per-path decision fingerprint and requires repository evidence for manual exceptions. Store the acceptance attestation in a subsequent evidence commit or outside the candidate so it can reference the exact tested SHA.
 
 ```sh
-python3 scripts/upstream-sync/inventory.py \
-  --repo . --upstream-repo "$SOURCE_REPO" --upstream "$original" \
-  --common "$parent" --baseline "$baseline" --vendor vendor/openmausbot-oss \
-  --exclusions "$policy" --candidate "$candidate" --decisions "$decisions" \
-  --output "$evidence_dir/source-inventory.json"
+python3 scripts/upstream-sync/qualify.py \
+  --manifest docs/upstream-sync/$release/vendor.json \
+  --source-repo "$SOURCE_REPO" --candidate "$candidate" \
+  --mergiraf "$MERGIRAF_0_20_0" --output "$evidence_dir/source-inventory.json"
 python3 scripts/upstream-sync/migration_check.py --baseline "$baseline" --candidate "$candidate"
 ```
 

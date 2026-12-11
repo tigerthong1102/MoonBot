@@ -293,7 +293,10 @@ def inventory(args):
         else:
             category = REVIEW
         if reviewed is not None:
-            if reviewed.get("category") not in MANUAL or reviewed.get("fingerprint") != signature:
+            # An owned replacement at the original path still excludes the upstream work.
+            # Require both the reviewed replacement and the immutable exclusion policy.
+            allowed_exclusion = exempt and reviewed.get("category") == exempt["category"] and f != u and v is None
+            if (reviewed.get("category") not in MANUAL and not allowed_exclusion) or reviewed.get("fingerprint") != signature:
                 problems.append("invalid or stale decision: " + name)
             elif reviewed["category"] == UNCHANGED and (v != f or not upstream_delta):
                 problems.append("unchanged decision has no matching eligible delta: " + name)

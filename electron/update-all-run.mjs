@@ -279,8 +279,8 @@ export function createUpdateAll({ fetch: fetchImpl, app = null, onChange = () =>
   }
 
   async function confirmCurrent(id, origin) {
-    const latest = rows[id]?.latest;
-    set(id, { phase: "updating" });
+    const latest = tasks.get(id)?.server.latest;
+    set(id, { phase: "updating", latest, turns: undefined });
     const version = await serverClient(origin, fetchImpl, timeoutMs).version();
     if (latest && version === latest) finish(id, version);
     else fail(id, { why: version ? "mismatch" : "unreachable", ...(version ? { version } : {}) });

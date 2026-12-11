@@ -3122,22 +3122,23 @@
     "candidate_sha256": "87dfe44b43b92d4f1d77d63e291ee3b100c967ea82abb1be187930b4b7aa333a"
   },
   "electron/update-all-run.mjs": {
-    "candidate_sha256": "f741c803c442d6682b850d07a01103806d040c85c10bcee30b17c2c60f54baec",
+    "candidate_sha256": "9bc693bdc65b60a60467d01d56d7104d7002de524651a7b13fb6fa52c34f0fd4",
     "category": "imported_with_adaptation",
     "evidence": [
       "electron/update-all-run.node-test.mjs",
       "electron/updater-staged-recheck.node-test.mjs"
     ],
-    "reason": "Wait for desktop installation's asynchronous work check before observing its terminal state. A rejected or declined installation releases the acquired restart hold. A missing local origin prevents installation and hold release on both the initial run and retry. Retain public and external constraints. Keep retries active until all outstanding work settles. Await nonterminal restart-hold renewals and finalize hold release before publishing a failed row or accepting another attempt. Bound unavailable descriptor verification after server completion, release holds and recheck a completed update without a duplicate update request."
+    "reason": "Wait for desktop installation's asynchronous work check before observing its terminal state. A rejected or declined installation releases the acquired restart hold. A missing local origin prevents installation and hold release on both the initial run and retry. Retain public and external constraints. Keep retries active until all outstanding work settles. Await nonterminal restart-hold renewals and finalize hold release before publishing a failed row or accepting another attempt. Bound unavailable descriptor verification after server completion, release holds and recheck a completed update without a duplicate update request. Verify a retried server against its original surveyed target after a busy-chat deadline; a different version remains a mismatch."
   },
   "electron/update-all-run.node-test.mjs": {
-    "candidate_sha256": "dfbb3aa8127a74c5ce43bd05d6a9e281079634406159c2fd461e94c71820026a",
+    "candidate_sha256": "844c0ffffd9887f48c345ca47327f97e4ed97cc94054f2d6ff8c24dfa2d4f32b",
     "category": "imported_with_adaptation",
     "evidence": [
       "electron/update-all-run.node-test.mjs",
-      "electron/updater-staged-recheck.node-test.mjs"
+      "electron/updater-staged-recheck.node-test.mjs",
+      "electron/update-all-run.mjs"
     ],
-    "reason": "Hold the installer pending across an event-loop turn and assert the restart hold and row remain active until handoff, refusal or rejection. A missing local origin prevents installation and hold release on both the initial run and retry. Retain public and external constraints. Keep retries active until all outstanding work settles. Await nonterminal restart-hold renewals and finalize hold release before publishing a failed row or accepting another attempt. Bound unavailable descriptor verification after server completion, release holds and recheck a completed update without a duplicate update request."
+    "reason": "Hold the installer pending across an event-loop turn and assert the restart hold and row remain active until handoff, refusal or rejection. A missing local origin prevents installation and hold release on both the initial run and retry. Retain public and external constraints. Keep retries active until all outstanding work settles. Await nonterminal restart-hold renewals and finalize hold release before publishing a failed row or accepting another attempt. Bound unavailable descriptor verification after server completion, release holds and recheck a completed update without a duplicate update request. Exercise both matching and mismatching read-only descriptor results after chats prevented the original update."
   },
   "apps/docs/content/docs/connected-apps/github-sign-in.mdx": {
     "category": "imported_with_adaptation",
@@ -4275,5 +4276,13 @@
       "src/components/room-feed/RoomFeedView.dom.test.ts"
     ],
     "candidate_sha256": "8239a33151521c60833c41489ee2b9e586573b0b2add7f22b3e16ab8aeff65a4"
+  },
+  "src/state/new-chat.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Keep first-send ordering, single creation, and navigation guarantees in their executable tests; remove the implementation narration.",
+    "evidence": [
+      "src/state/new-chat.test.ts"
+    ],
+    "candidate_sha256": "853fd0b467a9d01287ba01cda4c618c5e0ef899502fdde5c48a2b3a98fe88c01"
   }
 }

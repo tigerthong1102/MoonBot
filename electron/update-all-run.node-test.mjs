@@ -673,6 +673,41 @@ test("Retry on a server that now says it is up to date settles it by reading its
   assert.deepEqual({ phase: end.rows.vps.phase, version: end.rows.vps.version }, { phase: "done", version: "0.1.175" });
 });
 
+for (const matchesTarget of [true, false]) {
+  test(`retry after busy chats ${matchesTarget ? "confirms the requested version" : "rejects a different version"} from the descriptor`, async () => {
+    const host = "vps.example.com";
+    const origin = `https://${host}`;
+    const w = world({ [host]: { engines: { answer: () => ({ running: false, activeTurns: 1, engines: [] }) } } });
+    const server = w.servers[host];
+    const plan = await survey(w, host);
+    assert.equal(plan.updates, true);
+    const { run, finished } = runner(w, null, { waitMs: 20, pollMs: 10 });
+    const start = w.clock.now;
+    run.start({ servers: [{ id: "vps", origin, latest: plan.latest }] });
+    assert.deepEqual((await finished()).rows.vps.failure, { why: "chats" });
+    assert.equal(w.clock.now - start, 20);
+
+    server.current = server.latest = matchesTarget ? plan.latest : "0.1.176";
+    const refreshed = await survey(w, host, { fresh: true });
+    assert.equal(refreshed.why, "up-to-date");
+    const calls = server.calls.length;
+    run.retry("vps", { origin, current: true });
+    const row = (await finished()).rows.vps;
+    assert.equal(row.latest, plan.latest);
+    if (matchesTarget) {
+      assert.equal(row.phase, "done");
+      assert.equal(row.version, plan.latest);
+    } else {
+      assert.equal(row.phase, "failed");
+      assert.deepEqual(row.failure, { why: "mismatch", version: server.current });
+    }
+    assert.deepEqual(server.calls.slice(calls), [
+      { method: "GET", path: "/.well-known/openmausbot/environment", origin, credentials: "omit" },
+    ]);
+    assert.ok(server.calls.every(call => call.method === "GET"));
+  });
+}
+
 test("an original engine job finishing cannot end a pending retry or allow another Update all", async () => {
   const original = Promise.withResolvers();
   const retry = Promise.withResolvers();

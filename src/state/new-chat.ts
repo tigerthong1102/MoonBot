@@ -86,10 +86,6 @@ type Effects = {
   settled: (botId: string, threadId: string) => Promise<unknown>;
 };
 
-/** The store's effects for the blank chat, answering true for an action they took. While a bot's blank chat is open, a
- * send to the conversation it covers goes into the blank chat too. The first send makes the conversation, once per blank
- * chat however many arrive while it is being made, then each is sent into it. The conversation opens only if the person
- * is still in that blank chat when it is made. A Live call started in the blank chat makes it the same way. */
 export function createNewChat(effects: Effects) {
   const making = new Map<number, Promise<string>>(), heldWhileMaking = new Map<number, HeldAction[]>();
   const keys = new Map<number, string>(), prepared = new Map<number, { botId: string; threadId: Promise<string | null> }>();

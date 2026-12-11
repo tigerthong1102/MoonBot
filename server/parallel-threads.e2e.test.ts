@@ -97,8 +97,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-ac
       features: { smartSetupChoices: false },
       instances: {
         ...Object.fromEntries(["codex", "cursor", "githubCopilot", "qwen", "hermes", "pi"].map((id) => [id, { driver: "not-a-real-driver" }])),
-        // A team shares Claude through an API key: a subscription sign-in is each person's own.
-        claude: { driver: "claudeAgent", displayName: "Claude", config: { cli: claude }, ...(this.role === "team" ? { environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-team" } } : {}) },
+        claude: { driver: "claudeAgent", displayName: "Claude", config: { cli: claude }, environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-" + this.role } },
         heldAcp: { driver: "customAcp", displayName: "Held ACP", config: { cli: acp } },
       },
       openaiCompat: { key: "synthetic-fixture-key", url: chatUrl, model: "fixture-model" },

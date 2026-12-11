@@ -2668,5 +2668,21 @@
       "electron/menu.mjs"
     ],
     "candidate_sha256": "2e089979c79a7fcfc99a3f52a065836b492647fcf46efa5fcde568a7192c4249"
+  },
+  "server/parallel-threads.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Provide a synthetic instance key for each disposable desktop, personal and team server. The held fake CLI, ACP and HTTP model exercise concurrency limits, isolation, seat ownership and queue fairness without live providers.",
+    "evidence": [
+      "server/parallel-threads.e2e.test.ts"
+    ],
+    "candidate_sha256": "f23bd9ff19a8bcefcbacbe627e47caf65aad6c9f72ac8fb411e41b1df5e6fe95"
+  },
+  "server/wait-follow-up-lineage.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Owner and member wait follow-ups retain the originating person’s authority. A routine created by a webhook carries outside provenance on a personal Cloud too. The fixture checks both the persisted writer identity and the restricted provider invocation without full access.",
+    "evidence": [
+      "server/wait-follow-up-lineage.e2e.test.ts"
+    ],
+    "candidate_sha256": "d297aed91582fa972ef3baf5136d37eae7a08f83ed42e025f4cdfa20655aae78"
   }
 }

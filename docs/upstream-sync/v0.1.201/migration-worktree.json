@@ -1,0 +1,30 @@
+{
+  "sqlite": "3.54.1",
+  "baseline": "266e2d5f8191201a0fbcf9990584305745316f25",
+  "candidate": null,
+  "fixture": "local SQLite",
+  "databases": [
+    {
+      "root": "cloudflare/composio-broker/migrations",
+      "baseline_count": 5,
+      "added": [
+        "0006_grok_links.sql"
+      ],
+      "schema_sha256": "c37134cfe2d8e507a6856f398762c441ba9878234ca68ccac4c379dd3b950d44"
+    },
+    {
+      "root": "cloudflare/control-plane/migrations",
+      "baseline_count": 20,
+      "added": [
+        "0021_cloud_home_push.sql"
+      ],
+      "schema_sha256": "9d31d6849e0dd0d51a7381eff35a1585ea79bf158751012b7e8b3a61ab7b95d1"
+    },
+    {
+      "root": "cloudflare/control-plane/inbox/migrations",
+      "baseline_count": 28,
+      "added": [],
+      "schema_sha256": "0701d59cbc953f486cce158201a54c627d8787ee1ad12e1116ecdf86732ac879"
+    }
+  ]
+}

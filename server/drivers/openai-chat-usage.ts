@@ -27,9 +27,8 @@ export const usageFrom = (usage: CompletionJson["usage"]): Usage | null =>
   usage
     ? { input: reportedCount(usage.prompt_tokens), output: reportedCount(usage.completion_tokens),
         ...(typeof usage.cost === "number" && Number.isFinite(usage.cost) && usage.cost >= 0 ? { costUsd: usage.cost } : {}),
-        ...(usage.prompt_tokens_details?.cached_tokens !== undefined ? { cachedInput: usage.prompt_tokens_details.cached_tokens } : {}),
+        ...(reportedCount(usage.prompt_tokens_details?.cached_tokens) !== undefined ? { cachedInput: usage.prompt_tokens_details?.cached_tokens } : {}),
       }
     : null;
 
 export const completionUsage = (json: CompletionJson) => json.usage ?? json.x_groq?.usage;
-

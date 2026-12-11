@@ -344,6 +344,7 @@ itHost("R5 queues a member's root on the computer seat at the wait ceiling, FIFO
     const proc = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "server/testing/group-local-vm-hooks.mjs")).href,
       "--import", pathToFileURL(join(ROOT, "server/testing/desktop-parent.mjs")).href, join(ROOT, "server/index.ts")], {
       cwd: ROOT, env: {
+        ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
         PATH: dirname(process.execPath), ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
         HOME: home, USERPROFILE: home, OMB_DATA_DIR: data, APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
         TEMP: home, TMP: home, TMPDIR: home, OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1), OMB_STATIC_DIR: ui, OMB_TEST_VM_STATE: stateFile,
@@ -526,8 +527,10 @@ it("R7 does not rerun a cut goal step after a restart: its run ended with the re
 it("R7 a goal step the watchdog stops after it posted a credential card fails as stalled and stops the card", () => scenario(async (f) => {
   const mira = await f.bot("Mira", "Engineering");
   const room = await f.room("Engineering", [f.clive.id, mira.id], { kind: "member", botId: f.clive.id });
-  f.script(f.clive.id, { key: "C-STEP", match: ["R7S-GOAL"], steps: [{ tool: "request_credential", arguments: { credential_id: "xaiApiKey", reason: "R7S fixture model" } }],
-    gateFile: f.gate("step"), reply: "R7S-LATE: never shown." });
+  f.script(f.clive.id,
+    { key: "C-STEP", match: ["R7S-GOAL"], steps: [{ tool: "request_credential", arguments: { credential_id: "xaiApiKey", reason: "R7S fixture model" } }],
+      gateFile: f.gate("step"), reply: "R7S-LATE: never shown." },
+    { key: "C-RETRY", repeat: true, match: ["R7S-GOAL"], reply: "R7S-RETRY: still no decision." });
   await f.post(room, "R7S-GOAL: set up the Grok model; ask me for the key you need.", { mode: "goal" });
   const messages = (): Promise<Array<{ id: string; kind: string; secret?: { stopped?: boolean }; goalRun?: { status: string } }>> => f.messages(room.threadId);
   await expect.poll(async () => (await messages()).find((message) => message.kind === "secret")?.id, { timeout: 30_000 }).toBeTruthy();
@@ -539,7 +542,7 @@ it("R7 a goal step the watchdog stops after it posted a credential card fails as
   expect(f.roomRoots(room.threadId)[0]).toMatchObject({ id: step.id, status: "failed", outcome: "stalled", executions: 1 });
   expect(f.roomRoots(room.threadId)[0].cards).toBeUndefined();
   expect((await messages()).find((message) => message.id === card.id)?.secret).toMatchObject({ stopped: true });
-  // The run retries a stalled step once: that attempt ends without a decision, and so does the run.
+  // The retry and the two re-asks each reply without a control envelope, so the third miss blocks the run.
   f.open("step");
   await expect.poll(async () => (await messages()).find((message) => message.kind === "goal.run")?.goalRun?.status, { timeout: 30_000 }).not.toBe("working");
   expect(nothingLive(f)).toEqual([]);

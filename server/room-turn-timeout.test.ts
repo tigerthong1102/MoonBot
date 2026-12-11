@@ -26,7 +26,7 @@ const reply: RuntimeEvent = { ...base, type: "content.delta", streamKind: "assis
 /** On macOS, Node timers can become due while the computer is asleep. */
 function sleepingClock() {
   type Timer = { at: number; every?: number; run: () => void };
-  let now = 0, nextId = 0;
+  let now = 0, nextId = 0, sleepAfterRead = 0;
   const timers = new Map<number, Timer>();
   const add = (timer: Timer) => {
     const id = nextId++;
@@ -34,7 +34,12 @@ function sleepingClock() {
     return () => { timers.delete(id); };
   };
   const clock: RoomTurnClock = {
-    now: () => now,
+    now: () => {
+      const at = now;
+      now += sleepAfterRead;
+      sleepAfterRead = 0;
+      return at;
+    },
     after: (ms, run) => add({ at: now + ms, run }),
     every: (ms, run) => add({ at: now + ms, every: ms, run }),
   };
@@ -57,6 +62,10 @@ function sleepingClock() {
     },
     sleep(ms: number) {
       now += ms;
+    },
+    /** The next reading of the clock is the last before a sleep of `ms`. */
+    sleepAfterNextRead(ms: number) {
+      sleepAfterRead = ms;
     },
     wake(first: "after" | "every") {
       for (const kind of [first, first === "after" ? "every" : "after"] as const) {
@@ -102,6 +111,42 @@ describe("room turn timeout", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(onTimeout).toHaveBeenCalledOnce();
     deadline.stop();
+  });
+
+  it("does not extend a quiet turn by a backwards wall-clock correction", async () => {
+    vi.useFakeTimers();
+    const onTimeout = vi.fn();
+    const deadline = new RoomTurnDeadline(1, onTimeout);
+    deadline.start();
+    await vi.advanceTimersByTimeAsync(20_000);
+    vi.setSystemTime(Date.now() - 60 * 60_000);
+
+    // The first look detects the correction; the already-observed 20 seconds still count.
+    await vi.advanceTimersByTimeAsync(ROOM_TURN_CLOCK_LOOK_MS);
+    await vi.advanceTimersByTimeAsync(40_000 - 1);
+    expect(onTimeout).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(onTimeout).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("keeps progress during a wait after the wall clock moves backwards", async () => {
+    vi.useFakeTimers();
+    const onTimeout = vi.fn();
+    const deadline = new RoomTurnDeadline(1, onTimeout);
+    deadline.start();
+    await vi.advanceTimersByTimeAsync(20_000);
+    deadline.observe(cardOpened);
+    vi.setSystemTime(Date.now() - 60 * 60_000);
+    deadline.observe(reply);
+    deadline.observe(cardResolved);
+
+    expect(onTimeout).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60_000 - 1);
+    expect(onTimeout).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(onTimeout).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("counts the engine's work as progress, and not retries, session news or cards", () => {
@@ -203,6 +248,26 @@ describe("room turn timeout", () => {
       expect(onTimeout).toHaveBeenCalledOnce();
     });
   }
+
+  it("keeps the idle time from before a wait when the computer sleeps right as the wait ends", () => {
+    const time = sleepingClock();
+    const onTimeout = vi.fn();
+    const deadline = new RoomTurnDeadline(1, onTimeout, time.clock);
+    deadline.start();
+
+    time.advance(50_000);
+    deadline.setWaiting(true);
+    time.advance(10_000);
+    time.sleepAfterNextRead(2 * 60 * 60_000);
+    deadline.setWaiting(false);
+    time.wake("every");
+    expect(onTimeout).not.toHaveBeenCalled();
+
+    time.advance(10_000 - 1);
+    expect(onTimeout).not.toHaveBeenCalled();
+    time.advance(1);
+    expect(onTimeout).toHaveBeenCalledOnce();
+  });
 
   it("counts the time awake between many short wakes", () => {
     const time = sleepingClock();

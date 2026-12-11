@@ -16,7 +16,7 @@ import { createRunStates } from "./run-state.ts";
 import { createWorkflowApprovals } from "./approval.ts";
 import type { WorkflowGuard } from "./guarded-executors.ts";
 import type { StepExecutors } from "./runner.ts";
-import { saveWorkflowSkill } from "./store.ts";
+import { setWorkflowEveryChat, saveWorkflowSkill } from "./store.ts";
 import { setSkillEnabled } from "../skills.ts";
 import { burgerTurn } from "./turn-host.ts";
 
@@ -323,4 +323,17 @@ it("loads a saved batch and audits 100 connector decisions through the run route
   expect(h.calls).toHaveLength(100);
   expect(checks).toBe(100);
   expect(h.events.some(event => event.type === "item.completed" && JSON.parse(event.output ?? "{}").detail?.batch?.rows.length === 100)).toBe(true);
+});
+
+it("requires explicit sharing before another bot can run a saved workflow", async () => {
+  const h = await serve();
+  h.actAs("a-different-bot");
+  const run = () => h.post("/api/internal/skill-burgers/run", { name: "email-the-sheet" });
+  expect((await run()).error).toBeTruthy();
+  const shared = setWorkflowEveryChat({ name: "email-the-sheet", everyChat: true, botId: h.bot, botIds: [h.bot], root: h.root });
+  expect(shared).toMatchObject({ everyChat: true });
+  const paused = await run();
+  expect(paused).toMatchObject({ ok: true, status: "needs_input", requiresInput: { type: "ai_step" } });
+  expect(await h.post("/api/internal/skill-burgers/resume", { run: paused.requiresInput.resumeToken, response: "Fine." })).toMatchObject({ ok: true, status: "ok" });
+  expect((await h.post("/api/internal/skill-burgers/edit", { name: "email-the-sheet", action: "set_when", step: "s3", when: { $step: "s1", op: "exists" } })).error).toMatch(/admin/);
 });

@@ -45,7 +45,7 @@ export interface CompanionState {
   /** Routes the update kept on that the person has not been told about yet. */
   notices?: CompanionRoute[];
   /** Why Tailscale could not be turned on or checked just now. */
-  tailscaleProblem?: "not-installed" | "no-cli" | "not-running" | "needs-permission" | "needs-approval" | "signed-out";
+  tailscaleProblem?: "not-installed" | "no-cli" | "not-running" | "needs-permission" | "needs-approval" | "signed-out" | "magicdns" | "custom-name";
   /** This computer's own server on the tailnet, for the person's other computers. Absent on older builds. */
   tailnetShare?: TailnetShareState;
   lan?: string | null;
@@ -55,6 +55,8 @@ export interface CompanionState {
   discovery?: { advertising: boolean; name: string };
   /** Windows has that network down as Public, where its firewall drops a phone's connection. */
   publicNetwork?: string;
+  /** Linux, while pairing: ufw is on, its rules are readable, and none lets the device port in. */
+  hostFirewall?: "ufw";
   /** The end-to-end connection; absent or `enabled: false` until this computer serves it. */
   e2e?: {
     enabled: boolean;
@@ -69,6 +71,12 @@ export interface CompanionState {
   error?: string;
 }
 
+export interface TailscaleProbe {
+  state: "ready" | NonNullable<CompanionState["tailscaleProblem"]>;
+  name?: string | null;
+  https?: boolean;
+}
+
 export type CompanionBridge = {
   state: () => Promise<CompanionState>;
   /** Turns on `routes` (Same Wi-Fi and the relay when omitted) and starts the phone link. */
@@ -77,6 +85,8 @@ export type CompanionBridge = {
   keepAwake: (enabled: boolean) => Promise<CompanionState>;
   /** Check again: asks Tailscale for this computer's name while its route is on; starts nothing. */
   refreshTailscale: () => Promise<CompanionState>;
+  /** Read-only check of Tailscale status without enabling any route. */
+  probeTailscale?: () => Promise<TailscaleProbe>;
   /** The rest are absent on an app build before per-route switches. */
   setTailscale?: (on: boolean) => Promise<CompanionState>;
   /** Whether the person's other computers may open this one over Tailscale. */

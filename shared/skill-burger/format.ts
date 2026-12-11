@@ -2,7 +2,8 @@ import { delegateMessage, HANDOFF_TOO_LONG, handoffFits, resultContract } from "
 import { z } from "zod";
 
 import { KNOWN_READ_SLUGS } from "../outbound.ts";
-import { appLabel } from "./apps.ts";
+import { appMeta } from "./apps.ts";
+import { actionLine } from "./computer.ts";
 
 export const WORKFLOW_FILE = "workflow.json";
 export const WORKFLOW_TAG = "workflow";
@@ -70,6 +71,71 @@ export const readBatchSchema = z.object({
 }).strict();
 export const WORKFLOW_BATCH_LIMIT = 100;
 
+/** The desktop a computer step acts on: the person's own computer or the Local VM (both through Cua Driver, by element),
+ * or the cloud computer (pixels only). */
+export const COMPUTER_PLACES = ["yourComputer", "localVm", "cloud"] as const;
+export type ComputerPlace = typeof COMPUTER_PLACES[number];
+export const COMPUTER_ACTION_TOOLS = ["click", "double_click", "right_click", "type_text", "set_value", "press_key", "hotkey", "scroll", "drag", "invoke_menu", "launch_app", "bring_to_front"] as const;
+export type ComputerActionTool = typeof COMPUTER_ACTION_TOOLS[number];
+export const COMPUTER_MAX_ACTIONS = 24;
+const COMPUTER_PLACE: Record<ComputerPlace, string> = { yourComputer: "on the person's own computer", localVm: "on the Local VM", cloud: "on the cloud computer" };
+
+const coordinate = z.number().finite().min(0).max(32_767);
+const point = z.object({ x: coordinate, y: coordinate }).strict();
+const extent = z.number().int().min(1).max(32_767);
+
+/** One recorded desktop action. A driver target is found again by `app`, then `window` by title, then `element` by role,
+ * label and ancestor path; `point` is window-local and only replays in a window of the recorded width and height. On the
+ * cloud computer `point` is on the screen and only replays on a screen of the recorded `screen` size. `text` is what
+ * type_text types or set_value sets. */
+export const computerActionSchema = z.object({
+  tool: z.enum(COMPUTER_ACTION_TOOLS),
+  app: z.object({ bundleId: z.string().min(1).max(255).optional(), name: z.string().min(1).max(255).optional() }).strict().optional(),
+  window: z.object({ title: z.string().max(500), width: extent.optional(), height: extent.optional() }).strict().optional(),
+  element: z.object({ role: z.string().min(1).max(100), label: z.string().min(1).max(500), path: z.array(z.string().max(600)).max(40) }).strict().optional(),
+  point: point.optional(),
+  to: point.optional(),
+  screen: z.object({ width: extent, height: extent }).strict().optional(),
+  text: z.union([z.string().max(4_000), ref]).optional(),
+  key: z.string().min(1).max(100).optional(),
+  keys: z.array(z.string().min(1).max(40)).min(1).max(8).optional(),
+  modifiers: z.array(z.string().min(1).max(40)).max(6).optional(),
+  button: z.enum(["left", "right", "middle"]).optional(),
+  count: z.number().int().min(1).max(3).optional(),
+  direction: z.enum(["up", "down", "left", "right"]).optional(),
+  amount: z.number().int().min(1).max(50).optional(),
+  by: z.enum(["line", "page"]).optional(),
+  menuPath: z.array(z.string().min(1).max(200)).min(1).max(8).optional(),
+  foreground: z.literal(true).optional(),
+}).strict();
+export type ComputerAction = z.infer<typeof computerActionSchema>;
+
+const NEEDS_TEXT = new Set<ComputerActionTool>(["type_text", "set_value"]);
+const POINTER = new Set<ComputerActionTool>(["click", "double_click", "right_click", "scroll", "drag"]);
+
+/** What is wrong with an action for its place, or null: a driver action names its app; an element or a point needs its
+ * window, a point the window's size; a cloud action has no app, window or element and a point needs the screen's size. */
+export function computerActionProblem(action: ComputerAction, on: ComputerPlace): string | null {
+  if (NEEDS_TEXT.has(action.tool) && action.text === undefined) return `${action.tool} needs text`;
+  if (action.tool === "press_key" && !action.key) return "press_key needs a key";
+  if (action.tool === "hotkey" && !action.keys) return "hotkey needs keys";
+  if (action.tool === "drag" && (!action.point || !action.to)) return "drag needs a start and an end";
+  if (action.tool === "scroll" && !action.direction) return "scroll needs a direction";
+  if (on === "cloud") {
+    if (action.app || action.window || action.element || action.menuPath) return "a cloud computer action has only a point on the screen";
+    if (["set_value", "invoke_menu", "launch_app", "bring_to_front", "hotkey"].includes(action.tool)) return `the cloud computer has no ${action.tool}`;
+    if (POINTER.has(action.tool) && (!action.point || !action.screen)) return `${action.tool} needs a point and the screen's size`;
+    return null;
+  }
+  if (!action.app?.bundleId && !action.app?.name) return "the action does not name its app";
+  if (action.tool === "invoke_menu" && (!action.menuPath || !action.window)) return "invoke_menu needs its window and menu path";
+  if (action.element && !action.window) return "an element needs its window";
+  if (action.point && !(action.window?.width && action.window.height)) return "a point needs its window's size";
+  if (POINTER.has(action.tool) && !action.element && !action.point) return `${action.tool} needs an element or a point`;
+  if (["press_key", "hotkey"].includes(action.tool) && !action.element && !action.window) return "a key needs its window";
+  return null;
+}
+
 export const workflowStepSchema = z.discriminatedUnion("kind", [
   z.object({ ...common, kind: z.literal("shell"), run: z.string().min(1).max(20_000), cwd: z.string().max(1_000).optional(), stdin: ref.optional(), shell: z.enum(["bash", "unknown"]).optional() }).strict(),
   z.object({ ...common, kind: z.literal("app"), resultContract: resultContract.optional(), app: z.string().min(1).max(64), tool: z.string().min(1).max(200), args: z.record(z.string(), z.unknown()), batch: readBatchSchema.optional(), account: z.string().max(200).optional() }).strict(),
@@ -90,6 +156,9 @@ export const workflowStepSchema = z.discriminatedUnion("kind", [
     consult: z.boolean().optional(),
     review: z.object({ rounds: z.number().int().min(1).max(DELEGATE_MAX_ROUNDS), example: z.string().max(2_000).optional() }).strict().optional(),
   }).strict(),
+  // Desktop actions in a row on one computer, each found again on the screen before it acts; one that can't be found as
+  // recorded hands the rest of the step to the bot.
+  z.object({ ...common, kind: z.literal("computer"), on: z.enum(COMPUTER_PLACES), actions: z.array(computerActionSchema).min(1).max(COMPUTER_MAX_ACTIONS) }).strict(),
   z.object({
     ...common, kind: z.literal("decide"), cases: z.array(caseName).min(1).max(8),
     rules: z.array(caseRule).max(16).optional(), otherwise: caseName.optional(),
@@ -160,6 +229,12 @@ export const workflowSchema = z.object({
       for (const rule of step.rules ?? []) if (!step.cases.includes(rule.case)) issue.addIssue({ code: "custom", message: `decide step ${step.id} has a rule for an unknown case` });
       if (step.otherwise && !step.cases.includes(step.otherwise)) issue.addIssue({ code: "custom", message: `decide step ${step.id} has an unknown otherwise case` });
     }
+    if (step.kind === "computer") {
+      for (const action of step.actions) {
+        const problem = computerActionProblem(action, step.on);
+        if (problem) issue.addIssue({ code: "custom", message: `computer step ${step.id}: ${problem}` });
+      }
+    }
     const fork = caseOf(step);
     if (fork) {
       const decide = seen.get(fork.decide);
@@ -222,7 +297,14 @@ function stepLine(step: WorkflowStep, args: Workflow["args"]): string {
     ].join("\n") + done;
   }
   if (step.kind === "decide") return `${prefix}Decide: ${step.label} (${step.cases.map((one) => `"${one}"`).join(", ")})${step.prompt ? " (your judgement)" : ""}${done}`;
-  const where = step.kind === "app" ? appLabel(step.app) : step.kind === "ai" ? "AI" : step.kind === "shell" ? "Command" : step.kind === "file" ? "File" : "Browser";
+  if (step.kind === "computer") {
+    return [
+      `${prefix}Computer ${COMPUTER_PLACE[step.on]}: ${step.label}${argsUsed(step, args)}`,
+      ...step.actions.map((action) => `   - ${actionLine(action, step.on)}`),
+      "   Find each target again before acting (app, window by title, then the element by its role, label and path); if one isn't there, look at the screen and do the rest yourself.",
+    ].join("\n") + done;
+  }
+  const where = step.kind === "app" ? appMeta(step.app).label : step.kind === "ai" ? "AI" : step.kind === "shell" ? "Command" : step.kind === "file" ? "File" : "Browser";
   const used = Object.keys(args).filter((name) => JSON.stringify(step).includes(`"$arg":"${name}"`) || (step.kind === "shell" && step.run.includes(`OMB_ARG_${name.toUpperCase()}`)));
   const detail = used.map((name) => `${args[name]!.label ?? name}: ${name}${args[name]!.default === undefined ? "" : `, default ${JSON.stringify(args[name]!.default)}`}`);
   const what = step.kind === "shell" ? ` \`${step.run.split("\n", 1)[0]!.slice(0, 120)}\`` : step.kind === "app" ? (step.batch ? ` (${step.tool}, up to ${WORKFLOW_BATCH_LIMIT} rows, ${step.batch.column} → ${step.batch.argument}, return ${step.batch.select})` : ` (${step.tool})`) : "";

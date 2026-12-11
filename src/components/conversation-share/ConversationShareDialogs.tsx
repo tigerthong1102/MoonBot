@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { UserPlus, Users } from "lucide-react";
 
 import { t } from "@/lib/i18n";
-import { useStore } from "@/state/store";
+import { useStoreSelector } from "@/state/store-select";
 import { teamChats } from "@/state/team-chats";
 import { setTeamSide } from "@/state/team-side";
 import { ConfirmDialog } from "../ConfirmDialog";
@@ -22,8 +22,7 @@ const MEMORY_TEXT_SENT = 20_000;
 export function ConversationShareDialogs() {
   const dialog = useConversationDialog();
   const teamName = useTeamName();
-  const { state } = useStore();
-  const bot = dialog ? state.bots.find((candidate) => candidate.id === dialog.botId) : undefined;
+  const bot = useStoreSelector((s) => (dialog ? s.bots.find((candidate) => candidate.id === dialog.botId) : undefined));
   if (dialog?.kind === "brain" && bot) return <Suspense><Layer modal><BrainDialog key={JSON.stringify(dialog)} threadId={dialog.threadId} selection={dialog.selection} /></Layer></Suspense>;
   if (!dialog || dialog.kind === "brain" || !teamName || !bot) return null;
   const key = `${dialog.kind}:${dialog.threadId}:${dialog.kind === "memory" ? dialog.messageId : ""}`;

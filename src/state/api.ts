@@ -4,7 +4,9 @@ import { asleepAnswer, BACKGROUND_HEADER, cloudAsleep, markCloudAsleep, markClou
 import { lacksAdminScope } from "../lib/admin-scope";
 import { isBotLimitRefusal, isBotPausedRefusal, showBotLimit } from "../lib/bot-limit";
 import { noteRefusedRequest } from "../lib/session-ended";
+import { forgetSharedSession } from "../lib/session-reuse";
 import { serverErrorText } from "../lib/server-error";
+import { serverFetch } from "../lib/relay-server";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -50,8 +52,12 @@ export async function apiFetch(input: RequestInfo | URL, init: ApiInit = {}): Pr
   }
   const sent = new Headers(headers ?? (input instanceof Request ? input.headers : undefined));
   if (background) sent.set(BACKGROUND_HEADER, "1");
-  const res = await fetch(input, { ...rest, headers: sent, signal: timeoutMs === undefined ? signal
-    : signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs) });
+  const write = (rest.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase() !== "GET";
+  if (write) forgetSharedSession();
+  const send = typeof input === "string" ? (options: RequestInit) => serverFetch(input, options) : (options: RequestInit) => fetch(input, options);
+  const res = await send({ ...rest, headers: sent, signal: timeoutMs === undefined ? signal
+    : signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs) }).finally(() => { if (write) forgetSharedSession(); });
+  if (res.status === 401 || res.status === 403) forgetSharedSession();
   if (asleepAnswer(res)) {
     markCloudAsleep();
     throw new ApiError("My Cloud is asleep", 503, { error: "asleep" });

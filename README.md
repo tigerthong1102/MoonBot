@@ -244,15 +244,7 @@ See [Run StartupBot from scripts and CI](docs/headless-cli.md).
 
 ## Quick start
 
-StartupBot installers have not passed the release gates yet. No public StartupBot download is available from this repository. Upstream installers are separate products and must not be presented as StartupBot builds.
-
-| Platform | StartupBot availability |
-|---|---|
-| macOS Apple Silicon | Internal arm64 DMG verified on an M1 Pro. Public release and independent clean-machine validation pending. |
-| macOS Intel | Build and device verification pending. |
-| Windows x64 | Internal NSIS installer. Public release and independent clean-machine validation pending. |
-| Linux | Not released; package and restricted-host sandbox verification pending. |
-| iOS / Android | Not released; native builds and device validation pending. |
+Use the [StartupBot download page](https://startupbot-internal-preview.merrytoucan4.chatgpt.site/download/) for preview installers, available platforms and signing details. For development builds, follow the source instructions below.
 
 For signed customer installers, see the [macOS and Windows packaging instructions](docs/startupbot/customer-packaging.md).
 
@@ -273,9 +265,7 @@ pnpm dev           # app → http://127.0.0.1:5199
 pnpm dev:desktop   # Electron shell; keep the two commands above running
 ```
 
-Requirements: **macOS, Windows, or Ubuntu 24.04 x64**, **Node 24+**, **pnpm**, and at least one agent CLI — [`claude`](https://claude.com/claude-code),
-[`codex`](https://github.com/openai/codex), or [`grok`](https://x.ai/cli) — installed and logged in. They appear
-in the model picker automatically.
+Requirements: **macOS, Windows, or Ubuntu 24.04 x64**, **Node 24+**, **pnpm**, and a configured engine. Claude uses an Anthropic API key or a supported managed endpoint. Codex and Grok offer their own provider sign-in. The model picker shows which engines are available.
 
 Package the desktop application:
 

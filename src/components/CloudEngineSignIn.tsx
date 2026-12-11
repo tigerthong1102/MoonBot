@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Check, Info, KeyRound, RefreshCw } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { ArrowUpRight, Check,  KeyRound, RefreshCw } from "lucide-react";
 import { MausAvatar } from "@/components/Avatar";
 import { startCloudSetup } from "@/components/CloudIntent";
 import { engineReady } from "@/components/EngineLibrary";
@@ -13,18 +13,21 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { MausMotion, MausState } from "@/lib/mascot";
 import { withViewTransition } from "@/components/onboarding/view-transition";
-import { useStore, type InstanceInfo } from "@/state/store";
+import type { InstanceInfo } from "@/state/store";
+import { useStoreRef } from "@/state/store-ref";
+import { sameFields, useStoreActions, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { openKeySettings } from "./keys/key-focus";
 
-type Choice = "claude" | "codex" | "grok";
-type ChoiceKind = "claudeAgent" | "codex" | "grokAgent";
+type Choice = "claude" | "codex" | "opencode" | "grok" | "superGrok";
+type ChoiceKind = "claudeAgent" | "codex" | "opencodeGo" | "grokBuild" | "grokAgent";
 
 export function cloudEngine(instances: readonly InstanceInfo[], driverKind: ChoiceKind): InstanceInfo | undefined {
   return instances.find((instance) => instance.driverKind === driverKind && instance.access !== "custom" && !instance.readOnly);
 }
 
 export function useCloudEngineChoices() {
-  const { state, dispatch, refreshInstances } = useStore();
+  const instances = useStoreSelector((s) => s.instances);
+  const { dispatch, refreshInstances } = useStoreActions();
   const [open, setOpen] = useState<Choice | null>(null);
   const [checking, setChecking] = useState(false);
   const recheck = async () => {
@@ -36,14 +39,22 @@ export function useCloudEngineChoices() {
     }
   };
   const choices: Array<{ id: Choice; driverKind: ChoiceKind; label: string; hint: string }> = [
-    { id: "claude", driverKind: "claudeAgent", label: t("cloudSignIn.claude"), hint: t("cloudSignIn.claudeHint") },
+    { id: "claude", driverKind: "claudeAgent", label: t("cloudSignIn.claude"), hint: t("cloudSignIn.keyHint") },
     { id: "codex", driverKind: "codex", label: t("cloudSignIn.codex"), hint: t("cloudSignIn.codexHint") },
-    ...(cloudEngine(state.instances, "grokAgent")?.snapshot.state === "available"
-      ? [{ id: "grok" as const, driverKind: "grokAgent" as const, label: t("cloudSignIn.grok"), hint: t("cloudSignIn.grokHint") }]
+    // The server installs OpenCode's own build here, so it is offered before it is installed.
+    ...(cloudEngine(instances, "opencodeGo")
+      ? [{ id: "opencode" as const, driverKind: "opencodeGo" as const, label: t("cloudSignIn.opencode"), hint: t("cloudSignIn.opencodeHint") }]
+      : []),
+    ...(cloudEngine(instances, "grokBuild")?.snapshot.state === "available"
+      ? [{ id: "grok" as const, driverKind: "grokBuild" as const, label: t("cloudSignIn.grokBuild"), hint: t("cloudSignIn.grokBuildHint") }]
+      : []),
+    // The official grok CLI on a SuperGrok sign-in, offered where it is installed.
+    ...(cloudEngine(instances, "grokAgent")?.snapshot.state === "available"
+      ? [{ id: "superGrok" as const, driverKind: "grokAgent" as const, label: t("cloudSignIn.superGrok"), hint: t("cloudSignIn.superGrokHint") }]
       : []),
   ];
-  const live = useEngineLiveCheck(choices.flatMap((choice) => cloudEngine(state.instances, choice.driverKind) ?? []));
-  return { instances: state.instances, dispatch, open, setOpen, checking, recheck, choices, live };
+  const live = useEngineLiveCheck(choices.flatMap((choice) => cloudEngine(instances, choice.driverKind) ?? []));
+  return { instances, dispatch, open, setOpen, checking, recheck, choices, live };
 }
 
 export type CloudEngineChoices = ReturnType<typeof useCloudEngineChoices>;
@@ -52,11 +63,11 @@ export type CloudEngineChoices = ReturnType<typeof useCloudEngineChoices>;
 export function cloudEngineChoices(engines: CloudEngineChoices, { handing = false, columns }: { handing?: boolean; columns?: string } = {}): ReactNode {
   const { instances, dispatch, open, setOpen, checking, recheck, choices, live } = engines;
   return <>
-    <div role="group" aria-label={t("cloudSignIn.title")} inert={handing} className={cn("mt-8 grid gap-3 transition-opacity duration-300 ease-out", columns ?? (choices.length === 3 ? "grid-cols-3" : "grid-cols-2"), handing && "opacity-40")}>
+    {choices.length > 0 && <div role="group" aria-label={t("cloudSignIn.title")} inert={handing} className={cn("mt-8 grid gap-3 transition-opacity duration-300 ease-out", columns ?? (choices.length === 3 ? "grid-cols-3" : "grid-cols-2"), handing && "opacity-40")}>
       {choices.map((choice, i) => {
         const picked = open === choice.id;
         const instance = cloudEngine(instances, choice.driverKind);
-        const connected = Boolean(instance && engineReady(instance));
+        const connected = Boolean(instance && engineReady(instance) && (instance.driverKind !== "claudeAgent" || instance.snapshot.account?.method !== "login"));
         // Connected through an API key, not a plan: say so rather than "Use your Claude subscription".
         const hint = connected && instance?.snapshot.account?.method === "api-key" ? t("cloudSignIn.keyHint") : choice.hint;
         return (
@@ -91,7 +102,7 @@ export function cloudEngineChoices(engines: CloudEngineChoices, { handing = fals
           </button>
         );
       })}
-    </div>
+    </div>}
 
     {choices.map((choice) => {
       const instance = cloudEngine(instances, choice.driverKind);
@@ -137,10 +148,6 @@ export function cloudEngineChoices(engines: CloudEngineChoices, { handing = fals
       <p className="mt-1 max-w-[380px] text-[12px] leading-relaxed text-ink-secondary">{t("cloudSignIn.apiKeyHint")}</p>
     </div>
 
-    <p role="note" className="animate-rise mx-auto mt-8 flex max-w-[440px] gap-2 text-[12px] leading-relaxed text-ink-secondary" style={staggerIndex(5 + choices.length)}>
-      <Info size={13} aria-hidden="true" className="mt-[3px] shrink-0" />
-      <span>{t("cloudSignIn.limits")}</span>
-    </p>
 
     <div className="animate-rise mt-5 flex items-center justify-center gap-1.5 text-[13px] text-ink-secondary" style={staggerIndex(6 + choices.length)}>
       <span>{t("cloudSignIn.signedIn")}</span>
@@ -159,7 +166,12 @@ export function cloudEngineChoices(engines: CloudEngineChoices, { handing = fals
 
 export function CloudEngineSignIn() {
   const engines = useCloudEngineChoices();
-  const { state, dispatch } = useStore();
+  const { ready, credit } = useStoreSelector((s) => ({
+    ready: s.instances.some(engineReady),
+    credit: s.instances.find((instance) => instance.trialCredit && instance.trialCredit !== "active")?.trialCredit,
+  }), sameFields);
+  const store = useStoreRef();
+  const dispatch = useStoreDispatch();
   const [motion, setMotion] = useState<{ kind: MausMotion; key: number }>({ kind: "none", key: 0 });
   // One frame late: a motion issued in the avatar's mounting commit is lost.
   useEffect(() => {
@@ -167,16 +179,13 @@ export function CloudEngineSignIn() {
     return () => cancelAnimationFrame(frame);
   }, []);
   const { pending } = useCloudIntent();
-  const ready = state.instances.some(engineReady);
-  const latest = useRef(state);
-  latest.current = state;
   const [handing, setHanding] = useState(false);
   useEffect(() => {
     if (!pending || !ready) return;
     setHanding(true);
     setMotion({ kind: "success", key: 2 });
     const timer = setTimeout(() => {
-      if (!startCloudSetup(pending, latest.current, dispatch)) setPendingIntent(null);
+      if (!startCloudSetup(pending, store.state(), dispatch)) setPendingIntent(null);
     }, 1200);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -185,7 +194,6 @@ export function CloudEngineSignIn() {
   if (handing) face = "proud";
   else if (engines.checking) face = "searching";
   else if (engines.open) face = "listening";
-  const credit = state.instances.find((instance) => instance.trialCredit && instance.trialCredit !== "active")?.trialCredit;
 
   return (
     <main data-cloud-sign-in className="relative flex h-full min-w-0 flex-1 flex-col overflow-y-auto bg-app">

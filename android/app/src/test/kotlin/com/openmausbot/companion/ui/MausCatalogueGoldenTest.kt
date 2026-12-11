@@ -194,26 +194,26 @@ internal object MausGolden {
     )
 
     val GAZE: FloatArray = floatArrayOf(
-        41.1551f, -60.5302f, 0.824375f, 25.4941f, 11.3477f, 30.8925f, -39.68f, -0.955729f,
-        23.5902f, -5.85979f, -2.89208f, 32.071f, 25.2746f, 6.29417f, 25.9939f, -26.899f,
-        -39.807f, -8.73021f, 21.7151f, 26.8792f, 9.25167f, -7.03292f, -34.3154f, 5.74958f,
-        18.1492f, 38.3474f, -20.2271f, 12.1602f, -11.114f, -18.779f, 70.1532f, -21.4929f,
-        -49.2559f, 20.1061f, 17.9684f, -13.7621f, 4.50385f, -15.2402f, -27.7374f, 14.4381f,
-        19.2877f, 42.7034f, -29.1651f, 8.88542f, 3.57635f, -27.0711f, 19.9578f, 18.3411f,
-        6.10729f, 20.5418f,
+        0f, 0f, 0f, -2f, 0f, -1f, 2f, -3f, 0f, 3f, -4f, 0f,
+        0f, 1f, 0f, -1f, 3f, -1f, -6f, -2f, 1f, -1f, 0f, -2f,
+        6f, 0f, 0f, 4f, 4f, 1f, -4f, -3f, -2f, 0f, 2f, -1f,
+        5f, -2f, 0f, -1f, -5f, 1f, 0f, -3f, 0f, 4f, -5f, 1f,
+        -3f, 3f,
     )
 
     val MOUTHS: FloatArray = floatArrayOf(
-        14.0f, 3.0f, 20.0f, 0.0f, 13.0f, 1.0f, 20.0f, 0.0f, 25.0f, 14.0f, 13.0f, 0.0f, 11.0f, 4.0f, 18.0f, 0.0f,
-        16.0f, -2.0f, 22.0f, 0.0f, 15.0f, -3.0f, 20.0f, 6.0f, 12.0f, 2.0f, 20.0f, 0.0f, 17.0f, -7.0f, 18.0f, 0.0f,
-        15.0f, 5.0f, 20.0f, 0.0f, 12.0f, 3.0f, 20.0f, 0.0f, 14.0f, 1.0f, 20.0f, 0.0f, 23.0f, 12.0f, 13.0f, 0.0f,
-        12.0f, 2.0f, 20.0f, 0.0f, 16.0f, -3.0f, 22.0f, 0.0f, 15.0f, -2.0f, 20.0f, -6.0f, 12.0f, 5.0f, 20.0f, 0.0f,
-        16.0f, -4.0f, 18.0f, 0.0f, 20.0f, 11.0f, 18.0f, 0.0f, 11.0f, 2.0f, 20.0f, 0.0f, 17.0f, 8.0f, 20.0f, 0.0f,
-        15.0f, 5.0f, 10.0f, 0.0f, 12.0f, 4.0f, 18.0f, 0.0f, 16.0f, -3.0f, 22.0f, 0.0f, 15.0f, -5.0f, 20.0f, 7.0f,
-        11.0f, 6.0f, 20.0f, 0.0f,
+        10f, 5f, 12f, 0f, 10f, 1f, 12f, 0f, 10f, 15f, 12f, 0f,
+        4f, 2f, 12f, 0f, 10f, -7f, 12f, 0f, 10f, -2f, 12f, 0f,
+        10f, 7f, 12f, 0f, 10f, -10f, 12f, 0f, 10f, 3f, 12f, 0f,
+        10f, 0f, 12f, 0f, 10f, 4f, 12f, 0f, 10f, 18f, 12f, 0f,
+        10f, 1f, 12f, 0f, 10f, -3f, 12f, 0f, 10f, -4f, 12f, 0f,
+        10f, 8f, 12f, 0f, 10f, -5f, 12f, 0f, 10f, 16f, 12f, 0f,
+        10f, 2f, 12f, 0f, 10f, 11f, 12f, 0f, 10f, 0f, 12f, 0f,
+        4f, 3f, 12f, 0f, 10f, -5f, 12f, 0f, 10f, -3f, 12f, 0f,
+        10f, 7f, 12f, 0f,
     )
 
-    const val RING_FINGERPRINT: Long = 3801013492580860619L
+    const val RING_FINGERPRINT: Long = -4677607694634535580L
 
     val RESTING: Map<String, Int> = POOLS.mapValues { it.value.first() }
 }
@@ -233,11 +233,11 @@ class MausCatalogueGoldenTest {
         assertEquals(MausGolden.RING_FINGERPRINT, fingerprint)
 
         MausFaceData.copyRing(0, 0, ring)
-        assertEquals(89.2049f, ring[0])
-        assertEquals(106.51f, ring[1])
+        assertEquals(108f, ring[0])
+        assertEquals(117f, ring[1])
         MausFaceData.copyRing(24, 1, ring)
-        assertEquals(147.173f, ring[94])
-        assertEquals(107.038f, ring[95])
+        assertEquals(147.95408f, ring[94])
+        assertEquals(116.64852f, ring[95])
     }
 
     @Test

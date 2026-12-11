@@ -17,6 +17,35 @@ export type { SavedWorkflow };
 const PROMPT_MAX_SKILLS = 20;
 const PROMPT_MAX_BYTES = 2_000;
 
+/** Skill Burgers are on unless `features.skillBurger` is false; off, saved ones stay where they are. */
+export function skillBurgerEnabled(cfg: { features?: { skillBurger?: boolean } }): boolean {
+  return cfg.features?.skillBurger !== false;
+}
+
+const SAVERS_FILE = "skill-burger-savers.json";
+
+/** Who saved each burger (a person's key), so only they or an admin rename or remove it. One moved from a bot has none. */
+function savers(root: string): Record<string, string> {
+  try {
+    const value: unknown = JSON.parse(readFileSync(join(root, SAVERS_FILE), "utf8"));
+    return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, string> : {};
+  } catch {
+    return {};
+  }
+}
+function setSaver(root: string, name: string, saver: string | null | undefined, from?: string): void {
+  const all = savers(root);
+  if (from !== undefined) delete all[from];
+  if (saver) all[name] = saver;
+  else delete all[name];
+  mkdirSync(root, { recursive: true });
+  writeFileAtomic(join(root, SAVERS_FILE), `${JSON.stringify(all, null, 2)}\n`, { mode: 0o600 });
+}
+export const saverOf = (name: string, root: string = skillsLibraryRoot()): string | undefined => {
+  const entries = savers(root);
+  return Object.hasOwn(entries, name) && typeof entries[name] === "string" ? entries[name] : undefined;
+};
+
 export type BurgerPlace = { botId: string } | { everyChat: true };
 type Failure = { error: string; taken?: true };
 
@@ -134,7 +163,7 @@ function erase(place: BurgerPlace, name: string, sha256: string, root: string): 
   return "removed" in result ? { removed: true } : result;
 }
 
-export function saveWorkflowSkill(input: { workflow: unknown; place: BurgerPlace; botIds: readonly string[]; name?: string; origin?: string; root?: string }): SavedWorkflow | Failure {
+export function saveWorkflowSkill(input: { workflow: unknown; place: BurgerPlace; botIds: readonly string[]; name?: string; origin?: string; savedBy?: string | null; root?: string }): SavedWorkflow | Failure {
   const root = input.root ?? skillsLibraryRoot();
   const checked = workflowSchema.safeParse(input.workflow);
   if (!checked.success) return { error: "This run can't be saved as a skill." };
@@ -150,13 +179,17 @@ export function saveWorkflowSkill(input: { workflow: unknown; place: BurgerPlace
     if (!isSkillName(asked)) return { error: "Use lowercase letters, numbers and hyphens for the name." };
     if (names.has(asked)) return { error: "That name is taken. Try another.", taken: true };
   }
-  return write(input.place, asked || workflowSkillName(checked.data.summary, names), checked.data, input.origin, root);
+  const saved = write(input.place, asked || workflowSkillName(checked.data.summary, names), checked.data, input.origin, root);
+  if (!("error" in saved) && input.savedBy && "everyChat" in input.place) setSaver(root, saved.name, input.savedBy);
+  return saved;
 }
 
 export function removeWorkflowSkill(place: BurgerPlace, name: string, sha256: string | undefined, root: string = skillsLibraryRoot()) {
   const found = readAt(place, name, root);
   if (!found) return { stale: true } as const;
-  return erase(place, name, sha256 ?? found.sha256, root);
+  const result = erase(place, name, sha256 ?? found.sha256, root);
+  if ("removed" in result && "everyChat" in place) setSaver(root, name, null);
+  return result;
 }
 
 export function setWorkflowEveryChat(input: { name: string; everyChat: boolean; botIds: readonly string[]; botId?: string; sha256?: string; root?: string }): SavedWorkflow | Failure | { stale: true } {
@@ -174,6 +207,7 @@ export function setWorkflowEveryChat(input: { name: string; everyChat: boolean; 
     erase(to, input.name, moved.sha256, root);
     return "error" in gone ? gone : { stale: true };
   }
+  if ("everyChat" in from) setSaver(root, input.name, null);
   return moved;
 }
 
@@ -249,22 +283,25 @@ export function renameWorkflowSkill(input: { place: BurgerPlace; name: string; t
   if (!found || (input.sha256 && found.sha256 !== input.sha256)) return { stale: true };
   if (!isSkillName(input.to)) return { error: "Use lowercase letters, numbers and hyphens for the name." };
   if (taken(input.botIds, root).has(input.to)) return { error: "That name is taken. Try another.", taken: true };
-  const renamed = write(input.place, input.to, found.workflow, found.botId, root);
+  const shared = "everyChat" in input.place ? readSkillLibraryIndex(root)[input.name] : undefined;
+  const renamed = write(input.place, input.to, found.workflow, found.botId, root, shared?.everyBot === true);
   if ("error" in renamed) return renamed;
   const gone = erase(input.place, input.name, found.sha256, root);
   if (!("removed" in gone)) {
     erase(input.place, input.to, renamed.sha256, root);
     return "error" in gone ? gone : { stale: true };
   }
+  if ("everyChat" in input.place) setSaver(root, input.to, saverOf(input.name, root), input.name);
   return renamed;
 }
 
-export function workflowSkillsPrompt(botId: string, root: string = skillsLibraryRoot()): string {
-  const optedOut = librarySkillOptOuts(botId);
+export function workflowSkillsPrompt(botId: string, root: string = skillsLibraryRoot(), taken: ReadonlySet<string> = new Set()): string {
+  const optedOut = new Set([...librarySkillOptOuts(botId), ...taken]);
+  const index = readSkillLibraryIndex(root);
   const lines: string[] = [];
   let bytes = 0;
   for (const saved of listWorkflowSkills([], root)) {
-    if (optedOut.has(saved.name) || lines.length >= PROMPT_MAX_SKILLS) continue;
+    if (!index[saved.name]?.everyBot || optedOut.has(saved.name) || lines.length >= PROMPT_MAX_SKILLS) continue;
     const line = `- ${saved.name}: ${saved.summary} Read ${JSON.stringify(librarySkillFilePath(saved.name, root))}.`;
     if (bytes + line.length > PROMPT_MAX_BYTES) break;
     bytes += line.length + 1;

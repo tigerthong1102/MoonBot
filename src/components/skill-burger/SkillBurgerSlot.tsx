@@ -7,6 +7,31 @@ import { WorkflowWaits } from "./WorkflowWaits";
 import { RunBurger } from "./RunBurger";
 import { layerLine, SkillBurger } from "./SkillBurger";
 
+/** How many times the person has closed the Skill Burger offer in a row, and when the last close was. */
+const CLOSE_KEY = "omb-skill-burger-closes";
+const CLOSE_COOLDOWN_MS = 7 * 24 * 60 * 60_000;
+const CLOSE_LIMIT = 3;
+
+function closeState(): { count: number; lastClose: number } {
+  try {
+    const raw = globalThis.localStorage?.getItem(CLOSE_KEY);
+    if (!raw) return { count: 0, lastClose: 0 };
+    const parsed = JSON.parse(raw);
+    return { count: typeof parsed.count === "number" ? parsed.count : 0, lastClose: typeof parsed.lastClose === "number" ? parsed.lastClose : 0 };
+  } catch {
+    return { count: 0, lastClose: 0 };
+  }
+}
+
+function saveCloseState(count: number, lastClose: number): void {
+  try { globalThis.localStorage?.setItem(CLOSE_KEY, JSON.stringify({ count, lastClose })); } catch {}
+}
+
+function burgerOfferRests(): boolean {
+  const { count, lastClose } = closeState();
+  return count >= CLOSE_LIMIT && Date.now() - lastClose < CLOSE_COOLDOWN_MS;
+}
+
 /** The turn's change to a saved burger's steps, if it made one: the burger's name and the change's Undo. */
 export function editIn(messages: readonly RunMessage[]): { id: string; name: string; undo: string } | null {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -56,7 +81,11 @@ export function SkillBurgerSlot({ botId, threadId, busy, canWrite, messages, liv
     return () => { current = false; };
   }, [finished, runKey, botId, threadId, drafts]);
 
-  const close = (key: string) => () => setClosed((current) => new Map(current).set(transcriptKey, key));
+  const close = (key: string) => () => {
+    const state = closeState();
+    saveCloseState(state.count + 1, Date.now());
+    setClosed((current) => new Map(current).set(transcriptKey, key));
+  };
   if (seen || edit) {
     const key = edit ? `edit:${edit.id}` : `run:${seen!.run}`;
     if (!runnable || closed.get(transcriptKey) === key) return null;
@@ -68,7 +97,8 @@ export function SkillBurgerSlot({ botId, threadId, busy, canWrite, messages, liv
       </div>
     );
   }
-  if (!run || !burgerWorthy(layers) || closed.get(transcriptKey) === run) return null;
+  // The pill shows from the first step while the bot works; a run that ends with too little to keep goes.
+  if (!run || !(burgerWorthy(layers) || (busy && layers.length > 0)) || closed.get(transcriptKey) === run || burgerOfferRests()) return null;
   const summary = askOf(messages) ?? layers.map(layerLine).join(", ");
   return (
     <div className="flex justify-end px-4 pb-2">
@@ -79,6 +109,7 @@ export function SkillBurgerSlot({ botId, threadId, busy, canWrite, messages, liv
         draft={finished ? drafts.get(runKey) ?? null : null}
         summary={summary.slice(0, 160)}
         canSave={canWrite && !busy}
+        busy={busy}
         botId={botId}
         threadId={threadId}
         team={team}

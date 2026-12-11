@@ -1,6 +1,7 @@
 import type { ModelCatalog, ModelSelection } from "./contracts.ts";
 import { isConversational, type ReplyStyle } from "../shared/reply-style.ts";
-import type { EffortLevel } from "../shared/wire.ts";
+import { offeredEffortLevels, type EffortLevel } from "../shared/wire.ts";
+import { assertModelVariantSupported } from "./member-turn.ts";
 
 export type TurnTier = "simple" | "complex";
 
@@ -37,6 +38,11 @@ const FAST = /(^|[-_/. ])(haiku|flash|mini|nano|lite|small|fast|instant|spark|tu
 
 const family = (id: string) => id.split(/[-_./+]/)[0]?.toLowerCase();
 
+const vendor = (id: string) => {
+  const m = /^(gpt|claude|gemini|glm|deepseek|grok|qwen|mistral|llama|composer|kimi)/i.exec(id);
+  return m ? m[1]!.toLowerCase() : null;
+};
+
 /** Same upstream provider only; among several, the first listed wins since engines list their newest first. */
 export function fastModelFor(catalog: ModelCatalog | undefined, current: string, refused: ReadonlySet<string> = new Set()): string | undefined {
   if (!catalog) return undefined;
@@ -44,12 +50,14 @@ export function fastModelFor(catalog: ModelCatalog | undefined, current: string,
   if (!currentOption || currentOption.custom) return undefined;
   if (FAST.test(current)) return current;
   const provider = currentOption.provider;
-  const pick = catalog.options.find((option) =>
-    !option.custom &&
-    !refused.has(option.id) &&
-    FAST.test(option.id) &&
-    (provider || option.provider ? option.provider === provider : family(option.id) === family(current)),
-  );
+  const currentVendor = vendor(current);
+  const pick = catalog.options.find((option) => {
+    if (option.custom || refused.has(option.id) || !FAST.test(option.id)) return false;
+    if (provider || option.provider) return option.provider === provider;
+    const optionVendor = vendor(option.id);
+    if (currentVendor || optionVendor) return optionVendor === currentVendor;
+    return family(option.id) === family(current);
+  });
   return pick?.id;
 }
 
@@ -100,8 +108,8 @@ export function routeDirectTurn(
   bot: { replyStyle?: ReplyStyle; modelSelection: ModelSelection },
   task: { modelSelection?: ModelSelection; usage?: { context?: { tokens: number } } },
   path: readonly { role: string; kind?: string }[],
-  message: { text: string; images: readonly unknown[] },
-  instance: { models?: ModelCatalog; quickModelsUsable?: () => boolean; adapter: { capabilities: { effortLevels?: readonly EffortLevel[] } } },
+  message: { text: string; images: readonly unknown[]; videos?: readonly unknown[] },
+  instance: { models?: ModelCatalog; quickModelsUsable?: () => boolean; adapter: { capabilities: { effortLevels?: readonly EffortLevel[]; modelVariants?: boolean } } },
   automated: boolean,
   refused?: ReadonlySet<string>,
 ): RouteResult {
@@ -112,7 +120,7 @@ export function routeDirectTurn(
     automated,
     signals: {
       text: message.text,
-      attachments: message.images.length,
+      attachments: message.images.length + (message.videos?.length ?? 0),
       priorTurnUsedTools: lastAsk >= 0 && path.slice(lastAsk + 1).some((m) => m.kind === "activity"),
     },
     model: bot.modelSelection.model,
@@ -120,7 +128,20 @@ export function routeDirectTurn(
     variant: bot.modelSelection.variant,
     catalog: instance.quickModelsUsable?.() === false ? undefined : instance.models,
     refused,
-    effortLevels: instance.adapter.capabilities.effortLevels,
+    effortLevels: instance.models
+      ? offeredEffortLevels({ models: instance.models, adapter: instance.adapter }, bot.modelSelection.model)
+      : instance.adapter.capabilities.effortLevels,
     contextTokens: task.usage?.context?.tokens,
   });
+}
+
+/** The route, refused before any work starts when this engine cannot honor the effort or variant it names. */
+export function checkedDirectRoute(...args: Parameters<typeof routeDirectTurn>): RouteResult {
+  const route = routeDirectTurn(...args);
+  const instance = args[4];
+  assertModelVariantSupported({ variant: route.variant, effort: route.effort }, instance.adapter.capabilities);
+  if (route.effort && !offeredEffortLevels(instance, route.model).includes(route.effort)) {
+    throw Object.assign(new Error(`effort "${route.effort}" is not offered by this bot's engine — choose another level in settings`), { status: 409 });
+  }
+  return route;
 }

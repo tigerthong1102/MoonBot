@@ -34,9 +34,15 @@ export function parseMcpResponse(text: string, id: unknown): Record<string, unkn
   return frames.filter(candidate).at(-1) ?? frames.map(diagnostic).filter((frame) => frame !== null).at(-1) ?? null;
 }
 
-const MAX_CACHED_CONTINUATIONS = 32;
+const MAX_TOOL_LIST_BACKENDS = 128;
+const MAX_TOOL_LIST_PAGES = 16;
 type CatalogPage = { tools: unknown[]; nextCursor?: string };
 type CatalogCache = { firstPageOrder?: number; pages: Map<string | undefined, CatalogPage> };
+function rememberToolsList(backend: string, pages: CatalogCache): void {
+  lastToolsLists.delete(backend);
+  if (lastToolsLists.size >= MAX_TOOL_LIST_BACKENDS) lastToolsLists.delete(lastToolsLists.keys().next().value!);
+  lastToolsLists.set(backend, pages);
+}
 
 const lastToolsLists = new Map<string, CatalogCache>();
 let nextDiscoveryOrder = 0;
@@ -99,17 +105,16 @@ export async function withToolsListFallback(
       const cache = lastToolsLists.get(backend);
       if (discoveryOrder !== undefined) {
         if (discoveryOrder > (cache?.firstPageOrder ?? 0)) {
-          lastToolsLists.set(backend, { firstPageOrder: discoveryOrder, pages: new Map([[undefined, result]]) });
+          rememberToolsList(backend, { firstPageOrder: discoveryOrder, pages: new Map([[undefined, result]]) });
         }
       } else if (request.cursor !== undefined && (cache === cacheAtStart || (!cacheAtStart && cache?.firstPageOrder === undefined))) {
         const current: CatalogCache = cache ?? { pages: new Map() };
         if (remembersCursor(current, request.cursor)) {
-          current.pages.set(request.cursor, result);
-          if (current.pages.size > MAX_CACHED_CONTINUATIONS + Number(current.pages.has(undefined))) {
-            const oldest = [...current.pages.keys()].find((cursor) => cursor !== undefined);
-            current.pages.delete(oldest);
+          // Keep a traversable prefix when the connector later goes offline.
+          if (current.pages.has(request.cursor) || current.pages.size < MAX_TOOL_LIST_PAGES) {
+            current.pages.set(request.cursor, result);
           }
-          lastToolsLists.set(backend, current);
+          rememberToolsList(backend, current);
         }
       }
     }

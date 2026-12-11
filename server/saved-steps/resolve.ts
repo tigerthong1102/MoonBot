@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { elementPath, slimResponse, treeDegraded, wholeTree, windowScopedTree, type WireElement } from "./driver-wire.ts";
-import { KEY_TOOLS, holdsTypedText, windowButtonClick, type AppIdentity, type ElementIdentity, type RecipeStep } from "./rules.ts";
+import { elementPath, treeDegraded, treeElements, wholeTree, type WireElement, slimResponse, windowScopedTree } from "./driver-wire.ts";
+import { KEY_TOOLS, holdsTypedText, type AppIdentity, type ElementIdentity, type RecipeStep, windowButtonClick } from "./rules.ts";
 
 /** `gate`: the computer's control gate refused the call (a person holds it, another turn has it): the step was not tried. */
 export type CallOutcome = { ok: true; structured: Record<string, unknown> } | { ok: false; error: string; gate?: true };
@@ -82,12 +82,12 @@ export function matchWindow(windows: unknown, pid: number, window: { title: stri
 
 const samePath = (path: readonly string[], saved: readonly string[]) => path.length === saved.length && path.every((part, index) => part === saved[index]);
 
-export function matchElement(elements: unknown, element: ElementIdentity): Match<WireElement> {
+export function matchElement(elements: unknown, element: ElementIdentity, allowFlat = true): Match<WireElement> {
   const list = readList<WireElement>(elements, ELEMENT);
   if (!list) return NONE;
   const candidates = list
     .filter((live) => live.role === element.role && live.label === element.label)
-    .map((live) => ({ live, path: elementPath(list, live) }))
+    .map((live) => ({ live, path: elementPath(list, live, allowFlat) }))
     .filter(({ path }) => path === null || samePath(path, element.path));
   const match = only(candidates);
   if (!match.ok) return match;
@@ -160,10 +160,11 @@ export async function resolveStep(step: RecipeStep, caller: ComputerCaller, sign
   if (tree.pid !== pid.value || tree.window_id !== windowId.value) return fail("the computer answered for a different window");
   if (treeDegraded(tree)) return fail(`${window.title} could not be read reliably`);
   if (!wholeTree(tree)) return fail(`only part of ${window.title} could be read`);
+  const elements = treeElements(tree);
   if (directButton && (tree.window_title !== window.title || (!linuxButton && tree.app_name !== app.name))) return fail("the app or window identity changed");
   const found = directButton
     ? matchWindowButton(slimResponse({ result: { structuredContent: tree } }, linuxButton ? "linux" : "win32").structured?.elements ?? [], element.label, linuxButton ? "linux" : "win32")
-    : matchElement(tree.elements, element);
+    : matchElement(elements, element, false);
   const target = `"${element.label}" (${element.role}) in ${window.title}`;
   if (!found.ok) return found.reason === "none" ? missing(`no ${target}`) : fail(`more than one ${target}`);
   const { element_token: token, element_index: index } = found.value;
@@ -171,7 +172,7 @@ export async function resolveStep(step: RecipeStep, caller: ComputerCaller, sign
   if (token === undefined) return fail(`${target} has no element token to act on`);
   // Safety invariant: set_value replaces what a field holds, and a repeat never replaces someone's text.
   if (step.tool === "set_value" && holdsTypedText(element.role)) {
-    const held = heldValue(tree.elements, index);
+    const held = heldValue(elements, index);
     if (held === undefined) return fail(`could not read what ${target} holds`);
     if (held !== "" && held !== step.args.value) return fail(`${target} already holds other text`);
   }

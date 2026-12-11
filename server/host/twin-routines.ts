@@ -43,6 +43,10 @@ const active = (run: RoutineRun) =>
 const fits = (r: Routine) =>
   r.target === "bot" &&
   r.runOn === "maus" &&
+  !r.script &&
+  !r.botIds?.length &&
+  !r.computer &&
+  !r.useLentComputer &&
   !r.checks?.length &&
   !r.deliverables &&
   !r.sameConversation &&
@@ -181,7 +185,7 @@ export function createTwinRoutines(
       };
     },
     liveQuestion(input: unknown) { return routineQuestion(input,manager()?.listRuns() ?? [],run=>this.refusal(run),answers); },
-    definitionChanged: (r: Routine) => Boolean(r.twinAssignment && r.twinAssignment.definition !== definition(r, executor(r)?.model)),
+    definitionChanged: (r: Routine) => Boolean(r.twinAssignment && (!fits(r) || r.twinAssignment.definition !== definition(r, executor(r)?.model))),
     inspect,
     set(input: z.infer<typeof twinRoutineInput>, reviewed: string) {
       const m = manager(),
@@ -238,6 +242,11 @@ export function createTwinRoutines(
           r.twinAssignment?.id !== grant.id ||
           r.twinAssignment.proof !== grant.proof ||
           run.botId !== r.botId ||
+          run.triggerSource === "webhook" ||
+          run.webhookId !== undefined ||
+          run.eventSource !== undefined ||
+          run.computer !== undefined ||
+          run.useLentComputer === true ||
           run.target !== "bot" ||
           run.runOn !== "maus" ||
           run.prompt !== "AI Twin — " + grant.job ||

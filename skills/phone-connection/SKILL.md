@@ -5,7 +5,7 @@ description: "Troubleshoot an authorized StartupBot phone connection over LAN, T
 
 # Phone connection
 
-StartupBot runs tasks on the host computer. That computer must be on, awake,
+For tasks routed to the desktop, StartupBot runs them on the paired computer. That computer must be on, awake,
 online and running StartupBot. A phone connection does not keep tasks running
 when the host is off.
 
@@ -26,3 +26,8 @@ version checks. Re-pair through Settings when credentials have been revoked.
 Do not tell users to download a StartupBot native mobile app until an actual
 approved internal artifact or store listing is available. The phone web client
 and native applications have separate build and verification status.
+
+If the host reports that a legacy secure link expired, use an approved phone
+build on the same Wi-Fi and follow the re-pairing flow in Devices. Confirm the
+replacement pairing works before removing a stale entry. Without that host
+diagnostic, inspect the enabled routes and device permissions first.

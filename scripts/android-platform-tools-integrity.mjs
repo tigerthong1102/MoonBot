@@ -1,18 +1,19 @@
-// Source: https://dl.google.com/android/repository/repository2-3.xml (platform-tools, 37.0.1).
+// Source: https://dl.google.com/android/repository/repository2-3.xml (platform-tools, 37.0.3).
+import { pinForPlatform } from "./android-platform-tools.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-const pins = {
-  darwin: ["darwin", "ee39ad5967e95c2a07f04dbcbde96b1a0c916ba376096db5d2f498b7727a5d1d", "c3a67643665e720a564cad37f0220e5521d09244f5438940cd2140fad275f0b7"],
-  linux: ["linux", "d230f13842f60f782a8645f9c813f8f845bf36089ea7289f28c48f17979313f1", "8d2ec933aeed9c8b32a729236df981f0ee0970d2d79ae54626e52f051a1a9be0"],
-  win32: ["win", "45f4d63113e895ebde0c90f194099a4676b6ac653bd28d54314a9e022bbc1a99", "d667091e97d22478d72779fe524354950719736a8dda4eabeb24302568ef4a5c"],
+const treeHashes = {
+  "darwin": "9c0f24e2b13800304002f83fa0ee06dcf0b8971698e09b093f1ef52e8ab1a5d5",
+  "linux": "745c8a52439bc3ed9476700bd07252875b7f64ee689bf7fec2bd7c480ca01ec0",
+  "win32": "8310948f74ed5717c1646cdd8b783670632be4c756231e86e05b7f2ebdda98ec"
 };
 
 export function platformToolsPin(platform) {
-  if (!Object.hasOwn(pins, platform)) throw new Error(`Android Platform Tools are unsupported on ${platform}`);
-  const [suffix, archiveHash, treeHash] = pins[platform];
-  return { url: `https://dl.google.com/android/repository/platform-tools_r37.0.1-${suffix}.zip`, archiveHash, treeHash };
+  const pin = pinForPlatform(platform);
+  if (!pin) throw new Error(`Android Platform Tools are unsupported on ${platform}`);
+  return { url: pin.url, archiveHash: pin.sha256, treeHash: treeHashes[platform] };
 }
 
 function sha256(bytes) {

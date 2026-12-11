@@ -36,7 +36,7 @@ async function main(): Promise<void> {
   }
   const argument = (name: string) => { const at = process.argv.indexOf(name); return at === -1 ? undefined : process.argv[at + 1]; };
   const only = argument("--only")?.split(",");
-  const cases = (JSON.parse(readFileSync(join(HERE, "cases.json"), "utf8")) as ToolChoiceCase[]).filter((item) => !only || only.includes(item.id));
+  const cases = (JSON.parse(readFileSync(argument("--cases") ?? join(HERE, "cases.json"), "utf8")) as ToolChoiceCase[]).filter((item) => !only || only.includes(item.id));
   const instance = loadLiveInstance(process.env);
   const pass = (process.env.OMB_EVAL_LIVE_PASS_ENV ?? "").split(/[:,]/).map((name) => name.trim()).filter(Boolean);
   const session = await spawnLiveServer(process.env, instance, pass);
@@ -60,6 +60,7 @@ async function main(): Promise<void> {
       const revision = execFileSync("git", ["rev-parse", "HEAD"], { cwd: HERE, encoding: "utf8" }).trim();
       checkpoint = new TrajectoryCheckpoint(checkpointFile, fixtureHash([1, revision, cases, instance, process.env.OMB_AGENTS_TOOL_BRIDGE ?? "off"]));
     }
+    if (process.env.OMB_EVAL_COMPOSIO_KEY) await call("PUT", "/api/config", { composio: { apiKey: process.env.OMB_EVAL_COMPOSIO_KEY } });
     const { bot } = await call("POST", "/api/bots", { name: "Helper", modelSelection: { instanceId: instance.instanceId, model: instance.model } });
     for (const item of cases) {
       const execute = async (): Promise<Row> => {
@@ -79,7 +80,8 @@ async function main(): Promise<void> {
         const elapsedMs = Math.round(performance.now() - started);
         const reply = String(messages.filter((message) => message.role === "bot" && message.kind === "text").at(-1)?.text ?? "");
         const after = await spent();
-        const row: Row = { id: item.id, score: scoreCase(item, calls), calls, done, costUsd: caseCost(before, after), inputTokens: after.input - before.input,
+        const allReplies = messages.filter((message) => message.role === "bot" && message.kind === "text").map(message => String(message.text ?? "")).join("\n");
+        const row: Row = { id: item.id, score: scoreCase(item, calls, allReplies), calls, done, costUsd: caseCost(before, after), inputTokens: after.input - before.input,
           elapsedMs, fixtureHash: fixtureHash(item), answerCorrect: item.answer ? reply.includes(item.answer) : null,
           citationCorrect: item.citation ? reply.includes(item.citation) : null, reply: reply.slice(0, 200) };
         return row;

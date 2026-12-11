@@ -1,11 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { cloudHomeConfiguration } from "../server/cloud-home.ts";
 import { cloudHomeChildEnvironments } from "../server/cloud-home-start.ts";
+import { DATA_FORMAT } from "../server/data-format.ts";
 
 // The published images: the self-hosted server (the default target) and the
 // Cloud home. A pull downloads every layer whose digest changed, and a layer's
@@ -43,7 +44,6 @@ function chain(target: string): Step[] {
 const shipped = () => all.filter(s => s.name !== "build" && s.name !== "edge" && s.name !== "tunnel").flatMap(s => s.steps);
 const npmInstall = (step: Step) => step.op === "RUN" && /\bnpm install\b/.test(step.args);
 const browserRun = () => chain("runtime").find(step => step.op === "RUN" && step.args.includes("agent-browser install"))!;
-const grokRun = (steps: Step[]) => steps.findIndex(step => step.op === "RUN" && step.args.includes("https://x.ai/cli/install.sh"));
 // The keys step parses Chrome for Testing's JSON with jq, as on GitHub's runners.
 const jq = process.platform === "win32" ? "" : spawnSync("sh", ["-c", "command -v jq"], { encoding: "utf8" }).stdout.trim();
 
@@ -60,6 +60,16 @@ describe("container images", () => {
     const smoke = workflow.jobs["build-and-smoke"].steps.find((step: { run?: string }) => step.run?.includes("docker run --name own3"));
     expect(smoke.run).toContain(`grep -qF "${refusal}"`);
     expect(smoke.run).toContain('healthy own2 18081');
+  });
+
+  it("gives the self-hosted server the bots' sandbox and says it is a server; the Cloud home keeps its own role", () => {
+    const server = chain("server");
+    const cloud = chain("cloud-home");
+    expect(server.some((step) => step.op === "RUN" && /apt-get install[^&]*\bbubblewrap\b[^&]*\bsocat\b/.test(step.args) && step.args.includes("bwrap --version") && step.args.includes("perl -e"))).toBe(true);
+    expect(server.filter((step) => step.op === "ENV").some((step) => /\bOMB_SERVER_IMAGE=1\b/.test(step.args))).toBe(true);
+    // Not OMB_IMAGE, which an install's .env uses for the image's name and `env_file: .env` would put over the marker.
+    expect(server.filter((step) => step.op === "ENV").some((step) => /\bOMB_IMAGE=/.test(step.args))).toBe(false);
+    expect(cloud.filter((step) => step.op === "ENV").some((step) => /\bOMB_(SERVER_)?IMAGE=/.test(step.args))).toBe(false);
   });
 
   it("keeps the self-hosted server the default target, and Cloud home a target of the same file", () => {
@@ -127,33 +137,14 @@ describe("container images", () => {
     expect(chain("server").filter(step => step.args.includes("--from=build")).every(step => step.args.startsWith("--from=build --chown=maus:maus "))).toBe(true);
   });
 
-  it("installs the pinned Grok in Cloud home only, beneath the engines and the app, from a home the same step removes", () => {
-    const home = chain("cloud-home");
-    const grok = grokRun(home);
-    expect(grok).toBeGreaterThan(-1);
-    expect(home.slice(0, grok)).toContainEqual({ op: "ARG", args: "GROK_VERSION=1.0.41" });
-    // pinned, so an engine release or a code change does not re-pull it
-    expect(grok).toBeLessThan(home.findLastIndex(npmInstall));
-    expect(grok).toBeGreaterThan(home.indexOf(browserRun()));
-    expect(grok).toBeLessThan(home.findIndex(step => step.args.includes("--from=build")));
-    const { args } = home[grok];
-    // the installer and the version check write only to a throwaway home, gone by the end of the step
-    expect(args.match(/\bHOME=\S+/g)).toEqual(["HOME=/tmp/grok-install", "HOME=/tmp/grok-install"]);
-    expect(args).toMatch(/ && install -m 0755 "\$\(readlink -f \/tmp\/grok-install\/\.grok\/bin\/grok\)" \/usr\/local\/bin\/grok /);
-    expect(args).toContain('grep -qF "grok $GROK_VERSION "');
-    expect(args).toMatch(/ && rm -rf \/tmp\/grok-install; +fi$/);
-    expect(grokRun(chain("server"))).toBe(-1);
-  });
-
-  it("scans the saved images for every throwaway build directory, and for one Grok", () => {
+  it("scans the saved images for every throwaway build directory", () => {
     const scan = (workflow.jobs["build-and-smoke"].steps as { name?: string; run?: string }[])
       .find(step => step.name?.startsWith("Prove each image ships its files once"))!.run!;
     const cache = new RegExp(/cache = re\.compile\(r"(.*)"\)/.exec(scan)![1]);
     const removed = shipped().flatMap(step => [...step.args.matchAll(/\brm -rf ([^;&|]+)/g)].flatMap(match => match[1].trim().split(/\s+/)));
     const throwaway = [...new Set(removed.filter(path => path.startsWith("/tmp/")))].sort();
-    expect(throwaway).toEqual(["/tmp/grok-install", "/tmp/node-compile-cache", "/tmp/npm-cache", "/tmp/omb-build-home", "/tmp/uv-install"]);
+    expect(throwaway).toEqual(["/tmp/node-compile-cache", "/tmp/npm-cache", "/tmp/omb-build-home", "/tmp/uv-install"]);
     for (const path of throwaway) expect(cache.test(`${path.slice(1)}/leftover`), path).toBe(true);
-    expect(scan).toContain('grok = files["usr/local/bin/grok"]');
   });
 
   it("keeps each image's runtime contract", () => {
@@ -244,7 +235,7 @@ describe("container images", () => {
         temporaryDirectories.push(root);
         mkdirSync(join(root, "scripts"));
         // A stand-in for the staging script: it stages the CPU it is told to, and records which.
-        writeFileSync(join(root, "scripts/prepare-duckdb.mjs"), 'import { mkdirSync, writeFileSync } from "node:fs"; const d = `dist-native/duckdb/linux-${process.env.OMB_DUCKDB_ARCH}`; mkdirSync(d, { recursive: true }); writeFileSync(`${d}/arch`, process.env.OMB_DUCKDB_ARCH);');
+        writeFileSync(join(root, "scripts/prepare-duckdb.mjs"), 'import { existsSync, mkdirSync, writeFileSync } from "node:fs"; const d = `dist-native/duckdb/linux-${process.env.OMB_DUCKDB_ARCH}`; mkdirSync(d, { recursive: true }); writeFileSync(`${d}/arch`, process.env.OMB_DUCKDB_ARCH);');
         const result = spawnSync("sh", ["-c", stage.args], { cwd: root, env: { PATH: process.env.PATH, TARGETARCH: targetArch }, encoding: "utf8" });
         expect(result.status, `${targetArch}: ${result.stderr}`).toBe(0);
         expect(readdirSync(join(root, "dist-native/duckdb")), targetArch).toEqual(["target"]);
@@ -282,13 +273,32 @@ describe("container images", () => {
     expect(home.with!.target).toBe("cloud-home");
     expect(home.with!["build-args"]).not.toContain("BASE_IMAGE");
     expect(home.with!["cache-from"].split("\n")).toEqual(expect.arrayContaining(["type=gha", "type=gha,scope=cloud-home"]));
-    expect(home.with!["cache-to"]).toBe("type=gha,scope=cloud-home,mode=max");
+    expect(home.with!["cache-to"]).toBe("type=gha,scope=cloud-home,mode=min");
     // Both builds key the browser layer on the same Chrome, so they share it.
     for (const build of [server, home]) expect(build.with!["build-args"]).toContain("CHROME_CACHE_TAG=${{ steps.keys.outputs.chrome }}");
     // and the arm64 one on Debian's newest Chromium, so a security update rebuilds it
     for (const build of [server, home]) expect(build.with!["build-args"]).toContain("CHROMIUM_CACHE_TAG=${{ steps.keys.outputs.chromium }}");
     expect(home.with!["build-args"]).toContain("CLOUD_HOME_ENGINES=${{ steps.keys.outputs.engines }}");
     expect(home.with!["build-args"]).toContain("ENGINES_CACHE_TAG=${{ steps.keys.outputs.engines_tag }}");
+  });
+
+  it.skipIf(process.platform === "win32")("labels both published images with the data formats this commit reads and writes, outside the layers", () => {
+    const steps = workflow.jobs.publish.steps as { id?: string; run?: string; with?: Record<string, string> }[];
+    const format = steps.findIndex(step => step.id === "data-format");
+    const metas = ["meta", "home-meta"].map(id => steps.findIndex(step => step.id === id));
+    for (const meta of metas) {
+      expect(meta).toBeGreaterThan(format);
+      expect(steps[meta]!.with!.labels).toBe("${{ steps.data-format.outputs.labels }}");
+    }
+    expect(format).toBeGreaterThanOrEqual(0);
+    expect(dockerfile).not.toContain("org.openmausbot.data-format");
+    const root = mkdtempSync(join(tmpdir(), "omb-data-format-labels-"));
+    temporaryDirectories.push(root);
+    const output = join(root, "output");
+    writeFileSync(output, "");
+    const result = spawnSync("bash", ["-e", "-c", steps[format]!.run!], { cwd: join(import.meta.dirname, ".."), env: { PATH: process.env.PATH, GITHUB_OUTPUT: output }, encoding: "utf8" });
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(output, "utf8")).toBe(`labels<<EOF\norg.openmausbot.data-format.reads=${DATA_FORMAT.reads}\norg.openmausbot.data-format.writes=${DATA_FORMAT.writes}\nEOF\n`);
   });
 
   it("keys the browser and engine layers on the versions they install, so a release rebuilds them", () => {
@@ -301,29 +311,27 @@ describe("container images", () => {
     expect(runtime.findIndex(step => step.op === "ARG" && step.args.startsWith("CHROMIUM_CACHE_TAG="))).toBeLessThan(runtime.indexOf(browserRun()));
     expect(browserRun().args).toContain("${CHROMIUM_CACHE_TAG");
     const home = all.find(s => s.name === "cloud-home")!.steps;
-    expect(home).toContainEqual({ op: "ARG", args: 'CLOUD_HOME_ENGINES="@anthropic-ai/claude-code @openai/codex"' });
+    expect(home).toContainEqual({ op: "ARG", args: 'CLOUD_HOME_ENGINES="@openai/codex"' });
     // the engines' install, not the tools layer's pinned pnpm beneath it
     const engines = home.find(step => npmInstall(step) && step.args.includes("$CLOUD_HOME_ENGINES"));
     expect(engines?.args).toContain("${ENGINES_CACHE_TAG");
     const keys = (workflow.jobs.publish.steps as { id?: string; env?: Record<string, string> }[]).find(step => step.id === "keys")!;
-    expect(keys.env!.CLOUD_HOME_ENGINES).toBe("@anthropic-ai/claude-code @openai/codex");
+    expect(keys.env!.CLOUD_HOME_ENGINES).toBe("@openai/codex");
   });
 
   it.skipIf(process.platform === "win32")("installs the engines once more when one does not start, and fails the build when it still does not", () => {
     const engines = all.find(s => s.name === "cloud-home")!.steps.find(step => npmInstall(step) && step.args.includes("$CLOUD_HOME_ENGINES"))!;
     // `broken` lists what each install leaves out: one line per npm run, read in turn.
-    const run = (broken: string[], packages = "@anthropic-ai/claude-code@2.1.291 @openai/codex@0.160.1") => {
+    const run = (broken: string[], packages = "@openai/codex@0.160.1") => {
       const root = mkdtempSync(join(tmpdir(), "omb-engines-"));
       temporaryDirectories.push(root);
       writeFileSync(join(root, "plan"), broken.join("\n") + "\n");
       writeFileSync(join(root, "npm"), `#!/bin/sh\necho "$*" >> "${root}/npm.log"\nsed -n "$(wc -l < "${root}/npm.log")p" "${root}/plan" > "${root}/broken"\n`, { mode: 0o755 });
-      for (const cli of ["claude", "codex"]) {
-        writeFileSync(join(root, cli), `#!/bin/sh\ngrep -qx ${cli} "${root}/broken" && { echo "Missing optional dependency" >&2; exit 1; }\necho ${cli} 1.0\n`, { mode: 0o755 });
-      }
+      writeFileSync(join(root, "codex"), `#!/bin/sh\ngrep -qx codex "${root}/broken" && { echo "Missing optional dependency" >&2; exit 1; }\necho codex 1.0\n`, { mode: 0o755 });
       const result = spawnSync("sh", ["-c", engines.args], {
         env: { PATH: `${root}:/usr/bin:/bin`, CLOUD_HOME_ENGINES: packages, ENGINES_CACHE_TAG: "" }, encoding: "utf8",
       });
-      const installs = readFileSync(join(root, "npm.log"), "utf8").trim().split("\n");
+      const installs = existsSync(join(root, "npm.log")) ? readFileSync(join(root, "npm.log"), "utf8").trim().split("\n") : [];
       return { status: result.status, installs: installs.length, stderr: result.stderr };
     };
     expect(run([""])).toMatchObject({ status: 0, installs: 1 });
@@ -334,7 +342,10 @@ describe("container images", () => {
     expect(stillBroken.status).not.toBe(0);
     expect(stillBroken.stderr).toContain("@openai/codex@0.160.1 installed, but codex does not start");
     // names without versions, as the default build argument has them
-    expect(run(["claude", "claude"], "@anthropic-ai/claude-code @openai/codex").status).not.toBe(0);
+    expect(run(["codex", "codex"], "@openai/codex").status).not.toBe(0);
+    for (const name of ["@anthropic-ai/claude-code@2.1.291", "@cursor/sdk@1.5.3"]) {
+      expect(run([], name)).toMatchObject({ status: 1, installs: 0 });
+    }
   });
 
   it.skipIf(!jq)("resolves the current Chrome and engine releases, and keys on the date when a lookup fails", () => {
@@ -344,7 +355,7 @@ describe("container images", () => {
       temporaryDirectories.push(root);
       const fake = (name: string, body: string) => writeFileSync(join(root, name), `#!/bin/sh\n${ok ? body : "exit 1"}\n`, { mode: 0o755 });
       fake("curl", `case "$*" in *madison*) printf ' chromium | 150.0.7871.100-1~deb12u1 | bookworm          | arm64\\n chromium | 156.0.8078.73-1~deb12u1  | bookworm-security | arm64\\n';; *) echo '{"channels":{"Stable":{"version":"154.0.8037.92","downloads":{}}}}';; esac`);
-      fake("npm", `case "$2" in @anthropic-ai/claude-code@latest) echo 2.1.291;; @openai/codex@latest) echo 0.160.1;; *) exit 1;; esac`);
+      fake("npm", `case "$2" in @openai/codex@latest) echo 0.160.1;; *) exit 1;; esac`);
       const output = join(root, "output");
       writeFileSync(output, "");
       const result = spawnSync("bash", ["-e", "-c", keys.run!], {
@@ -356,11 +367,11 @@ describe("container images", () => {
     expect(resolve(true)).toEqual({
       chrome: "154.0.8037.92",
       chromium: "156.0.8078.73-1~deb12u1",
-      engines: "@anthropic-ai/claude-code@2.1.291 @openai/codex@0.160.1",
+      engines: "@openai/codex@0.160.1",
       engines_tag: "",
     });
     const today = `date-${new Date().toISOString().slice(0, 10)}`;
-    expect(resolve(false)).toEqual({ chrome: today, chromium: today, engines: "@anthropic-ai/claude-code @openai/codex", engines_tag: today });
+    expect(resolve(false)).toEqual({ chrome: today, chromium: today, engines: "@openai/codex", engines_tag: today });
   });
 
   // An init collects browser processes whose parents exit, and Chrome gets the

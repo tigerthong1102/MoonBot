@@ -8,7 +8,7 @@ import { passageMatcher, withoutExpired } from "./memory-entries.ts";
 import { botMemoryUpdate, withoutMentions, type BotMemoryResult } from "./memory-forget.ts";
 import { clearForgotten } from "./profile-learned.ts";
 import { MemoryStoreError, readMemoryDoc, threadNotesPath, writeMemoryDoc } from "./memory-store.ts";
-import { editMemoryText, memoryDate, workspaceDir, type MemoryUpdate, type MemoryUpdateOptions, type MemoryUpdateResult } from "./workspace.ts";
+import { editMemoryText, MEMORY_MATCH_CONFLICT, memoryDate, workspaceDir, type MemoryUpdate, type MemoryUpdateOptions, type MemoryUpdateResult } from "./workspace.ts";
 import { join } from "node:path";
 
 export const THREAD_NOTES_MAX_LINES = 100;
@@ -73,9 +73,9 @@ export type ThreadNotesResult = (MemoryUpdateResult & { ok: true; scope: "thread
 export function updateThreadNotes(botId: string, threadId: string, update: MemoryUpdate, opts: MemoryUpdateOptions = {}): ThreadNotesResult {
   const path = threadNotesPath(threadId);
   const current = readMemoryDoc(botId, path).text;
-  const edit = editMemoryText(current, update, opts);
+  const edit = editMemoryText(current, update, opts, botId);
   if (!edit.ok) {
-    return edit.code === "conflict" && update.action !== "supersede"
+    return edit.code === "conflict" && (update.action !== "supersede" || edit.error === MEMORY_MATCH_CONFLICT)
       ? { ...edit, error: "old_text must match exactly once in this conversation's notes. Re-read them and retry with a current, unique passage." }
       : edit;
   }
@@ -186,15 +186,20 @@ export function reachThreads(input: {
     const thread = others.find((candidate) => candidate.threadId === input.threadId);
     if (!thread) return { error: "not-found" as const };
     const notes = notesOf(thread.threadId);
-    const shownNotes = cut(notes.text, THREAD_READ_NOTES_LIMIT);
     const lines = input.messages(thread.threadId).filter((line) => !line.workBotReviewHold && line.workBotRouting?.state !== "held_for_review" && (line.role === "user" || line.role === "bot") && line.kind === "text" && line.text?.trim());
     const end = input.before ? lines.findIndex((line) => line.id === input.before) : lines.length;
     const limit = Math.min(Math.max(1, input.limit ?? THREAD_READ_LIMIT), THREAD_LIST_MAX);
+    const first = (end === -1 ? 0 : end) - 1;
+    const reserved = Math.min(THREAD_LINE_CHARS, lines[first]?.text?.trim().length ?? 0);
+    // When notes alone overflow, give the requested transcript room for a page of messages.
+    const notesBudget = notes.text.length > THREAD_READ_BUDGET && first >= 0 ? THREAD_READ_NOTES_LIMIT : THREAD_READ_BUDGET - reserved;
+    const shownNotes = cut(notes.text, notesBudget);
     let budget = THREAD_READ_BUDGET - shownNotes.text.length;
     const page: Array<{ messageId?: string; by: "person" | "bot"; at?: number; text: string; truncated: boolean }> = [];
-    for (let index = (end === -1 ? 0 : end) - 1; index >= 0 && page.length < limit && budget > 0; index -= 1) {
+    for (let index = first; index >= 0 && page.length < limit && budget > 0; index -= 1) {
       const line = lines[index]!;
       const shown = cut(line.text!.trim(), Math.min(THREAD_LINE_CHARS, budget));
+      if (!shown.text) break;
       budget -= shown.text.length;
       page.push({ ...(line.id ? { messageId: line.id } : {}), by: line.role === "user" ? "person" : "bot", ...(line.at ? { at: line.at } : {}), ...shown });
     }

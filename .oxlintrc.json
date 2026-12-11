@@ -21,6 +21,7 @@
     "startupbot-site/web/runtime-2.3.7/wllama.js",
     "release/**",
     "third_party/**",
+    "packages/phone-protocol/src/open-bot-avatar/**",
     "electron/resources/**"
   ],
   "overrides": [

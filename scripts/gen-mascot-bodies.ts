@@ -10,6 +10,9 @@
 import { writeFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
+import { OBJECT_BODY_IDS, OBJECT_BODIES, type ObjectBodyId } from "../packages/phone-protocol/src/object-bodies.ts"
+import { parsePath, flattenPath } from "../packages/phone-protocol/src/open-bot-avatar/path.ts"
+import { simplifyLoop } from "../packages/phone-protocol/src/open-bot-avatar/contour.ts"
 import { MOUTH_STROKE } from "../src/components/cursor-face-data.ts"
 import { BODY_DEFS, type BodyDef } from "./mascot-bodies/builders.ts"
 import { applyFit, boundsOf, fitTransform, flatten } from "./mascot-bodies/geometry.ts"
@@ -55,11 +58,19 @@ const CLOUD_SETS = AIMS.map(aim => buildClouds(LOOK_AROUND, MOUTH_STROKE, aim))
  * placement. */
 const ALL_CLOUDS = CLOUD_SETS.flat()
 
-/** The scale cap. 1.0 reproduces the proportions the expressions were drawn at. */
+/** The cursor's scale cap. 1.0 reproduces the proportions the expressions were drawn at. */
 const CAP = 1
 
+/** Every other body wears the largest face it holds, up to this cap... */
+const ROOMY_CAP = 1.5
+
+/** ...at this share of the largest, so the face keeps calm room around it instead of
+ * grazing the outline when it looks to an edge. */
+const ROOM = 0.9
+
 function solveBody(def: BodyDef): Solved {
-  // `def.viewBox` is advisory and wrong for two bodies; bounds come from the outline.
+  const cap = def.id === DEFAULT_ID ? CAP : ROOMY_CAP
+  // Fit the actual contour before measuring face clearance.
   const polylines = flatten(def.d)
   const fit = fitTransform(boundsOf(polylines))
   const mask = maskFromPolylines(applyFit(polylines, fit), RASTER_SIZE)
@@ -71,7 +82,7 @@ function solveBody(def: BodyDef): Solved {
   let best: Anchor = {
     x: circle.x,
     y: circle.y,
-    scale: maxScaleAt(ALL_CLOUDS, sdf, circle.x, circle.y, CAP),
+    scale: maxScaleAt(ALL_CLOUDS, sdf, circle.x, circle.y, cap),
   }
   let step = Math.max(circle.radius, 12)
   for (let level = 0; level < 8; level++) {
@@ -80,7 +91,7 @@ function solveBody(def: BodyDef): Solved {
         if (!dx && !dy) continue
         const x = best.x + dx * step
         const y = best.y + dy * step
-        const scale = maxScaleAt(ALL_CLOUDS, sdf, x, y, CAP)
+        const scale = maxScaleAt(ALL_CLOUDS, sdf, x, y, cap)
         if (scale > best.scale + 1e-4) best = { x, y, scale }
       }
     }
@@ -196,10 +207,8 @@ function emit(bodies: Baked[]): string {
  * \`scripts/gen-mascot-bodies.ts\`, which solves each face placement against the real
  * expression geometry and verifies that nothing clips.
  *
- * Every body carries the same face at the same size: the generator clamps the whole
- * catalog to the smallest face any one body can hold, so the mascot reads as one
- * character in different bodies rather than ten different mascots. Roomier bodies simply
- * end up with more margin around the face.
+ * The launch pod uses StartupBot's original display face. Every other body wears the largest face it
+ * holds with room to spare, never smaller than the cursor's, so the face leads the shape.
  *
  * The fields match \`CursorSilhouette\` exactly, so a body can be handed to the renderer
  * with no adapter in between.
@@ -388,6 +397,26 @@ ${entries}
 }
 
 
+// The native clients animate their own face on the same object outlines as the web
+// renderer. Preserve holes and fit the face at the object designer's eye position.
+function nativeObject(id: ObjectBodyId): Baked {
+  const { name, body, eyes } = OBJECT_BODIES[id]
+  const loops = flattenPath(parsePath(body.path)).map(loop =>
+    simplifyLoop(loop, 0.05).map(([x, y]): [number, number] => [round(x, 3), round(y, 3)]))
+  const fit = fitTransform(boundsOf(loops))
+  const placed = applyFit(loops, fit)
+  const sdf = fieldFromMask(maskFromPolylines(placed, RASTER_SIZE), RASTER_SIZE)
+  const x = round(eyes.x * fit.scale + fit.tx, 2)
+  const y = round(eyes.y * fit.scale + fit.ty, 2)
+  const cap = Math.min(ROOMY_CAP, eyes.spacing * fit.scale / 40)
+  const scale = Math.floor(maxScaleAt(ALL_CLOUDS, sdf, x, y, cap) * ROOM * 1000) / 1000
+  const anchor = { x, y, scale }
+  const clearance = clearanceAt(sdf, anchor)
+  if (scale <= 0 || clearance < 0) throw new Error(`Invalid native face placement for ${id}`)
+  const d = loops.map(loop => loop.map(([px, py], i) => (i ? "L" : "M") + px + " " + py).join(" ") + " Z").join(" ")
+  return { id, name, d, fit, anchor, clearance, bounds: boundsOf(placed) }
+}
+
 function main(): void {
   const solved = BODY_DEFS.map(solveBody)
 
@@ -401,23 +430,20 @@ function main(): void {
   }
   console.log("")
 
-  const shared = solved.reduce((min, s) => Math.min(min, s.scale), Infinity)
-  if (shared < cursor.scale) {
-    const tighter = solved
-      .filter(s => s.scale < cursor.scale)
-      .map(s => `${s.def.id} (${s.scale})`)
-      .join(", ")
+  const scaleOf = (body: Solved) =>
+    body === cursor ? cursor.scale : Math.floor(body.scale * ROOM * 1000) / 1000
+  const tighter = solved.filter(s => scaleOf(s) < cursor.scale)
+  if (tighter.length > 0) {
     throw new Error(
-      `the shared face scale ${shared} is below ${DEFAULT_ID}'s own ${cursor.scale}: ` +
-        `${tighter} cannot hold the shipped face, so clamping the catalog would shrink ` +
-        `the mascot everyone already has. Widen those outlines rather than lowering the floor.`
+      `${tighter.map(s => `${s.def.id} (${scaleOf(s)})`).join(", ")} cannot hold a face as big ` +
+        `as ${DEFAULT_ID}'s ${cursor.scale}. Widen those outlines rather than lowering the floor.`
     )
   }
 
   const baked: Baked[] = []
   const clipped: string[] = []
   for (const body of solved) {
-    const anchor = anchorAt(body.sdf, body.seed, shared)
+    const anchor = anchorAt(body.sdf, body.seed, scaleOf(body))
     const clipping = clippingAt(body.sdf, anchor)
     clipping.forEach((expressions, i) => {
       if (expressions.length === 0) return
@@ -441,7 +467,6 @@ function main(): void {
     })
   }
 
-  console.log(`shared face scale ${shared} (${DEFAULT_ID}'s own floor is ${cursor.scale})`)
   console.log(`${"body".padEnd(width)}  ${"scale".padStart(6)}  ${"clearance".padStart(9)}`)
   for (const body of baked) {
     const scale = body.anchor.scale.toFixed(3).padStart(6)
@@ -457,7 +482,9 @@ function main(): void {
     )
   }
 
-  const out = fileURLToPath(new URL("../packages/phone-protocol/src/mascot-bodies.ts", import.meta.url))
+  const tsAt = process.argv.indexOf("--typescript")
+  const out = tsAt === -1 ? fileURLToPath(new URL("../packages/phone-protocol/src/mascot-bodies.ts", import.meta.url)) : process.argv[tsAt + 1]
+  if (!out) throw new Error("--typescript needs an output file")
   writeFileSync(out, emit(baked))
   console.log(`wrote ${out}`)
 
@@ -467,7 +494,7 @@ function main(): void {
     if (at === -1) continue
     const nativeOut = process.argv[at + 1]
     if (!nativeOut) throw new Error(`${flag} needs an output file`)
-    writeFileSync(nativeOut, emitNative(baked))
+    writeFileSync(nativeOut, emitNative([...baked, ...OBJECT_BODY_IDS.map(nativeObject)]))
     console.log(`wrote ${nativeOut}`)
   }
 }

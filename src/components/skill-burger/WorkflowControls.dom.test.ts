@@ -47,7 +47,7 @@ it("edits adjacent reads and requires team sharing consent before saving the pin
     await act(async () => row.click());
     expect(host.contains(parallel)).toBe(true);
     expect(parallel.checked).toBe(true);
-    const save = panel.querySelector<HTMLButtonElement>("button:not([aria-controls])")!;
+    const save = [...panel.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Save")!;
     expect(save.disabled).toBe(true);
     const share = [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].at(-1)!;
     await act(async () => share.click());

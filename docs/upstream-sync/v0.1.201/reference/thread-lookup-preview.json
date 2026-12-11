@@ -1,0 +1,818 @@
+{
+  "schema": 1,
+  "scope": "isolated module contracts; synthetic offline fixtures",
+  "harnessSha256": "73874356c60eb67e0004c0373007178ca000e870168c817129b327ee1e49dd80",
+  "host": {
+    "os": "Darwin",
+    "kernel": "25.6.0",
+    "arch": "arm64",
+    "cpuCount": 8,
+    "node": "v26.4.0",
+    "cpu": "Apple M1 Pro",
+    "ramBytes": "17179869184"
+  },
+  "comparisonRole": "module-preview",
+  "reference": {
+    "contracts": {
+      "pairing.manual": {
+        "passed": true,
+        "actual": {
+          "kind": "code",
+          "code": "7KQ2M9XDH4TP"
+        }
+      },
+      "pairing.deep-link": {
+        "passed": true,
+        "actual": {
+          "kind": "code",
+          "code": "7KQ2M9XDH4TP"
+        }
+      },
+      "pairing.email-challenge": {
+        "passed": true,
+        "actual": {
+          "kind": "wrong",
+          "problem": "emailCode"
+        }
+      },
+      "pairing.legacy-code": {
+        "passed": true,
+        "actual": {
+          "kind": "wrong",
+          "problem": "oldCode"
+        }
+      },
+      "pairing.script-credential": {
+        "passed": true,
+        "actual": {
+          "kind": "wrong",
+          "problem": "scriptKey"
+        }
+      },
+      "pairing.transport.tls": {
+        "passed": true,
+        "actual": true
+      },
+      "pairing.transport.public-plaintext": {
+        "passed": true,
+        "actual": false
+      },
+      "pairing.transport.local-plaintext": {
+        "passed": true,
+        "actual": true
+      },
+      "pairing.transport.non-http": {
+        "passed": true,
+        "actual": false
+      },
+      "context.local-window": {
+        "passed": true,
+        "actual": 6400
+      },
+      "context.native-cap": {
+        "passed": true,
+        "actual": 45000
+      },
+      "context.meter-only": {
+        "passed": true,
+        "actual": null
+      },
+      "context.fold.reported-small": {
+        "passed": true,
+        "actual": false
+      },
+      "context.fold.estimated": {
+        "passed": true,
+        "actual": true
+      },
+      "context.last-turn.current": {
+        "passed": true,
+        "actual": 7000
+      },
+      "context.last-turn.changed-model": {
+        "passed": true,
+        "actual": null
+      },
+      "context.last-turn.rewound": {
+        "passed": true,
+        "actual": null
+      },
+      "replay.window": {
+        "passed": true,
+        "actual": [
+          2,
+          3,
+          4
+        ]
+      },
+      "replay.live-only": {
+        "passed": true,
+        "actual": [
+          [
+            null,
+            null
+          ],
+          [
+            null,
+            null
+          ]
+        ]
+      },
+      "replay.gap": {
+        "passed": true,
+        "actual": [
+          false,
+          true
+        ]
+      },
+      "threads.claimed-and-busy": {
+        "passed": true,
+        "actual": 1001
+      },
+      "threads.initial-owners": {
+        "passed": true,
+        "actual": [
+          [
+            "bot",
+            "bot"
+          ]
+        ]
+      },
+      "threads.new-room-owner": {
+        "passed": false,
+        "actual": [
+          [
+            "bot",
+            "bot"
+          ]
+        ],
+        "expected": [
+          [
+            "bot",
+            "bot"
+          ],
+          [
+            "group",
+            "room"
+          ]
+        ]
+      },
+      "threads.first-duplicate-after-edit": {
+        "passed": false,
+        "actual": 2,
+        "expected": -1
+      }
+    },
+    "benchmark": {
+      "entryPoint": "taskIn",
+      "datasetThreads": 10000,
+      "lookupsPerSample": 50000,
+      "warmupSamples": 1,
+      "wallTimeMs": [
+        5.261792,
+        5.366332999999997,
+        5.185749999999999,
+        5.462167000000008,
+        5.213875000000002,
+        5.071333999999993,
+        5.314416999999992
+      ]
+    },
+    "replayBenchmark": {
+      "framesPerSample": 50000,
+      "messageChars": 192,
+      "warmupSamples": 1,
+      "wallTimeMs": [
+        32.240792,
+        31.854790999999977,
+        32.638666,
+        31.628540999999984,
+        31.325208999999973,
+        31.153166999999996,
+        31.30400000000003
+      ]
+    },
+    "sourceCommit": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+    "sourceBlobs": {
+      "LICENSE": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "NOTICE": "b97459a04735e0993a07180d62ddc59ee312ccb0",
+      "server/atomic.ts": "645d9e4d513197650db128120d23d3ecbf63a52c",
+      "server/perf/loop-stalls.ts": "c6a33cd661c71a839f3684ff2108562e84ff7a52",
+      "server/context-budget.ts": "28425a43d9faf671a0a1f1b5539ceef08223d128",
+      "server/model-context-window.ts": "86fefb0cf4b5449a2412dc0d53f4bd197f34fa0e",
+      "server/drivers/local-inject.ts": "0895ca406957298628da55faeb58096d13ec8f67",
+      "server/drivers/ollama-context.ts": "cc073d9912d56313d99cca0371684c30e7ba54dc",
+      "server/host/sse-replay.ts": "60ca4299cffdec826b2217bafeb2bec477baab24",
+      "packages/phone-protocol/src/pairing-code.ts": "e3b79779c3b3ad9710830e9988912c02dc207077",
+      "shared/pairing-code.ts": "b4be7605ebd08134bc41847c4eaca961fd413c72",
+      "src/locales/en.json": "2353c4f0fc0f5fc45d0acab402b58ff86a27ee70",
+      "server/thread-lookup.ts": "cddc4bd5677d9715147f5642baf5d296ca373a6a",
+      "server/perf/loop-pause.ts": "3f5f420ef4cfa917ae1c9109969ce52f939c6f79",
+      "server/atomic.test.ts": "02e4485225b2a0a4f23b98a40c9cdf7506fe4578",
+      "server/context-budget.test.ts": "3ed6d4498f175af28f5b95d2da312338f1f8d137",
+      "server/host/sse-replay.test.ts": "a11343821b35461a371b078f8f52b198b86993a5",
+      "shared/pairing-code.test.ts": "6ff36bbb8d9415a96b75b4bd9ae435b2c4cfc1a8"
+    },
+    "previewOverlaySha256": {},
+    "vitest": {
+      "version": "4.1.11",
+      "exitCode": 0,
+      "passed": 38,
+      "failed": 0,
+      "total": 38,
+      "suites": [
+        {
+          "file": "server/atomic.test.ts",
+          "status": "passed",
+          "tests": [
+            {
+              "name": "writeFileAtomic writes the file",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomic replaces existing contents in full",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomic leaves no temp files behind",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomic preserves unicode across the write",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomic applies the requested mode when replacing a file",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomic cleans up the temporary file when replacement fails",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomic durability fsyncs by default",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomic durability still replaces atomically without the fsync when durable is false",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomicIfChanged leaves the file alone when it already holds exactly these bytes",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomicIfChanged writes and fsyncs when the bytes differ",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomicIfChanged does not read the old contents when the size already differs",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomicIfChanged writes a file that does not exist yet",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomicIfChanged passes durable through to the write",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomicIfChanged rewrites identical bytes whose permissions are broader than requested",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomicIfChanged replaces a symlink holding identical bytes instead of following it",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomicIfChanged does not hang on a FIFO planted at the path",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomicIfChanged still fails like writeFileAtomic when the path cannot be replaced",
+              "status": "passed"
+            },
+            {
+              "name": "renameWithRetry survives a transient EPERM instead of losing the write",
+              "status": "passed"
+            },
+            {
+              "name": "renameWithRetry retries EACCES and EBUSY the same way",
+              "status": "passed"
+            },
+            {
+              "name": "renameWithRetry gives up rather than retrying forever",
+              "status": "passed"
+            },
+            {
+              "name": "renameWithRetry does not retry an error that will never clear",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "file": "server/context-budget.test.ts",
+          "status": "passed",
+          "tests": [
+            {
+              "name": "keeps compaction reachable below small model windows",
+              "status": "passed"
+            },
+            {
+              "name": "rejects invalid window values and ignores invalid provider readings",
+              "status": "passed"
+            },
+            {
+              "name": "prefers measured context, and otherwise estimates without using summed tool-round input",
+              "status": "passed"
+            },
+            {
+              "name": "does not let the regrowth floor defer compaction past window headroom",
+              "status": "passed"
+            },
+            {
+              "name": "does not let the regrowth floor outrun a known native compaction threshold",
+              "status": "passed"
+            },
+            {
+              "name": "times compaction from a driver's reading unless the driver reports it for the meter only",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "file": "shared/pairing-code.test.ts",
+          "status": "passed",
+          "tests": [
+            {
+              "name": "readPairingInput takes a code however it is typed",
+              "status": "passed"
+            },
+            {
+              "name": "readPairingInput reads the code or credential out of every link that carries one",
+              "status": "passed"
+            },
+            {
+              "name": "readPairingInput names the wrong kind of code instead of calling it wrong",
+              "status": "passed"
+            },
+            {
+              "name": "readPairingInput every problem has its sentence in the catalog, word for word",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "file": "server/host/sse-replay.test.ts",
+          "status": "passed",
+          "tests": [
+            {
+              "name": "ReplayBuffer keeps the newest frames up to its count",
+              "status": "passed"
+            },
+            {
+              "name": "ReplayBuffer drops the oldest frames once they hold more than its size, payloads counted",
+              "status": "passed"
+            },
+            {
+              "name": "ReplayBuffer counts a member frame that differs from the admin frame",
+              "status": "passed"
+            },
+            {
+              "name": "ReplayBuffer keeps the newest frame even when it alone is over the size",
+              "status": "passed"
+            },
+            {
+              "name": "ReplayBuffer covers a cursor only when no frame after it was dropped",
+              "status": "passed"
+            },
+            {
+              "name": "ReplayBuffer keeps a screen frame's slot, never its picture",
+              "status": "passed"
+            },
+            {
+              "name": "ReplayBuffer keeps a power frame's slot, never the frame: a stream resuming from before it gets the rest, with no gap",
+              "status": "passed"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "comparison": {
+    "contracts": {
+      "pairing.manual": {
+        "passed": true,
+        "actual": {
+          "kind": "code",
+          "code": "7KQ2M9XDH4TP"
+        }
+      },
+      "pairing.deep-link": {
+        "passed": true,
+        "actual": {
+          "kind": "code",
+          "code": "7KQ2M9XDH4TP"
+        }
+      },
+      "pairing.email-challenge": {
+        "passed": true,
+        "actual": {
+          "kind": "wrong",
+          "problem": "emailCode"
+        }
+      },
+      "pairing.legacy-code": {
+        "passed": true,
+        "actual": {
+          "kind": "wrong",
+          "problem": "oldCode"
+        }
+      },
+      "pairing.script-credential": {
+        "passed": true,
+        "actual": {
+          "kind": "wrong",
+          "problem": "scriptKey"
+        }
+      },
+      "pairing.transport.tls": {
+        "passed": true,
+        "actual": true
+      },
+      "pairing.transport.public-plaintext": {
+        "passed": true,
+        "actual": false
+      },
+      "pairing.transport.local-plaintext": {
+        "passed": true,
+        "actual": true
+      },
+      "pairing.transport.non-http": {
+        "passed": true,
+        "actual": false
+      },
+      "context.local-window": {
+        "passed": true,
+        "actual": 6400
+      },
+      "context.native-cap": {
+        "passed": true,
+        "actual": 45000
+      },
+      "context.meter-only": {
+        "passed": true,
+        "actual": null
+      },
+      "context.fold.reported-small": {
+        "passed": true,
+        "actual": false
+      },
+      "context.fold.estimated": {
+        "passed": true,
+        "actual": true
+      },
+      "context.last-turn.current": {
+        "passed": true,
+        "actual": 7000
+      },
+      "context.last-turn.changed-model": {
+        "passed": true,
+        "actual": null
+      },
+      "context.last-turn.rewound": {
+        "passed": true,
+        "actual": null
+      },
+      "replay.window": {
+        "passed": true,
+        "actual": [
+          2,
+          3,
+          4
+        ]
+      },
+      "replay.live-only": {
+        "passed": true,
+        "actual": [
+          [
+            null,
+            null
+          ],
+          [
+            null,
+            null
+          ]
+        ]
+      },
+      "replay.gap": {
+        "passed": true,
+        "actual": [
+          false,
+          true
+        ]
+      },
+      "threads.claimed-and-busy": {
+        "passed": true,
+        "actual": 1001
+      },
+      "threads.initial-owners": {
+        "passed": true,
+        "actual": [
+          [
+            "bot",
+            "bot"
+          ]
+        ]
+      },
+      "threads.new-room-owner": {
+        "passed": true,
+        "actual": [
+          [
+            "bot",
+            "bot"
+          ],
+          [
+            "group",
+            "room"
+          ]
+        ]
+      },
+      "threads.first-duplicate-after-edit": {
+        "passed": true,
+        "actual": -1
+      }
+    },
+    "benchmark": {
+      "entryPoint": "taskInSnapshot",
+      "datasetThreads": 10000,
+      "lookupsPerSample": 50000,
+      "warmupSamples": 1,
+      "wallTimeMs": [
+        4.911958999999996,
+        5.089540999999997,
+        5.432750000000013,
+        4.912167000000011,
+        5.324916999999999,
+        4.876208000000005,
+        4.800791999999987
+      ]
+    },
+    "replayBenchmark": {
+      "framesPerSample": 50000,
+      "messageChars": 192,
+      "warmupSamples": 1,
+      "wallTimeMs": [
+        31.747083000000003,
+        31.689791000000014,
+        32.589,
+        31.444249999999982,
+        31.44270800000004,
+        32.165084000000036,
+        32.090291000000036
+      ]
+    },
+    "sourceCommit": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+    "sourceBlobs": {
+      "LICENSE": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "NOTICE": "b97459a04735e0993a07180d62ddc59ee312ccb0",
+      "server/atomic.ts": "645d9e4d513197650db128120d23d3ecbf63a52c",
+      "server/perf/loop-stalls.ts": "c6a33cd661c71a839f3684ff2108562e84ff7a52",
+      "server/context-budget.ts": "28425a43d9faf671a0a1f1b5539ceef08223d128",
+      "server/model-context-window.ts": "86fefb0cf4b5449a2412dc0d53f4bd197f34fa0e",
+      "server/drivers/local-inject.ts": "0895ca406957298628da55faeb58096d13ec8f67",
+      "server/drivers/ollama-context.ts": "cc073d9912d56313d99cca0371684c30e7ba54dc",
+      "server/host/sse-replay.ts": "60ca4299cffdec826b2217bafeb2bec477baab24",
+      "packages/phone-protocol/src/pairing-code.ts": "e3b79779c3b3ad9710830e9988912c02dc207077",
+      "shared/pairing-code.ts": "b4be7605ebd08134bc41847c4eaca961fd413c72",
+      "src/locales/en.json": "2353c4f0fc0f5fc45d0acab402b58ff86a27ee70",
+      "server/thread-lookup.ts": "cddc4bd5677d9715147f5642baf5d296ca373a6a",
+      "server/perf/loop-pause.ts": "3f5f420ef4cfa917ae1c9109969ce52f939c6f79",
+      "server/atomic.test.ts": "02e4485225b2a0a4f23b98a40c9cdf7506fe4578",
+      "server/context-budget.test.ts": "3ed6d4498f175af28f5b95d2da312338f1f8d137",
+      "server/host/sse-replay.test.ts": "a11343821b35461a371b078f8f52b198b86993a5",
+      "shared/pairing-code.test.ts": "6ff36bbb8d9415a96b75b4bd9ae435b2c4cfc1a8"
+    },
+    "previewOverlaySha256": {
+      "server/thread-lookup.ts": "d2968a333b845df86d65755de8ac12da42da05aa95dd17117d00f8c70323f611",
+      "server/thread-lookup-cache.test.ts": "96b827870a3a4ff4341ac9ee5a18cbc92b3752279353e4711f7e0dba08f86a42"
+    },
+    "vitest": {
+      "version": "4.1.11",
+      "exitCode": 0,
+      "passed": 42,
+      "failed": 0,
+      "total": 42,
+      "suites": [
+        {
+          "file": "shared/pairing-code.test.ts",
+          "status": "passed",
+          "tests": [
+            {
+              "name": "readPairingInput takes a code however it is typed",
+              "status": "passed"
+            },
+            {
+              "name": "readPairingInput reads the code or credential out of every link that carries one",
+              "status": "passed"
+            },
+            {
+              "name": "readPairingInput names the wrong kind of code instead of calling it wrong",
+              "status": "passed"
+            },
+            {
+              "name": "readPairingInput every problem has its sentence in the catalog, word for word",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "file": "server/atomic.test.ts",
+          "status": "passed",
+          "tests": [
+            {
+              "name": "writeFileAtomic writes the file",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomic replaces existing contents in full",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomic leaves no temp files behind",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomic preserves unicode across the write",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomic applies the requested mode when replacing a file",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomic cleans up the temporary file when replacement fails",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomic durability fsyncs by default",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomic durability still replaces atomically without the fsync when durable is false",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomicIfChanged leaves the file alone when it already holds exactly these bytes",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomicIfChanged writes and fsyncs when the bytes differ",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomicIfChanged does not read the old contents when the size already differs",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomicIfChanged writes a file that does not exist yet",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomicIfChanged passes durable through to the write",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomicIfChanged rewrites identical bytes whose permissions are broader than requested",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomicIfChanged replaces a symlink holding identical bytes instead of following it",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomicIfChanged does not hang on a FIFO planted at the path",
+              "status": "passed"
+            },
+            {
+              "name": "writeFileAtomicIfChanged still fails like writeFileAtomic when the path cannot be replaced",
+              "status": "passed"
+            },
+            {
+              "name": "renameWithRetry survives a transient EPERM instead of losing the write",
+              "status": "passed"
+            },
+            {
+              "name": "renameWithRetry retries EACCES and EBUSY the same way",
+              "status": "passed"
+            },
+            {
+              "name": "renameWithRetry gives up rather than retrying forever",
+              "status": "passed"
+            },
+            {
+              "name": "renameWithRetry does not retry an error that will never clear",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "file": "server/context-budget.test.ts",
+          "status": "passed",
+          "tests": [
+            {
+              "name": "keeps compaction reachable below small model windows",
+              "status": "passed"
+            },
+            {
+              "name": "rejects invalid window values and ignores invalid provider readings",
+              "status": "passed"
+            },
+            {
+              "name": "prefers measured context, and otherwise estimates without using summed tool-round input",
+              "status": "passed"
+            },
+            {
+              "name": "does not let the regrowth floor defer compaction past window headroom",
+              "status": "passed"
+            },
+            {
+              "name": "does not let the regrowth floor outrun a known native compaction threshold",
+              "status": "passed"
+            },
+            {
+              "name": "times compaction from a driver's reading unless the driver reports it for the meter only",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "file": "server/thread-lookup-cache.test.ts",
+          "status": "passed",
+          "tests": [
+            {
+              "name": "thread membership edits returns the first current duplicate, including a replacement before the cached position",
+              "status": "passed"
+            },
+            {
+              "name": "thread membership edits indexes each Store task-list snapshot and reads current task contents",
+              "status": "passed"
+            },
+            {
+              "name": "thread membership edits finds an additional owner of an existing thread with mutable membership",
+              "status": "passed"
+            },
+            {
+              "name": "thread membership edits finds an additional owner of an existing thread with tracked membership",
+              "status": "passed"
+            }
+          ]
+        },
+        {
+          "file": "server/host/sse-replay.test.ts",
+          "status": "passed",
+          "tests": [
+            {
+              "name": "ReplayBuffer keeps the newest frames up to its count",
+              "status": "passed"
+            },
+            {
+              "name": "ReplayBuffer drops the oldest frames once they hold more than its size, payloads counted",
+              "status": "passed"
+            },
+            {
+              "name": "ReplayBuffer counts a member frame that differs from the admin frame",
+              "status": "passed"
+            },
+            {
+              "name": "ReplayBuffer keeps the newest frame even when it alone is over the size",
+              "status": "passed"
+            },
+            {
+              "name": "ReplayBuffer covers a cursor only when no frame after it was dropped",
+              "status": "passed"
+            },
+            {
+              "name": "ReplayBuffer keeps a screen frame's slot, never its picture",
+              "status": "passed"
+            },
+            {
+              "name": "ReplayBuffer keeps a power frame's slot, never the frame: a stream resuming from before it gets the rest, with no gap",
+              "status": "passed"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "differingContracts": [
+    "threads.first-duplicate-after-edit",
+    "threads.new-room-owner"
+  ],
+  "comparisonFailures": [],
+  "correctedReferenceFailures": [
+    "threads.first-duplicate-after-edit",
+    "threads.new-room-owner"
+  ]
+}

@@ -110,6 +110,11 @@ it("runs the assigned owner's job via the routine engine and stops it when the T
     expect(
       assigned.routines.find((r) => r.id === routine.id)?.assignment,
     ).toMatchObject({ job, twin: twin!.id });
+    const addScript = await req("/api/routines/" + routine.id, "PATCH", {
+      script: { code: "return { state: 1 };" },
+    });
+    expect(addScript.status).toBe(400);
+    expect(await addScript.text()).toContain("AI Twin assignment");
     await json("/api/routines/" + routine.id + "/run", "POST", {});
     const run = async () =>
       (

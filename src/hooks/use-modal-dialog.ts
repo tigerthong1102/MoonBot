@@ -3,6 +3,19 @@ import { imeComposing } from "@/lib/send-key";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]';
 
+/** Whether a menu or list that this control opened is showing: then Escape is the control's, to close it. */
+function opensPopupNow(target: EventTarget | null): boolean {
+  const closest = (target as Partial<Element> | null)?.closest;
+  return typeof closest === "function" && Boolean(closest.call(target, '[aria-haspopup][aria-expanded="true"], [role="combobox"][aria-expanded="true"]'));
+}
+
+function insideNestedDialog(target: EventTarget | null, dialog: HTMLElement): boolean {
+  const closest = (target as Partial<Element> | null)?.closest;
+  if (typeof closest !== "function") return false;
+  const owner = closest.call(target, '[role="dialog"], [role="alertdialog"], dialog[open]');
+  return owner !== null && owner !== dialog;
+}
+
 /** The dialog element needs `tabIndex={-1}` so it can take focus when it has no field to start in. */
 export function useModalDialog(dialogRef: RefObject<HTMLElement | null>, onClose: () => void) {
   const onCloseRef = useRef(onClose);
@@ -17,6 +30,8 @@ export function useModalDialog(dialogRef: RefObject<HTMLElement | null>, onClose
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       if (event.key === "Escape") {
+        if (imeComposing(event) || opensPopupNow(event.target) || insideNestedDialog(event.target, dialog)) return;
+        event.preventDefault();
         event.stopPropagation();
         if (imeComposing(event)) return;
         event.preventDefault();

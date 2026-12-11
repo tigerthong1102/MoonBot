@@ -9,6 +9,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { build } from "esbuild";
+import { probeCuaVersion } from "./cua-binary-version.mjs";
 import { resolveCuaMacArches } from "./cua-mac-arches.mjs";
 import { LIPO_ARCH, writeThinMachO } from "./mac-thin.mjs";
 
@@ -23,9 +24,9 @@ const dependencyRoot = join(sdkRoot, "..", "..");
 const sdkPackage = JSON.parse(await readFile(join(sdkRoot, "package.json"), "utf8"));
 const expectedVersion = String(sdkPackage.version);
 const release = {
-  version: "0.45.4",
-  revision: "d96e1bc359b2cc638c7a406aad01a7276b1b416f",
-  sha256: "2617f50e62450f1e249902d958cf3a08fe5c6250ee50523127feea573f21a485",
+  version: "0.63.3",
+  revision: "4d37ba81f116c42285254bfcd6c8bc0c784ec8e2",
+  sha256: "3b8b5919def435122ad3eb8e24215ac435b5cc93db9b8d9a26b571288a8aaba2",
 };
 const proofVersion = "startupbot-ax-proof-v1";
 const patchFile = join(root, "third_party", "cua-driver", "macos-saved-steps.patch");

@@ -4,14 +4,18 @@
 //   FAKE_PI_MODE  happy (default) | tooluse | priced | priced-stop | permission | interleave | question-select | question-input
 //     | turn-error | no-models | exit-early | compaction | compaction-recovery
 //     | compaction-recovery-upstream | prompt-reject | omp-chunk
+//     | omp-start-fail (omp accepts the prompt, then fails it before the agent starts: prompt_result agentInvoked false)
 //     | session-slow (answers new_session after FAKE_PI_SESSION_DELAY_MS, default 800, and dumps {sessionReplied})
 //   FAKE_PI_MODELS  provider/model pairs (default "ollama-cloud/glm-5.2,openai/gpt-4o")
 //   FAKE_PI_DUMP  path to append {argv, env} JSON to
+//   FAKE_PI_SESSION_FILE_IN_STATE_ONLY  new_session/switch_session return only {cancelled}, like official pi;
+//     sessionFile is available from get_state
+//   FAKE_PI_PERSIST_SESSION  persist prompts to disk and load them on switch_session
 //   FAKE_PI_STEER_REFUSE  answer a steer with an explicit success:false
 //   FAKE_PI_STEER_OUT_OF_ORDER  hold the first steer until a second arrives, then refuse the first and accept the second
-//   FAKE_PI_CONTEXT_WINDOW  positive token count attached to every listed model
 
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { playStreamScript, streamScript, type StreamScript } from "./stream-script.ts";
 
 const mode = process.env.FAKE_PI_MODE ?? "happy";
@@ -26,6 +30,11 @@ const modelPairs = (process.env.FAKE_PI_MODELS ?? "ollama-cloud/glm-5.2,openai/g
   });
 
 const argv = process.argv.slice(2);
+const flag = (name: string) => argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined;
+const launchModel = flag("--model");
+const launchProvider = flag("--provider");
+const launchSession = flag("--session");
+const systemPromptPath = flag("--append-system-prompt");
 
 if (argv.includes("--version") || argv.includes("-v")) {
   process.stdout.write("pi 0.84.2 (fake)\n");
@@ -49,8 +58,14 @@ if (process.env.FAKE_PI_DUMP) {
           (k) => process.env[k] !== undefined,
         ),
         mcpConfig,
+        agentDir: process.env.PI_CODING_AGENT_DIR ?? null,
+        systemPrompt: systemPromptPath ? readFileSync(systemPromptPath, "utf8") : null,
+        pid: process.pid,
       }) + "\n",
     );
+    if (launchModel) appendFileSync(process.env.FAKE_PI_DUMP, JSON.stringify({ launchModel: { provider: launchProvider ?? null, modelId: launchModel } }) + "\n");
+    if (flag("--thinking")) appendFileSync(process.env.FAKE_PI_DUMP, JSON.stringify({ thinkingLevel: flag("--thinking") }) + "\n");
+    if (launchSession) appendFileSync(process.env.FAKE_PI_DUMP, JSON.stringify({ rpc: "launch-session", sessionPath: launchSession }) + "\n");
   } catch {}
 }
 
@@ -59,6 +74,14 @@ if (argv[0] === "update" && argv.includes("--models")) {
 }
 
 if (mode === "exit-early") {
+  process.exit(1);
+}
+if (launchModel && process.env.FAKE_PI_MODEL_MISSING) {
+  process.stderr.write(`Error: Model "${launchProvider ? `${launchProvider}/` : ""}${launchModel}" not found. Use --list-models to see available models.\n`);
+  process.exit(1);
+}
+if (launchSession && mode === "session-error") {
+  process.stderr.write("Error: fake pi: session unavailable\n");
   process.exit(1);
 }
 
@@ -89,7 +112,24 @@ if (ompChunkMode) {
 }
 let sessionCounter = 0;
 let currentSessionFile: string | null = null;
+const sessionDirArg = flag("--session-dir");
+const currentModel = launchModel
+  ? { provider: launchProvider ?? launchModel.split("/")[0], id: (launchProvider ? launchModel : launchModel.split("/").slice(1).join("/")) + (process.env.FAKE_PI_MODEL_FUZZY ? "-big" : "") }
+  : null;
+if (sessionDirArg) {
+  if (launchSession && mode !== "session-cancelled") {
+    currentSessionFile = launchSession;
+    if (process.env.FAKE_PI_PERSIST_SESSION && process.env.FAKE_PI_DUMP) {
+      appendFileSync(process.env.FAKE_PI_DUMP, JSON.stringify({ loadedHistory: JSON.parse(readFileSync(launchSession, "utf8")) }) + "\n");
+    }
+  } else {
+    sessionCounter = 1;
+    currentSessionFile = join(sessionDirArg, `pi-session-${process.pid}-${sessionCounter}.json`);
+    if (process.env.FAKE_PI_PERSIST_SESSION) writeFileSync(currentSessionFile, "[]");
+  }
+}
 const heldSteerFrames: any[] = [];
+let stateAnswered = false;
 
 const streamTurn = () => {
   send({ type: "agent_start" });
@@ -224,8 +264,12 @@ const streamCompactionRecoveryUpstreamTurn = () => {
 const streamToolTurn = () => {
   send({ type: "agent_start" });
   send({ type: "turn_start" });
-  send({ type: "tool_execution_start", toolCallId: "call_1", toolName: "bash", args: { command: "echo hi", password: "pi-input-secret" } });
-  send({ type: "tool_execution_end", toolCallId: "call_1", toolName: "bash", isError: false, result: { content: [{ type: "text", text: "hi" }], api_key: "pi-output-secret" } });
+  const calls = process.env.FAKE_PI_TOOLS ? JSON.parse(process.env.FAKE_PI_TOOLS) : [{ name: "bash", args: { command: "echo hi", password: "pi-input-secret" }, result: { content: [{ type: "text", text: "hi" }], api_key: "pi-output-secret" } }];
+  for (const [index, call] of calls.entries()) {
+    const toolCallId = `call_${index + 1}`;
+    send({ type: "tool_execution_start", toolCallId, toolName: call.name, args: call.args });
+    send({ type: "tool_execution_end", toolCallId, toolName: call.name, isError: call.isError ?? false, result: call.result ?? { content: [{ type: "text", text: "Tool completed" }] } });
+  }
   send({ type: "turn_end", message: { stopReason: "toolUse", usage: { input: 5, output: 1 } }, usage: { input: 5, output: 1 } });
   send({ type: "turn_start" });
   send({ type: "message_update", usage: { input: 0, output: 0 }, assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "done" } });
@@ -348,21 +392,39 @@ function handle(cmd: any) {
       else send(response);
       return;
     }
-    case "get_state":
-      send({ type: "response", command: "get_state", success: true, data: {
-        model: null, thinkingLevel: "off", isStreaming: false, isCompacting: false,
+    case "get_state": {
+      const state = { type: "response", command: "get_state", success: true, data: {
+        model: currentModel, thinkingLevel: flag("--thinking") ?? "off", isStreaming: false, isCompacting: false,
         steeringMode: "one-at-a-time", followUpMode: "one-at-a-time", sessionFile: currentSessionFile,
         sessionId: `s-${sessionCounter}`, autoCompactionEnabled: true, messageCount: 0, pendingMessageCount: 0,
-      } });
+      } };
+      if (mode !== "session-slow" || stateAnswered) {
+        stateAnswered = true;
+        send(state);
+        return;
+      }
+      stateAnswered = true;
+      setTimeout(() => {
+        if (process.env.FAKE_PI_DUMP) appendFileSync(process.env.FAKE_PI_DUMP, JSON.stringify({ sessionReplied: true }) + "\n");
+        send(state);
+      }, Number(process.env.FAKE_PI_SESSION_DELAY_MS ?? 800));
       return;
+    }
     case "new_session":
       if (mode === "session-error") {
         send({ type: "response", command: "new_session", success: false, error: "fake pi: session unavailable" });
         return;
       }
       sessionCounter += 1;
-      currentSessionFile = `/fake/pi-session-${sessionCounter}.json`;
-      const sessionReply = { type: "response", command: "new_session", success: true, data: { sessionId: `s-${sessionCounter}`, sessionFile: currentSessionFile } };
+      currentSessionFile = join(argv.includes("--session-dir") ? argv[argv.indexOf("--session-dir") + 1]! : "/fake", `pi-session-${process.pid}-${sessionCounter}.json`);
+      if (process.env.FAKE_PI_PERSIST_SESSION) writeFileSync(currentSessionFile, "[]");
+      const sessionData = process.env.FAKE_PI_SESSION_FILE_IN_STATE_ONLY
+        ? { cancelled: false }
+        : { sessionId: `s-${sessionCounter}`, sessionFile: currentSessionFile };
+      const sessionReply = { type: "response", command: "new_session", success: true, data: sessionData };
+      if (process.env.FAKE_PI_DUMP) {
+        try { appendFileSync(process.env.FAKE_PI_DUMP, JSON.stringify({ rpc: "new_session" }) + "\n"); } catch {}
+      }
       if (mode !== "session-slow") {
         send(sessionReply);
         return;
@@ -373,12 +435,25 @@ function handle(cmd: any) {
       }, Number(process.env.FAKE_PI_SESSION_DELAY_MS ?? 800));
       return;
     case "switch_session":
+      if (mode === "session-cancelled") {
+        send({ type: "response", command: "switch_session", success: true, data: { cancelled: true } });
+        return;
+      }
       if (mode === "session-error") {
         send({ type: "response", command: "switch_session", success: false, error: "fake pi: session unavailable" });
         return;
       }
       currentSessionFile = cmd.sessionPath ?? currentSessionFile;
-      send({ type: "response", command: "switch_session", success: true, data: { sessionId: "s-resumed", sessionFile: currentSessionFile } });
+      if (process.env.FAKE_PI_PERSIST_SESSION && currentSessionFile && process.env.FAKE_PI_DUMP) {
+        appendFileSync(process.env.FAKE_PI_DUMP, JSON.stringify({ loadedHistory: JSON.parse(readFileSync(currentSessionFile, "utf8")) }) + "\n");
+      }
+      const switchData = process.env.FAKE_PI_SESSION_FILE_IN_STATE_ONLY
+        ? { cancelled: false }
+        : { sessionId: "s-resumed", sessionFile: currentSessionFile };
+      if (process.env.FAKE_PI_DUMP) {
+        try { appendFileSync(process.env.FAKE_PI_DUMP, JSON.stringify({ rpc: "switch_session", sessionPath: currentSessionFile }) + "\n"); } catch {}
+      }
+      send({ type: "response", command: "switch_session", success: true, data: switchData });
       return;
     case "set_model": {
       if (process.env.FAKE_PI_DUMP) {
@@ -403,6 +478,10 @@ function handle(cmd: any) {
         send({ type: "response", command: "prompt", success: false, error: "fake pi: compaction in progress" });
         return;
       }
+      if (currentSessionFile) {
+        const history = existsSync(currentSessionFile) ? JSON.parse(readFileSync(currentSessionFile, "utf8")) : [];
+        writeFileSync(currentSessionFile, JSON.stringify([...history, cmd.message]));
+      }
       if (process.env.FAKE_PI_DUMP) {
         try {
           appendFileSync(
@@ -412,6 +491,12 @@ function handle(cmd: any) {
         } catch {}
       }
       send({ type: "response", command: "prompt", success: true });
+      if (mode === "omp-start-fail") {
+        const error = "System prompt changed repeatedly during before_agent_start; original input was not delivered.";
+        send({ type: "response", command: "prompt", success: false, error });
+        send({ type: "prompt_result", agentInvoked: false, status: "error", error: { message: error, retryable: false }, sessionSettled: true });
+        return;
+      }
       if (streamScript(String(cmd.message ?? ""))) streamScriptTurn(streamScript(String(cmd.message ?? ""))!);
       else if (mode === "tooluse") streamToolTurn();
       else if (mode === "priced") streamPricedTurn();

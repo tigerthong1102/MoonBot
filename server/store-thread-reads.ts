@@ -1,3 +1,4 @@
+import { lastMessageId } from "./thread-history.ts";
 import { boundedActivePath } from "./bounded-active-path.ts";
 import * as mdb from "./message-db.ts";
 import type { Message } from "./store.ts";
@@ -16,7 +17,7 @@ export function createStoreThreadReads(cache: ThreadCache, messagesFile: (id: st
         return {
           messages: tail.messages,
           hasMore: tail.hasMore,
-          activeLeafId: tail.activeLeafId ?? tail.messages.at(-1)?.id ?? null,
+          activeLeafId: tail.activeLeafId || (tail.messages.at(-1)?.id ?? lastMessageId(threadId)),
         };
       }
     }

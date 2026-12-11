@@ -1,13 +1,14 @@
 // Owns two disposable fake-engine workspaces; accepts no live URL or home.
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { launchVerificationServer, runControlOmb, type VerificationServer } from "./control-omb.ts";
 import { waitForExit } from "../server/testing/cleanup.ts";
 import { escapeAttribute } from "../src/lib/composer-attachments.ts";
+import type { WorkspaceBackupExportStatus } from "../shared/workspace-backup.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PASSWORD = "fixture-backup-password-only";
@@ -36,6 +37,8 @@ async function restartFixture(fixture: VerificationServer): Promise<ChildProcess
     OMB_WEBHOOK_PORT: String(Number(new URL(fixture.info.url).port) + 1),
     FAKE_CLAUDE_MODE: "happy", FAKE_CLAUDE_DUMP: fixture.fixtureDumpPath,
     PATH: dirname(process.execPath),
+    // A test run's shared compile cache (server/testing/setup.ts), as the launcher passes it: no start compiles the server again.
+    ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
   });
   const log = openSync(fixture.info.logPath, "a", 0o600);
   const child = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "server", "index.ts")], {
@@ -76,8 +79,14 @@ async function launchBackupFixture(): Promise<VerificationServer> {
 export async function verifyWorkspaceBackup(report: (event: unknown) => void = () => {}) {
   const events: unknown[] = [];
   const record = (event: unknown) => { events.push(event); report(event); };
-  const source = await launchBackupFixture();
-  let destination: VerificationServer | undefined;
+  // The two fixtures start side by side: each starts twice (launchBackupFixture), and neither needs the other.
+  const [first, second] = await Promise.allSettled([launchBackupFixture(), launchBackupFixture()]);
+  if (first.status === "rejected" || second.status === "rejected") {
+    for (const started of [first, second]) if (started.status === "fulfilled") await started.value.close();
+    throw first.status === "rejected" ? first.reason : (second as PromiseRejectedResult).reason;
+  }
+  const source = first.value;
+  const destination = second.value;
   let restarted: ChildProcess | undefined;
   const evidencePath = `${source.info.logPath}.workspace-backup.json`;
   record({ source: source.info });
@@ -96,7 +105,6 @@ export async function verifyWorkspaceBackup(report: (event: unknown) => void = (
     return { status: response.status, body: result };
   };
   try {
-    destination = await launchBackupFixture();
     record({ destination: destination.info });
     assert.equal((await control(source, "doctor") as { ok: boolean }).ok, true);
     const { bot } = await control(source, "new-bot", "--name", "Full backup probe", "--section", "Fixture team") as { bot: { id: string; threadId: string } };
@@ -168,12 +176,29 @@ export async function verifyWorkspaceBackup(report: (event: unknown) => void = (
     assert.equal(exported.status, 200, JSON.stringify(exported.body));
     assert.equal(exported.body.summary.bots, before.bots.length);
     assert.equal(Object.hasOwn(exported.body.summary, "includesCredentials"), false);
-    const download = await fetch(`${source.info.url}/api/workspace-backup/download/${exported.body.id}`);
+    const exportPath = `/api/workspace-backup/export-jobs/${randomUUID()}`;
+    const submitted = await fetch(`${source.info.url}${exportPath}`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password: PASSWORD, clientState }), signal: AbortSignal.timeout(10_000),
+    });
+    assert.equal(submitted.status, 202);
+    await submitted.body?.cancel();
+    const jobDeadline = Date.now() + 60_000;
+    let job: WorkspaceBackupExportStatus;
+    do {
+      const response = await api(source, "GET", exportPath);
+      assert.equal(response.status, 200);
+      job = response.body as WorkspaceBackupExportStatus;
+      if (job.state === "running") await new Promise((done) => setTimeout(done, 100));
+    } while (job.state === "running" && Date.now() < jobDeadline);
+    assert.equal(job.state, "ready", JSON.stringify(job));
+    const download = await fetch(`${source.info.url}/api/workspace-backup/download/${job.id}`);
     assert.equal(download.status, 200);
     const encrypted = Buffer.from(await download.arrayBuffer());
-    assert.equal(encrypted.byteLength, exported.body.bytes);
+    assert.ok(encrypted.byteLength > 0);
+    assert.equal(encrypted.byteLength, Number(download.headers.get("content-length")));
     for (const privateText of [soul, "fixture-voice-key", "WORKSPACE_SKILL_MARKER", "Keep draft"]) assert.equal(encrypted.includes(Buffer.from(privateText)), false);
-    record({ command: "download encrypted workspace", bytes: encrypted.length, summary: exported.body.summary });
+    record({ command: "recover and download encrypted workspace", bytes: encrypted.length });
 
     const pairing = await api(destination, "POST", "/api/auth/pairing", { scopes: ["client"] });
     const paired = await api(destination, "POST", "/api/auth/pair", { code: pairing.body.code, label: "Fixture client" });
@@ -246,9 +271,9 @@ export async function verifyWorkspaceBackup(report: (event: unknown) => void = (
     return result;
   } finally {
     await waitForExit(restarted, { signal: "SIGTERM" });
-    await destination?.close();
+    await destination.close();
     await source.close();
-    record({ cleanup: true, sourceRemoved: !existsSync(source.info.dataDir), destinationRemoved: !destination || !existsSync(destination.info.dataDir) });
+    record({ cleanup: true, sourceRemoved: !existsSync(source.info.dataDir), destinationRemoved: !existsSync(destination.info.dataDir) });
     writeFileSync(evidencePath, JSON.stringify(events, null, 2), { mode: 0o600 });
   }
 }

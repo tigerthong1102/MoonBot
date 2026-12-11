@@ -8,14 +8,16 @@ import { track } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { importOutcome, localSetupImport, setupImportApi, skillsSummary, toolsSummary, type SetupImportClient } from "@/lib/setup-import";
-import { useStore } from "@/state/store";
+import { useStoreSelector } from "@/state/store-select";
 import { detectionCount, detectionSources, type SetupDetection, type SetupImportResult, type SetupSource } from "../../shared/setup-import";
 import { ZaloOfficialSetup } from "./ZaloOfficialSetup";
 import { ZaloPersonalLogin } from "./ZaloPersonalLogin";
 import { ZaloOaPilot } from "./ZaloOaPilot";
 import { ZaloImportSection } from "./ZaloImportSection";
 import { GrokBotMark } from "./GrokBotMark";
+import { HermesMark } from "./HermesMark";
 import { GrokMoveDialog } from "./lazy-screens";
+import { OpenClawMark } from "./OpenClawMark";
 import { ClaudeMark, CodexMark, CursorMark, PresetProviderMark } from "./ProviderIcons";
 
 function SourceMarks({ sources }: { sources: readonly SetupSource[] }) {
@@ -27,6 +29,8 @@ function SourceMarks({ sources }: { sources: readonly SetupSource[] }) {
           case "codex": return <CodexMark key={source} size={12} />;
           case "cursor": return <CursorMark key={source} size={12} />;
           case "gemini": return <PresetProviderMark key={source} preset="google" size={12} />;
+          case "hermes": return <HermesMark key={source} size={12} />;
+          case "openclaw": return <OpenClawMark key={source} size={12} />;
           default: return <ClaudeMark key={source} size={12} />;
         }
       })}
@@ -225,7 +229,7 @@ export function GrokImportSection() {
   if (useContext(SettingsLook)) {
     return (
       <div data-import-section="grok" data-settings-block="grok-move" className="flex flex-col">
-        <SettingRow title={t("settings.import.grokTitle")} subtitle={t("settings.import.grokLine")} leading={<SettingsMark><GrokBotMark size={18} /></SettingsMark>}>
+        <SettingRow title={t("settings.import.grokTitle")} subtitle={t("settings.import.grokLineChats")} leading={<SettingsMark><GrokBotMark size={18} /></SettingsMark>}>
           <button type="button" className="ui-button" data-grok-move-open aria-expanded={open} onClick={() => { setStarted(true); setOpen(!open); }}>{t(open ? "common.close" : "settings.import.moveAction")}</button>
         </SettingRow>
         {started && <div className={open ? "px-4 pb-3" : "hidden"}><GrokMoveDialog inline onClose={() => { setStarted(false); setOpen(false); }} /></div>}
@@ -246,10 +250,11 @@ export function GrokImportSection() {
 }
 
 export function ImportSettings({ client = setupImportApi, children }: { client?: SetupImportClient; children?: ReactNode }) {
-  const { state } = useStore();
-  const local = localSetupImport(state.config?.cloudHome === true);
-  const bot = state.bots?.find(item => item.id === state.selectedId);
-  const zalo = local && <><ZaloOfficialSetup /><ZaloPersonalLogin /><ZaloOaPilot /><ZaloImportSection key={bot?.threadId} bot={bot} twinEnabled={state.config?.features?.aiTwin === true} /></>;
+  const cloudHome = useStoreSelector((s) => s.config?.cloudHome === true);
+  const local = localSetupImport(cloudHome);
+  const bot = useStoreSelector(s => s.bots?.find(item => item.id === s.selectedId));
+  const twinEnabled = useStoreSelector(s => s.config?.features?.aiTwin === true);
+  const zalo = local && <><ZaloOfficialSetup /><ZaloPersonalLogin /><ZaloOaPilot /><ZaloImportSection key={bot?.threadId} bot={bot} twinEnabled={twinEnabled} /></>;
   if (useContext(SettingsLook)) {
     return (
       <SettingsRows>

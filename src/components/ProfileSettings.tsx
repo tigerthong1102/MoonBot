@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { api, useStore, type ConfigStatus } from "@/state/store";
+import { useEffect, useRef, useState } from "react";
+import { api, type ConfigStatus } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { aiTwinAvailable } from "@/lib/ai-twin";
 import { avatarMarks } from "@/lib/avatar-marks";
@@ -10,8 +10,9 @@ import { botAvatarUrlFromStoredPath } from "../../shared/bot-avatar";
 import { AboutMeSettings } from "./AboutMeSettings";
 import { EveryBotRules } from "./EveryBotRules";
 import { SETTINGS_INPUT, SettingsField, SettingsLinkRow } from "./SettingsPrimitives";
-import { profileInitials } from "./SidebarProfileMenu";
-import { User } from "lucide-react";
+import { profileInitials } from "@/lib/profile-name";
+import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
+import { serverFetch } from "@/lib/relay-server";
 
 const PHOTO_MIN_SIDE = 64;
 const PHOTO_MAX_SIDE = 8192;
@@ -66,7 +67,7 @@ function croppedPhoto(file: File, zoom: number): Promise<File> {
 
 /** The person's own picture beside their name in the sidebar. Kept in the app's attachment store; "" removes it. */
 function ProfilePhoto({ initials }: { initials: string }) {
-  const { state, dispatch } = useStore();
+  const state = useStoreSelector((s) => ({ config: s.config }), sameFields), dispatch = useStoreDispatch();
   const avatarUrl = state.config?.profile?.avatarUrl ?? "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -155,7 +156,7 @@ function ProfilePhoto({ initials }: { initials: string }) {
 }
 
 export function ProfileFields() {
-  const { state, dispatch } = useStore();
+  const state = useStoreSelector((s) => ({ config: s.config }), sameFields), dispatch = useStoreDispatch();
   const [name, setName] = useState(state.config?.profile?.name ?? "");
   const [email, setEmail] = useState(state.config?.profile?.email ?? "");
   useEffect(() => {
@@ -171,7 +172,7 @@ export function ProfileFields() {
         .catch(() => {});
       return;
     }
-    void fetch("/api/config", {
+    void serverFetch("/api/config", {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ profile: { name: name.trim(), email: email.trim().toLowerCase() } }),
@@ -205,53 +206,6 @@ export function ProfileFields() {
       {aiTwinAvailable(state.config) && <SettingsLinkRow title={t("settings.aiTwin.title")}
         onClick={() => dispatch({ type: "toggleAppSettings", open: true, section: "aiTwin" })} />}
       <EveryBotRules />
-    </div>
-  );
-}
-
-function ProfileAvatar({ profile }: { profile?: { name?: string; email?: string; avatarUrl?: string } }) {
-  const [failed, setFailed] = useState<string | null>(null);
-  const initials = profileInitials(profile);
-  const photo = profile?.avatarUrl && failed !== profile.avatarUrl ? profile.avatarUrl : null;
-  return (
-    <span {...avatarMarks("person", photo ? "picture" : "initials")} className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink/[0.06] text-[15px] font-medium text-ink-secondary">
-      {photo ? <img src={photo} alt="" onError={() => setFailed(photo)} className="size-full object-cover" />
-        : initials !== "?" ? initials : <User size={20} aria-hidden="true" />}
-    </span>
-  );
-}
-
-export function ProfileSummaryRow() {
-  const { state } = useStore();
-  const [editing, setEditing] = useState(false);
-  const profile = state.config?.profile;
-  const name = profile?.name?.trim() ?? "";
-  const email = profile?.email?.trim() ?? "";
-  const fieldsId = useId();
-  const fields = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (editing) fields.current?.querySelector<HTMLInputElement>("input:not([type=file])")?.focus();
-  }, [editing]);
-  return (
-    <div data-profile-summary="" className="px-4 py-[13px]">
-      <div className="flex min-w-0 items-center gap-3">
-        <ProfileAvatar profile={profile} />
-        <div className="min-w-0 flex-1">
-          {name || email ? <>
-            <div className="truncate text-[14px] leading-5 text-ink">{name || email}</div>
-            {name && email && <div className="truncate text-[13px] leading-[18px] text-ink-secondary">{email}</div>}
-          </> : <>
-            <div className="truncate text-[14px] leading-5 text-ink">{t("settings.simple.account.yourName")}</div>
-            <div className="truncate text-[13px] leading-[18px] text-ink-secondary">{t("settings.simple.account.noNameHint")}</div>
-          </>}
-        </div>
-        <button type="button" aria-expanded={editing} aria-controls={fieldsId} className="ui-button shrink-0" onClick={() => setEditing(!editing)}>
-          {editing ? t("common.done") : t(name || email ? "settings.simple.account.edit" : "settings.simple.account.add")}
-        </button>
-      </div>
-      <div id={fieldsId} ref={fields} hidden={!editing} className="mt-4">
-        {editing && <ProfileFields />}
-      </div>
     </div>
   );
 }

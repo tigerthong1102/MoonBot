@@ -10,6 +10,7 @@ const packLoaders = {
   es: () => import("./es.json"),
   fr: () => import("./fr.json"),
   hi: () => import("./hi.json"),
+  id: () => import("./id.json"),
   ja: () => import("./ja.json"),
   "pt-br": () => import("./pt-br.json"),
   zh: () => import("./zh.json"),
@@ -21,6 +22,8 @@ const packLoaders = {
   ru: () => import("./ru.json"),
   it: () => import("./it.json"),
   ko: () => import("./ko.json"),
+  th: () => import("./th.json"),
+  fa: () => import("./fa.json"),
 } satisfies Record<string, () => Promise<{ default: LocalePack }>>;
 
 export type PackName = "en" | keyof typeof packLoaders;
@@ -32,6 +35,7 @@ export const localePacks: Readonly<Record<string, PackName>> = {
   es: "es",
   fr: "fr",
   hi: "hi",
+  id: "id",
   ja: "ja",
   pt: "pt-br",
   "pt-br": "pt-br",
@@ -47,6 +51,8 @@ export const localePacks: Readonly<Record<string, PackName>> = {
   ru: "ru",
   it: "it",
   ko: "ko",
+  th: "th",
+  fa: "fa",
 };
 
 /** The packs this page has loaded, under every tag that shows them: English, and each one loadLocalePack fetched. */

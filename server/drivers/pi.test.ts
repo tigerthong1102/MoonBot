@@ -1,18 +1,20 @@
 import { randomUUID } from "node:crypto";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ensureDirs, NATIVE_DIR } from "../config.ts";
+import { DATA_DIR, ensureDirs, NATIVE_DIR } from "../config.ts";
 import type { ProviderInstance, RuntimeEvent } from "../contracts.ts";
 import { recordEvents, type EventRecorder } from "../testing/events.ts";
 import { publishedMessages, replyProblems } from "../harness/text-items.testkit.ts";
 import { caseTokens, LIVE_REPLY_CASES, liveReplyScripts } from "../testing/live-reply-cases.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { encodeInjectId, localHost } from "./local-inject.ts";
+import { piSessionDir } from "./pi-session.ts";
 import { buildMcpServers } from "./pi-mcp-servers.ts";
+import { agentsStartupMs } from "./chat-mcp-tools.ts";
 import {
   applyPiLocalCatalog,
   decodePiFrame,
@@ -22,6 +24,7 @@ import {
   PiDriver,
   PiRpcChunks,
   piLineReader,
+  piThinkingLevel,
   preferPiInjectRows,
   splitPiModel,
   updatePiModelCatalog,
@@ -201,7 +204,7 @@ describe("buildMcpServers", () => {
     });
     expect(servers).toEqual({
       composio: { command: "node", args: ["c"], env: { A: "1" } },
-      agents: { command: "node", args: ["a"], env: { B: "2" } },
+      agents: { command: "node", args: ["a"], env: { B: "2" }, startupMs: agentsStartupMs() },
       phone: { command: "node", args: ["p"], env: {} },
     });
   });
@@ -339,6 +342,30 @@ describe("PiDriver catalog (fake CLI)", () => {
     }
   });
 
+  it("probes the model list with a Pi login the person makes after the instance started", async () => {
+    const home = mkdtempSync(join(tmpdir(), "omb-pi-later-login-"));
+    const dump = join(home, "launches.jsonl");
+    const instance = await PiDriver.create({
+      instanceId: "pi-later-login",
+      displayName: undefined,
+      environment: { HOME: home, FAKE_PI_DUMP: dump },
+      enabled: true,
+      config: { cli: FAKE_CLI, fullAuto: false },
+    });
+    try {
+      mkdirSync(join(home, ".pi", "agent"), { recursive: true });
+      writeFileSync(join(home, ".pi", "agent", "auth.json"), '{"openai":{"type":"api_key","key":"sk-later"}}');
+      writeFileSync(dump, "");
+      await instance.refreshModels?.();
+      const rows = readFileSync(dump, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { agentDir?: string | null });
+      const own = rows.at(-1)!.agentDir!;
+      expect(own.startsWith(join(DATA_DIR, "providers", "pi-own"))).toBe(true);
+      expect(statSync(join(own, "auth.json"), { bigint: true }).ino).toBe(statSync(join(home, ".pi", "agent", "auth.json"), { bigint: true }).ino);
+    } finally {
+      await instance.dispose();
+    }
+  });
+
   it("reports update failure without preventing a cached catalog probe", async () => {
     expect(await updatePiModelCatalog(FAKE_CLI, {
       PATH: process.env.PATH ?? "",
@@ -414,7 +441,7 @@ describe("PiDriver turns (fake CLI)", () => {
     expect(recorder.events.every((e) => e.turnId === turnId && e.provider === "piAgent")).toBe(true);
 
     const session = recorder.events.find((e) => e.type === "session.started")!;
-    expect((session as { sessionId: string }).sessionId).toMatch(/\/fake\/pi-session-\d+\.json/);
+    expect((session as { sessionId: string }).sessionId).toMatch(/pi-session-\d+-\d+\.json$/);
 
     const text = recorder.events.find(
       (e) => e.type === "item.completed" && (e as { itemType: string }).itemType === "assistant_text",
@@ -475,7 +502,7 @@ describe("PiDriver turns (fake CLI)", () => {
     const firstSession = recorder.events.find((e) => e.type === "session.started" && e.turnId === first.turnId) as
       | { sessionId: string }
       | undefined;
-    expect(firstSession?.sessionId).toMatch(/\/fake\/pi-session-\d+\.json/);
+    expect(firstSession?.sessionId).toMatch(/pi-session-\d+-\d+\.json$/);
 
     const second = await instance.adapter.sendTurn({
       threadId: "t-resume",
@@ -489,7 +516,60 @@ describe("PiDriver turns (fake CLI)", () => {
     expect(secondSession?.sessionId).toBe(firstSession?.sessionId);
   });
 
-  it("delivers the full prompt once per session and rides volatile changes as notes", async () => {
+  it("starts conversation turns without --no-session and keeps catalog probes ephemeral", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "omb-pi-session-dir-"));
+    const dump = join(dir, "dump.jsonl");
+    await create(undefined, { FAKE_PI_DUMP: dump });
+    const { turnId } = await instance.adapter.sendTurn({ threadId: "t-pi-session-dir", text: "hi" });
+    await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
+    const rows = readFileSync(dump, "utf8")
+      .trim()
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { argv?: string[] });
+    const probes = rows.filter((row) => row.argv && !row.argv.includes("-e"));
+    const turns = rows.filter((row) => row.argv?.includes("-e"));
+    expect(probes.some((row) => row.argv!.join(" ") === "--mode rpc --no-session")).toBe(true);
+    expect(turns.length).toBeGreaterThan(0);
+    for (const row of turns) {
+      expect(row.argv).toEqual(["--mode", "rpc", "--session-dir", piSessionDir({ threadId: "t-pi-session-dir" }, "pi-test"), "-e", expect.any(String)]);
+      expect(row.argv).not.toContain("--no-session");
+    }
+    expect(piSessionDir({ threadId: "t-pi-session-dir" }, "pi-test")).toContain(join(DATA_DIR, "pi-sessions", "local"));
+  });
+
+  it("reads sessionFile from get_state at launch, then resumes it with --session once the kept process is gone", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "omb-pi-session-state-"));
+    const dump = join(dir, "dump.jsonl");
+    await create(undefined, { FAKE_PI_DUMP: dump, FAKE_PI_SESSION_FILE_IN_STATE_ONLY: "1" });
+    const saved = process.env.OMB_PI_SESSION_KEEP;
+    process.env.OMB_PI_SESSION_KEEP = "0";
+    try {
+      const first = await instance.adapter.sendTurn({ threadId: "t-pi-state-session", text: "first" });
+      await recorder.until((e) => e.type === "turn.completed" && e.turnId === first.turnId);
+      const firstSession = recorder.events.find((e) => e.type === "session.started" && e.turnId === first.turnId) as
+        | { sessionId: string }
+        | undefined;
+      expect(firstSession?.sessionId).toMatch(/pi-session-\d+-\d+\.json$/);
+
+      const second = await instance.adapter.sendTurn({ threadId: "t-pi-state-session", text: "second", resumeCursor: firstSession!.sessionId });
+      await recorder.until((e) => e.type === "turn.completed" && e.turnId === second.turnId);
+      const secondSession = recorder.events.find((e) => e.type === "session.started" && e.turnId === second.turnId) as
+        | { sessionId: string }
+        | undefined;
+      expect(secondSession?.sessionId).toBe(firstSession?.sessionId);
+
+      const rpc = readFileSync(dump, "utf8").split("\n").filter(Boolean)
+        .map((line) => JSON.parse(line) as { rpc?: string; sessionPath?: string })
+        .filter((row) => row.rpc);
+      expect(rpc).toEqual([{ rpc: "launch-session", sessionPath: firstSession?.sessionId }]);
+    } finally {
+      if (saved === undefined) delete process.env.OMB_PI_SESSION_KEEP;
+      else process.env.OMB_PI_SESSION_KEEP = saved;
+    }
+  });
+
+  it("puts the standing prompt in pi's system prompt and rides the volatile half as notes", async () => {
     const dir = mkdtempSync(join(tmpdir(), "omb-pi-split-"));
     const dump = join(dir, "dump.jsonl");
     await create(undefined, { FAKE_PI_DUMP: dump });
@@ -514,7 +594,7 @@ describe("PiDriver turns (fake CLI)", () => {
     };
 
     const first = await send("first", "Memory: likes quiet hours.");
-    expect(first.message).toBe("Standing rules.\n\nMemory: likes quiet hours.\n\nfirst");
+    expect(first.message).toBe("Context from OpenMausBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nfirst");
     const second = await send("second", "Memory: likes quiet hours.", first.cursor);
     expect(second.message).toBe("second");
     const third = await send("third", "Memory: moved to Toronto.", first.cursor);
@@ -522,7 +602,7 @@ describe("PiDriver turns (fake CLI)", () => {
       .toBe("Context from StartupBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: moved to Toronto.\n\nthird");
   });
 
-  it("re-establishes the full prompt after pi compaction summarizes the session", async () => {
+  it("re-sends the volatile half after pi compaction summarizes the session", async () => {
     const dir = mkdtempSync(join(tmpdir(), "omb-pi-compaction-"));
     const dump = join(dir, "dump.jsonl");
     await create("compaction", { FAKE_PI_DUMP: dump });
@@ -547,9 +627,9 @@ describe("PiDriver turns (fake CLI)", () => {
     };
 
     const first = await send("first");
-    expect(first.message).toBe("Standing rules.\n\nMemory: likes quiet hours.\n\nfirst");
+    expect(first.message).toBe("Context from OpenMausBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nfirst");
     const second = await send("second", first.cursor);
-    expect(second.message).toBe("Standing rules.\n\nMemory: likes quiet hours.\n\nsecond");
+    expect(second.message).toBe("Context from OpenMausBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nsecond");
     // Each turn condensed the session once; the chat marks each one.
     const mine = recorder.events.filter((e) => e.threadId === threadId);
     expect(mine.filter((e) => e.type === "context.compacted")).toHaveLength(2);
@@ -567,7 +647,7 @@ describe("PiDriver turns (fake CLI)", () => {
     expect(recorder.events.filter((e) => e.type === "context.compacted" && e.threadId === threadId)).toHaveLength(0);
   });
 
-  it("keeps pi alive through post-run compaction recovery and re-establishes the full prompt", async () => {
+  it("keeps pi alive through post-run compaction recovery and re-sends the volatile half", async () => {
     const dir = mkdtempSync(join(tmpdir(), "omb-pi-compaction-recovery-"));
     const dump = join(dir, "dump.jsonl");
     await create("compaction-recovery", { FAKE_PI_DUMP: dump });
@@ -591,9 +671,9 @@ describe("PiDriver turns (fake CLI)", () => {
     };
 
     const first = await send("first");
-    expect(first.message).toBe("Standing rules.\n\nMemory: likes quiet hours.\n\nfirst");
+    expect(first.message).toBe("Context from OpenMausBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nfirst");
     const second = await send("second", first.cursor);
-    expect(second.message).toBe("Standing rules.\n\nMemory: likes quiet hours.\n\nsecond");
+    expect(second.message).toBe("Context from OpenMausBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nsecond");
   });
 
   it("honors upstream willRetry agent_end frames through post-run compaction recovery", async () => {
@@ -620,19 +700,19 @@ describe("PiDriver turns (fake CLI)", () => {
     };
 
     const first = await send("first");
-    expect(first.message).toBe("Standing rules.\n\nMemory: likes quiet hours.\n\nfirst");
+    expect(first.message).toBe("Context from OpenMausBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nfirst");
     const second = await send("second", first.cursor);
-    expect(second.message).toBe("Standing rules.\n\nMemory: likes quiet hours.\n\nsecond");
+    expect(second.message).toBe("Context from OpenMausBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nsecond");
   });
 
-  it("re-anchors the full prompt after eight bare turns on one session", async () => {
+  it("re-sends the volatile half after twenty-four bare turns on one kept process", async () => {
     const dir = mkdtempSync(join(tmpdir(), "omb-pi-reanchor-"));
     const dump = join(dir, "dump.jsonl");
     await create(undefined, { FAKE_PI_DUMP: dump });
     const threadId = "t-pi-reanchor-" + randomUUID();
     const messages: string[] = [];
     let cursor: string | undefined;
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 26; i++) {
       const { turnId } = await instance.adapter.sendTurn({
         threadId,
         text: "turn " + i,
@@ -649,11 +729,15 @@ describe("PiDriver turns (fake CLI)", () => {
         .filter((r) => r.prompt).at(-1);
       messages.push(row!.prompt!.message!);
     }
-    const full = "Standing rules.\n\nMemory: likes quiet hours.";
-    expect(messages[0]).toBe(full + "\n\nturn 0");
-    for (let i = 1; i <= 8; i++) expect(messages[i]).toBe("turn " + i);
-    expect(messages[9]).toBe(full + "\n\nturn 9");
-  });
+    const note = "Context from OpenMausBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours.";
+    expect(messages[0]).toBe(note + "\n\nturn 0");
+    for (let i = 1; i <= 24; i++) expect(messages[i]).toBe("turn " + i);
+    expect(messages[25]).toBe(note + "\n\nturn 25");
+    // One process served every turn, with the standing prompt in its system prompt.
+    const launches = readFileSync(dump, "utf8").split("\n").filter(Boolean)
+      .map((line) => JSON.parse(line) as { argv?: string[]; systemPrompt?: string | null }).filter((row) => row.argv?.includes("-e"));
+    expect(launches.map((row) => row.systemPrompt)).toEqual(["Standing rules."]);
+  }, 120_000);
 
   it("fails the turn and writes no receipt when pi rejects the prompt", async () => {
     const dir = mkdtempSync(join(tmpdir(), "omb-pi-prompt-reject-"));
@@ -672,6 +756,8 @@ describe("PiDriver turns (fake CLI)", () => {
     expect(recorder.events.find((e) => e.type === "runtime.error")).toMatchObject({
       message: "pi prompt failed",
     });
+    const rejectedSession = recorder.events.find((event) => event.type === "session.started" && event.turnId === turnId);
+    if (rejectedSession?.type !== "session.started") throw new Error("missing rejected session");
     recorder.stop();
     await instance.dispose();
     await create(undefined, { FAKE_PI_DUMP: dump });
@@ -681,34 +767,28 @@ describe("PiDriver turns (fake CLI)", () => {
       system: "Standing rules.\n\nMemory: likes quiet hours.",
       systemStable: "Standing rules.",
       systemVolatile: "Memory: likes quiet hours.",
-      resumeCursor: "/fake/pi-session-1.json",
+      resumeCursor: rejectedSession.sessionId,
     });
     await recorder.until((e) => e.type === "turn.completed" && e.turnId === second.turnId);
     const row = readFileSync(dump, "utf8").split("\n").filter(Boolean)
       .map((line) => JSON.parse(line) as { prompt?: { message?: string } })
       .filter((r) => r.prompt).at(-1);
-    expect(row?.prompt?.message).toBe("Standing rules.\n\nMemory: likes quiet hours.\n\nsecond");
+    expect(row?.prompt?.message).toBe("Context from OpenMausBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nsecond");
   });
 
-  it("keeps the full prompt when no session could be established", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "omb-pi-split-error-"));
+  it("sends the whole prompt in the message when the turn has no split, and nothing in pi's system prompt", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "omb-pi-no-split-"));
     const dump = join(dir, "dump.jsonl");
-    await create("session-error", { FAKE_PI_DUMP: dump });
-    const { turnId } = await instance.adapter.sendTurn({
-      threadId: "t-pi-prompt-split-error-" + randomUUID(),
-      text: "bare",
-      system: "Standing rules.\n\nMemory: likes quiet hours.",
-      systemStable: "Standing rules.",
-      systemVolatile: "Memory: likes quiet hours.",
-    });
+    await create(undefined, { FAKE_PI_DUMP: dump });
+    const { turnId } = await instance.adapter.sendTurn({ threadId: "t-pi-no-split-" + randomUUID(), text: "bare", system: "Standing rules." });
     await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
-    const message = readFileSync(dump, "utf8").split("\n").filter(Boolean)
-      .map((line) => JSON.parse(line) as { prompt?: { message?: string } })
-      .find((row) => row.prompt)?.prompt?.message;
-    expect(message).toBe("Standing rules.\n\nMemory: likes quiet hours.\n\nbare");
+    const rows = readFileSync(dump, "utf8").split("\n").filter(Boolean)
+      .map((line) => JSON.parse(line) as { prompt?: { message?: string }; argv?: string[]; systemPrompt?: string | null });
+    expect(rows.find((row) => row.prompt)?.prompt?.message).toBe("Standing rules.\n\nbare");
+    expect(rows.find((row) => row.argv?.includes("-e"))?.systemPrompt).toBeNull();
   });
 
-  it("waits for a slow new_session reply before it sends the prompt, and says so in the chat", async () => {
+  it("waits for a slow first answer from a new process before it sends the prompt, and says so in the chat", async () => {
     const dir = mkdtempSync(join(tmpdir(), "omb-pi-session-slow-"));
     const dump = join(dir, "dump.jsonl");
     await create("session-slow", { FAKE_PI_DUMP: dump });
@@ -721,8 +801,8 @@ describe("PiDriver turns (fake CLI)", () => {
       const done = await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
       expect(done).toMatchObject({ ok: true });
       const order = readFileSync(dump, "utf8").split("\n").filter(Boolean)
-        .map((line) => Object.keys(JSON.parse(line) as object)[0]).filter((key) => ["sessionReplied", "setModel", "prompt"].includes(key));
-      expect(order).toEqual(["sessionReplied", "setModel", "prompt"]);
+        .map((line) => Object.keys(JSON.parse(line) as object)[0]).filter((key) => ["sessionReplied", "launchModel", "prompt"].includes(key));
+      expect(order).toEqual(["launchModel", "sessionReplied", "prompt"]);
       expect(recorder.events.find((e) => e.type === "runtime.notice" && e.turnId === turnId)).toMatchObject({ message: expect.stringMatching(/Pi is taking longer than usual/) });
     } finally {
       vi.useRealTimers();
@@ -753,6 +833,17 @@ describe("PiDriver turns (fake CLI)", () => {
     expect(instance.adapter.hasSession("t-exit")).toBe(false);
   });
 
+  it("fails the turn when omp reports the prompt failed before the agent started", async () => {
+    await create("omp-start-fail");
+    const { turnId } = await instance.adapter.sendTurn({ threadId: "t-omp-start-fail", text: "hi" });
+    const done = await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
+    expect(done).toMatchObject({ ok: false, stopReason: "failed" });
+    expect(recorder.events.find((e) => e.type === "runtime.error")).toMatchObject({
+      message: "System prompt changed repeatedly during before_agent_start; original input was not delivered.",
+    });
+    expect(instance.adapter.hasSession("t-omp-start-fail")).toBe(false);
+  });
+
   it("surfaces a pi turn error instead of reporting an empty success", async () => {
     await create("turn-error");
     const { turnId } = await instance.adapter.sendTurn({ threadId: "t-turn-error", text: "hi" });
@@ -768,6 +859,7 @@ describe("PiDriver turns (fake CLI)", () => {
     await create();
     expect(instance.adapter.capabilities.images).toBe(true);
     expect(instance.adapter.capabilities.effortLevels).toEqual(["none", "low", "medium", "high", "xhigh", "max"]);
+    expect(piThinkingLevel("ultra")).toBe("max");
   });
 
   it("pins reasoning effort via set_thinking_level after the model", async () => {
@@ -1173,9 +1265,22 @@ describe("PiDriver turns (fake CLI)", () => {
     expect(done).toMatchObject({ ok: true, stopReason: "cancelled" });
   });
 
-  it("writes models.json and set_model for a host::model inject pick", async () => {
+  it("writes models.json and launches with a host::model inject pick, in MausBot's own Pi folder", async () => {
     const home = mkdtempSync(join(tmpdir(), "omb-pi-turn-inject-"));
     const dump = join(home, "dump.jsonl");
+    // The person's own Pi setup: what a bot's turn must not load, and the login and providers it needs.
+    const person = join(home, ".pi", "agent");
+    mkdirSync(join(person, "extensions"), { recursive: true });
+    mkdirSync(join(person, "skills", "mine"), { recursive: true });
+    writeFileSync(join(person, "AGENTS.md"), "My own instructions\n");
+    writeFileSync(join(person, "SYSTEM.md"), "My own system prompt\n");
+    writeFileSync(join(person, "mcp.json"), '{"mcpServers":{"mine":{"command":"mine"}}}');
+    writeFileSync(join(person, "extensions", "edit.ts"), "export default () => {};\n");
+    writeFileSync(join(person, "skills", "mine", "SKILL.md"), "---\nname: mine\n---\n");
+    writeFileSync(join(person, "settings.json"), JSON.stringify({ defaultProvider: "openai", defaultModel: "gpt-4o", packages: ["npm:mine"], extensions: ["./x.ts"], skills: ["./s"] }));
+    writeFileSync(join(person, "auth.json"), '{"openai":{"type":"api_key","key":"sk-person"}}');
+    const personModels = '{"providers":{"mine":{"baseUrl":"http://127.0.0.1:9/v1","models":[{"id":"m"}]}}}';
+    writeFileSync(join(person, "models.json"), personModels);
     await create(undefined, { HOME: home, FAKE_PI_DUMP: dump });
     const { turnId } = await instance.adapter.sendTurn({
       threadId: "t-inject",
@@ -1187,15 +1292,25 @@ describe("PiDriver turns (fake CLI)", () => {
       .trim()
       .split("\n")
       .filter(Boolean)
-      .map((line) => JSON.parse(line) as { setModel?: { provider: string; modelId: string } });
-    expect(dumps.some((row) => row.setModel?.provider === "omlx" && row.setModel?.modelId === "MiniMax-M3-4bit")).toBe(
+      .map((line) => JSON.parse(line) as { launchModel?: { provider: string; modelId: string } });
+    expect(dumps.some((row) => row.launchModel?.provider === "omlx" && row.launchModel?.modelId === "MiniMax-M3-4bit")).toBe(
       true,
     );
-    const written = JSON.parse(readFileSync(join(home, ".pi", "agent", "models.json"), "utf8")) as {
-      providers: { omlx: { baseUrl: string; models: Array<{ id: string }> } };
+    const agentDirs = new Set(dumps.map((row) => (row as { agentDir?: string | null }).agentDir).filter((dir) => dir !== undefined));
+    expect(agentDirs.size).toBe(1);
+    const own = [...agentDirs][0]!;
+    expect(own.startsWith(join(DATA_DIR, "providers", "pi-own"))).toBe(true);
+    expect(readdirSync(own).filter((name) => !name.startsWith(".")).sort()).toEqual(["auth.json", "models.json", "settings.json"]);
+    expect(statSync(join(own, "auth.json"), { bigint: true }).ino).toBe(statSync(join(person, "auth.json"), { bigint: true }).ino);
+    expect(JSON.parse(readFileSync(join(own, "settings.json"), "utf8"))).toEqual({ defaultProvider: "openai", defaultModel: "gpt-4o" });
+    const written = JSON.parse(readFileSync(join(own, "models.json"), "utf8")) as {
+      providers: { mine: unknown; omlx: { baseUrl: string; models: Array<{ id: string }> } };
     };
+    expect(written.providers.mine).toBeDefined();
     expect(written.providers.omlx.baseUrl).toBe("http://127.0.0.1:8080/v1");
     expect(written.providers.omlx.models.some((m) => m.id === "MiniMax-M3-4bit")).toBe(true);
+    // MausBot's local model stays out of the person's own file.
+    expect(readFileSync(join(person, "models.json"), "utf8")).toBe(personModels);
   });
 });
 
@@ -1404,6 +1519,24 @@ describe("PiDriver mid-turn steer (fake CLI)", () => {
     await recorder.until((e) => e.type === "turn.completed");
   });
 
+  it("refuses a steer that arrives before the turn's own prompt is accepted", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "omb-pi-steer-"));
+    const dump = join(dir, "dump.jsonl");
+    await create({ FAKE_PI_DUMP: dump, FAKE_PI_MODE: "session-slow" });
+    const sent = instance.adapter.sendTurn({ threadId: "t-early", text: "queued wake" });
+    await recorder.until((e) => e.type === "turn.started");
+    // A steer sent ahead of the prompt starts its own run in pi, which then rejects the prompt as already processing.
+    await expect(instance.adapter.steer!("t-early", "addition to assignment")).resolves.toBe("refused");
+    await sent;
+    await recorder.until((e) => e.type === "turn.completed");
+    const rows = readFileSync(dump, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { steer?: unknown; prompt?: unknown });
+    expect(rows.some((row) => row.steer)).toBe(false);
+    expect(rows.some((row) => row.prompt)).toBe(true);
+  });
+
   it("correlates concurrent steers by frame id so a refusal lands only on its own caller", async () => {
     const dir = mkdtempSync(join(tmpdir(), "omb-pi-steer-"));
     const dump = join(dir, "dump.jsonl");
@@ -1456,6 +1589,7 @@ describe("PiDriver snapshot", () => {
     const snap = await instance.snapshot();
     expect(snap.state).toBe("unavailable");
     expect(snap.reason).toMatch(/not found/);
+    expect(snap.reasonCode).toMatchObject({ code: "cli-not-found" });
     await instance.dispose();
   });
 });

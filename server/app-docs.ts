@@ -5,7 +5,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { AppNetwork, AppSource, AppToolDefinition, AppToolResult } from "../shared/app.ts";
+import type { AppConnectorUse, AppNetwork, AppSource, AppToolDefinition, AppToolResult, AppUse } from "../shared/app.ts";
 import type { PageVideo } from "./pages/bundle.ts";
 
 export const APP_DOCS_MAX_BYTES = 512 * 1024 * 1024;
@@ -24,6 +24,10 @@ export interface AppDocData {
   files?: Record<string, string>;
   /** Videos that stay on disk, by path in the folder. They take no room in this store. */
   videos?: Record<string, PageVideo>;
+  /** What a bot's page declared it uses (show_html `uses`). */
+  uses?: AppUse[];
+  /** The connector tools a bot's page declared it calls (show_html `uses`). */
+  connectors?: AppConnectorUse[];
   tool?: AppToolDefinition;
   toolInput?: Record<string, unknown>;
   toolResult?: AppToolResult;
@@ -48,10 +52,14 @@ export type AppDocPut = { ok: true; doc: string; bytes: number } | { ok: false; 
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
+const META_CACHE_MAX = 64;
+type CachedMeta = { manifest: Manifest; data?: AppDocData };
+
 export class AppDocs {
   private readonly dir: string;
   private readonly maxBytes: number;
   private used: number | null = null;
+  private readonly metaCache = new Map<string, CachedMeta>();
 
   constructor(dir: string, options: { maxBytes?: number } = {}) {
     this.dir = dir;
@@ -95,16 +103,38 @@ export class AppDocs {
     this.used = before + (typeof text === "string" ? Buffer.byteLength(text) : text.byteLength);
   }
 
+  private readMeta(doc: string): CachedMeta | null {
+    if (!ID.test(doc)) return null;
+    const hit = this.metaCache.get(doc);
+    if (hit) {
+      this.metaCache.delete(doc);
+      this.metaCache.set(doc, hit);
+      return hit;
+    }
+    try {
+      const manifest = JSON.parse(readFileSync(this.path("doc", doc), "utf8")) as Manifest;
+      if (manifest.v !== 1 || !ID.test(manifest.html) || (manifest.data !== null && !ID.test(manifest.data))) return null;
+      if (manifest.source !== "html" && manifest.source !== "mcp") return null;
+      const data = manifest.data ? JSON.parse(readFileSync(this.path("data", manifest.data), "utf8")) as AppDocData : undefined;
+      const entry: CachedMeta = data ? { manifest, data } : { manifest };
+      this.metaCache.set(doc, entry);
+      while (this.metaCache.size > META_CACHE_MAX) this.metaCache.delete(this.metaCache.keys().next().value!);
+      return entry;
+    } catch {
+      return null;
+    }
+  }
+
   /** A file beside a folder page's index.html, by its path in the folder; null when the document has none by that path. */
   readFile(doc: string, path: string): Buffer | null {
-    const id = this.read(doc)?.data?.files?.[path];
+    const id = this.readMeta(doc)?.data?.files?.[path];
     if (!id || !ID.test(id)) return null;
     try { return readFileSync(this.path("file", id)); } catch { return null; }
   }
 
   /** A video this document recorded when it was shown; nothing else is ever a video of this page. */
   video(doc: string, path: string): PageVideo | null {
-    const videos = this.read(doc)?.data?.videos;
+    const videos = this.readMeta(doc)?.data?.videos;
     return videos && Object.hasOwn(videos, path) ? videos[path]! : null;
   }
 
@@ -135,40 +165,20 @@ export class AppDocs {
     return { ok: true, doc, bytes: Buffer.byteLength(html) };
   }
 
-  private readManifest(doc: string): Manifest | null {
-    if (!ID.test(doc)) return null;
-    try {
-      const manifest = JSON.parse(readFileSync(this.path("doc", doc), "utf8")) as Manifest;
-      if (manifest.v !== 1 || !ID.test(manifest.html) || (manifest.data !== null && !ID.test(manifest.data))) return null;
-      return manifest.source === "html" || manifest.source === "mcp" ? manifest : null;
-    } catch {
-      return null;
-    }
-  }
-
-  private readData(id: string | null): AppDocData | undefined {
-    return id ? JSON.parse(readFileSync(this.path("data", id), "utf8")) as AppDocData : undefined;
-  }
-
   hasSource(doc: string, source: AppSource): boolean {
-    const manifest = this.readManifest(doc);
-    if (manifest?.source !== source) return false;
-    try {
-      if (!statSync(this.path("html", manifest.html)).isFile()) return false;
-      this.readData(manifest.data);
-      return true;
-    } catch {
-      return false;
-    }
+    // A source assertion used for authorization must still match the current files.
+    this.metaCache.delete(doc);
+    const meta = this.readMeta(doc);
+    if (meta?.manifest.source !== source) return false;
+    try { return statSync(this.path("html", meta.manifest.html)).isFile(); } catch { return false; }
   }
 
   read(doc: string): StoredAppDoc | null {
-    const manifest = this.readManifest(doc);
-    if (!manifest) return null;
+    const meta = this.readMeta(doc);
+    if (!meta) return null;
     try {
-      const html = readFileSync(this.path("html", manifest.html), "utf8");
-      const data = this.readData(manifest.data);
-      return { doc, source: manifest.source, html, ...(data ? { data } : {}) };
+      const html = readFileSync(this.path("html", meta.manifest.html), "utf8");
+      return { doc, source: meta.manifest.source, html, ...(meta.data ? { data: meta.data } : {}) };
     } catch {
       return null;
     }
@@ -186,6 +196,8 @@ export class AppDocs {
         const size = statSync(file).size;
         unlinkSync(file);
         removed += 1;
+        if (kind === "doc") this.metaCache.delete(name.slice(0, -KINDS.doc.length));
+        else if (kind === "data") this.metaCache.clear();
         if (this.used !== null) this.used = Math.max(0, this.used - size);
       } catch { /* gone meanwhile */ }
     };

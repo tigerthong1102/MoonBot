@@ -1,0 +1,48 @@
+{
+  "case": "PR #327 renewed Claude steer grace in the split SDK turn suite",
+  "baseline": "266e2d5f8191201a0fbcf9990584305745316f25",
+  "founder_merge": "3500479f095e3e87889b63f83e081c177daede59",
+  "vendor": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "fixture_copy_head": "cad404e786a1d30c73fe6afceab7c3db0ac3c41a",
+  "integration_head_when_recorded": "36a000427203ed8eb065d20dfbff1476f130f5d9",
+  "scoped_source_sha256": {
+    "server/drivers/claude.ts": "df623edc79fa0f37ccdcbfa4866c9c4648c3f5d2c35c30c47ecabbff9d006c2e",
+    "server/drivers/claude-turns-4.test.ts": "d2e9b892ea3c524688e3127eb1c3ad7142a3239cceaf30d5d9f0bb5718275b49",
+    "server/testing/fake-claude-cli.ts": "2fa96959a3f12a4f606e751becb1a1745ef2811e6d9d1f3d911b2d3c0289e013"
+  },
+  "environment": "macOS, Node 26.4.0, Vitest 4.1.11. Disposable copy of the integration driver with a fake CLI, isolated HOME, USERPROFILE and OMB_DATA_DIR. The integration merge was in progress.",
+  "selector_command": "node_modules/.bin/vitest run --reporter=verbose --maxWorkers=1 server/drivers/claude-turns-4.test.ts -t 'steer that lands while a result is held'",
+  "cases": [
+    "ClaudeDriver turns (fake CLI) > gives a steer that lands while a result is held the whole grace (continue)",
+    "ClaudeDriver turns (fake CLI) > gives a steer that lands while a result is held the whole grace (expire)"
+  ],
+  "timeline_ms": {
+    "first_steer_held": 0,
+    "second_steer": 1999,
+    "still_waiting": 3998,
+    "renewed_expiry": 3999
+  },
+  "before": {
+    "exit": 0,
+    "passed": 2,
+    "filtered": 39
+  },
+  "mutation": {
+    "action": "In the disposable copy, remove the single line below from steer() following a successful write. Keep the original grace timer and all test code intact.",
+    "line": "if (!turn.settled && turn.continuationGrace) turn.armGrace?.();",
+    "driver_sha256": "82fbff57345f1ad326df76ddfd41555423bfa2c1181e763c35efaa3ab208601f",
+    "exit": 1,
+    "failed": 2,
+    "filtered": 39,
+    "failure_in_both_cases": "At the still-waiting assertion, recorder.events.some(e => e.type === \"turn.completed\") was true. Both tests failed with \"expected true to be false\": the old deadline incorrectly completed the turn before the second steer could continue or expire."
+  },
+  "restored": {
+    "action": "Restore the original driver in the disposable copy and rerun the same selector.",
+    "exit": 0,
+    "passed": 2,
+    "filtered": 39,
+    "driver_sha256": "df623edc79fa0f37ccdcbfa4866c9c4648c3f5d2c35c30c47ecabbff9d006c2e",
+    "continue_observations": "The second steer produced its assistant text before the sole successful turn.completed.",
+    "expire_observations": "No completion at the renewed deadline minus 1 ms. Advancing the final 1 ms produced exactly one successful completion for the original turn."
+  }
+}

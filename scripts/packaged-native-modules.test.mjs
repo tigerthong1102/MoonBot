@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,7 +30,12 @@ describe("packaged native modules", () => {
     const checkout = mkdtempSync(join(tmpdir(), "omb-npm-package-"));
     temporaryDirectories.push(checkout);
     const pins = Object.fromEntries(nativelyRequired().map((name, i) => [name, `9.9.${i}`]));
-    writeFileSync(join(checkout, "package.json"), JSON.stringify({ version: "0.0.1", dependencies: { ...pins, react: "19.0.0" } }));
+    writeFileSync(join(checkout, "package.json"), JSON.stringify({ version: "0.0.1", dependencies: { ...pins, "@anthropic-ai/claude-agent-sdk": "0.3.321", react: "19.0.0" } }));
+    const claude = join(checkout, "node_modules", "@anthropic-ai", "claude-agent-sdk");
+    mkdirSync(join(claude, "node_modules", "@anthropic-ai", "claude-agent-sdk-linux-x64"), { recursive: true });
+    writeFileSync(join(claude, "package.json"), JSON.stringify({ name: "@anthropic-ai/claude-agent-sdk", version: "0.3.321" }));
+    writeFileSync(join(claude, "sdk.mjs"), "export const fixture = true;");
+    writeFileSync(join(claude, "LICENSE.md"), "test licence");
     for (const file of ["dist-server/index.js", "dist-server/openmausbot.js", "dist/index.html", "LICENSE"]) {
       mkdirSync(join(checkout, file, ".."), { recursive: true });
       writeFileSync(join(checkout, file), "");
@@ -41,6 +46,12 @@ describe("packaged native modules", () => {
     execFileSync(process.execPath, [join(checkout, "scripts", "build-npm-package.mjs")], { stdio: "pipe" });
     const manifest = JSON.parse(readFileSync(join(checkout, "release", "npm", "package.json"), "utf8"));
     expect(manifest.dependencies).toEqual(pins);
+    const published = join(checkout, "release", "npm");
+    expect(manifest.files).toContain("vendor");
+    expect(existsSync(join(published, "vendor", "claude-agent-sdk", "node_modules"))).toBe(false);
+    expect(readFileSync(join(published, "vendor", "claude-agent-sdk", "LICENSE.md"), "utf8")).toBe("test licence");
+    const loaded = execFileSync(process.execPath, ["--input-type=module", "-e", 'import { fixture } from "#startupbot-claude-sdk"; console.log(fixture)'], { cwd: published, encoding: "utf8" });
+    expect(loaded.trim()).toBe("true");
     expect(manifest.files).toContain("NOTICE");
     expect(readFileSync(join(checkout, "release", "npm", "NOTICE"))).toEqual(readFileSync(join(root, "NOTICE")));
   });

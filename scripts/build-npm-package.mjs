@@ -4,8 +4,8 @@
 //
 //   pnpm build:server && pnpm exec vite build && node scripts/build-npm-package.mjs
 //   cd release/npm && npm pack        # or npm publish --access public
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -21,19 +21,23 @@ for (const required of ["dist-server/index.js", "dist-server/openmausbot.js", "d
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-cpSync(join(root, "dist-server"), join(out, "dist-server"), { recursive: true });
+cpSync(join(root, "dist-server"), join(out, "dist-server"), { recursive: true, filter: (file) => file !== join(root, "dist-server", "enterprise") });
 cpSync(join(root, "dist"), join(out, "dist"), { recursive: true });
 if (existsSync(join(root, "skills"))) cpSync(join(root, "skills"), join(out, "skills"), { recursive: true });
-// The enterprise layer, under the path the server loads it from.
-// Source-available under its own license; inert without OMB_LICENSE_KEY.
-const enterpriseBundle = join(root, "dist-server", "enterprise", "server", "index.js");
-if (existsSync(enterpriseBundle)) {
-  mkdirSync(join(out, "enterprise", "server"), { recursive: true });
-  copyFileSync(enterpriseBundle, join(out, "enterprise", "server", "index.js"));
-  for (const file of ["LICENSE", "README.md"]) {
-    if (existsSync(join(root, "enterprise", file))) copyFileSync(join(root, "enterprise", file), join(out, "enterprise", file));
-  }
+// npm ignores a dependency's pnpm overrides. Shipping the JS SDK under a private
+// import keeps npm from installing the vendor's optional Claude Code executables.
+const claudeSource = realpathSync(join(root, "node_modules", "@anthropic-ai", "claude-agent-sdk"));
+const claude = JSON.parse(readFileSync(join(claudeSource, "package.json"), "utf8"));
+if (claude.name !== "@anthropic-ai/claude-agent-sdk" || claude.version !== app.dependencies[claude.name]) {
+  throw new Error("The installed Claude Agent SDK differs from the application's exact pin");
 }
+for (const file of ["sdk.mjs", "LICENSE.md"]) {
+  if (!existsSync(join(claudeSource, file))) throw new Error(`Claude Agent SDK is missing ${file}`);
+}
+cpSync(claudeSource, join(out, "vendor", "claude-agent-sdk"), {
+  recursive: true,
+  filter: (file) => basename(file) !== "node_modules",
+});
 for (const file of ["LICENSE", "NOTICE"]) copyFileSync(join(root, file), join(out, file));
 
 // The bin lives next to the bundle so serverEntry() finds index.js by path.
@@ -45,20 +49,17 @@ writeFileSync(
     {
       name: "openmausbot",
       version: app.version,
-      description: "Run the OpenMausBot server anywhere and pair your devices to it",
+      description: "Run the StartupBot server and pair your devices",
       license: "Apache-2.0",
       type: "module",
       bin: { openmausbot: "cli.js" },
-      // Never bundled, so npm installs them beside the server: DuckDB and
-      // resvg are native addons that npm picks per platform from their
-      // optional packages, and the 1Password SDK reads its WebAssembly core
-      // from beside itself.
+      imports: { "#startupbot-claude-sdk": "./vendor/claude-agent-sdk/sdk.mjs" },
       dependencies: {
         "@1password/sdk": app.dependencies["@1password/sdk"],
         "@duckdb/node-api": app.dependencies["@duckdb/node-api"],
         "@resvg/resvg-js": app.dependencies["@resvg/resvg-js"],
       },
-      files: ["cli.js", "dist-server", "dist", "skills", "enterprise", "LICENSE", "NOTICE", "README.md"],
+      files: ["cli.js", "dist-server", "dist", "skills", "vendor", "LICENSE", "NOTICE", "README.md"],
       engines: { node: ">=24" },
       repository: { type: "git", url: "https://github.com/tigerthong1102/MoonBot.git" },
       homepage: "https://github.com/tigerthong1102/MoonBot#readme",

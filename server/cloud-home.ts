@@ -7,12 +7,15 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
+import { performance } from "node:perf_hooks";
 import type { Surface } from "../shared/wire.ts";
 import { writeFileAtomic } from "./atomic.ts";
+import type { CloudClockGate } from "./cloud-clock.ts";
 import { hostedWorkspaceConfigured } from "./enterprise.ts";
 import { parseMemberClaim, teamMemberEmail, teamRoleScopes, type CloudTeam } from "./cloud-team.ts";
 import { isLoopbackHost } from "./request-auth.ts";
 import { formatPairingCode, type SessionRegistry } from "./sessions.ts";
+import { isInstallation } from "../shared/session-end.ts";
 
 /** Any of these switches the server into Cloud home mode; then all are required. */
 export const CLOUD_HOME_KEYS = ["OMB_CLOUD_ROLE", "OMB_CLOUD_MACHINE_ID", "OMB_CLOUD_ADMIN_URL", "OMB_CLOUD_BOOTSTRAP_SECRET"] as const;
@@ -156,9 +159,21 @@ export function cloudPairingSignature(secret: string, timestamp: string, nonce: 
 export type CloudRequestRefusal = "invalid_signature" | "stale_request" | "replayed_request" | "busy";
 export type CloudRequestVerdict = { ok: true } | { ok: false; status: 401 | 503; error: CloudRequestRefusal };
 
-/** One route's verifier, with its own used nonces. Signature first (constant time), then clock and nonce. Nothing is logged. */
-export function createCloudRequestVerifier(options: { secret: string; now?: () => number }) {
+/**
+ * One route's verifier, with its own used nonces. Signature first (constant time), then clock and nonce. Nothing is logged.
+ *
+ * `clock` (server/cloud-clock.ts): a valid signature whose timestamp is far from this clock makes the home measure its clock
+ * (the timestamp itself is never taken as the time). While a measurement says this clock is off, a timestamp must also fit
+ * the measured true time, so a request signed hours ago that only fits the wrong clock is refused. `tolerant`, for the
+ * Admin's read-only health and power reads only: then fitting the measured true time is enough, so the Admin can still read
+ * a home whose clock a resume left behind. Pairing and anything that changes the home never are.
+ *
+ * Nonces expire on the monotonic clock (`mono`), so a clock set forward never forgets one early. A verifier given only a
+ * `now` (tests) uses it for both.
+ */
+export function createCloudRequestVerifier(options: { secret: string; now?: () => number; mono?: () => number; clock?: CloudClockGate | null; tolerant?: boolean }) {
   const now = options.now ?? Date.now;
+  const mono = options.mono ?? options.now ?? (() => performance.now());
   const nonces = new Map<string, number>();
   return {
     verify(input: { timestamp: string | undefined; nonce: string | undefined; signature: string | undefined; method: string; target: string; body: Buffer | string }): CloudRequestVerdict {
@@ -168,12 +183,15 @@ export function createCloudRequestVerifier(options: { secret: string; now?: () =
       const given = presented ? Buffer.from(presented, "base64url") : Buffer.alloc(expected.length);
       const matches = given.length === expected.length && timingSafeEqual(given, expected);
       if (!presented || !matches || !/^\d{1,12}$/.test(timestamp) || !/^[A-Za-z0-9_-]{16,128}$/.test(nonce)) return { ok: false, status: 401, error: "invalid_signature" };
-      const at = now();
-      if (Math.abs(at / 1000 - Number(timestamp)) > CLOUD_PAIRING_SKEW_S) return { ok: false, status: 401, error: "stale_request" };
-      for (const [seen, until] of nonces) if (until <= at) nonces.delete(seen);
+      const at = now(), seconds = Number(timestamp);
+      options.clock?.noteSigned(seconds);
+      const local = Math.abs(at / 1000 - seconds) <= CLOUD_PAIRING_SKEW_S, measured = options.clock?.fits(seconds) ?? null;
+      if (!(measured === null ? local : options.tolerant ? measured : local && measured)) return { ok: false, status: 401, error: "stale_request" };
+      const tick = mono();
+      for (const [seen, until] of nonces) if (until <= tick) nonces.delete(seen);
       if (nonces.has(nonce)) return { ok: false, status: 401, error: "replayed_request" };
       if (nonces.size >= MAX_NONCES) return { ok: false, status: 503, error: "busy" };
-      nonces.set(nonce, at + CLOUD_PAIRING_NONCE_MS);
+      nonces.set(nonce, tick + CLOUD_PAIRING_NONCE_MS);
       return { ok: true };
     },
   };
@@ -196,6 +214,8 @@ export function createCloudPairing(options: {
   memberBrowserOff?: () => boolean;
   /** The claim's `member.invitedBy` (additive): who invited this member, for their welcome (team-welcome.ts). */
   invited?: (member: string, by: string) => void;
+  /** The home's clock watch (server/cloud-clock.ts): a pairing far from this clock makes it measure; never tolerant. */
+  clock?: CloudClockGate | null;
   now?: () => number;
 }) {
   const { sessions } = options;
@@ -212,7 +232,7 @@ export function createCloudPairing(options: {
       let parsed: unknown;
       try { parsed = input.body.length ? JSON.parse(input.body.toString("utf8")) : {}; } catch { return { status: 400, body: { error: "invalid_body" } }; }
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { status: 400, body: { error: "invalid_body" } };
-      const { label, ttlSeconds, purpose, owner, team: claimedTeam, member: claimedMember } = parsed as { label?: unknown; ttlSeconds?: unknown; purpose?: unknown; owner?: unknown; team?: unknown; member?: unknown };
+      const { label, ttlSeconds, purpose, owner, team: claimedTeam, member: claimedMember, installation, renewal, fresh } = parsed as { label?: unknown; ttlSeconds?: unknown; purpose?: unknown; owner?: unknown; team?: unknown; member?: unknown; installation?: unknown; renewal?: unknown; fresh?: unknown };
       // A My Cloud is one person's: a team claim has no meaning there and is refused rather than ignored.
       if (!options.team && (claimedTeam !== undefined || claimedMember !== undefined)) return { status: 400, body: { error: "not_a_team" } };
       const claim = options.team ? parseMemberClaim(parsed as Record<string, unknown>, options.team) : null;
@@ -224,6 +244,9 @@ export function createCloudPairing(options: {
       if (ttlSeconds !== undefined && (!Number.isSafeInteger(ttlSeconds) || (ttlSeconds as number) < 1)) return { status: 400, body: { error: "invalid_ttl" } };
       if (purpose !== undefined && purpose !== "browser") return { status: 400, body: { error: "invalid_purpose" } };
       const browser = purpose === "browser";
+      if (installation !== undefined && (browser || !isInstallation(installation))) return { status: 400, body: { error: "invalid_installation" } };
+      if (renewal !== undefined && (renewal !== true || installation === undefined)) return { status: 400, body: { error: "invalid_renewal" } };
+      if (fresh !== undefined && (fresh !== true || installation === undefined || renewal !== undefined)) return { status: 400, body: { error: "invalid_fresh" } };
       // The sign-in page shows this owner before the person continues: one printable-ASCII address, no `<` or `>`.
       if ((browser || owner !== undefined) && (typeof owner !== "string" || owner.length > 254 || !OWNER_EMAIL.test(owner))) {
         return { status: 400, body: { error: "invalid_owner" } };
@@ -234,14 +257,24 @@ export function createCloudPairing(options: {
       if (member && invitedBy && invitedBy !== member.email) {
         try { options.invited?.(member.email, invitedBy); } catch { /* the welcome names nobody; the pairing goes on */ }
       }
-      const opened = sessions.openPairing({
-        scopes: member ? teamRoleScopes(member.role) : ["admin", "client"],
-        label: typeof label === "string" && label.trim() ? label.trim() : "StartupBot Cloud",
-        ttlMs: ttl * 1000,
-        browser,
-        ...(browser ? { owner: owner as string } : {}),
-        ...(member ? { member } : {}),
-      });
+      // Security: the Admin signs `renewal` and `fresh`. A code for a copy of StartupBot removed here is refused, unless the Admin
+      // says `fresh` (the person signed that copy in again, which only the Admin sees): that lifts the removal, for that
+      // member only on a Team Cloud. An Admin that says neither never brings a removed copy back.
+      let opened: ReturnType<SessionRegistry["openPairing"]>;
+      try {
+        opened = sessions.openPairing({
+          scopes: member ? teamRoleScopes(member.role) : ["admin", "client"],
+          label: typeof label === "string" && label.trim() ? label.trim() : "StartupBot Cloud",
+          ttlMs: ttl * 1000,
+          browser,
+          ...(browser ? { owner: owner as string } : {}),
+          ...(member ? { member } : {}),
+          ...(installation !== undefined ? { installation: installation as string, ...(renewal === true ? { renewal: true as const } : {}), ...(fresh === true ? { restore: true as const } : {}) } : {}),
+        });
+      } catch (error) {
+        if ((error as { code?: unknown }).code === "installation_removed") return { status: 403, body: { error: "installation_removed" } };
+        throw error;
+      }
       // Saying `purpose` back tells the Admin this machine made a browser sign-in; an older machine ignores it.
       if (browser) return { status: 200, body: { credential: opened.credential, expiresAt: opened.expiresAt, purpose: "browser" } };
       return { status: 200, body: { code: formatPairingCode(opened.code), credential: opened.credential, expiresAt: opened.expiresAt } };

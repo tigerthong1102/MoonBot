@@ -35,7 +35,7 @@ export function plainPreviewText(text: string): string {
   out = out.replace(/(\*{1,3})(?=\S)([\s\S]*?\S)\1/gu, "$2");
   out = out.replace(/(_{1,3})(?=\S)([\s\S]*?\S)\1(?![\p{L}\p{N}])/gu, (match, _marks: string, inner: string, offset: number, whole: string) => {
     const previous = Array.from(whole.slice(Math.max(0, offset - 2), offset)).at(-1);
-    if (previous && /[\p{L}\p{N}]/u.test(previous)) return match;
+    if (previous && /(?:\p{L}|\p{N})/u.test(previous)) return match;
     return inner;
   });
   out = out.replace(/~~(?=\S)([\s\S]*?\S)~~/g, "$1");

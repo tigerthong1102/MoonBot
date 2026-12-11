@@ -1,4 +1,4 @@
-import { ListChecks, Table2, ListTodo, Workflow, Notebook, MessagesSquare, CreditCard, Mail, PhoneCall, RadioTower, Smartphone, type LucideIcon } from "lucide-react";
+import { ListChecks, Table2, ListTodo, Workflow, Notebook, MessagesSquare, Blocks, Clapperboard, CreditCard, Mail, PhoneCall, RadioTower, Smartphone, type LucideIcon } from "lucide-react";
 
 import bubblavLogo from "@/assets/bubblav/logo.png";
 import whopLogo from "@/assets/whop/logo.png";
@@ -109,6 +109,26 @@ export const HOSTED_MCP_APPS = [
     description: "directMcp.intercom", notice: "directMcp.notice", keywords: "intercom mcp oauth" },
   { id: "intercom-eu", label: "Intercom (EU)", url: "https://mcp.eu.intercom.com/mcp", icon: { glyph: MessagesSquare },
     description: "directMcp.intercom", notice: "directMcp.notice", keywords: "intercom mcp oauth" },
+  {
+    id: "higgsfield",
+    label: "Higgsfield",
+    url: "https://mcp.higgsfield.ai/mcp",
+    // Higgsfield publishes no logo licence we have checked, so a neutral glyph stands in.
+    icon: { glyph: Clapperboard },
+    description: "higgsfield.description",
+    notice: "higgsfield.notice",
+    keywords: "higgsfield ai image video generate generation picture clip film soul kling seedance",
+  },
+  {
+    id: "composio-connect",
+    label: "Composio Connect",
+    url: "https://connect.composio.dev/mcp",
+    // Composio publishes no logo licence we have checked, so a neutral glyph stands in.
+    icon: { glyph: Blocks },
+    description: "composioConnect.description",
+    notice: "composioConnect.notice",
+    keywords: "composio connect apps mcp oauth google sheets gmail slack github notion trello asana hubspot salesforce",
+  },
 ] as const satisfies readonly HostedMcpApp[];
 
 /** A row of the table, with its own literal id. */

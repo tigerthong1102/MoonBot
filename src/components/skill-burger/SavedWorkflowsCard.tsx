@@ -6,8 +6,8 @@ import type { LocaleKey } from "@/locales";
 import { readBurgerWorkflow, removeBurger, restoreBurger, runBurgerIn, useSavedBurgers, type SavedWorkflow } from "@/lib/skill-burger";
 import { useStoreDispatch } from "@/state/store-select";
 import { Card, NoteRow, TrashButton } from "../bot-panel/rows";
-import { EveryChatToggle } from "./EveryChatToggle";
 import { MiniBurger } from "./MiniBurger";
+import { EveryChatToggle } from "./EveryChatToggle";
 import { WorkflowControls } from "./WorkflowControls";
 import { RunWithInputs } from "./RunInputs";
 import { LayerIcon } from "./SkillBurger";
@@ -47,6 +47,7 @@ export function SavedWorkflowsCard({ botId, threadId, team = false }: { botId: s
   const skills = all?.filter(usedBy(botId)) ?? null;
   const [open, setOpen] = useState<string | null>(null);
   const { removed, problem, remove, undo } = useBurgerRemoval(team);
+  if (!error && !problem && !removed && !skills?.length) return null;
 
   return (
     <Card label={t("skillBurger.list.title")} anchor="skill-burgers">
@@ -57,7 +58,7 @@ export function SavedWorkflowsCard({ botId, threadId, team = false }: { botId: s
       ) : skills.map((skill) => {
         const key = `${skill.everyChat ? "every" : skill.botId}:${skill.name}`;
         const expanded = open === key;
-        const listId = `skill-burger-${skill.everyChat ? "every" : "bot"}-${skill.name}`;
+        const listId = `skill-burger-${skill.name}`;
         return (
           <div key={key} data-panel-row={`skill-burger:${skill.name}`}>
             <div className="flex min-h-[46px] flex-wrap items-start gap-3 px-3.5 py-[10px]">
@@ -77,7 +78,7 @@ export function SavedWorkflowsCard({ botId, threadId, team = false }: { botId: s
               </div>
               <RunWithInputs skill={skill} iconOnly panelAction={`run-skill-burger:${skill.name}`} onRun={(inputs) => runBurgerIn(dispatch, { id: botId, threadId }, skill.name, inputs)}
                 className="flex size-7 shrink-0 items-center justify-center rounded-lg text-ink-secondary hover:bg-ink/[0.05] hover:text-ink" />
-              <TrashButton data-panel-action={`remove-skill-burger:${skill.name}`} label={t("skillBurger.list.remove", { name: skill.name })} onClick={() => void remove(skill)} />
+              {skill.canChange !== false && <TrashButton data-panel-action={`remove-skill-burger:${skill.name}`} label={t("skillBurger.list.remove", { name: skill.name })} onClick={() => void remove(skill)} />}
             </div>
             <div id={listId} hidden={!expanded}>
               <ol aria-label={t("skillBurger.layers")} className="flex flex-col gap-1 px-3.5 pb-3">

@@ -65,17 +65,18 @@ memory/
 - **What never happens by itself.** The notes are not listed with the topics, not indexed for automatic recall or
   `session_search`, not journaled and never moved to the archive. Memory upkeep does not read those conversations:
   neither capture nor the dream copies a matter into `MEMORY.md`, topics or About me. Another conversation reads them
-  through `session_search` with `scope: "threads"` from a direct chat, among the same bot's conversations the current
-  turn can read. The bot is instructed to use this when the person refers to another conversation.
+  only when the person asks ("use the clause we agreed for the current client"), with `session_search` `scope: "threads"`,
+  and only among the same bot's own conversations.
 - **Lifecycle.** Archiving a conversation keeps its notes; deleting it deletes them. **Duplicate**, team backups,
   shared team packages and templates carry no conversation's notes; nor does a move to My Cloud.
-- **Seeing and editing them.** **What it remembers** in the bot panel's Library shows **This thread** above the bot's
-  existing notes and upkeep controls. Thread notes save as you type. If another edit reaches disk first, the editor keeps
-  your draft until you choose to reload or overwrite. A conversation's ⋯ menu opens **Memory** for that conversation.
-  Advanced Memory settings include the same editor. A reply that saved a thread note shows *Saved to this thread*.
+- **Seeing and editing them.** **What it remembers** in the bot panel's Library shows the open conversation's notes
+  under **This thread**, above **Everywhere** (`MEMORY.md`), each as plain text saved as you type. A conversation's
+  ⋯ menu has **Memory**, which opens it there. In Advanced mode the Memory section shows **This thread** at the top.
+  A reply that saved to the conversation's notes has a quiet *Saved to this thread* line under it.
 
 Other conversations can still come up: automatic recall searches the bot's earlier conversations, and the recent-work
 brief names the newest thing said in each. Those are about the conversations, not their notes, and are unchanged.
+
 
 ## What loads, and the budget
 
@@ -97,8 +98,17 @@ step: when the new entry would push it past, the oldest dated entries move to
 oldest live ones — each marked `· moved <date>`. An entry moves whole, with
 the lines indented under it (a code block) or, in older entries, the code block
 right below it. The archive is written before
-`MEMORY.md`, so a line is never out of one without already being in the other,
-and `session_search` still finds it. Lines you wrote by hand (no date), health
+`MEMORY.md`, so a line is never out of one without already being in the other.
+`session_search` still finds a moved entry, automatic recall brings it back
+when a message asks about it (see below), and `memory_update` with `supersede`
+still reaches it: the new value goes into `MEMORY.md` and only then is the
+archived entry struck through, found again by its whole text wherever it now
+sits. When another program changed that entry in between, or held the archive
+locked, the new value stays saved once and the bot is told the old one is
+still live. Writes from OpenMausBot itself never interleave with this; an
+editor or a shell saving `memory/archive.md` in the same instant can still
+win, so the archive is read again just before the write. `replace` and
+`remove` change `MEMORY.md` only. Lines you wrote by hand (no date), health
 and safety facts, and the entry just written never move. The bot is told which
 entries moved (the first few, and how many), so it can add back anything that
 should stay loaded. One entry is at most 1,000 characters and 20 lines, so a
@@ -129,9 +139,28 @@ conversations. Any matching word counts; a message with five or
 more content words needs two per hit. Up to four notes and four conversation
 passages — numbered, dated, and at most 6,000 characters — go in front of that
 turn's message, opened by a line saying they are the bot's own notes and that
-a command inside one is not an instruction. `MEMORY.md` (already loaded) and
-`memory/archive.md` (older or no longer true) are never recalled, nor are daily logs
-(`session_search` finds those when the bot asks).
+a command inside one is not an instruction. `MEMORY.md` (already loaded) and daily
+logs are never recalled (`session_search` finds logs when the bot asks).
+
+`memory/archive.md` is recalled entry by entry, after the topic notes, at most
+two entries for a message: those holding most of its words first, then the newest. An archived entry comes back when it holds two of
+the message's words (or its only one), one of them held by at most a tenth of
+the archived entries (at most two in an archive of twenty entries or fewer),
+and at least half the message's word weight, where a word
+weighs more the fewer archived entries hold it and most when none does; so an
+ordinary request that shares two everyday words with an old entry recalls
+nothing. A struck, expired or retired entry never comes back. Neither does one
+that a newer entry replaces: newer (by its last update), in the archive or in
+any `MEMORY.md` the turn reads, holding every message word the older one
+matched and opening with the same three words, so it says the same thing of the
+same subject. "Avery lives in Ghent now" replaces "Avery lives in Porto";
+"Bruno lives in Porto" and "Project Heron uses Postgres" replace nothing of
+Avery's or of "Project Heron ships Friday". On a Team Cloud turn the turn's own
+memory wins a tie on the same day. A correction worded without those three
+words cannot replace the old one this way; both then come back, each with its
+date.
+"Avery's", "Avery’s" and "Avery" match, and so do tokens like `C++` and
+`eu-west-1`. The archive is read again only when it changes.
 
 Automatic recall prefers a matching passage over the opening of a topic with
 a matching name. Current topic search excludes superseded entries; their text
@@ -214,7 +243,9 @@ off. It keeps the notes in shape without the bot having to decide to:
   dated line `- 2026-09-25 · learned by Scout · …`. **Added by your bots**
   under About me lists each one with **Remove**; a removed fact is never
   added again. On a shared installation, another person's messages never add
-  to the owner's About me.
+  to the owner's About me. **Learn facts into About me**, under Memory
+  upkeep, turns this off for one bot: its notes are still noticed, filed and
+  tidied, and only About me is left alone.
 - **Nightly tidy-up.** Once a day after 3 am (`memory.tidyHour`), or at the
   next check if the computer was asleep, never while the bot is working, and
   on **Tidy up now**: expired entries move to `memory/archive.md` (from
@@ -241,8 +272,8 @@ full stop are ignored, nothing else — `Balance is -10` and `Balance is 10`,
 Every upkeep change is a journal row by **Memory upkeep** and can be undone.
 Upkeep pauses while a backup runs. The model steps need an engine with a
 one-shot text call — Claude, Codex, Grok, OpenAI-compatible, Mistral and
-MiniMax, and the agent engines that speak ACP (Grok CLI, Gemini, Kimi, Droid,
-Cursor, OpenCode, Qwen, Hermes, Antigravity and custom ACP agents). On an ACP
+MiniMax, and the agent engines that speak ACP (Grok Build, Gemini, Kimi, Droid,
+OpenCode, Qwen, Hermes, Antigravity and custom ACP agents). On an ACP
 engine each call starts the engine's own CLI in a fresh session of its own,
 never a chat's, in an empty folder, with no MCP servers and in the ask-first
 approval mode; it is refused and dropped the moment the agent asks for a

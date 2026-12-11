@@ -7,18 +7,19 @@ import {
   normalizeManagedComposioBrokerUrl,
   ownComposioKey,
   registerManagedComposio,
+  sameManagedComposioBroker,
 } from "./managed-composio.mjs";
 
 const TOKEN = "a".repeat(64);
 
 describe("managed Composio desktop registration", () => {
   it("publishes only a complete broker credential", () => {
-    expect(managedComposioAccess("https://broker.example/", { composioBrokerToken: TOKEN })).toEqual({
+    expect(managedComposioAccess("https://broker.example/", { composioBrokerIssuer: "https://broker.example", composioBrokerToken: TOKEN })).toEqual({
       url: "https://broker.example",
       token: TOKEN,
     });
     expect(managedComposioAccess("https://broker.example", {})).toBeNull();
-    expect(managedComposioAccess("", { composioBrokerToken: TOKEN })).toBeNull();
+    expect(managedComposioAccess("", { composioBrokerIssuer: "https://broker.example", composioBrokerToken: TOKEN })).toBeNull();
   });
 
   it("requires an explicit service URL in shipped and development builds", () => {
@@ -27,6 +28,16 @@ describe("managed Composio desktop registration", () => {
     expect(managedComposioBrokerUrl(undefined, false)).toBe("");
     expect(managedComposioBrokerUrl(" http://127.0.0.1:8787/ ", false)).toBe("http://127.0.0.1:8787");
     expect(managedComposioBrokerUrl("http://broker.example", true)).toBe("");
+  });
+
+  it("sends an installation token only to its original broker, including the mount path", () => {
+    expect(sameManagedComposioBroker("https://broker.example/a/", "https://broker.example/a")).toBe(true);
+    expect(sameManagedComposioBroker("https://broker.example/a", "https://broker.example/b")).toBe(false);
+    expect(sameManagedComposioBroker("https://original.example", "https://other.example")).toBe(false);
+    expect(sameManagedComposioBroker("", "")).toBe(false);
+    expect(managedComposioAccess("https://other.example", { composioBrokerIssuer: "https://broker.example", composioBrokerToken: TOKEN })).toBeNull();
+    const legacy = { composioBrokerToken: TOKEN };
+    expect(managedComposioAccess("https://broker.example", legacy)).toBeNull();
   });
 
   it("accepts HTTPS and loopback development brokers but rejects insecure remote URLs", async () => {
@@ -47,7 +58,7 @@ describe("managed Composio desktop registration", () => {
     expect(normalizeManagedComposioBrokerUrl("https://broker.example?redirect=evil")).toBe("");
 
     const fetchImpl = vi.fn();
-    const credentials = { composioBrokerToken: TOKEN };
+    const credentials = { composioBrokerIssuer: "http://[::1]:8787", composioBrokerToken: TOKEN };
     await ensureManagedComposioCredentials({
       brokerUrl: "http://broker.example",
       credentials,
@@ -70,6 +81,10 @@ describe("managed Composio desktop registration", () => {
       OMB_COMPOSIO_BROKER_URL: "http://[::1]:8787",
       OMB_COMPOSIO_BROKER_TOKEN: TOKEN,
     });
+    expect(
+      managedComposioChildEnvironment("https://broker.example", {}, { PATH: "/usr/bin", OMB_COMPOSIO_BROKER_TOKEN: "attacker-controlled" }),
+      "the URL alone, for the Grok Bot link, which needs no installation",
+    ).toEqual({ PATH: "/usr/bin", OMB_COMPOSIO_BROKER_URL: "https://broker.example" });
   });
 
   it("registers a new installation and persists it", async () => {
@@ -92,7 +107,7 @@ describe("managed Composio desktop registration", () => {
       expect.objectContaining({ method: "POST", redirect: "error" }),
     );
     expect(credentials).toEqual({
-      composioBrokerToken: TOKEN,
+      composioBrokerIssuer: "https://broker.example", composioBrokerToken: TOKEN,
       composioInstallationId: "installation-test",
     });
     expect(saveCredentials).toHaveBeenCalledWith(credentials);
@@ -131,7 +146,7 @@ describe("managed Composio desktop registration", () => {
 
   it("keeps a valid installation identity during a transient broker outage", async () => {
     const credentials = {
-      composioBrokerToken: TOKEN,
+      composioBrokerIssuer: "https://broker.example", composioBrokerToken: TOKEN,
       composioInstallationId: "installation-test",
     };
     const saveCredentials = vi.fn(async () => {});
@@ -146,7 +161,7 @@ describe("managed Composio desktop registration", () => {
     });
 
     expect(credentials).toEqual({
-      composioBrokerToken: TOKEN,
+      composioBrokerIssuer: "https://broker.example", composioBrokerToken: TOKEN,
       composioInstallationId: "installation-test",
     });
     expect(saveCredentials).not.toHaveBeenCalled();
@@ -168,16 +183,16 @@ describe("keeping the desktop app off the managed service", () => {
 
   it("with no key and no switch, checks in as before", async () => {
     vi.stubEnv("COMPOSIO_API_KEY", "");
-    const fetchImpl = await launch({ composioBrokerToken: TOKEN });
+    const fetchImpl = await launch({ composioBrokerIssuer: "https://broker.example", composioBrokerToken: TOKEN });
     expect(fetchImpl).toHaveBeenCalledOnce();
     expect(String(fetchImpl.mock.calls[0][0])).toBe("https://broker.example/v1/me");
   });
 
   it("sends nothing while the person's own project key is saved or set in the environment", async () => {
-    expect(await launch({ composioApiKey: "ak_owner", composioBrokerToken: TOKEN })).not.toHaveBeenCalled();
+    expect(await launch({ composioApiKey: "ak_owner", composioBrokerIssuer: "https://broker.example", composioBrokerToken: TOKEN })).not.toHaveBeenCalled();
     expect(await launch({ composioApiKey: "ak_owner" })).not.toHaveBeenCalled();
     vi.stubEnv("COMPOSIO_API_KEY", "ak_from_env");
-    expect(await launch({ composioBrokerToken: TOKEN })).not.toHaveBeenCalled();
+    expect(await launch({ composioBrokerIssuer: "https://broker.example", composioBrokerToken: TOKEN })).not.toHaveBeenCalled();
   });
 
   it("treats a blank key as no key", () => {
@@ -191,12 +206,12 @@ describe("keeping the desktop app off the managed service", () => {
     vi.stubEnv("COMPOSIO_API_KEY", "");
     expect(managedComposioBrokerUrl(undefined, true)).toBe("");
     expect(managedComposioBrokerUrl("https://broker.example", true)).toBe("");
-    expect(managedComposioAccess("https://broker.example", { composioBrokerToken: TOKEN })).toBeNull();
-    expect(managedComposioChildEnvironment("https://broker.example", { composioBrokerToken: TOKEN }, {
+    expect(managedComposioAccess("https://broker.example", { composioBrokerIssuer: "https://broker.example", composioBrokerToken: TOKEN })).toBeNull();
+    expect(managedComposioChildEnvironment("https://broker.example", { composioBrokerIssuer: "https://broker.example", composioBrokerToken: TOKEN }, {
       PATH: "/usr/bin", OMB_COMPOSIO_BROKER: "off", OMB_COMPOSIO_BROKER_URL: "https://broker.example", OMB_COMPOSIO_BROKER_TOKEN: TOKEN,
     })).toEqual({ PATH: "/usr/bin", OMB_COMPOSIO_BROKER: "off" });
 
-    expect(await launch({ composioBrokerToken: TOKEN })).not.toHaveBeenCalled();
+    expect(await launch({ composioBrokerIssuer: "https://broker.example", composioBrokerToken: TOKEN })).not.toHaveBeenCalled();
     expect(await launch({})).not.toHaveBeenCalled();
     expect(await launch({ composioApiKey: "ak_owner" })).not.toHaveBeenCalled();
     await expect(registerManagedComposio({ brokerUrl: managedComposioBrokerUrl(undefined, true), updateCredentials: vi.fn() })).resolves.toBeUndefined();

@@ -1,4 +1,5 @@
-import { isEffortLevel } from "../../shared/wire.ts";
+import { withAntigravityThinking } from "../drivers/antigravity-models.ts";
+import { isEffortLevel, offeredEffortLevels } from "../../shared/wire.ts";
 import type { ServerErrorBody } from "../../shared/server-text.ts";
 import { isModelVariant, type ModelSelection } from "../contracts.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
@@ -14,6 +15,7 @@ export function createCheckedModelSelection({ registry, hostedModels, changing }
     raw: unknown,
     current?: { selection: ModelSelection; busy: boolean },
     requireAvailableModel: boolean | "variant" = false,
+    namedByBot = false,
   ): { ok: true; selection: ModelSelection } | ({ ok: false; status: number } & ServerErrorBody) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       return { ok: false, status: 400, error: "modelSelection must be an object" };
@@ -25,10 +27,11 @@ export function createCheckedModelSelection({ registry, hostedModels, changing }
     if (typeof value.model !== "string" || !value.model.trim()) {
       return { ok: false, status: 400, error: "modelSelection.model is required" };
     }
-    const selection: ModelSelection = {
+    const named: ModelSelection = {
       instanceId: value.instanceId.trim(),
       model: value.model.trim(),
     };
+    const selection = namedByBot ? withAntigravityThinking(registry.get(named.instanceId), named, value.effort !== undefined || value.variant !== undefined) : named;
     if (hostedModels && !hostedModels.allows(selection)) return { ok: false, status: 400, error: hostedModels.error() };
     if (value.effort !== undefined) {
       if (!isEffortLevel(value.effort)) {
@@ -78,7 +81,7 @@ export function createCheckedModelSelection({ registry, hostedModels, changing }
         };
       }
     }
-    const allowed: readonly string[] = target?.adapter.capabilities.effortLevels ?? [];
+    const allowed: readonly string[] = offeredEffortLevels(target, selection.model);
     if (target && selection.effort !== undefined && !allowed.includes(selection.effort)) {
       return { ok: false, status: 400, error: `effort "${selection.effort}" is not offered by this bot's engine` };
     }

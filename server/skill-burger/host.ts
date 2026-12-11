@@ -33,6 +33,7 @@ export function createWorkflowHost(deps: WorkflowHostDeps) {
           const scope = deps.scope(turn.botId);
           if (action === "shell") return !narrowsNativeTools(scope);
           if (action === "vm" || action === "delegate" || action === "edit") return allowsTool(scope, { kind: "mcp", server: "agents", name: action === "vm" ? "vm_exec" : action === "edit" ? "workflow_edit" : "coordinate_bots" });
+          if (action === "computer") return Boolean(name && allowsTool(scope, { kind: "mcp", server: "computer", name }));
           if (action === "browser") return allowsTool(scope, { kind: "mcp", server: "browser", name: "agent_browser_open" });
           return Boolean(name && allowsTool(scope, { kind: "mcp", server: "composio", name }) && allowsTool(scope, { kind: "mcp", server: "composio", name: "COMPOSIO_MULTI_EXECUTE_TOOL" }));
         } catch { return false; }
@@ -44,8 +45,9 @@ export function createWorkflowHost(deps: WorkflowHostDeps) {
       },
     };
   }
-  function routes(history: Pick<RunHistory, "list">) {
+  function routes(history: Pick<RunHistory, "list">, runtime: Pick<SkillBurgerRouteDeps, "desk" | "summarize"> = {}) {
     const extras = {
+      ...runtime,
       history,
       teammate: (auth: RequestAuth, idOrName: string) => {
         const visible = store.bots.filter((one) => deps.levelOf(auth, one.id) !== "none");

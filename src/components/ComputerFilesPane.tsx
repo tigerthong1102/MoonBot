@@ -1,6 +1,7 @@
 import { FileText, FolderOpen } from "lucide-react";
+import { useStoreSelector, useStoreDispatch } from "@/state/store-select";
 import { useMemo, useState } from "react";
-import { useStore, visibleMessages, type Bot } from "@/state/store";
+import { visibleMessages, type Bot } from "@/state/store";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { collectMessageFiles, fileIdentity, splitMessageAttachments, type GalleryFile } from "./AttachmentGallery";
 import { AttachedFileChip, type MessageAttachmentContext } from "./AttachmentPreview";
@@ -83,7 +84,7 @@ function splitPath(path: string): { name: string; folder: string } {
 }
 
 export function ComputerFilesPane({ bot }: { bot: Bot }) {
-  const { state, dispatch } = useStore();
+  const dispatch = useStoreDispatch();
   const [query, setQuery] = useState("");
   const [added, setAdded] = useState("");
   const { capabilities } = useDesktopCapabilities();
@@ -91,7 +92,8 @@ export function ComputerFilesPane({ bot }: { bot: Bot }) {
   const task = bot.tasks?.find((candidate) => candidate.threadId === bot.threadId);
   const pinned = task?.cwd;
   const cwd = pinned === undefined ? bot.cwd : pinned;
-  const group = state?.groups?.find(candidate => candidate.id === state.selectedId);
+  const group = useStoreSelector(s => s.groups.find(candidate => candidate.id === s.selectedId));
+  const cloudHome = useStoreSelector(s => s.config?.cloudHome);
   const draft = group ? `group:${group.id}:${group.threadId}` : `bot:${bot.id}:${bot.threadId}`;
   const criterion = query.trim().toLocaleLowerCase();
   const files = useMemo(() => recentChanges(bot, criterion ? Infinity : MAX_FILES).filter(change => change.path.toLocaleLowerCase().includes(criterion)).slice(0, MAX_FILES), [bot, criterion]);
@@ -119,8 +121,8 @@ export function ComputerFilesPane({ bot }: { bot: Bot }) {
         {pinned !== undefined && <p className="mt-2 text-[12px] leading-5 text-ink-secondary">{t("computer.files.pinnedFolderHint")}</p>}
       </div>
       <ImportReviewNotes key={draft} draft={draft} />
-      {typeof window !== "undefined" && window.ogb?.platform === "darwin" && window.ogb.localSimulator && !state.config?.cloudHome && !window.ogb.remoteClient?.active && <LocalSimulatorPane key={"sim-" + bot.threadId} bridge={window.ogb.localSimulator} />}
-      {typeof window !== "undefined" && window.ogb?.localTerminal && !state.config?.cloudHome && !window.ogb.remoteClient?.active && window.ogb.platform !== "win32" && <LocalTerminalPane key={bot.threadId} bridge={window.ogb.localTerminal} />}
+      {typeof window !== "undefined" && window.ogb?.platform === "darwin" && window.ogb.localSimulator && !cloudHome && !window.ogb.remoteClient?.active && <LocalSimulatorPane key={"sim-" + bot.threadId} bridge={window.ogb.localSimulator} />}
+      {typeof window !== "undefined" && window.ogb?.localTerminal && !cloudHome && !window.ogb.remoteClient?.active && window.ogb.platform !== "win32" && <LocalTerminalPane key={bot.threadId} bridge={window.ogb.localTerminal} />}
       <div className="mt-3 rounded-xl bg-card p-4">
         <div className="text-[13px] font-medium text-ink">{t("computer.files.recent")}</div>
         <input type="search" aria-label={t("computer.files.find")} placeholder={t("computer.files.find")} value={query} onChange={event => setQuery(event.target.value)} className="my-2 w-full rounded-lg bg-inset px-3 py-2 text-sm" />

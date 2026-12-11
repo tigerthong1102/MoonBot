@@ -72,8 +72,6 @@ export function createRunStates(dir: string, now: () => number = Date.now) {
       sweep();
       return token;
     },
-    /** The newest run in `threadId` paused on the teammates' replies to `handoffs`, if any: the turn those replies resume
-     * is pointed back into it. A run waiting on other hand-offs, or abandoned, is never named. */
     waitingIn(threadId: string, handoffs: readonly string[]): RunState | null {
       let newest: RunState | null = null;
       try {
@@ -84,10 +82,12 @@ export function createRunStates(dir: string, now: () => number = Date.now) {
             const ours = seen.delegation?.requests.some((request) => handoffs.includes(request.requestId));
             if (seen.threadId === threadId && seen.waiting?.type === "teammates" && ours && now() - seen.createdAt <= RUN_STATE_TTL_MS && (!newest || seen.createdAt > newest.createdAt)) newest = seen;
           } catch {
+            // Not a run's file.
           }
         }
       } catch {
-        }
+        // Nothing saved yet.
+      }
       return newest;
     },
     /** The paused run, taken so nobody else can resume it; null when it is gone, too old, or another bot's. */

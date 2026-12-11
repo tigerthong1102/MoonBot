@@ -183,3 +183,10 @@ it("keeps current organization rules through stale syncs and long offline creden
   vi.advanceTimersByTime(10 * 86_400_000);
   expect(managed.summary()).toBeNull();
 });
+
+it.each(["_1password", "_" + "a".repeat(63)])("accepts app allowlist entry %s", (slug) => {
+  expect(parseManagedPolicy(policy({ apps: { allowAll: false, allowlist: [slug] } }))?.apps?.allowlist).toEqual([slug]);
+});
+it.each(["", "-x", "Bad Slug", "a/b", "__proto__", "Uppercase", "a".repeat(65)])("rejects invalid app allowlist entry %s", (slug) => {
+  expect(() => parseManagedPolicy(policy({ apps: { allowAll: false, allowlist: [slug] } }))).toThrow();
+});

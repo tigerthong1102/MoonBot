@@ -3,8 +3,10 @@ import { aiTwinAvailable } from "@/lib/ai-twin";
 import { ArrowUpRight } from "lucide-react";
 import { t } from "@/lib/i18n";
 import { CLOUD_PLAN_URL } from "@/lib/app-links";
+import { allPlacesEnabled, placesWorkTogetherEnabled } from "@/lib/feature-flags";
 import { productName } from "@/lib/brand";
-import { api, useStore } from "@/state/store";
+import { api } from "@/state/store";
+import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { useState } from "react";
 import { InertRow, useSwitchToComputer } from "../inert";
 import { PlaceBadge, YouAvatar } from "../SettingsNav";
@@ -13,17 +15,19 @@ import { CloudAccountSettings } from "../../CloudAccountSettings";
 import { AiTwinSettings } from "../../AiTwinSettings";
 import { useCloudUsageSettings } from "../../CloudUsageMeter";
 import { OrganizationSettings } from "../../OrganizationSettings";
+import { useSheetOffered } from "../../AccountMenu";
 import { PlacesTogetherSwitch } from "../../PlacesTogetherSwitch";
 import { SettingRow, SettingsGroup, SettingsLinkRow, SettingsRows } from "../../SettingsPrimitives";
 import { UpdatesConsentRow } from "../../UpdatesConsent";
 import { useAccountSummary, useYou } from "../account-summary";
 import { useSettingsShell } from "../settings-shell";
 import { SpentRow } from "../plan-parts";
-import { profileLabel } from "../../SidebarProfileMenu";
+import { profileLabel } from "@/lib/profile-name";
 
 export function AccountPage() {
   const { ctx, place, go } = useSettingsShell();
-  const { state, dispatch } = useStore();
+  const linkRequest = useStoreSelector((state) => state.appSettingsCloudLink), dispatch = useStoreDispatch();
+  const config = useStoreSelector(s => s.config);
   const { profile, session } = useYou();
   const summary = useAccountSummary();
   const computer = useSwitchToComputer();
@@ -35,6 +39,8 @@ export function AccountPage() {
   const elsewhere = ctx.desktop && !ctx.client && !ctx.here && !ctx.home && !bridge;
   const email = summary.email ?? (summary.plan ? profile?.email ?? null : null);
   const sheet = window.ogb?.accountSheet;
+  // Main refuses the sheet on a page that isn't the person's own (a self-hosted VPS), and the click would do nothing.
+  const sheetOffered = useSheetOffered(elsewhere);
   const computerBadge = <PlaceBadge place={{ kind: "computer", name: computer.name, color: null }} size={14} />;
   return <>
     <SettingsGroup block="you">
@@ -44,12 +50,12 @@ export function AccountPage() {
           : <SettingsLinkRow title={t("settings.account.nameRow")} badge={<PlaceBadge place={place} size={14} />} value={profileLabel(profile)} onClick={() => go("bots", "about-you")} data={{ "data-account-name-row": "" }} />}
       </SettingsRows>
     </SettingsGroup>
-    {import.meta.env.VITE_STARTUPBOT_AI_PILOT === "sandbox" && !ctx.client && !ctx.cloud && !state.config?.team && (
+    {import.meta.env.VITE_STARTUPBOT_AI_PILOT === "sandbox" && !ctx.client && !ctx.cloud && !config?.team && (
       <SettingsGroup block="ai-pilot"><SettingsRows><SettingRow title={t("pilot.wallet")}>
         <a className="ui-button" href="http://127.0.0.1:8537/" target="_blank" rel="noreferrer">{t("pilot.open")}</a>
       </SettingRow></SettingsRows></SettingsGroup>
     )}
-    {aiTwinAvailable(state.config, session) && <SettingsGroup block="ai-twin"><AiTwinSettings /></SettingsGroup>}
+    {aiTwinAvailable(config, session) && <SettingsGroup block="ai-twin"><AiTwinSettings /></SettingsGroup>}
     {personal && <SettingsGroup label={t("settings.account.mausbot", { app: productName() })} block="mausbot-account">
       <SettingsRows><SettingRow title={summary.username ?? summary.email ?? t("cloudBuy.signIn.email")}
         subtitle={summary.username ? summary.email : undefined} leading={<YouAvatar size={32} />}>
@@ -67,16 +73,16 @@ export function AccountPage() {
         </SettingRow>}</SettingsRows>
       {signingOut && <SignOutConfirm here={place.name} onConfirm={() => personal.signOut()} onClose={() => setSigningOut(false)} />}
     </SettingsGroup>}
-    {!personal && bridge && <CloudAccountSettings part="account" advanced={ctx.advanced} linkRequest={state.appSettingsCloudLink} avatar={<YouAvatar size={32} />}
+    {!personal && bridge && <CloudAccountSettings part="account" advanced={ctx.advanced} linkRequest={linkRequest} avatar={<YouAvatar size={32} />}
       onSignIn={() => openUserSignIn(dispatch, "app_settings")} />}
     {elsewhere && (
       <SettingsGroup label={t("settings.account.mausbot", { app: productName() })} block="mausbot-account">
         <SettingsRows icons>
           {/* The same card as on This computer: who is signed in (live, it is the person's own), then the way to sign out
               or switch accounts, which happens on This computer, in Sign out's place. Refresh is This computer's only. */}
-          <SettingRow title={email ?? t("settings.account.signedIn")} leading={<YouAvatar size={32} />}
-            subtitle={summary.signedIn === false ? t("settings.account.notSignedIn") : t("settings.account.signedIn")}>{null}</SettingRow>
-          {sheet && <SettingsLinkRow title={t("accounts.manage")} leading={<span aria-hidden="true" />} onClick={() => void sheet.open().catch(() => {})} data={{ "data-account-manage": "" }} />}
+          <SettingRow title={email ?? t("settings.account.mausbot", { app: productName() })} leading={<YouAvatar size={32} />}
+            subtitle={summary.signedIn === false ? t("settings.account.notSignedIn") : summary.signedIn ? t("settings.account.signedIn") : t("settings.account.onPlace", { place: computer.name })}>{null}</SettingRow>
+          {sheet && sheetOffered && <SettingsLinkRow title={t("accounts.manage")} leading={<span aria-hidden="true" />} onClick={() => void sheet.open().catch(() => {})} data={{ "data-account-manage": "" }} />}
           {computer.open && <SettingsLinkRow title={t("settings.account.fromHere", { place: computer.name })} leading={<span aria-hidden="true" />} external onClick={computer.open} data={{ "data-account-elsewhere": "" }} />}
         </SettingsRows>
       </SettingsGroup>
@@ -114,7 +120,7 @@ export function AccountPage() {
 
 export function PlanPage() {
   const { ctx, place } = useSettingsShell();
-  const { state, dispatch } = useStore();
+  const linkRequest = useStoreSelector((state) => state.appSettingsCloudLink), teamHome = useStoreSelector((state) => state.config?.team), allPlaces = useStoreSelector((state) => allPlacesEnabled(state.config)), linking = useStoreSelector((state) => placesWorkTogetherEnabled(state.config)), dispatch = useStoreDispatch();
   const { usage, upgrade, dialog } = useCloudUsageSettings();
   if (!ctx.desktop) {
     return (
@@ -128,13 +134,13 @@ export function PlanPage() {
     );
   }
   return <>
-    <CloudAccountSettings part="plan" advanced={ctx.advanced} cloudHome={ctx.cloud} teamHome={state.config?.team} linkRequest={state.appSettingsCloudLink}
+    <CloudAccountSettings part="plan" advanced={ctx.advanced} cloudHome={ctx.cloud} teamHome={teamHome} linkRequest={linkRequest}
       usage={usage} upgrade={upgrade}
       // A Cloud's own cost stays off its paid plan's card (§1.3: it must never read as a second bill).
       extra={!ctx.advanced && !ctx.client && !(ctx.team && !ctx.admin) && (place.kind === "computer" || place.kind === "server") ? <SpentRow place={place.name} /> : undefined}
       onAddCloud={() => dispatch({ type: "openCloudAdd", source: "app_settings" })}
       onSignIn={() => openUserSignIn(dispatch, "app_settings")} />
-    <PlacesTogetherSwitch />
+    <PlacesTogetherSwitch allPlaces={allPlaces} linking={linking} />
     {dialog}
   </>;
 }

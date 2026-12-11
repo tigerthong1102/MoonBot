@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -14,76 +16,26 @@ import { MASCOT_BODIES, MASCOT_BODY_IDS } from "../../shared/mascot-bodies.ts";
 // leading slash, which is not a usable cwd — spawnSync then fails ENOENT.
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
-// Guards the TypeScript catalog the desktop and web apps use. The generator writes
-// the native catalogs only when given their paths (`--swift`, `--kotlin`).
-const TS_PATH = "../../packages/phone-protocol/src/mascot-bodies.ts";
-
-// Normalised to LF: a clone whose git config disagrees with .gitattributes must
-// fail over generated content, not line endings.
-const read = (p) =>
-  readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-const write = (p, contents) => writeFileSync(new URL(p, import.meta.url), contents);
-
-/** Which lines differ, bounded so the message stays readable against ~100KB. */
-function describeDrift(label, before, after) {
-  if (before === after) return null;
-  const beforeLines = before.split("\n");
-  const afterLines = after.split("\n");
-  const max = Math.max(beforeLines.length, afterLines.length);
-  const diffs = [];
-  for (let i = 0; i < max && diffs.length < 8; i++) {
-    if (beforeLines[i] !== afterLines[i]) {
-      diffs.push(`  line ${i + 1}:\n    checked-in: ${JSON.stringify(beforeLines[i] ?? "<missing>")}\n    fresh run:  ${JSON.stringify(afterLines[i] ?? "<missing>")}`);
-    }
-  }
-  const more = diffs.length >= 8 ? "\n  ...(more lines differ, truncated)" : "";
-  return `${label} diverged from a fresh generator run at ${diffs.length}${diffs.length >= 8 ? "+" : ""} line(s):\n${diffs.join("\n")}${more}`;
-}
+const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 describe("generated catalogs", () => {
-  it("match a fresh run of the generator", () => {
-    const before = {
-      ts: read(TS_PATH),
-    };
-
+  it("reproduces the desktop, iOS and Android catalogs from the same outlines", () => {
+    const temp = mkdtempSync(join(tmpdir(), "startupbot-bodies-"));
+    const files = [
+      ["--typescript", "../../packages/phone-protocol/src/mascot-bodies.ts", "bodies.ts"],
+      ["--swift", "../../ios/Sources/CompanionCore/MausBodies.swift", "bodies.swift"],
+      ["--kotlin", "../../android/app/src/main/kotlin/com/openmausbot/companion/ui/MausBodies.kt", "bodies.kt"],
+    ];
     try {
-      // process.execPath, not "node": runs the same interpreter as the test and does
-      // not depend on `node` being resolvable on PATH.
-      execFileSync(process.execPath, ["--experimental-strip-types", "scripts/gen-mascot-bodies.ts"], {
-        cwd: root,
-        stdio: "pipe",
-      });
-    } catch (err) {
-      throw new Error(
-        `Running \`pnpm gen:bodies\` failed while checking the catalogs for drift. ` +
-          `The working tree may now hold a partially-written or reverted file — run ` +
-          `\`git status\` / \`git diff -- packages/phone-protocol/src/mascot-bodies.ts\` ` +
-          `before trusting either file. Original error:\n${err.stderr?.toString() ?? err.message}`
-      );
+      const args = files.flatMap(([flag, , file]) => [flag, join(temp, file)]);
+      execFileSync(process.execPath, ["--experimental-strip-types", "scripts/gen-mascot-bodies.ts", ...args], { cwd: root });
+      for (const [, path, file] of files) {
+        expect(readFileSync(join(temp, file), "utf8"), path).toBe(read(path));
+      }
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
     }
-
-    const after = {
-      ts: read(TS_PATH),
-    };
-
-    // The generator rewrote both tracked files: restore the checked-in bytes
-    // whether or not this passes, so a failure never leaves the tree dirty.
-    write(TS_PATH, before.ts);
-
-    const drifts = [
-      describeDrift("packages/phone-protocol/src/mascot-bodies.ts", before.ts, after.ts),
-    ].filter(Boolean);
-
-    if (drifts.length > 0) {
-      throw new Error(
-        `A fresh \`pnpm gen:bodies\` run produced output that does not match the ` +
-          `checked-in catalog(s). Either a catalog was hand-edited after it was ` +
-          `generated, or the generator is non-deterministic — in either case, fix the ` +
-          `cause, never this assertion. The working tree has been restored to the ` +
-          `checked-in bytes; the divergence was:\n\n${drifts.join("\n\n")}`
-      );
-    }
-  }, 120_000);
+  });
 });
 
 describe("every baked anchor", () => {
@@ -105,4 +57,23 @@ describe("every baked anchor", () => {
       }
     }
   }, 120_000);
+});
+
+// Both native engines use flat arrays so individual animation frames allocate no points.
+// Compare the actual native tables to the desktop geometry, including point order for morphs.
+describe("native expression tables", () => {
+  it.each([
+    ["Swift", "../../ios/App/MausFaceData.swift"],
+    ["Kotlin", "../../android/app/src/main/kotlin/com/openmausbot/companion/ui/MausFaceData.kt"],
+  ])("keeps every %s expression aligned with StartupBot's display face", async (_, path) => {
+    const { EXPRESSIONS, GAZE, MOUTHS } = await import("../../packages/phone-protocol/src/cursor-face-data.ts");
+    const source = read(path);
+    for (const [name, values] of [["expressionsFlat", EXPRESSIONS.flat(3)], ["gazeFlat", GAZE.flat()], ["mouthsFlat", MOUTHS.flat()]]) {
+      const header = source.indexOf(name + ":");
+      expect(header, name).toBeGreaterThan(0);
+      const rows = source.slice(source.indexOf("\n", header) + 1).split(/\n    [)\]]/)[0];
+      const numbers = rows.match(/-?\d+(?:\.\d+)?/g).map(Number);
+      expect(numbers, name).toEqual(values.map(n => Number(n.toFixed(5))));
+    }
+  });
 });

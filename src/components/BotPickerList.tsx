@@ -8,9 +8,10 @@ import { t } from "@/lib/i18n";
 import { imeComposing } from "@/lib/send-key";
 import { copyText } from "@/lib/clipboard-write";
 import { registeredBotUsernames } from "../../shared/bot-username";
+import { isPlaceId } from "@/lib/place-chat";
 
 export function BotPickerList({
-  bots,
+  bots: offered,
   allBots,
   picked,
   onToggle,
@@ -27,6 +28,8 @@ export function BotPickerList({
   hasOtherMatches?: boolean;
 }) {
   const team = useTeamPeople();
+  // A My Cloud bot open in place is in this page's store but not this computer's: no room, team or routine here takes it.
+  const bots = offered.filter((bot) => !isPlaceId(bot.id));
   const [query, setQuery] = useState("");
   const [copied, setCopied] = useState<{ id: string; ok: boolean } | null>(null);
   const needle = query.trim().toLowerCase().replace(/^@/, "");
@@ -49,11 +52,11 @@ export function BotPickerList({
           <span className="min-w-0 flex-1"><span className="block truncate text-[14px] text-ink">{teamBotName(b, team)}</span>{usernames.has(b.id) && <span title={`@${usernames.get(b.id)}`} className="block break-all text-[12px] text-ink-secondary">@{usernames.get(b.id)}</span>}</span>
           <span
             className={cn(
-              "flex size-[18px] shrink-0 items-center justify-center rounded-full border",
-              picked.has(b.id) ? "border-accent bg-accent text-white" : "border-hairline/60",
+              "flex size-[18px] shrink-0 items-center justify-center rounded-md border",
+              picked.has(b.id) ? "border-accent bg-accent text-accent-ink" : "border-ink-tertiary/60",
             )}
           >
-            {picked.has(b.id) && <Check size={12} />}
+            {picked.has(b.id) && <Check size={12} strokeWidth={3} aria-hidden="true" />}
           </span>
         </button>
         {usernames.has(b.id) && <button type="button" aria-label={`${t("common.copy")} @${usernames.get(b.id)}`} title={t("common.copy")} className="rounded-lg p-2 text-ink-secondary hover:bg-raised/50" onClick={() => { void copyText(`@${usernames.get(b.id)}`).then(result => setCopied({ id: b.id, ok: result === "copied" })); }}><Copy size={14} /></button>}

@@ -62,6 +62,8 @@ export interface BurgerLayer {
   delegation?: Delegation;
   /** The bot's own review of what came back, closing a run that handed work out. */
   review?: true;
+  /** A desktop layer's tool rows, one per action, in order. */
+  rows?: string[];
 }
 
 const MULTI_EXECUTE = "COMPOSIO_MULTI_EXECUTE_TOOL";
@@ -73,10 +75,12 @@ const TWO_WORD_APPS = new Set(["MICROSOFT_TEAMS", "GOOGLE_DRIVE", "GOOGLE_DOCS",
 const OWN_SERVERS = new Set(["agents", "phone", "device", "dweb", "ogb", "data", "memory", "permission"]);
 const COMPUTER_SERVERS: Record<string, LayerWhere> = { computer: "vm", localComputer: "yourComputer" };
 const COMPUTER_LOOK = /^(?:screenshot|get_screen_size|exec_status|move|wait|zoom|cursor_position|list_[a-z_]+|read_[a-z_]+|get_[a-z_]+)$/;
-const FILE_WRITE = new Set(["Write", "write_file", "create_file"]);
+const FILE_WRITE = new Set(["Write", "write", "write_file", "create_file"]);
 const FILE_EDIT = new Set(["Edit", "MultiEdit", "NotebookEdit", "edit", "apply_patch", "str_replace_based_edit_tool"]);
 const BROWSER_OPEN = /(?:^|_)(?:navigate|open|open_url|goto|tab_new)$/;
-const BROWSER_LOOK = /(?:^|_)(?:snapshot|screenshot|read|get_text|status|tabs|wait|check|console|network|close|evaluate_read)$/;
+const BROWSER_LOOK = /(?:^|_)(?:snapshot|screenshot|read|get_text|status|tab_list|wait|check|console|network|evaluate_read)$/;
+const browserLook = (bare: string, input: Record<string, unknown> | undefined) => BROWSER_LOOK.test(bare) || (/(?:^|_)tabs$/.test(bare) && input?.action === "list");
+/** A status row the app writes as an activity: a lowercase word, a colon, then words, never a tool name. */
 const STATUS_ROW = /^[a-z]+: \S/;
 const COORDINATE = /(?:^|__)coordinate_bots$/;
 
@@ -93,6 +97,10 @@ export function isServerRow(message: RunMessage): boolean {
 /** The unquoted output redirect of a command (`> notes.md`, `>> log.txt`, `cat > a.md <<EOF`), other than to /dev/…:
  * it writes a file, whatever program it runs. */
 export function redirectTarget(command: string): string | null {
+  return redirectOf(command)?.path ?? null;
+}
+
+function redirectOf(command: string): { path: string; append: boolean } | null {
   let quote: string | null = null;
   for (let i = 0; i < command.length; i += 1) {
     const char = command[i]!;
@@ -102,11 +110,13 @@ export function redirectTarget(command: string): string | null {
     const before = command[i - 1] ?? " ";
     if (/[0-9&>-]/.test(before) && before !== " ") continue;
     let j = i + 1;
-    if (command[j] === ">") j += 1;
+    const append = command[j] === ">";
+    if (append) j += 1;
     if (command[j] === "&" || command[j] === "(") continue;
     while (command[j] === " ") j += 1;
-    const target = /^["']?([^\s"';|&]+)/.exec(command.slice(j))?.[1];
-    if (target && !target.startsWith("/dev/")) return target;
+    const target = /^(?:"([^"]+)"|'([^']+)'|["']?([^\s"';|&]+))/.exec(command.slice(j));
+    const path = target?.[1] ?? target?.[2] ?? target?.[3];
+    if (path && !path.startsWith("/dev/")) return { path, append };
   }
   return null;
 }
@@ -145,6 +155,16 @@ function capturesShellCommand(command: string): boolean {
   return false;
 }
 
+function fileChanges(raw: string | undefined): Record<string, unknown> | undefined {
+  if (!raw) return undefined;
+  try {
+    const changes: unknown = JSON.parse(raw);
+    if (Array.isArray(changes) && changes.length && changes.every((change) => isRecord(change) && typeof change.path === "string" && typeof change.diff === "string")) return { changes };
+  } catch {}
+  return undefined;
+}
+
+/** GMAIL_SEND_EMAIL → app gmail, words "send email". */
 function slugParts(slug: string): { app: string; words: string } {
   const tokens = slug.split("_").filter(Boolean);
   const two = tokens.length > 2 ? `${tokens[0]}_${tokens[1]}` : "";
@@ -256,7 +276,8 @@ function layersIn(message: RunMessage, live: ReadonlySet<string>): RawLayer[] {
     if (bare === "open_url" && url) {
       return [{ ...base, id: message.id, kind: "browser", where: desk, tool: `${server}.open_url`, words: urlHost(url), read: false, replay: clipped ? "ai" : "exact", args: { url } }];
     }
-    return [{ ...base, id: message.id, kind: "computer", where: desk, tool: `${server}.${bare}`, words: sentence(bare), read: false, replay: "ai", ...(input ? { args: input } : {}) }];
+    // Clicks, typing, keys, scrolls and drags on a desktop: done again by the AI, which looks at the screen first.
+    return [{ ...base, id: message.id, kind: "computer", where: desk, tool: `${server}.${bare}`, words: sentence(bare), read: false, replay: "ai", rows: [message.id], ...(input ? { args: input } : {}) }];
   }
   if (bare === "vm_exec") {
     const full = text(input?.command);
@@ -293,7 +314,7 @@ function layersIn(message: RunMessage, live: ReadonlySet<string>): RawLayer[] {
     return layer ? [layer] : [];
   }
   if (/browser/i.test(server ?? "") || /^(?:agent_)?browser_/.test(bare)) {
-    if (BROWSER_LOOK.test(bare)) return [];
+    if (browserLook(bare, input)) return [];
     const url = text(input?.url);
     if (BROWSER_OPEN.test(bare) && url) {
       return [{ ...base, id: message.id, kind: "browser", tool: bare, words: urlHost(url), read: false, replay: clipped ? "ai" : "exact", args: { url } }];
@@ -304,12 +325,12 @@ function layersIn(message: RunMessage, live: ReadonlySet<string>): RawLayer[] {
     return [{ ...base, id: message.id, kind: "app", app: server.toLowerCase(), tool: tool.name, words: sentence(bare), read: /^(?:get|list|search|read|find|fetch|query)/i.test(bare), replay: "ai", ...(input ? { args: input } : {}) }];
   }
   if (FILE_WRITE.has(bare) || FILE_EDIT.has(bare)) {
+    const edit = FILE_EDIT.has(bare) ? input ?? (bare === "edit" ? fileChanges(tool.output) ?? fileChanges(tool.input) : undefined) : undefined;
     const path = text(input?.file_path) ?? text(input?.path) ?? text(input?.notebook_path);
-    const changes = FILE_EDIT.has(bare) ? input : undefined;
-    if (!path) return [{ ...base, id: message.id, kind: "ai", tool: bare, words: "edit files", read: false, replay: "ai", ...(changes ? { args: changes } : {}) }];
+    if (!path) return [{ ...base, id: message.id, kind: "ai", tool: bare, words: "edit files", read: false, replay: "ai", ...(edit ? { args: edit } : {}) }];
     const content = typeof input?.content === "string" ? input.content : undefined;
     const exact = FILE_WRITE.has(bare) && content !== undefined && !clipped;
-    return [{ ...base, id: message.id, kind: exact ? "file" : "ai", tool: bare, words: baseName(path), read: false, replay: exact ? "exact" : "ai", args: exact ? { path, content } : changes ?? { path } }];
+    return [{ ...base, id: message.id, kind: exact ? "file" : "ai", tool: bare, words: baseName(path), read: false, replay: exact ? "exact" : "ai", args: exact ? { path, content } : edit ?? { path } }];
   }
   const rawCommand = text(input?.command) ?? text(input?.CommandLine);
   const command = text(tool.summary) ?? rawCommand ?? (nameIsCommand(tool.name) ? tool.name : undefined);
@@ -328,12 +349,33 @@ function layersIn(message: RunMessage, live: ReadonlySet<string>): RawLayer[] {
   return [];
 }
 
+/** A desktop tool row of the run since the person's last ask: what the bot called on a computer, looks included. */
+export interface ComputerRow { id: string; tool: string; ok: boolean; input?: Record<string, unknown> }
+
+/** Every desktop tool call of the run since the person's last ask, in order, as the chat stored them. */
+export function computerRows(messages: readonly RunMessage[]): ComputerRow[] {
+  return messages.slice(askIndex(messages) + 1).flatMap((message) => {
+    const tool = message.tool;
+    if (message.kind !== "activity" || !tool?.name || STATUS_ROW.test(tool.name) || isServerRow(message) || isRunStep(tool.input)) return [];
+    const { server, bare } = splitName(tool.name);
+    if (!server || !COMPUTER_SERVERS[server]) return [];
+    const input = parse(tool.input);
+    return [{ id: message.id, tool: bare, ok: tool.ok !== false, ...(input ? { input } : {}) }];
+  });
+}
+
 function askIndex(messages: readonly RunMessage[]): number {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const m = messages[i]!;
     if (m.role === "user" && m.kind === "text" && m.text?.trim()) return i;
   }
   return -1;
+}
+
+/** The id of the person's last ask. */
+export function askIdOf(messages: readonly RunMessage[]): string | undefined {
+  const index = askIndex(messages);
+  return index < 0 ? undefined : messages[index]!.id;
 }
 
 /** The person's last ask, all of it. */
@@ -372,10 +414,49 @@ function joinDesktop(layers: BurgerLayer[]): BurgerLayer[] {
     if (layer.kind === "computer" && last?.kind === "computer" && last.where === layer.where && last.status !== "failed" && layer.status !== "failed") {
       const actions = [...(Array.isArray(last.args?.actions) ? last.args.actions as unknown[] : [{ tool: last.tool, ...last.args }]), { tool: layer.tool, ...layer.args }];
       const words = [...new Set([...last.words.split(", "), layer.words])].join(", ");
-      out[out.length - 1] = { ...last, id: layer.id, status: layer.status, words, args: { actions } };
+      out[out.length - 1] = { ...last, id: layer.id, status: layer.status, words, args: { actions }, rows: [...(last.rows ?? []), ...(layer.rows ?? [])] };
     } else out.push(layer);
   }
   return out;
+}
+
+/** The folders a command's leading `cd <dir> &&` steps move into, and the rest of it; null after any other `cd`. */
+function afterCd(command: string): { folders: string[]; rest: string } | null {
+  const folders: string[] = [];
+  let rest = command;
+  for (let found = LEADING_CD.exec(rest); found; found = LEADING_CD.exec(rest)) {
+    folders.push(found[1] ?? found[2] ?? found[3]!);
+    rest = rest.slice(found[0].length);
+  }
+  return /(?:^|[;&|(]\s*)cd(?:\s|$)/.test(rest) ? null : { folders, rest };
+}
+const LEADING_CD = /^\s*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))\s*&&\s*/;
+
+/** A path as one key: the conversation folder as ".", either slash, and ".", ".." and repeated slashes resolved. */
+function resolvePath(parts: readonly string[]): string {
+  const out: string[] = [];
+  let root = "";
+  for (const part of parts) {
+    const clean = part.replace(CONVERSATION_FOLDER, ".").replace(/\\/g, "/");
+    const absolute = /^(?:[A-Za-z]:)?\//.exec(clean)?.[0];
+    if (absolute) { root = absolute; out.length = 0; }
+    for (const segment of clean.slice(absolute?.length ?? 0).split("/")) {
+      if (segment === "" || segment === ".") continue;
+      if (segment === ".." && out.length && out[out.length - 1] !== "..") out.pop();
+      else if (segment !== ".." || !root) out.push(segment);
+    }
+  }
+  return root + out.join("/");
+}
+
+/** The file a layer writes, by its full path on its computer, and whether it only adds to the end of it. */
+function writesTo(layer: BurgerLayer): { file: string; append: boolean } | null {
+  const cwd = typeof layer.args?.cwd === "string" ? layer.args.cwd : ".";
+  if (layer.kind === "file" && typeof layer.args?.path === "string") return { file: `${layer.where}:${resolvePath([cwd, layer.args.path])}`, append: false };
+  if (layer.kind !== "shell" || typeof layer.args?.command !== "string") return null;
+  const moved = afterCd(layer.args.command);
+  const redirect = moved && redirectOf(moved.rest);
+  return redirect ? { file: `${layer.where}:${resolvePath([cwd, ...moved.folders, redirect.path])}`, append: redirect.append } : null;
 }
 
 /** A read the run made that leaves no layer: a page looked at, a file or listing read. */
@@ -383,7 +464,7 @@ function looked(message: RunMessage): boolean {
   const tool = message.tool;
   if (message.kind !== "activity" || !tool?.name || isServerRow(message) || tool.ok === false) return false;
   const { bare } = splitName(tool.name);
-  return BROWSER_LOOK.test(bare) || /^(?:Read|WebFetch|read_file|view)$/.test(bare) || bare === "Bash" || bare === "shell";
+  return browserLook(bare, parse(tool.input)) || /^(?:Read|WebFetch|read_file|view)$/.test(bare) || bare === "Bash" || bare === "shell";
 }
 
 /** The run since the person's last ask, as layers. */
@@ -405,10 +486,17 @@ export function burgerLayers(messages: readonly RunMessage[], live: ReadonlySet<
     if (found.some((layer) => layer.read)) read = true;
   }
   const kept: BurgerLayer[] = [];
-  const replaced = (layer: BurgerLayer, later: BurgerLayer) => later.status !== "failed" && sameStep(layer, later) && layer.status === "failed";
+  const writes = layers.map(writesTo);
+  const rewrites = (earlier: number, later: number) => {
+    const [first, last] = [writes[earlier], writes[later]];
+    return Boolean(first && last && !first.append && !last.append && first.file === last.file
+      && !writes.slice(earlier + 1, later).some((between) => between?.append && between.file === first.file));
+  };
+  const replaced = (earlier: number, later: number) => layers[later]!.status !== "failed"
+    && ((sameStep(layers[earlier]!, layers[later]!) && layers[earlier]!.status === "failed") || rewrites(earlier, later));
   layers.forEach((layer, index) => {
-    if (layers.slice(index + 1).some((later) => replaced(layer, later))) return;
-    const tries = layers.slice(0, index).filter((earlier) => replaced(earlier, layer)).length;
+    if (layers.some((_, later) => later > index && replaced(index, later))) return;
+    const tries = layers.filter((_, earlier) => earlier < index && replaced(earlier, index)).length;
     kept.push(tries && layer.status !== "failed" ? { ...layer, tries } : layer);
   });
   return withReview(joinDelegations(joinDesktop(kept), round, repliesIn(run)), run);
@@ -419,10 +507,11 @@ function repliesIn(run: readonly RunMessage[]): Map<string, Omit<DelegateReply, 
   const out = new Map<string, Omit<DelegateReply, "round">>();
   for (const message of run) {
     const request = message.roomRequest;
-    if (message.kind !== "activity" || request?.phase !== "result" || !request.id) continue;
+    // A tagged teammate's answer is a text row in its own name (server/tagged-answer.ts); every other reply is an activity row.
+    if (request?.phase !== "result" || !request.id) continue;
     out.set(request.id, {
       name: message.from?.name ?? "", ...(message.from?.botId ? { botId: message.from.botId } : {}), requestId: request.id,
-      ok: message.tool?.ok !== false, text: message.tool?.output ?? message.tool?.name ?? "",
+      ok: message.tool?.ok !== false, text: message.tool?.output ?? message.tool?.name ?? message.text ?? "",
     });
   }
   return out;

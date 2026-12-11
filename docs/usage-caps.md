@@ -22,7 +22,7 @@ against its own caps and the server's; whichever is reached first stops it.
 tokens times a list price for engines that report none. That figure is
 notional when the AI is signed in with a subscription (nobody is billed it),
 and `$0` for a model that has no price. **Tokens** always count: a token cap
-counts fresh input plus output, the same sum the Usage page's bars show. On a
+counts fresh input plus output, the same sum the Usage page's bars show. With an engine that supports
 subscription sign-in, or with unpriced models, cap tokens.
 
 Days and months are UTC, as the usage ledger's are. The reset time is shown
@@ -42,6 +42,22 @@ turn usage can contribute to subsequent coordinated work. The check uses usage
 already reported. Requests already sent can take the total above a limit.
 A supported chat engine with an unmeasurable balance stops before its next
 request when an explicit per-run ceiling needs that measurement.
+
+## Reading usage from a bot
+
+`usage_limits` reports available provider quotas when called without
+arguments. With `scope: "bot"`, it reads this bot's settled tokens, estimated
+cost and usage cap headroom. The UTC period defaults to `today` and also
+supports `month`. Pass `thread: "this"` to limit the usage totals to the
+current conversation.
+
+Context occupancy comes from the latest visible reading in the current
+conversation, regardless of the requested usage period.
+
+Exact cap totals are available to owner-only conversations on a single-user
+server or personal Cloud. In shared conversations, `capsComplete: false` means
+exact headroom is unavailable. If a cap would refuse unattended work, the tool
+still shows that cap's configured limit, `reached: true` and reset time.
 
 ## What a reached cap stops
 

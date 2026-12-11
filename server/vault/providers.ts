@@ -24,6 +24,13 @@ export interface VaultProvider {
   /** A login's password and 2FA key, or a secret's main value (or its `field`), read from the manager now. */
   read(itemId: string, field?: string): Promise<LinkedValue>;
   markUsed(itemId: string): void;
+  /** The secret a reference in the manager's own form names (1Password's `op://…`, Bitwarden's `bw://…`) and the field it
+   * reads; the secret may be one the list does not show by name. */
+  resolve?(reference: string): { secret: LinkedSecret; field?: string } | null;
+  /** Logins whose saved URIs match this page address. When present, host matching is not used for that call. */
+  candidatesForPage?(pageUrl: string, bots: string | readonly string[]): FillCandidate[];
+  /** True when a login can be filled on some page, including a regex-only login with no Settings site row. */
+  hasAutofillLogins?(): boolean;
 }
 
 function logins(provider: VaultProvider, bots: string | readonly string[]): LoginSummary[] {
@@ -34,14 +41,19 @@ export function linkedSites(provider: VaultProvider, bots: string | readonly str
   return logins(provider, bots).map((login) => ({ site: login.site, hosts: [...login.hosts], exactHost: login.exactHost, username: login.username }));
 }
 
-export function linkedCandidates(provider: VaultProvider, pageHost: string, bots: string | readonly string[]): FillCandidate[] {
+export function linkedCandidates(provider: VaultProvider, pageHost: string, bots: string | readonly string[], pageUrl?: string): FillCandidate[] {
+  if (provider.candidatesForPage) {
+    // Host matching would offer a path-specific Bitwarden URI anywhere on that host.
+    if (!pageUrl) return [];
+    return provider.candidatesForPage(pageUrl, bots).filter((login) => login.bots !== undefined && loginUsableBy({ bots: login.bots }, bots));
+  }
   return logins(provider, bots).filter((login) => loginMatchesHost(login, pageHost)).map((login) => ({
-    id: login.id, site: login.site, hosts: [...login.hosts], exactHost: login.exactHost, username: login.username, source: login.source,
+    id: login.id, site: login.site, hosts: [...login.hosts], exactHost: login.exactHost, username: login.username, source: login.source, bots: login.bots,
     secrets: async () => {
       const stillGranted = () => logins(provider, bots).some(now => now.id === login.id && now.username === login.username && loginMatchesHost(now, pageHost));
-      if (!stillGranted()) throw new Error("Login access changed.");
+      if (!stillGranted()) throw new Error(`Login access changed. This login is no longer in the set authorized for this bot and site.`);
       const { password, totp } = await provider.read(login.id);
-      if (!stillGranted()) throw new Error("Login access changed.");
+      if (!stillGranted()) throw new Error(`Login access changed. This login is no longer in the set authorized for this bot and site.`);
       if (!password) throw new Error(`This login is no longer in ${provider.label}, or has no password there.`);
       return { password, totp: totp ?? null };
     },
@@ -70,6 +82,11 @@ export function findLinkedSecret(providers: readonly VaultProvider[], name: stri
       const found = linkedSecretNames(secret).find((one) => vaultNameKey(one.name) === key);
       if (found) return { provider, secret, ...(found.field ? { field: found.field } : {}) };
     }
+  }
+  // Security: a reference reaches only a secret this bot may use, by the same bots a name does.
+  for (const provider of providers) {
+    const named = provider.resolve?.(name);
+    if (named && loginUsableBy(named.secret, botId)) return { provider, secret: named.secret, ...(named.field ? { field: named.field } : {}) };
   }
   return null;
 }

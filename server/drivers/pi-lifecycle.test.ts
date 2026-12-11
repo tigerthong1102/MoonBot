@@ -1,10 +1,11 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
 import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { botBox } from "../bot-box/box.ts";
 import { ensureDirs } from "../config.ts";
 import type { ProviderInstance } from "../contracts.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
@@ -158,18 +159,44 @@ it("preserves cancellation when the CLI closes after termination timed out", asy
   }
 });
 
+it("makes the private turn MCP configuration available inside the bot box", async () => {
+  const wrap = vi.spyOn(botBox, "wrap").mockReturnValue(null);
+  try {
+    await instance.adapter.sendTurn({ threadId: "boxed-mcp", text: "wait" });
+    await events.until((event) => event.type === "item.started");
+    const request = wrap.mock.calls.map(([request]) => request).find(({ env }) => env.OMB_MCP_CONFIG);
+    const configPath = request?.env.OMB_MCP_CONFIG;
+    expect(configPath).toBeDefined();
+    expect(request?.rw).toContain(dirname(configPath!));
+    expect(JSON.parse(readFileSync(configPath!, "utf8"))).toMatchObject({ askUser: true, mcpServers: {} });
+    if (process.platform !== "win32") expect(statSync(configPath!).mode & 0o777).toBe(0o600);
+    await instance.adapter.interruptTurn("boxed-mcp");
+    await events.until((event) => event.type === "turn.completed");
+    expect(existsSync(dirname(configPath!))).toBe(false);
+  } finally {
+    wrap.mockRestore();
+  }
+});
+
 it("fails a refused model change without sending the prompt", async () => {
   await instance.adapter.sendTurn({ threadId: "refused-model", text: "hello", model: "fixture/refused" });
   const completed = await events.until((event) => event.type === "turn.completed");
   expect(completed).toMatchObject({ ok: false, stopReason: "failed" });
   expect(events.events.some((event) => event.type === "runtime.error")).toBe(true);
-  const rows = readFileSync(join(dir, "rpc.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
-  expect(rows.some((row) => "prompt" in row)).toBe(false);
-  expect(events.events.some((event) => event.type === "session.started" && event.model === "fixture/refused")).toBe(false);
+  expect(existsSync(join(dir, "rpc.jsonl")) && readFileSync(join(dir, "rpc.jsonl"), "utf8").includes('"prompt"')).toBe(false);
+  expect(events.events.find((event) => event.type === "runtime.error")).toMatchObject({ message: "Pi did not confirm the selected model" });
+  expect(events.events.some((event) => event.type === "session.started")).toBe(false);
+});
+
+it("fails a launch whose model pi opened only a near match of, without sending the prompt", async () => {
+  await instance.adapter.sendTurn({ threadId: "near-model", text: "hello", model: "fixture/near" });
+  expect(await events.until((event) => event.type === "turn.completed")).toMatchObject({ ok: false, stopReason: "failed" });
+  expect(events.events.find((event) => event.type === "runtime.error")).toMatchObject({ message: "Pi did not confirm the selected model" });
+  expect(existsSync(join(dir, "rpc.jsonl")) && readFileSync(join(dir, "rpc.jsonl"), "utf8").includes('"prompt"')).toBe(false);
 });
 
 it.each([
-  ["fixture/alias", "fixture/confirmed"],
+  ["fixture/chosen", "fixture/chosen"],
   [undefined, "fixture/default"],
 ])("reports the confirmed model for selection %s", async (model, confirmed) => {
   await instance.adapter.sendTurn({ threadId: "confirmed-model", text: "hello", model });

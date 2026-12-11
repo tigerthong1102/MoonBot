@@ -1,9 +1,8 @@
-// The fake Claude CLI in `slow` mode holds the turn behind a gate; the test drives the broker directly, as the permission proxy does. POSIX-gated.
+// The fake Claude CLI in `slow` mode holds the turn behind a gate; the test asks permissions through its ask socket, as Claude does mid-turn. POSIX-gated.
 import { spawn, type ChildProcess } from "node:child_process";
-import { createHash } from "node:crypto";
-import { chmodSync, statSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { once } from "node:events";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, statSync } from "node:fs";
 import { connect, Socket } from "node:net";
+import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,45 +33,19 @@ const getBot = async (id: string) => (await api("GET", "/api/bots?messages=0")).
 const threadMessages = async (threadId: string): Promise<Array<{ kind: string; card?: { requestId?: string; answered?: string } }>> =>
   (await api("GET", `/api/threads/${threadId}/messages`)).body.messages ?? [];
 
-/** Duplicated, not imported: DATA_DIR there is fixed at import time from this process's HOME. Keep in lockstep with claude.ts. */
-function brokerCandidates(threadId: string, botId: string): string[] {
-  const dataDir = join(home, ".startupbot");
-  const prefix = threadId.replace(/[^\w-]/g, "").slice(0, 4);
-  const digest = createHash("sha256").update(`${botId}\0${threadId}`).digest("hex").slice(0, 4);
-  const scope = createHash("sha256").update(`${dataDir}\0${child.pid}\0${botId}\0${threadId}`).digest("hex").slice(0, 16);
-  return [join(dataDir, `perm-${prefix}${digest}.sock`), join(tmpdir(), `omb-perm-${scope}.sock`)];
-}
-
-async function connectBroker(paths: string[], timeout = 20_000, dial: (path: string) => Socket = connect) {
-  const deadline = performance.now() + timeout;
-  const signal = AbortSignal.timeout(timeout);
-  const failures = new Map<string, string>();
-  while (!signal.aborted && performance.now() < deadline) {
-    for (const path of paths) {
-      if (performance.now() >= deadline || signal.aborted) break;
-      let socket: Socket | undefined;
-      try {
-        // A Unix socket path can exist between bind and listen.
-        statSync(path);
-        socket = dial(path);
-        let failure: Error | undefined;
-        socket.on("error", error => { failure ??= error; });
-        await once(socket, "connect", { signal });
-        return { socket, check() { if (failure) throw failure; } };
-      } catch (error) {
-        socket?.destroy();
-        if (signal.aborted && (error as Error).name === "AbortError") {
-          failures.set(path, "ETIMEDOUT");
-          break;
-        }
-        const code = (error as NodeJS.ErrnoException).code;
-        if (code !== "ENOENT" && code !== "ECONNREFUSED") throw error;
-        failures.set(path, code);
-      }
-    }
-    await new Promise(resolve => setTimeout(resolve, Math.min(50, Math.max(0, deadline - performance.now()))));
-  }
-  throw new Error(`Broker connection timed out: ${Array.from(failures, ([path, code]) => path + " " + code).join(", ")}`);
+/** The fake CLI's ask socket, from the dump of the one Claude turn this test runs. */
+async function connectBroker(): Promise<Socket> {
+  const dumpPath = join(home, "dump.json");
+  let path = "";
+  await expect.poll(() => {
+    try { path = JSON.parse(readFileSync(dumpPath, "utf8")).askSocket ?? ""; } catch { path = ""; }
+    return Boolean(path) && existsSync(path);
+  }, { timeout: 20_000 }).toBe(true);
+  return await new Promise<Socket>((resolve, reject) => {
+    const conn = connect(path);
+    conn.once("connect", () => resolve(conn));
+    conn.once("error", reject);
+  });
 }
 
 it("waits for a bound broker to listen and disposes each failed connection", async () => {
@@ -159,8 +132,8 @@ posixOnly("a steered message does not lift the unattended mark on its own", () =
       instances: {
         claude: {
           driver: "claudeAgent",
-          environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate },
-          // acceptEdits: permission asks reach the broker, where a real tool call's ask would arrive.
+          environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate, FAKE_CLAUDE_DUMP: join(home, "dump.json") },
+          // acceptEdits: a Bash ask reaches OpenMausBot through the SDK, as a real tool call's would.
           config: { cli: FAKE_CLAUDE, permissionMode: "acceptEdits" },
         },
       },
@@ -170,13 +143,12 @@ posixOnly("a steered message does not lift the unattended mark on its own", () =
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: join(SERVER_DIR, ".."),
       env: {
+        ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
         HOME: home,
         USERPROFILE: home,
         OMB_PORT: String(port),
         OMB_WEBHOOK_PORT: String(port + 1),
-        // Under a deep HOME the broker falls back to os.tmpdir(); the child has to agree with this process about where that is.
-        TMPDIR: tmpdir(),
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -232,7 +204,7 @@ posixOnly("a steered message does not lift the unattended mark on its own", () =
       timeout: 20_000,
     }).toBe(true);
 
-    const broker = await connectBroker(brokerCandidates(runThreadId, bot.id));
+    const broker = await connectBroker(brokerCandidates());
     try {
       const steer = await api("POST", `/api/bots/${bot.id}/messages`, { text: "continue", threadId: runThreadId });
       expect(steer.status).toBe(202);

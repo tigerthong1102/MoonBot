@@ -8,20 +8,15 @@ icon: Download
 
 The [download page](https://startupbot-internal-preview.merrytoucan4.chatgpt.site/download/) lists macOS installers for Apple Silicon and Intel, Windows installers for x64 and ARM64, Android APKs, and iOS Simulator builds for Xcode. The macOS internal preview is ad-hoc signed and the Windows preview is unsigned.
 
-## Install an agent CLI
+## Connect an engine
 
-StartupBot needs at least one supported agent engine installed and signed in. Claude and Codex are the most common starting points.
+Open **Settings → AI** and choose a provider. For Claude, configure an Anthropic API key or a supported managed endpoint. For Codex and other engines, follow the setup instructions for that provider. The model picker shows when each engine is ready.
 
-1. Install the CLI from its official provider.
-2. Run it once in a terminal and complete sign-in.
-3. Restart StartupBot.
-4. Open the model picker. Available engines appear normally; unavailable engines explain what is missing.
-
-See [Agent engines](../providers/index.mdx) for the complete list and explicit path overrides.
+See [Agent engines](../providers/index.mdx) for supported providers and executable path overrides.
 
 ## Build from source
 
-Requirements: Node.js 24 or newer, pnpm 10.33.0, and at least one authenticated agent CLI.
+Requirements: Node.js 24 or newer, pnpm 10.33.0, and a configured engine.
 
 ```bash
 git clone https://github.com/tigerthong1102/MoonBot.git

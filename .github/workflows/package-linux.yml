@@ -67,7 +67,7 @@ permissions:
 jobs:
   package:
     if: ${{ !inputs.desktop && !inputs.mobile && !inputs.upgrade_baseline }}
-    name: DEB + AppImage (Ubuntu 24.04 x64)
+    name: DEB + RPM + AppImage (Ubuntu 24.04 x64)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -86,7 +86,7 @@ jobs:
             sudo tee /etc/apt/startupbot-ubuntu-mirrors.txt >/dev/null
           sudo sed -Ei 's#https?://([a-z0-9.-]+\.)?ubuntu\.com/ubuntu/?#mirror+file:/etc/apt/startupbot-ubuntu-mirrors.txt#g' /etc/apt/sources.list.d/ubuntu.sources
           sudo apt-get -o Acquire::Retries=2 update
-          sudo apt-get -o Acquire::Retries=2 install -y at-spi2-core dbus-x11 desktop-file-utils libxi6 libxkbcommon0 openbox squashfs-tools x11-utils xdotool xvfb
+          sudo apt-get -o Acquire::Retries=2 install -y at-spi2-core cpio dbus-x11 desktop-file-utils libxi6 libxkbcommon0 openbox rpm squashfs-tools x11-utils xdotool xvfb
       - run: pnpm install --frozen-lockfile
       - name: Clean generated output
         run: pnpm clean
@@ -147,9 +147,11 @@ jobs:
           version="$(node -p "require('./package.json').version")"
           appimage="release/StartupBot-${version}-x86_64.AppImage"
           deb="release/StartupBot-${version}-amd64.deb"
+          rpm="release/StartupBot-${version}-x86_64.rpm"
           test -f "$appimage"
           test -f "$deb"
-          (cd release && sha256sum "${appimage#release/}" "${deb#release/}" > SHA256SUMS-ubuntu-x64.txt)
+          test -f "$rpm"
+          (cd release && sha256sum "${appimage#release/}" "${deb#release/}" "${rpm#release/}" > SHA256SUMS-ubuntu-x64.txt)
           cp docs/STARTUPBOT_LINUX_VI.md release/
           echo "artifact-name=StartupBot-ubuntu-${version}-x64" >> "$GITHUB_OUTPUT"
           echo "version: $version"
@@ -174,6 +176,7 @@ jobs:
             release/StartupBot-*-amd64.deb
             release/StartupBot-*-x86_64.AppImage
             release/STARTUPBOT_LINUX_VI.md
+            release/StartupBot-*-x86_64.rpm
             release/SHA256SUMS-ubuntu-x64.txt
           if-no-files-found: error
           retention-days: 14

@@ -1549,15 +1549,16 @@
     "source_sha256": "2654107745a096d040edcdc5ee921951e79d5a33bcf1e1c79f65707de55d6ddd"
   },
   "server/host/check-work.ts": {
-    "candidate_blob": "89a1420c267be0b3fd02b6cffae3c396045df984",
+    "candidate_blob": "4a2fce8e61dd6829ddc1edca968394c1a653207e",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
       "server/host/check-work.test.ts",
-      "AGENTS.md"
+      "AGENTS.md",
+      "server/check-work-restart.e2e.test.ts"
     ],
-    "reason": "Use StartupBot or the explicit Chrome extension role in task completion review markers. Keep stored identifiers, permission decisions and transport contracts. Use separate source and result copy locations for every attachment, and accept verdict fragments only from messages added for this check. Dispose of the unused checking conversation if model discovery completes after the owner stopped or replaced the check. Removed the implementation-narrating header per repository comment guidance. Restart recovery remains covered by the interrupted-check test, including the delayed notice and missing conversation case. Remove narration around the deferred checker and its lifecycle helpers. Audience isolation, caps and restart behavior remain independently tested.",
-    "source_sha256": "59565bc7df70f1fd10e69772197db614085756086b412590cb6d559658dc84ec"
+    "reason": "Use StartupBot or the explicit Chrome extension role in task completion review markers. Keep stored identifiers, permission decisions and transport contracts. Use separate source and result copy locations for every attachment, and accept verdict fragments only from messages added for this check. Dispose of the unused checking conversation if model discovery completes after the owner stopped or replaced the check. Removed the implementation-narrating header per repository comment guidance. Restart recovery remains covered by the interrupted-check test, including the delayed notice and missing conversation case. Remove narration around the deferred checker and its lifecycle helpers. Audience isolation, caps and restart behavior remain independently tested. Persist the checker conversation and execution ID before starting a check. After a restart, verify legacy checker prompts against the original conversation and deliver each interrupted receipt after reconciling the assignment tree.",
+    "source_sha256": "62a1bd5ee44542cbc070f61898266b3a8e162c82983cbfb8156c7681248327bf"
   },
   "server/host/idle-reclaim.test.ts": {
     "candidate_blob": "69eba1749834de107a8e4e4af8bde2c63fb1e261",

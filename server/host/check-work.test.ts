@@ -18,7 +18,7 @@ const CHAPTER = `The door opened. "Hello," she said. ${"She crossed the harbour 
 
 /** One bot that answered the person, a checker, and engines that answer from a script, on a clock the test moves. */
 function fixture(options: { checkWork?: CheckWorkBot["checkWork"]; checkerReplies?: Reply[]; fixes?: Reply[]; answer?: string; request?: string; typed?: boolean;
-  saved?: Array<{ botId: string; threadId: string; answer: string }>; attached?: boolean; copies?: boolean; beforeOpen?: () => Promise<void>; excluded?: "guest" | "outside" | "asking" } = {}) {
+  saved?: Array<{ botId: string; threadId: string; answer: string }>; attached?: boolean; copies?: boolean; beforeOpen?: () => Promise<void>; beforeDone?: () => void; excluded?: "guest" | "outside" | "asking" } = {}) {
   const excluded = options.excluded;
   let ids = 0, clock = 0;
   const id = () => `m${++ids}`;
@@ -45,6 +45,7 @@ function fixture(options: { checkWork?: CheckWorkBot["checkWork"]; checkerReplie
   const host = createCheckWork({
     bot: (botId) => bots.get(botId),
     messages: (threadId) => lines(threadId) as Message[],
+    history: (threadId) => lines(threadId) as Message[], checkerOpenedBy: () => "w",
     post: (threadId, line) => { posted.push(line); lines(threadId).push({ id: id(), role: "bot", kind: "activity" }); },
     line: (_threadId, key, params) => serverLine("en", key, params),
     openCheck: async (_worker, checker) => {
@@ -66,7 +67,7 @@ function fixture(options: { checkWork?: CheckWorkBot["checkWork"]; checkerReplie
       else queueMicrotask(() => finish());
     },
     interrupt: (_botId, threadId) => { interrupted.push(threadId); },
-    done: (_botId, _threadId, text) => done.push(text),
+    done: (_botId, _threadId, text) => { options.beforeDone?.(); done.push(text); },
     exists: (place) => place.threadId === "chat",
     changed: (botId) => changed.push(botId),
     saved: { read: () => saved, write: (list) => { saved = list; } },
@@ -279,11 +280,20 @@ describe("check before done", () => {
   it("after a restart, ends a check it cut short with a line and the held notice, once the app has started, and only where the conversation is still there", async () => {
     const f = fixture({ saved: [{ botId: "w", threadId: "chat", answer: "The answer." }, { botId: "w", threadId: "gone", answer: "x" }, { botId: "nobody", threadId: "chat", answer: "x" }] });
     expect([f.posted, f.done]).toEqual([[], []]);
-    expect(f.saved()).toEqual([]);
+    expect(f.saved()).toHaveLength(3);
+    f.host.recover(() => []);
     await f.settle();
     expect(f.posted).toEqual([{ name: "Not checked: the app restarted", ok: false, input: "", output: "" }]);
     expect(f.done).toEqual(["The answer."]);
     expect(f.saved()).toEqual([]);
+  });
+
+  it("keeps every unacknowledged recovery on disk if the first notification fails", () => {
+    const saved = [{ botId: "w", threadId: "chat", answer: "First answer" }, { botId: "w", threadId: "later", answer: "Second answer" }];
+    const f = fixture({ saved, beforeDone: () => { throw new Error("disk full"); } });
+    expect(() => f.host.recover(() => [])).toThrow("disk full");
+    expect(f.saved()).toEqual([{ ...saved[0], recoveryId: expect.any(String) }, saved[1]]);
+    expect(f.done).toEqual([]);
   });
 
   it("checks on a thread of the bot's own when no checker is named, and names it by its model", async () => {

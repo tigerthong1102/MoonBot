@@ -2238,7 +2238,7 @@
   },
   "server/index.ts": {
     "category": "stronger_startupbot",
-    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer. The Cloud memory routes use current device authority when approving a fingerprint or writing notes after an asynchronous scan. Provider setup failures retain their setup action on direct and room turns. Reconciles empty model selections after the first eligible provider is connected through workspace configuration. Check before done captures the answer after generated files land and before the turn clears its authority state. The attachment 404 now uses the current thread’s workspace hint after the scoped file lookup. Other file denials retain their status and reason. The authenticated route table retires raw Git credential exports, including for trusted loopback requests. Boxed smart-HTTP and server-owned GitHub operations retain their independent authorization. Only the current request can be marked pending. The coordinator records the routed target receipt at admission and checks it on restart before restoring runnable or parked work.",
+    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer. The Cloud memory routes use current device authority when approving a fingerprint or writing notes after an asynchronous scan. Provider setup failures retain their setup action on direct and room turns. Reconciles empty model selections after the first eligible provider is connected through workspace configuration. Check before done captures the answer after generated files land and before the turn clears its authority state. The attachment 404 now uses the current thread’s workspace hint after the scoped file lookup. Other file denials retain their status and reason. The authenticated route table retires raw Git credential exports, including for trusted loopback requests. Boxed smart-HTTP and server-owned GitHub operations retain their independent authorization. Only the current request can be marked pending. The coordinator records the routed target receipt at admission and checks it on restart before restoring runnable or parked work. Carry the harness-only check execution ID into its assignment, retire interrupted checker trees before announcing completion, and deduplicate the recovered transcript and notification rows.",
     "evidence": [
       "server/ai-twin-routine.e2e.test.ts",
       "server/bot-link.e2e.test.ts",
@@ -2255,9 +2255,11 @@
       "server/github/git-credential.test.ts",
       "server/bot-box/broker-github.e2e.test.ts",
       "server/work-bot-setup-failure.e2e.test.ts",
-      "server/host/work-bot-host.test.ts"
+      "server/host/work-bot-host.test.ts",
+      "server/check-work-restart.e2e.test.ts",
+      "server/host/check-work-receipts.ts"
     ],
-    "candidate_sha256": "8204938abd1eb7da7a4f845d0e8bc757d3425ede77920d87043e6e1fc107f225"
+    "candidate_sha256": "e5ecfdb4fdb270382a60543095e2cc470a494154e2a95f578ff009bd78d93baf"
   },
   "server/installed-server-release.ts": {
     "category": "stronger_startupbot",
@@ -3856,12 +3858,14 @@
   },
   "server/work-bot-setup-failure.e2e.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Installs the test desktop parent before fault injection imports the store, then exercises failures and restarts with the true owner capability and transaction barriers. Read persisted resume cursors through the format-aware thread lookup after authority bootstrap fails. After a real process kill, both current and migrated runtime roots remain interrupted with a single admission. A distinct due check-back still reaches the fake provider and never reopens or replays the interrupted user message.",
+    "reason": "Installs the test desktop parent before fault injection imports the store, then exercises failures and restarts with the true owner capability and transaction barriers. Read persisted resume cursors through the format-aware thread lookup after authority bootstrap fails. After a real process kill, both current and migrated runtime roots remain interrupted with a single admission. A distinct due check-back still reaches the fake provider and never reopens or replays the interrupted user message. Remove implementation narration while retaining the process-restart and provider-dispatch assertions for work-bot handoffs.",
     "evidence": [
       "server/work-bot-setup-failure.e2e.test.ts",
-      "server/testing/registry.ts"
+      "server/testing/registry.ts",
+      "server/host/work-bot-host.ts",
+      "server/host/work-bot-host.test.ts"
     ],
-    "candidate_sha256": "1ec196fee42f60fd81bd13408d8776818dfa318c67bb6fba420fdf94a069a6e4"
+    "candidate_sha256": "31f5b5178d4af0c512d6b05c6c1074cf0469d242e1c438727d62eb818ab67976"
   },
   "server/workspace-backup-app-events.ts": {
     "category": "stronger_startupbot",

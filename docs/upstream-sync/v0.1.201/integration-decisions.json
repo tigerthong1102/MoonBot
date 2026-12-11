@@ -949,21 +949,24 @@
     "reason": "Maintain the frozen default policy on self-updating the installed server. The discovery API reports disabled and makes no external request. Engine and CLI routes keep the upstream checks."
   },
   "server/runtime/store.test.ts": {
-    "candidate_sha256": "5f22e99ee0af23d5de468ccc7cbbd2f211e0512cddebddcdd054e2ad0a6c9f0c",
-    "category": "imported_with_adaptation",
-    "evidence": [
-      "server/runtime/store.test.ts"
-    ],
-    "reason": "Retain the indexed runtime assignment store and add the fork's worker turn lifecycle visibility, with active versus finished roots distinguished on cross-thread reads. SQLite reopen coverage distinguishes a bound receipt, an explicitly ordinary root and a persisted pre-link root."
-  },
-  "server/runtime/store.ts": {
-    "candidate_sha256": "e43f33870934c4b26b66a5628757a7346a32591aec2a9b615b7301cf3b9d3cb7",
+    "candidate_sha256": "4a0ee7ae499ca9f9d4e36565996f0232e89b2897ca469985c73f5a448cf97a53",
     "category": "imported_with_adaptation",
     "evidence": [
       "server/runtime/store.test.ts",
-      "server/runtime/store.ts"
+      "server/runtime/store.ts",
+      "server/runtime/types.ts"
     ],
-    "reason": "Retain the indexed runtime assignment store and add the fork's worker turn lifecycle visibility, with active versus finished roots distinguished on cross-thread reads. The validated persistent assignment preserves routed receipt IDs and explicit ordinary-root nulls over a close and reopen. Previously stored rows retain their legacy shape."
+    "reason": "Retain the indexed runtime assignment store and add the fork's worker turn lifecycle visibility, with active versus finished roots distinguished on cross-thread reads. SQLite reopen coverage distinguishes a bound receipt, an explicitly ordinary root and a persisted pre-link root. Round-trip identified checker, ordinary and legacy assignment state through a real database reopen."
+  },
+  "server/runtime/store.ts": {
+    "candidate_sha256": "e39eb293a78e123d46d98575d91fc45451ff9f8ea4e1baa502a72fc88723b47a",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/runtime/store.test.ts",
+      "server/runtime/store.ts",
+      "server/check-work-restart.e2e.test.ts"
+    ],
+    "reason": "Retain the indexed runtime assignment store and add the fork's worker turn lifecycle visibility, with active versus finished roots distinguished on cross-thread reads. The validated persistent assignment preserves routed receipt IDs and explicit ordinary-root nulls over a close and reopen. Previously stored rows retain their legacy shape. Validate and retain the optional Check Work execution ID, including explicit null for ordinary work, when loading persisted assignments."
   },
   "server/sentinel/cli.ts": {
     "candidate_sha256": "3877147d12101b32811ccfb3c14e87e12d54659dcdaafbc3ba9ca54c36326350",
@@ -1636,11 +1639,13 @@
   },
   "server/host/check-work.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Use separate source and result copy locations for every attachment, and accept verdict fragments only from messages added for this check. Dispose of the unused checking conversation if model discovery completes after the owner stopped or replaced the check.",
+    "reason": "Use separate source and result copy locations for every attachment, and accept verdict fragments only from messages added for this check. Dispose of the unused checking conversation if model discovery completes after the owner stopped or replaced the check. Exercise interrupted receipt retention when notification delivery fails, alongside normal check, fix, refusal and completion behavior.",
     "evidence": [
-      "server/host/check-work.test.ts"
+      "server/host/check-work.test.ts",
+      "server/host/check-work.ts",
+      "server/check-work-restart.e2e.test.ts"
     ],
-    "candidate_sha256": "c70e2041ca8d4262b42db5e8bb5410168e5df1693133942ef19a3ec86b9f5dd0"
+    "candidate_sha256": "eb8e61f12bfe592b2b86c346ca5054d104444b6210840cff963a1914155ba2ef"
   },
   "server/host/check-backs.test.ts": {
     "category": "imported_with_adaptation",
@@ -3248,47 +3253,54 @@
   },
   "server/coordinator.ts": {
     "category": "imported_with_adaptation",
-    "reason": "The host supplies an optional routed receipt ID at admission and the interrupted-root check used while restoring the persisted coordinator.",
+    "reason": "The host supplies an optional routed receipt ID at admission and the interrupted-root check used while restoring the persisted coordinator. Carry the optional Check Work execution ID across the internal coordinator turn boundary.",
     "evidence": [
       "server/work-bot-setup-failure.e2e.test.ts",
-      "server/runtime/runtime.test.ts"
+      "server/runtime/runtime.test.ts",
+      "server/runtime-coordinator.ts",
+      "server/check-work-restart.e2e.test.ts"
     ],
-    "candidate_sha256": "c4192eac4ff98c8c3b0680ab3896deb58a59f4e62fdd041509575fe9e9ebf072"
+    "candidate_sha256": "d92f61f752bbdf33384f1efab75ede1c6d22cc06691ad84736a591e0de0d4a87"
   },
   "server/runtime-coordinator.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Routed starts pass their receipt to the runtime before the durable root is created. The coordinator forwards the startup interruption check for legacy and current roots.",
+    "reason": "Routed starts pass their receipt to the runtime before the durable root is created. The coordinator forwards the startup interruption check for legacy and current roots. Pass the check execution ID at coordinator admission and use a root-specific recovery refusal to preserve unrelated assignments.",
     "evidence": [
       "server/work-bot-setup-failure.e2e.test.ts",
-      "server/runtime/runtime.test.ts"
+      "server/runtime/runtime.test.ts",
+      "server/check-work-restart.e2e.test.ts"
     ],
-    "candidate_sha256": "732b6a59646dcfc167174f78c5f06e0da728b1d4b30485dd4afd2627507b8ec7"
+    "candidate_sha256": "fa8d0568b8750998d6f8b833bb751b1a5eecdd0afc98480284349cd97cfd6b48"
   },
   "server/runtime/types.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Root assignments retain an optional, nullable routed receipt. A missing field denotes a pre-link root and explicit null denotes an ordinary request.",
+    "reason": "Root assignments retain an optional, nullable routed receipt. A missing field denotes a pre-link root and explicit null denotes an ordinary request. Represent a Check Work root binding in the persisted assignment type, distinguishing identified checks, ordinary work, and older records.",
     "evidence": [
       "server/runtime/store.test.ts",
-      "server/work-bot-setup-failure.e2e.test.ts"
+      "server/work-bot-setup-failure.e2e.test.ts",
+      "server/check-work-restart.e2e.test.ts"
     ],
-    "candidate_sha256": "675070b2ea3722f4ede085d16e781cade8fa72a7b2dc30620d51c3480f3849e2"
+    "candidate_sha256": "430ed6a4ecdc03fef3125a386cc227755780c69991f090361ab257f233efb47b"
   },
   "server/runtime/runtime.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Covers queued and parked descendants beneath a completed intermediate and root, plus independent parked and runnable controls in the same conversation.",
+    "reason": "Covers queued and parked descendants beneath a completed intermediate and root, plus independent parked and runnable controls in the same conversation. Verify that the recorded refusal applies across an abandoned root's surviving descendants before recovery can dispatch them.",
     "evidence": [
-      "server/runtime/runtime.test.ts"
+      "server/runtime/runtime.test.ts",
+      "server/runtime/runtime.ts",
+      "server/check-work-restart.e2e.test.ts"
     ],
-    "candidate_sha256": "a44ecf1e6588743b8bda2512e9e5634d1c3440db2eee82b02503afb6069a955c"
+    "candidate_sha256": "96c4df662ad4f9ad550e6df92a63f8345402a9718865873da5ff13bc76ee8ec3"
   },
   "server/host/work-bot-host.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Restart recovery checks the exact destination receipt for new roots. Legacy reconciliation uses the most recent matching original brief across branches, including clipped media references, and holds ambiguous same-time routed work.",
+    "reason": "Restart recovery checks the exact destination receipt for new roots. Legacy reconciliation uses the most recent matching original brief across branches, including clipped media references, and holds ambiguous same-time routed work. Use the shared stored-brief matcher for legacy handoff recovery and remove implementation narration.",
     "evidence": [
       "server/work-bot-setup-failure.e2e.test.ts",
-      "server/host/work-bot-host.test.ts"
+      "server/host/work-bot-host.test.ts",
+      "server/host/stored-brief.ts"
     ],
-    "candidate_sha256": "afde11a1165d91963ee12ffc25eccdd4ce9722a63a23148267716ddd44127325"
+    "candidate_sha256": "9f34bf6eaaa9e22e462fe86d34d950276c4df4133322804667b0de1afab5b4cc"
   },
   "server/host/work-bot-host.test.ts": {
     "category": "imported_with_adaptation",
@@ -3369,5 +3381,32 @@
       "server/host/suggested-selection.test.ts"
     ],
     "candidate_sha256": "0369e5f4e16a0979eb6cd8c7e9aa4b61ad83c42dd0ca235cc198a1f171785d53"
+  },
+  "server/check-work-restart.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "A real worker and checker are interrupted by process termination. Current and legacy records exercise descendant retirement, same-thread independent work, tied and queued transcript rows, and replay of a persisted notification receipt.",
+    "evidence": [
+      "server/host/check-work.ts",
+      "server/runtime/runtime.ts"
+    ],
+    "candidate_sha256": "b63f450b5081c7cd390ab0f9aa45981b79f192b1871492990176736b81e2034e"
+  },
+  "server/host/check-work-receipts.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Record a recovered check's done notification and deduplication receipt in the same SQLite transaction. A replay leaves the existing notification intact.",
+    "evidence": [
+      "server/check-work-restart.e2e.test.ts",
+      "server/message-db.ts"
+    ],
+    "candidate_sha256": "370d3cda1b4996a5d83e36e5557bf75fd1aa7b42e7a4145548b85c0802b295aa"
+  },
+  "server/host/stored-brief.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Share the bounded assignment-brief comparison between legacy Check Work and work-bot handoffs, including attachments whose stored paths are normalized or truncated.",
+    "evidence": [
+      "server/host/work-bot-host.test.ts",
+      "server/check-work-restart.e2e.test.ts"
+    ],
+    "candidate_sha256": "16b84ea0d1d7a9d7b612d81658eea69b8377c8d352c88f4956a712c047751d49"
   }
 }

@@ -70,7 +70,6 @@ it.each([
           cutRootId = String(cut!.id);
           if (legacyRoot) ledger.prepare("UPDATE assignments SET json=json_remove(json, '$.workBotRequestId') WHERE id=?").run(cutRootId);
         } finally { ledger.close(); }
-        // A separate, already-due check-back survives the crash. It has no request of its own in this chat.
         writeFileSync(join(fixture.info.dataDir, CHECK_BACK_FILE), JSON.stringify({ version: 1, checkBacks: [{
           id: randomUUID(), botId: workerId, threadId, note: wakeNote, dueAt: Date.now() - 1, createdAt: Date.now() - 60_000, zone: "UTC", origin: { kind: "outside" },
         }] }));

@@ -209,7 +209,8 @@ describe("runtime store", () => {
       expect(store.path).toBe(path);
       store.insert(assignment("root"), { kind: "enqueued" });
       store.insert(assignment("routed", { workBotRequestId: "receipt-id" }), { kind: "enqueued" });
-      store.insert(assignment("ordinary", { workBotRequestId: null }), { kind: "enqueued" });
+      store.insert(assignment("checker", { checkWorkRunId: "checker-run" }), { kind: "enqueued" });
+      store.insert(assignment("ordinary", { workBotRequestId: null, checkWorkRunId: null }), { kind: "enqueued" });
       store.close();
       if (process.platform !== "win32") {
         expect(statSync(path).mode & 0o777).toBe(0o600);
@@ -220,7 +221,9 @@ describe("runtime store", () => {
       probe.close();
       const again = openRuntimeStore(path);
       expect(again.get("routed")?.workBotRequestId).toBe("receipt-id");
-      expect(again.get("ordinary")?.workBotRequestId).toBeNull();
+      expect(again.get("checker")?.checkWorkRunId).toBe("checker-run");
+      expect(again.get("ordinary")).toMatchObject({ workBotRequestId: null, checkWorkRunId: null });
+      expect(again.get("root")).not.toHaveProperty("checkWorkRunId");
       expect(again.get("root")).not.toHaveProperty("workBotRequestId");
       expect(again.get("root")?.brief).toBe("Ship it");
       again.close();

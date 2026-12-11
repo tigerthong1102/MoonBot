@@ -22,7 +22,7 @@ export interface RuntimeOptions {
   /** What a turn a restart cut, which would start again, ends with instead; null to start it again (memory-freeze-restart.ts:
    * a turn that browsed when the server froze for want of memory). */
   restartCut?: (threadId: string, startedAt: number | undefined) => string | null;
-  interruptedWorkBotRoot?: (root: Assignment) => boolean;
+  restartRootRefusal?: (root: Assignment) => string | null;
 }
 
 export const RERUN_GAP_MS = 500;
@@ -32,6 +32,7 @@ export const RERUN_SUPERSEDED = "cut by a restart; newer work in this conversati
 
 export interface BeginRequest {
   workBotRequestId?: string;
+  checkWorkRunId?: string;
   /** The host's own id for the requesting turn (its generation); default a fresh uuid. */
   id?: string;
   origin: Origin;
@@ -88,7 +89,7 @@ export class Runtime {
   private nextRerunAt = Number.NEGATIVE_INFINITY;
   private rerunsStarted = 0;
   private readonly restartCut: RuntimeOptions["restartCut"];
-  private readonly interruptedWorkBotRoot: RuntimeOptions["interruptedWorkBotRoot"];
+  private readonly restartRootRefusal: RuntimeOptions["restartRootRefusal"];
 
   constructor(store: RuntimeStore, runner: TurnRunner, options: RuntimeOptions = {}) {
     this.store = store;
@@ -100,7 +101,7 @@ export class Runtime {
     this.bootAt = this.clock.now();
     this.rerunGapMs = options.rerunGapMs ?? RERUN_GAP_MS;
     this.restartCut = options.restartCut;
-    this.interruptedWorkBotRoot = options.interruptedWorkBotRoot;
+    this.restartRootRefusal = options.restartRootRefusal;
   }
 
   /** Restart reconciliation and re-park of needs_input, from stored data only. Idempotent; runs before the first tick. */
@@ -111,17 +112,20 @@ export class Runtime {
     // Deepest first: a child's fate marks its parent before the parent's own turn is judged.
     const live = this.store.all({ nonTerminal: true }).sort((a, b) => b.depth - a.depth);
     this.withBatch(() => {
-      // A queued notification can outlive its root. Read each root even if it already settled.
-      const interrupted = new Set<string>();
-      if (this.interruptedWorkBotRoot) for (const id of new Set(live.map(node => node.rootId))) {
+      const interrupted = new Map<string, string>();
+      const refusal = this.restartRootRefusal;
+      if (refusal) for (const id of new Set(live.map(node => node.rootId))) {
         const root = this.store.get(id);
-        if (root && root.workBotRequestId !== null && this.safe("interruptedWorkBotRoot", () => this.interruptedWorkBotRoot!(root)) !== false) interrupted.add(id);
+        if (!root || (root.workBotRequestId === null && root.checkWorkRunId === null)) continue;
+        const reason = this.safe("restartRootRefusal", () => refusal(root));
+        if (reason !== null) interrupted.set(id, reason ?? "Could not verify the interrupted request.");
       }
       for (const snapshot of live) {
         const n = this.store.get(snapshot.id);
         if (!n || isTerminal(n)) continue;
-        if (interrupted.has(n.rootId)) {
-          this.settle(n, "failed", "interrupted", "Work-bot handoff interrupted. Check its results before retrying.");
+        const reason = interrupted.get(n.rootId);
+        if (reason) {
+          this.settle(n, "failed", "interrupted", reason);
           continue;
         }
         if (n.status === "needs_input") {
@@ -171,7 +175,7 @@ export class Runtime {
     const now = this.clock.now();
     const id = req.id ?? randomUUID();
     const root: Assignment = {
-      id, rootId: id, depth: 0, workBotRequestId: req.workBotRequestId ?? null, origin: req.origin, requester: req.requester, assignee: req.assignee,
+      id, rootId: id, depth: 0, workBotRequestId: req.workBotRequestId ?? null, checkWorkRunId: req.checkWorkRunId ?? null, origin: req.origin, requester: req.requester, assignee: req.assignee,
       mode: "work", reply: req.reply ?? "resume", brief: clip(req.brief, BRIEF_MAX), status: "running",
       level: req.level, levelSource: "own", executions: 1, restarts: 0, createdAt: now, startedAt: now, lastActivityAt: now,
       result: "", rework: false, budgets: { since: now, requests: 0, executions: 1, wakes: 0, total: 1 }, version: 1,

@@ -88,6 +88,7 @@ export interface BeginTurnRequest {
   level: Level;
   opener?: HandoffOpener;
   workBotRequestId?: string;
+  checkWorkRunId?: string;
   origin?: WorkOrigin;
   goalRunId?: string;
 }
@@ -282,7 +283,7 @@ export interface CoordinatorOptions {
   wrote?: () => void;
   /** What a turn a restart cut ends with in place of starting again, or null (runtime/runtime.ts RuntimeOptions). */
   restartCut?: (threadId: string, startedAt: number | undefined) => string | null;
-  interruptedWorkBotRoot?: (root: Assignment) => boolean;
+  restartRootRefusal?: (root: Assignment) => string | null;
 }
 
 /** The outcome clause for the same-turn "finish your response" answer about an assignment this turn handed out, from its

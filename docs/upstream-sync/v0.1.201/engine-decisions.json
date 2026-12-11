@@ -2037,15 +2037,16 @@
   },
   "server/runtime/runtime.ts": {
     "category": "imported_with_adaptation",
-    "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for RuntimeOptions,Runtime. Differences are confined to comments or printer-normalized formatting. At startup the runtime resolves every live assignment’s root, including already completed ancestors, and interrupts all surviving members of any uncertain routed request before dispatch or repark.",
+    "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for RuntimeOptions,Runtime. Differences are confined to comments or printer-normalized formatting. At startup the runtime resolves every live assignment’s root, including already completed ancestors, and interrupts all surviving members of any uncertain routed request before dispatch or repark. Bind new checker roots to a durable execution ID and write an explicit null for ordinary roots. Honor the reason from the host for the entire interrupted root tree before normal assignment recovery.",
     "evidence": [
       "server/runtime/runtime.test.ts",
       "server/runtime/envelope.test.ts",
       "server/runtime/runtime.ts",
-      "server/work-bot-setup-failure.e2e.test.ts"
+      "server/work-bot-setup-failure.e2e.test.ts",
+      "server/check-work-restart.e2e.test.ts"
     ],
-    "source_sha256": "2580124b7dab19ef29b6e838ae0fe7053c05e547481d9726f416bba72ee88b74",
-    "candidate_blob": "f1cd8532c954cea1db72c786e3fcaf98ae69495b",
+    "source_sha256": "8a0410acf640c4ade614c14f8cd16f13f027765b37d43d0e9e3a1d5defad9078",
+    "candidate_blob": "2160b52c4fb617ef7fca0b868ddb8e899db2e4d0",
     "comparison": "TypeScript 6 syntax tree printed without comments"
   },
   "server/saved-steps/driver-wire.ts": {

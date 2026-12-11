@@ -1861,8 +1861,8 @@ it("interrupts every surviving part of an uncertain handoff before dispatch or r
   w.store.update({ ...parked, status: "needs_input", question: "Continue?" }, { kind: "parked" });
   w.store.update({ ...independent, status: "needs_input", question: "A separate question" }, { kind: "parked" });
   const runner = fakeRunner();
-  const reads = vi.fn((row: Assignment) => row.workBotRequestId === "cut-receipt");
-  const reopened = new Runtime(w.store, runner, { clock: w.clock, interruptedWorkBotRoot: reads });
+  const reads = vi.fn((row: Assignment) => row.workBotRequestId === "cut-receipt" ? "Cut work-bot request" : null);
+  const reopened = new Runtime(w.store, runner, { clock: w.clock, restartRootRefusal: reads });
   reopened.open();
   reopened.tick();
   await flush();

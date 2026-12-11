@@ -94,8 +94,8 @@ export type LevelSource = "own" | "chief" | "engine_cap";
 export interface UsageLimitStop { resetsAt?: number; engine?: string }
 
 export interface Assignment {
-  /** The routed request in this root’s destination, null for an ordinary root. Older records omit the field. */
   workBotRequestId?: string | null;
+  checkWorkRunId?: string | null;
   id: string;
   rootId: string;
   parentId?: string;

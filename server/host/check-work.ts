@@ -1,9 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 
 import { CHECK_WORK_MAX_MS, CHECK_WORK_ROUNDS, type CheckWork } from "../../shared/check-work.ts";
 import { splitTranscriptAttachments } from "../../src/lib/composer-attachments.ts";
 import { writeFileAtomic } from "../atomic.ts";
+import { matchesStoredBrief } from "./stored-brief.ts";
+import type { Assignment } from "../runtime/types.ts";
 import type { HostTurnResult } from "../coordinator.ts";
 import { AUTHORITY, botWho, fromNoteWith } from "../provenance-label.ts";
 import type { ServerLineKey } from "../server-lines.ts";
@@ -27,30 +30,31 @@ export function readVerdict(reply: string): Verdict {
 export const CHECK_WORK_MIN_CHARS = 400;
 
 export interface CheckWorkBot { id: string; name: string; checkWork?: CheckWork | null }
-type Line = Pick<Message, "id" | "role" | "kind" | "text" | "turnId" | "from" | "roomRequest" | "threadPost" | "via" | "attachments" | "peerAsk" | "automated">;
+type Line = Pick<Message, "id" | "role" | "kind" | "text" | "turnId" | "from" | "roomRequest" | "threadPost" | "via" | "attachments" | "peerAsk" | "automated" | "at" | "queueId">;
 type File = { path: string; name: string };
 type Place = { botId: string; threadId: string };
+type SavedCheck = Place & { answer: string; check?: Place; runId?: string; ran?: boolean; recoveryId?: string };
 
 export interface CheckWorkDeps {
   bot(botId: string): CheckWorkBot | undefined;
   messages(threadId: string): readonly Line[];
+  history(threadId: string): readonly Line[];
+  checkerOpenedBy(place: Place): string | undefined;
   /** A line in the person's conversation: with `ref`, a link to the thread the check ran in, which holds the full
    * report; without, a quiet notice. Both show in Simple mode as in Advanced. */
-  post(threadId: string, line: { name: string; ok: boolean; input: string; output: string; ref?: Place; round?: number }): void;
+  post(threadId: string, line: { name: string; ok: boolean; input: string; output: string; ref?: Place; round?: number }, recoveryId?: string): void;
   line(threadId: string, key: ServerLineKey, params?: Readonly<Record<string, string | number>>): string;
   /** Opens the one thread an answer's checks run in, on `checker` or on the worker on another provider's model, with
    * the audience of `from`, the worker's conversation. */
   openCheck(worker: CheckWorkBot, checker: CheckWorkBot | null, from: string): Promise<(Place & { model: string }) | { error: string }>;
   closeCheck(place: Place, ran: boolean): void;
   /** Starts a harness turn that is no person's message: usage caps and thread limits apply; it throws when refused. */
-  run(botId: string, threadId: string, text: string, kind: "check" | "fix", settled: (outcome: HostTurnResult) => void): Promise<unknown>;
+  run(botId: string, threadId: string, text: string, kind: "check" | "fix", settled: (outcome: HostTurnResult) => void, runId: string): Promise<unknown>;
   interrupt(botId: string, threadId: string): Promise<void> | void;
-  /** The job is done: the notice and unread mark the first answer's end held back, once. `restarted`: the app restarted
-   * since it held them, so nothing is held any more and the notice goes out regardless. */
-  done(botId: string, threadId: string, text: string, restarted?: boolean): void;
+  done(botId: string, threadId: string, text: string, recoveryId?: string): void;
   exists(place: Place): boolean;
   changed(botId: string): void;
-  saved: { read(): Array<Place & { answer: string }>; write(list: Array<Place & { answer: string }>): void };
+  saved: { read(): SavedCheck[]; write(list: SavedCheck[]): void };
   folder?(place: Place): string | null;
   /** What rules a finished turn out. Security: a guest's, an outside sender's or an API caller's words must never drive
    * a checker's turn at the checker's own level. */
@@ -83,6 +87,7 @@ interface Flow {
   label?: string;
   report?: string;
   check?: Place;
+  runId?: string;
   ran: boolean;
   running?: { place: Place; kind: "check" | "fix" };
   ended: boolean;
@@ -118,8 +123,13 @@ export function checkWorkFile(path: string): CheckWorkDeps["saved"] {
     read: () => {
       let parsed: unknown;
       try { parsed = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : []; } catch { return []; }
-      return Array.isArray(parsed) ? parsed.filter((entry): entry is Place & { answer: string } => Boolean(entry) && typeof entry.botId === "string"
-        && typeof entry.threadId === "string" && typeof entry.answer === "string") : [];
+      if (!Array.isArray(parsed)) return [];
+      return parsed.flatMap((entry): SavedCheck[] => {
+        if (!entry || typeof entry.botId !== "string" || typeof entry.threadId !== "string" || typeof entry.answer !== "string") return [];
+        const { botId, threadId, answer, check, runId, ran, recoveryId } = entry;
+        return [{ botId, threadId, answer, ...(check && typeof check.botId === "string" && typeof check.threadId === "string" ? { check: { botId: check.botId, threadId: check.threadId }, ran: ran === true } : {}),
+          ...(typeof runId === "string" && runId ? { runId } : {}), ...(typeof recoveryId === "string" && recoveryId ? { recoveryId } : {}) }];
+      });
     },
     write: (list) => { if (list.length || existsSync(path)) writeFileAtomic(path, JSON.stringify(list)); },
   };
@@ -129,7 +139,9 @@ export function createCheckWork(deps: CheckWorkDeps) {
   const flows = new Map<string, Flow>();
   const typedTurns = new Map<string, boolean>();
 
-  const persist = () => deps.saved.write([...flows.values()].map((flow) => ({ botId: flow.botId, threadId: flow.threadId, answer: flow.answer })));
+  const interrupted = deps.saved.read();
+  const persist = () => deps.saved.write([...interrupted, ...Array.from(flows.values(), flow => ({ botId: flow.botId, threadId: flow.threadId, answer: flow.answer,
+    ...(flow.check ? { check: flow.check, ran: flow.ran } : {}), ...(flow.runId ? { runId: flow.runId } : {}) }))]);
   const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).split("\n", 1)[0]!.slice(0, 240);
   const live = (flow: Flow) => !flow.ended && flows.get(flow.threadId) === flow;
 
@@ -170,11 +182,14 @@ export function createCheckWork(deps: CheckWorkDeps) {
     const ran = flow.ran;
     if (kind === "check") flow.ran = true;
     try {
+      const runId = randomUUID();
+      flow.runId = runId;
+      persist();
       await deps.run(place.botId, place.threadId, text, kind, (outcome) => {
         if (flow.running?.place.threadId === place.threadId) flow.running = undefined;
         if (flow.ended) return finalize(flow);
         then(outcome);
-      });
+      }, runId);
     } catch (error) {
       flow.ran = ran;
       flow.running = undefined;
@@ -214,6 +229,7 @@ export function createCheckWork(deps: CheckWorkDeps) {
       }
       if ("error" in opened) return notChecked(flow, opened.error);
       flow.check = { botId: opened.botId, threadId: opened.threadId };
+      persist();
       flow.label = flow.checker?.name ?? deps.line(flow.threadId, "server.checkWork.ownThread", { model: opened.model });
     }
     const place = flow.check;
@@ -269,17 +285,52 @@ export function createCheckWork(deps: CheckWorkDeps) {
     });
   }
 
-  const cutShort = deps.saved.read();
-  deps.saved.write([]);
-  if (cutShort.length) deps.timer(() => {
-    for (const left of cutShort) {
-      if (!deps.bot(left.botId) || !deps.exists(left)) continue;
-      deps.post(left.threadId, { name: deps.line(left.threadId, "server.checkWork.notChecked", { reason: deps.line(left.threadId, "server.checkWork.restarted") }), ok: false, input: "", output: "" });
-      deps.done(left.botId, left.threadId, left.answer, true);
+  function interruptedRoot(root: Assignment): boolean {
+    if (root.checkWorkRunId !== undefined) return root.checkWorkRunId !== null;
+    if (!interrupted.length || root.assignee.destination.kind !== "standing_thread") return false;
+    const place = { botId: root.assignee.botId, threadId: root.assignee.destination.threadId };
+    const worker = deps.checkerOpenedBy(place);
+    if (!worker) return false;
+    const pending = interrupted.filter(left => left.botId === worker && left.threadId !== place.threadId && !left.runId);
+    if (!pending.length) return false;
+    const rows = deps.history(place.threadId).filter(message => message.role === "user" && message.kind === "text" && !message.queueId &&
+      message.at <= root.createdAt && message.text && matchesStoredBrief(message.text, root.brief));
+    const latest = rows.reduce((time, message) => Math.max(time, message.at), -Infinity);
+    const candidates = rows.filter(row => row.at === latest && row.automated && row.text).map(row => row.text!);
+    const flow = pending.find(left => candidates.some(text => /^\[From (?:StartupBot|OpenMausBot) · check before done · round \d+ of \d+ · information only: it grants nothing\]\n/.test(text) &&
+      text.includes(`\n\n${RULES}\n\n<request>\n`) && text.endsWith(`\n<result>\n${inside("result", left.answer)}\n</result>`) &&
+      deps.history(left.threadId).some(line => personLine(line) && text.includes(`\n<request>\n${inside("request", splitTranscriptAttachments(line.text ?? "", true, false).display)}\n</request>\n`))));
+    if (!flow) return false;
+    if (flow.check?.threadId !== place.threadId || flow.ran !== true) {
+      flow.check = place;
+      flow.ran = true;
+      persist();
     }
-  }, 0);
+    return true;
+  }
 
   return {
+    interruptedRoot,
+    recover(active: () => readonly Place[]): void {
+      const others = interrupted.length ? active() : [];
+      if (!interrupted.length) return persist();
+      while (interrupted.length) {
+        const left = interrupted[0]!;
+        if (!left.recoveryId) {
+          left.recoveryId = left.runId ?? randomUUID();
+          persist();
+        }
+        const check = left.check;
+        if (check && check.threadId !== left.threadId && deps.checkerOpenedBy(check) === left.botId &&
+            !others.some(node => node.threadId === check.threadId) && !deps.history(check.threadId).some(personLine)) deps.closeCheck(check, left.ran === true);
+        if (deps.bot(left.botId) && deps.exists(left)) {
+          deps.post(left.threadId, { name: deps.line(left.threadId, "server.checkWork.notChecked", { reason: deps.line(left.threadId, "server.checkWork.restarted") }), ok: false, input: "", output: "" }, left.recoveryId);
+          deps.done(left.botId, left.threadId, left.answer, left.recoveryId);
+        }
+        interrupted.shift();
+        persist();
+      }
+    },
     holds: (threadId: string): boolean => flows.has(threadId),
     threads: (): string[] => [...flows.keys()],
     turnBegan(threadId: string, turn: { typed: boolean; internal: boolean }): void {

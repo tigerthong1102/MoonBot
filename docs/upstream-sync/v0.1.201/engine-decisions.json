@@ -393,14 +393,14 @@
   },
   "server/cli-pairing.ts": {
     "category": "imported_with_adaptation",
-    "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for desktopOwnedRefusal,pairingBlock. Differences are confined to product identifiers or user-visible branding, formatting and comments.",
+    "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for desktopOwnedRefusal,pairingBlock. Differences are confined to product identifiers or user-visible branding, formatting and comments. The operator-facing message uses the StartupBot product name.",
     "evidence": [
       "server/headless/args.test.ts",
       "server/headless/client.test.ts",
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
-    "source_sha256": "02fc2f6a9092d7a20439840c69b6ed3421bb6532846ca32658579f167c12ee90",
-    "candidate_blob": "c5fe777c8c67ac85e07c192b9b9220cade5f0bed",
+    "source_sha256": "28e8fa48d3cfd38f10f553289f37ac3a9f60ddef3d402f6e2300677fa89e60a1",
+    "candidate_blob": "87081134e4bbff5bfc6a5e1ded7d31a78376ac41",
     "comparison": "TypeScript 6 syntax tree printed without comments and normalized product names"
   },
   "server/cli-relay.test.ts": {
@@ -754,14 +754,14 @@
   },
   "server/drivers/agents-call.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Retains the upstream agents-tool call dispatcher and card creation. Credential requests distinguish reachable clients and scopes, including fresh QR-paired mobile devices; replies preserve the fork's secure handoff guidance.",
+    "reason": "Retains the upstream agents-tool call dispatcher and card creation. Credential requests distinguish reachable clients and scopes, including fresh QR-paired mobile devices; replies preserve the fork's secure handoff guidance. The operator-facing message uses the StartupBot product name.",
     "evidence": [
       "server/drivers/agents-call.test.ts",
       "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/agents-catalog-wire.test.ts"
     ],
-    "source_sha256": "1a6e873e1ba05537ca5696ae9ee59778b791688d911d4634ed60902c28f3d408",
-    "candidate_blob": "d2ff465e350768ffbd89e7e31e20ef92b750a4fd"
+    "source_sha256": "07ea5fccc07a9ad1c15856af7d2dc7a761c2690651d07d9d5831a25bf0c4dcfa",
+    "candidate_blob": "5695f665ac51d4624cf3cd6ad0a14d08f1edc901"
   },
   "server/drivers/agents-catalog-goldens/antigravity-cli.tools-list.json": {
     "category": "imported_with_adaptation",
@@ -1322,14 +1322,14 @@
   },
   "server/drivers/codex-shared-home.ts": {
     "category": "imported_with_adaptation",
-    "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for linkSharedCodexHome,CodexHomePlacement,keepChatsOutOfCodexHistory. Differences are confined to product identifiers or user-visible branding, formatting and comments.",
+    "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for linkSharedCodexHome,CodexHomePlacement,keepChatsOutOfCodexHistory. Differences are confined to product identifiers or user-visible branding, formatting and comments. The operator-facing message uses the StartupBot product name.",
     "evidence": [
       "server/drivers/codex-shared-home.test.ts",
       "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/codex.test.ts"
     ],
-    "source_sha256": "7bde09a69c1713d1af7ac78d2c85b3c4a7b7a494ec71d2b6a47627a302557bae",
-    "candidate_blob": "b8ee2cf97f33285bb284dfc0f2753ccc9740e8db",
+    "source_sha256": "aa74a587838ba180ced104a91d4de26c77409813ed4eddcf22e0dd9a4f695788",
+    "candidate_blob": "e2f842e13915d9a6d9916cc7bcb632a008461a3c",
     "comparison": "TypeScript 6 syntax tree printed without comments and normalized product names"
   },
   "server/drivers/codex.test.ts": {
@@ -1462,14 +1462,14 @@
   },
   "server/drivers/openai-chat-protocol.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps upstream wire-tool and prompt protocol. Adds strict output-token budgets and maps the selected route's supported completion-token parameter.",
+    "reason": "Keeps upstream wire-tool and prompt protocol. Adds strict output-token budgets and maps the selected route's supported completion-token parameter. The operator-facing message uses the StartupBot product name.",
     "evidence": [
       "server/drivers/openai-chat-protocol.test.ts",
       "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "docs/upstream-sync/v0.1.201/reference/feature-preservation.json"
     ],
-    "source_sha256": "6e8e49ed8265a7da14afe0f6643bb371514e3ee9d36b5a76d3cba4549fd28e38",
-    "candidate_blob": "9ea66c99894d6a44bfb2e8ae8e19289ebc00d797"
+    "source_sha256": "99f5975987d06500c30641b5244f9e62813b54f85c5dff8fe8c3f3b25db98ed2",
+    "candidate_blob": "45b9b2bd0c557640e01f28a00ff03021982f31b5"
   },
   "server/drivers/openai-chat-tools.test.ts": {
     "category": "imported_with_adaptation",
@@ -1587,14 +1587,14 @@
   },
   "server/drivers/pi.ts": {
     "category": "imported_unchanged",
-    "reason": "The vendor driver includes the fork Pi catalog/usage modules and records assistant message_end usage, while preserving the upstream Pi transport and turn lifecycle.",
+    "reason": "The vendor driver includes the fork Pi catalog/usage modules and records assistant message_end usage, while preserving the upstream Pi transport and turn lifecycle. The operator-facing message uses the StartupBot product name.",
     "evidence": [
       "server/drivers/pi.test.ts",
       "server/drivers/pi-mcp-extension.test.ts",
       "server/drivers/pi.ts"
     ],
-    "source_sha256": "342ce2703877dd0ca3d508a6b0a2b2f58307d026e25980a80c5912ecaaba2fad",
-    "candidate_blob": "7ba3a779b041ff2f9021cc353bc735b2f92ef932",
+    "source_sha256": "96941bc7cb69cc9cb7e8d454feb49af5dd81b03dce5821259e506c9967b65a0e",
+    "candidate_blob": "2ea30a9143dd7b3c669c08d764c403ec5b7273e0",
     "comparison": "identical vendor blob"
   },
   "server/drivers/prompt-split.ts": {
@@ -1802,14 +1802,14 @@
   },
   "server/headless/login.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps upstream server sign-in, token storage and logout; help and account instructions use StartupBot and preserve the compatible openmausbot command spelling.",
+    "reason": "Keeps upstream server sign-in, token storage and logout; help and account instructions use StartupBot and preserve the compatible openmausbot command spelling. The operator-facing message uses the StartupBot product name.",
     "evidence": [
       "server/headless/login.e2e.test.ts",
       "server/headless/args.test.ts",
       "server/headless/client.test.ts"
     ],
-    "source_sha256": "6aa4cd580ac0d8e525acd1ab49f01391224542d410be51de1f592e0ac6c77035",
-    "candidate_blob": "ee1bc89f6253e6e5f256d3192dc0674b63f0480c"
+    "source_sha256": "fffd6dbcc86a256040570a2bc83442e541fbae57abdfce5eea9076b4b6b9078e",
+    "candidate_blob": "885703b49fd26e3fd6249a06a54147c7fbddb3b9"
   },
   "server/headless/saved-servers.test.ts": {
     "category": "imported_with_adaptation",
@@ -1848,14 +1848,14 @@
   },
   "server/live-codex.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Preserves the upstream voice session transport, protocol version and experimental capability negotiation. The Codex initialization handshake identifies the voice client as startupbot_voice.",
+    "reason": "Preserves the upstream voice session transport, protocol version and experimental capability negotiation. The Codex initialization handshake identifies the voice client as startupbot_voice. The operator-facing message uses the StartupBot product name.",
     "evidence": [
       "server/live-codex.test.ts",
       "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
-    "source_sha256": "424eafac5f7d3e7242c38c65df96b674f879156f6137d740fd7b1621cb769907",
-    "candidate_blob": "762864ebba5bb6a36603ed46e96994c14ccb9830"
+    "source_sha256": "697a90c066bddf814a7e0759f9b6e97e4892eb98faf4306c9abd022287073d61",
+    "candidate_blob": "61b040edd9a01287cc23465273c0ac9c8fe98b9c"
   },
   "server/local-computer-proxy.ts": {
     "category": "imported_with_adaptation",
@@ -2623,5 +2623,45 @@
     ],
     "source_sha256": "f4c612124921d0b555a5c41bff68b6571d70429f68e0788a79deadfeca9d3b0b",
     "candidate_blob": "46e978ce12168718cfb21f4c23bad41ada049932"
+  },
+  "server/drivers/acp/api-key-account.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Retains API-key account detection and the four provider-account error codes previously defined in ACP core. The driver uses this predicate to distinguish account errors from retryable process failures.",
+    "evidence": [
+      "server/drivers/acp/core.ts",
+      "server/drivers/acp/acp.test.ts"
+    ],
+    "candidate_blob": "7ad60e32907e390065fa3d7250211074c8907171",
+    "source_sha256": "df83d79153daf520121cd95c3a63e9eec2e1041d898b6515a1182593785bc0f9"
+  },
+  "server/drivers/acp/config-decode.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Moves the AcpConfig interface next to the existing decoder. Core re-exports the type and uses the same decoder, including custom version-command and steer options.",
+    "evidence": [
+      "server/drivers/acp/core.ts",
+      "server/drivers/acp/acp.test.ts"
+    ],
+    "candidate_blob": "35396e0d14aee678451d9b90a401fdae8c6163f9",
+    "source_sha256": "97d2dccff9560b8830a0d770f843fd5b8f8e18542cd5c66e240769c2afbc2e7c"
+  },
+  "server/drivers/acp/media-links.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The vendor's typed image inputs still produce image blocks in caller order with base64 data and the supplied MIME type. The operation moved here from ACP core. Resource-link detection and budgeting remain in this module.",
+    "evidence": [
+      "server/drivers/acp/core.ts",
+      "server/drivers/acp/media-links.test.ts"
+    ],
+    "candidate_blob": "b7d0b4eb923c013185b6437ee29811b68bb91393",
+    "source_sha256": "69a5e02e67b01d0a89ae0aa626295286b18be877961c8f985bb80ef81c3273c4"
+  },
+  "server/drivers/claude-limits.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The Claude SDK result-error classifier moved here from the driver. It prioritizes explicit error strings, then the frame's result text, then a meaningful subtype or terminal reason. The public driver export remains available.",
+    "evidence": [
+      "server/drivers/claude.ts",
+      "server/drivers/claude-auth.test.ts"
+    ],
+    "candidate_blob": "e64043783d132e95f0f65d8786245bd15e8077b3",
+    "source_sha256": "d3ce02177f3413b310968ca39d29633934923f021fa21b5966e3171c9f6acbd3"
   }
 }

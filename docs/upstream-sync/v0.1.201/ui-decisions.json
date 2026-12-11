@@ -507,16 +507,17 @@
   },
   "packages/phone-protocol/src/cursor-face-data.ts": {
     "candidate_blob": "2d7382e77cce21d8f267f9d22b5d73bb0fa6b662",
-    "category": "imported_with_adaptation",
+    "category": "excluded_license",
     "evidence": [
       "src/components/PluginsPanel.navigation.test.ts",
       "src/components/cursor-face-data.test.ts",
       "scripts/mascot-bodies/generated.test.mjs",
       "ios/Tests/CompanionCoreTests/MausBodiesTests.swift",
       "src/components/Avatar.test.ts",
-      "packages/phone-protocol/src/cursor-face-data.ts"
+      "packages/phone-protocol/src/cursor-face-data.ts",
+      "scripts/upstream-sync/policy/qualification-v0.1.201.md"
     ],
-    "reason": "Keeps persisted body and expression identifiers, including object avatars, while using original StartupBot geometry and the installed local artwork. The generated contours, face bounds and native catalogs are checked against the shared protocol.",
+    "reason": "The filtered vendor tree excludes this upstream geometry source. StartupBot independently implements the required interface at the same path. Keeps persisted body and expression identifiers, including object avatars, while using original StartupBot geometry and the installed local artwork. The generated contours, face bounds and native catalogs are checked against the shared protocol.",
     "source_sha256": "5def1366b7b41b7078e0ce5e05a79fbefee31e68a8c1ca9ba1e4fc0aff752072"
   },
   "packages/phone-protocol/src/effort-level.ts": {
@@ -531,16 +532,17 @@
   },
   "packages/phone-protocol/src/mascot-bodies.ts": {
     "candidate_blob": "ca528ef747720e459bf14d0252214076be2b2f02",
-    "category": "imported_with_adaptation",
+    "category": "excluded_license",
     "evidence": [
       "src/components/PluginsPanel.navigation.test.ts",
       "src/components/BotProfileAvatarCard.test.ts",
       "scripts/mascot-bodies/generated.test.mjs",
       "ios/Tests/CompanionCoreTests/MausBodiesTests.swift",
       "src/components/Avatar.test.ts",
-      "packages/phone-protocol/src/mascot-bodies.ts"
+      "packages/phone-protocol/src/mascot-bodies.ts",
+      "scripts/upstream-sync/policy/qualification-v0.1.201.md"
     ],
-    "reason": "Keeps persisted body and expression identifiers, including object avatars, while using original StartupBot geometry and the installed local artwork. The generated contours, face bounds and native catalogs are checked against the shared protocol.",
+    "reason": "The filtered vendor tree excludes this upstream geometry source. StartupBot independently implements the required interface at the same path. Keeps persisted body and expression identifiers, including object avatars, while using original StartupBot geometry and the installed local artwork. The generated contours, face bounds and native catalogs are checked against the shared protocol.",
     "source_sha256": "bc0f0af4c21990fcfb84d3f5a127b29e2228d8fefb7910ad678d72b16539d3b3"
   },
   "packages/phone-protocol/src/object-bodies.ts": {
@@ -615,15 +617,16 @@
   },
   "scripts/mascot-bodies/builders.ts": {
     "candidate_blob": "dfe12e936c9e0c58674381a23af3f571dfa9d75d",
-    "category": "imported_with_adaptation",
+    "category": "excluded_license",
     "evidence": [
       "scripts/mascot-bodies/builders.test.mjs",
       "scripts/mascot-bodies/generated.test.mjs",
       "ios/Tests/CompanionCoreTests/MausBodiesTests.swift",
       "src/components/Avatar.test.ts",
-      "scripts/mascot-bodies/builders.ts"
+      "scripts/mascot-bodies/builders.ts",
+      "scripts/upstream-sync/policy/qualification-v0.1.201.md"
     ],
-    "reason": "Keeps persisted body and expression identifiers, including object avatars, while using original StartupBot geometry and the installed local artwork. The generated contours, face bounds and native catalogs are checked against the shared protocol.",
+    "reason": "The filtered vendor tree excludes this upstream geometry source. StartupBot independently implements the required interface at the same path. Keeps persisted body and expression identifiers, including object avatars, while using original StartupBot geometry and the installed local artwork. The generated contours, face bounds and native catalogs are checked against the shared protocol.",
     "source_sha256": "c8e80d979be9160a9e20443ee23530c5c744df76e2b60804112ccac42d261b74"
   },
   "scripts/mascot-bodies/generated.test.mjs": {
@@ -639,27 +642,29 @@
   },
   "scripts/mascot-bodies/sdf.ts": {
     "candidate_blob": "805cdcf91bcc34033bb9c5c9a829281783b61b92",
-    "category": "imported_with_adaptation",
+    "category": "excluded_license",
     "evidence": [
       "scripts/mascot-bodies/sdf.test.mjs",
       "scripts/mascot-bodies/generated.test.mjs",
       "ios/Tests/CompanionCoreTests/MausBodiesTests.swift",
       "src/components/Avatar.test.ts",
-      "scripts/mascot-bodies/sdf.ts"
+      "scripts/mascot-bodies/sdf.ts",
+      "scripts/upstream-sync/policy/qualification-v0.1.201.md"
     ],
-    "reason": "Keeps persisted body and expression identifiers, including object avatars, while using original StartupBot geometry and the installed local artwork. The generated contours, face bounds and native catalogs are checked against the shared protocol.",
+    "reason": "The filtered vendor tree excludes this upstream geometry source. StartupBot independently implements the required interface at the same path. Keeps persisted body and expression identifiers, including object avatars, while using original StartupBot geometry and the installed local artwork. The generated contours, face bounds and native catalogs are checked against the shared protocol.",
     "source_sha256": "5ab7a46e0a7d1e54156558941901e07bcd316fa37382fdda245444a9781e8110"
   },
   "scripts/mascot-bodies/solve.ts": {
     "candidate_blob": "8f01a1f6618e69adf43795f5b048daef61718bd7",
-    "category": "imported_with_adaptation",
+    "category": "excluded_license",
     "evidence": [
       "scripts/mascot-bodies/generated.test.mjs",
       "ios/Tests/CompanionCoreTests/MausBodiesTests.swift",
       "src/components/Avatar.test.ts",
-      "scripts/mascot-bodies/solve.ts"
+      "scripts/mascot-bodies/solve.ts",
+      "scripts/upstream-sync/policy/qualification-v0.1.201.md"
     ],
-    "reason": "Keeps persisted body and expression identifiers, including object avatars, while using original StartupBot geometry and the installed local artwork. The generated contours, face bounds and native catalogs are checked against the shared protocol.",
+    "reason": "The filtered vendor tree excludes this upstream geometry source. StartupBot independently implements the required interface at the same path. Keeps persisted body and expression identifiers, including object avatars, while using original StartupBot geometry and the installed local artwork. The generated contours, face bounds and native catalogs are checked against the shared protocol.",
     "source_sha256": "2b9cf6e9549c40c6775c17c53a45f26272e083711d5ae52748bed866d513b362"
   },
   "server/skill-burger/computer-step.test.ts": {

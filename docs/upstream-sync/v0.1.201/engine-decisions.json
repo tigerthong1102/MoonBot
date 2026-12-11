@@ -515,14 +515,16 @@
   },
   "server/contracts.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps upstream provider snapshots, authentication and send contracts. Typed request metering, strict model variants, isolated text and turn-scoped document delivery preserve the fork's selected provider and source authorization.",
+    "reason": "Keeps upstream provider snapshots, authentication and send contracts. Typed request metering, strict model variants, isolated text and turn-scoped document delivery preserve the fork's selected provider and source authorization. Locally missing provider setup carries a typed error without granting automatic recovery or model switching.",
     "evidence": [
       "server/drivers/claude.test.ts",
       "server/drivers/openai-chat-tools.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/feature-preservation.json"
+      "docs/upstream-sync/v0.1.201/reference/feature-preservation.json",
+      "server/cloud-computer-lazy.e2e.test.ts"
     ],
     "source_sha256": "c3e871aafc0732d721f77f89a243a4be532677e3cd4e58a32b55f8f3654ad16d",
-    "candidate_blob": "f7c3f16b11e35b7ae57d60eed38685c4a78e6b81"
+    "candidate_blob": "f7c3f16b11e35b7ae57d60eed38685c4a78e6b81",
+    "candidate_sha256": "ebc61424095b57280913892f4c1883ade1b31590796eec0db1c2de99beb89fb5"
   },
   "server/data-format-released.json": {
     "category": "stronger_startupbot",
@@ -1263,14 +1265,16 @@
   },
   "server/drivers/claude.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Uses the complete upstream SDK turn/session/steer implementation. Preserves StartupBot delivery-only reconciliation, strict previews, cancellation and final request authorization, and routes SDK billing exclusively through explicit authorized payers. The extracted result-error classifier retains the driver export.",
+    "reason": "Uses the complete upstream SDK turn/session/steer implementation. Preserves StartupBot delivery-only reconciliation, strict previews, cancellation and final request authorization, and routes SDK billing exclusively through explicit authorized payers. The extracted result-error classifier retains the driver export. Locally missing provider setup carries a typed error without granting automatic recovery or model switching.",
     "evidence": [
       "server/drivers/claude.test.ts",
       "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
-      "docs/upstream-sync/v0.1.201/reference/claude-steer-grace.json"
+      "docs/upstream-sync/v0.1.201/reference/claude-steer-grace.json",
+      "server/cloud-computer-lazy.e2e.test.ts"
     ],
     "source_sha256": "847d90f9195127f10135feff244ce5dd640df1d77d57f672e64637e98e199896",
-    "candidate_blob": "d75e7963abeaa08fb9618f756c431d46431c8493"
+    "candidate_blob": "d75e7963abeaa08fb9618f756c431d46431c8493",
+    "candidate_sha256": "7203c8d65098994f1ebd8451d271b2837f6e4a4a9eeeca3b1b7e70b9a1ca6d57"
   },
   "server/drivers/codex-instructions.test.ts": {
     "category": "imported_with_adaptation",

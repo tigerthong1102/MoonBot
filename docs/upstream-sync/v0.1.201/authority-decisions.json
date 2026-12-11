@@ -1101,6 +1101,14 @@
     ],
     "candidate_sha256": "378c6b57728ba3d808afcf50a1eb416b7a8a50bc8d97b03bf5a4ff7dda5c1356"
   },
+  "server/cloud-computer-auto-sleep.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercises idle deadlines, active viewers and routine holds using explicitly authenticated synthetic engines.",
+    "evidence": [
+      "server/cloud-computer-auto-sleep.e2e.test.ts"
+    ],
+    "candidate_sha256": "71fb384d9b132dc4a81c436df0a5236eb82aa30a386c07b8e34456936e56656d"
+  },
   "server/cloud-computer-background.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Exercises the revoked or changed in-flight status across the same queued polling operation.",
@@ -1109,6 +1117,14 @@
     ],
     "candidate_sha256": "28f56281abd50a676016bcc602eeb3d16f1052290841e0ce11a0f1a9d6e16ecd"
   },
+  "server/cloud-computer-lazy.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Separates missing payer setup from provider-side rejection and checks the actionable failure in direct and room turns without making a relay call.",
+    "evidence": [
+      "server/cloud-computer-lazy.e2e.test.ts"
+    ],
+    "candidate_sha256": "4707158f726f1514709be5c82b683e65216fb436127944695e077a17ecfcca55"
+  },
   "server/cloud-computer-slow-start.e2e.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Selects the fixture Claude engine with a synthetic API key so the slow loopback computer startup and cancellation assertions reach the production turn.",
@@ -1116,6 +1132,22 @@
       "server/cloud-computer-slow-start.e2e.test.ts"
     ],
     "candidate_sha256": "fa358a7ccb47cdd91eda20b12dcbf240584e8011954ce4390b197e1344162014"
+  },
+  "server/cloud-guest-shell.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Uses explicitly authenticated fixture models in the owner and delegated role while retaining all guest confinement and refusal assertions.",
+    "evidence": [
+      "server/cloud-guest-shell.e2e.test.ts"
+    ],
+    "candidate_sha256": "f893300a8326d82d697544fdcce1d55418f1c008dc72919efa1324c78e8ff2cd"
+  },
+  "server/cloud-home-server.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercises first turn completion, error reporting, and isolation of the gateway and signing credentials with a synthetic authorized provider.",
+    "evidence": [
+      "server/cloud-home-server.test.ts"
+    ],
+    "candidate_sha256": "a9bbf1f888d7f4b411132d22f0c046b1ea3a9edd75f39bbd3cf5eebaa429912c"
   },
   "server/cloud-home.ts": {
     "category": "stronger_startupbot",
@@ -1126,6 +1158,14 @@
     ],
     "candidate_sha256": "db44ae3251479f16b93ef8a24bcc9e402f3dd2eeb3a9d8b0d28867c1ef6e27e2"
   },
+  "server/cloud-lending-browser.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercises screen locking, disconnection, request retries and resumption with a synthetic authenticated cloud engine.",
+    "evidence": [
+      "server/cloud-lending-browser.e2e.test.ts"
+    ],
+    "candidate_sha256": "f8dfb21b87a6c933d17da7e5bedde16b4ee89b5db5fca367946225a95a4b7c3d"
+  },
   "server/cloud-lending-chrome.e2e.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Authenticates the synthetic local Claude driver explicitly. The browser lending, disconnection and subsequent refusal checks run through the real cloud host with isolated Chrome profiles.",
@@ -1133,6 +1173,14 @@
       "server/cloud-lending-chrome.e2e.test.ts"
     ],
     "candidate_sha256": "f818b87bb5489a638375768b74f58abec6bbb7ff20affd033cc654126a846276"
+  },
+  "server/cloud-lending.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Runs the synthetic cloud engine to verify owner-only resource lending, scoped actions and resumption after a restart.",
+    "evidence": [
+      "server/cloud-lending.e2e.test.ts"
+    ],
+    "candidate_sha256": "e6a30c7d2463563e5ddc09718418962e7f074562e004f00d4b4d7038e5e253ef"
   },
   "server/cloud-lent-mcp.e2e.test.ts": {
     "category": "imported_with_adaptation",
@@ -1142,6 +1190,22 @@
     ],
     "candidate_sha256": "33a019cba516dcd69ac6f57c7c2a080dc076876c2686e4fcb4a4fb2fc7be0d6d"
   },
+  "server/cloud-lent-screen.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Starts the positive cloud engine using a scoped synthetic credential and verifies lending through the pinned conversation.",
+    "evidence": [
+      "server/cloud-lent-screen.e2e.test.ts"
+    ],
+    "candidate_sha256": "3c5ccc8482135d593df51fef474bf9a5538e21fbb823566e695884cc753ebc73"
+  },
+  "server/cloud-onepassword.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercises the isolated credential request and save using a synthetic model key, with the 1Password token remaining outside engine and config responses.",
+    "evidence": [
+      "server/cloud-onepassword.e2e.test.ts"
+    ],
+    "candidate_sha256": "5613f227f6f4cdbaebbb734c627bcfb38b97e51aa13b463a9a35f7be4f0e1592"
+  },
   "server/cloud-owner.test.ts": {
     "category": "imported_unchanged",
     "reason": "Uses the vendor’s current restore fixtures to exercise crashes, revoked device keys, unreadable ownership records, and routine adoption limited to owner-proven conversations.",
@@ -1149,6 +1213,14 @@
       "server/cloud-owner.test.ts"
     ],
     "candidate_sha256": "54abfb7402b755101cd9fde7713e9d055ccec22c9c0c91604cef78bb2fba9039"
+  },
+  "server/cloud-personal.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Runs cloud owner, guest, stale routine and sender isolation assertions through an explicitly authenticated fixture provider.",
+    "evidence": [
+      "server/cloud-personal.e2e.test.ts"
+    ],
+    "candidate_sha256": "efd343029bb2be59b8d1bce842551ecc7312a71180e5e5bc041c5d00e04425fe"
   },
   "server/cloud-send-big.test.ts": {
     "category": "imported_with_adaptation",
@@ -1768,6 +1840,14 @@
     ],
     "candidate_sha256": "c34f5bffe637a86f24f73875f9a358a9e23a4c2760448689c6907ffa5a1b62ea"
   },
+  "server/image-route.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Uses authorized synthetic engines on both sides of the image routing decision and verifies text and image model selection.",
+    "evidence": [
+      "server/image-route.e2e.test.ts"
+    ],
+    "candidate_sha256": "75c74951e0036a8ac7f1ee30e64177d3445bcbfda31c951739f0873a79d8e069"
+  },
   "server/index-10.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “injects the bot's standing instructions (soul) into a real turn, directly after the persona” and “does not coach an ordinary request even when the bot profile is blank”.",
@@ -1905,7 +1985,7 @@
   },
   "server/index.ts": {
     "category": "stronger_startupbot",
-    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer. The Cloud memory routes use current device authority when approving a fingerprint or writing notes after an asynchronous scan.",
+    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer. The Cloud memory routes use current device authority when approving a fingerprint or writing notes after an asynchronous scan. Provider setup failures retain their setup action on direct and room turns.",
     "evidence": [
       "server/ai-twin-routine.e2e.test.ts",
       "server/bot-link.e2e.test.ts",
@@ -1915,9 +1995,10 @@
       "server/lending-memory-scan.test.ts",
       "server/outside-lineage.e2e.test.ts",
       "server/routes/bot-memory.test.ts",
-      "server/routine-delegation.e2e.test.ts"
+      "server/routine-delegation.e2e.test.ts",
+      "server/cloud-computer-lazy.e2e.test.ts"
     ],
-    "candidate_sha256": "9c584110c46b8a18eb6417e120a8ae019881b3f2cd30f73bed8e2b62ded91129"
+    "candidate_sha256": "964f122e5f055d26128c4d2ff8e173a0be738aba9c413684137450479507d680"
   },
   "server/installed-server-release.ts": {
     "category": "stronger_startupbot",

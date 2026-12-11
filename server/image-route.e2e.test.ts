@@ -41,8 +41,8 @@ beforeAll(async () => {
   imageDump = join(home, "image-dump.json");
   writeFileSync(join(home, ".openmausbot", "config.json"), JSON.stringify({
     instances: {
-      main: { driver: "claudeAgent", displayName: "Main Claude", environment: { FAKE_CLAUDE_DUMP: mainDump, FAKE_CLAUDE_REPLIES: JSON.stringify(["main replied"]) }, config: { cli: fake } },
-      vision: { driver: "claudeAgent", displayName: "Vision Claude", environment: { FAKE_CLAUDE_DUMP: imageDump, FAKE_CLAUDE_REPLIES: JSON.stringify(["vision replied"]) }, config: { cli: fake } },
+      main: { driver: "claudeAgent", displayName: "Main Claude", environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-turn", FAKE_CLAUDE_DUMP: mainDump, FAKE_CLAUDE_REPLIES: JSON.stringify(["main replied"]) }, config: { cli: fake } },
+      vision: { driver: "claudeAgent", displayName: "Vision Claude", environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-turn", FAKE_CLAUDE_DUMP: imageDump, FAKE_CLAUDE_REPLIES: JSON.stringify(["vision replied"]) }, config: { cli: fake } },
     },
   }));
   child = spawn(process.execPath, [join(root, "server", "index.ts")], {

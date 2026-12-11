@@ -39,6 +39,11 @@ export class ProviderError extends Error {
   }
 }
 
+/** Local setup is required before the provider can be used. This does not authorize an automatic model switch. */
+export class ProviderSetupError extends Error {
+  override readonly name = "ProviderSetupError";
+}
+
 /** The attempt never reached a prompt or client-side action and its process stopped, so the harness may recover it. */
 export class TurnNotStartedError extends Error {
   readonly turnId: TurnId;

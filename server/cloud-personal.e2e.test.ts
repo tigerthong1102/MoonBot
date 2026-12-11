@@ -116,7 +116,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({
     instances: {
       ...Object.fromEntries(["codex", "cursor", "githubCopilot", "openaiCompat", "qwen", "hermes", "pi", "claude"].map((id) => [id, { driver: "not-a-real-driver" }])),
-      held: { driver: "claudeAgent", displayName: "Held", config: { cli } },
+      held: { driver: "claudeAgent", displayName: "Held", environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-cloud" }, config: { cli } },
     },
   }));
   port = await freePortBlock([0, 1]);

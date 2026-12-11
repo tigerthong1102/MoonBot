@@ -214,18 +214,19 @@ describe("a cloud computer starts only when the bot uses it", () => {
     writeFileSync(join(data, "config.json"), JSON.stringify({ instances: {
       claude: {
         driver: "claudeAgent", config: { cli: FAKE_CLAUDE },
-        environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
+        environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-turn", FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
       },
       // The same CLI, whose every turn first takes one screenshot through
       // the cloud computer's tools, as a model's first computer call does.
       uses: {
         driver: "claudeAgent", config: { cli: FAKE_CLAUDE },
-        environment: { FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1" },
+        environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-turn", FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1" },
       },
-      // The same CLI, signed out: what a Cloud with no AI sign-in yet runs.
+      // No payer and a rejected payer take different paths before a computer can start.
+      "claude-unconfigured": { driver: "claudeAgent", config: { cli: FAKE_CLAUDE } },
       "claude-out": {
         driver: "claudeAgent", config: { cli: FAKE_CLAUDE },
-        environment: { FAKE_CLAUDE_MODE: "not-logged-in", FAKE_CLAUDE_AUTH: "out" },
+        environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-rejected", FAKE_CLAUDE_MODE: "not-logged-in", FAKE_CLAUDE_AUTH: "out" },
       },
     } }));
     const port = await freePortBlock([0, 1]);
@@ -457,7 +458,32 @@ describe("a cloud computer starts only when the bot uses it", () => {
     await apiOk("DELETE", `/api/bots/${bot.id}`);
   }, 60_000);
 
-  it("a signed-out engine fails with the existing sign-in row and no relay call", async () => {
+  it("an engine without an authorized payer shows its setup action and makes no relay call", async () => {
+    const bot = await cloudBot("Unconfigured", { modelSelection: { instanceId: "claude-unconfigured", model: "claude-sonnet-5" } });
+    const before = requests.length;
+    await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "hi" });
+    const row = await failedRow(bot.id);
+    await idle(bot.id);
+    expect(row.tool).toMatchObject({ ok: false, setup: true });
+    expect(row.tool.name).toContain("Configure an API key or authorized cloud provider in Settings");
+    expect(requests.slice(before)).toEqual([]);
+    await apiOk("DELETE", `/api/bots/${bot.id}`);
+  }, 30_000);
+
+  it("a room member without an authorized payer reports its setup action on the room thread", async () => {
+    const bot = await cloudBot("Unconfigured member", { modelSelection: { instanceId: "claude-unconfigured", model: "claude-sonnet-5" } });
+    const { group } = await apiOk("POST", "/api/groups", { name: "Setup room", memberIds: [bot.id] });
+    await apiOk("PATCH", `/api/groups/${group.id}/setup`, { action: "skip" });
+    const before = requests.length;
+    await apiOk("POST", `/api/groups/${group.id}/messages`, { text: "hi" });
+    const rows = await until(() => errorRows(group.threadId), rows => rows.length > 0);
+    expect(rows[0]).toMatchObject({ from: { botId: bot.id }, tool: { ok: false, setup: true, name: expect.stringContaining("Configure an API key or authorized cloud provider") } });
+    expect(requests.slice(before)).toEqual([]);
+    await apiOk("DELETE", `/api/groups/${group.id}`);
+    await apiOk("DELETE", `/api/bots/${bot.id}`);
+  }, 30_000);
+
+  it("a configured engine whose credential is rejected shows the sign-in row and makes no relay call", async () => {
     const bot = await cloudBot("Signed out", { modelSelection: { instanceId: "claude-out", model: "claude-sonnet-5" } });
     const before = requests.length;
     await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "hi" });

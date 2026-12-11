@@ -92,8 +92,8 @@ if (process.argv[2] !== "--version") { process.env.FAKE_CLAUDE_DUMP = ${JSON.str
     instances: {
       ...Object.fromEntries(["cursor", "githubCopilot", "openaiCompat", "qwen", "hermes", "pi", "claude"].map((id) => [id, { driver: "not-a-real-driver" }])),
       codex: { driver: "codex", displayName: "Codex", config: { cli: codex } },
-      held: { driver: "claudeAgent", displayName: "Held", config: { cli: held("claude") } },
-      teammate: { driver: "claudeAgent", displayName: "Teammate", config: { cli: held("teammate") } },
+      held: { driver: "claudeAgent", displayName: "Held", environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-cloud" }, config: { cli: held("claude") } },
+      teammate: { driver: "claudeAgent", displayName: "Teammate", environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-cloud" }, config: { cli: held("teammate") } },
       // An engine that cannot run a turn without its own shell (ACP).
       shelled: { driver: "customAcp", displayName: "Shelled", environment: { FAKE_ACP_MODELS: "fake-model" }, config: { cli: join(SERVER_DIR, "testing", "fake-acp-cli.ts") } },
     },

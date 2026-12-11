@@ -42,7 +42,7 @@ import type {
 import { appMountFor, customServerGate, gateQueryTools, gateServer, limitUngatedOutput } from "../mcp-gate-config.ts"; import { withListCaches } from "../mcp-list-cache.ts";
 import { allowsTool, canUseMcpServer } from "../../shared/tool-scope.ts";
 import { assertToolScopeSupported } from "../../shared/tool-scope-support.ts";
-import { newEventId, newId } from "../contracts.ts";
+import { newEventId, newId, ProviderSetupError } from "../contracts.ts";
 import { askInputSummary, commandSummary, toolDetailPreview } from "../tool-summary.ts"; import { todoChecklist } from "./plan-checklist.ts";
 import { classifyError, computeBackoff, interruptibleDelay, mayResendTurn, USAGE_LIMIT } from "./retry.ts";
 import { claudeApiError, claudeResultError, claudeLimitError, claudeLimitFacts, claudeLimitRefusal, claudeUsageLimit, claudeVersionTooOld, type ClaudeLimit } from "./claude-limits.ts";
@@ -419,7 +419,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
     };
     const requirePayer = (env: NodeJS.ProcessEnv) => {
       const problem = payerProblem(env);
-      if (problem) throw new Error(problem);
+      if (problem) throw new ProviderSetupError(problem);
     };
     const catalogEnv = environment();
     if (inheritsUserConfig(catalogEnv)) {

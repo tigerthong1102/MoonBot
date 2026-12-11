@@ -2515,7 +2515,7 @@
       "scripts/windows-browser-version.test.mjs"
     ],
     "source_sha256": "cf556f022eff6bcfbf9663fcbe5b3ff55664538f54b35372ef2363bcd7d14b47",
-    "candidate_blob": "427763b423538ff988ce39a2636c178c3523260f"
+    "candidate_blob": "cdaaf7475ecf451dfa2afab4596f71c60f8968e4"
   },
   "scripts/testing/deploy-update-podman.test.ts": {
     "category": "imported_with_adaptation",

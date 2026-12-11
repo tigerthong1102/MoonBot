@@ -2577,8 +2577,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                   queueId: body.queueId,
                   text: action.text,
                 });
-                // "Sending while a bot works" applies in rooms too: a fresh queue head is handed to the running
-                // turn, quietly. One that cannot steer (a message ahead of it, the turn just ended) stays queued.
                 const ahead = (stateRef.current.pendingQueued[body.threadId] ?? []).some((entry) => entry.queueId !== body.queueId);
                 if (action.followUp === "steer" && !ahead) {
                   wrapped({ type: "steerGroupQueued", groupId: action.groupId, threadId: body.threadId, queueId: body.queueId, quiet: true });

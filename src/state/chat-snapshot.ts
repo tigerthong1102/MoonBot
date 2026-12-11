@@ -13,11 +13,6 @@ type Hydrate = Extract<Action, { type: "hydrate" }>;
 export type ChatSnapshot = { bots: Bot[]; groups?: Group[]; sections?: string[]; departmentMeta?: DepartmentMetaSnapshot; computerControl?: Hydrate["computerControl"]; botQueuedMessages?: Hydrate["botQueuedMessages"] };
 type Read = <T>(path: string) => Promise<T>;
 
-/**
- * Every bot and room, with one page of the conversations that may open and a tail of the others. The conversation the
- * snapshot will open on (or the one open by the time it lands) gets its whole page before it is applied; when that page
- * cannot be read, the tail is applied and paged back once the snapshot lands.
- */
 export async function readChatSnapshot(current: () => Pick<AppState, "selectedId">, resumeId: string | undefined, read: Read = api): Promise<ChatSnapshot> {
   const path = chatSnapshotPath([current().selectedId, resumeId]);
   const started = await takeFirstSnapshot(path);

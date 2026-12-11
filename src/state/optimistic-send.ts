@@ -24,9 +24,7 @@ export function optimisticUserMessage(
   };
 }
 
-/** The leaf the server holds once an optimistic send is rolled back: from the send's parent, follow the first real
- * child that arrived after it, down to the end. Children can arrive before their parents (a late parent insertion
- * re-parents its former children in place), so this walks the parent links rather than the array order. */
+// A child can reach the renderer before its parent.
 export function leafAfterOptimisticRollback(messages: readonly Message[], optimistic: Message): string | null {
   const later = messages.slice(messages.indexOf(optimistic) + 1)
     .filter((message) => !(message.sendId && message.id === optimisticMessageId(message.sendId)));
@@ -45,9 +43,6 @@ export function sendArrived(messages: readonly Message[] | undefined, sendId: st
   return Boolean(messages?.some((message) => message.sendId === sendId && message.id !== optimisticMessageId(sendId)));
 }
 
-/** Retries span a network switch or a brief loss of connectivity (Wi-Fi ↔ cellular, a locked phone) — roughly
- * [1s, 3s, 10s, 30s, 60s, 120s], so a send that failed mid-transition is asked again once the network is back
- * instead of silently dying after ~4 s. */
 export const LOST_SEND_RETRY_MS = [1_000, 3_000, 10_000, 30_000, 60_000, 120_000] as const;
 
 /** A send whose answer was lost may still have reached the server. It is asked again with the same sendId, which the

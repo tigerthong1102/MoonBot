@@ -101,11 +101,24 @@ it("reads it again once a newer message arrives", async () => {
   expect(reads).toEqual(["/api/bots/B/read"]);
 });
 
-it("stops holding it once the person opens a blank new chat", async () => {
+it("keeps the previous chat unread behind a blank chat and reads it when the person returns", async () => {
+  await announceUnread();
+  expect(reads).toEqual([]);
+  expect(seen.bots[0]?.unread).toBe(true);
   await act({ type: "newTask", botId: "B" });
   expect(seen.newChat?.botId).toBe("B");
   await announceUnread();
+  expect(reads).toEqual([]);
+  expect(seen.bots[0]?.tasks?.find((thread) => thread.threadId === "main")?.unread).toBe(true);
+
+  await act({ type: "select", id: "B" });
+  expect(seen.newChat).toBeNull();
+  expect(seen.bots[0]?.threadId).toBe("main");
   expect(reads).toEqual(["/api/bots/B/read"]);
+  reads = [];
+  await announceUnread();
+  expect(reads).toEqual(["/api/bots/B/read"]);
+  expect(seen.bots[0]?.unread).toBe(false);
 });
 
 it("reads it again after the person went to Files and came back", async () => {

@@ -54,10 +54,6 @@ export function readAheadIntent(ownerId: string, threadId: string) {
   };
 }
 
-/**
- * The chat to draw while a switch to another conversation is answered: the conversation itself from its page read
- * ahead, if there is one, so the switch paints at once; the live answer then lands on the same rows.
- */
 export function usePrefetchedSwitch(bot: Bot | undefined): Bot | undefined {
   const target = bot?.switchingTo !== undefined && bot.switchingTo !== bot.threadId ? bot.switchingTo : null;
   const page = useSyncExternalStore(threadPrefetch.subscribe, () => (target ? threadPrefetch.peek(target) : undefined), () => undefined);

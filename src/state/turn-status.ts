@@ -85,8 +85,7 @@ export function noteTurnEvent(event: RuntimeEvent): void {
   const live: TurnLive = sameTurn && current ? current : { turnId, ended: false, status: null, toolSteps: toolTurnSeen.get(toolSeenKey(threadId, turnId))?.size ?? 0 };
   switch (event.type) {
     case "turn.started": {
-      // The turn that started before this one keeps its counted calls, so a late frame of it does not restart from zero.
-      // Before any turn.started was seen for the thread, the last observed turn is the best guess for the one that ended.
+      // A late frame may belong to an earlier turn.
       const previousStarted = lastStartedTurn.get(threadId) ?? current?.turnId;
       clearToolSeen(threadId, previousStarted === turnId ? undefined : previousStarted);
       if (turnId) lastStartedTurn.set(threadId, turnId);

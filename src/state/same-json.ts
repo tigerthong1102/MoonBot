@@ -1,5 +1,4 @@
-/** Whether two values parsed from JSON hold the same data. The order of an object's keys does not count, and a key
- * holding undefined is the same as no key: JSON would have written neither. */
+// JSON omits object properties whose value is undefined.
 export function sameJson(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;

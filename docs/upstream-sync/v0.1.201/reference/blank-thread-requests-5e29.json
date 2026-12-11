@@ -1,0 +1,48 @@
+{
+  "candidate": {
+    "renderer": "candidate",
+    "rendererEntrySha256": "aa6c0ac3354f830992be1bedfc5929e21babb8071a673b061042f43f77f0a841",
+    "browser": "Chrome/158.0.8127.108",
+    "focused": true,
+    "blankComposerConfirmed": true,
+    "observedMs": 1750,
+    "failedApiRequests": [
+      {
+        "path": "/api/threads/new-chat-<botId>/job",
+        "thread": null,
+        "status": 404,
+        "method": "GET",
+        "initiator": "script",
+        "initiatorStackAsset": "PhoneAppDialog-DDVU0o_1.js"
+      },
+      {
+        "path": "/api/bots/<botId>/workflow-approvals",
+        "thread": "new-chat-<botId>",
+        "status": 404,
+        "method": "GET",
+        "initiator": "script",
+        "initiatorStackAsset": "PhoneAppDialog-DDVU0o_1.js"
+      }
+    ],
+    "otherPageErrors": []
+  },
+  "reference": {
+    "renderer": "reference",
+    "rendererEntrySha256": "a7ba3633125d7c776169a4d1646d127576d1f2a5dd268281fa96cfebe5f5570b",
+    "browser": "Chrome/158.0.8127.108",
+    "focused": true,
+    "blankComposerConfirmed": true,
+    "observedMs": 1750,
+    "failedApiRequests": [
+      {
+        "path": "/api/threads/new-chat-<botId>/job",
+        "thread": null,
+        "status": 404,
+        "method": "GET",
+        "initiator": "script",
+        "initiatorStackAsset": "office-limits-Co0mxbPO.js"
+      }
+    ],
+    "otherPageErrors": []
+  }
+}

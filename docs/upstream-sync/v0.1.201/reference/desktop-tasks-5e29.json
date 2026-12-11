@@ -1,0 +1,992 @@
+{
+  "sourceCommit": "5e29cdd6b68acaf9c1dd6b928d14b272b2199c45",
+  "filteredUpstream": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "approvedUpstream": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3",
+  "arm64DmgSha256": "d752252401eaa0fdb32474cda57be6f62c27b20c3008eeac9afa7efcce6a54b5",
+  "installedRendererEntrySha256": {
+    "candidate": "aa6c0ac3354f830992be1bedfc5929e21babb8071a673b061042f43f77f0a841",
+    "reference": "a7ba3633125d7c776169a4d1646d127576d1f2a5dd268281fa96cfebe5f5570b"
+  },
+  "rendererTree": {
+    "candidate": {
+      "algorithm": "SHA-256 of sorted sha256sum records using relative paths",
+      "sha256": "d6a704694d678eb63205da69240220c5fd3c956fa876d54b6a780a1f19967f6d",
+      "files": 866
+    },
+    "reference": {
+      "algorithm": "SHA-256 of sorted sha256sum records using relative paths",
+      "sha256": "a0f77d303cb1b9750d1788a1f89ed75218f72ea7f63016629ce6ed4bab073b65",
+      "files": 575
+    }
+  },
+  "viewerFramebuffer": {
+    "builtRfbChunks": [
+      "/assets/vendor-novnc-CxsXsMUX.js"
+    ],
+    "configReads": 2,
+    "pairedFixture": true,
+    "canvasWidth": 16,
+    "redPixel": 255,
+    "watcherVerifiedInMs": 762
+  },
+  "fixture": {
+    "description": "Production renderer served from the installed Apple Silicon application in desktop-sized local Chrome. Both builds share the same local verification server, synthetic bot data and provider, fresh Chrome profiles, identity-encoded assets and blocked external browser requests. Browser viewport 1440 x 900. English synthetic search queries and bot names across all locales.",
+    "host": {
+      "os": "25.6.0",
+      "arch": "arm64",
+      "cpu": "Apple M1 Pro",
+      "logicalCpus": 8,
+      "ramBytes": 17179869184,
+      "node": "v26.4.0"
+    },
+    "functionalChecks": [
+      "accepted cold and warm draft",
+      "two sidebar switches with target transcript",
+      "command palette focus",
+      "bot lookup opens expected transcript",
+      "full-text message search",
+      "open matching conversation",
+      "deep link holds expected transcript after 2.2 s",
+      "no uncaught renderer errors or failed local assets"
+    ],
+    "timingNotes": "Five alternating English pairs on one host. Each sidebar sample averages two direction changes. Paired differences use product minus reference. Three additional locales have one pair each for functional evidence."
+  },
+  "english": {
+    "locale": "en-US",
+    "capturedAt": "2026-12-11T18:04:45.981Z",
+    "pairs": 5,
+    "samples": [
+      {
+        "browser": "Chrome/158.0.8127.108",
+        "browserLanguage": "en-US",
+        "coldAssetBodyBytes": 5661187,
+        "coldAssetRequests": 113,
+        "coldAssetTransferBytes": 5695087,
+        "coldComposerMs": 417.2000000476837,
+        "deepLinkHeld": true,
+        "externalAttempts": [],
+        "findBotMs": 31.30000001192093,
+        "findMessageMs": 196,
+        "firstContentfulPaintMs": 204,
+        "loadAverage": [
+          11.2373046875,
+          14.71044921875,
+          14.43798828125
+        ],
+        "openSearchResultMs": 24.19999998807907,
+        "paletteReadyMs": 5.599999964237213,
+        "side": "candidate",
+        "switchMs": [
+          41.700000047683716,
+          18.5
+        ],
+        "warmComposerMs": 220.29999995231628
+      },
+      {
+        "browser": "Chrome/158.0.8127.108",
+        "browserLanguage": "en-US",
+        "coldAssetBodyBytes": 5526210,
+        "coldAssetRequests": 107,
+        "coldAssetTransferBytes": 5558310,
+        "coldComposerMs": 384.69999998807907,
+        "deepLinkHeld": true,
+        "externalAttempts": [
+          "https://www.google.com/s2/favicons"
+        ],
+        "findBotMs": 17.600000023841858,
+        "findMessageMs": 204.30000001192093,
+        "firstContentfulPaintMs": 176,
+        "loadAverage": [
+          10.3515625,
+          14.40625,
+          14.3330078125
+        ],
+        "openSearchResultMs": 21,
+        "paletteReadyMs": 8.199999988079071,
+        "side": "reference",
+        "switchMs": [
+          41.80000001192093,
+          20.400000035762787
+        ],
+        "warmComposerMs": 199.0999999642372
+      },
+      {
+        "browser": "Chrome/158.0.8127.108",
+        "browserLanguage": "en-US",
+        "coldAssetBodyBytes": 5526210,
+        "coldAssetRequests": 107,
+        "coldAssetTransferBytes": 5558310,
+        "coldComposerMs": 378.2999999523163,
+        "deepLinkHeld": true,
+        "externalAttempts": [
+          "https://www.google.com/s2/favicons"
+        ],
+        "findBotMs": 27.599999964237213,
+        "findMessageMs": 203.89999997615814,
+        "firstContentfulPaintMs": 172,
+        "loadAverage": [
+          10.1630859375,
+          14.2998046875,
+          14.2958984375
+        ],
+        "openSearchResultMs": 20.600000023841858,
+        "paletteReadyMs": 5,
+        "side": "reference",
+        "switchMs": [
+          52,
+          18.5
+        ],
+        "warmComposerMs": 189.89999997615814
+      },
+      {
+        "browser": "Chrome/158.0.8127.108",
+        "browserLanguage": "en-US",
+        "coldAssetBodyBytes": 5661187,
+        "coldAssetRequests": 113,
+        "coldAssetTransferBytes": 5695087,
+        "coldComposerMs": 394,
+        "deepLinkHeld": true,
+        "externalAttempts": [],
+        "findBotMs": 47.19999998807907,
+        "findMessageMs": 198.0999999642372,
+        "firstContentfulPaintMs": 184,
+        "loadAverage": [
+          9.669921875,
+          14.05859375,
+          14.2099609375
+        ],
+        "openSearchResultMs": 21.5,
+        "paletteReadyMs": 4.799999952316284,
+        "side": "candidate",
+        "switchMs": [
+          31.5,
+          18.299999952316284
+        ],
+        "warmComposerMs": 191.39999997615814
+      },
+      {
+        "browser": "Chrome/158.0.8127.108",
+        "browserLanguage": "en-US",
+        "coldAssetBodyBytes": 5661187,
+        "coldAssetRequests": 113,
+        "coldAssetTransferBytes": 5695087,
+        "coldComposerMs": 607.1000000238419,
+        "deepLinkHeld": true,
+        "externalAttempts": [],
+        "findBotMs": 38.60000002384186,
+        "findMessageMs": 223.19999998807907,
+        "firstContentfulPaintMs": 236,
+        "loadAverage": [
+          10.9404296875,
+          14.20068359375,
+          14.25927734375
+        ],
+        "openSearchResultMs": 30.099999964237213,
+        "paletteReadyMs": 11,
+        "side": "candidate",
+        "switchMs": [
+          38.59999996423721,
+          30.69999998807907
+        ],
+        "warmComposerMs": 304.0999999642372
+      },
+      {
+        "browser": "Chrome/158.0.8127.108",
+        "browserLanguage": "en-US",
+        "coldAssetBodyBytes": 5526210,
+        "coldAssetRequests": 107,
+        "coldAssetTransferBytes": 5558310,
+        "coldComposerMs": 395.5999999642372,
+        "deepLinkHeld": true,
+        "externalAttempts": [
+          "https://www.google.com/s2/favicons"
+        ],
+        "findBotMs": 45.90000003576279,
+        "findMessageMs": 208,
+        "firstContentfulPaintMs": 200,
+        "loadAverage": [
+          12.94677734375,
+          14.5625,
+          14.38623046875
+        ],
+        "openSearchResultMs": 20.899999976158142,
+        "paletteReadyMs": 8.100000023841858,
+        "side": "reference",
+        "switchMs": [
+          42.30000001192093,
+          17
+        ],
+        "warmComposerMs": 188.60000002384186
+      },
+      {
+        "browser": "Chrome/158.0.8127.108",
+        "browserLanguage": "en-US",
+        "coldAssetBodyBytes": 5526210,
+        "coldAssetRequests": 107,
+        "coldAssetTransferBytes": 5558310,
+        "coldComposerMs": 492.30000001192093,
+        "deepLinkHeld": true,
+        "externalAttempts": [
+          "https://www.google.com/s2/favicons"
+        ],
+        "findBotMs": 19.5,
+        "findMessageMs": 203.10000002384186,
+        "firstContentfulPaintMs": 276,
+        "loadAverage": [
+          11.724609375,
+          14.2470703125,
+          14.2763671875
+        ],
+        "openSearchResultMs": 20.599999964237213,
+        "paletteReadyMs": 41.30000001192093,
+        "side": "reference",
+        "switchMs": [
+          27.80000001192093,
+          31.600000023841858
+        ],
+        "warmComposerMs": 207.39999997615814
+      },
+      {
+        "browser": "Chrome/158.0.8127.108",
+        "browserLanguage": "en-US",
+        "coldAssetBodyBytes": 5661187,
+        "coldAssetRequests": 113,
+        "coldAssetTransferBytes": 5695087,
+        "coldComposerMs": 383.89999997615814,
+        "deepLinkHeld": true,
+        "externalAttempts": [],
+        "findBotMs": 23.899999976158142,
+        "findMessageMs": 199.5,
+        "firstContentfulPaintMs": 188,
+        "loadAverage": [
+          13.50830078125,
+          14.57470703125,
+          14.3916015625
+        ],
+        "openSearchResultMs": 20.69999998807907,
+        "paletteReadyMs": 8.5,
+        "side": "candidate",
+        "switchMs": [
+          35.69999998807907,
+          21.19999998807907
+        ],
+        "warmComposerMs": 210
+      },
+      {
+        "browser": "Chrome/158.0.8127.108",
+        "browserLanguage": "en-US",
+        "coldAssetBodyBytes": 5661187,
+        "coldAssetRequests": 113,
+        "coldAssetTransferBytes": 5695087,
+        "coldComposerMs": 392.60000002384186,
+        "deepLinkHeld": true,
+        "externalAttempts": [],
+        "findBotMs": 33.10000002384186,
+        "findMessageMs": 196.39999997615814,
+        "firstContentfulPaintMs": 196,
+        "loadAverage": [
+          12.03955078125,
+          14.2255859375,
+          14.26953125
+        ],
+        "openSearchResultMs": 21.69999998807907,
+        "paletteReadyMs": 6.100000023841858,
+        "side": "candidate",
+        "switchMs": [
+          34.30000001192093,
+          26.30000001192093
+        ],
+        "warmComposerMs": 191.39999997615814
+      },
+      {
+        "browser": "Chrome/158.0.8127.108",
+        "browserLanguage": "en-US",
+        "coldAssetBodyBytes": 5767657,
+        "coldAssetRequests": 108,
+        "coldAssetTransferBytes": 5800057,
+        "coldComposerMs": 426.9000000357628,
+        "deepLinkHeld": true,
+        "externalAttempts": [
+          "https://www.google.com/s2/favicons"
+        ],
+        "findBotMs": 18.80000001192093,
+        "findMessageMs": 213.5,
+        "firstContentfulPaintMs": 216,
+        "loadAverage": [
+          13.3173828125,
+          14.4541015625,
+          14.349609375
+        ],
+        "openSearchResultMs": 20.80000001192093,
+        "paletteReadyMs": 5.099999964237213,
+        "side": "reference",
+        "switchMs": [
+          33.80000001192093,
+          16.099999964237213
+        ],
+        "warmComposerMs": 204.80000001192093
+      }
+    ],
+    "medians": {
+      "candidate": {
+        "firstContentfulPaintMs": 196,
+        "coldComposerMs": 394,
+        "warmComposerMs": 210,
+        "switchMs": 30.100000023841858,
+        "paletteReadyMs": 6.100000023841858,
+        "findBotMs": 33.10000002384186,
+        "findMessageMs": 198.0999999642372,
+        "openSearchResultMs": 21.69999998807907,
+        "coldAssetRequests": 113,
+        "coldAssetBodyBytes": 5661187,
+        "coldAssetTransferBytes": 5695087
+      },
+      "reference": {
+        "firstContentfulPaintMs": 200,
+        "coldComposerMs": 395.5999999642372,
+        "warmComposerMs": 199.0999999642372,
+        "switchMs": 29.700000017881393,
+        "paletteReadyMs": 8.100000023841858,
+        "findBotMs": 19.5,
+        "findMessageMs": 204.30000001192093,
+        "openSearchResultMs": 20.80000001192093,
+        "coldAssetRequests": 107,
+        "coldAssetBodyBytes": 5526210,
+        "coldAssetTransferBytes": 5558310
+      }
+    },
+    "medianOfPairedCandidateMinusReference": {
+      "firstContentfulPaintMs": 12,
+      "coldComposerMs": 15.700000047683716,
+      "warmComposerMs": 2.600000023841858,
+      "switchMs": -1,
+      "paletteReadyMs": -0.20000004768371582,
+      "findBotMs": 13.699999988079071,
+      "findMessageMs": -5.800000011920929,
+      "openSearchResultMs": 0.8999999761581421,
+      "coldAssetRequests": 6,
+      "coldAssetBodyBytes": 134977,
+      "coldAssetTransferBytes": 136777
+    },
+    "lastColdNoVncRequests": {
+      "candidate": [],
+      "reference": [
+        "/assets/vendor-novnc-7yvbygTG.js"
+      ]
+    },
+    "coldAssetDistribution": {
+      "candidate": [
+        {
+          "responseBodyBytes": 5661187,
+          "observations": 5
+        }
+      ],
+      "reference": [
+        {
+          "responseBodyBytes": 5526210,
+          "observations": 4
+        },
+        {
+          "responseBodyBytes": 5767657,
+          "observations": 1
+        }
+      ]
+    }
+  },
+  "additionalLocales": [
+    {
+      "capturedAt": "2026-12-11T18:06:03.873Z",
+      "browserLocale": "es-ES",
+      "appLanguage": "es",
+      "documentDirection": "ltr",
+      "composerDirection": "ltr",
+      "paletteDirection": "ltr",
+      "composerLabel": "Mensaje para Fixture Starter",
+      "palette": {
+        "label": "Search bots, group chats and messages",
+        "placeholder": "Search bots, group chats, messages…"
+      },
+      "englishFallbackKeys": [
+        "commandPalette.searchLabel",
+        "commandPalette.searchPlaceholder"
+      ],
+      "visibleLocalizedStrings": {
+        "total": 0,
+        "examples": []
+      },
+      "localizedControls": {
+        "total": 15,
+        "examples": [
+          {
+            "key": "orgLibrary.add",
+            "text": "Añadir"
+          },
+          {
+            "key": "sidebar.aria",
+            "text": "Bots y navegación"
+          },
+          {
+            "key": "sidebar.searchAria",
+            "text": "Buscar bots y mensajes"
+          },
+          {
+            "key": "inbox.panel.title",
+            "text": "Bandeja de entrada"
+          },
+          {
+            "key": "sidebar.resize",
+            "text": "Cambiar el tamaño de la barra lateral"
+          },
+          {
+            "key": "sidebar.newOrShare",
+            "text": "Nuevo o compartir"
+          },
+          {
+            "key": "sidebar.profile.you",
+            "text": "Tú"
+          },
+          {
+            "key": "chat.messageActions",
+            "text": "Acciones del mensaje"
+          },
+          {
+            "key": "chat.botScreen",
+            "text": "Pantalla del bot"
+          },
+          {
+            "key": "chat.openProfileAria",
+            "text": "Abrir el perfil de Fixture Starter"
+          }
+        ]
+      },
+      "sample": {
+        "browser": "Chrome/158.0.8127.108",
+        "browserLanguage": "es-ES",
+        "coldAssetBodyBytes": 6262123,
+        "coldAssetRequests": 114,
+        "coldAssetTransferBytes": 6296323,
+        "coldComposerMs": 418.60000002384186,
+        "deepLinkHeld": true,
+        "externalAttempts": [],
+        "findBotMs": 19.600000023841858,
+        "findMessageMs": 196.19999998807907,
+        "firstContentfulPaintMs": 208,
+        "loadAverage": [
+          14.9208984375,
+          14.73974609375,
+          14.45068359375
+        ],
+        "openSearchResultMs": 21.5,
+        "paletteReadyMs": 15.5,
+        "side": "candidate",
+        "switchMs": [
+          37.89999997615814,
+          18.69999998807907
+        ],
+        "warmComposerMs": 208.10000002384186
+      }
+    },
+    {
+      "capturedAt": "2026-12-11T18:06:03.873Z",
+      "browserLocale": "es-ES",
+      "appLanguage": "es",
+      "documentDirection": "ltr",
+      "composerDirection": "ltr",
+      "paletteDirection": "ltr",
+      "composerLabel": "Mensaje para Fixture Starter",
+      "palette": {
+        "label": "Search bots, group chats and messages",
+        "placeholder": "Search bots, group chats, messages…"
+      },
+      "englishFallbackKeys": [
+        "commandPalette.searchLabel",
+        "commandPalette.searchPlaceholder"
+      ],
+      "visibleLocalizedStrings": {
+        "total": 0,
+        "examples": []
+      },
+      "localizedControls": {
+        "total": 15,
+        "examples": [
+          {
+            "key": "orgLibrary.add",
+            "text": "Añadir"
+          },
+          {
+            "key": "sidebar.aria",
+            "text": "Bots y navegación"
+          },
+          {
+            "key": "sidebar.searchAria",
+            "text": "Buscar bots y mensajes"
+          },
+          {
+            "key": "inbox.panel.title",
+            "text": "Bandeja de entrada"
+          },
+          {
+            "key": "sidebar.resize",
+            "text": "Cambiar el tamaño de la barra lateral"
+          },
+          {
+            "key": "sidebar.newOrShare",
+            "text": "Nuevo o compartir"
+          },
+          {
+            "key": "sidebar.profile.you",
+            "text": "Tú"
+          },
+          {
+            "key": "chat.messageActions",
+            "text": "Acciones del mensaje"
+          },
+          {
+            "key": "chat.botScreen",
+            "text": "Pantalla del bot"
+          },
+          {
+            "key": "chat.openProfileAria",
+            "text": "Abrir el perfil de Fixture Starter"
+          }
+        ]
+      },
+      "sample": {
+        "browser": "Chrome/158.0.8127.108",
+        "browserLanguage": "es-ES",
+        "coldAssetBodyBytes": 6080838,
+        "coldAssetRequests": 108,
+        "coldAssetTransferBytes": 6113238,
+        "coldComposerMs": 385.10000002384186,
+        "deepLinkHeld": true,
+        "externalAttempts": [
+          "https://www.google.com/s2/favicons"
+        ],
+        "findBotMs": 19.19999998807907,
+        "findMessageMs": 211.20000004768372,
+        "firstContentfulPaintMs": 172,
+        "loadAverage": [
+          14.2060546875,
+          14.59423828125,
+          14.40087890625
+        ],
+        "openSearchResultMs": 19.30000001192093,
+        "paletteReadyMs": 10.799999952316284,
+        "side": "reference",
+        "switchMs": [
+          39.09999996423721,
+          19.100000023841858
+        ],
+        "warmComposerMs": 241.19999998807907
+      }
+    },
+    {
+      "capturedAt": "2026-12-11T18:06:20.850Z",
+      "browserLocale": "ja-JP",
+      "appLanguage": "ja",
+      "documentDirection": "ltr",
+      "composerDirection": "ltr",
+      "paletteDirection": "ltr",
+      "composerLabel": "Fixture Starter へのメッセージ",
+      "palette": {
+        "label": "ボット、グループチャット、メッセージを検索",
+        "placeholder": "ボット、グループチャット、メッセージを検索…"
+      },
+      "englishFallbackKeys": [],
+      "visibleLocalizedStrings": {
+        "total": 5,
+        "examples": [
+          {
+            "key": "cloudWelcome.files.apps",
+            "text": "アプリを接続"
+          },
+          {
+            "key": "skills.library.title",
+            "text": "スキルライブラリー"
+          },
+          {
+            "key": "helperIntro.hello",
+            "text": "こんにちは！Fixture Starter です。ここに来たばかりです。"
+          },
+          {
+            "key": "helperIntro.lead.chiefOfStaff",
+            "text": "チーフ・オブ・スタッフとしてお手伝いします。ほかのボットの管理もできます。何でも任せてください。ふさわしいボットに確実に届けます。"
+          },
+          {
+            "key": "helperIntro.lookingAround",
+            "text": "引き受けられることがないか、ひと通り確認しています。少ししたらまたお知らせします。"
+          }
+        ]
+      },
+      "localizedControls": {
+        "total": 16,
+        "examples": [
+          {
+            "key": "orgLibrary.add",
+            "text": "追加"
+          },
+          {
+            "key": "sidebar.aria",
+            "text": "ボットとナビゲーション"
+          },
+          {
+            "key": "sidebar.searchAria",
+            "text": "ボットとメッセージを検索"
+          },
+          {
+            "key": "sidebar.room.renameAria",
+            "text": "Fixture Starter の名前を変更"
+          },
+          {
+            "key": "inbox.panel.title",
+            "text": "受信トレイ"
+          },
+          {
+            "key": "inbox.you",
+            "text": "あなた"
+          },
+          {
+            "key": "sidebar.resize",
+            "text": "サイドバーのサイズを変更"
+          },
+          {
+            "key": "sidebar.newOrShare",
+            "text": "新規または共有"
+          },
+          {
+            "key": "chat.messageActions",
+            "text": "メッセージの操作"
+          },
+          {
+            "key": "chat.botScreen",
+            "text": "ボットの画面"
+          }
+        ]
+      },
+      "sample": {
+        "browser": "Chrome/158.0.8127.108",
+        "browserLanguage": "ja-JP",
+        "coldAssetBodyBytes": 6958286,
+        "coldAssetRequests": 114,
+        "coldAssetTransferBytes": 6992486,
+        "coldComposerMs": 431.89999997615814,
+        "deepLinkHeld": true,
+        "externalAttempts": [],
+        "findBotMs": 25.80000001192093,
+        "findMessageMs": 208,
+        "firstContentfulPaintMs": 216,
+        "loadAverage": [
+          12.79052734375,
+          14.27783203125,
+          14.29052734375
+        ],
+        "openSearchResultMs": 21.100000023841858,
+        "paletteReadyMs": 7.699999988079071,
+        "side": "candidate",
+        "switchMs": [
+          33.80000001192093,
+          19.600000023841858
+        ],
+        "warmComposerMs": 212
+      }
+    },
+    {
+      "capturedAt": "2026-12-11T18:06:20.850Z",
+      "browserLocale": "ja-JP",
+      "appLanguage": "ja",
+      "documentDirection": "ltr",
+      "composerDirection": "ltr",
+      "paletteDirection": "ltr",
+      "composerLabel": "Fixture Starter へのメッセージ",
+      "palette": {
+        "label": "ボット、グループチャット、メッセージを検索",
+        "placeholder": "ボット、グループチャット、メッセージを検索…"
+      },
+      "englishFallbackKeys": [],
+      "visibleLocalizedStrings": {
+        "total": 4,
+        "examples": [
+          {
+            "key": "cloudWelcome.files.apps",
+            "text": "アプリを接続"
+          },
+          {
+            "key": "helperIntro.hello",
+            "text": "こんにちは！Fixture Starter です。ここに来たばかりです。"
+          },
+          {
+            "key": "helperIntro.lead.chiefOfStaff",
+            "text": "チーフ・オブ・スタッフとしてお手伝いします。ほかのボットの管理もできます。何でも任せてください。ふさわしいボットに確実に届けます。"
+          },
+          {
+            "key": "helperIntro.lookingAround",
+            "text": "引き受けられることがないか、ひと通り確認しています。少ししたらまたお知らせします。"
+          }
+        ]
+      },
+      "localizedControls": {
+        "total": 16,
+        "examples": [
+          {
+            "key": "orgLibrary.add",
+            "text": "追加"
+          },
+          {
+            "key": "sidebar.aria",
+            "text": "ボットとナビゲーション"
+          },
+          {
+            "key": "sidebar.searchAria",
+            "text": "ボットとメッセージを検索"
+          },
+          {
+            "key": "sidebar.room.renameAria",
+            "text": "Fixture Starter の名前を変更"
+          },
+          {
+            "key": "inbox.panel.title",
+            "text": "受信トレイ"
+          },
+          {
+            "key": "inbox.you",
+            "text": "あなた"
+          },
+          {
+            "key": "sidebar.resize",
+            "text": "サイドバーのサイズを変更"
+          },
+          {
+            "key": "sidebar.newOrShare",
+            "text": "新規または共有"
+          },
+          {
+            "key": "chat.messageActions",
+            "text": "メッセージの操作"
+          },
+          {
+            "key": "chat.botScreen",
+            "text": "ボットの画面"
+          }
+        ]
+      },
+      "sample": {
+        "browser": "Chrome/158.0.8127.108",
+        "browserLanguage": "ja-JP",
+        "coldAssetBodyBytes": 7011684,
+        "coldAssetRequests": 109,
+        "coldAssetTransferBytes": 7044384,
+        "coldComposerMs": 387.39999997615814,
+        "deepLinkHeld": true,
+        "externalAttempts": [
+          "https://www.google.com/s2/favicons"
+        ],
+        "findBotMs": 18.5,
+        "findMessageMs": 207.39999997615814,
+        "firstContentfulPaintMs": 184,
+        "loadAverage": [
+          12.6748046875,
+          14.20263671875,
+          14.26318359375
+        ],
+        "openSearchResultMs": 20.099999964237213,
+        "paletteReadyMs": 9,
+        "side": "reference",
+        "switchMs": [
+          35.89999997615814,
+          19.299999952316284
+        ],
+        "warmComposerMs": 242.39999997615814
+      }
+    },
+    {
+      "capturedAt": "2026-12-11T18:06:38.210Z",
+      "browserLocale": "fa-IR",
+      "appLanguage": "fa",
+      "documentDirection": "rtl",
+      "composerDirection": "ltr",
+      "paletteDirection": "rtl",
+      "composerLabel": "Message Fixture Starter",
+      "palette": {
+        "label": "Search bots, group chats and messages",
+        "placeholder": "Search bots, group chats, messages…"
+      },
+      "englishFallbackKeys": [
+        "commandPalette.searchLabel",
+        "commandPalette.searchPlaceholder",
+        "composer.placeholder.bot"
+      ],
+      "visibleLocalizedStrings": {
+        "total": 0,
+        "examples": []
+      },
+      "localizedControls": {
+        "total": 1,
+        "examples": [
+          {
+            "key": "sidebar.profile.you",
+            "text": "شما"
+          }
+        ]
+      },
+      "sample": {
+        "browser": "Chrome/158.0.8127.108",
+        "browserLanguage": "fa-IR",
+        "coldAssetBodyBytes": 5974964,
+        "coldAssetRequests": 114,
+        "coldAssetTransferBytes": 6009164,
+        "coldComposerMs": 435.39999997615814,
+        "deepLinkHeld": true,
+        "externalAttempts": [],
+        "findBotMs": 20.80000001192093,
+        "findMessageMs": 200.30000001192093,
+        "firstContentfulPaintMs": 184,
+        "loadAverage": [
+          15.8857421875,
+          14.81201171875,
+          14.4765625
+        ],
+        "openSearchResultMs": 21.69999998807907,
+        "paletteReadyMs": 9.299999952316284,
+        "side": "candidate",
+        "switchMs": [
+          46.40000003576279,
+          17.400000035762787
+        ],
+        "warmComposerMs": 202
+      }
+    },
+    {
+      "capturedAt": "2026-12-11T18:06:38.210Z",
+      "browserLocale": "fa-IR",
+      "appLanguage": "fa",
+      "documentDirection": "rtl",
+      "composerDirection": "ltr",
+      "paletteDirection": "rtl",
+      "composerLabel": "Message Fixture Starter",
+      "palette": {
+        "label": "Search bots, group chats and messages",
+        "placeholder": "Search bots, group chats, messages…"
+      },
+      "englishFallbackKeys": [
+        "commandPalette.searchLabel",
+        "commandPalette.searchPlaceholder",
+        "composer.placeholder.bot"
+      ],
+      "visibleLocalizedStrings": {
+        "total": 0,
+        "examples": []
+      },
+      "localizedControls": {
+        "total": 1,
+        "examples": [
+          {
+            "key": "sidebar.profile.you",
+            "text": "شما"
+          }
+        ]
+      },
+      "sample": {
+        "browser": "Chrome/158.0.8127.108",
+        "browserLanguage": "fa-IR",
+        "coldAssetBodyBytes": 6047645,
+        "coldAssetRequests": 109,
+        "coldAssetTransferBytes": 6080345,
+        "coldComposerMs": 407.39999997615814,
+        "deepLinkHeld": true,
+        "externalAttempts": [
+          "https://www.google.com/s2/favicons"
+        ],
+        "findBotMs": 17.80000001192093,
+        "findMessageMs": 203.69999998807907,
+        "firstContentfulPaintMs": 180,
+        "loadAverage": [
+          17.7861328125,
+          15.24755859375,
+          14.63427734375
+        ],
+        "openSearchResultMs": 21.899999976158142,
+        "paletteReadyMs": 14.199999988079071,
+        "side": "reference",
+        "switchMs": [
+          23.19999998807907,
+          18.69999998807907
+        ],
+        "warmComposerMs": 188
+      }
+    }
+  ],
+  "visibleThreadReadReceipt": {
+    "status": "PASS",
+    "sourceCommit": "5e29cdd6b68acaf9c1dd6b928d14b272b2199c45",
+    "installedEntrySha256": "aa6c0ac3354f830992be1bedfc5929e21babb8071a673b061042f43f77f0a841",
+    "scenario": "Focused desktop Chrome with an English local verification server, synthetic replies and installed production renderer. Open a blank chat via the keyboard, deliver another reply to the conversation it covers, then reopen the conversation through the sidebar.",
+    "focusedWhileCovered": true,
+    "hiddenReplyServed": true,
+    "hiddenServerUnread": true,
+    "hiddenReadPosts": 0,
+    "visibleTranscriptReadBack": true,
+    "reopenedServerUnread": false,
+    "reopenedReadReasons": [
+      null
+    ],
+    "uncaughtRendererOrLocalAssetErrors": 0,
+    "blankResourceResponses": [
+      "blank conversation job (404)",
+      "blank conversation workflow approvals (404)"
+    ],
+    "externalAttempts": [],
+    "priorComparison": {
+      "renderer": "491a570514ad9ef4de0ee4d1cae1ae11111da379",
+      "rendererEntrySha256": "5cb9fd212ce3407339c628094c7a4740873277f12682a90ea165ddbfb448d12e",
+      "result": "Prior production renderer from read-only mounted DMG failed the same covered-thread server unread assertion using the same 5e29 synthetic server. The prior server readback was false."
+    }
+  },
+  "blankChatRequests": {
+    "candidate": {
+      "renderer": "candidate",
+      "rendererEntrySha256": "aa6c0ac3354f830992be1bedfc5929e21babb8071a673b061042f43f77f0a841",
+      "browser": "Chrome/158.0.8127.108",
+      "focused": true,
+      "blankComposerConfirmed": true,
+      "observedMs": 1750,
+      "failedApiRequests": [
+        {
+          "path": "/api/threads/new-chat-<botId>/job",
+          "thread": null,
+          "status": 404,
+          "method": "GET",
+          "initiator": "script",
+          "initiatorStackAsset": "PhoneAppDialog-DDVU0o_1.js"
+        },
+        {
+          "path": "/api/bots/<botId>/workflow-approvals",
+          "thread": "new-chat-<botId>",
+          "status": 404,
+          "method": "GET",
+          "initiator": "script",
+          "initiatorStackAsset": "PhoneAppDialog-DDVU0o_1.js"
+        }
+      ],
+      "otherPageErrors": []
+    },
+    "reference": {
+      "renderer": "reference",
+      "rendererEntrySha256": "a7ba3633125d7c776169a4d1646d127576d1f2a5dd268281fa96cfebe5f5570b",
+      "browser": "Chrome/158.0.8127.108",
+      "focused": true,
+      "blankComposerConfirmed": true,
+      "observedMs": 1750,
+      "failedApiRequests": [
+        {
+          "path": "/api/threads/new-chat-<botId>/job",
+          "thread": null,
+          "status": 404,
+          "method": "GET",
+          "initiator": "script",
+          "initiatorStackAsset": "office-limits-Co0mxbPO.js"
+        }
+      ],
+      "otherPageErrors": []
+    }
+  }
+}

@@ -4279,11 +4279,12 @@
   },
   "src/state/new-chat.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Keep first-send ordering, single creation, and navigation guarantees in their executable tests; remove the implementation narration.",
+    "reason": "Keep first-send ordering, single creation, and navigation guarantees in their executable tests; remove the implementation narration. Reviewed new implementation narration against the frozen baseline; the emitted module matches the audited predecessor.",
     "evidence": [
-      "src/state/new-chat.test.ts"
+      "src/state/new-chat.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/state-module-emit-5e29.json"
     ],
-    "candidate_sha256": "853fd0b467a9d01287ba01cda4c618c5e0ef899502fdde5c48a2b3a98fe88c01"
+    "candidate_sha256": "c9510899097676e3f8be9d934e90e9fb1ac049abdd6d3c47bd9994eab1d4a017"
   },
   "src/state/side-question.ts": {
     "category": "imported_with_adaptation",
@@ -4295,11 +4296,12 @@
   },
   "src/state/read-visible.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Use the displayed bot thread when issuing read receipts; preserve the visible fork beside a blank chat.",
+    "reason": "Use the displayed bot thread when issuing read receipts; preserve the visible fork beside a blank chat. Reviewed new implementation narration against the frozen baseline; the emitted module matches the audited predecessor.",
     "evidence": [
-      "src/state/read-visible.test.ts"
+      "src/state/read-visible.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/state-module-emit-5e29.json"
     ],
-    "candidate_sha256": "dca43be26fc82a682cfd92086527b648faba44ae6791792ee54203c3cc0bf46a"
+    "candidate_sha256": "fe9d5821d7e8b022daf3b3ca1087971cdcb968e7166394f54d46f582b11d8538"
   },
   "src/state/read-visible.test.ts": {
     "category": "imported_with_adaptation",
@@ -4311,11 +4313,12 @@
   },
   "src/state/thread-navigation.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Keep notifications for a hidden previous thread while a blank conversation covers it.",
+    "reason": "Keep notifications for a hidden previous thread while a blank conversation covers it. Reviewed new implementation narration against the frozen baseline; the emitted module matches the audited predecessor.",
     "evidence": [
-      "src/state/store.test.ts"
+      "src/state/store.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/state-module-emit-5e29.json"
     ],
-    "candidate_sha256": "2cac98ba7073b1ec99bfa616d31b054281383b37c2889152d45fa13de30f3e46"
+    "candidate_sha256": "3d139f69148680859f8d6f2454ecc4a00775997820451a6cf17625142b3c3966"
   },
   "src/state/store.test.ts": {
     "category": "imported_with_adaptation",
@@ -4324,5 +4327,127 @@
       "src/state/thread-navigation.ts"
     ],
     "candidate_sha256": "c9ad764ff6c1fa68aa9cbf3cd9eceb17fa7b500178d577e4b875bd6bb7c200fb"
+  },
+  "src/state/chat-snapshot.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Reviewed new implementation narration against the frozen baseline; the emitted module matches the audited predecessor.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/state-module-emit-5e29.json"
+    ],
+    "candidate_sha256": "7a2acea976f5b7e253bb2a19b7dbda16738219c03570233bc658aeeb19fa9697"
+  },
+  "src/state/first-snapshot.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Reviewed new implementation narration against the frozen baseline; the emitted module matches the audited predecessor.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/state-module-emit-5e29.json"
+    ],
+    "candidate_sha256": "623700ffb537d1f556c2e69c5ec6d04a74941a160e14f7d469272fe82d9f3b7f"
+  },
+  "src/state/group-queue-actions.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Reviewed new implementation narration against the frozen baseline; the emitted module matches the audited predecessor.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/state-module-emit-5e29.json"
+    ],
+    "candidate_sha256": "5e61dcfdf194fe1ccc05ef810822bb1ad955f3d6ca6741650d4046ca66b80578"
+  },
+  "src/state/held-tails.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Reviewed new implementation narration against the frozen baseline; the emitted module matches the audited predecessor.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/state-module-emit-5e29.json"
+    ],
+    "candidate_sha256": "814cb73b28f79ee1b1cdc04ce4daf94162e211e65ea014e3fe85b95b853b11a2"
+  },
+  "src/state/live-reply.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Reviewed new implementation narration against the frozen baseline; the emitted module matches the audited predecessor.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/state-module-emit-5e29.json"
+    ],
+    "candidate_sha256": "299ad607bd927263eef479febdd846110834bb4cfb9e56f8551fa9271c5b51b4"
+  },
+  "src/state/message-history.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Reviewed new implementation narration against the frozen baseline; the emitted module matches the audited predecessor.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/state-module-emit-5e29.json"
+    ],
+    "candidate_sha256": "63c066c2020b0084abfffd54103bff3901fd6b1dac3485a549f82d6592a3d2b7"
+  },
+  "src/state/optimistic-send.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Reviewed new implementation narration against the frozen baseline; the emitted module matches the audited predecessor.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/state-module-emit-5e29.json"
+    ],
+    "candidate_sha256": "e43a9177243aef1ad07a3bb8483157290dd9a44e5c5c86904c19a0f757305594"
+  },
+  "src/state/same-json.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Reviewed new implementation narration against the frozen baseline; the emitted module matches the audited predecessor.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/state-module-emit-5e29.json"
+    ],
+    "candidate_sha256": "29ffcf7ab9466322f2db67917f1f0b0fc8cc1c0fbb7b5b1abcca663e9e650239"
+  },
+  "src/state/snapshot-navigation.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Reviewed new implementation narration against the frozen baseline; the emitted module matches the audited predecessor.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/state-module-emit-5e29.json"
+    ],
+    "candidate_sha256": "2cd22b827e274b9744dc9449b96667dbcb4581d5604875a04c1ce35a7ac07fbd"
+  },
+  "src/state/store-select.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Reviewed new implementation narration against the frozen baseline; the emitted module matches the audited predecessor.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/state-module-emit-5e29.json"
+    ],
+    "candidate_sha256": "6efdf09f91534e92cb645cb8c0099899b6e0a46455939f7dae80b027bb232b1e"
+  },
+  "src/state/turn-status.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Reviewed new implementation narration against the frozen baseline; the emitted module matches the audited predecessor.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/state-module-emit-5e29.json"
+    ],
+    "candidate_sha256": "0361d8402370f48926e9e893332bee3624c9092c23c63aa8c16da4436663ae03"
+  },
+  "src/state/use-thread-prefetch.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Reviewed new implementation narration against the frozen baseline; the emitted module matches the audited predecessor.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/state-module-emit-5e29.json"
+    ],
+    "candidate_sha256": "6102bfbf0f849310fcd16264cf7498329f76ac614a7624fcda28c75e35070496"
+  },
+  "src/state/mark-unread-hold.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Previous integration assertion expected a hidden main chat receipt after starting a blank chat. Assert the prior manual hold, preserve unread after the hidden announcement, require an actual receipt on deliberate reselection, and another on the newly visible announcement.",
+    "evidence": [
+      "src/state/read-visible.ts",
+      "src/state/read-visible.test.ts"
+    ],
+    "candidate_sha256": "cf4bdabec87b1e0552266749e2ad9b3289d3b17ef5b159e76c770aeb166f4e54"
+  },
+  "src/components/HandoffExchange.tsx": {
+    "category": "imported_with_adaptation",
+    "reason": "Hand-off queries start when the blank chat has a persisted thread ID.",
+    "evidence": [
+      "src/components/HandoffExchange.dom.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/blank-thread-requests-5e29.json"
+    ],
+    "candidate_sha256": "4963b762d4c3eb4b2b38fc395990bf30bf5786fb0a16e2f1b0b424e7e15e9c41"
+  },
+  "src/components/HandoffExchange.dom.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Require zero hand-off lookups in an unsaved chat and exactly the saved job route after transition.",
+    "evidence": [
+      "src/components/HandoffExchange.tsx"
+    ],
+    "candidate_sha256": "fd877feea5d8f5654394c5169fdc864d41d24ec796d483606fd70a16a90cefbf"
   }
 }

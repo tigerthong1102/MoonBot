@@ -2677,7 +2677,7 @@
     "source_sha256": "0fdfcb28f76b5061ab88aac33f4aaca45a830ee424303ced7d25542441a7d253"
   },
   "src/components/ChatView.tsx": {
-    "candidate_blob": "5887cc4de05764b60a3e008d847300cc60acd0f7",
+    "candidate_blob": "b21cd6c723debee339b3cb3740875c23afcac797",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/ChatView.apps.test.ts",
@@ -2686,10 +2686,12 @@
       "src/components/ChatView.tsx",
       "src/components/ChatView.controls.test.ts",
       "src/components/ChatView.switch.test.ts",
-      "scripts/testing/automations-journey.ui.e2e.test.ts"
+      "scripts/testing/automations-journey.ui.e2e.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/blank-thread-requests-5e29.json",
+      "src/components/skill-burger/WorkflowControls.dom.test.ts"
     ],
-    "reason": "Preserves the fork chat skill library and the user’s bubble appearance while passing the attachment queue and message context into transcript rendering. The trial-credit localization map now infers literal key types. Authentication error cards reuse the provider-specific setup headline in direct and room conversations. Ordinary messages skip the routing-status component while messages carrying routing, held or uncertain state retain their status and controls. The chat skill library uses its own per-thread React key so it can render beside ThreadGoals in Advanced mode without colliding.",
-    "source_sha256": "1278ca4357c8c3dff31f85e070af79a8a5045cb668b4722cbec6a8b84a63f5c1"
+    "reason": "Preserves the fork chat skill library and the user’s bubble appearance while passing the attachment queue and message context into transcript rendering. The trial-credit localization map now infers literal key types. Authentication error cards reuse the provider-specific setup headline in direct and room conversations. Ordinary messages skip the routing-status component while messages carrying routing, held or uncertain state retain their status and controls. The chat skill library uses its own per-thread React key so it can render beside ThreadGoals in Advanced mode without colliding. Load job and workflow surfaces only for a saved chat. An unsaved blank thread has no approval list.",
+    "source_sha256": "81e3f1efcacd2a26b088bb4392a8c3f074b2e655d7f04039885eda7dada74c67"
   },
   "src/components/ChatView.user-bubble.test.ts": {
     "candidate_blob": "60c2e1d6ea838ef10b1c05b10e64e285287f4687",
@@ -5506,16 +5508,17 @@
     "source_sha256": "3058fc999c519b1a39d80ef99674723d08910d6afc085f3a609309302cb648f6"
   },
   "src/state/store.tsx": {
-    "candidate_blob": "413b5d45b288cf9b9fe47432e1912bef50ffb456",
+    "candidate_blob": "558081f6db9054ff29c47a1085b0f26bfd45e33f",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/state/store.test.ts",
       "src/App.tsx",
       "src/state/store.tsx",
-      "src/state/settings-sections.ts"
+      "src/state/settings-sections.ts",
+      "docs/upstream-sync/v0.1.201/reference/state-module-emit-5e29.json"
     ],
-    "reason": "Keeps the fork’s account, wallet, native chat and AI Twin state while integrating room-feed, panel navigation and handoff actions and reducers. Stored transcript updates and selection remain scoped to the active place. The existing settings section types are re-exported from their new module.",
-    "source_sha256": "4d7e796bc43cb41e3d18aa406f41eed7ec55092307a43781ac519a424e8f8be0"
+    "reason": "Keeps the fork’s account, wallet, native chat and AI Twin state while integrating room-feed, panel navigation and handoff actions and reducers. Stored transcript updates and selection remain scoped to the active place. The existing settings section types are re-exported from their new module. Reviewed new implementation narration against the frozen baseline; the emitted module matches the audited predecessor.",
+    "source_sha256": "d13f8431ae0d8714de6afd8556355604c1b2407f3b7946cd04bc05f82801e8e7"
   },
   "src/styles.css": {
     "candidate_blob": "fd534d45cb1a2d902b3cbc8dc1a14218d70ea7ad",

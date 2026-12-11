@@ -13,8 +13,6 @@ export type NewChat = { session: number; botId: string; projectId?: string; held
 type HeldAction = Extract<Action, { type: "setModel" } | { type: "updateTask" }>;
 /** Makes the conversation a bot's blank chat stands for, as its first send would, and answers with its thread. */
 export type MakeNewChatAction = { type: "makeNewChat"; botId: string; threadId: string; onMade: (threadId: string) => void; onError?: () => void };
-/** `prepareNewChat`: the person is typing in the bot's blank chat, so its conversation may be made and its engine started
- * ahead of the send. `retryNewChat`: send again the first message that could not start the conversation. */
 export type NewChatAction = MakeNewChatAction | { type: "prepareNewChat"; botId: string } | { type: "retryNewChat"; botId: string }
   | { type: "newChatPending"; session: number; pending: NewChatPending | null };
 
@@ -24,8 +22,6 @@ export const isNewChatThread = (threadId: unknown): threadId is string => typeof
 
 const LEAVING = new Set<Action["type"]>(["select", "switchTask", "taskSwitched", "newGroupTask", "switchGroupTask", "showRoutines", "showTeamMap", "showFiles", "showWebPanel", "showPublishedApps", "showSkillBurgers", "showTeamFiles", "showAnnouncements", "showSkills"]);
 
-/** The reducer's first step: `done` when the action belongs to the blank chat alone and the rest of the reducer must not
- * see it. */
 export function reduceNewChat(state: AppState, action: Action): [state: AppState, done: boolean] {
   const open = state.newChat ?? null;
   if (action.type === "newChatPending") {
@@ -36,8 +32,6 @@ export function reduceNewChat(state: AppState, action: Action): [state: AppState
   if (action.type === "newTask" && action.cwd === undefined) {
     if (open?.botId !== action.botId) return [{ ...state, newChat: { session: action.blankChat ?? 0, botId: action.botId, projectId: action.projectId, held: [] } }, false];
     if (open.projectId === action.projectId) return [state, false];
-    // Another folder is a blank chat of its own: the conversation made ahead for the last one, or still being made by its
-    // first send, stays out of it.
     return [{ ...state, newChat: { session: action.blankChat ?? open.session, botId: action.botId, projectId: action.projectId, held: open.held } }, false];
   }
   if ("threadId" in action && isNewChatThread(action.threadId)) {
@@ -66,8 +60,6 @@ export function newChatBot(bot: Bot, open: NewChat | null | undefined): Bot {
   return shown;
 }
 
-/** A first message that could not start its conversation is no longer waiting: the chat stops showing it as on its way,
- * and it is still no message to edit, branch from or answer again. */
 const unsentMessageId = (message: Message) => `optimistic-unsent-${message.sendId ?? message.id}`;
 
 type Effects = {

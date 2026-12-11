@@ -19,8 +19,6 @@ export const firstChatSnapshotPath = () => chatSnapshotPath([readLastConversatio
 type Body = Record<string, unknown>;
 let started: { path: string; body: Promise<Body | null> } | null = null;
 
-/** Asks for the first snapshot while the app's scripts are still loading. An answer that isn't a 200 with a JSON object
- * is dropped, and the store reads the snapshot again itself. */
 export function startFirstSnapshot(): void {
   const path = firstChatSnapshotPath();
   const body = serverFetch(path, { headers: { "content-type": "application/json" } })
@@ -33,8 +31,6 @@ export function startFirstSnapshot(): void {
   started = { path, body };
 }
 
-/** The live events cursor of the started snapshot, once it lands: null when none was started, it failed, or the server
- * sent none. */
 export function firstSnapshotCursor(): Promise<string | null> | null {
   return started ? started.body.then((body) => typeof body?.cursor === "string" ? body.cursor : null) : null;
 }
@@ -51,8 +47,6 @@ export function dropFirstSnapshot(): void {
   started = null;
 }
 
-/** Opens the live events once the started snapshot is in: from its cursor after `apply` has applied it, from nowhere
- * (a stream that asks for a snapshot) when there is none, it has no cursor, or it could not be applied. */
 export function openAfterFirstSnapshot(alive: () => boolean, apply: () => Promise<boolean>, open: (since: string | null) => void): void {
   const cursor = firstSnapshotCursor();
   if (!cursor) return open(null);

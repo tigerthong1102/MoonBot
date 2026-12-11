@@ -32,8 +32,6 @@ export function visibleMessages(bot: Pick<Bot, "messages" | "activeLeafId">): Me
   return path;
 }
 
-/** The conversation a snapshot opens on: the one already open when the snapshot still has it, else the one to resume,
- * else the first bot. */
 export function hydratedSelectedId(selectedId: string, bots: readonly Pick<Bot, "id" | "hidden">[], groups: readonly Pick<Group, "id">[], resumeId: string | undefined): string {
   const known = (id: string) => bots.some((b) => b.id === id) || groups.some((g) => g.id === id);
   const resumed = resumeId && (bots.some((b) => b.id === resumeId && !b.hidden) || groups.some((g) => g.id === resumeId)) ? resumeId : "";
@@ -61,16 +59,13 @@ function viewingHandoff(previous: Bot, incoming: Bot): boolean {
   return Boolean(task?.openedBy?.botId) && (incoming.tasks ?? []).some(candidate => candidate.threadId === previous.threadId);
 }
 
-/** The snapshot is the server's copy of the hand-off from its first row on, so a send it confirmed or a row it no longer
- * has does not linger; only the rows loaded before that first row stay. Without an overlap the snapshot wins. */
 function reconcileTranscript(previous: Message[], incoming: Message[]): { messages: Message[]; earlier: boolean } {
   const start = incoming[0] ? previous.findIndex(message => message.id === incoming[0]!.id) : -1;
   return start > 0 ? { messages: [...previous.slice(0, start), ...incoming], earlier: true } : { messages: incoming, earlier: false };
 }
 
 export function keepBotNavigation(previous: Bot | undefined, incoming: Bot, preserve: boolean, taskIdsAtStart?: ReadonlySet<string>): Bot {
-  // A reconnect snapshot does not preserve navigation, and the server often still names the older thread.
-  // A hand-off another bot opened stays on screen while that thread remains.
+  // A reconnect snapshot can still name the thread that was open before the hand-off.
   const keepHandoff = previous !== undefined && !preserve && viewingHandoff(previous, incoming);
   if ((!preserve && !keepHandoff) || !previous) return incoming;
   const sameOpenHandoff = keepHandoff && incoming.threadId === previous.threadId;

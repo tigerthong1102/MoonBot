@@ -1140,7 +1140,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
       <div ref={setPagePane} data-page-pane-slot className="contents" style={{ "--page-pane-bottom": `${composerDock.box}px` } as CSSProperties} />
 
       <div ref={composerDockRef} className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] chat-column-dock">
-      {(!state.config?.cloudHome || state.config?.team) && canWrite && (
+      {(!state.config?.cloudHome || state.config?.team) && canWrite && !isNewChatThread(bot.threadId) && (
         <SkillBurgerDock showWaits={!bot.yourAccess || bot.yourAccess === "edit"} showBurger={skillBurger && (!remoteClient || Boolean(state.config?.team))} botId={bot.id} threadId={bot.threadId} busy={Boolean(bot.busy)} canWrite={canWrite} messages={messages} liveTools={liveTools} transcriptKey={transcriptKey} team={Boolean(state.config?.team)} />
       )}
       {showJumpToLatest && <div className="relative"><JumpToLatestButton onClick={jumpToLatest} className="pointer-events-auto bottom-2" /></div>}

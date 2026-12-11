@@ -2,8 +2,6 @@ import { useCallback, useSyncExternalStore } from "react";
 import { selectedOwner, shortHeld } from "./message-history";
 import type { Action, AppState, Message } from "./store";
 
-/** The conversations the last snapshot sent as a short tail, by the first row it sent, until the page before the tail
- * lands. */
 const tails = new Map<string, string>();
 
 export function noteSnapshotTails(owners: Iterable<{ threadId: string; messages: readonly { id: string }[] }>): void {
@@ -11,16 +9,8 @@ export function noteSnapshotTails(owners: Iterable<{ threadId: string; messages:
   for (const owner of owners) if (owner.messages[0]) tails.set(owner.threadId, owner.messages[0].id);
 }
 
-/** How often one opening of a tail asks for the page before it: the first ask, and one more after a failed or
- * discarded answer. */
 const ASKS_PER_OPENING = 2;
 
-/**
- * Asks for the page before a snapshot's tail once the conversation is selected however that happens (a click, the team
- * map's computer, a bot's settings, a deletion moving the selection), or once its branch moves anywhere but onto a new
- * newest row (another client switching branches), since the rest of that branch may lie before the tail. Every request
- * goes through `loadOlderMessages`; selecting it again, or another branch move, starts a fresh round of asks.
- */
 export function followHeldTails(store: { getState(): AppState; subscribe(listener: () => void): () => void }, dispatch: (action: Action) => void): () => void {
   const leaves = new Map<string, string | null | undefined>();
   const asks = new Map<string, number>();

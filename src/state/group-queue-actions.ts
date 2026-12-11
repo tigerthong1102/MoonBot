@@ -1,6 +1,3 @@
-// Room queue actions that talk to the server, kept out of the store file: cancelling a queued room message
-// and steering the queue head into the running room turn. A quiet steer (Enter in a busy room) says nothing
-// when it cannot steer: the message just stays queued.
 import { t } from "../lib/i18n";
 
 import { api } from "./api";

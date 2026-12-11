@@ -196,7 +196,11 @@ function mcp(integration) {
       const started = Date.now();
       phase = `${name} (${integration.env.AGENT_BROWSER_SESSION})`;
       console.error(`[browser-smoke] ${phase} started`);
-      const result = await request("tools/call", { name, arguments: { ...args, timeoutMs: 30_000 } });
+      // Each open starts a fresh guest daemon and Chrome. The shipped MCP allows 120s for this call.
+      const coldOpen = name === "agent_browser_open";
+      const result = await request("tools/call", {
+        name, arguments: coldOpen ? args : { ...args, timeoutMs: 30_000 },
+      }, coldOpen ? 130_000 : undefined);
       const response = result?.structuredContent?.response;
       assert(!result?.isError && response?.success === true,
         `${name} failed: ${JSON.stringify(result).slice(0, 8_000)}`);

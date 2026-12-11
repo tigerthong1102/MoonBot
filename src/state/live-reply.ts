@@ -69,8 +69,6 @@ function notify(threadId: string): void {
   for (const listener of Array.from(listeners.get(threadId) ?? [])) listener();
 }
 
-// A burst (one delta of many words) is drawn over a few frames instead of at once; steady deltas are drawn as they
-// come. Kept here, beside the items, so only rows that show a live reply see it and a settled row pays nothing.
 /** Per thread, per item key: how much of the item's text is drawn while it catches up with a burst. */
 const pacing = new Map<string, Map<string, number>>();
 const pacedViews = new Map<string, { items: readonly LiveReplyItem[]; version: number; view: readonly LiveReplyItem[] }>();
@@ -303,8 +301,6 @@ function subscribe(threadId: string | null | undefined, listener: () => void): (
 
 const noSubscription = () => () => {};
 
-/** `row` as drawn now: a live row's words so far, from its thread's stream, said by the speaker its stand-in names; any
- * other row as it is, subscribing to nothing. */
 export function useLiveRow(threadId: string, row: Message): Message {
   const live = isLiveReply(row);
   const subscribeLive = useCallback((listener: () => void) => subscribe(threadId, listener), [threadId]);
@@ -391,8 +387,7 @@ export function withLiveRows(items: readonly LiveReplyItem[], windowed: Message[
   return windowWith(liveReplyRows(items, transcript, speaker), windowed, transcript);
 }
 
-/** A live item as the transcript's layout sees it: everything but its words, which change nothing there except whether
- * the row shows at all and whether it is only a leaked harness message, which a transcript hides. */
+/** The transcript hides leaked harness messages. */
 interface LiveRowShape extends Drawable {
   turnId?: string;
   botId?: string;
@@ -443,9 +438,6 @@ function standInFor(shape: LiveRowShape, speaker?: LiveSpeaker): Message | null 
   return row;
 }
 
-/** The `windowed` rows of `transcript` with the thread's live rows after them, for a list that must not draw again for
- * each word: each live row is a stand-in without its words, which change only when a live row starts, settles or ends;
- * the row's bubble draws the words with `useLiveRow`. In a room, `speaker` names each live row's member. */
 export function useLiveTranscriptLayout(threadId: string, windowed: Message[], transcript: readonly Message[], speaker?: LiveSpeaker): Message[] {
   const subscribeThread = useCallback((listener: () => void) => subscribe(threadId, listener), [threadId]);
   const shown = useSyncExternalStore(subscribeThread, () => liveRowShapes(threadId), () => NO_SHAPES);

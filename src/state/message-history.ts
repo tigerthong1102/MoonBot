@@ -37,8 +37,6 @@ export function reduceOlderMessages(state: AppState, action: OlderMessages): App
 export const HELD_AFTER_LEAVING = MESSAGE_PAGE_SIZE;
 export const HELD_FOR_PLACE = 3 * MESSAGE_PAGE_SIZE;
 
-/** The newest rows of `owner`, from `keepFromId` when that is close enough to the end, never cutting off its pinned
- * message or the leaf of the branch it shows. */
 export function trimmedHeld<T extends HeldOwner>(owner: T, keepFromId?: string): T {
   const total = owner.messages.length;
   let from = total - HELD_AFTER_LEAVING;
@@ -78,9 +76,6 @@ export function reduceTrimHeldMessages(state: AppState, { threadId, keepFromId }
 /** The most rows a conversation nobody has on screen gathers from live frames before it is trimmed again. */
 export const HELD_IN_BACKGROUND = HELD_FOR_PLACE + HELD_AFTER_LEAVING;
 
-/** After a row lands in a conversation nobody has on screen: past `HELD_IN_BACKGROUND` rows it is trimmed as when the
- * reader left it, keeping the row the reader was at; when its pinned message or branch lies further back than that
- * keeps, it holds what a fresh snapshot would, its newest page. */
 export function capHeldInBackground(state: AppState, action: Action): AppState {
   if (action.type !== "messageAdded") return state;
   const owner = [...state.bots, ...state.groups].find((candidate) => candidate.threadId === action.threadId);
@@ -96,10 +91,7 @@ export function capHeldInBackground(state: AppState, action: Action): AppState {
 export const shortHeld = <T extends { messages: Message[]; hasMore?: boolean }>(owner: T | undefined): owner is T =>
   Boolean(owner?.hasMore) && owner!.messages.length < MESSAGE_PAGE_SIZE;
 
-/** A row from before a short tail (a frame queued while the snapshot was read): appended, it would read as the newest
- * row, even if the conversation opened while its older page was loading. That page brings it in order.
- * Only a row that is older than the tail and continues a row the tail does not hold counts: a row continuing the held
- * rows is new, whatever its time says. */
+// Live frames queued during a snapshot can contain rows older than its tail.
 export function olderThanHeld(state: AppState, action: Action): boolean {
   if (action.type !== "messageAdded") return false;
   const owner = [...state.bots, ...state.groups].find((candidate) => candidate.threadId === action.threadId);

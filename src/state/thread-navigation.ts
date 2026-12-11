@@ -115,8 +115,6 @@ function waitingThread(bot: BotRow, threadId: string): boolean {
   return (task ? task.activity : threadId === bot.threadId ? bot.activity : undefined) === "waiting-on-you";
 }
 
-/** The wait to focus on the loaded page, or none when older messages remain and the page lacks the selected branch's leaf:
- * such a page would be read as one flat branch, so the caller fetches the whole thread first. */
 function waitingMessageId(bot: BotRow): string | undefined {
   if (!bot.messages) return undefined;
   if (bot.hasMore === true && !!bot.activeLeafId && !bot.messages.some((message) => message.id === bot.activeLeafId)) return undefined;
@@ -127,8 +125,6 @@ function waitingMessageId(bot: BotRow): string | undefined {
   return newestWaitingHandoff(path) ?? (openWait ? openPersonWait(path, overtakenQuestions(path, false)) : restingOnPerson(path))?.messageId;
 }
 
-/** After a switch to a waiting thread: focuses its wait, or, when the page that came back does not reach it (or lacks the
- * selected branch's leaf) and older messages remain, sends `loadWhole` a switch that fetches the whole thread once and looks again. */
 export function focusSwitchedWait(dispatch: (action: Action) => void, state: AppState, botId: string, threadId: string, loadWhole?: (action: Action) => void): void {
   if (state.selectedId !== botId || state.activeView !== "chat" || state.forkPanel) return;
   const bot = state.bots.find((candidate) => candidate.id === botId && candidate.threadId === threadId);

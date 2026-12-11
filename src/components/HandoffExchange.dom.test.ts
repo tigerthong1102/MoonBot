@@ -103,6 +103,13 @@ async function openLoaded(messages: Message[] = [ask, answer]) {
 }
 
 describe("a teammate's hand-off line", () => {
+  it("starts reading handoffs when the blank chat obtains a saved conversation", () => {
+    render(sent(), { ...maestro, threadId: "new-chat-maestro", messages: [] });
+    expect(fixture.api).not.toHaveBeenCalled();
+    render(sent(), { ...maestro, threadId: "persisted", messages: [] });
+    expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/threads/persisted/job"]);
+  });
+
   it("is a chip with the helper's face and name that opens the exchange in place of the chat, with no pop-up", () => {
     fixture.load.mockReturnValue(new Promise(() => {}));
     render(sent());

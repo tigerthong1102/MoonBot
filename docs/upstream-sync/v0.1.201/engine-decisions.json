@@ -2506,14 +2506,16 @@
   },
   "scripts/smoke-browser-bundle.mjs": {
     "category": "imported_with_adaptation",
-    "reason": "The desktop artifact contains the pinned agent-browser engine and its notices. Runtime lookup selects the operator's browser. The existing full browser bundle remains supported for previously staged tools. The MCP smoke checks isolated bot profiles, navigation, screenshot and reopen.",
+    "reason": "The desktop artifact contains the pinned agent-browser engine and its notices. Runtime lookup selects the operator's browser. The existing full browser bundle remains supported for previously staged tools. The MCP smoke checks isolated bot profiles, navigation, screenshot and reopen. On Windows, the version check reads the selected browser executable’s ProductVersion resource without launching its GUI.",
     "evidence": [
       "scripts/smoke-browser-bundle.mjs",
       "server/browser/desktop-executable.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/desktop-package-smoke.json"
+      "docs/upstream-sync/v0.1.201/reference/desktop-package-smoke.json",
+      "scripts/windows-browser-version.mjs",
+      "scripts/windows-browser-version.test.mjs"
     ],
-    "source_sha256": "070a1a140baa7954b93b0e53ce8442e2bd6cf71998ac9fb4dda20bada853d668",
-    "candidate_blob": "89410bcdac55e3043e77695eca16cff37659d917"
+    "source_sha256": "22353f798c47a76dedea348cedcce28655823fcbc7576bb133a26338dc73ca6a",
+    "candidate_blob": "6c60f4a77d14820c4720d661b967c3ecaf6da0a7"
   },
   "scripts/testing/deploy-update-podman.test.ts": {
     "category": "imported_with_adaptation",

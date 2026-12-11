@@ -66,7 +66,10 @@ async function setup(hang: boolean, fakeEnv: NodeJS.ProcessEnv) {
         });
         closeSync(log);
         await expect.poll(async () => {
-          try { return (await fetch(`${session.info.url}/api/health`, { signal: AbortSignal.timeout(1_000) })).ok; } catch { return false; }
+          try {
+            const response = await fetch(`${session.info.url}/api/health`, { signal: AbortSignal.timeout(1_000) });
+            return response.ok && (await response.json() as { pid?: number }).pid === restarted?.pid;
+          } catch { return false; }
         }, { timeout: 20_000 }).toBe(true);
       },
       close: async () => {
@@ -371,7 +374,7 @@ const sameThreadAfterCompaction = async (f: Awaited<ReturnType<typeof codexSetup
   // Codex's compaction summarizes the turns that carried OpenMausBot's context note, so the next turn sends it again once,
   // ahead of the message, on the same process and thread. Nothing of the conversation itself is resent or folded.
   expect(next).toMatchObject({ pid, thread: session });
-  expect(next.text).toMatch(/^Context from OpenMausBot updated since this conversation started;[\s\S]*\n\nFOURTH after compaction$/);
+  expect(next.text).toMatch(/^Context from StartupBot updated since this conversation started;[\s\S]*\n\nFOURTH after compaction$/);
   expect(next.text).not.toContain("FIRST");
   expect(await f.folds()).toHaveLength(0);
   expect(f.cursor()).toBe(session);

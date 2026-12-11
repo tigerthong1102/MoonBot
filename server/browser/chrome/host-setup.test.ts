@@ -55,7 +55,7 @@ describe("host setup", () => {
     const output = execFileSync("/bin/sh", ["-c", LIBRARIES_COMMAND], { encoding: "utf8", env: { PATH: `${system}:${own}:/usr/bin:/bin` } });
     expect(output.trim()).toBe("ran browser install --with-deps");
     const message = new BrowserHostError("libraries", ["libnss3.so"]).message;
-    expect(message).toContain("as the user that runs OpenMausBot");
+    expect(message).toContain("as the user that runs StartupBot");
     expect(message).toContain("root's home folder");
   });
 

@@ -91,7 +91,7 @@ function setup(options: { start?: string; connected?: { gmail?: boolean; googlec
 }
 
 describe("a new Cloud the person's own bots came to", () => {
-  const ONE = "Hi Sam! Coder is here now and keeps working while your computer is off. I'm MausBot, your Chief of Staff on this Cloud: carry on with Coder as before, or tell me what else you want off your plate.";
+  const ONE = "Hi Sam! Coder is here now and keeps working while your computer is off. I'm StartupBot, your Chief of Staff on this Cloud: carry on with Coder as before, or tell me what else you want off your plate.";
 
   it("greets them with the bot that moved in, never offers the inbox unasked, and lets the Chief offer it only when asked", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -123,7 +123,7 @@ describe("a new Cloud the person's own bots came to", () => {
     s.store.createBot({ name: "Coder" }, { seedMessages: false });
     s.store.createBot({ name: "Writer" }, { seedMessages: false });
     fh.tick();
-    expect(s.texts()[0]).toBe("Hi! Coder and Writer are here now and keep working while your computer is off. I'm MausBot, your Chief of Staff on this Cloud: carry on with them as before, or tell me what else you want off your plate.");
+    expect(s.texts()[0]).toBe("Hi! Coder and Writer are here now and keep working while your computer is off. I'm StartupBot, your Chief of Staff on this Cloud: carry on with them as before, or tell me what else you want off your plate.");
     s.store.createBot({ name: "Scout" }, { seedMessages: false });
     fh.tick();
     expect(s.texts()[0]).toMatch(/^Hi! Your 3 bots are here now and keep working while your computer is off\./u);
@@ -170,7 +170,7 @@ describe("a new Cloud the person's own bots came to", () => {
     const s = setup();
     const fh = s.make();
     fh.begin();
-    s.store.createBot({ name: "MausBot (MacBook)" }, { seedMessages: false });
+    s.store.createBot({ name: "StartupBot (MacBook)" }, { seedMessages: false });
     s.store.createBot({ name: "Coder" }, { seedMessages: false });
     fh.tick();
     expect(s.texts()[0]).toMatch(/^Hi! Coder is here now/u);
@@ -192,7 +192,7 @@ describe("a new Cloud the person's own bots came to", () => {
     fh.arrived();
     fh.tick();
     fh.stop();
-    expect(s.texts()[0]).toMatch(/^Hi! I'm MausBot/u);
+    expect(s.texts()[0]).toMatch(/^Hi! I'm StartupBot/u);
     expect(fh.health()!.ms.movedIn).toBeUndefined();
   });
 
@@ -206,7 +206,7 @@ describe("a new Cloud the person's own bots came to", () => {
     fh.arrived();
     fh.tick();
     fh.stop();
-    expect(s.texts()[0]).toMatch(/^Hi! I'm MausBot/u);
+    expect(s.texts()[0]).toMatch(/^Hi! I'm StartupBot/u);
     expect(fh.health()!.ms.movedIn).toBeUndefined();
   });
 
@@ -215,7 +215,7 @@ describe("a new Cloud the person's own bots came to", () => {
     const s = setup();
     const fh = s.make();
     fh.begin();
-    const arrived = s.store.createBot({ name: "MausBot (MacBook)" }, { seedMessages: false });
+    const arrived = s.store.createBot({ name: "StartupBot (MacBook)" }, { seedMessages: false });
     s.store.setChiefOfStaff(arrived.id);
     s.world.chiefId = arrived.id;
     fh.arrived();
@@ -225,7 +225,7 @@ describe("a new Cloud the person's own bots came to", () => {
     expect(s.store.messagesFor(arrived.threadId)).toEqual([]);
     expect(fh.prompt(arrived.id, arrived.threadId)).toBe("");
     // The computer's own MausBot is no news in the greeting: it stays as it was, and no inbox offer comes.
-    expect(s.texts()[0]).toMatch(/^Hi! I'm MausBot/u);
+    expect(s.texts()[0]).toMatch(/^Hi! I'm StartupBot/u);
     expect(fh.health()!.ms.movedIn).toBe(0);
     fh.stop();
   });

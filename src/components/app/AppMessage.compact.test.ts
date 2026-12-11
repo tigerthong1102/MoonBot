@@ -39,7 +39,7 @@ const press = (element: HTMLElement) => act(async () => { element.click(); await
 /** happy-dom runs no script in the frame, so the page's word on its heading is played by a message from its window. */
 const pageSays = (heading: boolean | null) => act(async () => {
   const view = card().querySelector("iframe")!.contentWindow;
-  window.dispatchEvent(new MessageEvent("message", { data: { jsonrpc: "2.0", method: "mausbot/notifications/heading", params: { heading } }, source: view as MessageEventSource }));
+  window.dispatchEvent(new MessageEvent("message", { origin: "null", data: { jsonrpc: "2.0", method: "mausbot/notifications/heading", params: { heading } }, source: view as MessageEventSource }));
 });
 
 beforeEach(() => {
@@ -328,7 +328,7 @@ describe("a bot's page as a compact card", () => {
       await press(point);
       expect(point.getAttribute("aria-pressed")).toBe("true");
       for (const data of [{ id: "init", method: "ui/initialize" }, { method: "ui/notifications/initialized" }, { method: "ui/notifications/request-teardown" }]) {
-        await act(async () => { window.dispatchEvent(new MessageEvent("message", { data: { jsonrpc: "2.0", params: {}, ...data }, source: view as unknown as MessageEventSource })); });
+        await act(async () => { window.dispatchEvent(new MessageEvent("message", { origin: "null", data: { jsonrpc: "2.0", params: {}, ...data }, source: view as unknown as MessageEventSource })); });
       }
       await settle();
       expect(document.querySelector("[data-page-fullscreen]")).toBeNull();

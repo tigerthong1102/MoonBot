@@ -83,11 +83,11 @@ it("about gives this version's docs and guide, and doctor only looks", async () 
   const backupsBefore = backups();
   const [about, doctor] = await run("ON", [step({ action: "about" }), step({ action: "doctor" })]);
   expect(about.isError).toBe(false);
-  expect(about.text.startsWith(`This is OpenMausBot ${serverVersion()}.`)).toBe(true);
+  expect(about.text.startsWith(`This is StartupBot ${serverVersion()}.`)).toBe(true);
   expect(about.text).toContain("## Where a question goes");
   expect(about.text).not.toContain("~/.openmausbot");
   expect(doctor.isError).toBe(false);
-  expect(doctor.text).toMatch(/^Setup check of OpenMausBot .+ It only looked: nothing was changed\./);
+  expect(doctor.text).toMatch(/^Setup check of StartupBot .+ It only looked: nothing was changed\./);
   expect(doctor.text).toMatch(/\[(ok|problem)\] AI engines: /);
   expect(doctor.text).toMatch(/\[(ok|problem)\] Data folder: /);
   expect(readFileSync(join(dataDir, "config.json"), "utf8")).toBe(configBefore);

@@ -1597,5 +1597,95 @@
       "server/host/check-backs.test.ts"
     ],
     "candidate_sha256": "31c0a9b37537d4756408de2feeaeff7a365f35e7791e6bbabc5686036c1dfae5"
+  },
+  "server/browser/chrome/host-setup.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
+    "evidence": [
+      "server/browser/chrome/host-setup.test.ts"
+    ],
+    "candidate_sha256": "e393c908d8dc80e63ba7c61b5bb111533ca4c0b5793f95400d25c3f62d30082a"
+  },
+  "server/cli.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
+    "evidence": [
+      "server/cli.test.ts"
+    ],
+    "candidate_sha256": "bc97bf3064de6a046aab819b201d0574511e0e4e77620ea8b6e31b7362846c3b"
+  },
+  "server/context-compaction.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Check the branded context update and confirm the restarted fixture PID before reading the persisted bot.",
+    "evidence": [
+      "server/context-compaction.e2e.test.ts"
+    ],
+    "candidate_sha256": "19e191383f023ac2bc45d4540e6be804e9c55aca0669eb4495eb39482fec6016"
+  },
+  "server/drivers/pi-warm.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
+    "evidence": [
+      "server/drivers/pi-warm.test.ts"
+    ],
+    "candidate_sha256": "a9680b1f4051b6e99b31e289942db971c3aefc564cb68e4ccd2c7a5e1c8ea911"
+  },
+  "server/grok-handoff.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
+    "evidence": [
+      "server/grok-handoff.e2e.test.ts"
+    ],
+    "candidate_sha256": "5a96c329b64ede104d1cb97718f33dc2f71a44a5c919e53cfde9704882d313b4"
+  },
+  "server/host/first-hour.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
+    "evidence": [
+      "server/host/first-hour.test.ts"
+    ],
+    "candidate_sha256": "6e3af980a1a5859a654f252cbb247ab73b5dfaf431ffe9f080a613f5cebc86a0"
+  },
+  "server/host/self-help-host.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercise both explicitly disabled and enabled skill-library settings and verify the product help response.",
+    "evidence": [
+      "server/host/self-help-host.test.ts"
+    ],
+    "candidate_sha256": "1019f4a55a1cad42bfc9bdada48066e32a957a42b7b041a5a285ea3a31120d55"
+  },
+  "server/self-help.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify product-facing recovery, help or onboarding text while preserving the original behavioral assertions.",
+    "evidence": [
+      "server/self-help.e2e.test.ts"
+    ],
+    "candidate_sha256": "4e15024c03e8d8d2a074651801715ee64e2882d973b640262d984253846d5374"
+  },
+  "src/components/app/app-frame-host.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Positive iframe events originate at the sandboxed null origin. Source and origin validation continue to reject other senders.",
+    "evidence": [
+      "src/components/app/app-frame-host.test.ts"
+    ],
+    "candidate_sha256": "4bbbbe1294929e4666c94e295da1a080d28ba86da67e885f1698dfb6cb519f98"
+  },
+  "src/components/app/AppMessage.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Positive iframe events originate at the sandboxed null origin. Source and origin validation continue to reject other senders.",
+    "evidence": [
+      "src/components/app/app-frame-host.test.ts",
+      "src/components/app/AppMessage.test.ts"
+    ],
+    "candidate_sha256": "5c5b705f4ac76076bcdcdfb1a4f5246eb2cfd72f0a7866aad264ebbc2ab1c5cf"
+  },
+  "src/components/app/AppMessage.compact.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Positive iframe events originate at the sandboxed null origin. Source and origin validation continue to reject other senders.",
+    "evidence": [
+      "src/components/app/app-frame-host.test.ts",
+      "src/components/app/AppMessage.compact.test.ts"
+    ],
+    "candidate_sha256": "b370a99d60f8a376b79188270ae8d10d1c76c497baf049f803285c4ab1346159"
   }
 }

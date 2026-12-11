@@ -267,7 +267,7 @@ describe("a bot's page", () => {
       const wideFrame = document.body.querySelector<HTMLIFrameElement>("[role=dialog][data-page-fullscreen] iframe")!;
       expect(wideFrame).toBeTruthy();
       const sendFromWide = (data: unknown) => act(async () => {
-        window.dispatchEvent(new MessageEvent("message", { data, source: wideFrame.contentWindow as unknown as MessageEventSource }));
+        window.dispatchEvent(new MessageEvent("message", { origin: "null", data, source: wideFrame.contentWindow as unknown as MessageEventSource }));
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
       await sendFromWide({ jsonrpc: "2.0", id: "w-init", method: "ui/initialize", params: {} });

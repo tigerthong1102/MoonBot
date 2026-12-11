@@ -195,7 +195,7 @@ describe("text the person selects in a page", () => {
     host.destroy();
 
     const noHandler = mountAppFrame({ container, doc: botHtmlDocument({ messageId: "m1", rev: 0, html: APP_SAMPLES.counter!.html, room: true }), title: "Counter", height: 200, hostContext: {}, hostVersion: "1", adapter: adapter() });
-    const send = (data: unknown) => window.dispatchEvent(new MessageEvent("message", { data, source: noHandler.iframe.contentWindow as unknown as MessageEventSource }));
+    const send = (data: unknown) => window.dispatchEvent(new MessageEvent("message", { origin: "null", data, source: noHandler.iframe.contentWindow as unknown as MessageEventSource }));
     send({ jsonrpc: "2.0", id: 1, method: "ui/initialize", params: {} });
     send({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} });
     send({ jsonrpc: "2.0", method: SELECTION, params: { text: "Total: 42", left: 10, bottom: 20 } });
@@ -209,7 +209,7 @@ describe("a page's word on whether it opens with a heading", () => {
   it("is passed on each time the page says it, and only from the page's own window", () => {
     const onHeading = vi.fn();
     const host = mountAppFrame({ container, doc, title: "Coffee counter", height: 200, hostContext: {}, hostVersion: "1", adapter: adapter(), onHeading });
-    const send = (data: unknown, source: unknown = host.iframe.contentWindow) => window.dispatchEvent(new MessageEvent("message", { data, source: source as MessageEventSource }));
+    const send = (data: unknown, source: unknown = host.iframe.contentWindow) => window.dispatchEvent(new MessageEvent("message", { origin: "null", data, source: source as MessageEventSource }));
     send({ jsonrpc: "2.0", method: HEADING, params: { heading: true } });
     send({ jsonrpc: "2.0", method: HEADING, params: { heading: false } });
     send({ jsonrpc: "2.0", method: HEADING, params: { heading: null } });
@@ -225,7 +225,7 @@ describe("a page's word on whether it opens with a heading", () => {
     const calls: unknown[] = [];
     const frame = { ...adapter(), resize: vi.fn((height: number) => { calls.push(height); }) };
     const host = mountAppFrame({ container, doc, title: "Coffee counter", height: 200, hostContext: {}, hostVersion: "1", adapter: frame, onHeading: (heading) => { calls.push(heading); } });
-    const send = (data: object) => window.dispatchEvent(new MessageEvent("message", { data: { jsonrpc: "2.0", ...data }, source: host.iframe.contentWindow as MessageEventSource }));
+    const send = (data: object) => window.dispatchEvent(new MessageEvent("message", { origin: "null", data: { jsonrpc: "2.0", ...data }, source: host.iframe.contentWindow as MessageEventSource }));
     send({ id: 1, method: "ui/initialize", params: {} });
     send({ method: "ui/notifications/initialized", params: {} });
     send({ method: "ui/notifications/size-changed", params: { height: 240, heading: false } });
@@ -238,7 +238,7 @@ describe("a page's word on whether it opens with a heading", () => {
   it("is passed on once however often the page repeats it", () => {
     const onHeading = vi.fn();
     const host = mountAppFrame({ container, doc, title: "Coffee counter", height: 200, hostContext: {}, hostVersion: "1", adapter: adapter(), onHeading });
-    const say = (heading: boolean | null) => window.dispatchEvent(new MessageEvent("message", { data: { jsonrpc: "2.0", method: HEADING, params: { heading } }, source: host.iframe.contentWindow as MessageEventSource }));
+    const say = (heading: boolean | null) => window.dispatchEvent(new MessageEvent("message", { origin: "null", data: { jsonrpc: "2.0", method: HEADING, params: { heading } }, source: host.iframe.contentWindow as MessageEventSource }));
     for (const heading of [null, null, true, true, true, false, false, null, true]) say(heading);
     expect(onHeading.mock.calls).toEqual([[null], [true], [false], [null], [true]]);
     host.destroy();

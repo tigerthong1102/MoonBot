@@ -71,8 +71,8 @@ const memberTurn = { botId: "kiwi", threadId: "member-thread", generation: "g2" 
 
 describe("app_settings about and doctor on this server", () => {
   it("about leads with this version and carries the built-in guide", () => {
-    const text = fixture().host.about();
-    expect(text).toMatch(/^This is OpenMausBot 0\.1\.195\./);
+    const text = fixture({ features: { skillsLibrary: false } }).host.about();
+    expect(text).toMatch(/^This is StartupBot 0\.1\.195\./);
     expect(text).toContain("## Where a question goes");
     expect(text).not.toContain("Read config.json.");
     expect(text).not.toContain("Turned on here:");
@@ -178,7 +178,7 @@ describe("settings that disagree", () => {
     expect(contradictions({ features: { skillReview: true, skillAuthoring: false } } as AppConfig)).toEqual([
       "Skill review is on, but bots may not draft skills (skillAuthoring is off), so no review runs.",
     ]);
-    expect(contradictions({ features: { shareLearnedSkills: "auto" } } as AppConfig)[0]).toMatch(/skills library is off/);
+    expect(contradictions({ features: { shareLearnedSkills: "auto", skillsLibrary: false } } as AppConfig)[0]).toMatch(/skills library is off/);
     expect(contradictions({ features: { shareLearnedSkills: "auto", skillsLibrary: true } } as AppConfig)).toEqual([]);
     expect(contradictions({ openaiCompat: { url: "https://a" } } as AppConfig)).toEqual([]);
   });

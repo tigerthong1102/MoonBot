@@ -71,7 +71,7 @@ const reply = "StartupBot packaged agent fixture answered successfully";
 writeFileSync(path.join(data, "config.json"), JSON.stringify({ language: "en", profile: { name: "Fixture Owner" }, features: { smartSetupChoices: false }, instances: {
   claude: { driver: "claudeAgent", displayName: "Internal package fixture", config: { cli: path.join(root, "server", "testing", "fake-claude-cli.ts") },
     // Exercise the harness summary used to guard a handoff across compacted file/data context.
-    environment: { DISABLE_AUTO_COMPACT: "1", ANTHROPIC_API_KEY: "synthetic-fixture-key", FAKE_CLAUDE_ROOM_PLAN: plan, FAKE_CLAUDE_TEXT_ROUTES: textRoutes, FAKE_CLAUDE_PROMPTS: prompts } },
+    environment: { ENABLE_TOOL_SEARCH: "false", DISABLE_AUTO_COMPACT: "1", ANTHROPIC_API_KEY: "synthetic-fixture-key", FAKE_CLAUDE_ROOM_PLAN: plan, FAKE_CLAUDE_TEXT_ROUTES: textRoutes, FAKE_CLAUDE_PROMPTS: prompts } },
 } }));
 
 async function freePort() {

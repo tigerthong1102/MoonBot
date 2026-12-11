@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { rmSync } from "node:fs";
+import { createRequire } from "node:module";
 import { win32 } from "node:path";
 import { windowsReadMethods } from "./team-files-windows-read.ts";
 import { windowsQuotaMethods } from "./team-files-windows-quota.ts";
@@ -165,9 +166,17 @@ public static class TeamDirectoryPin {
     }
 }`;
 
+declare const __STARTUPBOT_BUNDLED_WINDOWS_PINS__: boolean;
 let helper: string | undefined;
-function executable() {
-  if (helper) return helper;
+function executable(): string {
+  if (typeof __STARTUPBOT_BUNDLED_WINDOWS_PINS__ !== "undefined" && __STARTUPBOT_BUNDLED_WINDOWS_PINS__) {
+    const verified = createRequire(import.meta.url)("./team-directory-pin.cjs") as () => string;
+    return verified();
+  }
+  return helper ??= compileWindowsTeamHelper();
+}
+
+export function compileWindowsTeamHelper(): string {
   const powershell = win32.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
   const compile = `
 $ErrorActionPreference = 'Stop'
@@ -197,7 +206,6 @@ try {
   });
   if (!win32.isAbsolute(target) || win32.basename(target) !== "team-directory-pin.exe" ||
       !/^startupbot-team-pin-[a-f0-9]{32}$/.test(win32.basename(win32.dirname(target)))) throw new Error("Invalid directory pin executable.");
-  helper = target;
   process.once("exit", () => { try { rmSync(win32.dirname(target), { recursive: true, force: true }); } catch { /* The system scanner may still hold the executable. */ } });
   return target;
 }

@@ -1,4 +1,5 @@
 import { chmod, lstat, readFile, readdir } from "node:fs/promises";
+import { stageWindowsTeamHelper } from "./package-windows-team-helper.mjs";
 import { verifyDesktopRuntime } from "./verify-desktop-runtime.mjs";
 import { extractFile, listPackage } from "@electron/asar";
 import { packageInboxOrigin } from "./package-inbox-origin.mjs";
@@ -114,6 +115,19 @@ export default async function afterPack(context) {
     throw new Error("Android Platform Tools must be installed separately from the desktop package");
   }
   if (context.packager) {
+    if (context.electronPlatformName === "win32") {
+      const server = path.join(resources, "server");
+      const builtOnWindows = await lstat(path.join(server, "team-directory-pin.cjs")).then(() => true, error => {
+        if (error.code === "ENOENT") return false;
+        throw error;
+      });
+      if (process.platform === "win32" || builtOnWindows) {
+        await stageWindowsTeamHelper(path.join(root, "dist-server"), server, async file => {
+          const signed = await context.packager.signIf(file);
+          if (!signed && context.packager.forceCodeSigning) throw new Error("Windows directory helper signing is required.");
+        });
+      }
+    }
     verifyEnginePayload(resources);
     const archive = path.join(resources, "app.asar");
     for (const file of listPackage(archive)) {

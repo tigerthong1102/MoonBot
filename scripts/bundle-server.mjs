@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import { copyFileSync, cpSync, existsSync, readdirSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { buildWindowsTeamHelper } from "./package-windows-team-helper.mjs";
 import { shipAboutDocs } from "../server/self-help.ts";
 import { bundleNotices } from "./bundle-notices.mjs";
 import { verifyEngineModule } from "./verify-engine-payload.mjs";
@@ -18,7 +19,7 @@ const outdir = join(root, "dist-server");
 // Check actual inputs after module resolution so a future static import cannot inline a vendor runtime.
 const noticeInputs = new Set();
 async function build(options) {
-  const result = await esbuild({ ...options, metafile: true });
+  const result = await esbuild({ ...options, define: { __STARTUPBOT_BUNDLED_WINDOWS_PINS__: String(process.platform === "win32") }, metafile: true });
   for (const file of Object.keys(result.metafile.inputs)) {
     verifyEngineModule(file);
     noticeInputs.add(file);
@@ -49,6 +50,7 @@ const compilerFile = compilerRequire.resolve("@typescript/old");
 noticeInputs.add(compilerFile);
 const compilerDest = join(root, "dist-server", "typescript-service");
 mkdirSync(compilerDest, { recursive: true });
+if (process.platform === "win32") buildWindowsTeamHelper(outdir);
 copyFileSync(compilerFile, join(compilerDest, "typescript.cjs"));
 for (const file of readdirSync(dirname(compilerFile))) {
   if (/^lib[.\w-]*\.d\.ts$/.test(file)) copyFileSync(join(dirname(compilerFile), file), join(compilerDest, file));

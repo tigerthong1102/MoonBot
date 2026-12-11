@@ -1938,14 +1938,17 @@
   },
   "server/host/team-files-windows.ts": {
     "category": "stronger_startupbot",
-    "reason": "Open each Windows directory component without following reparse points. Hold read-only sharing handles in the server until the synchronous operation returns and use the verified volume path. Windows no-replace moves use the native MoveFileExW call without overwrite or cross-volume copying. Acquire child directories from the pinned volume-GUID path and create missing directories under held handles. Send one batch of relative paths to the compiled bounded reader.",
+    "reason": "Open each Windows directory component without following reparse points. Hold read-only sharing handles in the server until the synchronous operation returns and use the verified volume path. Windows no-replace moves use the native MoveFileExW call without overwrite or cross-volume copying. Acquire child directories from the pinned volume-GUID path and create missing directories under held handles. Send one batch of relative paths to the compiled bounded reader. Native Windows bundles use the fixed package sibling after verifying its bytes. Development and non-Windows cross-built bundles retain the private source compiler.",
     "evidence": [
       "server/host/team-files-windows.node-test.mjs",
       ".github/workflows/team-files-windows.yml",
       "server/template-fs.test.ts",
-      "server/host/team-files-directory.test.ts"
+      "server/host/team-files-directory.test.ts",
+      "scripts/package-windows-team-helper.mjs",
+      "scripts/package-windows-team-helper.test.mjs",
+      "server/host/team-files-windows-verified.cjs"
     ],
-    "candidate_sha256": "3b2614119339c2e419ee3977c3893b1383ca2b12004644e83adce0face3ce769"
+    "candidate_sha256": "78ba9c2119e46d41ff31e4a6efe5b272afaa3f8f4a23f3346a7074156392aac7"
   },
   "server/host/team-files-windows.node-test.mjs": {
     "category": "stronger_startupbot",

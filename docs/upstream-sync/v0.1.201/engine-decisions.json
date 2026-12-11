@@ -81,15 +81,17 @@
   },
   "scripts/after-pack.mjs": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps upstream target architecture, DuckDB and native resource verification. Checks the desktop Inbox origin, actual ASAR entries and extra resources before signing, and applies the fork's browser/CUA qualification. Rejects bundled Chrome and Android Platform Tools and validates Electron release modules in the ASAR.",
+    "reason": "Keeps upstream target architecture, DuckDB and native resource verification. Checks the desktop Inbox origin, actual ASAR entries and extra resources before signing, and applies the fork's browser/CUA qualification. Rejects bundled Chrome and Android Platform Tools and validates Electron release modules in the ASAR. Signs the Windows directory helper at its final package path and binds the resulting bytes before installer assembly.",
     "evidence": [
       "scripts/after-pack.test.mjs",
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
       "scripts/after-pack.mjs",
-      "docs/upstream-sync/v0.1.201/reference/desktop-package-smoke.json"
+      "docs/upstream-sync/v0.1.201/reference/desktop-package-smoke.json",
+      "scripts/package-windows-team-helper.mjs",
+      "scripts/package-windows-team-helper.test.mjs"
     ],
-    "source_sha256": "3bf565f518aed53c5a87c6451740e3d1b3bccb8dc0e2dbcadea74d3a3ce1a50c",
-    "candidate_blob": "c18914174f0fa4b46c8af0e78222e1fbdba53b79"
+    "source_sha256": "3f4a47b56482136399592a7f3639d31205ec63a7a2f9af89e72162b44d5826e8",
+    "candidate_blob": "c1aed8da97711828176c3a5c5793e009b7baf9d8"
   },
   "scripts/after-pack.test.mjs": {
     "category": "stronger_startupbot",
@@ -113,13 +115,15 @@
   },
   "scripts/bundle-server.mjs": {
     "category": "imported_with_adaptation",
-    "reason": "Builds upstream split and standalone server entry points and the independently loadable Grok bridge. Adds fork backup workers, MCP stdio, reconciliation notices, the self-contained Pi extension, and verifies resolved build inputs exclude operator-supplied SDKs. Captures module inputs and the copied TypeScript compiler for the extracted server notice inventory.",
+    "reason": "Builds upstream split and standalone server entry points and the independently loadable Grok bridge. Adds fork backup workers, MCP stdio, reconciliation notices, the self-contained Pi extension, and verifies resolved build inputs exclude operator-supplied SDKs. Captures module inputs and the copied TypeScript compiler for the extracted server notice inventory. Windows builds compile the directory helper and ship its verified loader beside the server.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "scripts/bundle-server.mjs"
+      "scripts/bundle-server.mjs",
+      "scripts/package-windows-team-helper.mjs",
+      "scripts/package-windows-team-helper.test.mjs"
     ],
-    "source_sha256": "2db87254f69b1cd08c5a1f0ca4a9f69c1756f83d46eb129d68947c78be559c09",
-    "candidate_blob": "26c0dc689556744b03c619c06607d04bbb8543cd"
+    "source_sha256": "4b88906c87eaf29821074c13bfada359a78a94417814337330a98be67faafd1c",
+    "candidate_blob": "6115353ffbdd0406c1ae4141c77faa98fc346797"
   },
   "scripts/mcp-server.ts": {
     "category": "imported_with_adaptation",
@@ -2416,14 +2420,16 @@
   },
   "electron-builder.yml": {
     "category": "imported_with_adaptation",
-    "reason": "Desktop builds package the pinned browser automation engine and source notices. They use separately installed Chrome and Android Platform Tools. The post-pack hook checks the Electron release modules in the actual ASAR before signing.",
+    "reason": "Desktop builds package the pinned browser automation engine and source notices. They use separately installed Chrome and Android Platform Tools. The post-pack hook checks the Electron release modules in the actual ASAR before signing. The Windows staging hook signs the directory helper and binds its post-signing bytes.",
     "evidence": [
       "electron-builder.yml",
       "scripts/after-pack.mjs",
-      "scripts/customer-signing.test.ts"
+      "scripts/customer-signing.test.ts",
+      "scripts/package-windows-team-helper.mjs",
+      "scripts/package-windows-team-helper.test.mjs"
     ],
-    "source_sha256": "eafe6a7206b303f9301affde23b939dae9926391eca4e56703d6a3c7369619a4",
-    "candidate_blob": "1d078b371a64fb197062735361cb9aa3123cfb3f"
+    "source_sha256": "b07ed1d78e5e7d53ced00d4d176c731fa966fd5818c1a07481a894027d105fbc",
+    "candidate_blob": "80a9499e48a9e728fe3cd6f0cabe4ca1c75740ee"
   },
   "scripts/bundle-notices.mjs": {
     "category": "imported_with_adaptation",

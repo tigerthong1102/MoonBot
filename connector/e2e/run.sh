@@ -11,16 +11,17 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 OUT=${OUT:-$(mktemp -d)}
 mkdir -p "$OUT"
-# Two published homes with the same 32-check bot box (v0.1.129 and v0.1.130).
-HOME_A=ghcr.io/tigerthong1102/moonbot-cloud-home@sha256:2909b6a9e02565f524db94d9ea5759f0290c8c90fc9d6e753d7f284ca5e5ba75
-HOME_B=ghcr.io/tigerthong1102/moonbot-cloud-home@sha256:495c1bd14a5677a1f9e8b6f8560e4971093e64bb07934fb8e8920de9f66da9d6
-CONNECTOR_IMAGE=mausbot-connector:e2e
+# Exercise the candidate on an ephemeral OCI registry bound only to this runner.
+REGISTRY=127.0.0.1:15851
+FIXTURE=$(mktemp -d)
+REGISTRY_ID=
+ADMIN_PID=
 PORT=18990
 ADMIN="http://127.0.0.1:$PORT"
 CODE="MB-E2E-$(openssl rand -hex 4 | tr a-f A-F)"
 SECRET=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')
 if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::add-mask::$SECRET"; fi
-INSTALL_ENV=(MAUSBOT_ADMIN_URL="$ADMIN" MAUSBOT_CONNECTOR_IMAGE="$CONNECTOR_IMAGE" MAUSBOT_UPDATE_WAIT_S=90)
+
 
 step() { printf '\n== %s\n' "$*"; }
 fail() {
@@ -53,16 +54,46 @@ home_settings() { # the home container's settings, without its environment (it h
 EVENTS=""
 cleanup() {
   if [ -n "$EVENTS" ]; then kill "$EVENTS" 2>/dev/null || true; fi
-  kill "$ADMIN_PID" 2>/dev/null || true
+  if [ -n "$ADMIN_PID" ]; then kill "$ADMIN_PID" 2>/dev/null || true; fi
+  if [ -n "$REGISTRY_ID" ]; then docker rm -fv "$REGISTRY_ID" >/dev/null || true; fi
+  rm -rf -- "$FIXTURE"
 }
 
-step "the connector image, as the release builds it"
-docker build -q -t "$CONNECTOR_IMAGE" "$ROOT/connector" >/dev/null
+trap cleanup EXIT
+step "candidate connector and two candidate home manifests in a loopback registry"
+REGISTRY_ID=$(docker run -d -p 127.0.0.1:15851:5000 registry:2.8.3)
+for _ in $(seq 1 40); do
+  if curl -fsS "http://$REGISTRY/v2/" >/dev/null; then break; fi
+  sleep 1
+done
+curl -fsS "http://$REGISTRY/v2/" >/dev/null
+cp -R "$ROOT/connector" "$FIXTURE/connector"
+python3 "$ROOT/connector/e2e/registry-fixture.py" "$FIXTURE/connector"
+# Only the fixture registry hostname differs. The production allowlists run in connector/test.
+connector_repo="$REGISTRY/tigerthong1102/mausbot-connector"
+home_repo="$REGISTRY/tigerthong1102/moonbot-cloud-home"
+docker build -t "$connector_repo:candidate" "$FIXTURE/connector"
+docker build --target cloud-home --build-arg CLOUD_HOME_ENGINES= -t "$home_repo:a" "$ROOT"
+# A packaging label creates a distinct manifest for an actual digest-to-digest update.
+printf 'FROM %s:a\nLABEL ai.startupbot.fixture.revision=b\n' "$home_repo" |
+  docker build -t "$home_repo:b" -
+publish_fixture() {
+  local ref=$1 repo=${1%:*}
+  docker push "$ref" >&2
+  docker image inspect "$ref" --format '{{json .RepoDigests}}' |
+    jq -er --arg repo "$repo" 'map(select(startswith($repo+"@sha256:"))) | unique | if length == 1 then .[0] else error("expected one digest") end'
+}
+CONNECTOR_IMAGE=$(publish_fixture "$connector_repo:candidate")
+HOME_A=$(publish_fixture "$home_repo:a")
+HOME_B=$(publish_fixture "$home_repo:b")
+[ "$HOME_A" != "$HOME_B" ]
+jq -n --arg connector "$CONNECTOR_IMAGE" --arg first "$HOME_A" --arg second "$HOME_B" \
+  '{registry:"loopback fixture",connector:$connector,homeA:$first,homeB:$second}' >"$OUT/image-digests.json"
+INSTALL_ENV=(MAUSBOT_ADMIN_URL="$ADMIN" MAUSBOT_CONNECTOR_IMAGE="$CONNECTOR_IMAGE" MAUSBOT_UPDATE_WAIT_S=90)
 
 step "a fake Admin with one one-time code"
 node "$ROOT/connector/test/fake-admin.ts" "$PORT" "$CODE" >"$OUT/admin.log" 2>&1 &
 ADMIN_PID=$!
-trap cleanup EXIT
 for _ in $(seq 1 30); do
   if control state >/dev/null 2>&1; then break; fi
   sleep 1
@@ -70,18 +101,19 @@ done
 control state >/dev/null || fail "the fake Admin did not start: $(cat "$OUT/admin.log")"
 
 step "install.sh with the code, as a person runs it"
-sudo env "${INSTALL_ENV[@]}" sh "$ROOT/connector/install.sh" "$CODE" | tee "$OUT/install.txt"
+sudo env "${INSTALL_ENV[@]}" sh "$FIXTURE/connector/install.sh" "$CODE" | tee "$OUT/install.txt"
 [ "$(tail -n 1 "$OUT/install.txt")" = "Connected. Your server shows up in MausBot in a minute, for your team's Owner to accept." ] || fail "install.sh did not end connected"
 state=$(control state)
 expect '.connected and (.servers | length) == 1' "$state" "enrolled once"
 expect '.servers[0].host | .arch == "x86_64" and .apparmor and .userns and .cpus >= 2 and .diskGb >= 20 and (.docker | length) > 0' "$state" "enrolled with the host's facts"
-expect '.servers[0].connector.protocol == 2 and .servers[0].connector.image == "mausbot-connector:e2e" and .servers[0].state == "pending"' "$state" "enrolled with its identity, waiting to be accepted"
+expect '.servers[0].connector.protocol == 2 and (.servers[0].connector.image | type == "string") and .servers[0].state == "pending"' "$state" "enrolled with its identity, waiting to be accepted"
+jq -e --arg image "$CONNECTOR_IMAGE" '.servers[0].connector.image == $image' <<<"$state" >/dev/null || fail "unexpected enrolled connector digest"
 state_dir=/var/lib/docker/volumes/mausbot-connector/_data
 [ "$(sudo stat -c %a "$state_dir")" = 700 ] || fail "the connector's state folder is not root's alone"
 [ "$(sudo stat -c %a "$state_dir/agent.json")" = 600 ] || fail "the box key is not root's alone"
 
 step "running it again repairs and stays connected, without a new code"
-sudo env "${INSTALL_ENV[@]}" sh "$ROOT/connector/install.sh" | tee "$OUT/repair.txt"
+sudo env "${INSTALL_ENV[@]}" sh "$FIXTURE/connector/install.sh" | tee "$OUT/repair.txt"
 [ "$(tail -n 1 "$OUT/repair.txt")" = "Connected. Your server shows up in MausBot in a minute, for your team's Owner to accept." ] || fail "the repair did not end connected"
 expect '(.servers | length) == 1 and .connections >= 2 and .connected' "$(control state)" "the same server, connected again"
 
@@ -197,7 +229,7 @@ expect 'any(.[]; .event == "job" and .by == "local" and .type == "status")' "$au
 if grep -qF "$SECRET" "$OUT/audit.jsonl"; then fail "the bootstrap secret reached the audit log"; fi
 
 step "uninstall stops everything and keeps the data; --delete-data deletes it"
-sudo env "${INSTALL_ENV[@]}" sh "$ROOT/connector/install.sh" uninstall | tee "$OUT/uninstall.txt"
+sudo env "${INSTALL_ENV[@]}" sh "$FIXTURE/connector/install.sh" uninstall | tee "$OUT/uninstall.txt"
 for container in mausbot-connector mausbot-home; do
   if docker inspect "$container" >/dev/null 2>&1; then fail "$container is still there after uninstall"; fi
 done
@@ -205,7 +237,7 @@ done
 [ "$(docker run --rm -v mausbot-data:/data --entrypoint cat "$HOME_B" /data/e2e-marker)" = kept ] || fail "uninstall did not keep the data"
 docker volume inspect mausbot-snapshot >/dev/null || fail "uninstall did not keep the safety copy"
 sudo test -s /var/log/mausbot/audit.jsonl || fail "uninstall did not keep the audit log"
-sudo env "${INSTALL_ENV[@]}" sh "$ROOT/connector/install.sh" uninstall --delete-data | tee -a "$OUT/uninstall.txt"
+sudo env "${INSTALL_ENV[@]}" sh "$FIXTURE/connector/install.sh" uninstall --delete-data | tee -a "$OUT/uninstall.txt"
 if docker volume inspect mausbot-data >/dev/null 2>&1; then fail "--delete-data kept the data"; fi
 if sudo test -e /var/log/mausbot; then fail "--delete-data kept the audit log"; fi
 

@@ -90,7 +90,7 @@ beforeAll(async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   home = mkdtempSync(join(tmpdir(), "omb-cloud-sleep-wake-"));
   writeFileSync(join(home, "config.json"), JSON.stringify({
-    instances: { claude: { driver: "claudeAgent", displayName: "Fixture", config: { cli: join(SERVER_DIR, "testing", "fake-claude-cli.ts") } } },
+    instances: { claude: { driver: "claudeAgent", displayName: "Fixture", environment: { ANTHROPIC_API_KEY: "fixture-local-key" }, config: { cli: join(SERVER_DIR, "testing", "fake-claude-cli.ts") } } },
   }));
   const port = await freePortBlock([0, 1]);
   base = `http://127.0.0.1:${port}`;

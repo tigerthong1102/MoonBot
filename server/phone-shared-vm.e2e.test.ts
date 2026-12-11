@@ -170,7 +170,7 @@ describe("a person's hold on the shared Local VM", () => {
     await new Promise<void>(resolve => boatServer.listen(0, "127.0.0.1", resolve));
     writeFileSync(join(data, "config.json"), JSON.stringify({ box: { token: "box_one" }, instances: { claude: {
       driver: "claudeAgent", config: { cli: join(ROOT, "server/testing/fake-claude-cli.ts") },
-      environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
+      environment: { ANTHROPIC_API_KEY: "fixture-local-key", FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
     } } }));
     const port = await freePortBlock([0, 1]);
     base = `http://127.0.0.1:${port}`;

@@ -2537,5 +2537,37 @@
       "server/drivers/claude.test.ts"
     ],
     "candidate_sha256": "52f2a8bc1281254f11bdf03ef1dc33ff8e4df72b0eb5f67e8d1459816fd06bee"
+  },
+  "server/phone-shared-vm.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The shared VM fixture supplies a synthetic instance-scoped payer to its fake slow CLI so that turn, lease, control and handback assertions exercise a running provider.",
+    "evidence": [
+      "server/phone-shared-vm.e2e.test.ts"
+    ],
+    "candidate_sha256": "cf9f19826fcdd06fc5ed4a213b87115962cb9ed02d2518d1bbdcebf5b544cb49"
+  },
+  "server/browser-shutdown.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The browser shutdown fixture supplies a synthetic payer to its isolated fake Claude instance so shutdown assertions run after an actual synthetic browser turn.",
+    "evidence": [
+      "server/browser-shutdown.e2e.test.ts"
+    ],
+    "candidate_sha256": "2398c9d7659a1af6f08e3914568f627211fc952e2fd822e783177ab905ba49f0"
+  },
+  "server/boot-readiness.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercise asynchronous boot and queued turn order by holding the fake CLI help probe used by the SDK driver, with a synthetic key on both fake instances. Consumer CLI sign-in is outside the product's provider contract.",
+    "evidence": [
+      "server/boot-readiness.e2e.test.ts"
+    ],
+    "candidate_sha256": "c040eb1713addda6e5ddc58c00b1806320c177ecf58cf71526caa29774d2abcd"
+  },
+  "scripts/testing/cloud-sleep-wake.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The loopback cloud sleep/wake fixture supplies a synthetic instance-scoped key to its fake Claude CLI so a woken page can receive a real fixture reply.",
+    "evidence": [
+      "scripts/testing/cloud-sleep-wake.e2e.test.ts"
+    ],
+    "candidate_sha256": "f13785be1533b26ab504811684dc1686c0aa7e419e6d3530e520cf2b0ca992a8"
   }
 }

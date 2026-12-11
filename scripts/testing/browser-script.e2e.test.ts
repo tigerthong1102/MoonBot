@@ -177,7 +177,7 @@ describe("a browser script on agent-browser and its Chrome", () => {
   run("answers a script that returned what it was for on a large page with only the top of that page, without the runtime's banner", async () => {
     const opened = textOf(await call("agent_browser_open", { url: fx.url("/big") }));
     // The page is larger than one answer, so the runtime cut its tree.
-    expect(opened).toContain("TRUNCATED by OpenMausBot");
+    expect(opened).toContain("TRUNCATED by StartupBot");
     const answer = textOf(await call(SCRIPT_TOOL, { script: `await page.scroll({ dy: 100 });\nreturn { title: await page.title() };` }));
     console.log(`[script e2e] agent-browser: big page, script answer ${Buffer.byteLength(answer)} bytes`);
     expect(answer.split("\n")[0]).toBe(`Returned: {"title":"Big"}`);

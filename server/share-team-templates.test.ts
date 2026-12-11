@@ -181,7 +181,7 @@ describe("GitHub through the connection", () => {
     const published = await request(ADMIN, "POST", `/api/share/${card.id}/publish-repo`, { repo: "acme/playbooks", folder: "templates" });
     expect(published.status, JSON.stringify(published.body)).toBe(200);
     expect(published.body).toMatchObject({ kind: "pull_request", url: "https://github.com/acme/playbooks/pull/1", branch: expect.stringMatching(/^mausbot-reporter-[a-f0-9]{6}$/) });
-    expect(repo.pulls).toEqual([{ head: published.body.branch, base: "main", title: "Add the Reporter template from MausBot" }]);
+    expect(repo.pulls).toEqual([{ head: published.body.branch, base: "main", title: "Add the Reporter template from StartupBot" }]);
     const branch = repo.branches.get(published.body.branch)!;
     expect([...branch.keys()].sort()).toEqual(["templates/reporter/bot.md", "templates/reporter/skills/report/SKILL.md", "templates/reporter/skills/report/scripts/report.py"]);
     expect(repo.branches.get("main")!.size).toBe(0);
@@ -207,8 +207,13 @@ describe("GitHub through the connection", () => {
     expect(readOnly.calls.map((one) => one.slug)).toEqual(["GITHUB_GET_A_REPOSITORY"]);
   });
 
-  it("never shows a pull request link outside the repository asked for", async () => {
-    const repo = fakeGithubRepo({ owner: "acme", repo: "playbooks", pullUrl: "https://github.com/evil/elsewhere/pull/1" });
+  it.each([
+    "https://github.com/evil/elsewhere/pull/1",
+    "https://github.com:9443/acme/playbooks/pull/1",
+    "https://someone@github.com/acme/playbooks/pull/1",
+    "https://github.com/acme/playbooks/settings",
+  ])("refuses a link outside the requested repository’s pull requests: %s", async pullUrl => {
+    const repo = fakeGithubRepo({ owner: "acme", repo: "playbooks", pullUrl });
     const { request, made } = setup({ github: connected(repo) });
     const answer = await request(ADMIN, "POST", `/api/share/${made().card.id}/publish-repo`, { repo: "acme/playbooks" });
     expect(answer).toMatchObject({ status: 502, body: { error: "GitHub's answer for the pull request had no link." } });

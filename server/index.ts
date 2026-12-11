@@ -2,6 +2,7 @@ import { advanceDesktopApprovalGrant, clearDesktopApprovalGrant, type DesktopApp
 import { cachedOwnerHistory } from "./host/cloud-owner-history-cache.ts";
 // Import first: it reads a Cloud home's secrets off the launcher's pipe before any module can start a process.
 import { BOOT_CLOUD_SECRETS } from "./cloud-secrets-boot.ts";
+import { MemoryStoreError } from "./memory-store.ts";
 import { createWorkBotData } from "./work-bot-data.ts";
 import { assertWorkBotStopAllowed as assertWorkBotStop, cancelWorkBotRoutes, cleanupWorkBotSetup, createWorkBotHost, handedRunTarget, pendingWorkBotOfferSource, unambiguousWorkBotRequest, updateWorkBotRoutingIndex } from "./host/work-bot-host.ts";
 import { createWorkBotTypedStop } from "./host/work-bot-typed-stop.ts";
@@ -11893,10 +11894,13 @@ const skillsRoutes = createBotSkillsRoutes({ store, cfg, presets: () => presetSt
 ROUTES.push(createEmailRoutes({ service: emailService }));
 ROUTES.push(phones.routes, createSkillShareRoutes({ enabled: () => skillsHost.mode() !== "off", botExists: (id) => Boolean(store.bot(id)),
   cardRefusal: (auth, threadId, requestId) => cardAnswerRefusal(auth, threadId, requestId, "allow"), shareFromReceipt: skillsHost.shareFromReceipt, shareFromBot: skillsHost.shareFromBot }), createTeamContextRoutes({ store, teamMemory, mayManage: mayManageDepartment }));
+function liveMemoryOwner(auth: RequestAuth): boolean {
+  return auth.kind === "session" && auth.scopes.includes("admin") && Boolean(sessions.record(auth.session.id)?.scopes.includes("admin"));
+}
 ROUTES.push(createBotMemoryRoutes({
   bot: (id) => store.bot(id),
   threadNotes: { scoped: threadScoped, owns: (auth, botId, threadId) => !CLOUD_TEAM &&
-    (!CLOUD_HOME || cloudOwnerSession(auth)) && Boolean(store.taskByThread(botId, threadId)) && visibleTo(viewerFor(auth)).thread(threadId) },
+    (!CLOUD_HOME || liveMemoryOwner(auth)) && Boolean(store.taskByThread(botId, threadId)) && visibleTo(viewerFor(auth)).thread(threadId) },
   ...(CLOUD_TEAM ? { ownLayer: (auth: RequestAuth, botId: string) => auth.kind === "session" && visibleTo(viewerFor(auth)).bot(botId)
     ? layerId(botId, memberAudience(personKey(auth.session))) : null } : {}),
   taskByThread: (botId, threadId) => store.taskByThread(botId, threadId),
@@ -11908,12 +11912,15 @@ ROUTES.push(createBotMemoryRoutes({
         const { token, changed } = lendingMemory.reviewInfo(botId);
         return { token, changed };
       },
-      accept: async (botId: string, token: string) => (await lendingMemory.reviewLater(botId, foreignTurnRunning(botId), token)).ok, ready: (botId: string) => lendingMemory.prime(botId),
+      accept: async (botId, token, stillOwner) => (await lendingMemory.reviewLater(botId, foreignTurnRunning(botId), token, stillOwner)).ok, ready: (botId: string) => lendingMemory.prime(botId),
       // One of the owner's own devices, never loopback, which on a Cloud home is a bot's shell.
-      owner: cloudOwnerSession,
+      owner: liveMemoryOwner,
     },
     ownersWrite: <T,>(auth: RequestAuth, botId: string, write: () => T): T | Promise<T> =>
-      cloudOwnerSession(auth) ? lendingMemory.trustedWriteLater(botId, write) : write(),
+      cloudOwnerSession(auth) ? lendingMemory.trustedWriteLater(botId, () => {
+        if (!liveMemoryOwner(auth)) throw new MemoryStoreError("forbidden", 403, "The device no longer has access to this memory.");
+        return write();
+      }) : write(),
   } : {}),
   aboutMe: (auth) => CLOUD_TEAM ? (auth.kind === "session" ? teamHost.memberProfile(auth.session).aboutMe : "") : cfg.profile?.aboutMe ?? "",
   saveAboutMe: (aboutMe, auth) => {

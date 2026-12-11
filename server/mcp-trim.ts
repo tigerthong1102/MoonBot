@@ -8,7 +8,7 @@ export function normalizeResultBudget(value: number): number {
 export const QUERY_TOOL_NAME = "query_result";
 
 /** How every truncation banner starts, so a caller that rebuilds a trimmed result can find and drop it. */
-export const TRUNCATION_MARK = "⚠️ TRUNCATED by OpenMausBot";
+export const TRUNCATION_MARK = "⚠️ TRUNCATED by StartupBot";
 
 const MIN_BUDGET = 512;
 

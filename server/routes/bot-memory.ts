@@ -39,7 +39,7 @@ export interface BotMemoryRouteDeps {
     needed(botId: string): { token: string; changed: string[] } | null;
     /** Settles what `needed` reads without holding the event loop, just before it is asked. */
     ready?(botId: string): Promise<void>;
-    accept(botId: string, token: string): boolean | Promise<boolean>;
+    accept(botId: string, token: string, stillOwner: () => boolean): boolean | Promise<boolean>;
     owner(auth: RequestAuth): boolean;
   };
   ownersWrite?: <T>(auth: RequestAuth, botId: string, write: () => T) => T | Promise<T>;
@@ -161,8 +161,13 @@ export function createBotMemoryRoutes(deps: BotMemoryRouteDeps): RouteHandler {
       // Bound to what the owner was shown: anything changed since is shown again.
       const parsed = z.object({ token: z.string().regex(/^[a-f0-9]{64}$/) }).safeParse(await readBody(req));
       if (!parsed.success) return json(res, 400, { error: "token is required: the lendingReview token the Memory panel was shown" });
-      if (!await deps.lendingReview.accept(m[1], parsed.data.token)) {
+      const stillOwner = () => Boolean(deps.lendingReview?.owner(auth));
+      const denied = () => json(res, 403, { error: "This device no longer has access to review this memory." });
+      if (!stillOwner()) return denied();
+      if (!await deps.lendingReview.accept(m[1], parsed.data.token, stillOwner)) {
+        if (!stillOwner()) return denied();
         await deps.lendingReview.ready?.(m[1]);
+        if (!stillOwner()) return denied();
         return json(res, 409, { error: "This bot's memory changed since you looked. Review it again.", code: "changed",
           lendingReview: deps.lendingReview.needed(m[1]) });
       }
@@ -189,15 +194,17 @@ export function createBotMemoryRoutes(deps: BotMemoryRouteDeps): RouteHandler {
       const notesPath = threadNotesPath(threadId), scoped = deps.threadNotes.scoped(botId, threadId);
       try {
         if (method === "GET") return json(res, 200, { ...readMemoryDoc(botId, notesPath), scoped });
-        if (method === "DELETE") {
-          await write(botId, () => deleteMemoryDoc(botId, notesPath));
-          return json(res, 200, { ...readMemoryDoc(botId, notesPath), scoped });
-        }
-        const parsed = z.object({ text: z.string(), expectedHash: z.string().optional() }).safeParse(await readBody(req));
-        if (!parsed.success) return json(res, 400, { error: "text must be a string; expectedHash is an optional string" });
-        if (!deps.threadNotes.owns(auth, botId, threadId)) return json(res, 404, { error: "no such conversation" });
-        await write(botId, () => writeMemoryDoc(botId, notesPath, parsed.data.text, { expectedHash: parsed.data.expectedHash }));
-        return json(res, 200, { ok: true, ...readMemoryDoc(botId, notesPath), scoped });
+        const parsed = method === "PUT" ? z.object({ text: z.string(), expectedHash: z.string().optional() }).safeParse(await readBody(req)) : undefined;
+        if (parsed && !parsed.success) return json(res, 400, { error: "text must be a string; expectedHash is an optional string" });
+        const stillOwns = () => deps.threadNotes?.owns(auth, botId, threadId);
+        const changed = await write(botId, () => {
+          if (!stillOwns()) return false;
+          if (parsed) writeMemoryDoc(botId, notesPath, parsed.data.text, { expectedHash: parsed.data.expectedHash });
+          else deleteMemoryDoc(botId, notesPath);
+          return true;
+        });
+        if (!changed || !stillOwns()) return json(res, 404, { error: "no such conversation" });
+        return json(res, 200, { ...(parsed && { ok: true }), ...readMemoryDoc(botId, notesPath), scoped });
       } catch (error) {
         return replyMemoryError(res, error);
       }

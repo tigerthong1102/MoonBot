@@ -469,10 +469,10 @@ export function createLendingMemory(deps: LendingMemoryDeps) {
     const snap = yield { cached: true };
     return { needed: needs(botId), token: snap.hash, changed: changedFiles(bots[botId]?.files, snap.files) };
   }
-  function* review(botId: string, foreignRunning: boolean, token: string): Step<{ ok: boolean }> {
+  function* review(botId: string, foreignRunning: boolean, token: string, stillOwner?: () => boolean): Step<{ ok: boolean }> {
     load();
     const snap = yield { cached: false };
-    if (token !== snap.hash) return { ok: false };
+    if (token !== snap.hash || (stillOwner && !stillOwner())) return { ok: false };
     set(botId, { trusted: snap.hash, files: snap.files, ...(foreignRunning ? { pending: true as const } : {}) });
     return { ok: true };
   }
@@ -598,7 +598,7 @@ export function createLendingMemory(deps: LendingMemoryDeps) {
     reviewInfo(botId: string): { needed: boolean; token: string; changed: string[] } { return at(botId, reviewInfo(botId)); },
     needsReview(botId: string): boolean { settle(botId); load(); return needs(botId); },
     review(botId: string, foreignRunning: boolean, token: string): { ok: boolean } { return at(botId, review(botId, foreignRunning, token)); },
-    reviewLater(botId: string, foreignRunning: boolean, token: string): Promise<{ ok: boolean }> { return later(botId, review(botId, foreignRunning, token)); },
+    reviewLater(botId: string, foreignRunning: boolean, token: string, stillOwner: () => boolean): Promise<{ ok: boolean }> { return later(botId, review(botId, foreignRunning, token, stillOwner)); },
     trustedWrite<T>(botId: string, write: () => T): T { return at(botId, trustedWrite(botId, write)); },
     /** The same, the write made once the snapshot before it is read off this thread. */
     trustedWriteLater<T>(botId: string, write: () => T): Promise<T> { return later(botId, trustedWrite(botId, write)); },

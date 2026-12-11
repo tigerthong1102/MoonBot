@@ -70,6 +70,27 @@ describe("the bot-memory module through the route table", () => {
     expect(((await untitled.json()) as { entries: Array<Record<string, unknown>> }).entries[0]!.threadTitle).toBeUndefined();
   });
 
+  it("returns no review metadata when the owner's session ends during a memory scan", async () => {
+    let owner = true;
+    let checkedAtCommit = false;
+    const base = await serve({ lendingReview: {
+      owner: () => owner,
+      needed: () => { throw new Error("revoked owner read review metadata"); },
+      accept: async (_botId, _token, stillOwner) => {
+        await Promise.resolve();
+        owner = false;
+        checkedAtCommit = true;
+        return stillOwner();
+      },
+    } });
+    const response = await fetch(`${base}/api/bots/bot-123/memory/reviewed`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: "a".repeat(64) }),
+    });
+    expect(checkedAtCommit).toBe(true);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "This device no longer has access to review this memory." });
+  });
+
   it("keeps the 404 precheck on the store seam for every pattern", async () => {
     const base = await serve({ bot: () => undefined });
     for (const [method, path, body] of [
@@ -285,6 +306,27 @@ describe("a conversation's own notes through the route table", () => {
     expect(await (await fetch(`${base}/api/bots/bot-123/memory/thread/main`)).json()).toMatchObject({ scoped: false });
     const gone = await fetch(`${base}/api/bots/bot-123/memory/thread/acme`, { method: "DELETE" });
     expect(await gone.json()).toMatchObject({ exists: false, text: "" });
+  });
+
+  it.each(["PUT", "DELETE"])("refuses %s when access changes while a Cloud memory write is queued", async method => {
+    let owns = true;
+    let revoke = false;
+    const base = await serve({
+      threadNotes: { ...threadNotes, owns: () => owns },
+      ownersWrite: async (_auth, _bot, change) => {
+        await Promise.resolve();
+        if (revoke) owns = false;
+        return change();
+      },
+    });
+    const url = `${base}/api/bots/bot-123/memory/thread/queued`;
+    expect((await put(url, { text: "original" })).status).toBe(200);
+    revoke = true;
+    const response = method === "PUT" ? await put(url, { text: "replaced" }) : await fetch(url, { method });
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "no such conversation" });
+    owns = true;
+    expect(await (await fetch(url)).json()).toMatchObject({ text: "original", exists: true });
   });
 
   it("answers only for the bot's own conversations, and keeps notes off the memory file route and its journal", async () => {

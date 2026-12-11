@@ -162,6 +162,14 @@
     ],
     "candidate_sha256": "234b4c276da842ceefa257c583c4f1aa41b5b1039fb9dd1069e18fc6a795edc2"
   },
+  "companion/src/routes.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The phone proxy accepts GET for the Twin overview and POST for lookup and preview. The method and path allowlist keeps other Twin operations on the host, while retaining upstream computer and media routes.",
+    "evidence": [
+      "companion/test/proxy-response.test.ts"
+    ],
+    "candidate_sha256": "da96e0abcb69f230f6649b1bb94df9b1f40f6d4fa84a40efdca98ca2451905f5"
+  },
   "companion/test/e2e/registry.test.ts": {
     "category": "stronger_startupbot",
     "reason": "Requires the operator-configured relay host before token requests or network connections. Offline-compatible descriptors and synthetic relay fixtures exercise trusted and rejected endpoints.",
@@ -215,16 +223,25 @@
     ],
     "candidate_sha256": "491e686e5a327016256d70f584fc117af2432c6cab602d3f8e02b83124e95728"
   },
+  "companion/test/proxy-response.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Checks a paired managed-origin device, refusal after revocation, replacement of forged device identity, constrained computer access, and correct byte-range responses.",
+    "evidence": [
+      "companion/test/proxy-response.test.ts"
+    ],
+    "candidate_sha256": "e802c0b21fc62d366234c581d66a737e6f65f31a0c69feced8c5c5d072c7d018"
+  },
   "connector/e2e/run.sh": {
     "category": "stronger_startupbot",
-    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "reason": "Builds candidate connector and home artifacts into an isolated loopback OCI registry and checks install, repair, rollback and uninstall against that fixture. Production domain and image verification are unchanged by the fixture. Expected installer output names StartupBot.",
     "evidence": [
+      "connector/e2e/registry-fixture.py",
       "connector/src/images.ts",
+      "connector/test/customer-run.test.ts",
       "connector/test/images.test.ts",
-      "connector/test/update-runner.test.ts",
-      "connector/test/customer-run.test.ts"
+      "connector/test/update-runner.test.ts"
     ],
-    "candidate_sha256": "f27397b81c94f044e5dc905ed60dbdeb06ce18f37fc7bb20fd7458467035263c"
+    "candidate_sha256": "5f4023570c179674d88a4dda734da7b4a7d5bac038409147644906d54ddd42ec"
   },
   "connector/host/mausbot-update-runner.sh": {
     "category": "stronger_startupbot",
@@ -239,35 +256,35 @@
   },
   "connector/install.sh": {
     "category": "stronger_startupbot",
-    "reason": "Requires an operator-authorized admin origin and pinned fork image. Enrollment rejects upstream service hosts and redirects carrying credentials. The installer verifies inputs before persisting configuration.",
+    "reason": "Requires an operator-authorized admin origin and pinned fork image. Enrollment rejects upstream service hosts and redirects carrying credentials. The installer verifies inputs before persisting configuration. Customer-facing connector text uses the StartupBot product name.",
     "evidence": [
       "connector/src/protocol.ts",
       "connector/test/protocol.test.ts",
       "connector/test/install-script.test.ts"
     ],
-    "candidate_sha256": "bea7199d96a30629f5693d01322e2a442e4ae5cd7bd1fa5a3ac617e949c470b7"
+    "candidate_sha256": "a30f0d152052b342f7c876144729abcb89e909336c3ce2a68905f74e459153c4"
   },
   "connector/src/adopted-home.ts": {
     "category": "stronger_startupbot",
-    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images. Customer-facing connector text uses the StartupBot product name.",
     "evidence": [
       "connector/src/images.ts",
       "connector/test/images.test.ts",
       "connector/test/update-runner.test.ts",
       "connector/test/customer-run.test.ts"
     ],
-    "candidate_sha256": "e67553d2f1eb258e4cee14931591a1dd4919ce2f6a5d61ad8bee0f8166ac8472"
+    "candidate_sha256": "78855b17840b9eb2444d1b5d928e30cbf266afe9cc5f674368238deb38b4ca31"
   },
   "connector/src/agent.ts": {
     "category": "stronger_startupbot",
-    "reason": "Preserves structured audit and completion values through redaction. Image digests and numeric job fields retain their types while credentials are removed from diagnostic output.",
+    "reason": "Preserves structured audit and completion values through redaction. Image digests and numeric job fields retain their types while credentials are removed from diagnostic output. Customer-facing connector text uses the StartupBot product name.",
     "evidence": [
       "connector/src/log.ts",
       "connector/test/agent.test.ts",
       "connector/test/audit.test.ts",
       "connector/test/redaction.test.ts"
     ],
-    "candidate_sha256": "e199b6ea0fddfc111a3f39488c75b9cf18df1cb588e41f52b3958b436d9fccc2"
+    "candidate_sha256": "1634a523bdb6fb0ccf633c6c3e0163b823dd9ed0b6a8100b0228189b42ff0c84"
   },
   "connector/src/audit.ts": {
     "category": "stronger_startupbot",
@@ -282,24 +299,24 @@
   },
   "connector/src/customer-run.ts": {
     "category": "stronger_startupbot",
-    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images. Customer-facing connector text uses the StartupBot product name.",
     "evidence": [
       "connector/src/images.ts",
       "connector/test/images.test.ts",
       "connector/test/update-runner.test.ts",
       "connector/test/customer-run.test.ts"
     ],
-    "candidate_sha256": "29d41b4df78135a8c643116ecb8903f485c9ff4921df470967b772004f6a11ab"
+    "candidate_sha256": "94a9cfb0dff55b92dd5203a471fadaca1b7f566ad0479ce3ad8f9aaaa9336e0a"
   },
   "connector/src/enroll.ts": {
     "category": "stronger_startupbot",
-    "reason": "Requires an operator-authorized admin origin and pinned fork image. Enrollment rejects upstream service hosts and redirects carrying credentials. The installer verifies inputs before persisting configuration.",
+    "reason": "Requires an operator-authorized admin origin and pinned fork image. Enrollment rejects upstream service hosts and redirects carrying credentials. The installer verifies inputs before persisting configuration. Customer-facing connector text uses the StartupBot product name.",
     "evidence": [
       "connector/src/protocol.ts",
       "connector/test/protocol.test.ts",
       "connector/test/install-script.test.ts"
     ],
-    "candidate_sha256": "56f6e4872cce69537cc6ac6d41bed5e8bcc7b64ada5224e0636d1e465bdcce20"
+    "candidate_sha256": "d4df3352fa38aaf0dcf53bbc75a76a760828d31e8cc5daa0f8d09c5a4ec944f8"
   },
   "connector/src/images.ts": {
     "category": "stronger_startupbot",
@@ -325,61 +342,61 @@
   },
   "connector/src/main.ts": {
     "category": "stronger_startupbot",
-    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images. Customer-facing connector text uses the StartupBot product name.",
     "evidence": [
       "connector/src/images.ts",
       "connector/test/images.test.ts",
       "connector/test/update-runner.test.ts",
       "connector/test/customer-run.test.ts"
     ],
-    "candidate_sha256": "0da7fb124f1b0f972330a93b815019854dd05179cd6440c375e57dd64c17bf97"
+    "candidate_sha256": "2c42130b955efa245f597858964d4a5f03decd46c5d4c13c78406b80e888a81b"
   },
   "connector/src/protocol.ts": {
     "category": "stronger_startupbot",
-    "reason": "Requires an operator-authorized admin origin and pinned fork image. Enrollment rejects upstream service hosts and redirects carrying credentials. The installer verifies inputs before persisting configuration.",
+    "reason": "Requires an operator-authorized admin origin and pinned fork image. Enrollment rejects upstream service hosts and redirects carrying credentials. The installer verifies inputs before persisting configuration. Customer-facing connector text uses the StartupBot product name.",
     "evidence": [
       "connector/src/protocol.ts",
       "connector/test/protocol.test.ts",
       "connector/test/install-script.test.ts"
     ],
-    "candidate_sha256": "c583c6b6fff1f478f8856e6f590bdafb9b0709085080703ad28c0a1dcbe97c8c"
+    "candidate_sha256": "af811db263d20fa78ef8494c33cb900eb58992fd7167a442a18395a0ea88cf40"
   },
   "connector/test/agent.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Preserves structured audit and completion values through redaction. Image digests and numeric job fields retain their types while credentials are removed from diagnostic output.",
+    "reason": "Preserves structured audit and completion values through redaction. Image digests and numeric job fields retain their types while credentials are removed from diagnostic output. Customer-facing connector text uses the StartupBot product name.",
     "evidence": [
       "connector/test/agent.test.ts",
       "connector/src/log.ts",
       "connector/test/audit.test.ts",
       "connector/test/redaction.test.ts"
     ],
-    "candidate_sha256": "9ed87be0a594e4837874a099687a9f4813b2e3a6dc3b1c7bd84242846df88f29"
+    "candidate_sha256": "cbba3cb1e88b769e62cc573fbbb769f5b52d9ca4a78ae5b12ffe436f54309649"
   },
   "connector/test/audit.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Preserves structured audit and completion values through redaction. Image digests and numeric job fields retain their types while credentials are removed from diagnostic output.",
+    "reason": "Preserves structured audit and completion values through redaction. Image digests and numeric job fields retain their types while credentials are removed from diagnostic output. Customer-facing connector text uses the StartupBot product name.",
     "evidence": [
       "connector/test/audit.test.ts",
       "connector/src/log.ts",
       "connector/test/agent.test.ts",
       "connector/test/redaction.test.ts"
     ],
-    "candidate_sha256": "df635ae7e3fa7c186d36db13cbc7bad53d027ca736e1bd7b3e64ac3bee922927"
+    "candidate_sha256": "2875e8e7a5ed3da3e83a300ff82bc7224a11a1e524e3d677ae9ae5cc337935ae"
   },
   "connector/test/customer-run.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images. Customer-facing connector text uses the StartupBot product name.",
     "evidence": [
       "connector/test/customer-run.test.ts",
       "connector/src/images.ts",
       "connector/test/images.test.ts",
       "connector/test/update-runner.test.ts"
     ],
-    "candidate_sha256": "bd9dc2cffb4be0159a43e9b1cd1bdd1d6a3fa9394d09b74158adee6e8b53522c"
+    "candidate_sha256": "02ed6b1f5d86934d932077b93cd794c3ced71418bad0bd54ba5c8a74e845b434"
   },
   "connector/test/home.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images. Customer-facing connector text uses the StartupBot product name.",
     "evidence": [
       "connector/test/home.test.ts",
       "connector/src/images.ts",
@@ -387,11 +404,11 @@
       "connector/test/update-runner.test.ts",
       "connector/test/customer-run.test.ts"
     ],
-    "candidate_sha256": "3c798113de7c5448926595a073adf4f92882c4622d6176aafe84c030ca2b7aae"
+    "candidate_sha256": "5f4e16b9a62a19442fb9ae388432d50068c2ef7f67e0af0355821fe128574337"
   },
   "connector/test/host.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images. Customer-facing connector text uses the StartupBot product name.",
     "evidence": [
       "connector/test/host.test.ts",
       "connector/src/images.ts",
@@ -399,7 +416,7 @@
       "connector/test/update-runner.test.ts",
       "connector/test/customer-run.test.ts"
     ],
-    "candidate_sha256": "780b94188c139599e9a5f4686d3db11d900b15a8a4681e980b072eb5edf84a91"
+    "candidate_sha256": "e11729b32d02313dbc8f9d614dd0ba6ecd4a8d95725b1f518eeb955f9567eef6"
   },
   "connector/test/images.test.ts": {
     "category": "stronger_startupbot",
@@ -414,13 +431,13 @@
   },
   "connector/test/install-script.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Requires an operator-authorized admin origin and pinned fork image. Enrollment rejects upstream service hosts and redirects carrying credentials. The installer verifies inputs before persisting configuration.",
+    "reason": "Requires an operator-authorized admin origin and pinned fork image. Enrollment rejects upstream service hosts and redirects carrying credentials. The installer verifies inputs before persisting configuration. Customer-facing connector text uses the StartupBot product name.",
     "evidence": [
       "connector/test/install-script.test.ts",
       "connector/src/protocol.ts",
       "connector/test/protocol.test.ts"
     ],
-    "candidate_sha256": "16bbaf2ed0dc0ed772a5acce680a42b03e1b4cc8f4208add54354e458b4f6832"
+    "candidate_sha256": "c4dddf55d5539a3f39759eaee1376ab6afb2e38ad946ab0985dd5ae11b284c58"
   },
   "connector/test/jobs.test.ts": {
     "category": "stronger_startupbot",
@@ -436,13 +453,13 @@
   },
   "connector/test/protocol.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Requires an operator-authorized admin origin and pinned fork image. Enrollment rejects upstream service hosts and redirects carrying credentials. The installer verifies inputs before persisting configuration.",
+    "reason": "Requires an operator-authorized admin origin and pinned fork image. Enrollment rejects upstream service hosts and redirects carrying credentials. The installer verifies inputs before persisting configuration. Customer-facing connector text uses the StartupBot product name.",
     "evidence": [
       "connector/test/protocol.test.ts",
       "connector/src/protocol.ts",
       "connector/test/install-script.test.ts"
     ],
-    "candidate_sha256": "78b1f2daa1f456cfa87118a235274a1cb6da4acc4f9454bbd29d9945247413dc"
+    "candidate_sha256": "82f07e779e8415b4f5d4cf49a1934de2cf8371d783689a9b69c9bce79cab5c57"
   },
   "connector/test/redaction.test.ts": {
     "category": "stronger_startupbot",
@@ -457,7 +474,7 @@
   },
   "connector/test/self-update.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images. Customer-facing connector text uses the StartupBot product name.",
     "evidence": [
       "connector/test/self-update.test.ts",
       "connector/src/images.ts",
@@ -465,18 +482,18 @@
       "connector/test/update-runner.test.ts",
       "connector/test/customer-run.test.ts"
     ],
-    "candidate_sha256": "46d5713689d4a22a6ea3f5286c4739f2229fa69921cd210651a3658b5ab58e59"
+    "candidate_sha256": "3f2845575c8e3f1f2cc54a80897d9e9a39a608437e5b79a272b44ab2d285957d"
   },
   "connector/test/update-runner.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images.",
+    "reason": "Validates connector and cloud-home image references against the StartupBot GHCR repository and a SHA-256 digest before use. Fixtures exercise installation, adoption or update without pulling customer images. Customer-facing connector text uses the StartupBot product name.",
     "evidence": [
       "connector/test/update-runner.test.ts",
       "connector/src/images.ts",
       "connector/test/images.test.ts",
       "connector/test/customer-run.test.ts"
     ],
-    "candidate_sha256": "f3906233f46f067f56555c62087f84b91eaa8cd06edf879bcb0b4e38d81cd8d1"
+    "candidate_sha256": "f26366f61d51d207da93ccbf31bbc4a29a95829b17bf3395005d402e3d5b23e5"
   },
   "electron/companion-e2e.test.mjs": {
     "category": "stronger_startupbot",
@@ -516,6 +533,15 @@
       "companion/test/e2e/relay-client.test.ts"
     ],
     "candidate_sha256": "d7fd67833c72a567a8dc9c643d2ff303f43d221899fc8316abdbe4fa1685c355"
+  },
+  "scripts/testing/browser-script.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Uses the StartupBot marker to check that a large real browser tree signals the cut to its reader.",
+    "evidence": [
+      "scripts/testing/browser-script.e2e.test.ts",
+      "server/mcp-trim.test.ts"
+    ],
+    "candidate_sha256": "6b6053b98ea4482e7336a24bb41fd473a3308578ba4575864c1c3160139a38bd"
   },
   "server/ai-twin-routine.e2e.test.ts": {
     "category": "stronger_startupbot",
@@ -665,6 +691,15 @@
     ],
     "candidate_sha256": "65f6f31139d21d8f00cf24686e12ae6530fce852ffdeeeb09d650c09b4c2195b"
   },
+  "server/attachments.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Combines retained upload originals with per-ID serialization shared by named writes, uploads and synchronous image writes. Guarded uploads reserve and finalize against the same ID before releasing its lock.",
+    "evidence": [
+      "server/attachments.test.ts",
+      "server/routes/threads-attachment-clear.test.ts"
+    ],
+    "candidate_sha256": "9c22a7597d7d524f1f924136c8aec26934a2e68014b850a8d5511b6cba804764"
+  },
   "server/automation-destinations.test.ts": {
     "category": "stronger_startupbot",
     "reason": "Marks outside event destinations durably while preserving the authenticated owner wait exception, existing bot ownership and safe fallback to a dedicated chat.",
@@ -739,6 +774,15 @@
       "server/bot-api-as-owner.e2e.test.ts"
     ],
     "candidate_sha256": "ab6d68622fbe483f92c00704600da0f203c6bcd74678bb1eff561e13bdcb782f"
+  },
+  "server/bot-attachment.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Uses the already-opened file for byte limits and content hashing. Reconciliation exports validate PDF and spreadsheet contents and sanitize CSV before deriving the attachment ID from the actual bytes published.",
+    "evidence": [
+      "server/bot-attachment.test.ts",
+      "server/reconciliation-csv.ts"
+    ],
+    "candidate_sha256": "44a28ac925309aeb5f10f0b3897526ff2d2ba763aeb0d0744617943359ab582a"
   },
   "server/bot-link-mesh.e2e.test.ts": {
     "category": "imported_with_adaptation",
@@ -851,6 +895,15 @@
     ],
     "candidate_sha256": "5594bcae5370aa25bf766090a0a6047f0f351a1e6bd07199ce71ff47fa72b34d"
   },
+  "server/bot-logins.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Lists extra provider logins alongside built-in managers. Candidate lookup still applies the bot’s grant to each provider and only authorized reads reach secret retrieval.",
+    "evidence": [
+      "server/bot-logins.test.ts",
+      "server/vault/providers.ts"
+    ],
+    "candidate_sha256": "9e9ad617497ddaa86ebd0c48ebce1e325f4c24b50237c8ce586606d67b839360"
+  },
   "server/bot-projects-api.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Reads the isolated SDK fixture dump through the harness while retaining project API behavior.",
@@ -858,6 +911,25 @@
       "server/bot-projects-api.test.ts"
     ],
     "candidate_sha256": "d154d355ce7d617825f94d8b3ba86ca2825127dd5bf63070d2cef32dcffc2a1d"
+  },
+  "server/bounded-active-path.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Maintains the Twin evidence row and byte budgets and rejects an incomplete or cyclic ancestry. The general path traversal also accepts an explicit branch leaf and stops on revisiting a message.",
+    "evidence": [
+      "server/ai-twin-search.test.ts",
+      "server/ai-twin-sqlite.test.ts",
+      "server/bounded-active-path.ts"
+    ],
+    "candidate_sha256": "de8e287ee7c7d5d5a8de8cca6366a4db09f85965e500a15ba606567f9c775cb9"
+  },
+  "server/browser/script-tool.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercises a browser result shortened by StartupBot, preserving page revisions and identifying complete tree lines through the truncation marker.",
+    "evidence": [
+      "server/browser/script-tool.test.ts",
+      "server/mcp-trim.test.ts"
+    ],
+    "candidate_sha256": "2ae79a3a1b01162c940e221fd1047482423ad86fe1043bc34d8b509f5e65b295"
   },
   "server/bulk-delete-tasks.e2e.test.ts": {
     "category": "imported_with_adaptation",
@@ -894,6 +966,14 @@
       "shared/service-hosts.test.ts"
     ],
     "candidate_sha256": "db44ae3251479f16b93ef8a24bcc9e402f3dd2eeb3a9d8b0d28867c1ef6e27e2"
+  },
+  "server/cloud-owner.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "Uses the vendor’s current restore fixtures to exercise crashes, revoked device keys, unreadable ownership records, and routine adoption limited to owner-proven conversations.",
+    "evidence": [
+      "server/cloud-owner.test.ts"
+    ],
+    "candidate_sha256": "54abfb7402b755101cd9fde7713e9d055ccec22c9c0c91604cef78bb2fba9039"
   },
   "server/cloud-send-big.test.ts": {
     "category": "imported_with_adaptation",
@@ -971,6 +1051,31 @@
       "server/config-backup-clock.test.ts"
     ],
     "candidate_sha256": "81b7cdb349290cfbf0aa7b27b441af1c2153a8535ef05dba8bc5da25edf438b3"
+  },
+  "server/connector-gate.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Imports the scoped connector gate and identifies the handshake client as StartupBot. The gate checks the requested tool before forwarding it to the connected backend.",
+    "evidence": [
+      "server/connector-gate.test.ts",
+      "server/host/connector-gate-host.test.ts"
+    ],
+    "candidate_sha256": "e6bbb1cec72c4b2a37432eb677a2d870eb857cd09c393aceb67f99fbc22e89d2"
+  },
+  "server/connector-tools-list.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Correlates JSON and streamed replies with the exact request ID and exercises late first pages, missing cursors and separate fallback pages during connector failure.",
+    "evidence": [
+      "server/connector-tools-list.test.ts"
+    ],
+    "candidate_sha256": "3768125fecd7a77ce040f31e1d537858f91eccb32e65257707980660829a88e3"
+  },
+  "server/connector-tools-list.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Keys fallback pages to a backend and cursor, retains only a bounded reachable prefix, and prevents an older discovery completing late from replacing a newer successful catalog.",
+    "evidence": [
+      "server/connector-tools-list.test.ts"
+    ],
+    "candidate_sha256": "8d6843a27fc287bfa7874d249264750500be752f6323fdeacf6709d02ceb71ae"
   },
   "server/crash-guard.test.ts": {
     "category": "stronger_startupbot",
@@ -1184,6 +1289,15 @@
     ],
     "candidate_sha256": "8572020f024fa7b04b2174c0a90f79b2e69d65a127e62082aa66dd6ed869e8a0"
   },
+  "server/host/conversation-compaction.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Passes the conversation ID into model selection for auxiliary summaries, checks the live generation before applying the result, and retains upstream cancellation semantics.",
+    "evidence": [
+      "server/host/conversation-compaction.test.ts",
+      "server/index.ts"
+    ],
+    "candidate_sha256": "55b89180312e70a590a9c49aa5d4537140f9a858cc543a93d2ebc460eee50a0b"
+  },
   "server/host/delete-leftovers.test.ts": {
     "category": "imported_unchanged",
     "reason": "Combines the retained-upload inventory with attachment references in stored transcripts before bot deletion. The cleanup fixture checks removal of owned data and isolation of surviving files.",
@@ -1230,6 +1344,23 @@
       "server/host/refused-handoffs.test.ts"
     ],
     "candidate_sha256": "e1893d9af67f8466a7a25f199b660f99fe225cdf07667b75cd22cceb21a5de8c"
+  },
+  "server/host/mcp-sign-in-cards.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Retains per-person sign-in ownership in private conversations, rejects ambiguous shared sign-in, and records the actual tool reachability in the StartupBot continuation message.",
+    "evidence": [
+      "server/mcp-sign-in-card.e2e.test.ts",
+      "server/mcp-sign-in-card.test.ts"
+    ],
+    "candidate_sha256": "047836b86a22d1e899ab463128019f654951fd0856b43ab611433dfa4ee1c375"
+  },
+  "server/host/mcp-url-checks.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Uses the upstream checked remote initialization flow with StartupBot as its client identity, keeping response validation, cancellation and URL checks in the host.",
+    "evidence": [
+      "server/host/mcp-url-checks.test.ts"
+    ],
+    "candidate_sha256": "9ad4a5ec44f791e2fdc65004e62d91a051adbc98a69b382c4993c4b35a30ca4d"
   },
   "server/host/meetings-host.ts": {
     "category": "stronger_startupbot",
@@ -1325,6 +1456,23 @@
       "server/skill-burger/executors.test.ts"
     ],
     "candidate_sha256": "7e86744215e24c0a26e0234223953c66942dea76b0af4714eb5e86886469c563"
+  },
+  "server/host/sign-in-settle.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserves the handoff settlement and chat continuation. Prompts identify StartupBot, require fresh browser state after a handoff and direct password and code entry away from the conversation.",
+    "evidence": [
+      "server/host/sign-in-settle.test.ts"
+    ],
+    "candidate_sha256": "81582e8c71fd7546dc65563cd7d52e7126fc4b419627d1ebdd134412feb85795"
+  },
+  "server/host/skills-library.ts": {
+    "category": "stronger_startupbot",
+    "reason": "The host expands shared workflows using current grants and records learned-skill usage against the invoked revision and conversation. Project and library resolution preserve private skill placement.",
+    "evidence": [
+      "server/routes/bot-skills.test.ts",
+      "server/skills-library.test.ts"
+    ],
+    "candidate_sha256": "495eb92e1d33dc259b48d937b5acf706e07a978bdfec7e6c0e975fa0bc5190e8"
   },
   "server/host/twin-routines.test.ts": {
     "category": "stronger_startupbot",
@@ -1492,17 +1640,36 @@
   },
   "server/index.ts": {
     "category": "stronger_startupbot",
-    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer.",
+    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer. The Cloud memory routes use current device authority when approving a fingerprint or writing notes after an asynchronous scan.",
     "evidence": [
       "server/ai-twin-routine.e2e.test.ts",
       "server/bot-link.e2e.test.ts",
       "server/bot-link/link-crossing.test.ts",
       "server/index-16.test.ts",
       "server/index-9.test.ts",
+      "server/lending-memory-scan.test.ts",
       "server/outside-lineage.e2e.test.ts",
+      "server/routes/bot-memory.test.ts",
       "server/routine-delegation.e2e.test.ts"
     ],
-    "candidate_sha256": "21a025fab8e241204637c2ca5167618673b4d84114d382a24b8660b666426a86"
+    "candidate_sha256": "9c584110c46b8a18eb6417e120a8ae019881b3f2cd30f73bed8e2b62ded91129"
+  },
+  "server/lending-memory-scan.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Pauses a realistic asynchronous scan, drops owner authority before a matching review snapshot returns, and checks that the lock persists until a current owner confirms the same contents.",
+    "evidence": [
+      "server/lending-memory-scan.test.ts"
+    ],
+    "candidate_sha256": "9bb8e7233349b985c60ba740d51c2420e99945f87e7ed10b83811cb9b2d093ce"
+  },
+  "server/lending-memory.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Imports asynchronous fingerprint scans and serialized trusted writes. Reviewing a matching fingerprint now also requires a still-authorized device at the exact point the result becomes trusted.",
+    "evidence": [
+      "server/lending-memory-scan.test.ts",
+      "server/lending-memory.test.ts"
+    ],
+    "candidate_sha256": "cc7ce408ee53613aaf7d9678ad56562b265e1d1bc18e508e86d9bde96a216330"
   },
   "server/main-thread.ts": {
     "category": "imported_unchanged",
@@ -1587,6 +1754,38 @@
       "server/mcp-oauth-store.test.ts"
     ],
     "candidate_sha256": "d077b64ba3fc084c0a51da6536336043259bc2f90bbdbd56c7223e1eded100a0"
+  },
+  "server/mcp-server.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Checks protocol negotiation, typed request validation, and the real list of StartupBot orchestration tools. The tool advertisement and failure contracts stay covered together.",
+    "evidence": [
+      "server/mcp-server.test.ts"
+    ],
+    "candidate_sha256": "433d535893edc1a953a5304b0a71fc40437d9c2d3426dc84e31dccba825540b5"
+  },
+  "server/mcp-tool-schema.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "Imports the provider-specific schema fixtures. They check mixed enums, Gemini array items, Kimi byte limits, entry-tool retention, and matching only the request whose tools list is being rewritten.",
+    "evidence": [
+      "server/mcp-tool-schema.test.ts"
+    ],
+    "candidate_sha256": "ea4cc3116c2b9718a3fed98aac12ae706c5ff015282d807b94a864f87cb23709"
+  },
+  "server/mcp-tool-schema.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Adapts connected-tool schemas to provider constraints, preserves open parameter handling and identifies schema-shortening messages as StartupBot.",
+    "evidence": [
+      "server/mcp-tool-schema.test.ts"
+    ],
+    "candidate_sha256": "357dff3ab98830d5db9ada9338b642ebaf87b060712b65e0e0a2c70e329daf03"
+  },
+  "server/mcp-trim.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Imports bounded tool-result shaping with retrievable handles and uses StartupBot in the truncation notice, leaving the handle and query contract intact.",
+    "evidence": [
+      "server/mcp-trim.test.ts"
+    ],
+    "candidate_sha256": "bf03b96e7786eedafc224a07f0d4d9b68958a870b663a531b7d3e9e3b2ac3496"
   },
   "server/meetings/routes.test.ts": {
     "category": "stronger_startupbot",
@@ -1750,6 +1949,15 @@
     ],
     "candidate_sha256": "b9d45d9204bf915db3cfd8b15cf8a933c8258cbf733a18db9c22ee7338d879a9"
   },
+  "server/provenance-label.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Retains the host-authored distinction between a person’s request, a handoff and information-only input. The prompt identifies StartupBot and labels owner-designated API keys separately.",
+    "evidence": [
+      "server/bot-link.e2e.test.ts",
+      "server/provenance-label.test.ts"
+    ],
+    "candidate_sha256": "68626e464dd5988172b39aade13d5d07ab20a6ee6dddff262b3500583474e364"
+  },
   "server/reaction-delivery-lifetime.test.ts": {
     "category": "imported_unchanged",
     "reason": "The upstream delivery check keeps the fork’s queue behavior for a cleared or replaced reaction before dispatch. Room notes and personal-inbox answers use the upstream implementation.",
@@ -1850,6 +2058,22 @@
     ],
     "candidate_sha256": "6c189e24ed24332803f49867a2eb1a3e745383cf3abff62bf9d0108e4493bc5f"
   },
+  "server/routes/bot-library.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "Uses client-scope fixtures to check that archived and active sources are listed only for visible bots and visible conversations. A hidden source contributes no filenames.",
+    "evidence": [
+      "server/routes/bot-library.test.ts"
+    ],
+    "candidate_sha256": "b12d5805005933af050ce2962d7f47a00bc5563451aee733ba51131f6e185b3e"
+  },
+  "server/routes/bot-library.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applies the same viewer visibility checks as the bot list before enumerating the bot’s conversation files, including archives.",
+    "evidence": [
+      "server/routes/bot-library.test.ts"
+    ],
+    "candidate_sha256": "1b9d961a5690b8fdbe83bbc9833e26f91a0317561e8fb7a67cb52f33ee6af4b0"
+  },
   "server/routes/bot-link.ts": {
     "category": "stronger_startupbot",
     "reason": "Checks the owner’s live session and single-owner state after asynchronous pairing. A forbidden, malformed or upstream service origin cannot receive credentials from a new link, an existing link or a deferred close. Peer ownership is checked again before incoming file publication.",
@@ -1863,11 +2087,20 @@
   },
   "server/routes/bot-memory.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps thread-level authorization checks in the memory route fixture.",
+    "reason": "Checks through the HTTP route that revoking conversation access while PUT or DELETE waits yields a 404 and preserves the original notes. A revoked reviewer receives no changed-file metadata.",
     "evidence": [
       "server/routes/bot-memory.test.ts"
     ],
-    "candidate_sha256": "8ccd997cfc4f1148551094146ed322b4ac068246c0ea8bc81882d7e7de6c72dc"
+    "candidate_sha256": "16e36659e6946e8afabfe674508015d54ed977c0f981048e461793d27096be59"
+  },
+  "server/routes/bot-memory.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Routes notes through the authenticated viewer’s conversation ownership. PUT and DELETE recheck when a queued write executes and before returning the notes. Lending review checks the current owner before revealing changed-file details.",
+    "evidence": [
+      "server/lending-memory-scan.test.ts",
+      "server/routes/bot-memory.test.ts"
+    ],
+    "candidate_sha256": "dabfd056b83dd20f464fdc297572748b042c5cb1540c19889089c799b5a4c637"
   },
   "server/routes/bot-messages-apps.test.ts": {
     "category": "stronger_startupbot",
@@ -1910,6 +2143,32 @@
     ],
     "candidate_sha256": "498168ac23c1030b3cccd2a533ff8b21e5ed072bfaee73ad99511c5a3c7f4670"
   },
+  "server/routes/bot-skills.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Retains folder import, frontmatter, supporting files, scan warnings, credential selection and unassignment tests, including the private skill sharing a public skill’s name.",
+    "evidence": [
+      "server/routes/bot-skills.test.ts"
+    ],
+    "candidate_sha256": "c3b48e2c4235ed60fdb55f6a83067cbf667c2bc15a7a07b2ac744075d9d3da91"
+  },
+  "server/routes/bot-skills.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Combines upstream folder imports with reviewed-revision maintenance. Skill Burger origins, assignments and usage summaries are filtered to bots and conversations visible to the viewer.",
+    "evidence": [
+      "server/routes/bot-skills.test.ts",
+      "server/skills-library-api.test.ts"
+    ],
+    "candidate_sha256": "804beac8a208ea843b0f3e6299f3a65bf48df47385ecb2e74651bcedcd428b86"
+  },
+  "server/routes/bot-soul-history.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Limits overview routines and runs to the current viewer and omits previous and current configuration or soul content from history unless the full view was requested.",
+    "evidence": [
+      "server/profile-versions.test.ts",
+      "server/routes/bot-soul-history.ts"
+    ],
+    "candidate_sha256": "a6103cf1ef2fd1b29e8002a85bff0dce669bbaa4b7c9bd5c2eb454569b56a963"
+  },
   "server/routes/config.ts": {
     "category": "imported_with_adaptation",
     "reason": "Preserves fork catalog seeding on a disabled-to-enabled skills transition. Upstream reload and phone key replacement checks run before settings or credentials are applied.",
@@ -1949,6 +2208,15 @@
     ],
     "candidate_sha256": "c409495721d497b5670f1843146eaf613b0bd80e8fc70828981259542f84bc6a"
   },
+  "server/routes/published-pages.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserves owner-only published pages and session-bound links while accepting conversation-only sharing and withdrawal, which update an existing app version without sending it to a public publisher.",
+    "evidence": [
+      "server/routes/published-pages.test.ts",
+      "server/routes/published-pages.ts"
+    ],
+    "candidate_sha256": "a29d7af1c15bf3fc81b15f0d83813169394995c5f2de3c8c4613040d6d4f7d66"
+  },
   "server/routes/status.ts": {
     "category": "stronger_startupbot",
     "reason": "Flushes pending admin activity before export, preserves the configured computer name in diagnostics and retains upstream member-only edition projection.",
@@ -1968,6 +2236,33 @@
       "server/tasks.test.ts"
     ],
     "candidate_sha256": "6d107802db2a73d9bb86336c6a8733d32da58685e96c8a766ed8831cd9347561"
+  },
+  "server/routes/threads.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves thread visibility and service exclusion for knowledge access, binds artifact sharing to a visible bot message, and retains upload receipts and per-message source-line reads beside upstream media streams.",
+    "evidence": [
+      "server/routes/threads-attachment-clear.test.ts",
+      "server/routes/threads-file-handle.test.ts",
+      "server/routes/threads-knowledge-access.test.ts"
+    ],
+    "candidate_sha256": "164c7313e55dfadecc6c4cb2677bfd461794bbc4891c4f1cf9515e23b02ea20c"
+  },
+  "server/routes/vault.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercises format-2 large secrets, replacement and dependent MCP revocation, without returning raw values. Separately checks whether Bitwarden grants are supported independently of connection state.",
+    "evidence": [
+      "server/routes/vault.test.ts"
+    ],
+    "candidate_sha256": "2aa55ac09777372428530f0672f891636c4cbfce5d8d56df1b781f50679804e2"
+  },
+  "server/routes/vault.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exposes the Bitwarden grant capability separately from connection state and limits listings to summaries, including reader-scoped linked secrets.",
+    "evidence": [
+      "server/host/bitwarden-vault.test.ts",
+      "server/routes/vault.test.ts"
+    ],
+    "candidate_sha256": "b5cf5cfef1aeb08d297a0e5500ea019c4942da56e4e5b8879cf53aab41006ee8"
   },
   "server/routine-check-types.ts": {
     "category": "stronger_startupbot",
@@ -2243,6 +2538,30 @@
     ],
     "candidate_sha256": "b1d4b7cc647b0275a0d150dbeaad706d14b36be33a59602c96a0cd5f4873dfba"
   },
+  "server/secret-vault.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Exercises one-use scoped references and owner-only files, unsafe link refusal, bounded retention, and redaction invalidation when held secrets change or expire.",
+    "evidence": [
+      "server/secret-vault.test.ts"
+    ],
+    "candidate_sha256": "ca9d4c1b368f87c788989ff1ea3a1a376cdb685d8987e028f396da408e67575b"
+  },
+  "server/share-github-repo.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Uses a scoped GitHub connector for repo import and publication. A returned pull-request link must be on the canonical HTTPS GitHub origin, without credentials, under the requested repo and numeric pull request. Generated commit and PR text identify StartupBot.",
+    "evidence": [
+      "server/share-team-templates.test.ts"
+    ],
+    "candidate_sha256": "4fb48f9dbfd6c61cfc919a269cff3676284ff35f66f5a7774a6dfb0cfd3bce0d"
+  },
+  "server/share-team-templates.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Rejects credentials, another port, a settings route and another repository in connector-returned pull-request links, using an isolated GitHub fixture. Successful publications still return links to their requested repository.",
+    "evidence": [
+      "server/share-team-templates.test.ts"
+    ],
+    "candidate_sha256": "0f20737a695484e4f4ce0bee00baa1d1db5f836e5dbbf5b64abeea0ff6b7695a"
+  },
   "server/shared-computers.gate.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Retains shared-computer gate and eligible target coverage.",
@@ -2321,6 +2640,72 @@
       "server/composio-broker-access.test.ts"
     ],
     "candidate_sha256": "ee04e3b5ad1c8173f94df0aa80ad3d6da3ddf0435196163bb940006a45b421f9"
+  },
+  "server/team-library-pictures.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Fetches catalog pictures only when a real catalog has been explicitly configured. Synthetic fetchers exercise bounded picture reads and invalid image fallback locally.",
+    "evidence": [
+      "server/team-library-pictures.test.ts"
+    ],
+    "candidate_sha256": "41b7197c1433341ce836a97b35cc7832d1eb13c9661082f9bdd3990926e90581"
+  },
+  "server/team-library.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercises manifest selection from the catalog, recognized public GitHub URLs, template roles and missing-file fallback against injected fixtures.",
+    "evidence": [
+      "server/team-library.test.ts"
+    ],
+    "candidate_sha256": "a5d8742b0874f8199dcedb548923542805e5a540d40dfff94ca1056b2119b198"
+  },
+  "server/team-library.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Production catalog retrieval requires an explicitly configured GitHub repository pinned to a 40-hex revision. Direct user-supplied public GitHub templates still use validated hosts and path segments.",
+    "evidence": [
+      "server/team-library-pictures.test.ts",
+      "server/team-library.test.ts"
+    ],
+    "candidate_sha256": "a8eb35f091c25034f76b0ea463116a6b87ea3cc1936535804d78bdd39ef0973d"
+  },
+  "server/team-memory-mobile.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Cross-checks the iOS team-memory card fixture with real server resolution of Skip and Remember and verifies whether the note becomes accepted.",
+    "evidence": [
+      "server/team-memory-mobile.test.ts"
+    ],
+    "candidate_sha256": "d3d7fb221a6f1dea8540a49bfbb0d2919759b1e6d32d6e19f119cfd42570c4e8"
+  },
+  "server/team-memory-search-cost.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercises per-section search ordering, matching terms, result caps and revisions. Modifying a returned result leaves the stored note intact.",
+    "evidence": [
+      "server/team-memory-search-cost.test.ts"
+    ],
+    "candidate_sha256": "db82a9e90bc061e5654cdb33df544cb2d76c4eb0fafeaa83d15eea429f8a4735"
+  },
+  "server/team-memory.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Search returns bounded copies of accepted section notes without source, history or replacement metadata. Revision-bound changes and undo verify that a later edit or another note has not superseded the requested change.",
+    "evidence": [
+      "server/team-memory-search-cost.test.ts",
+      "server/team-memory.test.ts"
+    ],
+    "candidate_sha256": "75d530df244a1b57b2ea0cb96467801cb3d8c773562f40ecdab7dd13ed993d93"
+  },
+  "server/team-setup-requests.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Tests setup proposal and undo, section and Chief authority, changed connector grants, and the hosted work-bot Ask ceiling alongside desktop and custom-permission behavior.",
+    "evidence": [
+      "server/team-setup-requests.test.ts"
+    ],
+    "candidate_sha256": "ebf152b6a50c1a98ccdb82815a3204c25dd8e4014f1f11c9431ac47e5822c642"
+  },
+  "server/team-setup-requests.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves authenticated work-bot classification and bounded excerpts. Confirmed setup keeps the suggested avatar, work-bot permission ceiling and explicit new-bot approval as separate inputs.",
+    "evidence": [
+      "server/team-setup-requests.test.ts"
+    ],
+    "candidate_sha256": "1dcd20bb31f49b0616fcf8d11172594885dcbcc284dc8d9a5c2a24cc6f1d1f75"
   },
   "server/testing/index-fixture.ts": {
     "category": "imported_with_adaptation",
@@ -2444,6 +2829,24 @@
       "server/usage-caps.e2e.test.ts"
     ],
     "candidate_sha256": "d644285426a4f0a81edd56c7d6cbdad6745d4ae1444be36a35297e459b4cd07f"
+  },
+  "server/vault-store.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Imports the larger encrypted vault record format and maintains the held-secret redaction revision for inserted and expired codes. Scoped masking and cached serialization observe that revision.",
+    "evidence": [
+      "server/secret-vault.test.ts",
+      "server/vault-store.test.ts"
+    ],
+    "candidate_sha256": "c8fe83e9aeed637a3d95478d5f62dde30bf426568bb7a0321a1ad84e8b7b70d9"
+  },
+  "server/vault/providers.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Rechecks provider login ID, username, bot grant and site match immediately before and after the asynchronous secret read. URI-specific candidates retain their provider’s matching rules.",
+    "evidence": [
+      "server/bot-logins.test.ts",
+      "server/host/bitwarden-vault.test.ts"
+    ],
+    "candidate_sha256": "af7ab017df42d7e6fcb9266032e9661f36938c85658aff7cce3be0848b30311b"
   },
   "server/vps-computer.runner.test.ts": {
     "category": "imported_with_adaptation",

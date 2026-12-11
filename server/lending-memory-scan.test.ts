@@ -491,6 +491,26 @@ describe("what a security review of the worker tried (server/lending-memory.ts)"
     const noted = memory.noteForeignTurnLater("bot1"); await answer(); await noted;
   };
 
+  it("keeps changed memory untrusted when the owner's device is revoked during the review scan", async () => {
+    const t = setUp();
+    await ready(t);
+    t.plant();
+    const settled = t.memory.reconcileLater("bot1", false);
+    await t.answer();
+    expect(await settled).toEqual({ changedBySomeoneElse: true });
+    const { token } = t.memory.reviewInfo("bot1");
+    let owner = true;
+    const review = t.memory.reviewLater("bot1", false, token, () => owner);
+    owner = false;
+    await t.answer();
+    expect(await review).toEqual({ ok: false });
+    expect(t.memory.needsReview("bot1")).toBe(true);
+    const approved = t.memory.reviewLater("bot1", false, token, () => true);
+    await t.answer();
+    expect(await approved).toEqual({ ok: true });
+    expect(t.memory.needsReview("bot1")).toBe(false);
+  });
+
   it("a foreign turn's note stays unsettled until its snapshot is read, and a plant after it is flagged", async () => {
     const t = setUp();
     const first = t.memory.reconcileLater("bot1", false); await t.answer(); await first;

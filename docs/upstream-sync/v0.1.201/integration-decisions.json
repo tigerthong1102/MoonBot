@@ -461,13 +461,13 @@
     "reason": "Use isolated synthetic homes and explicit local reporting endpoints for real server regression fixtures. Preserve the child environment needed by the qualified fork contracts."
   },
   "scripts/cua-win-qualification.mjs": {
-    "candidate_sha256": "c10adabf481c9ae88e0e674e4ead8ea1664b96b276bcdc67fda8dbecf382712f",
-    "category": "imported_with_adaptation",
+    "candidate_sha256": "2a2624214b742e5f29b219752181f7444951c6689acdf438e08c274785237a7a",
+    "category": "startupbot_preserved",
     "evidence": [
       "scripts/testing/cua-win-qualification.test.mjs",
       "scripts/cua-win-qualification.mjs"
     ],
-    "reason": "Stage the upstream 0.63.3 driver for the supported Windows architectures and validate its 0.9.0 contract and archive integrity."
+    "reason": "Stage the upstream 0.63.3 driver for the supported Windows architectures and validate its 0.9.0 contract and archive integrity. Signal fixture readiness after the disposable form is shown. Require complete matching PID/HWND and controls before any action, with bounded polling only for the initial empty startup read."
   },
   "scripts/mcp-base-url.ts": {
     "candidate_sha256": "d8739e3b082ef9c3fd9d3e2ec191953c42dc981bb8eb809a4a2365aa20e3712f",
@@ -523,12 +523,13 @@
     "reason": "The disposable Electron approval fixture configures a synthetic payer on its fake Claude CLI to exercise the current SDK's grant and resume transitions. The signed-out provider keeps its empty credential state."
   },
   "scripts/testing/cua-win-qualification.test.mjs": {
-    "candidate_sha256": "8507bf91c397036ab4d5f690939670bfed0041baa10586f38a0df0531c9524bb",
-    "category": "imported_with_adaptation",
+    "candidate_sha256": "82bc5714dd927eff42f364c5fff3dbdb0f06e96f25cb9bb870eb1f23fed8b7f3",
+    "category": "startupbot_preserved",
     "evidence": [
-      "scripts/testing/cua-win-qualification.test.mjs"
+      "scripts/testing/cua-win-qualification.test.mjs",
+      "scripts/cua-win-qualification.mjs"
     ],
-    "reason": "Stage the upstream 0.63.3 driver for the supported Windows architectures and validate its 0.9.0 contract and archive integrity."
+    "reason": "Stage the upstream 0.63.3 driver for the supported Windows architectures and validate its 0.9.0 contract and archive integrity. Signal fixture readiness after the disposable form is shown. Require complete matching PID/HWND and controls before any action, with bounded polling only for the initial empty startup read."
   },
   "scripts/smoke-phone-relay-auth.cjs": {
     "candidate_sha256": "319ff9a2493474c3af1b84b5aac078f2bee9abe07ee4de5b5dbffa647982ded6",
@@ -4222,5 +4223,14 @@
       ".github/workflows/dev-workspace-smoke.yml"
     ],
     "candidate_sha256": "bd9e379a34260b95e724966a3ba1056f06494400c7e9be22db466d6233382a71"
+  },
+  "scripts/testing/cua-win-navigation-fixture.cs": {
+    "category": "startupbot_preserved",
+    "reason": "Signal fixture readiness after the disposable form is shown. Require complete matching PID/HWND and controls before any action, with bounded polling only for the initial empty startup read.",
+    "evidence": [
+      "scripts/testing/cua-win-qualification.test.mjs",
+      "scripts/cua-win-qualification.mjs"
+    ],
+    "candidate_sha256": "3b811ee486ffbe4beaa38367ac0ed77e209c1daf725b7f4a541fcd4079327631"
   }
 }

@@ -2667,6 +2667,14 @@
     ],
     "candidate_sha256": "76d218843d62de263773fc197b2e1b62074e2fed77cee3d195c991b9b1e70ec8"
   },
+  "server/room-roots.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Provides a synthetic payer in the isolated desktop-host fixture so the FIFO seat case verifies consent, direct and room wait ordering, and continuation after release. The suite also checks interruption, restart and member-root lineage.",
+    "evidence": [
+      "server/room-roots.e2e.test.ts"
+    ],
+    "candidate_sha256": "4b7f198bd7f7334530bceb90cd08dfe2f0fa19610a583b1adfbd658b77108249"
+  },
   "server/room-turn-timeout.test.ts": {
     "category": "already_equivalent",
     "reason": "Retains the suspended-clock behavior and adopts upstream accounting for backwards clock changes, outstanding waits and longer tool activity. Existing deadlines remain enforceable when progress arrives late.",

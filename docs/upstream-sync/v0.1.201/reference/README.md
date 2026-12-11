@@ -39,3 +39,7 @@ With frozen workspace dependencies installed, run the seven preservation groups 
 python3 scripts/upstream-sync/reference/preservation.py "$candidate" /tmp/startupbot-preservation-results
 python3 scripts/upstream-sync/reference/claude-grace.py --candidate "$candidate" --output /tmp/startupbot-claude-grace.json
 ```
+
+## Community templates
+
+A default installation can export a scrubbed template folder and use the independently configured personal-repository flow. The community catalog and managed publication require an operator-selected GitHub repository in `STARTUPBOT_TEAM_CATALOG=owner/repository@<40-character-commit>`. Catalog reads use the pinned commit. The manual upload opens that repository's `main/teams` folder. Managed submission also requires a configured StartupBot-authorized admin service accepting `/api/cloud/community/submissions` and returning links into that same repository. The unconfigured path sends zero submission requests.

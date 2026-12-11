@@ -47,7 +47,7 @@ function host(options: { submit?: (submission: unknown) => Promise<CommunityResu
   const dataDir = scratch(), botFolder = scratch();
   const patches: Array<{ messageId: string; card: TemplateCard }> = [];
   const bots = options.bots ?? [bot()];
-  const publisher = createCommunityPublisher({ access: () => options.signedIn === false ? null : { kind: "desktop", url: "https://admin.example.com/api/cloud/pages/token", token: "t" } });
+  const publisher = createCommunityPublisher({ repository: "https://github.com/fixture-org/teams", access: () => options.signedIn === false ? null : { kind: "desktop", url: "https://admin.example.com/api/cloud/pages/token", token: "t" } });
   const share = createShareHost({
     dataDir, bots: () => bots, groups: () => [], routines: () => [routine], brief: () => options.brief,
     collectTeamSkills: (list) => ({ ok: true, skipped: [], skillsByBot: new Map(list.map((each) => [each.id,
@@ -145,13 +145,24 @@ describe("making a template", () => {
 });
 
 describe("publishing", () => {
+  it("withholds submissions and credentials when no community repository is configured", async () => {
+    let requests = 0;
+    const publisher = createCommunityPublisher({
+      access: () => ({ kind: "desktop", url: "https://admin.example.com/api/cloud/pages/token", token: "fixture" }),
+      fetch: async () => { requests++; return Response.json({}); },
+    });
+    expect(publisher.availability()).toBe("unavailable");
+    expect(await publisher.submit({ slug: "report", files: { "bot.md": "fixture" } })).toMatchObject({ ok: false, reason: "unavailable" });
+    expect(requests).toBe(0);
+  });
+
   it("offers the folder and GitHub's upload page when this app isn't signed in or the service isn't there", async () => {
     const { share } = host({ signedIn: false, bots: [clean()] });
     const made = share.export({ scope: "bot", bot: clean() }, []);
     expect(made.card.fallback).toBe("sign_in");
     expect(await share.publish(made.card.id)).toMatchObject({ status: "draft", fallback: "sign_in" });
     for (const status of [404, 501]) {
-      const publisher = createCommunityPublisher({ access: () => ({ kind: "desktop", url: "https://admin.example.com/api/cloud/pages/token", token: "t" }),
+      const publisher = createCommunityPublisher({ repository: "https://github.com/fixture-org/teams", access: () => ({ kind: "desktop", url: "https://admin.example.com/api/cloud/pages/token", token: "t" }),
         fetch: (async () => new Response("{}", { status })) as typeof fetch });
       const result = await publisher.submit({ slug: "helper", files: {} });
       expect(result).toMatchObject({ ok: false, reason: "unavailable" });
@@ -160,15 +171,15 @@ describe("publishing", () => {
 
   it("posts the folder's files to the Admin with the account's sign-in, and shows the link it answers with", async () => {
     let sent: { url: string; init: RequestInit } | null = null;
-    const publisher = createCommunityPublisher({
+    const publisher = createCommunityPublisher({ repository: "https://github.com/fixture-org/teams",
       access: () => ({ kind: "desktop", url: "https://admin.example.com/api/cloud/pages/token", token: "omb_pd_token" }),
       fetch: (async (url: string, init: RequestInit) => {
         sent = { url, init };
-        return Response.json({ link: "https://github.com/milind-soni/openmausbot-teams/tree/abc/teams/helper", prUrl: "https://github.com/milind-soni/openmausbot-teams/pull/7" });
+        return Response.json({ link: "https://github.com/fixture-org/teams/tree/abc/teams/helper", prUrl: "https://github.com/fixture-org/teams/pull/7" });
       }) as typeof fetch,
     });
     const result = await publisher.submit({ slug: "helper", files: { "bot.md": "x", "avatars/helper.png": { base64: "iVBORw0K" } } });
-    expect(result).toEqual({ ok: true, link: "https://github.com/milind-soni/openmausbot-teams/tree/abc/teams/helper", prUrl: "https://github.com/milind-soni/openmausbot-teams/pull/7" });
+    expect(result).toEqual({ ok: true, link: "https://github.com/fixture-org/teams/tree/abc/teams/helper", prUrl: "https://github.com/fixture-org/teams/pull/7" });
     expect(sent!.url).toBe("https://admin.example.com/api/cloud/community/submissions");
     expect(sent!.init.redirect).toBe("error");
     expect((sent!.init.headers as Record<string, string>).authorization).toBe("Bearer omb_pd_token");
@@ -179,14 +190,14 @@ describe("publishing", () => {
     const home = { kind: "home" as const, url: "https://admin.example.com/api/cloud/pages/token", machineId: "cm-home", secret: "s".repeat(43) };
     let headers: Record<string, string> = {}, body = "";
     let answer = Response.json({ error: "slug_taken", message: "Someone else already shares a template by that name." }, { status: 409 });
-    const publisher = createCommunityPublisher({ access: () => home, now: () => 1_792_670_400_000,
+    const publisher = createCommunityPublisher({ repository: "https://github.com/fixture-org/teams", access: () => home, now: () => 1_792_670_400_000,
       fetch: (async (_url: string, init: RequestInit) => { headers = init.headers as Record<string, string>; body = String(init.body); return answer; }) as typeof fetch });
     expect(await publisher.submit({ slug: "a", files: { "bot.md": "x" } })).toEqual({ ok: false, reason: "failed", message: "Someone else already shares a template by that name." });
     const expected = pagesHomeSignature(home.secret, home.machineId, headers["x-omb-cloud-timestamp"]!, headers["x-omb-cloud-nonce"]!, body, "omb-community-v1");
     expect(headers["x-omb-cloud-signature"]).toBe(`v1=${expected}`);
     expect(expected).not.toBe(pagesHomeSignature(home.secret, home.machineId, headers["x-omb-cloud-timestamp"]!, headers["x-omb-cloud-nonce"]!, body));
-    answer = Response.json({ prUrl: "https://github.com/milind-soni/openmausbot-teams/pull/2", link: "https://github.com/milind-soni/openmausbot-teams/tree/b/teams/a", updated: true });
-    expect(await publisher.submit({ slug: "a", files: { "bot.md": "x" } })).toMatchObject({ ok: true, prUrl: "https://github.com/milind-soni/openmausbot-teams/pull/2" });
+    answer = Response.json({ prUrl: "https://github.com/fixture-org/teams/pull/2", link: "https://github.com/fixture-org/teams/tree/b/teams/a", updated: true });
+    expect(await publisher.submit({ slug: "a", files: { "bot.md": "x" } })).toMatchObject({ ok: true, prUrl: "https://github.com/fixture-org/teams/pull/2" });
   });
 
   it("sends a folder the Admin's checks accept: BotMRR v2 frontmatter, skills named as their folders, pictures as base64, paused routines, under the caps", async () => {
@@ -222,8 +233,8 @@ describe("publishing", () => {
   });
 
   it("never shows a link outside the community repository", async () => {
-    const publisher = createCommunityPublisher({ access: () => ({ kind: "desktop", url: "https://admin.example.com/x", token: "t" }),
-      fetch: (async () => Response.json({ link: "https://github.com/someone/else/tree/main/teams/a", prUrl: "https://github.com/milind-soni/openmausbot-teams/pull/1" })) as typeof fetch });
+    const publisher = createCommunityPublisher({ repository: "https://github.com/fixture-org/teams", access: () => ({ kind: "desktop", url: "https://admin.example.com/x", token: "t" }),
+      fetch: (async () => Response.json({ link: "https://github.com/someone/else/tree/main/teams/a", prUrl: "https://github.com/fixture-org/teams/pull/1" })) as typeof fetch });
     expect(await publisher.submit({ slug: "a", files: {} })).toMatchObject({ ok: false, reason: "failed" });
   });
 
@@ -234,7 +245,7 @@ describe("publishing", () => {
     share.shown(made.card.id, "thread-1", "message-1");
     expect(await share.publish(made.card.id)).toMatchObject({ status: "failed", error: "You've published a lot today. Try again tomorrow." });
     expect(patches.map((patch) => patch.card.status)).toEqual(["publishing", "failed"]);
-    answer = { ok: true, link: "https://github.com/milind-soni/openmausbot-teams/tree/a/teams/helper", prUrl: "https://github.com/milind-soni/openmausbot-teams/pull/1" };
+    answer = { ok: true, link: "https://github.com/fixture-org/teams/tree/a/teams/helper", prUrl: "https://github.com/fixture-org/teams/pull/1" };
     expect(await share.publish(made.card.id)).toMatchObject({ status: "published", link: answer.link });
     expect(share.delete(made.card.id).status).toBe("gone");
     expect(existsSync(made.dir)).toBe(false);
@@ -245,7 +256,7 @@ describe("publishing", () => {
 describe("publishing without the person's details", () => {
   const botFile = (submission: unknown) => String((submission as { files: Record<string, string> }).files["bot.md"]);
   const frontmatter = (text: string) => parseYaml(text.match(/^---\n([\s\S]*?)\n---/)![1]!);
-  const ok: CommunityResult = { ok: true, link: "https://github.com/milind-soni/openmausbot-teams/tree/a/teams/helper", prUrl: "https://github.com/milind-soni/openmausbot-teams/pull/1" };
+  const ok: CommunityResult = { ok: true, link: "https://github.com/fixture-org/teams/tree/a/teams/helper", prUrl: "https://github.com/fixture-org/teams/pull/1" };
 
   it("never publishes a template with a key in what it carries, even scrubbed, and sends nothing", async () => {
     let sent = 0;

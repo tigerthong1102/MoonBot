@@ -12,6 +12,7 @@ import type { RequestAuth } from "../request-auth.ts";
 import type { Routine } from "../routines.ts";
 import { createShareRoutes, createShareToolRoute } from "../routes/share.ts";
 import { createShareHost, type ShareHostDeps } from "../share.ts";
+import { teamCatalogConfigured, TEAM_LIBRARY_REPOSITORY } from "../team-library.ts";
 import { createCommunityPublisher } from "../share-publish.ts";
 import type { BotRecord, GroupRecord } from "../store.ts";
 import { createTeamTemplates } from "../team-templates.ts";
@@ -63,7 +64,7 @@ export function createShareWiring(deps: ShareWiringDeps) {
   const host = createShareHost({
     dataDir: deps.dataDir, bots: deps.bots, groups: deps.groups, routines: deps.routines, brief: deps.brief, botFolder: deps.botFolder,
     collectTeamSkills: deps.collectTeamSkills, skillFiles: deps.skillFiles, picture: botPicture,
-    publisher: createCommunityPublisher({ access: deps.access, notOffered: deps.notOffered, selfHosted: deps.selfHosted }),
+    publisher: createCommunityPublisher({ repository: teamCatalogConfigured ? TEAM_LIBRARY_REPOSITORY : undefined, access: deps.access, notOffered: deps.notOffered, selfHosted: deps.selfHosted }),
     personNames: () => [systemUserName(), profileName()], suggestedCredit: profileName,
     patch: (threadId, messageId, text, template) => deps.patchMessage(threadId, messageId, { text, template }),
   });

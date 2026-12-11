@@ -18,7 +18,7 @@ const CHAPTER = `The door opened. "Hello," she said. ${"She crossed the harbour 
 
 /** One bot that answered the person, a checker, and engines that answer from a script, on a clock the test moves. */
 function fixture(options: { checkWork?: CheckWorkBot["checkWork"]; checkerReplies?: Reply[]; fixes?: Reply[]; answer?: string; request?: string; typed?: boolean;
-  saved?: Array<{ botId: string; threadId: string; answer: string }>; attached?: boolean; copies?: boolean; excluded?: "guest" | "outside" | "asking" } = {}) {
+  saved?: Array<{ botId: string; threadId: string; answer: string }>; attached?: boolean; copies?: boolean; beforeOpen?: () => Promise<void>; excluded?: "guest" | "outside" | "asking" } = {}) {
   const excluded = options.excluded;
   let ids = 0, clock = 0;
   const id = () => `m${++ids}`;
@@ -47,7 +47,10 @@ function fixture(options: { checkWork?: CheckWorkBot["checkWork"]; checkerReplie
     messages: (threadId) => lines(threadId) as Message[],
     post: (threadId, line) => { posted.push(line); lines(threadId).push({ id: id(), role: "bot", kind: "activity" }); },
     line: (_threadId, key, params) => serverLine("en", key, params),
-    openCheck: async (_worker, checker) => ({ botId: checker?.id ?? "w", threadId: `check-${++opened}`, model: "Other model" }),
+    openCheck: async (_worker, checker) => {
+      await options.beforeOpen?.();
+      return { botId: checker?.id ?? "w", threadId: `check-${++opened}`, model: "Other model" };
+    },
     closeCheck: (place, ran) => closed.push([place.threadId, ran]),
     run: async (botId, threadId, text, kind, settled) => {
       runs.push({ botId, threadId, text, kind });
@@ -137,6 +140,19 @@ describe("check before done", () => {
     await vi.waitFor(() => expect(f.runs).toHaveLength(1));
     const copies = [...f.runs[0]!.text.matchAll(/^- (.+chapter\.md)$/gm)].map(match => match[1]!);
     expect(copies.map(copy => readFileSync(copy, "utf8"))).toEqual(["# Chapter 3\nShe left at dawn.", "She left at noon."]);
+  });
+
+  it("disposes of a checker opened after Stop while model discovery was pending", async () => {
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    const f = fixture({ beforeOpen: () => pending });
+    await f.start();
+    f.host.stop("chat");
+    release();
+    await f.settle();
+    expect(f.closed).toEqual([["check-1", false]]);
+    expect(f.runs).toHaveLength(0);
+    expect(f.host.holds("chat")).toBe(false);
   });
 
   it("ends an inconclusive second check without replaying the first report", async () => {

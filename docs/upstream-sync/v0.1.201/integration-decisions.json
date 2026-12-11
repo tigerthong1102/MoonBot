@@ -1583,10 +1583,11 @@
   "server/share.test.ts": {
     "category": "imported_with_adaptation",
     "evidence": [
-      "server/share.test.ts"
+      "server/share.test.ts",
+      "src/components/TemplateCard.test.ts"
     ],
-    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
-    "candidate_sha256": "3d7dfee042fe9b97222d0fb01c7fe539e7870aadd0c94b2605019ff6c9325c31"
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime. Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent.",
+    "candidate_sha256": "273207bc1ec07c57a06f75b73df47903e21fc280b9cded531ffc9f79870d0205"
   },
   "server/testing/restartable-server.ts": {
     "category": "imported_with_adaptation",
@@ -1622,11 +1623,11 @@
   },
   "server/host/check-work.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Use separate source and result copy locations for every attachment, and accept verdict fragments only from messages added for this check.",
+    "reason": "Use separate source and result copy locations for every attachment, and accept verdict fragments only from messages added for this check. Dispose of the unused checking conversation if model discovery completes after the owner stopped or replaced the check.",
     "evidence": [
       "server/host/check-work.test.ts"
     ],
-    "candidate_sha256": "c185c5306da042b969f1d84ba3c10b66d8d3d61c996e153a0039434f5edfef0f"
+    "candidate_sha256": "c70e2041ca8d4262b42db5e8bb5410168e5df1693133942ef19a3ec86b9f5dd0"
   },
   "server/host/check-backs.test.ts": {
     "category": "imported_with_adaptation",
@@ -1734,5 +1735,75 @@
       "src/components/published-apps/LocalApps.test.ts"
     ],
     "candidate_sha256": "58a61e104ba12a6f9b7d03493824c3f2dad2d01093b2e4c109aa123601304103"
+  },
+  "server/share.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent.",
+    "evidence": [
+      "server/share.test.ts",
+      "src/components/TemplateCard.test.ts"
+    ],
+    "candidate_sha256": "160a28e25b8e7b92d0541c346102bfa966a73bd410e890b26fb130f8a0445b23"
+  },
+  "server/host/share.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent.",
+    "evidence": [
+      "server/share.test.ts",
+      "src/components/TemplateCard.test.ts"
+    ],
+    "candidate_sha256": "1ac3f5754aee4b0934903c335385e7343ce623ee0c7e8a38b9fe26db93bfa029"
+  },
+  "server/share-skill-files.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent.",
+    "evidence": [
+      "server/share.test.ts",
+      "src/components/TemplateCard.test.ts"
+    ],
+    "candidate_sha256": "4f7c27d31c5a7163cd2825ad179ffb8dc564aaf1c8cec380d66a289e05d92c93"
+  },
+  "packages/phone-protocol/src/share-card.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent.",
+    "evidence": [
+      "server/share.test.ts",
+      "src/components/TemplateCard.test.ts"
+    ],
+    "candidate_sha256": "ac134882bd1872410a555f8fa5872d5fe72e790dcd87d9c9e31805cd77c7b21e"
+  },
+  "src/components/TemplateCard.tsx": {
+    "category": "imported_with_adaptation",
+    "reason": "Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent.",
+    "evidence": [
+      "server/share.test.ts",
+      "src/components/TemplateCard.test.ts"
+    ],
+    "candidate_sha256": "677eb2fd934fe55dca86e0c59a935c9d2d5686e1f4e68fb919ea24e175eb340a"
+  },
+  "src/components/ShareTemplateDialog.tsx": {
+    "category": "imported_with_adaptation",
+    "reason": "Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent.",
+    "evidence": [
+      "server/share.test.ts",
+      "src/components/TemplateCard.test.ts"
+    ],
+    "candidate_sha256": "9f95f2b68b9e76f62ad4e36067a7130a0caf8ade7a3b5870bfef4b4aea0a6654"
+  },
+  "cloudflare/composio-broker/src/index.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Link the broker landing page to the product-owned broker documentation.",
+    "evidence": [
+      "cloudflare/composio-broker/src/index.test.ts"
+    ],
+    "candidate_sha256": "eca2af38b4625413248f4c5c758e006e529bd7642e3bfcebea781176ac69c421"
+  },
+  "cloudflare/composio-broker/src/index.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Link the broker landing page to the product-owned broker documentation.",
+    "evidence": [
+      "cloudflare/composio-broker/src/index.test.ts"
+    ],
+    "candidate_sha256": "69ab1779e86348a67de7b65cc7c7fb9245c57ea111c6e6e75f30850ca9d8d6cf"
   }
 }

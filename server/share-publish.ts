@@ -2,7 +2,7 @@
 // request on the community repository from its own GitHub App: nobody needs a GitHub account. The request is signed the
 // way page publishing signs its token request: a desktop's MausBot sign-in token, or a Cloud home's machine signature
 // over the label `omb-community-v1`.
-import { COMMUNITY_REPOSITORY_URL } from "../shared/share-card.ts";
+import { communityUploadUrl } from "../shared/share-card.ts";
 import { pagesAuthHeaders, type PagesAccess } from "./pages/access.ts";
 
 export const COMMUNITY_SUBMISSIONS_PATH = "/api/cloud/community/submissions";
@@ -25,11 +25,11 @@ export type CommunityResult =
   | { ok: false; reason: "sign_in" | "unavailable" | "failed"; message: string };
 
 /** Security: only links into the community repository are shown as a template's link. */
-function communityLink(value: unknown): string | null {
+function communityLink(value: unknown, repository: string): string | null {
   if (typeof value !== "string") return null;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && url.hostname === "github.com" && `${url.origin}${url.pathname}`.startsWith(`${COMMUNITY_REPOSITORY_URL}/`) ? url.href : null;
+    return !url.username && !url.password && url.protocol === "https:" && url.hostname === "github.com" && `${url.origin}${url.pathname}`.startsWith(`${repository}/`) ? url.href : null;
   } catch {
     return null;
   }
@@ -39,18 +39,21 @@ const said = (body: Record<string, unknown>, fallback: string) =>
   typeof body.message === "string" && body.message.trim() ? body.message.trim().slice(0, 300)
     : typeof body.error === "string" && body.error.trim() ? body.error.trim().slice(0, 300) : fallback;
 
-export function createCommunityPublisher(options: { access: () => PagesAccess | null; notOffered?: () => boolean; selfHosted?: boolean; fetch?: typeof fetch; now?: () => number }) {
+export function createCommunityPublisher(options: { repository?: string; access: () => PagesAccess | null; notOffered?: () => boolean; selfHosted?: boolean; fetch?: typeof fetch; now?: () => number }) {
   const http = options.fetch ?? fetch, now = options.now ?? Date.now;
+  const repository = communityUploadUrl(options.repository) ? options.repository : undefined;
   /** Why Publish can't be offered here, before trying; null when it can. */
   const availability = (): "sign_in" | "unavailable" | null => {
+    if (!repository) return "unavailable";
     if (options.access()) return null;
     return options.selfHosted || options.notOffered?.() ? "unavailable" : "sign_in";
   };
   return {
+    repository,
     availability,
     async submit(submission: CommunitySubmission): Promise<CommunityResult> {
       const access = options.access();
-      if (!access) {
+      if (!access || !repository) {
         const reason = availability() ?? "unavailable";
         return { ok: false, reason, message: reason === "sign_in" ? "Sign in to StartupBot to publish." : "Publishing isn't available here." };
       }
@@ -79,7 +82,7 @@ export function createCommunityPublisher(options: { access: () => PagesAccess | 
       if (response.status === 404 || response.status === 501) return { ok: false, reason: "unavailable", message: "Publishing isn't available here." };
       if (response.status === 429) return { ok: false, reason: "failed", message: said(answer, "You've published a lot today. Try again tomorrow.") };
       if (!response.ok) return { ok: false, reason: "failed", message: response.status < 500 || response.status === 503 ? said(answer, UNAVAILABLE) : UNAVAILABLE };
-      const link = communityLink(answer.link), prUrl = communityLink(answer.prUrl);
+      const link = communityLink(answer.link, repository), prUrl = communityLink(answer.prUrl, repository);
       return link && prUrl ? { ok: true, link, prUrl } : { ok: false, reason: "failed", message: UNAVAILABLE };
     },
   };

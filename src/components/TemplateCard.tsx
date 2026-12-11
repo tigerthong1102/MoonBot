@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUpRight, Check, ChevronDown, Copy, FolderDown, Github, Library, Loader2, MoreHorizontal, RefreshCw, Trash2, Upload } from "lucide-react";
 
-import { COMMUNITY_UPLOAD_URL, TEMPLATE_UPDATE_MESSAGE, type TemplateAvatar, type TemplateCard, type TemplateDetails, type TemplateRepoPublish } from "../../shared/share-card";
+import { communityUploadUrl, TEMPLATE_UPDATE_MESSAGE, type TemplateAvatar, type TemplateCard, type TemplateDetails, type TemplateRepoPublish } from "../../shared/share-card";
 import { botBodyId } from "../../shared/bot-body";
 import { MAUS_COLOR_NAMES, type MausColor } from "../../shared/wire";
 import { openExternalLink } from "@/lib/app-links";
@@ -191,8 +191,9 @@ export function TemplateButtons({ actions, primary, view, extra, stacked = false
       {card.status === "failed" ? t("common.tryAgain") : primary}
     </button>
   );
-  const githubFallback = card.fallback ? (
-    <button type="button" data-template-upload onClick={() => openLink(COMMUNITY_UPLOAD_URL)} className={cn(ASK_CHIP, ASK_CHIP_IDLE)}>
+  const uploadUrl = communityUploadUrl(card.communityRepository);
+  const githubFallback = card.fallback && uploadUrl ? (
+    <button type="button" data-template-upload onClick={() => openLink(uploadUrl)} className={cn(ASK_CHIP, ASK_CHIP_IDLE)}>
       <Github size={14} aria-hidden="true" />{t("template.uploadOnGithub")}
     </button>
   ) : null;
@@ -200,7 +201,7 @@ export function TemplateButtons({ actions, primary, view, extra, stacked = false
     {githubFallback}
     {extra}
   </>;
-  const hasSecondary = Boolean(card.fallback || extra);
+  const hasSecondary = Boolean(githubFallback || extra);
   return (<>
     {publishable && <PublishedByField actions={actions} />}
     {stacked ? (

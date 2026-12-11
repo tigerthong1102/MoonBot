@@ -27,14 +27,14 @@ const helper = { id: "bot-1", name: "Reporter", title: "Reports", color: "blue" 
 
 function host(stored: Array<{ path: string; content: string | Uint8Array }> | null, submitted: CommunitySubmission[] = []) {
   const dataDir = scratch(), botFolder = scratch();
-  const publisher = createCommunityPublisher({ access: () => ({ kind: "desktop", url: "https://admin.example.com/api/cloud/pages/token", token: "t" }) });
+  const publisher = createCommunityPublisher({ repository: "https://github.com/fixture-org/teams", access: () => ({ kind: "desktop", url: "https://admin.example.com/api/cloud/pages/token", token: "t" }) });
   return createShareHost({
     dataDir, bots: () => [helper], groups: () => [], routines: () => [], brief: () => undefined,
     collectTeamSkills: () => ({ ok: true, skipped: [], skillsByBot: new Map([["bot-1", [{ name: "report", description: "Weekly report.", instructions: SKILL, enabled: true }]]]) }),
     skillFiles: () => stored, picture: () => undefined, botFolder: (id) => join(botFolder, id),
     publisher: { ...publisher, submit: async (submission) => {
       submitted.push(submission);
-      return { ok: true, link: "https://github.com/milind-soni/openmausbot-teams/tree/main/teams/reporter", prUrl: "https://github.com/milind-soni/openmausbot-teams/pull/1" };
+      return { ok: true, link: "https://github.com/fixture-org/teams/tree/main/teams/reporter", prUrl: "https://github.com/fixture-org/teams/pull/1" };
     } },
     patch: () => {},
   });

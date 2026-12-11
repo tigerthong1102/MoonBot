@@ -80,7 +80,8 @@ describe("a template's chat card", () => {
   });
 
   it("offers Save folder… and Upload on GitHub instead of Publish when publishing can't happen here", () => {
-    const signIn = shown({ ...draft, fallback: "sign_in" });
+    expect(shown({ ...draft, fallback: "sign_in" })).not.toContain("Upload on GitHub");
+    const signIn = shown({ ...draft, fallback: "sign_in", communityRepository: "https://github.com/fixture-org/teams" });
     expect(signIn).toContain("Save folder…");
     expect(signIn).toContain("Upload on GitHub");
     expect(signIn).toContain("Sign in to StartupBot to publish");

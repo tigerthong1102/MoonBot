@@ -3079,11 +3079,13 @@
   },
   "server/share-team-templates.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Rejects credentials, another port, a settings route and another repository in connector-returned pull-request links, using an isolated GitHub fixture. Successful publications still return links to their requested repository.",
+    "reason": "Rejects credentials, another port, a settings route and another repository in connector-returned pull-request links, using an isolated GitHub fixture. Successful publications still return links to their requested repository. Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent.",
     "evidence": [
-      "server/share-team-templates.test.ts"
+      "server/share-team-templates.test.ts",
+      "server/share.test.ts",
+      "src/components/TemplateCard.test.ts"
     ],
-    "candidate_sha256": "0f20737a695484e4f4ce0bee00baa1d1db5f836e5dbbf5b64abeea0ff6b7695a"
+    "candidate_sha256": "8dbe1aeb54f96cb76202aa0e24809b5529b1865f1acf267f4c00687057c2ff8c"
   },
   "server/shared-computers.gate.test.ts": {
     "category": "imported_with_adaptation",
@@ -3198,12 +3200,14 @@
   },
   "server/team-library.ts": {
     "category": "stronger_startupbot",
-    "reason": "Production catalog retrieval requires an explicitly configured GitHub repository pinned to a 40-hex revision. Direct user-supplied public GitHub templates still use validated hosts and path segments.",
+    "reason": "Production catalog retrieval requires an explicitly configured GitHub repository pinned to a 40-hex revision. Direct user-supplied public GitHub templates still use validated hosts and path segments. Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent.",
     "evidence": [
       "server/team-library-pictures.test.ts",
-      "server/team-library.test.ts"
+      "server/team-library.test.ts",
+      "server/share.test.ts",
+      "src/components/TemplateCard.test.ts"
     ],
-    "candidate_sha256": "a8eb35f091c25034f76b0ea463116a6b87ea3cc1936535804d78bdd39ef0973d"
+    "candidate_sha256": "dd2be31aa07ca9ca76c0536f643d2c68a4ba91a42e4ab0990660d74a7a8c1b21"
   },
   "server/team-memory-mobile.test.ts": {
     "category": "imported_with_adaptation",

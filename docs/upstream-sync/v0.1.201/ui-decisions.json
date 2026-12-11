@@ -1508,14 +1508,14 @@
     "source_sha256": "806fa285d868cb8175f28b0331749abf639205b23ac618b4ed724add61a883b1"
   },
   "server/host/check-work.ts": {
-    "candidate_blob": "bc43d2688b91d7b9f16c8f3b4d9702be3c64d3e8",
+    "candidate_blob": "77a8e9c3cc80640a26a038cb5f7b221cffecfdf2",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
       "server/host/check-work.test.ts"
     ],
-    "reason": "Use StartupBot or the explicit Chrome extension role in task completion review markers. Keep stored identifiers, permission decisions and transport contracts. Use separate source and result copy locations for every attachment, and accept verdict fragments only from messages added for this check.",
-    "source_sha256": "54232c3aedd9b3806d472513303fe3063bfb4bfb8ff2b4a6ddc43cbc30d45822"
+    "reason": "Use StartupBot or the explicit Chrome extension role in task completion review markers. Keep stored identifiers, permission decisions and transport contracts. Use separate source and result copy locations for every attachment, and accept verdict fragments only from messages added for this check. Dispose of the unused checking conversation if model discovery completes after the owner stopped or replaced the check.",
+    "source_sha256": "f77cccdb3dbb9e8ed2a06751af77271819a175de41713f75957242185edc7665"
   },
   "server/host/idle-reclaim.test.ts": {
     "candidate_blob": "75fc219f7765f723c15a7db6c663252bc82c55af",
@@ -1751,14 +1751,16 @@
     "source_sha256": "9e36c4a665360f6bf395750528805ccca4f474ac88066968b76448f3cde1375c"
   },
   "server/share-publish.ts": {
-    "candidate_blob": "5e12d92b63963b949ec362fe053c5dee5161855d",
+    "candidate_blob": "ce437e6921a984185f327308b036fcec41554391",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
-      "server/share-publish.ts"
+      "server/share-publish.ts",
+      "server/share.test.ts",
+      "src/components/TemplateCard.test.ts"
     ],
-    "reason": "Use StartupBot or the explicit Chrome extension role in share publication sign-in prompts. Keep stored identifiers, permission decisions and transport contracts.",
-    "source_sha256": "3e4ea760f09693330d68b01ad3984d12afaa1732ca291c03f104679df6f9faf8"
+    "reason": "Use StartupBot or the explicit Chrome extension role in share publication sign-in prompts. Keep stored identifiers, permission decisions and transport contracts. Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent.",
+    "source_sha256": "e00ee0012296f42f59ad8cd44f0b4fe68bb00aea1879ed20283223f0cf13eab2"
   },
   "server/shared-computers.test.ts": {
     "candidate_blob": "87c0b92a94e916c2a1a19feac59604ffcc47068b",
@@ -3377,16 +3379,18 @@
     "source_sha256": "0cc4f5b9d3fe849d12080c2fd709202eef40b8ee8a277ed68e4e263c3e1c9ce6"
   },
   "src/components/TeamLibraryPanel.tsx": {
-    "candidate_blob": "9fdf259a91e8027e1f88e8270d046519fa950d08",
+    "candidate_blob": "aa05edb0d755358ab2699761a93fc32f9ce2c905",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/TeamLibraryPanel.test.ts",
       "src/components/bot-panel/LibraryTab.dom.test.ts",
       "src/components/bot-panel/MemoryPage.dom.test.ts",
-      "src/components/TeamLibraryPanel.tsx"
+      "src/components/TeamLibraryPanel.tsx",
+      "server/share.test.ts",
+      "src/components/TemplateCard.test.ts"
     ],
-    "reason": "Retains team-scoped library content alongside bot-private and locally imported skills.",
-    "source_sha256": "2e1fec03496665d4b146331608b4c97b947fb7af30beb1e954f91d50287275ce"
+    "reason": "Retains team-scoped library content alongside bot-private and locally imported skills. Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent.",
+    "source_sha256": "dadeb260c3c669f0d6b1a709c1646d528fb80123332663ff18b973cf6b4b02e7"
   },
   "src/components/TeamMemoryDialog.ime.test.ts": {
     "candidate_blob": "7574c8896c856273f44145de5c2d8ad311573eef",
@@ -3417,13 +3421,14 @@
     "source_sha256": "5fdfcb75850b09f38481c60ae79d34badfa41996c7469608de417dc1c686ce9b"
   },
   "src/components/TemplateCard.test.ts": {
-    "candidate_blob": "ea2a4fc65472f8d2e5cf6eb3143d4770c739b20e",
+    "candidate_blob": "c3f43c8456c2d6efb48ada61937037221c06e013",
     "category": "imported_with_adaptation",
     "evidence": [
-      "src/components/TemplateCard.test.ts"
+      "src/components/TemplateCard.test.ts",
+      "server/share.test.ts"
     ],
-    "reason": "The GitHub upload fallback preserves folder export and uses the StartupBot account name.",
-    "source_sha256": "b0011b505b58d9bd2aa0785aae62d3391134f4fc8d1c7f39b030e409811cc72c"
+    "reason": "The GitHub upload fallback preserves folder export and uses the StartupBot account name. Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent.",
+    "source_sha256": "065d555c0f9b30927deb05632eaf71a40240edbb01ad11a581efa7e8582e0451"
   },
   "src/components/TriggersPage.tsx": {
     "candidate_blob": "1d99818c75d66b489483784742ec8a97b79bea08",

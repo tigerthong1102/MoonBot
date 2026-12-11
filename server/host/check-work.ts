@@ -225,7 +225,10 @@ export function createCheckWork(deps: CheckWorkDeps) {
     flow.round += 1;
     if (!flow.check) {
       const opened = await deps.openCheck(worker, flow.checker, flow.threadId);
-      if (!live(flow)) return;
+      if (!live(flow)) {
+        if (!("error" in opened)) deps.closeCheck(opened, false);
+        return;
+      }
       if ("error" in opened) return notChecked(flow, opened.error);
       flow.check = { botId: opened.botId, threadId: opened.threadId };
       flow.label = flow.checker?.name ?? deps.line(flow.threadId, "server.checkWork.ownThread", { model: opened.model });

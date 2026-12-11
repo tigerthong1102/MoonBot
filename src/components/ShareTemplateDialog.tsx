@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { FolderDown, Github, Globe, Library, Loader2 } from "lucide-react";
 
-import { COMMUNITY_UPLOAD_URL, type TemplateCard } from "../../shared/share-card";
+import { communityUploadUrl, type TemplateCard } from "../../shared/share-card";
 import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -67,6 +67,7 @@ function DepartmentTemplate({ card }: { card: TemplateCard }) {
   const [publishing, setPublishing] = useState(false);
   const { busy } = actions;
   const shown = actions.card;
+  const uploadUrl = communityUploadUrl(shown.communityRepository);
   const publicStep = !shown.fallback && (publishing || shown.status === "publishing" || shown.status === "published" || shown.status === "failed");
   const chip = cn(ASK_CHIP, ASK_CHIP_IDLE);
   return <>
@@ -82,7 +83,7 @@ function DepartmentTemplate({ card }: { card: TemplateCard }) {
       </button>
       {repoOffered && <button type="button" data-template-repo onClick={() => setRepo(true)} disabled={busy !== null} className={chip}>{t("template.publishToRepo")}</button>}
       {shown.fallback
-        ? <button type="button" data-template-upload onClick={() => void openExternalLink(COMMUNITY_UPLOAD_URL).catch(() => {})} className={chip}><Github size={14} aria-hidden="true" />{t("template.uploadOnGithub")}</button>
+        ? uploadUrl && <button type="button" data-template-upload onClick={() => void openExternalLink(uploadUrl).catch(() => {})} className={chip}><Github size={14} aria-hidden="true" />{t("template.uploadOnGithub")}</button>
         : !publicStep && <button type="button" data-template-publish-step onClick={() => setPublishing(true)} disabled={busy !== null} className={chip}><Globe size={14} aria-hidden="true" />{t("template.publishToCommunityAsk")}</button>}
     </div>}
     {publicStep && <>

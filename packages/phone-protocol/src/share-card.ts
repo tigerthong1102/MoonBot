@@ -43,6 +43,8 @@ export interface TemplateCard {
   /** Publishing can't happen from here: no MausBot account is signed in, or the community service isn't offered. The card
    * offers Save folder… and the community repository's upload page instead of Publish. */
   fallback?: "sign_in" | "unavailable";
+  /** Operator-configured destination for the manual GitHub upload. */
+  communityRepository?: string;
 }
 
 /** What a template brings, for its Details sheet and for Import's preview. Everything here is text the folder carries. */
@@ -94,8 +96,12 @@ export interface TemplateRepoPublish {
 }
 
 /** The community repository a published template lands in, and the page anyone can upload a folder through. */
-export const COMMUNITY_REPOSITORY_URL = "https://github.com/milind-soni/openmausbot-teams";
-export const COMMUNITY_UPLOAD_URL = `${COMMUNITY_REPOSITORY_URL}/upload/main/teams`;
+export function communityUploadUrl(repository?: string): string | undefined {
+  if (!repository || !/^https:\/\/github\.com\/[a-zA-Z0-9-]+\/[a-zA-Z0-9_.-]+$/.test(repository)) return undefined;
+  const url = new URL(repository);
+  if (url.href !== repository) return undefined;
+  return repository + "/upload/main/teams";
+}
 
 /** The chat message the bot's Share button sends, and the one Update sends. */
 export const TEMPLATE_SHARE_MESSAGE = "Create a public template of yourself that I can share with somebody else";

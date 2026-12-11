@@ -50,7 +50,7 @@ export interface TeamCatalogAvatar {
 export interface TeamCatalog {
   format: "openmaus.catalog";
   version: 1;
-  repositoryUrl: typeof TEAM_LIBRARY_REPOSITORY;
+  repositoryUrl: string;
   teams: TeamCatalogEntry[];
 }
 
@@ -207,7 +207,7 @@ async function fetchText(url: string, maxBytes: number, fetcher: Fetcher): Promi
 }
 
 export async function fetchTeamCatalog(fetcher: Fetcher = fetch): Promise<TeamCatalog> {
-  if (!teamCatalogConfigured && fetcher === fetch) return { format: "openmaus.catalog", version: 1, repositoryUrl: TEAM_LIBRARY_REPOSITORY, teams: [] };
+  if (!teamCatalogConfigured && fetcher === fetch) return { format: "openmaus.catalog", version: 1, repositoryUrl: "", teams: [] };
   return parseTeamCatalog(await fetchJson(TEAM_LIBRARY_CATALOG_URL, MAX_CATALOG_BYTES, fetcher));
 }
 

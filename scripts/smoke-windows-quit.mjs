@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 
 export async function smokeWindowsQuit({ inspect, evaluate, expectedPid }) {
@@ -39,4 +40,29 @@ export async function smokeWindowsQuit({ inspect, evaluate, expectedPid }) {
     } catch (error) { failure ??= error; }
   }
   if (failure) throw failure;
+}
+
+/** Retain startup dialog text from this fixture process if the renderer has not opened its debugger. */
+export function captureWindowsFixtureWindows(pid, destination) {
+  if (!pid || process.platform !== "win32" || process.env.GITHUB_ACTIONS !== "true" || process.env.RUNNER_ENVIRONMENT !== "github-hosted") return;
+  const script = `
+    Add-Type -AssemblyName UIAutomationClient
+    Add-Type -AssemblyName UIAutomationTypes
+    $root = [System.Windows.Automation.AutomationElement]::RootElement
+    $filter = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, [int]$env:STARTUPBOT_FIXTURE_PID)
+    $windows = $root.FindAll([System.Windows.Automation.TreeScope]::Children, $filter)
+    $text = foreach ($window in $windows) {
+      $window.Current.Name
+      $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+        Select-Object -First 200 | ForEach-Object { $_.Current.Name }
+    }
+    ConvertTo-Json -InputObject @($text) | Set-Content -Encoding utf8 $env:STARTUPBOT_FIXTURE_UIA
+  `;
+  try {
+    execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+      timeout: 15_000, stdio: "ignore", env: { ...process.env, STARTUPBOT_FIXTURE_PID: String(pid), STARTUPBOT_FIXTURE_UIA: destination },
+    });
+  } catch (error) {
+    console.error("Could not capture the fixture's native windows:", error.message);
+  }
 }

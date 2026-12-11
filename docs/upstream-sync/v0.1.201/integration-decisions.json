@@ -54,7 +54,7 @@
     "reason": "Keep the original npm publication and package credentials workflow available for review without a runnable Actions event."
   },
   ".github/workflows/package-linux.yml": {
-    "candidate_sha256": "ac185bbdbc74906c44787d9e60c35f02af78ae43cddfc17fdf5b6e3f703dd9fa",
+    "candidate_sha256": "a42fa568829ddd153d8b9d31830d9c7693f7ab964ed07964e8361c52d463f7cf",
     "category": "imported_with_adaptation",
     "evidence": [
       ".github/workflows/package-linux.yml"
@@ -1816,7 +1816,7 @@
     "reason": "Rebind the copied synthetic profile to the candidate SDK and a fixture payer before checking its retained data and follow-up conversation."
   },
   "scripts/smoke-packaged-inbox-identity.mjs": {
-    "candidate_sha256": "6b81f919b1f26590aef75d18fb068701c44c7acd5bbf46580b73cccc1c5fb1b6",
+    "candidate_sha256": "97a468b4c02d73a599ee3af6edc89ae7da2d537b4ea4d1b2fc9823ad99e6f3c0",
     "category": "stronger_startupbot",
     "evidence": [
       "scripts/smoke-packaged-inbox-identity.mjs",
@@ -1841,5 +1841,14 @@
       "electron/cua.mjs"
     ],
     "reason": "Check the exact string false required by the CUA helper to disable telemetry and update checks in its owned Windows host."
+  },
+  "scripts/smoke-windows-quit.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Retain native startup dialogs from the isolated hosted fixture process if its renderer never appears. The existing tray and quit checks continue to require the real packaged process.",
+    "evidence": [
+      "scripts/smoke-windows-quit.mjs",
+      "scripts/smoke-internal-desktop.mjs"
+    ],
+    "candidate_sha256": "17af58ec83aaead0931f4982620cdc62ebaff9e995c745c9071a8555e609ac70"
   }
 }

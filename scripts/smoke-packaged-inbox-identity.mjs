@@ -1,3 +1,4 @@
+import { captureWindowsFixtureWindows } from "./smoke-windows-quit.mjs";
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { createHash, createPublicKey, randomUUID, verify, X509Certificate } from "node:crypto";
@@ -129,11 +130,7 @@ try {
 } catch (error) {
   failure = error;
 } finally {
-  if (failure && process.platform === "win32" && process.env.GITHUB_ACTIONS === "true" && process.env.RUNNER_ENVIRONMENT === "github-hosted" && child?.pid) {
-    try {
-      execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes; $root=[System.Windows.Automation.AutomationElement]::RootElement; $scope=[System.Windows.Automation.TreeScope]::Children; $filter=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty,[int]$env:STARTUPBOT_FIXTURE_PID); $windows=$root.FindAll($scope,$filter); $out=@(); foreach($window in $windows){$out+=@($window.Current.Name); $out+=@($window.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | Select-Object -First 200 | ForEach-Object {$_.Current.Name})}; $out | ConvertTo-Json | Set-Content -Encoding utf8 $env:STARTUPBOT_FIXTURE_UIA`], { timeout: 15_000, env: { ...process.env, STARTUPBOT_FIXTURE_PID: String(child.pid), STARTUPBOT_FIXTURE_UIA: path.join(evidence, "packaged-inbox-failure-windows.json") }, stdio: "ignore" });
-    } catch {}
-  }
+  if (failure) captureWindowsFixtureWindows(child?.pid, path.join(evidence, "packaged-inbox-failure-windows.json"));
   for (const connection of [inbox, renderer, inspector]) connection?.socket.close();
   if (child && child.exitCode === null && child.signalCode === null) {
     child.kill("SIGTERM"); await Promise.race([new Promise(resolve => child.once("exit", resolve)), new Promise(resolve => setTimeout(resolve, 10_000))]);

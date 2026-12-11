@@ -186,7 +186,7 @@ jobs:
     if: inputs.desktop && (inputs.desktop_os == 'all' || inputs.desktop_os == 'macos')
     name: StartupBot macOS internal DMGs
     runs-on: ${{ inputs.macos_runner || 'macos-26-intel' }}
-    timeout-minutes: 60
+    timeout-minutes: 100
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       NODE_OPTIONS: --max-old-space-size=4096
@@ -364,7 +364,10 @@ jobs:
         if: failure()
         with:
           name: StartupBot-Windows-failure-${{ github.run_id }}-${{ github.run_attempt }}
-          path: release/internal/smoke/
+          compression-level: 0
+          path: |
+            release/internal/smoke/
+            release/internal/*-Setup.exe
           retention-days: 7
 
   android:

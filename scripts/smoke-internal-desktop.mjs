@@ -12,7 +12,7 @@ import { parseArgs } from "node:util";
 import { desktopSmokeNetwork } from "./desktop-smoke-network.mjs";
 import { smokeDesktopRestart, waitPortClosed } from "./smoke-desktop-restart.mjs";
 import { smokeGroupUsernames } from "./smoke-group-usernames.mjs";
-import { smokeWindowsQuit } from "./smoke-windows-quit.mjs";
+import { captureWindowsFixtureWindows, smokeWindowsQuit } from "./smoke-windows-quit.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const { values } = parseArgs({ options: { app: { type: "string" }, output: { type: "string" }, "create-upgrade-fixture": { type: "string" }, "require-phone-key": { type: "boolean" } } });
@@ -956,6 +956,7 @@ try {
   }
 } catch (error) {
   report.error = error.stack;
+  captureWindowsFixtureWindows(child.pid, path.join(evidence, "desktop-failure-windows.json"));
   if (socket?.readyState === WebSocket.OPEN) await captureFailure().catch(failure => { report.diagnosticsError = failure.message; });
   else report.diagnosticsSkipped = "Renderer debugging connection is not open";
   throw error;

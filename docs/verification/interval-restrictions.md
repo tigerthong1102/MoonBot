@@ -25,11 +25,11 @@ date. Save, reopen, and confirm that the restrictions are retained.
 
 Before (main-equivalent renderer):
 
-![Original interval editor](evidence/interval-restrictions/before.png)
+[Original interval editor](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/interval-restrictions/before.png)
 
 After:
 
-![Day, hour, and end-date restrictions](evidence/interval-restrictions/after.png)
+[Day, hour, and end-date restrictions](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/interval-restrictions/after.png)
 
 Restrictions follow the scheduler computer's local timezone, matching existing
 daily schedules. Time windows must end on the same day; overnight windows are

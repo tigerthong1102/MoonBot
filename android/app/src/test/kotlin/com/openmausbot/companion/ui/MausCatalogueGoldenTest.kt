@@ -389,7 +389,17 @@ class MausCatalogueGoldenTest {
         assertTrue(progress(jumped) < 0.6f, "the jump was not clamped")
     }
 
-    private fun progress(engine: MausFaceEngine): Float = (engine.mouth()[0] - 12f) / (25f - 12f)
+    private fun progress(engine: MausFaceEngine): Float {
+        fun curve(state: MausState): Float {
+            val mouth = FloatArray(MausFaceData.MOUTH_STRIDE)
+            MausFaceData.copyMouth(MausFaceData.pools.getValue(state).first(), mouth)
+            return mouth[MausFaceData.MOUTH_CURVE]
+        }
+        val idle = curve(MausState.IDLE)
+        val laughing = curve(MausState.LAUGHING)
+        check(laughing != idle) { "Morph fixture needs two distinct mouth curves" }
+        return (engine.mouth()[MausFaceData.MOUTH_CURVE] - idle) / (laughing - idle)
+    }
 
     private fun millis(value: Float): Long = (value * 1_000_000f).toLong()
 

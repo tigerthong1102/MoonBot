@@ -22,9 +22,9 @@ const sdkPackage = JSON.parse(await readFile(join(sdkRoot, "package.json"), "utf
 const expectedVersion = String(sdkPackage.version);
 
 const release = process.arch === "arm64" ? {
-  version: "0.45.4",
-  file: "cua-driver-rs-0.45.4-windows-arm64-binary.zip",
-  sha256: "8bdd935ef6cf9679eb4d10f713b35e03f368ea60acb8b2c4d24ca867be182485",
+  version: "0.63.3",
+  file: "cua-driver-rs-0.63.3-windows-arm64-binary.zip",
+  sha256: "9916b0bcb9441da0fbe2886f5042f3e7985da0520a155a37ccc084522016ee17",
 } : {
   version: "0.63.3",
   file: "cua-driver-rs-0.63.3-windows-x86_64-binary.zip",

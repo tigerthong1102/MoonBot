@@ -113,9 +113,9 @@ keyboard, Enter on a focused **Add reaction** opens the row, Arrow keys move,
 Enter chooses and focus returns to the button. The console has no `error`
 entries.
 
-![The reaction row open over a bot's question](evidence/reactions/open.png)
+[The reaction row open over a bot's question](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/reactions/open.png)
 
-![The question with a 👍 under it and the bot's reply after it](evidence/reactions/answered.png)
+[The question with a 👍 under it and the bot's reply after it](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/reactions/answered.png)
 
 The components themselves:
 

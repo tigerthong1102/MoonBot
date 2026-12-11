@@ -85,7 +85,7 @@ server log path. The console output must contain no `error` entries.
 
 What the screenshot looks like when the recipe passes (`evidence/chat-ui/chat-ui.png`):
 
-![The isolated app after the recipe: Pepper's greeting, the sent "hello", a passed Bash chip and the fake reply](evidence/chat-ui/chat-ui.png)
+[The isolated app after the recipe: Pepper's greeting, the sent "hello", a passed Bash chip and the fake reply](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/chat-ui/chat-ui.png)
 
 The permanent form of this recipe is `scripts/testing/control-omb-ui.e2e.test.ts`:
 
@@ -159,7 +159,7 @@ the refusal case replaces only that disposable page's clipboard writer.
 
 | Before: small icon-only actions | After: labeled touch controls |
 | --- | --- |
-| ![Before at 390px](assets/mobile-code-blocks/before-390.png) | ![After at 390px](assets/mobile-code-blocks/after-390.png) |
+| [Before at 390px](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/assets/mobile-code-blocks/before-390.png) | [After at 390px](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/assets/mobile-code-blocks/after-390.png) |
 
 ## Thinking timer across thread switches
 

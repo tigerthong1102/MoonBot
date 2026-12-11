@@ -94,8 +94,8 @@ fake provider CLIs; it does not claim another native Cline execution.
 
 | Before: Cline absent from the engine catalog | After: Cline setup and configured default |
 | --- | --- |
-| ![Original engine settings](assets/cline/before.png) | ![Cline in engine settings](assets/cline/after.png) |
+| [Original engine settings](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/assets/cline/before.png) | [Cline in engine settings](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/assets/cline/after.png) |
 
-![Cline settings in a narrow viewport](assets/cline/after-mobile.png)
+[Cline settings in a narrow viewport](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/assets/cline/after-mobile.png)
 
-![Configured Cline model in the real chat picker with fake provider CLIs](assets/cline/after-picker.png)
+[Configured Cline model in the real chat picker with fake provider CLIs](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/assets/cline/after-picker.png)

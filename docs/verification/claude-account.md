@@ -43,7 +43,7 @@ pnpm build
 
 Confirmation after a forced error; the real Settings surface remains retryable:
 
-![Claude sign-out confirmation](evidence/claude-account/confirmation.png)
+[Claude sign-out confirmation](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/claude-account/confirmation.png)
 
 This offline check does not prove a real Anthropic account login or OS
 credential-store operation. No provider login was used for this review.

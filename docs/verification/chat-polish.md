@@ -54,9 +54,9 @@ Attachment tests cover existing file authorization, MIME checks, a 25 MB cap
 
 Manually driven with computer use against the isolated fixture:
 
-- [Desktop settings](evidence/chat-polish/settings-desktop.png)
-- [Narrow, light settings](evidence/chat-polish/settings-narrow.png)
-- [Expanded tool input/result](evidence/chat-polish/chat-details.png)
+- [Desktop settings](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/chat-polish/settings-desktop.png)
+- [Narrow, light settings](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/chat-polish/settings-narrow.png)
+- [Expanded tool input/result](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/chat-polish/chat-details.png)
 
 Successful, failed, and missing tool results were observed; redacted details
 survived reload. The local MP4 decoded at 1592×1524, duration 14.03 s, and playback

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { checkNavigationDelivery, checkWindowsContract, fixtureSnapshot } from "../cua-win-qualification.mjs";
 
-const version = { driverVersion: "0.45.4", contractVersion: "0.8.0" };
+const version = { driverVersion: "0.63.3", contractVersion: "0.9.0" };
 const target = { pid: 10, window_id: 103 };
 const native = (name, properties = {}) => ({ name, inputSchema: { type: "object", properties } });
 const shape = { type: "integer" };
@@ -25,7 +25,7 @@ function sample() {
 test("requires the pinned Windows tool contract and rejects portable-only or ambiguous definitions", () => {
   assert.doesNotThrow(() => checkWindowsContract(version, tools));
   assert.throws(() => checkWindowsContract({ ...version, driverVersion: "0.41.3" }, tools), /binary version/);
-  assert.throws(() => checkWindowsContract({ ...version, contractVersion: "0.9.0" }, tools), /contract version/);
+  assert.throws(() => checkWindowsContract({ ...version, contractVersion: "0.8.0" }, tools), /contract version/);
   assert.throws(() => checkWindowsContract(version, [...tools, tools[0]]), /duplicate/);
   assert.throws(() => checkWindowsContract(version, [...tools.slice(0, 3), native("click", { target: shape })]), /click.pid/);
   const foreground = structuredClone(tools);

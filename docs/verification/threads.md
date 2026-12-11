@@ -134,10 +134,10 @@ Stop. These screenshots show the actual offline fixture, not mockups:
 
 | Threads shown | Threads hidden |
 | --- | --- |
-| ![Threads shown](images/optional-threads/threads-shown.jpg) | ![Threads hidden](images/optional-threads/threads-hidden.jpg) |
+| [Threads shown](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/images/optional-threads/threads-shown.jpg) | [Threads hidden](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/images/optional-threads/threads-hidden.jpg) |
 
-![Appearance settings](images/optional-threads/appearance.jpg)
-![Approval remains reachable with threads hidden](images/optional-threads/approval-hidden-mode.jpg)
+[Appearance settings](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/images/optional-threads/appearance.jpg)
+[Approval remains reachable with threads hidden](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/images/optional-threads/approval-hidden-mode.jpg)
 
 The offline CLI may report an interrupted subprocess when stopped; the checks
 here concern ownership, state and navigation, not real-provider behavior.

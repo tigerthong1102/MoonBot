@@ -107,10 +107,10 @@ consecutive minutes (13:59 to 14:03 IST): runs 1, 3 and 5 found nothing and
 left nothing, runs 2 and 4 reported, and run 4's question was answered in the
 chat 1.8 seconds after it appeared:
 
-![Run 2's report in Pepper's chat](evidence/automation-reports/report-in-chat.png)
+[Run 2's report in Pepper's chat](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/automation-reports/report-in-chat.png)
 
-![Run 4's question, copied into the chat and answerable there](evidence/automation-reports/question-in-chat.png)
+[Run 4's question, copied into the chat and answerable there](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/automation-reports/question-in-chat.png)
 
-![After five runs: two reports and the answered question; the quiet runs left nothing](evidence/automation-reports/after-five-runs.png)
+[After five runs: two reports and the answered question; the quiet runs left nothing](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/automation-reports/after-five-runs.png)
 
-![See run: the run's own conversation, with Back to results](evidence/automation-reports/see-run.png)
+[See run: the run's own conversation, with Back to results](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/automation-reports/see-run.png)

@@ -91,6 +91,6 @@ performed. The preview protocol and fleet selection are compiled only in DEBUG.
 
 | Before | After |
 | --- | --- |
-| ![Original iOS renderer omits the attached image](assets/mobile-generated-images/before.png) | ![iOS now displays the generated image](assets/mobile-generated-images/after.png) |
+| [Original iOS renderer omits the attached image](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/assets/mobile-generated-images/before.png) | [iOS now displays the generated image](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/assets/mobile-generated-images/after.png) |
 
-![Full-screen preview of the synthetic image](assets/mobile-generated-images/preview.png)
+[Full-screen preview of the synthetic image](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/assets/mobile-generated-images/preview.png)

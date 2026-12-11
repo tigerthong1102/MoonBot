@@ -23,11 +23,11 @@ request being required. Reload and confirm it remains signed out.
 
 Before retry (the synthetic failure leaves the account intact):
 
-![Recoverable sign-out error](evidence/codex-account/retry.png)
+[Recoverable sign-out error](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/codex-account/retry.png)
 
 After successful retry:
 
-![Ready to connect another account](evidence/codex-account/signed-out.png)
+[Ready to connect another account](https://github.com/milind-soni/OpenMausBot/blob/3597bf62b61c40ea6adf7b5c9ced599ddf7118b3/docs/verification/evidence/codex-account/signed-out.png)
 
 ## Checks
 

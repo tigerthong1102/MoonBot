@@ -14,8 +14,8 @@ import { RecipeStore } from "../server/saved-steps/store.ts";
 import { matchWindow } from "../server/saved-steps/resolve.ts";
 import { buildRecipe } from "../server/saved-steps/rules.ts";
 
-const PIN = "0.45.4";
-const CONTRACT = "0.8.0";
+const PIN = "0.63.3";
+const CONTRACT = "0.9.0";
 const TOKEN = /^s[0-9a-f]{8}:\d+$/u;
 const FIELDS = {
   list_apps: [],

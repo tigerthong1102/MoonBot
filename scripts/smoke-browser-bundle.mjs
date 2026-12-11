@@ -155,6 +155,35 @@ async function run(command, args, childEnv, timeout = 30_000) {
   } finally { clearTimeout(timer); }
 }
 
+let cold;
+async function observeCold(session, pathsBefore) {
+  const observed = new Set();
+  const started = Date.now();
+  const emit = (stage) => {
+    if (!observed.has(stage)) {
+      observed.add(stage);
+      console.error("[cold]", new Date().toISOString(), session, stage, Date.now() - started, "ms");
+    }
+  };
+  let ended = false;
+  const monitor = async () => {
+    while (!ended) {
+      for (const suffix of ["pid", "port", "stream"]) {
+        if (await stat(join(env.AGENT_BROWSER_SOCKET_DIR, session + "." + suffix)).catch(() => null)) emit("daemon " + suffix);
+      }
+      for (const dir of await readdir(env.TMPDIR)) {
+        if (pathsBefore.has(dir) || !dir.startsWith("agent-browser-chrome-")) continue;
+        emit("Chrome profile created");
+        if (await stat(join(env.TMPDIR, dir, "DevToolsActivePort")).catch(() => null)) emit("DevToolsActivePort written");
+      }
+      await new Promise(done => setTimeout(done, 200));
+    }
+  };
+  const running = monitor();
+  emit("call started");
+  return { emit, async stop() { ended = true; await running; } };
+}
+
 function mcp(integration) {
   const proc = child(integration.command, integration.args, { ...env, ...integration.env });
   const pending = new Map();
@@ -196,7 +225,21 @@ function mcp(integration) {
       const started = Date.now();
       phase = `${name} (${integration.env.AGENT_BROWSER_SESSION})`;
       console.error(`[browser-smoke] ${phase} started`);
-      const result = await request("tools/call", { name, arguments: { ...args, timeoutMs: 30_000 } });
+      const session = integration.env.AGENT_BROWSER_SESSION;
+      const measuring = name === "agent_browser_open" && !clients.some(client => client.coldMeasured && client.integration.env.AGENT_BROWSER_SESSION === session);
+      const current = clients.find(client => client.integration.env.AGENT_BROWSER_SESSION === session);
+      if (measuring) {
+        current.coldMeasured = true;
+        cold = await observeCold(session, new Set(await readdir(env.TMPDIR)));
+      }
+      let result;
+      try {
+        const call = { name, arguments: measuring ? args : { ...args, timeoutMs: 30_000 } };
+        result = await request("tools/call", call, measuring ? 130_000 : 45_000);
+        cold?.emit("MCP result received");
+      } finally {
+        if (measuring) { await cold.stop(); cold = undefined; }
+      }
       const response = result?.structuredContent?.response;
       assert(!result?.isError && response?.success === true,
         `${name} failed: ${JSON.stringify(result).slice(0, 8_000)}`);
@@ -291,6 +334,7 @@ try {
 
   const title = `OpenMausBot bundled browser ${randomBytes(6).toString("hex")}`;
   server = createServer((_request, response) => {
+    cold?.emit("fixture received HTTP request");
     fixtureRequests += 1;
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
     response.end(`<!doctype html><html><head><title>${title}</title></head><body>
@@ -306,7 +350,7 @@ try {
   const { openGate } = await import("../server/browser/egress/gate.ts");
   const { refusalFor } = await import("../server/browser/egress/policy.ts");
   const rules = { host: "desktop", ownPort: () => false, botPort: async () => false, localNetwork: true, allowed: () => false };
-  gate = await openGate({ decide: (target, addresses) => refusalFor(target, addresses, rules) });
+  gate = await openGate({ decide: (target, addresses) => { if (target.host === "127.0.0.1") cold?.emit("gate received loopback connection"); return refusalFor(target, addresses, rules); } });
   for (const name of ["alpha", "beta"]) {
     const integration = agentBrowserIntegration({ binaryPath: status.binaryPath,
       session: `omb-${name[0]}-${randomBytes(4).toString("hex")}`,

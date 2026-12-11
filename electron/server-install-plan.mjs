@@ -1,8 +1,9 @@
-// What the desktop runs on a machine of the person's own to install MausBot's server there over ssh: the host list from
+// What the desktop runs on a machine of the person's own to install StartupBot's server there over ssh: the host list from
 // ~/.ssh/config, the checks, the install, start, uninstall scripts, and how to read what they print. Pure: no processes.
 //
 // Security invariant: the remote login shell only ever sees the constant command `sh -s`. Each script goes over stdin,
 // and every value in it is validated here and single-quoted.
+import { startupbotRelease } from "../shared/startupbot-release.mjs";
 import { createHash } from "node:crypto";
 
 /** Node.js the server runs on, kept in the install folder so a system upgrade never stops it. */
@@ -27,11 +28,8 @@ const ALIAS = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 const USER = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}$/;
 const IPV6 = /^[0-9A-Fa-f:]{2,39}$/;
 const FOLDER = /^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/;
-/** A version as npm publishes this app's: x.y.z, maybe with a pre-release. Safe in a path and between single quotes. */
-const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[0-9A-Za-z][0-9A-Za-z.-]{0,39})?$/;
 /** Where people keep git remotes, not machines to install on. */
 const CODE_HOSTS = /(^|\.)(github\.com|gitlab\.com|bitbucket\.org|codeberg\.org|ssh\.dev\.azure\.com|vs-ssh\.visualstudio\.com|source\.developers\.google\.com)$/i;
-
 export function shellQuote(value) {
   return `'${String(value).replace(/'/g, "'\\''")}'`;
 }
@@ -53,7 +51,7 @@ export function validFolder(folder) {
 }
 
 export function validVersion(version) {
-  return typeof version === "string" && VERSION.test(version);
+  return Boolean(startupbotRelease(version));
 }
 
 /** Semver order of two versions, `-1`, `0` or `1`; null when either isn't one. A pre-release comes before its release. */
@@ -222,7 +220,7 @@ const LOCK_FUNCTIONS = [
  * Prints one `@@fact key=value` per line. */
 export function preflightScript({ folder = DEFAULT_INSTALL_FOLDER, port = DEFAULT_REMOTE_PORT, version = null } = {}) {
   if (!validPort(port)) throw new Error("port");
-  if (version !== null && !VERSION.test(version)) throw new Error("version");
+  if (version !== null && !validVersion(version)) throw new Error("version");
   return [
     ...SCRIPT_HEAD,
     rootLine(folder),
@@ -314,8 +312,10 @@ export function preflightVerdict(facts) {
  * it never installs below.
  */
 export function installScript({ folder = DEFAULT_INSTALL_FOLDER, version, platform, port = DEFAULT_REMOTE_PORT, floor = null, lockWaitSeconds = 30 }) {
-  if (!VERSION.test(version ?? "")) throw new Error("version");
-  if (floor !== null && !VERSION.test(floor)) throw new Error("floor");
+  if (!startupbotRelease(version)) throw new Error("version");
+  if (floor !== null && !startupbotRelease(floor)) throw new Error("floor");
+  if (floor && compareVersions(version, floor) < 0) version = floor;
+  const release = startupbotRelease(version);
   const lockTries = Math.max(1, Math.ceil(Number(lockWaitSeconds) / 2) || 1);
   const sha = NODE_PIN.sha256[platform];
   if (!sha) throw new Error("platform");
@@ -355,26 +355,19 @@ export function installScript({ folder = DEFAULT_INSTALL_FOLDER, version, platfo
     // npm's cache stays in the install folder, never the person's own ~/.npm, and goes once the install is done.
     "npm_config_cache=\"$ROOT/npm-cache\"; export npm_config_cache",
     ...PRUNE_FUNCTIONS,
-    "present() { [ -f \"$ROOT/app/$1/node_modules/openmausbot/dist-server/openmausbot.js\" ]; }",
-    // `atleast a b`: a is b or newer, by the same semver order as here.
-    `atleast() { node -e ${shellQuote(`process.exit((${compareVersions.toString()})(process.argv[1], process.argv[2]) >= 0 ? 0 : 1);`)} "$1" "$2"; }`,
-    // An app version not on npm yet (a release still publishing) installs the newest one there instead, never one older
-    // than the version there now: that one is repaired as it is, or the run stops when it can't be.
-    "if ! present \"$VERSION\" && ! npm view \"openmausbot@$VERSION\" version 2>/dev/null | grep -q .; then",
-    "  V=$(npm view openmausbot version 2>/dev/null)",
-    "  isversion \"$V\" || V=",
-    "  if [ -n \"$V\" ] && { [ -z \"$FLOOR\" ] || atleast \"$V\" \"$FLOOR\"; }; then VERSION=$V",
-    "  elif [ -n \"$FLOOR\" ] && present \"$FLOOR\"; then VERSION=$FLOOR",
-    "  elif [ -n \"$FLOOR\" ]; then fail newerMissing \"$FLOOR isn't on npm and an older version is never installed over it\"",
-    "  fi",
-    "fi",
+    `if [ -n "$FLOOR" ]; then node -e ${shellQuote(`process.exit((${compareVersions.toString()})(process.argv[1], process.argv[2]) >= 0 ? 0 : 1);`)} "$VERSION" "$FLOOR" || fail newerMissing "Refusing to install below the current version"; fi`,
+    // Existing StartupBot installs use this same repository, package name and CLI layout.
+    `validpackage() { [ -f "$1/dist-server/openmausbot.js" ] && node -e ${shellQuote('const p=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8"));process.exit(p.name==="openmausbot"&&p.bin?.openmausbot==="cli.js"&&p.repository?.url==="https://github.com/tigerthong1102/MoonBot.git"&&p.version===process.argv[2]?0:1)')} "$1/package.json" "$VERSION" 2>/dev/null; }`,
+    `ARCHIVE=${shellQuote(release.archiveUrl)}`,
     "APP=\"$ROOT/app/$VERSION\"",
-    "if ! present \"$VERSION\"; then",
+    'if [ -e "$APP" ] && ! validpackage "$APP/node_modules/openmausbot"; then fail package "Existing folder does not contain the requested StartupBot release"; fi',
+    'if [ ! -d "$APP" ]; then',
     "  say step package",
     // Room first: versions nothing points at go before the new one comes in.
     "  prune \"$VERSION\"",
     "  rm -rf \"$APP.partial\"; mkdir -p \"$APP.partial\"",
-    "  (trap '' HUP; exec npm install --prefix \"$APP.partial\" \"openmausbot@$VERSION\" --no-audit --no-fund --omit=dev --loglevel=error) >\"$ROOT/logs/install.log\" 2>&1 || fail package \"$(tail -n 4 \"$ROOT/logs/install.log\")\"",
+    "  (trap '' HUP; exec npm install --prefix \"$APP.partial\" \"$ARCHIVE\" --no-audit --no-fund --omit=dev --loglevel=error) >\"$ROOT/logs/install.log\" 2>&1 || fail package \"$(tail -n 4 \"$ROOT/logs/install.log\")\"",
+    '  validpackage "$APP.partial/node_modules/openmausbot" || fail package "Downloaded package does not match the requested StartupBot release"',
     "  rm -rf \"$APP\"; mv \"$APP.partial\" \"$APP\" || fail package \"Couldn't finish the install\"",
     "fi",
     // Nobody is there any more to start it and check it answers: leave app/$VERSION ready for the next run.
@@ -433,9 +426,9 @@ export function serviceLayout({ home, folder = DEFAULT_INSTALL_FOLDER, port }) {
 /** A systemd user unit: runs as the person, needs no root, starts with their user manager (at boot once linger is on). */
 export function userSystemdUnit(layout) {
   return [
-    "# Written by the MausBot app. Setting the server up again from the app rewrites it.",
+    "# Written by the StartupBot app. Setting the server up again from the app rewrites it.",
     "[Unit]",
-    "Description=MausBot server",
+    "Description=StartupBot server",
     "After=network-online.target",
     "",
     "[Service]",

@@ -167,7 +167,9 @@ export function serverUpdateStatus(input: {
     };
     return { ...base, ...own, ...extra, mode: runner.held ? "held" : "button" };
   }
-  const command = check?.command ?? updateCommand(install)?.command;
+  const command = install === "npm"
+    ? (check?.latest ? updateCommand(install, { version: check.latest, stable: check.channel === "stable" })?.command : undefined)
+    : check?.command ?? updateCommand(install)?.command;
   return { ...base, ...extra, mode: "command", ...(command ? { command } : {}) };
 }
 

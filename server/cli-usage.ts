@@ -15,7 +15,7 @@ export const HEADLESS_USAGE = `Drive a running workspace (scripts, CI, other age
   openmausbot dev host|sandbox|attempt|source|ci-event  inspect hosts, source and CI runs
   openmausbot mcp-catalog [--bot ID]    inspect configured servers and bot access
   openmausbot team import-openclaw DIR --out NEW_DIR    stage a local bot for review
-  openmausbot login [SERVER]            sign this terminal in once: MausBot shows a card to allow it (logout, whoami, use NAME, servers)
+  openmausbot login [SERVER]            sign this terminal in once: StartupBot shows a card to allow it (logout, whoami, use NAME, servers)
   openmausbot status                    every bot at a glance: working, waiting on you, paused, failed or idle, and its computer
   openmausbot bots delete|pause|resume|stop (BOT… | --team T | --all)   act on bots; delete asks first (--yes, --dry-run)
   openmausbot stop (BOT… | --team T | --all)   stop their work now, without pausing
@@ -104,6 +104,7 @@ fleet   many client workspaces on one Linux server, each its own account,
         service, data folder, brand, sign-in list and keys at NAME.HOST
         behind the system Caddy. Plans are printed unless run as root;
         --dry-run always prints. Install the package permanently first.
+        Set STARTUPBOT_RELEASE_VERSION to an exact published version for fleet upgrade.
         init --operator USER also installs the fleet agent, a root service
         on a Unix socket only USER may open, so the workspace running as
         USER manages the others from Settings → Installations.
@@ -138,6 +139,7 @@ Ways in (pick one; --lan can join any):
 
 ${HEADLESS_USAGE}
 
-Install once with \`npm install -g openmausbot\`, then type \`openmausbot\`.
-Or run without a global install: \`npx openmausbot\`. Node 24+ is required.
+Install the openmausbot-VERSION.tgz archive for the desired StartupBot release from
+https://github.com/tigerthong1102/MoonBot/releases with npm install -g ./openmausbot-VERSION.tgz.
+Run the installed openmausbot command with Node 24 or newer.
 `;

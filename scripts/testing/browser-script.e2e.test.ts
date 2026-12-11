@@ -125,9 +125,9 @@ describe("a browser script on agent-browser and its Chrome", () => {
     await call("agent_browser_open", { url: fx.url("/form") });
     const answer = await call(SCRIPT_TOOL, { script: `
       const tree = await page.snapshot();
-      const name = /textbox "Name" \\[ref=(e\\d+)\\]/.exec(tree)[1];
+      const name = /textbox "Name *" \\[ref=(e\\d+)\\]/.exec(tree)[1];
       await page.fill(name, "Grace", { submit: false });
-      await page.type("@" + /textbox "Email" \\[ref=(e\\d+)\\]/.exec(tree)[1], "grace@example.com");
+      await page.type("@" + /textbox "Email *" \\[ref=(e\\d+)\\]/.exec(tree)[1], "grace@example.com");
       let missing = "";
       try { await page.click("#nothing-here"); } catch (error) { missing = error.message; }
       await page.check("#terms"); await page.check("#terms", false);

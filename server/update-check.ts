@@ -1,4 +1,5 @@
 // A self-hosted server cannot replace itself, so this only says whether a newer version exists and how this install is updated.
+import { startupbotRelease } from "../shared/startupbot-release.ts";
 import { existsSync } from "node:fs";
 import { join, sep } from "node:path";
 
@@ -39,12 +40,14 @@ export function updateChannel(env: NodeJS.ProcessEnv = process.env): UpdateChann
  * is pinned to it, and a Docker install passes it to deploy/update.sh unless that is the stable one update.sh takes anyway.
  */
 export function updateCommand(install: InstallKind, target?: { version: string; stable: boolean }, env: NodeJS.ProcessEnv = process.env): { command: string; restart: boolean } | undefined {
+  const release = startupbotRelease(target?.version);
+  if (target && !release) return undefined;
   const version = target && !target.stable ? ` --version ${target.version}` : "";
   switch (install) {
     case "docker": return { command: `git pull && ./update.sh${version}`, restart: false };
     case "podman-service": return { command: `${podmanServiceDir(env)}/update.sh${version}`, restart: false };
     case "podman": return { command: "git pull && cd deploy/podman && PODMAN_COMPOSE_PROVIDER=podman-compose podman compose --env-file .env -f compose.yaml up -d --build", restart: false };
-    case "npm": return { command: `npm install -g openmausbot@${target?.version ?? "latest"}`, restart: true };
+    case "npm": return release ? { command: `npm install -g ${release.archiveUrl}`, restart: true } : undefined;
     case "git": return { command: "git pull && pnpm install", restart: true };
     default: return undefined;
   }
@@ -136,8 +139,14 @@ export function createUpdateChecker(options: {
   });
   const ask = (url: string) => fetchJson(url, {
     headers: { accept: "application/vnd.github+json", "user-agent": "startupbot-update-check" },
-    signal: AbortSignal.timeout(8_000),
+    redirect: "error", signal: AbortSignal.timeout(8_000),
   });
+
+  function found(version: unknown, link: unknown): Found {
+    const release = startupbotRelease(version);
+    if (!release || (link !== undefined && link !== release.tagUrl)) throw new Error("The update source did not identify an exact StartupBot release");
+    return { version: release.version, releaseUrl: release.tagUrl };
+  }
 
   /** Null until a first version has been promoted: the record does not exist yet. */
   async function stable(): Promise<Found | null> {
@@ -146,15 +155,15 @@ export function createUpdateChecker(options: {
     if (!response.ok) throw new Error(`The stable channel answered ${response.status}`);
     const record = await response.json() as { version?: unknown; releaseUrl?: unknown };
     if (typeof record.version !== "string" || !/^\d+\.\d+\.\d+$/.test(record.version)) throw new Error("The stable channel named no version");
-    return { version: record.version, ...(typeof record.releaseUrl === "string" ? { releaseUrl: record.releaseUrl } : {}) };
+    return found(record.version, record.releaseUrl);
   }
 
   async function newest(): Promise<Found> {
     const response = await ask(LATEST_RELEASE_URL);
     if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
     const release = await response.json() as { tag_name?: unknown; html_url?: unknown };
-    if (typeof release.tag_name !== "string") throw new Error("GitHub sent no release tag");
-    return { version: release.tag_name.replace(/^v/, ""), ...(typeof release.html_url === "string" ? { releaseUrl: release.html_url } : {}) };
+    if (typeof release.tag_name !== "string" || !release.tag_name.startsWith("v")) throw new Error("GitHub sent no release tag");
+    return found(release.tag_name.slice(1), release.html_url);
   }
 
   /** `fresh`: someone pressed Check for updates, so an answer from up to an hour ago is not good enough. */

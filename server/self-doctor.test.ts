@@ -39,7 +39,7 @@ describe("the doctor in chat", () => {
     expect(engines.status).toBe("problem");
     expect(engines.lines.join(" ")).toMatch(/Codex: can't run: Not signed in/);
     expect(engines.instruction).toMatch(/Settings → AI → Providers/);
-    expect(selfReportText("0.1.195", report)).toMatch(/^Setup check of OpenMausBot 0\.1\.195\. It only looked: nothing was changed\./);
+    expect(selfReportText("0.1.195", report)).toMatch(/^Setup check of StartupBot 0\.1\.195\. It only looked: nothing was changed\./);
   });
 
   it("carries one line for each check, linked computers too when none are linked, and asks for each to be told", async () => {
@@ -83,17 +83,22 @@ describe("the doctor in chat", () => {
     expect(text).not.toContain("Rex");
   });
 
+  it("does not relay commands supplied by a stale or foreign update record", async () => {
+    const report = await runSelfDoctor(facts({ latest: async () => ({ latest: "latest", available: true, install: "npm", command: "npm install -g example" }) }), { owner: true });
+    expect(report.checks.find(check => check.id === "version")?.instruction).not.toContain("npm");
+  });
+
   it("reports a newer version with the way this install updates", async () => {
-    const report = await runSelfDoctor(facts({ latest: async () => ({ latest: "0.1.196", available: true, command: "npm install -g openmausbot@0.1.196" }) }), { owner: true });
+    const report = await runSelfDoctor(facts({ latest: async () => ({ latest: "0.1.196", available: true, install: "npm", channel: "stable" }) }), { owner: true });
     const version = report.checks.find((check) => check.id === "version")!;
     expect(version.status).toBe("problem");
-    expect(version.lines[0]).toBe("This is OpenMausBot 0.1.195; 0.1.196 is out.");
-    expect(version.instruction).toContain("npm install -g openmausbot@0.1.196");
+    expect(version.lines[0]).toBe("This is StartupBot 0.1.195; 0.1.196 is out.");
+    expect(version.instruction).toContain("npm install -g https://github.com/tigerthong1102/MoonBot/releases/download/v0.1.196/openmausbot-0.1.196.tgz");
   });
 
   it("says a build newer than the release its channel follows is not behind", async () => {
     const report = await runSelfDoctor(facts({ latest: async () => ({ latest: "0.1.194", available: false }) }), { owner: true });
-    expect(report.checks.find((check) => check.id === "version")!.lines).toEqual(["This is OpenMausBot 0.1.195, newer than the last release this install follows (0.1.194)."]);
+    expect(report.checks.find((check) => check.id === "version")!.lines).toEqual(["This is StartupBot 0.1.195, newer than the last release this install follows (0.1.194)."]);
   });
 
   it("names the engines bots use and the ones that work, and counts the rest", async () => {

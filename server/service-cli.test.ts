@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -34,19 +34,34 @@ describe("openmausbot service", () => {
     expect(out.join("\n")).toContain("no setcap is needed");
 
     out.length = 0;
-    const npx = { action: "install" as const, dataDir: join(dir, "x"), port: 8799, publicUrl: "https://maus.example.com", script: "/home/maus/.npm/_npx/deadbeef/node_modules/openmausbot/dist-server/openmausbot.js", node: "/usr/bin/node", platform: "linux" as const, home: "/home/maus", user: "maus" };
+    const npx = { action: "install" as const, dataDir: join(dir, "x"), port: 8799, publicUrl: "https://maus.example.com", script: join(dir, "_npx", "cache", "node_modules", "openmausbot", "dist-server", "openmausbot.js"), node: "/usr/bin/node", platform: "linux" as const, home: "/home/maus", user: "maus" };
     const installs: string[] = [];
-    expect(runServiceCommand({ ...npx, installCopy: (prefix) => { installs.push(prefix); return false; } }, io)).toBe(1);
-    expect(err.join("\n")).toContain(`npm install --prefix ${join(dir, "x", "app", "latest")} openmausbot@latest`);
+    const archive = "https://github.com/tigerthong1102/MoonBot/releases/download/v1.2.3/openmausbot-1.2.3.tgz";
+    const pkg = join(dir, "_npx", "cache", "node_modules", "openmausbot");
+    mkdirSync(join(pkg, "dist-server"), { recursive: true });
+    writeFileSync(npx.script, "");
+    const install = (ok: boolean) => runServiceCommand({ ...npx, exists: () => true, installCopy: (_prefix, source) => { installs.push(source); return ok; } }, io);
+    for (const manifest of [null, { name: "openmausbot", version: "1.2.3", bin: { openmausbot: "cli.js" }, repository: { url: "https://github.com/example/other.git" } }]) {
+      if (manifest) writeFileSync(join(pkg, "package.json"), JSON.stringify(manifest));
+      expect(install(true)).toBe(1);
+      expect(installs).toEqual([]);
+    }
+    const identity = { name: "openmausbot", bin: { openmausbot: "cli.js" }, repository: { url: "https://github.com/tigerthong1102/MoonBot.git" } };
+    writeFileSync(join(pkg, "package.json"), JSON.stringify({ ...identity, version: "latest" }));
+    expect(install(true)).toBe(1);
+    expect(installs).toEqual([]);
+    writeFileSync(join(pkg, "package.json"), JSON.stringify({ ...identity, version: "1.2.3" }));
+    expect(install(false)).toBe(1);
+    expect(err.join("\n")).toContain(archive);
     expect(existsSync(join(dir, "x", "openmausbot.service"))).toBe(false);
-    expect(runServiceCommand({ ...npx, installCopy: (prefix) => { installs.push(prefix); return true; }, exists: () => true }, io)).toBe(0);
+    expect(install(true)).toBe(0);
     const pinned = readFileSync(join(dir, "x", "openmausbot.service"), "utf8");
-    const script = join(dir, "x", "app", "latest", "node_modules", "openmausbot", "dist-server", "openmausbot.js");
+    const script = join(dir, "x", "app", "1.2.3", "node_modules", "openmausbot", "dist-server", "openmausbot.js");
     expect(pinned).toContain(`ExecStart=/usr/bin/node ${/[\s"\\]/.test(script) ? `"${script.replace(/[\\"]/g, "\\$&")}"` : script} serve`);
     expect(pinned).toContain("--public-url https://maus.example.com");
     expect(pinned).not.toContain("--no-pair");
-    expect(pinned).toContain('Environment="OMB_CLI_PREFIX=npx openmausbot"');
-    expect(installs).toEqual([join(dir, "x", "app", "latest"), join(dir, "x", "app", "latest")]);
+    expect(pinned).toContain(`Environment="OMB_CLI_PREFIX=npx --package=${archive} openmausbot"`);
+    expect(installs).toEqual([archive, archive]);
   });
 
   it("writes a launchd agent on macOS and explains uninstall on both", () => {

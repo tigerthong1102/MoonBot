@@ -166,15 +166,15 @@ function fakeInstallHome() {
     "printf '%s\\n' \"${npm_config_cache:-unset}\" >>\"$HOME/npm-cache-seen\"",
     "L=\"$HOME/npm-published\"",
     "case \"$1\" in",
-    "  view) [ -f \"$HOME/npmviewslow\" ] && sleep 2; case \"$2\" in",
-    "    openmausbot@*) V=${2#openmausbot@}; if [ ! -f \"$L\" ] || grep -qx \"$V\" \"$L\"; then echo \"$V\"; fi;;",
-    "    *) if [ -f \"$L\" ]; then tail -n 1 \"$L\"; else echo 0.1.9; fi;;",
-    "  esac;;",
+    "  view) echo \"registry lookup refused\" >&2; exit 1;;",
     "  install)",
+    "    V=${4##*/openmausbot-}; V=${V%.tgz}",
+    "    [ \"$4\" = \"https://github.com/tigerthong1102/MoonBot/releases/download/v$V/openmausbot-$V.tgz\" ] || exit 1",
+    "    [ ! -f \"$L\" ] || grep -qx \"$V\" \"$L\" || exit 1",
     "    [ -f \"$HOME/npmfail\" ] && { echo 'npm ERR! network' >&2; exit 1; }",
     "    [ -f \"$HOME/npmslow\" ] && sleep 3",
     "    D=\"$3/node_modules/openmausbot\"; mkdir -p \"$D/dist-server\" \"$npm_config_cache\"; echo x >\"$D/dist-server/openmausbot.js\"",
-    "    printf '{\\n  \"version\": \"%s\"\\n}\\n' \"${4#openmausbot@}\" >\"$D/package.json\"; head -c 200000 /dev/zero >\"$npm_config_cache/blob\";;",
+    "    printf '{\"name\":\"openmausbot\",\"version\":\"%s\",\"bin\":{\"openmausbot\":\"cli.js\"},\"repository\":{\"url\":\"https://github.com/tigerthong1102/MoonBot.git\"}}' \"$V\" >\"$D/package.json\"; head -c 200000 /dev/zero >\"$npm_config_cache/blob\";;",
     "esac",
   ].join("\n") + "\n");
   chmodSync(join(bin, "node"), 0o755);
@@ -189,6 +189,7 @@ function fakeInstallHome() {
   const version = (name) => {
     mkdirSync(join(root, "app", name, "node_modules", "openmausbot", "dist-server"), { recursive: true });
     writeFileSync(join(root, "app", name, "node_modules", "openmausbot", "dist-server", "openmausbot.js"), "x");
+    writeFileSync(join(root, "app", name, "node_modules", "openmausbot", "package.json"), JSON.stringify({ name: "openmausbot", version: name, bin: { openmausbot: "cli.js" }, repository: { url: "https://github.com/tigerthong1102/MoonBot.git" } }));
   };
   const apps = () => readdirSync(join(root, "app")).sort();
   const link = (name) => { try { return readlinkSync(join(root, name)); } catch { return null; } };
@@ -409,7 +410,7 @@ test("a cancel or a dropped connection mid-install leaves the new version ready 
     try {
       box.version("0.1.190");
       symlinkSync("app/0.1.190", join(box.root, "current"));
-      writeFileSync(join(box.home, "npmviewslow"), "");
+      writeFileSync(join(box.home, "npmslow"), "");
       // Named as the unread line would be: a leaked line read as a path to remove would take it.
       writeFileSync(join(box.home, "@@step package"), "x");
       const run = background(box, installScript({ version: "0.1.191", platform: "linux-x64" }));
@@ -424,32 +425,34 @@ test("a cancel or a dropped connection mid-install leaves the new version ready 
   });
 });
 
-test("never older than the version there: an app version not on npm falls back no lower than it", posix, () => {
+test("never installs a different release when the requested archive is unavailable", posix, () => {
   const box = fakeInstallHome();
   try {
     writeFileSync(join(box.home, "npm-published"), "0.1.190\n0.1.195\n");
     box.version("0.1.200");
     symlinkSync("app/0.1.200", join(box.root, "current"));
-    // This app's 0.1.201 isn't on npm and npm's newest (0.1.195) is older than 0.1.200: 0.1.200 is repaired as it is.
     const kept = box.install("0.1.201", { floor: "0.1.200" });
-    assert.equal(kept.code, 0, kept.out);
-    assert.match(kept.out, /^@@fact version=0\.1\.200$/m);
+    assert.match(kept.out, /^@@fail package /m);
     assert.equal(box.link("current"), "app/0.1.200");
-    // The version there is gone from disk and isn't on npm: stop, never install 0.1.195 over it.
+    const repaired = box.install("0.1.195", { floor: "0.1.200" });
+    assert.match(repaired.out, /^@@fact version=0\.1\.200$/m);
+    assert.equal(box.link("current"), "app/0.1.200");
     rmSync(join(box.root, "app", "0.1.200"), { recursive: true });
     const missing = box.install("0.1.200", { floor: "0.1.200" });
-    assert.match(missing.out, /^@@fail newerMissing /m);
-    assert.deepEqual(box.apps(), []);
-    // With nothing there to keep, the newest on npm is fine.
+    assert.match(missing.out, /^@@fail package /m);
+    assert.equal(existsSync(join(box.root, "app", "0.1.195")), false);
     rmSync(join(box.root, "current"));
-    assert.match(box.install("0.1.201").out, /^@@fact version=0\.1\.195$/m);
-    // npm answering with something that isn't strictly a version is never used as one.
-    for (const junk of ["0.1", "1..2", "0.1.2.3"]) {
-      writeFileSync(join(box.home, "npm-published"), `0.1.190\n${junk}\n`);
-      const out = box.install("0.1.202").out;
-      assert.match(out, /^@@fact version=0\.1\.202$/m, junk);
-      assert.equal(existsSync(join(box.root, "app", junk)), false, junk);
-    }
+    assert.match(box.install("0.1.201").out, /^@@fail package /m);
+    const valid = box.install("0.1.195");
+    assert.equal(valid.code, 0, valid.out);
+    assert.match(valid.out, /^@@fact version=0\.1\.195$/m);
+    const manifest = join(box.root, "app", "0.1.195", "node_modules", "openmausbot", "package.json");
+    const installed = JSON.parse(readFileSync(manifest, "utf8"));
+    installed.repository.url = "https://github.com/example/other.git";
+    writeFileSync(manifest, JSON.stringify(installed));
+    assert.match(box.install("0.1.195").out, /^@@fail package /m);
+    for (const tag of ["latest", "01.2.3", "0.1.193\n", "3.0.0-beta..2", "https://example.test/other.tgz"])
+      assert.throws(() => installScript({ version: tag, platform: "linux-x64" }), /version/);
   } finally { box.done(); }
 });
 

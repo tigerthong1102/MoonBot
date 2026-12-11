@@ -427,14 +427,16 @@
   },
   "server/cli-usage.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps the upstream headless server verbs. The usage text also exposes StartupBot's OpenClaw team import and developer review commands.",
+    "reason": "Keeps the upstream headless server verbs. The usage text also exposes StartupBot's OpenClaw team import and developer review commands. Documents exact StartupBot server archive installation and the explicit fleet version.",
     "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
+      "server/fleet.test.ts",
       "server/headless/args.test.ts",
       "server/headless/client.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
+      "server/update-check.test.ts"
     ],
-    "source_sha256": "d30b139bd81f16c720f9d4f581fa2bd408476c5fc0542bc5b4f3f25ac073a8ee",
-    "candidate_blob": "ad8cd61c890731e0bb96ec444e6b09b98e441294"
+    "source_sha256": "6342c888c029a6106a0ec6ec8960482ff6969c1c0bdc0ca0d1895d2f61e7254d",
+    "candidate_blob": "28abb804c6d6972b60c8ab0cac3f7470f6a98599"
   },
   "server/cli.ts": {
     "category": "imported_with_adaptation",

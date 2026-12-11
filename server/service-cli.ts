@@ -1,13 +1,14 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 import {
   currentUser, launchdPlist, sentinelCommand, sentinelLaunchdPlist, sentinelServicePlan, sentinelSystemdService, sentinelSystemdTimer,
   servicePlan, shippedSentinelCli, systemdUnit, unstableInstallWarning,
 } from "./service-unit.ts";
 import { defaultSentinelOut, outRefusal } from "./sentinel/paths.ts";
+import { installedServerRelease } from "./installed-server-release.ts";
 import { cliCommand } from "./cli-invocation.ts";
 
 export interface ServiceInstallInput {
@@ -30,8 +31,8 @@ export interface ServiceInstallInput {
   hasSentinel?: (script: string) => boolean;
   script: string;
   node: string;
-  /** Under npx: installs `openmausbot@version` into `prefix` and resolves whether npm succeeded. */
-  installCopy?: (prefix: string, version: string) => boolean;
+  /** Under npx: installs the exact StartupBot archive into `prefix` and resolves whether npm succeeded. */
+  installCopy?: (prefix: string, archive: string) => boolean;
   platform?: NodeJS.Platform;
   home?: string;
   user?: string;
@@ -71,10 +72,12 @@ export function runServiceCommand(input: ServiceInstallInput, io: ServiceIo): nu
     return 0;
   }
   let script = input.script;
+  let cliPrefix: string | undefined;
   if (unstableInstallWarning(script)) {
     const pinned = pinnedCopy(input, io);
     if (!pinned) return 1;
-    script = pinned;
+    script = pinned.script;
+    cliPrefix = `npx --package=${pinned.archive} openmausbot`;
   }
   const spec = {
     node: input.node,
@@ -85,7 +88,7 @@ export function runServiceCommand(input: ServiceInstallInput, io: ServiceIo): nu
     home,
     bindsLowPorts: Boolean(input.domain),
     ...(input.label ? { label: input.label } : {}),
-    ...(script !== input.script ? { cliPrefix: "npx openmausbot" } : {}),
+    ...(cliPrefix && { cliPrefix }),
   };
   const rendered = platform === "darwin" ? launchdPlist(spec) : systemdUnit(spec);
   mkdirSync(input.dataDir, { recursive: true, mode: 0o700 });
@@ -102,27 +105,25 @@ export function runServiceCommand(input: ServiceInstallInput, io: ServiceIo): nu
 }
 
 /** npm prunes its npx cache, so a service runs a copy of this exact version kept beside the data instead. */
-function pinnedCopy(input: ServiceInstallInput, io: ServiceIo): string | null {
-  let version: string | undefined;
-  try {
-    version = JSON.parse(readFileSync(join(dirname(input.script), "..", "package.json"), "utf8")).version;
-  } catch {
-    version = undefined;
+function pinnedCopy(input: ServiceInstallInput, io: ServiceIo): { script: string; archive: string } | null {
+  const release = installedServerRelease(input.script);
+  if (!release) {
+    io.error("Cannot identify the installed StartupBot release. Install the exact server archive from https://github.com/tigerthong1102/MoonBot/releases.");
+    return null;
   }
-  const prefix = join(input.dataDir, "app", version ?? "latest");
-  const command = `npm install --prefix ${prefix} openmausbot@${version ?? "latest"}`;
-  io.log(`this run comes from npx's cache, which npm prunes: installing openmausbot ${version ?? ""} into ${prefix} for the service`.replace("  ", " "));
-  const installed = (input.installCopy ?? installWithNpm)(prefix, version ?? "latest");
+  const prefix = join(input.dataDir, "app", release.version);
+  io.log(`Installing StartupBot ${release.version} into ${prefix} for the service.`);
+  const installed = (input.installCopy ?? installWithNpm)(prefix, release.archiveUrl);
   const script = join(prefix, "node_modules", "openmausbot", "dist-server", "openmausbot.js");
-  if (installed && (input.exists ?? existsSync)(script)) return script;
-  io.error(`could not install that copy. Run this, then the same service install command again from it:\n  ${command}\n  node ${script} service install …`);
+  if (installed && (input.exists ?? existsSync)(script)) return { script, archive: release.archiveUrl };
+  io.error(`Could not install ${release.archiveUrl}. Check access to that release and retry the service install.`);
   return null;
 }
 
-function installWithNpm(prefix: string, version: string): boolean {
+function installWithNpm(prefix: string, archive: string): boolean {
   mkdirSync(prefix, { recursive: true, mode: 0o700 });
   const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-  return spawnSync(npm, ["install", "--prefix", prefix, `openmausbot@${version}`, "--no-audit", "--no-fund"], { stdio: "inherit", windowsHide: true }).status === 0;
+  return spawnSync(npm, ["install", "--prefix", prefix, archive, "--no-audit", "--no-fund"], { stdio: "inherit", windowsHide: true }).status === 0;
 }
 
 function bundleHasSentinel(script: string): boolean {

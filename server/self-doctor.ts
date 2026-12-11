@@ -1,13 +1,13 @@
 // The setup check a bot runs from chat (app_settings doctor). The check list follows Hermes Agent's doctor (MIT,
 // Nous Research: DOCTOR_CHECKS in hermes_cli/doctor.py at 66f987f4137fd0ebab35ffc42fa26773601956d1), mapped onto what
-// OpenMausBot can look at.
+// StartupBot can look at.
 //
 // Security invariant: it only looks. Nothing here writes a file, changes a setting, starts a sign-in or reads a secret's
 // value (only whether one is set). A turn that is not the owner's own sees only its own things: its bot, its engine and
 // the computers its person lent; checks of the whole server are not run for it.
 import { placePath } from "./app-settings/places.ts";
 import type { DoctorReport } from "./doctor/types.ts";
-import { isNewerVersion } from "./update-check.ts";
+import { isNewerVersion, updateCommand, type UpdateCheck } from "./update-check.ts";
 
 export type Viewer = { owner: true } | { owner: false; botId: string };
 
@@ -53,7 +53,7 @@ export interface SelfDoctorFacts {
   bots(): SelfBot[];
   engines(): SelfEngine[];
   /** The newest release this install would update to; null when it updates itself or the check could not be made. */
-  latest(): Promise<{ latest?: string; available: boolean; command?: string } | null>;
+  latest(): Promise<Pick<UpdateCheck, "latest" | "available"> & Partial<Pick<UpdateCheck, "install" | "channel">> | null>;
   /** The computers this turn's person lent, already narrowed to that person. */
   computers(): SelfComputer[];
   /** The person's other places, as their app last listed them. */
@@ -148,16 +148,17 @@ const versionCheck: SelfCheck = {
   id: "version", title: "Version", scope: "own",
   async look(facts) {
     const found = await facts.latest().catch(() => null);
-    if (!found?.latest) return { status: "ok", lines: [`This is OpenMausBot ${facts.version}. Whether a newer one is out could not be checked here; the app checks for updates itself.`] };
+    if (!found?.latest) return { status: "ok", lines: [`This is StartupBot ${facts.version}. Whether a newer one is out could not be checked here; the app checks for updates itself.`] };
     if (!found.available) {
       return { status: "ok", lines: [found.latest === facts.version || !isNewerVersion(facts.version, found.latest)
-        ? `This is OpenMausBot ${facts.version}, the newest.`
-        : `This is OpenMausBot ${facts.version}, newer than the last release this install follows (${found.latest}).`] };
+        ? `This is StartupBot ${facts.version}, the newest.`
+        : `This is StartupBot ${facts.version}, newer than the last release this install follows (${found.latest}).`] };
     }
+    const command = found.install && updateCommand(found.install, { version: found.latest, stable: found.channel === "stable" })?.command;
     return {
       status: "problem",
-      lines: [`This is OpenMausBot ${facts.version}; ${found.latest} is out.`],
-      instruction: found.command ? `Update with \`${found.command}\`, or from ${placePath("page:app")}.` : `Update from ${placePath("page:app")}.`,
+      lines: [`This is StartupBot ${facts.version}; ${found.latest} is out.`],
+      instruction: command ? `Update with \`${command}\`, or from ${placePath("page:app")}.` : `Update from ${placePath("page:app")}.`,
     };
   },
 };
@@ -174,7 +175,7 @@ const computersCheck: SelfCheck = {
       lines: computers.map((computer) => computer.online
         ? `${computer.name}: connected.`
         : `${computer.name}: not connected${computer.lastSeenAt ? `, last seen ${ago(now - computer.lastSeenAt)}` : ""}.`),
-      ...(offline.length ? { instruction: `Open OpenMausBot on that computer and check it is awake and online; ${placePath("page:devices")} shows its link.` } : {}),
+      ...(offline.length ? { instruction: `Open StartupBot on that computer and check it is awake and online; ${placePath("page:devices")} shows its link.` } : {}),
     };
   },
 };
@@ -271,7 +272,7 @@ export async function runSelfDoctor(facts: SelfDoctorFacts, viewer: Viewer, chec
 export function selfReportText(version: string, report: SelfReport): string {
   const problems = report.checks.filter((check) => check.status !== "ok");
   return [
-    `Setup check of OpenMausBot ${version}. It only looked: nothing was changed.`,
+    `Setup check of StartupBot ${version}. It only looked: nothing was changed.`,
     ...report.checks.map((check) => [
       `[${check.status}] ${check.title}: ${check.lines.join(" ")}`,
       ...(check.status !== "ok" && check.instruction ? [`  What to do: ${check.instruction}`] : []),

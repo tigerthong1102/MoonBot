@@ -525,6 +525,22 @@
     ],
     "candidate_sha256": "a63c67aaba8484b4227a363334b23492a1df18aa17595c09a43305567b157077"
   },
+  "electron/server-install-plan.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Installs only the requested StartupBot server archive over SSH, verifies the installed package identity and version, and preserves the installed version floor. The package name and layout from existing StartupBot installs are retained.",
+    "evidence": [
+      "electron/server-install-plan.node-test.mjs"
+    ],
+    "candidate_sha256": "89c987d82f2b8fab59b09351b68bb695f27a1f618f06c9714a46a70d7f77b9b6"
+  },
+  "electron/server-install-plan.node-test.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "The fixture accepts only the precise fork archive URL, exercises unavailable and invalid releases and checks that an existing installation stays in place. Wrong repository metadata prevents reuse.",
+    "evidence": [
+      "electron/server-install-plan.node-test.mjs"
+    ],
+    "candidate_sha256": "cf005431279e7a2a4fedead803df4b7065537e26fd1b1bce299e5655afcdcf7a"
+  },
   "packages/phone-protocol/src/pairing-link.ts": {
     "category": "imported_with_adaptation",
     "reason": "Serializes structurally valid relay hostnames in offline QR data while rejecting malformed values. Connection authorization is enforced separately by relay clients.",
@@ -535,13 +551,13 @@
     "candidate_sha256": "d7fd67833c72a567a8dc9c643d2ff303f43d221899fc8316abdbe4fa1685c355"
   },
   "scripts/testing/browser-script.e2e.test.ts": {
-    "category": "imported_with_adaptation",
-    "reason": "Uses the StartupBot marker to check that a large real browser tree signals the cut to its reader.",
+    "category": "stronger_startupbot",
+    "reason": "Runs the pinned agent-browser and Chrome on local pages. The assertions read live form references for the observed accessible label, verify form state and require the StartupBot truncation notice on a large response.",
     "evidence": [
       "scripts/testing/browser-script.e2e.test.ts",
-      "server/mcp-trim.test.ts"
+      "server/browser/script-tool.test.ts"
     ],
-    "candidate_sha256": "6b6053b98ea4482e7336a24bb41fd473a3308578ba4575864c1c3160139a38bd"
+    "candidate_sha256": "cc36b1d94ec501b36c6f45484d6ad9914fa8e769e4405d1c442c038b0121511c"
   },
   "server/ai-twin-routine.e2e.test.ts": {
     "category": "stronger_startupbot",
@@ -939,6 +955,22 @@
     ],
     "candidate_sha256": "a933a207961d70db9a30cc9a9eae90884891fb0f2c24684cf8cadd42bd725fd9"
   },
+  "server/cli-invocation.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Uses a disposable package manifest to check the exact cached invocation, refusal to resolve an unknown package via npm, and behavior of global, Docker and checkout commands.",
+    "evidence": [
+      "server/cli-invocation.test.ts"
+    ],
+    "candidate_sha256": "080e471449bb25368636417a6c485efc3bc8793029200dffb1b4e90da22c8bb9"
+  },
+  "server/cli-invocation.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Renders cached CLI invocations with the verified installed StartupBot archive. A cached path or historical prefix with no identifiable fork package falls back to the installed executable.",
+    "evidence": [
+      "server/cli-invocation.test.ts"
+    ],
+    "candidate_sha256": "d2f7e34ebfec289e450511b9e51ba5116e172d669b74381a77a726295f2ad2cc"
+  },
   "server/cli-relay.test.ts": {
     "category": "stronger_startupbot",
     "reason": "Requires the operator-configured relay host before token requests or network connections. Offline-compatible descriptors and synthetic relay fixtures exercise trusted and rejected endpoints.",
@@ -1230,6 +1262,64 @@
       "server/email/send-turn-lifetime.test.ts"
     ],
     "candidate_sha256": "05672676ea44b739e34ae9b76ed8a9e61e5e620177d9ff10f8dcecc209ceffda"
+  },
+  "server/environment.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Keeps historical cached npm installations and explicit npx command prefixes identifiable after command rendering was restricted to exact fork archives.",
+    "evidence": [
+      "server/environment.test.ts",
+      "server/cli-invocation.test.ts"
+    ],
+    "candidate_sha256": "ee3793f06ba86a26d45104c065cc951e9b734a006f050af61bf69d2d1dfa170b"
+  },
+  "server/fleet-cli.ts": {
+    "category": "stronger_startupbot",
+    "reason": "The fleet upgrade planner receives its exact release from STARTUPBOT_RELEASE_VERSION. An absent or malformed version is refused before any upgrade step runs.",
+    "evidence": [
+      "server/fleet.test.ts",
+      "server/fleet-cli.test.ts"
+    ],
+    "candidate_sha256": "0f9e08cdf29d922243aba268eaa8d46b689c0ad56ee884c03c3bfcb81ddf29d4"
+  },
+  "server/fleet.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Verifies the exact archive argument, restart set, and refusal for absent, malformed, unpinned and foreign targets.",
+    "evidence": [
+      "server/fleet.test.ts"
+    ],
+    "candidate_sha256": "8aedee86545962d36d07b55fd135b63f11be2dbc416f2a633279ce1b7f100612"
+  },
+  "server/fleet.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Builds the system-wide npm command from the validated fork archive before restarting or checking any workspace. Suspended workspaces keep their existing behavior.",
+    "evidence": [
+      "server/fleet.test.ts"
+    ],
+    "candidate_sha256": "fe2db9f95c4e9d03d6e94c2b48729e3e3c0e1805563c828ebe0e49e395c79ff7"
+  },
+  "server/headless/connect.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Exercises remote pairing guidance without asking an operator to obtain an upstream package from a registry.",
+    "evidence": [
+      "server/headless/connect.test.ts"
+    ],
+    "candidate_sha256": "85a3a7435c62f848df9e93c624eced80d63e259b987eb89d79cb483c5ee82a96"
+  },
+  "server/headless/connect.ts": {
+    "category": "stronger_startupbot",
+    "reason": "The pairing fallback invokes the already installed server CLI and preserves the Docker form. It gives the StartupBot app as the authority for desktop-managed login.",
+    "evidence": [
+      "server/headless/connect.test.ts"
+    ],
+    "candidate_sha256": "0226f22d5888d462d2b548dfe684973f9fc0b6d451d4316d9db8cbf7018b6b82"
+  },
+  "server/headless/fleet.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Server status, protected-bot deletion notices, and API errors identify StartupBot to the operator while retaining the installed CLI and protocol names.",
+    "evidence": [
+      "server/headless/fleet.ts"
+    ],
+    "candidate_sha256": "b15dd6bc03b3a272f4d68dabcec9e943e50bac2765a9018a56bb7a3df0514aa4"
   },
   "server/host/bot-holds.test.ts": {
     "category": "stronger_startupbot",
@@ -1653,6 +1743,15 @@
       "server/routine-delegation.e2e.test.ts"
     ],
     "candidate_sha256": "9c584110c46b8a18eb6417e120a8ae019881b3f2cd30f73bed8e2b62ded91129"
+  },
+  "server/installed-server-release.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Finds the manifest for the historical wrapper and bundled server entry. The immutable name, public bin mapping, fork repository and canonical version must match before deriving a release archive.",
+    "evidence": [
+      "server/service-cli.test.ts",
+      "server/cli-invocation.test.ts"
+    ],
+    "candidate_sha256": "03b5d68fd189f2539edb8020a9441d1df7e6a66e2445f3c003f965f24cf211ab"
   },
   "server/lending-memory-scan.test.ts": {
     "category": "imported_with_adaptation",
@@ -2546,6 +2645,70 @@
     ],
     "candidate_sha256": "ca9d4c1b368f87c788989ff1ea3a1a376cdb685d8987e028f396da408e67575b"
   },
+  "server/self-doctor.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Verifies fork archive instructions and a stale record containing an untrusted command, and checks the StartupBot diagnostic identity.",
+    "evidence": [
+      "server/self-doctor.test.ts"
+    ],
+    "candidate_sha256": "5528b12159c755f2e0da8e84eae08404e0d601905a72e8d0ba4cc3a0e27bddee"
+  },
+  "server/self-doctor.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Reconstructs update instructions locally from installation type and validated release version. The diagnostic does not echo commands supplied in update metadata.",
+    "evidence": [
+      "server/self-doctor.test.ts"
+    ],
+    "candidate_sha256": "991e3accae76b5aabe9d62954591011571d5e6902d8b06922095b65940ceced0"
+  },
+  "server/server-update.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Checks manual npm status against the canonical archive and rejects a supplied command for a malformed release while preserving Docker runner behavior.",
+    "evidence": [
+      "server/server-update.test.ts"
+    ],
+    "candidate_sha256": "a71ed6dcad1b68b51f58b18cca9cdc0b81f89e39014ccd93c7ec2e8129724ed9"
+  },
+  "server/server-update.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Generates npm instructions using the validated target release. A malformed version cannot turn an old update record into a runnable command.",
+    "evidence": [
+      "server/server-update.test.ts"
+    ],
+    "candidate_sha256": "53970548aadf78bd557bf4ea1db66f49f834e90f07ff5bba8fc955443beb7ccd"
+  },
+  "server/service-cli.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Checks missing manifests, another repository, malformed versions, install failure and success using an injected offline installer. Service files retain their original executable layout.",
+    "evidence": [
+      "server/service-cli.test.ts"
+    ],
+    "candidate_sha256": "f7bdeda9ef77c79ceb5c332df937c40678ca4a106b60bfb1c668e41362abcaf9"
+  },
+  "server/service-cli.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Requires a recognized StartupBot manifest before obtaining a permanent copy of a cached installation. Both installation and subsequent CLI instructions refer to the exact release archive.",
+    "evidence": [
+      "server/service-cli.test.ts"
+    ],
+    "candidate_sha256": "7282d4de7f36ab868e15e3a9f285bbff1c641f69e251e78b3d60341242e300b1"
+  },
+  "server/service-unit.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Checks transient package guidance and installed system service names, paths and behavior.",
+    "evidence": [
+      "server/service-unit.test.ts"
+    ],
+    "candidate_sha256": "acfe51fcb364b9e2db053d0138455c865213a7880c4b0abc025173aaa4233e5c"
+  },
+  "server/service-unit.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Directs users running a transient npm cache install to exact server archives from the fork. Internal service unit and launchd identifiers stay compatible.",
+    "evidence": [
+      "server/service-unit.test.ts"
+    ],
+    "candidate_sha256": "12aa86bed2abab3874bb2a31e2b58bde5c905d0ae5e2fb59e80ae1293facf04a"
+  },
   "server/share-github-repo.ts": {
     "category": "stronger_startupbot",
     "reason": "Uses a scoped GitHub connector for repo import and publication. A returned pull-request link must be on the canonical HTTPS GitHub origin, without credentials, under the requested repo and numeric pull request. Generated commit and PR text identify StartupBot.",
@@ -2800,6 +2963,23 @@
       "server/turn-log.test.ts"
     ],
     "candidate_sha256": "abf06273c3b461e0b24e5f964f44fa26d0d0b9cfebb07d611089ee473935c114"
+  },
+  "server/update-check.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Tests pinned archives, malformed and mismatched release metadata and foreign URLs against offline channel fixtures, along with caching and source selection.",
+    "evidence": [
+      "server/update-check.test.ts"
+    ],
+    "candidate_sha256": "d56ca65c43ef3e7525179914d4147b32ef400c3e8fc5245e6abb9b522048b157"
+  },
+  "server/update-check.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Accepts exact version and tag links from the StartupBot release repository. Refuses redirects and foreign or mismatched metadata, and requires a target version before generating an npm command.",
+    "evidence": [
+      "server/update-check.test.ts",
+      "server/routes/startupbot-update-check.test.ts"
+    ],
+    "candidate_sha256": "ac3c1958a0fba07c61c7b182b11eda7c4f049489ec6ff6b49cdb775c2f570774"
   },
   "server/usage-caps.e2e.test.ts": {
     "category": "stronger_startupbot",
@@ -3087,5 +3267,32 @@
       "server/phone-relay.e2e.test.ts"
     ],
     "candidate_sha256": "d018e0e2dcb3b37e3e865a0bb9dbaefea276b8a052caffb6dedbe34a10aa498b"
+  },
+  "shared/startupbot-release.d.mts": {
+    "category": "stronger_startupbot",
+    "reason": "Declares the nullable validated release descriptor used by the server, browser and Electron modules.",
+    "evidence": [
+      "shared/startupbot-release.mjs",
+      "server/update-check.test.ts"
+    ],
+    "candidate_sha256": "f69e3bd8111cd6ec091a9e231712843be58716edf51b6dc696ab8d94060c8fa9"
+  },
+  "shared/startupbot-release.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Builds tag and package URLs from the fixed StartupBot repository and a bounded canonical version string. Shell syntax, URL input, malformed prerelease identifiers and trailing whitespace are rejected.",
+    "evidence": [
+      "server/update-check.test.ts",
+      "electron/server-install-plan.node-test.mjs"
+    ],
+    "candidate_sha256": "f73814499526a049bf5e00f73a69a435f8d77b126d925c489119d0bfabb05fa4"
+  },
+  "shared/startupbot-release.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Exposes the same browser-safe release policy to TypeScript callers; the desktop ESM installer imports its implementation directly.",
+    "evidence": [
+      "shared/startupbot-release.mjs",
+      "server/update-check.test.ts"
+    ],
+    "candidate_sha256": "d09794e2c874fef3914b60c398750a8159691fc02b2d851623568490dc681b93"
   }
 }

@@ -1,0 +1,126 @@
+{
+  "product": "2aa2807ce3c1e36b4bfb050cb05cc3a054693404",
+  "vendor": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "source": "git ls-tree --name-only <sha>:src/locales, then compare top-level keys in git show <sha>:src/locales/<locale>.json",
+  "removedKeysAcrossAllCatalogs": {
+    "cloudCancel.book": "Booking with the upstream founder",
+    "cloudCancel.talk": "Companion prompt for that booking"
+  },
+  "scope": "Catalog key coverage only. Counts include English. Missing localized entries may use English fallback. Translation quality, rendered layout and native app coverage require separate tests.",
+  "catalogs": {
+    "de": {
+      "vendorEntries": 5400,
+      "productEntries": 6024,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 9354
+    },
+    "en": {
+      "vendorEntries": 13917,
+      "productEntries": 15378,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 0
+    },
+    "es": {
+      "vendorEntries": 7522,
+      "productEntries": 8123,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 7255
+    },
+    "fa": {
+      "vendorEntries": 2677,
+      "productEntries": 3015,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 12363
+    },
+    "fr": {
+      "vendorEntries": 4943,
+      "productEntries": 5545,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 9833
+    },
+    "hi": {
+      "vendorEntries": 4801,
+      "productEntries": 5403,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 9975
+    },
+    "id": {
+      "vendorEntries": 13655,
+      "productEntries": 13989,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 1389
+    },
+    "it": {
+      "vendorEntries": 13672,
+      "productEntries": 14270,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 1108
+    },
+    "ja": {
+      "vendorEntries": 13494,
+      "productEntries": 14094,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 1284
+    },
+    "ko": {
+      "vendorEntries": 8731,
+      "productEntries": 9332,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 6046
+    },
+    "pl": {
+      "vendorEntries": 8211,
+      "productEntries": 8812,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 6566
+    },
+    "pt-br": {
+      "vendorEntries": 13917,
+      "productEntries": 15378,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 0
+    },
+    "ru": {
+      "vendorEntries": 8263,
+      "productEntries": 8864,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 6514
+    },
+    "th": {
+      "vendorEntries": 13030,
+      "productEntries": 13364,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 2014
+    },
+    "tr": {
+      "vendorEntries": 7013,
+      "productEntries": 7611,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 7767
+    },
+    "uk": {
+      "vendorEntries": 5215,
+      "productEntries": 5820,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 9558
+    },
+    "vi": {
+      "vendorEntries": 7193,
+      "productEntries": 15378,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 0
+    },
+    "zh-tw": {
+      "vendorEntries": 13733,
+      "productEntries": 14350,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 1028
+    },
+    "zh": {
+      "vendorEntries": 13011,
+      "productEntries": 13624,
+      "missingVendorKeysOnRetainedEnglishSurface": 0,
+      "productEnglishKeysWithoutLocaleEntry": 1754
+    }
+  }
+}

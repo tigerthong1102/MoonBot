@@ -47,6 +47,29 @@ class RosterPreviewTest {
 
 
     @Test
+    fun terminalTextRemainsThePreviewAfterFoldedNarrationInEveryLanguage() {
+        for (answer in listOf("Review the invoice", "مراجعة الفاتورة", "请审核发票", "Cafe\u0301 👩🏽‍💻")) {
+            val messages = listOf(
+                text("narration", "working").copy(turnId = "turn"),
+                text("answer", answer).copy(turnId = "turn", turnTerminal = true),
+            )
+            for (detail in ActivityDetail.entries) assertEquals(answer, rosterPreview(messages, detail))
+        }
+    }
+
+    @Test
+    fun aRepeatedTailIdPreservesTheDisplayedTranscriptRow() {
+        val messages = listOf(
+            text("step", "working").copy(turnId = "turn"),
+            text("answer", "ready").copy(turnId = "turn", turnTerminal = true),
+            text("step", "repeated"),
+        )
+        for (detail in ActivityDetail.entries) {
+            assertEquals("Worked", rosterPreview(messages, detail))
+        }
+    }
+
+    @Test
     fun fullShowsTheToolNameWhenActivityLanded() {
         val messages = listOf(text("a", "hello"), activity("b", "auto-approved shell: export PATH=…"))
         assertEquals("auto-approved shell: export PATH=…", rosterPreview(messages, ActivityDetail.FULL))

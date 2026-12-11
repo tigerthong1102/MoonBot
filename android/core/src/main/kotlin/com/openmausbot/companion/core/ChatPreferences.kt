@@ -103,14 +103,19 @@ sealed interface TranscriptRow {
     }
 }
 
-fun rosterPreview(messages: List<Message>, detail: ActivityDetail): String =
-    when (val last = transcriptRows(messages, detail).lastOrNull()) {
+fun rosterPreview(messages: List<Message>, detail: ActivityDetail): String {
+    val tail = messages.lastOrNull() ?: return ""
+    if (tail.kind == Message.Kind.TEXT && messages.indexOfFirst { it.id == tail.id } == messages.lastIndex) {
+        return previewText(tail)
+    }
+    return when (val last = transcriptRows(messages, detail).lastOrNull()) {
         null -> ""
         is TranscriptRow.Single -> previewText(last.message)
         is TranscriptRow.ActivityRun ->
             "${if (last.running) "Running" else "Ran"} ${last.items.size} steps"
         is TranscriptRow.AssistantTurn -> last.label
     }
+}
 
 internal fun previewText(message: Message): String = when (message.kind) {
     Message.Kind.TEXT -> message.webhookContent?.task ?: message.text.orEmpty()

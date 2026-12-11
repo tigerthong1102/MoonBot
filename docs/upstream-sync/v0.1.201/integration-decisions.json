@@ -4195,5 +4195,23 @@
       "src/lib/desktop-connection.ts"
     ],
     "candidate_sha256": "f856e81837d21bff9c32d76a5eb09aa35d108dfb537fd065179f077960bbeb50"
+  },
+  "android/core/src/main/kotlin/com/openmausbot/companion/core/ChatPreferences.kt": {
+    "category": "startupbot_preserved",
+    "reason": "Preserve native Android roster visibility, branch and duplicate-ID behavior while reducing allocations for text-ended transcripts.",
+    "evidence": [
+      "android/core/src/test/kotlin/com/openmausbot/companion/core/RosterPreviewTest.kt",
+      "docs/upstream-sync/v0.1.201/reference/android-roster.json"
+    ],
+    "candidate_sha256": "7383cdbe5bdfc6aac679f8483ac636aeb722c0d28d3c4d3e31cc8b3fd4eac2be"
+  },
+  "android/core/src/test/kotlin/com/openmausbot/companion/core/RosterPreviewTest.kt": {
+    "category": "startupbot_preserved",
+    "reason": "Preserve native Android roster visibility, branch and duplicate-ID behavior while reducing allocations for text-ended transcripts.",
+    "evidence": [
+      "android/core/src/test/kotlin/com/openmausbot/companion/core/RosterPreviewTest.kt",
+      "docs/upstream-sync/v0.1.201/reference/android-roster.json"
+    ],
+    "candidate_sha256": "a65a9fce2a55f56d4fccc82fd246e0885db81876b707fd8d78891c24e1a7935c"
   }
 }

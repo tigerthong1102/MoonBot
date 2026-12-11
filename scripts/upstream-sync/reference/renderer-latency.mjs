@@ -17,15 +17,26 @@ const { values } = parseArgs({
     out: { type: "string" },
     pairs: { type: "string", default: "7" },
     detail: { type: "boolean" },
+    tasks: { type: "boolean" },
+    locale: { type: "string" },
   },
 });
 assert(
   values.candidate && values.reference && values.out,
-  "Supply --candidate DIST --reference DIST --out NEW.json [--pairs 7] [--detail]",
+  "Supply --candidate DIST --reference DIST --out NEW.json [--pairs 7] [--detail] [--tasks] [--locale en-US]",
 );
 assert(!existsSync(values.out), "Use a new output filename");
 const pairs = Number(values.pairs);
 assert(Number.isInteger(pairs) && pairs >= 1 && pairs <= 50);
+const browserLocale = values.locale && new Intl.Locale(values.locale);
+const languages = Object.keys(JSON.parse(readFileSync(new URL("../../../shared/app-language-names.json", import.meta.url), "utf8")));
+const appLanguage = browserLocale
+  ? languages.find((code) => code === browserLocale.baseName.toLowerCase()) ?? languages.find((code) => {
+    const supported = new Intl.Locale(code);
+    return supported.language === browserLocale.language && supported.maximize().script === browserLocale.maximize().script;
+  })
+  : "en";
+assert(appLanguage, "Select a locale supported by the app");
 const sources = { candidate: resolve(values.candidate), reference: resolve(values.reference) };
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const median = (nums) => {
@@ -79,6 +90,47 @@ function readyPoint(name, marker) {
   return r.width && r.height && document.elementFromPoint(x, y) === field ? { x, y } : null;
 }
 
+async function runPaletteTasks(page, nextFrame, click, ready, first, second) {
+  const clock = () => page.evaluate("performance.now()");
+  const key = async (key, code, windowsVirtualKeyCode, modifiers = 0) => {
+    for (const type of ["keyDown", "keyUp"]) {
+      await page.send("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode, modifiers });
+    }
+  };
+  const openPalette = async () => {
+    await key("k", "KeyK", 75, 4);
+    await nextFrame("document.activeElement?.matches('[role=dialog] input')");
+  };
+  let started = await clock();
+  await openPalette();
+  const paletteReadyMs = (await clock()) - started;
+
+  started = await clock();
+  await page.send("Input.insertText", { text: second.name });
+  await nextFrame(expression((name) =>
+    [...document.querySelectorAll("[role=dialog] button")].some((button) => button.textContent.includes(name)), second.name));
+  await key("Enter", "Enter", 13);
+  await ready(second);
+  const findBotMs = (await clock()) - started;
+
+  await openPalette();
+  started = await clock();
+  await page.send("Input.insertText", { text: first.marker });
+  const point = await nextFrame(expression((marker) => {
+    const hit = [...document.querySelectorAll("[role=dialog] button mark")].find((el) => el.textContent.toLowerCase() === marker.toLowerCase());
+    if (!hit) return null;
+    const bounds = hit.getBoundingClientRect();
+    return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+  }, first.marker));
+  const findMessageMs = (await clock()) - started;
+
+  started = await clock();
+  await click(point);
+  await ready(first);
+  const openSearchResultMs = (await clock()) - started;
+  return { paletteReadyMs, findBotMs, findMessageMs, openSearchResultMs };
+}
+
 async function observe(side, detail = false) {
   const server = await launchVerificationServer(
     {},
@@ -91,7 +143,7 @@ async function observe(side, detail = false) {
     undefined,
     sources[side],
     (cfg) => {
-      cfg.language = detail ? "vi" : "en";
+      cfg.language = detail ? "vi" : appLanguage;
       cfg.onboarding = {
         ...cfg.onboarding,
         hintsSeen: [...(cfg.onboarding?.hintsSeen ?? []), "grok-move-2026-11", "whats-new-2026-12", "teams-2026-11b"],
@@ -150,6 +202,11 @@ async function observe(side, detail = false) {
     });
     const { send, evaluate } = page;
     await Promise.all(["Page.enable", "Network.enable", "Runtime.enable", "Performance.enable"].map((m) => send(m)));
+    if (browserLocale) {
+      const language = browserLocale.toString();
+      await send("Network.setUserAgentOverride", { userAgent: (await send("Browser.getVersion")).userAgent, acceptLanguage: language });
+      await send("Emulation.setLocaleOverride", { locale: language });
+    }
     await send("Network.setBlockedURLs", { urls: ["https://*", "http://www.*"] });
     await send("Page.addScriptToEvaluateOnNewDocument", { source: "performance.setResourceTimingBufferSize(2500)" });
     await send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -266,7 +323,8 @@ async function observe(side, detail = false) {
     const warmComposerMs = await type(first);
     assert.notEqual(await evaluate("performance.timeOrigin"), start);
     assert((await evaluate(expression(observedAssets))).some((r) => r.transfer === 0));
-    await page.until('document.documentElement.lang === "en"', 5000);
+    await page.until(expression((lang) => document.documentElement.lang === lang, new Intl.Locale(appLanguage).toString()), 5000);
+    const tasks = values.tasks ? await runPaletteTasks(page, nextFrame, click, ready, first, second) : {};
     await navigate("about:blank");
     await send("Network.clearBrowserCache");
     await send("Storage.clearDataForOrigin", { origin: url, storageTypes: "all" });
@@ -295,6 +353,7 @@ async function observe(side, detail = false) {
     assert.deepEqual(errors, []);
     return {
       side,
+      ...tasks,
       browser: (await send("Browser.getVersion")).product,
       browserLanguage: await evaluate("navigator.language"),
       loadAverage: loadavg(),
@@ -355,6 +414,7 @@ function assetAudit(dir, entries) {
 
 const report = {
   capturedAt: new Date().toISOString(),
+  ...(browserLocale ? { requestedLocale: browserLocale.toString(), appLanguage } : {}),
   fixtureCommit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
   builds: {},
   host: {
@@ -387,6 +447,7 @@ const keys = [
   "coldComposerMs",
   "warmComposerMs",
   "switchMs",
+  ...(values.tasks ? ["paletteReadyMs", "findBotMs", "findMessageMs", "openSearchResultMs"] : []),
   "coldAssetRequests",
   "coldAssetBodyBytes",
   "coldAssetTransferBytes",

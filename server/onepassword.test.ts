@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { LoginBots } from "../shared/logins.ts";
 import { fillLogin, type FillCandidate } from "./login-fill.ts";
 import { loginExtraFields, loginFields, ONE_PASSWORD_MALFORMED, ONE_PASSWORD_REFUSED, OnePasswordLogins, onePasswordProblem, onePasswordUnavailable, OnePasswordUnavailableError, parseOnePasswordReference, sdkOnePasswordClient, secretFields } from "./onepassword.ts";
+import { deferred } from "./testing/deferred.ts";
 import { FakeLoginPage, LOGIN_FORM } from "./testing/fake-login-page.ts";
 import { fakeOnePasswordSdk } from "./testing/fake-onepassword.ts";
 import { parseTotpKey, totpCode } from "./totp.ts";
@@ -409,5 +410,28 @@ describe("1Password secrets", () => {
     expect(parseOnePasswordReference(" op://Team/Stripe/credential ")).toEqual({ vault: "Team", item: "Stripe", field: "credential" });
     expect(parseOnePasswordReference("op://Team/Stripe/API/credential")).toEqual({ vault: "Team", item: "Stripe", field: "credential" });
     for (const other of ["Stripe", "op://Team", "op://Team/Stripe/a/b/c", "op://Team/Stripe/password?attribute=otp", "https://Team/Stripe"]) expect(parseOnePasswordReference(other), other).toBeNull();
+  });
+});
+
+describe("1Password connection lifetime", () => {
+  it("keeps only the current connection when a previous validation finishes after it", async () => {
+    let saved: string | null = null;
+    const started = deferred(), resume = deferred();
+    const writes: string[] = [];
+    const vault = new OnePasswordLogins({ token: () => saved, connect: async token => ({
+      vaults: async () => {
+        if (token === "prior-fixture") { started.resolve(); await resume.promise; }
+        return [{ id: token, title: token }];
+      },
+      items: async () => [], contents: async () => new Map(),
+    }) });
+    const old = vault.refresh("prior-fixture", () => { writes.push("prior"); saved = "prior-fixture"; });
+    await started.promise;
+    vault.clear();
+    await vault.refresh("next-fixture", () => { writes.push("next"); saved = "next-fixture"; });
+    resume.resolve();
+    await expect(old).rejects.toThrow("connection changed");
+    expect(writes).toEqual(["next"]);
+    expect(vault.status()).toMatchObject({ connected: true, vaults: [{ title: "next-fixture" }] });
   });
 });

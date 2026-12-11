@@ -8,6 +8,8 @@ import { browserMatesOf, loginHeldBackFor } from "../shared/logins.ts";
 import { BotLogins, cardLoginPlace, cardSignInElsewhere, observeSignInPage } from "./bot-logins.ts";
 import { TEAM_READER, VaultStore } from "./vault-store.ts";
 import type { OnePasswordLogins } from "./onepassword.ts";
+import { deferred } from "./testing/deferred.ts";
+import type { LinkedSecret } from "../shared/vault.ts";
 import { FakeLoginPage, LOGIN_FORM } from "./testing/fake-login-page.ts";
 
 let page: FakeLoginPage | null = null;
@@ -145,5 +147,39 @@ describe("the secrets a bot may use", () => {
     expect(new BotLogins(store, onePassword as unknown as OnePasswordLogins).secretsPrompt("payroll", TEAM_READER), "a bot that may use the manager's secrets").toContain("op://vault/item/field");
     const none = new BotLogins(store, { ...onePassword, items: () => [] } as unknown as OnePasswordLogins);
     expect(none.secretsPrompt("notes", TEAM_READER), "nothing from the manager for this bot").not.toContain("op://");
+  });
+});
+
+describe("linked item membership", () => {
+  it.each([false, true])("checks the current field and grant before returning a value (reference %s)", async reference => {
+    const initial: LinkedSecret = { id: "fixture:note", name: "Fixture", fields: ["key"], source: "linked", provider: "fixture", bots: ["notes"], readOnly: true };
+    let entry: LinkedSecret | null = initial;
+    const started = deferred(), release = deferred();
+    let pause = false, reads = 0;
+    const provider = {
+      id: "fixture", label: "Fixture", fresh: async () => {}, markUsed: () => {},
+      items: () => entry && !reference ? [{ kind: "secret", ...entry }] : [],
+      resolve: (ref: string) => reference && ref === "fixture://note/key" && entry?.fields.includes("key") ? { secret: entry, field: "key" } : null,
+      read: async () => { reads++; if (pause) { started.resolve(); await release.promise; } return { value: "fixture-value" }; },
+    };
+    const store = new VaultStore({ dataDir: mkdtempSync(join(tmpdir(), "omb-linked-membership-")) });
+    const held: string[] = [];
+    const logins = new BotLogins(store, provider as unknown as OnePasswordLogins, () => [], value => held.push(value));
+    const initialUse = await logins.linkedSecret(reference ? "fixture://note/key" : "Fixture key", "notes");
+    const accessor = logins.linkedById(initialUse!.id)!;
+    entry = { ...initial, bots: ["scout"] };
+    expect(logins.linkedById(initialUse!.id)?.bots).toEqual(["scout"]);
+    await expect(accessor.read("notes")).rejects.toThrow("access changed");
+    expect(reads).toBe(1);
+    pause = true;
+    const value = logins.linkedById(initialUse!.id)!.read("scout");
+    await started.promise;
+    entry = { ...entry, fields: [] };
+    release.resolve();
+    await expect(value).rejects.toThrow("no longer in");
+    expect(held).toEqual(["fixture-value"]);
+    expect(logins.linkedById(initialUse!.id)).toBeNull();
+    entry = null;
+    expect(logins.linkedById(initialUse!.id)).toBeNull();
   });
 });

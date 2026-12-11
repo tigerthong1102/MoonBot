@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { deferred } from "../testing/deferred.ts";
 import { fakeBw, type FakeBwItem } from "../testing/fake-bw.ts";
 import { parseTotpKey, totpCode } from "../totp.ts";
 import { findLinkedSecret, linkedCandidates, linkedSecrets, linkedSites, readLinkedSecret } from "../vault/providers.ts";
@@ -350,5 +351,48 @@ describe("Bitwarden through its command line tool", () => {
     expect(forgotten()).toBe(1);
     expect(vault.status()).toEqual({ connected: false });
     expect(vault.items()).toEqual([]);
+  });
+});
+
+describe("Bitwarden connection lifetime", () => {
+  it("forgets a pending connection and commits only the subsequent connection", async () => {
+    const fake = fakeBw({ ...CREDENTIALS, email: "fixture@example.test", items: ITEMS });
+    const listed = deferred(), resume = deferred();
+    let saved: typeof CREDENTIALS | null = null;
+    const writes: string[] = [];
+    const vault = new BitwardenLogins({ credentials: () => saved, run: async (args, env) => {
+      if (args[0] === "list") { listed.resolve(); await resume.promise; }
+      return fake.run(args, env);
+    } });
+    const previous = vault.refresh(CREDENTIALS, () => { writes.push("previous"); saved = CREDENTIALS; });
+    const rejected = expect(previous).rejects.toThrow("connection changed");
+    await listed.promise;
+    const disconnected = vault.disconnect();
+    const next = vault.refresh(CREDENTIALS, () => { writes.push("next"); saved = CREDENTIALS; });
+    resume.resolve();
+    await Promise.all([rejected, disconnected, next]);
+    expect(writes).toEqual(["next"]);
+    expect(vault.status()).toMatchObject({ connected: true, account: "fixture@example.test" });
+    expect(await vault.read("bitwarden:i-note", "notes")).toMatchObject({ value: NOTE });
+  });
+
+  it("drops the pending item and clears the catalog on disconnect", async () => {
+    const fake = fakeBw({ ...CREDENTIALS, email: "fixture@example.test", items: ITEMS });
+    const started = deferred(), resume = deferred();
+    let saved: typeof CREDENTIALS | null = CREDENTIALS;
+    const vault = new BitwardenLogins({ credentials: () => saved, run: async (args, env) => {
+      if (args[0] === "get") { started.resolve(); await resume.promise; }
+      return fake.run(args, env);
+    } });
+    await vault.refresh();
+    const item = vault.read("bitwarden:i-note", "notes");
+    await started.promise;
+    saved = null;
+    const disconnected = vault.disconnect();
+    resume.resolve();
+    expect(await item).toEqual({});
+    await disconnected;
+    expect(vault.items()).toEqual([]);
+    expect(vault.status()).toEqual({ connected: false });
   });
 });

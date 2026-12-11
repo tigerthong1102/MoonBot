@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { deferred } from "../testing/deferred.ts";
 import { VaultStore } from "../vault-store.ts";
 import { createMcpKeys, holdsVaultPointer, vaultPointer } from "./mcp-keys.ts";
 
@@ -99,8 +100,36 @@ describe("a Vault key behind a vault: pointer in an MCP server", () => {
     expect(keys.resolve("notion", server, "ledger")).toEqual({ ok: true, server: { ...server, env: { NOTION: "linked-value-fake" } } });
     bots = ["scout"];
     expect(keys.resolve("notion", server, "ledger")).toMatchObject({ ok: false, reason: "kept" });
-    await keys.warm("notion", server);
+    await keys.warm("notion", server, "ledger");
     expect(read).toHaveBeenCalledTimes(1);
+    await keys.warm("notion", server, "scout");
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["success", "failure"])("keeps the current provider result after an older read ends in %s", async outcome => {
+    const old = deferred<string>(), started = deferred();
+    let version = "old";
+    const read = vi.fn(async () => {
+      if (version === "current") return "current-fixture";
+      started.resolve();
+      return old.promise;
+    });
+    const { store, keys } = setup({ fresh: async () => {}, byId: () => ({ bots: ["ledger"], version, read }) });
+    store.grantMcpKeys("notion", [LINKED]);
+    const server = { ...remote({}), oauth: { clientId: "app", clientSecret: vaultPointer(LINKED) } };
+    const first = keys.warm("notion", server, "ledger");
+    await started.promise;
+    expect(keys.allowed("notion", server, "scout")).toBe(false);
+    const shared = keys.warm("notion", server, "ledger");
+    await keys.warm("notion", server, "scout");
+    expect(read).toHaveBeenCalledTimes(1);
+    version = "current";
+    await keys.warm("notion", server, "ledger");
+    if (outcome === "success") old.resolve("prior-fixture");
+    else old.reject(new Error("fixture read ended"));
+    await Promise.all([first, shared]);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(keys.resolve("notion", server, "ledger")).toMatchObject({ ok: true, server: { oauth: { clientSecret: "current-fixture" } } });
   });
 
   it("does not read a linked secret for a server it was not given to", async () => {

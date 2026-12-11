@@ -1060,12 +1060,13 @@
   },
   "server/bot-logins.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Lists extra provider logins alongside built-in managers. Candidate lookup still applies the bot’s grant to each provider and only authorized reads reach secret retrieval.",
+    "reason": "Bind linked field identifiers to the current provider, connection and bot grant at lookup and use. Save validated credentials and grant decisions only for the current connection. Preserve extra provider login discovery.",
     "evidence": [
       "server/bot-logins.test.ts",
-      "server/vault/providers.ts"
+      "server/host/bitwarden-vault.test.ts",
+      "server/onepassword.test.ts"
     ],
-    "candidate_sha256": "9e9ad617497ddaa86ebd0c48ebce1e325f4c24b50237c8ce586606d67b839360"
+    "candidate_sha256": "a0fda5a4fb6c6b0c312fbd0f26efd68d12b7f9feef6a9af55f427aa0ed493c66"
   },
   "server/bot-projects-api.test.ts": {
     "category": "imported_with_adaptation",
@@ -3821,13 +3822,13 @@
   },
   "server/vault/providers.ts": {
     "category": "stronger_startupbot",
-    "reason": "Check the selected account, current bot grant, page URL and any fetched URI restrictions before returning linked credentials. Keep the fetched restrictions for subsequent navigation.",
+    "reason": "Revalidate selected accounts, navigation rules, linked field membership and current bot scope around each provider read. Accept a hidden reference only through the same provider resolver.",
     "evidence": [
       "server/bot-logins.test.ts",
       "server/host/bitwarden-vault.test.ts",
       "server/vault/bitwarden.test.ts"
     ],
-    "candidate_sha256": "97c3f9d2c2820b6c02c9bac824f8244d43c8f4bfdbe5fad149364d0ef8db7ba8"
+    "candidate_sha256": "62243f46f5b2f90b4d9892b23036c2aed2361b9f5eb993eabbb5bc350909b12d"
   },
   "server/vps-computer.runner.test.ts": {
     "category": "imported_with_adaptation",
@@ -4250,5 +4251,31 @@
       "server/host/ai-twin-lesson-authority.test.ts"
     ],
     "candidate_sha256": "e1283cb7abf2bb8f484ffbef88365fdf329039726421afcd80c188528c3dc332"
+  },
+  "server/bot-logins.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify catalog and reference-only fields follow current bot grants, removed fields and asynchronous provider reads.",
+    "evidence": [
+      "server/bot-logins.ts",
+      "server/vault/providers.ts"
+    ],
+    "candidate_sha256": "9655d12bad1ba5badbbd039557e75c585ffcaebfe1be9be0a4174e3a87446de1"
+  },
+  "server/vault/mcp-keys.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Bind cached and outstanding reads to the current provider catalog, connection, bot scope and server grant for environment, header and OAuth keys.",
+    "evidence": [
+      "server/vault/mcp-keys.test.ts",
+      "server/host/mcp-health-authority.test.ts"
+    ],
+    "candidate_sha256": "62573ac9e170b3cdb32301bdf517242e49f9b52a15398d54a382e92d9fe0b58d"
+  },
+  "server/vault/mcp-keys.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Exercise authorized and denied warm requests sharing a linked key and preserve the current result after superseded reads succeed or fail.",
+    "evidence": [
+      "server/vault/mcp-keys.ts"
+    ],
+    "candidate_sha256": "902c6e9cb901c39549105a88310670d1da51cd2340ed967de4135e97757c68a2"
   }
 }

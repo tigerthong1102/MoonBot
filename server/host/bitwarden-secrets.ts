@@ -86,6 +86,9 @@ export class BitwardenSecrets implements VaultProvider {
   private refreshing: Promise<BitwardenSecretsStatus> | null = null;
   /** Bumped by a new connection and by clearing, so a list read before either is never kept. */
   private generation = 0;
+  get connectionVersion(): number { return this.generation; }
+  private listings = 0;
+  get catalogVersion(): number | null { return this.error ? null : this.listings; }
   private readonly lastUsed = new Map<string, number>();
 
   constructor(options: { credentials: () => BitwardenSecretsCredentials | null; fetch?: SecretsFetch; now?: () => number }) {
@@ -123,6 +126,7 @@ export class BitwardenSecrets implements VaultProvider {
     // A connection made or cleared meanwhile wins; a connect it overtook keeps nothing.
     if (generation !== this.generation) throw new BitwardenSecretsProblem("unavailable");
     save();
+    this.generation++;
     this.refreshing = null;
     this.publish(catalog);
     return this.status();
@@ -177,6 +181,7 @@ export class BitwardenSecrets implements VaultProvider {
   private publish(catalog: Catalog): void {
     this.logins = catalog.logins;
     this.entries = catalog.entries;
+    this.listings++;
     this.refreshedAt = this.now();
     this.error = undefined;
   }
@@ -199,11 +204,12 @@ export class BitwardenSecrets implements VaultProvider {
   private async secret(secretId: string): Promise<SecretValue | null> {
     const credentials = this.credentials();
     if (!credentials) return null;
+    const version = this.generation;
     let found: SecretValue | null;
     try { found = (await this.clientFor(credentials).get([secretId])).find((secret) => secret.id === secretId) ?? null; }
     catch (error) { throw problemOf(error); }
     // Security: a value that arrives after its connection was removed or replaced is dropped.
-    return sameConnection(this.credentials(), credentials) ? found : null;
+    return this.generation === version && sameConnection(this.credentials(), credentials) ? found : null;
   }
 
   private secretOf(entry: Entry): LinkedSecret {

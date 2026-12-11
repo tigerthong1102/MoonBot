@@ -235,6 +235,10 @@ export class OnePasswordLogins implements VaultProvider {
   readonly id = "1password";
   readonly label = "1Password";
   private readonly token: () => string | null;
+  private generation = 0;
+  get connectionVersion(): number { return this.generation; }
+  private listings = 0;
+  get catalogVersion(): number | null { return this.error ? null : this.listings; }
   private readonly connect: (token: string) => Promise<OnePasswordClient>;
   private readonly grants: () => Record<string, LoginBots>;
   private readonly itemGrants: () => Record<string, LoginBots>;
@@ -303,8 +307,9 @@ export class OnePasswordLogins implements VaultProvider {
 
   private async clientFor(token: string): Promise<OnePasswordClient> {
     if (this.client?.token === token) return this.client.client;
+    const generation = this.generation;
     const client = await this.connect(token);
-    this.client = { token, client };
+    if (generation === this.generation) this.client = { token, client };
     return client;
   }
 
@@ -318,14 +323,15 @@ export class OnePasswordLogins implements VaultProvider {
     }
   }
 
-  refresh(token?: string): Promise<OnePasswordStatus> {
+  refresh(token?: string, save?: () => void): Promise<OnePasswordStatus> {
     if (!token && this.refreshing) return this.refreshing;
-    const run = this.load(token).finally(() => { if (this.refreshing === run) this.refreshing = null; });
-    if (!token) this.refreshing = run;
+    const version = token ? ++this.generation : this.generation;
+    const run = this.load(version, token, save).finally(() => { if (this.refreshing === run) this.refreshing = null; });
+    this.refreshing = run;
     return run;
   }
 
-  private async load(candidate?: string): Promise<OnePasswordStatus> {
+  private async load(version: number, candidate?: string, save?: () => void): Promise<OnePasswordStatus> {
     const token = candidate ?? this.token();
     if (!token) { this.clear(); return this.status(); }
     try {
@@ -365,15 +371,25 @@ export class OnePasswordLogins implements VaultProvider {
         }
         counted.push({ id: vault.id, title: vault.title, items });
       }
+      if (version !== this.generation || (!candidate && token !== this.token())) {
+        if (candidate) throw new Error("The 1Password connection changed.");
+        return this.status();
+      }
+      if (candidate) { save?.(); this.generation++; }
       this.entries = entries.sort((a, b) => a.site.localeCompare(b.site) || a.username.localeCompare(b.username));
       this.secrets = secrets.sort((a, b) => a.name.localeCompare(b.name));
       this.unreadable = unreadable;
       this.vaults = counted.sort((a, b) => a.title.localeCompare(b.title));
       this.itemCount = counted.reduce((sum, vault) => sum + vault.items, 0);
+      this.listings++;
       this.refreshedAt = this.now();
       this.error = undefined;
       return this.connected();
     } catch (error) {
+      if (version !== this.generation) {
+        if (candidate) throw new Error("The 1Password connection changed.");
+        return this.status();
+      }
       this.client = null;
       if (candidate) throw new Error(onePasswordProblem(error));
       this.error = onePasswordProblem(error);
@@ -382,6 +398,8 @@ export class OnePasswordLogins implements VaultProvider {
   }
 
   clear(): void {
+    this.generation++;
+    this.refreshing = null;
     this.client = null;
     this.entries = [];
     this.secrets = [];
@@ -422,14 +440,14 @@ export class OnePasswordLogins implements VaultProvider {
   }
 
   private async contentOf(vaultId: string, itemId: string): Promise<OnePasswordItemContent | undefined> {
-    const token = this.token();
+    const version = this.generation, token = this.token();
     if (!token) return undefined;
     try {
       const client = await this.clientFor(token);
       const content = (await client.contents(vaultId, [itemId])).get(itemId);
-      return this.token() === token ? content ?? undefined : undefined;
+      return this.generation === version && this.token() === token ? content ?? undefined : undefined;
     } catch (error) {
-      this.client = null;
+      if (this.generation === version) this.client = null;
       throw new Error(onePasswordProblem(error));
     }
   }

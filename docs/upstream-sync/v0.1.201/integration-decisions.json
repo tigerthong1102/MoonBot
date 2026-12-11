@@ -2330,12 +2330,12 @@
   },
   "server/host/bitwarden-vault.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Bind the fetched Bitwarden item to the selected identity, account and current fill URL. Intersect catalog and fetched URI rules for subsequent navigation.",
+    "reason": "Serialize shared CLI profile operations and commit validated credentials and catalog together for the current connection. Bind each fill to the selected account and fetched URI rules.",
     "evidence": [
       "server/host/bitwarden-vault.test.ts",
       "server/login-fill.test.ts"
     ],
-    "candidate_sha256": "1fc8cde5217783ae78aff21bbe26e45b59a091e1314e2d15d7b831625f2480b2"
+    "candidate_sha256": "e842c4d47dc1d158f08ac7ad2c42d7066e79c8b7759bfd378862ffac6a25f20d"
   },
   "server/host/browser-daemons.ts": {
     "category": "imported_with_adaptation",
@@ -3344,11 +3344,11 @@
   },
   "server/host/bitwarden-secrets.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Keep secret values ephemeral and authorize access through the connected machine account. Fixture tests retain the listing and note classification contract.",
+    "reason": "Bind asynchronous secret retrieval and catalog publication to the active machine account and connection generation, including renewed credentials for the same account.",
     "evidence": [
       "server/host/bitwarden-secrets.test.ts"
     ],
-    "candidate_sha256": "d405f88658ba8843d8354eee177907e21eaf95ce5eac0709e3db446e6a1a27e0"
+    "candidate_sha256": "63ed517e5bbdf5c52597e3142be3fd077d4513f02bd148e17cc4ba45bc88129e"
   },
   "server/host/bitwarden-uri-match.ts": {
     "category": "imported_with_adaptation",
@@ -3593,12 +3593,11 @@
   },
   "server/host/bitwarden-vault.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Exercise the selected item before and after ordinary username and URI policy edits using a fixture vault.",
+    "reason": "Verify current account and URL rules at fill time, and preserve only the active Bitwarden connection and its reads following disconnect and reconnect.",
     "evidence": [
-      "server/host/bitwarden-vault.ts",
-      "server/host/bitwarden-vault.test.ts"
+      "server/host/bitwarden-vault.ts"
     ],
-    "candidate_sha256": "882c284c60824fbacbf487c3d16200a9c9a0ccd7b1f202f2cb1bb3fbb2002b8e"
+    "candidate_sha256": "5f4182eee0a40e30894618095945b8354fc07930c591700e8b5dd04e6d3f0659"
   },
   "server/login-fill.test.ts": {
     "category": "imported_with_adaptation",
@@ -3611,20 +3610,19 @@
   },
   "server/onepassword.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Exercise current 1Password item metadata when the website or username changes between listing and fill.",
+    "reason": "Exercise current fetched item and page checks, and discard superseded account validations after a newer connection is saved.",
     "evidence": [
-      "server/onepassword.ts",
-      "server/onepassword.test.ts"
+      "server/onepassword.ts"
     ],
-    "candidate_sha256": "657c8cdc873204f958dc13102e587e81358688a2dbfa1b9840123aa180abccda"
+    "candidate_sha256": "ab687c77cc3012997ec023258bbc2fbe9faa8ec65aa8497ab2c3a7cccad70391"
   },
   "server/onepassword.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Use fetched SDK item websites, category and username to verify the catalog login at fill time, and discard a response after its service account changes.",
+    "reason": "Check fetched SDK website, category and username during a fill. Publish metadata, account credentials and secret reads only for the current connection.",
     "evidence": [
       "server/onepassword.test.ts"
     ],
-    "candidate_sha256": "b8e3780e0be18e2af8402f05a8a6df57e0fd25f60adc40ff217f933ac15e3f36"
+    "candidate_sha256": "11264fa671232e57a4c6e39f9565dd591a11452bbabfa0c68846c5909f17f2e4"
   },
   "server/testing/fake-onepassword.ts": {
     "category": "imported_with_adaptation",

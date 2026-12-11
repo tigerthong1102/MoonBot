@@ -8,7 +8,7 @@ import type { VaultReader, VaultStore } from "./vault-store.ts";
 import type { OnePasswordLogins } from "./onepassword.ts";
 import type { LoginRouteDeps } from "./routes/logins.ts";
 import { savedSecretsPrompt } from "./system-prompt.ts";
-import { findLinkedSecret, linkedCandidates, linkedSecretNames, linkedSecrets, linkedSites, readLinkedSecret, type LinkedSecretUse, type VaultProvider } from "./vault/providers.ts";
+import { currentLinkedSecret, findLinkedSecret, linkedCandidates, linkedSecretNames, linkedSecrets, linkedSites, readLinkedSecret, type LinkedSecretUse, type VaultProvider } from "./vault/providers.ts";
 import type { BitwardenLogins } from "./host/bitwarden-vault.ts";
 import type { BitwardenSecrets } from "./host/bitwarden-secrets.ts";
 
@@ -66,7 +66,8 @@ export class BotLogins {
   private readonly bots: () => ReadonlyArray<{ id: string; browserProfile?: string | null }>;
   /** Masks a linked value in the text of the bots the item is kept to. */
   private readonly hold: (value: string, bots: LoginBots) => void;
-  /** Secrets a reference named, which the list may not show by name: `linkedById` finds them again by the id they got. */
+  private grantVersion = 0;
+  /** Reference-only fields need their original provider reference for subsequent membership checks. */
   private readonly referenced = new Map<string, LinkedSecretUse>();
 
   constructor(store: VaultStore, onePassword: OnePasswordLogins, bots: () => ReadonlyArray<{ id: string; browserProfile?: string | null }> = () => [],
@@ -148,29 +149,48 @@ export class BotLogins {
     await this.fresh();
     const use = findLinkedSecret(this.providers, name, botId);
     if (!use) return null;
-    const value = await readLinkedSecret(use);
-    this.hold(value, use.secret.bots);
+    const grants = this.grantVersion;
+    const currentGrant = () => use.provider !== this.onePassword || grants === this.grantVersion;
+    const value = await readLinkedSecret(use, botId, currentGrant);
+    const current = currentLinkedSecret(use);
+    if (!current || !loginUsableBy(current, botId) || !currentGrant()) return null;
+    this.hold(value, current.bots);
     const id = linkedItemId(use.secret.id, use.field);
     this.referenced.set(id, use);
     return { id, name: use.field ? `${use.secret.name} ${use.field}` : use.secret.name, value };
   }
 
   /** The linked secret `linkedSecret` gave this id: who may use it, and its value read from the manager when asked. */
-  linkedById(id: string): { bots: LoginBots; read(): Promise<string> } | null {
-    const referenced = this.referenced.get(id);
-    if (referenced) return { bots: referenced.secret.bots, read: async () => { const value = await readLinkedSecret(referenced); this.hold(value, referenced.secret.bots); return value; } };
-    for (const provider of this.providers) {
-      for (const secret of linkedSecrets(provider)) {
-        const name = linkedSecretNames(secret).find(({ field }) => linkedItemId(secret.id, field) === id);
-        if (!name) continue;
-        return { bots: secret.bots, read: async () => {
-          const value = await readLinkedSecret({ provider, secret, ...(name.field ? { field: name.field } : {}) });
-          this.hold(value, secret.bots);
-          return value;
-        } };
+  linkedById(id: string): { bots: LoginBots; version?: string; read(botId?: string): Promise<string> } | null {
+    let use = this.referenced.get(id);
+    let current = use ? currentLinkedSecret(use) : null;
+    if (!current) {
+      use = undefined;
+      for (const provider of this.providers) {
+        if (provider.catalogVersion === null) continue;
+        for (const secret of linkedSecrets(provider)) {
+          const named = linkedSecretNames(secret).find(({ field }) => linkedItemId(secret.id, field) === id);
+          if (named) { use = { provider, secret, field: named.field, version: provider.connectionVersion }; current = secret; break; }
+        }
+        if (use) break;
       }
     }
-    return null;
+    if (!use || !current) return null;
+    const selected = { ...use, botId: undefined };
+    const scope = current.bots === "all" ? "all" : [...current.bots];
+    const grantVersion = selected.provider === this.onePassword ? this.grantVersion : 0;
+    const catalog = selected.provider.catalogVersion;
+    const sameGrant = (secret: LinkedSecret) => scope === "all" ? secret.bots === "all" :
+      secret.bots !== "all" && secret.bots.length === scope.length && scope.every(bot => loginUsableBy(secret, bot));
+    return { bots: current.bots, version: `${selected.version ?? 0}/${catalog ?? 0}/${grantVersion}`, read: async botId => {
+      const currentGrant = (live: LinkedSecret) => catalog === selected.provider.catalogVersion &&
+        (selected.provider !== this.onePassword || this.grantVersion === grantVersion) && (botId !== undefined || sameGrant(live));
+      const value = await readLinkedSecret(selected, botId, currentGrant);
+      const latest = currentLinkedSecret(selected);
+      if (!latest || !currentGrant(latest) || (botId !== undefined && !loginUsableBy(latest, botId))) throw new Error("Linked secret access changed.");
+      this.hold(value, latest.bots);
+      return value;
+    } };
   }
 
   /** The settings, plus whether a 1Password token is held: what a credential card's "configured" check reads. */
@@ -188,11 +208,7 @@ export class BotLogins {
       onePassword: {
         status: () => this.onePassword.status(),
         list: () => { void this.onePassword.fresh(); return this.onePassword.list(); },
-        connect: async (token) => {
-          const status = await this.onePassword.refresh(token);
-          this.store.setOnePasswordToken(token);
-          return status;
-        },
+        connect: (token) => this.onePassword.refresh(token, () => this.store.setOnePasswordToken(token)),
         reach: (token) => this.onePassword.reach(token),
         refresh: () => this.onePassword.refresh(),
         disconnect: () => {
@@ -203,19 +219,26 @@ export class BotLogins {
         grant: (vaultId, bots) => {
           if (!this.onePassword.hasVault(vaultId)) return null;
           this.store.setOnePasswordGrant(vaultId, bots);
+          this.grantVersion++;
           return this.onePassword.status();
         },
         grantItem: async (item, bots) => {
           // Handing an item back to its vault's choice is kept even while 1Password cannot be read.
+          const version = this.onePassword.connectionVersion, grants = this.grantVersion;
           if (bots !== null) {
             const read = await this.onePassword.readsItem(item);
+            if (version !== this.onePassword.connectionVersion || grants !== this.grantVersion) return false;
             if (read !== true) return read;
           }
           this.store.setOnePasswordItemGrant(item, bots);
+          this.grantVersion++;
           return true;
         },
         // Kept whole, even for an item not loaded here yet: it then opens no wider than the computer that chose it.
-        setItemGrants: (grants, keep) => this.store.setOnePasswordItemGrants(keep ? { ...this.store.onePasswordItemGrants(), ...grants } : grants),
+        setItemGrants: (grants, keep) => {
+          this.store.setOnePasswordItemGrants(keep ? { ...this.store.onePasswordItemGrants(), ...grants } : grants);
+          this.grantVersion++;
+        },
       },
       bitwarden: this.bitwarden ? bitwardenRoutes(this.store, this.bitwarden) : undefined,
       bitwardenSecrets: this.bitwardenSecrets ? bitwardenSecretsRoutes(this.store, this.bitwardenSecrets) : undefined,
@@ -228,11 +251,7 @@ function bitwardenRoutes(store: VaultStore, bitwarden: BitwardenLogins): NonNull
   return {
     status: () => bitwarden.status(),
     list: () => { void bitwarden.fresh(); return bitwarden.items().flatMap(({ kind, ...item }) => (kind === "login" ? [item as LoginSummary] : [])); },
-    connect: async (credentials) => {
-      await bitwarden.refresh(credentials);
-      store.setBitwardenCredentials(credentials);
-      return bitwarden.status();
-    },
+    connect: (credentials) => bitwarden.refresh(credentials, () => store.setBitwardenCredentials(credentials)),
     refresh: () => bitwarden.refresh(),
     disconnect: async () => {
       store.setBitwardenCredentials(null);

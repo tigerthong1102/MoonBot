@@ -16,6 +16,9 @@ export interface LinkedValue {
 
 export interface VaultProvider {
   readonly id: string;
+  readonly connectionVersion?: number;
+  /** Latest successful listing. A failed listing suspends linked key use until the next success. */
+  readonly catalogVersion?: number | null;
   /** Shown to the person and the bot, such as 1Password. */
   readonly label: string;
   /** Reads the manager's list again once it is older than the provider allows. */
@@ -49,8 +52,9 @@ export function linkedCandidates(provider: VaultProvider, pageHost: string, bots
     return provider.candidatesForPage(pageUrl, bots).filter((login) => login.bots !== undefined && loginUsableBy({ bots: login.bots }, bots));
   }
   return logins(provider, bots).filter((login) => loginMatchesHost(login, pageHost)).map((login) => {
+    const version = provider.connectionVersion;
     let currentPageRule: LinkedValue["acceptsPage"];
-    const acceptsPage = (url: string) => loginOriginCheck(url, login).ok && currentPageRule?.(url) !== false &&
+    const acceptsPage = (url: string) => provider.connectionVersion === version && loginOriginCheck(url, login).ok && currentPageRule?.(url) !== false &&
       logins(provider, bots).some(now => now.id === login.id && now.username === login.username && loginOriginCheck(url, now).ok);
     return {
       id: login.id, site: login.site, hosts: [...login.hosts], exactHost: login.exactHost, username: login.username, source: login.source, bots: login.bots,
@@ -80,6 +84,9 @@ export interface LinkedSecretUse {
   provider: VaultProvider;
   secret: LinkedSecret;
   field?: string;
+  reference?: string;
+  botId?: string;
+  version?: number;
 }
 
 export function findLinkedSecret(providers: readonly VaultProvider[], name: string, botId: string): LinkedSecretUse | null {
@@ -87,19 +94,37 @@ export function findLinkedSecret(providers: readonly VaultProvider[], name: stri
   for (const provider of providers) {
     for (const secret of linkedSecrets(provider, botId)) {
       const found = linkedSecretNames(secret).find((one) => vaultNameKey(one.name) === key);
-      if (found) return { provider, secret, ...(found.field ? { field: found.field } : {}) };
+      if (found) return { provider, secret, botId, version: provider.connectionVersion, ...(found.field ? { field: found.field } : {}) };
     }
   }
   // Security: a reference reaches only a secret this bot may use, by the same bots a name does.
   for (const provider of providers) {
     const named = provider.resolve?.(name);
-    if (named && loginUsableBy(named.secret, botId)) return { provider, secret: named.secret, ...(named.field ? { field: named.field } : {}) };
+    if (named && loginUsableBy(named.secret, botId)) return { provider, secret: named.secret, reference: name, botId, version: provider.connectionVersion, ...(named.field ? { field: named.field } : {}) };
   }
   return null;
 }
 
-export async function readLinkedSecret({ provider, secret, field }: LinkedSecretUse): Promise<string> {
+export function currentLinkedSecret(use: LinkedSecretUse): LinkedSecret | null {
+  const { provider, reference, secret, field } = use;
+  if (use.version !== provider.connectionVersion || provider.catalogVersion === null) return null;
+  if (reference) {
+    const named = provider.resolve?.(reference);
+    return named?.secret.id === secret.id && named.field === field ? named.secret : null;
+  }
+  return linkedSecrets(provider).find(item => item.id === secret.id && (!field || item.fields.includes(field))) ?? null;
+}
+
+export async function readLinkedSecret(use: LinkedSecretUse, botId = use.botId, currentGrant?: (current: LinkedSecret) => boolean): Promise<string> {
+  const { provider, secret, field } = use;
+  const verify = () => {
+    const current = currentLinkedSecret(use);
+    if (!current) throw new Error(`${secret.name} is no longer in ${provider.label}, or has no value there.`);
+    if (currentGrant?.(current) === false || (botId !== undefined && !loginUsableBy(current, botId))) throw new Error("Linked secret access changed.");
+  };
+  verify();
   const { value } = await provider.read(secret.id, field);
+  verify();
   if (!value) throw new Error(`${secret.name} is no longer in ${provider.label}, or has no value there.`);
   provider.markUsed(secret.id);
   return value;

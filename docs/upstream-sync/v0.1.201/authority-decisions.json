@@ -3811,14 +3811,15 @@
   },
   "server/vault-store.ts": {
     "category": "stronger_startupbot",
-    "reason": "Imports the larger encrypted vault record format and maintains the held-secret redaction revision for inserted and expired codes. Scoped masking and cached serialization observe that revision. Deleting a saved key retires its MCP grants in the same Vault write, preserves the affected server notifications, and requires a fresh grant for a returned copy. Current explicit transfer grants survive either arrival order; legacy dangling local grants do not.",
+    "reason": "Imports the larger encrypted vault record format and maintains the held-secret redaction revision for inserted and expired codes. Scoped masking and cached serialization observe that revision. Deleting a saved key retires its MCP grants in the same Vault write, preserves the affected server notifications, and requires a fresh grant for a returned copy. Current explicit transfer grants survive either arrival order; legacy dangling local grants do not. Provider credential updates commit only the team Vault file, preserve member secrets, and expose the last durable credential after write failure.",
     "evidence": [
       "server/secret-vault.test.ts",
       "server/vault-store.test.ts",
       "server/routes/vault.test.ts",
-      "server/host/mcp-health-authority.test.ts"
+      "server/host/mcp-health-authority.test.ts",
+      "server/host/bitwarden-vault.test.ts"
     ],
-    "candidate_sha256": "05e20dde37db60f8c8d0ee8d0af6fee12d0335f272c11d2cd09527aa9076af2d"
+    "candidate_sha256": "5da696134769c0546a7f644fedcd119595989b0896c3f9b687d9f0647bc9395e"
   },
   "server/vault/providers.ts": {
     "category": "stronger_startupbot",

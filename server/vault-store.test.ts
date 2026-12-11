@@ -193,6 +193,47 @@ describe("the saved logins store", () => {
   });
 });
 
+describe("provider credential writes", () => {
+  const providers = [
+    { name: "1Password", write: (store: VaultStore, token: string | null) => store.setOnePasswordToken(token), read: (store: VaultStore) => store.onePasswordToken() },
+    { name: "Bitwarden", write: (store: VaultStore, token: string | null) => store.setBitwardenCredentials(token ? { serverUrl: "https://fixture.test", clientId: "fixture", clientSecret: token, password: "fixture" } : null), read: (store: VaultStore) => store.bitwardenCredentials()?.clientSecret ?? null },
+    { name: "Bitwarden Secrets", write: (store: VaultStore, token: string | null) => store.setBitwardenSecretsCredentials(token ? { serverUrl: "https://fixture.test", accessToken: token } : null), read: (store: VaultStore) => store.bitwardenSecretsCredentials()?.accessToken ?? null },
+  ];
+
+  it.each(providers)("publishes only committed $name credentials and preserves member data", ({ read, write }) => {
+    const store = new VaultStore({ dataDir: dir });
+    const member = store.saveSecret({ name: "Member", value: "fixture-private", source: "card", bots: "all", person: "p_" + "a".repeat(22) });
+    const memberPath = join(dir, MEMBER_SECRETS_FILE), teamPath = join(dir, LOGINS_FILE);
+    const memberBytes = readFileSync(memberPath);
+    let rejectTeam = false;
+    const atomicWrite = atomic.writeFileAtomic;
+    const writes = vi.spyOn(atomic, "writeFileAtomic").mockImplementation((path, bytes, options) => {
+      if (path === memberPath) throw new Error("provider update touched the member file");
+      if (path === teamPath && rejectTeam) throw new Error("fixture team file unavailable");
+      atomicWrite(path, bytes, options);
+    });
+    try {
+      write(store, "previous-fixture");
+      rejectTeam = true;
+      for (const candidate of ["rejected-fixture", null]) {
+        expect(() => write(store, candidate)).toThrow("fixture team file unavailable");
+        expect(read(store)).toBe("previous-fixture");
+        expect(read(new VaultStore({ dataDir: dir }))).toBe("previous-fixture");
+      }
+      rejectTeam = false;
+      for (const accepted of ["accepted-fixture", null]) {
+        write(store, accepted);
+        expect(read(store)).toBe(accepted);
+        expect(read(new VaultStore({ dataDir: dir }))).toBe(accepted);
+      }
+      expect(readFileSync(memberPath)).toEqual(memberBytes);
+      expect(new VaultStore({ dataDir: dir }).secret(member.id)?.value).toBe("fixture-private");
+    } finally {
+      writes.mockRestore();
+    }
+  });
+});
+
 describe("the Vault's saved secrets", () => {
   const STRIPE = "sk_test_fake-vault-secret-1";
 

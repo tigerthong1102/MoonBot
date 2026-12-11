@@ -292,7 +292,16 @@ export class BitwardenLogins implements VaultProvider {
       return this.status();
     } catch (error) {
       const problem = error instanceof BitwardenProblem ? error : new BitwardenProblem(error instanceof Error ? error.message : UNREADABLE, "unavailable");
-      if (candidate) throw problem;
+      if (candidate) {
+        if (this.generation === version) {
+          this.generation++;
+          this.session = null;
+          this.signedInAs = null;
+          this.syncedAt = null;
+          this.forgetAppData();
+        }
+        throw problem;
+      }
       if (this.generation === version) this.error = problem;
       return this.status();
     }

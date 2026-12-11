@@ -273,7 +273,7 @@ export class VaultStore {
     }
   }
 
-  private write(data: StoreFile): void {
+  private write(data: StoreFile, files: "all" | "team" = "all"): void {
     // Security: read() answers EMPTY for a file it could not open, so saving over it would replace every login,
     // secret and 2FA key with whatever this one save holds. Refusing keeps the file for a person to repair.
     if (this.unreadable) {
@@ -288,7 +288,7 @@ export class VaultStore {
     writeFileAtomic(this.file, encryptBrowserState(JSON.stringify(parsed), key), { mode: 0o600 });
     this.cache = null;
     this.version++;
-    if (members.length || existsSync(this.memberFile)) writeFileAtomic(this.memberFile, encryptBrowserState(JSON.stringify(ownParsed), key), { mode: 0o600 });
+    if (files === "all" && (members.length || existsSync(this.memberFile))) writeFileAtomic(this.memberFile, encryptBrowserState(JSON.stringify(ownParsed), key), { mode: 0o600 });
     this.cache = { ...parsed, logins: parsed.logins.map(fromDisk), ...(ownParsed.secrets.length ? { secrets: [...parsed.secrets ?? [], ...ownParsed.secrets] } : {}) };
   }
 
@@ -548,7 +548,7 @@ export class VaultStore {
   setOnePasswordToken(token: string | null): void {
     const data = this.read();
     const { onePassword: _previous, ...rest } = data;
-    this.write(token ? { ...rest, onePassword: { token, connectedAt: this.now() } } : rest);
+    this.write(token ? { ...rest, onePassword: { token, connectedAt: this.now() } } : rest, "team");
   }
 
   bitwardenCredentials(): BitwardenCredentials | null {
@@ -558,7 +558,7 @@ export class VaultStore {
 
   setBitwardenCredentials(credentials: BitwardenCredentials | null): void {
     const { bitwarden: _previous, ...rest } = this.read();
-    this.write(credentials ? { ...rest, bitwarden: { ...credentials, connectedAt: this.now() } } : rest);
+    this.write(credentials ? { ...rest, bitwarden: { ...credentials, connectedAt: this.now() } } : rest, "team");
   }
 
   bitwardenSecretsCredentials(): BitwardenSecretsCredentials | null {
@@ -568,7 +568,7 @@ export class VaultStore {
 
   setBitwardenSecretsCredentials(credentials: BitwardenSecretsCredentials | null): void {
     const { bitwardenSecrets: _previous, ...rest } = this.read();
-    this.write(credentials ? { ...rest, bitwardenSecrets: { ...credentials, connectedAt: this.now() } } : rest);
+    this.write(credentials ? { ...rest, bitwardenSecrets: { ...credentials, connectedAt: this.now() } } : rest, "team");
   }
 
   onePasswordGrants(): Record<string, LoginBots> {

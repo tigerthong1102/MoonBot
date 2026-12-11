@@ -2339,12 +2339,13 @@
   },
   "server/host/bitwarden-vault.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Serialize shared CLI profile operations and commit validated credentials and catalog together for the current connection. Bind each fill to the selected account and fetched URI rules.",
+    "reason": "Serialize shared CLI profile operations and commit validated credentials and catalog together for the current connection. Bind each fill to the selected account and fetched URI rules. An unsuccessful CLI credential replacement discards its provisional session, sync state and account cache; subsequent reads must sign in with the saved credentials.",
     "evidence": [
       "server/host/bitwarden-vault.test.ts",
-      "server/login-fill.test.ts"
+      "server/login-fill.test.ts",
+      "server/cloud-team-bitwarden.e2e.test.ts"
     ],
-    "candidate_sha256": "e842c4d47dc1d158f08ac7ad2c42d7066e79c8b7759bfd378862ffac6a25f20d"
+    "candidate_sha256": "20ab0459e1e2613da7b1a6753c078b9db86f450dae7b593858d1f832233fb5bc"
   },
   "server/host/browser-daemons.ts": {
     "category": "imported_with_adaptation",
@@ -3605,11 +3606,13 @@
   },
   "server/host/bitwarden-vault.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Verify current account and URL rules at fill time, and preserve only the active Bitwarden connection and its reads following disconnect and reconnect.",
+    "reason": "Verify current account and URL rules at fill time, and preserve only the active Bitwarden connection and its reads following disconnect and reconnect. An unsuccessful CLI credential replacement discards its provisional session, sync state and account cache; subsequent reads must sign in with the saved credentials.",
     "evidence": [
-      "server/host/bitwarden-vault.ts"
+      "server/host/bitwarden-vault.ts",
+      "server/host/bitwarden-vault.test.ts",
+      "server/cloud-team-bitwarden.e2e.test.ts"
     ],
-    "candidate_sha256": "5f4182eee0a40e30894618095945b8354fc07930c591700e8b5dd04e6d3f0659"
+    "candidate_sha256": "aa4525dcf495b74f48ed600582cc443d6449b55c5d2d982b6c22d55baefd1d60"
   },
   "server/login-fill.test.ts": {
     "category": "imported_with_adaptation",
@@ -3756,12 +3759,13 @@
   },
   "server/vault-store.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Deleting a saved key retires its MCP grants in the same Vault write, preserves the affected server notifications, and requires a fresh grant for a returned copy. Current explicit transfer grants survive either arrival order; legacy dangling local grants do not.",
+    "reason": "Deleting a saved key retires its MCP grants in the same Vault write, preserves the affected server notifications, and requires a fresh grant for a returned copy. Current explicit transfer grants survive either arrival order; legacy dangling local grants do not. Provider credential updates commit only the team Vault file, preserve member secrets, and expose the last durable credential after write failure.",
     "evidence": [
       "server/vault-store.test.ts",
       "server/routes/vault.test.ts",
-      "server/host/mcp-health-authority.test.ts"
+      "server/host/mcp-health-authority.test.ts",
+      "server/host/bitwarden-vault.test.ts"
     ],
-    "candidate_sha256": "a7dbe81e83bb665ee1de8c94b940316c02b7e1deb0cd96fc4dc237da45a3c216"
+    "candidate_sha256": "e34e332eead7fa436ee9ae494e57b1609f0d51fb570162412042ce04516cc330"
   }
 }

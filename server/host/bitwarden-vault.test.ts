@@ -376,6 +376,38 @@ describe("Bitwarden connection lifetime", () => {
     expect(await vault.read("bitwarden:i-note", "notes")).toMatchObject({ value: NOTE });
   });
 
+  it.each(["listing", "save"] as const)("requires the saved credentials again after a replacement fails at %s", async failure => {
+    const replacement = { ...CREDENTIALS, clientSecret: "candidate-secret", password: "candidate-password" };
+    const account = { ...CREDENTIALS, email: "fixture@example.test", items: ITEMS };
+    const fake = fakeBw(account);
+    const credentialsUsed: string[] = [];
+    let rejectList = false, cleanup = 0;
+    const vault = new BitwardenLogins({
+      credentials: () => CREDENTIALS,
+      forgetAppData: () => { cleanup++; },
+      run: async (args, env) => {
+        if (args[0] === "login") credentialsUsed.push(env?.BW_CLIENTSECRET === CREDENTIALS.clientSecret ? "saved" : "candidate");
+        if (args[0] === "list" && rejectList) return { code: 1, stdout: "", stderr: "fixture listing unavailable", timedOut: false };
+        return fake.run(args, env);
+      },
+    });
+    await vault.refresh();
+    Object.assign(account, replacement);
+    rejectList = failure === "listing";
+    await expect(vault.refresh(replacement, () => { throw new Error("fixture save unavailable"); })).rejects.toThrow();
+    rejectList = false;
+    expect(vault.status()).toMatchObject({ connected: true, items: 5 });
+    const before = fake.calls.length;
+    await expect(vault.read("bitwarden:i-note", "notes")).rejects.toThrow(BITWARDEN_BAD_KEY);
+    expect(fake.calls.slice(before)).not.toContain("get item i-note [session]");
+    expect(credentialsUsed).toEqual(["saved", "candidate", "saved"]);
+    expect(cleanup).toBe(1);
+    Object.assign(account, CREDENTIALS);
+    expect(await vault.refresh()).toMatchObject({ connected: true, account: account.email });
+    expect(await vault.read("bitwarden:i-note", "notes")).toEqual({ value: NOTE });
+    expect(credentialsUsed).toEqual(["saved", "candidate", "saved", "saved"]);
+  });
+
   it("drops the pending item and clears the catalog on disconnect", async () => {
     const fake = fakeBw({ ...CREDENTIALS, email: "fixture@example.test", items: ITEMS });
     const started = deferred(), resume = deferred();

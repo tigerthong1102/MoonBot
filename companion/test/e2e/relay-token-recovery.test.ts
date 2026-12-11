@@ -24,10 +24,12 @@ afterEach(() => {
   for (const client of clients.splice(0)) client.stop();
   ControlSocket.sockets = [];
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("relay token recovery", () => {
   it.each([false, true])("keeps liveness checks after a refreshed token changes nodes: %s", (changeNodes) => {
+    vi.stubEnv("STARTUPBOT_RELAY_HOSTS", "first.example,second.example");
     vi.stubGlobal("WebSocket", ControlSocket);
     const rejected = vi.fn();
     const client = new RelayClient({

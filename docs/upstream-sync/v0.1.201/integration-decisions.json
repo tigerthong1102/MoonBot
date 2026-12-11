@@ -2589,5 +2589,41 @@
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
     "candidate_sha256": "24be2d0cdf78820da040dbacc3b869587913bb1871ad89fde7ef511b697f6197"
+  },
+  "server/thread-search-short-terms.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercise the cross-thread search with an actual owner request in the source conversation, preserving fail-closed searches on unowned work.",
+    "evidence": [
+      "server/thread-search-short-terms.e2e.test.ts",
+      "server/index.ts"
+    ],
+    "candidate_sha256": "31b123fed5d72af74251fab5f33cc3ce965854e4be4850b440686369830c17b7"
+  },
+  "server/config-restore-retention.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Validate the structured CLI failure status when the atomic target write fails, preservation of the original and the selected backup, and the succeeding retry.",
+    "evidence": [
+      "server/config-restore-retention.test.ts",
+      "server/config-backup.ts"
+    ],
+    "candidate_sha256": "32197dec0015e44db5f89bed9abf34297f87798655395668a6980b032b1dcf3b"
+  },
+  "companion/test/e2e/relay-token-recovery.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Authorize both synthetic relay names in the isolated fixture before testing token renewal and node replacement.",
+    "evidence": [
+      "companion/test/e2e/relay-token-recovery.test.ts",
+      "shared/service-hosts.mjs"
+    ],
+    "candidate_sha256": "ca7a814156e74340df817b4add6caa101d21a2a5fff415832694e765f2053d00"
+  },
+  "electron/menu.test.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "Keep macOS Settings and Reload actions in the StartupBot product menu across login-item configurations.",
+    "evidence": [
+      "electron/menu.test.mjs",
+      "electron/menu.mjs"
+    ],
+    "candidate_sha256": "2e089979c79a7fcfc99a3f52a065836b492647fcf46efa5fcde568a7192c4249"
   }
 }

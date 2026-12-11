@@ -42,14 +42,17 @@ describe("config restore at the backup retention limit", () => {
   });
 
   it("can retry the same selected source after the target write fails", () => {
-    const { dir, path, wanted, current, names, restore } = fixture();
+    const { dir, path, wanted, current, names, io, restore } = fixture();
     const write = atomic.writeFileAtomic;
     const failure = new Error("fixture target write failed");
     const injected = vi.spyOn(atomic, "writeFileAtomic").mockImplementation((target, data, options) => {
       if (target === path) throw failure;
       write(target, data, options);
     });
-    expect(restore).toThrow(failure);
+    expect(restore()).toBe(1);
+    expect(JSON.parse(io.log.mock.calls[0]![0])).toMatchObject({
+      ok: false, error: expect.stringContaining(`could not be written to ${path}`),
+    });
     expect(readFileSync(path, "utf8")).toBe(current);
     expect(existsSync(join(dir, names[0]!))).toBe(true);
     expect(readFileSync(join(dir, names[0]!), "utf8")).toBe(wanted);

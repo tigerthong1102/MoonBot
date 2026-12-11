@@ -101,8 +101,8 @@ describe("buildApplicationMenu", () => {
       const template = build(platform, { settingsFile: { enabled: true, onOpen, onReload }, openAtLogin: loginItem ? { checked: false, onToggle: vi.fn() } : null });
       const found = settingsFileItems(template);
       expect(found.map(({ menu, entry }) => [menu, entry.label, entry.enabled, entry.visible])).toEqual([
-        [platform === "darwin" ? "OpenMausBot" : "File", "Open Settings File", true, undefined],
-        [platform === "darwin" ? "OpenMausBot" : "File", "Reload Settings", true, undefined],
+        [platform === "darwin" ? "StartupBot" : "File", "Open Settings File", true, undefined],
+        [platform === "darwin" ? "StartupBot" : "File", "Reload Settings", true, undefined],
       ]);
       const submenu = template[0].submenu;
       if (platform === "darwin") {

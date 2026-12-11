@@ -11,12 +11,19 @@ it("filters thread titles and notes by short identifying terms through the real 
       method, headers: { "content-type": "application/json", origin: fixture.info.url, ...headers },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(20_000),
     });
-    expect(response.ok, `${method} ${path}: ${response.status}`).toBe(true);
-    return await response.json() as any;
+    const value = await response.json();
+    expect(response.ok, `${method} ${path}: ${response.status} ${JSON.stringify(value)}`).toBe(true);
+    return value as any;
   };
   try {
     expect(await runControlOmb(["doctor", "--url", fixture.info.url])).toMatchObject({ ok: true });
     const { bot } = await runControlOmb(["new-bot", "--name", "Search Counsel", "--url", fixture.info.url]) as any;
+    await api(`/api/bots/${bot.id}/messages`, "POST", {
+      threadId: bot.activeTaskId, text: "Search my other conversations for the contract.",
+    });
+    await expect.poll(async () => (await api("/api/bots?messages=0")).bots.find(
+      (entry: { id: string }) => entry.id === bot.id,
+    )?.busy, { timeout: 15000 }).toBe(false);
     const ids: string[] = [];
     for (const title of ["Contract 7", "Contract 8", "李先生的租约", "张先生的租约"]) {
       const created = await api(`/api/bots/${bot.id}/tasks`, "POST", { title });

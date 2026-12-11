@@ -1,6 +1,11 @@
 // contextIsolation stays on: the renderer sees only window.ogb, never Node or ipcRenderer.
 const { contextBridge, ipcRenderer, webFrame, webUtils } = require("electron");
 
+function listen(channel, handler) {
+  ipcRenderer.on(channel, handler);
+  return () => ipcRenderer.removeListener(channel, handler);
+}
+
 // Sandboxed preloads get Electron's restricted `require`, which cannot load sibling CommonJS files.
 const desktopRemoteClient = process.argv.includes("--openmausbot-remote-client");
 
@@ -200,9 +205,7 @@ const bridge = {
   ...(personalAccountEnabled ? {
     inboxDictation: {
       subscribe: (listener) => {
-        const receive = (_event, command) => listener(command);
-        ipcRenderer.on("personal-inbox:dictation-command", receive);
-        return () => ipcRenderer.removeListener("personal-inbox:dictation-command", receive);
+        return listen("personal-inbox:dictation-command", (_event, command) => listener(command));
       },
       report: (id, result) => ipcRenderer.invoke("personal-inbox:dictation-result", id, result),
     },
@@ -227,9 +230,7 @@ const bridge = {
         return () => { if (accountPromptListener === callback) accountPromptListener = null; };
       },
       onChange: callback => {
-        const changed = () => callback();
-        ipcRenderer.on("personal-account:changed", changed);
-        return () => ipcRenderer.removeListener("personal-account:changed", changed);
+        return listen("personal-account:changed", () => callback());
       },
     },
     openPersonalInbox: () => ipcRenderer.invoke("personal-inbox:open"),
@@ -251,9 +252,7 @@ const bridge = {
       close: () => ipcRenderer.invoke("personal-inbox:close"),
       bounds: rect => ipcRenderer.invoke("personal-inbox:bounds", rect),
       onVisibility: callback => {
-        const receive = (_event, shown) => callback(shown);
-        ipcRenderer.on("personal-inbox:visibility", receive);
-        return () => ipcRenderer.removeListener("personal-inbox:visibility", receive);
+        return listen("personal-inbox:visibility", (_event, shown) => callback(shown));
       },
     },
   } : {}),
@@ -302,11 +301,7 @@ const bridge = {
     // Show bots together (This computer and My Cloud together), from a click in a circle's menu on the rail's own page (main refuses any other page).
     together: (on) => isLocalPage || navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("places-together:rail-set", on === true) : Promise.reject(new Error("Choose Show bots together.")),
-    onChanged: (cb) => {
-      const handler = () => cb();
-      ipcRenderer.on("workspaces:changed", handler);
-      return () => ipcRenderer.removeListener("workspaces:changed", handler);
-    },
+    onChanged: (cb) => listen("workspaces:changed", () => cb()),
     // A workspace of this computer's own, from a click on the rail's page or this computer's own page (main refuses any
     // other): a new one by its name and colour, and a name, colour or removal for one the rail lists.
     local: {
@@ -319,11 +314,7 @@ const bridge = {
         ? ipcRenderer.invoke("workspaces:local-remove", String(id)) : Promise.reject(new Error("Choose Remove.")),
     },
     // The Server menu's New workspace on this computer, for this computer's own page to ask its name.
-    onNewLocal: (cb) => {
-      const handler = () => cb();
-      ipcRenderer.on("workspaces:new-local", handler);
-      return () => ipcRenderer.removeListener("workspaces:new-local", handler);
-    },
+    onNewLocal: (cb) => listen("workspaces:new-local", () => cb()),
   },
   // The window's own rail (this app's page at /rail, beside every place's page): while a sheet of its own is open it
   // covers the window; the look of the page beside it comes from main, and whether that page draws the window's frame.
@@ -334,20 +325,12 @@ const bridge = {
     drawsFrame: (drawn) => ipcRenderer.invoke("rail:draws-frame", drawn !== false),
     setHidden: (hidden) => isLocalPage || navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("rail:hide", hidden === true).then(railState) : Promise.reject(new Error("Choose to hide or show your computers.")),
-    onState: (cb) => {
-      const handler = (_event, state) => cb(railState(state));
-      ipcRenderer.on("rail:state", handler);
-      return () => ipcRenderer.removeListener("rail:state", handler);
-    },
+    onState: (cb) => listen("rail:state", (_event, state) => cb(railState(state))),
     // "Switch to This computer" on a Cloud's settings: only from the person's click, and only a settings page's name.
     openComputer: (page) => navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("rail:open-computer", typeof page === "string" && /^[a-z-]{1,32}$/.test(page) ? page : "")
       : Promise.reject(new Error("Choose Switch to This computer.")),
-    onAct: (cb) => {
-      const handler = (_event, action) => { if (RAIL_ACTIONS.has(action)) cb(action); };
-      ipcRenderer.on("rail:act", handler);
-      return () => ipcRenderer.removeListener("rail:act", handler);
-    },
+    onAct: (cb) => listen("rail:act", (_event, action) => { if (RAIL_ACTIONS.has(action)) cb(action); }),
     setUnread: (unread) => ipcRenderer.invoke("rail:unread", unread === true),
     showLook: (look) => ipcRenderer.send("rail:look", look),
     ...(isLocalPage ? {
@@ -364,11 +347,7 @@ const bridge = {
       onLook: hearRailLook,
       // The older name, for a rail page of an earlier release: the skin of that look alone.
       onSkin: (cb) => hearRailLook((look) => cb(look.skin)),
-      onFramed: (cb) => {
-        const handler = (_event, framed) => cb(framed === true);
-        ipcRenderer.on("rail:framed", handler);
-        return () => ipcRenderer.removeListener("rail:framed", handler);
-      },
+      onFramed: (cb) => listen("rail:framed", (_event, framed) => cb(framed === true)),
     } : {}),
   },
   // The window's own frame, this desktop's choice for every page of its window; a server's page changes it only from the
@@ -397,11 +376,7 @@ const bridge = {
       ? ipcRenderer.invoke("cloud-add:organization", String(name), color === null ? null : String(color)) : Promise.reject(new Error("Choose Create organization.")),
   },
   getCapabilities: () => ipcRenderer.invoke("desktop:capabilities"),
-  onCapabilitiesChanged: (cb) => {
-    const handler = (_event, capabilities) => cb(capabilities);
-    ipcRenderer.on("desktop:capabilities-changed", handler);
-    return () => ipcRenderer.removeListener("desktop:capabilities-changed", handler);
-  },
+  onCapabilitiesChanged: (cb) => listen("desktop:capabilities-changed", (_event, capabilities) => cb(capabilities)),
   /** The bearer stays in the main process and is never returned over this bridge. */
   remoteClient: {
     active: desktopRemoteClient,
@@ -463,16 +438,8 @@ const bridge = {
   speechStart: (options) => ipcRenderer.invoke("speech:start", options),
   speechStop: () => ipcRenderer.invoke("speech:stop"),
   speechFinish: () => ipcRenderer.invoke("speech:finish"),
-  onSpeechTranscript: (cb) => {
-    const handler = (_event, line) => cb(line);
-    ipcRenderer.on("speech:transcript", handler);
-    return () => ipcRenderer.removeListener("speech:transcript", handler);
-  },
-  onSpeechEnd: (cb) => {
-    const handler = (_event, info) => cb(info);
-    ipcRenderer.on("speech:end", handler);
-    return () => ipcRenderer.removeListener("speech:end", handler);
-  },
+  onSpeechTranscript: (cb) => listen("speech:transcript", (_event, line) => cb(line)),
+  onSpeechEnd: (cb) => listen("speech:end", (_event, info) => cb(info)),
   talkShortcut: {
     state: () => ipcRenderer.invoke("talk-shortcut:state"),
     set: (change) => ipcRenderer.invoke("talk-shortcut:set", {
@@ -527,11 +494,7 @@ const bridge = {
     toggleMaximize: () => ipcRenderer.invoke("window:toggle-maximize"),
     close: () => ipcRenderer.invoke("window:close"),
     state: () => ipcRenderer.invoke("window:state"),
-    onMaximizedChanged: (cb) => {
-      const handler = (_event, maximized) => cb(maximized);
-      ipcRenderer.on("window:maximized-changed", handler);
-      return () => ipcRenderer.removeListener("window:maximized-changed", handler);
-    },
+    onMaximizedChanged: (cb) => listen("window:maximized-changed", (_event, maximized) => cb(maximized)),
   },
   onPackageInstall: (cb) => {
     packageInstallListeners.add(cb);
@@ -556,22 +519,14 @@ const bridge = {
     open: (url, title, contextId) => ipcRenderer.invoke("desktop-viewer:open", url, title, contextId),
     close: (contextId) => ipcRenderer.invoke("desktop-viewer:close", contextId),
     currentState: () => ipcRenderer.invoke("desktop-viewer:state-now"),
-    onState: (cb) => {
-      const handler = (_event, state) => cb(state);
-      ipcRenderer.on("desktop-viewer:state", handler);
-      return () => ipcRenderer.removeListener("desktop-viewer:state", handler);
-    },
+    onState: (cb) => listen("desktop-viewer:state", (_event, state) => cb(state)),
   },
   desktopWorkspace: {
     open: (input) => ipcRenderer.invoke("desktop-workspace:open", input),
     layout: (items) => ipcRenderer.invoke("desktop-workspace:layout", items),
     setInteractive: (contextId) => ipcRenderer.invoke("desktop-workspace:set-interactive", contextId),
     close: (contextId) => ipcRenderer.invoke("desktop-workspace:close", contextId),
-    onState: (cb) => {
-      const handler = (_event, state) => cb(state);
-      ipcRenderer.on("desktop-workspace:state", handler);
-      return () => ipcRenderer.removeListener("desktop-workspace:state", handler);
-    },
+    onState: (cb) => listen("desktop-workspace:state", (_event, state) => cb(state)),
   },
   // This computer's page only: where a bot's Browser panel shows its native browser view.
   browserPane: {
@@ -628,9 +583,7 @@ const bridge = {
         .invoke("update:get-state")
         .then((s) => cb(s))
         .catch(() => {});
-      const handler = (_event, s) => cb(s);
-      ipcRenderer.on("update:state", handler);
-      return () => ipcRenderer.removeListener("update:state", handler);
+      return listen("update:state", (_event, s) => cb(s));
     },
   },
 
@@ -641,9 +594,7 @@ const bridge = {
     retry: (id) => ipcRenderer.invoke("update-all:retry", id),
     onState: (cb) => {
       ipcRenderer.invoke("update-all:state").then((view) => cb(view)).catch(() => {});
-      const handler = (_event, view) => cb(view);
-      ipcRenderer.on("update-all:state", handler);
-      return () => ipcRenderer.removeListener("update-all:state", handler);
+      return listen("update-all:state", (_event, view) => cb(view));
     },
   },
 
@@ -665,15 +616,11 @@ const bridge = {
     uninstall: (id, removeData) => ipcRenderer.invoke("server-install:uninstall", String(id), removeData === true),
     onState: (cb) => {
       ipcRenderer.invoke("server-install:state").then((view) => cb(view)).catch(() => {});
-      const handler = (_event, view) => cb(view);
-      ipcRenderer.on("server-install:state", handler);
-      return () => ipcRenderer.removeListener("server-install:state", handler);
+      return listen("server-install:state", (_event, view) => cb(view));
     },
     onTunnels: (cb) => {
       ipcRenderer.invoke("server-install:tunnels").then((view) => cb(view)).catch(() => {});
-      const handler = (_event, view) => cb(view);
-      ipcRenderer.on("server-install:tunnels", handler);
-      return () => ipcRenderer.removeListener("server-install:tunnels", handler);
+      return listen("server-install:tunnels", (_event, view) => cb(view));
     },
   },
 
@@ -704,16 +651,8 @@ const bridge = {
     forget: (id, purge) => ipcRenderer.invoke("environments:forget", id, purge === true),
     status: () => ipcRenderer.invoke("environments:status"),
     retry: (id) => ipcRenderer.invoke("environments:retry", ...(typeof id === "string" ? [id] : [])),
-    onStatus: (cb) => {
-      const handler = () => cb();
-      ipcRenderer.on("environments:status-changed", handler);
-      return () => ipcRenderer.removeListener("environments:status-changed", handler);
-    },
-    onOpenSettings: (cb) => {
-      const handler = (_event, computerId) => cb(computerId);
-      ipcRenderer.on("workspaces:open-settings", handler);
-      return () => ipcRenderer.removeListener("workspaces:open-settings", handler);
-    },
+    onStatus: (cb) => listen("environments:status-changed", () => cb()),
+    onOpenSettings: (cb) => listen("workspaces:open-settings", (_event, computerId) => cb(computerId)),
   },
   cloudAccount: process.argv.includes("--omb-company-desktop=1") ? {
     state: () => ipcRenderer.invoke("cloud-account:state"),
@@ -745,9 +684,7 @@ const bridge = {
     cancelPlan: survey => ipcRenderer.invoke("cloud-account:cancelPlan", survey ?? null),
     keepPlan: () => ipcRenderer.invoke("cloud-account:keepPlan"),
     onState: cb => {
-      const handler = (_event, state) => cb(state);
-      ipcRenderer.on("cloud-account:state-changed", handler);
-      return () => ipcRenderer.removeListener("cloud-account:state-changed", handler);
+      return listen("cloud-account:state-changed", (_event, state) => cb(state));
     },
     files: {
       state: () => ipcRenderer.invoke("files:state"),
@@ -761,9 +698,7 @@ const bridge = {
       open: target => ipcRenderer.invoke("files:open", target),
       moreSpace: () => ipcRenderer.invoke("files:more-space"),
       onState: cb => {
-        const handler = (_event, state) => cb(state);
-        ipcRenderer.on("files:state-changed", handler);
-        return () => ipcRenderer.removeListener("files:state-changed", handler);
+        return listen("files:state-changed", (_event, state) => cb(state));
       },
     },
   } : undefined,
@@ -804,9 +739,7 @@ const bridge = {
     setKeepHere: on => isLocalPage || navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("one-home:keep-set", on === true) : Promise.reject(new Error("Turn the switch to keep this computer's bots here.")),
     onNotice: cb => {
-      const handler = (_event, notice) => cb(notice);
-      ipcRenderer.on("cloud-send:notice-changed", handler);
-      return () => ipcRenderer.removeListener("cloud-send:notice-changed", handler);
+      return listen("cloud-send:notice-changed", (_event, notice) => cb(notice));
     },
   } : undefined,
   // This computer's page only (main answers nothing anywhere else): one bot moved to a server of the person's own.
@@ -819,9 +752,7 @@ const bridge = {
     seen: botId => ipcRenderer.invoke("place-move:seen", String(botId)),
     open: key => ipcRenderer.invoke("place-move:open", String(key)),
     onChanged: cb => {
-      const handler = () => cb();
-      ipcRenderer.on("place-move:changed", handler);
-      return () => ipcRenderer.removeListener("place-move:changed", handler);
+      return listen("place-move:changed", () => cb());
     },
   } : undefined,
   // This computer's page and My Cloud's own page (main refuses any other): the other one's bots, listed beside this one's.
@@ -840,9 +771,7 @@ const bridge = {
     // Where the person dragged bots in the one list: main keeps it beside the switch, and checks every entry.
     arrange: entries => ipcRenderer.invoke("places-together:arrange", Array.isArray(entries) ? entries.slice(0, 2000) : []),
     onChanged: cb => {
-      const handler = () => cb();
-      ipcRenderer.on("places-together:changed", handler);
-      return () => ipcRenderer.removeListener("places-together:changed", handler);
+      return listen("places-together:changed", () => cb());
     },
     // The notice of the default was drawn on this page, and the person closed it (main answers this computer's page only).
     noticeShown: () => ipcRenderer.invoke("places-together:notice-shown"),
@@ -868,9 +797,7 @@ const bridge = {
     accept: key => ipcRenderer.invoke("two-places:accept", String(key)),
     dismiss: key => ipcRenderer.invoke("two-places:dismiss", String(key)),
     onChanged: cb => {
-      const handler = () => cb();
-      ipcRenderer.on("two-places:changed", handler);
-      return () => ipcRenderer.removeListener("two-places:changed", handler);
+      return listen("two-places:changed", () => cb());
     },
   },
   // Who is signed in on this device: this app's own pages only (main checks the sender). No token ever comes through here.
@@ -886,14 +813,10 @@ const bridge = {
     sheetPending: () => ipcRenderer.invoke("accounts:sheet-pending"),
     sheetClosed: () => ipcRenderer.invoke("accounts:sheet-closed"),
     onChanged: cb => {
-      const handler = () => cb();
-      ipcRenderer.on("accounts:changed", handler);
-      return () => ipcRenderer.removeListener("accounts:changed", handler);
+      return listen("accounts:changed", () => cb());
     },
     onOpenSheet: cb => {
-      const handler = () => cb();
-      ipcRenderer.on("accounts:open-sheet", handler);
-      return () => ipcRenderer.removeListener("accounts:open-sheet", handler);
+      return listen("accounts:open-sheet", () => cb());
     },
   } : undefined,
   // Any place's page: opens the accounts sheet on the rail's page, from the person's click. The page learns nothing of them.
@@ -937,9 +860,7 @@ const bridge = {
     refresh: () => ipcRenderer.invoke("organization:refresh"),
     disconnect: () => ipcRenderer.invoke("organization:disconnect"),
     onState: cb => {
-      const handler = (_event, state) => cb(state);
-      ipcRenderer.on("organization:state-changed", handler);
-      return () => ipcRenderer.removeListener("organization:state-changed", handler);
+      return listen("organization:state-changed", (_event, state) => cb(state));
     },
   } : undefined,
   companyBackups: process.argv.includes("--omb-company-desktop=1") ? {
@@ -952,9 +873,7 @@ const bridge = {
     delete: input => ipcRenderer.invoke("company-backups:delete", input),
     cancel: () => ipcRenderer.invoke("company-backups:cancel"),
     onState: cb => {
-      const handler = (_event, state) => cb(state);
-      ipcRenderer.on("company-backups:state-changed", handler);
-      return () => ipcRenderer.removeListener("company-backups:state-changed", handler);
+      return listen("company-backups:state-changed", (_event, state) => cb(state));
     },
   } : undefined,
   computerSharing: {
@@ -986,9 +905,7 @@ const bridge = {
   home: {
     state: () => ipcRenderer.invoke("home:state"),
     onState: cb => {
-      const handler = (_event, view) => cb(view);
-      ipcRenderer.on("home:state-changed", handler);
-      return () => ipcRenderer.removeListener("home:state-changed", handler);
+      return listen("home:state-changed", (_event, view) => cb(view));
     },
     // `pressed`: Try again's own press (only this computer's screen may ask), never its looks as it opens, comes online or
     // comes to the front.

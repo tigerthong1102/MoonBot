@@ -741,25 +741,26 @@
     "candidate_sha256": "ab6d68622fbe483f92c00704600da0f203c6bcd74678bb1eff561e13bdcb782f"
   },
   "server/bot-link/dial.test.ts": {
-    "category": "imported_unchanged",
-    "reason": "The candidate matches the filtered vendor source. Applies peer and external-origin checks to bot-link operations. Incoming files must still belong to the active connection when finalized, and a linked conversation cannot inherit the owner’s grants from outside work.",
+    "category": "stronger_startupbot",
+    "reason": "Checks the owner’s live session and single-owner state after asynchronous pairing. A forbidden, malformed or upstream service origin cannot receive credentials from a new link, an existing link or a deferred close. Peer ownership is checked again before incoming file publication.",
     "evidence": [
       "server/bot-link/dial.test.ts",
-      "server/bot-link/link-crossing.test.ts",
       "server/bot-link/link-dial.test.ts",
+      "server/bot-link/link-crossing.test.ts",
       "server/bot-link/dial-files.test.ts"
     ],
-    "candidate_sha256": "462796e0c87c672034096db37eaa3743f7e06291599bef7ccf218d7988759588"
+    "candidate_sha256": "f8f43c5a6b71db619b6720681022e81000a472c61d73935505bd9114f555d5fb"
   },
   "server/bot-link/dial.ts": {
     "category": "stronger_startupbot",
-    "reason": "Applies peer and external-origin checks to bot-link operations. Incoming files must still belong to the active connection when finalized, and a linked conversation cannot inherit the owner’s grants from outside work.",
+    "reason": "Checks the owner’s live session and single-owner state after asynchronous pairing. A forbidden, malformed or upstream service origin cannot receive credentials from a new link, an existing link or a deferred close. Peer ownership is checked again before incoming file publication.",
     "evidence": [
-      "server/bot-link/link-crossing.test.ts",
+      "server/bot-link/dial.test.ts",
       "server/bot-link/link-dial.test.ts",
+      "server/bot-link/link-crossing.test.ts",
       "server/bot-link/dial-files.test.ts"
     ],
-    "candidate_sha256": "0ef0281ab6fa2c228b224a9237f4c91134aaecdb70700d3ce66cd632a93130a0"
+    "candidate_sha256": "8674ce9ab3d15a04db98ec5062f10df862ad92c7e143dbd8ed0aa118473b01ba"
   },
   "server/bot-link/link-crossing.test.ts": {
     "category": "stronger_startupbot",
@@ -773,24 +774,24 @@
   },
   "server/bot-link/link-dial.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Applies peer and external-origin checks to bot-link operations. Incoming files must still belong to the active connection when finalized, and a linked conversation cannot inherit the owner’s grants from outside work.",
+    "reason": "Checks the owner’s live session and single-owner state after asynchronous pairing. A forbidden, malformed or upstream service origin cannot receive credentials from a new link, an existing link or a deferred close. Peer ownership is checked again before incoming file publication.",
     "evidence": [
       "server/bot-link/link-dial.test.ts",
+      "server/bot-link/dial.test.ts",
       "server/bot-link/link-crossing.test.ts",
       "server/bot-link/dial-files.test.ts"
     ],
-    "candidate_sha256": "66f7aaada6c3355ab6b1859a04b14606c50b43086e7794d21abadbed62039c04"
+    "candidate_sha256": "d35e01ac6b36727c97192468c109fc8263c39927c447237e58b7079f53cf0869"
   },
   "server/bot-link/link.test.ts": {
-    "category": "stronger_startupbot",
-    "reason": "Applies peer and external-origin checks to bot-link operations. Incoming files must still belong to the active connection when finalized, and a linked conversation cannot inherit the owner’s grants from outside work.",
+    "category": "imported_with_adaptation",
+    "reason": "Represents live owner and peer sessions in the multi-place fixture. Exercises isolation, disconnect, file handling and independent grants through the new session-liveness dependency.",
     "evidence": [
       "server/bot-link/link.test.ts",
-      "server/bot-link/link-crossing.test.ts",
-      "server/bot-link/link-dial.test.ts",
-      "server/bot-link/dial-files.test.ts"
+      "server/bot-link/multi-link.test.ts",
+      "server/bot-link/link-dial.test.ts"
     ],
-    "candidate_sha256": "5b893f0963258133f37197f098072f0c598ed22af4bf7c83bf11a8750c06937b"
+    "candidate_sha256": "dd2b19cbb6320f7487d290f580cd996ad632a6819d06cad5bc4d70bb7c45acb3"
   },
   "server/bot-link/link.ts": {
     "category": "stronger_startupbot",
@@ -802,6 +803,16 @@
     ],
     "candidate_sha256": "802a2c878db34cb11f7eaf08d15ce70bad04d8b46c7cb608e4f6e7ce3f84f60b"
   },
+  "server/bot-link/multi-link.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Represents live owner and peer sessions in the multi-place fixture. Exercises isolation, disconnect, file handling and independent grants through the new session-liveness dependency.",
+    "evidence": [
+      "server/bot-link/multi-link.test.ts",
+      "server/bot-link/link.test.ts",
+      "server/bot-link/link-dial.test.ts"
+    ],
+    "candidate_sha256": "68429638fa7669b576973a9d54c61eb26317e7eacb1e7ae792fb54c36d7ef095"
+  },
   "server/bot-link/owner-lineage.ts": {
     "category": "stronger_startupbot",
     "reason": "Applies peer and external-origin checks to bot-link operations. Incoming files must still belong to the active connection when finalized, and a linked conversation cannot inherit the owner’s grants from outside work.",
@@ -811,6 +822,17 @@
       "server/bot-link/dial-files.test.ts"
     ],
     "candidate_sha256": "3e8ba7601c8c8354a281f9c799bb335ac55e7c3fa4a4d13e382e4c306352ac31"
+  },
+  "server/bot-link/protocol.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Checks the owner’s live session and single-owner state after asynchronous pairing. A forbidden, malformed or upstream service origin cannot receive credentials from a new link, an existing link or a deferred close. Peer ownership is checked again before incoming file publication.",
+    "evidence": [
+      "server/bot-link/dial.test.ts",
+      "server/bot-link/link-dial.test.ts",
+      "server/bot-link/link-crossing.test.ts",
+      "server/bot-link/dial-files.test.ts"
+    ],
+    "candidate_sha256": "5594bcae5370aa25bf766090a0a6047f0f351a1e6bd07199ce71ff47fa72b34d"
   },
   "server/bot-projects-api.test.ts": {
     "category": "imported_with_adaptation",
@@ -898,6 +920,49 @@
     ],
     "candidate_sha256": "a2774053bbb1572c7c7711ed4c9eb3e593e6481a158ce98ac7c9ed39f75ebbb2"
   },
+  "server/config-backup-clock.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "Refuses to overwrite unreadable settings, preserves the restore source and the newly written backup during retention, and returns a useful failure if atomic replacement cannot finish.",
+    "evidence": [
+      "server/config-backup-clock.test.ts",
+      "server/config-backup.test.ts"
+    ],
+    "candidate_sha256": "5ad6cdaee1ed8abaa90897fbfa1623324ff5fde9bc1728c47d25c472c72d6de9"
+  },
+  "server/config-backup.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Refuses to overwrite unreadable settings, preserves the restore source and the newly written backup during retention, and returns a useful failure if atomic replacement cannot finish.",
+    "evidence": [
+      "server/config-backup.test.ts",
+      "server/config-backup-clock.test.ts"
+    ],
+    "candidate_sha256": "e6fb582d004d8e60fa0204ddbfd1cb99f1eb20bf953b4a798223cae265fb945f"
+  },
+  "server/config-backup.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Refuses to overwrite unreadable settings, preserves the restore source and the newly written backup during retention, and returns a useful failure if atomic replacement cannot finish.",
+    "evidence": [
+      "server/config-backup.test.ts",
+      "server/config-backup-clock.test.ts"
+    ],
+    "candidate_sha256": "81b7cdb349290cfbf0aa7b27b441af1c2153a8535ef05dba8bc5da25edf438b3"
+  },
+  "server/crash-guard.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Tracks the exact current execution when attributing an asynchronous failure. A warmed provider start must be adopted by that turn before its failure may stop it. A stale completion cannot stop the next execution.",
+    "evidence": [
+      "server/crash-guard.test.ts"
+    ],
+    "candidate_sha256": "b2752651c10e6bc0d1b02378759c93092bfc2c13e64fbdb71f13db0d97996e4c"
+  },
+  "server/crash-guard.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Tracks the exact current execution when attributing an asynchronous failure. A warmed provider start must be adopted by that turn before its failure may stop it. A stale completion cannot stop the next execution.",
+    "evidence": [
+      "server/crash-guard.test.ts"
+    ],
+    "candidate_sha256": "73947676d7a3228ee2930c1d7a8d2fd9ba96325a2f93f3ea49c7f5747abf7590"
+  },
   "server/daily-checkin.test.ts": {
     "category": "excluded_infrastructure",
     "reason": "Replaces the embedded upstream analytics project key with explicit operator configuration. Unconfigured installs send no request or device ID, and cached IDs are scoped to the configured project.",
@@ -956,6 +1021,56 @@
     ],
     "candidate_sha256": "a2ee889439ad6bf2c26637caea5fb527fbe8f4dbfd27c9d333a79dbaba7d803b"
   },
+  "server/email/host.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "A live turn, granted mail tool and unchanged connected mailbox are checked before SMTP output and before returning read data. Keeps internal-only routine delivery, per-run receipts and durable outside marking for mailbox reads.",
+    "evidence": [
+      "server/email/host.test.ts",
+      "server/email/send-turn-lifetime.test.ts",
+      "server/email/threading.test.ts"
+    ],
+    "candidate_sha256": "35df04381996966981f9a0f74a04f84af991297cecb3657de3b8f04a7775d32f"
+  },
+  "server/email/host.ts": {
+    "category": "stronger_startupbot",
+    "reason": "A live turn, granted mail tool and unchanged connected mailbox are checked before SMTP output and before returning read data. Keeps internal-only routine delivery, per-run receipts and durable outside marking for mailbox reads.",
+    "evidence": [
+      "server/email/host.test.ts",
+      "server/email/send-turn-lifetime.test.ts",
+      "server/email/threading.test.ts"
+    ],
+    "candidate_sha256": "31a90d06bdbceee857fd8a7708f2e65c3b4335aa123e143943e65470138c831e"
+  },
+  "server/email/send-turn-lifetime.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "A live turn, granted mail tool and unchanged connected mailbox are checked before SMTP output and before returning read data. Keeps internal-only routine delivery, per-run receipts and durable outside marking for mailbox reads.",
+    "evidence": [
+      "server/email/send-turn-lifetime.test.ts",
+      "server/email/host.test.ts",
+      "server/email/threading.test.ts"
+    ],
+    "candidate_sha256": "7e4ede913dcf845b374ba7c4ad770576916a19dcfe84a929f42d6595a5abf31a"
+  },
+  "server/email/threading.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Retains single-recipient report delivery validation and the MIME reply-threading fixture while adopting the upstream attachment and inline-image schemas.",
+    "evidence": [
+      "server/email/threading.test.ts",
+      "server/email/host.test.ts",
+      "server/email/send-turn-lifetime.test.ts"
+    ],
+    "candidate_sha256": "54160cc93e9b5e3f042ab7ce7a91e679252fae83ae7959578f1587dcc5f8fb84"
+  },
+  "server/email/tools.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Retains single-recipient report delivery validation and the MIME reply-threading fixture while adopting the upstream attachment and inline-image schemas.",
+    "evidence": [
+      "server/email/host.test.ts",
+      "server/email/threading.test.ts",
+      "server/email/send-turn-lifetime.test.ts"
+    ],
+    "candidate_sha256": "05672676ea44b739e34ae9b76ed8a9e61e5e620177d9ff10f8dcecc209ceffda"
+  },
   "server/host/bot-holds.test.ts": {
     "category": "stronger_startupbot",
     "reason": "Retains active cap enforcement and releases or cancels pending work with the correct bot and turn when capacity changes.",
@@ -968,13 +1083,14 @@
   },
   "server/host/bot-link-host.ts": {
     "category": "stronger_startupbot",
-    "reason": "Applies peer and external-origin checks to bot-link operations. Incoming files must still belong to the active connection when finalized, and a linked conversation cannot inherit the owner’s grants from outside work.",
+    "reason": "Checks the owner’s live session and single-owner state after asynchronous pairing. A forbidden, malformed or upstream service origin cannot receive credentials from a new link, an existing link or a deferred close. Peer ownership is checked again before incoming file publication.",
     "evidence": [
-      "server/bot-link/link-crossing.test.ts",
+      "server/bot-link/dial.test.ts",
       "server/bot-link/link-dial.test.ts",
+      "server/bot-link/link-crossing.test.ts",
       "server/bot-link/dial-files.test.ts"
     ],
-    "candidate_sha256": "4d5138a263c3500acb39f00ec5a29db8ea353bdc507cb344d095f1dc2310d2b1"
+    "candidate_sha256": "253dac3f8a05ba4ee481547e88be576cc0f824afe2313a7f2808f763def40dda"
   },
   "server/host/bot-link-rooms.ts": {
     "category": "stronger_startupbot",
@@ -1340,6 +1456,81 @@
     ],
     "candidate_sha256": "c462838e8ac43b9dd0fdfcd18181f8e2c2f87df90e4e5bee063e2f5722568cd1"
   },
+  "server/mcp-oauth-discovery.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "Preserves upstream resource and issuer discovery with the Entra fixtures, including the expected server metadata, supported client flow and resource parameter behavior.",
+    "evidence": [
+      "server/mcp-oauth-discovery.test.ts",
+      "server/mcp-oauth-entra.test.ts"
+    ],
+    "candidate_sha256": "605a64e0c8c25a7a77892158a3af3fd7a2a6413c3a47fe4a737ddc8d9a0e99cb"
+  },
+  "server/mcp-oauth-discovery.ts": {
+    "category": "imported_unchanged",
+    "reason": "Preserves upstream resource and issuer discovery with the Entra fixtures, including the expected server metadata, supported client flow and resource parameter behavior.",
+    "evidence": [
+      "server/mcp-oauth-discovery.test.ts",
+      "server/mcp-oauth-entra.test.ts"
+    ],
+    "candidate_sha256": "b81a248a83b9441ee356e5b246c8ffc2595673e4748c44f7318505bb3ba5e82b"
+  },
+  "server/mcp-oauth-entra.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "Preserves upstream resource and issuer discovery with the Entra fixtures, including the expected server metadata, supported client flow and resource parameter behavior.",
+    "evidence": [
+      "server/mcp-oauth-entra.test.ts",
+      "server/mcp-oauth-discovery.test.ts"
+    ],
+    "candidate_sha256": "443927d8c8b98bd03ece3f2f0806e3dcc0bf8c7012f4831cc484f56854e9eab9"
+  },
+  "server/mcp-oauth-refresh-races.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Associates a refresh with the exact sign-in record and rejects a result after sign-out or replacement. Upstream durable spent-token tracking protects rotation across restart and uncertain replies.",
+    "evidence": [
+      "server/mcp-oauth-refresh-races.test.ts",
+      "server/mcp-oauth.test.ts",
+      "server/mcp-oauth-store.test.ts"
+    ],
+    "candidate_sha256": "6210cfc1028fab1818c223779702fcb383ff1795db7456a4eecba938853bee4f"
+  },
+  "server/mcp-oauth-store.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "Uses upstream durable storage for the spent-refresh marker, keeping token material private and preventing its accidental reuse after restart.",
+    "evidence": [
+      "server/mcp-oauth-store.test.ts",
+      "server/mcp-oauth-refresh-races.test.ts"
+    ],
+    "candidate_sha256": "a4a5f0209c69879f453f27b10d9f46899ad64d15fd70eb42ff2599b43a815995"
+  },
+  "server/mcp-oauth-store.ts": {
+    "category": "imported_unchanged",
+    "reason": "Uses upstream durable storage for the spent-refresh marker, keeping token material private and preventing its accidental reuse after restart.",
+    "evidence": [
+      "server/mcp-oauth-store.test.ts",
+      "server/mcp-oauth-refresh-races.test.ts"
+    ],
+    "candidate_sha256": "e3d082d151a6c9de413bcd6a8de94533537a14722b68fceaa98180e5db3061b1"
+  },
+  "server/mcp-oauth.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Associates a refresh with the exact sign-in record and rejects a result after sign-out or replacement. Upstream durable spent-token tracking protects rotation across restart and uncertain replies.",
+    "evidence": [
+      "server/mcp-oauth.test.ts",
+      "server/mcp-oauth-refresh-races.test.ts",
+      "server/mcp-oauth-store.test.ts"
+    ],
+    "candidate_sha256": "fe868356a9ea77fb9f27887df6eb123e3a1d92de522cc90a0d8fd42abd69dca3"
+  },
+  "server/mcp-oauth.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Associates a refresh with the exact sign-in record and rejects a result after sign-out or replacement. Upstream durable spent-token tracking protects rotation across restart and uncertain replies.",
+    "evidence": [
+      "server/mcp-oauth-refresh-races.test.ts",
+      "server/mcp-oauth.test.ts",
+      "server/mcp-oauth-store.test.ts"
+    ],
+    "candidate_sha256": "d077b64ba3fc084c0a51da6536336043259bc2f90bbdbd56c7223e1eded100a0"
+  },
   "server/meetings/routes.test.ts": {
     "category": "stronger_startupbot",
     "reason": "Marks the receiving thread as externally driven before appending or dispatching a meeting follow-up. The mark survives handoff and subsequent privilege checks.",
@@ -1418,6 +1609,33 @@
     ],
     "candidate_sha256": "62b6541f5638dad2c54b2cfa488d012e00c43b57fce8ca951a5d76b3e15957a3"
   },
+  "server/peer-roster-owners.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "Shows only reachable peers and operational status. Department and audience checks govern delegation and setup changes, and an actual teammate response is required to report a completed review.",
+    "evidence": [
+      "server/peer-roster-owners.test.ts",
+      "server/peer-roster.test.ts"
+    ],
+    "candidate_sha256": "ae15c27e05b9a0bcc7e0b3703d2f4ec0e49f4ec6b40cf356648076a74794c95f"
+  },
+  "server/peer-roster.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Shows only reachable peers and operational status. Department and audience checks govern delegation and setup changes, and an actual teammate response is required to report a completed review.",
+    "evidence": [
+      "server/peer-roster.test.ts",
+      "server/peer-roster-owners.test.ts"
+    ],
+    "candidate_sha256": "1d47d520acadff9f691664dab4de3c18e34b0dd1173265d5ab12b78e5a9e0bf6"
+  },
+  "server/peer-roster.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Shows only reachable peers and operational status. Department and audience checks govern delegation and setup changes, and an actual teammate response is required to report a completed review.",
+    "evidence": [
+      "server/peer-roster.test.ts",
+      "server/peer-roster-owners.test.ts"
+    ],
+    "candidate_sha256": "3af32be2cb5663ac8fd4900c99c1d4a73dde99a5b8e300f5d404ae9c26821ada"
+  },
   "server/permission-proxy.test.ts": {
     "category": "imported_unchanged",
     "reason": "The candidate matches the filtered vendor source. The native SDK permission stream replaces the removed legacy proxy. Approval-card and unattended-turn checks run against current SDK event shapes.",
@@ -1475,6 +1693,46 @@
     ],
     "candidate_sha256": "b9d45d9204bf915db3cfd8b15cf8a933c8258cbf733a18db9c22ee7338d879a9"
   },
+  "server/reaction-delivery-lifetime.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "The upstream delivery check keeps the fork’s queue behavior for a cleared or replaced reaction before dispatch. Room notes and personal-inbox answers use the upstream implementation.",
+    "evidence": [
+      "server/reaction-delivery-lifetime.test.ts",
+      "server/reactions.test.ts",
+      "server/reactions.e2e.test.ts"
+    ],
+    "candidate_sha256": "6f0d596bfb3b6133ad441da166e67459a7b4ee5f483eb4191c02cbe8f1244770"
+  },
+  "server/reactions.e2e.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "The upstream delivery check keeps the fork’s queue behavior for a cleared or replaced reaction before dispatch. Room notes and personal-inbox answers use the upstream implementation.",
+    "evidence": [
+      "server/reactions.e2e.test.ts",
+      "server/reaction-delivery-lifetime.test.ts",
+      "server/reactions.test.ts"
+    ],
+    "candidate_sha256": "2ecbd3f47398f510fa7049c63536dcbe88fe238326550ab43426ebd7bfdde05b"
+  },
+  "server/reactions.test.ts": {
+    "category": "already_equivalent",
+    "reason": "The upstream delivery check keeps the fork’s queue behavior for a cleared or replaced reaction before dispatch. Room notes and personal-inbox answers use the upstream implementation.",
+    "evidence": [
+      "server/reactions.test.ts",
+      "server/reaction-delivery-lifetime.test.ts",
+      "server/reactions.e2e.test.ts"
+    ],
+    "candidate_sha256": "824dcc13d6efd24fc05c960274d07a81bdf7c1ce08d682b2db678d430b307681"
+  },
+  "server/reactions.ts": {
+    "category": "already_equivalent",
+    "reason": "The upstream delivery check keeps the fork’s queue behavior for a cleared or replaced reaction before dispatch. Room notes and personal-inbox answers use the upstream implementation.",
+    "evidence": [
+      "server/reaction-delivery-lifetime.test.ts",
+      "server/reactions.test.ts",
+      "server/reactions.e2e.test.ts"
+    ],
+    "candidate_sha256": "b9c2203d38d31008b19c8da61e4383dc2c57636ce4ac5b9c232838288795b339"
+  },
   "server/read-and-draft.ts": {
     "category": "stronger_startupbot",
     "reason": "Rechecks the reader’s current connector permission and run-specific access, and carries Gmail revision and judged Outlook message state across routine checks.",
@@ -1492,6 +1750,60 @@
     ],
     "candidate_sha256": "36e7c1305b87ee29e887d9273cf26128f2fa57ef91a159c948c926d2c5382c29"
   },
+  "server/request-auth.e2e.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves authenticated knowledge and workflow routes, checks the private desktop capability independently of local viewer/CLI tokens, and adopts the vendor’s narrower service, proxy and encoded-path rules.",
+    "evidence": [
+      "server/request-auth.e2e.test.ts",
+      "server/request-auth.test.ts"
+    ],
+    "candidate_sha256": "8d19efcc55bf1a7e072c3ed7f8873106a09ff235940955c51f9576da33bab85d"
+  },
+  "server/request-auth.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves authenticated knowledge and workflow routes, checks the private desktop capability independently of local viewer/CLI tokens, and adopts the vendor’s narrower service, proxy and encoded-path rules.",
+    "evidence": [
+      "server/request-auth.test.ts",
+      "server/request-auth.e2e.test.ts"
+    ],
+    "candidate_sha256": "493622147f28a7bc3f332fdfbf230dc17f50a1d6518af146e668ab7ac570c770"
+  },
+  "server/request-auth.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves authenticated knowledge and workflow routes, checks the private desktop capability independently of local viewer/CLI tokens, and adopts the vendor’s narrower service, proxy and encoded-path rules.",
+    "evidence": [
+      "server/request-auth.test.ts",
+      "server/request-auth.e2e.test.ts"
+    ],
+    "candidate_sha256": "0d91eb927a8577f7f1f546ed568b9744f213629a43797f87ef8551ea844b739f"
+  },
+  "server/room-turn-timeout.test.ts": {
+    "category": "already_equivalent",
+    "reason": "Retains the suspended-clock behavior and adopts upstream accounting for backwards clock changes, outstanding waits and longer tool activity. Existing deadlines remain enforceable when progress arrives late.",
+    "evidence": [
+      "server/room-turn-timeout.test.ts"
+    ],
+    "candidate_sha256": "716037b4f6df50d14af863286d938fc5680dc0fb2078210fe2bf850b0d04dba1"
+  },
+  "server/room-turn-timeout.ts": {
+    "category": "already_equivalent",
+    "reason": "Retains the suspended-clock behavior and adopts upstream accounting for backwards clock changes, outstanding waits and longer tool activity. Existing deadlines remain enforceable when progress arrives late.",
+    "evidence": [
+      "server/room-turn-timeout.test.ts"
+    ],
+    "candidate_sha256": "6c189e24ed24332803f49867a2eb1a3e745383cf3abff62bf9d0108e4493bc5f"
+  },
+  "server/routes/bot-link.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Checks the owner’s live session and single-owner state after asynchronous pairing. A forbidden, malformed or upstream service origin cannot receive credentials from a new link, an existing link or a deferred close. Peer ownership is checked again before incoming file publication.",
+    "evidence": [
+      "server/bot-link/dial.test.ts",
+      "server/bot-link/link-dial.test.ts",
+      "server/bot-link/link-crossing.test.ts",
+      "server/bot-link/dial-files.test.ts"
+    ],
+    "candidate_sha256": "6713642a5252685ec49893bc35e27496963b9f2987d6a4df06c6d6d1273d23be"
+  },
   "server/routes/bot-memory.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Keeps thread-level authorization checks in the memory route fixture.",
@@ -1499,6 +1811,95 @@
       "server/routes/bot-memory.test.ts"
     ],
     "candidate_sha256": "8ccd997cfc4f1148551094146ed322b4ac068246c0ea8bc81882d7e7de6c72dc"
+  },
+  "server/routes/bot-messages-apps.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Integrates upstream send ownership and credential-card handling with StartupBot knowledge answers, desktop Twin capture, Zalo model analysis and work-bot upload provenance. Scoped app and MCP answers retain their dedicated fixtures.",
+    "evidence": [
+      "server/routes/bot-messages-apps.test.ts",
+      "server/routes/bot-messages.test.ts",
+      "server/routes/bot-messages-mcp.test.ts"
+    ],
+    "candidate_sha256": "2a2e6101308188c55fcb31825f863221dd06e33be07518a703fe4b51b572ad25"
+  },
+  "server/routes/bot-messages-mcp.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "Integrates upstream send ownership and credential-card handling with StartupBot knowledge answers, desktop Twin capture, Zalo model analysis and work-bot upload provenance. Scoped app and MCP answers retain their dedicated fixtures.",
+    "evidence": [
+      "server/routes/bot-messages-mcp.test.ts",
+      "server/routes/bot-messages.test.ts",
+      "server/routes/bot-messages-apps.test.ts"
+    ],
+    "candidate_sha256": "8d6cd459891dc2b8bcde61ce7a4bc7c0155bf1ac6dfedd9520b4313a162ecbde"
+  },
+  "server/routes/bot-messages.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Integrates upstream send ownership and credential-card handling with StartupBot knowledge answers, desktop Twin capture, Zalo model analysis and work-bot upload provenance. Scoped app and MCP answers retain their dedicated fixtures.",
+    "evidence": [
+      "server/routes/bot-messages.test.ts",
+      "server/routes/bot-messages-apps.test.ts",
+      "server/routes/bot-messages-mcp.test.ts"
+    ],
+    "candidate_sha256": "31a60bafc317d8d75a5248c941dc0aac8ace5855ee73dc56ddf6c739315b9687"
+  },
+  "server/routes/bot-messages.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Integrates upstream send ownership and credential-card handling with StartupBot knowledge answers, desktop Twin capture, Zalo model analysis and work-bot upload provenance. Scoped app and MCP answers retain their dedicated fixtures.",
+    "evidence": [
+      "server/routes/bot-messages.test.ts",
+      "server/routes/bot-messages-apps.test.ts",
+      "server/routes/bot-messages-mcp.test.ts"
+    ],
+    "candidate_sha256": "498168ac23c1030b3cccd2a533ff8b21e5ed072bfaee73ad99511c5a3c7f4670"
+  },
+  "server/routes/config.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserves fork catalog seeding on a disabled-to-enabled skills transition. Upstream reload and phone key replacement checks run before settings or credentials are applied.",
+    "evidence": [
+      "server/routes/config-reload.test.ts",
+      "server/routes/config-phone-keys.test.ts",
+      "server/startupbot-skill-catalog.test.ts"
+    ],
+    "candidate_sha256": "1af45cc40c8843795fc11834247c3c3bb922f1c7c0ac003f4499c736044223dc"
+  },
+  "server/routes/instances.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserves the local-only browser sign-in rule and rejects a revoked owner session after asynchronous provider startup. Includes upstream native-provider lifecycle, availability and installation handling.",
+    "evidence": [
+      "server/routes/instances.test.ts",
+      "server/routes/instances-antigravity-native.test.ts"
+    ],
+    "candidate_sha256": "bd3cb1ecbe1cbac66e027351c589ffd4b8e87afd13793305a5ba56726acdf2a2"
+  },
+  "server/routes/pass.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exposes the optional availability probe through the extracted request-routing contract. Route dispatch also checks whether a previous handler wrote a response before trying a later handler.",
+    "evidence": [
+      "server/routes/pass.ts",
+      "server/routes/tasks.ts",
+      "server/model-variant-return.e2e.test.ts"
+    ],
+    "candidate_sha256": "c409495721d497b5670f1843146eaf613b0bd80e8fc70828981259542f84bc6a"
+  },
+  "server/routes/status.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Flushes pending admin activity before export, preserves the configured computer name in diagnostics and retains upstream member-only edition projection.",
+    "evidence": [
+      "server/routes/status.ts",
+      "server/routes/status-box.test.ts"
+    ],
+    "candidate_sha256": "60293934d2ab2dda9efcc3aa3343742c40bfb75c2c5d719e42f0760e181d015f"
+  },
+  "server/routes/tasks.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Integrates scoped title generation, variant probing and explicit model selection with the upstream task API. Retains desktop Twin notification, owner approval restrictions, and revocation or cleanup before deletion.",
+    "evidence": [
+      "server/bulk-delete-tasks.e2e.test.ts",
+      "server/fork-api.e2e.test.ts",
+      "server/thread-title-regenerate.e2e.test.ts",
+      "server/tasks.test.ts"
+    ],
+    "candidate_sha256": "25d08719e7c033dd1af3d00f0e873f84f1d27dbbbf7df9e24ccc2ef7dd289797"
   },
   "server/routine-check-types.ts": {
     "category": "stronger_startupbot",
@@ -1724,6 +2125,56 @@
     ],
     "candidate_sha256": "84917c2da6dbf9dcd6c089ea75429d5432f895dff9f9a7799455e8c3e27cec49"
   },
+  "server/safety-floor-gate.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "The vendor parser includes the fork’s Windows disk and home-path protections and extends recognition of nested POSIX commands. Permission cards and full access both retain the safety-floor refusal.",
+    "evidence": [
+      "server/safety-floor-gate.test.ts",
+      "server/safety-floor.test.ts",
+      "server/safety-floor.e2e.test.ts"
+    ],
+    "candidate_sha256": "8ea5479c014de2206cb604beffa04c0bad544e0755e9b0c467594d3368107f96"
+  },
+  "server/safety-floor-gate.ts": {
+    "category": "imported_unchanged",
+    "reason": "The vendor parser includes the fork’s Windows disk and home-path protections and extends recognition of nested POSIX commands. Permission cards and full access both retain the safety-floor refusal.",
+    "evidence": [
+      "server/safety-floor.test.ts",
+      "server/safety-floor-gate.test.ts",
+      "server/safety-floor.e2e.test.ts"
+    ],
+    "candidate_sha256": "52b3c8bfaf0f99d114adc6607179a154e26bfae010270ba8bf8d18527bf717a6"
+  },
+  "server/safety-floor.e2e.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "The vendor parser includes the fork’s Windows disk and home-path protections and extends recognition of nested POSIX commands. Permission cards and full access both retain the safety-floor refusal.",
+    "evidence": [
+      "server/safety-floor.e2e.test.ts",
+      "server/safety-floor.test.ts",
+      "server/safety-floor-gate.test.ts"
+    ],
+    "candidate_sha256": "72f15fd0a8accae6f74e6e36d0131b58c9ec5a949aecc8f22a0b8534d69c0117"
+  },
+  "server/safety-floor.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "The vendor parser includes the fork’s Windows disk and home-path protections and extends recognition of nested POSIX commands. Permission cards and full access both retain the safety-floor refusal.",
+    "evidence": [
+      "server/safety-floor.test.ts",
+      "server/safety-floor-gate.test.ts",
+      "server/safety-floor.e2e.test.ts"
+    ],
+    "candidate_sha256": "728651601023135d85f5c5ede9c465b6a84cba7e787485bd274239c1351c9524"
+  },
+  "server/safety-floor.ts": {
+    "category": "imported_unchanged",
+    "reason": "The vendor parser includes the fork’s Windows disk and home-path protections and extends recognition of nested POSIX commands. Permission cards and full access both retain the safety-floor refusal.",
+    "evidence": [
+      "server/safety-floor.test.ts",
+      "server/safety-floor-gate.test.ts",
+      "server/safety-floor.e2e.test.ts"
+    ],
+    "candidate_sha256": "b1d4b7cc647b0275a0d150dbeaad706d14b36be33a59602c96a0cd5f4873dfba"
+  },
   "server/shared-computers.gate.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Retains shared-computer gate and eligible target coverage.",
@@ -1784,6 +2235,24 @@
       "server/outside-lineage.e2e.test.ts"
     ],
     "candidate_sha256": "b383d34298e460db2c441966c40ef3e61fc955172a8e9c53dba8a85c8e414b6f"
+  },
+  "server/team-connections.test.ts": {
+    "category": "imported_unchanged",
+    "reason": "Keeps the app-grant revision used by in-flight readers and validates the broker token issuer for team credentials. Scope writes preserve explicit administrator decisions and existing installations.",
+    "evidence": [
+      "server/team-connections.test.ts",
+      "server/composio-broker-access.test.ts"
+    ],
+    "candidate_sha256": "ca02d063e277b0e3482d77b119ab5e5fa461a7842446c11bf7d904d446b4f3f6"
+  },
+  "server/team-connections.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Keeps the app-grant revision used by in-flight readers and validates the broker token issuer for team credentials. Scope writes preserve explicit administrator decisions and existing installations.",
+    "evidence": [
+      "server/team-connections.test.ts",
+      "server/composio-broker-access.test.ts"
+    ],
+    "candidate_sha256": "ee04e3b5ad1c8173f94df0aa80ad3d6da3ddf0435196163bb940006a45b421f9"
   },
   "server/testing/index-fixture.ts": {
     "category": "imported_with_adaptation",

@@ -75,6 +75,20 @@ function observeFetch() {
 }
 
 describe("bot-link exchange lifetime", () => {
+  it("makes no sync or close request for a previously saved upstream service link", async () => {
+    const origin = "https://auth.openmausbot.com";
+    const { link, observed } = linkAt(origin);
+    const ended = { origin, token: "fixture-ended-token", at: Date.now() };
+    const outbound = vi.fn<typeof fetch>();
+    const dialer = createDialer({ link: { ...link, ended: () => [ended] }, fetch: outbound });
+    cleanups.push(() => dialer.close());
+    dialer.start();
+    await dialer.tellEnded(origin);
+    expect(await dialer.stop({ bye: true })).toBe(false);
+    expect(observed.outgoing).not.toHaveBeenCalled();
+    expect(outbound).not.toHaveBeenCalled();
+  });
+
   it("bounds a stalled JSON body and retries without acknowledging the unfinished exchange", async () => {
     const first = deferred<ServerResponse>();
     let requests = 0;

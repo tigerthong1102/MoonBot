@@ -1,3 +1,5 @@
+import type { AppSettingsSection, BotSettingsSection } from "./settings-sections";
+export type { AppSettingsSection, BotSettingsSection, SettingsPageId } from "./settings-sections";
 import { taskPatchFields, type TaskUpdatePatch } from "./task-update-patch";
 export type { TaskUpdatePatch } from "./task-update-patch";
 import { cloudAsleep, onCloudPower } from "../lib/cloud-power";
@@ -448,31 +450,6 @@ export interface InstanceInfo extends InstanceEndpointInfo {
   claudeAccount?: { configDir: string; signInCommand: string; signInShell: "powershell" | "sh"; isDefault: boolean };
   freeUpSpace?: boolean; replyWaitMinutes?: number; customHeaders?: OpenAiCompatCustomHeadersSummary; modelsUnconfirmed?: true; /** Why the engine's last read of its list failed. */ modelsUnreadable?: "signedOut" | "timedOut" | "failed"; /** The app updated its own copy of this engine to this version lately. */ autoUpdated?: { version: string; at: number };
 }
-
-/** A Settings page (`SettingsPageId`) or an older page name that `settings-index.ts` sends to its new page and section. */
-export type AppSettingsSection = SettingsPageId
-  | "desktopWorkspaces" | "organization" | "cloudAccount" | "experimental" | "connections" | "decisionModel" | "imageGeneration"
-  | "engines" | "companion" | "remote" | "computer" | "logins" | "botAccess" | "activity" | "backups" | "workspaces"
-  | "skills" | "import" | "updates" | "phone" | "notifications" | "aiTwin";
-export type SettingsPageId = "overview" | "skills" | "devices" | "ai" | "bots" | "desktops" | "vault" | "usage" | "transfer" | "storage" | "data" | "people"
-  | "installations" | "account" | "plan" | "app" | "general" | "appearance" | "privacy" | "features";
-
-export type BotSettingsSection =
-  | "overview"
-  | "identity"
-  | "slack"
-  | "soul"
-  | "skills"
-  | "memory"
-  | "library"
-  | "routines"
-  | "access" | "vault"
-  | "model"
-  | "permissions"
-  | "voice"
-  | "visibility"
-  | "history"
-  | "usage";
 
 export interface ModelVariantSession {
   instanceId: string;

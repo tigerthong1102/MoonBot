@@ -107,6 +107,7 @@ export interface BotLinkRouteDeps {
   local(auth: RequestAuth): boolean;
   /** This place is one person's own Cloud or server, and `auth` is that person's session. */
   owner(auth: RequestAuth): boolean;
+  sessionLive(id: string): boolean;
   /** A sign-in for one computer's link alone, as the same person. `invite`: a one-time pairing for that server instead,
    * that ends unused after INVITE_MS. */
   issue(auth: RequestAuth, label: string, computerId: string, invite?: boolean): { token: string; sessionId: string };
@@ -183,7 +184,7 @@ export function createBotLinkRoutes(deps: BotLinkRouteDeps): RouteHandler {
   /** Security: the owner's own sign-in, as their app or a browser of theirs holds it: never a script's token, a sign-in
    * opened with a share link, one of a link or a one-time pairing, or a program on this machine (an SSH tunnel's caller
    * is one). */
-  const ownersOwn = (auth: RequestAuth): auth is Extract<RequestAuth, { kind: "session" }> => auth.kind === "session" && deps.owner(auth) && !auth.session.token && !auth.session.fixedTerm
+  const ownersOwn = (auth: RequestAuth): auth is Extract<RequestAuth, { kind: "session" }> => auth.kind === "session" && deps.sessionLive(auth.session.id) && deps.owner(auth) && !auth.session.token && !auth.session.fixedTerm
     && !auth.session.audience && !auth.session.moveIn && !auth.session.userId?.startsWith(LINK_USER) && invitedFor(auth) === null;
   /** One-time pairings already used here: refused even while a request that used one is still being read. */
   const used = new Set<string>();
@@ -224,6 +225,7 @@ export function createBotLinkRoutes(deps: BotLinkRouteDeps): RouteHandler {
     if (method !== "PUT") { req.resume(); return json(res, 405, { error: "method not allowed" }); }
     const body = commandsBody.safeParse(await readBody(req, 4 * 1024));
     if (!body.success) return json(res, 400, { error: "send { peer, on }" });
+    if (!stillOwn() || !ownersOwn(auth)) return json(res, 403, { error: NOT_OWN });
     const peer = body.data.peer.replace(/^s/u, "");
     if (!grantable().some((one) => one.key === peer)) return json(res, 404, { error: "That place is not linked to this one now, so there is nothing to let it do here." });
     try { grants.set(peer, body.data.on); } catch { return json(res, 500, { error: "That couldn't be saved on this place. Try again." }); }
@@ -240,6 +242,7 @@ export function createBotLinkRoutes(deps: BotLinkRouteDeps): RouteHandler {
     if (method !== "PUT") { req.resume(); return json(res, 405, { error: "method not allowed" }); }
     const body = dialBody.safeParse(await readBody(req, 16 * 1024));
     if (!body.success) return json(res, 400, { error: "send { on: true, origin, invite, name, cloud: { id, name } }, { on: false } or { cloud: \"asleep\" | \"awake\", origin, heardMsAgo }" });
+    if (!stillOwn() || !ownersOwn(auth)) return json(res, 403, { error: NOT_OWN });
     const known = cloudLink();
     if ("cloud" in body.data && !("on" in body.data)) {
       const { cloud: word, origin: where, heardMsAgo } = body.data, heardAt = Date.now() - heardMsAgo;
@@ -267,6 +270,7 @@ export function createBotLinkRoutes(deps: BotLinkRouteDeps): RouteHandler {
       body: JSON.stringify({ ack: 0, frames: [{ t: "bye" }], wait: 0 }) }).then((answer) => answer.body?.cancel(), () => {});
     if (!issued || !place.success) return json(res, 502, { error: `My Cloud did not pair this server (it answered ${status}).` });
     // Security: the place that answers is the Cloud the app read at that address, or nothing of it is kept.
+    if (!stillOwn() || !ownersOwn(auth)) { await giveBack(); return json(res, 403, { error: NOT_OWN }); }
     if (place.data.id !== cloud.id) { await giveBack(); return json(res, 502, { error: "Another place answered at My Cloud's address, so this server did not link it." }); }
     const refused = link.turnOn({ self: { id: deps.environmentId, name: called }, origin: where, token: issued, peer: place.data, kind: "cloud", dialed: true, ...(account ? { account } : {}) });
     if (refused) { await giveBack(); return json(res, 409, { error: refused }); }
@@ -370,6 +374,7 @@ export function createBotLinkRoutes(deps: BotLinkRouteDeps): RouteHandler {
       if (!stillOwn()) { req.resume(); return json(res, 403, { error: NOT_OWN }); }
       const body = pairBody.safeParse(await readBody(req, 16 * 1024));
       if (!body.success) return json(res, 400, { error: "send { computer: { id, name }, name }" });
+      if (!stillOwn() || (invited === null && (!deps.owner(auth) || (auth.kind === "session" && !deps.sessionLive(auth.session.id))))) return json(res, 403, { error: NOT_OWN });
       // Security: a place that does not say what it is would be taken for the person's computer, whose work runs here at
       // the bot's own level (server/bot-link/far-side.ts), so only a pairing an app from before kinds could send goes without.
       if (!body.data.kind && ((deps.kind && deps.kind !== "cloud") || levelOf(req.headers[LEVEL_HEADER]) >= 3)) return json(res, 400, { error: KIND_OWED });
@@ -397,7 +402,7 @@ export function createBotLinkRoutes(deps: BotLinkRouteDeps): RouteHandler {
     const peer = auth.kind === "session" ? link.peerOfSession(auth.session.id) : null;
     if (!peer) { req.resume(); return json(res, 403, { error: "This link is off. Turn it on again in the app." }); }
     if (!stillOwn()) { req.resume(); return json(res, 403, { error: NOT_OWN }); }
-    const linked = () => auth.kind === "session" && link.peerOfSession(auth.session.id) === peer;
+    const linked = () => auth.kind === "session" && deps.sessionLive(auth.session.id) && link.peerOfSession(auth.session.id) === peer;
     if (path === FILE_PATH) {
       const id = url.searchParams.get("id") ?? "", way = fileWay.safeParse(url.searchParams.get("way")), index = Number(url.searchParams.get("index")), fileName = url.searchParams.get("name") ?? "";
       if (!id || id.length > 200 || !way.success || !Number.isInteger(index) || !fileName || fileName.length > 255) { req.resume(); return json(res, 400, { error: "send id, way, index and name" }); }

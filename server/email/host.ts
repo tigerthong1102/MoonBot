@@ -5,6 +5,7 @@ import { INTERNAL_DELIVERY_ONLY } from "../routine-delivery-access.ts";
 import type { RoutineEmailDeliveries } from "../routine-email-deliveries.ts";
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import { EMAIL_MCP_SERVER, EMAIL_READ_TOOL_NAMES, EMAIL_SLUG, type EmailToolName } from "../../shared/email.ts";
 import { connectorAccessDecision, describeConnectorScopes, type ConnectorScopes } from "../../shared/connector-scopes.ts";
@@ -141,14 +142,9 @@ export function createEmailHost(deps: EmailHostDeps) {
           threading = { ...(original.messageId ? { inReplyTo: original.messageId } : {}), ...(references.length ? { references: references.join(" ") } : {}) };
         }
         assertActive();
-        if (deps.internalDelivery?.(capability)) return { result: emailError(INTERNAL_DELIVERY_ONLY) };
         const attached = await files(args.attachments, openFile);
-        const assertDelivery = () => {
-          assertActive();
-          if (deps.internalDelivery?.(capability)) throw new Error(INTERNAL_DELIVERY_ONLY);
-        };
-        assertDelivery();
-        const send = () => run.sendMessage(mailbox, guard, { to: args.to, subject: args.subject, text: args.text, ...pick(args, ["cc", "bcc", "html", "inline_images"]), ...attached, ...threading }, assertDelivery);
+        assertActive();
+        const send = () => run.sendMessage(mailbox, guard, { to: args.to, subject: args.subject, text: args.text, ...pick(args, ["cc", "bcc", "html", "inline_images"]), ...attached, ...threading }, assertActive);
         if (!report) return { result: emailText({ account: from, ...await send() }) };
         let lastingFailure: SendingError | undefined;
         const result = await report.deliveries.send(report.id, capability, args.to[0], async () => {
@@ -229,7 +225,16 @@ export function createEmailHost(deps: EmailHostDeps) {
       if ((EMAIL_READ_TOOL_NAMES as readonly string[]).includes(name)) deps.markOutside(capability.threadId);
       let outcome: { result: EmailToolResult; activity?: string };
       try {
-        outcome = await call(name, args, mailbox, capability, assertActive, openFile);
+        const assertAccess = () => {
+          assertActive();
+          const current = verdict(name);
+          if (!current.ok) throw new EmailError("refused", current.text);
+          if (!isDeepStrictEqual(service.store.get(mailbox.address), mailbox)) {
+            throw new EmailError("refused", "The connected mailbox changed during this request.");
+          }
+        };
+        outcome = await call(name, args, mailbox, capability, assertAccess, openFile);
+        if ((EMAIL_READ_TOOL_NAMES as readonly string[]).includes(name)) assertAccess();
       } catch (error) {
         if (error instanceof SendingError) {
           if (!LASTING_SENDING_FAULTS.has(error.fault)) return emailError(EMAIL_NOT_SENT_TEXT(error.message));

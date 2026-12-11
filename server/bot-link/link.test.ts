@@ -149,6 +149,7 @@ function place(label: string, bots: Bot[], version?: number) {
 
   async function listen(at = 0): Promise<string> {
     const routes = routesOf({
+      sessionLive: (id) => id === "owner-session" || [...issued.values()].includes(id),
       link, dialer, environmentId: `${label}-environment`, seenMs: 900, power: () => power, ...(version ? { level: version } : {}),
       local: (who) => who.kind === "loopback", owner: (who) => who.kind === "session" && who.session.id === "owner-session",
       issue: () => { const token = `link-token-${++minted}-0123456789`; issued.set(token, `link-session-${minted}`); return { token, sessionId: issued.get(token)! }; },

@@ -10,3 +10,14 @@ export function keyedBy(env: Env, names: readonly string[] | undefined): boolean
 export function apiKeyAccount(env: Env, names: readonly string[] | undefined, authenticated: boolean): { account?: { method: "api-key" } } {
   return authenticated && keyedBy(env, names) ? { account: { method: "api-key" } } : {};
 }
+
+import type { ProviderErrorCode } from "../../contracts.ts";
+
+/** Failures fixed on the provider account, not by retrying; the reporting process stays pooled. */
+export type AccountErrorCode = Extract<ProviderErrorCode,
+  "invalid_credentials" | "inactive_subscription" | "insufficient_funds" | "quota_or_region_restriction">;
+const ACCOUNT_ERROR_CODES: ReadonlySet<ProviderErrorCode> = new Set<AccountErrorCode>([
+  "invalid_credentials", "inactive_subscription", "insufficient_funds", "quota_or_region_restriction",
+]);
+export const isAccountError = (code: ProviderErrorCode | undefined): code is AccountErrorCode =>
+  code !== undefined && ACCOUNT_ERROR_CODES.has(code);

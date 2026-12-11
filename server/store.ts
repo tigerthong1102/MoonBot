@@ -33,7 +33,8 @@ import { lastChangeRequestUrl } from "../shared/thread-link.ts";
 import { REMOVED_COMPUTER_DRIVER, type ComputerEngineMove } from "./computer-engine-removal.ts";
 import type { TeamSetupRequest, TeamSetupResult } from "../shared/team-setup.ts"; import { workBotCreationPermissions } from "./work-bot-permissions.ts";
 import type { GroupGoalRunCardData } from "../shared/group-goal-run.ts";
-import { tagsEveryone } from "../shared/everyone-mention.ts"; import { resolveMentions } from "../shared/room-mentions.ts"; import { departmentMentions, taggableDepartments } from "../shared/department-mention.ts";
+import { normalizeGroupDefaultResponder } from "./room-responders.ts";
+export { mentionedBots, normalizeGroupDefaultResponder, roomResponders } from "./room-responders.ts";
 import type { HandedState } from "./delta-context.ts"; import { archivedOnResult } from "./host/finished-work.ts";
 import type { AgentPart, PartPair, RoomPart } from "./package-parts.ts";
 import type {
@@ -140,61 +141,6 @@ const THREAD_MODEL_COPIES_CLEARED = join(DATA_DIR, "thread-model-copies-cleared"
 const ASKED_AT_FILLED = join(DATA_DIR, "asked-at-filled");
 
 export const sectionKey = (section?: string | null): string => section?.trim() || "";
-
-export function mentionedBots<T extends { id?: string; name: string; hidden?: boolean }>(text: string, peers: T[], picked: readonly string[] = []): T[] {
-  return resolveMentions(text, peers, picked).bots;
-}
-
-export function normalizeGroupDefaultResponder(
-  value: unknown,
-  memberIds: string[],
-  dm = false,
-): GroupDefaultResponder {
-  if (dm) return { kind: "mentions" };
-  if (value && typeof value === "object") {
-    const candidate = value as { kind?: unknown; botId?: unknown; fallbackBotId?: unknown };
-    if (candidate.kind === "everyone") return { kind: "everyone" };
-    if (candidate.kind === "mentions") return { kind: "mentions" };
-    if (candidate.kind === "auto") {
-      return typeof candidate.fallbackBotId === "string" && memberIds.includes(candidate.fallbackBotId)
-        ? { kind: "auto", fallbackBotId: candidate.fallbackBotId }
-        : { kind: "auto" };
-    }
-    if (
-      candidate.kind === "member" &&
-      typeof candidate.botId === "string" &&
-      memberIds.includes(candidate.botId)
-    ) {
-      return { kind: "member", botId: candidate.botId };
-    }
-  }
-  if (memberIds.length === 0) return { kind: "mentions" };
-  return { kind: "member", botId: memberIds[0] };
-}
-
-export function roomResponders<T extends { id: string; name: string; section?: string; hidden?: boolean }>(
-  text: string,
-  members: T[],
-  defaultResponder: GroupDefaultResponder,
-  picked: readonly string[] = [],
-): T[] {
-  const available = members.filter((member) => !member.hidden);
-  if (tagsEveryone(text, [...available, ...taggableDepartments(available)].map((one) => one.name))) return available;
-  const { bots, ambiguous } = resolveMentions(text, available, picked);
-  const named = bots.filter((bot) => !ambiguous.some((sharing) => sharing.includes(bot)));
-  const mentioned = [...new Set([...named, ...departmentMentions(text, available)])];
-  if (mentioned.length) return mentioned;
-  if (defaultResponder.kind === "everyone") return available;
-  if (defaultResponder.kind === "member") {
-    const lead = available.find((member) => member.id === defaultResponder.botId);
-    return lead ? [lead] : [];
-  }
-  if (defaultResponder.kind === "auto") {
-    const fallback = available.find((member) => member.id === defaultResponder.fallbackBotId) ?? available[0];
-    return fallback ? [fallback] : [];
-  }
-  return [];
-}
 
 export function pruneRoomHolds(group: Pick<GroupRecord, "memberIds" | "holds" | "heldMessages">): void {
   for (const key of ["holds", "heldMessages"] as const) {

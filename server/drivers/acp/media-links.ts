@@ -2,7 +2,8 @@
 // png or mp3 from its tools gets raw bytes and the model sees nothing. A `resource_link` prompt block is read
 // by the server itself (agy_acp_server types.from_file) and reaches the model as real video, image, audio or
 // PDF. This finds existing local media files named in the turn text and returns those blocks plus a short note.
-import { stat } from "node:fs/promises";
+import type { TurnImageInput } from "../../contracts.ts";
+import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import { productName } from "../../brand.ts";
@@ -104,4 +105,12 @@ export async function readAcpMediaLinks(text: string, usedBytes = 0, budget = AC
       ` Say so plainly; to view one, shrink or split it into parts of ${limitMb} MB or less and ask to have each part sent in its own message.)`;
   }
   return { blocks, note };
+}
+
+export async function readAcpImageBlocks(images: readonly TurnImageInput[]) {
+  return Promise.all(images.map(async (image) => ({
+    type: "image" as const,
+    data: (await readFile(image.path)).toString("base64"),
+    mimeType: image.mime,
+  })));
 }

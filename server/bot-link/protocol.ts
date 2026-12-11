@@ -2,6 +2,7 @@
 // twice: a hand-off and its result carry the assignment's id, and the receiving side acts on an id once.
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { upstreamServiceHost } from "../../shared/service-hosts.mjs";
 
 /** A bot of another place is addressed here as `link-<that place's key>-<its id there>`, so the same id in two places,
  * or on two computers, is as many bots. The key is cut from the place's own identity. */
@@ -122,19 +123,24 @@ export const syncRequest = z.object({
 export const syncAnswer = z.object({ session: z.string().min(1).max(80), frames: z.array(numbered).max(2_000) }).strict();
 
 const loopback = (host: string) => host === "localhost" || host === "127.0.0.1" || host === "[::1]";
-/** A Cloud is asked over https; one on this machine (a test's) over plain http too. */
-export function cloudOriginAllowed(origin: string): boolean {
-  try { const url = new URL(origin); return url.protocol === "https:" || (url.protocol === "http:" && loopback(url.hostname)); } catch { return false; }
+function linkOrigin(origin: string): URL | null {
+  if (!/^https?:\/\/[^/?#@\\\s]+\/?$/iu.test(origin)) return null;
+  try {
+    const url = new URL(origin);
+    return upstreamServiceHost(url.hostname) ? null : url;
+  } catch { return null; }
 }
-/** Security: where a link to an own server or computer may ask. https anywhere; plain http only where the network itself
- * keeps the sign-in private: this machine (its end of an SSH tunnel), or the person's tailnet (a 100.64.0.0/10 address
- * or a *.ts.net name, RFC 6598 as Tailscale uses it). */
+/** A Cloud is asked over HTTPS, or over loopback HTTP. */
+export function cloudOriginAllowed(origin: string): boolean {
+  const url = linkOrigin(origin);
+  return Boolean(url && (url.protocol === "https:" || loopback(url.hostname)));
+}
+/** A person's own server also accepts HTTP on a Tailscale name or RFC 6598 tailnet address. */
 export function linkOriginAllowed(origin: string): boolean {
-  if (cloudOriginAllowed(origin)) return true;
-  let url: URL;
-  try { url = new URL(origin); } catch { return false; }
-  if (url.protocol !== "http:") return false;
-  const host = url.hostname.toLowerCase();
+  const url = linkOrigin(origin);
+  if (!url) return false;
+  const host = url.hostname;
+  if (url.protocol === "https:" || loopback(host)) return true;
   if (host.endsWith(".ts.net")) return true;
   const address = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u.exec(host)?.slice(1).map(Number);
   return Boolean(address && address.every((part) => part <= 255) && address[0] === 100 && address[1]! >= 64 && address[1]! <= 127);

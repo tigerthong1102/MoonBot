@@ -6,7 +6,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createCoordinator, type Coordinator, type CoordinatorHost } from "../coordinator.ts";
 import { readBody } from "../harness/http.ts";
@@ -81,6 +81,7 @@ function place(label: string, kind: PlaceKind, id = `${label}-environment`) {
   async function listen(fetchImpl?: typeof fetch, at = 0): Promise<string> {
     const routes = createBotLinkRoutes({
       link, dialer, dialers, commands: grants, environmentId: id, kind, seenMs: 900, power: () => null, single: () => single,
+      sessionLive: (id) => !revoked.includes(id),
       local: (who) => who.kind === "loopback", owner: (who) => who.kind === "session" && who.scopes.includes("admin") && who.session.id !== "unknown",
       issue: (_auth, _label, computerId, invite) => {
         const token = `${invite ? "invite" : "link"}-${label}-${++minted}-0123456789`;
@@ -319,6 +320,25 @@ describe("a server links My Cloud when its owner's app asks", () => {
       expect([plain.status, plain.body.error]).toEqual([400, expect.stringContaining("https")]);
     } finally { process.env.OMB_TEST_LOOPBACK_CLOUD = "1"; }
     expect(server.link.on()).toBe(false);
+  });
+
+  it("rejects upstream service origins before sending a saved pairing grant", async () => {
+    const outbound = vi.fn<typeof fetch>();
+    const { server, dial } = await ready(outbound);
+    expect((await dial("owner", { origin: "https://auth.openmausbot.com" })).status).toBe(400);
+    expect(outbound).not.toHaveBeenCalled();
+    expect(server.link.on()).toBe(false);
+  });
+
+  it("returns the new credential if the owner's session ended while the remote pairing was pending", async () => {
+    const { server, cloud, dial } = await ready(async (input, init) => {
+      const response = await fetch(input, init);
+      if (new URL(String(input)).pathname === PAIR_PATH) server.revoked.push("owner-session");
+      return response;
+    });
+    expect((await dial("owner")).status).toBe(403);
+    expect(server.link.on()).toBe(false);
+    expect(cloud.link.kindOfLinked(peerKey(server.self.id))).toBeUndefined();
   });
 
   it("keeps one link to My Cloud: one set up again at the same address replaces it, and off ends every one", async () => {

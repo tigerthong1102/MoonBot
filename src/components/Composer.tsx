@@ -11,7 +11,7 @@ import { isNewChatThread, newChatThreadId } from "@/state/new-chat";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select"; import { useStoreRef } from "@/state/store-ref"; import { sameDrawnBots } from "@/lib/drawn-bots";
-import { visibleMessages, currentTaskBot, type Action, type Bot, type Group, type InstanceInfo, type Message } from "@/state/store";
+import { visibleMessages, currentTaskBot, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn"; import { useComposerFocusHandlers } from "@/lib/composer-focus"; import { tapHaptic } from "@/lib/haptics";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { useMenuMotion } from "./MenuMotion";
@@ -41,7 +41,6 @@ import {
   useComposerChannelMode,
   useDraftAttachmentPending, useSendOnRequest, keepReadingPlaceFor,
   useFailedComposerSends,
-  type ComposerSendSnapshot,
   type FailedComposerSend,
 } from "@/lib/drafts";
 import { inMentionSections, MentionMenu, teammateChoices, typedSpaceAgain, unmatchedMention, type MentionChoice } from "./MentionMenu"; import { useMentionApps } from "./use-mention-apps"; import { appsField } from "@/lib/app-mentions"; import { useTeammates } from "@/state/team-people"; import { hiddenFromSidebar, useViewerEmail } from "@/lib/default-bot"; import { useMayAct } from "./SharedQueueLine";
@@ -119,12 +118,7 @@ import { useSlashLibraryActivation } from "./use-slash-library-activation";
 import { randomUuid } from "@/lib/random-uuid";
 import { conversationCommands, useComposerThreadCommand } from "./use-composer-thread-command";
 
-const supportsAgents = (instances: InstanceInfo[], candidate?: Bot) =>
-  Boolean(candidate && instances.find((instance) => instance.instanceId === candidate.modelSelection.instanceId)?.capabilities?.agentsMcp);
-
-interface ComposerDraftSnapshot extends ComposerSendSnapshot {
-  reply: Message | null;
-}
+import { supportsAgents, type ComposerDraftSnapshot, type ComposerProps } from "./composer-types";
 
 export function Composer({
   bot: profile,
@@ -136,18 +130,7 @@ export function Composer({
   onConsumeReply,
   onRestoreReply,
   onSendGroup,
-}: {
-  bot?: Bot;
-  group?: Group;
-  members?: Bot[];
-  onEditLast?: () => void;
-  replyTo?: Message | null;
-  onClearReply?: () => void;
-  onConsumeReply?: () => void;
-  onRestoreReply?: (message: Message, threadId: string) => void;
-  /** Takes a room's send instead of the store: the room feed starts a new thread with it. */
-  onSendGroup?: (action: Extract<Action, { type: "sendGroup" }>) => void;
-}) {
+}: ComposerProps) {
   const bot = profile ? currentTaskBot(profile) : undefined;
   const locked = Boolean(bot?.awaitingThreadSnapshot);
   const state = useStoreSelector((s) => ({ instances: s.instances, config: s.config, departmentMeta: s.departmentMeta, queued: s.pendingQueued[group?.threadId ?? bot?.threadId ?? ""] }), sameFields), dispatch = useStoreDispatch(), store = useStoreRef(), bots = useStoreSelector((s) => s.bots, sameDrawnBots);

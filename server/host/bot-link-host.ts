@@ -50,7 +50,7 @@ export interface BotLinkHostDeps {
   paused?(botId: string): boolean;
   language(threadId: string): string | undefined;
   personName(threadId: string): string | undefined;
-  sessions: { issue(input: { label: string; scopes: Array<"admin" | "client">; email?: string; userId?: string; expiresInMs?: number }): { token: string; session: { id: string } }; revoke(id: string): boolean };
+  sessions: { issue(input: { label: string; scopes: Array<"admin" | "client">; email?: string; userId?: string; expiresInMs?: number }): { token: string; session: { id: string } }; revoke(id: string): boolean; isLive(id: string): boolean };
   local(auth: RequestAuth): boolean;
   owner(auth: RequestAuth): boolean;
   power(): { sleeping(): boolean; sleepSignal(): AbortSignal } | null | undefined;
@@ -163,7 +163,7 @@ export function createBotLinkHost(deps: BotLinkHostDeps) {
   };
   let stopWatchingRooms: (() => void) | undefined;
   const watchRooms = () => { stopWatchingRooms ??= store.onChange((change) => { if (change.type === "group" && (store.standIns.size > 0 || rooms.any())) syncStandIns(); }); };
-  const routes = createBotLinkRoutes({ link, dialer, dialers: asks, commands, ...(deps.single ? { single: deps.single } : {}), turnedOn: watch, environmentId: deps.environmentId, ...(deps.kind ? { kind: deps.kind } : {}), local: deps.local, owner: deps.owner, power: deps.power,
+  const routes = createBotLinkRoutes({ link, dialer, dialers: asks, commands, ...(deps.single ? { single: deps.single } : {}), turnedOn: watch, environmentId: deps.environmentId, ...(deps.kind ? { kind: deps.kind } : {}), local: deps.local, owner: deps.owner, sessionLive: (id) => deps.sessions.isLive(id), power: deps.power,
     // A personal Cloud issues no session without its owner's scopes, so the link's carries them; `linkSessionRefusal`
     // (wired where requests are admitted) keeps it to the link's own routes.
     issue: (auth, label, computerId, invite) => {

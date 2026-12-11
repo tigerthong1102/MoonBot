@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { startFakeSmtp, testCertificate, trustTestCertificate, type FakeSmtp } from "../testing/fake-smtp.ts";
-import { createEmailHost } from "./host.ts";
+import { createEmailHost, type EmailBot } from "./host.ts";
 import { createEmailService } from "./service.ts";
 import type { EmailToolResult } from "./tools.ts";
 
@@ -28,9 +28,10 @@ afterEach(() => {
 
 describe.skipIf(!certificate)("mail dispatch after a turn ends", () => {
   it.each([
-    { wait: "reply", stop: true }, { wait: "smtp address", stop: true },
-    { wait: "reply", stop: false }, { wait: "smtp address", stop: false },
-  ])("waits on $wait with stop=$stop before contacting SMTP", async ({ wait, stop }) => {
+    { wait: "reply", change: "turn ended" }, { wait: "smtp address", change: "turn ended" },
+    { wait: "reply", change: "none" }, { wait: "smtp address", change: "none" },
+    { wait: "smtp address", change: "grant revoked" }, { wait: "smtp address", change: "mailbox disconnected" },
+  ])("rechecks $change after waiting on $wait before contacting SMTP", async ({ wait, change }) => {
     stored.copies = 0;
     const smtp = await startFakeSmtp({ certificate: certificate!, security: "tls", mechanisms: ["PLAIN"], users: { [ADDRESS]: PASSWORD } });
     servers.push(smtp);
@@ -40,6 +41,7 @@ describe.skipIf(!certificate)("mail dispatch after a turn ends", () => {
     const ready = new Promise<void>((resolve) => { release = resolve; });
     const pause = async () => { reached(); await ready; };
     let active = true;
+    const bot: EmailBot = { id: "bot", name: "Bot" };
     const service = createEmailService({ dataDir, publicOnly: false, guard: async ({ host }) => {
       if (wait === "smtp address" && host === HOST) await pause();
       return { host: "127.0.0.1", servername: host };
@@ -47,7 +49,7 @@ describe.skipIf(!certificate)("mail dispatch after a turn ends", () => {
     service.store.put({ address: ADDRESS, username: ADDRESS, password: PASSWORD, connectedAt: 1,
       imap: { host: "imap.example.test", port: 993, secure: true }, smtp: { host: HOST, port: smtp.port, secure: true } });
     const rows: unknown[] = [];
-    const host = createEmailHost({ markOutside: () => {}, service, dataDir, bot: () => ({ id: "bot", name: "Bot" }), inRoom: () => false,
+    const host = createEmailHost({ markOutside: () => {}, service, dataDir, bot: () => bot, inRoom: () => false,
       appendMessage: (_thread, message) => rows.push(message), run: { readMessage: async () => {
         await pause();
         return { uid: 1, from: "recipient@example.test", to: [ADDRESS], subject: "Question", date: null, unread: true,
@@ -60,10 +62,12 @@ describe.skipIf(!certificate)("mail dispatch after a turn ends", () => {
     }) as Promise<EmailToolResult>).catch((error: unknown) => error);
     try {
       await waiting;
-      if (stop) active = false;
+      if (change === "turn ended") active = false;
+      if (change === "grant revoked") bot.connectorScopes = { apps: { email: "read" } };
+      if (change === "mailbox disconnected") service.store.remove(ADDRESS);
       release();
       const answer = await pending;
-      if (stop) {
+      if (change !== "none") {
         expect(smtp.received).toEqual([]);
         expect(smtp.signIns).toEqual([]);
         expect(stored.copies).toBe(0);

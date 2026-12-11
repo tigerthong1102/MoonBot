@@ -1,3 +1,4 @@
+export { claudeResultError } from "./claude-limits.ts";
 // Claude Code through the official Claude Agent SDK: one long-lived query (one CLI process) per thread, its prompt a
 // stream of user messages, each turn settled by the CLI's own `result` message.
 import { createHash, randomUUID } from "node:crypto";
@@ -44,7 +45,7 @@ import { assertToolScopeSupported } from "../../shared/tool-scope-support.ts";
 import { newEventId, newId } from "../contracts.ts";
 import { askInputSummary, commandSummary, toolDetailPreview } from "../tool-summary.ts"; import { todoChecklist } from "./plan-checklist.ts";
 import { classifyError, computeBackoff, interruptibleDelay, mayResendTurn, USAGE_LIMIT } from "./retry.ts";
-import { claudeApiError, claudeApiErrorMessage, claudeLimitError, claudeLimitFacts, claudeLimitRefusal, claudeUsageLimit, claudeVersionTooOld, type ClaudeLimit } from "./claude-limits.ts";
+import { claudeApiError, claudeResultError, claudeLimitError, claudeLimitFacts, claudeLimitRefusal, claudeUsageLimit, claudeVersionTooOld, type ClaudeLimit } from "./claude-limits.ts";
 import { createOrgModelBlocks, modelSwapNotice, withOrgBlocks } from "./claude-model-access.ts";
 import { engineHomes } from "../engine-homes/engine-homes.ts";
 import { TEAM_TOOLS_FAILED, failedCustomMcp, teamToolsFailed } from "./team-tools.ts";
@@ -91,15 +92,6 @@ export const CLAUDE_ACCOUNT_ENV_KEYS = [
 ] as const;
 
 export { resolveClaudeConfigDir } from "./claude-hooks.ts";
-
-/** What an error `result` says failed: its `errors` (2.1.295: "No conversation found with session ID: …"), else its
- * text in plain words, else its kind; never its synthetic message's "stop_sequence", nor the subtype "success". */
-export function claudeResultError(frame: { errors?: unknown; result?: unknown; subtype?: unknown; terminal_reason?: unknown; api_error_status?: unknown }): string {
-  const errors = Array.isArray(frame.errors) ? frame.errors.filter((error): error is string => typeof error === "string" && error.trim() !== "") : [];
-  if (errors.length) return errors.join("; ");
-  if (typeof frame.result === "string" && frame.result.trim()) return claudeApiErrorMessage(frame, frame.result);
-  return `Claude ended the turn with an error (${String((frame.subtype !== "success" && frame.subtype) || frame.terminal_reason || "unknown")}).`;
-}
 
 /** The CLI environment shared by auth probes and turns, so a probe never reports an API-key login
  * that the turn would strip. */

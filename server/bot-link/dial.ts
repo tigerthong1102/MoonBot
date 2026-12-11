@@ -34,7 +34,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import type { BotLink, EndedLink, FileTransfer } from "./link.ts";
-import { FILE_PATH, HOLD_MS, LEVEL_HEADER, PROTOCOL_LEVEL, SYNC_PATH, levelOf, syncAnswer, type FileWay, type Frame } from "./protocol.ts";
+import { FILE_PATH, HOLD_MS, LEVEL_HEADER, PROTOCOL_LEVEL, SYNC_PATH, linkOriginAllowed, levelOf, syncAnswer, type FileWay, type Frame } from "./protocol.ts";
 
 const FIRST_RETRY_MS = 1_000;
 const MAX_RETRY_MS = 60_000;
@@ -75,7 +75,11 @@ export interface DialerOptions {
 export type Dialer = ReturnType<typeof createDialer>;
 
 export function createDialer({ link, peer: only, target: targetOf, sleeps = true, fetch: fetchImpl = fetch, log = () => {}, holdMs = HOLD_MS, firstRetryMs = FIRST_RETRY_MS, level = PROTOCOL_LEVEL, now = Date.now, recheckMs = WAKE_RECHECK_MS, tunnel, identity }: DialerOptions) {
-  const dial = () => (targetOf ? targetOf() : link.dial()), peerNow = () => only ?? link.cloudPeer();
+  const dial = () => {
+    const target = targetOf ? targetOf() : link.dial();
+    return target && linkOriginAllowed(target.origin) ? target : null;
+  };
+  const peerNow = () => only ?? link.cloudPeer();
   const far = sleeps ? "the Cloud" : "the other place";
   let running = false, stopped = true, asleep = false, needsPairing = false;
   /** `released`: the app said this link's tunnel is up, and has not said it is down since. `changed`: the place at the
@@ -308,6 +312,7 @@ export function createDialer({ link, peer: only, target: targetOf, sleeps = true
 
   /** One request that says the link is over. True when the Cloud took it, or no longer knows the link. */
   async function bye(ended: Pick<EndedLink, "origin" | "token">): Promise<boolean> {
+    if (!linkOriginAllowed(ended.origin)) return false;
     try {
       const response = await fetchImpl(`${ended.origin}${SYNC_PATH}`, { method: "POST", redirect: "error", signal: AbortSignal.timeout(5_000),
         headers: { "content-type": "application/json", authorization: `Bearer ${ended.token}`, origin: ended.origin, [BACKGROUND_HEADER]: "1" },

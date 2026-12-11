@@ -1,5 +1,6 @@
 import type { AppConfig } from "./config.ts";
-import { createHash, randomUUID } from "node:crypto";
+import { backendFingerprint } from "./composio-backend-identity.ts";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { ACCOUNT_ID, inventoryAccountSchema, toolkitInventoryPageSchema, toolkitPageSchema, type ToolkitItem } from "./composio-inventory-schema.ts";
 import { SPAWNED_PROXIES } from "./proxy-paths.ts";
@@ -102,16 +103,6 @@ interface IntegrationContext {
 }
 
 /** Separates caches and transports per credential without keeping another plaintext copy of it. */
-function backendFingerprint(kind: string, endpoint: string, credential: string): string {
-  return createHash("sha256")
-    .update(kind)
-    .update("\0")
-    .update(endpoint)
-    .update("\0")
-    .update(credential)
-    .digest("hex");
-}
-
 const MAX_TRACKED_TRANSPORT_SESSIONS = 512;
 const transportSessionBackends = new Map<string, string>();
 

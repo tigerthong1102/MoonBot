@@ -1,5 +1,9 @@
 // The ACP driver's config decode, moved out of core.ts (file-size ratchet).
-import type { AcpConfig } from "./core.ts";
+export interface AcpConfig {
+  cli: string; fullAuto: boolean; workspace?: string;
+  /** Custom ACP only: the complete version probe command, including arguments. */ versionCommand?: string;
+  /** Custom ACP only: the agent advertises a `steer` command and answers `/steer <text>` during a turn as Hermes does. */ steer?: boolean;
+}
 
 export function decodeAcpConfig(defaultCli: string) {
   return (raw: unknown): AcpConfig => {

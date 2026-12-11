@@ -276,9 +276,11 @@ describe("install → review → enable lifecycle", () => {
   });
 
   it("rewrites the managed-link record only when the set of links changes", () => {
+    const record = join(DATA_DIR, "skill-state", bot, "managed-links.json");
+    syncSkillLinks(bot);
+    expect(existsSync(record)).toBe(false);
     installSkill(bot, "src", [{ path: "SKILL.md", content: SKILL("steady-links") }]);
     setSkillEnabled(bot, "steady-links", true);
-    const record = join(DATA_DIR, "skill-state", bot, "managed-links.json");
     const saved = statSync(record).ino;
 
     syncSkillLinks(bot);

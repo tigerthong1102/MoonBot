@@ -4012,5 +4012,21 @@
       "cloudflare/control-plane/test/personal-inbox.test.ts"
     ],
     "candidate_sha256": "373a9e9b404737ffdd56d60a48e3a4f6b4b9db150b0d5d3a8401fb62860e0554"
+  },
+  "server/skill-link-registry.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Avoid writing empty managed-link state to a new workspace and retain atomic writes when clearing an existing registry.",
+    "evidence": [
+      "server/skills.test.ts"
+    ],
+    "candidate_sha256": "860e1c34c6802e618982529a2356c12aa7b4f0e90db360202564de33da576451"
+  },
+  "server/skills.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Avoid writing empty managed-link state to a new workspace and retain atomic writes when clearing an existing registry.",
+    "evidence": [
+      "server/skills.test.ts"
+    ],
+    "candidate_sha256": "2e145bc62cfdb3fc51954236a5bb63cd01cdb5af9579c822888675b331d273ca"
   }
 }

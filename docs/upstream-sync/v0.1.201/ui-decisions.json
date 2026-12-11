@@ -2665,7 +2665,7 @@
     "source_sha256": "0fdfcb28f76b5061ab88aac33f4aaca45a830ee424303ced7d25542441a7d253"
   },
   "src/components/ChatView.tsx": {
-    "candidate_blob": "52caa09ee742f83e0aa87685101ea64cabe1c340",
+    "candidate_blob": "5887cc4de05764b60a3e008d847300cc60acd0f7",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/ChatView.apps.test.ts",
@@ -2673,10 +2673,11 @@
       "src/components/ChatView.user-bubble.test.ts",
       "src/components/ChatView.tsx",
       "src/components/ChatView.controls.test.ts",
-      "src/components/ChatView.switch.test.ts"
+      "src/components/ChatView.switch.test.ts",
+      "scripts/testing/automations-journey.ui.e2e.test.ts"
     ],
-    "reason": "Preserves the fork chat skill library and the user’s bubble appearance while passing the attachment queue and message context into transcript rendering. The trial-credit localization map now infers literal key types. Authentication error cards reuse the provider-specific setup headline in direct and room conversations. Ordinary messages skip the routing-status component while messages carrying routing, held or uncertain state retain their status and controls.",
-    "source_sha256": "f34e450decf80afe3760736e3c87fd961a7235e22c4e361b66e371e961d452a8"
+    "reason": "Preserves the fork chat skill library and the user’s bubble appearance while passing the attachment queue and message context into transcript rendering. The trial-credit localization map now infers literal key types. Authentication error cards reuse the provider-specific setup headline in direct and room conversations. Ordinary messages skip the routing-status component while messages carrying routing, held or uncertain state retain their status and controls. The chat skill library uses its own per-thread React key so it can render beside ThreadGoals in Advanced mode without colliding.",
+    "source_sha256": "1278ca4357c8c3dff31f85e070af79a8a5045cb668b4722cbec6a8b84a63f5c1"
   },
   "src/components/ChatView.user-bubble.test.ts": {
     "candidate_blob": "60c2e1d6ea838ef10b1c05b10e64e285287f4687",

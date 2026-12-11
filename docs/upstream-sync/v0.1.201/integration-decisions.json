@@ -2693,5 +2693,13 @@
       "server/wait-follow-up-lineage.e2e.test.ts"
     ],
     "candidate_sha256": "d297aed91582fa972ef3baf5136d37eae7a08f83ed42e025f4cdfa20655aae78"
+  },
+  "scripts/testing/automations-journey.ui.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Use the current Simple account menu, Advanced sidebar and phone Tools menu to exercise the automation lifecycle. Verify first-run and post-run copy, edited schedules and instructions, and the visible approval reason for webhook-origin work. The isolated Cloud uses a synthetic payer.",
+    "evidence": [
+      "scripts/testing/automations-journey.ui.e2e.test.ts"
+    ],
+    "candidate_sha256": "97ecdec97701df8da9761f941ed17e03c89dd81d996033dd7e175a8e5b917343"
   }
 }

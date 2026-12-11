@@ -1028,7 +1028,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
         </div>
       </div>
 
-      {canWrite && !remoteClient && skillsLibraryEnabled(state.config) && <ChatSkillLibrary key={bot.threadId} botId={bot.id} threadId={bot.threadId} team={Boolean(state.config?.team)} composer={composerDockRef} />}
+      {canWrite && !remoteClient && skillsLibraryEnabled(state.config) && <ChatSkillLibrary key={`skills-${bot.threadId}`} botId={bot.id} threadId={bot.threadId} team={Boolean(state.config?.team)} composer={composerDockRef} />}
       {(advanced || remoteClient) && <BotActivityPicker bot={bot} />}{privateChat && team && <TeamPrivateFirstLine key={team.id} team={team} />}
       {routineExecution && <div className="mx-5 mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[12px] text-ink-secondary">
         <span className="min-w-0 flex-1 truncate">{t("routines.executionDetails", { name: routineExecution.routineName })}</span>

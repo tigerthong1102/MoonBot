@@ -118,8 +118,8 @@
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
       "scripts/bundle-server.mjs"
     ],
-    "source_sha256": "d855e683ea0d0c764a7e6c7ba4c7cc18c08d98ffabb7516fd14659c1c116953d",
-    "candidate_blob": "55a9ca71ba15e90b783924641ac98e63bbda8497"
+    "source_sha256": "2db87254f69b1cd08c5a1f0ca4a9f69c1756f83d46eb129d68947c78be559c09",
+    "candidate_blob": "26c0dc689556744b03c619c06607d04bbb8543cd"
   },
   "scripts/mcp-server.ts": {
     "category": "imported_with_adaptation",

@@ -273,6 +273,6 @@ await build({ entryPoints: [piMcpExtSrc], outfile: piMcpExtDest, bundle: true,
 // The version rides along: an image ships dist-server without the root
 // package.json, and the server reports this one (server/environment.ts).
 const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-writeFileSync(join(outdir, "package.json"), `${JSON.stringify({ type: "module", version })}\n`);
+writeFileSync(join(outdir, "package.json"), `${JSON.stringify({ type: "module", version, startupbotSentinel: true })}\n`);
 
 writeFileSync(join(outdir, "THIRD-PARTY-NOTICES.json"), bundleNotices(noticeInputs));

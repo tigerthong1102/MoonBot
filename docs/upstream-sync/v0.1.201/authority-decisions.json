@@ -2734,7 +2734,7 @@
     "evidence": [
       "server/service-cli.test.ts"
     ],
-    "candidate_sha256": "f7bdeda9ef77c79ceb5c332df937c40678ca4a106b60bfb1c668e41362abcaf9"
+    "candidate_sha256": "35658381693f7bd84378315549cf1aa157f28a382a002178531de3550c06765f"
   },
   "server/service-cli.ts": {
     "category": "stronger_startupbot",
@@ -2742,7 +2742,7 @@
     "evidence": [
       "server/service-cli.test.ts"
     ],
-    "candidate_sha256": "7282d4de7f36ab868e15e3a9f285bbff1c641f69e251e78b3d60341242e300b1"
+    "candidate_sha256": "d6231a21c9807ef6c17b117c43260aacc70739c7540bcaa3742139646842ead0"
   },
   "server/service-unit.test.ts": {
     "category": "stronger_startupbot",

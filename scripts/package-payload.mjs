@@ -33,7 +33,8 @@ export async function verifyInstalledPayload(source, installed, platform = proce
   const actual = await payloadManifest(installed, platform);
   const paths = new Set(expected.map(entry => entry.path));
   const extra = actual.filter(entry => !paths.has(entry.path));
-  assert(extra.every(entry => platform === 'win32' && entry.path === 'Uninstall StartupBot.exe' && entry.type === 'file'), 'Unexpected installed payload entries');
+  const unexpected = extra.filter(entry => !(platform === 'win32' && entry.path === 'Uninstall StartupBot.exe' && entry.type === 'file'));
+  assert.deepEqual(unexpected.map(({ path, type }) => ({ path, type })), [], 'Unexpected installed payload entries');
   assert.deepEqual(actual.filter(entry => paths.has(entry.path)), expected, 'Installer changed or removed application bytes, permissions or symlinks');
   return {
     status: 'PASS',

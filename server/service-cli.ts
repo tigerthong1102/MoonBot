@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   currentUser, launchdPlist, sentinelCommand, sentinelLaunchdPlist, sentinelServicePlan, sentinelSystemdService, sentinelSystemdTimer,
@@ -126,7 +126,10 @@ function installWithNpm(prefix: string, archive: string): boolean {
   return spawnSync(npm, ["install", "--prefix", prefix, archive, "--no-audit", "--no-fund"], { stdio: "inherit", windowsHide: true }).status === 0;
 }
 
-function bundleHasSentinel(script: string): boolean {
+export function bundleHasSentinel(script: string): boolean {
+  try {
+    if (JSON.parse(readFileSync(join(dirname(script), "package.json"), "utf8")).startupbotSentinel === true) return true;
+  } catch { /* Older bundles may lack package metadata. */ }
   try {
     return readFileSync(script, "utf8").includes("--check-install");
   } catch {

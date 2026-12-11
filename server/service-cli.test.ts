@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { runServiceCommand, serviceServeArgs } from "./service-cli.ts";
+import { bundleHasSentinel, runServiceCommand, serviceServeArgs } from "./service-cli.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
 describe("openmausbot service", () => {
@@ -17,6 +17,17 @@ describe("openmausbot service", () => {
     err.length = 0;
   });
   afterEach(() => removeTempDir(dir));
+
+  it("recognizes Sentinel in split and legacy desktop bundles", () => {
+    const script = join(dir, "openmausbot.js");
+    writeFileSync(script, 'import "./chunk-fixture.js";');
+    expect(bundleHasSentinel(script)).toBe(false);
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ startupbotSentinel: true }));
+    expect(bundleHasSentinel(script)).toBe(true);
+    writeFileSync(join(dir, "package.json"), '{"type":"module"}');
+    writeFileSync(script, 'const option = "--check-install";');
+    expect(bundleHasSentinel(script)).toBe(true);
+  });
 
   it("repeats the serve options the person gave, --public-url and --lan included", () => {
     expect(serviceServeArgs({ port: 8799, dataDir: "/d", domain: "a.example.com", tunnel: true, label: "x" })).toEqual(["--port", "8799", "--data-dir", "/d", "--domain", "a.example.com", "--label", "x"]);

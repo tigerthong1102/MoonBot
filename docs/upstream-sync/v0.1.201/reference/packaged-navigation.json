@@ -60,5 +60,15 @@
     "sourceCommit": "a49bdf0b1a4c4ff7dd86b44b108cf0e579396056",
     "preflight": "Device reachable, paired, Developer Mode enabled. Existing Apple Development profiles were valid for the phone. An isolated app-only Debug variant and XCTest runner built and passed strict code signature checks. Their bundle identities were absent from the device. The app omitted the production keychain and application groups, extensions, pairing URL scheme, and live service origins.",
     "result": "BLOCKED before launch. Both XCTest runner installation and a separate attempt to install only the app were refused by iOS because the maximum number of installed apps using a free developer profile had been reached. No physical navigation, live pairing or chat result is claimed. No existing app was replaced, uninstalled or revoked."
+  },
+  "physicalIosInstallation": {
+    "hardware": "iPhone 13 Pro Max",
+    "os": "iOS 27.2.1",
+    "sourceCommit": "38f69ba1fc5f27c4c6c7cd0b72828455eb852ad6",
+    "appVersion": "1.0.0 (17)",
+    "executableSha256": "39cab7aaea0afb6760bbdcb94be83bacedbbee310ae48dfe96e74f4911d15dc1",
+    "isolation": "Archived iOS sources from the named commit. The disposable Debug app and XCTest runner have separate signing identities. QA omits production keychain and app groups, pairing URL scheme, extensions and service origins. The development profile includes this device and was valid at installation.",
+    "installation": "Founder authorized removal of the older test build. Verified its QA identity and build 17, removed it, and confirmed absence. Device inventory then confirmed installation of the new StartupBot Offline QA and XCTest runner.",
+    "launch": "Apple device services rejected app and runner launch because the development certificate was not trusted on the iPhone. The device owner must trust it in Settings → General → VPN & Device Management. No XCTest case executed during this attempt."
   }
 }

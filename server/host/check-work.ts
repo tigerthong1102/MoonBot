@@ -1,8 +1,3 @@
-// Check before done: a bot's finished answer to the person is checked against their request by another bot, or by a
-// thread of its own on another provider's model, and fixed, before the job counts as done. The harness runs the loop,
-// so its limits hold whatever the models say: at most CHECK_WORK_ROUNDS checks, CHECK_WORK_MAX_MS in all; any failure
-// delivers the answer as it is, marked not checked; and a limit, a Stop, a new turn or the setting turned off ends
-// the running check or fix turn too, with the closing line written only once that turn has ended.
 import { existsSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 

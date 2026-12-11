@@ -1544,14 +1544,15 @@
     "source_sha256": "806fa285d868cb8175f28b0331749abf639205b23ac618b4ed724add61a883b1"
   },
   "server/host/check-work.ts": {
-    "candidate_blob": "77a8e9c3cc80640a26a038cb5f7b221cffecfdf2",
+    "candidate_blob": "e8d12f0570a969df9771e421ab0dbf7f4efa429b",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
-      "server/host/check-work.test.ts"
+      "server/host/check-work.test.ts",
+      "AGENTS.md"
     ],
-    "reason": "Use StartupBot or the explicit Chrome extension role in task completion review markers. Keep stored identifiers, permission decisions and transport contracts. Use separate source and result copy locations for every attachment, and accept verdict fragments only from messages added for this check. Dispose of the unused checking conversation if model discovery completes after the owner stopped or replaced the check.",
-    "source_sha256": "f77cccdb3dbb9e8ed2a06751af77271819a175de41713f75957242185edc7665"
+    "reason": "Use StartupBot or the explicit Chrome extension role in task completion review markers. Keep stored identifiers, permission decisions and transport contracts. Use separate source and result copy locations for every attachment, and accept verdict fragments only from messages added for this check. Dispose of the unused checking conversation if model discovery completes after the owner stopped or replaced the check. Removed the implementation-narrating header per repository comment guidance.",
+    "source_sha256": "add7a8c13c88684ed51e6b8cf4fdc38522efb2cd20961007fc015d613403afb2"
   },
   "server/host/idle-reclaim.test.ts": {
     "candidate_blob": "75fc219f7765f723c15a7db6c663252bc82c55af",

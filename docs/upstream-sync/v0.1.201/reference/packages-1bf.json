@@ -1,0 +1,130 @@
+{
+  "sourceCommit": "1bf1b4715e2ee59ab742140123433180c00eb283",
+  "scope": "Internal package qualification using synthetic local fixtures. SHA-256 readback covered the complete downloaded package archives and the installer bytes inside them. Job wall time includes build, installation and tests. The package workflow did not sample CPU.",
+  "ubuntuX64": {
+    "status": "SUCCESS",
+    "job": "https://github.com/tigerthong1102/MoonBot/actions/runs/48858218460/job/150241701223",
+    "jobWallSeconds": 682,
+    "artifact": "https://github.com/tigerthong1102/MoonBot/actions/runs/48858218460/artifacts/16562223823",
+    "archiveSha256": "70425b5242fbb87d818b315ef0fa69b1ba9f5ae99218978fbce7e63eb9b76107",
+    "archiveBytes": 583031630,
+    "installers": [
+      {
+        "file": "StartupBot-1.0.0-amd64.deb",
+        "sha256": "f5f19168fefbac6d3a46c69bf1fd271835fe49bda0bc7fbf4ea12c3cf8bc736d",
+        "bytes": 190866232
+      },
+      {
+        "file": "StartupBot-1.0.0-x86_64.AppImage",
+        "sha256": "d0c684235063336dca3d730c44f4a8da2ab794f87035700766a4eb77df58fe77",
+        "bytes": 224738386
+      },
+      {
+        "file": "StartupBot-1.0.0-x86_64.rpm",
+        "sha256": "cbb30907e65fed17c7f78e191e48116bd7062f7372dfa07cfdc301d9c16b808b",
+        "bytes": 167424117
+      }
+    ],
+    "checks": [
+      "DEB installation, in-place upgrade and handover command",
+      "AppImage update",
+      "installed browser and desktop lifecycle",
+      "RPM package inspection"
+    ]
+  },
+  "windowsX64": {
+    "status": "SUCCESS",
+    "job": "https://github.com/tigerthong1102/MoonBot/actions/runs/48858211325/job/150241677491",
+    "jobWallSeconds": 695,
+    "artifact": "https://github.com/tigerthong1102/MoonBot/actions/runs/48858211325/artifacts/16561893755",
+    "archiveSha256": "44a2c81e6908dbd4b1ed7e658862c66aee8599361518f9d5a0529139b517cae7",
+    "archiveBytes": 158160113,
+    "installers": [
+      {
+        "file": "StartupBot-1.0.0-Setup.exe",
+        "sha256": "8407d4889d6ab35ea7eed3123a43bf3bd02a5afeb1974c9ff9be4fc251c35d6c",
+        "bytes": 157061315
+      }
+    ],
+    "installedFiles": 2545,
+    "installedPayloadSha256": "d70eec73e0309117fce7367d90e0e7090463c68c9dcd2576eb1922cf8fb54aa1",
+    "freshGuestOpenMs": [
+      7403,
+      1622
+    ],
+    "afterCloseOpenMs": 1674,
+    "templateExportMs": 497,
+    "checks": [
+      "installed payload, lifecycle and restart",
+      "signed Inbox invitation",
+      "packaged browser and server",
+      "template ZIP and skill bytes"
+    ]
+  },
+  "windowsArm64": {
+    "status": "SUCCESS",
+    "job": "https://github.com/tigerthong1102/MoonBot/actions/runs/48858204587/job/150241656549",
+    "jobWallSeconds": 772,
+    "artifact": "https://github.com/tigerthong1102/MoonBot/actions/runs/48858204587/artifacts/16561588856",
+    "archiveSha256": "b30b8572bf325ef757e66566773ad49cb13cf57166da0f2f7f710caccc4c37e0",
+    "archiveBytes": 163283902,
+    "installers": [
+      {
+        "file": "StartupBot-1.0.0-arm64-Setup.exe",
+        "sha256": "f7020a82cd9563443b87a6626222b30a70db74be6c84d2e2055ffcca91dba47d",
+        "bytes": 162182974
+      }
+    ],
+    "installedFiles": 2545,
+    "installedPayloadSha256": "eb1794703e0ca49cba3c74661b595e35a92c59e95141b1919ceab64ab7c4b6df",
+    "freshGuestOpenMs": [
+      8733,
+      2154
+    ],
+    "afterCloseOpenMs": 1831,
+    "templateExportMs": 4933,
+    "checks": [
+      "installed payload, lifecycle and restart",
+      "signed Inbox invitation",
+      "packaged browser and server",
+      "template ZIP and skill bytes"
+    ]
+  },
+  "founderUpgrade": {
+    "status": "SUCCESS",
+    "job": "https://github.com/tigerthong1102/MoonBot/actions/runs/48858211325/job/150241677990",
+    "jobWallSeconds": 999,
+    "artifact": "https://github.com/tigerthong1102/MoonBot/actions/runs/48858211325/artifacts/16563410856",
+    "archiveSha256": "5cbdc8fd92200050bf24f4ca4857295db9e9b70f616226bcd33e3410a7cd38db",
+    "archiveBytes": 55142,
+    "baselineCommit": "3500479f095e3e87889b63f83e081c177daede59",
+    "baselineInstallerSha256": "b775a58890a6640ab431ad95825cc3e33c9d6f8ea6f9551cba3e5a7848009da6",
+    "candidateInstallerSha256": "927651d1f366d3cf5684616132c47e82d1eff8860f6b47198df7a09da5688a47",
+    "baselineInstalledFiles": 4400,
+    "candidateInstalledFiles": 2545,
+    "candidateLaunches": 2,
+    "replayObservationMs": [
+      3000,
+      3000
+    ],
+    "checks": [
+      "same bot, thread and work request after both candidate launches",
+      "retained file, full access, theme and workspace"
+    ]
+  },
+  "macIntel": {
+    "status": "PENDING",
+    "job": "https://github.com/tigerthong1102/MoonBot/actions/runs/48858204587/job/150241655881",
+    "stage": "Run pnpm build:speech && pnpm build:cua"
+  },
+  "macArm64": {
+    "status": "PASS",
+    "qualification": "Local native Apple Silicon installation of the exact commit",
+    "installerSha256": "b41ab111ea65a2906c819ba14bd2e41bfde178a880543d60df39e1db95e8f546",
+    "installerBytes": 174048586,
+    "installedFiles": 2740,
+    "installedUpdaterTestsPassed": 47,
+    "installedPayloadSha256": "d7954387ce04f39907bbfb76a807e98680f8cccab21d94af20fc455f087f3344",
+    "localReceiptSha256": "6f55322c64f2938b87f73194bd25f61a97c0adf57756e85993626687157702d3"
+  }
+}

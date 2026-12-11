@@ -4466,5 +4466,14 @@
       "server/routes/setup-import.test.ts"
     ],
     "candidate_sha256": "da408dd31722b4f07bd7fe030ef99a57193e803d19747e0655756407244f1f3f"
+  },
+  "src/components/ChatView.automation.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Require the pending approval UI to render under the owner session when Advanced mode hides settled tools.",
+    "evidence": [
+      "src/components/ChatView.automation.test.ts",
+      "src/components/ApprovalCard.tsx"
+    ],
+    "candidate_sha256": "b338878a958facf277d9885f0b4f548f45a918601ae4d436e001419fba725ba5"
   }
 }

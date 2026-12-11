@@ -1,0 +1,175 @@
+{
+  "candidate": "1bf1b4715e2ee59ab742140123433180c00eb283",
+  "version": "1.0.0",
+  "workflow": "https://github.com/tigerthong1102/MoonBot/actions/runs/48858109598",
+  "workflowConclusion": "failure",
+  "android": {
+    "job": "https://github.com/tigerthong1102/MoonBot/actions/runs/48858109598/job/150241312085",
+    "status": "success",
+    "mode": "standalone",
+    "emulator": "x86_64",
+    "coverage": "x86_64 on hosted ephemeral emulator. Android core and app unit tests, APK signature and ZIP alignment checked by hosted job. Each ABI split matches the complete universal APK after filtering other ABIs and signature metadata. All ELF class, machine IDs and 64-bit PT_LOAD alignment verified locally.",
+    "physicalDeviceTested": false,
+    "packages": [
+      {
+        "file": "StartupBot-1.0.0-arm64-v8a-INTERNAL-debug.apk",
+        "artifactId": 16562339555,
+        "archiveSha256": "cd4451ff236a6d974cc5ca6f2847ca7fb9bde3bd06663d5c52eba57aadf850c1",
+        "packageSha256": "590c69172e138381dee0382931f6becae4bd011af02e962086d81c8078f17e3c",
+        "packageBytes": 33189630,
+        "signing": "ephemeral-debug-key",
+        "hostedQualification": "build-and-payload-verification-only",
+        "nativeElfFiles": {
+          "arm64-v8a": 7
+        },
+        "independentlyChecked16KiBLibraries": 7
+      },
+      {
+        "file": "StartupBot-1.0.0-armeabi-v7a-INTERNAL-debug.apk",
+        "artifactId": 16561897982,
+        "archiveSha256": "a895dd38c4bb27d52daaf44caa231255471d1165f35e39f5a875185a3d2355e8",
+        "packageSha256": "32471bb7f004f361faa35deda005286d26b3378f3aa2493a3367b94f70f34365",
+        "packageBytes": 29043056,
+        "signing": "ephemeral-debug-key",
+        "hostedQualification": "build-and-payload-verification-only",
+        "nativeElfFiles": {
+          "armeabi-v7a": 7
+        },
+        "independentlyChecked16KiBLibraries": 0
+      },
+      {
+        "file": "StartupBot-1.0.0-x86_64-INTERNAL-debug.apk",
+        "artifactId": 16562157709,
+        "archiveSha256": "e493845ffe552ec1d94d15b3bd87e4c96a48bf23f5f904f485126d8527d44b07",
+        "packageSha256": "6939857d4b55a06f16e9e65a36b317fad610628245f5739bcba58a1a95674e21",
+        "packageBytes": 34533113,
+        "signing": "ephemeral-debug-key",
+        "hostedQualification": "emulator-smoke-pass",
+        "nativeElfFiles": {
+          "x86_64": 7
+        },
+        "independentlyChecked16KiBLibraries": 7
+      },
+      {
+        "file": "StartupBot-1.0.0-x86-INTERNAL-debug.apk",
+        "artifactId": 16562599106,
+        "archiveSha256": "a9fe07b16a2af2f8330c08766d862e116f301fd6ce72e3fb41250915a43f3d4f",
+        "packageSha256": "5179477ae33c404989390244e17b75ccb0d98206bf345e28654a8bcee3c5bb18",
+        "packageBytes": 34073240,
+        "signing": "ephemeral-debug-key",
+        "hostedQualification": "build-and-payload-verification-only",
+        "nativeElfFiles": {
+          "x86": 7
+        },
+        "independentlyChecked16KiBLibraries": 0
+      },
+      {
+        "file": "StartupBot-1.0.0-universal-INTERNAL-debug.apk",
+        "artifactId": 16562127762,
+        "archiveSha256": "b01e20ca5191a1a5c925cb90fbc1f4fb762a4ce128730e8681602240d7da3e14",
+        "packageSha256": "4548044021e41273759c66619dd2c860ce8ddeb553fef1b8ca35b5952bebc462",
+        "packageBytes": 68040105,
+        "signing": "ephemeral-debug-key",
+        "hostedQualification": "build-and-payload-verification-only",
+        "nativeElfFiles": {
+          "arm64-v8a": 7,
+          "armeabi-v7a": 7,
+          "x86": 7,
+          "x86_64": 7
+        },
+        "independentlyChecked16KiBLibraries": 14
+      },
+      {
+        "file": "StartupBot-1.0.0-UNSIGNED.aab",
+        "artifactId": 16561973032,
+        "archiveSha256": "0d0199aadc05ec539e58f97cc571b865036e3ed816ef4c7701c3b632cd09b806",
+        "packageSha256": "3b4c54dcadac10ab1ea2081aa381785249a1096da38e9a506217829c2fa59589",
+        "packageBytes": 37400023,
+        "signing": "unsigned",
+        "hostedQualification": "bundle-build-only",
+        "nativeElfFiles": {
+          "arm64-v8a": 7,
+          "armeabi-v7a": 7,
+          "x86": 7,
+          "x86_64": 7
+        },
+        "independentlyChecked16KiBLibraries": 14
+      }
+    ]
+  },
+  "iosSimulator": {
+    "job": "https://github.com/tigerthong1102/MoonBot/actions/runs/48858109598/job/150241311915",
+    "status": "success",
+    "build": "17",
+    "testSuites": {
+      "CompanionCorePackageTests": {
+        "executed": 490,
+        "failed": 0
+      },
+      "StartupBotAppTests": {
+        "executed": 62,
+        "failed": 0
+      },
+      "StartupBotUITests": {
+        "executed": 10,
+        "failed": 0
+      }
+    },
+    "packages": [
+      {
+        "file": "StartupBot-1.0.0-build17-arm64-SIMULATOR.zip",
+        "artifactId": 16563666936,
+        "archiveSha256": "17c963794ba382fb010223e495323d51db1786f65215b5d2534e0b3b2dcb502d",
+        "packageSha256": "62185d874acca471646f6baafd4efe909c843d475c0894df5e177024d7b7bbc2",
+        "packageBytes": 32402187,
+        "architecture": "arm64",
+        "qualification": "native-simulator-smoke-pass",
+        "bundleIdentifiers": [
+          "ai.startupbot.ios",
+          "ai.startupbot.ios.share",
+          "ai.startupbot.ios.widgets"
+        ]
+      },
+      {
+        "file": "StartupBot-1.0.0-build17-x86_64-SIMULATOR.zip",
+        "artifactId": 16563422293,
+        "archiveSha256": "45aee97fa89662166d9c8f43397c20dc64d316df3af63d5b43cb319ca92fd314",
+        "packageSha256": "9db92ba90405f7fff6fd93db17682ccab05d9f75f6e094da3d70b2ca4f506b3f",
+        "packageBytes": 21626369,
+        "architecture": "x86_64",
+        "qualification": "build-only",
+        "bundleIdentifiers": [
+          "ai.startupbot.ios",
+          "ai.startupbot.ios.share",
+          "ai.startupbot.ios.widgets"
+        ]
+      }
+    ]
+  },
+  "iosDevice": {
+    "job": "https://github.com/tigerthong1102/MoonBot/actions/runs/48858109598/job/150241311485",
+    "hostedStatus": "cancelled",
+    "hostedSteps": 0,
+    "acquiredRunner": false,
+    "hostedReason": "Hosted runner capacity",
+    "localQualification": "Unsigned generic iPhoneOS Release archive build and ZIP readback",
+    "hostArchitecture": "arm64",
+    "xcode": [
+      "Xcode 27.2",
+      "Build version 27B52"
+    ],
+    "archive": {
+      "file": "StartupBot-1.0.0-build17-DEVICE-UNSIGNED.xcarchive.zip",
+      "sha256": "8e1571ebf4815eda2a046d1a9f88de925adcc67ec5cfa9f52d41b3922f53d478"
+    },
+    "build": "17",
+    "appAndExtensions": [
+      "ai.startupbot.ios",
+      "ai.startupbot.ios.share",
+      "ai.startupbot.ios.widgets"
+    ],
+    "architecture": "arm64",
+    "physicalInstallOrLaunch": false,
+    "storeSubmission": false
+  }
+}

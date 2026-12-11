@@ -1,0 +1,254 @@
+{
+  "scope": "Local native internal package and isolated installed smoke",
+  "sourceCommit": "1bf1b4715e2ee59ab742140123433180c00eb283",
+  "hardware": "Apple Silicon arm64",
+  "os": "macOS 26.7.3 (25G342)",
+  "version": "1.0.0",
+  "build": {
+    "network": "denied during source compile and electron-builder",
+    "electron": "43.8.13",
+    "node": "26.4.0",
+    "electronZipSha256": "82ed76b2e3e1c8c670e135e081aa6e3b72015e72b3829cc88427c272e5489d5e",
+    "dmgHelperArchiveSha256": "793404d0c96687e27d5ee40a668d498c92e36a64d6c2906df511031adb33cbeb",
+    "engine": "cached ARM browser and cloudflared verified using the source revision validators",
+    "duckdb": "pinned installed native npm packages staged with online fallback disabled",
+    "signing": "internal ad hoc, hardened runtime, deeply and strictly verified, no production identity",
+    "npmRebuild": "disabled for immutable preinstalled dependencies; pinned native resources staged and checked individually",
+    "platformTarget": "arm64 only",
+    "rendererEntrySha256": "44e113d81964b9d958a4226a6d900948a76a4ee90baf258e06ca7800df64be99",
+    "rendererTree": {
+      "algorithm": "SHA-256 of sorted sha256sum records using relative paths",
+      "sha256": "9116cc9a30e09974861b33a400a2db165568b919b13ac6298b7aa37a07c1f79d",
+      "files": 866
+    }
+  },
+  "image": {
+    "name": "StartupBot-1.0.0-arm64.dmg",
+    "format": "ULMO",
+    "beforeCompressionBytes": 231011302,
+    "bytes": 174048586,
+    "sha256": "b41ab111ea65a2906c819ba14bd2e41bfde178a880543d60df39e1db95e8f546",
+    "installation": "read-only mount, ditto copy to isolated install, detached volume",
+    "applicationId": "ai.startupbot.desktop",
+    "payload": {
+      "status": "PASS",
+      "files": 2740,
+      "bytes": 615246748,
+      "manifestSha256": "d7954387ce04f39907bbfb76a807e98680f8cccab21d94af20fc455f087f3344",
+      "installerExtras": []
+    }
+  },
+  "installedApplication": {
+    "status": "PASS",
+    "arch": "arm64",
+    "restart": "PASS",
+    "sameBotAndThreadAfterRestart": true,
+    "reconnect": "PASS",
+    "agentChat": "PASS (isolated fake engine, no paid model)",
+    "artifactPreview": "PASS (synthetic Markdown opened from its conversation)",
+    "phoneRemoteOnly": "PASS",
+    "rendererMutationBoundary": "PASS",
+    "rendererErrors": 0,
+    "rendererErrorsAfterRestart": 0,
+    "network": {
+      "hosts": {
+        "127.0.0.1": 1036
+      },
+      "faviconRequests": 0
+    },
+    "computerUse": "Permission status observed; real user-desktop control NOT RUN",
+    "liveProvider": "NOT RUN",
+    "phoneKeyRecovery": "NOT RUN"
+  },
+  "syntheticSignedInbox": {
+    "status": "PASS",
+    "fixture": "loopback TLS fake Cloud",
+    "signedInvites": 1,
+    "distinctVerifiedUsernames": true
+  },
+  "packagedBrowser": {
+    "ok": true,
+    "target": "darwin-arm64",
+    "engineMode": "packaged",
+    "engineVersion": "agent-browser 0.45.0",
+    "chromeVersion": "Google Chrome 158.0.8127.108",
+    "checks": [
+      "fresh-home auto-discovery",
+      "real MCP cold-start navigation",
+      "title",
+      "input and click",
+      "loopback relay reads, ref box and screenshot",
+      "same-MCP close and reopen",
+      "PNG screenshot after restart",
+      "two-bot cookie and localStorage isolation"
+    ],
+    "screenshot": {
+      "width": 1280,
+      "height": 633,
+      "bytes": 22225,
+      "sha256": "1201ef70325aae0339632c170ec7312ce1f8b08689a7a81777db3d62c0a4a2e3"
+    },
+    "cleanup": "owned browsers, local HTTP server, and isolated home removed"
+  },
+  "packagedServer": {
+    "status": "PASS",
+    "templateStatus": "PASS",
+    "templateFiles": [
+      "sales-helper/bot.md",
+      "sales-helper/skills/pricing/SKILL.md"
+    ],
+    "installedServerIndexSha256": "3ddb08330dff9bb6658f2a5c6b26cc85c1c8cba3579168ce43baafafc9debb0b"
+  },
+  "limitations": [
+    "Local native ARM64 verification only. Internal ad-hoc signing. No production signing, notarization, hosted runner or external live provider.",
+    "Desktop lifecycle and Inbox use isolated profiles, mock keychain, and a loopback-only test proxy. The packaged browser engine uses installed operator Chrome."
+  ],
+  "packagedMcpRefresh": {
+    "status": "PASSED",
+    "test": "keeps a sign-in whose refresh failed on the network, and drops one whose token the server refuses",
+    "durationMs": 216.54391699999996,
+    "runtime": "Installed StartupBot arm64 Electron process in RUN_AS_NODE mode loading Resources/server/index.js. A scratch-only edit redirects the HTTP integration fixture launch from source to the installed executable and server. The application package was left unmodified.",
+    "scenario": "Synthetic OAuth sign-in to local fixtures, expired token, transient refresh 503 returns auth required without probing the MCP server or discarding sign-in. Explicitly rejected credentials are transitioned to needs-sign-in.",
+    "externalProviders": false
+  },
+  "rendererQualification": {
+    "measuredSourceCommit": "8b095c55b11514303579c132a94427482989b0a9",
+    "verifiedArtifact": "Fresh offline Vite build from this archive. Compared every relative path and file byte in the installed renderer, newly built Vite output and measured renderer.",
+    "comparedFilePaths": 866,
+    "changedFileContents": 0,
+    "missingFilePaths": 0,
+    "unexpectedFilePaths": 0
+  },
+  "installedUpdater": {
+    "status": "PASS",
+    "sourceCommit": "1bf1b4715e2ee59ab742140123433180c00eb283",
+    "method": "Compared three modules from the installed app.asar byte-for-byte with the Git archive. Ran the complete revision-matched, unmodified test suite against the extracted files using the installed arm64 Electron executable in Node mode; outbound network access was denied.",
+    "exercise": "Synthetic server timers, descriptors, holds and updates. Busy chats time out; a later fresh survey sees an up-to-date server. Retry verifies the initial requested version using one GET descriptor request with omitted credentials. The matching version succeeds; a different observed version reports mismatch. Both tests also require every request made to the fixture to be GET.",
+    "runtime": {
+      "node": "24.22.3",
+      "electron": "43.8.13",
+      "arch": "arm64"
+    },
+    "sha256": {
+      "electron/update-all-run.mjs": "9bc693bdc65b60a60467d01d56d7104d7002de524651a7b13fb6fa52c34f0fd4",
+      "electron/server-address.mjs": "8dd23ed243c75ac358b1bed9f8cacc23ed45983c89db66754a2c3cbd9b6070ee",
+      "electron/tailnet.mjs": "236a35735c408b1d48b3dbbacabf01040d47979b149b3b2dacf900cc8402eae9"
+    },
+    "verifiedMainAndIpcImportHashes": {
+      "electron/main.mjs": "e2549517eb0941b5e5f86fbff269ffd736cfbb6159fe493494c8e605a615dd25",
+      "electron/update-all.mjs": "5b6e439a957409e9e91b58895a9a88502f491293a7b390d946d76ed1a33db724"
+    },
+    "testSuiteSha256": "844c0ffffd9887f48c345ca47327f97e4ed97cc94054f2d6ff8c24dfa2d4f32b",
+    "passed": 47,
+    "failed": 0,
+    "skipped": 0,
+    "delayedChatCases": [
+      "retry after busy chats confirms the requested version from the descriptor",
+      "retry after busy chats rejects a different version from the descriptor"
+    ]
+  },
+  "installedConversationFolderCleanup": {
+    "status": "PASS",
+    "sourceCommit": "1bf1b4715e2ee59ab742140123433180c00eb283",
+    "installedServerEntrySha256": "3ddb08330dff9bb6658f2a5c6b26cc85c1c8cba3579168ce43baafafc9debb0b",
+    "method": "Ran the installed arm64 Electron executable in Node mode with its unmodified Resources/server/index.js and a synthetic Cloud home, outbound network denied. Advanced only the initial 10-minute orphan-report timer to 800 ms. Read the actual report from the isolated workspace.",
+    "mode": "report",
+    "syntheticWorkspaces": 2,
+    "expectedRebuildableBytes": 12,
+    "reportedRebuildableBytes": 12,
+    "ignoredInstallByteSizes": [
+      4,
+      8
+    ],
+    "trackedInstallByteSizes": [
+      256,
+      512
+    ],
+    "truncatedIndexInstallByteSizes": [
+      1024,
+      2048
+    ],
+    "bothTrackedNamesPreserved": true,
+    "bothIgnoredNamesEligible": true,
+    "truncatedIndexExcludedBoth": true,
+    "trackedLocalModificationsIntact": true,
+    "removed": false,
+    "externalProviderCalls": 0
+  },
+  "installerBuildMetadata": {
+    "scope": "Adjacent build-metadata.json and SHA256SUMS.txt generated by the unmodified internal-build-metadata.mjs workflow script. Git HEAD was pinned to the exact archived commit in a separate bare repository.",
+    "product": "StartupBot",
+    "version": "1.0.0",
+    "sourceCommit": "1bf1b4715e2ee59ab742140123433180c00eb283",
+    "platform": "darwin",
+    "signing": "ad-hoc, not notarized",
+    "verifiedDigest": "b41ab111ea65a2906c819ba14bd2e41bfde178a880543d60df39e1db95e8f546",
+    "installedSmokeStatus": "PASS",
+    "buildMetadataSha256": "84bb5618c54ca1290c68f26f0b4596356633fa7c9a5b6946ebb7c76a381206f6",
+    "checksumFileSha256": "ad3757315ae80bd6a68384f9b1d9267066a295be76b0332b017b0020e80f94f1"
+  },
+  "runtimeComparison": {
+    "previousCommit": "c33fb5d1a0d307f7ae9d6fec4458a6732beba632",
+    "previousDmgSha256": "8eb331fca9efed430644ec82960915facc6c89598b72b0cad6543c6b4426a1c6",
+    "method": "Verified the prior DMG digest, mounted it read-only and enumerated its application. Compared every regular file digest and permission mode and every symbolic link target against the new installed app.",
+    "previousEntries": 2754,
+    "installedEntries": 2754,
+    "identicalEntries": 2754,
+    "changedEntries": 0,
+    "removedEntries": [],
+    "addedEntries": [],
+    "differingPaths": [],
+    "groups": {
+      "installedRenderer": {
+        "previousEntries": 866,
+        "currentEntries": 866,
+        "identicalEntries": 866,
+        "contentModeOrLinkChanges": []
+      },
+      "packagedServer": {
+        "previousEntries": 335,
+        "currentEntries": 335,
+        "identicalEntries": 335,
+        "contentModeOrLinkChanges": []
+      },
+      "packagedCompanion": {
+        "previousEntries": 3,
+        "currentEntries": 3,
+        "identicalEntries": 3,
+        "contentModeOrLinkChanges": []
+      },
+      "installedElectron": {
+        "previousEntries": 275,
+        "currentEntries": 275,
+        "identicalEntries": 275,
+        "contentModeOrLinkChanges": []
+      },
+      "installedElectronMain": {
+        "previousEntries": 1,
+        "currentEntries": 1,
+        "identicalEntries": 1,
+        "contentModeOrLinkChanges": []
+      },
+      "installedAppAsar": {
+        "previousEntries": 1,
+        "currentEntries": 1,
+        "identicalEntries": 1,
+        "contentModeOrLinkChanges": []
+      },
+      "nativeBrowser": {
+        "previousEntries": 6,
+        "currentEntries": 6,
+        "identicalEntries": 6,
+        "contentModeOrLinkChanges": []
+      },
+      "cloudflared": {
+        "previousEntries": 1,
+        "currentEntries": 1,
+        "identicalEntries": 1,
+        "contentModeOrLinkChanges": []
+      }
+    },
+    "previousManifestSha256": "b6d58bcbde21e5489eb1bcecc7f69073bfd4f9f639a887ad3c7422d3b97c6f1f",
+    "installedManifestSha256": "b6d58bcbde21e5489eb1bcecc7f69073bfd4f9f639a887ad3c7422d3b97c6f1f"
+  }
+}

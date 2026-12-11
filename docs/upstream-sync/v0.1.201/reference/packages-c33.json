@@ -113,8 +113,25 @@
     ]
   },
   "macIntel": {
-    "status": "PENDING",
+    "status": "SUCCESS",
     "job": "https://github.com/tigerthong1102/MoonBot/actions/runs/48849044254/job/150209205854",
-    "stage": "Run pnpm build:speech && pnpm build:cua"
+    "jobWallSeconds": 4860,
+    "artifact": "https://github.com/tigerthong1102/MoonBot/actions/runs/48849044254/artifacts/16563128785",
+    "archiveSha256": "e869fd52caafabeb47f7dc10859353ddb6a88311b6b582c2f9bac80efceec4f5",
+    "archiveBytes": 196539551,
+    "installers": [
+      {
+        "file": "StartupBot-1.0.0-x64.dmg",
+        "sha256": "5c0481bbc8d618b184726ac26d6070f727055779709837d80fea651d8902f466",
+        "bytes": 195346063
+      }
+    ],
+    "installedFiles": 2739,
+    "installedPayloadSha256": "1fbeeba0faa938f5aedcd65c8f5d2ba0491f2c92fef711cacc77833f66910f0b",
+    "checks": [
+      "x64 DMG mounted and app installed",
+      "lifecycle, restart and signed Inbox invitation",
+      "installed browser, server and template ZIP"
+    ]
   }
 }

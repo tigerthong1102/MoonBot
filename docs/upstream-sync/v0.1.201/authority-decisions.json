@@ -1188,11 +1188,16 @@
   },
   "server/cloud-computer-slow-start.e2e.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Selects the fixture Claude engine with a synthetic API key so the slow loopback computer startup and cancellation assertions reach the production turn.",
+    "reason": "Selects the fixture Claude engine with a synthetic API key so the slow loopback computer startup and cancellation assertions reach the production turn. Capture the foreground SDK turn by its conversation and prompt before exercising its computer mount. Clean up each attempted bot and relay fixture across retries and require one rejected create and one plan card on the requesting bot.",
     "evidence": [
-      "server/cloud-computer-slow-start.e2e.test.ts"
+      "server/cloud-computer-slow-start.e2e.test.ts",
+      "server/cloud-computer-lazy.e2e.test.ts",
+      "server/boat-limit.test.ts",
+      "server/auto-vm-claims.test.ts",
+      "server/cloud-computer-tools.test.ts",
+      "server/testing/fake-claude-dump.test.ts"
     ],
-    "candidate_sha256": "fa358a7ccb47cdd91eda20b12dcbf240584e8011954ce4390b197e1344162014"
+    "candidate_sha256": "60f411d58b8bcda021601603eb7e85482522a4115d68c2cee1ff5f77bd880d29"
   },
   "server/cloud-computer-wake.test.ts": {
     "category": "imported_with_adaptation",

@@ -740,14 +740,14 @@
     "source_sha256": "10de0b62727974989995dba9e8f25705fa13e519b156a914f98265ec078c49f5"
   },
   "electron/app-install-desktop.node-test.mjs": {
-    "candidate_blob": "5d0b74bbe5d106e120f34e0edc26f22846c8d593",
+    "candidate_blob": "284a0cedade7fa60ca9aea76c9c6678076e78757",
     "category": "imported_with_adaptation",
     "evidence": [
       "electron/app-install.node-test.mjs",
       "electron/app-install-mac.node-test.mjs"
     ],
     "reason": "Use the product launcher directory and executable in desktop fixture and installation handling; old records remain restricted to immediate children and embedded app identifiers.",
-    "source_sha256": "28ac9bf6b044e58cf73658e0865eaa8e3b116d00e5627a79e0266135a3e557c7"
+    "source_sha256": "1d672535d6f9f8bbeb9c0add37e0652888d967797f4265627264cb67a36b5ef3"
   },
   "electron/app-install-mac.node-test.mjs": {
     "candidate_blob": "c8b24f6ac552364c1048b55d9334659532f56db4",
@@ -5515,5 +5515,14 @@
     ],
     "reason": "Preserves the preview state matrix with an example.test invitation target and only the locally available team creation action. Reflect product identity in the together-preview preview; example device and app destinations use reserved hosts.",
     "source_sha256": "5dde36e4fbb8affc16291e144e57dba815071bc53a88e7ba68d1413bfc021206"
+  },
+  "electron/app-install/ipc.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "A Windows machine with an unavailable roaming or desktop folder can still launch StartupBot. The optional Start Menu integration reports its unavailable state.",
+    "evidence": [
+      "electron/app-install-desktop.node-test.mjs"
+    ],
+    "source_sha256": "2c980e3855c22d4da064ab1f355514051ef10bcf99312df0b8c3637f70ae4014",
+    "candidate_blob": "9fd9a1cc6bc5b0aa7f002f37fd2b27d1335b9661"
   }
 }

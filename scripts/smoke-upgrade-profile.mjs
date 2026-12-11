@@ -51,6 +51,7 @@ try {
     STARTUPBOT_CLAUDE_AGENT_SDK_DIR: fileURLToPath(new URL("../node_modules/@anthropic-ai/claude-agent-sdk", import.meta.url)),
     OMB_COMPANION_DIR: path.join(fixture, "phones"), OMB_COMPANION_BONJOUR: "0", OMB_DATA_DIR: data, OMB_SMOKE_HOME: home, OMB_SMOKE_TEST: "1", OMB_SMOKE_KEEP_OPEN: "1", OMB_SMOKE_CUA: "0",
     ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot, WINDIR: process.env.SystemRoot } : {}), ...(process.env.TEMP ? { TEMP: process.env.TEMP, TMP: process.env.TEMP } : {}) };
+  if (process.platform === "win32") for (const folder of [env.APPDATA, env.LOCALAPPDATA]) mkdirSync(folder, { recursive: true });
   mkdirSync(output, { recursive: true });
   const evidence = mkdtempSync(path.join(realpathSync(output), "run-"));
   const firstEvidence = path.join(evidence, "first"), secondEvidence = path.join(evidence, "second");

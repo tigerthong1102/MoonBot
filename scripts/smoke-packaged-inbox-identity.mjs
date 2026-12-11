@@ -81,6 +81,7 @@ try {
     STARTUPBOT_CLAUDE_AGENT_SDK_DIR: path.join(root, "node_modules", "@anthropic-ai", "claude-agent-sdk"),
     OMB_DATA_DIR: data, OMB_SMOKE_HOME: home, OMB_SMOKE_TEST: "1", OMB_SMOKE_KEEP_OPEN: "1", OMB_SMOKE_CUA: "0", OMB_COMPANION_BONJOUR: "0", OMB_PORT: String(appPort), OMB_WEBHOOK_PORT: String(webhookPort), STARTUPBOT_INBOX_ORIGIN: origin,
     ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot, WINDIR: process.env.SystemRoot } : {}), ...(process.env.TEMP ? { TEMP: process.env.TEMP, TMP: process.env.TEMP } : {}) };
+  if (process.platform === "win32") for (const folder of [env.APPDATA, env.LOCALAPPDATA]) mkdirSync(folder, { recursive: true });
   child = spawn(executable, [`--user-data-dir=${profile}`, `--remote-debugging-port=${debugPort}`, `--inspect=127.0.0.1:${inspectPort}`, `--ignore-certificate-errors-spki-list=${pin}`], { env, cwd: fixture, stdio: ["ignore", "pipe", "pipe"] });
   child.stdout.on("data", value => { log += value; }); child.stderr.on("data", value => { log += value; });
   const target = await until(async () => (await fetch(`http://127.0.0.1:${debugPort}/json/list`).then(r => r.json())).find(item => item.type === "page" && item.url === `http://127.0.0.1:${appPort}/`), "fixture renderer");

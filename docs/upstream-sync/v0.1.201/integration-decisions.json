@@ -1808,7 +1808,7 @@
     "candidate_sha256": "69ab1779e86348a67de7b65cc7c7fb9245c57ea111c6e6e75f30850ca9d8d6cf"
   },
   "scripts/smoke-upgrade-profile.mjs": {
-    "candidate_sha256": "eb76ceb2447f82ea4537c26345039d819e5cb5335de0fc879f38b719bcac63b9",
+    "candidate_sha256": "3c7af0416ff50023b174917a56a7c21123cf32225c6c63b1fba552c6d99aeada",
     "category": "stronger_startupbot",
     "evidence": [
       "scripts/smoke-upgrade-profile.mjs",
@@ -1817,7 +1817,7 @@
     "reason": "Rebind the copied synthetic profile to the candidate SDK and a fixture payer before checking its retained data and follow-up conversation."
   },
   "scripts/smoke-packaged-inbox-identity.mjs": {
-    "candidate_sha256": "97a468b4c02d73a599ee3af6edc89ae7da2d537b4ea4d1b2fc9823ad99e6f3c0",
+    "candidate_sha256": "4b54769416a68db77ad8433d09757e9c4e90bef94087cb4bd1ebd0ef9a286f01",
     "category": "stronger_startupbot",
     "evidence": [
       "scripts/smoke-packaged-inbox-identity.mjs",

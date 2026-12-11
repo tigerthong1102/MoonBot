@@ -1,11 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createDesktopAppInstaller } from "./app-install/ipc.mjs";
 import { createAppInstaller } from "./app-install/installer.mjs";
 import { desktopEntry, macInfoPlist, macLauncherScript, macPlistAppId, windowsShortcut } from "./app-install/launchers.mjs";
 import { launcherLink, windowsAppUserModelId } from "./app-install/names.mjs";
 import { L, PNG, linux, mac, windows } from "./app-install-test-fixture.mjs";
 
 const UD_MAC = "/Users/u/Library/Application Support/StartupBot/";
+
+test("Windows startup continues when the optional Start Menu location is unavailable", () => {
+  const app = { isPackaged: true, getPath(name) {
+    if (name === "appData" || name === "desktop") throw Error("Known folder unavailable");
+    return "/fixture/profile";
+  } };
+  const installer = createDesktopAppInstaller({ app, shell: { writeShortcutLink() {} }, env: {}, platform: "win32" });
+  assert.equal(installer.available(), false);
+});
 
 test("macOS: installing puts nothing on the Desktop; Add to Desktop copies the launcher bundle there", async () => {
   const { fs, calls, installer, dir, desktop } = mac({ makeDesktop: true });

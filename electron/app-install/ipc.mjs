@@ -32,8 +32,8 @@ export function createDesktopAppInstaller({ app, shell, nativeImage, env, platfo
     path,
     home: app.getPath("home"),
     userData,
-    appData: platform === "win32" ? app.getPath("appData") : null,
-    desktop: platform === "linux" ? null : desktopFolder(app),
+    appData: platform === "win32" ? optionalFolder(app, "appData") : null,
+    desktop: platform === "linux" ? null : optionalFolder(app, "desktop"),
     dataHome: env.XDG_DATA_HOME && path.isAbsolute(env.XDG_DATA_HOME) ? env.XDG_DATA_HOME : null,
     executable,
     hostBundleId: hostBundleId(platform),
@@ -53,8 +53,8 @@ export function createDesktopAppInstaller({ app, shell, nativeImage, env, platfo
   return installer;
 }
 
-function desktopFolder(app) {
-  try { return app.getPath("desktop"); } catch { return null; }
+function optionalFolder(app, name) {
+  try { return app.getPath(name); } catch { return null; }
 }
 
 function hostBundleId(platform) {

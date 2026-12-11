@@ -1,0 +1,12 @@
+{
+  "upstream_sha": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3",
+  "upstream_tree": "1fcf28d3e7f52547f1c2ae56ec483cd5a6784e9e",
+  "vendor_sha": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "vendor_tree": "f986294f0a52477de24147bfe1fb4998c40658dc",
+  "vendor_parent": "676c29f63c400f79184ca131b00aad666eccf9cd",
+  "destination_baseline": "266e2d5f8191201a0fbcf9990584305745316f25",
+  "release": "v0.1.201",
+  "included_paths": 10449,
+  "excluded_paths": 1014,
+  "policy_sha256": "4cb2a2310838e783c12e5572e4d6bab196057baaf74589216c59204683abae83"
+}

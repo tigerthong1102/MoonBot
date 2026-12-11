@@ -39,7 +39,7 @@ async function bootCloud() {
   const planPath = join(dataDir, "room-plan.json");
   mkdirSync(join(dataDir, "tmp"), { recursive: true });
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({ features: { smartSetupChoices: false }, instances: {
-    claude: { driver: "claudeAgent", displayName: "Fixture", config: { cli: join(import.meta.dirname, "testing", "fake-claude-cli.ts") }, environment: { FAKE_CLAUDE_ROOM_PLAN: planPath } },
+    claude: { driver: "claudeAgent", displayName: "Fixture", config: { cli: join(import.meta.dirname, "testing", "fake-claude-cli.ts") }, environment: { ANTHROPIC_API_KEY: "fixture-local-key", FAKE_CLAUDE_ROOM_PLAN: planPath } },
   } }));
   // The memory gate's seam: this machine's memory is host-memory.json's, so a turn never waits for room on a busy runner.
   writeFileSync(join(dataDir, "host-memory.json"), JSON.stringify({ totalBytes: 64 * 1024 ** 3, availableBytes: 60 * 1024 ** 3, swapFreeBytes: 0, oomKills: 0, fullStall10: 0 }));

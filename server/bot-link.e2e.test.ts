@@ -187,11 +187,22 @@ it("a bot on the computer and a bot on the person's own server hand each other w
     // From a room: the other place's bot is in no room here, so it gets the work directly and its result comes back to the room.
     const editor = (await computer.cli("new-bot", "--name", "Editor")).bot;
     const room = (await computer.cli("new-channel", "--name", "Newsroom", "--members", `${writer.id},${editor.id}`)).channel;
+    const roomPairing = await computer.api("POST", "/api/auth/pairing", { label: "Fixture room owner", scopes: ["admin", "client"] });
+    const roomOwner = (await computer.api("POST", "/api/auth/pair", { code: roomPairing.code })).token;
+    const sendAsRoomOwner = (id: string, text: string) => computer.api("POST", `/api/groups/${id}/messages`, { text }, { token: roomOwner, status: 202 });
+    const localWriter = (await computer.cli("new-bot", "--name", "Reviewer")).bot;
+    const localRoom = (await computer.cli("new-channel", "--name", "Local script room", "--members", `${localWriter.id},${editor.id}`)).channel;
+    const beforeLocal = home.providerTurns().filter((turn) => turn.botId === atlas.id).length;
+    computer.plan(localWriter.id, { steps: [{ tool: "coordinate_bots", arguments: { bot_ids: ["Atlas"], request_key: "restricted-room", message: "Read the fixture count." } }], reply: "Asked for the count." });
+    await computer.cli("send-channel", "--channel", localRoom.id, "--text", "@Reviewer request the fixture count from Atlas.");
+    await expect.poll(() => computer.providerTurns().some((turn) => turn.botId === localWriter.id && JSON.stringify(turn.evidence).includes("not started by the person who owns")), { timeout: 40_000 }).toBe(true);
+    await computer.cli("wait", "--channel", localRoom.id, "--timeout", "30");
+    expect(home.providerTurns().filter((turn) => turn.botId === atlas.id)).toHaveLength(beforeLocal);
     home.plan(atlas.id, { reply: "Atlas checked: 3 returns." });
     computer.plan(writer.id,
       { steps: [{ tool: "coordinate_bots", arguments: { bot_ids: ["Atlas"], request_key: "returns", message: "Count this week's returns." } }], reply: "Asked Atlas about returns." },
       { reply: "Atlas counts 3 returns." });
-    await computer.cli("send-channel", "--channel", room.id, "--text", "@Writer ask Atlas how many returns we had.");
+    await sendAsRoomOwner(room.id, "@Writer ask Atlas how many returns we had.");
     await expect.poll(async () => (await computer.messages(room.activeTaskId)).some((message) => message.roomRequest?.phase === "result" && /3 returns/.test(message.tool?.output ?? "")), { timeout: 40_000 }).toBe(true);
     expect(await computer.cli("wait", "--channel", room.id, "--timeout", "30")).toMatchObject({ status: "settled" });
     const said = await computer.messages(room.activeTaskId);
@@ -205,7 +216,7 @@ it("a bot on the computer and a bot on the person's own server hand each other w
     const turnsBefore = atlasTurns();
     home.plan(atlas.id, { reply: "Atlas here: 42 orders this week. @Writer please confirm." });
     computer.plan(writer.id, { reply: "Writer confirms: 42." });
-    await computer.cli("send-channel", "--channel", launch.id, "--text", "@Atlas how many orders this week?");
+    await sendAsRoomOwner(launch.id, "@Atlas how many orders this week?");
     const fromAtlas = async () => (await computer.messages(launch.activeTaskId)).filter((message) => message.kind === "text" && message.from?.botId === standIn.id);
     await expect.poll(async () => (await fromAtlas()).map((message) => message.text), { timeout: 40_000 }).toEqual(["Atlas here: 42 orders this week. @Writer please confirm."]);
     await expect.poll(async () => (await computer.messages(launch.activeTaskId)).some((message) => message.kind === "text" && message.from?.botId === writer.id && message.text === "Writer confirms: 42."), { timeout: 40_000 }).toBe(true);
@@ -215,8 +226,11 @@ it("a bot on the computer and a bot on the person's own server hand each other w
     const confirmed = computer.providerTurns().filter((turn) => turn.botId === writer.id).at(-1);
     expect(confirmed).toMatchObject({ permissionMode: "acceptEdits", restricted: true });
     expect(JSON.stringify(confirmed.prompt)).toContain("Running commands on this server is off for work from My server");
-    const roomWork = (await home.api("GET", "/api/bots")).bots.find((bot: any) => bot.id === atlas.id).tasks.find((task: any) => task.title === "@Launch · work");
-    expect(roomWork, "the room's turns run in one thread of their own on the server").toBeTruthy();
+    const atlasTasks = (await home.api("GET", "/api/bots")).bots.find((bot: any) => bot.id === atlas.id).tasks;
+    const roomTasks = atlasTasks.filter((task: any) => task.openedBy?.botId === linkedAddress(thisComputer.id, `room-${launch.id}`));
+    expect(roomTasks, "the room’s turns share one work thread on the server").toHaveLength(1);
+    const [roomWork] = roomTasks;
+    expect(roomWork).toMatchObject({ title: expect.stringMatching(/^@Launch · /u), openedBy: { name: "Launch", kind: "work" } });
     const read = (await home.messages(roomWork.threadId)).map((message) => message.text ?? "").join("\n");
     expect(read).toContain("room \"Launch\"");
     expect(read).toContain("how many orders this week?");
@@ -231,7 +245,7 @@ it("a bot on the computer and a bot on the person's own server hand each other w
     const resaved = (await computer.api("PATCH", `/api/groups/${launch.id}`, { memberIds: [writer.id, standIn.id, "link-0000abcd-nobody"] })).group;
     expect(resaved.memberIds).toEqual([writer.id, standIn.id]);
     expect(resaved.farMembers).toEqual([{ id: standIn.id, name: "Atlas", place: "My server", state: "off" }]);
-    await computer.cli("send-channel", "--channel", launch.id, "--text", "@Atlas are you there?");
+    await sendAsRoomOwner(launch.id, "@Atlas are you there?");
     await expect.poll(async () => (await computer.messages(launch.activeTaskId)).some((message) => message.kind === "activity" && /The link to My server is off now/u.test(message.tool?.name ?? "")), { timeout: 20_000 }).toBe(true);
     expect(atlasTurns()).toBe(turnsBefore + 1);
     const without = (await computer.api("PATCH", `/api/groups/${launch.id}`, { memberIds: [writer.id] })).group;

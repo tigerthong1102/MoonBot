@@ -740,6 +740,23 @@
     ],
     "candidate_sha256": "ab6d68622fbe483f92c00704600da0f203c6bcd74678bb1eff561e13bdcb782f"
   },
+  "server/bot-link-mesh.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Provides an isolated synthetic payer to the fake provider in the Cloud stand-in. Both local servers complete handoffs and the fixture checks the restricted mode at each receiving place.",
+    "evidence": [
+      "server/bot-link-mesh.e2e.test.ts"
+    ],
+    "candidate_sha256": "e968b134abd9c5077187e7a6c213144301d465c440fb67f17cf2b241880e7e2c"
+  },
+  "server/bot-link.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercises a paired owner requesting work from a linked room member and an unauthenticated local room script attempting the same through a local teammate. Checks the refusal and that no remote provider turn starts.",
+    "evidence": [
+      "server/bot-link.e2e.test.ts",
+      "server/bot-link/link-crossing.test.ts"
+    ],
+    "candidate_sha256": "367ff1cf4b3c71c59edfb2d7c0219366c8ceeb71a6d628d2741164527769964d"
+  },
   "server/bot-link/dial.test.ts": {
     "category": "stronger_startupbot",
     "reason": "Checks the owner’s live session and single-owner state after asynchronous pairing. A forbidden, malformed or upstream service origin cannot receive credentials from a new link, an existing link or a deferred close. Peer ownership is checked again before incoming file publication.",
@@ -795,13 +812,13 @@
   },
   "server/bot-link/link.ts": {
     "category": "stronger_startupbot",
-    "reason": "Applies peer and external-origin checks to bot-link operations. Incoming files must still belong to the active connection when finalized, and a linked conversation cannot inherit the owner’s grants from outside work.",
+    "reason": "Checks the root assignment before accepting work for another place and checks the persisted assignment at delivery. An owner-established wait retains its explicit exception. A known outside room request cannot inherit the owner’s remote capability by passing through a local teammate.",
     "evidence": [
-      "server/bot-link/link-crossing.test.ts",
-      "server/bot-link/link-dial.test.ts",
-      "server/bot-link/dial-files.test.ts"
+      "server/bot-link-mesh.e2e.test.ts",
+      "server/bot-link.e2e.test.ts",
+      "server/bot-link/link-crossing.test.ts"
     ],
-    "candidate_sha256": "802a2c878db34cb11f7eaf08d15ce70bad04d8b46c7cb608e4f6e7ce3f84f60b"
+    "candidate_sha256": "a28b8816fa6909d347ec10ab45155890438057a22383d5f648ce883862d64324"
   },
   "server/bot-link/multi-link.test.ts": {
     "category": "imported_with_adaptation",
@@ -841,6 +858,14 @@
       "server/bot-projects-api.test.ts"
     ],
     "candidate_sha256": "d154d355ce7d617825f94d8b3ba86ca2825127dd5bf63070d2cef32dcffc2a1d"
+  },
+  "server/bulk-delete-tasks.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Starts the slow fixture using an advertised model and an isolated synthetic provider key. Verifies that model selection succeeds before checking the running-task deletion refusal.",
+    "evidence": [
+      "server/bulk-delete-tasks.e2e.test.ts"
+    ],
+    "candidate_sha256": "a933a207961d70db9a30cc9a9eae90884891fb0f2c24684cf8cadd42bd725fd9"
   },
   "server/cli-relay.test.ts": {
     "category": "stronger_startupbot",
@@ -911,14 +936,14 @@
   },
   "server/composio.ts": {
     "category": "stronger_startupbot",
-    "reason": "Protects the configured service origin before using account credentials, connected-app tokens or diagnostic data. Direct provider access is preserved. Requests to the managed broker fail closed on redirects.",
+    "reason": "Protects the configured service origin before using account credentials, connected-app tokens or diagnostic data. Direct provider access is preserved. Requests to the managed broker fail closed on redirects. Cached connector state is keyed by backend kind, endpoint and credential fingerprint.",
     "evidence": [
       "shared/service-hosts.test.ts",
       "server/composio-broker-access.test.ts",
       "server/composio-files.test.ts",
       "server/devs-report-send.test.ts"
     ],
-    "candidate_sha256": "a2774053bbb1572c7c7711ed4c9eb3e593e6481a158ce98ac7c9ed39f75ebbb2"
+    "candidate_sha256": "9f10afc84a0ba4b43494f526f288c32edc368223a97989d686fa55996ff28550"
   },
   "server/config-backup-clock.test.ts": {
     "category": "imported_unchanged",
@@ -1021,6 +1046,16 @@
     ],
     "candidate_sha256": "a2ee889439ad6bf2c26637caea5fb527fbe8f4dbfd27c9d333a79dbaba7d803b"
   },
+  "server/email/drafts-attachments.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercises attaching only accessible files and preventing draft publication when attachment validation fails.",
+    "evidence": [
+      "server/email/drafts-attachments.test.ts",
+      "server/email/host.ts",
+      "server/email/send-turn-lifetime.test.ts"
+    ],
+    "candidate_sha256": "d170d7f71404e5d9c474a3ff41bb07fbf41f10d56785da29b07f231cb6a5d7a9"
+  },
   "server/email/host.test.ts": {
     "category": "stronger_startupbot",
     "reason": "A live turn, granted mail tool and unchanged connected mailbox are checked before SMTP output and before returning read data. Keeps internal-only routine delivery, per-run receipts and durable outside marking for mailbox reads.",
@@ -1041,6 +1076,16 @@
     ],
     "candidate_sha256": "31a90d06bdbceee857fd8a7708f2e65c3b4335aa123e143943e65470138c831e"
   },
+  "server/email/inline-images.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Uses the merged mail host with outside-origin tracking and validates inline message images and reply metadata.",
+    "evidence": [
+      "server/email/host.ts",
+      "server/email/inline-images.test.ts",
+      "server/email/send-turn-lifetime.test.ts"
+    ],
+    "candidate_sha256": "e7fc2fc34bf81d824f73de54f4270ff4b920dc10da9c50ad187ea9e4461e29c7"
+  },
   "server/email/send-turn-lifetime.test.ts": {
     "category": "stronger_startupbot",
     "reason": "A live turn, granted mail tool and unchanged connected mailbox are checked before SMTP output and before returning read data. Keeps internal-only routine delivery, per-run receipts and durable outside marking for mailbox reads.",
@@ -1050,6 +1095,16 @@
       "server/email/threading.test.ts"
     ],
     "candidate_sha256": "7e4ede913dcf845b374ba7c4ad770576916a19dcfe84a929f42d6595a5abf31a"
+  },
+  "server/email/sending.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verifies TLS, STARTTLS, explicit outgoing credentials and the persisted sending-problem state using local SMTP fixtures.",
+    "evidence": [
+      "server/email/host.ts",
+      "server/email/send-turn-lifetime.test.ts",
+      "server/email/sending.test.ts"
+    ],
+    "candidate_sha256": "44ca888b914b5bcf7bbd820c64696a98413b57f3b92335677322bc948f267420"
   },
   "server/email/threading.test.ts": {
     "category": "imported_with_adaptation",
@@ -1245,12 +1300,12 @@
   },
   "server/host/routine-checks.ts": {
     "category": "stronger_startupbot",
-    "reason": "Rechecks the reader’s current connector permission and run-specific access, and carries Gmail revision and judged Outlook message state across routine checks.",
+    "reason": "Rechecks the reader’s current connector permission and run-specific access, and carries Gmail revision and judged Outlook message state across routine checks. A denied or missing Gmail revision check retains its refusal and backoff outcome.",
     "evidence": [
       "server/host/routine-checks.test.ts",
       "server/ai-twin-routine.e2e.test.ts"
     ],
-    "candidate_sha256": "97ba34e80d5cfc32c5c5836732df70c2615dc60f774e0074b32ec8c63490d1db"
+    "candidate_sha256": "56905b22b0eac0ddd03529cdac8907d9bbac1ee817a96650b1fbed5c5d6ea915"
   },
   "server/host/routine-responder.ts": {
     "category": "imported_with_adaptation",
@@ -1437,15 +1492,17 @@
   },
   "server/index.ts": {
     "category": "stronger_startupbot",
-    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host.",
+    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer.",
     "evidence": [
-      "server/outside-lineage.e2e.test.ts",
-      "server/routine-delegation.e2e.test.ts",
       "server/ai-twin-routine.e2e.test.ts",
+      "server/bot-link.e2e.test.ts",
+      "server/bot-link/link-crossing.test.ts",
+      "server/index-16.test.ts",
       "server/index-9.test.ts",
-      "server/index-16.test.ts"
+      "server/outside-lineage.e2e.test.ts",
+      "server/routine-delegation.e2e.test.ts"
     ],
-    "candidate_sha256": "a6e4cde4ac074707271c225872b61dbbc00659d3e3637c9cc73951aa7142ccaf"
+    "candidate_sha256": "21a025fab8e241204637c2ca5167618673b4d84114d382a24b8660b666426a86"
   },
   "server/main-thread.ts": {
     "category": "imported_unchanged",
@@ -1848,7 +1905,8 @@
     "evidence": [
       "server/routes/bot-messages.test.ts",
       "server/routes/bot-messages-apps.test.ts",
-      "server/routes/bot-messages-mcp.test.ts"
+      "server/routes/bot-messages-mcp.test.ts",
+      "server/routes/guarded-send-schema.ts"
     ],
     "candidate_sha256": "498168ac23c1030b3cccd2a533ff8b21e5ed072bfaee73ad99511c5a3c7f4670"
   },
@@ -1861,6 +1919,16 @@
       "server/startupbot-skill-catalog.test.ts"
     ],
     "candidate_sha256": "1af45cc40c8843795fc11834247c3c3bb922f1c7c0ac003f4499c736044223dc"
+  },
+  "server/routes/guarded-send-schema.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Extracts the immutable schema for a guarded direct send. It validates the thread, idempotency key, expected conversation leaf, text or reaction, and optional approval mode before the handler queues work.",
+    "evidence": [
+      "server/routes/bot-messages.test.ts",
+      "server/routes/bot-messages.ts",
+      "server/routes/guarded-send-schema.ts"
+    ],
+    "candidate_sha256": "fd7b8c6ae700199f8daf2ffe1419f6a26f8fe55e755520e0f29d568c200881ce"
   },
   "server/routes/instances.ts": {
     "category": "imported_with_adaptation",
@@ -1892,14 +1960,14 @@
   },
   "server/routes/tasks.ts": {
     "category": "stronger_startupbot",
-    "reason": "Integrates scoped title generation, variant probing and explicit model selection with the upstream task API. Retains desktop Twin notification, owner approval restrictions, and revocation or cleanup before deletion.",
+    "reason": "Integrates scoped title generation, variant probing and explicit model selection with the upstream task API. Retains desktop Twin notification, owner approval restrictions, and revocation or cleanup before deletion. Strict variant validation and the owner’s explicit model choice travel as separately named switch options.",
     "evidence": [
       "server/bulk-delete-tasks.e2e.test.ts",
       "server/fork-api.e2e.test.ts",
       "server/thread-title-regenerate.e2e.test.ts",
       "server/tasks.test.ts"
     ],
-    "candidate_sha256": "25d08719e7c033dd1af3d00f0e873f84f1d27dbbbf7df9e24ccc2ef7dd289797"
+    "candidate_sha256": "6d107802db2a73d9bb86336c6a8733d32da58685e96c8a766ed8831cd9347561"
   },
   "server/routine-check-types.ts": {
     "category": "stronger_startupbot",
@@ -2299,6 +2367,14 @@
       "server/model-manifest/wiring.test.ts"
     ],
     "candidate_sha256": "59a6da47dc121f377d03b28dc1484be18d3ff79e9f1b636b776241aa65cc5bc5"
+  },
+  "server/thread-title-regenerate.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Enables generated titles explicitly for the fixture, supplies a synthetic payer, and verifies persisted and visible titles using the StartupBot data directory. Covers rejected provider output and failures.",
+    "evidence": [
+      "server/thread-title-regenerate.e2e.test.ts"
+    ],
+    "candidate_sha256": "6750239c2eadbff35238fb761ced9fc8547cf14a5ed6c55c18e37f4b236765c1"
   },
   "server/turn-continuation.ts": {
     "category": "imported_unchanged",

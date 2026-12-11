@@ -49,10 +49,11 @@ beforeAll(async () => {
   titleFile = join(home, "title.txt");
   titleDump = join(home, "title-dump.json");
   writeFileSync(join(data, "config.json"), JSON.stringify({
+    features: { llmThreadTitles: true },
     instances: {
       titled: {
         driver: "claudeAgent", displayName: "Titled fixture", config: { cli: FAKE_CLAUDE },
-        environment: { FAKE_CLAUDE_MODE: "happy", FAKE_CLAUDE_TEXT_DUMP: titleDump, FAKE_CLAUDE_TEXT_FILE: titleFile },
+        environment: { ANTHROPIC_API_KEY: "fixture-local-key", FAKE_CLAUDE_MODE: "happy", FAKE_CLAUDE_TEXT_DUMP: titleDump, FAKE_CLAUDE_TEXT_FILE: titleFile },
       },
     },
   }));
@@ -112,7 +113,7 @@ describe("Regenerate title", { timeout: 60_000 }, () => {
       return !current?.busy && (page?.messages ?? []).some((message: { role: string; kind: string }) => message.role === "bot" && message.kind === "text");
     }, { timeout: 20_000, interval: 150 }).toBe(true);
     // The title is generated, but the bot's main thread shows as Main until a person names it.
-    const storedTitle = () => storedThread(join(home, ".openmausbot"), botId, threadId)?.title;
+    const storedTitle = () => storedThread(join(home, ".startupbot"), botId, threadId)?.title;
     await expect.poll(storedTitle, { timeout: 10_000 }).toBe("Initial login investigation");
     expect(await taskTitle(botId, threadId)).toBe("Main");
     rmSync(titleDump, { force: true });

@@ -231,6 +231,9 @@ export function createBotLink(deps: BotLinkDeps) {
   /** Security: work that came in from one place goes on only to that place. Sent to another it would arrive as this
    * place's own work, at whatever that place lets this one do. Why not, or null. */
   const staysHere = (rootId: string, to: string): string | null => {
+    const coordinator = deps.coordinator();
+    const recorded = deps.lineage?.recorded(coordinator.status(rootId)?.assignment.origin?.source, coordinator.node(rootId)?.threadId);
+    if (recorded) return recorded;
     // With one link there is no other place: what came over it only ever goes back over it.
     if (Object.keys(state?.peers ?? {}).length < 2) return null;
     const from = cameFrom(rootId);

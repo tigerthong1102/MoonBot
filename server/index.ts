@@ -3297,7 +3297,7 @@ function handleDesktopTrustedApprovalMessage(raw: unknown): boolean {
     if (!checked.ok) { respond({ ok: false, error: checked.error }); return true; }
     try {
       store.switchTaskModel(botId, threadId as string, checked.selection, message.updateBotDefault, true,
-        hostedModels?.resetTask(target.modelSelection, checked.selection), true, true);
+        hostedModels?.resetTask(target.modelSelection, checked.selection), { strict: true, ownerPicked: true });
       const fresh = { ...wireBot(store.bot(botId)!), approvalMode: approvalModeFor(store.bot(botId)!) };
       broadcast({ kind: "bot", bot: fresh });
       respond({ ok: true, bot: fresh });
@@ -3380,7 +3380,7 @@ type GroupTurnOperation = {
   line?: RoomRoundLine;
   /** The person's room line this run answers (its member turns, mentions included, act for whoever wrote it), or the handed-on work it does. */
   requestMessageId?: string; handedFor?: HandedRun; personStarted?: boolean; continuesRun?: boolean;
-  origin?: WorkOrigin; /** Started by what a far member of the room wrote: the key of that member's place (server/bot-link/far-side.ts). */ farSide?: string;
+  origin?: WorkOrigin; outsideSource?: "api" | "relay" | "webhook"; /** Started by what a far member of the room wrote: the key of that member's place (server/bot-link/far-side.ts). */ farSide?: string;
   goalRun?: LiveGoalRun; /** What the person pointed at in a member's page; taken once by the page's bot (takeRoomPick). */ pick?: RoomPick;
 };
 
@@ -9680,11 +9680,13 @@ async function runClaimedGroupMemberTurn(
   if (orchestration?.coordination) {
     directCoordinationSettlers.set(internalGeneration, { nodeId: orchestration.coordination.id, settle: orchestration.coordination.settle });
   } else {
-    const opener = handoffOpener({ botId: bot.id, threadId }, threadId);
+    const opener: HandoffOpener | undefined = operation?.outsideSource
+      ? { requester: { kind: "person", botId: bot.id, threadId }, origin: { kind: "outside", source: operation.outsideSource, ref: threadId } }
+      : handoffOpener({ botId: bot.id, threadId }, threadId);
     coordinator.beginTurn({
       id: internalGeneration, address: { groupId: readyGroup.id, threadId, botId: bot.id },
       brief: roomTurnBrief(threadId, bot, hop > 0 && !orchestration ? hop : 0, latestUser),
-      level: preparedApprovalMode, ...(opener ? { opener } : {}), origin: requestWorkOrigin({ line: latestUser }),
+      level: preparedApprovalMode, ...(opener ? { opener } : {}), origin: requestWorkOrigin({ line: latestUser, handed: operation?.origin }),
       ...(orchestration?.goalRunId ? { goalRunId: orchestration.goalRunId } : {}),
     });
   }
@@ -10567,6 +10569,8 @@ function startGroupTurn(
   );
   // Only a person's own chat line; cloudHomeLendingRefusal still proves it is the owner's.
   operation.personStarted = message.role === "user" && !message.via && (!options.trigger || options.trigger.kind === "user" || options.trigger.kind === "owner");
+  operation.outsideSource = message.via === "api" ? "api" : message.relayed ? "relay" : message.webhookPost ? "webhook" : undefined;
+  if (operation.outsideSource) operation.origin = OUTSIDE_EVENT;
   if (!goalCoordinator && operation.personStarted) operation.requestMessageId = message.id;
   const routing = autoRoute
     ? decideRoomResponder(decider, roomRoutingInput(group.name, text, routableMembers, historyBeforeSend, userNameFor(group.threadId), options.sender), {
@@ -12063,7 +12067,7 @@ const privateRecords = createPrivateRecords({ visibleFor: (auth) => visibleTo(vi
 ROUTES.push(createThreadModelRoutes({
   bot: (id) => store.bot(id),
   busy: (botId, threadId) => threadBusy(botId, threadId),
-  follow: (botId, threadIds) => store.followBotModel(botId, threadIds, (from, to) => hostedModels?.resetTask(from, to) ?? {}),
+  follow: (botId, threadIds, authority) => store.followBotModel(botId, threadIds, (from, to) => hostedModels?.resetTask(from, to) ?? {}, authority),
   mayChangeModel: (auth) => !CLOUD_HOME || cloudOwnerSession(auth),
   reply: (botId) => publicBot(store.bot(botId)!),
 }));

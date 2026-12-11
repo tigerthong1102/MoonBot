@@ -33,7 +33,8 @@ posixOnly("bulk delete tasks e2e", () => {
   const taskIds = async (botId: string): Promise<string[]> => (await getBot(botId)).tasks.map((t: any) => t.threadId);
   const newBot = async (name: string, selection?: unknown) => {
     const bot = (await api("POST", "/api/bots")).body.bot;
-    await api("PATCH", `/api/bots/${bot.id}`, { name, ...(selection ? { modelSelection: selection } : {}) });
+    const updated = await api("PATCH", `/api/bots/${bot.id}`, { name, ...(selection ? { modelSelection: selection } : {}) });
+    expect(updated.status, JSON.stringify(updated.body)).toBe(200);
     return bot;
   };
   const newTask = async (botId: string): Promise<string> => (await api("POST", `/api/bots/${botId}/tasks`, {})).body.task.threadId;
@@ -57,7 +58,7 @@ posixOnly("bulk delete tasks e2e", () => {
         instances: {
           claudeSlow: {
             driver: "claudeAgent",
-            environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate },
+            environment: { ANTHROPIC_API_KEY: "fixture-local-key", FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate },
             config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
           },
         },
@@ -121,7 +122,7 @@ posixOnly("bulk delete tasks e2e", () => {
 
   it("refuses a running task per id but still deletes the others", async () => {
     rmSync(finishGate, { force: true });
-    const bot = await newBot("Bulk C", { instanceId: "claudeSlow", model: "claude-fake" });
+    const bot = await newBot("Bulk C", { instanceId: "claudeSlow", model: "claude-sonnet-5" });
     const running = bot.threadId;
     expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "go" })).status).toBe(202);
     await waitUntil(async () => (await getBot(bot.id))?.busy === true, 15_000, "turn never started");
@@ -200,7 +201,7 @@ posixOnly("bulk delete tasks e2e", () => {
 
   it("refuses a channel thread with a running turn per id but still deletes the others", async () => {
     rmSync(finishGate, { force: true });
-    const bot = await newBot("Bulk J", { instanceId: "claudeSlow", model: "claude-fake" });
+    const bot = await newBot("Bulk J", { instanceId: "claudeSlow", model: "claude-sonnet-5" });
     const room = await newRoom("Bulk room busy", bot);
     const second = (await api("POST", `/api/groups/${room.id}/tasks`, {})).body.task.threadId;
     const third = (await api("POST", `/api/groups/${room.id}/tasks`, {})).body.task.threadId;

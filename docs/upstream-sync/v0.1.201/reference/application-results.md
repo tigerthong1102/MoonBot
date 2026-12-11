@@ -1,0 +1,33 @@
+# Application comparison for v0.1.201
+
+Filtered upstream `52116a9ba` and candidate `6a4b8847b` both accepted a chat message over loopback HTTP, produced a synthetic assistant reply, and returned an idle transcript containing the original user text. Each side passed 114 assertions in six byte-identical React DOM suites covering streaming Markdown, block copy controls, pinned panels, and validation feedback. [Original application and component results](application-smoke.json)
+
+The initial three fresh-process runs per side gave median server startup of 2.498 s upstream and 2.642 s on the candidate. Median submit-to-settled reply was 216.2 ms and 302.5 ms, respectively. Startup includes readiness polling and initialization of the first bot. Separate paired trials below used the same fake provider executable, its dependencies, fresh configuration directories, and a real server event stream.
+
+| Median milliseconds | Upstream, first | Candidate, first | Upstream, subsequent | Candidate, subsequent |
+| --- | ---: | ---: | ---: | ---: |
+| Immediate scripted reply, first assistant text received over SSE | 259.1 | 329.9 | 46.3 | 52.5 |
+| Immediate scripted reply, API read confirming idle | 262.4 | 342.7 | 52.5 | 59.1 |
+| Server trace, whole turn setup | 63.5 | 100 | 15 | 26 |
+| Server trace, driver before turn start | 21.5 | 82 | 2 | 2 |
+| Streamed scripted reply, first assistant text received over SSE | 241.6 | 366.7 | 71.0 | 86.2 |
+
+Each workload used eight alternating fresh-process pairs, with one initial conversation turn and two subsequent turns on the same thread per process. The phase recorder classified first turns as cold and subsequent turns as warm. A separate longer response emitted eight characters per 15 ms. On both sides all eight cancellation requests after the first text event returned HTTP 200, produced an interrupted completion, and left the bot idle. A subsequent read after the full scripted duration confirmed that the canceled reply never appeared in full. Median time from receiving the first text to receiving the interrupted completion was 17.6 ms upstream and 17.3 ms on the candidate. [Immediate-response traces](application-immediate.json) · [Streaming and cancellation traces](application-phases.json)
+
+CPU sampling of four other pairs identified two distinct costs. The candidate imports the operator-selected Claude SDK on first use. The same-thread driver phase was 2 ms on both sides. The candidate also spent CPU reading and verifying files throughout the skill library while determining which saved workflows were available. The profile includes time in `loadClaudeSdk`, `readNoFollow`, `skillFolderDigest` and `readSkillLibraryIndexState`. Sampling counts depend on host scheduling. [CPU caller samples](application-cpu.json)
+
+Commit `8a7ac3802` narrows the listing to approved entries tagged as workflows before verifying their content. It verifies the bytes of all returned workflows. A regression test changes the file in place while preserving length and modification time and confirms that it disappears from the listing. Comparing this single code change with its parent `c88a3a836` over eight pairs reduced the median synchronous setup phase from 56 to 15 ms on first turns and from 13.5 to 2.5 ms on subsequent turns. Median whole setup decreased from 108 to 74.5 ms and from 31 to 20 ms, respectively. Whole-operation idle observations varied widely across pairs under shared load. SDK loading still occurs on first authorized use. [Isolated workflow change comparison](application-workflow-fix.json)
+
+The tests used an 8-core M1 Pro with 16 GiB, Darwin 25.6 and Node 26.4. Source servers shared the locally installed candidate dependency versions. The reference has a neutral temporary avatar catalog to satisfy imports for excluded artwork. Startup and chat records measure source processes on a shared host. Renderer fixtures run in happy-dom. Live model inference, first painted pixels, mobile network latency, physical devices and packaged desktop launch are outside these measurements.
+
+## Reproduction
+
+Run from the product checkout with its Node dependencies installed.
+
+```sh
+node scripts/upstream-sync/reference/application-smoke.mjs 6a4b8847b /tmp/startupbot-smoke.json
+node scripts/upstream-sync/reference/application-smoke.mjs 6a4b8847b /tmp/startupbot-immediate.json --immediate
+node scripts/upstream-sync/reference/application-smoke.mjs 6a4b8847b /tmp/startupbot-stream.json --phases
+node scripts/upstream-sync/reference/application-smoke.mjs 6a4b8847b /tmp/startupbot-cpu.json --cpu
+node scripts/upstream-sync/reference/application-smoke.mjs 8a7ac3802 /tmp/startupbot-workflow.json --immediate c88a3a836
+```

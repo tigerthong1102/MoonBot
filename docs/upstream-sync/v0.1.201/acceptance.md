@@ -14,7 +14,7 @@ StartupBot v1.x integrates the filtered OpenMausBot v0.1.201 vendor snapshot. Ea
 | Performance | [Startup, streaming, cancellation and CPU samples](reference/application-results.md), [attachment streaming](reference/attachments-633.json), [resource and routine measurements](reference/resources-a49.json). Scripted provider timings cover local application overhead. |
 | Upgrade and recovery | [Workspace recovery, supported rollback and staged Team Files](recovery.md), [real server data-format round trip](reference/data-format-roundtrip.json), [backup and migration exercises](reference/backup-and-migrations.json). A legacy SSH connection that lacks authenticated pairing must be set up again. |
 
-## Candidate behavior at `2922785b1`
+## Candidate behavior at `4a36131ef`
 
 The inventory accounts for all 6,903 changes relative to the pinned upstream baseline. StartupBot imported 4,798 unchanged and adapted 1,762. Another 40 were equivalent and 183 retained a stronger StartupBot contract. Licensing accounted for 113 exclusions and unavailable infrastructure for seven. No original upstream delta remains unclassified or technically blocked. The inventory includes path-level evidence and distinguishes original deltas from exclusions in the entire vendor tree. [Source inventory](source-inventory.json.gz)
 
@@ -34,7 +34,9 @@ The native Windows ARM64 installer at `50747123d` passed the template ZIP round 
 
 The macOS arm64 server bundle at `2922785b1` started with no checkout dependencies in reach, served four starter apps, completed an MCP exchange, exported an encrypted backup and restarted with its compile cache. Exporting the bot template took 28 ms. The focused skill-review, Team Cloud access and host tests passed 241/241, including loss of chat permission during a deferred or restarted review. [Codex Security receipt](https://github.com/tigerthong1102/MoonBot/pull/375#issuecomment-7623908478)
 
-Mobile qualification at the same SHA covers 671 Android core tests, 489 Swift core tests and 27 packaging checks. The retained simulator, archive and physical device records identify the exact source and build inputs they exercised. [Native inputs, packages and device evidence](reference/mobile-2922785b1.json)
+Mobile qualification at `2922785b1` covers 671 Android core tests, 489 Swift core tests and 27 packaging checks. The retained simulator, archive and physical device records identify the exact source and build inputs they exercised. [Native inputs, packages and device evidence](reference/mobile-2922785b1.json)
+
+In five paired Chromium comparisons, the revised renderer accepted a first draft 65.3 ms sooner than the previous StartupBot build. It fetched 67 fewer assets and 1,812,174 fewer response-body bytes. All 38 browser sessions verified the requested conversation. Opening a Vietnamese skill loaded only its original and its translation. [Reproduction commands and paired renderer evidence](reference/renderer-latency.md)
 
 ## Distribution and external acceptance
 

@@ -2235,7 +2235,7 @@
   },
   "server/index.ts": {
     "category": "stronger_startupbot",
-    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer. The Cloud memory routes use current device authority when approving a fingerprint or writing notes after an asynchronous scan. Provider setup failures retain their setup action on direct and room turns. Reconciles empty model selections after the first eligible provider is connected through workspace configuration. Check before done captures the answer after generated files land and before the turn clears its authority state. The attachment 404 now uses the current thread’s workspace hint after the scoped file lookup. Other file denials retain their status and reason.",
+    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer. The Cloud memory routes use current device authority when approving a fingerprint or writing notes after an asynchronous scan. Provider setup failures retain their setup action on direct and room turns. Reconciles empty model selections after the first eligible provider is connected through workspace configuration. Check before done captures the answer after generated files land and before the turn clears its authority state. The attachment 404 now uses the current thread’s workspace hint after the scoped file lookup. Other file denials retain their status and reason. The authenticated route table retires raw Git credential exports, including for trusted loopback requests. Boxed smart-HTTP and server-owned GitHub operations retain their independent authorization.",
     "evidence": [
       "server/ai-twin-routine.e2e.test.ts",
       "server/bot-link.e2e.test.ts",
@@ -2248,9 +2248,11 @@
       "server/routine-delegation.e2e.test.ts",
       "server/cloud-computer-lazy.e2e.test.ts",
       "server/onboarding-model-default.e2e.test.ts",
-      "server/engine-images.e2e.test.ts"
+      "server/engine-images.e2e.test.ts",
+      "server/github/git-credential.test.ts",
+      "server/bot-box/broker-github.e2e.test.ts"
     ],
-    "candidate_sha256": "c400a190e1569ce58522229347f8762b3a75963ddca42a20d1ea42c190c5683f"
+    "candidate_sha256": "aab6537eb32493dd91f7d1dcb9fe93ef6d6e3c100f541478557c4ad857d1d2e3"
   },
   "server/installed-server-release.ts": {
     "category": "stronger_startupbot",

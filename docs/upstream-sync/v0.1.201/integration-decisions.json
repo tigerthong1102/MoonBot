@@ -3026,5 +3026,50 @@
       "electron/updater-staged-recheck.node-test.mjs"
     ],
     "reason": "Hold the installer pending across an event-loop turn and assert the restart hold and row remain active until handoff, refusal or rejection. A missing local origin prevents installation and hold release on both the initial run and retry."
+  },
+  "apps/docs/content/docs/connected-apps/github-sign-in.mdx": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/github/git-credential.test.ts",
+      "server/bot-box/broker-github.e2e.test.ts"
+    ],
+    "reason": "Document the single-owner unboxed Git exception: the operating-system Git configuration remains available, but the app sign-in does not grant a repository capability merely by selecting a local folder.",
+    "candidate_sha256": "4371557decd5ad9f9f2a00335b8fe1d5208524aef955dedece4e185a3f240d3c"
+  },
+  "server/github/git-credential.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/github/git-credential.test.ts",
+      "server/bot-box/broker-github.e2e.test.ts"
+    ],
+    "reason": "Exercise the retired route over loopback with a synthetic signed-in owner and run genuine Git under an unboxed bot spawn. Its preconfigured OS helper remains the only helper and the server never reads the owner token.",
+    "candidate_sha256": "f899ccb7f4dfdc4a8de6952a9ebb731137480a707dd6ccc040403e6544a06299"
+  },
+  "server/github/git-credential.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/github/git-credential.test.ts",
+      "server/bot-box/broker-github.e2e.test.ts"
+    ],
+    "reason": "Return HTTP 410 without consulting the sign-in store. A generic unboxed spawn has no trusted per-repository, per-operation approval; its process must never receive a reusable owner credential.",
+    "candidate_sha256": "ad9cd1c09ac136a8db356049ec6b518759d5654db3ebbc9011b89dc6c28c095c"
+  },
+  "server/github/git-env.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/github/git-credential.test.ts",
+      "server/bot-box/broker-github.e2e.test.ts"
+    ],
+    "reason": "Keep boxed Git remote rewriting and broker authorization. Remove the unboxed credential helper that requested the app sign-in over loopback.",
+    "candidate_sha256": "5860ff5995ed2d88fd6527c72ce10073d7aec4bfd1089a2b115ba040698e25fa"
+  },
+  "server/procs.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/github/git-credential.test.ts",
+      "server/bot-box/broker-github.e2e.test.ts"
+    ],
+    "reason": "Generic unboxed child processes retain their independent OS Git settings. Their cwd and remotes can be child-controlled, so spawning one neither delegates an owner repository nor issues a credential-export capability.",
+    "candidate_sha256": "0a5b45ba64215daef04be094a39853b04670c54b141dbad65426fdea0c7ad73f"
   }
 }

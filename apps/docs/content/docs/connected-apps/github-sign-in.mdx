@@ -31,6 +31,8 @@ MausBot asks GitHub for a sign-in that does not expire, and GitHub normally give
 - **Team Cloud.** Each member signs in with their own GitHub account. Nobody can use another member's sign-in.
 - **This computer.** If you already signed in with GitHub CLI yourself (`gh auth login`), MausBot shows **signed in via GitHub CLI** and asks nothing more. MausBot reads that sign-in and never changes it. To sign out of it, run `gh auth logout` in your own terminal.
 
+When a bot runs outside the sandbox, Git uses the computer’s own credential configuration. Connecting GitHub in StartupBot does not give that process access to the server’s sign-in. A project folder identifies a local path, without granting access to its GitHub remotes.
+
 On Windows, GitHub CLI keeps sign-ins in Windows Credential Manager, which MausBot cannot keep separate. So on Windows MausBot starts its own sign-in only when your own GitHub CLI says it is signed out, or when Credential Manager holds no GitHub CLI entry at all. Otherwise it asks you to paste a token instead.
 
 ## Using a token instead

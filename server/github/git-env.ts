@@ -38,16 +38,3 @@ export function boxGitEnv(input: { port: number; token: string }): Record<string
     GIT_TERMINAL_PROMPT: "0",
   };
 }
-
-/** The header the credential helper sends its secret in (server/github/git-credential.ts). */
-export const GIT_CREDENTIAL_HEADER = "x-omb-git-credential";
-export const GIT_CREDENTIAL_PATH = "/api/github/git-credential";
-
-/** The credential helper of an unboxed bot (This computer): for github.com only, asked after the person's own helpers,
- * so their own working credentials still win; it asks this server for the token with the spawn's secret. curl comes with
- * macOS, Windows 10 and later, and Git for Windows' shell, so the helper names no path of this machine. */
-export function unboxedGitEnv(input: { port: number; secret: string; existing?: string }): Record<string, string> {
-  if (!/^[A-Za-z0-9_-]{16,128}$/.test(input.secret) || !Number.isInteger(input.port) || input.port < 1 || input.port > 65_535) throw new Error("Not a git credential helper.");
-  const helper = `!f() { test "$1" = get || exit 0; curl -fsS --noproxy 127.0.0.1 --max-time 30 -H "${GIT_CREDENTIAL_HEADER}: ${input.secret}" "http://127.0.0.1:${input.port}${GIT_CREDENTIAL_PATH}"; }; f`;
-  return { GIT_CONFIG_PARAMETERS: gitConfigParameters([["credential.https://github.com.helper", helper]], input.existing) };
-}

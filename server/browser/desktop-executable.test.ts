@@ -23,11 +23,14 @@ it.each([
 });
 
 it("honors an existing operator cache when standard browsers are absent", () => {
-  const env = { HOME: home() };
-  const path = join(env.HOME, ".agent-browser", "browsers", "chrome-140", "chrome");
+  const dir = home();
+  const env = { HOME: dir, USERPROFILE: dir };
+  const executable = process.platform === "win32" ? "chrome.exe"
+    : process.platform === "darwin" ? "Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing" : "chrome";
+  const path = join(dir, ".agent-browser", "browsers", "chrome-140", executable);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, "");
-  expect(desktopBrowserExecutable(env, "linux", candidate => candidate === path)).toBe(path);
+  expect(desktopBrowserExecutable(env, process.platform, candidate => candidate === path)).toBe(path);
 });
 
 it.skipIf(process.platform === "win32")("requires an executable, and sends the browser selected by status to the MCP process", async () => {

@@ -25,6 +25,7 @@ class ControlSocket {
 
 const clients: RelayClient[] = [];
 beforeEach(() => {
+  vi.stubEnv("STARTUPBOT_RELAY_HOSTS", "first.example,second.example,new.example");
   vi.useFakeTimers();
   vi.stubGlobal("WebSocket", ControlSocket);
 });
@@ -32,6 +33,7 @@ afterEach(() => {
   for (const client of clients.splice(0)) client.stop();
   ControlSocket.sockets = [];
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 

@@ -1910,6 +1910,22 @@
     ],
     "candidate_sha256": "2608ac031ebfdc282ffb6834a459fb748bb5ee1bd042b333351eeddcef3a6390"
   },
+  "server/browser/desktop-executable.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Use the native cache root, path separators and Chrome executable name when creating a filesystem-backed operator cache fixture.",
+    "evidence": [
+      "server/browser/desktop-executable.test.ts"
+    ],
+    "candidate_sha256": "4f0af6c2529bfc5c399203dda4cff5d1e5e1f2d4e8a78343de0af4cb85760788"
+  },
+  "companion/test/e2e/relay-probe-recovery.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Provide the three explicitly authorized fixture relay hosts when testing replacement, silent probe recovery and old connection retirement.",
+    "evidence": [
+      "companion/test/e2e/relay-probe-recovery.test.ts"
+    ],
+    "candidate_sha256": "d940afa88ded2b0e86d10e008aca196d979f7b30f4267c69d4cb5d0d80ebaeb4"
+  },
   "scripts/smoke-upgrade-profile.mjs": {
     "candidate_sha256": "75d837229cbcc31beb96e47002046f229b83eab0cce2d3398caf7215adb2c494",
     "category": "stronger_startupbot",

@@ -1,14 +1,9 @@
 #!/usr/bin/env node
 // The desktop's "Add a server" install, end to end, against a throwaway Linux container running sshd and systemd:
 // the real ssh client, install, service, tunnel and pairing code, with a key made here under a throwaway HOME.
-// Needs Docker and the internet (nodejs.org, npmjs.com). Removes its container and folder when done.
-//
-//   OMB_SSH_INSTALL_E2E=1 node deploy/e2e/ssh-install.mjs [version] [an older version to update from]
-//
-// With no older version it starts three published versions back and updates three times, so the old versions' removal
-// is checked as well.
+// Uses the candidate package assembled by node scripts/build-npm-package.mjs. Docker, outbound Node and dependency
+// downloads are needed for the SSH run. OMB_SSH_INSTALL_E2E=1 node deploy/e2e/ssh-install.mjs starts it.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,18 +12,16 @@ import { createServerInstall } from "../../electron/server-install.mjs";
 import { freeLoopbackPort } from "../../electron/server-install-main.mjs";
 import { createSshClient } from "../../electron/ssh-client.mjs";
 import { createSshTunnels } from "../../electron/ssh-tunnels.mjs";
+import { ARCHIVES_DIR, prepareArchives, withLocalArchives } from "./ssh-install-archives.mjs";
 import { startBox } from "./ssh-box.mjs";
 
 if (process.env.OMB_SSH_INSTALL_E2E !== "1") {
   console.log("Set OMB_SSH_INSTALL_E2E=1 to run this against a throwaway Docker container.");
   process.exit(0);
 }
-const wanted = process.argv[2] ?? JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
-const published = JSON.parse(execFileSync("npm", ["view", "openmausbot", "versions", "--json"], { encoding: "utf8" }));
-// The versions it installs in turn: up to four published ones ending at the one asked for (or the newest before it).
-const ladder = published.filter((v) => compareVersions(v, wanted) <= 0 && (!process.argv[3] || compareVersions(v, process.argv[3]) >= 0)).slice(process.argv[3] ? 0 : -4);
-assert.ok(ladder.length >= 2, `need two published versions up to ${wanted}`);
-const version = ladder.at(-1);
+const version = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
+const ladder = ["0.0.1", "0.0.2", "0.0.3", version];
+assert.equal(compareVersions(version, ladder[2]), 1);
 const from = ladder[0];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const home = mkdtempSync(join(tmpdir(), "omb-ssh-e2e-"));
@@ -36,11 +29,13 @@ let tunnels = null;
 let box = null;
 
 try {
+  const archives = prepareArchives(home, ladder);
   box = await startBox(home);
   const { docker } = box;
   const NAME = box.name;
 
-  const client = createSshClient({ dir: join(home, "app-data", "ssh-servers"), home });
+  docker("cp", archives, `${NAME}:${ARCHIVES_DIR}`);
+  const client = withLocalArchives(createSshClient({ dir: join(home, "app-data", "ssh-servers"), home }));
   const hosts = await client.hosts();
   assert.deepEqual(hosts.map((host) => host.name), ["e2e-box"], "the git host is left out");
   const saved = [];
@@ -52,7 +47,7 @@ try {
     fetch, sessionFetch: async (url, init) => { const response = await fetch(url, init); net.calls.push(response.headers.get("set-cookie") ?? ""); return response; },
     onChange: (view) => console.log(`  ${view.status} ${Object.entries(view.steps).map(([step, state]) => `${step}:${state}`).join(" ")}${view.detail ? ` (${view.detail})` : ""}`),
   });
-  let install = installer(from ?? version);
+  let install = installer(from);
   const run = async (input) => {
     install.start(input);
     const started = Date.now();
@@ -60,7 +55,7 @@ try {
     return install.view();
   };
 
-  console.log(`1. first install of ${from ?? version}`);
+  console.log(`1. first install of ${from}`);
   let started = Date.now();
   let view = await run({ target: "e2e-box", name: "E2E box" });
   assert.equal(view.status, "done", JSON.stringify(view.failure));
@@ -113,7 +108,8 @@ try {
   console.log(`   done in ${Math.round((Date.now() - started) / 1000)} s`);
 
   console.log("2b. an update whose new version doesn't start goes back to the one before");
-  docker("exec", "-u", "maus", NAME, "sh", "-c", "d=~/.openmausbot-server/app/9.9.9/node_modules/openmausbot/dist-server && mkdir -p $d && echo 'process.exit(3)' > $d/openmausbot.js");
+  const brokenManifest = JSON.stringify({ name: "openmausbot", version: "9.9.9", bin: { openmausbot: "cli.js" }, repository: { url: "https://github.com/tigerthong1102/MoonBot.git" } });
+  docker("exec", "-u", "maus", NAME, "sh", "-c", `d=~/.openmausbot-server/app/9.9.9/node_modules/openmausbot && mkdir -p "$d/dist-server" && echo 'process.exit(3)' >"$d/dist-server/openmausbot.js" && printf '%s' '${brokenManifest}' >"$d/package.json"`);
   const broken = createServerInstall({
     client, tunnels, version: "9.9.9", deviceLabel: "e2e laptop", freePort: () => freeLoopbackPort(), newId: () => "e2e-id",
     environments: () => saved, save: (entry) => entry.id, fetch, sessionFetch: fetch,
@@ -136,12 +132,12 @@ try {
   for (let i = 0; i < 90 && tunnels.view()["e2e-id"]?.state !== "up"; i++) await sleep(1000);
   assert.equal(tunnels.view()["e2e-id"]?.state, "up");
 
-  console.log("4b. an app version npm doesn't have yet installs the newest one there");
-  install = installer("0.1.999");
+  console.log("4b. a missing release leaves the installed candidate running");
+  install = installer("9.8.7");
   view = await run({ target: "e2e-box" });
-  assert.equal(view.status, "done", JSON.stringify(view.failure));
-  const newest = execFileSync("npm", ["view", "openmausbot", "version"], { encoding: "utf8" }).trim();
-  assert.equal(docker("exec", "-u", "maus", NAME, "readlink", "/home/maus/.openmausbot-server/current").trim(), `app/${newest}`);
+  assert.equal(view.failure?.code, "package", JSON.stringify(view));
+  assert.equal(docker("exec", "-u", "maus", NAME, "readlink", `${ROOT}/current`).trim(), `app/${version}`);
+  assert.equal((await (await fetch(`${origin}/api/health`)).json()).version, version);
 
   console.log("4c. an older app keeps the newer server there: no downgrade");
   const older = createServerInstall({
@@ -149,14 +145,15 @@ try {
     environments: () => saved, save: (entry) => { saved.splice(0, saved.length, entry); return entry.id; }, fetch, sessionFetch: fetch,
   });
   const before = docker("exec", "-u", "maus", NAME, "sh", "-c", `readlink ${ROOT}/current; readlink ${ROOT}/previous`);
-  const keptThere = versionsThere();
+  // Repair removes the unfinished directory from the deliberate missing-archive failure.
+  const keptThere = versionsThere().filter((name) => name !== "9.8.7.partial");
   older.start({ target: "e2e-box" });
   while (older.view().status === "running") await sleep(500);
   assert.equal(older.view().status, "done", JSON.stringify(older.view().failure));
   assert.ok(older.view().notes.includes("kept"));
-  assert.equal(older.view().machine.installed, newest);
+  assert.equal(older.view().machine.installed, version);
   assert.equal(docker("exec", "-u", "maus", NAME, "sh", "-c", `readlink ${ROOT}/current; readlink ${ROOT}/previous`), before);
-  assert.equal((await (await fetch(`${saved[0].origin}/api/health`)).json()).version, newest);
+  assert.equal((await (await fetch(`${saved[0].origin}/api/health`)).json()).version, version);
   assert.deepEqual(versionsThere(), keptThere);
 
   console.log("4d. the ssh connection is cut partway through the install: it says the connection dropped");

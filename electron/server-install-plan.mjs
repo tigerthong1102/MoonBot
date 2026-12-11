@@ -59,14 +59,25 @@ export function compareVersions(a, b) {
   const parse = (text) => /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(typeof text === "string" ? text.trim() : "");
   const x = parse(a), y = parse(b);
   if (!x || !y) return null;
-  for (let i = 1; i <= 3; i++) if (Number(x[i]) !== Number(y[i])) return Number(x[i]) < Number(y[i]) ? -1 : 1;
+  const orderNumeric = (a, b) => {
+    const first = BigInt(a), second = BigInt(b);
+    return first < second ? -1 : first > second ? 1 : 0;
+  };
+  for (let i = 1; i <= 3; i++) {
+    const order = orderNumeric(x[i], y[i]);
+    if (order) return order;
+  }
   if (!x[4] || !y[4]) return x[4] === y[4] ? 0 : x[4] ? -1 : 1;
   const left = x[4].split("."), right = y[4].split(".");
   for (let i = 0; i < Math.max(left.length, right.length); i++) {
     if (left[i] === undefined || right[i] === undefined) return left[i] === undefined ? -1 : 1;
     if (left[i] === right[i]) continue;
     const ln = /^\d+$/.test(left[i]), rn = /^\d+$/.test(right[i]);
-    if (ln && rn) return Number(left[i]) < Number(right[i]) ? -1 : 1;
+    if (ln && rn) {
+      const order = orderNumeric(left[i], right[i]);
+      if (order) return order;
+      continue;
+    }
     if (ln !== rn) return ln ? -1 : 1;
     return left[i] < right[i] ? -1 : 1;
   }
@@ -163,6 +174,12 @@ const PRUNE_FUNCTIONS = [
   "  _n=${_d#\"$_a\"/}; case \"$_n\" in ''|*/*) return 1;; esac",
   "  printf '%s\\n' \"$_n\"",
   "}",
+  "currentversion() {",
+  '  [ -L "$ROOT/current" ] || return 1',
+  '  _v=$(inapp "$ROOT/current") || { [ ! -e "$ROOT/current" ] || return 1; _v=$(readlink "$ROOT/current") || return 1; case "$_v" in app/*) _v=${_v#app/};; *) return 1;; esac; }',
+  '  case "$_v" in ""|*[!a-zA-Z0-9.-]*) return 1;; esac',
+  '  printf "%s\\n" "$_v"',
+  "}",
   "isversion() { case \"$1\" in *[!0-9.]*|.*|*.|*..*|*.*.*.*) return 1;; *.*.*) return 0;; esac; return 1; }",
   "olds() {",
   "  CUR=$(inapp \"$ROOT/current\") || return 0",
@@ -253,9 +270,7 @@ export function preflightScript({ folder = DEFAULT_INSTALL_FOLDER, port = DEFAUL
     "  if have loginctl; then fact linger \"$(loginctl show-user \"$(id -un)\" -p Linger --value 2>/dev/null || echo unknown)\"; else fact linger unknown; fi",
     "fi",
     "if have tailscale; then fact tailscale yes; else fact tailscale no; fi",
-    "if [ -f \"$ROOT/current/node_modules/openmausbot/package.json\" ]; then",
-    "  fact installed \"$(sed -n 's/^ *\"version\": *\"\\([0-9A-Za-z.+-]*\\)\".*/\\1/p' \"$ROOT/current/node_modules/openmausbot/package.json\" | head -n 1)\"",
-    "else fact installed none; fi",
+    'if [ -L "$ROOT/current" ]; then C=$(currentversion) || fail folder "Unrecognized current release folder"; fact installed "$C"; else fact installed none; fi',
     "if [ -f \"$ROOT/port\" ]; then fact port \"$(cat \"$ROOT/port\")\"; P=$(cat \"$ROOT/port\"); else fact port none; P=$PORT; fi",
     "if health \"$P\" | grep -q '\"app\":\"openmausbot\"'; then fact running yes; else fact running no; fi",
     "say done",
@@ -355,19 +370,27 @@ export function installScript({ folder = DEFAULT_INSTALL_FOLDER, version, platfo
     // npm's cache stays in the install folder, never the person's own ~/.npm, and goes once the install is done.
     "npm_config_cache=\"$ROOT/npm-cache\"; export npm_config_cache",
     ...PRUNE_FUNCTIONS,
-    `if [ -n "$FLOOR" ]; then node -e ${shellQuote(`process.exit((${compareVersions.toString()})(process.argv[1], process.argv[2]) >= 0 ? 0 : 1);`)} "$VERSION" "$FLOOR" || fail newerMissing "Refusing to install below the current version"; fi`,
+    `atleast() { node -e ${shellQuote(`const order=(${compareVersions.toString()})(process.argv[1],process.argv[2]);process.exit(typeof order==="number"&&order>=0?0:1);`)} "$1" "$2"; }`,
+    'if [ -n "$FLOOR" ]; then atleast "$VERSION" "$FLOOR" || fail newerMissing "Refusing to install below the current version"; fi',
     // Existing StartupBot installs use this same repository, package name and CLI layout.
-    `validpackage() { [ -f "$1/dist-server/openmausbot.js" ] && node -e ${shellQuote('const p=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8"));process.exit(p.name==="openmausbot"&&p.bin?.openmausbot==="cli.js"&&p.repository?.url==="https://github.com/tigerthong1102/MoonBot.git"&&p.version===process.argv[2]?0:1)')} "$1/package.json" "$VERSION" 2>/dev/null; }`,
+    `validpackage() { [ -f "$1/dist-server/openmausbot.js" ] && node -e ${shellQuote('const p=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8"));process.exit(p.name==="openmausbot"&&p.bin?.openmausbot==="cli.js"&&p.repository?.url==="https://github.com/tigerthong1102/MoonBot.git"&&p.version===process.argv[2]?0:1)')} "$1/package.json" "$2" 2>/dev/null; }`,
+    // A newer installer may have switched current since this client's preflight.
+    'if [ -L "$ROOT/current" ]; then',
+    '  C=$(currentversion) || fail folder "Unrecognized current release folder"',
+    '  atleast "$VERSION" "$C" || fail newerMissing "Refusing to install below the current version"',
+    '  if [ -e "$ROOT/current" ]; then validpackage "$ROOT/current/node_modules/openmausbot" "$C" || fail package "Current folder does not match its StartupBot release"; fi',
+    'fi',
     `ARCHIVE=${shellQuote(release.archiveUrl)}`,
     "APP=\"$ROOT/app/$VERSION\"",
-    'if [ -e "$APP" ] && ! validpackage "$APP/node_modules/openmausbot"; then fail package "Existing folder does not contain the requested StartupBot release"; fi',
+    'if [ -L "$APP" ]; then fail folder "Requested release folder is a symbolic link"; fi',
+    'if [ -e "$APP" ] && ! validpackage "$APP/node_modules/openmausbot" "$VERSION"; then fail package "Existing folder does not contain the requested StartupBot release"; fi',
     'if [ ! -d "$APP" ]; then',
     "  say step package",
     // Room first: versions nothing points at go before the new one comes in.
     "  prune \"$VERSION\"",
     "  rm -rf \"$APP.partial\"; mkdir -p \"$APP.partial\"",
     "  (trap '' HUP; exec npm install --prefix \"$APP.partial\" \"$ARCHIVE\" --no-audit --no-fund --omit=dev --loglevel=error) >\"$ROOT/logs/install.log\" 2>&1 || fail package \"$(tail -n 4 \"$ROOT/logs/install.log\")\"",
-    '  validpackage "$APP.partial/node_modules/openmausbot" || fail package "Downloaded package does not match the requested StartupBot release"',
+    '  validpackage "$APP.partial/node_modules/openmausbot" "$VERSION" || fail package "Downloaded package does not match the requested StartupBot release"',
     "  rm -rf \"$APP\"; mv \"$APP.partial\" \"$APP\" || fail package \"Couldn't finish the install\"",
     "fi",
     // Nobody is there any more to start it and check it answers: leave app/$VERSION ready for the next run.

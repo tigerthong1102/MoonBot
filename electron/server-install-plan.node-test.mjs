@@ -230,6 +230,7 @@ test("removing old versions fails closed: links written another way, copies and 
     ["previous is a copied folder", (box) => { box.version("1.0.0"); box.version("0.9.0"); symlinkSync("app/1.0.0", join(box.root, "current")); mkdirSync(join(box.root, "previous")); }, { code: 1, apps: ["0.9.0", "1.0.0"], fail: /@@fail folder .*previous isn't a link/ }],
     // A link inside app/ that leads elsewhere is never followed into.
     ["app/0.5.0 links outside", (box) => { box.version("1.0.0"); symlinkSync("app/1.0.0", join(box.root, "current")); mkdirSync(join(box.home, "outside")); writeFileSync(join(box.home, "outside", "precious"), "x"); symlinkSync(join(box.home, "outside"), join(box.root, "app", "0.5.0")); }, { code: 0, apps: ["0.5.0", "1.0.0", "2.0.0"], current: "app/2.0.0", previous: "app/1.0.0", outside: true }],
+    ["requested release folder links outside", (box) => { box.version("1.0.0"); symlinkSync("app/1.0.0", join(box.root, "current")); mkdirSync(join(box.home, "outside")); symlinkSync(join(box.home, "outside"), join(box.root, "app", "2.0.0")); }, { code: 1, apps: ["1.0.0", "2.0.0"], current: "app/1.0.0", fail: /@@fail folder / }],
     ["previous dangles", (box) => { box.version("1.0.0"); box.version("0.8.0"); symlinkSync("app/1.0.0", join(box.root, "current")); symlinkSync("app/0.7.0", join(box.root, "previous")); }, { code: 0, apps: ["1.0.0", "2.0.0"], current: "app/2.0.0", previous: "app/1.0.0" }],
   ];
   for (const [name, arrange, expected] of cases) {
@@ -431,6 +432,10 @@ test("never installs a different release when the requested archive is unavailab
     writeFileSync(join(box.home, "npm-published"), "0.1.190\n0.1.195\n");
     box.version("0.1.200");
     symlinkSync("app/0.1.200", join(box.root, "current"));
+    assert.equal(parseFacts(box.run(preflightScript()).out).installed, "0.1.200", "compact installed manifest");
+    const stale = box.install("0.1.195", { floor: "0.1.190" });
+    assert.match(stale.out, /^@@fail newerMissing /m, "rechecks current after acquiring the install lock");
+    assert.equal(box.link("current"), "app/0.1.200");
     const kept = box.install("0.1.201", { floor: "0.1.200" });
     assert.match(kept.out, /^@@fail package /m);
     assert.equal(box.link("current"), "app/0.1.200");
@@ -501,6 +506,10 @@ test("semver order", () => {
   assert.equal(compareVersions("1.0.0-beta.1", "1.0.0"), -1);
   assert.equal(compareVersions("3.0.0-beta.1", "0.1.193"), 1);
   assert.equal(compareVersions("1.0.0-alpha.10", "1.0.0-alpha.2"), 1);
+  const earlier = "1.0.0-rc.9007199254740992", later = "1.0.0-rc.9007199254740993";
+  assert.equal(compareVersions(earlier, later), -1);
+  assert.equal(compareVersions(later, earlier), 1);
+  assert.ok(installScript({ version: earlier, floor: later, platform: "linux-x64" }).includes(`VERSION='${later}'`));
   assert.equal(compareVersions("1.0.0-alpha", "1.0.0-beta"), -1);
   assert.equal(compareVersions("1.0.0-1", "1.0.0-alpha"), -1);
   assert.equal(compareVersions("1.0.0+build", "1.0.0"), 0);

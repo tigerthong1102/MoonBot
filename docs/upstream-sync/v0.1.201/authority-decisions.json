@@ -79,7 +79,7 @@
       "cloudflare/control-plane/src/config.ts",
       "cloudflare/control-plane/vitest.config.ts"
     ],
-    "candidate_sha256": "f90430637a631d932a6e76d2d2a4a3b2dc0e243da64ffc8aaa136a12a4ff61f4"
+    "candidate_sha256": "f16a0913063e77f7e53e0bef35008ccefb5759603b614812e4cc0b99f549d2c1"
   },
   "cloudflare/control-plane/test/endpoint-accounts.test.ts": {
     "category": "stronger_startupbot",
@@ -241,7 +241,7 @@
       "connector/test/images.test.ts",
       "connector/test/update-runner.test.ts"
     ],
-    "candidate_sha256": "5f4023570c179674d88a4dda734da7b4a7d5bac038409147644906d54ddd42ec"
+    "candidate_sha256": "fcf2c00d491508801319c61620c66c6f117d5efe2f4149a57a756ee0e62ae756"
   },
   "connector/host/mausbot-update-runner.sh": {
     "category": "stronger_startupbot",
@@ -495,6 +495,57 @@
     ],
     "candidate_sha256": "f26366f61d51d207da93ccbf31bbc4a29a95829b17bf3395005d402e3d5b23e5"
   },
+  "deploy/e2e/ssh-install-archives.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Packs the locally assembled candidate with fork repository, CLI and version checks. The SSH test transport requires the production script’s exact fork release URL before substituting the disposable archive.",
+    "evidence": [
+      "deploy/e2e/ssh-install-archives.mjs",
+      "deploy/e2e/ssh-install-archives.node-test.mjs",
+      "shared/startupbot-release.mjs",
+      "scripts/build-npm-package.mjs"
+    ],
+    "candidate_sha256": "7b1a5d52af9f0e4252d2eb8d6c6d94414a70308f675c5a99952fc81f839b2254"
+  },
+  "deploy/e2e/ssh-install-archives.node-test.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Checks that the production SSH script contains the exact release endpoint and rejects a different origin, tag or npm argument before the E2E transport can dispatch it.",
+    "evidence": [
+      "deploy/e2e/ssh-install-archives.node-test.mjs",
+      "deploy/e2e/ssh-install-archives.mjs",
+      "electron/server-install-plan.mjs"
+    ],
+    "candidate_sha256": "8cae4837129ffbbf1b3b62223bc401e2243c69178f900c69dfd0c39d0579b9e2"
+  },
+  "deploy/e2e/ssh-install-electron.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Stages the real desktop app with its release-policy module and a test-only SSH transport inside a disposable copy. The desktop fixture installs packages assembled from this checkout for upgrade and pairing. Finds the update status and uninstall confirmation using the shipped translations.",
+    "evidence": [
+      "deploy/e2e/ssh-install-electron.mjs",
+      "deploy/e2e/ssh-install-archives.mjs",
+      "electron-builder.yml"
+    ],
+    "candidate_sha256": "946cf75943d9a9054487b9791081f6779c7d0faa3770329fa83caabfb7d30eb6"
+  },
+  "deploy/e2e/ssh-install.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Exercises the SSH installer, upgrades, rollback, repair and absence of a requested release using the same candidate package bytes under simulated version tags. No historical upstream registry release supplies the tested server.",
+    "evidence": [
+      "deploy/e2e/ssh-install.mjs",
+      "deploy/e2e/ssh-install-archives.mjs",
+      "electron/server-install-plan.mjs"
+    ],
+    "candidate_sha256": "bf579196273a19d732dcf8ecae00391807049d440231c2d03f96aa17ced3a6ed"
+  },
+  "docs/verification/ssh-install.md": {
+    "category": "imported_with_adaptation",
+    "reason": "Documents the local candidate package build and the controlled versions used by both SSH installer fixtures. Lists the real SSH lifecycle checks and platform coverage.",
+    "evidence": [
+      "docs/verification/ssh-install.md",
+      "deploy/e2e/ssh-install.mjs",
+      "deploy/e2e/ssh-install-electron.mjs"
+    ],
+    "candidate_sha256": "80170c11807f76b4dfa8f72585e23e57ab8bde0d46998843820a61dd03334235"
+  },
   "electron/companion-e2e.test.mjs": {
     "category": "stronger_startupbot",
     "reason": "Requires the operator-configured relay host before token requests or network connections. Offline-compatible descriptors and synthetic relay fixtures exercise trusted and rejected endpoints.",
@@ -527,19 +578,19 @@
   },
   "electron/server-install-plan.mjs": {
     "category": "stronger_startupbot",
-    "reason": "Installs only the requested StartupBot server archive over SSH, verifies the installed package identity and version, and preserves the installed version floor. The package name and layout from existing StartupBot installs are retained.",
+    "reason": "Installs only the requested StartupBot server archive over SSH, verifies the installed package identity and version, and preserves the installed version floor. The package name and layout from existing StartupBot installs are retained. Compares numeric prerelease identifiers exactly at the downgrade floor. Reads the current release from its installation link, rechecks its version and package identity under lock, and refuses a linked target folder.",
     "evidence": [
       "electron/server-install-plan.node-test.mjs"
     ],
-    "candidate_sha256": "89c987d82f2b8fab59b09351b68bb695f27a1f618f06c9714a46a70d7f77b9b6"
+    "candidate_sha256": "2fe5ee50532c1674f2c822c3408f987e981e7779e705a57d831da6c783dc9b38"
   },
   "electron/server-install-plan.node-test.mjs": {
     "category": "stronger_startupbot",
-    "reason": "The fixture accepts only the precise fork archive URL, exercises unavailable and invalid releases and checks that an existing installation stays in place. Wrong repository metadata prevents reuse.",
+    "reason": "The fixture accepts only the precise fork archive URL, exercises unavailable and invalid releases and checks that an existing installation stays in place. Wrong repository metadata prevents reuse. Compares numeric prerelease identifiers exactly at the downgrade floor. Reads the current release from its installation link, rechecks its version and package identity under lock, and refuses a linked target folder.",
     "evidence": [
       "electron/server-install-plan.node-test.mjs"
     ],
-    "candidate_sha256": "cf005431279e7a2a4fedead803df4b7065537e26fd1b1bce299e5655afcdcf7a"
+    "candidate_sha256": "0c9a2c3d2593609d02ee7c01b3b5716bf185f1ebb31c3edc621cb87130980393"
   },
   "packages/phone-protocol/src/pairing-link.ts": {
     "category": "imported_with_adaptation",
@@ -1437,12 +1488,12 @@
   },
   "server/host/mcp-sign-in-cards.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Retains per-person sign-in ownership in private conversations, rejects ambiguous shared sign-in, and records the actual tool reachability in the StartupBot continuation message.",
+    "reason": "Retains per-person sign-in ownership in private conversations, rejects ambiguous shared sign-in, and records the actual tool reachability in the StartupBot continuation message. The connection failure card identifies StartupBot.",
     "evidence": [
       "server/mcp-sign-in-card.e2e.test.ts",
       "server/mcp-sign-in-card.test.ts"
     ],
-    "candidate_sha256": "047836b86a22d1e899ab463128019f654951fd0856b43ab611433dfa4ee1c375"
+    "candidate_sha256": "b1f993b4c2868030cd5728fa6a479b2f5c8182bbf4f0ba11911d362ee495254b"
   },
   "server/host/mcp-url-checks.ts": {
     "category": "imported_with_adaptation",
@@ -1836,23 +1887,23 @@
   },
   "server/mcp-oauth.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Associates a refresh with the exact sign-in record and rejects a result after sign-out or replacement. Upstream durable spent-token tracking protects rotation across restart and uncertain replies.",
+    "reason": "Associates a refresh with the exact sign-in record and rejects a result after sign-out or replacement. Upstream durable spent-token tracking protects rotation across restart and uncertain replies. The OAuth fixture checks the StartupBot name in identity-bearing diagnostics.",
     "evidence": [
       "server/mcp-oauth.test.ts",
       "server/mcp-oauth-refresh-races.test.ts",
       "server/mcp-oauth-store.test.ts"
     ],
-    "candidate_sha256": "fe868356a9ea77fb9f27887df6eb123e3a1d92de522cc90a0d8fd42abd69dca3"
+    "candidate_sha256": "7a63aee71cd44d6d45fd0f49e6fd642d459a152f2c1e5ea6999c6b23da304836"
   },
   "server/mcp-oauth.ts": {
     "category": "stronger_startupbot",
-    "reason": "Associates a refresh with the exact sign-in record and rejects a result after sign-out or replacement. Upstream durable spent-token tracking protects rotation across restart and uncertain replies.",
+    "reason": "Associates a refresh with the exact sign-in record and rejects a result after sign-out or replacement. Upstream durable spent-token tracking protects rotation across restart and uncertain replies. Registration and sign-in diagnostics identify StartupBot.",
     "evidence": [
       "server/mcp-oauth-refresh-races.test.ts",
       "server/mcp-oauth.test.ts",
       "server/mcp-oauth-store.test.ts"
     ],
-    "candidate_sha256": "d077b64ba3fc084c0a51da6536336043259bc2f90bbdbd56c7223e1eded100a0"
+    "candidate_sha256": "df3f83602f66cbde4f29461c6415d3aef2febfbe1a7af41f688a74c93a811825"
   },
   "server/mcp-server.test.ts": {
     "category": "imported_with_adaptation",
@@ -2769,12 +2820,12 @@
   },
   "server/surface.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Retains upstream host-path detection and place selection for Linux, macOS and Windows. The selected StartupBot surface instructions explicitly direct the agent to inspect, act and verify on the mounted surface.",
+    "reason": "Retains upstream host-path detection and place selection for Linux, macOS and Windows. The selected StartupBot surface instructions explicitly direct the agent to inspect, act and verify on the mounted surface. The computer-selection instructions name StartupBot while preserving the explicitly requested surface.",
     "evidence": [
       "server/surface.test.ts",
       "server/surface-pins.e2e.test.ts"
     ],
-    "candidate_sha256": "927ef328267f911d6f5199513a392cfffc777fd04c3cde019aed3d0f425313bf"
+    "candidate_sha256": "3636f80538e0744f168b73a6cc5d18cc3220e0891bbca1fdba9795ae2498da87"
   },
   "server/task-record.ts": {
     "category": "stronger_startupbot",

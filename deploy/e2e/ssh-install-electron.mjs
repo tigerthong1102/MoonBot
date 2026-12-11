@@ -4,19 +4,20 @@
 // against a throwaway Ubuntu machine with systemd and sshd in Docker (deploy/e2e/ssh-box.mjs).
 // Pick the host → install → paired → open it → quit and launch again → still signed in through a reopened tunnel →
 // Update from its row → Uninstall, confirmed.
-//   pnpm build && pnpm build:server
+//   pnpm build && pnpm build:server && node scripts/build-npm-package.mjs
 //   OMB_SSH_INSTALL_ELECTRON_E2E=1 node deploy/e2e/ssh-install-electron.mjs [--keep] [--shots DIR]
 // Needs Docker and the internet inside the container (nodejs.org, npmjs.com). The app's own sockets may reach only
 // this computer. Its windows show on screen while it runs.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { ARCHIVES_DIR, prepareArchives } from "./ssh-install-archives.mjs";
 import { startBox } from "./ssh-box.mjs";
 
 if (process.env.OMB_SSH_INSTALL_ELECTRON_E2E !== "1") {
@@ -44,9 +45,23 @@ function stage(version) {
   const app = join(paths.stage, "app"), resources = join(paths.stage, "resources");
   rmSync(paths.stage, { recursive: true, force: true });
   cpSync(join(ROOT_DIR, "electron"), join(app, "electron"), { recursive: true, filter: (source) => !/\.test\.|node-test\.|[\\/]node_modules([\\/]|$)/.test(source) });
+  mkdirSync(join(app, "shared"), { recursive: true });
+  for (const file of ["startupbot-release.mjs", "service-hosts.mjs"]) cpSync(join(ROOT_DIR, "shared", file), join(app, "shared", file));
+  // This staged app sends the production SSH script, substituting only the already-validated package URL.
+  const harness = join(app, "deploy", "e2e");
+  mkdirSync(harness, { recursive: true });
+  cpSync(join(ROOT_DIR, "deploy", "e2e", "ssh-install-archives.mjs"), join(harness, "ssh-install-archives.mjs"));
+  const client = join(app, "electron", "ssh-client.mjs");
+  renameSync(client, join(app, "electron", "ssh-client-real.mjs"));
+  writeFileSync(client, [
+    'export * from "./ssh-client-real.mjs";',
+    'import { createSshClient as realClient } from "./ssh-client-real.mjs";',
+    'import { withLocalArchives } from "../deploy/e2e/ssh-install-archives.mjs";',
+    'export const createSshClient = options => withLocalArchives(realClient(options));',
+  ].join("\n"));
   mkdirSync(join(app, "src", "locales"), { recursive: true });
   for (const file of readdirSync(join(ROOT_DIR, "src", "locales"))) if (file.endsWith(".json") && file !== "source-hashes.json") cpSync(join(ROOT_DIR, "src", "locales", file), join(app, "src", "locales", file));
-  writeFileSync(join(app, "package.json"), JSON.stringify({ name: "openmausbot-ssh-e2e", productName: "OpenMausBot SSH e2e", version, type: "module", main: "entry.mjs" }));
+  writeFileSync(join(app, "package.json"), JSON.stringify({ name: "openmausbot-ssh-e2e", productName: "StartupBot SSH e2e", version, type: "module", main: "entry.mjs" }));
   cpSync(join(ROOT_DIR, "deploy", "e2e", "ssh-install-electron-entry.mjs"), join(app, "entry.mjs"));
   const portsFile = join(app, "electron", "desktop-ports.mjs");
   const ports = readFileSync(portsFile, "utf8");
@@ -143,6 +158,13 @@ const inPage = async (expression) => { const view = await page(); try { return a
 const shot = async (name) => { const view = await page(); try { await view.shot(name); } finally { view.close(); } };
 const click = (selector) => inPage(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) throw new Error("no ${selector.replace(/"/g, "'")}"); el.click(); return true; })()`);
 const openDevices = () => main(`for (const win of electron.BrowserWindow.getAllWindows()) win.webContents.send("app:open-settings", "devices"); return true;`);
+const localLabels = (key) => {
+  const dir = join(ROOT_DIR, "src", "locales");
+  const labels = readdirSync(dir).filter((file) => file.endsWith(".json") && file !== "source-hashes.json")
+    .map((file) => JSON.parse(readFileSync(join(dir, file), "utf8"))[key]).filter(Boolean);
+  assert.ok(labels.length, `missing label ${key}`);
+  return JSON.stringify([...new Set(labels)]);
+};
 const environments = () => JSON.parse(readFileSync(join(paths.userData, "environments.json"), "utf8"));
 const quit = async () => {
   await main("setTimeout(() => electron.app.quit(), 50); return true;").catch(() => null);
@@ -153,7 +175,9 @@ const quit = async () => {
 let box = null;
 let passed = false;
 try {
+  const archives = prepareArchives(root, [OLD, NEW]);
   box = await startBox(paths.home);
+  box.docker("cp", archives, `${box.name}:${ARCHIVES_DIR}`);
   log(`machine ${box.name} up; launching the app as ${OLD}`);
   await launch(OLD);
   await until(`document.readyState === "complete" && Boolean(document.querySelector("#root > *"))`, { what: "the app's first page", ms: 120_000 });
@@ -214,7 +238,7 @@ try {
   await click("[data-setup-done]");
   await until(`Boolean(document.querySelector('[data-device-node="${node}"]'))`, { what: "the server's row after the update" });
   if (!(await inPage(`Boolean(document.querySelector('[data-device-details="${node}"]'))`))) await click(`[data-device-node="${node}"]`);
-  await until(`!document.querySelector('[data-device-details="${node}"] [data-device-action="setup-again"]') && !document.querySelector('[data-device-node="${node}"]')?.closest("[data-device-row]")?.textContent?.includes("A new version is ready")`,
+  await until(`!document.querySelector('[data-device-details="${node}"] [data-device-action="setup-again"]') && !${localLabels("devicesPage.note.updateReady")}.some(label => document.querySelector('[data-device-node="${node}"]')?.closest("[data-device-row]")?.textContent?.includes(label))`,
     { ms: 15_000, what: "the row to drop Update, well before the next minute's check" });
   await shot("06b-row-updated");
 
@@ -226,7 +250,7 @@ try {
   await click('[data-device-action="uninstall"]');
   await until(`Boolean(document.querySelector("[role=alertdialog]"))`, { what: "Uninstall's question" });
   await shot("07a-uninstall-ask");
-  await inPage(`(() => { const buttons = [...document.querySelectorAll("[role=alertdialog] button")]; buttons.find((button) => button.textContent === "Uninstall").click(); return true; })()`);
+  await inPage(`(() => { const buttons = [...document.querySelectorAll("[role=alertdialog] button")]; const confirm = buttons.find((button) => ${localLabels("serverSetup.uninstall")}.includes(button.textContent.trim())); if (!confirm) throw new Error("Missing localized uninstall confirmation"); confirm.click(); return true; })()`);
   await until(`!document.querySelector('[data-device-node="${node}"]')`, { ms: 120_000, what: "the row to go" });
   await shot("07-uninstalled");
   assert.ok(!environments().environments.some((entry) => entry.id === saved.id), "forgotten here");

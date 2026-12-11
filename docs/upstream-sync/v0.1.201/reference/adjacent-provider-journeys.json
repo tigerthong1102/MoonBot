@@ -1,0 +1,90 @@
+{
+  "serverFixtureCommit": "e0d5abb8b",
+  "platform": "macOS arm64",
+  "node": "v26.4.0",
+  "vitest": "4.1.12",
+  "browser": "Google Chrome 158.0.8127.108, headless, with per-fixture sessions and homes",
+  "serverCommand": "node node_modules/vitest/vitest.mjs run --maxWorkers=2 server/boot-readiness.e2e.test.ts server/browser-shutdown.e2e.test.ts server/computer-take-control.e2e.test.ts server/phone-shared-vm.e2e.test.ts server/registry-c2-env.e2e.test.ts server/registry-c2-env.test.ts server/registry-c2-start.e2e.test.ts scripts/testing/cloud-sleep-wake.e2e.test.ts",
+  "browserCommand": "OMB_UI_E2E=1 node node_modules/vitest/vitest.mjs run --maxWorkers=1 scripts/testing/automations-journey.ui.e2e.test.ts",
+  "environment": "Set OMB_AGENT_BROWSER_PATH and AGENT_BROWSER_EXECUTABLE_PATH to existing local executables and OMB_AUTOMATIONS_JOURNEY_SHOTS to an empty directory. Each server uses a temporary data folder and the CLI fixtures. Boat, VM, webhook receiver and Admin calls are synthetic or loopback. The browser runs the production renderer components through the verification preview.",
+  "results": {
+    "server/boot-readiness.e2e.test.ts": {
+      "passed": 4,
+      "failed": 0,
+      "skipped": 0,
+      "sourceSha256": "c040eb1713addda6e5ddc58c00b1806320c177ecf58cf71526caa29774d2abcd"
+    },
+    "server/browser-shutdown.e2e.test.ts": {
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "sourceSha256": "2398c9d7659a1af6f08e3914568f627211fc952e2fd822e783177ab905ba49f0"
+    },
+    "server/computer-take-control.e2e.test.ts": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "sourceSha256": "e5131ea2a5f72feda7d5d7e49224fdb486e79fff192eef40e8b5635f86282d0d"
+    },
+    "server/phone-shared-vm.e2e.test.ts": {
+      "passed": 71,
+      "failed": 0,
+      "skipped": 0,
+      "sourceSha256": "cf9f19826fcdd06fc5ed4a213b87115962cb9ed02d2518d1bbdcebf5b544cb49"
+    },
+    "server/registry-c2-env.e2e.test.ts": {
+      "passed": 0,
+      "failed": 0,
+      "skipped": 1,
+      "sourceSha256": "ca399cbb4c16d70681fb6fe33e0701145de2f131cddab2e42119eea7f3692f76",
+      "skippedTests": [
+        "the desktop's one restart with a choice reaches a running server; the same value afterwards, or without a stop, does nothing"
+      ]
+    },
+    "server/registry-c2-env.test.ts": {
+      "passed": 6,
+      "failed": 0,
+      "skipped": 0,
+      "sourceSha256": "34db5c217d5d41c80a5c5482fec3226bfc314d7171c7c30e3d30e8440ccd871a"
+    },
+    "server/registry-c2-start.e2e.test.ts": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 3,
+      "sourceSha256": "a95e285cc9b126ba53902636b5f2f5b5c5533bb3dd9d79b5ebc541c421185a5d",
+      "skippedTests": [
+        "a real server starts on a flipped folder and serves every thread from rows",
+        "an older database stops the start with exit 78 and one last line; restarts pile nothing up; the doctor's named choice gets back in",
+        "the active conversation's row is missing (an older database): the start stops, \"keep\" gets the person back in, and it stays in"
+      ]
+    },
+    "scripts/testing/cloud-sleep-wake.e2e.test.ts": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "sourceSha256": "f13785be1533b26ab504811684dc1686c0aa7e419e6d3530e520cf2b0ca992a8"
+    },
+    "scripts/testing/automations-journey.ui.e2e.test.ts": {
+      "sourceSha256": "97ecdec97701df8da9761f941ed17e03c89dd81d996033dd7e175a8e5b917343",
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "summary": {
+    "passed": 93,
+    "failed": 0,
+    "skipped": 4
+  },
+  "registryFormat": "Four tests require a data-format writer at version 3 or later. The candidate writes 1 and reads 2. Its refusal to promote a format-3 registry and the recovery unit cases ran.",
+  "verifiedInteractions": [
+    "A failed routine remains discoverable after restart, clears its notification when read, and stays clear on a later restart.",
+    "Desktop schedule and webhook creation, good and bad webhook calls, pause, resume, edit, calendar, provider failure, undo, deletion, restart, scheduled firing and 390px-wide layout.",
+    "Cloud owner versus webhook-origin approvals, handling of secrets, loopback calls to the copied address, permission details before and after expansion, and bot cleanup."
+  ],
+  "screenshotCount": 38,
+  "limits": "This evidence covers script-driven providers, local control boundaries and a simulated Cloud. It does not measure live provider or cloud availability.",
+  "browserCandidate": "36e7a59619837d38e6b5d19ac1aba62efd4fee2c",
+  "browserIsolation": "All three browser cases passed together from a git archive of the browserCandidate with the shared dependency installation. No uncommitted application files were included.",
+  "chatKeyRegression": "The desktop case caught a duplicate React child key between ChatSkillLibrary and ThreadGoals. Distinct keys preserve their per-thread resets. The final run verified zero browser console errors."
+}

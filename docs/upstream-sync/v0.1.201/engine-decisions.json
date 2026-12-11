@@ -2663,5 +2663,15 @@
     ],
     "candidate_blob": "e64043783d132e95f0f65d8786245bd15e8077b3",
     "source_sha256": "d3ce02177f3413b310968ca39d29633934923f021fa21b5966e3171c9f6acbd3"
+  },
+  "scripts/package-payload.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves complete installed-package path, byte, mode and symlink comparison with the single expected NSIS uninstaller exception. Unexpected entries include their paths and types in the assertion output on hosted Windows.",
+    "evidence": [
+      "scripts/package-payload.node-test.mjs",
+      "scripts/package-payload.mjs"
+    ],
+    "source_sha256": "36d2ec008a362c1ec8c0d94f69c0df1ba902f572be9b31ec394f0ecde1fd0b31",
+    "candidate_blob": "70b899e768da0fc1b93a493e2a574c7ab2c9c1b3"
   }
 }

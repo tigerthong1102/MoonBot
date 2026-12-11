@@ -43,3 +43,5 @@ At `633545011`, each application accepted a generated 1,049,823-byte PNG through
 ```sh
 node scripts/upstream-sync/reference/application-smoke.mjs "$candidate" /tmp/attachments.json --attachments
 ```
+
+At `33f59b2c1`, eight alternating pairs reached server readiness in a median 2.622 s for the vendor and 2.932 s for StartupBot. First assistant text over SSE took 224.0 and 280.5 ms respectively on first turns, and 36.7 and 39.1 ms on subsequent turns. All 48 turns used the same scripted provider. [Paired samples and host details](application-immediate-33f59.json)

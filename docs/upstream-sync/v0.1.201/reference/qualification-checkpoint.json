@@ -277,7 +277,7 @@
     }
   },
   "preservation": {
-    "candidate": "7da28a3d297e385aac368627384fe0888b8e2778",
+    "candidate": "33f59b2c1fadaaad289b1a946fddf97057dfb702",
     "groups": {
       "ai-twin": {
         "exit": 0,
@@ -337,7 +337,7 @@
     }
   },
   "renewal_mutation": {
-    "candidate": "7da28a3d297e385aac368627384fe0888b8e2778",
+    "candidate": "33f59b2c1fadaaad289b1a946fddf97057dfb702",
     "fixture": "server/drivers/claude-turns-4.test.ts",
     "test_sha256": "dedd96a171c7fe91583255c833af58adf36aa11defa58316c81fc00abe88c1f7",
     "runtime": "v26.4.0",
@@ -371,7 +371,7 @@
   "migration": {
     "sqlite": "3.54.1",
     "baseline": "3500479f095e3e87889b63f83e081c177daede59",
-    "candidate": "7da28a3d297e385aac368627384fe0888b8e2778",
+    "candidate": "33f59b2c1fadaaad289b1a946fddf97057dfb702",
     "fixture": "local SQLite",
     "databases": [
       {

@@ -64,7 +64,10 @@ export function mouthFrame() { throw Error("The reference harness does not rende
       report.referenceAdapter = { purpose: "Neutral single-ID catalog and inert face-module imports for commercially excluded avatars. This workload does not exercise avatar rendering.", bodySha256: sum(stub), faceSha256: sum(faceStub) };
     }
   }
-  if (["--original-suites", "--recovery-suites"].includes(process.argv[4])) {
+  if (process.argv[4] === "--resources") {
+    const { measureResources } = await import("./application-resources.mjs");
+    await measureResources({ roots, report, destination });
+  } else if (["--original-suites", "--recovery-suites"].includes(process.argv[4])) {
     const { compareOriginalSuites } = await import("./original-suites.mjs");
     compareOriginalSuites({ roots, workspace, report, destination, recovery: process.argv[4] === "--recovery-suites" });
   } else if (["--phases", "--immediate", "--cpu"].includes(process.argv[4])) {

@@ -31,3 +31,9 @@ node scripts/upstream-sync/reference/application-smoke.mjs 6a4b8847b /tmp/startu
 node scripts/upstream-sync/reference/application-smoke.mjs 6a4b8847b /tmp/startupbot-cpu.json --cpu
 node scripts/upstream-sync/reference/application-smoke.mjs 8a7ac3802 /tmp/startupbot-workflow.json --immediate c88a3a836
 ```
+
+Three later paired trials at `a49bdf0b1` sampled the server process on a shared M1 Pro. After one idle second, median RSS was 391,024 KiB upstream and 410,800 KiB on StartupBot. Each fresh server accepted 16 routines scheduled for the following day. Across the three trials the median of the per-trial median times to create one routine was 20.76 ms upstream and 24.84 ms on StartupBot. Reading the resulting list took 3.86 ms and 3.27 ms respectively. No routine ran and no model was called. These RSS samples cover the server PID at three points. [Raw CPU, RSS and HTTP samples](resources-a49.json)
+
+```sh
+node scripts/upstream-sync/reference/application-smoke.mjs a49bdf0b1 /tmp/routine-resources.json --resources
+```

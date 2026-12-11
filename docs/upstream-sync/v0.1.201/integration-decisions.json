@@ -4152,7 +4152,7 @@
     "candidate_sha256": "26c1811520a3c5928b22f80f04313e0426ef8131618371ccac3aef24a84c9a90"
   },
   "ios/App/ChatView.swift": {
-    "category": "imported_with_adaptation",
+    "category": "startupbot_preserved",
     "reason": "Drive autoscroll from UTF-8 growth, including appended combining marks.",
     "evidence": [
       "ios/Tests/CompanionCoreTests/RosterPreviewTests.swift",
@@ -4161,7 +4161,7 @@
     "candidate_sha256": "132f7a26d8ed83ffaa7233b39709257f65378fcf10705c5c04cf98d024f9b035"
   },
   "ios/Sources/CompanionCore/ChatPreferences.swift": {
-    "category": "imported_with_adaptation",
+    "category": "startupbot_preserved",
     "reason": "Render the last visible roster item directly when the selected activity policy permits it.",
     "evidence": [
       "ios/Tests/CompanionCoreTests/RosterPreviewTests.swift",
@@ -4170,7 +4170,7 @@
     "candidate_sha256": "e67f132718999b195507262cf20be25a144f2d709453b509cb302b883bcaa1b9"
   },
   "ios/Tests/CompanionCoreTests/RosterPreviewTests.swift": {
-    "category": "imported_with_adaptation",
+    "category": "startupbot_preserved",
     "reason": "Cover last-message visibility and grouped activity previews.",
     "evidence": [
       "ios/Tests/CompanionCoreTests/RosterPreviewTests.swift",

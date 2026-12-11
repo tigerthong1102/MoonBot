@@ -1586,7 +1586,7 @@
     "comparison": "identical vendor blob"
   },
   "server/drivers/pi.ts": {
-    "category": "imported_unchanged",
+    "category": "imported_with_adaptation",
     "reason": "The vendor driver includes the fork Pi catalog/usage modules and records assistant message_end usage, while preserving the upstream Pi transport and turn lifecycle. The operator-facing message uses the StartupBot product name.",
     "evidence": [
       "server/drivers/pi.test.ts",
@@ -1595,7 +1595,7 @@
     ],
     "source_sha256": "96941bc7cb69cc9cb7e8d454feb49af5dd81b03dce5821259e506c9967b65a0e",
     "candidate_blob": "2ea30a9143dd7b3c669c08d764c403ec5b7273e0",
-    "comparison": "identical vendor blob"
+    "comparison": "Only the product name in the extension diagnostic differs from the vendor."
   },
   "server/drivers/prompt-split.ts": {
     "category": "imported_with_adaptation",

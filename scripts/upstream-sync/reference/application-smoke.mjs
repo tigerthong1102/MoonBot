@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { basename, join, resolve, dirname } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -35,7 +35,17 @@ try {
     const archive = join(workspace, side + ".tar");
     git("archive", "-o", archive, report[side]);
     execFileSync("tar", ["-xf", archive, "-C", root]); rmSync(archive);
-    symlinkSync(resolve("node_modules"), join(root, "node_modules"), "dir");
+    const modules = join(root, "node_modules");
+    if (process.argv[4] === "--recovery-suites") {
+      // The PDF worker is served as a Vite asset. It must reside inside the
+      // fixture's source root, just as it does in an installed checkout.
+      mkdirSync(modules);
+      for (const name of readdirSync("node_modules")) {
+        const source = resolve("node_modules", name);
+        if (name === "pdfjs-dist") cpSync(realpathSync(source), join(modules, name), { recursive: true });
+        else symlinkSync(source, join(modules, name));
+      }
+    } else symlinkSync(resolve("node_modules"), modules, "dir");
     if (side === "reference" && upstream === filteredVendor) {
       const stub = `import { z } from "zod";
 export const MASCOT_BODY_IDS = ["fixture-circle"] as const;
@@ -54,9 +64,9 @@ export function mouthFrame() { throw Error("The reference harness does not rende
       report.referenceAdapter = { purpose: "Neutral single-ID catalog and inert face-module imports for commercially excluded avatars. This workload does not exercise avatar rendering.", bodySha256: sum(stub), faceSha256: sum(faceStub) };
     }
   }
-  if (process.argv[4] === "--original-suites") {
+  if (["--original-suites", "--recovery-suites"].includes(process.argv[4])) {
     const { compareOriginalSuites } = await import("./original-suites.mjs");
-    compareOriginalSuites({ roots, workspace, report, destination });
+    compareOriginalSuites({ roots, workspace, report, destination, recovery: process.argv[4] === "--recovery-suites" });
   } else if (["--phases", "--immediate", "--cpu"].includes(process.argv[4])) {
     const { measurePhases } = await import("./application-phases.mjs");
     await measurePhases({ roots, workspace, report, destination });

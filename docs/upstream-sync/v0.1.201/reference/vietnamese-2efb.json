@@ -1,0 +1,26 @@
+{
+  "candidate": "2efb145b2fd7231e5f462b1124f7b20ca9fbb07a",
+  "frozen_baseline": "3500479f095e3e87889b63f83e081c177daede59",
+  "identical_directories": [
+    "skills/kiem-toan",
+    "scripts/business-connectors"
+  ],
+  "tests": [
+    {
+      "command": "node --test scripts/business-connectors/{discovery,compatibility,setup-plan}.fixture.ts",
+      "passed": 35
+    },
+    {
+      "command": "pnpm exec vitest run --maxWorkers=1 scripts/testing/mock-accounting-rpa.test.mjs scripts/vietnamese-locales.test.mjs",
+      "passed": 13,
+      "coverage": "Includes the 10,000 synthetic accounting draft corpus."
+    },
+    {
+      "command": "python3 scripts/business-connectors/tests/audit-skill.py",
+      "runner": "PowerShell 7.7.1 Darwin arm64",
+      "passed": 7,
+      "coverage": "Disposable Excel and XML sources through the shipped PowerShell entry point."
+    }
+  ],
+  "scope": "No live MISA databases or external accounting writes."
+}

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
-const suites = [
+const originalSuites = [
   "server/drivers/acp/custom-model-catalog.test.ts",
   "server/drivers/acp/session-model-controls.test.ts",
   "server/drivers/acp/retry-cancellation.test.ts",
@@ -25,7 +25,22 @@ const suites = [
   "src/lib/websocket-events.test.ts",
 ];
 
-export function compareOriginalSuites({ roots, workspace, report, destination }) {
+const recoverySuites = [
+  "server/atomic.test.ts",
+  "server/compaction-summary.test.ts",
+  "server/host/conversation-compaction.test.ts",
+  "server/headless/events-reconnect.test.ts",
+  "server/team-memory-search-cost.test.ts",
+  "server/data/sheet.test.ts",
+  "src/components/file-viewers/pdf-viewer.dom.test.ts",
+  "src/lib/pdf-view.test.ts",
+  "src/lib/sheet-cells.test.ts",
+  "src/state/data-sheets.test.ts",
+  "src/components/bot-settings/skill-import.dom.test.ts",
+];
+
+export function compareOriginalSuites({ roots, workspace, report, destination, recovery }) {
+  const suites = recovery ? recoverySuites : originalSuites;
   const results = {};
   const fixtures = {};
   const productFixtures = {};

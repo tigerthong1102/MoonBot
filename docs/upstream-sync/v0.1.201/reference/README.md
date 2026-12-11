@@ -16,3 +16,13 @@ For the historical pre-sync comparison use commit `266e2d5f8191201a0fbcf99905843
 - `baseline.json` compares the filtered vendor and pre-sync product. The original four suites passed 38 tests per side. Missing APIs identify source-level gaps. Separate native or server implementations may provide analogous behavior.
 - `thread-lookup-preview.json` isolates the proposed lookup change and its four regression tests in the filtered vendor. It compares 50,000 warm indexed lookups on 10,000 synthetic tasks and 50,000 replay-frame insertions over seven samples with one warmup. The lookup fix corrects first-duplicate selection and newly shared thread ownership. Full Store conflict resolution and runtime acceptance remain pending.
 - `store-collection.json` records the original Store suite's collection failure on the filtered vendor. Supplying an isolated single-ID avatar catalog made the suite runnable as a diagnostic. The product needs its own supported catalog.
+
+## Original upstream scenarios on the integrated runtime
+
+Run the upstream fixtures unchanged on both source trees, followed by the product's own copies on the candidate. The runner records individual assertion names, outcomes, fixture hashes and all discrepancies. A difference returns a failing exit status for inspection.
+
+```sh
+node scripts/upstream-sync/reference/application-smoke.mjs "$candidate" /tmp/original-suites.json --original-suites
+```
+
+At `8921a01e2`, 338 original assertions passed on the vendor snapshot and 327 passed on StartupBot. The eleven differences concern the desktop-owner identity, cloud branding and Saved Steps' independent readback of actions. All 343 assertions in the candidate versions of the same 18 suites passed. [Per-suite results, differences and reasons](original-suites-8921.json)

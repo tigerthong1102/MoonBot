@@ -1,0 +1,58 @@
+{
+  "candidate": "8921a01e27fd45ac6d835659d6bb6509ea252cdf",
+  "groups": {
+    "ai-twin": {
+      "exit": 0,
+      "numTotalTests": 110,
+      "numPassedTests": 110,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTodoTests": 0
+    },
+    "zalo": {
+      "exit": 0,
+      "numTotalTests": 87,
+      "numPassedTests": 87,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTodoTests": 0
+    },
+    "inbox-mobile": {
+      "exit": 0,
+      "numTotalTests": 193,
+      "numPassedTests": 193,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTodoTests": 0
+    },
+    "inbox-worker": {
+      "exit": 0,
+      "numTotalTests": 97,
+      "numPassedTests": 97,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTodoTests": 0
+    },
+    "billing": {
+      "exit": 0,
+      "numTotalTests": 198,
+      "numPassedTests": 198,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTodoTests": 0
+    },
+    "desktop-adapters": {
+      "exit": 0,
+      "passed": 17
+    },
+    "bilingual-http": {
+      "exit": 0,
+      "numTotalTests": 1,
+      "numPassedTests": 1,
+      "numFailedTests": 0,
+      "numPendingTests": 0,
+      "numTodoTests": 0
+    }
+  },
+  "fixture": "Local fake providers, isolated homes, application data and local Worker simulator. No connected external accounts."
+}

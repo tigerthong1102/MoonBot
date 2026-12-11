@@ -27,7 +27,7 @@ interface Msg {
 /** One row per engine family with a fake in server/testing; `tools` is what that fake's default turn emits. */
 const ENGINES = [
   { id: "acp", driver: "customAcp", cli: "fake-acp-cli.ts", env: { FAKE_ACP_MODELS: "fake-model" }, tools: ["run"] },
-  { id: "claude", driver: "claudeAgent", cli: "fake-claude-cli.ts", env: {}, tools: ["Bash"] },
+  { id: "claude", driver: "claudeAgent", cli: "fake-claude-cli.ts", env: { ANTHROPIC_API_KEY: "sk-ant-fixture-turn" }, tools: ["Bash"] },
   { id: "codex", driver: "codex", cli: "fake-codex-app-server.ts", env: {}, tools: ["*"] },
   { id: "pi", driver: "piAgent", cli: "fake-pi-cli.ts", env: { FAKE_PI_MODE: "tooluse" }, tools: ["bash"] },
 ] as const;
@@ -172,7 +172,7 @@ posixOnly("work digest e2e (every fake engine)", () => {
     expect((await api("PATCH", `/api/bots/${created.id}`, { cwd: project })).status).toBe(200);
 
     // no message yet: the folder is read into the bot's checkpoint, and no snapshot is taken
-    const shadows = join(home, ".openmausbot", "checkpoints", created.id);
+    const shadows = join(home, ".startupbot", "checkpoints", created.id);
     // A shadow is made as <name>.<pid>.new and renamed into place, and the read-ahead stages the folder after that: wait for
     // the staged folder in the shadow itself, not for the first index that appears (the draft's, before the rename).
     const shadow = () => (existsSync(shadows) ? readdirSync(shadows) : []).filter((name) => !name.endsWith(".new")).map((name) => join(shadows, name, ".git")).find((dir) => existsSync(join(dir, "index")));

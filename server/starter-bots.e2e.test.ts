@@ -55,7 +55,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
       features: { smartSetupChoices: false },
       instances: {
         ...Object.fromEntries(["codex", "cursor", "githubCopilot", "qwen", "hermes", "pi"].map((id) => [id, { driver: "not-a-real-driver" }])),
-        claude: { driver: "claudeAgent", displayName: "Claude", config: { cli: claude } },
+        claude: { driver: "claudeAgent", displayName: "Claude", environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-turn" }, config: { cli: claude } },
       },
     }));
     this.port = await freePortBlock([0, 1]);

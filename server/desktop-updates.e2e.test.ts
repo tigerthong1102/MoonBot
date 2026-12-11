@@ -161,9 +161,9 @@ describe.skipIf(process.platform === "win32")("a bot's old desktop after an app 
       mode: "embedded", status: "ready", socketPath: join(home, "cua.sock"),
       mcpCommand: "/fixture/cua-driver", mcpArgs: ["mcp"], mcpEnv: {},
     }), { mode: 0o600 });
-    writeFileSync(join(data, "config.json"), JSON.stringify({ instances: { claude: {
+    writeFileSync(join(data, "config.json"), JSON.stringify({ defaultModelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, instances: { claude: {
       driver: "claudeAgent", config: { cli: join(ROOT, "server/testing/fake-claude-cli.ts") },
-      environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_HISTORY_DIR: dumpDir, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
+      environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-turn", FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_HISTORY_DIR: dumpDir, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
     } } }));
   });
   afterAll(async () => {

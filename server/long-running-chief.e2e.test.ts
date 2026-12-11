@@ -432,6 +432,7 @@ it("tells the Chief a teammate's turn stalled, in the watchdog's words", () => c
 }), hostTimeout(90_000));
 
 it("lets a card hold only its own job: other jobs run beside it, or say once whose card they wait behind", () => chiefJob(async (f) => {
+  await f.api("PATCH", "/api/config", { features: { llmThreadTitles: true } });
   f.script(f.clive.id,
     { key: "G0", match: ["PHASE-G-JOB"], steps: [{ arguments: { bot_ids: [f.mira.id], message: "SHIP-CHECK: run the test suite and say whether the export can ship." } }], reply: "G0: Mira is checking." },
     { key: "G1", match: [SETTLED, "PHASE-G-JOB"], reply: "G-FINAL: the export can ship." },

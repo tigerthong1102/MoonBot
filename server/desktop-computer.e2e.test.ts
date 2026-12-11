@@ -119,9 +119,9 @@ describe("this computer belongs to the desktop app's own server", () => {
       mkdirSync(folder, { recursive: true, mode: 0o700 });
       writeFileSync(join(folder, "cua-connection.json"), JSON.stringify(record), { mode: 0o600 });
     }
-    writeFileSync(join(data, "config.json"), JSON.stringify({ instances: { claude: {
+    writeFileSync(join(data, "config.json"), JSON.stringify({ defaultModelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, instances: { claude: {
       driver: "claudeAgent", config: { cli: join(ROOT, "server/testing/fake-claude-cli.ts") },
-      environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_TEXT_DUMP: join(home, "text-dump.json"), FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
+      environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-turn", FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_TEXT_DUMP: join(home, "text-dump.json"), FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
     } } }));
   });
   afterEach(async () => {

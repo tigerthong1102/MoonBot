@@ -100,13 +100,14 @@ beforeAll(async () => {
       quick: {
         driver: "claudeAgent",
         displayName: "Quick fixture",
-        environment: { FAKE_CLAUDE_MODE: "happy", FAKE_CLAUDE_DUMP: dumpFile },
+        environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-turn", FAKE_CLAUDE_MODE: "happy", FAKE_CLAUDE_DUMP: dumpFile },
         config: { cli: FAKE_CLAUDE },
       },
       tagger: {
         driver: "claudeAgent",
         displayName: "Tagger fixture",
         environment: {
+          ANTHROPIC_API_KEY: "sk-ant-fixture-turn",
           FAKE_CLAUDE_MODE: "happy",
           FAKE_CLAUDE_REPLIES: JSON.stringify(Array.from({ length: 8 }, () => TAGGED_REPLY)),
         },
@@ -116,7 +117,7 @@ beforeAll(async () => {
       stuck: {
         driver: "claudeAgent",
         displayName: "Stuck fixture",
-        environment: { FAKE_CLAUDE_MODE: "hang" },
+        environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-turn", FAKE_CLAUDE_MODE: "hang" },
         config: { cli: FAKE_CLAUDE },
       },
       // stops mid-turn to ask the person a question no rule may answer
@@ -137,7 +138,7 @@ beforeAll(async () => {
       capped: {
         driver: "claudeAgent",
         displayName: "Capped fixture",
-        environment: { FAKE_CLAUDE_MODE: "usage-limit" },
+        environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-turn", FAKE_CLAUDE_MODE: "usage-limit" },
         config: { cli: FAKE_CLAUDE },
       },
       // consults the first teammate list_bots shows through the real agents proxy, and its resume says it saw the result

@@ -102,13 +102,13 @@ posixOnly("Live call e2e", () => {
         instances: {
           claude: {
             driver: "claudeAgent",
-            environment: { FAKE_CLAUDE_REPLIES: JSON.stringify(["Six times seven is 42."]), FAKE_CLAUDE_TEXT_ROUTES: titleRoutes },
+            environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-turn", FAKE_CLAUDE_REPLIES: JSON.stringify(["Six times seven is 42."]), FAKE_CLAUDE_TEXT_ROUTES: titleRoutes },
             config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
           },
           // pauses after its tool result until steerGate exists, so a request spoken then is steered into the running turn
           steer: {
             driver: "claudeAgent",
-            environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: steerGate },
+            environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-turn", FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: steerGate },
             config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
           },
           // cannot steer and never finishes: a request made while it works waits in the queue
@@ -639,6 +639,11 @@ posixOnly("Live call e2e", () => {
 
   // The first call's missing title is checked only after the second's title arrives: an event, not a clock.
   it("names a call from what was asked on it", async () => {
+    const settings = await fetch(`${base}/api/config`, {
+      method: "PATCH", headers: { "content-type": "application/json", origin: base },
+      body: JSON.stringify({ features: { llmThreadTitles: true } }),
+    });
+    expect(settings.status).toBe(200);
     const named = await createBot();
     const sse = await openSse(`${base}/api/events`);
     let callId = "";

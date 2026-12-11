@@ -1133,6 +1133,14 @@
     ],
     "candidate_sha256": "fa358a7ccb47cdd91eda20b12dcbf240584e8011954ce4390b197e1344162014"
   },
+  "server/cloud-computer-wake.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Checks the current StartupBot recovery wording and preserves every limit on automatic replacement and active-user protection.",
+    "evidence": [
+      "server/cloud-computer-wake.test.ts"
+    ],
+    "candidate_sha256": "2d6ca2146bb72b916c6b83041368f50464496b75b3b8e6a3d507507ea071a360"
+  },
   "server/cloud-guest-shell.e2e.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Uses explicitly authenticated fixture models in the owner and delegated role while retaining all guest confinement and refusal assertions.",
@@ -1388,6 +1396,22 @@
     ],
     "candidate_sha256": "44c2ab32f1e7212da837328b0182c84fa7b1d982c46054e033fbe0b1eea91858"
   },
+  "server/desktop-computer.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Selects and authenticates the fake model while preserving denial of desktop access from a server the desktop app did not launch.",
+    "evidence": [
+      "server/desktop-computer.e2e.test.ts"
+    ],
+    "candidate_sha256": "bc68a7ee511a802e7c4eb554deb6fae4852ca56e3ab6f6c489ebe4110d03b20f"
+  },
+  "server/desktop-updates.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Selects and authenticates the scriptable provider for desktop compatibility, automatic selection and scoped thread continuation tests.",
+    "evidence": [
+      "server/desktop-updates.e2e.test.ts"
+    ],
+    "candidate_sha256": "387dac88e370882df5731d7b6cd552e0260fc917b2de06324b71daedbd6efdee"
+  },
   "server/devs-report-send.test.ts": {
     "category": "stronger_startupbot",
     "reason": "Diagnostics require an explicitly configured operator endpoint. The transport refuses upstream hosts and the outbox is bound to its recipient. Work-bot copies, handoffs and held work cannot originate reports.",
@@ -1405,6 +1429,14 @@
       "server/devs-report-send.test.ts"
     ],
     "candidate_sha256": "a2ee889439ad6bf2c26637caea5fb527fbe8f4dbfd27c9d333a79dbaba7d803b"
+  },
+  "server/digest.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Runs the Claude digest driver with synthetic credentials and checks project snapshots in the same StartupBot data directory that the isolated server uses.",
+    "evidence": [
+      "server/digest.e2e.test.ts"
+    ],
+    "candidate_sha256": "5a9594508c77ac4a82dc6ae6c50819f1550217101e098a22a6a496171fbcff21"
   },
   "server/direct-coordination.e2e.test.ts": {
     "category": "imported_with_adaptation",
@@ -1535,6 +1567,22 @@
       "server/fleet.test.ts"
     ],
     "candidate_sha256": "fe2db9f95c4e9d03d6e94c2b48729e3e3c0e1805563c828ebe0e49e395c79ff7"
+  },
+  "server/group-goal-run-one-on-one.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verifies direct group goals, stop, resumption and caps through an authenticated fixture engine.",
+    "evidence": [
+      "server/group-goal-run-one-on-one.e2e.test.ts"
+    ],
+    "candidate_sha256": "d703a6bc43708066f9bbc25125dfe7c25c6579a625929dd5fa0f8e2d0a87d537"
+  },
+  "server/group-goal-wait-cap.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Supplies the sandboxed fake model with credentials so the original group cap and blocked-status assertions exercise actual work.",
+    "evidence": [
+      "server/group-goal-wait-cap.e2e.test.ts"
+    ],
+    "candidate_sha256": "f4cdb61e9a8cbe6f6d263a6159f9a8226cbe58aaa7abde7ab80dbabd54dfce72"
   },
   "server/headless/connect.test.ts": {
     "category": "stronger_startupbot",
@@ -2034,6 +2082,22 @@
     ],
     "candidate_sha256": "378105b42d1830eba29dd43a6d7c8588334c9fec54ba2a181226420e9a4f1457"
   },
+  "server/live-call.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Uses a scoped model credential and opts into generated titles for the title-specific call while preserving voice and approval isolation checks.",
+    "evidence": [
+      "server/live-call.e2e.test.ts"
+    ],
+    "candidate_sha256": "a5235a6f9dd929126975a54fc2273f1c145f4912b1535f9ab2d872a60cebe975"
+  },
+  "server/long-running-chief.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Enables optional model titles for the specific case that asserts a named thread in the pending approval notice.",
+    "evidence": [
+      "server/long-running-chief.e2e.test.ts"
+    ],
+    "candidate_sha256": "8f2d9744ff980e9e38fb531c615f2f71d5b55808be947af77092d1012d8e7ad4"
+  },
   "server/main-thread.ts": {
     "category": "imported_unchanged",
     "reason": "The candidate matches the filtered vendor source. Preserves the existing memory home thread selector and current upstream task routing with a single exported selector.",
@@ -2200,6 +2264,14 @@
     ],
     "candidate_sha256": "2c3035161e18c88049620ab06d163a464e99b075c60976c034b2f8edd2a484b2"
   },
+  "server/notification-routing.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Supplies credentials only to the scripted Claude engines while verifying room, person and host notification routing.",
+    "evidence": [
+      "server/notification-routing.e2e.test.ts"
+    ],
+    "candidate_sha256": "13bc1b9bf130756ec892b3a76b8854ba564d5fdce2fac5739fabf2026146bd91"
+  },
   "server/org-library.ts": {
     "category": "stronger_startupbot",
     "reason": "Refuses unauthorized upstream admin origins in newly received organization libraries and when restoring previously persisted library sources.",
@@ -2274,6 +2346,14 @@
       "server/steer-unattended.e2e.test.ts"
     ],
     "candidate_sha256": null
+  },
+  "server/phone-claim.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Selects and authenticates the fake model so phone seat ownership and revocation exercise actual turns.",
+    "evidence": [
+      "server/phone-claim.e2e.test.ts"
+    ],
+    "candidate_sha256": "669eb8fafb1af27039b63010a336ddd2b41437b9896add5f33fce9f9a69b1df0"
   },
   "server/phone-relay.e2e.test.ts": {
     "category": "stronger_startupbot",
@@ -2859,6 +2939,14 @@
     ],
     "candidate_sha256": "84917c2da6dbf9dcd6c089ea75429d5432f895dff9f9a7799455e8c3e27cec49"
   },
+  "server/runtime-roots.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Uses a scoped fixture key for the desktop root so the seat queue can resume a real synthetic turn.",
+    "evidence": [
+      "server/runtime-roots.e2e.test.ts"
+    ],
+    "candidate_sha256": "01bf5c307fbd3730d7ca55c7f8ba304f02049fe10077b105af8db66fd5764b1a"
+  },
   "server/safety-floor-gate.test.ts": {
     "category": "imported_unchanged",
     "reason": "The vendor parser includes the fork’s Windows disk and home-path protections and extends recognition of nested POSIX commands. Permission cards and full access both retain the safety-floor refusal.",
@@ -3031,6 +3119,14 @@
     ],
     "candidate_sha256": "df36fde3bf74931175c3144b01f315a410dd97a2ae0b485a1627bdcaf47ef587"
   },
+  "server/starter-bots.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Runs starter and paused-bot cases with a synthetic provider key so creation limits and routine decisions are enforced during real dispatch.",
+    "evidence": [
+      "server/starter-bots.e2e.test.ts"
+    ],
+    "candidate_sha256": "dddcb0da49b7a0c466c18a55d16f74504e738a20db0a08a890e30f6749cef4cf"
+  },
   "server/steer-unattended.e2e.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Exercises unattended provider permission prompts with current native session events.",
@@ -3038,6 +3134,14 @@
       "server/steer-unattended.e2e.test.ts"
     ],
     "candidate_sha256": "a2415d1b2289faa05c9f68d31466902319b095595b910cb29e8dbb49de88c198"
+  },
+  "server/surface-pins.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Runs the scoped synthetic provider on the pinned computer while checking owner pins and thread isolation.",
+    "evidence": [
+      "server/surface-pins.e2e.test.ts"
+    ],
+    "candidate_sha256": "8e14c842f18c2bf81568dd7964068fa8ab3ee7dda4b822ea7fa64bc8cb401392"
   },
   "server/surface.ts": {
     "category": "imported_with_adaptation",

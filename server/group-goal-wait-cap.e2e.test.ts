@@ -39,7 +39,7 @@ const api = async (method: string, path: string, body?: unknown): Promise<{ stat
 const fixture = (displayName: string, environment: Record<string, string>) => ({
   driver: "claudeAgent",
   displayName,
-  environment,
+  environment: { ...environment, ANTHROPIC_API_KEY: "sk-ant-fixture-turn" },
   config: { cli: FAKE_CLAUDE },
 });
 

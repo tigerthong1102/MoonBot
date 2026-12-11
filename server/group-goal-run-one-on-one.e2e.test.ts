@@ -64,6 +64,7 @@ beforeAll(async () => {
     driver: "claudeAgent",
     displayName: `${name} fixture`,
     environment: {
+      ANTHROPIC_API_KEY: "sk-ant-fixture-turn",
       FAKE_CLAUDE_PROMPTS: join(home, `${name}-prompts.jsonl`),
       FAKE_CLAUDE_REPLY_STATE: join(home, `${name}-replies.txt`),
       ...environment,

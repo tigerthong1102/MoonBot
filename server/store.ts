@@ -28,7 +28,7 @@ import { pickBotName } from "./names.ts";
 import { rotationColor } from "./bot-look.ts";
 import { redactBotAuthored } from "./message-redaction.ts";
 import { AVATAR_FOCUS_CENTER, AVATAR_ZOOM_MIN, botAvatarProfile, clampAvatarFocus, clampAvatarZoom } from "../shared/bot-avatar.ts";
-import { approvalModeFor, isApprovalMode, modelSwitchNeedsAsk, threadApproval, type ApprovalMode } from "../shared/approval-mode.ts";
+import { approvalModeFor, botLevelOnItsEngine, isApprovalMode, modelSwitchNeedsAsk, threadApproval, type ApprovalMode } from "../shared/approval-mode.ts";
 import { lastChangeRequestUrl } from "../shared/thread-link.ts";
 import { REMOVED_COMPUTER_DRIVER, type ComputerEngineMove } from "./computer-engine-removal.ts";
 import type { TeamSetupRequest, TeamSetupResult } from "../shared/team-setup.ts"; import { workBotCreationPermissions } from "./work-bot-permissions.ts";
@@ -1994,7 +1994,8 @@ export class Store {
 
   /** One write: never publish a new provider before its approval downgrade. `picked`: an owner's pick, which new threads start on. */
   switchTaskModel(botId: string, threadId: string, selection: ModelSelection,
-    updateBotDefault: boolean, resetApprovalToAsk: boolean, taskPatch: TaskPatch = {}, strict = false, picked = false): TaskRecord | null {
+    updateBotDefault: boolean, resetApprovalToAsk: boolean, taskPatch: TaskPatch = {}, choice: { strict?: boolean; ownerPicked?: boolean } | boolean = {}): TaskRecord | null {
+    const { strict = false, ownerPicked = false } = typeof choice === "boolean" ? { strict: choice } : choice;
     const bot = this.own(botId);
     const task = this.taskByThread(botId, threadId);
     if (!bot || !task) return null;
@@ -2007,7 +2008,7 @@ export class Store {
     const others = updateBotDefault ? this.withDefaultModel(bot, selection)! : bot.tasks!;
     const nextTasks = bot.tasks!.map((candidate, index) => candidate === task ? nextTask : others[index]!);
     const botPatch = updateBotDefault ? { strictVariant, modelSelection: structuredClone(selection), newThreadModel: undefined, ...approval }
-      : picked ? { newThreadModel: sameModelSelection(selection, bot.modelSelection) ? undefined : structuredClone(selection) } : {};
+      : ownerPicked ? { newThreadModel: sameModelSelection(selection, bot.modelSelection) ? undefined : structuredClone(selection) } : {};
     this.saveBots(this.bots.map((candidate) => candidate === bot ? { ...bot, ...botPatch, tasks: nextTasks } : candidate)); if (taskPatch.title !== undefined) this.taskTitleChanges.set(task, Symbol());
     bot.tasks!.forEach((candidate, index) => Object.assign(candidate, nextTasks[index]));
     Object.assign(bot, botPatch);
@@ -2018,15 +2019,21 @@ export class Store {
   }
 
   followBotModel(botId: string, threadIds: readonly string[],
-    reset: (from: ModelSelection, to: ModelSelection) => Partial<TaskRecord> = () => ({})): string[] {
+    reset: (from: ModelSelection, to: ModelSelection) => Partial<TaskRecord> = () => ({}),
+    authority: "existing-thread" | "confirmed-owner" = "existing-thread"): string[] {
     const bot = this.own(botId);
     if (!bot?.tasks) return [];
+    // Only an explicit owner switch can reuse an existing grant on its own engine.
+    // Automated recovery and legacy records without a saved level always fall back to Ask.
+    const targetDriver = this.driverKindOf(bot.modelSelection.instanceId);
+    const savedLevel = authority === "confirmed-owner" && targetDriver && !bot.approvalGrant && isApprovalMode(bot.approvalMode)
+      ? botLevelOnItsEngine(bot, targetDriver) : null;
     const listed = new Set(threadIds);
     const patches = bot.tasks.map((task): Partial<TaskRecord> | null => !listed.has(task.threadId) || task.modelSelection === undefined ? null : {
       ...reset(task.modelSelection, bot.modelSelection),
       modelSelection: undefined,
       strictVariant: undefined,
-      ...(this.switchNeedsAsk(botId, task.threadId, task.modelSelection, bot.modelSelection) ? structuredClone(ASK_NOW) : {}),
+      ...(this.switchNeedsAsk(botId, task.threadId, task.modelSelection, bot.modelSelection) ? structuredClone(savedLevel ?? ASK_NOW) : {}),
     });
     const moved = bot.tasks.filter((_, index) => patches[index]).map((task) => task.threadId);
     if (!moved.length) return [];

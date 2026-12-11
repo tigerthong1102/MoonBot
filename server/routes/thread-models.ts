@@ -1,7 +1,7 @@
 // POST /api/bots/:id/threads/follow-model, body {} for every thread with its own model, or { threadIds } for exactly
 // those. A thread with a turn running keeps its model until it settles; the reply counts it.
 import type { ModelSelection } from "../contracts.ts";
-import type { RequestAuth } from "../request-auth.ts";
+import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import { sameModelSelection } from "../../shared/thread-model.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
@@ -15,7 +15,7 @@ export interface ThreadModelRouteDeps {
     tasks?: ReadonlyArray<{ threadId: string; modelSelection?: ModelSelection }>;
   } | null | undefined;
   busy(botId: string, threadId: string): boolean;
-  follow(botId: string, threadIds: string[]): string[];
+  follow(botId: string, threadIds: string[], authority: "existing-thread" | "confirmed-owner"): string[];
   /** On a Cloud home, only its owner. */
   mayChangeModel(auth: RequestAuth): boolean;
   reply(botId: string): unknown;
@@ -45,7 +45,9 @@ export function createThreadModelRoutes(deps: ThreadModelRouteDeps): RouteHandle
     const own = tasks.filter((task) => (!listed || listed.has(task.threadId)) &&
       task.modelSelection !== undefined && !sameModelSelection(task.modelSelection, bot.modelSelection));
     const busy = own.filter((task) => deps.busy(bot.id, task.threadId));
-    const switched = deps.follow(bot.id, own.filter((task) => !busy.includes(task)).map((task) => task.threadId));
+    const owner = ownerOrAdmin(auth) && (auth.kind === "session" || auth.desktopOwner === true);
+    const switched = deps.follow(bot.id, own.filter((task) => !busy.includes(task)).map((task) => task.threadId),
+      owner ? "confirmed-owner" : "existing-thread");
     return json(res, 200, { switched: switched.length, busy: busy.length, bot: deps.reply(bot.id) });
   };
 }

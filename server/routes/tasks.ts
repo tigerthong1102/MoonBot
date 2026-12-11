@@ -520,7 +520,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
       }
       const task = patch.modelSelection
         ? store.switchTaskModel(m[1], m[2], patch.modelSelection, body.updateBotDefault === true, body.resetApprovalToAsk === true,
-          { ...patch, ...hostedModels?.resetTask(current.modelSelection, patch.modelSelection) }, availability === "variant", ownsBotModel)!
+          { ...patch, ...hostedModels?.resetTask(current.modelSelection, patch.modelSelection) }, { strict: availability === "variant", ownerPicked: ownsBotModel })!
         : store.patchTask(m[1], m[2], patch)!;
       if (patch.modelSelection) deps.modelSwitched?.(m[1], m[2], current.modelSelection, patch.modelSelection, body.updateBotDefault === true);
       return json(res, 200, { task: wireTask(task, store.bot(m[1])!.modelSelection), bot: publicBot(store.bot(m[1])!) } satisfies TaskResponse);

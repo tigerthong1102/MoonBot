@@ -201,9 +201,19 @@ describe("threads follow their bot's model", () => {
     // a Codex Custom grant never crosses engines, so this thread used to land on Ask
     const away = store.createTask(bot.id, "On Codex")!;
     store.switchTaskModel(bot.id, away.threadId, codex, false, false, { approvalMode: "custom", autoApprove: false, alwaysAllow: ["Bash"] });
-    expect(store.followBotModel(bot.id, [away.threadId])).toEqual([away.threadId]);
+    expect(store.followBotModel(bot.id, [away.threadId], undefined, "confirmed-owner")).toEqual([away.threadId]);
     expect(store.taskByThread(bot.id, away.threadId)).toMatchObject({ approvalMode: "full", autoApprove: false, alwaysAllow: ["data_load"] });
     expect(open().taskByThread(bot.id, away.threadId)?.approvalMode).toBe("full");
+  });
+
+  it("automatic model recovery cannot inherit the target engine's broader bot grant", () => {
+    const store = open();
+    const bot = store.createBot();
+    store.patchBot(bot.id, { modelSelection: sonnet, approvalMode: "full", alwaysAllow: ["data_load"] });
+    const away = store.createTask(bot.id, "Automated recovery")!;
+    store.switchTaskModel(bot.id, away.threadId, codex, false, false, { approvalMode: "custom", alwaysAllow: ["Bash"] });
+    store.followBotModel(bot.id, [away.threadId]);
+    expect(open().taskByThread(bot.id, away.threadId)).toMatchObject({ approvalMode: "ask", autoApprove: false, alwaysAllow: [] });
   });
 
   it("never a bot level still pending or one the bot's engine does not implement", () => {
@@ -213,14 +223,14 @@ describe("threads follow their bot's model", () => {
     const away = store.createTask(bot.id, "On Codex")!;
     store.switchTaskModel(bot.id, away.threadId, codex, false, false, { approvalMode: "custom", autoApprove: false, alwaysAllow: ["Bash"] });
     store.patchBot(bot.id, { approvalGrant: { requestId: "r", mode: "full", phase: "prepared" } });
-    store.followBotModel(bot.id, [away.threadId]);
+    store.followBotModel(bot.id, [away.threadId], undefined, "confirmed-owner");
     expect(approvalModeFor(store.projectBotForTask(bot.id, away.threadId)!)).toBe("ask");
 
     const other = store.createBot();
     store.patchBot(other.id, { modelSelection: codex, approvalMode: "edits", autoApprove: false });
     const thread = store.createTask(other.id, "On Claude")!;
     store.switchTaskModel(other.id, thread.threadId, sonnet, false, false, { approvalMode: "custom", autoApprove: false, alwaysAllow: ["Bash"] });
-    store.followBotModel(other.id, [thread.threadId]);
+    store.followBotModel(other.id, [thread.threadId], undefined, "confirmed-owner");
     expect(store.taskByThread(other.id, thread.threadId)?.approvalMode).toBe("ask");
   });
 

@@ -55,12 +55,12 @@
     "reason": "Keep the original npm publication and package credentials workflow available for review without a runnable Actions event."
   },
   ".github/workflows/package-linux.yml": {
-    "candidate_sha256": "5ee7df61124bfbac9a90c30d5da36e8523a8d56210d066f9bea3adb461369392",
+    "candidate_sha256": "3283ace52adfdd44c3252eca1bffa64b03121c5f817f4114fc44947e57b2156d",
     "category": "imported_with_adaptation",
     "evidence": [
       ".github/workflows/package-linux.yml"
     ],
-    "reason": "Build internal StartupBot packages with platform-specific identity, x86_64 and arm64 simulator support and privacy checks. Publish no app or update feeds. The installed macOS and Windows server smoke locates the packaged browser automation module under browser-automation. Package builds install Ubuntu tooling from the configured official Ubuntu source to avoid unrelated third-party repository outages. Create the baseline profile using its installed release, original mock provider and original onboarding screens."
+    "reason": "Build internal StartupBot packages with platform-specific identity, x86_64 and arm64 simulator support and privacy checks. Publish no app or update feeds. The installed macOS and Windows server smoke locates the packaged browser automation module under browser-automation. Package builds install Ubuntu tooling from the configured official Ubuntu source to avoid unrelated third-party repository outages. Create the baseline profile using its installed release, original mock provider and original onboarding screens. The parent allocates a unique baseline scratch path and verifies that it is gone after the smoke subprocess exits."
   },
   ".github/workflows/prepare-release.yml": {
     "candidate_sha256": null,

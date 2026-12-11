@@ -15,7 +15,7 @@ import { smokeDesktopRestart, waitPortClosed } from "./smoke-desktop-restart.mjs
 import { smokeGroupUsernames } from "./smoke-group-usernames.mjs";
 import { captureWindowsFixtureWindows, smokeWindowsQuit } from "./smoke-windows-quit.mjs";
 
-const { values } = parseArgs({ options: { app: { type: "string" }, output: { type: "string" }, "baseline-source": { type: "string" }, "create-upgrade-fixture": { type: "string" }, "require-phone-key": { type: "boolean" } } });
+const { values } = parseArgs({ options: { app: { type: "string" }, output: { type: "string" }, "baseline-source": { type: "string" }, "baseline-scratch": { type: "string" }, "create-upgrade-fixture": { type: "string" }, "require-phone-key": { type: "boolean" } } });
 const baseline = values["baseline-source"];
 assert(!baseline || values["create-upgrade-fixture"], "--baseline-source requires fixture creation");
 const root = baseline ? path.resolve(baseline) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -50,7 +50,10 @@ assert.deepEqual(
   readFileSync(path.join(root, "third_party", "cua-driver", "LICENSE.md")),
   "The installed Cua Driver notice must match the pinned upstream license",
 );
-const fixture = mkdtempSync(path.join(tmpdir(), "startupbot-package-"));
+const baselineScratch = values["baseline-scratch"];
+assert(!baselineScratch || (process.platform === "win32" && baseline && values["create-upgrade-fixture"]), "--baseline-scratch requires Windows baseline capture");
+const fixture = baselineScratch ? path.resolve(baselineScratch) : mkdtempSync(path.join(tmpdir(), "startupbot-package-"));
+if (baselineScratch) mkdirSync(fixture);
 const home = path.join(fixture, "home");
 const data = path.join(home, ".startupbot");
 const profile = path.join(fixture, "electron-profile");
@@ -997,7 +1000,7 @@ try {
       try {
         rmSync(fixture, { recursive: true, force: true, maxRetries: 15, retryDelay: 200 });
       } catch (error) {
-        const lockedBaselineDirectory = process.platform === "win32" && values["create-upgrade-fixture"]
+        const lockedBaselineDirectory = baselineScratch
           && report.status === "PASS" && error.code === "EPERM" && path.resolve(error.path ?? "") === fixture;
         if (!lockedBaselineDirectory || readdirSync(fixture).length !== 0) throw error;
         report.emptyBaselineDirectoryPendingRemoval = fixture;

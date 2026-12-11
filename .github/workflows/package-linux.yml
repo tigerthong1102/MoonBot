@@ -664,8 +664,28 @@ jobs:
           node scripts/package-payload.mjs --source "$env:GITHUB_WORKSPACE/baseline/release/internal/win-unpacked" --installed "$baselineDestination" --report "$logs/baseline-payload.json"
           if ($LASTEXITCODE -ne 0) { throw 'Baseline installed payload differs' }
           $baseline = Join-Path $baselineDestination 'StartupBot.exe'
-          node scripts/smoke-internal-desktop.mjs --baseline-source "$env:GITHUB_WORKSPACE/baseline" --app "$baseline" --output "$logs/baseline" --create-upgrade-fixture "$fixture"
+          $scratch = Join-Path $env:RUNNER_TEMP ("startupbot-baseline-" + [Guid]::NewGuid().ToString("N"))
+          node scripts/smoke-internal-desktop.mjs --baseline-scratch "$scratch" --baseline-source "$env:GITHUB_WORKSPACE/baseline" --app "$baseline" --output "$logs/baseline" --create-upgrade-fixture "$fixture"
           if ($LASTEXITCODE -ne 0) { throw 'Baseline fixture creation failed' }
+          for ($attempt = 0; $attempt -lt 30; $attempt++) {
+            try {
+              $attributes = [IO.File]::GetAttributes($scratch)
+            } catch [IO.FileNotFoundException] { break } catch [IO.DirectoryNotFoundException] { break }
+            if (($attributes -band [IO.FileAttributes]::ReparsePoint) -or -not ($attributes -band [IO.FileAttributes]::Directory)) {
+              throw 'Unexpected baseline scratch entry'
+            }
+            if ([IO.Directory]::GetFileSystemEntries($scratch).Length -ne 0) { throw 'Baseline scratch still contains data' }
+            try {
+              [IO.Directory]::Delete($scratch, $false)
+            } catch {
+              if (($_.Exception.GetBaseException().HResult -band 0xffff) -notin 5, 32, 33) { throw }
+            }
+            Start-Sleep -Milliseconds 500
+          }
+          try {
+            $null = [IO.File]::GetAttributes($scratch)
+            throw 'Baseline scratch still exists after smoke process exit'
+          } catch [IO.FileNotFoundException] { } catch [IO.DirectoryNotFoundException] { }
           $install = Start-Process -FilePath $candidateInstaller[0].FullName -ArgumentList '/S', "/D=$candidateDestination" -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "Candidate installer failed: $($install.ExitCode)" }
           node scripts/package-payload.mjs --source "$env:GITHUB_WORKSPACE/candidate/release/internal/win-unpacked" --installed "$candidateDestination" --report "$logs/candidate-payload.json"

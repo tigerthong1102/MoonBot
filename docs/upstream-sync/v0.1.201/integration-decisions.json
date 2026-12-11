@@ -1850,5 +1850,21 @@
       "scripts/smoke-internal-desktop.mjs"
     ],
     "candidate_sha256": "17af58ec83aaead0931f4982620cdc62ebaff9e995c745c9071a8555e609ac70"
+  },
+  "scripts/testing/own-home-fixture.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The network-isolated places fixture authorizes its synthetic SDK provider so real turns can verify cross-place roster isolation.",
+    "evidence": [
+      "server/places-elsewhere.e2e.test.ts"
+    ],
+    "candidate_sha256": "43b4f99b1aeac6cfa33927b852417877b336ca467fb13e7133932f1f4f91f574"
+  },
+  "server/control-omb.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The default verification workspace exposes its synthetic Claude payer and excludes the inherited xAI credential from engine discovery and child environment.",
+    "evidence": [
+      "scripts/control-omb.ts"
+    ],
+    "candidate_sha256": "6e38e7b944026ee504b7d488a4d532eebf46e449553b4d1998aad6bd920c9477"
   }
 }

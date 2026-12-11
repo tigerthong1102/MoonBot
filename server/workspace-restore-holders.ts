@@ -74,7 +74,7 @@ for path in sys.argv[1:]:
 
 function checkLinuxFileLeases(files: readonly string[]) {
   const python = existsSync("/usr/bin/python3") ? "/usr/bin/python3" : "python3";
-  const probe = spawnSync(python, ["-I", "-S", "-c", linuxLeaseProbe, ...files], { timeout: 10_000 });
+  const probe = spawnSync(python, ["-I", "-S", "-c", linuxLeaseProbe, ...files], { windowsHide: true, timeout: 10_000 });
   if (probe.status === 2) throw new Error("Another process has a workspace SQLite file open. Close it before restoring.");
   if (probe.status !== 0) throw new Error("Cannot confirm SQLite files are idle: process inspection is restricted and a Linux file lease could not be acquired. Check Python 3, file ownership and filesystem lease support before restoring.");
 }
@@ -122,7 +122,7 @@ export function assertRestoreDatabasesIdle(root: string, names: readonly string[
   let holders: number[];
   if (process.platform === "linux") holders = linuxHolders(files);
   else {
-    const probe = spawnSync("/usr/sbin/lsof", ["-nP", "-t", "--", ...files], { encoding: "utf8", timeout: 10_000 });
+    const probe = spawnSync("/usr/sbin/lsof", ["-nP", "-t", "--", ...files], { windowsHide: true, encoding: "utf8", timeout: 10_000 });
     if (probe.error || (probe.status !== 0 && (probe.status !== 1 || probe.stderr.trim()))) {
       throw new Error("Cannot inspect SQLite holders before restore.");
     }

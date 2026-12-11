@@ -14,7 +14,7 @@ const stop = (graceMs = 2000) => {
 };
 process.on("SIGTERM", () => stop());
 process.on("message", message => { if (Number.isFinite(message?.stop)) stop(Math.max(0, message.stop)); });
-const child = spawn(file, args, { env, stdio: ["pipe", "pipe", "pipe"] });
+const child = spawn(file, args, { windowsHide: true, env, stdio: ["pipe", "pipe", "pipe"] });
 process.stdin.pipe(child.stdin);
 child.stdin.on("error", () => {});
 process.stdin.on("error", () => {});

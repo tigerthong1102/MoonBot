@@ -1197,14 +1197,14 @@
   },
   "server/drivers/claude-turns-3.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps the upstream split turn suite. Verifies payer status without probing native login or Keychain and uses an explicit synthetic payer for the remaining SDK paths.",
+    "reason": "Keeps the upstream split turn suite. Verifies payer status without probing native login or Keychain and uses an explicit synthetic payer for the remaining SDK paths. Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
     "evidence": [
       "server/drivers/claude-turns-3.test.ts",
       "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
-    "source_sha256": "d08c5d57cd7387f6f98ac3c6f5b6704fbc1113d1d04f34e0a179c2b4dbb81cb3",
-    "candidate_blob": "260a6578958eb685cc62e9ef54b1cfbfff62edb4"
+    "source_sha256": "6910f63cf16b958732744b4057d0fbbc5295ca173f38c49be0f4516973063fbb",
+    "candidate_blob": "d0999d57f8769ba585d6e17021ea64bd909a5463"
   },
   "server/drivers/claude-turns-4.test.ts": {
     "category": "imported_with_adaptation",

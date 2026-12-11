@@ -25,7 +25,7 @@ export function runPersistentCli(args: string[]): number {
   if (!action || action === "help" || action === "--help") { console.log(help); return 0; }
   if ((action === "history" || action === "history-claude") && name && args.length <= 3) { console.log(JSON.stringify(searchRollouts(name, engine, action === "history-claude" ? readClaudeHeader : undefined))); return 0; }
   if (action === "models" && name === "cursor" && args.length === 2) {
-    const models = spawnSync("cursor-agent", ["models"], { encoding: "utf8", timeout: 30_000, maxBuffer: 1_048_576 });
+    const models = spawnSync("cursor-agent", ["models"], { windowsHide: true, encoding: "utf8", timeout: 30_000, maxBuffer: 1_048_576 });
     if (models.error || models.status !== 0) { console.error(models.error?.message || models.stderr.trim() || "Cursor did not return its models."); return 1; }
     console.log(JSON.stringify(parseCursorModels(models.stdout)));
     return 0;
@@ -70,7 +70,7 @@ export function runPersistentCli(args: string[]): number {
     default: command = ["list-sessions", "-F", "#{session_name}"]; break;
   }
   const result = spawnSync("tmux", ["-f", "/dev/null", "-L", socket, ...command], {
-    stdio: action === "attach" ? "inherit" : "pipe", encoding: "utf8", maxBuffer: 32 * 1024 * 1024,
+    windowsHide: true, stdio: action === "attach" ? "inherit" : "pipe", encoding: "utf8", maxBuffer: 32 * 1024 * 1024,
   });
   if (result.error) {
     console.error((result.error as NodeJS.ErrnoException).code === "ENOENT" ? "Install tmux on this computer to use persistent terminals." : result.error.message);

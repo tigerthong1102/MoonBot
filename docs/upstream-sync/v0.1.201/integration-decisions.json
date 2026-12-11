@@ -1413,5 +1413,173 @@
       "third_party/cua-driver/macos-saved-steps.patch"
     ],
     "reason": "Bind native accessibility to the existing StartupBot bundle identity, and build the pinned driver with the macOS Saved Steps changes."
+  },
+  "companion/test/session-route.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "companion/test/session-route.test.ts"
+    ],
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
+    "candidate_sha256": "bc9a225029603ec3074e3c2f477db50174b13a3a49455aced58ab6c6e24c90f3"
+  },
+  "electron/local-simulator.mjs": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "49195b85c936c128377f069c0cf8338ba730454f7e953e9322809b82f7570f6c"
+  },
+  "electron/local-terminal-pane.mjs": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "52ba8147583f57bbdbed26761d5248e50a791bb8d50523328b2b15cccbcf2dea"
+  },
+  "server/dev-workspace/hosts.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "79f3624f4f7fa3aaa46275a8e258e3bae243ec2e105015081392bb85a906c4e7"
+  },
+  "server/dev-workspace/sandbox.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "5e44ba24efb75b2bafa6f270cd01cf64eb2d72ea75e14a9e8d343aede207ed02"
+  },
+  "server/drivers/codex-turns-2.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/drivers/codex-turns-2.test.ts"
+    ],
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
+    "candidate_sha256": "976319e04ff7aa900e5445d598f988653105a354ae897a11a5f9f840e425acb0"
+  },
+  "server/drivers/codex-turns-4.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/drivers/codex-turns-4.test.ts"
+    ],
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
+    "candidate_sha256": "6ce214f45d5b052580afb78c7bf09d325b3f01d8d5c8657320fb5ddcf2b6fa7b"
+  },
+  "server/drivers/codex-turns-5.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/drivers/codex-turns-5.test.ts"
+    ],
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
+    "candidate_sha256": "15093a01e18de8250e02003ee30af72de94f5275284ebb920f217eeb62effb7e"
+  },
+  "server/drivers/codex-turns-6.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/drivers/codex-turns-6.test.ts"
+    ],
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
+    "candidate_sha256": "a1b4b4f47ab3871b4433062ea7d7312d33466070fa13dcdc3366ebfaee3f9b01"
+  },
+  "server/drivers/codex-turns.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/drivers/codex-turns.test.ts"
+    ],
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
+    "candidate_sha256": "76d331b2d232dbd776c58c8c5cb308ec1d33e666bb2fde683713db844534709b"
+  },
+  "server/drivers/openai-chat.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/drivers/openai-chat.test.ts"
+    ],
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
+    "candidate_sha256": "e7e67a4bf5d6cea6e095064c6492e86d56de7a5a9e48afc24a3d7609b316015d"
+  },
+  "server/drivers/openai-responses.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/drivers/openai-responses.test.ts"
+    ],
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
+    "candidate_sha256": "bcc008f80bd4aa020df039f85fc90eef5773fbc3137f7366dae4dc7cb6db27ee"
+  },
+  "server/group-exec-supervisor.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "9491400398febc9a4dd341165c5213b235bbcf368896bfce594d9081f80eec66"
+  },
+  "server/persistent-cli.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "8093f76c81070ac17305470250e618095515f27f4388b2db28a0db31c26294bf"
+  },
+  "server/process-group.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "af851e16b3ecc92f92aedbbbb8f0bb63942d28bba6ea8cdd6d2114ca2237770e"
+  },
+  "server/reconciliation-document.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "c775fa5fd5c0b9c7eb598bd409a764e6751d96c9a36b9fffdfa5aa4ae4e09eb8"
+  },
+  "server/share.test.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/share.test.ts"
+    ],
+    "reason": "Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
+    "candidate_sha256": "3d7dfee042fe9b97222d0fb01c7fe539e7870aadd0c94b2605019ff6c9325c31"
+  },
+  "server/testing/restartable-server.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/main-thread.e2e.test.ts"
+    ],
+    "reason": "Authorize only the fake Claude CLI in the temporary restartable server so upgrade tests exercise persisted conversations.",
+    "candidate_sha256": "f3dd3eeeada41edafede207e0335981ae87294cbd2c3078e71277d429be503c8"
+  },
+  "server/workspace-restore-holders.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "96d9724be987dc10b1932a54248ee0693dd651642295caa315745546cba29656"
+  },
+  "server/zalo-owner-local-server.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "bc307831a889036dffddd2c58e6c80565f554859cd146a29bac344edff8e838b"
+  },
+  "server/zalo-owner-ollama-supervisor.ts": {
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/windows-hide.test.ts"
+    ],
+    "reason": "Use hidden Windows child processes while preserving the command, streams and exit status.",
+    "candidate_sha256": "0429f8e2ae324124d4ae9b26e1337e2bcf37fd187d055f56521b64dd79d66111"
   }
 }

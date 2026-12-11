@@ -3187,14 +3187,14 @@
   },
   "server/workspace-backup-databases.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Combines upstream backup and database changes with private team filtering, restored-state revocation, safe archive paths and consistent SQLite snapshots.",
+    "reason": "Combines upstream backup and database changes with private team filtering, restored-state revocation, safe archive paths and consistent SQLite snapshots. Keep the original behavioral assertions and check the product-specific message emitted by the integrated runtime.",
     "evidence": [
       "server/workspace-backup-databases.test.ts",
       "server/workspace-backup-http.test.ts",
       "server/workspace-backup-team-private.test.ts",
       "server/workspace-backup-policy.test.ts"
     ],
-    "candidate_sha256": "67df3c6c92645b1b9f3f2f2fd9fb018c49acc2817ea9879b458188594953efff"
+    "candidate_sha256": "84218c3d022212c10fef9c849b86620cdb5b68544431c56abd657ef24a81586a"
   },
   "server/workspace-backup-db.ts": {
     "category": "stronger_startupbot",

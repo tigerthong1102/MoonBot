@@ -7,7 +7,7 @@ import { commandPath } from "./shell-path.mjs";
 async function invoke(args, input) {
   const env = { ...process.env, PATH: await commandPath() };
   return new Promise((done, fail) => {
-    const child = execFile("tmux", args, { env, timeout: 5000, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
+    const child = execFile("tmux", args, { windowsHide: true, env, timeout: 5000, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err) { fail(Object.assign(err, { stderr })); return; }
       done(stdout);
     });

@@ -45,3 +45,5 @@ node scripts/upstream-sync/reference/application-smoke.mjs "$candidate" /tmp/att
 ```
 
 At `33f59b2c1`, eight alternating pairs reached server readiness in a median 2.622 s for the vendor and 2.932 s for StartupBot. First assistant text over SSE took 224.0 and 280.5 ms respectively on first turns, and 36.7 and 39.1 ms on subsequent turns. All 48 turns used the same scripted provider. [Paired samples and host details](application-immediate-33f59.json)
+
+At product commit `ebf7e0189`, all 48 scripted turns completed without a retry. Across eight alternating pairs, median readiness was 2,496 ms for the filtered vendor and 2,801 ms for StartupBot. Median time to first text over SSE was 217.4 ms and 270.3 ms respectively on the first turn, then 33.7 ms and 36.9 ms on subsequent turns. The median within-pair differences were 306.4 ms, 55.7 ms and 2.5 ms. Earlier measurements at `33f59b2c1` gave within-pair differences of 307.9 ms, 58.8 ms and 1.4 ms. Both runs used the same scripted provider and runtime on a shared host. [Trials, workload, machine and dependency versions](application-immediate-ebf7e0189.json)

@@ -14,6 +14,14 @@ StartupBot v1.x integrates the filtered OpenMausBot v0.1.201 vendor snapshot. Ea
 | Performance | [Startup, streaming, cancellation and CPU samples](reference/application-results.md), [attachment streaming](reference/attachments-633.json), [resource and routine measurements](reference/resources-a49.json). Scripted provider timings cover local application overhead. |
 | Upgrade and recovery | [Workspace recovery, supported rollback and staged Team Files](recovery.md), [real server data-format round trip](reference/data-format-roundtrip.json), [backup and migration exercises](reference/backup-and-migrations.json). A legacy SSH connection that lacks authenticated pairing must be set up again. |
 
+## Candidate behavior at `ebf7e0189`
+
+The inventory accounts for all 6,903 changes relative to the pinned upstream baseline. StartupBot imported 4,833 unchanged and adapted 1,727. Another 40 were equivalent and 183 retained a stronger StartupBot contract. Licensing accounted for 113 exclusions and unavailable infrastructure for seven. No original upstream delta remains unclassified or technically blocked. The inventory includes path-level evidence and distinguishes original deltas from exclusions in the entire vendor tree. [Source inventory](source-inventory.json.gz)
+
+Across 54 suites, the original reference passed 695/695. The same assertions passed 675/695 on StartupBot. The 20 differing assertions matched the previously recorded differences. The corresponding StartupBot suites passed 700/700, and the seven preservation groups passed 703/703. On the Claude Agent SDK driver, removing deadline renewal caused both #327 tests to fail. Restoring it made both pass. [Exact-commit contracts, migration, preservation and mutation results](reference/qualification-checkpoint.json)
+
+Restart tests on Linux and macOS exercise interrupted work-bot handoffs, outstanding checker assignments and independent work sharing the checker thread. Old receipts, queued descendants, durable notices and restart after a partial recovery have dedicated fixtures. A recovered check cannot consume a second model turn after reporting completion. [Restart regression and focused results](https://github.com/tigerthong1102/MoonBot/pull/375#issuecomment-7619596528)
+
 ## Distribution and external acceptance
 
 Production signing, notarization, store distribution, payment activation, and any live third-party account tests require the applicable credentials and separate authorization. Android hardware, production MISA writes and live external model costs have no final-build acceptance in these records. Preserve customer data and current revocations when choosing a recovery point. Review the [operator-supplied SDK conditions](reference/provider-package-qualification.json) before enabling those integrations commercially.

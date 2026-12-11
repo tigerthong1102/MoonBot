@@ -80,9 +80,9 @@ describe("a typed stop", () => {
     expect(w.rows.map((row) => row.tool?.name ?? row.text)).toEqual(["@everyone alles stoppen", "Stop was attempted where permitted. Check any remaining work."]);
   });
 
-  it("said to @everyone stops all of the bot's work, in whichever thread", async () => {
+  it.each(["@everyone stop", "@all stop"])("stops all of the bot's work, in whichever thread, for %s", async (text) => {
     const w = world({ working: ["other"] });
-    expect(await w.send("@everyone stop")).toMatchObject({ ok: true });
+    expect(await w.send(text)).toMatchObject({ ok: true });
     expect(w.stopped).toEqual(["other"]);
     expect(w.rows.at(-1)?.tool?.name).toBe("Stop was attempted where permitted. Check any remaining work.");
   });
@@ -96,8 +96,8 @@ describe("a typed stop", () => {
     },
   );
 
-  it.each(["@aDa stop", "(**@Ada**) STOP!", "@all stop"])(
-    "still stops work addressed to the bot or everyone: %s", async (text) => {
+  it.each(["@aDa stop", "(**@Ada**) STOP!"])(
+    "still stops work addressed to the bot: %s", async (text) => {
       const w = world({ working: ["t"] });
       expect(await w.send(text, { busy: true })).toMatchObject({ ok: true });
       expect(w.stopped).toEqual(["t"]);

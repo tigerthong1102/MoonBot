@@ -47,19 +47,20 @@ it("releases silent primary probe transports without waiting for a Close reply",
     new Promise<void>((resolve) => fallback.on("listening", resolve)),
   ]);
   const port = (server: { address(): unknown }) => (server.address() as AddressInfo).port;
+  vi.stubEnv("STARTUPBOT_RELAY_HOSTS", "primary.example,fallback.example");
   const client = new RelayClient({
-    nodes: ["primary", "fallback"], token: "grant", admissionSet: () => [],
+    nodes: ["primary.example", "fallback.example"], token: "grant", admissionSet: () => [],
     accept: () => null, tokenRejected: () => {}, random: () => 0.5,
-    baseUrl: (node) => `ws://127.0.0.1:${node === "primary" ? port(primary) : port(fallback)}`,
+    baseUrl: (node) => `ws://127.0.0.1:${node === "primary.example" ? port(primary) : port(fallback)}`,
     timing: { backoffMs: [0], helloTimeoutMs: 250, firstNodeRetryMs: 50 },
   });
   try {
     client.start();
     await vi.waitFor(() => expect(upgraded).toBeGreaterThanOrEqual(3), { timeout: 5_000 });
     expect(sockets.size).toBeLessThanOrEqual(1);
-    expect(client.node).toBe("fallback");
+    expect(client.node).toBe("fallback.example");
     recover = true;
-    await vi.waitFor(() => expect(client.node).toBe("primary"), { timeout: 5_000 });
+    await vi.waitFor(() => expect(client.node).toBe("primary.example"), { timeout: 5_000 });
     client.setToken("renewed");
     client.checkAlive();
     await vi.waitFor(() => expect(authentications).toBe(3));
@@ -69,6 +70,7 @@ it("releases silent primary probe transports without waiting for a Close reply",
       expect(recovered.clients.size).toBe(0);
     });
   } finally {
+    vi.unstubAllEnvs();
     client.stop();
     for (const socket of sockets) socket.destroy();
     for (const socket of fallback.clients) socket.terminate();

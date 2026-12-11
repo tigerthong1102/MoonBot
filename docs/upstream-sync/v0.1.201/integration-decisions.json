@@ -1830,6 +1830,49 @@
     ],
     "reason": "Check both the pre-routing offer behavior and the founder baseline’s consent-held request. A restored routed request resumes exactly once after consent and preserves the bot roster."
   },
+  "server/conversation-attachments.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Read stored attachment tags using the shared pure parser while retaining conversation and sender restrictions.",
+    "evidence": [
+      "server/conversation-attachments.test.ts"
+    ],
+    "candidate_sha256": "9899624277c2ceb4668e73f7f448b040c93259c40542da112bbf4e2417e3ec02"
+  },
+  "shared/transcript-attachments.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Keep pure transcript parsing and escaping shared between server and renderer, including literal code fences, private file names and encoded paths.",
+    "evidence": [
+      "src/lib/composer-attachments.test.ts",
+      "server/conversation-attachments.test.ts"
+    ],
+    "candidate_sha256": "e83b926a4774374db85e261d5720bc75e61cb833aa51e24932f0e5b26f48c2f2"
+  },
+  "src/lib/composer-attachments.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Keep the composer exports and upload code while sharing the pure transcript parsing implementation with server consumers.",
+    "evidence": [
+      "src/lib/composer-attachments.test.ts"
+    ],
+    "candidate_sha256": "694eb6c8263832fc9b7fc9d7b9f0343c1e9032d54fb83b0e1b3a73eb1b2d9304"
+  },
+  "server/host/person-stop.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercise @all as the @everyone alias with its permission-neutral activity notice. Direct mentions keep their single transcript row.",
+    "evidence": [
+      "server/host/person-stop.ts",
+      "server/host/person-stop.test.ts"
+    ],
+    "candidate_sha256": "589e249085740861219c97866c6d38b902b9bd7bdf10eaefb870778f76078466"
+  },
+  "companion/test/e2e/relay-probe-transport.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Use two explicitly allowed fixture DNS names routed to loopback transport servers to verify silent socket cleanup and token renewal.",
+    "evidence": [
+      "companion/test/e2e/relay-probe-transport.test.ts",
+      "shared/service-hosts.mjs"
+    ],
+    "candidate_sha256": "61aae03f026cc5cafeb9204e4e653f9c96a9b8fc66a3edb5993c32e77b94d115"
+  },
   "scripts/smoke-upgrade-profile.mjs": {
     "candidate_sha256": "75d837229cbcc31beb96e47002046f229b83eab0cce2d3398caf7215adb2c494",
     "category": "stronger_startupbot",

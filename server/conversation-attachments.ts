@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 
-import { splitTranscriptAttachments } from "../src/lib/composer-attachments.ts";
+import { splitTranscriptAttachments } from "../shared/transcript-attachments.ts";
 import type { Message } from "./store.ts";
 
 export interface ConversationAttachment { path: string; name: string }

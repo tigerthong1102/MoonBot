@@ -5513,7 +5513,7 @@
     "source_sha256": "2282047199ce572fc55f18ddc04c011c1780a47f530c03899b1a13eceea7d5fe"
   },
   "src/together-preview.tsx": {
-    "candidate_blob": "5d97bf7091e1e774d7d0aeaa91b6644fe3f7648b",
+    "candidate_blob": "ed7025994bc569cbea5255071decbe3e9d9f0371",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/lib/teams-whats-new.test.ts",
@@ -5521,7 +5521,7 @@
       "scripts/startupbot-runtime-branding.test.ts"
     ],
     "reason": "Preserves the preview state matrix with an example.test invitation target and only the locally available team creation action. Reflect product identity in the together-preview preview; example device and app destinations use reserved hosts.",
-    "source_sha256": "5dde36e4fbb8affc16291e144e57dba815071bc53a88e7ba68d1413bfc021206"
+    "source_sha256": "bcabdac09c4e6d786e5563c41c092c1c0cd13118c78f9c6c5461a770694d2719"
   },
   "electron/app-install/ipc.mjs": {
     "category": "imported_with_adaptation",

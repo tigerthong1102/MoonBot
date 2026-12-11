@@ -115,7 +115,7 @@ test("Linux: the person's autostart entry starts in the tray, has no lending mar
   const login = createOpenAtLogin({ app: fakeApp(), file: path.join(dir, "linux.json"), platform: "linux", home: dir, env: { XDG_CONFIG_HOME: config, APPIMAGE: "/home/me/StartupBot.AppImage" } });
   login.choose(true);
   assert.equal(await readFile(entry, "utf8"), autostartEntry("/home/me/StartupBot.AppImage", { lending: false }));
-  assert.match(await readFile(entry, "utf8"), /^Exec="\/home\/me\/OpenMausBot\.AppImage" --omb-hidden$/m);
+  assert.match(await readFile(entry, "utf8"), /^Exec="\/home\/me\/StartupBot\.AppImage" --omb-hidden$/m);
   assert.doesNotMatch(await readFile(entry, "utf8"), /X-OpenMausBot-Lending/);
   assert.equal(login.chosen(), true);
   login.follow(false);

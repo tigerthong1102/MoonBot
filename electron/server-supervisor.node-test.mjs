@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import vm from "node:vm";
 import { reviveAfterFailedSwitch, switchLocalEnvironment } from "./environment-switch.mjs";
+import { clearForgottenEnvironment } from "./remote-sessions.mjs";
 import { createServerSupervisor } from "./server-supervisor.mjs";
 
 const require = createRequire(import.meta.url);
@@ -333,7 +334,9 @@ function runForget(state) {
   assert.ok(start > 0 && end > start, "the forget helper exists");
   const calls = { dialogs: [], shares: [], persisted: [], navigated: [], rm: [], homeKicks: [] };
   const rmOptions = [];
+  const sessionCalls = [];
   const ctx = {
+    clearForgottenEnvironment,
     environmentsState: state,
     localSwitchInFlight: false,
     runningDataDir: null,
@@ -353,12 +356,15 @@ function runForget(state) {
     ownHome: { kick: async () => { calls.homeKicks.push(1); } },
     desktopDataDir: () => "/Users/me/.startupbot",
     slog: () => {},
-    session: { defaultSession: { fetch: async () => ({ ok: true }), clearStorageData: async () => {} } },
+    session: { defaultSession: {
+      fetch: async (url, options) => { sessionCalls.push([options.method, url, options.credentials]); return { ok: true }; },
+      clearStorageData: async (options) => { sessionCalls.push(["clear", options]); },
+    } },
     nativeT: englishText.t,
   };
   const context = vm.createContext(ctx);
   vm.runInContext(`${MAIN_SOURCE.slice(start, end)}; this.forgetEnvironment = forgetEnvironment;`, context);
-  return { calls, context, rmOptions };
+  return { calls, context, rmOptions, sessionCalls };
 }
 
 test("forgetting the ACTIVE local environment is refused with {error:active} and touches nothing", async () => {
@@ -392,8 +398,12 @@ test("forgetting a local environment with files kept or purged removes it and an
 
 test("forgetting a remote environment keeps its sign-out confirmation and answers {ok:true}", async () => {
   const remote = { id: "r1", kind: "remote", name: "Office", origin: "https://box.example", missing: false };
-  const { calls, context } = runForget({ environments: [remote], activeId: "r1" });
+  const { calls, context, sessionCalls } = runForget({ environments: [remote], activeId: "r1" });
   assert.deepEqual(plain(await context.forgetEnvironment("r1")), { ok: true });
+  assert.deepEqual(sessionCalls, [
+    ["POST", "https://box.example/api/auth/logout", "include"],
+    ["clear", { origin: remote.origin, storages: ["localstorage", "indexdb", "serviceworkers", "cachestorage"] }],
+  ]);
   assert.equal(calls.dialogs.length, 1, "the remote dialog stays");
   assert.equal(calls.dialogs[0].message, "Remove Office from this app?");
   assert.match(calls.dialogs[0].detail, /The server keeps running and your bots stay there/);

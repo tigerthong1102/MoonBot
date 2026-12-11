@@ -4109,5 +4109,76 @@
       "electron/server-install.mjs"
     ],
     "candidate_sha256": "309b015f7affce9629ffef34c78e932baae4bd191baf21ceab538a004d87cb01"
+  },
+  "electron/always-on-login.node-test.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "The registered person-controlled Windows login item retains its installed StartupBot name. Keep the independent lending item, prior Off restoration and user override checks.",
+    "evidence": [
+      "electron/open-at-login.mjs",
+      "electron/always-on-login.node-test.mjs"
+    ],
+    "candidate_sha256": "1d3bd8906b17198f36e430205402af91b5ab583f7754f2ac278e91d3aa781969"
+  },
+  "electron/cloud-staging.node-test.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Assert the pinned unconfigured StartupBot staging origin, reject the formerly upstream-owned live endpoint, and retain separate staging token files and injected offline checkout tests.",
+    "evidence": [
+      "electron/cloud-account.mjs",
+      "electron/cloud-staging.node-test.mjs"
+    ],
+    "candidate_sha256": "9cc710802463121e798d7d5aa7451cb89d11eadfd9d84d6f111be575a97ff3f1"
+  },
+  "electron/keep-awake.node-test.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "Reflect the StartupBot systemd inhibitor owner shown to the person, keeping independent handles, process-exit recovery, stdin release, darwin and Windows assertions.",
+    "evidence": [
+      "electron/keep-awake.mjs",
+      "electron/keep-awake.node-test.mjs"
+    ],
+    "candidate_sha256": "a1cd953dab54d82a77b3a48e3a36fdc2b5015d43f56aadb35a8c6f0ad567943c"
+  },
+  "electron/lending-typing.node-test.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "Check the branded tray tooltip together with its menu text and enabled state while a person types.",
+    "evidence": [
+      "electron/lending-indicator.mjs",
+      "electron/lending-typing.node-test.mjs"
+    ],
+    "candidate_sha256": "0477c35fa299351dcf2babdc0518a9323ec5b44228539137f38efed4801877d4"
+  },
+  "electron/open-at-login.node-test.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "Compare the Linux desktop entry to the actual StartupBot AppImage fixture with the exact hidden-launch argument and no lending ownership marker.",
+    "evidence": [
+      "electron/open-at-login.mjs",
+      "electron/open-at-login.node-test.mjs"
+    ],
+    "candidate_sha256": "27627cfbba1271c77518d2e1192beba0ab923a06b2eddccbf541ccd7d013a0f8"
+  },
+  "electron/places-together.node-test.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify the exact IPC channels plus registration and unsubscription with the same handler through the shared preload listener.",
+    "evidence": [
+      "electron/preload.cjs",
+      "electron/places-together.node-test.mjs"
+    ],
+    "candidate_sha256": "53087bdf542e6d1ffbf9a78b194064ed0f0afbe52fb7b2fcdfec84bfd332f5a8"
+  },
+  "electron/server-supervisor.node-test.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "Run the production forgotten-environment cleanup through the VM fixture and assert the credentialed logout precedes origin-scoped storage cleanup.",
+    "evidence": [
+      "electron/remote-sessions.mjs",
+      "electron/server-supervisor.node-test.mjs"
+    ],
+    "candidate_sha256": "aa06664651a937f13f5c9b53d699eaf5b8440f813fcb6ba3c9ab4428ccb6a2c2"
+  },
+  "electron/startup-tray.node-test.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserve the tray lending indicator, return to the regular icon and menus, and expect the actual StartupBot product title in each state.",
+    "evidence": [
+      "electron/startup-tray.node-test.mjs"
+    ],
+    "candidate_sha256": "71237f086a01f3ce7a92cb879745218172324a81012175d27bd332b29ddf2490"
   }
 }

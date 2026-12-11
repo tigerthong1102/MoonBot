@@ -580,7 +580,7 @@ export function hasSavedApiKey(instance: InstanceInfo): boolean {
 }
 
 export function usesClaudeSdkKey(instance: InstanceInfo): boolean {
-  return !needsCli(instance) && instance.driverKind === "claudeAgent" && instance.access !== "custom" && !instance.managed;
+  return (!needsCli(instance) || Boolean(instance.snapshot.version && !instance.snapshot.oldCli && !instance.snapshot.notEngineCli)) && instance.driverKind === "claudeAgent" && instance.access !== "custom" && !instance.managed;
 }
 
 function apiKeySetup(instance: InstanceInfo): boolean {

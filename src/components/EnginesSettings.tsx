@@ -16,6 +16,7 @@ import { AppCopyNotice } from "./EngineAppCopy";
 import { forgetAppCopySwitches } from "@/state/engine-install";
 import { AccountsCard, AddAccount, accountGroupOf, accountGroupTitle, accountsReady, type AccountGroup } from "./EngineAccounts";
 import { engineDisplayName } from "@/lib/engine-name";
+import { ClaudeCodeTerminal } from "./ClaudeCodeTerminal";
 import { ClaudeEndpoints, CodexEndpoints } from "./ClaudeEndpoints";
 import { ClaudeRenewal, ClaudeSignIn, ClaudeSignInFacts } from "./ClaudeSignIn";
 import { ClaudeBedrockEndpoints } from "./ClaudeBedrock";
@@ -441,6 +442,7 @@ function EngineRow({ instance, bare = false }: { instance: InstanceInfo; bare?: 
   return (
     <EngineCard instance={instance} bare={bare}>
       {policyNote}
+      {instance.instanceId === "claude" && !instance.policy && instance.driverKind === "claudeAgent" && <ClaudeCodeTerminal />}
       {!engineReady(instance) && <EngineSetup instance={instance} intent={instance.access === "custom" ? "inject" : "cloud"} description={instance.codexEndpoint ? t("agentEndpoints.codexHint") : undefined} unframed />}
       {engineReady(instance) && <ApiKeyEngineManage instance={instance} className="mt-3" />}
       {engineReady(instance) && instance.serverKind === "ollama" && <OllamaModels instance={instance} className="mt-3" />}
@@ -607,6 +609,7 @@ export function AiSignInSettings() {
       : <EngineRow instance={instance} bare={bare} />;
   };
   return <AdminOnly><div data-ai-sign-in="">
+    {state.instances.some((i) => i.instanceId === "claude" && i.driverKind === "claudeAgent" && !i.policy && !i.readOnly) && <ClaudeCodeTerminal />}
     <SimpleEngines rows={rows} isReady={isReady} renderEngine={renderEngine} accountsOnly more={{ id: "ai-sign-in-more", open: false, onToggle: () => {} }} />
   </div></AdminOnly>;
 }

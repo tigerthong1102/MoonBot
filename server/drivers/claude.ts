@@ -1631,7 +1631,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       const update = claudeCliUpdate(version, config.cli, claudeToolSearchOn(claudeToolSearchSetting(homedir(), env)));
       const warning = claudeInheritWarning(env);
       const reason = payerProblem(env);
-      if (reason) return { state: "unavailable", version, reason };
+      if (reason) return { state: "unavailable", version, reason, ...(!claudeSdkEntry() ? { sdkSetup: "claude" as const } : {}) };
       return { state: "available", version, authenticated: lastAuth.authenticated ?? true, billing: "metered", ...(env.ANTHROPIC_API_KEY ? { account: { method: "api-key" as const } } : {}), ...(update ? { update } : {}), ...(warning ? { warning } : {}) };
 
     };

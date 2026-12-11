@@ -2608,13 +2608,13 @@
   },
   "deploy/e2e/update.sh": {
     "category": "imported_with_adaptation",
-    "reason": "Builds two versioned images from this checkout, pushes them to a registry bound to loopback, and rewrites only the disposable updater copy to use it. Both Compose layout tests perform digest checks, upgrades, interrupted recovery and rollback.",
+    "reason": "Builds two versioned images from this checkout, pushes them to a registry bound to loopback, and rewrites only the disposable updater copy to use it. Both Compose layout tests perform digest checks, upgrades, interrupted recovery and rollback. Disposable Compose fixtures publish HTTP and TLS on loopback with Docker-assigned host ports.",
     "evidence": [
       ".github/workflows/server-update-e2e.yml",
       "scripts/testing/deploy-update.test.ts"
     ],
-    "source_sha256": "9d4e210e94a05837aef85cff3516a5898fef356b87d9c666ec18b732500a62d3",
-    "candidate_blob": "b93a802a63da4596b7bf2e8e7ae362800b2c9a49"
+    "source_sha256": "28d9f868e6dd53a5c2f8b57bb85b01adab7cc1941b05df41d788437443ef0576",
+    "candidate_blob": "01ecc3404f068e270c9e9a7e1445b8035073148b"
   },
   "third_party/cloudflared/README.md": {
     "category": "imported_with_adaptation",

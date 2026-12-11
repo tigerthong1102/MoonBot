@@ -96,8 +96,8 @@ services:
     volumes:
       - ./data:/data
     ports:
-      - "80:80"
-      - "443:443"
+      - "127.0.0.1::80"
+      - "127.0.0.1::443"
     environment:
       OMB_PORT: "8799"
       OMB_WEBHOOK_PORT: "8800"
@@ -124,7 +124,10 @@ COMPOSE
   owner=$(docker run --rm --network none --entrypoint id "$REPO:v$FROM" -u)
   mkdir -m 700 "$DIR/data" && chown "$owner:$owner" "$DIR/data"
 else
-  cp "$ROOT/deploy/docker-compose.yml" "$ROOT/deploy/Caddyfile" "$DIR/"
+  # The probes run inside the service. Let Docker allocate loopback ports for this fixture,
+  # so a host HTTPS listener cannot prevent the update, rollback and recovery checks.
+  sed -e 's/"80:80"/"127.0.0.1::80"/' -e 's/"443:443"/"127.0.0.1::443"/' "$ROOT/deploy/docker-compose.yml" >"$DIR/docker-compose.yml"
+  cp "$ROOT/deploy/Caddyfile" "$DIR/"
 fi
 printf '%s\n' '# settings' 'DOMAIN=update-e2e.invalid' "OMB_IMAGE=$REPO:v$FROM" >"$DIR/.env" && chmod 600 "$DIR/.env"
 (cd "$DIR" && docker compose up -d --no-build) 2>&1 | tee "$OUT/compose-up.txt"

@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useMemo, useState, type CSSProperties } from "react";
 import { List } from "lucide-react";
 import { Switch } from "./SettingsPrimitives";
 import { t } from "@/lib/i18n";
@@ -18,20 +18,18 @@ function useVisibility(key: string) {
     try { return localStorage.getItem(key) !== "hide"; }
     catch { return true; }
   });
-  const toggle = () => {
+  const toggle = useCallback(() => {
     setVisible(!visible);
     try { localStorage.setItem(key, visible ? "hide" : "show"); }
     catch { /* Keep the preference for this visit. */ }
-  };
+  }, [key, visible]);
   return [visible, toggle] as const;
 }
 
 export function useChatActivity(): ChatActivity {
   const [routines, toggleRoutines] = useVisibility("omb-advanced-chat-automation");
   const [tools, toggleTools] = useVisibility("omb-advanced-chat-tools");
-  // One object per pair of choices, so the chat's filtered list changes only when a switch does.
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- each toggle is fresh exactly when its value changes
-  return useMemo(() => ({ routines, tools, toggleRoutines, toggleTools }), [routines, tools]);
+  return useMemo(() => ({ routines, tools, toggleRoutines, toggleTools }), [routines, tools, toggleRoutines, toggleTools]);
 }
 
 /** The messages the chat draws: everything outside Advanced mode; there, without what the person hid. Anything that

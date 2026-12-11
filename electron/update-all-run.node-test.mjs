@@ -186,6 +186,49 @@ test("a read-back that gets no answer is asked again, never taken for another ve
   assert.equal(misses, -1);
 });
 
+for (const statusDrops of [false, true]) {
+  test(`descriptor verification times out and can be retried after completion, status drops once: ${statusDrops}`, async () => {
+    const origin = "https://vps.example.com";
+    const latest = "0.1.175";
+    const hold = holdAt(() => 0);
+    const w = world({ "vps.example.com": { hold: hold.handle, steps: [backOn(latest), statusDrops ? down : backOn(latest), backOn(latest)] } });
+    const server = w.servers["vps.example.com"];
+    const handle = server.handle;
+    const attempts = [];
+    let available = false;
+    server.handle = (path, init) => {
+      if (path === "/.well-known/openmausbot/environment" && !available) {
+        attempts.push(w.clock.now);
+        return Response.json({}, { status: 503 });
+      }
+      return handle(path, init);
+    };
+    const app = fakeApp();
+    app.install = () => { app.events.push("install"); app.set({ status: "handed-off" }); };
+    const start = w.clock.now;
+    const { run, finished } = runner(w, app, { pollMs: 10, giveUpMs: 30, sleep: async ms => {
+      w.clock.now += ms;
+      assert.ok(w.clock.now - start < 100, "Update exceeded the fixture deadline");
+    } });
+    run.start({ servers: [{ id: "vps", origin, latest }], withApp: true });
+    const end = await finished();
+    assert.deepEqual(attempts.map(at => at - attempts[0]), [0, 10, 20, 30]);
+    assert.equal(end.rows.vps.phase, "failed");
+    assert.deepEqual(end.rows.vps.failure, { why: "unreachable" });
+    assert.equal(hold.released, 1);
+    assert.equal(hold.by, null);
+    assert.deepEqual(app.events, ["install"]);
+    assert.equal(end.rows.app.phase, "handed-off");
+
+    available = true;
+    run.retry("vps", { origin, current: true });
+    const retried = await finished();
+    assert.equal(retried.rows.vps.phase, "done");
+    assert.equal(retried.rows.vps.version, latest);
+    assert.equal(server.calls.filter(call => call.method === "POST" && call.path === "/api/updates/server").length, 1);
+  });
+}
+
 test("the new version answering while the host's run is still going is not done: a rollback after it fails the row", async () => {
   const w = world({ "vps.example.com": { steps: [running, (server) => { server.current = "0.1.175"; }, (server) => {
     server.current = "0.1.170";

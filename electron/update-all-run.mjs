@@ -178,31 +178,35 @@ export function createUpdateAll({ fetch: fetchImpl, app = null, onChange = () =>
       // A server restart can interrupt the response after the update has already been accepted.
     }
     const isOurs = (run) => Boolean(run) && (ours !== null ? run.at === ours : run.at >= askedAt - CLOCK_SLACK_MS);
-    let downSince = null, wentDown = false;
+    let unverifiedSince = null, wentDown = false;
     for (;;) {
       await sleep(pollMs);
       const status = await server.status();
       if (!status) {
         handOff();
         if (rows[id]?.phase !== "restarting") set(id, { phase: "restarting" });
-        downSince ??= now();
+        unverifiedSince ??= now();
         wentDown = true;
         const version = await server.version();
         if (version === latest) return { version };
-        if (now() - downSince >= giveUpMs) return { failure: { why: "not-back" } };
+        if (now() - unverifiedSince >= giveUpMs) return { failure: { why: "not-back" } };
         continue;
       }
-      downSince = null;
       const run = isOurs(status.run) ? status.run : null;
       if (run?.outcome === "running") handOff();
       if (run && FAILED_RUNS.has(run.outcome)) return { failure: { why: "run", status } };
       const going = run?.outcome === "requested" || run?.outcome === "running";
-      if (!going && (run || status.current === latest)) {
+      if (going) {
+        unverifiedSince = null;
+        if (!wentDown) await server.hold();
+      } else {
+        if (!run && status.current !== latest) return { failure: { why: "failed" } };
+        unverifiedSince ??= now();
         const version = await server.version();
         if (version === latest) return { version };
         if (version !== null) return { failure: { why: "mismatch", version, status } };
-      } else if (!going) return { failure: { why: "failed" } };
-      if (going && !wentDown) await server.hold();
+        if (now() - unverifiedSince >= giveUpMs) return { failure: { why: "unreachable" } };
+      }
       if (rows[id]?.phase !== "updating") set(id, { phase: "updating" });
     }
   }

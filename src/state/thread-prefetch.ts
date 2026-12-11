@@ -16,11 +16,6 @@ export interface ThreadPrefetchHost {
   later: (run: () => void, ms: number) => () => void;
 }
 
-/**
- * Reads a sidebar conversation's newest page once the pointer or focus has rested on it for `PREFETCH_DELAY_MS`: one
- * read per conversation, `PREFETCH_AT_ONCE` at a time, the rest waiting their turn. Leaving before the read lands cancels
- * it, unless the conversation is being opened. Pages are kept `PREFETCH_KEEP_MS`, at most `PREFETCH_MAX_PAGES`.
- */
 export function createThreadPrefetch(host: ThreadPrefetchHost) {
   const kept = new Map<string, Kept>();
   const waiting = new Map<string, () => void>();

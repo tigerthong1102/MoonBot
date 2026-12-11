@@ -53,12 +53,14 @@ describe("reading a conversation ahead", () => {
     advance(PREFETCH_DELAY_MS);
     expect(reads.map((read) => read.threadId)).toEqual(["a", "b"]);
     expect(prefetch.reading()).toBe(PREFETCH_AT_ONCE);
-    await settle(0, { messages: [{ id: "m" } as never] });
+    const page: PrefetchedPage = { messages: [{ id: "m" } as never] };
+    await settle(0, page);
+    expect(prefetch.peek("a")).toBe(page);
     expect(reads.map((read) => read.threadId)).toEqual(["a", "b", "c"]);
     prefetch.intend("bot", "a");
     advance(PREFETCH_DELAY_MS);
     expect(reads).toHaveLength(3);
-    expect(prefetch.peek("a")?.messages).toHaveLength(1);
+    expect(prefetch.peek("a")).toBe(page);
   });
 
   it("cancels a read when the pointer leaves, unless the conversation is being opened", () => {

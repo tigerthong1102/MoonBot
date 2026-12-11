@@ -3121,22 +3121,22 @@
     "candidate_sha256": "87dfe44b43b92d4f1d77d63e291ee3b100c967ea82abb1be187930b4b7aa333a"
   },
   "electron/update-all-run.mjs": {
-    "candidate_sha256": "0f2007fb597abdcd9eb14aacea9d5d2a339f7aae46f2fbb6e4362a146285876f",
+    "candidate_sha256": "f741c803c442d6682b850d07a01103806d040c85c10bcee30b17c2c60f54baec",
     "category": "imported_with_adaptation",
     "evidence": [
       "electron/update-all-run.node-test.mjs",
       "electron/updater-staged-recheck.node-test.mjs"
     ],
-    "reason": "Wait for desktop installation's asynchronous work check before observing its terminal state. A rejected or declined installation releases the acquired restart hold. A missing local origin prevents installation and hold release on both the initial run and retry. Retain public and external constraints. Keep retries active until all outstanding work settles. Await nonterminal restart-hold renewals and finalize hold release before publishing a failed row or accepting another attempt."
+    "reason": "Wait for desktop installation's asynchronous work check before observing its terminal state. A rejected or declined installation releases the acquired restart hold. A missing local origin prevents installation and hold release on both the initial run and retry. Retain public and external constraints. Keep retries active until all outstanding work settles. Await nonterminal restart-hold renewals and finalize hold release before publishing a failed row or accepting another attempt. Bound unavailable descriptor verification after server completion, release holds and recheck a completed update without a duplicate update request."
   },
   "electron/update-all-run.node-test.mjs": {
-    "candidate_sha256": "9cf24cfdfb1dbe3621f1cff7de2b852f22ed188d12401c98fda64b6cd3a94bfb",
+    "candidate_sha256": "dfbb3aa8127a74c5ce43bd05d6a9e281079634406159c2fd461e94c71820026a",
     "category": "imported_with_adaptation",
     "evidence": [
       "electron/update-all-run.node-test.mjs",
       "electron/updater-staged-recheck.node-test.mjs"
     ],
-    "reason": "Hold the installer pending across an event-loop turn and assert the restart hold and row remain active until handoff, refusal or rejection. A missing local origin prevents installation and hold release on both the initial run and retry. Retain public and external constraints. Keep retries active until all outstanding work settles. Await nonterminal restart-hold renewals and finalize hold release before publishing a failed row or accepting another attempt."
+    "reason": "Hold the installer pending across an event-loop turn and assert the restart hold and row remain active until handoff, refusal or rejection. A missing local origin prevents installation and hold release on both the initial run and retry. Retain public and external constraints. Keep retries active until all outstanding work settles. Await nonterminal restart-hold renewals and finalize hold release before publishing a failed row or accepting another attempt. Bound unavailable descriptor verification after server completion, release holds and recheck a completed update without a duplicate update request."
   },
   "apps/docs/content/docs/connected-apps/github-sign-in.mdx": {
     "category": "imported_with_adaptation",
@@ -4107,5 +4107,38 @@
       "scripts/smoke-packaged-server.mjs"
     ],
     "candidate_sha256": "1817de3c6223514b625b3b19e6b07699e393f3de5e99ae137d08ef3e9b769e2b"
+  },
+  "scripts/testing/headless-chrome.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The isolated Chromium benchmark observes network events and supplies deterministic launch arguments. Existing callers retain their default profile and launch behavior.",
+    "evidence": [
+      "scripts/upstream-sync/reference/renderer-latency.mjs",
+      "docs/upstream-sync/v0.1.201/reference/renderer-latency.md"
+    ],
+    "candidate_sha256": "799d0e14c8e1b80a292214531d32c6745b65e2017ccb4faab13b7115d8a475aa"
+  },
+  "src/components/ChatActivity.tsx": {
+    "category": "imported_with_adaptation",
+    "reason": "Stabilize each chat visibility callback and declare the complete memo dependencies.",
+    "evidence": [
+      "src/components/ChatActivity.dom.test.ts"
+    ],
+    "candidate_sha256": "5364c949ad97ce5293efb59a22f9a11be4c3fc5e1a2fb867319aa436f62b68c9"
+  },
+  "src/state/thread-prefetch.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify a repeat hover preserves the cached conversation page and omit implementation narration.",
+    "evidence": [
+      "src/state/thread-prefetch.test.ts"
+    ],
+    "candidate_sha256": "d1b06d72fc4226ad4ec72dda73b149b9c783f26563add3ebbd57df126bf57c6e"
+  },
+  "src/state/thread-prefetch.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verify a repeat hover preserves the cached conversation page and omit implementation narration.",
+    "evidence": [
+      "src/state/thread-prefetch.test.ts"
+    ],
+    "candidate_sha256": "fa3475d924f9cc1a5b5f41e1de88fcb0ffbfebc331157d9f12b29f154ec91645"
   }
 }

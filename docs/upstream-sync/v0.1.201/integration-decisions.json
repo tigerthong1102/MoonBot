@@ -4284,5 +4284,13 @@
       "src/state/new-chat.test.ts"
     ],
     "candidate_sha256": "853fd0b467a9d01287ba01cda4c618c5e0ef899502fdde5c48a2b3a98fe88c01"
+  },
+  "src/state/side-question.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The side conversation's isolation, replacement and late-response cleanup are covered by the side-question suite; remove the renderer implementation banner.",
+    "evidence": [
+      "src/state/side-question.test.ts"
+    ],
+    "candidate_sha256": "8f20c6dd7e548232e0f461f28253074e35afe6f07e169ab23391b40568bfe4bf"
   }
 }

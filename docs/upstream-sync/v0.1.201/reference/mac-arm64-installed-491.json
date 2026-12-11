@@ -1,0 +1,156 @@
+{
+  "scope": "Local native internal package and isolated installed smoke",
+  "sourceCommit": "491a570514ad9ef4de0ee4d1cae1ae11111da379",
+  "hardware": "Apple Silicon arm64",
+  "os": "macOS 26.7.3 (25G342)",
+  "version": "1.0.0",
+  "build": {
+    "network": "denied during source compile and electron-builder",
+    "electron": "43.8.13",
+    "node": "26.4.0",
+    "electronZipSha256": "82ed76b2e3e1c8c670e135e081aa6e3b72015e72b3829cc88427c272e5489d5e",
+    "dmgHelperArchiveSha256": "793404d0c96687e27d5ee40a668d498c92e36a64d6c2906df511031adb33cbeb",
+    "engine": "cached ARM browser and cloudflared verified using the source revision validators",
+    "duckdb": "pinned installed native npm packages staged with online fallback disabled",
+    "signing": "internal ad hoc, hardened runtime, deeply and strictly verified, no production identity",
+    "npmRebuild": "disabled for immutable preinstalled dependencies; pinned native resources staged and checked individually",
+    "platformTarget": "arm64 only",
+    "rendererEntrySha256": "5cb9fd212ce3407339c628094c7a4740873277f12682a90ea165ddbfb448d12e",
+    "rendererTree": {
+      "algorithm": "SHA-256 of sorted sha256sum records using relative paths",
+      "sha256": "4a77e0f7a144c5892b7a2fe9e8534465e43ca0a7d932193e51a9a38d994568cf",
+      "files": 866
+    }
+  },
+  "image": {
+    "name": "StartupBot-1.0.0-arm64.dmg",
+    "format": "ULMO",
+    "beforeCompressionBytes": 231012871,
+    "bytes": 174143266,
+    "sha256": "2dee3f3608a8a001cda762f84d4632cc5c2bb86b8ae25a5961d94deea3e8cdfc",
+    "installation": "read-only mount, ditto copy to isolated install, detached volume",
+    "applicationId": "ai.startupbot.desktop",
+    "payload": {
+      "status": "PASS",
+      "files": 2740,
+      "bytes": 615246674,
+      "manifestSha256": "2fa62af4745721a1991bc30db119db7fa7e0af43ef6ec6a35d2220172a692a3b",
+      "installerExtras": []
+    }
+  },
+  "installedApplication": {
+    "status": "PASS",
+    "arch": "arm64",
+    "restart": "PASS",
+    "sameBotAndThreadAfterRestart": true,
+    "reconnect": "PASS",
+    "agentChat": "PASS (isolated fake engine, no paid model)",
+    "artifactPreview": "PASS (synthetic Markdown opened from its conversation)",
+    "phoneRemoteOnly": "PASS",
+    "rendererMutationBoundary": "PASS",
+    "rendererErrors": 0,
+    "rendererErrorsAfterRestart": 0,
+    "network": {
+      "hosts": {
+        "127.0.0.1": 1035
+      },
+      "faviconRequests": 0
+    },
+    "computerUse": "Permission status observed; real user-desktop control NOT RUN",
+    "liveProvider": "NOT RUN",
+    "phoneKeyRecovery": "NOT RUN"
+  },
+  "syntheticSignedInbox": {
+    "status": "PASS",
+    "fixture": "loopback TLS fake Cloud",
+    "signedInvites": 1,
+    "distinctVerifiedUsernames": true
+  },
+  "packagedBrowser": {
+    "ok": true,
+    "target": "darwin-arm64",
+    "engineMode": "packaged",
+    "engineVersion": "agent-browser 0.45.0",
+    "chromeVersion": "Google Chrome 158.0.8127.108",
+    "checks": [
+      "fresh-home auto-discovery",
+      "real MCP cold-start navigation",
+      "title",
+      "input and click",
+      "loopback relay reads, ref box and screenshot",
+      "same-MCP close and reopen",
+      "PNG screenshot after restart",
+      "two-bot cookie and localStorage isolation"
+    ],
+    "screenshot": {
+      "width": 1280,
+      "height": 633,
+      "bytes": 22764,
+      "sha256": "a70a895a71d8a136a0dc34855e0460043d8733aff8670fbcc9ff4c071f94f025"
+    },
+    "cleanup": "owned browsers, local HTTP server, and isolated home removed"
+  },
+  "packagedServer": {
+    "status": "PASS",
+    "templateStatus": "PASS",
+    "templateFiles": [
+      "sales-helper/bot.md",
+      "sales-helper/skills/pricing/SKILL.md"
+    ],
+    "installedServerIndexSha256": "73073482cef08ba12f73dcbd6580c411d4bb3441eccb41ca5c27da9a58036dfa"
+  },
+  "limitations": [
+    "Local native ARM64 verification only. Internal ad-hoc signing. No production signing, notarization, hosted runner or external live provider.",
+    "Desktop lifecycle and Inbox use isolated profiles, mock keychain, and a loopback-only test proxy. The packaged browser engine uses installed operator Chrome."
+  ],
+  "packagedMcpRefresh": {
+    "status": "PASSED",
+    "test": "keeps a sign-in whose refresh failed on the network, and drops one whose token the server refuses",
+    "durationMs": 219.45670900000005,
+    "runtime": "Installed StartupBot arm64 Electron process in RUN_AS_NODE mode loading Resources/server/index.js. A scratch-only edit redirects the HTTP integration fixture launch from source to the installed executable and server. The application package was left unmodified.",
+    "scenario": "Synthetic OAuth sign-in to local fixtures, expired token, transient refresh 503 returns auth required without probing the MCP server or discarding sign-in. Explicitly rejected credentials are transitioned to needs-sign-in.",
+    "externalProviders": false
+  },
+  "rendererQualification": {
+    "status": "BYTE_IDENTICAL",
+    "comparisonRevision": "ba8182abcec6487b1f845500e2c94e20bde8dbfd",
+    "comparedRenderTree": {
+      "algorithm": "SHA-256 of sorted sha256sum records using relative paths",
+      "sha256": "4a77e0f7a144c5892b7a2fe9e8534465e43ca0a7d932193e51a9a38d994568cf",
+      "files": 866
+    },
+    "entryHtmlSha256OfComparisonRevision": "5cb9fd212ce3407339c628094c7a4740873277f12682a90ea165ddbfb448d12e",
+    "evidenceFile": "desktop-tasks-ba818.json",
+    "fivePairedEnglishReused": true,
+    "spanishJapanesePersianPairsReused": true,
+    "framebufferReadbackReused": true
+  },
+  "installedUpdater": {
+    "status": "PASS",
+    "sourceCommit": "491a570514ad9ef4de0ee4d1cae1ae11111da379",
+    "method": "Compared three modules from the installed app.asar byte-for-byte with the Git archive. Ran the complete revision-matched, unmodified test suite against the extracted files using the installed arm64 Electron executable in Node mode; outbound network access was denied.",
+    "exercise": "Synthetic server timers, descriptors, holds and updates. Busy chats time out; a later fresh survey sees an up-to-date server. Retry verifies the initial requested version using one GET descriptor request with omitted credentials. The matching version succeeds; a different observed version reports mismatch. Both tests also require every request made to the fixture to be GET.",
+    "runtime": {
+      "node": "24.22.3",
+      "electron": "43.8.13",
+      "arch": "arm64"
+    },
+    "sha256": {
+      "electron/update-all-run.mjs": "9bc693bdc65b60a60467d01d56d7104d7002de524651a7b13fb6fa52c34f0fd4",
+      "electron/server-address.mjs": "8dd23ed243c75ac358b1bed9f8cacc23ed45983c89db66754a2c3cbd9b6070ee",
+      "electron/tailnet.mjs": "236a35735c408b1d48b3dbbacabf01040d47979b149b3b2dacf900cc8402eae9"
+    },
+    "verifiedMainAndIpcImportHashes": {
+      "electron/main.mjs": "e2549517eb0941b5e5f86fbff269ffd736cfbb6159fe493494c8e605a615dd25",
+      "electron/update-all.mjs": "5b6e439a957409e9e91b58895a9a88502f491293a7b390d946d76ed1a33db724"
+    },
+    "testSuiteSha256": "844c0ffffd9887f48c345ca47327f97e4ed97cc94054f2d6ff8c24dfa2d4f32b",
+    "passed": 47,
+    "failed": 0,
+    "skipped": 0,
+    "delayedChatCases": [
+      "retry after busy chats confirms the requested version from the descriptor",
+      "retry after busy chats rejects a different version from the descriptor"
+    ]
+  }
+}

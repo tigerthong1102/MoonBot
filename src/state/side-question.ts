@@ -1,5 +1,3 @@
-// The /btw side conversation beside one chat: shown above its composer, never added to its transcript. One at a time;
-// asking beside another chat ends the one before.
 import { useSyncExternalStore } from "react";
 import type { SideQuestionAnswer, SideTurn } from "../../shared/side-question";
 import { api } from "./api";

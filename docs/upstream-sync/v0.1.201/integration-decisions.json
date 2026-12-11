@@ -17,6 +17,16 @@
     ],
     "reason": "Retain upstream test selection, with StartupBot's native platform coverage, Vietnamese and private automation suites, Windows shard allocation and read-only integration CI. Restricted Enterprise tests do not ship. Package builds install Ubuntu tooling from the configured official Ubuntu source to avoid unrelated third-party repository outages."
   },
+  ".github/workflows/windows-defender-check.yml": {
+    "candidate_sha256": "9b23d7296cdcedea3ea1452ff67c29b6140aebb535c43aeb340e42ee0679e2ce",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      ".github/workflows/windows-defender-check.yml",
+      "electron-builder.yml",
+      "electron/startupbot-identity.mjs"
+    ],
+    "reason": "Select exactly one StartupBot installer and pass the source checkout repository to the protected Windows runner. The build uses the pinned event commit and never publishes."
+  },
   ".github/workflows/connector-e2e.yml": {
     "candidate_sha256": "bf7356a60aaa94fd869adfd9ffade8bb5543ba305935374a8ddccbf18df46ee8",
     "category": "imported_with_adaptation",
@@ -488,6 +498,16 @@
       ".github/workflows/package-linux.yml"
     ],
     "reason": "The StartupBot APK smoker captures the initial system UI and retries launch only when the named Pixel Launcher ANR appears. It checks the resulting Android package and product title and preserves the abnormal launcher diagnostics."
+  },
+  "scripts/defender-check-win.mjs": {
+    "candidate_sha256": "fb13388bad7b054e74a5d10c6729cbc1e42da30a249e7be684b662e6f0b326e6",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/defender-check-win.mjs",
+      "electron-builder.yml",
+      "electron/startupbot-identity.mjs"
+    ],
+    "reason": "Scan the actual installed StartupBot executable, native helper paths and profile. Preserve upstream detection patterns and add StartupBot. Record the source commit and Actions attempt in the synthetic Internet-zone mark."
   },
   "scripts/smoke-approval-modes.cjs": {
     "candidate_sha256": "b0e698adb28ae4db621534fd42d06bcc0831b136392445b5b683328562325518",

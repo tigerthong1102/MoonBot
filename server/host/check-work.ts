@@ -24,8 +24,6 @@ export function readVerdict(reply: string): Verdict {
   return Number(count[1]) === 0 ? { kind: "pass" } : { kind: "issues", count: Number(count[1]) };
 }
 
-/** An answer worth a check: one that attached a file, or ran to CHECK_WORK_MIN_CHARS characters. A short reply or one
- * ending in a question to the person is not. */
 export const CHECK_WORK_MIN_CHARS = 400;
 
 export interface CheckWorkBot { id: string; name: string; checkWork?: CheckWork | null }
@@ -35,7 +33,6 @@ type Place = { botId: string; threadId: string };
 
 export interface CheckWorkDeps {
   bot(botId: string): CheckWorkBot | undefined;
-  /** The conversation as the person reads it, oldest first. */
   messages(threadId: string): readonly Line[];
   /** A line in the person's conversation: with `ref`, a link to the thread the check ran in, which holds the full
    * report; without, a quiet notice. Both show in Simple mode as in Advanced. */
@@ -44,7 +41,6 @@ export interface CheckWorkDeps {
   /** Opens the one thread an answer's checks run in, on `checker` or on the worker on another provider's model, with
    * the audience of `from`, the worker's conversation. */
   openCheck(worker: CheckWorkBot, checker: CheckWorkBot | null, from: string): Promise<(Place & { model: string }) | { error: string }>;
-  /** The checks are over: a thread nothing ran in is removed, any other closed. */
   closeCheck(place: Place, ran: boolean): void;
   /** Starts a harness turn that is no person's message: usage caps and thread limits apply; it throws when refused. */
   run(botId: string, threadId: string, text: string, kind: "check" | "fix", settled: (outcome: HostTurnResult) => void): Promise<unknown>;
@@ -52,13 +48,9 @@ export interface CheckWorkDeps {
   /** The job is done: the notice and unread mark the first answer's end held back, once. `restarted`: the app restarted
    * since it held them, so nothing is held any more and the notice goes out regardless. */
   done(botId: string, threadId: string, text: string, restarted?: boolean): void;
-  /** The conversation is still one of the bot's. */
   exists(place: Place): boolean;
-  /** The conversation's checking state changed, for its "teammates working" status and Stop. */
   changed(botId: string): void;
-  /** Checks under way, kept so one the app's restart cut short still ends with a line. */
   saved: { read(): Array<Place & { answer: string }>; write(list: Array<Place & { answer: string }>): void };
-  /** Where a bot's thread keeps files passed to it. */
   folder?(place: Place): string | null;
   /** What rules a finished turn out. Security: a guest's, an outside sender's or an API caller's words must never drive
    * a checker's turn at the checker's own level. */
@@ -121,7 +113,6 @@ const RULES = [
   "The first line of your reply must be exactly \"pass\" when there is nothing to report, or \"issues: N\" followed by a numbered list: where, what the source or request says, what the result says, and the fix in one line. When you cannot read what you need, the first line is \"cannot check: \" and the reason.",
 ].join("\n");
 
-/** The checks under way, in a file, for CheckWorkDeps.saved. */
 export function checkWorkFile(path: string): CheckWorkDeps["saved"] {
   return {
     read: () => {
@@ -142,7 +133,6 @@ export function createCheckWork(deps: CheckWorkDeps) {
   const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).split("\n", 1)[0]!.slice(0, 240);
   const live = (flow: Flow) => !flow.ended && flows.get(flow.threadId) === flow;
 
-  /** The closing line, written once and only after the turn the flow was running has ended. */
   function finalize(flow: Flow): void {
     if (flow.finished) return;
     flow.finished = true;
@@ -159,7 +149,6 @@ export function createCheckWork(deps: CheckWorkDeps) {
     }
   }
 
-  /** Ends the loop now; `closing` null ends it with no line and no notice (the person moved on, or the bot is gone). */
   function end(flow: Flow, closing: Flow["closing"]): void {
     if (flow.ended) return;
     flow.ended = true;
@@ -176,7 +165,6 @@ export function createCheckWork(deps: CheckWorkDeps) {
 
   const notChecked = (flow: Flow, reason: string) => end(flow, { key: "server.checkWork.notChecked", params: { reason }, ok: false });
 
-  /** Runs one turn of the flow; its outcome goes to `then` only while the flow lives, else it closes the flow. */
   async function turn(flow: Flow, place: Place, kind: "check" | "fix", text: string, then: (outcome: HostTurnResult) => void): Promise<void> {
     flow.running = { place, kind };
     const ran = flow.ran;
@@ -292,23 +280,18 @@ export function createCheckWork(deps: CheckWorkDeps) {
   }, 0);
 
   return {
-    /** The thread's answer is being checked: its "done" waits, and it shows as waiting with a Stop. */
     holds: (threadId: string): boolean => flows.has(threadId),
     threads: (): string[] => [...flows.keys()],
-    /** Every turn's start in a bot's conversation. A person's or other outside turn ends a check under way there: the
-     * conversation moved on, so it closes with no line. */
     turnBegan(threadId: string, turn: { typed: boolean; internal: boolean }): void {
       if (turn.internal) return;
       typedTurns.set(threadId, turn.typed);
       const flow = flows.get(threadId);
       if (flow) end(flow, null);
     },
-    /** Stop in the conversation ends the check and the turn it runs. */
     stop(threadId: string): void {
       const flow = flows.get(threadId);
       if (flow) notChecked(flow, deps.line(threadId, "server.checkWork.stopped"));
     },
-    /** The bot changed: Check before done turned off ends its checks; a deleted bot's end with nothing said. */
     botChanged(botId: string): void {
       const bot = deps.bot(botId);
       for (const flow of [...flows.values()].filter((one) => one.botId === botId)) {
@@ -316,8 +299,6 @@ export function createCheckWork(deps: CheckWorkDeps) {
         else if (!bot.checkWork) notChecked(flow, deps.line(flow.threadId, "server.checkWork.turnedOff"));
       }
     },
-    /** A turn ended well in `botId`'s conversation: an answer to a line the person typed in the bot's own chat starts
-     * its checks. Answers true when it did. */
     answered(botId: string | undefined, threadId: string, turnId: string): boolean {
       const bot = botId ? deps.bot(botId) : undefined;
       if (!bot?.checkWork || typedTurns.get(threadId) !== true) return false;
@@ -344,7 +325,6 @@ export function createCheckWork(deps: CheckWorkDeps) {
       persist();
       deps.changed(bot.id);
       flow.cancelTimer = deps.timer(() => notChecked(flow, deps.line(threadId, "server.checkWork.timedOut", { minutes: Math.round(CHECK_WORK_MAX_MS / 60_000) })), CHECK_WORK_MAX_MS);
-      // After the turn's own settling, so the conversation is free when a fix starts.
       deps.timer(() => void check(flow).catch((error) => {
         deps.log?.(`check before done: ${reasonOf(error)}`);
         if (live(flow)) notChecked(flow, reasonOf(error));

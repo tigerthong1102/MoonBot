@@ -1,12 +1,12 @@
 import { appendFileSync, chmodSync, existsSync, lstatSync, lutimesSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { engineSessionFolders } from "./delete-leftovers.ts";
 import {
-  CLAUDE_TRANSCRIPT_DAYS, IDLE_MS, TRASH_DIR, claudeCliCacheRoots, createLoggedSessions, emptyTrash, engineSessionSweepMode, liveSessions,
-  engineSessionPass, pinClaudeRetention, sweepEngineSessions, sweepLine, type EngineSessionPassDeps,
+  CLAUDE_TRANSCRIPT_DAYS, FIRST_PASS_MS, IDLE_MS, TRASH_DIR, claudeCliCacheRoots, createLoggedSessions, emptyTrash, engineSessionSweepMode, liveSessions,
+  engineSessionPass, pinClaudeRetention, schedulePasses, sweepEngineSessions, sweepLine, type EngineSessionPassDeps,
   type EngineSessionSweepDeps,
 } from "./engine-session-sweep.ts";
 
@@ -25,6 +25,28 @@ beforeEach(() => {
   mkdirSync(join(dataDir, "events"), { recursive: true });
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+it("reads the persisted sweep time after the startup delay and waits until that pass is due", async () => {
+  vi.useFakeTimers({ now: NOW });
+  try {
+    const stamp = join(dataDir, "sweep-stamp.json");
+    const pass = vi.fn(async () => true);
+    schedulePasses(stamp, DAY, pass);
+    await vi.advanceTimersByTimeAsync(FIRST_PASS_MS - 1);
+    expect(pass).not.toHaveBeenCalled();
+    const last = Date.now();
+    writeFileSync(stamp, JSON.stringify({ at: last }));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(pass).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(DAY - 2);
+    expect(pass).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(pass).toHaveBeenCalledOnce();
+    expect(JSON.parse(readFileSync(stamp, "utf8"))).toEqual({ at: last + DAY });
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 function put(path: string, text = "x".repeat(100), ageMs = 10 * DAY): string {
   mkdirSync(dirname(path), { recursive: true });

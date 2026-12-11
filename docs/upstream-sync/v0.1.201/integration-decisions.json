@@ -2363,13 +2363,13 @@
   },
   "server/host/engine-session-sweep.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Restores the retained-session liveness check after asynchronous scan, quiet-period and filesystem work, immediately before each same-volume quarantine move. Moves for a session run in one event-loop turn so a newly resumed conversation or handed session cannot lose sibling files between moves.",
+    "reason": "Restores the retained-session liveness check after asynchronous scan, quiet-period and filesystem work, immediately before each same-volume quarantine move. Moves for a session run in one event-loop turn so a newly resumed conversation or handed session cannot lose sibling files between moves. Keep the cleanup and scheduling implementation free of inline narration while retaining provider constraints and final liveness and filesystem identity safeguards.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
       "server/host/engine-session-sweep.test.ts",
       "server/host/engine-session-sweep.e2e.test.ts"
     ],
-    "candidate_sha256": "647b7c98f0ad3088206e51b8d9ef0fe7208705ede6c294f518849f3942b729d1"
+    "candidate_sha256": "369d2cc767f72e7e7070f7e9ddcd85b9fe533148693c83e075e96a78988a81a9"
   },
   "server/host/github-sign-in-cards.ts": {
     "category": "imported_with_adaptation",
@@ -3002,12 +3002,12 @@
   },
   "server/host/engine-session-sweep.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Preserve vendor sweep tests and exercise session resumption and identity changes during the final asynchronous scan.",
+    "reason": "Preserve vendor sweep tests and exercise session resumption and identity changes during the final asynchronous scan. A fake-clock test writes the previous pass time after scheduler registration and verifies the first timer honors it before scheduling a new pass.",
     "evidence": [
       "server/host/engine-session-sweep.ts",
       "server/host/engine-session-sweep.test.ts"
     ],
-    "candidate_sha256": "c97d985aacef04a4af2a59f3949a1941cba742242e2cc2b4ac9bb4a875ab94aa"
+    "candidate_sha256": "87dfe44b43b92d4f1d77d63e291ee3b100c967ea82abb1be187930b4b7aa333a"
   },
   "electron/update-all-run.mjs": {
     "candidate_sha256": "01dc9ea5877d10c34ceb735596c597122320c03b86321ea830ff17b47dfe6568",

@@ -14,19 +14,12 @@ import { plainlyUnder, type EngineSessionFolders } from "./delete-leftovers.ts";
 export type EngineSessionSweepMode = "off" | "report" | "on";
 
 const DAY_MS = 24 * 60 * 60_000;
-/** A session file, or a CLI log, untouched this long. Far past a room's session idle and a warm fork moving a cursor. */
 export const IDLE_MS = 7 * DAY_MS;
-/** Soon after a start (a home that sleeps by stopping may be up only minutes), after the logs' sweep (3 minutes) and
- * the tool results' (5), so the three do not start at once. */
 export const FIRST_PASS_MS = 7 * 60_000;
-/** A pass that stopped for a turn, a move or a backup is tried again this soon. */
 export const RETRY_MS = 30 * 60_000;
-/** When the last whole pass ended, under the data folder's cache/ (left out of backups): a restart, which reads the
- * events logs again from their start, does not also bring the next pass forward. */
 export const STAMP_FILE = join("cache", "engine-session-sweep.json");
 /** Claude Code's transcript age limit for a Cloud's Claude folders (its default, made deliberate). */
 export const CLAUDE_TRANSCRIPT_DAYS = 30;
-/** While a turn runs nothing is removed: the pass waits this long for a quiet moment, then stops until the next. */
 export const TURN_WAIT_MS = 10 * 60_000;
 const TURN_POLL_MS = 15_000;
 /** The app's own trash, under the data folder's cache (left out of backups and exports). */
@@ -57,7 +50,6 @@ type Cursors = Record<string, unknown> | undefined;
 type Handed = Record<string, { session?: unknown } | undefined> | undefined;
 export interface SessionHolder { resumeCursors?: Cursors; handedMessages?: Handed; tasks?: ReadonlyArray<{ resumeCursors?: Cursors; handedMessages?: Handed }> }
 
-/** Every session a remaining conversation can resume: its cursors, and the sessions its handed state describes. */
 export function liveSessions(bots: ReadonlyArray<SessionHolder>): Set<string> {
   const live = new Set<string>();
   const add = (value: unknown) => {
@@ -125,13 +117,8 @@ async function measure(path: string): Promise<{ bytes: number; newest: number; w
   return { bytes, newest, whole };
 }
 
-/**
- * Session ids the conversations' events logs say MausBot started, read on from where the last pass stopped. A log
- * rewritten (a new inode, or shorter) is read again from its start.
- */
 export function createLoggedSessions(eventsDir: string) {
   const read = new Map<string, { ino: number; size: number; ids: Set<string> }>();
-  /** Reads [from, size) and returns where the last whole line ended: a line still being written is read whole next time. */
   async function scan(file: string, from: number, size: number, ids: Set<string>): Promise<number> {
     let handle: FileHandle;
     try {
@@ -162,7 +149,6 @@ export function createLoggedSessions(eventsDir: string) {
           consumed = position + start;
         }
         carry = Buffer.concat([carry, chunk.subarray(start)]);
-        // One line this long is no session line; skip past it.
         if (carry.length > MAX_LINE) {
           carry = Buffer.alloc(0);
           consumed = position + chunk.length;
@@ -204,13 +190,11 @@ export interface EngineSessionSweepDeps {
   live(): ReadonlySet<string>;
   logged: ReadonlySet<string>;
   paused?(): boolean;
-  /** Any turn running anywhere on this server. */
   turnsRunning?(): boolean;
   turnWaitMs?: number;
   now?(): number;
 }
 
-/** True once nothing is paused and no turn runs; false when paused, or still busy after `waitMs`. */
 async function quietMoment(deps: { paused?(): boolean; turnsRunning?(): boolean }, waitMs: number): Promise<boolean> {
   for (let waited = 0; ; waited += TURN_POLL_MS) {
     if (deps.paused?.()) return false;
@@ -249,7 +233,6 @@ export async function pinClaudeRetention(root: string, write: boolean, mayWrite:
   }
   if (Object.hasOwn(settings, "cleanupPeriodDays")) return "kept";
   if (!write) return "set";
-  // The file's own layout: the indent of its first key (none when it is one line), its line ending, its last newline.
   const multiline = /\n\s*\S/.test(text.trim());
   const indent = multiline ? (/^\{\r?\n([ \t]+)"/.exec(text)?.[1] ?? 2) : undefined;
   let next = JSON.stringify({ ...settings, cleanupPeriodDays: CLAUDE_TRANSCRIPT_DAYS }, null, indent);
@@ -262,7 +245,6 @@ export async function pinClaudeRetention(root: string, write: boolean, mayWrite:
 
 export interface EngineSessionSweepResult {
   mode: Exclude<EngineSessionSweepMode, "off">;
-  /** Claude folders whose settings.json got cleanupPeriodDays, and those where the person's own value stays. */
   retentionSet: number;
   retentionKept: number;
   sessions: number;
@@ -297,7 +279,6 @@ export async function sweepEngineSessions(deps: EngineSessionSweepDeps): Promise
     else if (pinned === "kept") result.retentionKept++;
   }
 
-  // Every entry named by a session id, under each root, with the session's newest change.
   const bySession = new Map<string, { entries: Array<{ root: string; path: string; dev: number; ino: number }>; newest: number }>();
   let liveFound = 0;
   const note = (root: string, found: Found, id: string) => {
@@ -499,11 +480,6 @@ export interface EngineSessionPassDeps {
   now?(): number;
 }
 
-/**
- * One pass, or null when it did nothing: during a move freeze or a backup, or while turns kept running. Nothing is
- * read or written before that check; then, in `on` mode only, an interrupted pass's trash is emptied (it is already
- * out of every engine's reach) and the sweep runs.
- */
 export async function engineSessionPass(deps: EngineSessionPassDeps): Promise<EngineSessionSweepResult | null> {
   if (deps.paused?.()) return null;
   if (!(await quietMoment(deps, deps.turnWaitMs ?? TURN_WAIT_MS))) return null;
@@ -538,11 +514,6 @@ export function startEngineSessionSweep(deps: StartEngineSessionSweepDeps): bool
   return true;
 }
 
-/**
- * Runs `pass` FIRST_PASS_MS after start, or later when the last whole pass (saved in `stamp`) is not yet `every` old,
- * then every `every`; a pass that stopped early is tried again after RETRY_MS. A stamp from the future (a clock set
- * back) counts as none, and a home that slept past its time runs one pass on waking, never one per missed interval.
- */
 export function schedulePasses(stamp: string, every: number, pass: () => Promise<boolean>, now: () => number = Date.now): void {
   const run = async () => {
     const whole = await pass();
@@ -554,7 +525,6 @@ export function schedulePasses(stamp: string, every: number, pass: () => Promise
     }
     setTimeout(() => void run(), whole ? every : RETRY_MS).unref();
   };
-  // The stamp is read in the first timer, never while the server is still starting.
   const first = () => {
     let last: number | null = null;
     try {

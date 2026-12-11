@@ -17,7 +17,6 @@ export function readAheadAllowed(state: AppState | null, ownerId: string, metere
   return typeof document === "undefined" || document.visibilityState !== "hidden";
 }
 
-/** A bot or room listed on this page, not moved away, that may be read ahead now. */
 export function ownerMayReadAhead(state: AppState | null, ownerId: string, metered = meteredConnection()): boolean {
   if (!state || !readAheadAllowed(state, ownerId, metered)) return false;
   return state.bots.some((bot) => bot.id === ownerId && !bot.movedTo) || state.groups.some((group) => group.id === ownerId);
@@ -25,7 +24,6 @@ export function ownerMayReadAhead(state: AppState | null, ownerId: string, meter
 
 export const ownerMayReadAheadHere = (ownerId: string): boolean => ownerMayReadAhead(readPageState?.() ?? null, ownerId);
 
-/** Another conversation of a bot of this server's own that still exists, and not moved away. */
 export function mayReadAhead(state: AppState | null, ownerId: string, threadId: string, metered = meteredConnection()): boolean {
   if (!state || !readAheadAllowed(state, ownerId, metered)) return false;
   const bot = state.bots.find((candidate) => candidate.id === ownerId);
@@ -42,7 +40,6 @@ export const threadPrefetch = createThreadPrefetch({
   },
 });
 
-/** Hover and focus on a conversation's row. Touch has no hover: a tap is already the open. */
 export function readAheadIntent(ownerId: string, threadId: string) {
   return {
     onPointerEnter: (event: PointerEvent) => {
@@ -60,12 +57,10 @@ export function usePrefetchedSwitch(bot: Bot | undefined): Bot | undefined {
   useEffect(() => (target ? threadPrefetch.want(target) : undefined), [target]);
   return useMemo(() => (bot && target && page
     ? { ...bot, threadId: target, messages: page.messages, hasMore: Boolean(page.hasMore), activeLeafId: page.activeLeafId ?? null,
-        // The page says nothing of the previous conversation's turn: draw the target idle, as newChatBot does.
         busy: false, activity: undefined, turnStartedAt: null, waitingForTeammates: false, pinnedMessageId: undefined }
     : bot), [bot, target, page]);
 }
 
-/** Hands the read-ahead the page's state, which a hover reads from outside React. */
 export function useReadAhead(source: AppState | (() => AppState)): void {
   useLayoutEffect(() => {
     readPageState = typeof source === "function" ? source : () => source;

@@ -2506,7 +2506,7 @@
   },
   "scripts/smoke-browser-bundle.mjs": {
     "category": "imported_with_adaptation",
-    "reason": "The desktop artifact contains the pinned agent-browser engine and its notices. Runtime lookup selects the operator's browser. The existing full browser bundle remains supported for previously staged tools. The MCP smoke checks isolated bot profiles, navigation, screenshot and reopen. Windows desktop builds read the installed browser’s ProductVersion without launching its GUI. The bundled headless shell exposes its pinned version through its CLI on every platform.",
+    "reason": "The desktop artifact contains the pinned agent-browser engine and its notices. Runtime lookup selects the operator's browser. The existing full browser bundle remains supported for previously staged tools. The MCP smoke checks isolated bot profiles, navigation, screenshot and reopen. Windows desktop builds read the installed browser’s ProductVersion without launching its GUI. The bundled headless shell exposes its pinned version through its CLI on every platform. Cold browser opens use the MCP startup timeout, with 130 seconds for the smoke response. Other calls retain the 30-second action timeout.",
     "evidence": [
       "scripts/smoke-browser-bundle.mjs",
       "server/browser/desktop-executable.test.ts",
@@ -2514,7 +2514,7 @@
       "scripts/windows-browser-version.mjs",
       "scripts/windows-browser-version.test.mjs"
     ],
-    "source_sha256": "cf556f022eff6bcfbf9663fcbe5b3ff55664538f54b35372ef2363bcd7d14b47",
+    "source_sha256": "93168b0776b2ebad5b88e64ebf02b3260a3e32bcfada23efba0d9915bf7add5d",
     "candidate_blob": "cdaaf7475ecf451dfa2afab4596f71c60f8968e4"
   },
   "scripts/testing/deploy-update-podman.test.ts": {

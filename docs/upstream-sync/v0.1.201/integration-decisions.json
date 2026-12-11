@@ -4418,11 +4418,13 @@
   },
   "src/state/use-thread-prefetch.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Reviewed new implementation narration against the frozen baseline; the emitted module matches the audited predecessor.",
+    "reason": "Reviewed new implementation narration against the frozen baseline; the emitted module matches the audited predecessor. Keep prefetch state access and switching guarantees executable.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/state-module-emit-5e29.json"
+      "docs/upstream-sync/v0.1.201/reference/state-module-emit-5e29.json",
+      "src/state/use-thread-prefetch.dom.test.ts",
+      "src/state/thread-prefetch.test.ts"
     ],
-    "candidate_sha256": "6102bfbf0f849310fcd16264cf7498329f76ac614a7624fcda28c75e35070496"
+    "candidate_sha256": "34d25988914c1cfb32503e3c9db0f9db9d99411a7a420216cc863f242976b40e"
   },
   "src/state/mark-unread-hold.test.ts": {
     "category": "imported_with_adaptation",

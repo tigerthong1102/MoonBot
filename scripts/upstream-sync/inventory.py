@@ -51,6 +51,31 @@ def renames(repo, old, new):
             for status in parts if status]
 
 
+def matches_clean_merge(repo, common, baseline, vendor, candidate):
+    """Reproduce Git's text merge independently. Leave renames and mode changes for review."""
+    values = [common, baseline, vendor, candidate]
+    if not all(values):
+        return False
+    entries = [value.split(":", 1) for value in values]
+    modes = {mode for mode, _ in entries}
+    if len(modes) != 1 or modes.pop() not in {"100644", "100755"}:
+        return False
+    base, ours, theirs, final = [oid for _, oid in entries]
+    process = subprocess.run(["git", "-C", str(repo), "merge-file", "--object-id", "-p",
+                              ours, base, theirs], capture_output=True)
+    if process.returncode != 0:
+        return False
+    content = process.stdout
+    return git_hash_blob(content, len(final)) == final
+
+
+def git_hash_blob(content, oid_length):
+    digest = hashlib.sha256() if oid_length == 64 else hashlib.sha1()
+    digest.update(f"blob {len(content)}\0".encode("ascii"))
+    digest.update(content)
+    return digest.hexdigest()
+
+
 def unmerged(repo):
     stages = defaultdict(dict)
     for record in git(repo, "ls-files", "--unmerged", "-z").split(b"\0"):
@@ -236,6 +261,9 @@ def inventory(args):
             category = EQUIVALENT
         elif kind == "upstream_only" and f == v:
             category = UNCHANGED
+        elif kind == "overlapping" and not exempt and not origins[name] and matches_clean_merge(product, c, b, v, f):
+            category = UNCHANGED if f == v else ADAPTED
+            row["source_evidence"] = "Exact blob and mode of the clean three-way merge of the baseline, common and vendor entries recorded here."
         else:
             category = REVIEW
         if reviewed is not None:

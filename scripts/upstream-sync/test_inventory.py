@@ -102,6 +102,20 @@ class Fixture(unittest.TestCase):
         self.assertIn("invalid or stale decision: shared",
                       self.report(decisions=decision, candidate=self.merge_tree())["issues"])
 
+    def test_reproduces_a_clean_merge_and_rejects_dropped_changes(self):
+        def blob(content):
+            oid = subprocess.check_output(["git", "-C", str(self.repo), "hash-object", "-w", "--stdin"],
+                                          input=content.encode()).decode().strip()
+            return "100644:" + oid
+        common = "first\nkeep\nmiddle\nkeep\nlast\n"
+        base = blob(common)
+        startup = blob(common.replace("first", "StartupBot"))
+        vendor = blob(common.replace("last", "OSS feature"))
+        combined = blob("StartupBot\nkeep\nmiddle\nkeep\nOSS feature\n")
+        self.assertTrue(audit.matches_clean_merge(self.repo, base, startup, vendor, combined))
+        self.assertFalse(audit.matches_clean_merge(self.repo, base, startup, vendor, startup))
+        self.assertFalse(audit.matches_clean_merge(self.repo, base, startup, vendor, combined.replace("644", "755", 1)))
+
     def test_detects_dropped_customization_and_mode_loss(self):
         self.write(self.repo, {"startup": None, "new-tool": None})
         (self.repo / "executable").chmod(0o644)

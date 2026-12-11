@@ -55,7 +55,7 @@ def extract(repo, revision, names, dest):
 
 def run_lane(repo, revision, node, dependencies, scratch, overlay=None):
     with tempfile.TemporaryDirectory(dir=scratch, prefix="oss-contracts-") as tmp:
-        root = Path(tmp)
+        root = Path(tmp).resolve()
         fixture = root / "fixture"
         fixture.mkdir()
         blobs = extract(repo, revision, ("LICENSE", "NOTICE", *MODULES, *OPTIONAL, *TESTS), fixture)

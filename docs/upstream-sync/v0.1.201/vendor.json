@@ -19,7 +19,9 @@
     ],
     "integration_requirement": "Retain destination ancestry and move renewed-steer continue and expire cases into the SDK test suite.",
     "checkpoint_with_both_parents": "36a000427203ed8eb065d20dfbff1476f130f5d9",
-    "merge_base_confirmed": "676c29f63c400f79184ca131b00aad666eccf9cd"
+    "merge_base_confirmed": "676c29f63c400f79184ca131b00aad666eccf9cd",
+    "regression_evidence": "reference/claude-steer-grace.json"
   },
-  "integration_result_sha": null
+  "integration_result_sha": null,
+  "integration_merge_sha": "f52e1aebaacd1902a5894d6a340ea9dff6a4d5c3"
 }

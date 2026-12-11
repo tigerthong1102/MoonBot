@@ -1,3 +1,4 @@
+import { openConfiguredChat, openNotificationSettings } from "./smoke-desktop-onboarding.mjs";
 import assert from "node:assert/strict";
 import { verifyDesktopRuntime } from "./verify-desktop-runtime.mjs";
 import { spawn, execFileSync } from "node:child_process";
@@ -14,8 +15,10 @@ import { smokeDesktopRestart, waitPortClosed } from "./smoke-desktop-restart.mjs
 import { smokeGroupUsernames } from "./smoke-group-usernames.mjs";
 import { captureWindowsFixtureWindows, smokeWindowsQuit } from "./smoke-windows-quit.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const { values } = parseArgs({ options: { app: { type: "string" }, output: { type: "string" }, "create-upgrade-fixture": { type: "string" }, "require-phone-key": { type: "boolean" } } });
+const { values } = parseArgs({ options: { app: { type: "string" }, output: { type: "string" }, "baseline-source": { type: "string" }, "create-upgrade-fixture": { type: "string" }, "require-phone-key": { type: "boolean" } } });
+const baseline = values["baseline-source"];
+assert(!baseline || values["create-upgrade-fixture"], "--baseline-source requires fixture creation");
+const root = baseline ? path.resolve(baseline) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 assert(values.app, "--app must name the packaged application");
 const app = path.resolve(values.app);
 const mac = process.platform === "darwin";
@@ -24,10 +27,10 @@ const executable = mac ? path.join(app, "Contents", "MacOS", "StartupBot") : app
 const evidence = path.resolve(values.output ?? path.join(root, "release", "internal", "smoke"));
 mkdirSync(evidence, { recursive: true });
 assert(existsSync(executable), "The packaged executable is missing");
-for (const entry of ["app.asar", "server/index.js", "ui/index.html", "browser-automation/manifest.json", "licenses/OpenMausBot-LICENSE.txt", "licenses/OpenMausBot-NOTICE.txt"]) {
+for (const entry of ["app.asar", "server/index.js", "ui/index.html", baseline ? "browser-engine/manifest.json" : "browser-automation/manifest.json", "licenses/OpenMausBot-LICENSE.txt", "licenses/OpenMausBot-NOTICE.txt"]) {
   assert(existsSync(path.join(resources, entry)), `Missing packaged resource: ${entry}`);
 }
-verifyDesktopRuntime(path.join(resources, "app.asar"), root);
+if (!baseline) verifyDesktopRuntime(path.join(resources, "app.asar"), root);
 for (const [family, notice] of [["geist", "Geist"], ["geist-mono", "Geist-Mono"], ["inter", "Inter"]]) {
   const original = readFileSync(path.join(root, "node_modules", "@fontsource-variable", family, "LICENSE"));
   assert.deepEqual(readFileSync(path.join(resources, "licenses", `${notice}-OFL.txt`)), original, `Font notice mismatch: ${family}`);
@@ -207,7 +210,7 @@ try {
   const capabilities = await evaluate("window.ogb.getCapabilities()");
   const catalog = await request("/api/instances");
   assert.equal(catalog.status, 200); assert(JSON.stringify(catalog.body).includes("Internal package fixture"));
-  await until(() => evaluate("(async () => !document.querySelector('[data-welcome]') && Boolean(document.querySelector('[data-startupbot-avatar]')) && Boolean((await (await fetch('/api/config')).json()).onboarding?.completedAt))()"), "the configured provider to open the branded first-run chat");
+  await openConfiguredChat({ baseline, evaluate, until });
   const helperText = await evaluate("document.body.innerText");
   assert.match(helperText, /StartupBot/);
   assert.doesNotMatch(helperText, /\b(?:OpenMausBot|MausBot)\b/);
@@ -261,10 +264,7 @@ try {
   await until(() => evaluate(`Boolean(${lightRadio})`), "the light appearance choice");
   await evaluate(`(${lightRadio}).click()`);
   await until(() => evaluate("localStorage.getItem('omb-skin') === 'daylight' && document.documentElement.dataset.skin === 'daylight'"), "the chosen light appearance");
-  const advancedSwitch = "document.querySelector('[data-settings-advanced-switch]')";
-  await evaluate(`if ((${advancedSwitch}).getAttribute('aria-checked') !== 'true') (${advancedSwitch}).click()`);
-  await until(() => evaluate("Boolean(document.querySelector('[data-settings-page=general]'))"), "Advanced settings navigation");
-  await evaluate("document.querySelector('[data-settings-page=general]').click()");
+  await openNotificationSettings({ baseline, evaluate, until });
   const notificationSwitch = `document.querySelector('[data-settings-sheet] [aria-label="Show the notification feed"]')`;
   await until(() => evaluate(`Boolean(${notificationSwitch})`), "the notification feed preference");
   await evaluate(`if ((${notificationSwitch}).getAttribute('aria-checked') !== 'true') (${notificationSwitch}).click()`);
@@ -287,20 +287,19 @@ try {
     const helperRow = `document.querySelector('[data-sidebar-bot-row="${helper.id}"]')`;
     await until(() => evaluate(`Boolean(${helperRow})`), "the baseline helper row");
     await evaluate(`${helperRow}.click()`);
-    await send(workMessage);
-    const legacyOffer = await until(async () => {
-      const rows = (await request(`/api/threads/${helper.threadId}/messages`)).body.messages;
-      const source = rows.find(row => row.role === "user" && row.text === workMessage);
-      const offer = rows.find(row => row.card?.teamSetupRequest?.workBotOffer?.sourceMessageId === source?.id && !row.card.answered);
-      return source && offer && rows.some(row => row.role === "bot" && row.text === "Synthetic legacy work result.") && { requestId: offer.card.requestId, messageId: source.id };
-    }, "the baseline pending offer and completed original work");
-    assert(!(await roster()).find(row => row.id === helper.id)?.busy);
     await send(oldText);
     const oldMessage = await until(async () => {
       const rows = (await request(`/api/threads/${helper.threadId}/messages`)).body.messages;
       const sources = rows.filter(row => row.role === "user" && row.text === oldText), source = sources[0];
       return sources.length === 1 && source?.requestPending === false && rows.some(row => row.role === "bot" && row.text === oldReply && row.turnTerminal && row.turnSucceeded && row.requestMessageId === source.id) && source;
     }, "the baseline message and reply");
+    await send(workMessage);
+    const routedOffer = await until(async () => {
+      const rows = (await request(`/api/threads/${helper.threadId}/messages`)).body.messages;
+      const source = rows.find(row => row.role === "user" && row.text === workMessage);
+      const offer = rows.find(row => row.card?.teamSetupRequest?.workBotOffer?.sourceMessageId === source?.id && !row.card.answered);
+      return source?.workBotRouting?.state === "waiting_choice" && offer && { requestId: offer.card.requestId, messageId: source.id, text: workMessage };
+    }, "the routed baseline offer waiting for consent");
     const routine = await request("/api/routines", { name: "Synthetic paused reminder", prompt: "Fixture only", botId: helper.id, enabled: false, schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 86_400_000 } });
     assert.equal(routine.status, 201, JSON.stringify(routine.body));
     assert.equal(routine.body.routine.enabled, false);
@@ -320,7 +319,7 @@ try {
     mkdirSync(destination);
     try {
       for (const entry of readdirSync(fixture)) cpSync(path.join(fixture, entry), path.join(destination, entry), { recursive: true, errorOnExist: true, force: false });
-      writeFileSync(path.join(destination, "expected.json"), JSON.stringify({ botId: helper.id, threadId: helper.threadId, oldText, oldReply, messageId: oldMessage.id, routineId: routine.body.routine.id, expectedSkin: "daylight", expectedWorkspace: "home", stablePort: port, legacyOffer, usernameGroup: { groupId: legacyGroup.body.group.id, botId: helper.id } }));
+      writeFileSync(path.join(destination, "expected.json"), JSON.stringify({ botId: helper.id, threadId: helper.threadId, oldText, oldReply, messageId: oldMessage.id, routineId: routine.body.routine.id, expectedSkin: "daylight", expectedWorkspace: "home", stablePort: port, routedOffer, usernameGroup: { groupId: legacyGroup.body.group.id, botId: helper.id } }));
     } catch (error) { rmSync(destination, { recursive: true, force: true }); throw error; }
     report = { ...report, status: "PASS", baselineFixture: destination };
   } else {

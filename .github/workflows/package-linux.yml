@@ -664,7 +664,7 @@ jobs:
           node scripts/package-payload.mjs --source "$env:GITHUB_WORKSPACE/baseline/release/internal/win-unpacked" --installed "$baselineDestination" --report "$logs/baseline-payload.json"
           if ($LASTEXITCODE -ne 0) { throw 'Baseline installed payload differs' }
           $baseline = Join-Path $baselineDestination 'StartupBot.exe'
-          node "$env:GITHUB_WORKSPACE/baseline/scripts/smoke-internal-desktop.mjs" --app "$baseline" --output "$logs/baseline" --create-upgrade-fixture "$fixture"
+          node scripts/smoke-internal-desktop.mjs --baseline-source "$env:GITHUB_WORKSPACE/baseline" --app "$baseline" --output "$logs/baseline" --create-upgrade-fixture "$fixture"
           if ($LASTEXITCODE -ne 0) { throw 'Baseline fixture creation failed' }
           $install = Start-Process -FilePath $candidateInstaller[0].FullName -ArgumentList '/S', "/D=$candidateDestination" -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "Candidate installer failed: $($install.ExitCode)" }

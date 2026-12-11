@@ -55,12 +55,12 @@
     "reason": "Keep the original npm publication and package credentials workflow available for review without a runnable Actions event."
   },
   ".github/workflows/package-linux.yml": {
-    "candidate_sha256": "a42fa568829ddd153d8b9d31830d9c7693f7ab964ed07964e8361c52d463f7cf",
+    "candidate_sha256": "5ee7df61124bfbac9a90c30d5da36e8523a8d56210d066f9bea3adb461369392",
     "category": "imported_with_adaptation",
     "evidence": [
       ".github/workflows/package-linux.yml"
     ],
-    "reason": "Build internal StartupBot packages with platform-specific identity, x86_64 and arm64 simulator support and privacy checks. Publish no app or update feeds. The installed macOS and Windows server smoke locates the packaged browser automation module under browser-automation. Package builds install Ubuntu tooling from the configured official Ubuntu source to avoid unrelated third-party repository outages. Create the baseline profile using its own pinned smoke script and installed release."
+    "reason": "Build internal StartupBot packages with platform-specific identity, x86_64 and arm64 simulator support and privacy checks. Publish no app or update feeds. The installed macOS and Windows server smoke locates the packaged browser automation module under browser-automation. Package builds install Ubuntu tooling from the configured official Ubuntu source to avoid unrelated third-party repository outages. Create the baseline profile using its installed release, original mock provider and original onboarding screens."
   },
   ".github/workflows/prepare-release.yml": {
     "candidate_sha256": null,
@@ -1811,8 +1811,26 @@
     ],
     "candidate_sha256": "69ab1779e86348a67de7b65cc7c7fb9245c57ea111c6e6e75f30850ca9d8d6cf"
   },
+  "scripts/smoke-desktop-onboarding.mjs": {
+    "candidate_sha256": "cd2b4e13f9b7ef932279e9c25804b9543d730eb6daa7c24c50c77537e8c56739",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "scripts/smoke-desktop-onboarding.mjs",
+      "scripts/smoke-upgrade-profile.mjs"
+    ],
+    "reason": "Drive the pinned founder baseline onboarding and settings screens separately from the candidate configured-provider flow."
+  },
+  "scripts/smoke-desktop-restart.mjs": {
+    "candidate_sha256": "00402af7ec548aa2d44070e053ccc17bb80973766e68d80ae477f9c5f5af33ea",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "scripts/smoke-desktop-restart.mjs",
+      "scripts/smoke-upgrade-profile.mjs"
+    ],
+    "reason": "Check both the pre-routing offer behavior and the founder baseline’s consent-held request. A restored routed request resumes exactly once after consent and preserves the bot roster."
+  },
   "scripts/smoke-upgrade-profile.mjs": {
-    "candidate_sha256": "3c7af0416ff50023b174917a56a7c21123cf32225c6c63b1fba552c6d99aeada",
+    "candidate_sha256": "75d837229cbcc31beb96e47002046f229b83eab0cce2d3398caf7215adb2c494",
     "category": "stronger_startupbot",
     "evidence": [
       "scripts/smoke-upgrade-profile.mjs",

@@ -45,7 +45,7 @@ try {
   config.instances.claude.environment = { ANTHROPIC_API_KEY: "synthetic-fixture-key", FAKE_CLAUDE_ROOM_PLAN: path.join(fixture, "chat-plan.json"), FAKE_CLAUDE_TEXT_ROUTES: path.join(fixture, "work-topic.json"), FAKE_CLAUDE_PROMPTS: path.join(fixture, "provider-prompts.jsonl") };
   writeFileSync(configPath, JSON.stringify(config));
   const followupText = "Synthetic followup after upgrade 4102", followupReply = "Synthetic followup result 4102";
-  writeFileSync(config.instances.claude.environment.FAKE_CLAUDE_ROOM_PLAN, JSON.stringify({ [expected.botId]: { script: [{ key: "followup", match: [followupText], reply: followupReply }] } }));
+  writeFileSync(config.instances.claude.environment.FAKE_CLAUDE_ROOM_PLAN, JSON.stringify({ [expected.botId]: { script: [...(expected.routedOffer ? [{ key: "resume-offer", match: [expected.routedOffer.text], reply: "Synthetic resumed work result." }] : []), { key: "followup", match: [followupText], reply: followupReply }] } }));
   const env = { PATH: process.env.PATH, HOME: process.platform === "darwin" ? process.env.HOME : home, USERPROFILE: home,
     APPDATA: path.join(home, "AppData", "Roaming"), LOCALAPPDATA: path.join(home, "AppData", "Local"), XDG_CONFIG_HOME: path.join(home, ".config"), XDG_CACHE_HOME: path.join(home, ".cache"),
     STARTUPBOT_CLAUDE_AGENT_SDK_DIR: fileURLToPath(new URL("../node_modules/@anthropic-ai/claude-agent-sdk", import.meta.url)),
@@ -60,7 +60,7 @@ try {
   const options = { executable, profile, fixture, env, helper: { id: expected.botId }, workBot: { id: expected.botId, threadId: expected.threadId }, workMessage: expected.oldText,
     workRequestId: expected.messageId, replyText: expected.oldReply, prompts: config.instances.claude.environment.FAKE_CLAUDE_PROMPTS, workspaceFile: path.join(home, "synthetic-old-file.txt"),
     fileContents: "baseline fixture file", botIds: bots.map(bot => bot.id), evidence: firstEvidence, lifecycle, routineId: expected.routineId, expectedSkin: expected.expectedSkin, expectedWorkspace: expected.expectedWorkspace === "home" ? home : undefined, stablePort: expected.stablePort, usernameGroup: expected.usernameGroup };
-  const first = await smokeDesktopRestart({ ...options, legacyOffer: expected.legacyOffer });
+  const first = await smokeDesktopRestart({ ...options, legacyOffer: expected.legacyOffer, routedOffer: expected.routedOffer });
   const second = await smokeDesktopRestart({ ...options, evidence: secondEvidence, followupText, followupReply });
   const result = { status: "PASS", first, second, limits: `Synthetic profile; theme ${first.theme}; workspace ${first.workspace}; no due-time routine, companion, or live-provider test` };
   writeFileSync(path.join(evidence, "upgrade-profile.json"), JSON.stringify(result, null, 2) + "\n");

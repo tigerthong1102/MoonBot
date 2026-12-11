@@ -857,13 +857,15 @@
     "reason": "Combine upstream message storage and hot-path reads with bounded, resumable owner-authorized Twin learning, provenance and transcript lifecycle handling."
   },
   "server/message-db.ts": {
-    "candidate_sha256": "2d64d9b57f95dcafc627705b3e2a4b604b159a7251845fae6d40827bdce573ce",
+    "candidate_sha256": "b3cb95ccc1533a824af03ca01f5eab97cf369acb7c9f9e202b1d7a244d9185f9",
     "category": "imported_with_adaptation",
     "evidence": [
       "server/message-db.test.ts",
-      "server/message-db.ts"
+      "server/message-db.ts",
+      "server/desktop-twin-provenance.test.ts",
+      "server/desktop-twin-revocations.test.ts"
     ],
-    "reason": "Combine upstream message storage and hot-path reads with bounded, resumable owner-authorized Twin learning, provenance and transcript lifecycle handling."
+    "reason": "Combine upstream message storage and hot-path reads with bounded, resumable owner-authorized Twin learning, provenance and transcript lifecycle handling. Group scope and thread withdrawal in a transcript transaction, maintaining independently durable, fail-closed revocation with one rotation per source."
   },
   "server/package-export.ts": {
     "candidate_sha256": "06e56589b456c8f6ef1127ccb2c5f33cab9365c90d715f2fe20a4a4a9cc294f8",

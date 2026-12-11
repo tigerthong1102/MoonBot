@@ -52,7 +52,8 @@ export function createTwinSourceGenerations(folder: string, transactionToken: ()
       chmodSync(store.path, 0o600);
       const identity = messageFileIdentity(store.path);
       if (!identity || (!fresh && identity !== before)) throw new Error("Twin source revocation history changed");
-      db.exec("PRAGMA busy_timeout=1000; PRAGMA synchronous=FULL");
+      // Reuse the empty rollback journal: each independently durable revocation otherwise creates and deletes a file.
+      db.exec("PRAGMA busy_timeout=1000; PRAGMA journal_mode=TRUNCATE; PRAGMA synchronous=FULL");
       if (fresh) {
         db.exec("CREATE TABLE store_id(id TEXT PRIMARY KEY); " + store.schema);
         db.prepare("INSERT INTO store_id VALUES(?)").run(id);

@@ -147,7 +147,8 @@ const messageRow = (threadId: string, message: Message) =>
   [threadId, message.id, message.at, message.role, message.kind, message.text ?? null, JSON.stringify(message), cjkSearchText(message.text)] as const;
 
 export const desktopTwinProvenance = {
-  ...createDesktopTwinProvenance(db, thread => transcriptFile.current() === true && sourceGenerations.current(db(), thread), undefined, sourceGenerations.phoneAuthority),
+  ...createDesktopTwinProvenance(db, thread => transcriptFile.current() === true && sourceGenerations.current(db(), thread), undefined,
+    sourceGenerations.phoneAuthority, apply => db().isTransaction ? apply() : transaction(apply)),
   sourceCurrent(thread: string) { return sourceGenerations.current(db(), thread); },
   fileCurrent: transcriptFile.current,
   enrollExistingSources: (selected: readonly string[], epoch?: string) => sourceGenerations.enrollExisting(db(), selected, epoch),

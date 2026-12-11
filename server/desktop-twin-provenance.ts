@@ -72,7 +72,8 @@ export function stageDesktopTwinRow(db: DatabaseSync, thread: string, row: Messa
 
 const isDesktopOwner = (auth: RequestAuth) => auth.kind === "loopback" && auth.desktopOwner === true && !auth.companionDevice && auth.trust !== "service";
 
-export function createDesktopTwinProvenance(database: () => DatabaseSync, register?: (thread: string) => boolean, fleet = pairedTwinIdentities, authority?: PhoneGrantAuthority) {
+export function createDesktopTwinProvenance(database: () => DatabaseSync, register?: (thread: string) => boolean, fleet = pairedTwinIdentities, authority?: PhoneGrantAuthority,
+  withdraw: (apply: () => void) => void = apply => apply()) {
   const phoneGrants = createPhoneTwinGrants(database, fleet, authority ?? {
     current: () => false,
     forget() { throw new Error("Phone grant registry unavailable"); },
@@ -122,14 +123,18 @@ export function createDesktopTwinProvenance(database: () => DatabaseSync, regist
       return Boolean(row && (row.epoch === epoch || [...phoneGrants.active(epoch).values()].includes(String(row.epoch))));
     },
     forgetThread(thread: string) {
-      database().prepare("DELETE FROM desktop_twin_threads WHERE thread=?").run(thread);
-      database().prepare("DELETE FROM desktop_twin_sends WHERE thread=?").run(thread);
+      withdraw(() => {
+        database().prepare("DELETE FROM desktop_twin_threads WHERE thread=?").run(thread);
+        database().prepare("DELETE FROM desktop_twin_sends WHERE thread=?").run(thread);
+      });
     },
     retainEpoch(epoch?: string) {
-      phoneGrants.retain(epoch);
-      const keep = "SELECT version FROM desktop_twin_phone_grants WHERE enabled=1";
-      database().prepare(`DELETE FROM desktop_twin_sends WHERE epoch IS NOT ? AND epoch NOT IN (${keep})`).run(epoch ?? null);
-      database().prepare(`DELETE FROM desktop_twin_threads WHERE epoch IS NOT ? AND epoch NOT IN (${keep})`).run(epoch ?? null);
+      withdraw(() => {
+        phoneGrants.retain(epoch);
+        const keep = "SELECT version FROM desktop_twin_phone_grants WHERE enabled=1";
+        database().prepare(`DELETE FROM desktop_twin_sends WHERE epoch IS NOT ? AND epoch NOT IN (${keep})`).run(epoch ?? null);
+        database().prepare(`DELETE FROM desktop_twin_threads WHERE epoch IS NOT ? AND epoch NOT IN (${keep})`).run(epoch ?? null);
+      });
     },
     async capture(auth: RequestAuth, thread: string, sendId: string, text: string, currentEpoch: () => string | undefined,
       send: () => Promise<DirectSendReceipt>): Promise<DirectSendReceipt> {

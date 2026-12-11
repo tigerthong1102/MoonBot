@@ -4180,5 +4180,50 @@
       "electron/startup-tray.node-test.mjs"
     ],
     "candidate_sha256": "71237f086a01f3ce7a92cb879745218172324a81012175d27bd332b29ddf2490"
+  },
+  "server/desktop-twin-provenance.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Verify that withdrawing a scope or source removes genuine owner receipts and ownership while rotating its independent durable generation once per affected source.",
+    "evidence": [
+      "server/message-db.ts",
+      "server/desktop-twin-provenance.test.ts"
+    ],
+    "candidate_sha256": "5c6a6bb929d9001ea4b1029beecce02029550f81e505749d9a3f5678386472b5"
+  },
+  "server/ai-twin.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Read the current Twin scope, profile identity and pause state directly when admitting an owner send. SQLite lesson payloads are unnecessary for that metadata check.",
+    "evidence": [
+      "server/host/ai-twin-lesson-authority.test.ts",
+      "server/ai-twin-sqlite.test.ts"
+    ],
+    "candidate_sha256": "48f261d800c1593db27477def0d1acc82149c2b17c6b081b345ba030e85d5bf6"
+  },
+  "server/desktop-twin-revocations.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Keep the independent revocation database at FULL synchronization and truncate its rollback journal at commit, avoiding file creation and deletion on each source rotation. Preserve fail-closed rollback and restore checks.",
+    "evidence": [
+      "server/desktop-twin-revocations.test.ts",
+      "server/desktop-twin-provenance.test.ts"
+    ],
+    "candidate_sha256": "db8ab4e18667c2e9c4329951138a857358873d3d56efeb235b06f73221d1eedb"
+  },
+  "server/host/ai-twin-lesson-authority.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserve five genuine enrolled desktop sources with over 128 stored owner receipts each. Reuse the explicit setup grant for synthetic padding only, retain live epoch checks for the question and answer, and exercise scoped cache and receipt revocation on complete paged histories.",
+    "evidence": [
+      "server/desktop-twin-provenance.test.ts",
+      "server/host/ai-twin-lesson-authority.test.ts"
+    ],
+    "candidate_sha256": "aa4cafbc43eb04a79ea4f8b56a9171774e62fcffe0c456d3ddd7114232cefd51"
+  },
+  "server/desktop-twin-provenance.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Retain live authorization at admission and completion of every captured send. Perform related source-owner and receipt withdrawals together using the transcript database transaction supplied by the host.",
+    "evidence": [
+      "server/desktop-twin-provenance.test.ts",
+      "server/host/ai-twin-lesson-authority.test.ts"
+    ],
+    "candidate_sha256": "e1283cb7abf2bb8f484ffbef88365fdf329039726421afcd80c188528c3dc332"
   }
 }

@@ -2748,11 +2748,11 @@
   },
   "server/parallel-threads.e2e.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Provide a synthetic instance key for each disposable desktop, personal and team server. The held fake CLI, ACP and HTTP model exercise concurrency limits, isolation, seat ownership and queue fairness without live providers.",
+    "reason": "Provide a synthetic instance key for each disposable desktop, personal and team server. The held fake CLI, ACP and HTTP model exercise concurrency limits, isolation, seat ownership and queue fairness without live providers. The test reserves a wide enough per-worker port range for all 30 fixture servers during the CI lane reservation window.",
     "evidence": [
       "server/parallel-threads.e2e.test.ts"
     ],
-    "candidate_sha256": "f23bd9ff19a8bcefcbacbe627e47caf65aad6c9f72ac8fb411e41b1df5e6fe95"
+    "candidate_sha256": "2ec5623e49315b1b4f3e40ef06fc2ff3ed7a5e4af2d77cd38f41c890379559a4"
   },
   "server/wait-follow-up-lineage.e2e.test.ts": {
     "category": "imported_with_adaptation",

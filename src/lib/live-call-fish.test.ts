@@ -110,9 +110,9 @@ describe("a Fish Audio call's relay", () => {
       { type: "append", kind: "thinking", content: "Still working", delegationId: null },
     ]);
     await vi.waitFor(() => expect(session.sendUserMessage).toHaveBeenCalledTimes(1));
-    expect(session.sendUserMessage).toHaveBeenCalledWith("[OpenMausBot] Still working", { audio: false });
+    expect(session.sendUserMessage).toHaveBeenCalledWith("[StartupBot] Still working", { audio: false });
     session.on.onUserTranscript({ segmentId: "u1", text: "and one more thing", final: true });
-    expect(session.sendUserMessage).toHaveBeenLastCalledWith("[OpenMausBot] Bo sent the report.", { audio: true });
+    expect(session.sendUserMessage).toHaveBeenLastCalledWith("[StartupBot] Bo sent the report.", { audio: true });
     expect(session.sendUserMessage).toHaveBeenCalledTimes(2);
   });
 
@@ -124,7 +124,7 @@ describe("a Fish Audio call's relay", () => {
     await vi.advanceTimersByTimeAsync(HOLD_WHILE_HEARD_MS - 100);
     expect(session.sendUserMessage).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(100);
-    expect(session.sendUserMessage).toHaveBeenCalledWith("[OpenMausBot] Done.", { audio: true });
+    expect(session.sendUserMessage).toHaveBeenCalledWith("[StartupBot] Done.", { audio: true });
   });
 
   it("keeps the delegation id to the relay's alphabet and never forwards the agent's arguments", async () => {

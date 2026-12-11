@@ -2603,17 +2603,18 @@
     "source_sha256": "45da9f2ed857d217c7e03ea3f20bbb729bb68c3e56c50a3bc253db08a4c8b2c9"
   },
   "src/components/CommandPalette.tsx": {
-    "candidate_blob": "1d155c26b9c96a8c30860789500a12be7f8d4c73",
+    "candidate_blob": "8a838ff6a6db13356819d1e1eb2ac1779fc16bd3",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/components/CommandPalette.ime.test.ts",
       "src/components/CommandPalette.theme.dom.test.ts",
       "src/components/settings/settings-index.test.ts",
       "src/components/onboarding/WelcomeFlow.test.ts",
-      "src/components/CommandPalette.tsx"
+      "src/components/CommandPalette.tsx",
+      "src/components/background-turn.render-count.test.ts"
     ],
-    "reason": "Integrates place-aware navigation, Simple/Advanced visibility and lazy page selection with the fork’s existing StartupBot account, team and paired-device entry points.",
-    "source_sha256": "8a95679171d83ea1c7e212c22bf26cd8151faafff093cd77a85d5aafc57025c8"
+    "reason": "Integrates place-aware navigation, Simple/Advanced visibility and lazy page selection with the fork’s existing StartupBot account, team and paired-device entry points. Only a visible, nonempty quick-open query subscribes to resource-bearing messages. Idle palette rendering retains the original background-turn budget.",
+    "source_sha256": "f5766e311747d2a68fb36160b7aa282d496b1dde6c9a671bba1d9681a946d99a"
   },
   "src/components/Composer.simple.test.ts": {
     "candidate_blob": "dec391c103edf4e9a230b3f42f7040ea1874d8bd",
@@ -3493,6 +3494,15 @@
     "reason": "Integrates place-aware navigation, Simple/Advanced visibility and lazy page selection with the fork’s existing StartupBot account, team and paired-device entry points.",
     "source_sha256": "d9f32f3b416bf6097a59b00c935994d89143de1fb17d7d57ffb2f2e8e170207f"
   },
+  "src/components/ZaloPersonalRuntime.tsx": {
+    "candidate_blob": "67145bde5bda99b9d030c9b750d50927c81bffc8",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/components/ZaloPersonalRuntime.dom.test.ts"
+    ],
+    "reason": "The consent-gated enrollment button explicitly identifies itself as the form submit action, alongside the dropdown buttons.",
+    "source_sha256": "3ee4b851d9e26793727c1d918e2db048540ce98f94ea59c1f4616eb40e203939"
+  },
   "src/components/ZaloWorkflowReview.tsx": {
     "candidate_blob": "25a70e0a7850a27b1f39f00458e8155313c245d8",
     "category": "imported_with_adaptation",
@@ -3858,6 +3868,15 @@
     "reason": "Shows the selected Today task and continues its own conversation using the current bot and place. Dispatch updates to the selected task without subscribing to unrelated workspace changes.",
     "source_sha256": "c22002f4410261d5eedf82cfe7d3b024899b63e2d052547f10cbdb9cf20a7944"
   },
+  "src/components/keys/ComposioSignIn.dom.test.ts": {
+    "candidate_blob": "8ea17394885f84ec0e77e9432f290bf16bc2c8f9",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/locales/en.json"
+    ],
+    "reason": "The test exercises the StartupBot account name in the provider and account UI, with the original action assertions in place.",
+    "source_sha256": "8210ccd389e9b900249b3e05c189cfb0ccde206b3a38c8df2e6dca5bd01b2895"
+  },
   "src/components/keys/KeyPanels.tsx": {
     "candidate_blob": "7504975ca774f6d9290b9e619f60d07380a10372",
     "category": "imported_unchanged",
@@ -3971,6 +3990,15 @@
     "reason": "Verify the explicit analytics opt-in and StartupBot-owned privacy documentation link together with the existing onboarding interactions.",
     "source_sha256": "c0ae39ac4bc6bf954aba55074daaf0beec095554201bf7f8e310249fa2b5d64d"
   },
+  "src/components/publish-template.dom.test.ts": {
+    "candidate_blob": "afb4c8a4262f045317e98cec66b542c0080dad08",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/locales/en.json"
+    ],
+    "reason": "The test exercises the StartupBot account name in the provider and account UI, with the original action assertions in place.",
+    "source_sha256": "df0addc7049782f8e6970d55f8964cf8cf043753814191b7786e51bbfa15406d"
+  },
   "src/components/settings/SettingsNav.tsx": {
     "candidate_blob": "a7ed1846cf9cb58f6e6b04c240cd27632e4cfb85",
     "category": "imported_with_adaptation",
@@ -3983,6 +4011,15 @@
     ],
     "reason": "Integrates place-aware navigation, Simple/Advanced visibility and lazy page selection with the fork’s existing StartupBot account, team and paired-device entry points.",
     "source_sha256": "592f831f026818cdfa5171649b344315f8164534d288cde8d95564251dc8eae8"
+  },
+  "src/components/settings/account-summary.test.ts": {
+    "candidate_blob": "6944fb82c313f79c6ff053d3b04146063847a721",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/locales/en.json"
+    ],
+    "reason": "The test exercises the StartupBot account name in the provider and account UI, with the original action assertions in place.",
+    "source_sha256": "cc0159ff12b3fceee1d3eed7774032f59c48d126bb54d26798b9100e5a5d296f"
   },
   "src/components/settings/pages/AccountPages.tsx": {
     "candidate_blob": "44a57d01a167ff9b717f0a6281e9abaee05c4584",
@@ -4345,6 +4382,15 @@
     "reason": "Candidate file is byte-identical to the filtered vendor version. Its rendering or protocol consumers are checked through the listed paths.",
     "source_sha256": "95c36fcecc2d69383eb00631d3d15b85fdc417742ec8e81718c40358bdc8998a"
   },
+  "src/lib/analytics.desktop-wire.test.ts": {
+    "candidate_blob": "cfcd396b09653694c9867fe789d55000191ec89c",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/analytics.ts"
+    ],
+    "reason": "Opted-in desktop telemetry exercises the real SDK against the recording transport with a synthetic project key. The desktop user agent, opt-out and identifier rotation remain covered.",
+    "source_sha256": "a05bb7e6a5f633c994ef58915122db6bc72c0615df5ea29e89dceefaa84580e8"
+  },
   "src/lib/analytics.test.ts": {
     "candidate_blob": "12845b9287f987af23dde7a56675a14f734a0966",
     "category": "imported_with_adaptation",
@@ -4367,6 +4413,15 @@
     "reason": "Usage analytics require an explicit saved opt-in and a configured capture token and HTTPS ingestion host. Server privacy choices still take precedence over local settings.",
     "source_sha256": "684ffd8ec24b577aa23a1d0f05fd84660ab649675d3ad6ba1005c02d6fa5fe37"
   },
+  "src/lib/announcements.test.ts": {
+    "candidate_blob": "74b8697f337d6ddf72b7a4fa1cdc11e3b4b7f78b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "shared/announcements.ts"
+    ],
+    "reason": "The announcement wire accepts all and only the display locales, independently of their presentation order.",
+    "source_sha256": "187df823bb69e5dccd3cb75f36c8a212b1013f4a61fbeefa3bf4d9ca6d01c05b"
+  },
   "src/lib/app-links.ts": {
     "candidate_blob": "11a65777d1241f446a52f260ab5df70e151f2681",
     "category": "imported_with_adaptation",
@@ -4377,15 +4432,24 @@
     "reason": "Routes docs, releases, support and plan information to the product repository. Team invitations and administrative pages use the configured team address.",
     "source_sha256": "6b73f3c435f9eec9a7245a394c4d29b66d8022a10ad3b077add1251b5fccddc4"
   },
+  "src/lib/automation-note.test.ts": {
+    "candidate_blob": "c2e45c685af1613b75cf27dbd9385dd6d3f526e5",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/routine-recovery.ts"
+    ],
+    "reason": "Both current retry instructions and historical stored messages are checked against localized resume text and editing behavior.",
+    "source_sha256": "e9ef2b95868bb3f4355b5ec5a75314390e2f9395d29eae45df337aa401d18979"
+  },
   "src/lib/automation-note.ts": {
-    "candidate_blob": "bf65b6879da4f0ce85507eb47f222da6aa7753d5",
+    "candidate_blob": "a93fbdc8a18f78f54edb663804b2171c3825b0a5",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/lib/automation-note.test.ts",
       "src/lib/automation-note.ts"
     ],
-    "reason": "Resolves scheduled automation notes and waiting-state summaries for the currently selected bot.",
-    "source_sha256": "2bf63bfe8676525a063cd1877c45cc1b7e932d535fd62fd157793a07d3a76df1"
+    "reason": "Resolves scheduled automation notes and waiting-state summaries for the currently selected bot. Second-start diagnostics recognize the current StartupBot marker and the persisted historical marker only on turns tagged as automated.",
+    "source_sha256": "c1c0a5d00c59a469c98cd25a3afc5a3086a0bfdb6fab5b8a731ca381764b315e"
   },
   "src/lib/automations.ts": {
     "candidate_blob": "eb0cf0ae2dbf5055d77887e2e6b8fecf1414a2ef",
@@ -4473,6 +4537,15 @@
     ],
     "reason": "External checkout stays closed without a plan service. Only a hosted team with a server-supplied HTTPS dashboard can open and count that action.",
     "source_sha256": "5461589a3c0f0aa1d8ba4870519a154e1fd4884cff56fa08c5500d6ad964201d"
+  },
+  "src/lib/connect-ai-events.test.ts": {
+    "candidate_blob": "bcf5600e129d2262ac8a4e5dcfd413e13860b609",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/analytics.ts"
+    ],
+    "reason": "Scrubbing, bounded event dimensions and sign-in scope are measured with explicit local consent and a recorded test endpoint.",
+    "source_sha256": "be95d06cfa270db793aae5b7eb21652fcdfe5e71be71ea11bd4e7dbaaa688d53"
   },
   "src/lib/copy-text.ts": {
     "candidate_blob": "cdf5c736ddea39017302465ee1ffa7d17447de57",
@@ -4603,6 +4676,15 @@
     "reason": "Uses supported engine quota sources and ignores unapproved Claude consumer limits.",
     "source_sha256": "02fdb5fb859a2ae28bbbf6028f2db294f5bae92db2b1bad068689b93088a8964"
   },
+  "src/lib/live-call-fish.test.ts": {
+    "candidate_blob": "553b601c88e55c6462183c761bc894adf5cfad44",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/live-call-fish.ts"
+    ],
+    "reason": "Queued and real-time updates use the StartupBot update marker when delivered to the voice agent.",
+    "source_sha256": "449b9508afe4c32eea6f232b76f88eee52810103b535ccebf863ef01a3dc6d79"
+  },
   "src/lib/local-computer.test.ts": {
     "candidate_blob": "18ab1a4c28c0f9eeff99ec517240cc6d60cff174",
     "category": "imported_with_adaptation",
@@ -4702,6 +4784,15 @@
     ],
     "reason": "Keeps upstream relay session and remote-access status semantics. Live relay hosts must match trusted build configuration. The diagnostic and preview examples use reserved test hostnames.",
     "source_sha256": "4070eff30e3afbc6f48b9b7396d6e0f39f05e75e8918c828d6505c27fe77c0ec"
+  },
+  "src/lib/session.test.ts": {
+    "candidate_blob": "c3bfc72ab49ec96d51e2d0cab6b5d686a7d96f5d",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "src/lib/session.ts"
+    ],
+    "reason": "Desktop sessions are labeled as StartupBot while browser sessions retain their browser and platform labels.",
+    "source_sha256": "b41be3658800b22f91514014e5b6561fde22affd30c6dade986058ba3401c272"
   },
   "src/lib/session.ts": {
     "candidate_blob": "ae9f841bb24ed3566d276afdef6b8584b0732c5d",

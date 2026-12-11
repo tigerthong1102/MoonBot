@@ -95,8 +95,8 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
     selectedRef.current?.scrollIntoView({ block: "nearest" });
   }, [cursor, messageHits]);
 
-  const resourceBots = useStoreSelector(s => open ? s.bots : null);
-  const resourceGroups = useStoreSelector(s => open ? s.groups : null);
+  const resourceBots = useStoreSelector(s => open && q ? s.bots : null);
+  const resourceGroups = useStoreSelector(s => open && q ? s.groups : null);
   const resources = useMemo(() => resourceBots && resourceGroups ? workspaceTargets(resourceBots, resourceGroups) : [], [resourceBots, resourceGroups]);
   if (!open) return null;
   const matches = q ? rankByName(resources, q).slice(0, 20) : [];

@@ -33,6 +33,9 @@ const sent = (event: string) => ph.captured.filter((entry) => entry.event === ev
 
 beforeEach(async () => {
   store.clear();
+  store.set("omb-analytics-opt-out", "0");
+  vi.stubEnv("VITE_STARTUPBOT_POSTHOG_TOKEN", "phc_startupbot_fixture");
+  vi.stubEnv("VITE_STARTUPBOT_POSTHOG_HOST", "https://analytics.startupbot.test");
   ph.captured = [];
   const { analyticsOnboardingPassed, initAnalytics, serverPrivacyArrived } = await import("./analytics");
   serverPrivacyArrived(undefined);

@@ -850,7 +850,7 @@
     "source_sha256": "659086df7f54269880a0418cd08a4cb6f9e28597dd91ad995d11ae2163eb41d4"
   },
   "electron/ssh-client.mjs": {
-    "candidate_blob": "3efeeabdc9541ea23c6d79ef2d2f3c00c28c9010",
+    "candidate_blob": "1f600a939a35d452da2a5c50dd7635d15ad92576",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
@@ -859,7 +859,7 @@
       "server/ssh-pairing.test.ts"
     ],
     "reason": "Use StartupBot or the explicit Chrome extension role in the generated SSH host configuration heading. Keep stored identifiers, permission decisions and transport contracts. Forwards only to the port-bound managed Unix socket so an anonymous caller at the desktop TCP listener cannot acquire remote loopback privileges.",
-    "source_sha256": "7dbcc65224ae096107372aea13d5a190451da23b9b228b2abe5e2fe06ba2be3d",
+    "source_sha256": "cbcea602a2865a24cdb5dee41979f70aeae698628c37c1b9d9024ccc1af25344",
     "candidate_sha256": "cbcea602a2865a24cdb5dee41979f70aeae698628c37c1b9d9024ccc1af25344"
   },
   "electron/system-tray.mjs": {

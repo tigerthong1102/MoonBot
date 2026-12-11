@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, it } from "vitest";
 import { launchVerificationServer, verificationServerArgs, verificationServerEnvironment } from "../scripts/control-omb.ts";
+import { storedThread } from "./testing/registry.ts";
 import type { BotRecord, Message } from "./store.ts";
 
 it.each([{ choice: "allow", failure: "registry" }, { choice: "allow", failure: "both" }, { choice: "deny", failure: "message" }] as const)("interrupts $choice work when $failure state writes fail", async ({ choice, failure }) => {
@@ -22,7 +23,10 @@ it.each([{ choice: "allow", failure: "registry" }, { choice: "allow", failure: "
     const base = fixture.info.url;
     fixture.child.kill("SIGTERM"); await new Promise<void>(resolve => fixture!.child.once("exit", () => resolve()));
     const childEnv = verificationServerEnvironment(env, fixture.info.dataDir, Number(new URL(base).port));
-    child = spawn(process.execPath, ["--import", pathToFileURL(join(process.cwd(), "server/testing/work-bot-stop-failure.mjs")).href, ...verificationServerArgs(childEnv)], { cwd: process.cwd(), env: childEnv, stdio: "ignore" });
+    const args = verificationServerArgs(childEnv);
+    // Loading Store before the desktop parent is installed misses its one-time owner grant.
+    args.splice(-1, 0, "--import", pathToFileURL(join(process.cwd(), "server/testing/work-bot-stop-failure.mjs")).href);
+    child = spawn(process.execPath, args, { cwd: process.cwd(), env: childEnv, stdio: "ignore" });
     await expect.poll(async () => { try { return (await fetch(`${base}/api/health`)).ok; } catch { return false; } }, { timeout: 30000 }).toBe(true);
     const call = (path: string, body?: unknown) => fetch(base + path, { method: body ? "POST" : "GET", headers: { origin: base, "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const api = async <T>(path: string, body?: unknown): Promise<T> => { const response = await call(path, body); const result = await response.json(); expect(response.ok, JSON.stringify(result)).toBe(true); return result as T; };
@@ -34,7 +38,7 @@ it.each([{ choice: "allow", failure: "registry" }, { choice: "allow", failure: "
     const card = (await rows(main.threadId)).find(row => row.card?.teamSetupRequest?.workBotOffer)!.card!;
     const accepted = await api<{ result: { bots: { id: string }[] } }>(`/api/threads/${main.threadId}/respond`, { requestId: card.requestId, behavior: choice });
     const target = choice === "deny" ? main : (await bots()).find(bot => bot.id === accepted.result.bots[0]!.id)!;
-    await expect.poll(() => { const saved = JSON.parse(readFileSync(join(fixture!.info.dataDir, "bots.json"), "utf8")) as BotRecord[]; return Boolean(saved.find(bot => bot.id === target.id)?.tasks?.find(task => task.threadId === target.threadId)?.resumeCursors?.claude); }, { timeout: 15000 }).toBe(true);
+    await expect.poll(() => Boolean(storedThread(fixture!.info.dataDir, target.id, target.threadId)?.resumeCursors?.claude), { timeout: 15000 }).toBe(true);
     if (failure !== "message") writeFileSync(marker, "fail once");
     if (failure !== "registry") writeFileSync(messageMarker, "fail once");
     expect((await call(`/api/bots/${main.id}/interrupt`, { threadId: main.threadId })).status).toBeGreaterThanOrEqual(400);
@@ -44,7 +48,7 @@ it.each([{ choice: "allow", failure: "registry" }, { choice: "allow", failure: "
     expect(Boolean((await rows(target.threadId)).find(row => row.text === text)?.requestCancelled)).toBe(failure === "registry");
     if (failure === "both") {
       child.kill("SIGTERM"); await new Promise<void>(resolve => child!.once("exit", () => resolve()));
-      child = spawn(process.execPath, ["--import", pathToFileURL(join(process.cwd(), "server/testing/work-bot-stop-failure.mjs")).href, ...verificationServerArgs(childEnv)], { cwd: process.cwd(), env: childEnv, stdio: "ignore" });
+      child = spawn(process.execPath, args, { cwd: process.cwd(), env: childEnv, stdio: "ignore" });
       await expect.poll(async () => { try { return (await fetch(`${base}/api/health`)).ok; } catch { return false; } }, { timeout: 30000 }).toBe(true);
     }
     await api(`/api/bots/${target.id}/messages`, { threadId: target.threadId, text: later, sendId: randomUUID() });

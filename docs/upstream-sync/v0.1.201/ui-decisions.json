@@ -1616,6 +1616,15 @@
     "reason": "Apply the imported age and cap scheduling to verified unreferenced hook outputs. Both pruning paths require a current transcript reference snapshot and retain files when lookup fails.",
     "source_sha256": "57dc45a1152bdbcae0304f41393106ec83e69c2d0d6787f1db04059b973c4893"
   },
+  "server/independent-threads-api.test.ts": {
+    "candidate_blob": "51c02be77016f8757fe69982f7b3733561d536b7",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/host/handed-thread-title.test.ts"
+    ],
+    "reason": "Verify the receipt includes the actual brief-derived peer thread title while preserving independent queue, approval, sibling concurrency and exactly-once result checks.",
+    "source_sha256": "37217486f9ac4590e3c9e4b5ce1e3b579510c50f1e06cc8ee8830fa83e89cfa4"
+  },
   "server/login-fill.ts": {
     "candidate_blob": "064f55fa437f118952deba2e8fb135c5e824ba3e",
     "category": "imported_with_adaptation",
@@ -2192,6 +2201,24 @@
     ],
     "reason": "Use StartupBot or the explicit Chrome extension role in localized server error fallbacks. Keep stored identifiers, permission decisions and transport contracts.",
     "source_sha256": "46622cf4e2b8452557f26081747b1c19735415c2f6423c99905434de9dca58fe"
+  },
+  "server/work-bot-offer.e2e.test.ts": {
+    "candidate_blob": "70e4c0d2b76b2726f3897b21f5111ddefa02ba0a",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "server/context-compaction.e2e.test.ts"
+    ],
+    "reason": "Exercise handoff refusal and continued original-thread delivery with a durable conversation summary by explicitly selecting the harness compactor, and observe the worker resume cursor through the shared registry reader.",
+    "source_sha256": "547948b5f6a33bb6ed80b8c4b1a5a4c080c99539605a3877683bf1cd241fe450"
+  },
+  "server/work-bot-stop-failure.e2e.test.ts": {
+    "candidate_blob": "908e5fac8d43a067cd26c6a68b1a9565ec95c330",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "server/testing/work-bot-stop-failure.mjs"
+    ],
+    "reason": "Install the ordinary isolated desktop parent before the injected Store failure hook so authorized stop requests reach the intended registry or transcript fault; inspect persisted resume state with the registry reader.",
+    "source_sha256": "50205d30d5400266f50d4528994be079478401ed8ab4c53b22208717187cb24b"
   },
   "shared/share-folder.test.ts": {
     "candidate_blob": "8a034d411793de6652eb26522f8e69e5915d466a",

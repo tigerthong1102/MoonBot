@@ -125,8 +125,9 @@ describe("independent bot tasks through the isolated control surface", () => {
     expect(roster.body.bots.find((bot: any) => bot.id === peer.id)).toMatchObject({
       status: "waiting-on-user", statusText: "waiting on the user", busy: true,
     });
+    const brief = "MAILBOX_REVIEW: check the release notes.";
     const queued = await internal(token, "POST", "/api/internal/coordinate-bots", {
-      botIds: [peer.id], message: "MAILBOX_REVIEW: check the release notes.",
+      botIds: [peer.id], message: brief,
     });
     expect(queued.status).toBe(200);
     const requestId = queued.body.receipts[0].requestId;
@@ -134,7 +135,7 @@ describe("independent bot tasks through the isolated control surface", () => {
       botId: peer.id,
       botName: "Mailbox Peer",
       outcome: "queued",
-      detail: "sent to \"@Mailbox Chief · work\"; it runs after anything still running there",
+      detail: `sent to "@Mailbox Chief · ${brief}"; it runs after anything still running there`,
       requestId: expect.any(String),
       threadId: expect.any(String),
     }]);

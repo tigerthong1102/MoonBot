@@ -30,27 +30,21 @@ jobs:
           $source = Join-Path $env:RUNNER_TEMP 'original-491'
           Expand-Archive -LiteralPath $zip -DestinationPath $source
           $binary = Join-Path $source 'StartupBot-1.0.0-Setup.exe'
-          Get-FileHash $binary | Select-Object Algorithm, Hash
+          if ((Get-FileHash $binary).Hash -ne '003959A0F94A7515B397BCCA43E6E0323E5DB94E6542B6A20046342090202803') { throw 'Original EXE checksum changed' }
           $destination = Join-Path $env:RUNNER_TEMP 'StartupBotInstalled'
           $install = Start-Process -FilePath $binary -ArgumentList '/S', "/D=$destination" -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw "Installer failed: $($install.ExitCode)" }
-      - name: Measure fresh guest sessions against the owned loopback server
+      - name: Test installed browser and server using the acceptance harness
         shell: pwsh
         run: |
           $resources = Join-Path $env:RUNNER_TEMP 'StartupBotInstalled/resources'
-          $sampler = Start-Job -ScriptBlock {
-            for (;;) {
-              $items = @(Get-Process chrome,agent-browser,MsMpEng -ErrorAction SilentlyContinue)
-              $stats = foreach ($g in ($items | Group-Object ProcessName)) { "$($g.Name) count=$($g.Count) cpu_s=$([Math]::Round(($g.Group | Measure-Object CPU -Sum).Sum, 2))" }
-              Write-Output ("{0:o} {1}" -f [DateTime]::UtcNow, ($stats -join ' | '))
-              Start-Sleep -Seconds 2
-            }
-          }
-          try {
-            node scripts/smoke-browser-bundle.mjs --resources "$resources"
-            if ($LASTEXITCODE -ne 0) { throw 'Measured cold-start smoke failed' }
-          } finally {
-            Stop-Job $sampler
-            Receive-Job $sampler
-            Remove-Job $sampler
-          }
+          $env:OMB_SMOKE_DIST = Join-Path $resources 'server'
+          node scripts/smoke-browser-bundle.mjs --resources "$resources"
+          if ($LASTEXITCODE -ne 0) { throw 'Original installer browser smoke failed' }
+          node scripts/smoke-packaged-server.mjs --browser-bundle "$resources/browser-automation" --template-evidence release/internal/smoke
+          if ($LASTEXITCODE -ne 0) { throw 'Original installer packaged server smoke failed' }
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: packaged-server-491-windows-x64
+          path: release/internal/smoke/
+          if-no-files-found: error

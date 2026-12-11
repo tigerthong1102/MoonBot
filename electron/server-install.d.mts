@@ -8,7 +8,7 @@ export declare function createServerInstall(deps: Record<string, unknown>): {
   view(): InstallView;
   start(input: InstallInput): InstallView;
   cancel(): InstallView;
-  uninstall(id: string, removeData?: boolean): Promise<{ ok: true } | { ok: false; problem: string }>;
+  uninstall(id: string, removeData?: boolean): Promise<{ ok: true } | { ok: false; problem: string; signedOut?: boolean }>;
 };
 export declare function installServerInstall(deps: Record<string, unknown>): {
   stateChanged(view: InstallView): void;

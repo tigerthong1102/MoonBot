@@ -644,7 +644,7 @@ const __APP_VERSION__: string;
         start(input: import("../../shared/server-setup.ts").InstallInput): Promise<import("../../shared/server-setup.ts").InstallView>;
         cancel(): Promise<import("../../shared/server-setup.ts").InstallView>;
         reconnect(id: string): Promise<boolean>;
-        uninstall(id: string, removeData?: boolean): Promise<{ ok: true } | { ok: false; problem: string }>;
+        uninstall(id: string, removeData?: boolean): Promise<{ ok: true } | { ok: false; problem: string; signedOut?: boolean }>;
         onState(cb: (view: import("../../shared/server-setup.ts").InstallView) => void): () => void;
         onTunnels(cb: (view: Record<string, import("../../shared/server-setup.ts").TunnelState>) => void): () => void;
       };

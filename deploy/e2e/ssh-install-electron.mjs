@@ -254,6 +254,9 @@ try {
   await until(`!document.querySelector('[data-device-node="${node}"]')`, { ms: 120_000, what: "the row to go" });
   await shot("07-uninstalled");
   assert.ok(!environments().environments.some((entry) => entry.id === saved.id), "forgotten here");
+  const remainingCookies = await main(`return (await electron.session.defaultSession.cookies.get({ url: ${JSON.stringify(origin)} })).map(cookie => cookie.name);`);
+  const sessionCookie = cookies.find(name => name.startsWith("omb_session_"));
+  assert.ok(!remainingCookies.includes(sessionCookie), "cleared the removed server’s paired session cookie");
   const left = box.asMaus("ls -A ~/.openmausbot-server; ls ~/.config/systemd/user/ 2>/dev/null || true").trim().split("\n");
   assert.deepEqual(left.filter((line) => line && line !== "default.target.wants"), ["data", "logs"]);
   const egress = existsSync(join(root, "egress.log")) ? readFileSync(join(root, "egress.log"), "utf8").split("\n").filter((line) => line.includes("blocked")) : [];

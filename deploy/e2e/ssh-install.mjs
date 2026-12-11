@@ -40,11 +40,27 @@ try {
   assert.deepEqual(hosts.map((host) => host.name), ["e2e-box"], "the git host is left out");
   const saved = [];
   const net = { calls: [] };
+  const cookieJar = new Map();
+  const cookies = () => ({
+    get: async ({ name }) => [...cookieJar].filter(([key]) => !name || key === name).map(([key, value]) => ({ name: key, value })),
+    remove: async (_origin, name) => { cookieJar.delete(name); },
+  });
+  const sessionFetch = async (url, init) => {
+    assert.equal(new URL(url).hostname, "127.0.0.1");
+    const headers = new Headers(init.headers);
+    if (cookieJar.size) headers.set("cookie", [...cookieJar].map(([name, value]) => name + "=" + value).join("; "));
+    const response = await fetch(url, { ...init, headers });
+    const header = response.headers.get("set-cookie") ?? "";
+    net.calls.push(header);
+    const match = /^(omb_session_[^=]+)=([^;]+)/.exec(header);
+    if (match) cookieJar.set(match[1], match[2]);
+    return response;
+  };
   tunnels = createSshTunnels({ client, log: (line) => console.log(line) });
   const installer = (at) => createServerInstall({
     client, tunnels, version: at, deviceLabel: "e2e laptop", freePort: () => freeLoopbackPort(), newId: () => "e2e-id",
     environments: () => saved, save: (entry) => { saved.splice(0, saved.length, entry); return entry.id; },
-    fetch, sessionFetch: async (url, init) => { const response = await fetch(url, init); net.calls.push(response.headers.get("set-cookie") ?? ""); return response; },
+    fetch, cookies, sessionFetch,
     onChange: (view) => console.log(`  ${view.status} ${Object.entries(view.steps).map(([step, state]) => `${step}:${state}`).join(" ")}${view.detail ? ` (${view.detail})` : ""}`),
   });
   let install = installer(from);
@@ -91,7 +107,7 @@ try {
   const sshPort = Number(/^\s+Port (\d+)/m.exec(readFileSync(join(home, ".ssh", "config"), "utf8"))[1]);
   const byAddress = createServerInstall({
     client, tunnels, version, deviceLabel: "e2e laptop", freePort: () => freeLoopbackPort(), newId: () => "e2e-other",
-    environments: () => saved, save: (entry) => { saved.splice(0, saved.length, entry); return entry.id; }, fetch, sessionFetch: fetch,
+    environments: () => saved, save: (entry) => { saved.splice(0, saved.length, entry); return entry.id; }, fetch, sessionFetch, cookies,
   });
   byAddress.start({ target: "maus@127.0.0.1", sshPort });
   while (byAddress.view().status === "running") await sleep(500);
@@ -112,7 +128,7 @@ try {
   docker("exec", "-u", "maus", NAME, "sh", "-c", `d=~/.openmausbot-server/app/9.9.9/node_modules/openmausbot && mkdir -p "$d/dist-server" && echo 'process.exit(3)' >"$d/dist-server/openmausbot.js" && printf '%s' '${brokenManifest}' >"$d/package.json"`);
   const broken = createServerInstall({
     client, tunnels, version: "9.9.9", deviceLabel: "e2e laptop", freePort: () => freeLoopbackPort(), newId: () => "e2e-id",
-    environments: () => saved, save: (entry) => entry.id, fetch, sessionFetch: fetch,
+    environments: () => saved, save: (entry) => entry.id, fetch, sessionFetch, cookies,
   });
   broken.start({ target: "e2e-box" });
   while (broken.view().status === "running") await sleep(500);
@@ -142,7 +158,7 @@ try {
   console.log("4c. an older app keeps the newer server there: no downgrade");
   const older = createServerInstall({
     client, tunnels, version: from, deviceLabel: "e2e laptop", freePort: () => freeLoopbackPort(), newId: () => "e2e-id",
-    environments: () => saved, save: (entry) => { saved.splice(0, saved.length, entry); return entry.id; }, fetch, sessionFetch: fetch,
+    environments: () => saved, save: (entry) => { saved.splice(0, saved.length, entry); return entry.id; }, fetch, sessionFetch, cookies,
   });
   const before = docker("exec", "-u", "maus", NAME, "sh", "-c", `readlink ${ROOT}/current; readlink ${ROOT}/previous`);
   // Repair removes the unfinished directory from the deliberate missing-archive failure.
@@ -161,7 +177,7 @@ try {
   const slow = { ...client, run: (target, text, options) => client.run(target, /npm install/.test(text) ? "printf '@@step package\\n'; sleep 120\n" : text, options) };
   const cut = createServerInstall({
     client: slow, tunnels, version, deviceLabel: "e2e laptop", freePort: () => freeLoopbackPort(), newId: () => "e2e-id",
-    environments: () => saved, save: (entry) => entry.id, fetch, sessionFetch: fetch,
+    environments: () => saved, save: (entry) => entry.id, fetch, sessionFetch, cookies,
   });
   cut.start({ target: "e2e-box" });
   for (let i = 0; i < 120 && cut.view().detail !== "package"; i++) await sleep(250);
@@ -184,7 +200,9 @@ try {
   assert.equal(docker("exec", "-u", "maus", NAME, "sh", "-c", `test -e ${ROOT}/.lock && echo held || echo free`).trim(), "free");
 
   console.log("5. uninstall keeps the data");
+  assert.ok(cookieJar.size > 0, "the real server issued a session");
   const removed = await install.uninstall("e2e-id");
+  assert.equal(cookieJar.size, 0, "removed the verified SSH session");
   assert.deepEqual(removed, { ok: true });
   const left = docker("exec", "-u", "maus", NAME, "sh", "-c", "ls -A ~/.openmausbot-server; ls ~/.config/systemd/user/ 2>/dev/null || true").trim().split("\n");
   assert.deepEqual(left.filter((line) => line && line !== "default.target.wants"), ["data", "logs"]);

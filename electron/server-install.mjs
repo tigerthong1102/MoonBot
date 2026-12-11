@@ -1,3 +1,4 @@
+import { endSshSession } from "./remote-sessions.mjs";
 // Add a server from Settings → Devices with no terminal: over the person's own ssh, check the machine, install MausBot's
 // server in their home folder, keep it running as their user, open a tunnel to it and pair this app through that tunnel.
 // Each step is safe to run again, so running the whole thing again repairs or updates what is there.
@@ -50,9 +51,10 @@ class Stop extends Error {
  * remote entry and returns its id. `fetch`: Node's own (no browser headers), for the server's loopback routes through the
  * tunnel; `sessionFetch`: the window's session, which keeps the sign-in cookie. `freePort()`: a free port here.
  */
-export function createServerInstall({ client, tunnels, environments, save, fetch: fetchImpl = fetch, sessionFetch, version, deviceLabel, freePort, ownEnvironmentId = async () => null, onChange = () => {}, newId }) {
+export function createServerInstall({ client, tunnels, environments, save, fetch: fetchImpl = fetch, sessionFetch, cookies, version, deviceLabel, freePort, ownEnvironmentId = async () => null, onChange = () => {}, newId }) {
   let view = idle();
   let controller = null;
+  let removing = false;
   const emit = (event) => { view = nextView(view, event); onChange(view); return view; };
 
   /** `connected`: this run already reached the machine, so ssh failing now is the connection dropping, not a sign-in. */
@@ -109,12 +111,12 @@ export function createServerInstall({ client, tunnels, environments, save, fetch
     const origin = `http://127.0.0.1:${localPort}`;
     try {
       const descriptor = await (await fetchImpl(`${origin}/.well-known/openmausbot/environment`, { signal: AbortSignal.timeout(6_000) })).json();
-      if (typeof descriptor?.environmentId !== "string") throw new Stop("notMausBot");
+      if (typeof descriptor?.environmentId !== "string" || !/^[A-Za-z0-9_.-]{1,128}$/.test(descriptor.environmentId)) throw new Stop("notMausBot");
       if (descriptor.environmentId === await ownEnvironmentId()) throw new Stop("itself");
       // The Host name the person picked is the name they know it by; an address typed in is not.
       const label = name || existing?.name || (target.includes("@") ? descriptor.label || target : target);
       // Set up again on a server this app is still signed in to: no new sign-in to pile up there.
-      if (existing && await signedIn(origin)) return { id: save({ id: entryId, origin, name: label, ssh }), name: label, version: descriptor.version ?? null };
+      if (existing && (!existing.ssh.environmentId || existing.ssh.environmentId === descriptor.environmentId) && await signedIn(origin)) return { id: save({ id: entryId, origin, name: label, ssh: { ...ssh, environmentId: descriptor.environmentId } }), name: label, version: descriptor.version ?? null };
       const minted = await fetchImpl(`${origin}/api/auth/pairing`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ label: deviceLabel }), signal: AbortSignal.timeout(10_000) });
       const body = await minted.json().catch(() => ({}));
       if (minted.status === 401 || minted.status === 403) throw new Stop("protected");
@@ -125,7 +127,7 @@ export function createServerInstall({ client, tunnels, environments, save, fetch
         body: JSON.stringify({ code: body.code, cookie: true, label: deviceLabel }),
       });
       if (!redeemed.ok) throw new Stop("redeem", String(redeemed.status));
-      return { id: save({ id: entryId, origin, name: label, ssh }), name: label, version: descriptor.version ?? null };
+      return { id: save({ id: entryId, origin, name: label, ssh: { ...ssh, environmentId: descriptor.environmentId } }), name: label, version: descriptor.version ?? null };
     } catch (error) {
       if (!existing) tunnels.stop(entryId);
       throw error instanceof Stop ? error : new Stop("pair", error?.message ?? "");
@@ -162,11 +164,33 @@ export function createServerInstall({ client, tunnels, environments, save, fetch
     return pair({ id: newId(), target, sshPort, remotePort, folder, name, install: installKey({ install_id: installed.install_id, user: facts.user }) });
   }
 
+  async function remove(id, removeData) {
+    const entry = environments().find((candidate) => candidate.id === id && candidate.ssh);
+    if (!entry) return { ok: false, problem: "gone" };
+    let signedOut;
+    try { signedOut = await endSshSession(entry, { cookies, tunnels, fetch: fetchImpl, ownEnvironmentId }); }
+    catch { return { ok: false, problem: "sign-out" }; }
+    let busy = false;
+    let result;
+    try {
+      result = await client.run(entry.ssh.target, uninstallScript({ folder: entry.ssh.folder ?? DEFAULT_INSTALL_FOLDER, removeData: removeData === true }), {
+        sshPort: entry.ssh.sshPort,
+        onLine: (line) => { if (parseLine(line)?.code === "busy") busy = true; },
+      });
+    } catch { result = { code: 1, stderr: "" }; }
+    const { code, stderr } = result;
+    // `busy`: a setup is still running there; the uninstall waited for it, then left everything as it was.
+    if (code !== 0) return { ok: false, ...(signedOut ? { signedOut } : {}), problem: busy ? "busy" : code === 255 ? sshProblem(stderr) : "other" };
+    tunnels.stop(id);
+    return { ok: true };
+  }
+
   return {
     view: () => view,
     /** `input`: `{ target, name?, sshPort?, port?, folder? }` as typed; refused unless every value is one a script may hold. */
     start(input) {
       if (view.status === "running") return view;
+      if (removing) return emit({ type: "fail", code: "busy" });
       const parsed = sshTarget(input?.target);
       const folder = input?.folder || DEFAULT_INSTALL_FOLDER;
       const port = input?.port ?? DEFAULT_REMOTE_PORT;
@@ -189,17 +213,10 @@ export function createServerInstall({ client, tunnels, environments, save, fetch
     },
     /** Stops the service there and forgets it here. The data stays unless `removeData`. */
     async uninstall(id, removeData = false) {
-      const entry = environments().find((candidate) => candidate.id === id && candidate.ssh);
-      if (!entry) return { ok: false, problem: "gone" };
-      let busy = false;
-      const { code, stderr } = await client.run(entry.ssh.target, uninstallScript({ folder: entry.ssh.folder ?? DEFAULT_INSTALL_FOLDER, removeData: removeData === true }), {
-        sshPort: entry.ssh.sshPort,
-        onLine: (line) => { if (parseLine(line)?.code === "busy") busy = true; },
-      });
-      // `busy`: a setup is still running there; the uninstall waited for it, then left everything as it was.
-      if (code !== 0) return { ok: false, problem: busy ? "busy" : code === 255 ? sshProblem(stderr) : "other" };
-      tunnels.stop(id);
-      return { ok: true };
+      if (removing || view.status === "running") return { ok: false, problem: "busy" };
+      removing = true;
+      try { return await remove(id, removeData); }
+      finally { removing = false; }
     },
   };
 }

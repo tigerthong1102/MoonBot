@@ -65,7 +65,7 @@ function setup(overrides = {}) {
   const install = createServerInstall({
     client, tunnels, version: "0.1.193", deviceLabel: "laptop", freePort: async () => 47_001, newId: () => "new-id",
     environments: () => overrides.environments ?? [], save: (entry) => { saved.push(entry); return entry.id; },
-    fetch: net.fetch, sessionFetch: net.session, ownEnvironmentId: async () => "env-local", onChange: (view) => views.push(view),
+    fetch: net.fetch, sessionFetch: net.session, cookies: overrides.cookies ?? (() => ({ get: async () => [] })), ownEnvironmentId: async () => "env-local", onChange: (view) => views.push(view),
   });
   const settled = () => new Promise((resolve) => {
     const check = () => (install.view().status === "running" ? setTimeout(check, 1) : resolve(install.view()));
@@ -99,7 +99,7 @@ test("a fresh Linux machine: install, start, tunnel, pair, then saved with its s
   assert.equal(view.machine.user, "maus");
   assert.deepEqual(client.runs.map((run) => run.target), Array(4).fill("maus@10.0.0.5"));
   assert.deepEqual(tunnels.opened.get("new-id"), { target: "maus@10.0.0.5", remotePort: 8799, localPort: 47_001, folder: ".openmausbot-server" });
-  assert.deepEqual(saved, [{ id: "new-id", origin: "http://127.0.0.1:47001", name: "Box", ssh: { target: "maus@10.0.0.5", remotePort: 8799, localPort: 47_001, folder: ".openmausbot-server" } }]);
+  assert.deepEqual(saved, [{ id: "new-id", origin: "http://127.0.0.1:47001", name: "Box", ssh: { target: "maus@10.0.0.5", remotePort: 8799, localPort: 47_001, environmentId: "env-remote", folder: ".openmausbot-server" } }]);
   const mint = net.calls.find((call) => call.url.endsWith("/api/auth/pairing"));
   assert.equal(mint.session, undefined, "minted with a plain fetch, never the window's session");
   const redeem = net.calls.find((call) => call.url.endsWith("/api/auth/pair"));
@@ -286,7 +286,7 @@ test("one install reached by another name is the entry already saved; template c
   const same = setup({ environments: [saved0], net: fakeFetch({ signedIn: true }), client: fakeClient({ facts: withFacts(template), install: installing(ID) }) });
   same.install.start({ target: "maus@10.0.0.5" });
   assert.equal((await same.settled()).status, "done");
-  assert.deepEqual(same.saved, [{ id: "kept", origin: "http://127.0.0.1:47555", name: "Box", ssh: { target: "maus@10.0.0.5", remotePort: 8799, localPort: 47_555, folder: ".openmausbot-server", install: key } }]);
+  assert.deepEqual(same.saved, [{ id: "kept", origin: "http://127.0.0.1:47555", name: "Box", ssh: { target: "maus@10.0.0.5", remotePort: 8799, localPort: 47_555, environmentId: "env-remote", folder: ".openmausbot-server", install: key } }]);
   assert.deepEqual([...same.tunnels.opened.keys()], ["kept"]);
   assert.equal(same.net.calls.some((call) => call.url.endsWith("/api/auth/pairing")), false, "still signed in: no second sign-in");
 

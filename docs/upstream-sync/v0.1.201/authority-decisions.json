@@ -518,23 +518,23 @@
   },
   "deploy/e2e/ssh-install-electron.mjs": {
     "category": "stronger_startupbot",
-    "reason": "Stages the real desktop app with its release-policy module and a test-only SSH transport inside a disposable copy. The desktop fixture installs packages assembled from this checkout for upgrade and pairing. Finds the update status and uninstall confirmation using the shipped translations.",
+    "reason": "Stages the real desktop app with its release-policy module and a test-only SSH transport inside a disposable copy. The desktop fixture installs packages assembled from this checkout for upgrade and pairing. Finds the update status and uninstall confirmation using the shipped translations. Verifies the paired SSH cookie is gone after uninstall while remote data and logs are retained.",
     "evidence": [
       "deploy/e2e/ssh-install-electron.mjs",
       "deploy/e2e/ssh-install-archives.mjs",
       "electron-builder.yml"
     ],
-    "candidate_sha256": "946cf75943d9a9054487b9791081f6779c7d0faa3770329fa83caabfb7d30eb6"
+    "candidate_sha256": "d4f6615e3f193b70582a5305a3b6fa32dc7d0b70b416231a4c1e0ba5740b274f"
   },
   "deploy/e2e/ssh-install.mjs": {
     "category": "stronger_startupbot",
-    "reason": "Exercises the SSH installer, upgrades, rollback, repair and absence of a requested release using the same candidate package bytes under simulated version tags. No historical upstream registry release supplies the tested server.",
+    "reason": "Exercises the SSH installer, upgrades, rollback, repair and absence of a requested release using the same candidate package bytes under simulated version tags. No historical upstream registry release supplies the tested server. Verifies the paired SSH cookie is gone after uninstall while remote data and logs are retained.",
     "evidence": [
       "deploy/e2e/ssh-install.mjs",
       "deploy/e2e/ssh-install-archives.mjs",
       "electron/server-install-plan.mjs"
     ],
-    "candidate_sha256": "bf579196273a19d732dcf8ecae00391807049d440231c2d03f96aa17ced3a6ed"
+    "candidate_sha256": "8f8ead9105141229f1ceb31687c4d2e585ca2f5951486335b2579056395a6526"
   },
   "docs/verification/ssh-install.md": {
     "category": "imported_with_adaptation",
@@ -557,6 +557,16 @@
     ],
     "candidate_sha256": "b566aac43343998d49616246cbfff4f8ebd8817280595dbb5d1cd1e39557c295"
   },
+  "electron/environments.cjs": {
+    "category": "stronger_startupbot",
+    "reason": "Retains the paired SSH environment identifier when loading and saving entries. Earlier saved SSH entries without this field resolve the environment over their own SSH tunnel.",
+    "evidence": [
+      "electron/server-install.mjs",
+      "electron/remote-sessions.mjs",
+      "electron/ssh-uninstall-session.node-test.mjs"
+    ],
+    "candidate_sha256": "56860ed969b76ea9f075883c2aa8922f6de8790eb0e6d10fced3d51b5ac339b4"
+  },
   "electron/managed-composio.mjs": {
     "category": "stronger_startupbot",
     "reason": "Refuses upstream broker origins before desktop installs, retrieves or uses the managed Composio credential. Explicit operator and direct-provider configurations remain available.",
@@ -576,6 +586,16 @@
     ],
     "candidate_sha256": "a63c67aaba8484b4227a363334b23492a1df18aa17595c09a43305567b157077"
   },
+  "electron/remote-sessions.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Uses the pinned SSH environment and remote port to select one cookie. Verifies server-side revocation with the original credential before removal, bounds acknowledgement recovery, preserves replacement credentials, and clears only that server’s browser data.",
+    "evidence": [
+      "electron/remote-sessions.mjs",
+      "electron/ssh-uninstall-session.node-test.mjs",
+      "deploy/e2e/ssh-install-electron.mjs"
+    ],
+    "candidate_sha256": "b45a59fc12fb5fb502a6bbde76372ad1329761376346d95968ccf36ad7a4171d"
+  },
   "electron/server-install-plan.mjs": {
     "category": "stronger_startupbot",
     "reason": "Installs only the requested StartupBot server archive over SSH, verifies the installed package identity and version, and preserves the installed version floor. The package name and layout from existing StartupBot installs are retained. Compares numeric prerelease identifiers exactly at the downgrade floor. Reads the current release from its installation link, rechecks its version and package identity under lock, and refuses a linked target folder.",
@@ -591,6 +611,46 @@
       "electron/server-install-plan.node-test.mjs"
     ],
     "candidate_sha256": "0c9a2c3d2593609d02ee7c01b3b5716bf185f1ebb31c3edc621cb87130980393"
+  },
+  "electron/server-install.d.mts": {
+    "category": "stronger_startupbot",
+    "reason": "Exposes the signed-out state when uninstall fails after confirmed remote revocation, so callers can instruct the user to pair again.",
+    "evidence": [
+      "electron/server-install.mjs",
+      "electron/ssh-uninstall-session.node-test.mjs",
+      "src/components/settings/pages/DevicesPage.tsx"
+    ],
+    "candidate_sha256": "2c152c488a7c3f7b93677d5a7ad910481a82d2d36324783574af332db18072b7"
+  },
+  "electron/server-install.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Saves the environment identity at pairing, serializes setup and local uninstall, and stops or removes the SSH target only after its desktop session is confirmed ended or absent.",
+    "evidence": [
+      "electron/server-install.mjs",
+      "electron/ssh-uninstall-session.node-test.mjs",
+      "deploy/e2e/ssh-install-electron.mjs",
+      "deploy/e2e/ssh-install.mjs"
+    ],
+    "candidate_sha256": "8c395966b6bb42cf1fa7614fbac7e99d81634eb791ece013cedb23b21301f230"
+  },
+  "electron/server-install.node-test.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Retains install, pairing and retry checks and verifies that saved SSH entries carry the environment returned by the authenticated tunnel.",
+    "evidence": [
+      "electron/server-install.mjs",
+      "electron/server-install.node-test.mjs"
+    ],
+    "candidate_sha256": "9216a4eaa588ae6930245927851cb52cf8019e4df7857e0721903baf2f6f4cd4"
+  },
+  "electron/ssh-uninstall-session.node-test.mjs": {
+    "category": "stronger_startupbot",
+    "reason": "Exercises lost responses, refusal, a changed destination, replaced credentials, offline signed-out removal, retained entries after SSH failure, and overlapping setup and removal.",
+    "evidence": [
+      "electron/ssh-uninstall-session.node-test.mjs",
+      "electron/remote-sessions.mjs",
+      "electron/server-install.mjs"
+    ],
+    "candidate_sha256": "c7cc22b1cd8fcb80940bc66c9a680b15b18981c400e1f90584893b7ffedc44fc"
   },
   "packages/phone-protocol/src/pairing-link.ts": {
     "category": "imported_with_adaptation",
@@ -3345,5 +3405,25 @@
       "server/update-check.test.ts"
     ],
     "candidate_sha256": "d09794e2c874fef3914b60c398750a8159691fc02b2d851623568490dc681b93"
+  },
+  "src/components/settings/pages/DevicesPage.tsx": {
+    "category": "stronger_startupbot",
+    "reason": "Shows the server’s signed-out status if remote revocation succeeds and subsequent SSH removal fails.",
+    "evidence": [
+      "src/components/settings/pages/DevicesPage.tsx",
+      "electron/server-install.mjs",
+      "electron/ssh-uninstall-session.node-test.mjs"
+    ],
+    "candidate_sha256": "753bf35c965068681711c15ab6ec9152a34de807c0998c60d9e6f7736d6cfc98"
+  },
+  "src/types/ogb.d.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Returns independent SSH failure and signed-out state so the settings page can report a removed desktop session after SSH failure.",
+    "evidence": [
+      "src/types/ogb.d.ts",
+      "src/components/settings/pages/DevicesPage.tsx",
+      "electron/server-install.mjs"
+    ],
+    "candidate_sha256": "309b015f7affce9629ffef34c78e932baae4bd191baf21ceab538a004d87cb01"
   }
 }

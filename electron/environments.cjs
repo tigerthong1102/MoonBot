@@ -23,8 +23,9 @@ const cleanSsh = (value) => {
   const remotePort = port(value.remotePort, 1024), localPort = port(value.localPort, 1024), sshPort = value.sshPort === undefined ? undefined : port(value.sshPort, 1);
   const folder = typeof value.folder === "string" && /^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/.test(value.folder) && !value.folder.split("/").some((part) => part === "." || part === "..") ? value.folder : null;
   const install = typeof value.install === "string" && /^[0-9a-f]{32}$/.test(value.install) ? value.install : null;
+  const environmentId = typeof value.environmentId === "string" && /^[A-Za-z0-9_.-]{1,128}$/.test(value.environmentId) ? value.environmentId : null;
   if (!target || !remotePort || !localPort || !folder || sshPort === null) return null;
-  return { target, ...(sshPort ? { sshPort } : {}), remotePort, localPort, folder, ...(install ? { install } : {}) };
+  return { target, ...(sshPort ? { sshPort } : {}), remotePort, localPort, folder, ...(install ? { install } : {}), ...(environmentId ? { environmentId } : {}) };
 };
 const cleanCloud = (value) => (value && typeof value === "object" && typeof value.id === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(value.id) && TEAM_ROLES.includes(value.role)
   ? { id: value.id, role: value.role } : null);

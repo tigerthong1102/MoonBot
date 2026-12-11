@@ -45,7 +45,7 @@ export function watchServers({ opened, finished }) {
  * shows This computer's page, and main's words, for a launch onto a server that doesn't answer (ssh-launch.mjs).
  * `tunnelsChanged()`: a tunnel came up or went down.
  */
-export function setUpServerInstall({ ipcMain, guard, send, userData, state, persist, withSsh, forget, sessionFetch, version, ports = () => [], ownEnvironmentId, recheck = () => {}, switchTo = async () => {}, dialog = null, parent = () => null, showingLocal = () => true, t = (key) => key, tunnelsChanged = () => {}, log = () => {} }) {
+export function setUpServerInstall({ ipcMain, guard, send, userData, state, persist, withSsh, forget, sessionFetch, cookies, version, ports = () => [], ownEnvironmentId, recheck = () => {}, switchTo = async () => {}, dialog = null, parent = () => null, showingLocal = () => true, t = (key) => key, tunnelsChanged = () => {}, log = () => {} }) {
   const client = createSshClient({ dir: join(userData, "ssh-servers") });
   let channels = null;
   let launch = null;
@@ -54,7 +54,7 @@ export function setUpServerInstall({ ipcMain, guard, send, userData, state, pers
   launch = createSshLaunch({ tunnels, entries: () => state().environments, activeId: () => state().activeId, showingLocal, switchTo, dialog, parent, t, log,
     store: launchFallbackFile(join(userData, "ssh-servers", "launch-fallback.json")) });
   const install = createServerInstall({
-    client, tunnels, version, sessionFetch, ownEnvironmentId,
+    client, tunnels, version, sessionFetch, cookies, ownEnvironmentId,
     environments: () => state().environments,
     save: (entry) => {
       const next = withSsh(state(), entry, () => entry.id);

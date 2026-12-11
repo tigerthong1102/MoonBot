@@ -239,7 +239,7 @@ describe("spend cap and prices through real turns", () => {
     const logged = () => { try { return readFileSync(log, "utf8"); } catch { return ""; } };
     const titleCalls = (text: string) => logged().split("\n").filter((line) => line.includes("short title") && line.includes(text));
     const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    expect((await put({ budgets: { monthlyUsd: 0.10 } })).status).toBe(200);
+    expect((await put({ features: { llmThreadTitles: true }, budgets: { monthlyUsd: 0.10 } })).status).toBe(200);
     const { bot } = await control(["new-bot", "--name", "Cap title probe"]);
     expect((await send(bot.id, "Plan the spring offsite")).status).toBeLessThan(300);
     await control(["wait", "--bot", bot.id, "--timeout", "30"]);

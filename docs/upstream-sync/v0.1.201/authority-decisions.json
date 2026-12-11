@@ -2339,6 +2339,14 @@
     ],
     "candidate_sha256": "daeeeea982f594bf487b4b12797c0d0e88a4b222338a82d6073a595a4ca0c2bd"
   },
+  "server/openai-compat-vm.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Authenticates the fixture Claude control and keeps update polling disabled in the loopback VM harness; the tool-mounting and zero-tools refusal assertions still cover the OpenAI-compatible provider.",
+    "evidence": [
+      "server/openai-compat-vm.e2e.test.ts"
+    ],
+    "candidate_sha256": "8d16e4d9f5ee93034a54e5649f2452593a6164f6d281398cd0034ca6806d1249"
+  },
   "server/org-library.ts": {
     "category": "stronger_startupbot",
     "reason": "Refuses unauthorized upstream admin origins in newly received organization libraries and when restoring previously persisted library sources.",
@@ -3188,6 +3196,14 @@
     ],
     "candidate_sha256": "df36fde3bf74931175c3144b01f315a410dd97a2ae0b485a1627bdcaf47ef587"
   },
+  "server/spend-cap-api.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Explicitly enables model-generated titles in the real spend-cap test, proving one successful title request before verifying that the cap prevents further requests.",
+    "evidence": [
+      "server/spend-cap-api.test.ts"
+    ],
+    "candidate_sha256": "c4d6090842be54f4bf5d6e38df7d0e654f75a4d38a4f0acc4685754c710783f8"
+  },
   "server/starter-bots.e2e.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Runs starter and paused-bot cases with a synthetic provider key so creation limits and routine decisions are enforced during real dispatch.",
@@ -3195,6 +3211,14 @@
       "server/starter-bots.e2e.test.ts"
     ],
     "candidate_sha256": "dddcb0da49b7a0c466c18a55d16f74504e738a20db0a08a890e30f6749cef4cf"
+  },
+  "server/steer-e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Runs the synthetic Claude engines with individual fixture keys and checks Codex command handoff and attachments in the active StartupBot data directory; model and announcement refreshes stay offline.",
+    "evidence": [
+      "server/steer-e2e.test.ts"
+    ],
+    "candidate_sha256": "c8645d48980cfd1840dd6ce953be5e244f708f401351f55138aea8ede25509a2"
   },
   "server/steer-unattended.e2e.test.ts": {
     "category": "imported_with_adaptation",

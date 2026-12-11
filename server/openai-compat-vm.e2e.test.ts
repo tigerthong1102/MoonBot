@@ -142,7 +142,7 @@ beforeAll(async () => {
     instances: { claude: {
       driver: "claudeAgent",
       config: { cli: join(ROOT, "server/testing/fake-claude-cli.ts") },
-      environment: { FAKE_CLAUDE_DUMP: dumpFile },
+      environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-vm", FAKE_CLAUDE_DUMP: dumpFile },
     } },
   }));
 
@@ -158,7 +158,7 @@ beforeAll(async () => {
       ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
       PATH: [fakebin, dirname(process.execPath), "/usr/bin", "/bin"].join(delimiter),
       HOME: fixtureHome, USERPROFILE: fixtureHome, OMB_DATA_DIR: data,
-      OMB_AGENTS_TOOL_BRIDGE: "0",
+      OMB_AGENTS_TOOL_BRIDGE: "0", OMB_DISABLE_ANNOUNCEMENTS: "1", OMB_DISABLE_MODEL_MANIFEST_FETCH: "1",
       APPDATA: join(fixtureHome, "appdata"), LOCALAPPDATA: join(fixtureHome, "localappdata"),
       TEMP: fixtureHome, TMP: fixtureHome, TMPDIR: fixtureHome,
       OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1), OMB_STATIC_DIR: ui,

@@ -44,7 +44,7 @@ posixOnly("mid-turn steering e2e", () => {
   /** A codex turn's command started, so the turn is live with no card waiting. */
   const codexCommandRunning = (threadId: string) => {
     try {
-      return readFileSync(join(home, ".openmausbot", "native", `${threadId}.ndjson`), "utf8").trim().split("\n")
+      return readFileSync(join(home, ".startupbot", "native", `${threadId}.ndjson`), "utf8").trim().split("\n")
         .some((line) => { const row = JSON.parse(line); return row.dir === "in" && row.msg?.method === "item/started"; });
     } catch {
       return false;
@@ -95,16 +95,17 @@ posixOnly("mid-turn steering e2e", () => {
       join(home, ".startupbot", "config.json"),
       JSON.stringify({
         instances: {
-          claude: { driver: "claudeAgent", environment: { FAKE_CLAUDE_MODE: "slow" }, config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" } },
+          claude: { driver: "claudeAgent", environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-steer", FAKE_CLAUDE_MODE: "slow" }, config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" } },
           claudeSteer: {
             driver: "claudeAgent",
-            environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: steerFinishGate },
+            environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-steer", FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: steerFinishGate },
             config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
           },
           // Results say queued_turn_count: 0 throughout, as Claude 2.1.282's did: words waiting on stdin are not in the queue that field counts.
           claudeLateSteer: {
             driver: "claudeAgent",
             environment: {
+              ANTHROPIC_API_KEY: "sk-ant-fixture-steer",
               FAKE_CLAUDE_MODE: "slow",
               FAKE_CLAUDE_SLOW_FINISH_GATE: lateSteerFinishGate,
               FAKE_CLAUDE_LATE_STEER_GATE: lateSteerContinuationGate,
@@ -133,7 +134,8 @@ posixOnly("mid-turn steering e2e", () => {
     );
     child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
       cwd: join(SERVER_DIR, ".."),
-      env: { ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}), ...(process.env.PATH ? { PATH: process.env.PATH } : {}), HOME: home, USERPROFILE: home, OMB_PORT: String(PORT) },
+      env: { ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}), ...(process.env.PATH ? { PATH: process.env.PATH } : {}), HOME: home, USERPROFILE: home, OMB_PORT: String(PORT),
+        OMB_DISABLE_ANNOUNCEMENTS: "1", OMB_DISABLE_MODEL_MANIFEST_FETCH: "1" },
       stdio: ["ignore", "pipe", "pipe"],
     });
     child.stderr!.on("data", (c) => (stderr += c));
@@ -992,7 +994,7 @@ posixOnly("mid-turn steering e2e", () => {
     expect(steerRow.uuid).toEqual(expect.any(String));
     expect(steerRow.message.content).toEqual([
       { type: "image", source: { type: "base64", media_type: "image/png", data: "[image data: 20 base64 chars]" } },
-      { type: "text", text: `what about this one\n\n<attached-file path="${join(home, ".openmausbot", "attachments", "123e4567-e89b-42d3-a456-426614174007.png")}" name="room.png" />` },
+      { type: "text", text: `what about this one\n\n<attached-file path="${join(home, ".startupbot", "attachments", "123e4567-e89b-42d3-a456-426614174007.png")}" name="room.png" />` },
     ]);
   }, 40_000);
 

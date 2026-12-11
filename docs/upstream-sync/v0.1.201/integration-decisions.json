@@ -4060,5 +4060,25 @@
       "server/cloud-team-bot-access.e2e.test.ts"
     ],
     "candidate_sha256": "dafb2721139efc8e7203f954c90d8237470a8c78716414f05a0f98f098359e6f"
+  },
+  "server/host/skill-review-host.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Use the HTTP session scope limit for queued skill writes and cover installation-scoped visibility and ownership with tests.",
+    "evidence": [
+      "server/host/skill-review-host.test.ts",
+      "server/cloud-team-bot-access.e2e.test.ts",
+      "server/skill-review-now.test.ts"
+    ],
+    "candidate_sha256": "0cb26b24a4eaf01920633e95edb48d8431c01af4d40e53bc3b27cdf04141e46d"
+  },
+  "server/host/skill-review-host.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Use the HTTP session scope limit for queued skill writes and cover installation-scoped visibility and ownership with tests.",
+    "evidence": [
+      "server/host/skill-review-host.test.ts",
+      "server/cloud-team-bot-access.e2e.test.ts",
+      "server/skill-review-now.test.ts"
+    ],
+    "candidate_sha256": "2c434ef0c643fa9c3565fca1183227503c7eadbb295c62701b502f38aa529232"
   }
 }

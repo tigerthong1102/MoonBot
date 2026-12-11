@@ -145,6 +145,7 @@ import { buildRecall, recallRooms, recallThreadIds, withRecalled } from "./recal
 import { hostTimeZone, takesTurnClock, turnClockLine, withTurnClock } from "./turn-clock.ts";
 import { createMemoryUpkeep, dreamConversations, upkeepEnabled } from "./memory-upkeep.ts";
 import { createCacheKeepWarm, keepWarmBusy, type KeepWarmStatus, type KeepWarmTarget } from "./cache-keepwarm.ts";
+import { createSkillReviewAccess, botReviewSkills, reviewTranscriptFor } from "./host/skill-review-host.ts";
 import { createSkillReview, REVIEW_SOURCE, turnToolSteps } from "./skill-review.ts"; import { reviewSignal } from "./review-signals.ts"; import { createRoutineReviewGate, reviewApplyLevel } from "./routine-review-gate.ts";
 import { createSideJobs, helperSelection } from "./side-jobs.ts";
 import type { CaptureTurn, RoomLine } from "./memory-capture.ts";
@@ -5185,35 +5186,20 @@ bus.subscribe((event: RuntimeEvent) => {
   }
 });
 
-function sessionMayReviewSkills(id: string, botId: string, threadId: string): boolean {
-  const session = sessions.record(id);
-  if (!session || session.token || !session.scopes.some(scope => scope === "client" || scope === "admin")) return false;
-  const auth: RequestAuth = { kind: "session", via: "bearer", session, scopes: session.scopes };
-  return visibleTo(viewerFor(auth)).thread(threadId) && ["chat", "edit"].includes(levelOf(auth, botId))
-    && !cloudThreadRefusal(auth, threadId) && !cloudGuestSendRefusal(auth, threadId);
-}
-
+const reviewAccess = createSkillReviewAccess({
+  team: Boolean(CLOUD_TEAM), session: id => sessions.record(id), level: levelOf,
+  visible: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId),
+  threadRefusal: (auth, threadId) => cloudThreadRefusal(auth, threadId) ?? cloudGuestSendRefusal(auth, threadId),
+});
 const routineReviewGate = createRoutineReviewGate({ statePath: join(DATA_DIR, "skill-review-routines.json") }); const skillReview = createSkillReview({
   enabled: () => skillReviewEnabled(cfg),
-  requireSession: Boolean(CLOUD_TEAM),
-  mayReview: sessionMayReviewSkills,
+  ...reviewAccess,
   threshold: () => skillReviewSteps(cfg),
   bot: (botId) => store.bot(botId) ?? undefined,
   engine: (botId) => sideJobs.text("skill-review", botId),
   busy: (botId) => workspaceMaintenance.active || botHasActiveTurn(botId), claim: (_botId, threadId) => { const run = routines?.runForThread(threadId); return !run || routineReviewGate.take(run.routineId); },
-  transcript: (botId, threadId) => {
-    const owned = connectorThread(botId, threadId);
-    if (!owned || skipAuxiliaryModel(botId, threadId) || outsideLineage.confinedWork(threadId)) return null;
-    return { messages: store.activePath(threadId), room: Boolean(owned.group) };
-  },
-  skills: (botId) => skillsHost.reviewSkills(botId, listSkills(botId).map((skill) => ({
-    name: skill.name,
-    description: skill.description,
-    editable: skill.editable,
-    enabled: skill.enabled,
-    sha256: skill.sha256,
-    ...(skill.editable ? { body: readSkillFile(botId, skill.name) } : {}),
-  }))),
+  transcript: (botId, threadId) => reviewTranscriptFor(connectorThread(botId, threadId), () => skipAuxiliaryModel(botId, threadId) || outsideLineage.confinedWork(threadId), () => store.activePath(threadId)),
+  skills: (botId) => skillsHost.reviewSkills(botId, botReviewSkills(botId)),
   currentSha: (botId, name) => listSkills(botId).find((skill) => skill.name === name)?.sha256 ?? skillsHost.sharedSha(botId, name),
   apply: (botId, threadId, change) => {
     const bot = store.bot(botId); if (!bot) return { ok: false, error: "unknown bot" };
@@ -11789,7 +11775,7 @@ ROUTES.push(createBotMessageRoutes({
   store, registry, handoffs, liveTurn: (threadId) => liveTurns.running(threadId), phoneSecretSubmissions, directTurnDispatchClaims, groupSpeakers,
   transferredSend: (botId, threadId, sendId) => Boolean(transferredChatFollowup(botId, threadId, sendId)),
   routines: () => routines,
-  mayReviewSkills: (auth, botId, threadId) => auth.kind === "session" ? sessionMayReviewSkills(auth.session.id, botId, threadId) : !CLOUD_TEAM && auth.trust !== "service",
+  mayReviewSkills: reviewAccess.mayReviewSkills,
   reviewSkillsNow: (botId, threadId, focus, later, sessionId) => skillReviewEnabled(cfg) ? skillReview.reviewNow(botId, threadId, focus, later, sessionId) : null,
   reviewSkillsLine: (botId, threadId, state) => { store.appendMessage(threadId, { role: "bot", kind: "text", text: serverLine(threadLanguage(threadId), state === "started" ? "server.skillReview.started" : state === "nothing" ? "server.skillReview.nothing" : state === "queued" ? "server.skillReview.queued" : "server.skillReview.failed"), from: { botId, name: store.bot(botId)?.name ?? "" } } as Parameters<typeof store.appendMessage>[1]); },
   fromPhone: phones.fromPhone, notePhoneSend: phones.noteSend,

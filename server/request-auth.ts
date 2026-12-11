@@ -31,6 +31,10 @@ export type RequestAuth =
   }
   | { kind: "session"; session: SessionRecord; via: "bearer" | "cookie" | "ticket"; scopes: readonly Scope[] };
 
+export function sessionRequestScopes(session: Pick<SessionRecord, "installation" | "scopes">): Scope[] {
+  return session.installation ? ["client"] : session.scopes;
+}
+
 export interface RequestAuthResult {
   auth: RequestAuth | null;
   status: 401 | 403;
@@ -855,7 +859,7 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
     }
     // Redeeming a stream ticket does not renew: an unattended open stream must not keep a session alive.
     if (via !== "ticket") options.sessions.renew(session.id);
-    const scopes: readonly Scope[] = session.installation ? ["client"] : session.scopes;
+    const scopes = sessionRequestScopes(session);
     return { auth: { kind: "session", session, via, scopes }, status: 401, error: "" };
   }
 

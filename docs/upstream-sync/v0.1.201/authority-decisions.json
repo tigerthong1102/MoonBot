@@ -2247,7 +2247,7 @@
   },
   "server/index.ts": {
     "category": "stronger_startupbot",
-    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer. The Cloud memory routes use current device authority when approving a fingerprint or writing notes after an asynchronous scan. Provider setup failures retain their setup action on direct and room turns. Reconciles empty model selections after the first eligible provider is connected through workspace configuration. Check before done captures the answer after generated files land and before the turn clears its authority state. The attachment 404 now uses the current thread’s workspace hint after the scoped file lookup. Other file denials retain their status and reason. The authenticated route table retires raw Git credential exports, including for trusted loopback requests. Boxed smart-HTTP and server-owned GitHub operations retain their independent authorization. Only the current request can be marked pending. The coordinator records the routed target receipt at admission and checks it on restart before restoring runnable or parked work. Carry the harness-only check execution ID into its assignment, retire interrupted checker trees before announcing completion, and deduplicate the recovered transcript and notification rows. Use the bounded, pinned department brief when generating a department template. Bind automatic discovery and explicit connection tests to the current MCP server, requesting bot and vault grants. Check live bot selection and Vault authority before each credentialed probe request. Permit authorized discovery to warm cold linked keys. Warm eligible lent MCP keys with actual turn identity and carry the current bot authority into explicit tests on a lending device. Require current chat access for explicit skill review, bind queued work to the requesting session across restart and recheck before model calls and writes.",
+    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer. The Cloud memory routes use current device authority when approving a fingerprint or writing notes after an asynchronous scan. Provider setup failures retain their setup action on direct and room turns. Reconciles empty model selections after the first eligible provider is connected through workspace configuration. Check before done captures the answer after generated files land and before the turn clears its authority state. The attachment 404 now uses the current thread’s workspace hint after the scoped file lookup. Other file denials retain their status and reason. The authenticated route table retires raw Git credential exports, including for trusted loopback requests. Boxed smart-HTTP and server-owned GitHub operations retain their independent authorization. Only the current request can be marked pending. The coordinator records the routed target receipt at admission and checks it on restart before restoring runnable or parked work. Carry the harness-only check execution ID into its assignment, retire interrupted checker trees before announcing completion, and deduplicate the recovered transcript and notification rows. Use the bounded, pinned department brief when generating a department template. Bind automatic discovery and explicit connection tests to the current MCP server, requesting bot and vault grants. Check live bot selection and Vault authority before each credentialed probe request. Permit authorized discovery to warm cold linked keys. Warm eligible lent MCP keys with actual turn identity and carry the current bot authority into explicit tests on a lending device. Require current chat access for explicit skill review, bind queued work to the requesting session across restart and recheck before model calls and writes. Use the HTTP session scope limit for queued skill writes and cover installation-scoped visibility and ownership with tests.",
     "evidence": [
       "server/ai-twin-routine.e2e.test.ts",
       "server/bot-link.e2e.test.ts",
@@ -2278,9 +2278,10 @@
       "server/routes/internal-mcp.test.ts",
       "server/routes/bot-messages.test.ts",
       "server/skill-review-now.test.ts",
-      "server/cloud-team-bot-access.e2e.test.ts"
+      "server/cloud-team-bot-access.e2e.test.ts",
+      "server/host/skill-review-host.test.ts"
     ],
-    "candidate_sha256": "92333d4c7cd0a07cf92574ba4c338c88c8245a8740e3376269970c12b52dd03a"
+    "candidate_sha256": "763a1f811930149da650b2fb504df49e4188f0fed4be53502ceecf5d02bb4b75"
   },
   "server/installed-server-release.ts": {
     "category": "stronger_startupbot",
@@ -2768,14 +2769,17 @@
   },
   "server/request-auth.ts": {
     "category": "stronger_startupbot",
-    "reason": "Preserves authenticated knowledge and workflow routes, checks the private desktop capability independently of local viewer/CLI tokens, and adopts the vendor’s narrower service, proxy and encoded-path rules. Forces SSH-managed installs into service trust and limits authenticated setup to one cookie-only pairing through the remote service.",
+    "reason": "Preserves authenticated knowledge and workflow routes, checks the private desktop capability independently of local viewer/CLI tokens, and adopts the vendor’s narrower service, proxy and encoded-path rules. Forces SSH-managed installs into service trust and limits authenticated setup to one cookie-only pairing through the remote service. Use the HTTP session scope limit for queued skill writes and cover installation-scoped visibility and ownership with tests.",
     "evidence": [
       "server/request-auth.test.ts",
       "server/request-auth.e2e.test.ts",
       "electron/server-install.node-test.mjs",
-      "server/ssh-pairing.test.ts"
+      "server/ssh-pairing.test.ts",
+      "server/host/skill-review-host.test.ts",
+      "server/cloud-team-bot-access.e2e.test.ts",
+      "server/skill-review-now.test.ts"
     ],
-    "candidate_sha256": "f3f851f2a2038de296b73b02fda4b9dacecb4bc16f740ec8303b3fd367d7cc08"
+    "candidate_sha256": "1630924e36d7932dc741bc3b5706f88a42c478ee0341a6c9b7402ce46fc11c02"
   },
   "server/room-chat-wait.e2e.test.ts": {
     "category": "imported_with_adaptation",

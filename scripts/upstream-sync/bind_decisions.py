@@ -10,14 +10,16 @@ import subprocess
 from inventory import fingerprint, read_json, tree
 
 
-def bind(repo, inventory, documents):
+def bind(repo, inventory, documents, structural=()):
     refs = inventory["refs"]
     candidate = refs["candidate"]
     final = tree(repo, candidate)
     rows = {row["path"]: row for row in inventory["rows"] if row["category"] == "requires_review"}
     choices = defaultdict(list)
     issues = []
-    for doc in documents:
+    proofs = defaultdict(list)
+    for doc in [*documents, *structural]:
+        destination = proofs if doc in structural else choices
         for name, decision in read_json(doc).items():
             if name not in rows:
                 continue
@@ -25,7 +27,7 @@ def bind(repo, inventory, documents):
             entry = final.get(name)
             oid = entry.split(":", 1)[1] if entry else None
             if decision.get("fingerprint") == row["fingerprint"] and not decision.get("target"):
-                choices[name].append(decision)
+                destination[name].append(decision)
                 continue
             if "candidate_blob" in decision and decision["candidate_blob"] != oid:
                 issues.append(f"{doc.name}: stale blob for {name}")
@@ -41,10 +43,19 @@ def bind(repo, inventory, documents):
                     issues.append(f"{doc.name}: missing relocation {target} for {name}")
                     continue
                 identity["relocation_evidence"] = {**identity.get("relocation_evidence", {}), target: final[target]}
-            choices[name].append({**decision, "fingerprint": fingerprint(identity)})
+            destination[name].append({**decision, "fingerprint": fingerprint(identity)})
     output = {}
-    for name, decisions in choices.items():
-        if len({(d["category"], d.get("target"), d["fingerprint"]) for d in decisions}) != 1:
+    for name in choices.keys() | proofs.keys():
+        semantic = choices[name]
+        structural_proofs = proofs[name]
+        decisions = semantic + structural_proofs
+        # A byte-level proof establishes how a file merged. A reviewed contract
+        # can also establish why that result preserves a stronger local policy.
+        classifications = {d["category"] for d in semantic or structural_proofs}
+        same_target = len({(d.get("target"), d["fingerprint"]) for d in decisions}) == 1
+        unsupported = any(d["category"] not in {"imported_with_adaptation", "already_equivalent"} for d in structural_proofs)
+        incompatible = structural_proofs and not classifications <= {"imported_with_adaptation", "stronger_startupbot", "already_equivalent"}
+        if len(classifications) != 1 or not same_target or unsupported or incompatible:
             issues.append(f"conflicting decisions for {name}")
             continue
         preferred = decisions[0]
@@ -58,9 +69,11 @@ def main():
     p.add_argument("--repo", type=Path, required=True)
     p.add_argument("--inventory", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--structural-proof", action="append", default=[], type=Path,
+                   help="generated source merge evidence; repeat for each independent verifier")
     p.add_argument("decisions", nargs="+", type=Path)
     a = p.parse_args()
-    decisions, issues = bind(a.repo, read_json(a.inventory), a.decisions)
+    decisions, issues = bind(a.repo, read_json(a.inventory), a.decisions, a.structural_proof)
     a.output.write_text(json.dumps(decisions, indent=2, sort_keys=True) + "\n")
     for issue in issues:
         print(issue)

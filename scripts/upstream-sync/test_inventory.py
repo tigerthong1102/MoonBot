@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 import inventory as audit
+from bind_decisions import bind
 
 
 class Fixture(unittest.TestCase):
@@ -101,6 +102,25 @@ class Fixture(unittest.TestCase):
         self.write(self.repo, {"shared": "changed again\n"})
         self.assertIn("invalid or stale decision: shared",
                       self.report(decisions=decision, candidate=self.merge_tree())["issues"])
+
+    def test_structural_proof_corroborates_but_cannot_override_semantic_reviews(self):
+        report = self.report()
+        row = self.rows(report)["shared"]
+        evidence = dict(fingerprint=row["fingerprint"], evidence=["acceptance.txt"])
+        def decisions(name, category):
+            document = self.root / name
+            document.write_text(json.dumps({"shared": dict(evidence, category=category, reason=name)}))
+            return document
+        stronger = decisions("review.json", audit.STRONGER)
+        structural = decisions("structure.json", audit.ADAPTED)
+        result, issues = bind(self.repo, report, [stronger], [structural])
+        self.assertEqual(issues, [])
+        self.assertEqual(result["shared"]["category"], audit.STRONGER)
+        self.assertIn("structure.json", result["shared"]["reason"])
+        conflict = decisions("disagree.json", audit.EQUIVALENT)
+        self.assertTrue(bind(self.repo, report, [stronger, conflict], [structural])[1])
+        blocked = decisions("blocked.json", audit.BLOCKED)
+        self.assertTrue(bind(self.repo, report, [blocked], [structural])[1])
 
     def test_reproduces_a_clean_merge_and_rejects_dropped_changes(self):
         def blob(content):

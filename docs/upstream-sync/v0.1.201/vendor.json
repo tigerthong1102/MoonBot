@@ -24,6 +24,6 @@
     "repeatable_mutation_evidence": "reference/claude-grace-6a4b8847.json",
     "mutation_runner": "scripts/upstream-sync/reference/claude-grace.py"
   },
-  "integration_result_sha": "60dbd7b9e7a0604b563e682c41475af0efa3df94",
+  "integration_result_sha": "9ea950f4c2f02a4454de3cb9bb0737ea1042328d",
   "integration_merge_sha": "f52e1aebaacd1902a5894d6a340ea9dff6a4d5c3"
 }

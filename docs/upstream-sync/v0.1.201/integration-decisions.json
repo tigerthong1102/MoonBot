@@ -44,12 +44,12 @@
     "reason": "Keep the original npm publication and package credentials workflow available for review without a runnable Actions event."
   },
   ".github/workflows/package-linux.yml": {
-    "candidate_sha256": "534f3f5426e57a989e138cb441822bc27b9a271feb25c7a7e3494b04ee80ba69",
+    "candidate_sha256": "fffac1fd78744942d725ae5e43f6bc207a0e9045b988df6f7f795cba60b4c8b2",
     "category": "imported_with_adaptation",
     "evidence": [
       ".github/workflows/package-linux.yml"
     ],
-    "reason": "Build internal StartupBot packages with platform-specific identity, x86_64 and arm64 simulator support and privacy checks. Publish no app or update feeds."
+    "reason": "Build internal StartupBot packages with platform-specific identity, x86_64 and arm64 simulator support and privacy checks. Publish no app or update feeds. The installed macOS and Windows server smoke locates the packaged browser automation module under browser-automation."
   },
   ".github/workflows/prepare-release.yml": {
     "candidate_sha256": null,

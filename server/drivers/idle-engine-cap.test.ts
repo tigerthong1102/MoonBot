@@ -55,7 +55,7 @@ const closedIdle = (threadId: string) => {
 const completed = (turnId: string) => recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
 const turn = async (threadId: string) => completed((await instance.adapter.sendTurn({ threadId, text: "go" })).turnId);
 const startClaude = async () => {
-  instance = await ClaudeDriver.create({ instanceId: `cap-claude-${randomUUID()}`, displayName: "Claude", environment: {}, enabled: true, config: { cli: FAKE_CLAUDE, permissionMode: "acceptEdits" } });
+  instance = await ClaudeDriver.create({ instanceId: `cap-claude-${randomUUID()}`, displayName: "Claude", environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-idle" }, enabled: true, config: { cli: FAKE_CLAUDE, permissionMode: "acceptEdits" } });
   recorder = recordEvents(instance.adapter);
 };
 const codexProcess = () => {

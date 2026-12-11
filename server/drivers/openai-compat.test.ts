@@ -1443,7 +1443,7 @@ describe("opt-in custom OpenAI-compatible request headers", () => {
       await offInst.adapter.sendTurn({ threadId: "t-off", botId: "b1", text: "hi" });
       await recOff.until((e) => e.type === "turn.completed");
       expect(seenRequests[0]!.headers["x-maus-thread-id"]).toBeUndefined();
-      expect(seenRequests[0]!.redirect).toBeUndefined();
+      expect(seenRequests[0]!.redirect).toBe("follow");
       recOff.stop();
       await offInst.dispose();
 

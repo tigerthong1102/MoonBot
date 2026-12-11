@@ -1082,6 +1082,14 @@
     ],
     "candidate_sha256": "c5749d7a66966fca6df6bb8ed1419e28aabba1e545689de71b0af60091cdfd1a"
   },
+  "server/claude-account-api.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Uses a synthetic shared provider key to run isolated named Claude instances, checks API billing identity, and retains per-account process, directory, mutation and remote-visibility assertions.",
+    "evidence": [
+      "server/claude-account-api.test.ts"
+    ],
+    "candidate_sha256": "74630b83aad6535770f6dbad2b429cd1321d241b18b275e06a394b0f8811ab1a"
+  },
   "server/cli-invocation.test.ts": {
     "category": "stronger_startupbot",
     "reason": "Uses a disposable package manifest to check the exact cached invocation, refusal to resolve an unknown package via npm, and behavior of global, Docker and checkout commands.",
@@ -1461,6 +1469,30 @@
       "server/direct-coordination.e2e.test.ts"
     ],
     "candidate_sha256": "80565ae16f8adb0e64f06f83caee320305d525f7bc06fd4db23190d61cc6408f"
+  },
+  "server/drivers/antigravity-native-cli.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Checks the StartupBot ACP client identity and all existing native CLI launch arguments, modes and isolation behavior.",
+    "evidence": [
+      "server/drivers/antigravity-native-cli.test.ts"
+    ],
+    "candidate_sha256": "c2a61a5c6864a2a5357761a22af472b3b45fe88245a07cd55b4c460b866c380e"
+  },
+  "server/drivers/idle-engine-cap.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Runs the synthetic Claude engine with an explicit test payer to exercise idle eviction across drivers and preserve active turns.",
+    "evidence": [
+      "server/drivers/idle-engine-cap.test.ts"
+    ],
+    "candidate_sha256": "3a8fa09d82af63684c2db656186caacadc13a7408094753f3384fb1ff1a73025"
+  },
+  "server/drivers/openai-compat.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Checks the standard request’s explicit follow redirect mode, and retains rejection of redirects whenever custom headers or isolated context are sent.",
+    "evidence": [
+      "server/drivers/openai-compat.test.ts"
+    ],
+    "candidate_sha256": "68829ed8637dc9a9b99aad1f85a4ac356b2496738a521cd11193548a9c6c31b7"
   },
   "server/email-signin.test.ts": {
     "category": "imported_with_adaptation",
@@ -1874,6 +1906,16 @@
       "server/skills-library.test.ts"
     ],
     "candidate_sha256": "495eb92e1d33dc259b48d937b5acf706e07a978bdfec7e6c0e975fa0bc5190e8"
+  },
+  "server/host/twin-owner-review.ts": {
+    "category": "startupbot_preserved",
+    "reason": "Registers Twin approval through the shared Electron parent dispatcher so startup messages reach every permitted listener. Approval still requires the one active matching request and expires on cancellation.",
+    "evidence": [
+      "server/host/twin-owner-review.ts",
+      "server/parent-port.test.ts",
+      "server/host/twin-owner-review.test.ts"
+    ],
+    "candidate_sha256": "13d535f1f82f18bc8edb116fa0d7176d494f2624162f4fca11152452cbb464c4"
   },
   "server/host/twin-routines.test.ts": {
     "category": "stronger_startupbot",
@@ -3312,6 +3354,14 @@
       "server/thread-notes.test.ts"
     ],
     "candidate_sha256": "e3dd7ab9ab7f967eb1d9b2f520734931bcf11b62a7ae342c50377d199aa3bfb4"
+  },
+  "server/thread-rows-switch.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verifies that only the configured fork source can turn off a release via the cached thread flag. Missing and foreign provenance are refused offline.",
+    "evidence": [
+      "server/thread-rows-switch.test.ts"
+    ],
+    "candidate_sha256": "a32a30c3e19999cb4b9dfea147f6d2e0cb05014b5e9f6ce94d32610bb1aab589"
   },
   "server/thread-rows/flag.ts": {
     "category": "stronger_startupbot",

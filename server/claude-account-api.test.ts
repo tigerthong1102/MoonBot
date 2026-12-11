@@ -88,6 +88,7 @@ if (process.argv[2] !== "--version") {
 await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-claude-cli.ts")).href)});
 `, { mode: 0o755 });
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({
+    anthropic: { key: "sk-ant-fixture-accounts" },
     instances: {
       ghost: { driver: "not-a-real-driver", displayName: "Preserved shadow" },
       // The `claude` product fleet auto-adds these IDs unless configured.
@@ -268,7 +269,7 @@ describe("Claude account HTTP API", () => {
     expect(first.dir).toBe(join(dataDir, "providers", first.id));
     expect(first.instance).toMatchObject({
       displayName: "Work", cli,
-      snapshot: { authenticated: true, account: { email: `${basename(first.dir)}@example.test`, organization: "Fixture team" } },
+      snapshot: { authenticated: true, account: { method: "api-key" } },
       claudeAccount: { isDefault: false, signInCommand: expect.stringContaining(first.dir) },
     });
     expect(first.instance.install.signInCommand).toBe(first.instance.claudeAccount.signInCommand);

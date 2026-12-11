@@ -2,12 +2,10 @@ import type { ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
 
-interface Port {
-  on(event: "message", listener: (event: { data: unknown }) => void): void;
-  postMessage(message: unknown): void;
-}
+import { desktopParent, type ParentPortLike } from "../parent-port.ts";
+
 const type = "twin-owner-review";
-export function ownerReviewer(port?: Port) {
+export function ownerReviewer(port?: ParentPortLike) {
   let pending: { id: string; finish: (ok: boolean) => void } | undefined;
   port?.on("message", ({ data }) => {
     const reply = data as { type?: string; id?: string; approved?: boolean } | null;
@@ -33,7 +31,7 @@ export function ownerReviewer(port?: Port) {
     });
   };
 }
-export const desktopReview = ownerReviewer((process as NodeJS.Process & { parentPort?: Port }).parentPort);
+export const desktopReview = ownerReviewer(desktopParent);
 
 export async function reviewed(res: ServerResponse, review: typeof desktopReview | undefined, request: object) {
   if (res.destroyed) return false;

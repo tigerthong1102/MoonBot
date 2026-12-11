@@ -844,14 +844,16 @@
   },
   "server/drivers/agents-catalog.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps upstream catalog list/get/run and engine MCP schemas. Filters workflow tools using the runtime availability flag and exposes fork tools and StartupBot guidance in the selected feature profile.",
+    "reason": "Keeps upstream catalog list/get/run and engine MCP schemas. Filters workflow tools using the runtime availability flag and exposes fork tools and StartupBot guidance in the selected feature profile. The session history description now identifies full-message retrieval from earlier conversations, keeping it distinguishable from document comparison in both English and Vietnamese tool search.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts"
+      "server/drivers/agents-proxy.test.ts",
+      "server/drivers/agents-bridge.test.ts"
     ],
     "source_sha256": "1324259da51197df8e4079be2cb405d3da5328a1ac88607bf12fcefeb06875fe",
-    "candidate_blob": "229ba03e3b67f4c984433e6a327806123139e801"
+    "candidate_blob": "229ba03e3b67f4c984433e6a327806123139e801",
+    "candidate_sha256": "80f376129186ffffb8d0d651cd2ca5fc54ae956475d83062e2f2a0e78aaf0aa5"
   },
   "server/drivers/agents-mcp-env.ts": {
     "category": "imported_with_adaptation",

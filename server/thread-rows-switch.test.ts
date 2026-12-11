@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { BUNDLED_THREAD_ROWS_FLAG, parseThreadRowsFlag, threadRowsFlagCachePath, ThreadRowsFlagStore } from "./thread-rows/flag.ts";
+import { BUNDLED_THREAD_ROWS_FLAG, parseThreadRowsFlag, THREAD_ROWS_FLAG_URL, threadRowsFlagCachePath, ThreadRowsFlagStore } from "./thread-rows/flag.ts";
 import { threadRowsEnvOff, threadRowsSwitch } from "./thread-rows-switch.ts";
 
 const dirs: string[] = [];
@@ -30,7 +30,12 @@ describe("the thread rows switch", () => {
     const store = () => new ThreadRowsFlagStore({ dataDir, env: {}, fetch: (() => { throw new Error("no network in this test"); }) as never, log: () => {} });
     expect(store().rowsOff("0.1.197")).toBe(false);
     mkdirSync(join(dataDir, "providers", "announcements"), { recursive: true });
-    writeFileSync(threadRowsFlagCachePath(dataDir), JSON.stringify({ fetchedAtMs: 1, feed: { updatedAt: "2026-12-06T00:00:00Z", rowsOff: ["0.1.197", "not a version", 5], flipHold: true } }));
+    const cached = { fetchedAtMs: 1, feed: { updatedAt: "2026-12-06T00:00:00Z", rowsOff: ["0.1.197", "not a version", 5], flipHold: true } };
+    for (const source of [undefined, "https://foreign.example/rows.json"]) {
+      writeFileSync(threadRowsFlagCachePath(dataDir), JSON.stringify({ ...cached, source }));
+      expect(store().rowsOff("0.1.197")).toBe(false);
+    }
+    writeFileSync(threadRowsFlagCachePath(dataDir), JSON.stringify({ ...cached, source: THREAD_ROWS_FLAG_URL }));
     expect(store().rowsOff("0.1.197")).toBe(true);
     expect(store().rowsOff("0.1.198")).toBe(false);
     expect(parseThreadRowsFlag({ updatedAt: "x", rowsOff: [] })).toMatchObject({ ok: false });

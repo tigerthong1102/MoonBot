@@ -9,6 +9,8 @@ export interface AccountSummary {
   /** read from the account bridge, the plan bridge or the server session; null until it answers */
   signedIn: boolean | null;
   email: string | null;
+  username?: string | null;
+  usernameRequired?: boolean;
   /** "Pro", "Free"; null where this page can't read the plan */
   plan: string | null;
   paid: boolean;
@@ -41,13 +43,17 @@ export function useAccountSummary(): AccountSummary {
       let revision = 0;
       const refresh = () => {
         const current = ++revision;
-        void personal.state().then(email => {
-          if (alive && current === revision) setSummary({ signedIn: !!email, email, plan: null, paid: false });
+        const profile = personal.profile ? personal.profile() : personal.state().then(email => email ? { email, username: null, usernameRequired: false } : null);
+        void profile.then(user => {
+          if (alive && current === revision) setSummary({ signedIn: !!user, email: user?.email ?? null, username: user?.username, usernameRequired: user?.usernameRequired, plan: null, paid: false });
         }).catch(() => {
           if (alive && current === revision) setSummary({ signedIn: null, email: null, plan: null, paid: false });
         });
       };
-      const off = personal.onChange(refresh);
+      const off = personal.onChange(() => {
+        setSummary({ signedIn: null, email: null, plan: null, paid: false });
+        refresh();
+      });
       refresh();
       window.addEventListener("focus", refresh);
       return () => { alive = false; off(); window.removeEventListener("focus", refresh); };

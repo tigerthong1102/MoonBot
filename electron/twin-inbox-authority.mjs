@@ -10,7 +10,7 @@ export function startInboxAuthority(proc) {
 }
 export function inboxProof(proc, path, body) {
   const key = sessions.get(proc);
-  const generated = path === "/api/ai-twin/inbox-generated";
+  const generated = path === "/api/ai-twin/inbox-generated" || (path === "/api/ai-twin/routines/question" && body !== undefined);
   const readProfile = body === undefined && (path === "/api/ai-twin" || path === "/api/ai-twin/inbox-exact-lessons" ||
     path === "/api/ai-twin/inbox-generated?release=choices");
   if (!key || !(generated || readProfile))

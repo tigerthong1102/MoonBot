@@ -272,8 +272,9 @@ export function SettingsFoldRow({ id, panelId, title, subtitle, value, leading, 
 }
 
 /** A fold row alone in its own card (no section title): what it opens joins that same card. */
-export function SettingsDisclosureRow({ id, title, subtitle, trailing, block, open, onToggle, children }: {
+export function SettingsDisclosureRow({ id, panelId, title, subtitle, trailing, block, open, onToggle, children }: {
   id: string;
+  panelId?: string;
   title: string;
   subtitle?: ReactNode;
   trailing?: ReactNode;
@@ -285,7 +286,7 @@ export function SettingsDisclosureRow({ id, title, subtitle, trailing, block, op
   return (
     <section data-settings-block={block} className="flex scroll-mt-4 flex-col">
       <SettingsRows>
-        <SettingsFoldRow id={id} title={title} subtitle={subtitle} value={trailing} open={open} onToggle={onToggle}>{children}</SettingsFoldRow>
+        <SettingsFoldRow id={id} panelId={panelId} title={title} subtitle={subtitle} value={trailing} open={open} onToggle={onToggle}>{children}</SettingsFoldRow>
       </SettingsRows>
     </section>
   );

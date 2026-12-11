@@ -51,13 +51,20 @@ export function AccountPage() {
     )}
     {aiTwinAvailable(state.config, session) && <SettingsGroup block="ai-twin"><AiTwinSettings /></SettingsGroup>}
     {personal && <SettingsGroup label={t("settings.account.mausbot", { app: productName() })} block="mausbot-account">
-      <SettingsRows><SettingRow title={summary.email ?? t("cloudBuy.signIn.email")} leading={<YouAvatar size={32} />}>
+      <SettingsRows><SettingRow title={summary.username ?? summary.email ?? t("cloudBuy.signIn.email")}
+        subtitle={summary.username ? summary.email : undefined} leading={<YouAvatar size={32} />}>
         {summary.email
           ? <button className="settings-quiet" onClick={() => setSigningOut(true)}>{t("settings.account.signOutShort")}</button>
           : <button className="ui-button ui-button-primary" data-personal-account-login="" onClick={() => {
               void personal.open().catch(() => dispatch({ type: "error", message: t("settings.account.connectionFailed") }));
             }}>{t("settings.account.emailAccess")}</button>}
-      </SettingRow></SettingsRows>
+      </SettingRow>
+        {summary.usernameRequired && <SettingsLinkRow title={t("personalInbox.twinUsernameChoose")} onClick={() => {
+          void window.ogb?.openPersonalInbox?.().catch(() => dispatch({ type: "error", message: t("settings.account.connectionFailed") }));
+        }} />}
+        {summary.username && <SettingRow title={t("settings.aiTwin.title")}>
+          <span className="select-all" dir="ltr">@Twin.{summary.username}</span>
+        </SettingRow>}</SettingsRows>
       {signingOut && <SignOutConfirm here={place.name} onConfirm={() => personal.signOut()} onClose={() => setSigningOut(false)} />}
     </SettingsGroup>}
     {!personal && bridge && <CloudAccountSettings part="account" advanced={ctx.advanced} linkRequest={state.appSettingsCloudLink} avatar={<YouAvatar size={32} />}

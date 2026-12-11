@@ -1,18 +1,13 @@
 import { groupMissionLabels } from "./group-mission.js";
 import { isPartialGroupTwinMention } from "./twin-generated-notice.js";
 
-export function groupTwin({ room, actor, node, button, api, refresh, active, status, fail, t }) {
+export function groupTwin({ room, actor, node, button, api, refresh, active, status, t }) {
   const panel = node("details", "");
   const content = node("div", "");
   panel.dataset.groupTwin = "";
   panel.append(node("summary", t("personalInbox.groupTwinTitle")), content);
   const endpoint = "rooms/" + encodeURIComponent(room.id) + "/twin";
-  let request = 0, focusInvite = false;
-  panel.focusInvite = () => {
-    focusInvite = true;
-    if (panel.open) void render();
-    else panel.open = true;
-  };
+  let request = 0;
 
   async function render() {
     const generation = ++request;
@@ -56,34 +51,8 @@ export function groupTwin({ room, actor, node, button, api, refresh, active, sta
       }
       if (!twins.length) content.append(node("p", t("personalInbox.groupTwinEmpty")));
       if (result.canInviteMyTwin ?? result.canInvite) {
-        if (result.ownHandle === null) {
-          const form = node("form", ""), label = node("label", t("personalInbox.groupTwinHandle"));
-          const input = node("input", ""), submit = node("button", t("personalInbox.groupTwinInvite"));
-          input.name = "handle";
-          input.required = true;
-          input.pattern = "[A-Za-z][A-Za-z0-9_\\-]{2,29}";
-          input.maxLength = 30;
-          input.autocapitalize = "none";
-          input.spellcheck = false;
-          label.append(input);
-          form.append(label, node("p", t("personalInbox.groupTwinHandleTerms")), submit);
-          form.onsubmit = async (event) => {
-            event.preventDefault();
-            if (submit.disabled || !form.reportValidity()) return;
-            submit.disabled = true;
-            try { await apply("invite", { handle: input.value.toLowerCase() }); }
-            catch (error) { fail(error); }
-            finally { submit.disabled = false; }
-          };
-          content.append(form);
-          if (focusInvite) input.focus();
-        } else {
-          const control = change("personalInbox.groupTwinInvite", "invite", result.ownHandle ? { handle: result.ownHandle } : {});
-          content.append(control);
-          if (focusInvite) control.focus();
-        }
+        content.append(change("personalInbox.groupTwinInvite", "invite", result.ownHandle ? { handle: result.ownHandle } : {}));
       }
-      focusInvite = false;
     } catch {
       if (active() && panel.isConnected && panel.open && generation === request) {
         content.replaceChildren(node("p", t("personalInbox.unavailable")));
@@ -98,7 +67,7 @@ export function groupTwin({ room, actor, node, button, api, refresh, active, sta
   return panel;
 }
 
-export function groupTwinInviteSuggestion({ draft, control, choices, group, api, refresh, status, fail, openInvite, t }) {
+export function groupTwinInviteSuggestion({ draft, control, choices, group, api, refresh, status, fail, t }) {
   let request = 0, offered, busy = false;
   function reset() {
     request++;
@@ -149,7 +118,6 @@ export function groupTwinInviteSuggestion({ draft, control, choices, group, api,
   control.onclick = async () => {
     const target = offered;
     if (busy || control.disabled || !current(target) || !isPartialGroupTwinMention(draft.value)) return;
-    if (target.handle === null && openInvite) { openInvite(); return; }
     busy = true;
     const before = draft.value;
     reset();

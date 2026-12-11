@@ -144,6 +144,7 @@ export function isCountedSkip(run: Pick<RoutineRun, "skipped">): boolean {
 export type RoutineRunStatusFilter = "all" | "problems" | RoutineRunStatus;
 
 export interface Routine {
+  twinAssignment?: { job: string; mode: "automatic" | "each-step" };
   id: string;
   name: string;
   prompt: string;

@@ -141,11 +141,15 @@ const __APP_VERSION__: string;
         onPrompt(callback: (inbox: boolean) => void): () => void;
         open(): Promise<void>;
         state(): Promise<string | null>;
+        profile?(): Promise<{ email: string; username: string | null; usernameRequired?: boolean } | null>;
         signOut(): Promise<void>;
         onChange(callback: () => void): () => void;
       };
       openPersonalInbox?: () => Promise<void>;
       personalInbox?: {
+        routineQuestionChoices?(room?: string): Promise<{owner:string;rooms?:{id:string;title:string}[];members?:{id:string;email:string}[]}>;
+        shareRoutineQuestion?(routine:string,owner:string,room:string,peer:string): Promise<boolean>;
+        stopRoutineQuestion?(): Promise<void>;
         generatedChoices?(): Promise<{rooms:{id:string;kind:string;title:string;ref:string;delegatedGroup?:true}[];provider:{key:string;name:string;model:string;destination:string}}>;
         offerGenerated?(provider:{key:string;name:string;model:string;destination:string},rooms:string[],dailyLimit?:number,mandate?:InboxGroupTwinMandate): Promise<boolean>;
         stopGenerated?(target?:{owner:string;id:string}): Promise<{available:boolean;manageOnly?:boolean;pendingRecovery?:boolean;owner?:string;local?:boolean;remote?:{id:string;enabled:boolean;expires:number;count:number;dailyLimit?:number;usedToday?:number;authorizedUntil?:number;leaseActive?:boolean}|null}>;

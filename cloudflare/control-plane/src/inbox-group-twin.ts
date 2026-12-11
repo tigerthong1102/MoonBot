@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { groupMandateViews, setHistoryConsent } from "./inbox-group-mandate";
+import { twinHandleInput } from "./inbox-twin-username";
 import { HTTPError, json, readBoundedJSON } from "./http";
 
 const groupSeat = `FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id
   WHERE r.id=?1 AND r.kind='group' AND m.person=?2 AND m.state='active'`;
 const manager = "m.muted=0 AND (r.owner=m.person OR m.admin=1)";
-export const twinHandleInput = z.string().regex(/^[a-z][a-z0-9_-]{2,29}$/i).transform(value => value.toLowerCase());
 
 const command = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("history"), grant: z.uuid(), actor: z.uuid(), enabled: z.boolean() }),
@@ -54,17 +54,13 @@ export async function roomTwin(req: Request, db: D1Database, room: string, user:
     if (!result.meta.changes) throw new HTTPError(409, "twin_seat_unavailable");
     return json({ ok:true });
   }
-  const handle = "(SELECT handle FROM inbox_twin_handles WHERE owner=?2)";
-  const [, result] = await db.batch([
-    db.prepare(`INSERT OR IGNORE INTO inbox_twin_handles(owner,handle) SELECT ?2,?3 WHERE ?3 IS NOT NULL AND ${allowed}`)
-      .bind(room,user,action.handle ?? null),
-    db.prepare(`INSERT INTO inbox_group_twins(room,owner,stamp,named) SELECT ?1,?2,lower(hex(randomblob(16))),${handle} IS NOT NULL WHERE ${allowed}
-      AND CASE WHEN ?3 IS NOT NULL THEN ${handle}=?3 WHEN ${handle} IS NOT NULL THEN 1
-        ELSE NOT EXISTS(SELECT 1 FROM inbox_group_twins WHERE room=?1 AND owner!=?2) END
-      ON CONFLICT(room,owner) DO UPDATE SET named=excluded.named,
-        stamp=CASE WHEN inbox_group_twins.named=0 AND excluded.named=1 THEN excluded.stamp ELSE inbox_group_twins.stamp END`).bind(room,user,action.handle ?? null),
-  ]);
-  if (!result.meta.changes) throw new HTTPError(409, action.handle ? "twin_handle_unavailable" : "twin_seat_unavailable");
+  const result = await db.prepare(`INSERT INTO inbox_group_twins(room,owner,stamp,named)
+    SELECT ?1,?2,lower(hex(randomblob(16))),1 WHERE ${allowed}
+      AND EXISTS(SELECT 1 FROM inbox_twin_handles WHERE owner=?2 AND (?3 IS NULL OR handle=?3))
+    ON CONFLICT(room,owner) DO UPDATE SET named=1,
+      stamp=CASE WHEN inbox_group_twins.named=0 THEN excluded.stamp ELSE inbox_group_twins.stamp END`)
+    .bind(room,user,action.handle ?? null).run();
+  if (!result.meta.changes) throw new HTTPError(409, "twin_seat_unavailable");
   return json({ ok:true });
 }
 

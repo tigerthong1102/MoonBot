@@ -12,6 +12,7 @@ import { allowPilotLogin, claimGuestInvites, suppressGuestMail } from "./inbox-g
 import { z } from "zod";
 import { createAuth, deleteExpiredVerifications } from "./auth";
 import { errorResponse, HTTPError, json, withBoundedRequestBody } from "./http";
+import { selectTwinUsername, twinUsername } from "./inbox-twin-username";
 import { limitedOTPResponse } from "./otp-rate-limit";
 import { inboxRetention, inboxRoutes, limitInboxAction, maxPostBytes } from "./personal-inbox";
 
@@ -107,6 +108,26 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     headers: new Headers({ cookie: req.headers.get("cookie") ?? "" }),
   });
   if (!session?.user.emailVerified) return errorResponse(401, "unauthorized");
+  if (url.pathname === "/api/account/twin-username") {
+    if (req.method === "POST") await limitInboxAction(env.DB, session.user.id, "inbox_twin_username", 20, 60_000);
+    return selectTwinUsername(req, env.DB, session.user.id);
+  }
+  if (url.pathname === "/api/account/updates") {
+    if (req.method === "POST") {
+      const choice = z.object({ enabled: z.boolean(), initial: z.boolean().optional(), email: z.email() }).safeParse(
+        await req.json().catch(() => null),
+      );
+      if (!choice.success) return errorResponse(400, "invalid_request");
+      if (choice.data.email !== session.user.email) return errorResponse(409, "account_changed");
+      await env.DB.prepare('UPDATE "user" SET product_updates=? WHERE id=? AND (?=0 OR product_updates IS NULL)')
+        .bind(Number(choice.data.enabled), session.user.id, Number(choice.data.initial === true)).run();
+    }
+    const value = await env.DB.prepare('SELECT product_updates FROM "user" WHERE id=?')
+      .bind(session.user.id).first<number>("product_updates");
+    return json({ email: session.user.email, enabled: value === null ? null : value === 1 });
+  }
+  const username = await twinUsername(env.DB, session.user.id);
+  if (username.usernameRequired && url.pathname !== "/api/me") return errorResponse(409, "username_required");
   if (url.pathname === "/api/twin-generated") {
     const manageOnly = env.INBOX_GENERATED_ANSWER !== "1";
     if (manageOnly) {
@@ -124,20 +145,6 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     });
   }
   if (url.pathname === "/api/twin-pairing") return inboxTwinPairing(req, env.DB, { id: session.session.id, owner: session.user.id, expires: session.session.expiresAt.getTime() });
-  if (url.pathname === "/api/account/updates") {
-    if (req.method === "POST") {
-      const choice = z.object({ enabled: z.boolean(), initial: z.boolean().optional(), email: z.email() }).safeParse(
-        await req.json().catch(() => null),
-      );
-      if (!choice.success) return errorResponse(400, "invalid_request");
-      if (choice.data.email !== session.user.email) return errorResponse(409, "account_changed");
-      await env.DB.prepare('UPDATE "user" SET product_updates=? WHERE id=? AND (?=0 OR product_updates IS NULL)')
-        .bind(Number(choice.data.enabled), session.user.id, Number(choice.data.initial === true)).run();
-    }
-    const value = await env.DB.prepare('SELECT product_updates FROM "user" WHERE id=?')
-      .bind(session.user.id).first<number>("product_updates");
-    return json({ email: session.user.email, enabled: value === null ? null : value === 1 });
-  }
   if (url.pathname === "/api/language" && req.method === "POST") {
     const input = z.object({locale:z.string().refine(supportedInboxLanguage)}).safeParse(await req.json().catch(()=>null));
     if (!input.success) return errorResponse(400,"invalid_request");
@@ -163,11 +170,11 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     return result;
   }
   if (req.method === "GET" && url.pathname === "/api/me") {
-    await claimGuestInvites(env.DB, session.user.id, session.user.email.toLowerCase());
+    if (!username.usernameRequired) await claimGuestInvites(env.DB, session.user.id, session.user.email.toLowerCase());
     const locale = await env.DB.prepare("SELECT locale FROM inbox_languages WHERE person=?").bind(session.user.id).first<string>("locale");
     const generated = env.INBOX_GENERATED_ANSWER === "1";
     const manageOnly = !generated && await canManageOnline(env.DB, session.user.id);
-    return json({ id: session.user.id, email: session.user.email, ...(env.INBOX_EXACT_ANSWER==="1" && {exactAnswer:true}),
+    return json({ id: session.user.id, email: session.user.email, ...username, ...(env.INBOX_EXACT_ANSWER==="1" && {exactAnswer:true}),
       ...(generated && {generatedAnswer:true}), ...(manageOnly && {generatedManageOnly:true}), locale, maxFileBytes, signals: Boolean(env.SIGNALS), fileGzip: true, fileBrotli: true, filePartBytes: partBytes, fileBatchParts: maxBatchParts, fileRawBatchParts: maxRawBatchParts, voiceFileBytes });
   }
   const twinRoom = /^\/api\/rooms\/([0-9a-f-]{36})\/twin$/.exec(url.pathname);
@@ -180,7 +187,7 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
   const silent = result.headers.get("x-inbox-internal-silent") === "1";
   result.headers.delete("x-inbox-internal-silent");
   if (!silent && env.SIGNALS && result.ok && req.method === "POST") {
-    const match = /^\/api\/rooms\/([a-f0-9-]{36})\/(posts|moderate|accept|remove|leave|invite|bots|twin)$/.exec(url.pathname);
+    const match = /^\/api\/rooms\/([a-f0-9-]{36})\/(posts|moderate|accept|remove|leave|invite|bots|twin|routine-questions)$/.exec(url.pathname);
     const creates = url.pathname === "/api/rooms" || url.pathname === "/api/join";
     const room = match?.[1] ?? (creates ? (await result.clone().json<{id:string}>()).id : null);
     if (room) ctx.waitUntil(notifyRoom(env, room, creates || match?.[2] === "invite")

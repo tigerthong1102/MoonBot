@@ -184,6 +184,7 @@ const bridge = {
     personalAccount: {
       open: () => ipcRenderer.invoke("personal-account:open"),
       state: () => ipcRenderer.invoke("personal-account:state"),
+      profile: () => ipcRenderer.invoke("personal-account:profile"),
       signOut: () => ipcRenderer.invoke("personal-account:sign-out"),
       updatesConsent: {
         state: () => ipcRenderer.invoke("personal-account:updates"),
@@ -208,6 +209,9 @@ const bridge = {
     },
     openPersonalInbox: () => ipcRenderer.invoke("personal-inbox:open"),
     personalInbox: {
+      routineQuestionChoices: room => ipcRenderer.invoke("personal-inbox:routine-question-choices",room),
+      shareRoutineQuestion: (routine,owner,room,peer) => ipcRenderer.invoke("personal-inbox:routine-question-share",routine,owner,room,peer),
+      stopRoutineQuestion: () => ipcRenderer.invoke("personal-inbox:routine-question-stop"),
       generatedChoices: () => ipcRenderer.invoke("personal-inbox:twin-generated-choices"),
       offerGenerated: (provider, rooms, dailyLimit, mandate) => ipcRenderer.invoke("personal-inbox:twin-generated-offer", provider, rooms, dailyLimit, mandate),
       stopGenerated: target => ipcRenderer.invoke("personal-inbox:twin-generated-stop", target),

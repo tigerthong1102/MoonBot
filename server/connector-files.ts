@@ -240,9 +240,9 @@ export function uploadFailedText(reference: Pick<FileReference, "tool">, name: s
 
 /** What the bot is told when the connected-apps service is too old to take the file. */
 function uploadServiceOutdatedText(reference: Pick<FileReference, "tool">, name: string, app: string): string {
-  return `OpenMausBot did not run ${reference.tool}: uploading ${name} for ${app} failed: the connected-apps service is out of date `
+  return `StartupBot did not run ${reference.tool}: uploading ${name} for ${app} failed: the connected-apps service is out of date `
     + `and does not take file uploads yet. Nothing was written to ${app}. Trying again will not help: tell the person that sending `
-    + `files to ${app} works once the OpenMausBot team updates that service. A ${app} tool that takes text instead of a file still works.`;
+    + `files to ${app} works once the StartupBot team updates that service. A ${app} tool that takes text instead of a file still works.`;
 }
 
 export interface PreparedFiles {

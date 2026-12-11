@@ -1,10 +1,14 @@
 // The bots' sandbox row in Settings, Updates, on a self-hosted server (src/components/BotSandboxRow.tsx): its words.
 import { mustPassFailures, type BotSandboxStatus } from "../../shared/bot-sandbox";
+import { appVersion } from "./app-links";
+import { startupbotRelease } from "../../shared/startupbot-release";
 import { t } from "./i18n";
 
 /** What puts the sandbox on: the installer, run again on the server. */
-export function sandboxInstallCommand(domain: string): string {
-  return `curl -fsSL https://raw.githubusercontent.com/milind-soni/OpenMausBot/main/deploy/install.sh | sudo sh -s -- --domain ${domain || "maus.example.com"}`;
+export function sandboxInstallCommand(domain: string): string | undefined {
+  const release = startupbotRelease(appVersion());
+  if (!release || (domain && !/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i.test(domain))) return undefined;
+  return `curl -fsSL https://raw.githubusercontent.com/tigerthong1102/MoonBot/v${release.version}/deploy/install.sh | sudo sh -s -- --domain ${domain || "startupbot.example.com"}`;
 }
 
 /** The row's words: what the sandbox does here now, why when it is not on, and the one thing that turns it on. A check

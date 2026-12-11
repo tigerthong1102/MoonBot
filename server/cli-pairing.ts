@@ -57,7 +57,7 @@ export function pairingBlock(input: {
   lines.push("");
   lines.push(qrToString(scanInvite ? input.inviteUrl! : input.link));
   if (appRefuses) {
-    lines.push(`The MausBot app can't connect to ${new URL(input.link).host}. It needs HTTPS, a home Wi-Fi address or a .ts.net name:`);
+    lines.push(`The StartupBot app can't connect to ${new URL(input.link).host}. It needs HTTPS, a home Wi-Fi address or a .ts.net name:`);
     lines.push(`give this server an https:// address, or use ${input.prefix} serve --lan or ${input.prefix} serve --tailscale in place of this one.`);
   }
   if (!input.chatOnly) lines.push(`For a phone (chat and approvals only)   ${input.prefix} pair --phone`);

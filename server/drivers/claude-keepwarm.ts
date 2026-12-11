@@ -170,7 +170,7 @@ export async function runForkedPrompt<T>(opts: {
       options: {
         ...keepWarmOptions(contract, { sessionId: opts.sessionId, settingsPath, mcpConfigPath }, opts.persist), env, cwd: contract.cwd,
         mcpServers: { [ASK_SERVER]: ask },
-        canUseTool: async () => ({ behavior: "deny", message: "OpenMausBot keep-warm ping: no tools" }),
+        canUseTool: async () => ({ behavior: "deny", message: "StartupBot keep-warm ping: no tools" }),
       },
       spawn: forkSpawnOptions(contract, dir), timeoutMs: opts.timeoutMs, signal: opts.signal, maxOutputBytes: 1_000_000,
       timedOut: `the ${what} timed out`, aborted: `the ${what} was interrupted`,

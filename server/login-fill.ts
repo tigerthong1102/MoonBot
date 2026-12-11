@@ -758,7 +758,7 @@ class LoginRun {
         return this.failed(`Filled ${this.filledWords()} for ${this.who()} on ${this.host}, but the browser did not take the Enter key or the click to submit it.`);
       }
       if (sent.kind === "no-control") return this.leave(this.frame
-        ? `OpenMausBot could not submit this form. Press the page's own sign-in button now.${codeNote}`
+        ? `StartupBot could not submit this form. Press the page's own sign-in button now.${codeNote}`
         : `It was not submitted: Enter did nothing and the page has no sign-in button to press. Press the page's own sign-in button now.${codeNote}`);
       if (sent.kind === "reset") return this.failed(`The page replaced or reset a login field before submission on ${this.host}. Check the sign-in page before trying again.`);
       if (sent.kind === "unconfirmed") return this.failed(this.unconfirmedSubmission());

@@ -70,7 +70,7 @@ export const CLOUD_COMPUTER_REPLACED =
   "This bot's cloud computer stopped working and was replaced with a new one. Files, programs and sign-ins that were only on the old computer are gone: clone, download or install again, and sign in again, as this task needs.";
 /** Told once, on the bot's first computer call after its silent computer was set aside, kept until `date`. */
 export const cloudComputerSetAsideNotice = (date: string): string =>
-  `This bot's cloud computer stopped responding, so MausBot set it aside and gave this bot a new one. The old computer is kept, stopped and with its files, until ${date}; `
+  `This bot's cloud computer stopped responding, so StartupBot set it aside and gave this bot a new one. The old computer is kept, stopped and with its files, until ${date}; `
   + "the person finds it in Settings → Desktops & browser → Desktops. Files, programs and sign-ins that were only on the old computer are not on the new one: "
   + "clone, download or install again, and sign in again, as this task needs.";
 export const CLOUD_COMPUTER_REPLACED_BY_PERSON =

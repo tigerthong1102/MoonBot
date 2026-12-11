@@ -191,7 +191,7 @@ export class RemoteTeammates {
   }
 
   private assertWritable(): void {
-    if (this.unreadable) throw new RemoteTeammateError("The saved teammates on other servers could not be read. Repair remote-teammates.json and restart OpenMausBot before changing them.", 503);
+    if (this.unreadable) throw new RemoteTeammateError("The saved teammates on other servers could not be read. Repair remote-teammates.json and restart StartupBot before changing them.", 503);
   }
 
   /** Writes `teammates` and only then keeps them, so a failed write leaves the list as the file has it. */

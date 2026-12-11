@@ -192,7 +192,7 @@ export function createGithubSignIn(deps: GithubSignInDeps): GithubSignIn {
     let response: Response;
     try {
       response = await fetchImpl("https://api.github.com/user", {
-        headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "OpenMausBot", "x-github-api-version": "2022-11-28" },
+        headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "StartupBot", "x-github-api-version": "2022-11-28" },
         signal: AbortSignal.timeout(20_000),
       });
     } catch {

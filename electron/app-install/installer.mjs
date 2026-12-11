@@ -37,6 +37,9 @@ export function createAppInstaller(options) {
     linux: { launchers: path.join(dataHome, "applications"), icons: path.join(dataHome, "icons", "mausbot-apps") },
   }[platform] ?? {};
 
+  // Previously installed shortcuts remain manageable through their manifest and embedded app ID.
+  const legacyLaunchers = (platform === "darwin" || platform === "win32") && roots.launchers
+    ? path.join(path.dirname(roots.launchers), "MausBot Apps") : null;
   const childOf = (dir, file) => {
     if (!dir) return false;
     const rel = path.relative(dir, file);
@@ -45,7 +48,7 @@ export function createAppInstaller(options) {
   /** The Desktop folder as last resolved; null when there is none. */
   let desktopRoot = null;
   const allowed = (file) => Object.values(roots).some((dir) => childOf(dir, file)) || childOf(path.join(stateDir, "icons"), file)
-    || childOf(desktopRoot, file);
+    || childOf(legacyLaunchers, file) || childOf(desktopRoot, file);
 
   const lstat = async (file) => { try { return await fs.lstat(file); } catch { return null; } };
   const readText = async (file) => { try { return String(await fs.readFile(file, "utf8")); } catch { return null; } };

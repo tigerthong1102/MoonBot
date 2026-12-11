@@ -279,7 +279,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(fx.recorder.events).toContainEqual(expect.objectContaining({
       type: "request.resolved", requestId: opened.requestId, behavior: "deny", source: "system",
     }));
-    await expect.poll(() => askAnswers(log)[0]?.answer).toMatchObject({ behavior: "deny", message: "OpenMausBot: the turn ended" });
+    await expect.poll(() => askAnswers(log)[0]?.answer).toMatchObject({ behavior: "deny", message: "StartupBot: the turn ended" });
     await expect(fx.instance.adapter.respondToRequest(threadId, opened.requestId, { behavior: "allow" })).resolves.toBe("unavailable");
     expect(await fx.recorder.until((e) => e.type === "turn.completed" && e.turnId === running.turnId)).toMatchObject({ ok: false, stopReason: "interrupted" });
     expect(fx.recorder.events.filter((e) => e.type === "request.opened")).toHaveLength(openedBefore);

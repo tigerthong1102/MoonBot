@@ -1,0 +1,57 @@
+{
+  "desktop": {
+    "host": "macOS arm64, packaged Electron 1.0.0 product version, ai.startupbot.desktop",
+    "signing": "Local artifact passed codesign --verify --strict.",
+    "artifactSha256": {
+      "app.asar": "39df0a99c4df6f340bad3ef9b4d493aa8f01656ffb83ff0d735b283525a4a8d9",
+      "server/index.js": "5beff54fb6eda5fff21dff8b4f582e7278a729b85a7dde9ae0fbe2bfebfc15ff",
+      "ui/index.html": "4cdfff127793d70dcb9d4bbb740d1da0368de504b23d5bde149f3e2b929a212f"
+    },
+    "workload": "Opened the real packaged renderer using the smoke harness configuration, isolated profiles, loopback ports and a synthetic Vietnamese owner. Skipped optional engine setup. No provider credentials or model requests. Created a synthetic room through the packaged API. Inserted an offline saved message using the transcript schema. Restarted the app, selected the restored room and bot, and clicked the document link.",
+    "checks": [
+      "Opened Inbox and Today; verified the Vietnamese empty state",
+      "Opened Appearance and Devices in Settings",
+      "Selected a persisted room after restart",
+      "Rendered a one-page PDF from the conversation workspace; page canvas, zoom and invoice text present",
+      "Verified the Vietnamese outside-workspace refusal for a second document path"
+    ],
+    "rendererExceptions": [],
+    "rendererNetwork": {
+      "hosts": {
+        "127.0.0.1": 534
+      },
+      "faviconRequests": 0
+    },
+    "textCaptureSha256": {
+      "home": "83fde0261490b787430296cd2b55204d7104e6fabcb799bb3f78aab8146307b8",
+      "today": "ee7d70ec0173746919595be87b21cc74952adf8415c0d394a9acb747e2c689d7",
+      "room": "96bb8b87bde7bec8450cefb41f16b95551c3dc27be8ba211c973772446f8000e",
+      "pdf": "0b5766560bcceefeae13a3dc08372ddfab3c05eb7e8b05be7a02ee8205bb13cf",
+      "appearance": "f1fd98e2ebf7e6f7d3e086eae1b2319ed1bac7e320efcc0038cc174312bd7dcb",
+      "devices": "49076ba9a8acb891530ebb6aa41ca581ec2286b6748b24080efae32f941c2bba"
+    },
+    "limits": "Privileged rail initialization requests logged scope refusals. Source tests cover device error variants. Binary predates later branding wording. No physical desktop input or live account."
+  },
+  "ios": {
+    "kind": "iOS 27.2 simulator",
+    "appExecutableSha256": "30fbf35767851fc206d473ceac76547c9b721347e0bb305a6013933612b60b48",
+    "testNames": [
+      "testAllQuestionsMustBeAnsweredAndMultipleChoicesStaySelected",
+      "testBackCenterReturnsToRosterWithFocusedComposer",
+      "testFailedCreationKeepsThreadPickerOpenWithError",
+      "testHomeSearchFindsSiblingTitlesAndFolders",
+      "testOpeningThreadsFromSlashButtonPreservesUnsentDraft",
+      "testRosterShowsFolderThreadsAndSwitchesLocally",
+      "testStandaloneCommandPickerOffersThreadsAndLeavesUnknownSlashTextAlone",
+      "testSwitchingThreadsKeepsSeparateUnsentDrafts",
+      "testUpdatesKeepSiblingThreadsSeparate",
+      "testVietnameseWelcomeAndUnpairedHome"
+    ],
+    "result": "10 passed, zero failures. Eight thread navigation tests cover failed creation, separate drafts, picker and folder navigation. Other tests cover structured questions and Vietnamese first use and relaunch. Local Debug build."
+  },
+  "android": {
+    "sha": "cc919bee34932d4748723b74584b518952986188",
+    "run": "https://github.com/tigerthong1102/MoonBot/actions/runs/48720417548",
+    "scope": "Internal APK/AAB build, Android unit tests, API 35 emulator APK install and first launch, onboarding branding, ABI payload and package signing checks. No physical device or live pairing."
+  }
+}

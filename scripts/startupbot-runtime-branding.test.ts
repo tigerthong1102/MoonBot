@@ -6,6 +6,14 @@ import { locales } from "../src/locales/index.ts";
 
 const retired = /\b(?:OpenMausBot|MausBot|Mausbot)\b/;
 const exceptions: Record<string, readonly string[]> = {
+  // Persisted desktop-entry ownership marker and launcher folder used by earlier releases.
+  "electron/app-install/launchers.mjs": ["X-OpenMausBot-LocalApp"],
+  "electron/app-install/installer.mjs": ["MausBot Apps"],
+  // Pairing records use this exact label for the separate Chrome extension.
+  "electron/extension-grants.mjs": ["MausBot (Chrome)"],
+  "shared/extension-login.ts": ["MausBot (Chrome)"],
+  // Existing cache ownership must match the complete marker before reusing the directory.
+  "server/bot-box/tool-caches.ts": ["Signature: 8a477f597d28d172789f06886806bc55\n# Made by OpenMausBot for its bots' tool caches (OMB_CACHE_ROOT). Everything here is downloaded again when missing.\n"],
   "electron/cloud-sync.mjs": ["MausBot"],
   "electron/cloud-sync-mark.mjs": [";OpenMausBot;"],
   "electron/desktop-server-auth.cjs": ["X-OpenMausBot-Desktop-Owner"],

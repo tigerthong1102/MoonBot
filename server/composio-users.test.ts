@@ -232,7 +232,7 @@ describe("one Composio user holds the project's apps", () => {
     accounts = [account("default", "gmail")];
     await saveKeyThroughConfigRoute(KEY, undefined, true);
     expect(accountQueries).toEqual([]);
-    expect(sessionPosts.map((post) => post.user_id)).toEqual([expect.stringMatching(/^openmausbot_/u)]);
+    expect(sessionPosts.map((post) => post.user_id)).toEqual([expect.stringMatching(/^startupbot_/u)]);
   });
 });
 
@@ -340,7 +340,7 @@ describe("the dashboard's user, default", () => {
     accounts = [account("default", "gmail"), account("openmausbot_earlier", "slack")];
     const replies = await saveKeyThroughConfigRoute(KEY, undefined);
     expect(replies[0]?.status).not.toBe(400);
-    expect(sessionPosts.map((post) => post.user_id)).toEqual([expect.stringMatching(/^openmausbot_/u)]);
+    expect(sessionPosts.map((post) => post.user_id)).toEqual([expect.stringMatching(/^startupbot_/u)]);
   });
 
   it("is listed on the Apps page with its apps beside the others, and one click switches, keeping the old one to go back to", async () => {

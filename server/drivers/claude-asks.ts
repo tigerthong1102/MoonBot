@@ -26,12 +26,12 @@ export const ASK_SERVER = "ogb";
 export const ASK_TOOL = "ask_user";
 
 const DENY_TIMEOUT_NOTE =
-  "OpenMausBot: nobody answered this permission request in time. Skip this action and finish what you can without it.";
+  "StartupBot: nobody answered this permission request in time. Skip this action and finish what you can without it.";
 
 function systemEndedReply(kind: Ask["kind"]): { behavior: AskBehavior; message: string } {
   return kind === "question"
-    ? { behavior: "answer", message: "OpenMausBot: the turn is ending — wrap up." }
-    : { behavior: "deny", message: "OpenMausBot: the turn ended" };
+    ? { behavior: "answer", message: "StartupBot: the turn is ending — wrap up." }
+    : { behavior: "deny", message: "StartupBot: the turn ended" };
 }
 
 const ASK_ID = /^[\w-]{1,128}$/;
@@ -103,11 +103,11 @@ async function answerNativeQuestions(asks: ClaudeAsks, input: Record<string, unk
   if (!questions?.length) {
     return {
       behavior: "deny",
-      message: "OpenMausBot: this AskUserQuestion call had no answerable question (each one needs question text), so nobody was shown it. Ask again with a well-formed call, or continue without it.",
+      message: "StartupBot: this AskUserQuestion call had no answerable question (each one needs question text), so nobody was shown it. Ask again with a well-formed call, or continue without it.",
     };
   }
   const answer = await asks.ask("question", ASK_USER_QUESTION_TOOL, { questions }, signal, id);
-  if (answer.behavior === "deny") return { behavior: "deny", message: answer.message || "Denied from OpenMausBot" };
+  if (answer.behavior === "deny") return { behavior: "deny", message: answer.message || "Denied from StartupBot" };
   // Only the person's own answer fills `answers`: the system's notes (a turn that ended) would read as their choice.
   const answers = answer.source === "user" && typeof answer.message === "string" ? questionAnswersByQuestion(answer.message, questions) : {};
   return { behavior: "allow", updatedInput: { ...input, answers } };
@@ -123,7 +123,7 @@ export function claudeCanUseTool(asks: ClaudeAsks): CanUseTool {
       const updatedPermissions: PermissionUpdate[] | undefined = answer.always && options.suggestions?.length ? options.suggestions : undefined;
       return { behavior: "allow", updatedInput: input, ...(updatedPermissions ? { updatedPermissions } : {}) };
     }
-    return { behavior: "deny", message: (answer.message || "Denied from OpenMausBot") + (answer.source === "user" ? REFUSED_NEXT_STEP : "") };
+    return { behavior: "deny", message: (answer.message || "Denied from StartupBot") + (answer.source === "user" ? REFUSED_NEXT_STEP : "") };
   };
 }
 
@@ -157,7 +157,7 @@ export function claudeAskServer(sdk: Pick<ClaudeSdkModule, "createSdkMcpServer" 
   }, async (args, extra) => {
     const reply = (text: string, isError = false) => ({ content: [{ type: "text" as const, text }], ...(isError ? { isError } : {}) });
     const open = asks();
-    if (!open) return reply("OpenMausBot could not show this question to the person. Ask in your reply instead: end it with the exact question and stop there until they answer.", true);
+    if (!open) return reply("StartupBot could not show this question to the person. Ask in your reply instead: end it with the exact question and stop there until they answer.", true);
     const picksSeveral = askUserQuestions(args);
     const question = args.question ?? picksSeveral?.[0]?.question;
     if (!question) return reply("ask_user needs question, or questions with question text in each.", true);

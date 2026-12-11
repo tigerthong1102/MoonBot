@@ -245,8 +245,8 @@ function registrationRefusal(response: Response, description: unknown): string {
   const reason = typeof description === "string" ? description.replace(/\s+/g, " ").trim().slice(0, 300) : "";
   const retryAfter = response.headers.get("retry-after")?.trim().slice(0, 40);
   const wait = retryAfter ? ` It asked to wait: Retry-After ${/^\d+$/.test(retryAfter) ? `${retryAfter} seconds` : retryAfter}.` : "";
-  if (!reason && !wait) return "This server would not register OpenMausBot for sign-in. Try again later.";
-  return `This server would not register OpenMausBot for sign-in (HTTP ${response.status})${reason ? `: ${reason}` : "."}${wait} Try again later.`;
+  if (!reason && !wait) return "This server would not register StartupBot for sign-in. Try again later.";
+  return `This server would not register StartupBot for sign-in (HTTP ${response.status})${reason ? `: ${reason}` : "."}${wait} Try again later.`;
 }
 
 export class McpOAuthManager {
@@ -586,7 +586,7 @@ export class McpOAuthManager {
   private async register(meta: McpAuthMetadata, redirectUri: string): Promise<ClientAuth> {
     if (!meta.registrationEndpoint) {
       throw new McpOAuthError("no-registration", meta.clientIdMetadataDocument
-        ? "This server signs in apps by a published app ID (a client ID metadata document), which OpenMausBot doesn't support yet."
+        ? "This server signs in apps by a published app ID (a client ID metadata document), which StartupBot doesn't support yet."
         : "This server only signs in apps registered with it in advance. Edit the server and add that app's client ID under Sign-in app.");
     }
     const response = await fetch(meta.registrationEndpoint, {

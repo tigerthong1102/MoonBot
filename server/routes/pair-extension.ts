@@ -17,7 +17,7 @@ export const PAIR_EXTENSION_PATH = "/pair/extension";
 export const PAIR_EXTENSION_CODE_TTL_MS = 60_000;
 const CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
 const EXTENSION_ID = /^[a-p]{32}$/;
-const NOT_FROM_MAUSBOT = "<h1>Connect MausBot</h1><p>This link isn't one MausBot made. Start again from MausBot.</p>";
+const NOT_FROM_MAUSBOT = "<h1>Connect the Chrome extension</h1><p>This link isn't one the extension made. Start again from the extension.</p>";
 
 export interface PairExtensionDeps {
   sessions: Pick<SessionRegistry, "authenticate" | "openPairing">;
@@ -45,7 +45,7 @@ function page(res: ServerResponse, status: number, body: string, id?: string): v
     "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "same-origin", "x-frame-options": "DENY",
     "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; form-action 'self'${id ? ` ${chromiumApp(id)}` : ""}; frame-ancestors 'none'; base-uri 'none'`,
   });
-  res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect MausBot</title>
+  res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect the Chrome extension</title>
 <style>body{font:15px/1.5 system-ui,sans-serif;max-width:28rem;margin:4rem auto;padding:0 1rem;color:#1f1f1f;background:#fff}@media(prefers-color-scheme:dark){body{color:#ececec;background:#1a1a1a}}button{font:inherit;padding:.5rem 1rem;margin-right:.5rem;border-radius:.5rem;border:1px solid #8886;background:transparent;color:inherit;cursor:pointer}button[value=connect]{background:#1f1f1f;color:#fff}@media(prefers-color-scheme:dark){button[value=connect]{background:#ececec;color:#1a1a1a}}</style>
 ${body}`);
 }
@@ -57,20 +57,20 @@ export async function pairExtensionRoute(deps: PairExtensionDeps, req: IncomingM
   if (url.pathname !== PAIR_EXTENSION_PATH || (req.method !== "GET" && req.method !== "POST")) return false;
   const name = escape(deps.serverName());
   const refusal = deps.refusal();
-  if (refusal) { page(res, 403, `<h1>Connect MausBot</h1><p>${escape(refusal)}</p>`); return true; }
+  if (refusal) { page(res, 403, `<h1>Connect the Chrome extension</h1><p>${escape(refusal)}</p>`); return true; }
   if (req.method === "GET") {
     const wanted = ask(url.searchParams, deps.extensionOrigins());
     if (!wanted) { page(res, 400, NOT_FROM_MAUSBOT); return true; }
     const session = signedIn(deps, req);
-    if (!session) { page(res, 401, `<h1>Sign in first</h1><p>Sign in to ${name} in this browser, then connect MausBot again.</p><p><a href="/">Open ${name}</a></p>`); return true; }
+    if (!session) { page(res, 401, `<h1>Sign in first</h1><p>Sign in to ${name} in this browser, then connect the extension again.</p><p><a href="/">Open ${name}</a></p>`); return true; }
     const hidden = (field: keyof Ask) => `<input type="hidden" name="${field}" value="${escape(wanted[field])}">`;
-    page(res, 200, `<h1>Connect MausBot?</h1><p>MausBot in Chrome will sign in to ${name} as you${session.scopes.includes("admin") ? "" : ", with your access"}. You can remove it in Settings &gt; Devices.</p>
+    page(res, 200, `<h1>Connect the Chrome extension?</h1><p>The Chrome extension will sign in to ${name} as you${session.scopes.includes("admin") ? "" : ", with your access"}. You can remove it in Settings &gt; Devices.</p>
 <form method="post" action="${PAIR_EXTENSION_PATH}">${hidden("challenge")}${hidden("id")}${hidden("installation")}<button name="answer" value="connect">Connect</button><button name="answer" value="cancel">Cancel</button></form>`, wanted.id);
     return true;
   }
   // Security: a cross-site form can't make a code for MausBot with this browser's cookie.
   if (req.headers.origin !== requestOrigin(req) || !/^application\/x-www-form-urlencoded\b/i.test(String(req.headers["content-type"] ?? ""))) {
-    page(res, 403, "<h1>Connect MausBot</h1><p>Start again from MausBot.</p>");
+    page(res, 403, "<h1>Connect the Chrome extension</h1><p>Start again from the extension.</p>");
     return true;
   }
   const form = new URLSearchParams((await readSignedBody(req, 4_096).catch(() => Buffer.alloc(0))).toString("utf8"));
@@ -80,17 +80,17 @@ export async function pairExtensionRoute(deps: PairExtensionDeps, req: IncomingM
   // POST's redirect there (Chrome for Testing 156), and does on a page's own navigation.
   const back = (fragment: string) => {
     const to = escape(`${chromiumApp(wanted.id)}#${fragment}`);
-    page(res, 200, `<meta http-equiv="refresh" content="0;url=${to}"><h1>Connect MausBot</h1><p><a href="${to}">Back to MausBot</a></p>`, wanted.id);
+    page(res, 200, `<meta http-equiv="refresh" content="0;url=${to}"><h1>Connect the Chrome extension</h1><p><a href="${to}">Back to the extension</a></p>`, wanted.id);
   };
   if (form.get("answer") !== "connect") { back("error=denied"); return true; }
   const session = signedIn(deps, req);
-  if (!session) { page(res, 401, `<h1>Sign in first</h1><p>Sign in to ${name} in this browser, then connect MausBot again.</p>`); return true; }
-  if (session.membershipAuthority !== undefined) { page(res, 403, "<h1>Connect MausBot</h1><p>Sign MausBot in through your MausBot account for this place.</p>"); return true; }
+  if (!session) { page(res, 401, `<h1>Sign in first</h1><p>Sign in to ${name} in this browser, then connect the extension again.</p>`); return true; }
+  if (session.membershipAuthority !== undefined) { page(res, 403, "<h1>Connect the Chrome extension</h1><p>Sign the extension in through your StartupBot account for this place.</p>"); return true; }
   // Security: this page runs before the session gate, so it refuses what the gate would: a computer's link sign-in reaches
   // only the link's routes, and a script's token never renews, so neither may open a MausBot session that does.
   // Security: a copy of MausBot's own session never signs another copy in (that would outlive removing it).
-  if (session.installation) { page(res, 403, "<h1>Connect MausBot</h1><p>MausBot can't connect another copy of itself. Sign in to this place in this browser, then connect again.</p>"); return true; }
-  if (linkSessionRefusal(session, "POST", PAIR_EXTENSION_PATH) !== null || session.token) { page(res, 403, `<h1>Connect MausBot</h1><p>Sign in to ${name} in this browser, then connect MausBot again.</p>`); return true; }
+  if (session.installation) { page(res, 403, "<h1>Connect the Chrome extension</h1><p>The extension can't connect another copy of itself. Sign in to this place in this browser, then connect again.</p>"); return true; }
+  if (linkSessionRefusal(session, "POST", PAIR_EXTENSION_PATH) !== null || session.token) { page(res, 403, `<h1>Connect the Chrome extension</h1><p>Sign in to ${name} in this browser, then connect the extension again.</p>`); return true; }
   let opened: ReturnType<SessionRegistry["openPairing"]>;
   try {
     opened = deps.sessions.openPairing({
@@ -100,7 +100,7 @@ export async function pairExtensionRoute(deps: PairExtensionDeps, req: IncomingM
       ...(session.email ? { account: { email: session.email, ...(session.userId ? { userId: session.userId } : {}) } } : {}),
     });
   } catch {
-    page(res, 403, "<h1>Connect MausBot</h1><p>This server makes no codes for that sign-in.</p>");
+    page(res, 403, "<h1>Connect the Chrome extension</h1><p>This server makes no codes for that sign-in.</p>");
     return true;
   }
   back(`code=${encodeURIComponent(opened.credential)}`);

@@ -140,7 +140,7 @@ export const codexThreadBusy = (error: unknown): boolean =>
   error instanceof CodexRpcError && CODEX_THREAD_BUSY.test(error.message);
 
 export function codexThreadBusyHelp(): string {
-  return "This conversation is open in another Codex app or process, which still has it. Close the conversation there or quit the other Codex app, then send this message again. MausBot did not stop the other run.";
+  return "This conversation is open in another Codex app or process, which still has it. Close the conversation there or quit the other Codex app, then send this message again. StartupBot did not stop the other run.";
 }
 
 export function missingNativeCodexThread(error: unknown, cursor: string): boolean {

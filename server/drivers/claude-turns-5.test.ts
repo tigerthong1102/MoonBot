@@ -562,7 +562,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await fx.instance.adapter.interruptTurn("t-perm-stop");
     const resolved = await fx.recorder.until((e) => e.type === "request.resolved" && e.requestId === opened.requestId);
     expect(resolved).toMatchObject({ behavior: "deny", source: "system" });
-    await expect.poll(() => askAnswers(log)[0]?.answer).toMatchObject({ behavior: "deny", message: "OpenMausBot: the turn ended" });
+    await expect.poll(() => askAnswers(log)[0]?.answer).toMatchObject({ behavior: "deny", message: "StartupBot: the turn ended" });
     await fx.recorder.until((e) => e.type === "turn.completed");
     await expect(fx.instance.adapter.respondToRequest("t-perm-stop", opened.requestId, { behavior: "allow" })).resolves.toBe("unavailable");
   });
@@ -574,7 +574,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await fx.instance.adapter.sendTurn({ threadId: "t-question-stop", text: "go" });
     await fx.recorder.until((e) => e.type === "request.opened");
     await fx.instance.adapter.interruptTurn("t-question-stop");
-    await expect.poll(() => askAnswers(log)[0]?.answer).toEqual({ ok: true, content: [{ type: "text", text: "OpenMausBot: the turn is ending — wrap up." }] });
+    await expect.poll(() => askAnswers(log)[0]?.answer).toEqual({ ok: true, content: [{ type: "text", text: "StartupBot: the turn is ending — wrap up." }] });
     await fx.recorder.until((e) => e.type === "turn.completed");
   });
 

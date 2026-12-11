@@ -35,7 +35,7 @@ describe("the bots' sandbox row", () => {
     expect(old).toEqual({
       value: "Off", tone: "danger",
       detail: "Bots run beside the server, as its own user, able to read its settings and keys. This server's host isn't prepared for it.",
-      command: "curl -fsSL https://raw.githubusercontent.com/milind-soni/OpenMausBot/main/deploy/install.sh | sudo sh -s -- --domain maus.example.com",
+      command: `curl -fsSL https://raw.githubusercontent.com/tigerthong1102/MoonBot/v${__APP_VERSION__}/deploy/install.sh | sudo sh -s -- --domain maus.example.com`,
     });
     const asked = botSandboxLines({ state: "off", reason: "switched-off", required: false, checks: null }, "maus.example.com");
     expect(asked.tone).toBe("quiet");
@@ -50,7 +50,8 @@ describe("the bots' sandbox row", () => {
     expect(refusing.tone).toBe("danger");
     expect(refusing.detail).toBe("This server requires the sandbox and it is not running safely, so bots' commands are refused until it is. This server's host isn't prepared for it.");
     expect(refusing.command).toBe(sandboxInstallCommand("maus.example.com"));
-    expect(sandboxInstallCommand("")).toContain("--domain maus.example.com");
+    expect(sandboxInstallCommand("")).toContain("--domain startupbot.example.com");
+    expect(sandboxInstallCommand("bad host")).toBeUndefined();
   });
 
   it("names the must-pass checks that failed when the self-check refuses bots, and a start that failed", () => {

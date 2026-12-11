@@ -24,7 +24,7 @@ export function pairingRequest(body: unknown): PairingRequest | { error: string 
   const tokenTtlMs = within(record.tokenTtlMs, 60_000, SESSION_MAX_AGE_MS);
   if (tokenTtlMs === null) return { error: `a token lasts from one minute to ${Math.floor(SESSION_MAX_AGE_MS / DAY_MS)} days on this server (OMB_SESSION_MAX_DAYS)` };
   const scopes = Array.isArray(record.scopes) ? record.scopes.filter((v): v is Scope => v === "admin" || v === "client") : undefined;
-  if (record.installation !== undefined && !isInstallation(record.installation)) return { error: "installation must be a MausBot installation ID: mbx_ and 22 base64url characters" };
+  if (record.installation !== undefined && !isInstallation(record.installation)) return { error: "installation must be a StartupBot installation ID: mbx_ and 22 base64url characters" };
   if (record.renewal !== undefined && (record.renewal !== true || record.installation === undefined)) return { error: "renewal is true or absent, and only with an installation" };
   return {
     ...(typeof record.label === "string" ? { label: record.label } : {}), ...(scopes ? { scopes } : {}),

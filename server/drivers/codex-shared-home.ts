@@ -155,7 +155,7 @@ export function keepChatsOutOfCodexHistory(env: Record<string, string | undefine
     if (!linkSharedCodexHome(person, home, "person")) {
       // Never copy or hard-link auth.json instead: Codex saves a login by renaming a new file over it, so the copies
       // would split refresh tokens.
-      note(home, "your Codex sign-in is not in MausBot's Codex home, so this turn uses your own home and its chats keep reaching your Codex history");
+      note(home, "your Codex sign-in is not in StartupBot's Codex home, so this turn uses your own home and its chats keep reaching your Codex history");
       return "unlinked";
     }
   } catch (error) {

@@ -605,7 +605,7 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
     const where = SIGN_IN_PLACES[String(r.place)] ?? "the place you work";
     if (!instruction) {
       return {
-        text: `The person was asked to sign in to ${r.site ?? site} on ${where}. Your turn ends now: say in one short line that you are waiting for them, then stop. OpenMausBot resumes you when they finish or decline. Never ask for the password or a code in chat.`,
+        text: `The person was asked to sign in to ${r.site ?? site} on ${where}. Your turn ends now: say in one short line that you are waiting for them, then stop. StartupBot resumes you when they finish or decline. Never ask for the password or a code in chat.`,
       };
     }
     return {

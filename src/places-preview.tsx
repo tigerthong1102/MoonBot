@@ -38,7 +38,7 @@ const bot = (id: string, name: string, color: string, title: string, line: strin
   id, name, color, threadId: `${id}-main`, mainThreadId: `${id}-main`, busy: false, activity: "idle",
   tasks: [{ threadId: `${id}-main`, title, createdAt: AT, updatedAt: AT + 5 * 60_000 }], messages: [said(`${id}-1`, 5, line)], ...over,
 }) as Bot;
-const chief = (line: string) => bot("mausbot", "MausBot", "yellow", "", line, { chiefOfStaff: true } as Partial<Bot>);
+const chief = (line: string) => bot("mausbot", "StartupBot", "yellow", "", line, { chiefOfStaff: true } as Partial<Bot>);
 const computerBots = [chief("Your week is planned; three things need you."), bot("scout", "Scout", "blue", "Researcher", "Found four flats under budget near the park."),
   bot("writer", "Writer", "purple", "Newsletter", "Draft 2 of the newsletter is ready for you.", { unread: true }), bot("ledger", "Ledger", "orange", "Bookkeeper", "The March invoices are filed in your Drive.", { section: "Finance" })];
 const cloudBots = [chief("Two routines ran overnight; both fine."), bot("atlas", "Atlas", "green", "Travel", "Checking Friday's trains to Leeds…", { busy: true, activity: "working" } as Partial<Bot>),

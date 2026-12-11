@@ -21,7 +21,7 @@ export const REFUSAL_TEXT: Record<Refusal, string> = {
   "link-local": "a link-local address",
   metadata: "the cloud metadata service",
   reserved: "a reserved address",
-  fakeIp: "a reserved address in 198.18.0.0/15. If Fake-IP DNS supplied it, configure the resolver OpenMausBot uses to return public IP addresses for this site",
+  fakeIp: "a reserved address in 198.18.0.0/15. If Fake-IP DNS supplied it, configure the resolver StartupBot uses to return public IP addresses for this site",
   rebinding: "a web address that points at this computer",
   reddit: "Reddit",
   "home-network": "the person's own computer or home network",

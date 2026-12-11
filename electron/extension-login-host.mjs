@@ -24,7 +24,7 @@ export function installExtensionLogin({ ipcMain, guard, local, log, recordStore,
     /** The account client's state: the Admin ending this computer's sign-in (sign out everywhere) signs MausBot out too. */
     accountChanged(state) {
       const id = state?.status === "reauth-required" && state.message === "access-ended" ? state.account?.id ?? null : null;
-      if (id && id !== ended) void extension.accountEnded(id).catch((error) => log(`MausBot sign-out after the account's failed: ${error?.message ?? error}`));
+      if (id && id !== ended) void extension.accountEnded(id).catch((error) => log(`StartupBot sign-out after the account's failed: ${error?.message ?? error}`));
       ended = id;
     },
   };

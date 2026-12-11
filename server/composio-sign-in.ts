@@ -37,7 +37,7 @@ export function createComposioSignIn(options: { now?: () => number } = {}) {
       const res = await fetch(`${apiBase()}/cli/create-session`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ scope: "user", source: "OpenMausBot", code_challenge: challenge, code_challenge_method: "S256" }),
+        body: JSON.stringify({ scope: "user", source: "StartupBot", code_challenge: challenge, code_challenge_method: "S256" }),
         signal: AbortSignal.timeout(15_000),
       });
       if (!res.ok) throw new Error(await responseError(res, `Composio sign-in: HTTP ${res.status}`));

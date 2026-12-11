@@ -594,7 +594,7 @@ describe("PiDriver turns (fake CLI)", () => {
     };
 
     const first = await send("first", "Memory: likes quiet hours.");
-    expect(first.message).toBe("Context from OpenMausBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nfirst");
+    expect(first.message).toBe("Context from StartupBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nfirst");
     const second = await send("second", "Memory: likes quiet hours.", first.cursor);
     expect(second.message).toBe("second");
     const third = await send("third", "Memory: moved to Toronto.", first.cursor);
@@ -627,9 +627,9 @@ describe("PiDriver turns (fake CLI)", () => {
     };
 
     const first = await send("first");
-    expect(first.message).toBe("Context from OpenMausBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nfirst");
+    expect(first.message).toBe("Context from StartupBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nfirst");
     const second = await send("second", first.cursor);
-    expect(second.message).toBe("Context from OpenMausBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nsecond");
+    expect(second.message).toBe("Context from StartupBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nsecond");
     // Each turn condensed the session once; the chat marks each one.
     const mine = recorder.events.filter((e) => e.threadId === threadId);
     expect(mine.filter((e) => e.type === "context.compacted")).toHaveLength(2);
@@ -671,9 +671,9 @@ describe("PiDriver turns (fake CLI)", () => {
     };
 
     const first = await send("first");
-    expect(first.message).toBe("Context from OpenMausBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nfirst");
+    expect(first.message).toBe("Context from StartupBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nfirst");
     const second = await send("second", first.cursor);
-    expect(second.message).toBe("Context from OpenMausBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nsecond");
+    expect(second.message).toBe("Context from StartupBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nsecond");
   });
 
   it("honors upstream willRetry agent_end frames through post-run compaction recovery", async () => {
@@ -700,9 +700,9 @@ describe("PiDriver turns (fake CLI)", () => {
     };
 
     const first = await send("first");
-    expect(first.message).toBe("Context from OpenMausBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nfirst");
+    expect(first.message).toBe("Context from StartupBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nfirst");
     const second = await send("second", first.cursor);
-    expect(second.message).toBe("Context from OpenMausBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nsecond");
+    expect(second.message).toBe("Context from StartupBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nsecond");
   });
 
   it("re-sends the volatile half after twenty-four bare turns on one kept process", async () => {
@@ -729,7 +729,7 @@ describe("PiDriver turns (fake CLI)", () => {
         .filter((r) => r.prompt).at(-1);
       messages.push(row!.prompt!.message!);
     }
-    const note = "Context from OpenMausBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours.";
+    const note = "Context from StartupBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours.";
     expect(messages[0]).toBe(note + "\n\nturn 0");
     for (let i = 1; i <= 24; i++) expect(messages[i]).toBe("turn " + i);
     expect(messages[25]).toBe(note + "\n\nturn 25");
@@ -773,7 +773,7 @@ describe("PiDriver turns (fake CLI)", () => {
     const row = readFileSync(dump, "utf8").split("\n").filter(Boolean)
       .map((line) => JSON.parse(line) as { prompt?: { message?: string } })
       .filter((r) => r.prompt).at(-1);
-    expect(row?.prompt?.message).toBe("Context from OpenMausBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nsecond");
+    expect(row?.prompt?.message).toBe("Context from StartupBot updated since this conversation started; it replaces any earlier copy:\n\nMemory: likes quiet hours." + "\n\nsecond");
   });
 
   it("sends the whole prompt in the message when the turn has no split, and nothing in pi's system prompt", async () => {
@@ -1265,7 +1265,7 @@ describe("PiDriver turns (fake CLI)", () => {
     expect(done).toMatchObject({ ok: true, stopReason: "cancelled" });
   });
 
-  it("writes models.json and launches with a host::model inject pick, in MausBot's own Pi folder", async () => {
+  it("writes models.json and launches with a host::model inject pick, in StartupBot's own Pi folder", async () => {
     const home = mkdtempSync(join(tmpdir(), "omb-pi-turn-inject-"));
     const dump = join(home, "dump.jsonl");
     // The person's own Pi setup: what a bot's turn must not load, and the login and providers it needs.
@@ -1309,7 +1309,7 @@ describe("PiDriver turns (fake CLI)", () => {
     expect(written.providers.mine).toBeDefined();
     expect(written.providers.omlx.baseUrl).toBe("http://127.0.0.1:8080/v1");
     expect(written.providers.omlx.models.some((m) => m.id === "MiniMax-M3-4bit")).toBe(true);
-    // MausBot's local model stays out of the person's own file.
+    // StartupBot's local model stays out of the person's own file.
     expect(readFileSync(join(person, "models.json"), "utf8")).toBe(personModels);
   });
 });

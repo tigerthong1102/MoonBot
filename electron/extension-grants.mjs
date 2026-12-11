@@ -209,7 +209,7 @@ export function createExtensionLoginMain({ local, places, issue, record, compute
     const gathered = await gatherGrants(places(), { installation: request.installation, issue });
     const allowed = await allow(id, gathered).catch((error) => ({ ok: false, status: 0, body: { error: String(error?.message ?? error) } }));
     if (!allowed.ok) {
-      log(`MausBot sign-in not allowed: ${allowed.status} ${allowed.body?.code ?? ""}`);
+      log(`StartupBot sign-in not allowed: ${allowed.status} ${allowed.body?.code ?? ""}`);
       return { ok: false, reason: allowed.status === 404 ? "gone" : "failed" };
     }
     record.granted(request.installation, gathered.grants.map((grant) => grant.placeKey), gathered.grants.filter((grant) => grant.exchange.kind === "pair").map((grant) => grant.placeKey));
@@ -240,7 +240,7 @@ export function createExtensionLoginMain({ local, places, issue, record, compute
       ...[...wanted].filter((key) => !answered.has(key)).map((key) => ({ placeKey: key, name: key, reason: "offline" }))];
     const grants = gathered.grants;
     const allowed = await allow(id, { grants, failed }).catch(() => null);
-    if (!allowed?.ok) log(`MausBot renewal not allowed: ${allowed?.status ?? "unreachable"}`);
+    if (!allowed?.ok) log(`StartupBot renewal not allowed: ${allowed?.status ?? "unreachable"}`);
   }
 
   /** The account signed this computer out remotely (sign out everywhere ends every app sign-in, this desktop's too): each
@@ -253,7 +253,7 @@ export function createExtensionLoginMain({ local, places, issue, record, compute
       const removed = await local(`${LOGIN}/remove`, {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ installation }), signal: AbortSignal.timeout(10_000),
       }).then(answer).catch(() => null);
-      if (!removed?.ok) log(`MausBot copy not signed out here: ${removed?.status ?? "unreachable"}`);
+      if (!removed?.ok) log(`StartupBot copy not signed out here: ${removed?.status ?? "unreachable"}`);
     }
   }
 
@@ -263,7 +263,7 @@ export function createExtensionLoginMain({ local, places, issue, record, compute
     /** A message from this computer's server; true when it was a renewal. */
     receive(message) {
       if (message?.type !== "openmausbot:extension-renew") return false;
-      void renew(message).catch((error) => log(`MausBot renewal failed: ${error?.message ?? error}`));
+      void renew(message).catch((error) => log(`StartupBot renewal failed: ${error?.message ?? error}`));
       return true;
     },
   };
@@ -280,7 +280,7 @@ export function createGrantIssuers({ fetch: plainFetch, cookieFetch, account, as
     async identity(place) {
       const described = await json(await plainFetch(`${place.origin}/.well-known/openmausbot/environment`, { cache: "no-store", redirect: "error", credentials: "omit", signal: AbortSignal.timeout(ISSUER_MS) }));
       const id = described.ok ? described.body?.environmentId : null;
-      if (typeof id !== "string" || !/^[\w-]{1,128}$/.test(id)) throw new Error("not an OpenMausBot place");
+      if (typeof id !== "string" || !/^[\w-]{1,128}$/.test(id)) throw new Error("not an StartupBot place");
       return { environmentId: id, binds: described.body?.capabilities?.extension?.bind === true };
     },
     async pair(place, { installation, renewal }) {

@@ -1,4 +1,4 @@
-import { isSettingsPage } from "./settings-pages";
+import { isSettingsPage } from "./settings-pages.ts";
 import {
   Archive, ArrowLeftRight, Bot, Coins, CreditCard, Library, HardDrive, LockKeyhole, Monitor, Network, Palette, Server, ShieldCheck, SlidersHorizontal, Sparkles, ToggleRight, Users,
   type LucideIcon,

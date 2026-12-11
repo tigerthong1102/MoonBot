@@ -60,7 +60,7 @@ export function projectHeaders(apiKey: string, json = false) {
   let headers: Headers;
   if (isPersonalKey(apiKey)) {
     const scope = personalScopes.get(projectFingerprint(apiKey));
-    if (!scope) throw inputError("Save your personal Composio key again in Settings, so OpenMausBot finds your Composio For You apps.", 409);
+    if (!scope) throw inputError("Save your personal Composio key again in Settings, so StartupBot finds your Composio For You apps.", 409);
     headers = personalKeyHeaders(apiKey, scope.orgId);
     headers.set("x-project-id", scope.projectId);
   } else {

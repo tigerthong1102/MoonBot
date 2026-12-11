@@ -1,16 +1,5 @@
-import { copyFile, mkdir, readdir } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { copyFile, mkdir } from 'node:fs/promises';
 
-const screenshotsSource = fileURLToPath(new URL('../../../docs/screenshots/', import.meta.url));
-const screenshotsTarget = fileURLToPath(new URL('../public/screenshots/', import.meta.url));
-const iconSource = fileURLToPath(new URL('../../../public/app-icon.svg', import.meta.url));
-const iconTarget = fileURLToPath(new URL('../public/app-icon.svg', import.meta.url));
-
-await mkdir(screenshotsTarget, { recursive: true });
-
-for (const name of await readdir(screenshotsSource)) {
-  if (!/\.(png|jpe?g|webp)$/i.test(name)) continue;
-  await copyFile(`${screenshotsSource}/${name}`, `${screenshotsTarget}/${name}`);
-}
-
-await copyFile(iconSource, iconTarget);
+const output = new URL('../public/', import.meta.url);
+await mkdir(output, { recursive: true });
+await copyFile(new URL('../../../public/startupbot-icon-512.png', import.meta.url), new URL('app-icon.png', output));

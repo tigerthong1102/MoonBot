@@ -2275,13 +2275,14 @@
   },
   "vite.config.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps upstream renderer entries, bundling and test configuration alongside the fork's relay authority configuration. The release-only module guard rejects static proprietary SDK imports before writing a renderer and the actual Vite module graph feeds the shipped renderer license inventory. Extensionless renderer assets use Windows-compatible names to preserve the PDF licenses in the installed payload.",
+    "reason": "Keeps upstream renderer entries, bundling and test configuration alongside the fork's relay authority configuration. The release-only module guard rejects static proprietary SDK imports before writing a renderer and the actual Vite module graph feeds the shipped renderer license inventory. Extensionless renderer assets use Windows-compatible names to preserve the PDF licenses in the installed payload. Isolate bundled skill documents in individual on-demand chunks; the production build checks no static import can preload them.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "vite.config.ts"
+      "vite.config.ts",
+      "src/components/SkillInstructions.dom.test.ts"
     ],
-    "source_sha256": "fcf83e8e7654e3dd3b39a46723aaf9d6a1703527786df3d88fc254a1fa3fa4b9",
-    "candidate_blob": "e8e54d87cf56e39febab1a61cf0f33d77daf72b4"
+    "source_sha256": "e1a783f3939238160669d73b6582066012322d56e357e78de203a5f9723192a7",
+    "candidate_blob": "5d1317c8fb5c8796550371c9817e572a472a2958"
   },
   ".dockerignore": {
     "category": "imported_with_adaptation",

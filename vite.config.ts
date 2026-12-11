@@ -33,6 +33,35 @@ function railPage(): Plugin {
   };
 }
 
+function skillDocumentChunk(id: string): string | undefined {
+  const path = id.replaceAll("\\", "/");
+  const original = /\/skills\/catalog\/([^/]+)\/SKILL\.md\?raw$/.exec(path);
+  if (original) return `skill-original-${original[1]}`;
+  const localized = /\/skills\/catalog-locales\/([^/]+)\/([^/]+)\.md\?raw$/.exec(path);
+  if (localized) return `skill-localized-${localized[1]}-${localized[2]}`;
+}
+
+const lazySkillDocuments: Plugin = {
+  name: "lazy-skill-documents",
+  generateBundle(_, bundle) {
+    const documents = new Set<string>();
+    for (const chunk of Object.values(bundle)) {
+      if (chunk.type !== "chunk") continue;
+      const docs = chunk.moduleIds.filter(id => skillDocumentChunk(id));
+      if (!docs.length) continue;
+      if (docs.length !== 1 || docs.length !== chunk.moduleIds.length || chunk.isEntry) {
+        this.error(`Skill document must load independently: ${docs[0]}`);
+      }
+      documents.add(chunk.fileName);
+    }
+    for (const chunk of Object.values(bundle)) {
+      if (chunk.type === "chunk" && chunk.imports.some(file => documents.has(file))) {
+        this.error(`Static skill document import in ${chunk.fileName}`);
+      }
+    }
+  },
+};
+
 const include = [
   "evals/**/*.test.ts",
   "server/**/*.test.ts",
@@ -48,7 +77,7 @@ const include = [
 ];
 
 export default defineConfig(({ command, mode }) => ({
-  plugins: [react(), tailwindcss(), railPage(), engineRendererGuard, rendererNotices],
+  plugins: [react(), tailwindcss(), railPage(), engineRendererGuard, lazySkillDocuments, rendererNotices],
   build: {
     rollupOptions: {
       input: { index: page("./index.html"), rail: page("./rail.html") },
@@ -59,6 +88,8 @@ export default defineConfig(({ command, mode }) => ({
         // [extname] includes the dot only for files with an extension. NSIS must preserve PDF license filenames.
         assetFileNames: "assets/[name]-[hash][extname]",
         manualChunks(id) {
+          const skill = skillDocumentChunk(id);
+          if (skill) return skill;
           if (/[\\/]src[\\/]locales[\\/]en\.json$/.test(id)) return "locale-en";
           if (!id.includes("node_modules")) return undefined;
           if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return "vendor-react";

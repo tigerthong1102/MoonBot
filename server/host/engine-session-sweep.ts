@@ -186,7 +186,6 @@ export interface EngineSessionSweepDeps {
   mode: Exclude<EngineSessionSweepMode, "off">;
   folders: EngineSessionFolders;
   cacheRoots: readonly string[];
-  /** Read at the start and again just before anything is removed. */
   live(): ReadonlySet<string>;
   logged: ReadonlySet<string>;
   paused?(): boolean;
@@ -273,7 +272,6 @@ export async function sweepEngineSessions(deps: EngineSessionSweepDeps): Promise
   for (const root of deps.folders.claude) {
     if (!(await reachable(dataDir, root))) continue;
     if (write && !(await quietMoment(deps, deps.turnWaitMs ?? TURN_WAIT_MS))) return { ...result, stopped: true };
-    // The write itself only in a quiet moment, checked with no await before it.
     const pinned = await pinClaudeRetention(root, write, () => !deps.paused?.() && !deps.turnsRunning?.()).catch(() => "skipped" as const);
     if (pinned === "set") result.retentionSet++;
     else if (pinned === "kept") result.retentionKept++;
@@ -342,7 +340,6 @@ export async function sweepEngineSessions(deps: EngineSessionSweepDeps): Promise
       result.stopped = true;
       break;
     }
-    // Every entry, all the way down, a week idle and readable, or the whole session stays.
     const sizes: number[] = [];
     let fresh = false;
     for (const entry of session.entries) {
@@ -361,7 +358,7 @@ export async function sweepEngineSessions(deps: EngineSessionSweepDeps): Promise
     }
     let bytes = 0;
     let gone = 0;
-    // A retained cursor may change during the walk. Keep its final check and all moves for this session in one event-loop turn.
+    // A retained cursor may change during the walk.
     for (const [index, entry] of session.entries.entries()) {
       if (!plainlyUnder(entry.root, entry.path)) continue;
       try {
@@ -415,7 +412,6 @@ export async function sweepEngineSessions(deps: EngineSessionSweepDeps): Promise
         if (!stats) continue;
         if (stats.isDirectory() && depth < CACHE_DEPTH) {
           const cleared = await walk(path, depth + 1);
-          // An empty folder only, by rmdir: one that got a file meanwhile stays.
           if (!(cleared && now - stats.mtimeMs >= IDLE_MS && plainlyUnder(root, path) && (!write || (await rmdir(path).then(() => true, () => false))))) empty = false;
           continue;
         }
@@ -424,7 +420,6 @@ export async function sweepEngineSessions(deps: EngineSessionSweepDeps): Promise
             result.stopped = true;
             return false;
           }
-          // A log file in the CLI's own log folder: removed in place, the one listed only.
           const current = await stat(path);
           if (write && !(current?.isFile() && current.ino === stats.ino && (await rm(path, { force: true }).then(() => true, () => false)))) {
             empty = false;

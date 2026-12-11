@@ -2447,13 +2447,13 @@
   },
   "server/host/engine-session-sweep.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Restores the retained-session liveness check after asynchronous scan, quiet-period and filesystem work, immediately before each same-volume quarantine move. Moves for a session run in one event-loop turn so a newly resumed conversation or handed session cannot lose sibling files between moves. Keep the cleanup and scheduling implementation free of inline narration while retaining provider constraints and final liveness and filesystem identity safeguards. State the Cloud opt-in contract without narrating the startup sequence, which the persisted-stamp test exercises.",
+    "reason": "Restores the retained-session liveness check after asynchronous scan, quiet-period and filesystem work, immediately before each same-volume quarantine move. Moves for a session run in one event-loop turn so a newly resumed conversation or handed session cannot lose sibling files between moves. Keep the cleanup and scheduling implementation free of inline narration while retaining provider constraints and final liveness and filesystem identity safeguards. State the Cloud opt-in contract without narrating the startup sequence, which the persisted-stamp test exercises. Keep the cursor race constraint and cover safe session cleanup in executable tests.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
       "server/host/engine-session-sweep.test.ts",
       "server/host/engine-session-sweep.e2e.test.ts"
     ],
-    "candidate_sha256": "b8d136ddea91ecd533e39e1ba696f0ca0fd4aa9187a6ffd15383036447a44f96"
+    "candidate_sha256": "5c461a2239882013429791b55e9dd49a8004e92b947cf90b9e24fc05eca1c6d8"
   },
   "server/host/github-sign-in-cards.ts": {
     "category": "imported_with_adaptation",

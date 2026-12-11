@@ -121,7 +121,7 @@ export class BitwardenSecrets implements VaultProvider {
     const generation = ++this.generation;
     this.refreshing = null;
     let catalog: Catalog;
-    try { catalog = await this.catalog(candidate); }
+    try { catalog = await this.catalog(candidate, () => generation === this.generation); }
     catch (error) { throw problemOf(error); }
     // A connection made or cleared meanwhile wins; a connect it overtook keeps nothing.
     if (generation !== this.generation) throw new BitwardenSecretsProblem("unavailable");
@@ -157,11 +157,13 @@ export class BitwardenSecrets implements VaultProvider {
     return this.client.client;
   }
 
-  private async catalog(credentials: BitwardenSecretsCredentials): Promise<Catalog> {
+  private async catalog(credentials: BitwardenSecretsCredentials, current: () => boolean): Promise<Catalog> {
     const client = this.clientFor(credentials);
-    const names = await client.list();
+    const verify = () => { if (!current()) throw new BitwardenSecretsProblem("unavailable"); };
+    const names = await client.list(verify);
+    verify();
     // Every value in this answer is dropped here and read again when a bot uses it.
-    const notes = new Map((await client.get(names.slice(0, NOTES_MAX).map((secret) => secret.id))).map((secret) => [secret.id, secret.note]));
+    const notes = new Map((await client.get(names.slice(0, NOTES_MAX).map((secret) => secret.id), verify)).map((secret) => [secret.id, secret.note]));
     const logins: LoginEntry[] = [];
     const entries = new Map<string, Entry>();
     for (const secret of names) {
@@ -193,7 +195,7 @@ export class BitwardenSecrets implements VaultProvider {
     // A list read for a connection that was replaced or cleared meanwhile is never kept.
     const current = () => generation === this.generation && sameConnection(this.credentials(), credentials);
     try {
-      const catalog = await this.catalog(credentials);
+      const catalog = await this.catalog(credentials, current);
       if (current()) this.publish(catalog);
     } catch (error) {
       if (current()) this.error = problemOf(error);
@@ -205,11 +207,13 @@ export class BitwardenSecrets implements VaultProvider {
     const credentials = this.credentials();
     if (!credentials) return null;
     const version = this.generation;
+    const current = () => version === this.generation && sameConnection(this.credentials(), credentials);
+    const verify = () => { if (!current()) throw new BitwardenSecretsProblem("unavailable"); };
     let found: SecretValue | null;
-    try { found = (await this.clientFor(credentials).get([secretId])).find((secret) => secret.id === secretId) ?? null; }
-    catch (error) { throw problemOf(error); }
+    try { found = (await this.clientFor(credentials).get([secretId], verify)).find((secret) => secret.id === secretId) ?? null; }
+    catch (error) { if (!current()) return null; throw problemOf(error); }
     // Security: a value that arrives after its connection was removed or replaced is dropped.
-    return this.generation === version && sameConnection(this.credentials(), credentials) ? found : null;
+    return current() ? found : null;
   }
 
   private secretOf(entry: Entry): LinkedSecret {

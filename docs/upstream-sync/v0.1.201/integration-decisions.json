@@ -3354,11 +3354,11 @@
   },
   "server/host/bitwarden-secrets.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Bind asynchronous secret retrieval and catalog publication to the active machine account and connection generation, including renewed credentials for the same account.",
+    "reason": "Revalidate the machine account before reading catalog notes, during item retrieval, and before publishing values or credentials.",
     "evidence": [
       "server/host/bitwarden-secrets.test.ts"
     ],
-    "candidate_sha256": "63ed517e5bbdf5c52597e3142be3fd077d4513f02bd148e17cc4ba45bc88129e"
+    "candidate_sha256": "3e37feda4e07a26dad6e7af69b1f8dcf2bbf8683586588991422b3f01f265c67"
   },
   "server/host/bitwarden-uri-match.ts": {
     "category": "imported_with_adaptation",
@@ -3625,19 +3625,19 @@
   },
   "server/onepassword.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Exercise current fetched item and page checks, and discard superseded account validations after a newer connection is saved.",
+    "reason": "Count SDK operations after disconnect during client creation, vault, item and batch reads. Verify current account, fill rules and reconnect publication.",
     "evidence": [
       "server/onepassword.ts"
     ],
-    "candidate_sha256": "ab687c77cc3012997ec023258bbc2fbe9faa8ec65aa8497ab2c3a7cccad70391"
+    "candidate_sha256": "dd81594a3bf40f03f1c7370fd958a406b04b562c2d692e7cb023f9b6d25b3fb2"
   },
   "server/onepassword.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Check fetched SDK website, category and username during a fill. Publish metadata, account credentials and secret reads only for the current connection.",
+    "reason": "Check fetched SDK website, category and username during fill. Validate the connection before each SDK request and before publishing results or credentials.",
     "evidence": [
       "server/onepassword.test.ts"
     ],
-    "candidate_sha256": "11264fa671232e57a4c6e39f9565dd591a11452bbabfa0c68846c5909f17f2e4"
+    "candidate_sha256": "6369b203c72bf408cda8f47a7a33370f2ebb67e3ea31c645c064b3283e957498"
   },
   "server/testing/fake-onepassword.ts": {
     "category": "imported_with_adaptation",
@@ -3767,5 +3767,21 @@
       "server/host/bitwarden-vault.test.ts"
     ],
     "candidate_sha256": "e34e332eead7fa436ee9ae494e57b1609f0d51fb570162412042ce04516cc330"
+  },
+  "server/host/bitwarden-secrets-api.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Check authorization before sign-in and each authenticated request, including token retries and subsequent secret batches.",
+    "evidence": [
+      "server/host/bitwarden-secrets.test.ts"
+    ],
+    "candidate_sha256": "24fac87aace0baef1a446906e5e0de2cbf589812345d9cb333febaa81efee1b4"
+  },
+  "server/host/bitwarden-secrets.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Count transport calls during disconnect at sign-in, catalog listing and the first secret batch while retaining coverage of normal sessions and reconnects.",
+    "evidence": [
+      "server/host/bitwarden-secrets-api.ts"
+    ],
+    "candidate_sha256": "43d1d5d94d1c438e66061e95314c37016b8c8b590eafe1a8d21a143bfa4c6214"
   }
 }

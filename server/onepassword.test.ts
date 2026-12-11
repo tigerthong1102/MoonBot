@@ -414,6 +414,45 @@ describe("1Password secrets", () => {
 });
 
 describe("1Password connection lifetime", () => {
+  it.each(["connect", "vaults", "items", "contents"])("dispatches no further catalog reads after disconnect during %s", async stage => {
+    const started = deferred(), resume = deferred();
+    const calls: string[] = [];
+    const step = async (name: string) => {
+      calls.push(name);
+      if (name === stage) { started.resolve(); await resume.promise; }
+    };
+    let token: string | null = TOKEN;
+    const vault = new OnePasswordLogins({ token: () => token, connect: async () => {
+      await step("connect");
+      return {
+        vaults: async () => { await step("vaults"); return [{ id: "first", title: "First" }, { id: "next", title: "Next" }]; },
+        items: async () => { await step("items"); return [{ id: "item", title: "Fixture", category: "Password", urls: [] }]; },
+        contents: async () => { await step("contents"); return new Map(); },
+      };
+    } });
+    const listing = vault.refresh();
+    await started.promise;
+    const count = calls.length;
+    token = null;
+    vault.clear();
+    resume.resolve();
+    await listing;
+    expect(calls).toHaveLength(count);
+    expect(vault.status()).toEqual({ connected: false });
+  });
+
+  it("checks the connection before a single item request dispatches", async () => {
+    const { source, calls, setToken } = setup();
+    await source.refresh();
+    const item = linkedSecrets(source)[0]!;
+    calls.length = 0;
+    const pending = source.read(item.id);
+    setToken(null);
+    source.clear();
+    await pending;
+    expect(calls).toHaveLength(0);
+  });
+
   it("keeps only the current connection when a previous validation finishes after it", async () => {
     let saved: string | null = null;
     const started = deferred(), resume = deferred();

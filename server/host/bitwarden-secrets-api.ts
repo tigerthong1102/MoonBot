@@ -109,8 +109,8 @@ export class SecretsManagerClient {
   }
 
   /** Every secret the machine account reads, by id and name; no value is read. */
-  async list(): Promise<SecretName[]> {
-    const { answer, key } = await this.call("GET", (session) => `/organizations/${session.organizationId}/secrets`);
+  async list(verify?: () => void): Promise<SecretName[]> {
+    const { answer, key } = await this.call(verify, "GET", (session) => `/organizations/${session.organizationId}/secrets`);
     const secrets = (this.parse(answer) as { secrets?: unknown } | null)?.secrets;
     if (!Array.isArray(secrets)) throw new SecretsApiError("unreadable");
     return (secrets as Array<{ id?: unknown; key?: unknown }>).flatMap((secret) =>
@@ -118,19 +118,19 @@ export class SecretsManagerClient {
   }
 
   /** The secrets named, decrypted; one the account no longer reads is left out. */
-  async get(ids: readonly string[]): Promise<SecretValue[]> {
+  async get(ids: readonly string[], verify?: () => void): Promise<SecretValue[]> {
     const found: SecretValue[] = [];
-    for (let start = 0; start < ids.length; start += BATCH) found.push(...await this.getBatch(ids.slice(start, start + BATCH)));
+    for (let start = 0; start < ids.length; start += BATCH) found.push(...await this.getBatch(ids.slice(start, start + BATCH), verify));
     return found;
   }
 
   /** Bitwarden refuses a whole batch with 404 when one secret in it is gone, so a refused batch is read again in halves. */
-  private async getBatch(ids: readonly string[]): Promise<SecretValue[]> {
-    const { answer, key } = await this.call("POST", () => "/secrets/get-by-ids", { ids });
+  private async getBatch(ids: readonly string[], verify?: () => void): Promise<SecretValue[]> {
+    const { answer, key } = await this.call(verify, "POST", () => "/secrets/get-by-ids", { ids });
     if (answer.status === 404) {
       if (ids.length < 2) return [];
       const half = Math.ceil(ids.length / 2);
-      return [...await this.getBatch(ids.slice(0, half)), ...await this.getBatch(ids.slice(half))];
+      return [...await this.getBatch(ids.slice(0, half), verify), ...await this.getBatch(ids.slice(half), verify)];
     }
     const data = (this.parse(answer) as { data?: unknown } | null)?.data;
     if (!Array.isArray(data)) throw new SecretsApiError("unreadable");
@@ -139,9 +139,11 @@ export class SecretsManagerClient {
   }
 
   /** Signs in again once when the bearer token was refused. */
-  private async call(method: "GET" | "POST", path: (session: Session) => string, body?: unknown): Promise<{ answer: { status: number; text: string }; key: SecretsKey }> {
+  private async call(verify: (() => void) | undefined, method: "GET" | "POST", path: (session: Session) => string, body?: unknown): Promise<{ answer: { status: number; text: string }; key: SecretsKey }> {
     for (let attempt = 0; ; attempt++) {
+      verify?.();
       const session = await this.signIn();
+      verify?.();
       const answer = await this.send(`${this.server.api}${path(session)}`, method, { authorization: `Bearer ${session.bearer}`, ...(body ? { "content-type": "application/json" } : {}) },
         body ? JSON.stringify(body) : undefined);
       if (answer.status !== 401 || attempt > 0) return { answer, key: session.key };

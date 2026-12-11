@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { deferred } from "../testing/deferred.ts";
 import { BotLogins } from "../bot-logins.ts";
 import { json, readBody } from "../harness/http.ts";
 import type { OnePasswordLogins } from "../onepassword.ts";
@@ -161,6 +162,27 @@ describe("Bitwarden Secrets Manager in the Vault", () => {
     expect((await vault.refresh()).error).toBe("Bitwarden is limiting requests right now. Try again in a few minutes.");
     expect(vault.failure()).toBe("rate-limited");
     expect(linkedSites(vault, "pepper")).toHaveLength(1);
+  });
+
+  it.each(["/connect/token", "/organizations/", "/get-by-ids"])("stops further requests after disconnect during %s", async stage => {
+    const fake = fakeBws({ secrets: Array.from({ length: 101 }, (_, index) => ({ key: `fixture-${index}`, value: "fixture" })) });
+    let saved: { serverUrl: string; accessToken: string } | null = { serverUrl: SERVER, accessToken: fake.accessToken };
+    const started = deferred(), resume = deferred();
+    let calls = 0;
+    const vault = new BitwardenSecrets({ credentials: () => saved, fetch: async (url, init) => {
+      calls++;
+      if (url.includes(stage)) { started.resolve(); await resume.promise; }
+      return fake.fetch(url, init);
+    } });
+    const listing = vault.refresh();
+    await started.promise;
+    const count = calls;
+    saved = null;
+    vault.clear();
+    resume.resolve();
+    await listing;
+    expect(calls).toBe(count);
+    expect(vault.status()).toEqual({ connected: false });
   });
 
   it("never keeps a list that was being read when it was disconnected", async () => {

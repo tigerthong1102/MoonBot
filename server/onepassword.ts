@@ -334,8 +334,11 @@ export class OnePasswordLogins implements VaultProvider {
   private async load(version: number, candidate?: string, save?: () => void): Promise<OnePasswordStatus> {
     const token = candidate ?? this.token();
     if (!token) { this.clear(); return this.status(); }
+    const current = () => version === this.generation && (candidate !== undefined || token === this.token());
+    const verify = () => { if (!current()) throw new Error("The 1Password connection changed."); };
     try {
       const client = await this.clientFor(token);
+      verify();
       const vaults = await client.vaults();
       const entries: Entry[] = [];
       const secrets: SecretEntry[] = [];
@@ -343,6 +346,7 @@ export class OnePasswordLogins implements VaultProvider {
       const counted: Array<Omit<OnePasswordVault, "bots">> = [];
       for (const vault of vaults) {
         let items = 0;
+        verify();
         const listed = await client.items(vault.id);
         // Website logins and secret items come first, so Logins without a website never push one out of MAX_ITEMS.
         const wanted = [...listed.filter((item) => isLogin(item) || SECRET_CATEGORIES.has(item.category)),
@@ -350,6 +354,7 @@ export class OnePasswordLogins implements VaultProvider {
         for (let start = 0; start < wanted.length; start += FIELDS_BATCH) {
           const batch = wanted.slice(start, start + FIELDS_BATCH);
           // Every value in this answer is dropped here and read again when a bot uses it.
+          verify();
           const contents = await client.contents(vault.id, batch.map((item) => item.id));
           for (const item of batch) {
             const content = contents.get(item.id);
@@ -371,10 +376,7 @@ export class OnePasswordLogins implements VaultProvider {
         }
         counted.push({ id: vault.id, title: vault.title, items });
       }
-      if (version !== this.generation || (!candidate && token !== this.token())) {
-        if (candidate) throw new Error("The 1Password connection changed.");
-        return this.status();
-      }
+      verify();
       if (candidate) { save?.(); this.generation++; }
       this.entries = entries.sort((a, b) => a.site.localeCompare(b.site) || a.username.localeCompare(b.username));
       this.secrets = secrets.sort((a, b) => a.name.localeCompare(b.name));
@@ -386,7 +388,7 @@ export class OnePasswordLogins implements VaultProvider {
       this.error = undefined;
       return this.connected();
     } catch (error) {
-      if (version !== this.generation) {
+      if (!current()) {
         if (candidate) throw new Error("The 1Password connection changed.");
         return this.status();
       }
@@ -444,6 +446,7 @@ export class OnePasswordLogins implements VaultProvider {
     if (!token) return undefined;
     try {
       const client = await this.clientFor(token);
+      if (this.generation !== version || this.token() !== token) return undefined;
       const content = (await client.contents(vaultId, [itemId])).get(itemId);
       return this.generation === version && this.token() === token ? content ?? undefined : undefined;
     } catch (error) {

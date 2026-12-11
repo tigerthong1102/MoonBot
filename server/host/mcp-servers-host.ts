@@ -125,8 +125,9 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
     const own = join(deps.dataDir, "workspaces", botId);
     return { id: botId, cwd: existsSync(own) ? own : deps.dataDir };
   };
+  const selects = (bot: Bot, name: string) => (!bot.mcpServers || bot.mcpServers.includes(name)) && canUseMcpServer(bot.toolScope, name);
   const selection = (name: string, bot: Bot | undefined): StoredMcpServer | null => {
-    if (!bot || !deps.startsServers(bot.id) || (bot.mcpServers && !bot.mcpServers.includes(name)) || !canUseMcpServer(bot.toolScope, name)) return null;
+    if (!bot || !deps.startsServers(bot.id) || !selects(bot, name)) return null;
     const parsed = parseStoredMcpServer(name, deps.cfg().mcpServers?.[name]);
     if (!parsed.ok || !parsed.server.enabled || parsed.server.runsOn || !mcpServerServes(parsed.server, bot.id)) return null;
     return Object.hasOwn(deps.policy({ [name]: parsed.server }), name) ? parsed.server : null;
@@ -235,7 +236,8 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
   };
 
   return {
-    health,
+    health, permitted,
+    canTestAs: (botId: string, name: string) => deps.bots().some(bot => bot.id === botId && selects(bot, name)),
     /** How Test starts a command server: as the turns of its bot, or of any bot. */
     probeAs: (server: { bot?: string }) => (server.bot ? asBot(server.bot) : {}),
     mounted,

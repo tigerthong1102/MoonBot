@@ -41,6 +41,7 @@ const DISCOVERY_MS = 5_000;
 const UNAUTHORIZED = /unauthori[sz]ed|forbidden|not authenticated|authentication (?:failed|required)|invalid (?:api[ _-]?)?(?:key|token|credentials)/i;
 
 export interface McpProbeOptions {
+  current?(): boolean;
   extension?: boolean;
   observe?(info: { tools: unknown[]; uiExtension: "ok" | "refused" | "unknown" }): void;
   /** Start a command server as a bot's turn would: in the bot box where turns are boxed, its configured environment
@@ -119,9 +120,14 @@ export function probeMcpServer(
   signal?: AbortSignal,
   options: McpProbeOptions = {},
 ): Promise<McpProbeResult> {
+  if (options.current?.() === false) return Promise.resolve(changedProbe());
   return isRemoteMcpServer(server)
     ? probeRemoteMcpServer(server, timeoutMs ?? REMOTE_PROBE_TIMEOUT_MS, signal, options)
     : probeStdioMcpServer(server, timeoutMs ?? STDIO_PROBE_TIMEOUT_MS, signal, options);
+}
+
+function changedProbe(): McpProbeResult {
+  return { ok: false, reason: "keys", error: "The MCP server or its permissions changed. Test it again." };
 }
 
 function observeProbe(options: McpProbeOptions, tools: unknown[], uiExtension: "ok" | "refused" | "unknown"): void {
@@ -193,25 +199,31 @@ async function probeRemoteMcpServer(
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), timeoutMs);
   const combined = signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal;
-  const client = options.via
-    ? new RemoteMcpClient({ ...server, url: options.via.url, headers: {} }, { maxBytes: MAX_REMOTE_MCP_BYTES, fetch: options.via.fetch })
-    : new RemoteMcpClient(server, { maxBytes: MAX_REMOTE_MCP_BYTES });
+  const transport = options.via?.fetch ?? fetch;
+  const target = options.via ? { ...server, url: options.via.url, headers: {} } : server;
+  const client = new RemoteMcpClient(target, { maxBytes: MAX_REMOTE_MCP_BYTES, fetch: (input, init) => {
+    if (options.current?.() === false) return Promise.reject(new Error("MCP permissions changed."));
+    return transport(input, { ...init, redirect: "manual" });
+  } });
   try {
     await client.initialize("StartupBot", combined, options.extension ? { extensions: { [APP_EXTENSION_KEY]: UI_EXTENSION } } : {});
     const result = await client.request("tools/list", {}, combined);
     const tools = result && typeof result === "object" ? (result as { tools?: unknown }).tools : undefined;
     if (!Array.isArray(tools)) return { ok: false, error: "The server did not return a valid MCP tools list." };
+    if (options.current?.() === false) return changedProbe();
     observeProbe(options, tools, client.extensions ?? "unknown");
     if (!sendsCredentials(server) && await callsNeedSignIn(client, server.url, tools, combined, options.tryReadOnlyTool === true)) {
-      return { ok: false, auth: "required", error: SIGN_IN_REQUIRED };
+      return options.current?.() === false ? changedProbe() : { ok: false, auth: "required", error: SIGN_IN_REQUIRED };
     }
+    if (options.current?.() === false) return changedProbe();
     const secrets = server.oauth?.clientSecret ? { ...server.headers, "oauth.clientSecret": server.oauth.clientSecret } : server.headers;
     return { ok: true, ...publicTools(tools, secrets) };
   } catch (error) {
+    if (options.current?.() === false) return changedProbe();
     if (signal?.aborted) return { ok: false, error: publicProbeError("cancelled") };
     if (timeout.signal.aborted) return { ok: false, error: publicProbeError("timeout"), reason: "timeout" };
     if (error instanceof McpHttpError && error.status === 401 && await asksForSignIn(server.url, error, "connect", signal)) {
-      return { ok: false, auth: "required", error: SIGN_IN_REQUIRED };
+      return options.current?.() === false ? changedProbe() : { ok: false, auth: "required", error: SIGN_IN_REQUIRED };
     }
     if (error instanceof McpHttpError && error.kind === "status" && (error.status === 401 || error.status === 403)) {
       return { ok: false, error: `The server didn't accept the keys (HTTP ${error.status}). Check the header values.`, reason: "keys", status: error.status };
@@ -283,6 +295,7 @@ function probeStdioMcpServer(
     };
     const splitter = createLineSplitter((line) => {
       if (settled || !line.trim()) return;
+      if (options.current?.() === false) { finish(changedProbe()); return; }
       let frame: unknown;
       try {
         frame = JSON.parse(line);

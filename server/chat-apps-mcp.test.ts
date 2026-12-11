@@ -36,7 +36,7 @@ const REPORT = {
 const cleanup: Array<() => Promise<void> | void> = [];
 afterEach(async () => { for (const step of cleanup.splice(0).reverse()) await step(); });
 
-function setup(options: { keys?: Parameters<typeof createChatAppsMcp>[0]["keys"]; servers?: Record<string, Record<string, unknown>>; scope?: BotRecord["toolScope"]; approval?: "ask" | "full"; needsSignIn?: string[]; probe?: typeof probeMcpServer; oauth?: ChatAppsMcpOAuth; startupProbes?: boolean; probeAs?: (server: { bot?: string }) => { id?: string; cwd?: string } } = {}) {
+function setup(options: { mayProbe?: (name: string, botId: string) => boolean; mountedServers?: Parameters<typeof createChatAppsMcp>[0]["mountedServers"]; keys?: Parameters<typeof createChatAppsMcp>[0]["keys"]; servers?: Record<string, Record<string, unknown>>; scope?: BotRecord["toolScope"]; approval?: "ask" | "full"; needsSignIn?: string[]; probe?: typeof probeMcpServer; oauth?: ChatAppsMcpOAuth; startupProbes?: boolean; probeAs?: (server: { bot?: string }) => { id?: string; cwd?: string } } = {}) {
   const dataDir = mkdtempSync(join(tmpdir(), "omb-chat-apps-mcp-"));
   cleanup.push(() => removeTempDir(dataDir));
   const threads = new Map<string, Message[]>();
@@ -68,10 +68,11 @@ function setup(options: { keys?: Parameters<typeof createChatAppsMcp>[0]["keys"]
   const mcp: ChatAppsMcp = createChatAppsMcp({
     store, apps,
     storedServers: () => servers,
-    mountedServers: () => Object.fromEntries(Object.entries(servers).filter(([, server]) => server.enabled !== false).map(([name, server]) => {
+    mayProbe: options.mayProbe,
+    mountedServers: options.mountedServers ?? (() => Object.fromEntries(Object.entries(servers).filter(([, server]) => server.enabled !== false).map(([name, server]) => {
       const { enabled: _enabled, apps: _apps, ...spec } = server;
       return [name, ("url" in spec ? { headers: {}, ...spec } : { args: [], env: {}, ...spec }) as McpServerSpec];
-    })),
+    }))),
     oauth: options.oauth ?? { authState: (name) => (options.needsSignIn?.includes(name) ? "needs-sign-in" : "none"), accessToken: async () => null, requireSignIn: () => {} },
     startupProbes: options.startupProbes ?? false,
     ...(options.probe ? { probe: options.probe } : {}),
@@ -378,6 +379,20 @@ describe("mounts and probes", () => {
     expect(warm).toHaveBeenCalledExactlyOnceWith("board", expect.anything(), "bot-scout");
     expect(resolve).toHaveBeenCalledExactlyOnceWith("board", expect.anything(), "bot-scout");
     expect(probe.mock.calls[0]?.[3]?.asBot?.id).toBe("bot-scout");
+  });
+
+  it("discovers a bot-owned URL server with a cold linked key before any turn mounts it", async () => {
+    const server = { type: "http", url: "https://fixture.invalid/mcp", enabled: true, bot: "bot-scout" };
+    const mayProbe = vi.fn((_name: string, bot: string) => bot === "bot-scout");
+    let ready = false;
+    const warm = vi.fn(async () => { ready = true; });
+    const resolve = vi.fn((_name, server) => ({ ok: ready, server }));
+    const probe = vi.fn<typeof probeMcpServer>(async () => ({ ok: true, tools: [] }));
+    const { mcp } = setup({ servers: { board: server }, mayProbe, mountedServers: () => ({}), keys: { warm, resolve } as never, probe });
+    mcp.serverChanged("board");
+    await vi.waitFor(() => expect(probe).toHaveBeenCalledOnce());
+    expect(warm).toHaveBeenCalledExactlyOnceWith("board", expect.anything(), "bot-scout");
+    expect(mayProbe).toHaveBeenCalledWith("board", "bot-scout");
   });
 
   it("drops a queued probe when its server is replaced while keys are loading", async () => {

@@ -3667,15 +3667,17 @@
   },
   "server/host/mcp-servers-host.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Command and URL health probes revalidate the selected bot, server configuration and current Vault grant at dispatch; skipped checks do not record a startup failure. Deleting a saved key retires its MCP grants in the same Vault write, preserves the affected server notifications, and requires a fresh grant for a returned copy. Current explicit transfer grants survive either arrival order; legacy dangling local grants do not.",
+    "reason": "Command and URL health probes revalidate the selected bot, server configuration and current Vault grant at dispatch; skipped checks do not record a startup failure. Deleting a saved key retires its MCP grants in the same Vault write, preserves the affected server notifications, and requires a fresh grant for a returned copy. Current explicit transfer grants survive either arrival order; legacy dangling local grants do not. Check live bot selection and Vault authority before each credentialed probe request. Permit authorized discovery to warm cold linked keys.",
     "evidence": [
       "server/host/mcp-health-authority.test.ts",
       "server/host/mcp-servers-host.test.ts",
       "server/mcp-health.test.ts",
       "server/vault-store.test.ts",
-      "server/routes/vault.test.ts"
+      "server/routes/vault.test.ts",
+      "server/mcp-probe.test.ts",
+      "server/chat-apps-mcp.test.ts"
     ],
-    "candidate_sha256": "9ed3451147a80ca0380d9dc62c00ad77d7aa73d95a1c48683a42452dc841d538"
+    "candidate_sha256": "10ee9f1f1fbea1b270e485705f37a8077bf294c91fd0ee34cb633700097f1f3a"
   },
   "server/host/mcp-servers-host.test.ts": {
     "category": "imported_with_adaptation",
@@ -3709,13 +3711,15 @@
   },
   "server/chat-apps-mcp.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Bind automatic discovery and explicit connection tests to the current MCP server, requesting bot and vault grants.",
+    "reason": "Bind automatic discovery and explicit connection tests to the current MCP server, requesting bot and vault grants. Check live bot selection and Vault authority before each credentialed probe request. Permit authorized discovery to warm cold linked keys.",
     "evidence": [
       "server/chat-apps-mcp.test.ts",
       "server/host/mcp-config.test.ts",
-      "server/routes/mcp-servers.test.ts"
+      "server/routes/mcp-servers.test.ts",
+      "server/mcp-probe.test.ts",
+      "server/host/mcp-health-authority.test.ts"
     ],
-    "candidate_sha256": "0dce3135a789fa425272807174a2cdb7d7a76e05745339c0f44156b2ab81681d"
+    "candidate_sha256": "5085a139add497281adc4800b591fac5e7ae2e0cf00b8c49d380cfbc61ba3911"
   },
   "server/host/mcp-config.test.ts": {
     "category": "imported_with_adaptation",
@@ -3739,13 +3743,15 @@
   },
   "server/chat-apps-mcp.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Bind automatic discovery and explicit connection tests to the current MCP server, requesting bot and vault grants.",
+    "reason": "Bind automatic discovery and explicit connection tests to the current MCP server, requesting bot and vault grants. Check live bot selection and Vault authority before each credentialed probe request. Permit authorized discovery to warm cold linked keys.",
     "evidence": [
       "server/chat-apps-mcp.test.ts",
       "server/host/mcp-config.test.ts",
-      "server/routes/mcp-servers.test.ts"
+      "server/routes/mcp-servers.test.ts",
+      "server/mcp-probe.test.ts",
+      "server/host/mcp-health-authority.test.ts"
     ],
-    "candidate_sha256": "cb7a89dca0f58d3a962bf17868ed5a32b39abe8f8c5aa6a098a0c455df0ac82f"
+    "candidate_sha256": "ddee421bb8b60fdab2348aefbffb444232fcae66705ecd8920c821feb9f7c745"
   },
   "server/host/mcp-config.ts": {
     "category": "imported_with_adaptation",
@@ -3783,5 +3789,35 @@
       "server/host/bitwarden-secrets-api.ts"
     ],
     "candidate_sha256": "43d1d5d94d1c438e66061e95314c37016b8c8b590eafe1a8d21a143bfa4c6214"
+  },
+  "server/mcp-probe.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Check live bot selection and Vault authority before each credentialed probe request. Permit authorized discovery to warm cold linked keys.",
+    "evidence": [
+      "server/mcp-probe.test.ts",
+      "server/chat-apps-mcp.test.ts",
+      "server/host/mcp-health-authority.test.ts"
+    ],
+    "candidate_sha256": "8d72b172827dc3d47f9cb13ed00227eea99f7c5665e57f2cf42ac622af1429e5"
+  },
+  "server/bot-box/broker-probe.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Check live bot selection and Vault authority before each credentialed probe request. Permit authorized discovery to warm cold linked keys.",
+    "evidence": [
+      "server/mcp-probe.test.ts",
+      "server/chat-apps-mcp.test.ts",
+      "server/host/mcp-health-authority.test.ts"
+    ],
+    "candidate_sha256": "8e35ddae90cc66111d7f76f15852892cf2b1c6b353ad604f9ce1e0f5a26ca9e4"
+  },
+  "server/mcp-probe.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Check live bot selection and Vault authority before each credentialed probe request. Permit authorized discovery to warm cold linked keys.",
+    "evidence": [
+      "server/mcp-probe.test.ts",
+      "server/chat-apps-mcp.test.ts",
+      "server/host/mcp-health-authority.test.ts"
+    ],
+    "candidate_sha256": "808331d045bc9d93515091cd9662c252499f2c564301a8780323f211c948f46a"
   }
 }

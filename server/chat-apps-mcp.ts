@@ -47,6 +47,7 @@ export interface ChatAppsMcpDeps {
   storedServers(): Record<string, unknown>;
   /** A server's `vault:<id>` keys, read when it is probed. */
   keys?: McpKeys;
+  mayProbe?(name: string, botId: string): boolean;
   mountedServers(bot: BotRecord): Record<string, McpServerSpec>;
   personMcp?(): readonly string[];
   probeAs?(server: { bot?: string }): NonNullable<McpProbeOptions["asBot"]>;
@@ -461,23 +462,28 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
         if (!botId) return true;
         const bot = store.bot(botId);
         return Boolean(bot && mcpServerServes(stored, botId) && canUseMcpServer(bot.toolScope, name)
-          && Object.hasOwn(deps.mountedServers(bot), name));
+          && (deps.mayProbe?.(name, botId) ?? Object.hasOwn(deps.mountedServers(bot), name)));
       };
       if (!current()) return;
       await deps.keys?.warm(name, stored, botId);
       if (!current()) return;
       const keyed = deps.keys ? deps.keys.resolve(name, stored, botId) : { ok: true as const, server: stored };
       if (!keyed.ok) return;
+      const authState = isRemoteMcpServer(stored) ? deps.oauth.authState(name, stored.url) : null;
       const target = isRemoteMcpServer(keyed.server) ? await signedIn(name, keyed.server) : keyed.server;
       if (!target || !current()) return;
-      if (deps.keys && isRemoteMcpServer(stored)) {
+      const authorized = () => {
+        if (!current() || (isRemoteMcpServer(stored) && deps.oauth.authState(name, stored.url) !== authState)) return false;
+        if (!deps.keys) return true;
         const latest = deps.keys.resolve(name, stored, botId);
-        if (!latest.ok || !isDeepStrictEqual(latest.server, keyed.server)) return;
-      }
+        return latest.ok && isDeepStrictEqual(latest.server, keyed.server);
+      };
+      if (isRemoteMcpServer(stored) && !authorized()) return;
       const execBot = isRemoteMcpServer(target) ? undefined : (deps.probeAs?.({ bot: botId }) ?? (botId ? { id: botId } : {}));
       if (execBot && execBot.id !== botId) return;
       const probed = { ...target, enabled: true } as StoredMcpServer;
-      const result = await probe(probed, BACKGROUND_PROBE_MS, undefined, { ...probeOptions(name, keyed.server), ...(execBot && { asBot: execBot }) });
+      const result = await probe(probed, BACKGROUND_PROBE_MS, undefined, { ...probeOptions(name, keyed.server), current: authorized, ...(execBot && { asBot: execBot }) });
+      if (!current()) return;
       if (!result.ok && result.auth === "required" && isRemoteMcpServer(probed) && !sendsCredentials(probed)) deps.oauth.requireSignIn(name, probed.url);
       log(`probed ${name}: ${result.ok ? `apps=${catalog.get(name, stored)?.apps === true}` : result.auth === "required" ? "needs sign-in" : "failed"}`);
     }).catch((error: unknown) => log(`probe of ${name} failed: ${String(error)}`));

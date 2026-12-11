@@ -23,13 +23,14 @@ export function brokerPath(box: { broker(): BrokerPath["broker"] | null; brokerS
 }
 
 /** A short-lived grant for one server, as a turn gets one: the address and fetch to test it with, and `done` to revoke it. */
-export function brokeredServer(path: BrokerPath, name: string, server: { url: string; headers: Record<string, string> }): { url: string; fetch: typeof fetch; done(): Promise<void> } {
+export function brokeredServer(path: BrokerPath, name: string, server: { url: string; headers: Record<string, string> }, current?: () => boolean): { url: string; fetch: typeof fetch; done(): Promise<void> } {
   const threadId = `mcp-test-${randomUUID()}`;
   const grant = mcpGrantName(name);
   const { token } = path.broker.mintForThread({ threadId, grants: { [grant]: { upstream: server.url, headers: { ...server.headers } } }, ttlMs: PROBE_GRANT_TTL_MS });
   let agent: Agent | undefined;
   const brokered: typeof fetch = async (input, init) => {
     const { Agent: UndiciAgent, fetch: fetchVia } = (await import("undici")).default;
+    if (current?.() === false) throw new Error("MCP permissions changed.");
     agent ??= new UndiciAgent({ connect: { socketPath: path.socketPath } });
     const response = await fetchVia(String(input instanceof Request ? input.url : input), { ...init, dispatcher: agent } as Parameters<typeof fetchVia>[1]) as unknown as Response;
     if (response.status !== 502 || !(response.headers.get("content-type") ?? "").startsWith("application/json")) return response;

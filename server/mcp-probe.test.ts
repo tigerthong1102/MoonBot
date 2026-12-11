@@ -49,6 +49,24 @@ function watch<T>(pending: Promise<T>): { done: boolean; value?: T } {
 afterEach(() => { vi.useRealTimers(); });
 
 describe("custom MCP probe", () => {
+  it("stops a remote handshake after its grant is withdrawn and leaves the catalog alone", async () => {
+    let live = true;
+    const sent: string[] = [];
+    const observe = vi.fn();
+    const url = "https://fixture.invalid/mcp";
+    const transport: typeof fetch = async (_input, init) => {
+      const frame = JSON.parse(String(init?.body));
+      sent.push(frame.method);
+      live = false;
+      return Response.json({ jsonrpc: "2.0", id: frame.id, result: { protocolVersion: "2025-06-18" } });
+    };
+    const result = await probeMcpServer({ enabled: true, type: "http", url, headers: {} }, undefined, undefined,
+      { via: { url, fetch: transport }, current: () => live, observe });
+    expect(sent).toEqual(["initialize"]);
+    expect(result).toMatchObject({ ok: false, reason: "keys" });
+    expect(observe).not.toHaveBeenCalled();
+  });
+
   it("keeps an npm cache that works and preserves a per-server override", () => {
     const cache = mkdtempSync(join(tmpdir(), "omb-npm-cache-"));
     try {

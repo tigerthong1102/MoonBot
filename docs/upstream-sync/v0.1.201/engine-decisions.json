@@ -2287,15 +2287,16 @@
   },
   ".github/workflows/docker.yml": {
     "category": "imported_with_adaptation",
-    "reason": "The build context includes the licenses copied to the images. Container tests verify Debian Chromium and cache keys on both architectures, native modules, and each final target. The HTTPS integration test now waits for a healthy application descriptor through Caddy before attempting pairing. The one-time pairing code is not printed.",
+    "reason": "The build context includes the licenses copied to the images. Container tests verify Debian Chromium and cache keys on both architectures, native modules, and each final target. The HTTPS integration test now waits for a healthy application descriptor through Caddy before attempting pairing. The one-time pairing code is not printed. The tenant smoke uses Docker-assigned loopback ports and retains localhost HTTP and TLS origins through service restarts.",
     "evidence": [
       "scripts/docker-image.test.ts",
       "Dockerfile",
       ".github/workflows/docker.yml",
-      "deploy/Caddyfile"
+      "deploy/Caddyfile",
+      "deploy/docker-compose.yml"
     ],
-    "source_sha256": "97c655c4ea59692fe740eb4cb536922ee596cdffd6dfecf66e87ebb61be1eb7c",
-    "candidate_blob": "e7d9efff30bb1c8fab06a785629244e32a11c2cd"
+    "source_sha256": "1739a3f3d5cc4d838425da969fb27df52e6ce50f56d6ed7911c28280b4ee8320",
+    "candidate_blob": "6c0aa5930baccb0bd89c8d21ff1fc589d69e6678"
   },
   ".github/workflows/package-win.yml": {
     "category": "imported_with_adaptation",

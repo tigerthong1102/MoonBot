@@ -3053,8 +3053,8 @@
     "candidate_sha256": "5c72d58033efb9c74ac1f8798cfc950458541ffd27cab24961281fa941020632"
   },
   "server/routine-intervals.ts": {
-    "category": "imported_unchanged",
-    "reason": "The candidate matches the filtered vendor source. Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy. Retain the module boundary expressed by this header: Interval day and hour restrictions use the host's local time. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
+    "category": "imported_with_adaptation",
+    "reason": "The interval calculations match the filtered vendor source. Integrates upstream scheduled script and recovery handling with Twin waiting and same-run continuation and the fork’s persisted run and occurrence policy. Retain the module boundary expressed by this header: Interval day and hour restrictions use the host's local time. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
     "evidence": [
       "server/routines.test.ts",
       "server/routine-recovery.e2e.test.ts",
@@ -3126,7 +3126,7 @@
     "candidate_sha256": "1bcb23008ddced8459f4ca564d2fc9475ec5772deb8f9b5b2e4c36e706964142"
   },
   "server/routine-request-receipt.ts": {
-    "category": "imported_unchanged",
+    "category": "imported_with_adaptation",
     "reason": "Keeps the vendor receipt representation for routine proposals, including confirmed script operations. The authority gate is enforced at submission. Retain the module boundary expressed by this header: Replaying the same approval card must never apply a routine change twice. The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
     "evidence": [
       "server/routine-request-script.test.ts",

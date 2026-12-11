@@ -117,12 +117,28 @@ jobs:
           trap 'echo "Tenant stack smoke failed at script line $LINENO" >&2' ERR
           docker rm -f omb >/dev/null
           printf 'DOMAIN=localhost\nENGINES=\nOMB_IMAGE=openmausbot:ci\n' > deploy/.env
-          docker compose -f deploy/docker-compose.yml up -d --no-build
+          ports="$RUNNER_TEMP/tenant-smoke-ports.yml"
+          cat > "$ports" <<'YAML'
+          services:
+            caddy:
+              ports: !override
+                - "127.0.0.1::80"
+                - "127.0.0.1::443"
+          YAML
+          export COMPOSE_FILE="deploy/docker-compose.yml:$ports"
+          export COMPOSE_ENV_FILES="$PWD/deploy/.env"
+          docker compose up -d --no-build
+          curl() {
+            local tls plain
+            tls=$(docker compose port caddy 443) || return 7
+            plain=$(docker compose port caddy 80) || return 7
+            command curl --connect-to "localhost:443:$tls" --connect-to "localhost:80:$plain" "$@"
+          }
           for i in $(seq 1 45); do
             if curl -fsk --max-time 2 https://localhost/.well-known/openmausbot/environment |
               jq -e '.environmentId | type == "string" and length > 0' >/dev/null; then break; fi
             sleep 2
-            if [ "$i" = "45" ]; then docker compose -f deploy/docker-compose.yml logs; echo "caddy never answered"; exit 1; fi
+            if [ "$i" = "45" ]; then docker compose logs; echo "caddy never answered"; exit 1; fi
           done
           code() { curl -sk -o /dev/null -w '%{http_code}' --max-time 5 "$@"; }
           body() { curl -sk --max-time 10 "$@"; }
@@ -133,7 +149,7 @@ jobs:
           grep -q 'pair this device' <<<"$(body $H/api/bots)"
           grep -qi '<html' <<<"$(body $H/pair)"                                    # the UI shell is served so /pair can load
           test "$(code http://localhost/)" = 308                                   # HTTP redirects to HTTPS
-          pairing=$(docker compose -f deploy/docker-compose.yml exec -T omb node dist-server/pair-cli.js --label ci)
+          pairing=$(docker compose exec -T omb node dist-server/pair-cli.js --label ci)
           pcode=$(grep -o 'code=[A-Z2-9-]*' <<<"$pairing" | head -1 | cut -d= -f2)
           test -n "$pcode"
           jar=$(mktemp)
@@ -157,7 +173,7 @@ jobs:
           # Caddy has its own container and reaches the server over a Unix socket, so HTTPS comes back by itself
           # whenever the server does. When Caddy shared the server's network, each of these left it in the old,
           # dead network: 443 refused while both containers said healthy.
-          C="docker compose -f deploy/docker-compose.yml"
+          C="docker compose"
           back() { # $1: what happened; HTTPS through Caddy answers again within two minutes, and is still remote
             for i in $(seq 1 60); do
               if grep -q '^{"app":"openmausbot"}$' <<<"$(body $H/api/health || true)" && [ "$(code $H/api/bots)" = 403 ]; then echo "HTTPS back after: $1"; return 0; fi
@@ -173,7 +189,7 @@ jobs:
           $C stop omb && $C start omb && back "docker compose stop omb, then start omb"
           $C stop && $C start && back "docker compose stop, then start (the documented backup)"
           grep -q error <<<"$(body -X POST $H/hooks/wh_nope)"                      # hooks reach the receiver's socket again
-          docker compose -f deploy/docker-compose.yml down -v
+          docker compose down -v
       - name: The bots' sandbox in the server image, on a stock host and on a host prepared by deploy/box
         # A stock Docker host does not let a container build the sandbox: the image then runs as before and says so, and
         # with OMB_BOT_BOX=required (the installer's compose.box.yaml) it refuses bots' commands instead. On a host

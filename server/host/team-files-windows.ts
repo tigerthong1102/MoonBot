@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { rmSync } from "node:fs";
 import { win32 } from "node:path";
+import { windowsQuotaMethods } from "./team-files-windows-quota.ts";
 
 // The server owns the directory handles for the entire synchronous callback, including after the helper exits.
 const source = String.raw`
@@ -72,19 +73,28 @@ public static class TeamDirectoryPin {
             throw new InvalidOperationException("A local volume is required");
         return path;
     }
+    static SafeFileHandle OpenDirectory(string path) {
+        // READ_ATTRIBUTES, SHARE_READ only, OPEN_EXISTING, BACKUP_SEMANTICS | OPEN_REPARSE_POINT.
+        SafeFileHandle file = CreateFileW(path, 0x80, 1, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero);
+        if (file.IsInvalid) throw LastError();
+        try {
+            AttributeTag info;
+            if (!GetFileInformationByHandleEx(file, 9, out info, 8)) throw LastError();
+            if ((info.Attributes & 0x400) != 0) throw new Win32Exception(1920); // reparse point
+            if ((info.Attributes & 0x10) == 0) throw new Win32Exception(267); // not a directory
+            return file;
+        } catch {
+            file.Dispose();
+            throw;
+        }
+    }
     static void Acquire(IntPtr parent) {
         List<IntPtr> owned = new List<IntPtr>();
         try {
             string path = Console.ReadLine(); // Drive root first; successive names are single components.
             if (path == null || path.Length != 3 || path[1] != ':' || path[2] != '\\') throw new ArgumentException();
             for (;;) {
-                // READ_ATTRIBUTES, SHARE_READ only, OPEN_EXISTING, BACKUP_SEMANTICS | OPEN_REPARSE_POINT.
-                using (SafeFileHandle file = CreateFileW(path, 0x80, 1, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero)) {
-                    if (file.IsInvalid) throw LastError();
-                    AttributeTag info;
-                    if (!GetFileInformationByHandleEx(file, 9, out info, 8)) throw LastError();
-                    if ((info.Attributes & 0x400) != 0) throw new Win32Exception(1920); // reparse point
-                    if ((info.Attributes & 0x10) == 0) throw new Win32Exception(267); // not a directory
+                using (SafeFileHandle file = OpenDirectory(path)) {
                     path = VolumePath(file);
                     // A substituted drive can start below the volume root and would leave its real ancestors unpinned.
                     if (owned.Count == 0 && path.TrimEnd('\\').IndexOf('}') != path.TrimEnd('\\').Length - 1) throw new InvalidOperationException("A volume-rooted drive is required");
@@ -104,10 +114,15 @@ public static class TeamDirectoryPin {
             throw;
         }
     }
+    ${windowsQuotaMethods}
     public static int Main(string[] args) {
         try {
             Console.InputEncoding = new UTF8Encoding(false);
             Console.OutputEncoding = new UTF8Encoding(false);
+            if (args.Length == 1 && args[0] == "usage") {
+                Console.WriteLine(Usage(Console.ReadLine()).ToString(CultureInfo.InvariantCulture));
+                return 0;
+            }
             if (args.Length == 1 && args[0] == "rename") {
                 string from = Console.ReadLine(), to = Console.ReadLine();
                 if (!MoveFileExW(from, to, 0)) throw LastError();
@@ -169,7 +184,7 @@ try {
 }
 
 const invalidComponent = /[<>:"/\\|?*]|[ .]$|^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³])(?:\.|$)/iu;
-function invoke(mode: "acquire" | "release" | "rename", input: string): string {
+function invoke(mode: "acquire" | "release" | "rename" | "usage", input: string): string {
   try {
     return execFileSync(executable(), [mode], { input, encoding: "utf8", windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
   } catch (error) {
@@ -197,4 +212,14 @@ export function renameWindowsTeamEntryNoReplace(source: string, destination: str
     throw new Error("Invalid Windows Team Files rename paths.");
   }
   invoke("rename", source + "\n" + destination);
+}
+
+/** Count ordinary files while keeping both the root and each enumerated directory pinned. */
+export function windowsTeamDirectoryUsage(root: string): number {
+  return withWindowsTeamDirectory(root, [], directory => {
+    const raw = invoke("usage", directory).trim();
+    const bytes = Number(raw);
+    if (!/^\d+$/.test(raw) || !Number.isSafeInteger(bytes)) throw new Error("Invalid Team Files usage.");
+    return bytes;
+  });
 }

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { test } from "node:test";
 import { createTeamFiles } from "./team-files.ts";
-import { withWindowsTeamDirectory } from "./team-files-windows.ts";
+import { windowsTeamDirectoryUsage, withWindowsTeamDirectory } from "./team-files-windows.ts";
 
 test("Windows holds Team Files ancestors while allowing normal child I/O and releases them on return or throw", { skip: process.platform !== "win32" }, () => {
   const root = mkdtempSync(join(tmpdir(), "startupbot-pin-smoke-"));
@@ -60,6 +60,32 @@ test("production Team Files preserves contents and ownership through upload, ope
     assert.deepEqual(files.list("", owner).entries, []);
     assert.equal(files.used(), 0);
     assert.equal(files.activity().at(-1)?.action, "deleted");
+  } finally {
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test("Windows quota totals nested regular files and skips junctions", { skip: process.platform !== "win32" }, () => {
+  const dataDir = mkdtempSync(join(tmpdir(), "startupbot-quota-"));
+  try {
+    const root = join(dataDir, "team-files");
+    let expected = 0;
+    for (let branch = 1; branch <= 12; branch++) {
+      let directory = join(root, String(branch));
+      for (let depth = 1; depth <= 8; depth++) {
+        directory = join(directory, "nested");
+        mkdirSync(directory, { recursive: true });
+        const size = branch * depth * 257;
+        writeFileSync(join(directory, "payload.bin"), Buffer.alloc(size));
+        expected += size;
+      }
+    }
+    const outside = join(dataDir, "outside");
+    mkdirSync(outside);
+    writeFileSync(join(outside, "excluded.bin"), Buffer.alloc(65536));
+    symlinkSync(outside, join(root, "junction"), "junction");
+    assert.equal(windowsTeamDirectoryUsage(root), expected);
+    assert.equal(createTeamFiles({ dataDir }).used(), expected);
   } finally {
     rmSync(dataDir, { recursive: true, force: true });
   }

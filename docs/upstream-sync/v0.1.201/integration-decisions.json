@@ -786,7 +786,7 @@
     "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity. Protect the templates identity and preserve other owners’ nested directories, perform no-replace renames, and retain recovery receipts for interrupted staged removals."
   },
   "server/host/team-files.ts": {
-    "candidate_sha256": "27d6d9131f2d85142c55e9fbed375977fb100a385b806172049731213923243e",
+    "candidate_sha256": "3244f99316b7d9b27cbe1c5d620581c5ff8812c7ac31f418bd6a5a1239855b2b",
     "category": "stronger_startupbot",
     "evidence": [
       "server/host/team-files.test.ts",
@@ -1894,7 +1894,7 @@
       "server/host/team-files-windows.node-test.mjs",
       ".github/workflows/team-files-windows.yml"
     ],
-    "candidate_sha256": "27a30d0038deaf65103096af9a4a06f6dc9109b450027d9b1d8e38bf739e50b3"
+    "candidate_sha256": "73531c7b0781f8e5fae8160f96c3a8166d0e81d1e9fc10f7c7ce03fbc811e5f6"
   },
   "server/host/team-files-windows.node-test.mjs": {
     "category": "stronger_startupbot",
@@ -1903,7 +1903,7 @@
       "server/host/team-files-windows.node-test.mjs",
       ".github/workflows/team-files-windows.yml"
     ],
-    "candidate_sha256": "6445518aa1477dcaa22443473fe893256762b7a074cd7a4d7a49bcf310089736"
+    "candidate_sha256": "82d2e98918f7eef50f7a74cb8c6f9d4ae380334c7f94b4af8936938d1d4bc266"
   },
   ".github/workflows/team-files-windows.yml": {
     "category": "stronger_startupbot",
@@ -2987,5 +2987,14 @@
     ],
     "reason": "Retain the module boundary expressed by this header: Confined script globals and worker execution The executable module body and emitted JavaScript are byte-identical to the preceding checkpoint.",
     "candidate_sha256": "76c931340d3404ddae7936b58fa4a7509f79130bc793db0a30bcb46e4b24431d"
+  },
+  "server/host/team-files-windows-quota.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Count regular file sizes in a single Windows traversal while pinning directory ancestors and skipping reparse points.",
+    "evidence": [
+      "server/host/team-files-windows.node-test.mjs",
+      ".github/workflows/team-files-windows.yml"
+    ],
+    "candidate_sha256": "864992f0459015c63c8c31b7c2b1b0f640b3f7c52e584eaf24ac238aebbd842d"
   }
 }

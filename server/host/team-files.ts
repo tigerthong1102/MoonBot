@@ -6,6 +6,7 @@ import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import { withTeamDirectory } from "./team-files-directory.ts";
+import { windowsTeamDirectoryUsage } from "./team-files-windows.ts";
 import { renameTeamEntryNoReplace } from "./team-files-rename.ts";
 import { writeFileAtomic } from "../atomic.ts";
 
@@ -207,7 +208,8 @@ export function createTeamFiles(options: TeamFilesOptions) {
 
   const used = (): number => {
     if (usage && now() - usage.at < USAGE_TTL_MS) return usage.bytes;
-    usage = { bytes: walk()?.bytes ?? 0, at: now() };
+    const bytes = process.platform === "win32" ? windowsTeamDirectoryUsage(ensure()) : walk()?.bytes ?? 0;
+    usage = { bytes, at: now() };
     return usage.bytes;
   };
   const changedSize = () => { usage = null; };

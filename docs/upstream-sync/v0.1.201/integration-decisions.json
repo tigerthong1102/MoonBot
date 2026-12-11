@@ -2999,5 +2999,14 @@
       ".github/workflows/team-files-windows.yml"
     ],
     "candidate_sha256": "864992f0459015c63c8c31b7c2b1b0f640b3f7c52e584eaf24ac238aebbd842d"
+  },
+  "server/host/engine-session-sweep.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserve vendor sweep tests and exercise session resumption and identity changes during the final asynchronous scan.",
+    "evidence": [
+      "server/host/engine-session-sweep.ts",
+      "server/host/engine-session-sweep.test.ts"
+    ],
+    "candidate_sha256": "c97d985aacef04a4af2a59f3949a1941cba742242e2cc2b4ac9bb4a875ab94aa"
   }
 }

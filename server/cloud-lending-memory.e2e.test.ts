@@ -255,6 +255,7 @@ await import(${JSON.stringify(fake)});
   // in the owner's own, in that order.
   const brief = completing("brief", ["GUEST-SAID-kiwi", "OWNER-SAID-fig"]);
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({
+    anthropic: { key: "sk-ant-fixture-lending-memory" },
     memory: { captureQuietMs: 1_000 },
     instances: {
       ...Object.fromEntries(["codex", "cursor", "githubCopilot", "openaiCompat", "qwen", "hermes", "pi", "claude"].map((id) => [id, { driver: "not-a-real-driver" }])),
@@ -711,7 +712,7 @@ it("a provider reload judges a running turn in a conversation a guest left behin
   const patched = await api("PATCH", "/api/config", { token: owner, body: { anthropic: { key: "fixture-reload-key" } } });
   expect(patched.status, JSON.stringify(patched.body)).toBe(200);
   await expect.poll(() => log.slice(before), { timeout: 15_000 }).toContain(`memory of bot ${bot.id} changed`);
-  expect((await api("PATCH", "/api/config", { token: owner, body: { anthropic: { key: "" } } })).status).toBe(200);
+  expect((await api("PATCH", "/api/config", { token: owner, body: { anthropic: { key: "sk-ant-fixture-lending-memory" } } })).status).toBe(200);
 }, 60_000);
 
 it("a routine a guest left behind reports into a conversation of its own, and its reports are never the owner's words", async () => {
@@ -1359,7 +1360,7 @@ it("Allow carries the request on by itself once the turn has ended, and the new 
     expect(JSON.stringify((await dumped(dumpOf("held"))).prompt)).toContain("They allowed it on the card");
     expect((await sees(next)).computers).toHaveLength(1);
   } finally {
-    expect((await api("PATCH", "/api/config", { token: owner, body: { anthropic: { key: "" } } })).status).toBe(200);
+    expect((await api("PATCH", "/api/config", { token: owner, body: { anthropic: { key: "sk-ant-fixture-lending-memory" } } })).status).toBe(200);
   }
   await stop(bot, mine);
 }, 60_000);

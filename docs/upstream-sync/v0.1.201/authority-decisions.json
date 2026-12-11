@@ -1210,6 +1210,15 @@
     ],
     "candidate_sha256": "f818b87bb5489a638375768b74f58abec6bbb7ff20affd033cc654126a846276"
   },
+  "server/cloud-lending-memory.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Provisions a synthetic workspace payer, then rotates it during the provider-reload cases to exercise memory review, the paused turn, and explicit permission to resume. All fake engines remain subject to the same owner, guest and lent-computer rules.",
+    "evidence": [
+      "server/cloud-lending-memory.e2e.test.ts",
+      "server/lending-memory.ts"
+    ],
+    "candidate_sha256": "b2aebb3d0d58f40323df37d3f194e8918ba79fbe309b633814f7da6bcf97239a"
+  },
   "server/cloud-lending.e2e.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Runs the synthetic cloud engine to verify owner-only resource lending, scoped actions and resumption after a restart.",

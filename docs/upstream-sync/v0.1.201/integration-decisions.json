@@ -3691,5 +3691,55 @@
       "server/mcp-health.test.ts"
     ],
     "candidate_sha256": "6e683a69e28a47c0e6056ee5de4934cd175c64081acd0bdf27c35b7416cc94be"
+  },
+  "server/chat-apps-mcp.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Bind automatic discovery and explicit connection tests to the current MCP server, requesting bot and vault grants.",
+    "evidence": [
+      "server/chat-apps-mcp.test.ts",
+      "server/host/mcp-config.test.ts",
+      "server/routes/mcp-servers.test.ts"
+    ],
+    "candidate_sha256": "0dce3135a789fa425272807174a2cdb7d7a76e05745339c0f44156b2ab81681d"
+  },
+  "server/host/mcp-config.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Bind automatic discovery and explicit connection tests to the current MCP server, requesting bot and vault grants.",
+    "evidence": [
+      "server/chat-apps-mcp.test.ts",
+      "server/host/mcp-config.test.ts",
+      "server/routes/mcp-servers.test.ts"
+    ],
+    "candidate_sha256": "a8e1f0d46bbffa4670d88e084240647d43b9a33d762d5311544bf44b7c66c994"
+  },
+  "server/routes/mcp-servers.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Bind automatic discovery and explicit connection tests to the current MCP server, requesting bot and vault grants.",
+    "evidence": [
+      "server/chat-apps-mcp.test.ts",
+      "server/host/mcp-config.test.ts",
+      "server/routes/mcp-servers.test.ts"
+    ],
+    "candidate_sha256": "c01a823472654cd17a6a234a31351bb350b485c0e6b4ed2d4a7f6c824cb7538a"
+  },
+  "server/chat-apps-mcp.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Bind automatic discovery and explicit connection tests to the current MCP server, requesting bot and vault grants.",
+    "evidence": [
+      "server/chat-apps-mcp.test.ts",
+      "server/host/mcp-config.test.ts",
+      "server/routes/mcp-servers.test.ts"
+    ],
+    "candidate_sha256": "cb7a89dca0f58d3a962bf17868ed5a32b39abe8f8c5aa6a098a0c455df0ac82f"
+  },
+  "server/host/mcp-config.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Bind automatic discovery and explicit connection tests to the current MCP server, requesting bot and vault grants.",
+    "evidence": [
+      "server/chat-apps-mcp.test.ts",
+      "server/host/mcp-config.test.ts",
+      "server/routes/mcp-servers.test.ts"
+    ],
+    "candidate_sha256": "d213e3a80441d6d9fcc5a4bb9dc9bed3c6ad2e23c673f9669df2563dc392c853"
   }
 }

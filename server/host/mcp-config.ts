@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { userError, type UserError } from "../user-errors.ts";
 import { withMcpSignIn, type McpOAuthManager } from "../mcp-oauth.ts";
 import { brokeredServer, type BrokerPath } from "../bot-box/broker-probe.ts";
@@ -34,7 +35,6 @@ export interface McpConfigDeps {
   connectionsChanged?(change: "added" | "removed"): void;
   /** How bots' turns reach a URL server here: through the broker where turns are boxed (null: directly). */
   botsPath?(): BrokerPath | null;
-  /** How Test starts a command server when no bot asks: as the turns of its bot, or of any bot (server/mcp-probe.ts `asBot`). */
   probeAs?(server: { bot?: string }): NonNullable<McpProbeOptions["asBot"]>;
   /** Test for a server that runs on another computer: on that computer, through lending, for whoever tests (`lender`). */
   testElsewhere?(name: string, server: StoredMcpServer & { runsOn: McpRunsOn }, lender: string | null, signal: AbortSignal): Promise<McpConfigResult>;
@@ -254,8 +254,17 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
       mcpProbesInFlight += 1;
       try {
         let target = parsed.server;
+        const execBot = asBot ?? (isRemoteMcpServer(target) ? undefined : deps.probeAs?.(target) ?? (target.bot ? { id: target.bot } : {}));
+        const botId = asBot?.id ?? target.bot ?? execBot?.id;
+        const refused = (): McpProbeResult => ({ ok: false, reason: "keys", error: "The MCP server or its permissions changed. Test it again." });
         let oauth = mcpOAuth;
         const personal = deps.teamConnections.personMcp().includes(name);
+        const current = () => cfg.mcpServers?.[name] === raw
+          && personal === deps.teamConnections.personMcp().includes(name)
+          && (!parsed.server.bot || !asBot?.id || parsed.server.bot === asBot.id)
+          && (isRemoteMcpServer(parsed.server) || execBot?.id === botId)
+          && !mcpPolicyRefusal(name, parsed.server);
+        if (!current()) return { status: 200, body: refused() };
         if (personal && isRemoteMcpServer(target) && !target.oauth && Object.keys(target.headers).length > 0) {
           const own = person?.(target.url);
           if (!own) return { status: 403, ...userError("serverError.mcp.testSignInFirst") };
@@ -264,14 +273,16 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
         } else if (!personal && isRemoteMcpServer(target)) {
           target = { ...target, headers: { ...target.headers, ...postizKeyHeaders(cfg.postiz, name, target) } };
         }
-        // Plain servers keep probing as they are saved; the app catalog is keyed by what actually runs.
+        const keyInput = target;
         let cataloged: StoredMcpServer = parsed.server;
         if (!personal && deps.keys) {
-          await deps.keys.warm(name, target);
-          const keyed = deps.keys.resolve(name, target, asBot?.id);
+          await deps.keys.warm(name, target, botId);
+          if (!current()) return { status: 200, body: refused() };
+          const keyed = deps.keys.resolve(name, target, botId);
           if (!keyed.ok) return { status: 200, body: { ok: false, reason: "keys", error: keyed.why } satisfies McpProbeResult };
           if (keyed.server !== target) cataloged = target = keyed.server;
         }
+        const keyedTarget = target;
         let sentSignIn = false;
         if (isRemoteMcpServer(target) && oauth.authState(name, target.url) === "signed-in") {
           const signedIn = (await withMcpSignIn({ [name]: target }, oauth))[name];
@@ -280,11 +291,19 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
             sentSignIn = true;
           }
         }
-        const options = { tryReadOnlyTool: true, ...(personal ? {} : appCatalog?.probeOptions(name, cataloged) ?? {}), ...(asBot ? { asBot } : isRemoteMcpServer(target) ? {} : { asBot: deps.probeAs?.(target) ?? {} }) };
+        const options = { tryReadOnlyTool: true, ...(personal ? {} : appCatalog?.probeOptions(name, cataloged) ?? {}), ...(execBot && { asBot: execBot }) };
         const viaBots = isRemoteMcpServer(target) ? deps.botsPath?.() ?? null : null;
-        const probe = (server: typeof target) => viaBots && isRemoteMcpServer(server)
-          ? probeAsBots(viaBots, name, server, signal, options)
-          : probeMcpServer(server, undefined, signal, options);
+        const probe = (server: typeof target) => {
+          if (!current()) return Promise.resolve(refused());
+          if (!personal && deps.keys) {
+            if (!deps.keys.allowed(name, parsed.server, botId)) return Promise.resolve(refused());
+            const latest = deps.keys.resolve(name, keyInput, botId);
+            if (!latest.ok || !isDeepStrictEqual(latest.server, keyedTarget)) return Promise.resolve(refused());
+          }
+          return viaBots && isRemoteMcpServer(server)
+            ? probeAsBots(viaBots, name, server, signal, options)
+            : probeMcpServer(server, undefined, signal, options);
+        };
         let result = await probe(target);
         if (!result.ok && result.auth === "required" && isRemoteMcpServer(target)) {
           // Only a Bearer we sent and the server refused drops the sign-in; a probe that sent none must not sign anyone out.

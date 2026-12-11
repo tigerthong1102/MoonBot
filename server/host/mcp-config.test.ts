@@ -45,11 +45,11 @@ describe("an MCP server's key kept in the Vault", () => {
   it("Test reads it when it runs, and without it answers like a missing key instead of starting the server", async () => {
     const warm = vi.fn(async () => {});
     const resolve = vi.fn((_name: string, target: StoredMcpServer) => ({ ok: true as const, server: { ...target, env: { KEY: "sk_fake-tested" } } }));
-    const { cfg, config } = fixture({ keys: { warm, resolve } as never });
+    const { cfg, config } = fixture({ keys: { warm, resolve, allowed: () => true } as never });
     cfg.mcpServers = { keyed: server as never };
     const probe = vi.spyOn(probeModule, "probeMcpServer").mockResolvedValue({ ok: true, tools: [] });
     expect(await config.test("keyed", { signal: new AbortController().signal, asBot: { id: "b", cwd: "/" } })).toMatchObject({ status: 200, body: { ok: true } });
-    expect(warm).toHaveBeenCalledOnce();
+    expect(warm).toHaveBeenCalledExactlyOnceWith("keyed", expect.anything(), "b");
     expect(resolve).toHaveBeenCalledWith("keyed", expect.anything(), "b");
     expect((probe.mock.calls[0]![0] as { env: Record<string, string> }).env.KEY).toBe("sk_fake-tested");
     resolve.mockReturnValueOnce(off as never);
@@ -57,6 +57,33 @@ describe("an MCP server's key kept in the Vault", () => {
     expect(await config.test("keyed", { signal: new AbortController().signal })).toEqual({ status: 200, body: { ok: false, reason: "keys", error: "its key is no longer in the Vault." } });
     expect(probe).not.toHaveBeenCalled();
     probe.mockRestore();
+  });
+
+  it("binds a saved bot's command test to that bot and refuses a different caller before opening the vault", async () => {
+    const warm = vi.fn(async () => {});
+    const resolve = vi.fn((_name: string, server: StoredMcpServer) => ({ ok: true, server }));
+    const { cfg, config } = fixture({ keys: { warm, resolve, allowed: () => true } as never });
+    cfg.mcpServers = { keyed: { ...server, bot: "iris" } as never };
+    const probe = vi.spyOn(probeModule, "probeMcpServer").mockResolvedValue({ ok: true, tools: [] });
+    const signal = new AbortController().signal;
+    try {
+      expect(await config.test("keyed", { signal, asBot: { id: "paul", cwd: "/tmp/paul" } })).toMatchObject({ body: { ok: false } });
+      expect(warm).not.toHaveBeenCalled();
+      expect(probe).not.toHaveBeenCalled();
+      expect(await config.test("keyed", { signal })).toMatchObject({ body: { ok: true } });
+      expect(warm).toHaveBeenCalledExactlyOnceWith("keyed", expect.anything(), "iris");
+      expect(probe.mock.calls[0]?.[3]?.asBot).toEqual({ id: "iris" });
+    } finally { probe.mockRestore(); }
+  });
+
+  it("stops a shared probe if the server becomes personal while its key is loading", async () => {
+    const personal: string[] = [];
+    const resolve = vi.fn();
+    const warm = vi.fn(async () => { personal.push("keyed"); });
+    const { cfg, config } = fixture({ personal, keys: { warm, resolve, allowed: () => true } as never });
+    cfg.mcpServers = { keyed: server as never };
+    expect(await config.test("keyed", { signal: new AbortController().signal })).toMatchObject({ body: { ok: false } });
+    expect(resolve).not.toHaveBeenCalled();
   });
 
   it("a server added or replaced by a move is given its items before it is saved, and removing it forgets them", () => {

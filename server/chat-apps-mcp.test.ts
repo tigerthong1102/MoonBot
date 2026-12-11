@@ -366,6 +366,32 @@ describe("mounts and probes", () => {
     expect(Object.keys(servers)).toEqual(["board", "own"]);
   });
 
+  it("binds catalogue probe keys and execution to the requesting turn", async () => {
+    const server = { ...board(), enabled: true };
+    const probe = vi.fn<typeof probeMcpServer>(async () => ({ ok: true, tools: [] }));
+    const warm = vi.fn(async () => {});
+    const resolve = vi.fn((_name, spec, botId) => ({ ok: botId === "bot-scout", server: spec }));
+    const { mcp } = setup({ servers: { board: server }, keys: { warm, resolve } as never, probe });
+    mcp.turnMounts({ board: board() }, undefined, "unknown-bot");
+    mcp.turnMounts({ board: board() }, undefined, "bot-scout");
+    await vi.waitFor(() => expect(probe).toHaveBeenCalledOnce());
+    expect(warm).toHaveBeenCalledExactlyOnceWith("board", expect.anything(), "bot-scout");
+    expect(resolve).toHaveBeenCalledExactlyOnceWith("board", expect.anything(), "bot-scout");
+    expect(probe.mock.calls[0]?.[3]?.asBot?.id).toBe("bot-scout");
+  });
+
+  it("drops a queued probe when its server is replaced while keys are loading", async () => {
+    const servers = { board: { ...board(), enabled: true } };
+    const probe = vi.fn<typeof probeMcpServer>();
+    const warm = vi.fn(async () => { servers.board = { ...servers.board, enabled: false }; });
+    const resolve = vi.fn();
+    const { mcp } = setup({ servers, probe, keys: { warm, resolve } as never });
+    mcp.turnMounts({ board: board() }, undefined, "bot-scout");
+    await vi.waitFor(() => expect(warm).toHaveBeenCalledOnce());
+    expect(resolve).not.toHaveBeenCalled();
+    expect(probe).not.toHaveBeenCalled();
+  });
+
   it("tells Settings which stored servers have been seen to offer an app", () => {
     const { mcp, servers } = setup({ probe: vi.fn(async () => ({ ok: false as const, error: "offline" })) });
     servers.board = { ...board(), enabled: true };
@@ -439,7 +465,7 @@ describe("a server whose key is kept in the Vault", () => {
     probe.mockClear();
     open = false;
     mcp.serverChanged("board");
-    await vi.waitFor(() => expect(keys.resolve).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(keys.warm).toHaveBeenCalledTimes(2));
     await new Promise<void>((done) => { setTimeout(done, 20); });
     expect(probe).not.toHaveBeenCalled();
   });

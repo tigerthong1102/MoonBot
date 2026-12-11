@@ -1845,6 +1845,15 @@
     ],
     "reason": "Drive the pinned founder baseline onboarding and settings screens separately from the candidate configured-provider flow."
   },
+  "scripts/testing/host-e2e.ts": {
+    "candidate_sha256": "4409e738350e1bdfcdda8645b1fd754347c31319557e67aeeb3bf705e37518f2",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "scripts/testing/host-e2e.ts",
+      "server/share.e2e.test.ts"
+    ],
+    "reason": "Run the existing template export and download suite on macOS and Windows because the filesystem reader is platform-specific."
+  },
   "scripts/smoke-desktop-fixture.mjs": {
     "candidate_sha256": "4a992e8efcc12ed88c208152abe8b5835744706ed1c988dc354e650f11b4aa16",
     "category": "stronger_startupbot",

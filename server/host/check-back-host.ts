@@ -1,5 +1,4 @@
-// The quiet line a check-back keeps in its conversation: one activity row, rewritten in place as it moves on. Clients draw
-// it from `checkBack`; the row's English words are for clients that don't know the field.
+// Older clients display the activity text when they do not recognize the checkBack wire field.
 import type { CheckBackLine } from "../../shared/check-back.ts";
 import { serverLine, type ServerLineKey } from "../server-lines.ts";
 import type { Message, Store } from "../store.ts";

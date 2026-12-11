@@ -1,10 +1,4 @@
-// Check-backs: a bot comes back to the same conversation at a time it chose, with a note of what to check. Each one is a
-// record in `check-backs.json` and a quiet line in its conversation. When its time comes the bot takes an ordinary turn
-// there, started for whoever's request set it (the same origin, so on a Team Cloud the asker owns the run and a private
-// chat stays private). Nobody is asked anything at any point: the line's Cancel is the person's only control.
-//
-// A check-back starts at most once. The start is saved before the turn is asked for; a record found mid-start after a
-// restart is closed, never started again. Time missed while the computer slept or the app was closed runs it once, late.
+// A check-back inherits the original requester and private conversation scope.
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

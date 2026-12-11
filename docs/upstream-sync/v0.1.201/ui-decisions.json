@@ -1537,14 +1537,15 @@
     "source_sha256": "d81ec543117966602d6aa636c9b3aec408b6587d0a5ec87007a35c7381d6655d"
   },
   "server/host/check-backs.ts": {
-    "candidate_blob": "dca2e5dffde6868aa3fb92ef490e597432cfbabc",
+    "candidate_blob": "8b71d86785c1994a5a594b1885cd2c25183e2c80",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
-      "server/host/check-backs.test.ts"
+      "server/host/check-backs.test.ts",
+      "server/host/check-back-time.test.ts"
     ],
-    "reason": "Use StartupBot or the explicit Chrome extension role in late scheduled check-back explanations. Keep stored identifiers, permission decisions and transport contracts. Revalidate a queued check-back before dispatch after an earlier asynchronous start to honor completed cancellations.",
-    "source_sha256": "806fa285d868cb8175f28b0331749abf639205b23ac618b4ed724add61a883b1"
+    "reason": "Use StartupBot or the explicit Chrome extension role in late scheduled check-back explanations. Keep stored identifiers, permission decisions and transport contracts. Revalidate a queued check-back before dispatch after an earlier asynchronous start to honor completed cancellations. Retains the request ownership and legacy wire contracts while following the repository comment rules.",
+    "source_sha256": "743725d8e93beecfdebeb02f61f3513f51c2bcb4d765b441f3981c6fe57a974d"
   },
   "server/host/check-work.ts": {
     "candidate_blob": "e8d12f0570a969df9771e421ab0dbf7f4efa429b",

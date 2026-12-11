@@ -1,7 +1,3 @@
-// When a check-back is due, from a bot's `when`: an exact time with its offset, a span from now ("in 2 hours"), or a day
-// and a time in the person's zone ("Friday 9am", "tomorrow 16:00"). Wall-clock times follow the routine rules: a time a
-// clock change skips moves forward through the gap, and a time a clock change repeats is its first occurrence.
-
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
 const WEEKDAY_SHORT: Record<string, number> = { sun: 0, mon: 1, tue: 2, tues: 2, wed: 3, thu: 4, thur: 4, thurs: 4, fri: 5, sat: 6 };

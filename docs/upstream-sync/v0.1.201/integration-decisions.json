@@ -1943,5 +1943,23 @@
       "server/host/team-files-host.test.ts"
     ],
     "candidate_sha256": "31b3300abd9112d8e0ecad8aaae3f541d6e8a99f134b30ac6f9542b04c1b25bc"
+  },
+  "server/host/check-back-host.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Retains the request ownership and legacy wire contracts while following the repository comment rules.",
+    "evidence": [
+      "server/host/check-backs.test.ts",
+      "server/host/check-back-time.test.ts"
+    ],
+    "candidate_sha256": "7eec2db55d3edb2fb48145b38642926a07fc85b293eeefe747e5406fbff89ece"
+  },
+  "server/host/check-back-time.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Retains the request ownership and legacy wire contracts while following the repository comment rules.",
+    "evidence": [
+      "server/host/check-backs.test.ts",
+      "server/host/check-back-time.test.ts"
+    ],
+    "candidate_sha256": "e639d642c018eef0d59a1446dbb10f84dabcdc534c47af8b576fe36ac8b55595"
   }
 }

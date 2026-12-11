@@ -2342,13 +2342,13 @@
   },
   "server/host/conversation-folder-cleanup.ts": {
     "category": "imported_with_adaptation",
-    "reason": "At the first quarantine rename, synchronously revalidate the latest pause, idle eligibility, live workspace records or colliding tool-result names, and filesystem identity. Unverified entries remain outside the drain queue.",
+    "reason": "At the first quarantine rename, synchronously revalidate the latest pause, idle eligibility, live workspace records or colliding tool-result names, and filesystem identity. Unverified entries remain outside the drain queue. The cleanup names for stored hook output and MCP gate output are checked against the producing helpers.",
     "evidence": [
       "server/host/conversation-folder-cleanup.test.ts",
       "server/host/idle-reclaim.test.ts",
       "server/host/idle-reclaim-reinstall.test.ts"
     ],
-    "candidate_sha256": "02e4cbe13b869cf6b9e82b4aec32913c7177d3ea7bf2c26ecc10e828e1363912"
+    "candidate_sha256": "b7a6a692cbdfb823e48b32972724fb879fcc45d091292ef1585d5c4df3d24d5d"
   },
   "server/host/email-draft-host.ts": {
     "category": "imported_with_adaptation",
@@ -3180,11 +3180,11 @@
   },
   "server/host/conversation-folder-cleanup.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Exercise a newly busy thread, live workspace reference, colliding tool-result thread, and backup pause before the first quarantine move. Preserve existing filesystem substitution, rollback, partial reclamation and quarantine draining coverage.",
+    "reason": "Exercise a newly busy thread, live workspace reference, colliding tool-result thread, and backup pause before the first quarantine move. Preserve existing filesystem substitution, rollback, partial reclamation and quarantine draining coverage. The cleanup names for stored hook output and MCP gate output are checked against the producing helpers.",
     "evidence": [
       "server/host/conversation-folder-cleanup.test.ts",
       "server/host/idle-reclaim.test.ts"
     ],
-    "candidate_sha256": "83cf290eeb2088f3599c56c4c8eab0a0be94ed276746c921fc830839976815a7"
+    "candidate_sha256": "f153882082238c152d295f79b44e8e202f646b8bc3bc1576a50fd510430ebae6"
   }
 }

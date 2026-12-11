@@ -11,8 +11,6 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 export const REMOVING_DIR = ".removing";
 export const FOLDER_CLEANUP_ENV = "OMB_CONVERSATION_FOLDER_CLEANUP";
 
-/** The delete-time cleanup, on a Cloud home with OMB_CONVERSATION_FOLDER_CLEANUP=on only (off by default, so a delete
- * behaves as before until it has been proven on a test Cloud); undefined otherwise. */
 export function deleteTimeCleanup<T>(env: NodeJS.ProcessEnv, cloudHome: boolean, make: () => T): T | undefined {
   return cloudHome && env[FOLDER_CLEANUP_ENV]?.trim().toLowerCase() === "on" ? make() : undefined;
 }
@@ -31,12 +29,10 @@ const DRAIN_AFTER_START_MS = 60_000;
 const NODE_MARKERS = [".package-lock.json", ".modules.yaml", ".yarn-integrity", ".yarn-state.yml"];
 /** What a venv made by venv, virtualenv or uv holds at its top level. */
 const VENV_ENTRIES = new Set(["bin", "Scripts", "lib", "lib64", "Lib", "include", "Include", "share", "pyvenv.cfg", ".gitignore", "CACHEDIR.TAG"]);
-/** Folders a link scan of the bot's other folders does not walk into: installs and history. */
 const LINK_SCAN_SKIP = new Set(["node_modules", ".git", ".venv", "venv"]);
 
 type Folder = string | null | undefined;
 type TaskLike = { threadId: string; cwd?: Folder; pinnedCwd?: Folder };
-/** The parts of the store's records this needs: every remaining conversation and every folder one works in. */
 export interface LiveRecords {
   readonly bots: ReadonlyArray<{ id: string; threadId?: string; cwd?: Folder; tasks?: ReadonlyArray<TaskLike> }>;
   readonly groups: ReadonlyArray<{ id: string; threadId?: string; cwd?: Folder; pinnedCwd?: Folder; tasks?: ReadonlyArray<TaskLike> }>;
@@ -51,8 +47,6 @@ export function liveThreadIds(records: LiveRecords): Set<string> {
   return ids;
 }
 
-/** Where every remaining conversation works; `except` leaves out one conversation's own folders (an idle one whose
- * installs host/idle-reclaim.ts sheds: its own folder is not "another conversation working there"). */
 export function liveFolders(records: LiveRecords, except?: string): string[] {
   const folders: Folder[] = [];
   const skip = (threadId: string | undefined) => except !== undefined && threadId === except;
@@ -62,8 +56,6 @@ export function liveFolders(records: LiveRecords, except?: string): string[] {
   return folders.filter((folder): folder is string => typeof folder === "string" && isAbsolute(folder));
 }
 
-/** The folder names a thread's full tool results are kept under: the hook's (index.ts) and the MCP gate's
- * (mcp-gate-config.ts spillDir). */
 export const hookResultsName = (threadId: string) => threadId.replace(/[^\w.-]/g, "_");
 export const gateResultsName = (threadId: string) => threadId.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 80) || "thread";
 
@@ -101,7 +93,6 @@ export function plainFolderUnder(dataDir: string, root: string, path: string): b
   return Boolean(realData && realPath && inside(realData, realPath));
 }
 
-/** The ways a text may name a conversation folder: its path with either separator, as JSON writes it, and its id. */
 export function folderMentions(botId: string, threadId: string): string[] {
   return [`task-workspaces/${botId}/${threadId}`, `task-workspaces\\${botId}\\${threadId}`, `task-workspaces\\\\${botId}\\\\${threadId}`];
 }
@@ -109,40 +100,26 @@ export function folderMentions(botId: string, threadId: string): string[] {
 export interface FolderCleanupDeps {
   dataDir: string;
   records(): LiveRecords;
-  /** What the server holds in memory that may name a path (its settings, routines, …); null while not readable yet,
-   * and then every folder stays. The saved definitions and instructions on disk are read as well. */
   heldText?(): string | null;
-  /** For each word, the remaining conversations whose messages hold it (transcript-mentions.ts); a rejection keeps. */
+  /** Unavailable transcripts preclude removal. */
   mentions?(words: readonly string[]): Promise<Map<string, ReadonlySet<string>>>;
-  /** Why nothing may move now (frozen after a move, a backup being made or restored), else null. Asked before each move
-   * and before the start's leftovers are finished. */
   paused?(): string | null;
-  /** Every path the processes work in, hold open or have mapped (linuxProcessPaths), or null where that cannot be read. */
   processFolders?(): Promise<readonly string[] | null>;
-  /** When the start's leftover .removing is finished; false: only on request. Default: a minute after start. */
   drainAfterMs?: number | false;
   pause?(ms: number): Promise<void>;
-  /** Every path this machine's processes work in, hold open or have mapped (linuxProcessPaths), or null where that
-   * cannot be read; the drain leaves an entry one of them is in. */
   processPaths?(): Promise<readonly string[] | null>;
-  /** The system's GNU rm, or null to walk in Node (gnuRm by default). */
   systemRm?(): Promise<string | null>;
-  /** For tests: runs between the last check of a tree and its move. */
   beforeMove?(path: string): void;
   log?(line: string): void;
   warn?(line: string): void;
 }
 
-/** `name`: a folder name under tool-results, which is a thread id for a deleted conversation. */
 type Job = { kind: "workspace"; folder: string } | { kind: "results"; name: string };
-/** What one idle reclaim pass reads once (createConversationFolderCleanup's idlePass). */
 export interface IdlePass {
-  /** Opaque outside this module. */
   readonly view: unknown;
   mentioned(): Promise<ReadonlyMap<string, ReadonlySet<string>> | null>;
 }
 export interface CleanupTotals { folders: number; entries: number; bytes: number; failed: number }
-/** An install found in a conversation folder, with the identity it had when found. */
 export interface FoundTree { path: string; dev: number; ino: number }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -180,7 +157,6 @@ export function gnuRm(): Promise<string | null> {
   });
 }
 
-/** `nice rm -rf --one-file-system -- entry`: true once the entry is gone. */
 function runRm(rm: string, entry: string): Promise<boolean> {
   return new Promise((done) => {
     execFile("nice", ["-n", "19", rm, "-rf", "--one-file-system", "--", entry], { timeout: 30 * 60_000, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: "C" } }, () => {
@@ -211,7 +187,6 @@ async function gitTracks(indexFile: string, rel: string): Promise<boolean | null
   return indexNames(data, rel);
 }
 
-/** Reads a git index's entries (v2, v3) and its extensions; see gitTracks. */
 export function indexNames(data: Buffer, rel: string): boolean | null {
   if (data.length < 12 || data.toString("latin1", 0, 4) !== "DIRC") return null;
   const version = data.readUInt32BE(4);
@@ -258,8 +233,6 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
     else if (steps % YIELD_EVERY === 0) await new Promise<void>((done) => setImmediate(done));
   }
 
-  /** One pass's view of what remains, resolved once: the live conversations and where they work, as written and as the
-   * file system names them. Records are read again before each move; a folder's real path only once per pass. */
   function batchView() {
     const realOf = new Map<string, string | null>();
     const resolved = (path: string) => {
@@ -276,7 +249,6 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
       }
       return { live: liveThreadIds(records), folders };
     };
-    /** Resolves every live folder off the event loop first, a few at a time, so the checks before each move only read. */
     const warm = async () => {
       const pending = [...new Set(liveFolders(deps.records()))].filter((path) => !realOf.has(path));
       for (let at = 0; at < pending.length; at += 64) {
@@ -290,8 +262,6 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
   }
   type View = ReturnType<typeof batchView>;
 
-  /** The saved definitions and instructions, which name paths in settings and prose: every JSON file at the top of the
-   * data folder, each bot's SOUL.md and its memory files. Null when one cannot be read. */
   async function savedText(): Promise<string | null> {
     const parts: string[] = [];
     const take = async (path: string) => {
@@ -318,8 +288,6 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
     return parts.join("\n");
   }
 
-  /** The links in a bot's own folder and its conversation folders, each with where it leads (a relative one resolved
-   * from its folder): read once per pass for each bot; null when they were too many to look through. */
   async function botLinks(botId: string, view: View): Promise<Array<{ from: string; leads: string[] }> | null> {
     let scanned = 0;
     const links: Array<{ from: string; leads: string[] }> = [];
@@ -345,8 +313,6 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
     return links;
   }
 
-  /** Whether a link outside `folder`, in the bot's own folder or its other conversation folders, leads into it; null
-   * when they were too many to look through. */
   async function linkedInto(botId: string, folder: string, view: View): Promise<boolean | null> {
     let found = view.links.get(botId);
     if (!found) view.links.set(botId, found = botLinks(botId, view));
@@ -356,9 +322,6 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
     return links.some((link) => !inside(folder, link.from) && link.leads.some((lead) => own.some((mine) => inside(mine, lead))));
   }
 
-  /** What in the records still uses this conversation folder, or null: the quick check, made again before each move.
-   * `ownThread`: the folder's own conversation remains and may keep it (an idle one, host/idle-reclaim.ts); any other user
-   * still holds it. */
   function heldByRecords(folder: string, view: View, ownThread?: string): string | null {
     const [botId, threadId, ...rest] = relative(tasksRoot, folder).split(sep);
     if (!botId || !threadId || rest.length || !ID.test(botId) || !ID.test(threadId)) return "not a conversation folder";
@@ -378,8 +341,6 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
     return null;
   }
 
-  /** Everything that may still use this conversation folder, or null: the records, the saved definitions and
-   * instructions, links from the bot's other folders, processes and the remaining conversations' messages. */
   async function heldBy(folder: string, view: View, mentioned: ReadonlyMap<string, ReadonlySet<string>> | null, ownThread?: string): Promise<string | null> {
     const quick = heldByRecords(folder, view, ownThread);
     if (quick) return quick;
@@ -404,7 +365,6 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
     return null;
   }
 
-  /** Why an install candidate must stay, or null when it is plainly an install a package manager makes again. */
   async function notAnInstall(path: string, folder: string): Promise<string | null> {
     const isFile = async (file: string) => (await lstat(file).catch(() => null))?.isFile() === true;
     const name = path.slice(path.lastIndexOf(sep) + 1);
@@ -431,7 +391,6 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
     return other.length ? `holds ${other.slice(0, 3).join(", ")}${other.length > 3 ? ", …" : ""}` : null;
   }
 
-  /** The installs in a conversation folder, never through a link nor into .git, each with its identity. */
   async function rebuildable(folder: string, report = (_path: string, _why: string) => {}): Promise<FoundTree[]> {
     const found: FoundTree[] = [];
     let scanned = 0;
@@ -534,9 +493,6 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
     totals.bytes += stats.isDirectory() ? 0 : stats.size;
   }
 
-  /** Finishes what an earlier pass moved to .removing: only its own entries, only in a plain .removing, never one a
-   * process still works in, holds open or has mapped (it is tried again on a later pass). On Linux the system's GNU rm
-   * removes it (one file system, no link followed, a race-safe walk), at low priority. */
   async function drainPending(totals: CleanupTotals): Promise<void> {
     if (!realFolder(removing) || !plainFolderUnder(dataDir, dataDir, removing)) return;
     if (deps.paused?.()) return;
@@ -629,8 +585,6 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
 
   const children = (dir: string) => (realFolder(dir) ? readdirNames(dir) : []);
 
-  /** Deleted conversations: their folders under every bot (a room's under each member's), the conversation folders
-   * they worked in (a fork's source's, which may now belong to nothing), and their tool results. */
   function conversationsGone(threadIds: Iterable<string>, workedIn: Iterable<string> = []): void {
     const ids = [...new Set(threadIds)].filter((id) => ID.test(id));
     if (!ids.length) return;
@@ -647,14 +601,12 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
     kick();
   }
 
-  /** A deleted bot: each of its conversation folders, including those of conversations deleted before it. */
   function botGone(botId: string): void {
     if (!ID.test(botId)) return;
     for (const threadId of children(join(tasksRoot, botId))) if (ID.test(threadId)) enqueue({ kind: "workspace", folder: join(tasksRoot, botId, threadId) });
     kick();
   }
 
-  /** Folders the orphan sweep found: conversation folders (their installs go) and tool-results folder names. */
   function orphans(found: { workspaces?: Iterable<string>; results?: Iterable<string> }): void {
     for (const folder of found.workspaces ?? []) {
       const [botId, threadId, ...rest] = relative(tasksRoot, resolve(folder)).split(sep);
@@ -666,9 +618,6 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
 
   if (deps.drainAfterMs !== false) setTimeout(kick, deps.drainAfterMs ?? DRAIN_AFTER_START_MS).unref?.();
 
-  /** An idle conversation's own folder (host/idle-reclaim.ts): its installs, after every check above except that its
-   * own conversation remains; `kept` says why none may go. Links from the bot's other folders, processes, the saved
-   * definitions and the other conversations' messages are checked as for a deleted one. */
   async function idleInstalls(folder: string, threadId: string, pass: IdlePass, report?: (path: string, why: string) => void): Promise<{ trees: FoundTree[]; kept: string | null }> {
     const view = pass.view as View;
     const quick = heldByRecords(folder, view, threadId);
@@ -679,8 +628,6 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
     return late ? { trees: [], kept: late } : { trees, kept: null };
   }
 
-  /** One idle reclaim pass's view, read once: the live folders resolved, the bots' links, the saved definitions, and
-   * which conversations' messages name each of `threadIds` (one read of the transcripts). */
   async function idlePass(threadIds: readonly string[]): Promise<IdlePass> {
     const view = batchView();
     await view.warm();
@@ -694,8 +641,6 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
     };
   }
 
-  /** Moves one tree of an idle conversation's folder into .removing, after the records' check again and `still()`
-   * (null while the conversation is still idle), both just before the rename. */
   async function retireIdle(folder: string, threadId: string, tree: FoundTree, pass: IdlePass, still: () => string | null): Promise<string | null> {
     if (!inside(folder, tree.path) || fold(resolve(folder)) === fold(resolve(tree.path))) return "not inside that conversation's folder";
     const keep = () => heldByRecords(folder, pass.view as View, threadId) ?? still();
@@ -709,18 +654,13 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
     idlePass,
     idleInstalls,
     retireIdle,
-    /** What in the records still uses a conversation folder, or null when nothing there does. */
     whyKept: (folder: string) => heldByRecords(folder, batchView()),
-    /** Its installs, and through `report` the look-alikes that stay. */
     rebuildable,
-    /** Finishes what an earlier run left in .removing. */
     drain: () => { kick(); return running; },
-    /** Resolves once everything queued so far is done. */
     idle: async () => { while (active || queued.size) { kick(); await running; } },
   };
 }
 
-/** Synchronous on purpose and shallow: one listing of bot or conversation names, never a tree. */
 function readdirNames(dir: string): string[] {
   try { return readdirSync(dir); } catch { return []; }
 }

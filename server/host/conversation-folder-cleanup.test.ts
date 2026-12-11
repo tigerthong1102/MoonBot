@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { hookOutputPath } from "../tool-result-spill.ts";
 import { spillDir } from "../mcp-gate-config.ts";
 import { createConversationFolderCleanup, deleteTimeCleanup, folderMentions, gateResultsName, hookResultsName, indexNames, plainFolderUnder, REMOVING_DIR, type FolderCleanupDeps, type LiveRecords } from "./conversation-folder-cleanup.ts";
 
@@ -593,6 +594,14 @@ describe("paths", () => {
 
   it("names tool results' folders as the MCP gate does", () => {
     for (const id of ["t1", "a".repeat(81), "x.y", "bad/../id", ""]) expect(gateResultsName(id)).toBe(basename(spillDir(id)));
+  });
+
+  it("uses the stored hook output directory for each supported thread name", () => {
+    const root = join(tmpdir(), "tool-results");
+    for (const id of ["t1", "x.y", "path/id", "a".repeat(81), "phòng"]) {
+      const path = hookOutputPath(root, id, "turn", "item");
+      expect(path && dirname(path)).toBe(join(root, hookResultsName(id)));
+    }
   });
 
   it("keeps tool results kept under a name a remaining thread's results share", async () => {

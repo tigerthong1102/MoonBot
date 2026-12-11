@@ -1457,16 +1457,18 @@
     "comparison": "TypeScript 6 syntax tree printed without comments and normalized product names"
   },
   "server/drivers/memory-search-text.ts": {
-    "category": "imported_unchanged",
-    "reason": "The vendor adds the fork thread search/list formatting and the instruction restricting recalled conversations to the current request, alongside newer scope/continuation guidance.",
+    "category": "imported_with_adaptation",
+    "reason": "Retains the vendor’s note-update diagnostics and the restriction on recalled conversation text, and restores the exact search arguments that distinguish reading one complete message from paging through a conversation.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/agents-proxy.test.ts",
-      "server/drivers/memory-search-text.ts"
+      "server/drivers/memory-search-text.ts",
+      "server/thread-memory.e2e.test.ts"
     ],
-    "source_sha256": "ddd4d9b98f23cedfb567f28416987114c19c17dbe0da7c14afec8e94c18b8c6c",
-    "candidate_blob": "0cdb44d55326213ff5e48e57f46094a7427cc09e",
-    "comparison": "identical vendor blob"
+    "source_sha256": "f47ab7c61e76651eab756d81b3063f6d5744e89ba8f4633d3b7157852fab65e1",
+    "candidate_blob": "8448ed3b80a50e8258bfa605a3f621214c8078fa",
+    "comparison": "Restored frozen StartupBot scope guidance alongside vendor note updates.",
+    "candidate_sha256": "f47ab7c61e76651eab756d81b3063f6d5744e89ba8f4633d3b7157852fab65e1"
   },
   "server/drivers/openai-chat-prompts.ts": {
     "category": "imported_with_adaptation",

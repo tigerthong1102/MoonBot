@@ -450,7 +450,7 @@ describe("the project key beside it", () => {
     expect(replies.filter((reply) => reply.status >= 400)).toEqual([]);
     const now = saved();
     expect(now.apiKey).toBe(PROJECT_KEY);
-    expect(now.userId).toMatch(/^openmausbot_/u);
+    expect(now.userId).toMatch(/^startupbot_/u);
     expect(now.personal).toEqual({});
     expect(composio.personalKeyStatus({ composio: now })).toEqual({});
   });

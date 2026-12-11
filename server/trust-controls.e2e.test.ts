@@ -147,9 +147,9 @@ beforeAll(async () => {
   config.signIn = { admins: ["admin@fixture.test"], members: ["member@fixture.test"] };
   config.composio = { apiKey: "ak_isolated_fixture", userId: "fixture-user", sessionId: "fixture-session" };
   config.instances.activityFixture = { ...config.instances.claude, displayName: "Exact task activity fixture",
-    environment: { FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_RELEASE: join(fixture.info.dataDir, "activity-release") } };
+    environment: { ...config.instances.claude.environment, FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_RELEASE: join(fixture.info.dataDir, "activity-release") } };
   config.instances.gmailFixture = { ...config.instances.claude, displayName: "Gmail continuation fixture",
-    environment: { FAKE_CLAUDE_ROOM_PLAN: join(fixture.info.dataDir, "gmail-plan.json") } };
+    environment: { ...config.instances.claude.environment, FAKE_CLAUDE_ROOM_PLAN: join(fixture.info.dataDir, "gmail-plan.json") } };
   writeFileSync(configFile, JSON.stringify(config));
   const sessions = new SessionRegistry({ file: join(fixture.info.dataDir, "sessions.json"),
     emailScopes: email => email === "admin@fixture.test" ? ["admin", "client"] : ["client"] });

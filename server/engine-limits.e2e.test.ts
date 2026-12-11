@@ -29,6 +29,9 @@ it("a bot's turn reads its accounts' usage limits through its own capability, an
     expect(claude, text).toMatchObject({ status: "unsupported", windows: [] });
     expect(claude!.why, text).toBe("This AI does not report usage limits to this app.");
     writeFileSync(gate, "finish");
+    const settled = await runControlOmb(["wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "30", "--url", fixture.info.url]) as { status: string };
+    expect(settled.status).toBe("settled");
+    expect((await request("/api/internal/engine-limits", { headers: { authorization: `Bearer ${token}` } })).status).toBeGreaterThanOrEqual(400);
   } finally {
     await fixture.close();
     await removeTempDir(folder);

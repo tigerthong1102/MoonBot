@@ -110,7 +110,7 @@ function install(home: string, boatPort: () => number) {
 }
 
 const claudeEntry = (dumpFile: string) => ({
-  driver: "claudeAgent", displayName: ENGINE_NAME, config: { cli: FAKE_CLI }, environment: { FAKE_CLAUDE_DUMP: dumpFile },
+  driver: "claudeAgent", displayName: ENGINE_NAME, config: { cli: FAKE_CLI }, environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-removal", FAKE_CLAUDE_DUMP: dumpFile },
 });
 const onEngine = (model: string) => ({ instanceId: "computer", model });
 /** A bot (and each of its conversations) as v0.1.94 saved it on the engine. */
@@ -178,7 +178,7 @@ describe("removing the Computer engine", () => {
     // A turn's first computer call is what creates the Boat, as with a real model, so this engine uses the cloud computer.
     const claudeEntry = (dumpFile: string) => ({
       driver: "claudeAgent", displayName: ENGINE_NAME, config: { cli: FAKE_CLI },
-      environment: { FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1" },
+      environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-removal", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1" },
     });
     server.editConfig(config => Object.assign(config, { box: { token: "box_verification_fixture" }, instances: { claude: claudeEntry(server.dumpFile) } }));
     await server.start();
@@ -292,7 +292,7 @@ describe("removing the Computer engine", () => {
     // Its only engine is not installed yet, so nothing can take the bot at
     // start. (A fleet without a "claude" id is kept exactly as written.)
     const cli = join(home, "later", "claude.mjs");
-    const later = { driver: "claudeAgent", displayName: ENGINE_NAME, config: { cli }, environment: { FAKE_CLAUDE_DUMP: server.dumpFile } };
+    const later = { driver: "claudeAgent", displayName: ENGINE_NAME, config: { cli }, environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-removal", FAKE_CLAUDE_DUMP: server.dumpFile } };
     server.editConfig(config => Object.assign(config, { box: { token: "box_verification_fixture" }, instances: { later } }));
     await server.start();
     const [starter] = await server.bots();

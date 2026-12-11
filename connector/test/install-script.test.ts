@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { APPARMOR_PROFILE, LABELS, NAMES, PATHS, SECCOMP_FILE } from "../src/settings.ts";
@@ -51,10 +51,14 @@ esac`);
     writeFileSync(join(install, "data", "chats.json"), "theirs");
     for (const file of [join(update, "runner"), join(sbin, "mausbot-update-runner"), join(systemd, "mausbot-update.path"), join(systemd, "mausbot-update.service")]) writeFileSync(file, "1\n");
   }
-  const result = spawnSync("sh", [SCRIPT, ...args], {
-    encoding: "utf8",
+  const git = !posix && spawnSync("where.exe", ["git.exe"], { encoding: "utf8" }).stdout?.trim().split(/\r?\n/)[0];
+  const shell = git ? join(dirname(git), "..", "usr", "bin", "sh.exe") : "sh";
+  // Git for Windows interprets a POSIX PATH inside sh. Keep the fake tools first on both platforms.
+  const result = spawnSync(shell, ["-c", 'PATH="$PWD/bin:/usr/bin:/bin"; export PATH; exec sh "$@"', "fixture", SCRIPT, ...args], {
+    cwd: dir, encoding: "utf8",
     env: {
-      PATH: `${bin}:/usr/bin:/bin`, MAUSBOT_ETC_DIR: etc, MAUSBOT_APPARMOR_DIR: apparmor, MAUSBOT_AUDIT_DIR: audit,
+      ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
+      PATH: posix ? "/usr/bin:/bin" : dirname(shell), MAUSBOT_ETC_DIR: etc, MAUSBOT_APPARMOR_DIR: apparmor, MAUSBOT_AUDIT_DIR: audit,
       MAUSBOT_INSTALL_DIR: install, MAUSBOT_UPDATE_DIR: update, MAUSBOT_SBIN_DIR: sbin, MAUSBOT_SYSTEMD_DIR: systemd,
       MAUSBOT_ADMIN_URL: "https://cloud.example.test", MAUSBOT_CONNECTOR_IMAGE: `ghcr.io/tigerthong1102/mausbot-connector@sha256:${"1".repeat(64)}`,
       ...options.env,
@@ -82,7 +86,9 @@ describe("install.sh", () => {
     ];
     for (const env of invalidSettings) {
       const result = run(["MB-1A2B-3C4D"], { env });
+      expect(result.error).toBeUndefined();
       expect(result.status).not.toBe(0);
+      expect(result.calls).toEqual([]);
       expect(result.stderr).toMatch(/administrator|connector image/);
     }
   });

@@ -432,13 +432,13 @@
   },
   "connector/test/install-script.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Requires an operator-authorized admin origin and pinned fork image. Enrollment rejects upstream service hosts and redirects carrying credentials. The installer verifies inputs before persisting configuration. Customer-facing connector text uses the StartupBot product name.",
+    "reason": "Requires an operator-authorized admin origin and pinned fork image. Enrollment rejects upstream service hosts and redirects carrying credentials. The installer verifies inputs before persisting configuration. Customer-facing connector text uses the StartupBot product name. Runs the actual server/image refusal checks in a POSIX shell on macOS/Linux or Git for Windows, with only the fixture tools and the shell utilities on its command path. It asserts no unexpected command ran.",
     "evidence": [
       "connector/test/install-script.test.ts",
       "connector/src/protocol.ts",
       "connector/test/protocol.test.ts"
     ],
-    "candidate_sha256": "c4dddf55d5539a3f39759eaee1376ab6afb2e38ad946ab0985dd5ae11b284c58"
+    "candidate_sha256": "35361468660d84878693b4e4414e0e9f6782d7bf936a78a239eb44413e0cab49"
   },
   "connector/test/jobs.test.ts": {
     "category": "stronger_startupbot",
@@ -1201,6 +1201,14 @@
     ],
     "candidate_sha256": "2d6ca2146bb72b916c6b83041368f50464496b75b3b8e6a3d507507ea071a360"
   },
+  "server/cloud-credit.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Checks real routing to the isolated trial relay, addition and removal of an explicit personal SDK payer, the resulting paused routine, and the absence of trial credentials from personal model turns.",
+    "evidence": [
+      "server/cloud-credit.e2e.test.ts"
+    ],
+    "candidate_sha256": "8fe6e2779eee4e39a2b7b38298df6e220f07fe88378e72a74025794375d32d2e"
+  },
   "server/cloud-guest-shell.e2e.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Uses explicitly authenticated fixture models in the owner and delegated role while retaining all guest confinement and refusal assertions.",
@@ -1370,6 +1378,14 @@
     ],
     "candidate_sha256": "ff1b94456365f21c1d56573d675fdf1043931f89a9ae88b5ed6673944ceff22e"
   },
+  "server/composio-personal-key.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Checks the StartupBot project-user prefix after a personal-key migration and retains the isolation checks for distinct paid and personal identities.",
+    "evidence": [
+      "server/composio-personal-key.test.ts"
+    ],
+    "candidate_sha256": "cd22f4ce0cc13732b6d2cbebe9b118ee4b04e1106dd13841fe375d2e6d957baf"
+  },
   "server/composio.ts": {
     "category": "stronger_startupbot",
     "reason": "Protects the configured service origin before using account credentials, connected-app tokens or diagnostic data. Direct provider access is preserved. Requests to the managed broker fail closed on redirects. Cached connector state is keyed by backend kind, endpoint and credential fingerprint.",
@@ -1380,6 +1396,14 @@
       "server/devs-report-send.test.ts"
     ],
     "candidate_sha256": "9f10afc84a0ba4b43494f526f288c32edc368223a97989d686fa55996ff28550"
+  },
+  "server/computer-engine-removal.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Provides isolated SDK payers to the eligible replacement engine in the migration scenarios, including delayed eligibility and recovery; the obsolete Computer engine and its old model selections cannot be used.",
+    "evidence": [
+      "server/computer-engine-removal.e2e.test.ts"
+    ],
+    "candidate_sha256": "5bba3a070dd8822841b75495f458c5b3d9d66a385f9da0fcedab97413055c27b"
   },
   "server/config-backup-clock.test.ts": {
     "category": "imported_unchanged",
@@ -1653,11 +1677,11 @@
   },
   "server/engine-limits.e2e.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Checks the actual SDK API-key quota contract and reason, along with valid, invalid and expired turn capabilities.",
+    "reason": "Checks the actual SDK API-key quota contract and reason, along with valid, invalid and expired turn capabilities. Rechecks the previously accepted token after the turn settles and verifies revocation at the real HTTP boundary.",
     "evidence": [
       "server/engine-limits.e2e.test.ts"
     ],
-    "candidate_sha256": "0b2e4e871d53295ef9ac4ee7cedbb20e95ca70efd4c1b2a558ba61acc6baf30b"
+    "candidate_sha256": "4fcfc6744f201a62df27e76e687b66984aae0deb88717aa2c2ccc0b595e6102a"
   },
   "server/engine-status-reads.e2e.test.ts": {
     "category": "imported_with_adaptation",
@@ -2504,13 +2528,13 @@
   },
   "server/outside-lineage.e2e.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Retains durable external-event and delegated origin evidence across restart, handoff and continuation. A refused handoff cannot confer owner capability.",
+    "reason": "Retains durable external-event and delegated origin evidence across restart, handoff and continuation. A refused handoff cannot confer owner capability. Keeps handed-off external work, subsequent human replies in the same thread and bot-edited routines confined. An explicit human save restores ordinary routine authority.",
     "evidence": [
       "server/outside-lineage.e2e.test.ts",
       "server/host/outside-lineage.test.ts",
       "server/host/refused-handoffs.test.ts"
     ],
-    "candidate_sha256": "c09150fd8f64fc9bea2928dc762e03a72a76e5655bd4769324a2590f4d7d97bd"
+    "candidate_sha256": "804a99c6a671ace4145b43f85b63793412013c56c3ac73301ddfaef05e7b7c9b"
   },
   "server/pages/published-pages.test.ts": {
     "category": "imported_with_adaptation",
@@ -3655,6 +3679,14 @@
       "server/thread-title-regenerate.e2e.test.ts"
     ],
     "candidate_sha256": "6750239c2eadbff35238fb761ced9fc8547cf14a5ed6c55c18e37f4b236765c1"
+  },
+  "server/trust-controls.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserves the fake selected payer when cloning the Gmail and activity engines so delegation, resumed turns, bounded sends, approval cards and the routine execute against the normal permission gates.",
+    "evidence": [
+      "server/trust-controls.e2e.test.ts"
+    ],
+    "candidate_sha256": "53613313674f80b43bfa823be7b6e0f17d597bd032a8206f2656ffb2c32513e3"
   },
   "server/turn-continuation.ts": {
     "category": "imported_unchanged",

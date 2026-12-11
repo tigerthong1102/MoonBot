@@ -117,34 +117,12 @@ beforeAll(async () => {
   home = mkdtempSync(join(tmpdir(), "omb-cloud-credit-"));
   data = join(home, ".openmausbot");
   mkdirSync(data, { recursive: true });
-  // The person's own Claude Code, as on the image: signed out until the test
-  // signs the person in. Each turn is a fresh process, which records its
-  // environment; the credit's engine never runs it.
+  // The person's own SDK has a distinct synthetic payer. Only the trial-credit engine may use the relay grant.
   const cli = join(home, "fixture-claude.mjs");
   writeFileSync(cli, `#!/usr/bin/env node
-import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 const home = ${JSON.stringify(home)};
-// Signing out in Settings runs \`claude auth logout\`.
-if (process.argv[2] === "auth" && process.argv[3] === "logout") {
-  rmSync(join(home, "signed-in"), { force: true });
-  process.stdout.write("Successfully logged out from your Anthropic account.\\n", () => process.exit(0));
-  await new Promise(() => {});
-}
-// Signed out, \`auth status\` exits 1, as Claude Code's does; a key leaked into its environment would still sign it in.
-if (process.argv[2] === "auth" && process.argv[3] === "status" && !existsSync(join(home, "signed-in")) && !process.env.ANTHROPIC_API_KEY) {
-  process.stdout.write(JSON.stringify({ loggedIn: false, authMethod: "none", apiProvider: "firstParty" }) + "\\n", () => process.exit(1));
-  await new Promise(() => {});
-}
-process.env.FAKE_CLAUDE_AUTH = existsSync(join(home, "signed-in")) ? "in" : "inherited-api-key";
-// Signed out, a turn fails the way Claude Code's does.
-if (!existsSync(join(home, "signed-in"))) process.env.FAKE_CLAUDE_MODE = "not-logged-in";
-// Signed out, a one-shot call answers as the CLI does: the sign-in line, and a failure.
-const format = process.argv[process.argv.indexOf("--output-format") + 1];
-if (!existsSync(join(home, "signed-in")) && process.argv.includes("-p") && (format === "text" || format === "json")) {
-  process.stdout.write("Not logged in \\u00b7 Please run /login\\n");
-  process.exit(1);
-}
+if (process.env.ANTHROPIC_API_KEY !== "sk-ant-fixture-credit-owner") process.env.FAKE_CLAUDE_MODE = "not-logged-in";
 process.env.FAKE_CLAUDE_ROUTER_PING = "1";
 process.env.FAKE_CLAUDE_EXIT_AFTER_TURN = "1";
 if (!["auth", "--version", "--help"].includes(process.argv[2] ?? "")) process.env.FAKE_CLAUDE_DUMP = join(home, "own-turn.json");
@@ -206,7 +184,7 @@ describe("the free trial's Claude credit on a Cloud home", { timeout: 90_000 }, 
   it("is a read-only engine on the relay's models, Sonnet first, and the first bot runs on Sonnet while the person has no AI of their own", async () => {
     expect(await credit()).toMatchObject({ icon: { kind: "preset", preset: "anthropic" }, readOnly: true, trialCredit: "active", snapshot: { state: "available", authenticated: true }, models: { default: "claude-sonnet-5" } });
     const claude = (await instances()).find((instance) => instance.instanceId === "claude")!;
-    expect(claude.snapshot.authenticated).toBe(false);
+    expect(claude.snapshot).toMatchObject({ state: "unavailable", reason: expect.stringMatching(/api key|payment|payer/i) });
     claudeModel = claude.models.options.map((option) => option.id).find((id) => id !== claude.models.default) ?? claude.models.default;
     const [first] = await bots();
     expect(first!.modelSelection).toEqual(SONNET);
@@ -261,7 +239,7 @@ describe("the free trial's Claude credit on a Cloud home", { timeout: 90_000 }, 
   });
 
   it("once the person's own Claude can run, it takes over every bot, a copied one back on its own model, and the credit is not an engine for bots any more", async () => {
-    writeFileSync(join(home, "signed-in"), "");
+    expect((await api("PUT", "/api/config", { body: { anthropic: { key: "sk-ant-fixture-credit-owner" } } })).status).toBe(200);
     // Reading the engines is where the server learns the person's own AI can run.
     await expect.poll(async () => (await instances()).find((instance) => instance.instanceId === "claude")?.snapshot.authenticated, { timeout: 15_000 }).toBe(true);
     expect((await credit())?.snapshot).toEqual({ state: "unavailable", reason: TRIAL_CREDIT_OWN_AI });
@@ -282,23 +260,23 @@ describe("the free trial's Claude credit on a Cloud home", { timeout: 90_000 }, 
     expect(answered(settled)).toBe(true);
     expect(settled.messages.slice(settled.messages.findLastIndex((message) => message.role === "user")).some((message) => message.tool?.name.startsWith("error:"))).toBe(false);
     const { env } = JSON.parse(readFileSync(join(home, "own-turn.json"), "utf8"));
-    expect(env).not.toHaveProperty("ANTHROPIC_API_KEY"); expect(env).not.toHaveProperty("ANTHROPIC_BASE_URL");
+    expect(env.ANTHROPIC_API_KEY).toBe("sk-ant-fixture-credit-owner"); expect(env).not.toHaveProperty("ANTHROPIC_BASE_URL");
     expect(JSON.stringify(env)).not.toContain(TOKEN); expect(JSON.stringify(env)).not.toContain(RELAY_PATH);
     expect(completions()).toHaveLength(sent);
     await instances();
     expect((await named("From the desktop")).messages.filter((message) => message.tool?.name.startsWith("notice: Claude is connected"))).toHaveLength(1);
   });
 
-  it("signed out on purpose, every bot stays on the person's own Claude: the credit takes none, a message says to sign in, and the routine waits quietly", async () => {
+  it("removing the personal API key keeps bots on their chosen engine, blocks the turn and pauses the routine", async () => {
     const copied = await named("From the desktop");
     const created = await api("POST", "/api/routines", { body: { name: "Morning export", prompt: "Export the numbers.", botId: copied.id,
       schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 3_600_000 } } });
     expect(created.status, created.text).toBe(201);
     rmSync(join(home, "own-turn.json"), { force: true });
-    // Signing out in Settings is the whole request: nothing moves onto the credit in it, or after.
-    const signedOut = await api("POST", "/api/instances/claude/auth/sign-out", { body: {} });
+    // Removing the payer must not silently switch a bot to a different source of credit.
+    const signedOut = await api("PUT", "/api/config", { body: { anthropic: { key: "" } } });
     expect(signedOut.status, signedOut.text).toBe(200);
-    expect((signedOut.body.instances as Instance[]).find((instance) => instance.instanceId === "claude")?.snapshot.authenticated).toBe(false);
+    expect((await instances()).find(instance => instance.instanceId === "claude")?.snapshot.state).toBe("unavailable");
     expect((await credit())?.snapshot.state).toBe("available");
     for (const bot of await bots()) expect(bot.modelSelection.instanceId).toBe("claude");
     // The routine is off and says why; the person's Chief has one quiet line about it, and nothing else is sent.

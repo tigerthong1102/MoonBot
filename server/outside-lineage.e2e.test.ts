@@ -148,7 +148,7 @@ const webhookTurn = async (botId: string, name: string, marker: string) => {
 };
 
 describe("a Team Cloud", () => {
-  it("runs a routine a confined turn makes confined, however it is started, until a person changes or saves it", async () => {
+  it("keeps a routine and its handoffs confined across an in-thread request until a person explicitly saves it", async () => {
     const scout = await newBot("Routine maker");
     const { thread, turn } = await webhookTurn(scout.id, "Routine hook", "marker-routine");
     expect(confined(turn)).toBe(true);
@@ -165,21 +165,23 @@ describe("a Team Cloud", () => {
     expect(confined(await turnWith("brief-from-routine"))).toBe(true);
     await finish(scout.id, mate.id);
     expect((await team.as(ada, "POST", `/api/bots/${mate.id}/messages`, { text: "person-after-routine", threadId: handed.body.receipts[0].threadId })).status).toBe(202);
-    expect(confined(await turnWith("person-after-routine"))).toBe(false);
+    const personAfterHandoff = await turnWith("person-after-routine");
+    expect(confined(personAfterHandoff)).toBe(true);
+    expect(atFull(personAfterHandoff)).toBe(false);
     await finish(mate.id);
     const id = made.body.result.resultId as string;
-    // A person's own line in the webhook's conversation asks for a change: the routine is theirs from then on.
+    // A person's request in the webhook thread keeps the thread and its derived changes confined.
     expect((await team.as(ada, "POST", `/api/bots/${scout.id}/messages`, { text: "person-asks-a-change", threadId: thread })).status).toBe(202);
     const asking = await turnWith("person-asks-a-change");
-    expect(confined(asking)).toBe(false);
-    expect(atFull(asking)).toBe(true);
+    expect(confined(asking)).toBe(true);
+    expect(atFull(asking)).toBe(false);
     const changed = await internal(scout.id, thread, "/api/internal/trigger-requests", { action: "update", triggerId: id, changes: { instructions: "routine-changed-by-a-person" } });
     expect(changed.body?.state).toBe("applied");
     await finish(scout.id);
     expect((await team.as(ada, "POST", `/api/routines/${id}/run`)).status).toBe(201);
     const personChanged = await turnWith("routine-changed-by-a-person");
-    expect(confined(personChanged)).toBe(false);
-    expect(atFull(personChanged)).toBe(true);
+    expect(confined(personChanged)).toBe(true);
+    expect(atFull(personChanged)).toBe(false);
     await finish(scout.id);
     // Saved by a person, it is theirs, as its card says.
     expect((await team.as(ada, "PATCH", `/api/routines/${id}`, { prompt: "routine-saved-by-a-person" })).status).toBe(200);

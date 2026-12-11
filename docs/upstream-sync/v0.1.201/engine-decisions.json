@@ -1,7 +1,7 @@
 {
   "Dockerfile": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps the upstream cloud-home and self-hosted multistage images, Linux architecture selection, process supervisor and native dependencies. Both final runtime targets inspect the app, global npm modules and executable directory. Operator-supplied Claude and Cursor stay outside the published layers.",
+    "reason": "Keeps the upstream cloud-home and self-hosted multistage images, Linux architecture selection, process supervisor and native dependencies. Both final runtime targets inspect the app, global npm modules and executable directory. Operator-supplied Claude and Cursor stay outside the published layers. Each final target also copies the StartupBot LICENSE and NOTICE.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
       "Dockerfile"
@@ -112,7 +112,7 @@
   },
   "scripts/bundle-server.mjs": {
     "category": "imported_with_adaptation",
-    "reason": "Builds upstream split and standalone server entry points and the independently loadable Grok bridge. Adds fork backup workers, MCP stdio, reconciliation notices, the self-contained Pi extension, and verifies resolved build inputs exclude operator-supplied SDKs.",
+    "reason": "Builds upstream split and standalone server entry points and the independently loadable Grok bridge. Adds fork backup workers, MCP stdio, reconciliation notices, the self-contained Pi extension, and verifies resolved build inputs exclude operator-supplied SDKs. Captures module inputs and the copied TypeScript compiler for the extracted server notice inventory.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
       "scripts/bundle-server.mjs"
@@ -336,6 +336,17 @@
     "source_sha256": "6b218168608cbbddf852bf39373a3104e032bf196d2b7c27275c343031a2c92b",
     "candidate_blob": "9c9c2c494519fd0ec6a1ab4b7123598337463b22"
   },
+  "server/browser/passkey-notice.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Retains upstream passkey detection and Google sign-in refusal advice for the cloud, desktop and built-in browser. The notice identifies StartupBot as its source.",
+    "evidence": [
+      "server/browser/passkey-notice.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/browser/service.test.ts"
+    ],
+    "source_sha256": "a2a279a4e89692b80df9ec2634b054d2d8c9914fcef34c943336fb3bf5b4638b",
+    "candidate_blob": "f4f94fcdbdf18ada6d0a4b88c5cbec8d9b013659"
+  },
   "server/browser/service.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Exercises upstream restart, tab and browser tool contracts. Adds lifecycle coverage for failed stale startups, reservation ownership and bounded popup discovery after a completed click.",
@@ -391,6 +402,17 @@
     "source_sha256": "02fc2f6a9092d7a20439840c69b6ed3421bb6532846ca32658579f167c12ee90",
     "candidate_blob": "c5fe777c8c67ac85e07c192b9b9220cade5f0bed",
     "comparison": "TypeScript 6 syntax tree printed without comments and normalized product names"
+  },
+  "server/cli-relay.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Preserves the upstream relay, tunnel and CLI diagnostic assertions. The fixture configures its own authorized relay hostnames and checks StartupBot user-facing instructions.",
+    "evidence": [
+      "server/cli-relay.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/headless/args.test.ts"
+    ],
+    "source_sha256": "378c6b57728ba3d808afcf50a1eb416b7a8a50bc8d97b03bf5a4ff7dda5c1356",
+    "candidate_blob": "5271ceb4dcdfd1c691859c8bfadf3593badc4520"
   },
   "server/cli-stop.e2e.test.ts": {
     "category": "imported_with_adaptation",
@@ -550,6 +572,7 @@
     "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions in acp.test.ts. Differences are confined to product identifiers or user-visible branding, formatting and comments.",
     "evidence": [
       "server/drivers/acp/acp.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/acp/background-text.test.ts"
     ],
     "source_sha256": "e265fa1334cd149bb0622e13aba1501ccd4ad3e46aa363241de4d59803169a4f",
@@ -561,6 +584,7 @@
     "reason": "Keeps upstream one-shot ACP text checks and verifies the process confirms the selected native model or rejects before consuming a prompt, including picker aliases and Hermes' own default.",
     "evidence": [
       "server/drivers/acp/background-text.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/acp/acp.test.ts"
     ],
     "source_sha256": "603e3022cfa57480fef6bbf219c1e184a95d1b4193b8b8eff731eb1420a70e8a",
@@ -571,8 +595,8 @@
     "reason": "Keeps upstream short-lived, tool-free ACP text sessions. Applies explicit session model controls and refuses an unconfirmed strict model before issuing the first generation request.",
     "evidence": [
       "server/drivers/acp/background-text.test.ts",
-      "server/drivers/acp/acp.test.ts",
-      "server/drivers/acp/background-text.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/acp/acp.test.ts"
     ],
     "source_sha256": "9050eac923472ce401d23d2139494949ea71b093cf070e5b57657bd30b6a37a8",
     "candidate_blob": "95799b69f6582b04c234c4b9785ae06a8a61c0e8"
@@ -581,9 +605,9 @@
     "category": "imported_with_adaptation",
     "reason": "Preserves upstream ACP capabilities and marks strict variant selection only when the agent implements both variants and selectable models.",
     "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/acp/acp.test.ts",
-      "server/drivers/acp/background-text.test.ts",
-      "server/drivers/acp/capabilities.ts"
+      "server/drivers/acp/background-text.test.ts"
     ],
     "source_sha256": "1fb339e67d155d634794b9fbe47c922c8cda8cdb05213ef55f8dabbd8d3e27ad",
     "candidate_blob": "2ed6b83e0e192f59688bf5f80e4c2e28f59a928d"
@@ -593,8 +617,8 @@
     "reason": "Preserves Cline's upstream ACP modes and model preference. Returns the actual chosen model so strict callers can verify which provider route will be billed.",
     "evidence": [
       "server/drivers/acp/cline.test.ts",
-      "server/drivers/acp/acp.test.ts",
-      "server/drivers/acp/background-text.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/acp/acp.test.ts"
     ],
     "source_sha256": "d574dcbbc15b190e5d99373844345cb70a0eac633d27f407b8661a0b55eaa4bf",
     "candidate_blob": "d8e00196709754da3b6a3719570b4724965d90e2"
@@ -603,9 +627,9 @@
     "category": "imported_with_adaptation",
     "reason": "Retains upstream ACP sessions, authentication, tool bridges and streaming. Adds verified native model/variant selection to foreground and one-shot calls and permits read-only lookup of the configured injected model.",
     "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/acp/acp.test.ts",
-      "server/drivers/acp/background-text.test.ts",
-      "server/drivers/acp/core.ts"
+      "server/drivers/acp/background-text.test.ts"
     ],
     "source_sha256": "41a490e66ea0823e804e1d8226cbaeb2e3004bff42961554267f4ca18b36dd59",
     "candidate_blob": "66dac5dc855bd5156befd419d5464e846ce0e522"
@@ -639,8 +663,8 @@
     "reason": "Keeps upstream DeepSeek behavior tests. New foreground and isolated-text cases confirm the actual wire model/variant before prompting and reject incompatible provider responses.",
     "evidence": [
       "server/drivers/acp/deepseek.test.ts",
-      "server/drivers/acp/acp.test.ts",
-      "server/drivers/acp/background-text.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/acp/acp.test.ts"
     ],
     "source_sha256": "23da7e22e1c6504118101b7f1c10de7afe5ad429004375f7346056474f708cbd",
     "candidate_blob": "f5ca68a4b0d05bb1a7c076772990ba44d27d3d4f"
@@ -649,9 +673,9 @@
     "category": "imported_with_adaptation",
     "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for AcpDriverHooks,AcpPromptCompletion,LiveSwitchRefused. Differences are confined to product identifiers or user-visible branding, formatting and comments.",
     "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/acp/acp.test.ts",
-      "server/drivers/acp/background-text.test.ts",
-      "server/drivers/acp/driver-hooks.ts"
+      "server/drivers/acp/background-text.test.ts"
     ],
     "source_sha256": "87e7ecdc8c8e9c7bee7127170f86e45f8fe7db56f9bee4b52c2f1ff02b3b55dd",
     "candidate_blob": "bf0102f8c6f417c8cdc2dedf83a3da2a4e2c8fbb",
@@ -662,8 +686,8 @@
     "reason": "Preserves upstream Hermes ACP handling, catalog and model routing. The compatibility probe reports the native model and session controls and keeps an existing agent-selected default for isolated text.",
     "evidence": [
       "server/drivers/acp/hermes.test.ts",
-      "server/drivers/acp/acp.test.ts",
-      "server/drivers/acp/background-text.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/acp/acp.test.ts"
     ],
     "source_sha256": "f9cf6938f724223a6c098df5ec11a2c2ebacbe4a49e3b11a5a02e2586f7730f7",
     "candidate_blob": "4f2f02616333b754d45ae1a5bd8a4adeedf1570f"
@@ -673,8 +697,8 @@
     "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions in agents-app-settings-tool.test.ts. Differences are confined to product identifiers or user-visible branding, formatting and comments.",
     "evidence": [
       "server/drivers/agents-app-settings-tool.test.ts",
-      "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-catalog-wire.test.ts"
     ],
     "source_sha256": "4f957e38dcdbe0d353e2e276a58774c1b846890211a085d94e12fccd554f21ab",
     "candidate_blob": "75421dc0a3f6d1693bced9082eae5de3cc238360",
@@ -685,8 +709,8 @@
     "reason": "Preserves the upstream app_settings operations and about/doctor guidance. The schema describes StartupBot and its available settings to the model.",
     "evidence": [
       "server/drivers/agents-app-settings-tool.test.ts",
-      "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-catalog-wire.test.ts"
     ],
     "source_sha256": "e1c70267c010f96efee2aabb758a3c8f255528390835491d90f867fa34fbc5ab",
     "candidate_blob": "ff21da5f86837f8286a201500727fdf1dd8ec953"
@@ -695,9 +719,9 @@
     "category": "imported_unchanged",
     "reason": "The vendor version includes the fork memory_update scope/until blank-value cleanup plus conditional old_text cleanup for append/prefer.",
     "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts",
-      "server/drivers/own-mcp-session-budget.test.ts"
+      "server/drivers/agents-proxy.test.ts"
     ],
     "source_sha256": "3f11c9c042703ef28bfadd24def882a2cecd2c2f89b4f7a085c524130e9ed465",
     "candidate_blob": "88ecf3383708f476b004f09b362f5c62641cecae",
@@ -708,8 +732,8 @@
     "reason": "Retains upstream bridged wire schema coverage. Enables the saved-workflows capability explicitly in fixture profiles so the wire inventory agrees with the production gate.",
     "evidence": [
       "server/drivers/agents-bridge-wire.test.ts",
-      "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-catalog-wire.test.ts"
     ],
     "source_sha256": "2b02460876737fae153b5e4ff1bbdda10d375e3cabbd60aa2fd3140c9db08cf8",
     "candidate_blob": "ecc37676b4e8ebcdef4e99a98ef901ec867ec54e"
@@ -719,8 +743,8 @@
     "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions in agents-call.test.ts. Differences are confined to product identifiers or user-visible branding, formatting and comments.",
     "evidence": [
       "server/drivers/agents-call.test.ts",
-      "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-catalog-wire.test.ts"
     ],
     "source_sha256": "14dc1f8b7fa274dc7f9dfd0d0a474df26aeadfd8076bc60c1a377899f4fae587",
     "candidate_blob": "8e5be267f9132b78cb89f30678b2cef315671d91",
@@ -731,8 +755,8 @@
     "reason": "Retains the upstream agents-tool call dispatcher and card creation. Credential requests distinguish reachable clients and scopes, including fresh QR-paired mobile devices; replies preserve the fork's secure handoff guidance.",
     "evidence": [
       "server/drivers/agents-call.test.ts",
-      "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-catalog-wire.test.ts"
     ],
     "source_sha256": "1a6e873e1ba05537ca5696ae9ee59778b791688d911d4634ed60902c28f3d408",
     "candidate_blob": "d2ff465e350768ffbd89e7e31e20ef92b750a4fd"
@@ -742,8 +766,8 @@
     "reason": "Regenerated the native CLI schema with workflow_edit and run_workflow still present. The semantic delta is the fork's 100-character workflow resume identifier, search offset, run_finished/run_id condition, and clear-messages action. Existing visibility and schema-budget gates pass.",
     "evidence": [
       "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts",
-      "server/drivers/own-mcp-session-budget.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-proxy.test.ts"
     ],
     "source_sha256": "886a58eec06a6843f3e3fbbdfe3a50c9de0a6972c84fdef5b7d85e0c788ba856",
     "candidate_blob": "7afd7a6880b21e173f27ad60101a6927bb178d89"
@@ -753,8 +777,8 @@
     "reason": "Regenerates byte counts and SHA-256 values from the actual bridged profile tool schemas after adapting StartupBot wording and workflow availability.",
     "evidence": [
       "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts",
-      "server/drivers/own-mcp-session-budget.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-proxy.test.ts"
     ],
     "source_sha256": "e0e04451e202a7ac1386de3a7cf3c2c0884b6dae837c79924c1c0f623bc9fa4d",
     "candidate_blob": "8592b04ad52ae44043a378f0d152bf90174c7866"
@@ -764,8 +788,8 @@
     "reason": "Pins the full serialized, bridged MCP discovery payload returned by the candidate, including exposed workflows and fork tool descriptions.",
     "evidence": [
       "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts",
-      "server/drivers/own-mcp-session-budget.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-proxy.test.ts"
     ],
     "source_sha256": "b83b74fc15e83cdd78fa0b10a4b311feab688e7faec55d7079726e16f822075f",
     "candidate_blob": "36015fec6f524fe8b1bedc881195f93236fe368f"
@@ -775,8 +799,8 @@
     "reason": "Pins the candidate's expanded, ungrouped discovery payload with the combined upstream tools, gated workflows and StartupBot tool guidance.",
     "evidence": [
       "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts",
-      "server/drivers/own-mcp-session-budget.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-proxy.test.ts"
     ],
     "source_sha256": "13f23f3c401c20a8f0b22eeed46fcb65eb9cc88557b2b73fb7c1376b10976343",
     "candidate_blob": "29c9c13b9e193ac1cd683af7f2c99d144aa76349"
@@ -786,8 +810,8 @@
     "reason": "Records per-profile full tool catalog sizes and SHA-256 checksums from the combined production schemas; the wire suite regenerates each for comparison.",
     "evidence": [
       "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts",
-      "server/drivers/own-mcp-session-budget.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-proxy.test.ts"
     ],
     "source_sha256": "9d7902951df1cfc9172757a570b7ee0d7919484c105357f79dce3b0e6d3aeee1",
     "candidate_blob": "4473669f701e525844483f5135b8331adb2ac72e"
@@ -796,9 +820,9 @@
     "category": "imported_with_adaptation",
     "reason": "Keeps upstream catalog flags and derives saved workflow availability explicitly from OMB_WORKFLOWS_AVAILABLE.",
     "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts",
-      "server/drivers/own-mcp-session-budget.test.ts"
+      "server/drivers/agents-proxy.test.ts"
     ],
     "source_sha256": "c50a338c5ffcf7249f4884d0cbf103e455fc5545f3cc30c029554a9498a4a74d",
     "candidate_blob": "9c8c1ee84950f5b91e01a7c4c6dcaa14a156b3ea"
@@ -808,8 +832,8 @@
     "reason": "Keeps upstream full wire-catalog verification, with explicit workflow availability and revised byte budgets for the actual schemas.",
     "evidence": [
       "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts",
-      "server/drivers/own-mcp-session-budget.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-proxy.test.ts"
     ],
     "source_sha256": "9b219137ce997797aca3bebcdd57fd58dc098e000bcbbe621efd6a7e1a02d83e",
     "candidate_blob": "e5c98750a86e1055dd09d3c015a61417aae07685"
@@ -818,9 +842,9 @@
     "category": "imported_with_adaptation",
     "reason": "Keeps upstream catalog list/get/run and engine MCP schemas. Filters workflow tools using the runtime availability flag and exposes fork tools and StartupBot guidance in the selected feature profile.",
     "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts",
-      "server/drivers/own-mcp-session-budget.test.ts"
+      "server/drivers/agents-proxy.test.ts"
     ],
     "source_sha256": "1324259da51197df8e4079be2cb405d3da5328a1ac88607bf12fcefeb06875fe",
     "candidate_blob": "229ba03e3b67f4c984433e6a327806123139e801"
@@ -830,8 +854,8 @@
     "reason": "Retains upstream MCP environment whitelisting. Propagates the saved-workflow gate to the child so discovery and execution use the same policy.",
     "evidence": [
       "server/drivers/agents-mcp-env.test.ts",
-      "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-catalog-wire.test.ts"
     ],
     "source_sha256": "291e6936f564e9f41d58c6adaf8c03eedc61b79eee1baf9a9f276f96f55b5659",
     "candidate_blob": "915cb3aae09d6569efd238261f892ef2366f0225"
@@ -841,8 +865,8 @@
     "reason": "Retains upstream MCP dispatch/handshake tests. Verifies the StartupBot agent identity, paged cross-thread session reads including nextOffset, and explicit workflow availability.",
     "evidence": [
       "server/drivers/agents-proxy.test.ts",
-      "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/own-mcp-session-budget.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-catalog-wire.test.ts"
     ],
     "source_sha256": "cc794a3c5561da5c1391ee3164240f2cebf7ea1c0ea88dcaad80c82c9ae7ccb2",
     "candidate_blob": "92110e45a8f96becd6591be0c37322ec8fb7feac"
@@ -852,8 +876,8 @@
     "reason": "Retains upstream group-selection coverage. Explicitly checks workflow tools disappear from groups when saved workflows are unavailable.",
     "evidence": [
       "server/drivers/agents-tool-groups.test.ts",
-      "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-catalog-wire.test.ts"
     ],
     "source_sha256": "9bf62c48c05464b64094de7b4548f366b0724c48c5c0369fa556dcc1fb104d25",
     "candidate_blob": "44441fd4b05e870add2dac32e867cdebd8758403"
@@ -863,8 +887,8 @@
     "reason": "The vendor group registry already contains the fork workflow tool names as well as the new downstream group memberships; actual exposure still goes through the candidate catalog gate.",
     "evidence": [
       "server/drivers/agents-tool-groups.test.ts",
-      "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-catalog-wire.test.ts"
     ],
     "source_sha256": "69fbcb3c95a427bde5f3e240fcfce4458e2506d5be67b45547c48fcdb3ac94d6",
     "candidate_blob": "696bcc5bdc222bbf6c337f8deb93d944ffdf08ee",
@@ -875,8 +899,8 @@
     "reason": "Keeps upstream wait conditions and wire schema. A bounded run_id lets the fork wait on the current conversation's automation completion.",
     "evidence": [
       "server/drivers/agents-wait-tools.test.ts",
-      "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-catalog-wire.test.ts"
     ],
     "source_sha256": "ab373b2f0a760691ef26c662ad0bed1b3e4e048d0f90648a3505c77cc77321b0",
     "candidate_blob": "4982e9dc3ade606da03dad646d996c8e78e17e1b"
@@ -885,9 +909,9 @@
     "category": "imported_with_adaptation",
     "reason": "Keeps upstream workflow history, resume, undo and failure cards. A workflow's own named resume argument remains input data; an explicit resume envelope and named undo action retain distinct meanings.",
     "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts",
-      "server/drivers/own-mcp-session-budget.test.ts"
+      "server/drivers/agents-proxy.test.ts"
     ],
     "source_sha256": "4b4b713c4378f918c78b86154075b3de27954e9bc3340c2ccc76df7fdc3bbfda",
     "candidate_blob": "69343b7a7ec8bf444a11708f5d22774e50eba9a7"
@@ -896,9 +920,9 @@
     "category": "imported_with_adaptation",
     "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for antigravityTokenPath,antigravityCliTokenPath,antigravitySignInPaths. Differences are confined to product identifiers or user-visible branding, formatting and comments.",
     "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/antigravity.test.ts",
-      "server/drivers/antigravity-turn-outcome.test.ts",
-      "server/drivers/antigravity-acp.ts"
+      "server/drivers/antigravity-turn-outcome.test.ts"
     ],
     "source_sha256": "22edc66840ac1445526b5db1ee95e09c797a062c3bcc08da92ec5adfdd0c05c4",
     "candidate_blob": "26d41c749f520dd31a53be61c46093e3edc789de",
@@ -909,6 +933,7 @@
     "reason": "Retains upstream watched-log outcome, quota and interruption cases. Adds a replacement-file regression for a reused inode with different or unknown birth generation.",
     "evidence": [
       "server/drivers/antigravity-turn-outcome.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/antigravity.test.ts"
     ],
     "source_sha256": "e10b74ec963679ff6b99ea0ac685f615d2c9858efe4dde577dcdeeb7082dfaa1",
@@ -919,8 +944,8 @@
     "reason": "Preserves the upstream turn outcome parser and log watcher. File-generation checks use device, inode and creation time, so a replacement file cannot supply a previous turn's result.",
     "evidence": [
       "server/drivers/antigravity-turn-outcome.test.ts",
-      "server/drivers/antigravity.test.ts",
-      "server/drivers/antigravity-turn-outcome.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/antigravity.test.ts"
     ],
     "source_sha256": "b2f16caf2f103ec34ea2749a4e08b99fc29336235ce37b9806945bc5f111ceb9",
     "candidate_blob": "da36c91e307db1bde8256ad81f6bfaad20bd3aac"
@@ -930,6 +955,7 @@
     "reason": "The vendor test uses shared removeTempDir for both Antigravity profiles, preserving the fork cleanup across authenticated account scenarios.",
     "evidence": [
       "server/drivers/antigravity.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/antigravity-turn-outcome.test.ts"
     ],
     "source_sha256": "fe10173740e9122f04e18fc866bce4a23916295e074332db6ac2627937329e6a",
@@ -941,8 +967,8 @@
     "reason": "Keeps upstream direct MCP transport; its clientInfo handshake identifies StartupBot's chat client to external MCP servers.",
     "evidence": [
       "server/drivers/chat-direct-mcp.test.ts",
-      "server/drivers/chat-mcp-tools.test.ts",
-      "server/drivers/chat-direct-mcp.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/chat-mcp-tools.test.ts"
     ],
     "source_sha256": "429b690ee4e8d8601ab14d8ff64243a957fd006d68086b52a4c1421f8c21862a",
     "candidate_blob": "f10c5f20375867b4f9b7fd58983ac73d1619f6f4"
@@ -952,6 +978,7 @@
     "reason": "Retains upstream cloud and desktop loopback-hint suppression. Also requires the self-hosted guidance to mention a LAN address and name the built-in browser setting.",
     "evidence": [
       "server/drivers/chat-mcp-browser-args.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/chat-mcp-tools.test.ts"
     ],
     "source_sha256": "5b823e9a77554fa5b083d067b53e298c2a4a0bea8f6f1995eb3090ada408fd28",
@@ -961,6 +988,7 @@
     "category": "imported_with_adaptation",
     "reason": "Retains upstream tool-search notices and describes a deferral caused specifically by schema byte budget when the active model's context cannot accommodate all tools.",
     "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/chat-mcp-tools.test.ts",
       "server/drivers/chat-mcp-notices.ts"
     ],
@@ -971,7 +999,8 @@
     "category": "imported_with_adaptation",
     "reason": "Keeps upstream handshake, tool execution and permission tests. Oversized reconciliation schemas remain discoverable by search without expanding the direct menu or granting a session-wide permission.",
     "evidence": [
-      "server/drivers/chat-mcp-tools.test.ts"
+      "server/drivers/chat-mcp-tools.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json"
     ],
     "source_sha256": "53c3bed6fa492b3794a40f439e74c1cbc3f93de3b7a410f2195980fb96953e06",
     "candidate_blob": "1f7d23d2c04ef7a82c1932f8538b9a7af61218ae"
@@ -981,6 +1010,7 @@
     "reason": "Keeps upstream MCP client, request lifecycle and built-in vs external tool authorization. Uses the fork's direct-vs-search planner with per-model byte budgets, preserving core tools first.",
     "evidence": [
       "server/drivers/chat-mcp-tools.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/chat-mcp-tools.ts"
     ],
     "source_sha256": "9e42342b2746df708ec556fe72b0584c984de8b7ae81471bf94a49d128de1e2a",
@@ -991,8 +1021,8 @@
     "reason": "Keeps low-resource account lookup coverage. Tests personal terminal-account discovery via the native CLI at larger memory sizes without authorizing subscription-backed SDK calls.",
     "evidence": [
       "server/drivers/claude-account-read.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "server/cloud-team-engine-homes.e2e.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
     "source_sha256": "da2a6c5911b5fd9c11bd0bdace40137ce6f54a2440dff8e242fc9bdb371bf491",
     "candidate_blob": "bfeefa76a83fc93dec5b23aa4ebccc7dbd9c58ae"
@@ -1002,8 +1032,8 @@
     "reason": "Preserves separate account directories for models and settings, and proves SDK status and text calls ignore consumer login credentials from host or account environments.",
     "evidence": [
       "server/drivers/claude-accounts.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "server/cloud-team-engine-homes.e2e.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
     "source_sha256": "decdce3cc46d4940a6b41b2ea180c15062d7b05f14f70790b9ac096c1f2027da",
     "candidate_blob": "a3061d87a1b45f36786503284ae8a635bbedd8bf"
@@ -1013,8 +1043,8 @@
     "reason": "Keeps the vendor's one-shot SDK query options. Strict previews require the CLI flags and clean settings needed to isolate comparison text, and return a typed refusal before generating when isolation is impossible.",
     "evidence": [
       "server/drivers/claude-background.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "server/cloud-team-engine-homes.e2e.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
     "source_sha256": "8d1466e0f17fdb4498ee9d01f906d9047bc4f18fff5a6745b8de268ef939f82a",
     "candidate_blob": "269fbe7bfb58655972029761bd16645372975e79"
@@ -1024,8 +1054,8 @@
     "reason": "Retains vendor hook, permission, plugin and settings merging. Removes API/OAuth/cloud credential overrides from bot-controlled environment entries so the host-selected payer remains authoritative.",
     "evidence": [
       "server/drivers/claude-bot-settings.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "server/cloud-team-engine-homes.e2e.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
     "source_sha256": "ec2f45aecdeaa501fdbfd3f66bf53e7f3a71905caefc6868161d64c08eb673e9",
     "candidate_blob": "df8b04c4e9767b0f7d54c3d9c3944cf66847c354"
@@ -1035,8 +1065,8 @@
     "reason": "Retains the vendor bot-box boundaries and CLI wiring using an explicitly selected synthetic SDK key, rather than depending on a terminal account.",
     "evidence": [
       "server/drivers/claude-box.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "server/cloud-team-engine-homes.e2e.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
     "source_sha256": "a4d695ca2d5af5d6cd92122314cdeb796efd7da4cfd852104be808c784d52dc0",
     "candidate_blob": "e1a9b6a93458737652611ddfe272a95339b19c34"
@@ -1046,8 +1076,8 @@
     "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for harness. Differences are confined to product identifiers or user-visible branding, formatting and comments.",
     "evidence": [
       "server/drivers/claude-elicitation.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "server/cloud-team-engine-homes.e2e.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
     "source_sha256": "c5ee245dc6332755b10ba7d833d68c3f3c763cea0c32540671fe4a0c68dc3b21",
     "candidate_blob": "85f823d8612c480cb6c14cffb95d352d1da5340a",
@@ -1058,8 +1088,8 @@
     "reason": "Retains boxed and unboxed keep-warm cases. Both synthetic SDK instances have an explicit payer so the checks reach their intended sandbox boundaries.",
     "evidence": [
       "server/drivers/claude-keepwarm-box.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "server/cloud-team-engine-homes.e2e.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
     "source_sha256": "8517d2126d505f5bbb0c1645e0f82f9c5dc967740fc1e3cfbe516ac94cf2b18d",
     "candidate_blob": "03756c45d067f0b657c25205ab6e215e03621007"
@@ -1069,19 +1099,52 @@
     "reason": "Retains vendor lease, reuse and idle-session behavior under an explicit SDK payer.",
     "evidence": [
       "server/drivers/claude-keepwarm.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "server/cloud-team-engine-homes.e2e.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
     "source_sha256": "88b14ef5aa4ea2340856f1134b12dce3cf9b9bda31d308b691e78d7af89d898d",
     "candidate_blob": "670dc17a3c71c4240ef96ee6fb9b1ee94e4d52a0"
+  },
+  "server/drivers/claude-live-reply.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Selects a synthetic API payer explicitly for the upstream scripted live-reply fixture, retaining its reply cadence, interrupt, and stop expectations.",
+    "evidence": [
+      "server/drivers/claude-live-reply.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
+    ],
+    "source_sha256": "395d3e29623901cd2cf5bad01d1eb0debf530127c5817679dc43530fa1a699ca",
+    "candidate_blob": "84e3d7201d07db89eba88294d9470e4886605502"
+  },
+  "server/drivers/claude-login-auth.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserves the upstream fake CLI login, missing link and cancellation checks. Waits up to ten seconds for the process PID before cancelling and keeps the synthetic flow alive throughout this bounded readiness check. The CLI must still reject with cancellation and be observed dead.",
+    "evidence": [
+      "server/drivers/claude-login-auth.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
+    ],
+    "source_sha256": "2a65880e513e171e62affcf1dd028011b94c74463a580bac961104f4d100572b",
+    "candidate_blob": "0396fc46eda6c24c2e6f0491190263e10893b058"
+  },
+  "server/drivers/claude-model-access.test.ts": {
+    "category": "stronger_startupbot",
+    "reason": "Explicitly selects a synthetic API payer for the upstream fake CLI capability probes. The model-access assertions run against an available driver without reading a consumer login.",
+    "evidence": [
+      "server/drivers/claude-model-access.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
+    ],
+    "source_sha256": "b56fb9c9bd71b2d0f502ab9e0d7c577427f9538a0009ceb9c372b9c3b3f5d416",
+    "candidate_blob": "c44a4297c3cbba955018ce6fdd83a239e8577914"
   },
   "server/drivers/claude-prestart.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Retains vendor prewarming, interruption and startup races; the shared fixture supplies a synthetic SDK payer with per-case environment overrides.",
     "evidence": [
       "server/drivers/claude-prestart.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "server/cloud-team-engine-homes.e2e.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
     "source_sha256": "64e0e43b0b54ad4e428ef67828ce22537a8dcdfccf90d36c2489e44ebe44d490",
     "candidate_blob": "77260993144f5872ed97aeb1ab7ace26d4f22bce"
@@ -1090,9 +1153,9 @@
     "category": "imported_with_adaptation",
     "reason": "Keeps the vendor's official SDK query, spawn, abort and streaming input architecture. Checks a separately provisioned pinned JS package, always names the separately installed CLI, and retains the fork's before-request boundary.",
     "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "server/cloud-team-engine-homes.e2e.test.ts",
-      "server/drivers/claude.test.ts"
+      "server/cloud-team-engine-homes.e2e.test.ts"
     ],
     "source_sha256": "edf4bee19c8a5b913293284e42abf6de089857add630d9e9fa014fa8063c1f91",
     "candidate_blob": "546fc2db043ea26d326eb7f5f9adf597572df97f"
@@ -1102,8 +1165,8 @@
     "reason": "Retains upstream SDK initialization/account decoding where SDK access is authorized. Without an explicit SDK payer it returns before launching initialization, leaving personal terminal sessions to the native CLI.",
     "evidence": [
       "server/drivers/claude-sign-in.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "server/cloud-team-engine-homes.e2e.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
     "source_sha256": "36a83838856bf8d1dace13af297a82613a14dd2abf918c8388857a1c5e0ac4da",
     "candidate_blob": "ab335e1512a327619f75e4fc93699fcfe8601beb"
@@ -1113,8 +1176,8 @@
     "reason": "Retains upstream replay of subagent frames through the real SDK driver. The replay selects an explicit synthetic payer before launching the test CLI.",
     "evidence": [
       "server/drivers/claude-subagent.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "server/cloud-team-engine-homes.e2e.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
     "source_sha256": "1630be6cf4aa349956d819e4944e32cdec19e1c144244147e985cc01c9728ae8",
     "candidate_blob": "cf04970f8c647e98c8b40a978e080af3f536e919"
@@ -1124,8 +1187,8 @@
     "reason": "Preserves upstream session, restart and answer behavior. Tests now separate account-specific settings from the explicitly configured SDK payer even when native terminal credentials change.",
     "evidence": [
       "server/drivers/claude-turns-2.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "server/cloud-team-engine-homes.e2e.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
     "source_sha256": "34c02c7a472b68ceec4c6db677d48fc61a9eb9b5b62db7201ced2ac04a3bceee",
     "candidate_blob": "a71afffd6522ed051337221d256dd55a7ce950f5"
@@ -1135,8 +1198,8 @@
     "reason": "Keeps the upstream split turn suite. Verifies payer status without probing native login or Keychain and uses an explicit synthetic payer for the remaining SDK paths.",
     "evidence": [
       "server/drivers/claude-turns-3.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "server/cloud-team-engine-homes.e2e.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
     "source_sha256": "d08c5d57cd7387f6f98ac3c6f5b6704fbc1113d1d04f34e0a179c2b4dbb81cb3",
     "candidate_blob": "260a6578958eb685cc62e9ef54b1cfbfff62edb4"
@@ -1146,8 +1209,8 @@
     "reason": "Carries the founder's #327 continue/expire cases into the split SDK suite. Controlled clock and CLI gates prove the second steer renews the deadline and the original turn completes once.",
     "evidence": [
       "server/drivers/claude-turns-4.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/claude-steer-grace.json",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/claude-steer-grace.json"
     ],
     "source_sha256": "d2e9b892ea3c524688e3127eb1c3ad7142a3239cceaf30d5d9f0bb5718275b49",
     "candidate_blob": "46685584868bc0fd604fd61e54e6a1f251ea8a1b"
@@ -1157,8 +1220,8 @@
     "reason": "Retains upstream split-turn session and credential checks with explicit synthetic payer settings. The requireApiKey case explicitly clears the key to exercise the intended refusal.",
     "evidence": [
       "server/drivers/claude-turns-5.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "server/cloud-team-engine-homes.e2e.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
     "source_sha256": "39aaddc470114f09868d3136f0aae20c9a102ff2771485feddccc79b81c414ba",
     "candidate_blob": "9cb95ddb8ea9d07e66d83fc88f9fc5d606e245d8"
@@ -1168,8 +1231,8 @@
     "reason": "Preserves upstream turn lifecycle tests and adds fork reconciliation delivery restrictions, isolated MCP settings and last-moment authorization checks before the text process starts.",
     "evidence": [
       "server/drivers/claude-turns.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "server/cloud-team-engine-homes.e2e.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
     "source_sha256": "c4c33858e4529680c4abb258be4a939a7be7d98cd8c1adf32261dfbac82d1603",
     "candidate_blob": "a3dd5986fb72d0d652e28473abe3908bbb8204ef"
@@ -1179,8 +1242,8 @@
     "reason": "Retains upstream warm session summary tests with an explicitly selected fixture API key.",
     "evidence": [
       "server/drivers/claude-warm-summary.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "server/cloud-team-engine-homes.e2e.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
     "source_sha256": "e9d095f4392fa11aebd53e2bf52070020d5b65533057eb356ccde96b53f3b486",
     "candidate_blob": "f126c313fa22476404cf1615e7f5a3b57c190f79"
@@ -1190,8 +1253,8 @@
     "reason": "Retains upstream decoding, hooks, transport billing and model configuration cases. Exercises selected payer, rejected external SDK identities, withheld consumer sign-in, undisturbed native account and explicit installation.",
     "evidence": [
       "server/drivers/claude.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
-      "server/cloud-team-engine-homes.e2e.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
     ],
     "source_sha256": "55eb615c3ff0d23e4894294a282db7e1c3d9cf62448af83190eee90a124ce7c4",
     "candidate_blob": "3063f7e57838cba98c3f72f4e59d3885f53fb784"
@@ -1201,8 +1264,8 @@
     "reason": "Uses the complete upstream SDK turn/session/steer implementation. Preserves StartupBot delivery-only reconciliation, strict previews, cancellation and final request authorization, and routes SDK billing exclusively through explicit authorized payers.",
     "evidence": [
       "server/drivers/claude.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/claude-steer-grace.json",
-      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/claude-steer-grace.json"
     ],
     "source_sha256": "a8c614bcd81742b692f75ff525abe50e774f21b14e3820bfe2ad7e68f91ce4fd",
     "candidate_blob": "6e16242dc583bf98e3bbf8f40bdc2e57069d9626"
@@ -1212,6 +1275,7 @@
     "reason": "Preserves the vendor ordering of per-bot instructions, Linux sandbox note and native configuration. Exercises consistent StartupBot replacement language both when a note is present and when previous instructions are withdrawn.",
     "evidence": [
       "server/drivers/codex-instructions.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/codex.test.ts"
     ],
     "source_sha256": "809b6a27b1fc655820ed6e80715757d7682cbcbf4f3992ef55da77d802ee0cde",
@@ -1223,8 +1287,8 @@
     "reason": "Preserves upstream instruction receipt hashing, compaction recovery, native Codex rules and sandbox guidance. Both empty bot instructions and the block that supersedes a prior developer message use the same StartupBot identity.",
     "evidence": [
       "server/drivers/codex-instructions.test.ts",
-      "server/drivers/codex.test.ts",
-      "server/drivers/codex-instructions.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/codex.test.ts"
     ],
     "source_sha256": "58e2eb3fcd6036ea883209f762ab8f2e1a5e6e0413405f429d804e125c04eefd",
     "candidate_blob": "d97458809bb979b0ab6fb091920940361c21b376",
@@ -1234,9 +1298,9 @@
     "category": "imported_with_adaptation",
     "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for McpConfigTarget,configSetter,mountMcpServer. Differences are confined to comments or printer-normalized formatting.",
     "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/codex.test.ts",
-      "server/drivers/codex-instructions.test.ts",
-      "server/drivers/codex-mcp-mount.ts"
+      "server/drivers/codex-instructions.test.ts"
     ],
     "source_sha256": "678306d254a93de482a4bbea9e68121cff169b4f868a54891d9d4bcf89f254f8",
     "candidate_blob": "27c6e63f7e0d04a683547d06d762a2e38b8fa3f4",
@@ -1247,8 +1311,8 @@
     "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions in codex-shared-home.test.ts. Differences are confined to product identifiers or user-visible branding, formatting and comments.",
     "evidence": [
       "server/drivers/codex-shared-home.test.ts",
-      "server/drivers/codex.test.ts",
-      "server/drivers/codex-instructions.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/codex.test.ts"
     ],
     "source_sha256": "2804e86b759d683fa96ddde62a74a10e164a40703b0b813f66b184c9ac5f727e",
     "candidate_blob": "0749a92a414ce9ab34997104ebbee20fda6106ad",
@@ -1259,8 +1323,8 @@
     "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for linkSharedCodexHome,CodexHomePlacement,keepChatsOutOfCodexHistory. Differences are confined to product identifiers or user-visible branding, formatting and comments.",
     "evidence": [
       "server/drivers/codex-shared-home.test.ts",
-      "server/drivers/codex.test.ts",
-      "server/drivers/codex-instructions.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/codex.test.ts"
     ],
     "source_sha256": "7bde09a69c1713d1af7ac78d2c85b3c4a7b7a494ec71d2b6a47627a302557bae",
     "candidate_blob": "b8ee2cf97f33285bb284dfc0f2753ccc9740e8db",
@@ -1271,6 +1335,7 @@
     "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions in codex.test.ts. Differences are confined to comments or printer-normalized formatting.",
     "evidence": [
       "server/drivers/codex.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/codex-instructions.test.ts"
     ],
     "source_sha256": "e95717b144306405715a1e77d5edb4ab71002421c22cc9abdc1ad80d1b12fd38",
@@ -1282,8 +1347,8 @@
     "reason": "Keeps upstream app-server requests, streaming, cancellation and approval paths. The agent and denial messages identify StartupBot; background requests honor the caller's explicitly selected model before the default route.",
     "evidence": [
       "server/drivers/codex.test.ts",
-      "server/drivers/codex-instructions.test.ts",
-      "server/drivers/codex.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/codex-instructions.test.ts"
     ],
     "source_sha256": "e128df4a90a8ccf2e669373689df07c254f4570053b79b00df5f574f0e354540",
     "candidate_blob": "6ed85e6e5621665680b8b786e37dab42e8fcede3"
@@ -1292,6 +1357,7 @@
     "category": "imported_with_adaptation",
     "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions in driver-notices.ts. Differences are confined to product identifiers or user-visible branding, formatting and comments.",
     "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/agents-proxy.test.ts",
       "server/drivers/driver-notices.ts"
     ],
@@ -1304,8 +1370,8 @@
     "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for EngineFailureKind,engineFailureKind,engineFailure. Differences are confined to comments or printer-normalized formatting.",
     "evidence": [
       "server/drivers/engine-errors.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/feature-preservation.json",
-      "server/drivers/openai-chat-tools.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/feature-preservation.json"
     ],
     "source_sha256": "1fea0a66a17a760522f781c20004b2c693907c1b0e141e0ee9a14f5ab5150114",
     "candidate_blob": "fb42e8388ef9c9eab2d20256098b5c2315089bef",
@@ -1372,6 +1438,7 @@
     "category": "imported_unchanged",
     "reason": "The vendor adds the fork thread search/list formatting and the instruction restricting recalled conversations to the current request, alongside newer scope/continuation guidance.",
     "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/agents-proxy.test.ts",
       "server/drivers/memory-search-text.ts"
     ],
@@ -1383,9 +1450,9 @@
     "category": "imported_with_adaptation",
     "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions in openai-chat-prompts.ts. Differences are confined to product identifiers or user-visible branding, formatting and comments.",
     "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "docs/upstream-sync/v0.1.201/reference/feature-preservation.json",
-      "server/drivers/openai-chat-tools.test.ts",
-      "server/drivers/openai-chat-prompts.ts"
+      "server/drivers/openai-chat-tools.test.ts"
     ],
     "source_sha256": "43f175d5c841d2620ab0da70cf1ed22e7cf2f31149c4582c6956d7a5143f8b07",
     "candidate_blob": "fb5fdae4fe542e47fca9a7732289a10cb6dd0141",
@@ -1396,8 +1463,8 @@
     "reason": "Keeps upstream wire-tool and prompt protocol. Adds strict output-token budgets and maps the selected route's supported completion-token parameter.",
     "evidence": [
       "server/drivers/openai-chat-protocol.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/feature-preservation.json",
-      "server/drivers/openai-chat-tools.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/feature-preservation.json"
     ],
     "source_sha256": "6e8e49ed8265a7da14afe0f6643bb371514e3ee9d36b5a76d3cba4549fd28e38",
     "candidate_blob": "9ea66c99894d6a44bfb2e8ae8e19289ebc00d797"
@@ -1407,6 +1474,7 @@
     "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for settledServer. Differences are confined to product identifiers or user-visible branding, formatting and comments.",
     "evidence": [
       "server/drivers/openai-chat-tools.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "docs/upstream-sync/v0.1.201/reference/feature-preservation.json"
     ],
     "source_sha256": "59830c9648320a96601672a2b0f054bffbac1ed251384310149fd636c48129b4",
@@ -1417,9 +1485,9 @@
     "category": "stronger_startupbot",
     "reason": "Uses the upstream split usage module. Retains the fork's native price/cached-token extraction and validation of reported positive counts, including providers reporting explicit billed usage.",
     "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "docs/upstream-sync/v0.1.201/reference/feature-preservation.json",
-      "server/drivers/openai-chat-tools.test.ts",
-      "server/drivers/openai-chat-usage.ts"
+      "server/drivers/openai-chat-tools.test.ts"
     ],
     "source_sha256": "c68a7a3fa736fda3cec53af7362ce5bdcf0e2cb0e0174b1ce86ad2eb302b9df7",
     "candidate_blob": "f02590a66ed9b69a89061833224e6cf2e484b2a6"
@@ -1429,8 +1497,8 @@
     "reason": "Keeps upstream streamed chat, tools, refusals and retry handling. Restores the fork's verified text transport, explicit token limits and per-request budget/usage accounting for paid turns.",
     "evidence": [
       "server/drivers/openai-chat.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/feature-preservation.json",
-      "server/drivers/openai-chat-tools.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/feature-preservation.json"
     ],
     "source_sha256": "7b4ebdb3e09efcc3c70cc36c7952e73bb7f43c316a5aff4a0cd221cdcb29f5a0",
     "candidate_blob": "f3c52a0da8d41d5d9f3815e05f1907cccbaa5f6a"
@@ -1440,8 +1508,8 @@
     "reason": "Preserves upstream Responses streaming. Checks numeric input/output/cache counters before recording them so omitted or malformed counts cannot be charged as observed usage.",
     "evidence": [
       "server/drivers/openai-responses.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/feature-preservation.json",
-      "server/drivers/openai-chat-tools.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/feature-preservation.json"
     ],
     "source_sha256": "5c23dfba4fbc0a233dbe40c82474bb8625a2d4298d42ffba6c5a8b6275dcdb38",
     "candidate_blob": "f9bdfc72597c648abe2dc182daca46dff516b3bc"
@@ -1451,8 +1519,8 @@
     "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for AcpOwnMcpTransport,acpOwnMcpTransport,acpAgentTakesHttpMcp. Differences are confined to comments or printer-normalized formatting.",
     "evidence": [
       "server/drivers/own-mcp-http.test.ts",
-      "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-catalog-wire.test.ts"
     ],
     "source_sha256": "360cdafad7e6ca396803984a234fa399537ef5ef857a40449563c4e9c2f21e60",
     "candidate_blob": "0dea35224af9bbbf601afa15c54065c4c4eb2eaf",
@@ -1463,8 +1531,8 @@
     "reason": "Retains the vendor's native Antigravity tool visibility, byte limits, protected-tool and schema golden cases. Enables workflows for the Chief and non-Chief test profiles so the candidate cannot satisfy its budget by silently dropping them.",
     "evidence": [
       "server/drivers/own-mcp-session-budget.test.ts",
-      "server/drivers/agents-catalog-wire.test.ts",
-      "server/drivers/agents-proxy.test.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-catalog-wire.test.ts"
     ],
     "source_sha256": "503ef760619988671b0979ebf55a92c25320749b8f29facd242a41b22bb06b95",
     "candidate_blob": "b827a95a5cbe325b5ac81881e72b46b95410b9a8"
@@ -1474,6 +1542,7 @@
     "reason": "Retains upstream phone control and keyboard tests, with bounded swipe-endpoint validation and fork test cleanup.",
     "evidence": [
       "server/drivers/phone-proxy.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/agents-proxy.test.ts"
     ],
     "source_sha256": "d49dbf4f47a6f47c20815781685d64bf2e5d61bcca5ffb8dd86b5d0b8c6939fd",
@@ -1531,8 +1600,8 @@
     "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for SplitTurn,splitTurn,PendingPromptSplitReceipt. Differences are confined to product identifiers or user-visible branding, formatting and comments.",
     "evidence": [
       "server/drivers/prompt-split.test.ts",
-      "server/drivers/agents-proxy.test.ts",
-      "server/drivers/prompt-split.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-proxy.test.ts"
     ],
     "source_sha256": "abeabb0278d458bf8fd0156023f18de970405a25229cb975a839a4f8083da400",
     "candidate_blob": "2c7f8a5621554387f6bfa713be5eac406d57c2c9",
@@ -1543,8 +1612,8 @@
     "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for IdleScope,SessionIdlePolicy,ColdStartCost. Differences are confined to comments or printer-normalized formatting.",
     "evidence": [
       "server/drivers/session-idle.test.ts",
-      "server/drivers/agents-proxy.test.ts",
-      "server/drivers/session-idle.ts"
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "server/drivers/agents-proxy.test.ts"
     ],
     "source_sha256": "f0a2f1c34187904c1bab1e9ee5cad81edb950ea3a5a379fd5dbe476d9a0049b6",
     "candidate_blob": "bc5fa134adbb4956c058ed9a4eca26692b3c23cd",
@@ -1555,6 +1624,7 @@
     "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions in turn-mcp.test.ts. Differences are confined to product identifiers or user-visible branding, formatting and comments.",
     "evidence": [
       "server/drivers/turn-mcp.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/agents-proxy.test.ts"
     ],
     "source_sha256": "3bda7463f33fed45976329f1d598c814943bd6e292573dd76fa25d869eb7b268",
@@ -1773,6 +1843,17 @@
     "source_sha256": "a67d38d38351ddccb244022c52e3d15655c465ff32e1238aacbd2152a9ec8fba",
     "candidate_blob": "589af5ac1e1a9dfbb6d91e02e2ee77a318b06317",
     "comparison": "TypeScript 6 syntax tree printed without comments"
+  },
+  "server/live-codex.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Preserves the upstream voice session transport, protocol version and experimental capability negotiation. The Codex initialization handshake identifies the voice client as startupbot_voice.",
+    "evidence": [
+      "server/live-codex.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
+      "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json"
+    ],
+    "source_sha256": "424eafac5f7d3e7242c38c65df96b674f879156f6137d740fd7b1621cb769907",
+    "candidate_blob": "762864ebba5bb6a36603ed46e96994c14ccb9830"
   },
   "server/local-computer-proxy.ts": {
     "category": "imported_with_adaptation",
@@ -2162,7 +2243,7 @@
   },
   "vite.config.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps upstream renderer entries, bundling and test configuration alongside the fork's relay authority configuration. The release-only module guard rejects static proprietary SDK imports before writing a renderer.",
+    "reason": "Keeps upstream renderer entries, bundling and test configuration alongside the fork's relay authority configuration. The release-only module guard rejects static proprietary SDK imports before writing a renderer and the actual Vite module graph feeds the shipped renderer license inventory.",
     "evidence": [
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
       "vite.config.ts"

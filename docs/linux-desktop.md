@@ -7,7 +7,7 @@ of Linux desktop on your own server instead of this machine, see [byo-vps.md](by
 ## What works
 
 - The native Electron window and embedded StartupBot server on GNOME Xorg and GNOME Wayland.
-- Local Claude, Codex, Grok, Gemini, and other configured agent CLIs.
+- Configured Claude, Codex, Gemini, Grok Build, and other supported agent engines.
 - Chat, streaming turns, approvals, bot-to-bot communication, and local data storage.
 - External documentation and OAuth links in the default browser.
 - An explicit, view-only local screen preview on GNOME Xorg and GNOME Wayland. The Wayland path uses the
@@ -51,6 +51,7 @@ The build creates:
 
 - `release/StartupBot-<version>-amd64.deb`
 - `release/StartupBot-<version>-x86_64.AppImage`
+- `release/StartupBot-<version>-x86_64.rpm` (build target for RPM distributions)
 
 The AppImage uses a static runtime and does not require the legacy `libfuse2` package.
 
@@ -61,6 +62,8 @@ Install a downloaded Debian package with APT so its desktop dependencies are res
 ```sh
 sudo apt install ./StartupBot-*-amd64.deb
 ```
+
+On a system using DNF, install a locally built RPM with `sudo dnf install ./StartupBot-*-x86_64.rpm`. The preview download above covers Ubuntu.
 
 Then open **StartupBot** from the GNOME application launcher. To remove it:
 
@@ -355,3 +358,11 @@ If it prints `No suitable fusermount binary found on the $PATH` or `Cannot mount
 setup`, install the distribution's FUSE 3 package (`fuse3` on Ubuntu, Debian and Arch). If it then names a missing
 `lib*.so` file, install the desktop libraries listed under
 [Arch Linux and EndeavourOS](#arch-linux-and-endeavouros-appimage), or your distribution's packages for them.
+
+### Qt applications on Xorg
+
+Upstream reports that some Qt applications close unexpectedly when an Xorg local-control session ends and its virtual input devices are removed. Reports include Qt 6.8.3 and 6.10.1 on Ubuntu 24.04. Save work in affected applications before ending a control session. [Upstream Qt/X11 report](https://github.com/trycua/cua/issues/7325)
+
+### A phone on the same Wi-Fi cannot pair
+
+Local Wi-Fi pairing uses TCP port 8810 by default. Check that the phone and computer are on the same trusted network and that guest-network isolation is off. If the host firewall blocks connections, permit the companion port only from your trusted LAN. StartupBot leaves firewall configuration to the operator.

@@ -13633,7 +13633,6 @@
   "knowledge.reportUnavailable": "このレポートはあなたのアカウントでは利用できません。",
   "knowledge.reportFailed": "この会話のレポートを公開できませんでした。",
   "server.reports.disabled": "報告機能は無効です。診断レポートは送信されていません。",
-  "boatOffer.body": "StartupBot を支えるクラウドコンピューターは Boat が運営しています。Boat の $100 以上のプランを購入し、StartupBot の紹介で来たことを Boat に伝えると、Boat のアカウントに $50 分のクレジットが追加されます。",
   "whatsNew.team.picture": "Ada、Ben、Cleo、Dara がそれぞれ自分の StartupBot を持ち、1 つの Team Cloud でチームのサポートボットと営業ボットを共有しています。",
   "settings.aiTwin.title": "AI Twin",
   "settings.aiTwin.menuHint": "自分の言葉で書いた回答を保存",

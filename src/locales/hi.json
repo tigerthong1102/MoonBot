@@ -4946,7 +4946,6 @@
   "knowledge.reportUnavailable": "यह रिपोर्ट आपके खाते के लिए उपलब्ध नहीं है.",
   "knowledge.reportFailed": "बातचीत के लिए यह रिपोर्ट प्रकाशित नहीं की जा सकी.",
   "server.reports.disabled": "रिपोर्ट भेजना बंद है। कोई डायग्नोस्टिक रिपोर्ट नहीं भेजी गई।",
-  "boatOffer.body": "StartupBot के पीछे के क्लाउड कंप्यूटर Boat चलाता है। Boat का $100 या उससे बड़ा प्लान खरीदें, फिर Boat को बताएँ कि आपको StartupBot ने भेजा है, और वे आपके Boat खाते में $50 का क्रेडिट जोड़ देंगे।",
   "whatsNew.team.picture": "Ada, Ben, Cleo और Dara, हर किसी का अपना StartupBot है, और वे एक Team Cloud पर टीम के सपोर्ट और सेल्स बॉट साझा करते हैं।",
   "settings.aiTwin.title": "AI Twin",
   "settings.aiTwin.menuHint": "अपने शब्दों में जवाब सहेजें",

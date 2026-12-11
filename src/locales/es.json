@@ -7663,7 +7663,6 @@
   "knowledge.reportUnavailable": "Este informe no está disponible para su cuenta.",
   "knowledge.reportFailed": "No se pudo publicar este informe para la conversación.",
   "server.reports.disabled": "El envío de informes está desactivado. No se ha enviado ningún informe de diagnóstico.",
-  "boatOffer.body": "Boat gestiona los equipos en la nube que hay detrás de StartupBot. Compra el plan de 100 $ de Boat o uno superior, luego dile a Boat que te envía StartupBot y añadirán 50 $ en créditos a tu cuenta de Boat.",
   "whatsNew.team.picture": "Ada, Ben, Cleo y Dara, cada uno con su propio StartupBot, comparten los bots de Soporte y Ventas del equipo en una Team Cloud.",
   "settings.aiTwin.title": "AI Twin",
   "settings.aiTwin.menuHint": "Guarda respuestas con tus propias palabras",

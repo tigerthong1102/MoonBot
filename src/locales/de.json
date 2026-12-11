@@ -5565,7 +5565,6 @@
   "workBotOffer.created": "Bot „{name}“ erstellt",
   "server.workBot.question": "Möchtest du den Bot „{name}“ erstellen, um diese Aufgabe zu verfolgen?",
   "server.workBot.create": "Bot erstellen",
-  "boatOffer.body": "Boat betreibt die Cloud-Computer hinter StartupBot. Buch bei Boat den Tarif für 100 $ oder einen größeren und sag Boat dann, dass StartupBot dich geschickt hat. Dann schreibt Boat deinem Boat-Konto 50 $ Guthaben gut.",
   "whatsNew.team.picture": "Ada, Ben, Cleo und Dara, jeweils mit eigenem StartupBot, teilen sich die Support- und Vertriebs-Bots des Teams in einer Team Cloud.",
   "settings.aiTwin.title": "AI Twin",
   "settings.aiTwin.menuHint": "Antworten in deinen eigenen Worten speichern",

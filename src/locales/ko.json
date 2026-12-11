@@ -8872,7 +8872,6 @@
   "knowledge.reportUnavailable": "귀하의 계정에서는 이 보고서를 사용할 수 없습니다.",
   "knowledge.reportFailed": "대화에 대한 보고서를 게시할 수 없습니다.",
   "server.reports.disabled": "보고 기능이 꺼져 있습니다. 진단 보고서를 보내지 않았습니다.",
-  "boatOffer.body": "StartupBot 뒤에서 돌아가는 클라우드 컴퓨터는 Boat가 운영해요. Boat의 $100 이상 요금제를 구매한 다음 StartupBot 소개로 왔다고 Boat에 알리면 Boat 계정에 $50 크레딧을 추가해 줘요.",
   "whatsNew.team.picture": "Ada, Ben, Cleo, Dara가 각자 자신의 StartupBot을 두고 하나의 Team Cloud에서 팀의 고객 지원 봇과 영업 봇을 함께 써요.",
   "settings.aiTwin.title": "AI Twin",
   "settings.aiTwin.menuHint": "내 말로 쓴 답변 저장",

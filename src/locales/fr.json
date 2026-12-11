@@ -5088,7 +5088,6 @@
   "knowledge.reportUnavailable": "Ce rapport n'est pas disponible pour votre compte.",
   "knowledge.reportFailed": "Impossible de publier ce rapport pour la conversation.",
   "server.reports.disabled": "L’envoi de rapports est désactivé. Aucun rapport de diagnostic n’a été envoyé.",
-  "boatOffer.body": "Boat fait tourner les ordinateurs cloud de StartupBot. Souscrivez l'offre Boat à 100 $ ou plus, puis dites à Boat que vous venez de la part de StartupBot : Boat ajoutera 50 $ de crédits à votre compte Boat.",
   "whatsNew.team.picture": "Ada, Ben, Cleo et Dara, chacun avec son propre StartupBot, partagent les bots Support et Ventes de l'équipe sur un même Team Cloud.",
   "settings.aiTwin.title": "AI Twin",
   "settings.aiTwin.menuHint": "Enregistrez des réponses avec vos propres mots",

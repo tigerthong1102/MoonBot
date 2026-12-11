@@ -101,7 +101,6 @@ export function TeamsPopup({ action, onStep, onStart, onDone }: {
               <span className="[text-wrap:pretty]">{t(text)}</span>
             </li>)}
           </ul>
-          {action.kind === "start" && <p data-teams-price className="mt-3 text-[13px] leading-[18px] text-ink-secondary">{t("teamsNew.price")}</p>}
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <div data-primary="">{main}</div>
             {action.kind !== "got-it" && <NotNowButton onClick={() => end("not_now")} />}

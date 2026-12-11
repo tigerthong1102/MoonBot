@@ -5360,7 +5360,6 @@
   "knowledge.reportUnavailable": "Цей звіт недоступний для вашого облікового запису.",
   "knowledge.reportFailed": "Не вдалося опублікувати цей звіт для бесіди.",
   "server.reports.disabled": "Надсилання звітів вимкнено. Діагностичний звіт не надіслано.",
-  "boatOffer.body": "Boat забезпечує хмарні комп'ютери, на яких працює StartupBot. Придбайте тариф Boat за $100 або дорожчий, потім повідомте Boat, що вас направив StartupBot, і вони нарахують $50 кредитів на ваш акаунт Boat.",
   "whatsNew.team.picture": "Ada, Ben, Cleo і Dara, кожен зі своїм StartupBot, разом користуються ботами підтримки й продажів команди в одному Team Cloud.",
   "settings.aiTwin.title": "AI Twin",
   "settings.aiTwin.menuHint": "Зберігайте відповіді своїми словами",

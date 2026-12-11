@@ -18,7 +18,8 @@
       "cloudflare/control-plane/test/migrations.test.ts",
       "cloudflare/control-plane/test/push-cloud-homes.test.ts"
     ],
-    "candidate_sha256": null
+    "candidate_sha256": null,
+    "target": "cloudflare/control-plane/migrations/0021_cloud_home_push.sql"
   },
   "cloudflare/control-plane/migrations/0021_cloud_home_push.sql": {
     "category": "imported_with_adaptation",
@@ -490,12 +491,10 @@
   },
   "electron/managed-composio.mjs": {
     "category": "stronger_startupbot",
-    "reason": "Protects the configured service origin before using account credentials, connected-app tokens or diagnostic data. Direct provider access is preserved. Requests to the managed broker fail closed on redirects.",
+    "reason": "Refuses upstream broker origins before desktop installs, retrieves or uses the managed Composio credential. Explicit operator and direct-provider configurations remain available.",
     "evidence": [
-      "shared/service-hosts.test.ts",
-      "server/composio-broker-access.test.ts",
-      "server/composio-files.test.ts",
-      "server/devs-report-send.test.ts"
+      "electron/managed-composio.test.mjs",
+      "server/composio-broker-access.test.ts"
     ],
     "candidate_sha256": "a3f8ddb24667f821ab9e0921bc057b9c04bbe36b014d4942d4a3c3962fcda018"
   },
@@ -686,28 +685,31 @@
   },
   "server/automation-reports.e2e.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Preserves routine result visibility and attention status on restart, including held and quiet cases, while retaining the upstream report path and links.",
+    "reason": "A contracted reconciliation output is delivered only when the expected files exist for the source turn. Missing output or a missing destination stays pending and is reported as a failure.",
     "evidence": [
       "server/automation-reports.e2e.test.ts",
-      "server/automation-reports.test.ts"
+      "server/automation-reports.test.ts",
+      "server/routine-deliverables.ts"
     ],
     "candidate_sha256": "e1a05b659e6722e563f1bdffc5c1e1098cbe5a7f34689c279700161192b51012"
   },
   "server/automation-reports.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Preserves routine result visibility and attention status on restart, including held and quiet cases, while retaining the upstream report path and links.",
+    "reason": "A contracted reconciliation output is delivered only when the expected files exist for the source turn. Missing output or a missing destination stays pending and is reported as a failure.",
     "evidence": [
       "server/automation-reports.test.ts",
-      "server/automation-reports.e2e.test.ts"
+      "server/automation-reports.e2e.test.ts",
+      "server/routine-deliverables.ts"
     ],
     "candidate_sha256": "9771f6613f0cd574522d19ef36a27172089f22f3315bea5b567f8115e43417b1"
   },
   "server/automation-reports.ts": {
     "category": "stronger_startupbot",
-    "reason": "Preserves routine result visibility and attention status on restart, including held and quiet cases, while retaining the upstream report path and links.",
+    "reason": "A contracted reconciliation output is delivered only when the expected files exist for the source turn. Missing output or a missing destination stays pending and is reported as a failure.",
     "evidence": [
       "server/automation-reports.test.ts",
-      "server/automation-reports.e2e.test.ts"
+      "server/automation-reports.e2e.test.ts",
+      "server/routine-deliverables.ts"
     ],
     "candidate_sha256": "50e85a44cb5f44662e5ab6640b3e1f7602a896abe7106d389711aeb1c01418ce"
   },
@@ -839,12 +841,10 @@
   },
   "server/cloud-home.ts": {
     "category": "stronger_startupbot",
-    "reason": "Protects the configured service origin before using account credentials, connected-app tokens or diagnostic data. Direct provider access is preserved. Requests to the managed broker fail closed on redirects.",
+    "reason": "Validates exact HTTPS public and admin origins, including legacy service aliases, before cloud-home authentication or configuration can use them.",
     "evidence": [
-      "shared/service-hosts.test.ts",
-      "server/composio-broker-access.test.ts",
-      "server/composio-files.test.ts",
-      "server/devs-report-send.test.ts"
+      "server/cloud-home.test.ts",
+      "shared/service-hosts.test.ts"
     ],
     "candidate_sha256": "db44ae3251479f16b93ef8a24bcc9e402f3dd2eeb3a9d8b0d28867c1ef6e27e2"
   },
@@ -880,12 +880,10 @@
   },
   "server/composio-files.ts": {
     "category": "stronger_startupbot",
-    "reason": "Protects the configured service origin before using account credentials, connected-app tokens or diagnostic data. Direct provider access is preserved. Requests to the managed broker fail closed on redirects.",
+    "reason": "Sends connected-file requests only using the selected provider or authorized broker, and refuses redirecting a token-bearing upload request.",
     "evidence": [
-      "shared/service-hosts.test.ts",
-      "server/composio-broker-access.test.ts",
       "server/composio-files.test.ts",
-      "server/devs-report-send.test.ts"
+      "server/composio-broker-access.test.ts"
     ],
     "candidate_sha256": "ff1b94456365f21c1d56573d675fdf1043931f89a9ae88b5ed6673944ceff22e"
   },
@@ -942,22 +940,18 @@
   },
   "server/devs-report-send.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Protects the configured service origin before using account credentials, connected-app tokens or diagnostic data. Direct provider access is preserved. Requests to the managed broker fail closed on redirects.",
+    "reason": "Diagnostics require an explicitly configured operator endpoint. The transport refuses upstream hosts and the outbox is bound to its recipient. Work-bot copies, handoffs and held work cannot originate reports.",
     "evidence": [
       "server/devs-report-send.test.ts",
-      "shared/service-hosts.test.ts",
-      "server/composio-broker-access.test.ts",
-      "server/composio-files.test.ts"
+      "server/host/devs-reports.test.ts"
     ],
     "candidate_sha256": "cd9b8bec24465efa40092d3294049698b285162f36320d39b301b662b4e68ef8"
   },
   "server/devs-report-send.ts": {
     "category": "stronger_startupbot",
-    "reason": "Protects the configured service origin before using account credentials, connected-app tokens or diagnostic data. Direct provider access is preserved. Requests to the managed broker fail closed on redirects.",
+    "reason": "Diagnostics require an explicitly configured operator endpoint. The transport refuses upstream hosts and the outbox is bound to its recipient. Work-bot copies, handoffs and held work cannot originate reports.",
     "evidence": [
-      "shared/service-hosts.test.ts",
-      "server/composio-broker-access.test.ts",
-      "server/composio-files.test.ts",
+      "server/host/devs-reports.test.ts",
       "server/devs-report-send.test.ts"
     ],
     "candidate_sha256": "a2ee889439ad6bf2c26637caea5fb527fbe8f4dbfd27c9d333a79dbaba7d803b"
@@ -994,43 +988,45 @@
   },
   "server/host/brief-cards.ts": {
     "category": "imported_unchanged",
-    "reason": "The candidate matches the filtered vendor source. Keeps scoped mailbox access for the brief and combines Gmail and Outlook eligibility and lifecycle tests with the upstream card flow.",
+    "reason": "Retains the upstream brief-card implementation. Account access is enforced before collecting brief entries and the combined fixture covers card presentation.",
     "evidence": [
-      "server/host/brief.test.ts",
-      "server/host/brief-cards.test.ts"
+      "server/host/brief-cards.test.ts",
+      "server/host/brief.test.ts"
     ],
     "candidate_sha256": "f66197cd7549b1f3b5f93f8f8030f6ffe40c262ad4f35f25f36a9e5f73c24b79"
   },
   "server/host/brief.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Keeps scoped mailbox access for the brief and combines Gmail and Outlook eligibility and lifecycle tests with the upstream card flow.",
+    "reason": "Keeps eligible Gmail and Outlook checks and carries the message and thread identifiers alongside sanitized read-only headers. The brief remains resumable after restart.",
     "evidence": [
       "server/host/brief.test.ts",
-      "server/host/brief-cards.test.ts"
+      "server/host/routine-checks.test.ts"
     ],
     "candidate_sha256": "64033794088866924159813ead5ccaf2349116f266a635abb5e745a864ad6da6"
   },
   "server/host/brief.ts": {
     "category": "stronger_startupbot",
-    "reason": "Keeps scoped mailbox access for the brief and combines Gmail and Outlook eligibility and lifecycle tests with the upstream card flow.",
+    "reason": "Keeps eligible Gmail and Outlook checks and carries the message and thread identifiers alongside sanitized read-only headers. The brief remains resumable after restart.",
     "evidence": [
       "server/host/brief.test.ts",
-      "server/host/brief-cards.test.ts"
+      "server/host/routine-checks.test.ts"
     ],
     "candidate_sha256": "8572020f024fa7b04b2174c0a90f79b2e69d65a127e62082aa66dd6ed869e8a0"
   },
   "server/host/delete-leftovers.test.ts": {
     "category": "imported_unchanged",
-    "reason": "The candidate matches the filtered vendor source. Cleans the deleted bot’s stored uploads and ancillary files while preserving symlink containment and the backing-store cleanup checks.",
+    "reason": "Combines the retained-upload inventory with attachment references in stored transcripts before bot deletion. The cleanup fixture checks removal of owned data and isolation of surviving files.",
     "evidence": [
-      "server/host/delete-leftovers.test.ts"
+      "server/host/delete-leftovers.test.ts",
+      "server/host/delete-leftovers.ts"
     ],
     "candidate_sha256": "08fb62c76d097a6d6021896ecc3b27f40da5552e31f48aad967892e26a473ee7"
   },
   "server/host/delete-leftovers.ts": {
     "category": "stronger_startupbot",
-    "reason": "Cleans the deleted bot’s stored uploads and ancillary files while preserving symlink containment and the backing-store cleanup checks.",
+    "reason": "Combines the retained-upload inventory with attachment references in stored transcripts before bot deletion. The cleanup fixture checks removal of owned data and isolation of surviving files.",
     "evidence": [
+      "server/host/delete-leftovers.ts",
       "server/host/delete-leftovers.test.ts"
     ],
     "candidate_sha256": "3190ca83a95cb79344ff677b6303f0c03e861cb72d0c1baf36214fe3f0705444"
@@ -1046,7 +1042,7 @@
   },
   "server/host/devs-reports.ts": {
     "category": "stronger_startupbot",
-    "reason": "Allows eligible user-originated diagnostics only. Work-bot copies, held work and handoffs cannot originate a report.",
+    "reason": "Diagnostics require an explicitly configured operator endpoint. The transport refuses upstream hosts and the outbox is bound to its recipient. Work-bot copies, handoffs and held work cannot originate reports.",
     "evidence": [
       "server/host/devs-reports.test.ts",
       "server/devs-report-send.test.ts"
@@ -1096,11 +1092,10 @@
   },
   "server/host/proactive.ts": {
     "category": "stronger_startupbot",
-    "reason": "Retains durable external-event and delegated origin evidence across restart, handoff and continuation. A refused handoff cannot confer owner capability.",
+    "reason": "Uses the shared read-only routine capability check for the selected driver, so an unsupported browser, mailbox or calendar watch cannot be treated as read-only.",
     "evidence": [
-      "server/host/outside-lineage.test.ts",
-      "server/outside-lineage.e2e.test.ts",
-      "server/host/refused-handoffs.test.ts"
+      "server/host/routine-checks.test.ts",
+      "server/host/proactive.ts"
     ],
     "candidate_sha256": "8ad7fa64c64475f26162db4295e9a786e9dfdf085010b4688144e81be48cc5d8"
   },
@@ -1116,11 +1111,10 @@
   },
   "server/host/resume-check.ts": {
     "category": "stronger_startupbot",
-    "reason": "Retains durable external-event and delegated origin evidence across restart, handoff and continuation. A refused handoff cannot confer owner capability.",
+    "reason": "Forces a fresh provider session after stopped routed work and scopes compacted tool references to the bot. Preserves the upstream replay selection and snapshot handling.",
     "evidence": [
-      "server/host/outside-lineage.test.ts",
-      "server/outside-lineage.e2e.test.ts",
-      "server/host/refused-handoffs.test.ts"
+      "server/delta-context.test.ts",
+      "server/host/resume-check.ts"
     ],
     "candidate_sha256": "7472fa8553422a6a4d7fe0e059bf40e5916cb09d569305af7d1335b52013b69a"
   },
@@ -1192,7 +1186,7 @@
   },
   "server/index-10.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “injects the bot's standing instructions (soul) into a real turn, directly after the persona” and “does not coach an ordinary request even when the bot profile is blank”.",
+    "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “injects the bot's standing instructions (soul) into a real turn, directly after the persona” and “does not coach an ordinary request even when the bot profile is blank”.",
     "evidence": [
       "server/index-10.test.ts",
       "server/testing/index-fixture.ts"
@@ -1201,7 +1195,7 @@
   },
   "server/index-11.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “reconciles a committed crash-stale bot reference before ACK and profile-id reuse” and “clears bot references when a named browser profile is removed”.",
+    "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “reconciles a committed crash-stale bot reference before ACK and profile-id reuse” and “clears bot references when a named browser profile is removed”.",
     "evidence": [
       "server/index-11.test.ts",
       "server/testing/index-fixture.ts"
@@ -1210,7 +1204,7 @@
   },
   "server/index-12.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “never removes an unmanaged container that squats on a bot's exact Local VM name” and “keeps a room credential card owned by the member that raised it”.",
+    "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “never removes an unmanaged container that squats on a bot's exact Local VM name” and “keeps a room credential card owned by the member that raised it”.",
     "evidence": [
       "server/index-12.test.ts",
       "server/testing/index-fixture.ts"
@@ -1219,7 +1213,7 @@
   },
   "server/index-13.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “applies a bot's own profile change at once, records history, and undoes it from its receipt” and “stages learned skill references on the card and explains the SKILL.md size cap”.",
+    "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “applies a bot's own profile change at once, records history, and undoes it from its receipt” and “stages learned skill references on the card and explains the SKILL.md size cap”.",
     "evidence": [
       "server/index-13.test.ts",
       "server/testing/index-fixture.ts"
@@ -1228,7 +1222,7 @@
   },
   "server/index-14.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “creates an independent webhook, accepts a delivery, deduplicates it, and rotates its secret” and “keeps avatar providers and externally stored image credentials separate”.",
+    "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “creates an independent webhook, accepts a delivery, deduplicates it, and rotates its secret” and “keeps avatar providers and externally stored image credentials separate”.",
     "evidence": [
       "server/index-14.test.ts",
       "server/testing/index-fixture.ts"
@@ -1237,7 +1231,7 @@
   },
   "server/index-15.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “round-trips soul through both PATCH routes and mirrors it to SOUL.md” and “keeps mixed-request runtime revocations effective when profile persistence fails”.",
+    "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “round-trips soul through both PATCH routes and mirrors it to SOUL.md” and “keeps mixed-request runtime revocations effective when profile persistence fails”.",
     "evidence": [
       "server/index-15.test.ts",
       "server/testing/index-fixture.ts"
@@ -1255,7 +1249,7 @@
   },
   "server/index-3.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “creates team computers only with consent, retains failed creates, and assigns safely” and “shares one team computer across direct and room turns without overriding explicit destinations”.",
+    "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “creates team computers only with consent, retains failed creates, and assigns safely” and “shares one team computer across direct and room turns without overriding explicit destinations”.",
     "evidence": [
       "server/index-3.test.ts",
       "server/testing/index-fixture.ts"
@@ -1264,7 +1258,7 @@
   },
   "server/index-4.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “routes a goal run around a member parked at the computer wait ceiling and never runs that step aga” and “lists sanitized cloud computers and requires explicit safe lifecycle actions”.",
+    "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “routes a goal run around a member parked at the computer wait ceiling and never runs that step again” and “lists sanitized cloud computers and requires explicit safe lifecycle actions”.",
     "evidence": [
       "server/index-4.test.ts",
       "server/testing/index-fixture.ts"
@@ -1273,7 +1267,7 @@
   },
   "server/index-5.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “serves audio attachments with single-range 206s and keeps images full”.",
+    "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “serves audio attachments with single-range 206s and keeps images full”.",
     "evidence": [
       "server/index-5.test.ts",
       "server/testing/index-fixture.ts"
@@ -1282,7 +1276,7 @@
   },
   "server/index-6.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “carries a Full bot's access across engines silently, and keeps Custom bots on Codex” and “installs a complete bot package with a Chief, room, playbook, connector intent, and paused routine”.",
+    "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “carries a Full bot's access across engines silently, and keeps Custom bots on Codex” and “installs a complete bot package with a Chief, room, playbook, connector intent, and paused routine”.",
     "evidence": [
       "server/index-6.test.ts",
       "server/testing/index-fixture.ts"
@@ -1291,7 +1285,7 @@
   },
   "server/index-7.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “saves a login from the sign-in card for its site, resumes the bot to fill it, and never hands the ” and “leaves the earlier pending credential card actionable when the fresh card append fails”.",
+    "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “saves a login from the sign-in card for its site, resumes the bot to fill it, and never hands the password back” and “leaves the earlier pending credential card actionable when the fresh card append fails”.",
     "evidence": [
       "server/index-7.test.ts",
       "server/testing/index-fixture.ts"
@@ -1300,7 +1294,7 @@
   },
   "server/index-8.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “a new bot greets its person by first name and is announced in its chosen look, or a fresh one, fro” and “writes a new bot's setup answers with its own engine on Haiku 5.5 without thinking, and keeps the ”.",
+    "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “a new bot greets its person by first name and is announced in its chosen look, or a fresh one, from the first frame” and “writes a new bot's setup answers with its own engine on Haiku 5.5 without thinking, and keeps the fixed ones when that fails”.",
     "evidence": [
       "server/index-8.test.ts",
       "server/testing/index-fixture.ts"
@@ -1309,7 +1303,7 @@
   },
   "server/index-9.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “retires a journaled Boat proven gone before clearing and later restoring credentials” and “rejects a Boat token change while create and rename own the lifecycle lane”.",
+    "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “retires a journaled Boat proven gone before clearing and later restoring credentials” and “rejects a Boat token change while create and rename own the lifecycle lane”.",
     "evidence": [
       "server/index-9.test.ts",
       "server/testing/index-fixture.ts"
@@ -1318,7 +1312,7 @@
   },
   "server/index.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Maintains fork and upstream HTTP assertions after the upstream suite split. Covered contracts include “restores a live unanswered provider question after a server restart” and “reconciles durable working goal cards with scheduler truth after a restart”.",
+    "reason": "Keeps the upstream HTTP suite split and ports fork fixture changes. The shard checks “restores a live unanswered provider question after a server restart” and “reconciles durable working goal cards with scheduler truth after a restart”.",
     "evidence": [
       "server/index.test.ts",
       "server/testing/index-fixture.ts"
@@ -1398,12 +1392,11 @@
   },
   "server/org-library.ts": {
     "category": "stronger_startupbot",
-    "reason": "Protects the configured service origin before using account credentials, connected-app tokens or diagnostic data. Direct provider access is preserved. Requests to the managed broker fail closed on redirects.",
+    "reason": "Refuses unauthorized upstream admin origins in newly received organization libraries and when restoring previously persisted library sources.",
     "evidence": [
-      "shared/service-hosts.test.ts",
-      "server/composio-broker-access.test.ts",
-      "server/composio-files.test.ts",
-      "server/devs-report-send.test.ts"
+      "server/org-library.test.ts",
+      "server/org-library.e2e.test.ts",
+      "shared/service-hosts.test.ts"
     ],
     "candidate_sha256": "cb797d63e89a4c7a849232b3783d0707e9b213494d0e9484f5ec108dbfdb3a73"
   },
@@ -1518,10 +1511,11 @@
   },
   "server/routine-delegation.e2e.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Creating or changing a script requires an affirmatively trusted turn. Stored scripts require confirmation. Unknown and outside provenance cannot grant script-authoring authority through delegation.",
+    "reason": "An active, affirmatively trusted turn and the existing approval policy are both required for automatic script changes or running a stored script. Other requests require a confirmation card. The host recomputes provenance for delegated work.",
     "evidence": [
       "server/routine-delegation.e2e.test.ts",
-      "server/routine-request-script.test.ts"
+      "server/routine-request-script.test.ts",
+      "server/index.ts"
     ],
     "candidate_sha256": "8f3514aa1f636505b99564b52a2ea51f5bce1065a902056f603be4cbcccae125"
   },
@@ -1629,47 +1623,51 @@
   },
   "server/routine-request-receipt.ts": {
     "category": "imported_unchanged",
-    "reason": "The candidate matches the filtered vendor source. Creating or changing a script requires an affirmatively trusted turn. Stored scripts require confirmation. Unknown and outside provenance cannot grant script-authoring authority through delegation.",
+    "reason": "Keeps the vendor receipt representation for routine proposals, including confirmed script operations. The authority gate is enforced at submission.",
     "evidence": [
       "server/routine-request-script.test.ts",
-      "server/routine-delegation.e2e.test.ts"
+      "server/routine-requests.ts"
     ],
     "candidate_sha256": "29eba6267245b40634622ed7990a5f03a6ca294d7992ac9a1c2584102ab7610d"
   },
   "server/routine-request-schemas.ts": {
     "category": "stronger_startupbot",
-    "reason": "Creating or changing a script requires an affirmatively trusted turn. Stored scripts require confirmation. Unknown and outside provenance cannot grant script-authoring authority through delegation.",
+    "reason": "An active, affirmatively trusted turn and the existing approval policy are both required for automatic script changes or running a stored script. Other requests require a confirmation card. The host recomputes provenance for delegated work.",
     "evidence": [
       "server/routine-request-script.test.ts",
-      "server/routine-delegation.e2e.test.ts"
+      "server/routine-delegation.e2e.test.ts",
+      "server/index.ts"
     ],
     "candidate_sha256": "cc0e9ae65e3ed28002067578f804d2fe2a428216d4d7fea9b647662bdc54d828"
   },
   "server/routine-request-script.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Creating or changing a script requires an affirmatively trusted turn. Stored scripts require confirmation. Unknown and outside provenance cannot grant script-authoring authority through delegation.",
+    "reason": "An active, affirmatively trusted turn and the existing approval policy are both required for automatic script changes or running a stored script. Other requests require a confirmation card. The host recomputes provenance for delegated work.",
     "evidence": [
       "server/routine-request-script.test.ts",
-      "server/routine-delegation.e2e.test.ts"
+      "server/routine-delegation.e2e.test.ts",
+      "server/index.ts"
     ],
     "candidate_sha256": "d1dba146d345daf605b0c442f41de9fb63f2010eac87504c113cb2755aa4fff4"
   },
   "server/routine-requests.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Creating or changing a script requires an affirmatively trusted turn. Stored scripts require confirmation. Unknown and outside provenance cannot grant script-authoring authority through delegation.",
+    "reason": "An active, affirmatively trusted turn and the existing approval policy are both required for automatic script changes or running a stored script. Other requests require a confirmation card. The host recomputes provenance for delegated work.",
     "evidence": [
       "server/routine-requests.test.ts",
       "server/routine-request-script.test.ts",
-      "server/routine-delegation.e2e.test.ts"
+      "server/routine-delegation.e2e.test.ts",
+      "server/index.ts"
     ],
     "candidate_sha256": "a8d8742f4e8b52264b47e73663ef88cffe16f1f351270826b6d80e4b022ac277"
   },
   "server/routine-requests.ts": {
     "category": "stronger_startupbot",
-    "reason": "Creating or changing a script requires an affirmatively trusted turn. Stored scripts require confirmation. Unknown and outside provenance cannot grant script-authoring authority through delegation.",
+    "reason": "An active, affirmatively trusted turn and the existing approval policy are both required for automatic script changes or running a stored script. Other requests require a confirmation card. The host recomputes provenance for delegated work.",
     "evidence": [
       "server/routine-request-script.test.ts",
-      "server/routine-delegation.e2e.test.ts"
+      "server/routine-delegation.e2e.test.ts",
+      "server/index.ts"
     ],
     "candidate_sha256": "459b325242504db005e1a1d701611c2b7f16caccb89fe3721cd4e23afb274032"
   },
@@ -1770,20 +1768,20 @@
   },
   "server/surface.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Keeps handoff and surface provenance available to turn routing alongside current upstream surface selection.",
+    "reason": "Retains upstream host-path detection and place selection for Linux, macOS and Windows. The selected StartupBot surface instructions explicitly direct the agent to inspect, act and verify on the mounted surface.",
     "evidence": [
-      "server/surface.ts",
-      "server/delta-context.test.ts"
+      "server/surface.test.ts",
+      "server/surface-pins.e2e.test.ts"
     ],
     "candidate_sha256": "927ef328267f911d6f5199513a392cfffc777fd04c3cde019aed3d0f425313bf"
   },
   "server/task-record.ts": {
     "category": "stronger_startupbot",
-    "reason": "Retains durable external-event and delegated origin evidence across restart, handoff and continuation. A refused handoff cannot confer owner capability.",
+    "reason": "Preserves the stored outside-origin field and explicitly projects the persisted task into its wire representation. Private model, replay and compaction fields are excluded by the typed projection.",
     "evidence": [
+      "server/task-record.ts",
       "server/host/outside-lineage.test.ts",
-      "server/outside-lineage.e2e.test.ts",
-      "server/host/refused-handoffs.test.ts"
+      "server/outside-lineage.e2e.test.ts"
     ],
     "candidate_sha256": "b383d34298e460db2c441966c40ef3e61fc955172a8e9c53dba8a85c8e414b6f"
   },
@@ -1809,7 +1807,7 @@
   },
   "server/thread-notes.test.ts": {
     "category": "stronger_startupbot",
-    "reason": "Maintains scoped thread-note reads and writes, including bounded reach and the authenticated requester’s eligible conversations.",
+    "reason": "Filters held work-bot messages from transcript reads, applies the authorized thread scope and reserves space for messages when thread notes alone fill the read budget.",
     "evidence": [
       "server/thread-notes.test.ts"
     ],
@@ -1817,7 +1815,7 @@
   },
   "server/thread-notes.ts": {
     "category": "stronger_startupbot",
-    "reason": "Maintains scoped thread-note reads and writes, including bounded reach and the authenticated requester’s eligible conversations.",
+    "reason": "Filters held work-bot messages from transcript reads, applies the authorized thread scope and reserves space for messages when thread notes alone fill the read budget.",
     "evidence": [
       "server/thread-notes.test.ts"
     ],
@@ -1895,11 +1893,10 @@
   },
   "server/usage-caps.ts": {
     "category": "stronger_startupbot",
-    "reason": "Retains active cap enforcement and releases or cancels pending work with the correct bot and turn when capacity changes.",
+    "reason": "Includes uncommitted usage in cap totals and removes it after durable recording. Month rollover and key de-duplication prevent stale or double charges after store writes.",
     "evidence": [
       "server/usage-caps.test.ts",
-      "server/usage-caps.e2e.test.ts",
-      "server/host/bot-holds.test.ts"
+      "server/usage-caps.e2e.test.ts"
     ],
     "candidate_sha256": "d644285426a4f0a81edd56c7d6cbdad6745d4ae1444be36a35297e459b4cd07f"
   },

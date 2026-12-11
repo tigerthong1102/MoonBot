@@ -14338,7 +14338,6 @@
   "workBotOffer.created": "Created “{name}”",
   "server.workBot.question": "Would you like to create “{name}” to follow this work?",
   "server.workBot.create": "Create bot",
-  "boatOffer.body": "Boat runs the cloud computers behind StartupBot. Buy Boat's $100 plan or bigger, then tell Boat that StartupBot sent you, and they'll add $50 in credits to your Boat account.",
   "whatsNew.team.picture": "Ada, Ben, Cleo and Dara, each with their own StartupBot, share the team's Support and Sales bots on one Team Cloud.",
   "cloudWelcome.invite.body": "{name} is better with your team in it. Invite them by email on StartupBot Cloud: they can open it in their browser right away.",
   "settings.aiTwin.title": "AI Twin",

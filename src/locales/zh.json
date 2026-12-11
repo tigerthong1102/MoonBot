@@ -13150,7 +13150,6 @@
   "knowledge.reportUnavailable": "此报告不适用于您的帐户。",
   "knowledge.reportFailed": "无法发布此对话报告。",
   "server.reports.disabled": "报告功能已关闭，未发送诊断报告。",
-  "boatOffer.body": "StartupBot 背后的云端电脑由 Boat 运营。购买 Boat $100 或以上的套餐后，告诉 Boat 是 StartupBot 介绍你来的，他们就会在你的 Boat 账户中添加 $50 额度。",
   "whatsNew.team.picture": "Ada、Ben、Cleo 和 Dara 各有自己的 StartupBot，在同一个 Team Cloud 上共享团队的客服机器人和销售机器人。",
   "settings.aiTwin.title": "AI Twin",
   "settings.aiTwin.menuHint": "用自己的话保存回答",

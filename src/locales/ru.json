@@ -8404,7 +8404,6 @@
   "knowledge.reportUnavailable": "Этот отчет недоступен для вашего аккаунта.",
   "knowledge.reportFailed": "Не удалось опубликовать этот отчет для беседы.",
   "server.reports.disabled": "Отправка отчётов отключена. Диагностический отчёт не отправлен.",
-  "boatOffer.body": "Boat обеспечивает облачные компьютеры, на которых работает StartupBot. Купите тариф Boat за $100 или дороже, затем сообщите Boat, что вас направил StartupBot, и они начислят $50 кредитов на ваш аккаунт Boat.",
   "whatsNew.team.picture": "Ada, Ben, Cleo и Dara, у каждого свой StartupBot, вместе пользуются ботами поддержки и продаж команды в одном Team Cloud.",
   "settings.aiTwin.title": "AI Twin",
   "settings.aiTwin.menuHint": "Сохраняйте ответы своими словами",

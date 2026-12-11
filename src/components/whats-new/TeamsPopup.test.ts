@@ -38,7 +38,7 @@ describe("the Teams popup", () => {
     let popup = await show({ kind: "start", inApp: true });
     expect(popup.getAttribute("role")).toBe("dialog");
     expect(popup.textContent).toContain("StartupBot is better with your team");
-    expect(popup.textContent).toContain("$40 a month for 2 people, $12 for each extra person.");
+    expect(popup.textContent).not.toContain("$40");
     expect(buttons(popup)).toEqual(["Start a team", "Not now", "Close"]);
     expect(document.activeElement?.textContent, "focus starts at its main button").toBe("Start a team");
     await act(async () => { (popup.querySelector("[data-primary] button") as HTMLElement).click(); });

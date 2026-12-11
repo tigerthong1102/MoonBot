@@ -14338,7 +14338,6 @@
   "workBotOffer.created": "Đã tạo bot “{name}”",
   "server.workBot.question": "Bạn có muốn tạo bot “{name}” để theo dõi việc này không?",
   "server.workBot.create": "Đồng ý, tạo bot",
-  "boatOffer.body": "Boat vận hành các máy tính đám mây phía sau StartupBot. Hãy mua gói $100 trở lên của Boat, sau đó cho Boat biết bạn đến từ StartupBot, và họ sẽ cộng $50 tín dụng vào tài khoản Boat của bạn.",
   "whatsNew.team.picture": "Ada, Ben, Cleo và Dara, mỗi người có StartupBot riêng, dùng chung bot Hỗ trợ và Bán hàng của nhóm trên một Team Cloud.",
   "cloudWelcome.invite.body": "{name} tốt hơn với nhóm của bạn trong đó. Mời họ bằng email trên StartupBot Cloud: họ có thể mở nó trong trình duyệt của họ ngay lập tức.",
   "settings.aiTwin.title": "AI Twin",

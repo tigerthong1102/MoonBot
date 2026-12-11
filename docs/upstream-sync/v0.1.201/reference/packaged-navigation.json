@@ -64,11 +64,31 @@
   "physicalIosInstallation": {
     "hardware": "iPhone 13 Pro Max",
     "os": "iOS 27.2.1",
-    "sourceCommit": "38f69ba1fc5f27c4c6c7cd0b72828455eb852ad6",
+    "sourceCommit": "24a0884157a506a551d543b2b48c4d20be13ab94",
     "appVersion": "1.0.0 (17)",
-    "executableSha256": "39cab7aaea0afb6760bbdcb94be83bacedbbee310ae48dfe96e74f4911d15dc1",
+    "executableSha256": "de142d55b9cc0f37bee0cc5d24df7c304ca2aa51e25393fd83980539a7e82df6",
     "isolation": "Archived iOS sources from the named commit. The disposable Debug app and XCTest runner have separate signing identities. QA omits production keychain and app groups, pairing URL scheme, extensions and service origins. The development profile includes this device and was valid at installation.",
     "installation": "Founder authorized removal of the older test build. Verified its QA identity and build 17, removed it, and confirmed absence. Device inventory then confirmed installation of the new StartupBot Offline QA and XCTest runner.",
-    "launch": "Apple device services rejected app and runner launch because the development certificate was not trusted on the iPhone. The device owner must trust it in Settings → General → VPN & Device Management. No XCTest case executed during this attempt."
+    "launch": "The owner trusted the development certificate on the device. The isolated application launched successfully. After XCTest, device services activated the app in the foreground with Vietnamese selected, and a separate process query verified that the launched process was running.",
+    "firstTrustedRun": "Nine of ten cases passed on 38f69ba1f. The Vietnamese first-use test found prior navigation fixture state because the Debug-only reset flag previously applied solely to simulators. The reset now also applies to this explicitly requested Debug test on physical devices.",
+    "result": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 152.959,
+      "tests": [
+        "testAllQuestionsMustBeAnsweredAndMultipleChoicesStaySelected",
+        "testBackCenterReturnsToRosterWithFocusedComposer",
+        "testFailedCreationKeepsThreadPickerOpenWithError",
+        "testHomeSearchFindsSiblingTitlesAndFolders",
+        "testOpeningThreadsFromSlashButtonPreservesUnsentDraft",
+        "testRosterShowsFolderThreadsAndSwitchesLocally",
+        "testStandaloneCommandPickerOffersThreadsAndLeavesUnknownSlashTextAlone",
+        "testSwitchingThreadsKeepsSeparateUnsentDrafts",
+        "testUpdatesKeepSiblingThreadsSeparate",
+        "testVietnameseWelcomeAndUnpairedHome"
+      ]
+    },
+    "limits": "Authorized isolated Debug build with disposable app storage. The tests exercise Vietnamese first use and relaunch, eight thread-navigation flows, and structured questions using local fixtures. Paid providers, live device pairing, production credentials and store distribution were outside this smoke."
   }
 }

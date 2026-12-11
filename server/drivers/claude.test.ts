@@ -2,7 +2,8 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { createServer as createHttpServer, type IncomingHttpHeaders } from "node:http";
 import { connect, createServer as createNetServer, type AddressInfo, type Socket } from "node:net";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
+import { setTimeout as realDelay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -3466,9 +3467,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(recorder.events.filter((e) => e.type === "turn.completed")).toHaveLength(1);
   });
 
-  it("gives a steer that lands while a result is held the whole grace", async () => {
-    // Grace 3 s, the second steer 2 s in, the continuations let out 3.8 s in.
-    process.env.FAKE_CLAUDE_STEER_GRACE_SCALE = "1.5";
+  it.each(["continue", "expire"])("gives a steer that lands while a result is held the whole grace (%s)", async (outcome) => {
     const finishGate = join(scratch, "regrace-first.gate");
     const continuationGate = join(scratch, "regrace-continuation.gate");
     const initGate = join(scratch, "regrace-init.gate");
@@ -3479,20 +3478,38 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       FAKE_CLAUDE_LATE_STEER_INIT_GATE: initGate,
       FAKE_CLAUDE_STEER_RECEIVED: received,
     });
-    const threadId = "t-held-regrace";
+    const threadId = `t-held-regrace-${basename(scratch)}`;
     const { turnId } = await instance.adapter.sendTurn({ threadId, text: "first" });
     await recorder.until((e) => e.type === "item.completed" && e.itemType === "tool");
     await expect(instance.adapter.steer!(threadId, "and also this")).resolves.toBe("steered");
     await expect.poll(() => existsSync(received)).toBe(true);
-    writeFileSync(finishGate, "finish");
-    const nativeLog = join(NATIVE_DIR, `${threadId}.ndjson`);
-    await expect.poll(() => existsSync(nativeLog) && readFileSync(nativeLog, "utf8").includes('"hold"'), { interval: 20 }).toBe(true);
-    const heldAt = Date.now();
-    await new Promise((resolve) => setTimeout(resolve, 2_000));
-    await expect(instance.adapter.steer!(threadId, "and one more")).resolves.toBe("steered");
-    await new Promise((resolve) => setTimeout(resolve, Math.max(0, heldAt + 3_800 - Date.now())));
-    writeFileSync(continuationGate, "finish");
-    writeFileSync(initGate, "init");
+    const until = async (ready: () => boolean) => {
+      const deadline = Date.now() + 10_000;
+      while (!ready()) {
+        if (Date.now() >= deadline) throw new Error("Timed out waiting for the held Claude turn");
+        await realDelay(20);
+      }
+    };
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      writeFileSync(finishGate, "finish");
+      const nativeLog = join(NATIVE_DIR, `${threadId}.ndjson`);
+      await until(() => existsSync(nativeLog) && readFileSync(nativeLog, "utf8").includes('"hold"'));
+      await vi.advanceTimersByTimeAsync(STEERED_CONTINUATION_GRACE_MS - 1);
+      await expect(instance.adapter.steer!(threadId, "and one more")).resolves.toBe("steered");
+      await vi.advanceTimersByTimeAsync(STEERED_CONTINUATION_GRACE_MS - 1);
+      expect(recorder.events.some((e) => e.type === "turn.completed")).toBe(false);
+      if (outcome === "expire") {
+        await vi.advanceTimersByTimeAsync(1);
+        expect(recorder.events.filter((e) => e.type === "turn.completed")).toEqual([expect.objectContaining({ turnId, ok: true })]);
+        return;
+      }
+      writeFileSync(continuationGate, "finish");
+      writeFileSync(initGate, "init");
+      await until(() => recorder.events.some((e) => e.type === "turn.completed"));
+    } finally {
+      vi.useRealTimers();
+    }
     const second = await recorder.until(
       (e) => e.type === "item.completed" && e.itemType === "assistant_text" && (e as { text: string }).text === "reply to: and one more",
     );

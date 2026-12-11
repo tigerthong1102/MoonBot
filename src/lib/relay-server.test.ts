@@ -73,7 +73,7 @@ describe("serverFetch", () => {
     expect(sent.map(entry => entry.path)).toEqual(["/api/bots", "/api/example"]);
     expect(sent[1].request.method).toBe("POST");
     expect(new Headers(sent[1].request.headers).get("x-test")).toBe("1");
-    expect(new TextDecoder().decode(sent[1].request.body!)).toBe("test");
+    expect(sent[1].request.body).toEqual(new TextEncoder().encode("test"));
     expect(sent[1].request.signal).toBe(request.signal);
   });
 

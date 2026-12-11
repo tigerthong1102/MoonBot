@@ -4800,22 +4800,22 @@
     "source_sha256": "5da546e00c28006d3a8a5eae7221ebc5cd2b5cf39ca03d25b144f44b7142747e"
   },
   "src/lib/relay-server.test.ts": {
-    "candidate_blob": "80f3c23d6b2d412b93ddae0a1eedebcdd60939e2",
+    "candidate_blob": "fa6407a1b9f40f686d1ff586b71e3b14af3f5ab0",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/lib/relay-server.ts"
     ],
     "reason": "Tests cover authenticated transport for URL and Request bodies, explicit local-only pilot denial and unchanged local and external fetch paths.",
-    "source_sha256": "b45f1f963ccee0abbe4ebbbe4434b9291219ca77593b924ca09c1f0037a36daa"
+    "source_sha256": "c858f5eab588554874c9002c60cb09b766bb74697a10ee2f165da98b0c2cd9bc"
   },
   "src/lib/relay-server.ts": {
-    "candidate_blob": "0962a3aa453b8d3cb2aaced55a53568aabbf9a97",
+    "candidate_blob": "03ac707aa4400f1424bfa81f4c03e332548e5a5d",
     "category": "imported_with_adaptation",
     "evidence": [
       "src/lib/relay-server.test.ts"
     ],
     "reason": "The transport accepts native Request and URL objects, retains body, headers and cancellation, and refuses local-only Zalo account and send endpoints over a relay connection.",
-    "source_sha256": "5f2c42aab22f0737ebce636d4c59cece88e2e1ea0563066a28c27151a7a01552"
+    "source_sha256": "bc7c3cab8eae39fb5455169d57b7774002ed9aaadd20973cc3246c1aa830b238"
   },
   "src/lib/remote-access-diagnosis.test.ts": {
     "candidate_blob": "175f819f58fb2597c08ff5cd1cfd76eaa686bc20",

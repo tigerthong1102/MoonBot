@@ -53,7 +53,7 @@ function ownApiPath(path: string): string | null {
 
 /** `fetch` for a path on this page's own server. Over the relay, `keepalive` does not apply: the link lives in this page
  * and ends with it. */
-export async function serverFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+export async function serverFetch(input: string | Request | URL, init?: RequestInit): Promise<Response> {
   const current = link;
   const original = typeof Request !== "undefined" && input instanceof Request ? input : null;
   const own = current ? ownApiPath(original?.url ?? String(input)) : null;

@@ -3547,13 +3547,16 @@
   },
   "server/imported-skills.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Bound directory enumeration and read uncached digest inputs in one pinned, byte-limited batch. Preserve coverage of content, names, directories and executable bits.",
+    "reason": "Bound directory enumeration and read uncached digest inputs in one pinned, byte-limited batch. Preserve coverage of content, names, directories and executable bits. Imported skill reads use the existing server skill-folder export for the same file, byte and depth limits and preserve the architectural import ceiling.",
     "evidence": [
       "server/setup-import.test.ts",
       "server/native-skills.test.ts",
-      "server/template-fs.test.ts"
+      "server/template-fs.test.ts",
+      "server/skill-folder.ts",
+      "server/imported-skills.test.ts",
+      "scripts/testing/layer-import-ratchet.test.ts"
     ],
-    "candidate_sha256": "dc95ad3f0b6ac88862ff49314210cadaf60cf00af2e503dcfe9ed89084e77c47"
+    "candidate_sha256": "b13e845cdf5b2d0774d21d505111cc17eebed269e0c7a2d58d01723320a74e31"
   },
   "server/native-skills.test.ts": {
     "category": "imported_with_adaptation",

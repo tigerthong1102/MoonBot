@@ -18,11 +18,11 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { z } from "zod";
 
 import { readBoundedRegularFile, readTemplateBatch, withTemplateFolder } from "./template-fs.ts";
-import { SKILL_FOLDER_LIMITS } from "../electron/skill-folder-plan.mjs";
 import { rankSkills } from "../shared/skill-fit.ts";
 import { isSkillName, SKILL_FILE_MAX_BYTES } from "../shared/skill-md.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
+import { SKILL_FOLDER_LIMITS } from "./skill-folder.ts";
 import { directoryEntryState, entryExistsWithoutFollowing } from "./skill-storage.ts";
 import { INDEX_MAX_BYTES, INDEX_MAX_SKILLS, type SkillListing } from "./skills.ts";
 

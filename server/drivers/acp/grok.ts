@@ -41,7 +41,7 @@ export function grokSignedIn(env: Record<string, string | undefined>): boolean {
 
 const grokLogin = grokLoginCheck();
 /** The engine's status: an auth.json whose login `grok models` reports gone (expired, revoked) is signed out too. */
-export function grokAuthenticated(cli: string, env: Record<string, string | undefined>): Promise<boolean> {
+export function grokAuthenticated(cli: string, env: Record<string, string | undefined>): Promise<boolean | undefined> {
   return grokLogin(cli, env, join(grokHome(env), "auth.json"));
 }
 

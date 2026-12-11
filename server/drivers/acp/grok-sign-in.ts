@@ -11,8 +11,8 @@ interface Probe { stamp: string; at: number; login: Promise<GrokLogin>; settled?
  * deployment key." or "You are not authenticated.", and exits 0 either way; its errors say "Not logged in. Run `grok login`.",
  * "Token expired. …" or "Your auth token is invalid or expired. …". */
 export function readGrokModelsLogin(output: string): GrokLogin {
-  if (/\bYou are (?:logged in|using XAI_API_KEY|authenticated via)\b/i.test(output)) return "signed-in";
   if (/\bYou are not authenticated\b|\bnot logged in\b|\btoken (?:is invalid or )?expired\b/i.test(output)) return "signed-out";
+  if (/\bYou are (?:logged in|using XAI_API_KEY|authenticated via)\b/i.test(output)) return "signed-in";
   return "unknown";
 }
 
@@ -29,21 +29,18 @@ async function probeGrokLogin(cli: string, env: Record<string, string | undefine
   return first === "signed-out" ? askGrokModels(cli, env, timeoutMs) : first;
 }
 
-/** False for a missing auth.json, or one `grok models` twice calls signed out; a probe that times out, fails or says
- * something else keeps the file's answer. A probe is reused while auth.json is unchanged and younger than `freshMs`; an
- * older one answers at once while a new probe runs, so only an engine's first status read, or one after sign-in or
- * sign-out, waits for `grok models`. */
+/** A missing file is signed out. An inconclusive provider response leaves authentication unknown. */
 export function grokLoginCheck(options: { timeoutMs?: number; freshMs?: number } = {}) {
   const timeoutMs = options.timeoutMs ?? 8_000;
   const freshMs = options.freshMs ?? 5 * 60_000;
   const probes = new Map<string, Probe>();
-  return async (cli: string, env: Record<string, string | undefined>, authFile: string): Promise<boolean> => {
+  return async (cli: string, env: Record<string, string | undefined>, authFile: string): Promise<boolean | undefined> => {
     let stamp: string;
     try {
       const info = statSync(authFile);
       stamp = `${info.mtimeMs}:${info.size}`;
-    } catch {
-      return false;
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code === "ENOENT" ? false : undefined;
     }
     const key = JSON.stringify([cli, authFile]);
     const known = probes.get(key);
@@ -53,11 +50,9 @@ export function grokLoginCheck(options: { timeoutMs?: number; freshMs?: number }
       probes.set(key, next);
       return next;
     };
-    if (!known || known.stamp !== stamp) return (await probe().login) !== "signed-out";
-    if (Date.now() - known.at >= freshMs && known.settled !== undefined) {
-      probe();
-      return known.settled !== "signed-out";
-    }
-    return (await known.login) !== "signed-out";
+    const current = !known || known.stamp !== stamp || (known.settled !== undefined && Date.now() - known.at >= freshMs)
+      ? probe() : known;
+    const result = await current.login;
+    return result === "unknown" ? undefined : result === "signed-in";
   };
 }

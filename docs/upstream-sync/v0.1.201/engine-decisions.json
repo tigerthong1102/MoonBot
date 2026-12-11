@@ -6,8 +6,8 @@
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
       "Dockerfile"
     ],
-    "source_sha256": "b497874b170256d6daf6f6c8045b2b37aa430248d39336fef0323138f8d74bda",
-    "candidate_blob": "5cbcdf9cdb2d16bd18ef67d6bcd4ccfe9c25972f"
+    "source_sha256": "d4c96c4b24dbcff47333f53b75286664057d15b9f2531863f7bb63b568b38af1",
+    "candidate_blob": "4bc7ae455f0fb0ece845b6d4bc8bdf43a03441a9"
   },
   "NOTICE": {
     "category": "imported_with_adaptation",
@@ -56,8 +56,8 @@
       "docs/upstream-sync/v0.1.201/reference/provider-package-qualification.json",
       "deploy/podman/Containerfile"
     ],
-    "source_sha256": "005e8cc511e2361cbeaddf262370926faa66ceb42e7e60591123b12d374de3d5",
-    "candidate_blob": "c10fda8167aa5fb63c855af2c5928ca0a85908c5"
+    "source_sha256": "4eab3b148ed6a5161f9f89cf54ce380ec2efa3eeecfb6a946e6ea29f10d9838a",
+    "candidate_blob": "f8d888960a8f408c74adcaeaf92e058640b9e0f2"
   },
   "package.json": {
     "category": "imported_with_adaptation",
@@ -2589,8 +2589,8 @@
       "scripts/verify-linux-package.mjs",
       "docs/upstream-sync/v0.1.201/reference/desktop-package-smoke.json"
     ],
-    "source_sha256": "ad8581abf1e5482994629308be584433221762d23d33227b6ed0c918a90396b2",
-    "candidate_blob": "b2a6c626d21862e5ee60cae484875d580efd3b7b"
+    "source_sha256": "9274d4c90fafbe368de003a96fc26afcd82d096c7679bd8ce634cdba928c6b37",
+    "candidate_blob": "aa945ab03659b145a3d1c775f8b6111e0c3b65ee"
   },
   ".github/workflows/server-update-e2e.yml": {
     "category": "imported_with_adaptation",

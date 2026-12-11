@@ -426,18 +426,17 @@ function verifyCloudflaredResources(resources, label, { directoryMode = 0o755 } 
 
   const licenses = path.join(resources, "licenses");
   requireDirectoryMode(licenses, directoryMode);
-  for (const name of ["cloudflared-LICENSE.txt", "cloudflared-README.md"]) {
-    requireRegularMode(path.join(licenses, name), 0o644);
-    requireContained(licenses, path.join(licenses, name));
-  }
-  if (sha256(path.join(licenses, "cloudflared-LICENSE.txt")) !== sha256(path.join(root, "LICENSE"))) {
-    fail(`${label} cloudflared license text differs from the reviewed Apache 2.0 text`);
-  }
-  if (
-    sha256(path.join(licenses, "cloudflared-README.md")) !==
-    sha256(path.join(root, "third_party", "cloudflared", "README.md"))
-  ) {
-    fail(`${label} cloudflared release provenance differs from the reviewed record`);
+  for (const [name, original] of [
+    ["cloudflared-LICENSE.txt", "LICENSE"],
+    ["cloudflared-README.md", "README.md"],
+    ["cloudflared-components.json", "go-component-notices.json"],
+  ]) {
+    const installed = path.join(licenses, name);
+    requireRegularMode(installed, 0o644);
+    requireContained(licenses, installed);
+    if (sha256(installed) !== sha256(path.join(root, "third_party", "cloudflared", original))) {
+      fail(`${label} ${name} differs from the reviewed cloudflared record`);
+    }
   }
 
   return actualHash;

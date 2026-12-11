@@ -195,7 +195,7 @@ COPY --from=build /src/dist-server ./dist-server
 COPY --from=build /src/dist ./dist
 # The bundled skills (server/skill-library.ts reads ./skills from /app).
 COPY --from=build /src/skills ./skills
-RUN node /usr/local/lib/startupbot-verify-engines.mjs /app "$(npm root -g)" /usr/local/bin
+RUN NODE_DISABLE_COMPILE_CACHE=1 node /usr/local/lib/startupbot-verify-engines.mjs /app /usr/local/lib/node_modules /usr/local/bin
 RUN export HOME=/tmp/omb-build-home \
  && chmod go-w /app/cloud /app/cloud/Caddyfile /app/cloud/Caddyfile.tls /app/cloud/Caddyfile.tunnel /app/cloud/edge-routes.caddy \
  && caddy version \
@@ -257,7 +257,7 @@ COPY --from=build --chown=maus:maus /src/LICENSE /src/NOTICE ./
 COPY --from=build --chown=maus:maus /src/dist-server ./dist-server
 COPY --from=build --chown=maus:maus /src/dist ./dist
 COPY --from=build --chown=maus:maus /src/skills ./skills
-RUN node /usr/local/lib/startupbot-verify-engines.mjs /app "$(npm root -g)" /usr/local/bin
+RUN NODE_DISABLE_COMPILE_CACHE=1 node /usr/local/lib/startupbot-verify-engines.mjs /app /usr/local/lib/node_modules /usr/local/bin
 # `docker compose exec omb openmausbot pair`: the commands the CLI prints start the same way.
 RUN printf '#!/bin/sh\nexec node /app/dist-server/openmausbot.js "$@"\n' > /usr/local/bin/openmausbot && chmod 0755 /usr/local/bin/openmausbot
 # OMB_SERVER_IMAGE=1: this container is a server, never someone's own computer,

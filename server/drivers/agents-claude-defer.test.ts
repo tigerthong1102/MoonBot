@@ -9,7 +9,7 @@ import { ALWAYS_LOAD_META, CLAUDE_ALWAYS_LOADED_TOOL_NAMES, CLAUDE_CHIEF_ALWAYS_
 import { agentsToolList } from "./agents-mcp.ts";
 
 const PROXY_SOURCE = join(dirname(fileURLToPath(import.meta.url)), "agents-proxy.ts");
-const BASE = { OMB_BOT_ID: "bot-defer", OMB_CHIEF_OF_STAFF: "1", OMB_COMPUTER_SELECTION: "1", OMB_SKILL_AUTHORING_ENABLED: "0", OMB_SHARED_COMPUTERS_ENABLED: "0", OMB_VOICE_NOTES: "0" };
+const BASE = { OMB_BOT_ID: "bot-defer", OMB_WORKFLOWS_AVAILABLE: "1", OMB_CHIEF_OF_STAFF: "1", OMB_COMPUTER_SELECTION: "1", OMB_SKILL_AUTHORING_ENABLED: "0", OMB_SHARED_COMPUTERS_ENABLED: "0", OMB_VOICE_NOTES: "0" };
 /** The catalog wire test's default and fullest profiles (both a Chief's), and a bot that is not a Chief. */
 const PROFILES: Record<string, Record<string, string>> = {
   default: BASE,
@@ -79,6 +79,21 @@ describe("agents tools deferred on a Claude turn", () => {
         expect(ratio, `${name} ${key}: ${measured[name]![key]} bytes against ${baseline[key]}`).toBeLessThanOrEqual(1.02);
       }
       expect(measured[name]!.whole).toBeLessThan(8_000);
+    }
+  });
+
+  it("omits exactly the two deferred workflow names when workflows are unavailable", () => {
+    const names = ["run_workflow", "workflow_edit"];
+    for (const env of Object.values(PROFILES)) {
+      const enabled = listed({ ...env, ...DEFER });
+      const workflows = enabled.filter(tool => names.includes(tool.name));
+      expect(workflows.map(tool => tool.name)).toEqual(names);
+      expect(workflows.every(marked)).toBe(true);
+      const disabled = listed({ ...env, ...DEFER, OMB_WORKFLOWS_AVAILABLE: "0" });
+      expect(disabled).toEqual(enabled.filter(tool => !names.includes(tool.name)));
+      const { whole, deferred } = claudeUpFrontBytes(enabled);
+      const saved = Buffer.byteLength("mcp__agents__run_workflow\nmcp__agents__workflow_edit\n");
+      expect(claudeUpFrontBytes(disabled)).toEqual({ whole, deferred: deferred - saved, total: whole + deferred - saved });
     }
   });
 

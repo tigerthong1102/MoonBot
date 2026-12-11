@@ -809,8 +809,8 @@
       "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/agents-proxy.test.ts"
     ],
-    "source_sha256": "13f23f3c401c20a8f0b22eeed46fcb65eb9cc88557b2b73fb7c1376b10976343",
-    "candidate_blob": "29c9c13b9e193ac1cd683af7f2c99d144aa76349"
+    "source_sha256": "27e661915da4829967e027da5602927114620f15fdccb0f85663bb5c94b52788",
+    "candidate_blob": "c7712f9cde43f88251239db37e281e1d9dd8a682"
   },
   "server/drivers/agents-catalog-goldens/profiles.json": {
     "category": "imported_with_adaptation",
@@ -820,8 +820,8 @@
       "docs/upstream-sync/v0.1.201/reference/engine-driver-review.json",
       "server/drivers/agents-proxy.test.ts"
     ],
-    "source_sha256": "9d7902951df1cfc9172757a570b7ee0d7919484c105357f79dce3b0e6d3aeee1",
-    "candidate_blob": "4473669f701e525844483f5135b8331adb2ac72e"
+    "source_sha256": "4214ffff29cc0ba9f450966b2a1a770af91ae389c1ecd2b33bca0c2f3916a61c",
+    "candidate_blob": "63f549b9f0f8a885500a0613181147adf8fa6ccc"
   },
   "server/drivers/agents-catalog-profile.ts": {
     "category": "imported_with_adaptation",
@@ -854,9 +854,20 @@
       "server/drivers/agents-proxy.test.ts",
       "server/drivers/agents-bridge.test.ts"
     ],
-    "source_sha256": "80f376129186ffffb8d0d651cd2ca5fc54ae956475d83062e2f2a0e78aaf0aa5",
-    "candidate_blob": "383068b65d713bb06857cb1cb5e847f5440d6213",
-    "candidate_sha256": "80f376129186ffffb8d0d651cd2ca5fc54ae956475d83062e2f2a0e78aaf0aa5"
+    "source_sha256": "a2848e9cf54078e8cdfa8a6438de8118a31b27467754e5b84ae11b84a5da385d",
+    "candidate_blob": "9f31ed1d2cb65bdbca32415d9acfba5c1402ff4e",
+    "candidate_sha256": "a2848e9cf54078e8cdfa8a6438de8118a31b27467754e5b84ae11b84a5da385d"
+  },
+  "server/drivers/agents-claude-defer.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Measure the workflow-enabled catalog against the upstream upfront byte limits. An unavailable workflow catalog omits exactly the two deferred names, reducing the prompt by 53 bytes without changing the always-loaded tool schemas.",
+    "evidence": [
+      "server/drivers/agents-claude-defer.test.ts",
+      "server/drivers/agents-catalog-profile.ts",
+      "server/drivers/agents-catalog-wire.test.ts"
+    ],
+    "source_sha256": "9365d8e71959d7452a7e4b34a5448c4bdeeef989bd97fc852627ffc24f44048f",
+    "candidate_blob": "a391a2b49a936239bf5eb7b8c847388e85616322"
   },
   "server/drivers/agents-mcp-env.ts": {
     "category": "imported_with_adaptation",

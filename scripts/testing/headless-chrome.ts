@@ -30,9 +30,14 @@ async function within<T>(work: Promise<T>, ms: number, error: () => Error): Prom
   }
 }
 
-export async function openHeadlessChrome(profile: string): Promise<HeadlessPage> {
+interface HeadlessOptions {
+  args?: string[];
+  onEvent?: (event: { method: string; params: Record<string, unknown> }) => void;
+}
+
+export async function openHeadlessChrome(profile: string, options: HeadlessOptions = {}): Promise<HeadlessPage> {
   const chrome = spawn(CHROME_PATH, ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain",
-    `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank"], { stdio: "ignore" });
+    ...(options.args ?? []), `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank"], { stdio: "ignore" });
   const ended = new Promise<void>((done) => { chrome.once("exit", () => done()); });
   let spawnError: Error | undefined;
   chrome.once("error", (error) => { spawnError = error; });
@@ -58,6 +63,7 @@ export async function openHeadlessChrome(profile: string): Promise<HeadlessPage>
   const waiting = new Map<number, { done: (value: any) => void; fail: (error: Error) => void }>();
   open.onmessage = (event) => {
     const message = JSON.parse(String(event.data));
+    if (message.method) options.onEvent?.(message);
     const call = waiting.get(message.id);
     if (!call) return;
     waiting.delete(message.id);

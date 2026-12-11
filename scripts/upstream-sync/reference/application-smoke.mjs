@@ -36,7 +36,7 @@ try {
     git("archive", "-o", archive, report[side]);
     execFileSync("tar", ["-xf", archive, "-C", root]); rmSync(archive);
     const modules = join(root, "node_modules");
-    if (["--navigation-suites", "--recovery-suites"].includes(process.argv[4])) {
+    if (["--navigation-suites", "--recovery-suites", "--build-renderers"].includes(process.argv[4])) {
       // The PDF worker is served as a Vite asset. It must reside inside the
       // fixture's source root, just as it does in an installed checkout.
       mkdirSync(modules);
@@ -70,7 +70,10 @@ export function mouthFrame() { return { x: 110, y: 124, angle: 0 }; }
       report.referenceAdapter = { purpose: "Independently defined circle, square eyes and one neutral mouth provide the rendering inputs required by the reference UI. The workload qualifies navigation and interaction, with no comparison of the excluded artwork or its expressions.", bodySha256: sum(stub), faceSha256: sum(faceStub) };
     }
   }
-  if (process.argv[4] === "--attachments") {
+  if (process.argv[4] === "--build-renderers") {
+    const { buildRenderers } = await import("./renderer-latency-build.mjs");
+    buildRenderers({ roots, report, destination, filteredVendor });
+  } else if (process.argv[4] === "--attachments") {
     const { measureAttachments } = await import("./attachment-stream.mjs");
     await measureAttachments({ roots, report, destination });
   } else if (process.argv[4] === "--resources") {

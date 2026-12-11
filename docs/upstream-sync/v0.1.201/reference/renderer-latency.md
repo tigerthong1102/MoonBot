@@ -38,4 +38,33 @@ A separate Vietnamese fixture enabled the chat skill library and read the canoni
 
 The host was an Apple M1 Pro with 8 logical CPUs and 16 GiB RAM running macOS 26.7.3 arm64. Chrome 158.0.8127.108 ran headless, with GPU acceleration disabled, at 1440 × 900 and 1× scale. A local production server served the Vite 7.3.8 builds. React was 19.2.8 and Node was 26.4.0. A fixture Claude executable answered the two ordinary API messages that seeded each pair of transcripts before browser timing. OS caches and shared host load varied. The measurements describe this desktop-sized renderer workload and omit Electron launch, wide-area network latency, real provider response time, mobile hardware and other operating systems.
 
-The eligible upstream reference was `52116a9ba`. Its filtered source required neutral replacement body/face shapes, two missing logo images and 18 missing release-announcement images/videos to build. The comparison covers conversation behavior with those substitutes. The full delivered asset tree for the measured revised renderer matched the guarded production build at `0e179d5f2` across all 866 files. [Build and fixture details](renderer-latency-skill-chunks.json)
+The eligible upstream reference was `52116a9ba`. Its filtered source required neutral replacement body/face shapes, one missing logo image and 18 missing release-announcement images/videos to build. The comparison covers conversation behavior with those substitutes. The full delivered asset tree for the measured revised renderer matched the guarded production build at `0e179d5f2` across all 866 files. [Build and fixture details](renderer-latency-skill-chunks.json)
+
+## Reproduce the measurements
+
+Run from the repository root on macOS or Linux with Git, tar, Node 24 or later, pnpm 10.33.0, and a local desktop Chrome or Chromium installation. Building the filtered reference also needs FFmpeg with the libx264 encoder. The recorded setup used Node 26.4.0 and Chrome 158. On macOS the runner defaults to the standard Google Chrome installation. On Linux set `OMB_CDP_CHROME` to the browser executable, for example `export OMB_CDP_CHROME="$(command -v chromium)"`. To exercise the same locale-loading workload, set the browser’s system language to Vietnamese and check that `browserLanguage` in the output is `vi-VN`. The fixture sets the final chat language to English itself.
+
+```sh
+pnpm install --frozen-lockfile
+work=$(mktemp -d)
+ref=scripts/upstream-sync/reference
+node "$ref/application-smoke.mjs" 0e179d5f2 "$work/revised" --build-renderers 52116a9ba
+node "$ref/renderer-latency.mjs" --candidate "$work/revised/candidate" \
+  --reference "$work/revised/reference" --out "$work/revised.json" --pairs 7 --detail
+```
+
+The build command archives both Git commits, builds them against the same installed dependencies, and writes production assets plus a commit/hash manifest to the new directory. For the eligible reference it generates neutral shapes, one solid-grey logo and announcement media. The tracked Whop logo is used as supplied. The measurement command can also take existing Vite output directories containing `index.html` and `assets/`. Use a fresh report filename for each run.
+
+To reproduce the previous comparison and the direct comparison with the revision, continue in the same shell.
+
+```sh
+node "$ref/application-smoke.mjs" 50747123d "$work/previous" --build-renderers 52116a9ba
+node "$ref/renderer-latency.mjs" --candidate "$work/previous/candidate" \
+  --reference "$work/previous/reference" --out "$work/previous.json" --pairs 7
+node "$ref/renderer-latency.mjs" --candidate "$work/revised/candidate" \
+  --reference "$work/previous/candidate" --out "$work/direct.json" --pairs 5
+```
+
+Each JSON report contains individual timings, per-side medians, within-pair differences, the final pair’s asset requests and initiators, and a comparison of their contents to the current checkout’s catalog documents. Use the catalog revision from this qualification when reproducing the document counts. The `--detail` option checks that the revised cold chat fetched zero complete skill documents and verifies both Vietnamese toggles. For a quick functional check, use `--pairs 1 --detail` on the revised build. A failed draft, route, local response, renderer exception or detail check exits with an error. The harness creates and closes its own loopback servers and browser profiles. It writes the requested report after all checks pass.
+
+The repository build command reproduced all 866 revised files and all 575 upstream files byte-for-byte on the recorded Mac. Single-pair checks against the retained and newly built assets verified 213 cold skill documents on the previous renderer and zero on the revision and upstream. The revised renderer passed the localized detail check with both the retained and newly built assets.

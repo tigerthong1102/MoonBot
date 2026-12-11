@@ -55,12 +55,12 @@
     "reason": "Keep the original npm publication and package credentials workflow available for review without a runnable Actions event."
   },
   ".github/workflows/package-linux.yml": {
-    "candidate_sha256": "3283ace52adfdd44c3252eca1bffa64b03121c5f817f4114fc44947e57b2156d",
+    "candidate_sha256": "bda52bf851e34823643ce70fd76b744f5a62ee411a5a20f78d2849d100f84d39",
     "category": "imported_with_adaptation",
     "evidence": [
       ".github/workflows/package-linux.yml"
     ],
-    "reason": "Build internal StartupBot packages with platform-specific identity, x86_64 and arm64 simulator support and privacy checks. Publish no app or update feeds. The installed macOS and Windows server smoke locates the packaged browser automation module under browser-automation. Package builds install Ubuntu tooling from the configured official Ubuntu source to avoid unrelated third-party repository outages. Create the baseline profile using its installed release, original mock provider and original onboarding screens. The parent allocates a unique baseline scratch path and verifies that it is gone after the smoke subprocess exits."
+    "reason": "Build internal StartupBot packages with platform-specific identity, x86_64 and arm64 simulator support and privacy checks. Publish no app or update feeds. The installed macOS and Windows server smoke locates the packaged browser automation module under browser-automation. Package builds install Ubuntu tooling from the configured official Ubuntu source to avoid unrelated third-party repository outages. Create the baseline profile using its installed release, original mock provider and original onboarding screens. The parent allocates a unique baseline scratch path and verifies that it is gone after the smoke subprocess exits. Native Windows and macOS package tests export a synthetic template through the installed server and check the downloaded skill contents."
   },
   ".github/workflows/prepare-release.yml": {
     "candidate_sha256": null,
@@ -1854,6 +1854,16 @@
       ".github/workflows/package-linux.yml"
     ],
     "reason": "Use a unique parent-owned scratch directory for the Windows founder upgrade and verify removal after the smoke subprocess exits."
+  },
+  "scripts/smoke-packaged-template.mjs": {
+    "candidate_sha256": "61fb385048b172425f4a5597fd7f451e9f79269ed97c8ba7b3211d32d5a45b59",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "scripts/smoke-packaged-template.mjs",
+      "scripts/smoke-packaged-server.mjs",
+      "server/share.e2e.test.ts"
+    ],
+    "reason": "Check the installed candidate server can export a local bot template and return exactly the original enabled skill in the downloaded ZIP. Capture the archive and skill digests for native package evidence."
   },
   "scripts/smoke-desktop-restart.mjs": {
     "candidate_sha256": "00402af7ec548aa2d44070e053ccc17bb80973766e68d80ae477f9c5f5af33ea",

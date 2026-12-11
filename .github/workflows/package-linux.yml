@@ -235,14 +235,9 @@ jobs:
       - name: Test the packaged browser and server
         shell: bash
         run: |
-          case "$(uname -m)" in
-            arm64) app_directory=mac-arm64 ;;
-            x86_64) app_directory=mac ;;
-            *) echo "Unsupported native macOS architecture" >&2; exit 1 ;;
-          esac
-          resources="$PWD/release/internal/$app_directory/StartupBot.app/Contents/Resources"
+          resources="$RUNNER_TEMP/StartupBotInstalled/StartupBot.app/Contents/Resources"
           node scripts/smoke-browser-bundle.mjs --resources "$resources"
-          OMB_SMOKE_DIST="$resources/server" node scripts/smoke-packaged-server.mjs --browser-bundle "$resources/browser-automation"
+          OMB_SMOKE_DIST="$resources/server" node scripts/smoke-packaged-server.mjs --browser-bundle "$resources/browser-automation" --template-evidence release/internal/smoke
       - run: node scripts/internal-build-metadata.mjs
       - name: Stage separate verified architecture downloads
         run: |
@@ -345,7 +340,7 @@ jobs:
         run: |
           node scripts/smoke-browser-bundle.mjs --resources "$env:RUNNER_TEMP/StartupBotInstalled/resources"
           if ($LASTEXITCODE -ne 0) { throw 'Packaged browser smoke failed' }
-          node scripts/smoke-packaged-server.mjs --browser-bundle "$env:RUNNER_TEMP/StartupBotInstalled/resources/browser-automation"
+          node scripts/smoke-packaged-server.mjs --browser-bundle "$env:RUNNER_TEMP/StartupBotInstalled/resources/browser-automation" --template-evidence release/internal/smoke
           if ($LASTEXITCODE -ne 0) { throw 'Packaged server smoke failed' }
       - run: node scripts/internal-build-metadata.mjs
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

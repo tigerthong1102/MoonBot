@@ -13,7 +13,7 @@ import { bundledBrowserTarget, browserBundlePaths, browserBundleSpec } from "../
 import { STARTER_APPS } from "../server/local-apps/starters.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const { values } = parseArgs({ options: { "browser-bundle": { type: "string" } } });
+const { values } = parseArgs({ options: { "browser-bundle": { type: "string" }, "template-evidence": { type: "string" } } });
 const requestedBundle = values["browser-bundle"];
 // Release jobs from before the external-browser migration pass the original sibling.
 const desktopBundle = requestedBundle && join(dirname(requestedBundle), "browser-automation");
@@ -461,7 +461,14 @@ if (listening) {
   }
 }
 
-cleanup();
+try {
+  if (listening && values["template-evidence"]) {
+    const { smokePackagedTemplate } = await import("./smoke-packaged-template.mjs");
+    await smokePackagedTemplate(port, values["template-evidence"]);
+  }
+} finally {
+  cleanup();
+}
 
 if (launcherReport && (launcherReport.error || !launcherReport.serverPid || launcherReport.serverPid === launcherReport.launcherPid ||
   !launcherReport.cached || launcherReport.exit?.code !== 0 || launcherReport.stillServing)) {

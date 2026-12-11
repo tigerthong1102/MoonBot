@@ -4177,5 +4177,23 @@
       "docs/upstream-sync/v0.1.201/reference/ios-chat-layout.json"
     ],
     "candidate_sha256": "8f3f47ea7bafe95168221c9dae6b06ea52187d0d2ecc67a4f5d49a3bf50fb711"
+  },
+  "src/components/browser/BrowserDesktop.tsx": {
+    "category": "imported_with_adaptation",
+    "reason": "Load the remote desktop client when the viewer needs it. Preserve socket cancellation, input and clipboard behavior.",
+    "evidence": [
+      "src/components/browser/BrowserDesktop.dom.test.ts",
+      "src/lib/desktop-connection.ts"
+    ],
+    "candidate_sha256": "9c30d2396eb0bb60566c83be91b374f3fac30133cae8ad9c816bef331f7b88f7"
+  },
+  "src/components/browser/BrowserDesktop.dom.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Load the remote desktop client when the viewer needs it. Preserve socket cancellation, input and clipboard behavior.",
+    "evidence": [
+      "src/components/browser/BrowserDesktop.dom.test.ts",
+      "src/lib/desktop-connection.ts"
+    ],
+    "candidate_sha256": "f856e81837d21bff9c32d76a5eb09aa35d108dfb537fd065179f077960bbeb50"
   }
 }

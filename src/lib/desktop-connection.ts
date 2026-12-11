@@ -1,4 +1,4 @@
-import RFB from "@novnc/novnc";
+import type RFB from "@novnc/novnc";
 import { DESKTOP_VIEWER_TARGET } from "../../shared/desktop-viewer";
 import { isMacPlatform } from "./keyboard-shortcuts";
 import { serverFetch } from "./relay-server";
@@ -47,7 +47,9 @@ export async function connectDesktop(screen: HTMLElement, target: string, option
   if (!response.ok) throw new DesktopUnreachable();
   const config = await response.json();
   cancelled.throwIfAborted();
-  return openDesktop(screen, socketUrl(`${path}/websockify${query}`), { password: config.password ?? "", signal: cancelled, events });
+  const { default: Client } = await import("@novnc/novnc");
+  cancelled.throwIfAborted();
+  return openDesktop(Client, screen, socketUrl(`${path}/websockify${query}`), { password: config.password ?? "", signal: cancelled, events });
 }
 
 /** A same-origin WebSocket address for `path`. */
@@ -59,12 +61,12 @@ export function socketUrl(path: string): string {
 
 /** The app's noVNC client on an RFB WebSocket the server proxies, scaled into `screen`, with the local paste shortcut
  * carried over. A bot's computer and a bot's browser window on a Cloud both show through it. */
-export function openDesktop(screen: HTMLElement, socket: string | WebSocket, { password = "", signal: cancelled, events }: {
+export function openDesktop(Client: typeof RFB, screen: HTMLElement, socket: string | WebSocket, { password = "", signal: cancelled, events }: {
   password?: string;
   signal: AbortSignal;
   events: DesktopConnectionEvents;
 }): RFB {
-  const client = new RFB(screen, socket, {
+  const client = new Client(screen, socket, {
     credentials: { password, username: "", target: "" },
   });
   client.scaleViewport = true;

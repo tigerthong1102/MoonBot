@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type RFB from "@novnc/novnc";
+import RFB from "@novnc/novnc";
 import { openDesktop, socketUrl, typeOnDesktop } from "@/lib/desktop-connection";
 import { t } from "@/lib/i18n";
 import { withBrowserScope } from "@/lib/team-browser";
@@ -50,7 +50,7 @@ export function BrowserDesktop({ botId, scope, controlling, label, onUnavailable
       if (event.code === DESKTOP_VIEW_CLOSE.pictures) unavailable.current();
       else retry = setTimeout(() => setAttempt((value) => value + 1), RETRY_MS);
     });
-    const client = openDesktop(screen.current!, socket, { signal: controller.signal, events: { connected: () => {}, disconnected: () => {} } });
+    const client = openDesktop(RFB, screen.current!, socket, { signal: controller.signal, events: { connected: () => {}, disconnected: () => {} } });
     client.viewOnly = !controllingNow.current;
     client.resizeSession = controllingNow.current;
     rfb.current = client;

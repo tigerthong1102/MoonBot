@@ -5599,12 +5599,14 @@
     "source_sha256": "700713b9d14ac4ab9dbdbc9624ae2c17ae9e12cd1bae1d3c78ac5d897e96221f"
   },
   "src/lib/desktop-connection.ts": {
-    "candidate_blob": "2d05b2550fa3838b053a99ac488820a3ee324dfb",
+    "candidate_blob": "9ee4bf63f52a6e74c32a57cf68e5d053a85171de",
     "category": "imported_with_adaptation",
     "evidence": [
-      "src/lib/desktop-connection.test.ts"
+      "src/lib/desktop-connection.test.ts",
+      "src/components/browser/BrowserDesktop.dom.test.ts",
+      "src/lib/desktop-connection.ts"
     ],
-    "reason": "Use one lease scope for the local desktop credential request and WebSocket upgrade. Preserve administrator access without a lease and the separate VPS join.",
-    "source_sha256": "34b8774bf9843d1077071d1e8e116c1db1e2e2ac3852cac5b861c79d78a096fc"
+    "reason": "Use one lease scope for the local desktop credential request and WebSocket upgrade. Preserve administrator access without a lease and the separate VPS join. Load the remote desktop client when the viewer needs it. Preserve socket cancellation, input and clipboard behavior.",
+    "source_sha256": "5870177b92bf0105db60ef1e63f3d426fd98ea79487b21060e4ebba492efe5f5"
   }
 }

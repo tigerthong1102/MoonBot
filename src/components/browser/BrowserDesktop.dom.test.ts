@@ -6,10 +6,12 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@novnc/novnc", () => ({ default: class {} }));
+
 const opened = vi.hoisted(() => [] as Array<{ socket: { url: string; binaryType: string; close(code: number): void }; client: { viewOnly: boolean; resizeSession: boolean; focusOnClick: boolean; disconnected: number; focused: number; keys: unknown[][]; typed: string[] } }>);
 vi.mock("@/lib/desktop-connection", () => ({
   socketUrl: (path: string) => `ws://app.test${path}`,
-  openDesktop: (_screen: HTMLElement, socket: never) => {
+  openDesktop: (_client: unknown, _screen: HTMLElement, socket: never) => {
     const client = { viewOnly: false, resizeSession: false, focusOnClick: true, disconnected: 0, focused: 0, keys: [] as unknown[][], typed: [] as string[], disconnect() { this.disconnected++; }, focus() { this.focused++; }, sendKey(...args: unknown[]) { this.keys.push(args); } };
     opened.push({ socket, client });
     return client;

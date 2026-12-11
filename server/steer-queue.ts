@@ -146,7 +146,7 @@ export function queueSteeredMessage(
   const id = newId();
   const entry = queues.get(threadId) ?? { botId, items: [] };
   if (entry.botId !== botId) throw new Error("queued task belongs to another bot");
-  const item = {
+  const item: QueueEntry["items"][number] = {
     messageId: id,
     ...(options.workBotOfferOwner !== undefined ? { workBotOfferOwner: options.workBotOfferOwner } : {}),
     ...(options.workBotOfferSource !== undefined ? { workBotOfferSource: options.workBotOfferSource } : {}),
@@ -178,6 +178,7 @@ export function queueSteeredMessage(
     ...(options.aheadOfOthers !== undefined ? { aheadOfOthers: options.aheadOfOthers } : {}),
   };
   saveChatFollowup({ id, kind: "bot", ownerId: botId, threadId, payload: placed });
+  if (placed.workBotUploadNonce) item.workBotUploadNonce = placed.workBotUploadNonce;
   insertQueuedItem(entry, item, options.first, options.aheadOfOthers);
   queues.set(threadId, entry);
   changed();

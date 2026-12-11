@@ -2091,7 +2091,7 @@
   },
   "server/index.ts": {
     "category": "stronger_startupbot",
-    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer. The Cloud memory routes use current device authority when approving a fingerprint or writing notes after an asynchronous scan. Provider setup failures retain their setup action on direct and room turns. Reconciles empty model selections after the first eligible provider is connected through workspace configuration.",
+    "reason": "Wires durable outside-origin evidence through meetings, handoffs, scripts, app events and delegated work. Preserves AI Twin, Zalo, wallet, private desktop grants and strict explicit model selection within the upstream host. Room work carries its API, relay or webhook provenance into delegated turns and checks the stored source before crossing to a linked peer. The Cloud memory routes use current device authority when approving a fingerprint or writing notes after an asynchronous scan. Provider setup failures retain their setup action on direct and room turns. Reconciles empty model selections after the first eligible provider is connected through workspace configuration. Check before done captures the answer after generated files land and before the turn clears its authority state.",
     "evidence": [
       "server/ai-twin-routine.e2e.test.ts",
       "server/bot-link.e2e.test.ts",
@@ -2103,9 +2103,10 @@
       "server/routes/bot-memory.test.ts",
       "server/routine-delegation.e2e.test.ts",
       "server/cloud-computer-lazy.e2e.test.ts",
-      "server/onboarding-model-default.e2e.test.ts"
+      "server/onboarding-model-default.e2e.test.ts",
+      "server/engine-images.e2e.test.ts"
     ],
-    "candidate_sha256": "411af280724476bec23fc7ba81066c746a5e05402ccf6dd349c2d6e52c4d269c"
+    "candidate_sha256": "737c62fa6127b516c582d1e0e38b4303ef9532890616311e4600d25e4f6a1a4f"
   },
   "server/installed-server-release.ts": {
     "category": "stronger_startupbot",

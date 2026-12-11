@@ -86,3 +86,22 @@ it("lands a person's engine-made picture up to the images per reply, and turns t
   expect(routineLines.flatMap((message) => message.attachments ?? []).filter((item: any) => item.kind === "image")).toEqual([]);
   expect(routineLines.some((message) => message.tool?.name === ENGINE_IMAGE_DROPPED.notPerson)).toBe(true);
 }, 90_000);
+
+it("passes the image from a short finished reply to its named checker", async () => {
+  const worker = (await api("POST", "/api/bots", { name: "Image maker" })).body.bot;
+  const checker = (await api("POST", "/api/bots", { name: "Image checker" })).body.bot;
+  const modelSelection = { instanceId: "codex", model: "gpt-5.5" };
+  expect((await api("PATCH", `/api/bots/${checker.id}`, { modelSelection })).status).toBe(200);
+  expect((await api("PATCH", `/api/bots/${worker.id}`, { modelSelection, checkWork: { checker: checker.id } })).status).toBe(200);
+
+  expect((await api("POST", `/api/bots/${worker.id}/messages`, { text: "Draw one tiny green mouse." })).status).toBe(202);
+  const files = () => dump().calls.filter((call) => call.method === "turn/start")
+    .flatMap((call) => call.params.input ?? []).flatMap((input) => String(input.text ?? "").split("\n"))
+    .filter((line) => line.startsWith("- ") && line.includes("round-1-result-1"))
+    .map((line) => line.slice(2).trim());
+  await expect.poll(files, { timeout: 15_000 }).toHaveLength(1);
+  const result = (await messages(worker.threadId)).flatMap((message) => message.attachments ?? []).find((file) => file.kind === "image");
+  expect(result).toBeDefined();
+  expect(files()[0]).not.toBe(result.path);
+  expect(readFileSync(files()[0]!)).toEqual(readFileSync(result.path));
+}, 30_000);

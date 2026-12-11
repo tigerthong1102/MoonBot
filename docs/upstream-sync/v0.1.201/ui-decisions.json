@@ -1494,6 +1494,15 @@
     "reason": "Use StartupBot or the explicit Chrome extension role in session tool-budget diagnostics. Keep stored identifiers, permission decisions and transport contracts.",
     "source_sha256": "024488491c584dc6397fd7b72a896adf3befb6a20f8f7d062e229c419baff586"
   },
+  "server/engine-images.e2e.test.ts": {
+    "candidate_blob": "e25eaffb11dd3727f2127ba9bbe4c205755b02d3",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/index.ts"
+    ],
+    "reason": "A short reply from a synthetic engine with a generated PNG must trigger the named checker and pass it a byte-identical copy after the image lands.",
+    "source_sha256": "ac86c09decc14e51d16570fc6df57ba9281a8676052a42c45a735802b0aeedb7"
+  },
   "server/github/sign-in.ts": {
     "candidate_blob": "886bb9411d3d6632e47102fbc9cd3170d13645d1",
     "category": "imported_with_adaptation",
@@ -2163,6 +2172,15 @@
     "reason": "Recognize the exact previous product media folder digest for the corrected provider guide; the installed instructions, source and every reviewed byte remain subject to existing verification.",
     "source_sha256": "80b43917bff2314658128d650383cfdc389a47db5afcaeb278094aa240acf0de"
   },
+  "server/steer-queue.ts": {
+    "candidate_blob": "0407c8ddda958a2e49b2abc9597d4edd0aafc639",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/work-bot-queued-uploads.integration.test.ts"
+    ],
+    "reason": "Carry the verified upload binding from the committed row into its in-memory queue entry so immediate handoff performs the same receipt, disk and data checks as restored queues.",
+    "source_sha256": "e95b296c0ec8db4d6a2dae644436c799d5a56209f36385acd80bdb62eded0f49"
+  },
   "server/testing/fixtures/skill-audit-before.json": {
     "candidate_blob": "09354ac182290c4231acbf61d67bc165a94e218c",
     "category": "stronger_startupbot",
@@ -2210,6 +2228,15 @@
     ],
     "reason": "Exercise handoff refusal and continued original-thread delivery with a durable conversation summary by explicitly selecting the harness compactor, and observe the worker resume cursor through the shared registry reader.",
     "source_sha256": "547948b5f6a33bb6ed80b8c4b1a5a4c080c99539605a3877683bf1cd241fe450"
+  },
+  "server/work-bot-queued-uploads.integration.test.ts": {
+    "candidate_blob": "4029f647d79d6ea82bafc5513a0896e953987d2c",
+    "category": "stronger_startupbot",
+    "evidence": [
+      "server/steer-queue.ts"
+    ],
+    "reason": "Exercise the live queue before restoring the persisted queue; only verified owner-selected uploads pass, and no data-card transfer is accepted without its matching source card.",
+    "source_sha256": "b45f4fe6a8a3f3698ac06e2fae6bd0a8710191be466755efa26cfa47ab8c15de"
   },
   "server/work-bot-stop-failure.e2e.test.ts": {
     "candidate_blob": "908e5fac8d43a067cd26c6a68b1a9565ec95c330",

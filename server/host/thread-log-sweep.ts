@@ -1,18 +1,5 @@
-// A Cloud home's conversation logs (events/ and native/, one file per conversation) get a total cap and an age limit.
-//
-// What reads them: the Inspector (thread-events.ts readThreadEvents, the newest lines within MAX_TAIL_BYTES), a bot's
-// Activity panel (activity.ts, the newest EVENTS_PER_THREAD events of each conversation), the sentinel's turn records
-// (sentinel/sources.ts, read on from an offset and safe across a rename), and delete leftovers (delete-leftovers.ts
-// loggedSessions, every session.started line, to find a deleted conversation's engine sessions). What the person reads
-// as the conversation is messages.db, and a conversation resumes from its engine cursor in bots.json: neither is here.
-//
-// So a log is cut, never a conversation: an idle log keeps the newest lines those panels read (READ_FLOOR) and, for
-// events, every session.started line from the part cut away. Only when the folders are still over the cap after
-// that are the logs of conversations idle for a week cut to those session lines (events) or removed (native).
-// Never a log written to in the last day, a conversation with a turn running or handed off, or one this server does
-// not know (a deleted conversation's log is its delete's to remove). Nothing changes while any turn runs. Only plain
-// files inside events/ and native/ are rewritten or removed; nothing follows a link; every swap re-checks the file
-// just before the rename.
+// Active, handed-off and unknown conversations retain their logs. Preserve session.started records needed to identify engine sessions.
+// Only plain files may be replaced. Reject symlink traversal and recheck the file identity before rename.
 import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { open, lstat, readdir, type FileHandle } from "node:fs/promises";
 import { dirname, join } from "node:path";

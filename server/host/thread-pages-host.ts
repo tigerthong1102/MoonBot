@@ -1,5 +1,3 @@
-// Paged conversation lists, as the server wires them: the routes, what keeps an idle conversation in the first page,
-// and the "thread.deleted" frame with the streams that asked for it (docs/design/threads-in-sqlite.md, section 13).
 import type { ThreadListGuards, WireBot } from "../../shared/wire.ts";
 import type { VisibleSet } from "../bot-visibility.ts";
 import { activeFlippedRegistry } from "../registry-dual.ts";

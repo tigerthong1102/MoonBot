@@ -1,5 +1,4 @@
-// The drain on Linux, as on a Cloud home: the system's GNU rm removes what was moved to .removing, and a process still
-// in an entry keeps it. Races a link swapped in for a folder while rm walks the tree. Elsewhere the suite skips.
+// This suite requires GNU rm on Linux.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

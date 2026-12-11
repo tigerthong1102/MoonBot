@@ -1,12 +1,6 @@
-// A URL MCP server whose address answers MCP's first request with HTTP 405 is no MCP endpoint (a web page that takes no
-// POST). Every engine fails it at every session start, and a server that failed there makes the conversation's engine
-// start again from cold on its next turn (bot-box/broker-mcp.ts, drivers/codex.ts), so one such entry cost every turn of
-// every bot that has it. It is left out of turns as a command server that does not start is (mcp-health.ts), the person
-// hears it once (across restarts), and it is tried again on its own. Only that definite answer turns a server off: a
-// timeout, a refused key, a redirect or an unreachable host may pass on the next try, and such a server stays in; one that
-// refuses the POST but answers a GET with an event stream speaks MCP's older HTTP+SSE transport and stays in too. Where
-// bots' turns are boxed the check goes through the credential broker, as their turns do, so the egress rules apply; it
-// never follows a redirect, so a server's keys never reach another address.
+// MCP's legacy HTTP+SSE transport may reject POST with 405 while serving an event stream on GET.
+// A transient failure does not establish incompatibility. Probe through the same egress policy as the bot,
+// and never forward credentials to redirect targets.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 

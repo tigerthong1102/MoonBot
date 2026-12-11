@@ -1,4 +1,3 @@
-// Templates' wiring: the share host, its HTTP routes and the share tool's internal route, from index.ts's records.
 import { userInfo } from "node:os";
 
 import { botAvatarUrlFromStoredPath } from "../../shared/bot-avatar.ts";

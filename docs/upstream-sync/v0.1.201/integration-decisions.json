@@ -1755,9 +1755,10 @@
     "reason": "Obtain community destinations from the explicitly configured GitHub catalog. Without a catalog the user can save a folder or select a personal repository, and no managed submission is sent.",
     "evidence": [
       "server/share.test.ts",
-      "src/components/TemplateCard.test.ts"
+      "src/components/TemplateCard.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
     ],
-    "candidate_sha256": "1ac3f5754aee4b0934903c335385e7343ce623ee0c7e8a38b9fe26db93bfa029"
+    "candidate_sha256": "f3b9a6799e91af4ba3749db979485a948f65eb58380e7b5fd5542f38f848d5ae"
   },
   "server/share-skill-files.test.ts": {
     "category": "imported_with_adaptation",
@@ -1991,5 +1992,469 @@
       "server/ssh-pairing.test.ts"
     ],
     "candidate_sha256": "df2090b7b18eca9f39e28c4966b429f5f13be7676945ea07abb0254d600d95e9"
+  },
+  "server/host/bot-footprint-owners.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the bot footprint owners header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "b61e7c17a597eecaaacaa7494e8c4efa3635dad6b81f7065d81db29de658751d"
+  },
+  "server/host/bot-memory-cap-host.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the bot memory cap host header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "76e4030908d9865dcb493ebdaf474521929e2865383e60f968331d2c5996546c"
+  },
+  "server/host/browser-cloud-sandbox.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the browser cloud sandbox test header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "bc481723036592bb4feb539caae0aee4edabc54a9061f499c9a5b03873ce9ef8"
+  },
+  "server/host/checkpoint-seeds.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the checkpoint seeds header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "ce108695a03cbbf245d024b1ebc74271e0039a4b6ba40d5e5da087bddb8fbdee"
+  },
+  "server/host/computer-park.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the computer park header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "38ef768f3b22314439b7a79831b039ec9d1888a9f946c5fa975ee21d08b687be"
+  },
+  "server/host/connect-card-settle.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the connect card settle header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "b8ed05766e390e4bb6aaf7590d48f356d28f36fbd5b0f1501a05429d618ee974"
+  },
+  "server/host/connector-gate-host.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the connector gate host test header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "567dba69321022aa6c99fd24334a0a32b09cc9f83fabaf280489e1be2162c705"
+  },
+  "server/host/continue-after-limit.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the continue after limit header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "82e6b30d8740a76d15359afd2eb4b3ee95ee5fdde941568d1f8a90e69d9a2e32"
+  },
+  "server/host/delete-leftovers.many-uploads.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the delete leftovers.many uploads test header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "35ca075e9006b6b819e82db92b8c4d655f7e9ab4f066ff8d770fa196aa8e9804"
+  },
+  "server/host/event-stream-cursor.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the event stream cursor header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "9adc0297baa4ca462c2f0d03c70bc8e5ae1e62c86d5ba4d971ecaab55668c973"
+  },
+  "server/host/finished-work.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the finished work header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "c39862ccb214d39655ef903634e75ad1e4964f9a8f2999c67b0900fe2a5b9414"
+  },
+  "server/host/first-hour.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the first hour header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "b3a5114329434a54cacf236d420a4d093c97a2dd17138fe6b25d37f9fc55f7a6"
+  },
+  "server/host/handoff-requests.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the handoff requests header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "3f1c0fa596f007b025f5122a81f901a73fcc49018acd01d9ef3f61c978a5cd9a"
+  },
+  "server/host/message-person-bots.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the message person bots header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "2cc44e6bcf3dc8f5af0e72c4a260bb3954c3915709d195b993f78f07eb061394"
+  },
+  "server/host/room-post-thread.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the room post thread header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "f4338e3674de0df9538d90710e14ec5fe3aa4ca44fd3fb1b5a8aa57ca1d3dee3"
+  },
+  "server/host/routine-scripts.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the routine scripts header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "d5ebc81e45b29ec83617f17caf118f107268c98ff2492788f6c7d9677cb2fbc2"
+  },
+  "server/host/self-help-host.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the self help host header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "1c89638c8eaa23b2bb3b655984b7875a6827c7b747a5bb0220832c68ba075913"
+  },
+  "server/host/starter-routine-wake.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the starter routine wake header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "42e231059137bb49f713371fc393e89bd02ca0a15fdcf37e01f251c413544821"
+  },
+  "server/host/thread-pages-host.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the thread pages host header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "a32ee889318def9e49e731e0a51d0230ae944aad4afd98e18b5d781574143b8b"
+  },
+  "server/host/transcript-mentions.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the transcript mentions header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "b77a937f81019c9d7973189473a9c27690059686b0fe608d8716a0364b9cc681"
+  },
+  "server/host/bitwarden-vault.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the bitwarden vault header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "9d5a210994fbf73a44f56f816587b7224d2838c9b3d7bfb8119245af16934af8"
+  },
+  "server/host/browser-daemons.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the browser daemons header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "84586e4bb65cf07e92660c79b0bfd3b4abc9940c8f1e6affc03d085821ff2c71"
+  },
+  "server/host/browser-reclaim.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the browser reclaim header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "056b36265317825becd0a83a92216c15f61c29c1d44ff8058e74918e322f974f"
+  },
+  "server/host/clip-cost-notice.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the clip cost notice header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "b9acab197f173196adfc2b6a2528566d853bdbeb5db7ab43966cc5df92320d77"
+  },
+  "server/host/cloud-computer-users.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the cloud computer users header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "69c657ef05440880bb0282aa53b691884d82d11b459dde1c3c4ae50345721a50"
+  },
+  "server/host/cloud-turn-cap.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the cloud turn cap header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "3711d384303d11c254d6cf2ba92a916e0dd665225b5acd0dffbb29f70667df35"
+  },
+  "server/host/connector-gate-host.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the connector gate host header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "f0d7e8b8650f1a556244dea9dfd2dd0c5847676f7448a929b1e84aa02ba1829b"
+  },
+  "server/host/conversation-folder-cleanup.linux.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the conversation folder cleanup.linux test header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "7cb9cd4e961a555afdd70763ca6a629b80945f3194f9b03dc9b45fa7f3cf3821"
+  },
+  "server/host/conversation-folder-cleanup.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the conversation folder cleanup header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "243ab454645d66c29759ee1f8fb8a48b7fbf91ab43ffb867f456b0ffb59f7dde"
+  },
+  "server/host/email-draft-host.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the email draft host header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "ddfd30a638ed6fb281e742521dab47e8bf46375448cfda80adc73a703f5adf43"
+  },
+  "server/host/engine-hints.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the engine hints header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "042c2a1fa1a723dcd00f7e7d8d591faa5834eccb6c0267bb3276a7d3f724cf42"
+  },
+  "server/host/engine-session-sweep.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the engine session sweep header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "0e1d88549fb30c32bcd85c1b92136d4065e11719e080efa1c8686c8b5d2fd968"
+  },
+  "server/host/github-sign-in-cards.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the github sign in cards header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "d34df4d2b900912ab59b7cc193d88212423de00ae402c0d0d4ec9d3ddc85ccdd"
+  },
+  "server/host/grok-handoff.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the grok handoff header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "9a72f654f93a6fa7e8c68a34d5703f16ff32130351c413bd95e8b65e6642169c"
+  },
+  "server/host/handed-line.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the handed line header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "e7507325c91a070cff1defba70929bf3c05572d2e35455ad506e6e454a3e326c"
+  },
+  "server/host/handoff-status.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the handoff status header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "92f4700a1b7e3075c0309a5a6b14a23d36c16b800b28c2116038a0e1728af9a7"
+  },
+  "server/host/idle-reclaim-reinstall.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the idle reclaim reinstall test header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "7e0c9e78613e031c6927dc905c5d663a494ed0cbdd3dd6718d320e827af0d342"
+  },
+  "server/host/linked-roster.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the linked roster header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "3983131648207a109c3a835ce8ce36b5126a987dac18cbfffe9752866e753866"
+  },
+  "server/host/no-terminal.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the no terminal header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "2ee517f480977c7e28d103f01db896d710298026ce8472d920a01c7598405332"
+  },
+  "server/host/orphan-sweep.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the orphan sweep header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "369167fc8a302111d602f55461d5d1b7d012d0265bea739027d0cfd05d3375dc"
+  },
+  "server/host/place-move.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the place move header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "a895e46bf3940b4111040230f9be161e0f814612a85fd3312cb0aec1930cbeba"
+  },
+  "server/host/question-routing.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the question routing header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "fb41e19c259383d45542be0c1a30d24ebaa277feed7d5a5f81b519ae2a86e080"
+  },
+  "server/host/refused-lending.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the refused lending header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "c1282031cc0c84c6ae8bd0bb47927c192efeac26169fb1de7e30b5f27d341504"
+  },
+  "server/host/routine-script-fetch.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the routine script fetch header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "a2682f1edd9ad74cdefd64b2b100978dd18bdbe5cc9ef9a2721eeaeb5d4d3956"
+  },
+  "server/host/routine-script-host.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the routine script host header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "859b37f56c9009a72c210f61b3e89018a356ce8cfa7c02a701b4ef7ed95c0592"
+  },
+  "server/host/setup-recovered.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the setup recovered header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "446b4c2bbc680f007a1d72dad8d972702f691daadc0c70d19679cc15ff56be61"
+  },
+  "server/host/share-github-access.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the share github access header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "5b3ccd0fbe07d48c3e67143c7cb647df8f8229788585bfd68b444b375a041d07"
+  },
+  "server/host/spawn-level.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the spawn level header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "96926c3bda208a7d2f9549b607bd32a6fb61e27a0fa412328d803d92dbd66de0"
+  },
+  "server/host/start-upkeep.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the start upkeep header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "c61af765dcc097bbb9a0a6f155604b73aff6304ddb3931413f5c957a5aecc596"
+  },
+  "server/host/starter-awake.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the starter awake header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "fe2290e686cd74c0a1e513a24f5574892665c5bb1bd61f34888518be9beff57a"
+  },
+  "server/host/team-box-scope.linux.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the team box scope.linux test header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "fe8a1d015b3c2f1e05ce30f5b013a1bf2b28b01c2e2fe1e9ca0b400d6a3378f3"
+  },
+  "server/host/team-box-scope.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the team box scope test header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "b3df5dd6e88fd32b40fdcb55f43d4c21acc4035156ecbeb3eaba06e49a99b34a"
+  },
+  "server/host/team-box-scope.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the team box scope header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "f5406d822f28f1dccf2bdab61deb017c957ce1fdb8d1374d7ffa9068d5a39029"
+  },
+  "server/host/team-connections-host.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the team connections host header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "c9f778a30300694db25f0a35f691e5d001388b2cba09ece3424161cc8f6acf88"
+  },
+  "server/host/team-member-left.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the team member left header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "cec30b88ffc44fa6487009a95dc732f8cf03193fddb3c3f4e65b8d686e0dd100"
+  },
+  "server/host/teammate-skills-host.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the teammate skills host header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "8c1a1c577390b920ffb756d3145487657eb97c894226356487c07a28aba9cd26"
+  },
+  "server/host/thread-deletions.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the thread deletions header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "23e751b11e126adf776328d2dcf41de21e06504b56f0a9ed21b9bd9322c73923"
+  },
+  "server/host/thread-log-sweep.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Applied the repository comment rules to the thread log sweep header. All source bytes following that header match the reviewed integration checkpoint.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+    ],
+    "candidate_sha256": "b5c0b41da988b2009152df64876b0ea61f6f3db9dbf9b1f525231cd1ff83220c"
   }
 }

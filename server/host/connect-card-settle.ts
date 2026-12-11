@@ -1,5 +1,3 @@
-/** An app account was just (re)connected: connect cards still open for that same app and account, in any conversation of the last week, show it connected, and work parked on them carries on.
- * An automation's question that asked in words for that app (NEEDS INPUT, no card) stops waiting once every app it names is connected. */
 import type { WireMessage as Message } from "../../shared/wire.ts";
 import { NEEDS_YOU_WINDOW_MS } from "../../shared/today.ts";
 

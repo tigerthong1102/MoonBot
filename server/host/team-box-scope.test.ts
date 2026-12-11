@@ -1,7 +1,4 @@
-// The audience rule in the bot box on a Team Cloud, through the same wiring a turn uses: the Team Cloud host registers
-// its scope with the box, a spawn inside a conversation (engine homes) asks the box for its plan, and the plan says what
-// that box may write. bubblewrap itself is a stand-in here that records and runs nothing boxed; the plan is what a real
-// one is given (team-box-scope.linux.test.ts runs it in a real box where one can run).
+// The fixture records the bubblewrap plan without executing a sandbox.
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";

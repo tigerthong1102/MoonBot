@@ -1,5 +1,3 @@
-// The processes the per-bot footprint (perf/bot-footprint.ts) counts from: every engine spawnCli started for a bot
-// (engine-owners.ts) and every running agent-browser daemon (host/browser.ts), each with the bots it serves now.
 import { engineOwners as allEngineOwners, type EngineOwners } from "../engine-owners.ts";
 import type { FootprintOwner } from "../perf/bot-footprint.ts";
 

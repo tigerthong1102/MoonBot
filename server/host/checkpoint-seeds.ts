@@ -1,6 +1,3 @@
-// Reads a bot's project folder into its checkpoint shadow before the first turn there, so that turn's own snapshot finds the
-// files already read: when the folder is set, and once after start-up for the folders in recent use. Only a folder a bot is
-// set to work in, only one that holds a repository, and one folder at a time.
 import { existsSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 

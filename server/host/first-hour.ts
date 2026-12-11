@@ -1,9 +1,3 @@
-// A new personal Cloud's first hour, run by its Chief in its own chat, with no setup screen: a greeting by name and one
-// question; after the first answer, Gmail and Google Calendar offered with the reason; a first look the moment one of
-// them is in; the morning brief said once; the phone offered; and on day two a recap of what was really done. Each step
-// happens once, kept with its time in first-hour.json, which the health report carries to the Admin. A person who already
-// has bots here (moved in from their computer, or made) is greeted with them instead, and is never offered the inbox
-// unasked: they came for those bots.
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

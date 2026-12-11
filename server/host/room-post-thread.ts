@@ -1,4 +1,3 @@
-// The room thread a post_to_room message lands in: the room's current thread, unless the person archived it.
 import type { Store } from "../store.ts";
 
 /**

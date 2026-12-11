@@ -1,7 +1,5 @@
-// The bot box's side of a Team Cloud's audience rule (docs/team-cloud.md, "The audience rule"): a turn writes only into its
-// own audience and reads only what everyone who sees its answer may see, so a shell in a member's private chat or a room
-// never writes the bot's own folder (the team's notes and skills), and a process a bot's conversations share has only
-// the conversations its audience may read. Registered with the box by the Team Cloud host; nothing here runs elsewhere.
+// A turn may write only into its audience and read only what that entire audience may read.
+// A process shared by conversations must respect the same audience boundary.
 import { mayRead, TEAM_AUDIENCE, type Audience } from "../audience.ts";
 import type { BoxAudienceScope } from "../bot-box/box.ts";
 import type { BoxAudience } from "../bot-box/plan.ts";

@@ -1773,9 +1773,10 @@
     "reason": "Combines the retained-upload inventory with attachment references in stored transcripts before bot deletion. The cleanup fixture checks removal of owned data and isolation of surviving files.",
     "evidence": [
       "server/host/delete-leftovers.ts",
-      "server/host/delete-leftovers.test.ts"
+      "server/host/delete-leftovers.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
     ],
-    "candidate_sha256": "3190ca83a95cb79344ff677b6303f0c03e861cb72d0c1baf36214fe3f0705444"
+    "candidate_sha256": "a6ecef1b41801b8cc87ebfb6ef0800948776dad4a2a314f0b96e3cff220ab243"
   },
   "server/host/desktop-approval-grant.ts": {
     "category": "stronger_startupbot",
@@ -1819,9 +1820,10 @@
     "category": "imported_with_adaptation",
     "reason": "Uses the upstream checked remote initialization flow with StartupBot as its client identity, keeping response validation, cancellation and URL checks in the host.",
     "evidence": [
-      "server/host/mcp-url-checks.test.ts"
+      "server/host/mcp-url-checks.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
     ],
-    "candidate_sha256": "9ad4a5ec44f791e2fdc65004e62d91a051adbc98a69b382c4993c4b35a30ca4d"
+    "candidate_sha256": "cf7873111f955735701e74f4ce24368e4b8f625b2c76dfa636ce211baeb6774e"
   },
   "server/host/meetings-host.ts": {
     "category": "stronger_startupbot",
@@ -1914,9 +1916,10 @@
     "reason": "Both consumers keep their response contract. Workflow execution receives the connector response envelope and routine app calls receive its validated result data.",
     "evidence": [
       "server/host/routine-script-tools.test.ts",
-      "server/skill-burger/executors.test.ts"
+      "server/skill-burger/executors.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
     ],
-    "candidate_sha256": "7e86744215e24c0a26e0234223953c66942dea76b0af4714eb5e86886469c563"
+    "candidate_sha256": "229b3d910fff0d24c3054ca24e3ba4bb5f7974c28610ee806c5ef2147360be5c"
   },
   "server/host/sign-in-settle.ts": {
     "category": "imported_with_adaptation",

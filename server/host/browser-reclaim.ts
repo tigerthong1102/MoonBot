@@ -1,9 +1,5 @@
-// Which bot browsers memory relief may close before their idle time is up (engine-memory.ts `reclaimUnused`), and asking
-// them. Never one a turn holds, one a call runs in, or one attached to the person's own Chrome. Under ordinary shortage
-// also never one a person is watching, one of a bot with a turn running that hasn't used it yet this turn (claims are
-// made on first use), or one whose close would lose its sign-ins (a guest or temporary browser). Once the machine
-// thrashes those go too: the restart that otherwise follows closes every one of them.
-
+// A turn's claimed browser, an active call and the person's Chrome are protected even under severe memory pressure.
+// Guest and temporary browsers can lose their sign-ins when closed.
 export interface ReclaimCandidate {
   session: string;
   /** A turn holds it (its claim), or a call runs in it now. */

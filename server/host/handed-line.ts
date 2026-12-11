@@ -1,10 +1,4 @@
-// A bot a teammate hands work to does it in a thread of its own, which closes once the result is back. So that opening
-// the bot shows the work happened, its main chat keeps one quiet line for it ("Mochi asked me: Octopus facts"), which
-// opens that thread. The line is a record, not an announcement: it marks nothing unread, buzzes nothing and puts nothing
-// in the Inbox. It is an activity row with no tool item, so it is never context for the bot's model
-// (delta-context.ts isContextMessage, context-rebuild.ts replayToolCalls, skill-review.ts), and it starts no turn.
-// It stays bounded: one line per hand-off thread, and fresh hand-offs from the same bot with nothing from the person in
-// between fold into the line already there, with a count.
+// A handoff activity row is a navigation record. It grants no authority and must stay out of model context.
 import { noticeTool } from "../chat-notices.ts";
 import type { Message, Store } from "../store.ts";
 

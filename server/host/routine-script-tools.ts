@@ -1,8 +1,5 @@
-// The tools a routine's script reaches, outside any conversation's turn. Security invariant: every call goes through the
-// door the bot's own call goes through, as Skill Burger steps do (../skill-burger/executors.ts): an app call meets the
-// connectors gate (grants, scopes, team rules) with a connectors capability, a page step the browser route with the
-// bot's browser capability, and a command runs as the bot in its box. The capabilities belong to a turn of the script
-// run's own, on a thread no conversation has, opened at its first tool call and revoked when the run ends.
+// Routine scripts share the bot's connector grants, scopes and team rules; browser and shell access remain scoped to the bot.
+// Capabilities belong to a dedicated script turn and are revoked when the run ends.
 import { SCRIPT_CALLS, answerOf, askOf, textParts } from "../browser/script-tool.ts";
 import { SHELL_TIMEOUT_MS, type BrowserStep, type ScriptTools } from "../routine-script.ts";
 import type { Routine } from "../routines.ts";

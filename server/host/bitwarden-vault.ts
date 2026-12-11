@@ -1,7 +1,5 @@
-// Bitwarden in the Vault, through its own command line tool (bitwarden-cli.ts). Its logins and secrets join the Vault's
-// list by name and site only; every value is read from Bitwarden at the moment a bot uses it and never kept. The
-// session key lives in this process's memory alone. Bitwarden has no per-collection bots here: the account's own
-// collections are the boundary, so its items are for every bot.
+// The vault lists names and sites only. Secret values are fetched on use. The session key stays in process memory.
+// Bitwarden collections belong to the connected account and are shared by its bots.
 import { join } from "node:path";
 
 import { loginUsableBy, type BitwardenCredentials, type BitwardenStatus, type LoginPlace } from "../../shared/logins.ts";

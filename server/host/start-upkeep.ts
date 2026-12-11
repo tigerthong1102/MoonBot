@@ -1,10 +1,5 @@
-// The attachments', the thread logs' and the task workspaces' upkeep. All are safe beside requests: an upload in
-// flight keeps its partial and its reservation, and a busy, unread or handed-off thread keeps its log and its
-// workspace. So the first pass runs once the server answers, not before it listens, and the sweeps then run once a day.
-// The task workspaces' sweep is held off unless OMB_TASK_WORKSPACE_RETENTION is on: it deletes any node_modules and
-// any venv outright, without checking that a package manager made them, so a venv holding the person's own script or
-// a hand-written node_modules would go, and on a desktop a task workspace can be a project the person also works in.
-// The cache cap's sweeper (cache-sweep/) starts here too; it deletes nothing while a turn or an engine process is alive.
+// Task workspace retention can remove a hand-written node_modules or a venv containing a person's script.
+// A desktop workspace can also be the person's project. Destructive retention requires an explicit opt-in.
 import { cleanupStaleAttachmentPartials } from "../attachments.ts";
 import type { BotRecord } from "../store.ts";
 import { sweepTaskWorkspaceBuildFolders } from "../task-workspace-retention.ts";

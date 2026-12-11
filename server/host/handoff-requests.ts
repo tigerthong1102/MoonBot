@@ -1,6 +1,3 @@
-// A bot asks the person to do one step where it works (request_sign_in): a site sign-in, or a handoff with the bot's own
-// instruction. Either is a "signin" card in the conversation, which persists, notifies and resumes the bot like any card.
-// A handoff waits a bounded time: past its expiresAt it ends on its own and the bot is told, also across a restart.
 import {
   HANDOFF_EXPIRY_MS, HANDOFF_INSTRUCTION_MAX, handoffNeed, isPendingSignInRequest, normalizeSignInSite, signInWaits,
 } from "../../shared/sign-in-request.ts";

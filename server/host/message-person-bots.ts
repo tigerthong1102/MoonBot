@@ -1,6 +1,3 @@
-// message_person is for people. Off a team there is one person, so whatever it names that is no bot reaches them; a bot,
-// here or on the person's other places, is refused in words that name the tool that reaches it, so no bot waits on an
-// answer that cannot come. The person's own name wins over a bot that shares it: a message meant for them is never refused.
 import { allowsTool } from "../../shared/tool-scope.ts";
 import { linkedId } from "../bot-link/protocol.ts";
 import { namesTeammate, peerName, sharedNameChoices, type RosterMember } from "../peer-roster.ts";

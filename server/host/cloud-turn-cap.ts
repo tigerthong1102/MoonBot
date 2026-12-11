@@ -1,9 +1,4 @@
-// How many turns a Cloud home runs at once, whatever started them. Memory alone let a home take on so many turns that it
-// stopped answering, so each home gets a number sized from its memory and CPUs, held through the gate turns already wait
-// at (engine-memory.ts). Three modes: "off"; "report", the default, which changes nothing about when a turn runs and
-// counts what the limit would have held; "on", which holds turns to it. The Admin's signed plan message may say the mode
-// and the number for one home, and that wins over OMB_CLOUD_TURN_CAP, except over "off" there. Never a desktop app or a
-// self-hosted server: those keep their own rules (OMB_TURNS_MAX_RUNNING). The contract is in docs/cloud-turn-cap.md.
+// The Admin's signed plan can override the local Cloud turn cap except when the operator disables it.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

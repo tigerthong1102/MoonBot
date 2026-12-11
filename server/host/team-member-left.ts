@@ -1,18 +1,6 @@
-// When a person leaves a Team Cloud (an admin removes them, or they leave), what was theirs alone goes with them: their
-// own MausBot with its chats and notes, their private chats with every bot (messages, notifications, the files only
-// those chats used, and the files they uploaded and never sent), the routines that live in those chats, their memory
-// layers, their
-// engine home (its transcripts), their "About you", their own connections and saved secrets, their own browsers, and every session and
-// phone of theirs. Nothing of it is handed to an admin. A routine they wrote for a shared place keeps running, as the
-// routine of whoever looks after its bot now (the Admins when nobody does), and admin activity says it was handed over.
-// They come off every bot's sharing and "Looked after by" (what they looked after falls to the Admins), so joining again
-// restores nothing, and one admin activity row says who left, in counts. The Admin tells this machine with a signed
-// request (`POST /api/cloud/team/member-left`, cloud-signed.ts).
-//
-// Team files (team-files/, host/team-files.ts) are the team's: what they uploaded, or had a bot write there, stays.
-//
-// Each conversation keeps its starter (thread-starters.json, a hash): what other records still name it (a decision's
-// row, a usage trace) stays someone else's, so no admin ever reads it there either.
+// The signed member-left request revokes the departing person's sessions and removes private data without transferring it to admins.
+// Shared routines and team-owned files remain with the team. Rejoining restores no former grants.
+// Retained usage and decision records remain private to their original conversation audience.
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 

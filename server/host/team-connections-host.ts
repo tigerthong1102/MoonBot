@@ -1,13 +1,6 @@
-// Whose connection a turn on a Team Cloud may use. The team's connections serve every turn; a `person` app or MCP server
-// is offered to a turn only for the person it acts for (server/host/acting-person.ts), and only in that person's own
-// private chat, where nobody else reads what it brings back. Work their own message started in a group chat or the bot's
-// main chat reaches their own connections by being handed on (handOnFor): it opens in the receiving bot's chat with them,
-// and the shared place gets only a line saying where the result is (acting-person.ts privateHandBack).
-// Security: nothing else ever gets a member's connection: not another person's request or the work it hands on, not a
-// turn someone else wrote into, not a chat anyone else reads, a routine or a webhook. The relay checks it again on every
-// call. Off a team nothing changes.
-// What the team hasn't connected yet becomes `person` as it is first connected (cardRefusal, serverAdded), so one
-// person's account is never everyone's unless an admin chose that.
+// A personal connection is usable only in its owner's private chat by a turn acting for that owner.
+// The relay rechecks access on each call. Shared chats receive no private results.
+// An unconfigured app defaults to personal scope unless an admin explicitly chooses team sharing.
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 

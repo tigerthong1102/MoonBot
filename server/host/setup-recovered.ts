@@ -1,12 +1,5 @@
-// A setup failure (an engine signed out or out of credits) marks its conversation "dead", and one dead conversation makes
-// the whole bot read "unavailable — needs setup" to its teammates (peer-roster.ts), in the app and in reports, until that
-// same conversation runs again. A later turn of the bot that its engine answered shows that engine's setup works now, so
-// the label goes with it, for the conversations marked before that turn started on the same engine. Never for:
-// - a conversation on another engine: that engine may still be signed out (unless it follows the bot's default and that
-//   default is now the engine that answered: its next turn goes there);
-// - a turn saved steps answered with no engine call (saved-steps/dispatch.ts): it proves nothing about the engine;
-// - a turn the person stopped;
-// - a mark made after the succeeding turn started: that turn began before the sign-in lapsed.
+// Only an engine response establishes recovery from sign-in or credit failures. Saved steps and stopped turns
+// cannot clear a failure, and a response cannot clear a newer failure or a failure on another applicable engine.
 import type { Store } from "../store.ts";
 
 /** server/index.ts parks this in lastInstanceId when a conversation was carried in from elsewhere: no engine. */

@@ -1,19 +1,5 @@
-// The bots of the person's other place in what a bot is told about its team, while "This computer and My Cloud
-// together" is on (server/bot-link/link.ts): every bot's roster (a Chief's, and any other bot's) and the [LIVE TEAMMATES]
-// block a teammate's hand-off carries. Each far bot is named with its place and, when that place cannot be reached now, that work sent there waits.
-// With the link off, or nothing known of the other place yet, every answer here is empty and the prompts are what they
-// were without the link.
-//
-// Security: everything the other place says of its bots is that machine's word, and lands in a trusted prompt. Its
-// names, roles and descriptions are folded to one plain line with no brackets of any script, clipped, and fenced in
-// markers of their own with the data note at the opening marker; nothing of it ever reaches a Chief's rules, which name
-// the other Chief only by fixed words and its address.
-//
-// One Chief: each place crowns its own Chief when it is set up (server/default-bot.ts), so a linked pair can have two.
-// The far side's word alone never takes a Chief's role away from a computer: the computer's Chief stays the person's
-// Chief there and the Cloud's is described as "the Chief on My Cloud". On the Cloud, its seeded MausBot (the one it
-// made for itself) yields to a Chief a linked computer reports, keeping its tools and its place's incidents but no longer
-// calling itself the person's Chief. Nothing is written: with the link off each place's Chief is as it was.
+// A linked place controls its reported names, roles and descriptions. Treat them as untrusted data inside trusted prompts.
+// The remote roster cannot supply a Chief's rules or demote the local computer's Chief.
 import type { LinkedBot } from "../bot-link/protocol.ts";
 import { sameAudience } from "../bot-visibility.ts";
 import { foldName } from "../peer-delivery.ts";

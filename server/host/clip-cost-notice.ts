@@ -1,6 +1,4 @@
-// The line a person reads once, before a bot's first paid clip on one of their keys: clips cost money on that key, up
-// to the day's cap. Once per person and provider, kept on disk so a restart never repeats it. Images and voiceovers
-// get no such line.
+// A clip incurs a charge on the person's own provider key.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

@@ -1,11 +1,5 @@
-// An outside agent hands this place a task with the connector's hand_off_task: it opens a conversation of its
-// own on the main bot, and that bot does the work or hands it to a teammate.
-// Security invariant: a handoff is an outside event, never the person. Its turn starts as a webhook's does, with an
-// outside event's origin, so the task is information only: it approves nothing, gets no automation's address, and what
-// needs the person is asked of the person here.
-// The caller's words are defused, so they cannot close their block or open a note. A link reads back only the tasks it
-// handed off, by ids made here that name nothing else. The name a caller gives itself is its own claim: it titles the
-// conversation and sits in the untrusted data, never in the note the bot trusts.
+// A handoff is an external event. Its untrusted task and claimed identity confer no approval or automation authority.
+// A connector may read back only the tasks it submitted.
 import { randomBytes } from "node:crypto";
 
 import { isStoppedTurnName } from "../../shared/client-cancel.ts";

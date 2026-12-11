@@ -1,6 +1,4 @@
-// Where a call made outside a turn reaches the connected apps: this computer's or the team's installation, or, on a Team
-// Cloud where each person connects an app for themselves, the calling person's own. Security: the person comes from the
-// request's own session, never from the caller, and no key or token leaves the server.
+// Personal connector access uses the identity on the authenticated request. Keys and tokens stay on the server.
 import type * as Composio from "../composio.ts";
 import type { AppConfig } from "../config.ts";
 import type { AppInstallation, GateApps } from "../connector-gate.ts";

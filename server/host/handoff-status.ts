@@ -1,10 +1,4 @@
-// Where work one bot handed another stands, shown where people already look: on the "Sent to" row in the asking
-// conversation, and on the conversation that does the work (the inbox lists it). Read from the assignment records each
-// time they are written; nothing is added to them.
-//
-// Security: the row is one stored message that everyone who reads the asking conversation sees. It carries a state, a
-// bot's name, and on a Team Cloud the asker's name; never the work's words, its question or, when the work runs in a
-// person's private chat that the row's readers can't open, that chat's title.
+// A shared handoff row may expose status and participant names. Private task text, questions and conversation titles stay private.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";

@@ -1,4 +1,3 @@
-// app_settings about and doctor for this server: gathers the facts the setup check reads, all by looking only.
 import { readFileSync, statfsSync } from "node:fs";
 import { join } from "node:path";
 

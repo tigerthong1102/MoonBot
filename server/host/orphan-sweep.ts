@@ -1,24 +1,6 @@
-// Leftovers already on disk from conversations deleted before their cleanup existed: tool results
-// (tool-results/<thread>), event logs (events/ and native/<thread>.ndjson) and the package installs of conversation
-// folders (task-workspaces/<bot>/<thread>) whose conversation is gone. Behind OMB_ORPHAN_SWEEP, off unless set:
-// "report" counts what it would remove and the bytes, and changes nothing; "remove" also removes it. A pass runs ten
-// minutes after start and then once a day, and its numbers go to the log and to orphan-sweep.json.
-//
-// Conservative: anything not positively an orphan stays.
-// - A conversation is gone only when neither the bots' and rooms' records nor the transcripts name it; if the
-//   transcripts cannot be read, or no conversation is registered at all, nothing is done.
-// - An orphan goes only once it is a week old by its own newest change, the sweep has known it for a week and has seen
-//   it on seven different days, all in "remove" mode on this machine. What "report" saw does not count, and the notes
-//   are dropped when they come from another machine (a copied disk) or from the future (a clock set back).
-// - When more than a small share of all conversations on disk look orphaned (OMB_ORPHAN_SWEEP_MAX_SHARE percent, 10 by
-//   default), the records are more likely unreadable than the conversations gone: the pass reports only, loudly.
-// - No pass changes anything while the server is frozen after a move or a backup is being made or restored, checked
-//   before each removal.
-// - Each item is measured within its own budget; one past it is kept. A pass past its total budget stops, saves what
-//   it saw, and the next pass carries on from there.
-// The person's files in an orphaned conversation folder stay (the delete dialogs promise them; Files still shows them):
-// only its package installs go, through the same checks as a delete (conversation-folder-cleanup.ts). Event logs go
-// file by file after the same check again. Nothing follows a link.
+// Deletion requires positive evidence from both the conversation records and transcripts. On ambiguous ownership,
+// unreadable records or an implausible orphan count, retain the files. Only removal-mode sightings on this machine
+// count toward the observation window. Preserve generated files and active backup, restore and frozen state. Never follow links.
 import { lstat, readdir, readFile, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
 

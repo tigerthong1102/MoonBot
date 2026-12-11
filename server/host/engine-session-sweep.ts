@@ -1,23 +1,7 @@
-// A Cloud home's engine session history: the Claude Code and Codex sessions MausBot itself started that no conversation
-// can resume any more, and the Claude CLI's own MCP logs, go once they have been untouched for a week.
-//
-// The app resumes a conversation by its engine cursor alone (bots.json resumeCursors, through resume-plan.ts; a room
-// keeps its session in memory for minutes): a session that is no conversation's cursor and no conversation's handed
-// state is never resumed again. It is a session MausBot started when a session.started line in a remaining
-// conversation's events log names it. A session no log names (the person's own, a bot's own `claude` run in a shell,
-// one from before these logs) is never touched. A deleted conversation's sessions are delete-leftovers.ts's.
-//
-// Never removed: sign-in files, settings, `projects/<folder>/memory/` (only entries named by a whole session id are
-// considered), anything reached through a link, or anything outside each engine's folder. Nothing is removed while any
-// turn runs. An entry is first renamed, after a check that it is still the one listed (device and inode), into the
-// app's own trash on the same volume (cache/trash, left out of backups), which is emptied at the end of the pass and on
-// the next start after an interrupted one; an entry on another volume stays.
-//
-// Claude Code's own age sweep (cleanupPeriodDays) is made a deliberate 30 days in each of these Claude folders'
-// existing settings.json, only where the person has not set it. It removes by age alone, live sessions too: a conversation idle
-// longer goes on in a new session started from its chat, with a notice that earlier tool results did not carry over
-// (drivers/claude.ts classifyResumeFailure, resume-recovery.ts). 30 is Claude Code's default, so nothing changes today;
-// it stops a change of that default from changing what a Cloud keeps.
+// A session.started event establishes app ownership. Unknown sessions, live cursors and handed-off sessions remain.
+// Active turns preclude removal. Stay within the engine folder, reject symlink traversal and verify device and inode
+// before moving entries to same-volume trash. Credentials, settings and project memory are outside the sweep.
+// Claude Code's cleanupPeriodDays expires even resumable sessions by age. Its default is 30 days; preserve explicit settings.
 import { lstat, mkdir, open, readFile, readdir, rename, rm, rmdir, type FileHandle } from "node:fs/promises";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";

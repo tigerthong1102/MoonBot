@@ -1569,14 +1569,15 @@
     "source_sha256": "582498e52be0ad0024e84b689483f5dffc2d50b2f7a3ce82e7ccfc0753323ad2"
   },
   "server/host/idle-reclaim.ts": {
-    "candidate_blob": "07dc2456ad191f85e365608bfa99b907d3774758",
+    "candidate_blob": "f2802a064bc3a3d2829ada581414f55e83d5161b",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
-      "server/host/idle-reclaim.test.ts"
+      "server/host/idle-reclaim.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
     ],
     "reason": "Use StartupBot or the explicit Chrome extension role in idle session reclaim notices. Keep stored identifiers, permission decisions and transport contracts.",
-    "source_sha256": "8b5ac1db80b03c959c20cd3a91ea27e4608e0a88cd01c788d587fa952411d269"
+    "source_sha256": "d1ecfdf6903231e07e453aa52fc94e5ac7f3dc2d8e033e1722c052e8e46c9d77"
   },
   "server/host/remote-teammate-handoff.test.ts": {
     "candidate_blob": "389d6c59184412f850647f3a135591471ce53d43",
@@ -1589,24 +1590,26 @@
     "source_sha256": "f30da5c15d7aeeb2179a3e2a680a44cc6ae440afe35e0e5bfb166939308424a3"
   },
   "server/host/remote-teammate-handoff.ts": {
-    "candidate_blob": "2ad50218ecba179948629ef8ffa5e9e7d7dfbaeb",
+    "candidate_blob": "640c80687ef0df6f3b45d009dffef5748d7acda3",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
-      "server/host/remote-teammate-handoff.test.ts"
+      "server/host/remote-teammate-handoff.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
     ],
     "reason": "Use StartupBot or the explicit Chrome extension role in remote delegation provenance. Keep stored identifiers, permission decisions and transport contracts.",
-    "source_sha256": "436b1bcd23af08c02763feb55485ad4e684e029af66a09db93975caf02381542"
+    "source_sha256": "b1024221bfcfed98a6eaef2ba6a23cb1b8fd0c52a402eec04cc46ae56a323fbd"
   },
   "server/host/skills-for-all-bots-host.ts": {
-    "candidate_blob": "3d52fd1ec039e06d6beae748fd131c133912ef41",
+    "candidate_blob": "694e13a810d497abac469cdbf14a18682202eca9",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
-      "server/host/skills-for-all-bots-host.ts"
+      "server/host/skills-for-all-bots-host.ts",
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
     ],
     "reason": "Use StartupBot or the explicit Chrome extension role in workspace-wide skill integrity warnings. Keep stored identifiers, permission decisions and transport contracts.",
-    "source_sha256": "35097667fe9dcad6bccd8ee832edc3b8e496c8ec3e6e33055b5c90860f58bfcc"
+    "source_sha256": "58b66ed75fc0af7f0176f9aabbe11ef963ad3282d8268c5e5eff642ea02e0b80"
   },
   "server/host/tool-results-sweep.test.ts": {
     "candidate_blob": "9733d53981f95d691373ec9f751a3d9af7696825",

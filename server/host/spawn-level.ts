@@ -1,6 +1,4 @@
-// A thread a bot opens from a conversation (its own start_thread and report_back, a burst child, a teammate's new or work
-// thread from a hand-off) starts at the level the person chose in that conversation, both ways: a chat at Full access opens
-// Full access threads and a chat at Ask opens Ask ones, whatever the bot's own saved level (docs/approval-levels.md).
+// A child thread inherits the person's chosen approval level in its originating conversation.
 import { approvalModeFor, levelWithin, modelSwitchNeedsAsk, type ApprovalMode } from "../../shared/approval-mode.ts";
 import type { ModelSelection } from "../../shared/wire.ts";
 import type { BotRecord, Store } from "../store.ts";

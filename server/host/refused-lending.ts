@@ -1,10 +1,5 @@
-// A routine's run refused the computer the person lends My Cloud, only because the routine isn't confirmed as theirs.
-// The bot hears why and is told to say it, but may say anything after (that nothing was there to use, that files are
-// gone), so the app says it itself, every run it applies to, until the person saves the routine:
-// - a run that tried to use the computer and was refused, and never got it after, fails with the sentence (it reads
-//   "didn't finish", it is said on every run, and it never spaces the routine out: only saving it helps);
-// - a run that only listed the computers ends as it would, its reply posted as usual with the sentence under it.
-// A call that gets the computer later in the same run (the person saved it meanwhile) forgets the refusal.
+// A routine cannot use a lent computer until the person confirms the routine as theirs.
+// Listing a computer alone does not establish that the run used it.
 import { serverLine } from "../server-lines.ts";
 import type { RefusedRunLine } from "../routine-recovery.ts";
 import type { RoutineRunStatus } from "../../shared/routines.ts";

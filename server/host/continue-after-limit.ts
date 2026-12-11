@@ -1,5 +1,3 @@
-// Work an AI's usage limit stopped, set up to carry on once that limit resets when the person turned Continue by itself on:
-// a direct conversation continues itself, and a Chief's conversation is woken to pick up what a teammate's limit stopped.
 import type { AppConfig } from "../config.ts";
 import type { HandoffView } from "../coordinator.ts";
 import { continueAfterReset, type LimitResetRouteDeps } from "../routes/limit-resets.ts";

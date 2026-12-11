@@ -1,13 +1,5 @@
-// Deleting a conversation or a bot removes what it kept on disk outside its transcript: the files uploaded to the
-// conversation, its box uploads folder, its own notes, the session files the engines wrote for it, and for a bot its checkpoints and
-// the memory layers kept beside its own folder. A conversation's own folder (task-workspaces/<bot>/<thread>) holds
-// files the bot made for the person, and stays when the conversation or the bot is deleted: on a Cloud home only its
-// package installs, and the conversation's full tool results, go (conversation-folder-cleanup.ts).
-//
-// Security: a file goes only when it is provably the deleted conversation's or bot's. An upload another conversation,
-// a picture or a routine still names stays; an engine session a remaining conversation still resumes stays. Nothing is
-// reached through a link: every folder between a root and what is removed must be a real folder, and a link found
-// there is removed as a link, never what it points at. Nothing here throws into the delete, which has already happened.
+// Generated project files survive deletion. Remove only files provably owned by the deleted bot or conversation.
+// Shared uploads and resumable sessions remain. Unlink a symlink itself without following it or any symlink ancestor.
 import { lstatSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 

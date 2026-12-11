@@ -1,6 +1,4 @@
-// Hand-offs to teammates on other servers (server/remote-teammates.ts): list_bots names them, coordinate_bots queues work
-// for them as for any teammate, and their turn is a Bot API call to the other server whose reply comes back as the
-// result. Everything else (rooms, answers, posts, files) stays with this server's own bots.
+// Cross-server handoffs use the remote Bot API. File, room and thread access stays on the originating server.
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";

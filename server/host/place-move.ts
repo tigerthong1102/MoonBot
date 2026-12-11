@@ -1,8 +1,4 @@
-// On a Cloud, a conversation moving between the Cloud itself and the cloud desktop (with select_computer) moves the work,
-// never its files: the cloud desktop is another machine with its own disk. A bot that searched a new cloud desktop and
-// found nothing used to report the person's files gone, so the move says what it is, to the bot in the message that
-// continues the request and to the person in one line of the chat once the request continues there. The desktop app is
-// left as it was: its Local VM's folder is this computer's own (container-computer.ts), so nothing there is elsewhere.
+// The Cloud desktop has a separate disk from the Cloud host. The desktop app's local VM shares its project folder.
 import { serverLine } from "../server-lines.ts";
 import type { Surface } from "../surface.ts";
 

@@ -1,4 +1,3 @@
-// Which installation a call made outside a turn goes to, with a fake connected-apps module: nothing leaves this process.
 import { describe, expect, it, vi } from "vitest";
 
 import type { AppConfig } from "../config.ts";

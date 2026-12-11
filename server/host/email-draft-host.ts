@@ -1,5 +1,4 @@
-// The connection a draft card's presses run through: the bot's connected apps, as the person pressing, checked against the
-// Rules and the bot's app permissions. index.ts builds it once and hands it what it needs.
+// Draft card actions use the pressing person's identity and remain subject to the bot's app permissions and Rules.
 import { connectorAccessDecision, type ConnectorScopes } from "../../shared/connector-scopes.ts";
 import type { ConnectorCall } from "../../shared/outbound.ts";
 import type { ConnectorToolGrant } from "../../shared/wire.ts";

@@ -1,11 +1,6 @@
-// Which process a bot's agent-browser daemon is, for the per-bot footprint (perf/bot-footprint.ts) and what counts from it.
-// A session's pid file lives in the data folder, which on a Cloud is a volume that outlives the machine: after an OOM kill
-// or a stop, the pid it names may be tini, the supervisor, this server or anything else, and everything under it would
-// count as that bot's browser. So a pid counts only once it is checked to run agent-browser's daemon for that session (the
-// binary's path, AGENT_BROWSER_DAEMON=1 and the session's name in its environment, as browser-processes.ts checks before
-// a close), never this server or one of its ancestors, and the check is kept with the pid's start time: a pid the system
-// has since given to another process is checked again. Linux reads /proc (no spawn, so the sampler and the memory
-// watchdog can ask synchronously); elsewhere `ps` is asked in the background and a session counts from the next sample.
+// A Cloud volume can outlive its browser daemon, and the OS may recycle the recorded PID.
+// Verify the daemon identity, session and process start time before attributing a PID or its children to a bot.
+// Linux exposes process identity through /proc. Other platforms require ps.
 import { readFileSync } from "node:fs";
 
 import { browserDaemonRuns, daemonPaths, environmentEntries, isBrowserDaemon } from "../browser-processes.ts";

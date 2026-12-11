@@ -1,6 +1,4 @@
-// The whole way round with a real package manager: a conversation's npm install is shed while it is idle, its bot is
-// told, and the reinstall the note asks for brings the same package back from the lockfile. No network: the package is
-// a tarball packed here.
+// The fixture installs from a locally packed tarball.
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

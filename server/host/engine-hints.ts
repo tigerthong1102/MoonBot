@@ -1,7 +1,4 @@
-// Why an engine can't run now and how the person connects it, for list_models. A bot once read "unavailable" next to
-// Google's engine and told someone it needed a paid API key; it signs in with a Google account. So every engine a bot
-// sees as unusable carries both, built from what Settings' provider card is built from: the engine's status, its
-// install descriptor, its sign-in method and whether it takes only an API key (shared/engine-sign-in.ts).
+// Google's engine supports Google account sign-in. An unavailable engine does not by itself imply a paid key is required.
 import { keyOnlyEngine } from "../../shared/engine-sign-in.ts";
 import { placePath } from "../app-settings/places.ts";
 import type { EngineAccess, EngineInstall, ProviderSnapshot } from "../contracts.ts";

@@ -1,33 +1,7 @@
-// When a Cloud home's volume fills, the installs of conversations nobody has used for days go first: a node_modules or
-// a Python venv a package manager makes again from the project's own lockfile, and the pnpm store that a conversation
-// folder holds for them, never the project's own files. Behind OMB_IDLE_RECLAIM, off unless set: "report" says what a
-// pass would shed and the bytes, and changes nothing; "remove" sheds it. Cloud homes only (index.ts starts it beside
-// the orphan sweep). Modelled on the disk budget of an open-source agent server, which sheds the git-ignored folders of
-// stopped conversations, least recently active first, while its filesystem is past a share of its size.
-//
-// When: nothing happens below the budget. At START_USED of the volume used a pass starts shedding, and it goes on, pass
-// after pass, until STOP_USED (the gap keeps it from waking at every small write). Conversations idle longest go
-// first, and none idle for less than MIN_IDLE_MS, by its newest message and by its folder's and each install's own
-// newest change: a conversation someone left for lunch is never touched.
-//
-// What: only per-conversation folders (task-workspaces/<bot>/<thread>), never a bot's own folder (workspaces/<bot>),
-// whose files are the bot's ongoing work and which no idle rule describes. Only what conversation-folder-cleanup.ts
-// already counts as an install (a node_modules with a package manager's record and a package.json beside it, that git
-// does not track; a venv holding only a venv's entries), and further here:
-// - a lockfile beside it (a node_modules) or a manifest (a venv), so the reinstall brings the same packages back;
-// - inside a git checkout, git ignores it (check-ignore, with the repository's own config unable to run anything);
-// - no checkout inside it, three levels down;
-// - no process works in it, holds a file of it open or has one of its files mapped (a native module).
-// A pnpm store at the conversation folder's top (.pnpm-store: pnpm puts it there when it cannot link into the one under
-// HOME, which a box's separate mount for each conversation prevents) goes only with every node_modules of that folder,
-// since those are hard links into it and shedding them alone frees nothing.
-//
-// How: through the checked mover of conversation-folder-cleanup.ts (one rename into .removing, device and inode before
-// and after, removal paced after), with every check there except that its own conversation remains, then the checks
-// above, then just before each move: the conversation and its bot run no turn, it is not handed off, it has no newer
-// message, and nothing is frozen after a move or being backed up or restored. A conversation that wakes mid-pass keeps
-// what was not moved yet. Its bot is told once, on its next turn there, what went and how to put it back
-// (idleReclaimNote). The numbers go to the log and to idle-reclaim.json, which the storage view can read.
+// Only reproducible package installs in idle conversation folders are eligible. A bot's ongoing project files stay.
+// Require the manifest or lockfile, a package manager's installation markers, and ignore status in a Git checkout.
+// Reject nested checkouts and directories in use by a process. Recheck ownership, liveness and backup state before moving.
+// On separate mounts pnpm may keep a local hard-linked store. Removing it requires reclaiming every linked install in that folder.
 import { execFile } from "node:child_process";
 import { lstatSync, readFileSync, statSync } from "node:fs";
 import { lstat, readdir, statfs } from "node:fs/promises";

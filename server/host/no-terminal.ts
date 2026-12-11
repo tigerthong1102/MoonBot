@@ -1,11 +1,4 @@
-// A bot on a chat-only model (openai-compat and the other chat engines) has no shell of its own, and on My Cloud nothing
-// gives it one by default: vm_exec is left out there (drivers/agents-catalog.ts), the chat runtime has only the tools its
-// MCP servers bring, and the cloud desktop's exec is mounted only on a turn whose place is the cloud desktop. Left to
-// itself such a bot explained a script it could not run in its own words ("no execution environment was mounted") and
-// the run read as fine. So the app says it: the turn's context states the real reason (or, on a turn that may move, that
-// the cloud desktop runs commands), a routine run that tried a command ends with the app's own sentence, once per routine
-// and model, and switching a bot to such a model says once, in its chat, what that takes away. Each sentence shows only
-// where it is true; anything less certain shows nothing. Team Clouds and the desktop app are left as they were.
+// Chat-only engines have no built-in shell. Report a missing terminal only when the turn has no authorized execution tool.
 import { readRunReply } from "../automation-reports.ts";
 import { serverLine } from "../server-lines.ts";
 

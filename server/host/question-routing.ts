@@ -1,9 +1,5 @@
-// Who answers a bot's question. At Full access a question asked with an ask tool in work handed on that the
-// person started is not put to them: the bot takes its default, or hands a real choice to its requester.
-// Otherwise a question waits for the person, and an answer counts wherever it is given, also when their Chief or another
-// bot passes it on to the bot that asks, naming the question it answers. What the bot that handed work on sends to the
-// thread that work runs in goes into that work: it answers the question the work waits on, or reaches its running turn.
-// A Chief may also answer, for the person, a question a teammate it manages puts to them in a thread the Chief did not open.
+// Automatic answers require the person's Full access choice and work originating from that person.
+// Answers carried by a bot must resolve to a question its role permits it to answer.
 import type { ApprovalMode } from "../../shared/approval-mode.ts";
 import type { HandoffView } from "../coordinator.ts";
 import { peerDeliveryReceipt, type PeerDeliveryReceipt } from "../peer-delivery.ts";

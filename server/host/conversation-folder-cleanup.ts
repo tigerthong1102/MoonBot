@@ -1,33 +1,7 @@
-// What a deleted conversation or bot leaves in its folders that is nobody's work: the package installs in its
-// conversation folders (task-workspaces/<bot>/<thread>: a node_modules a package manager made, a Python venv holding
-// only a venv's own folders), which Files never carries and an install makes again, and the full tool results kept for
-// it (tool-results/<thread>). A build's output (a Rust target folder) is not among them: it can be the program the
-// person asked for, and Files brings it to them. The files the bot made for the person stay: the delete dialogs
-// promise them ("Generated project files are kept"), Files lists every conversation folder that holds a file and
-// brings it to the person's computer, and the bot's other conversations are told where these folders are. Event logs
-// and engine sessions go with the conversation elsewhere (store.ts, delete-leftovers.ts).
-//
-// What counts as an install, and nothing else: a node_modules with a package manager's own marker in it and a
-// package.json beside it, that git does not track; a venv (.venv or venv) with a pyvenv.cfg whose top level holds
-// only a venv's own entries. Anything else, or anything that cannot be read, stays, with a line in the log.
-//
-// Safety: a folder is touched only when nothing that remains can use it. Its conversation is no remaining bot's or
-// room's (a room's turns use a member bot's conversation folder under the room's own id); no remaining bot,
-// conversation or room works in it, inside it or in a folder between it and the data folder (a fork keeps working in
-// its source's folder), compared as the file system names it (case-insensitively on macOS and Windows); no link in
-// the bot's other folders leads into it; no process (Linux) works in it, holds a file open or has one mapped there;
-// and neither the saved definitions and instructions nor a remaining conversation's messages name it. While any of
-// those cannot be read, it stays. That is checked again just before each move, and nothing moves while the server is
-// frozen or a backup is under way.
-// Nothing is reached through a link: every folder from the data folder down must be a real folder, and what is moved
-// must be the very folder that was checked. It lands first under .removing/check-…, a name the drain never takes, is
-// compared there by device and inode, and only then gets the drain's name; a mismatch is moved back, or kept under
-// check-… when that fails. The drain leaves an entry a process is still in, and on Linux removes it with the system's
-// GNU rm (one file system, no link followed), elsewhere with a Node walk that re-checks each folder after listing it.
-// A crash leaves either the whole tree in place or a part of it in .removing, which the next start finishes. Nothing
-// runs on the delete's own call: the work is queued and paced, rm runs at low priority in its own process, and the
-// transcripts are read in a worker, so a tree of hundreds of thousands of files never holds a turn or the event loop.
-// Wired on a Cloud home only, and only with OMB_CONVERSATION_FOLDER_CLEANUP=on (off by default).
+// Generated project files survive deletion, including build output. Only positively identified installs and tool results are eligible.
+// Retain folders with live references, open files or mappings, and folders whose ownership cannot be established.
+// Resolve aliases and compare case as the filesystem does. Reject symlinks and recheck device and inode across each move.
+// Backup, restore and frozen state preclude cleanup. An unverified quarantine entry cannot enter the deletion queue.
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { chmod, lstat, mkdir, readFile, readdir, readlink, realpath, rename, rmdir, unlink } from "node:fs/promises";

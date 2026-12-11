@@ -1,6 +1,4 @@
-// The server's parts a routine script's run needs (routine-script-tools.ts), gathered once at boot from server/index.ts:
-// a turn of the run's own for its capabilities, ended with everything it held, the bot's browser for that turn, and
-// the folder its commands start in.
+// A script run owns its turn-scoped capabilities and releases them when the run ends.
 import { mkdirSync } from "node:fs";
 
 import { setScriptsRefused, TEAM_CLOUD_SCRIPTS } from "../routine-script-place.ts";

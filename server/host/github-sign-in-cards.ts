@@ -1,7 +1,4 @@
-// A chat's Connect GitHub card: the connector card every client already draws, with source "github". It is shown only
-// after a clone, fetch or push failed because GitHub isn't connected (raise), never ahead of one. The card's client signs
-// in through the GitHub sign-in routes; here a card is settled, set aside, or refused an app authorize from a client
-// that does not know it.
+// A legacy client may attempt app authorization for a GitHub card. GitHub sign-in uses its own authorization routes.
 import { randomUUID } from "node:crypto";
 
 import type { ConnectorCardData } from "../../shared/connector-card.ts";

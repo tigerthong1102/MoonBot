@@ -1,6 +1,3 @@
-// Which conversations' messages mention any of some words, read off the event loop: one read-only query of messages.db
-// in a short-lived worker, so a large transcript store never stalls a turn. Used before a deleted conversation's
-// folders are cleaned, to keep what a remaining conversation still names.
 import { existsSync } from "node:fs";
 import { Worker } from "node:worker_threads";
 

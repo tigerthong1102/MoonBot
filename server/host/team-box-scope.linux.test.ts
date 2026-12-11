@@ -1,5 +1,4 @@
-// The audience rule in a real box, where one can run: Linux with an unprivileged bubblewrap (a Cloud home, the Fly test
-// machine). Elsewhere the suite says so and skips, like the box's own self-check; team-box-scope.test.ts proves the plan.
+// These tests require Linux with unprivileged bubblewrap.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

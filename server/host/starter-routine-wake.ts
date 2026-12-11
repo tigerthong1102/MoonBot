@@ -1,7 +1,3 @@
-// A routine gets priority for its bot on a Starter Cloud (the rule is at the top of starter-awake.ts). This applies it where a
-// routine's work starts (a run of any kind: schedule, webhook, app event, Run now) and where one is made or switched on (the
-// routine editor, a bot's own tool, an imported bot's routines), so the first run already finds its bot awake. It tells the
-// person once, in one quiet line in the bot's own chat: no card, nothing to answer. A bot the person paused is left alone.
 import type { Coordinator } from "../coordinator.ts";
 import { routineBots as botsOf } from "../routine-lanes.ts";
 import { conversationLanguage, serverLine, type ServerLineKey } from "../server-lines.ts";

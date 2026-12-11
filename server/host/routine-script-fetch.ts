@@ -1,8 +1,5 @@
-// A routine script's fetch, made from the server's process. Security invariant: it reaches public addresses only. Every
-// name is resolved here, each address checked, and the connection pinned to the checked address, so neither a name
-// that resolves to this computer, its network or a cloud's metadata service, nor a redirect to one, nor a DNS rebind
-// between check and connect, reaches them. A script that needs this computer or its network runs a command as the bot
-// (tools.shell) instead.
+// Script fetches may reach public addresses only. Pin connections to checked DNS answers and validate redirects
+// to prevent access to private networks and cloud metadata endpoints.
 import type { LookupAddress } from "node:dns";
 import { lookup as dnsLookup } from "node:dns/promises";
 import { request as httpRequest, type IncomingMessage } from "node:http";

@@ -1,10 +1,3 @@
-// Work one bot hands a teammate is finished once its result is reported back. When it was done, the standing work thread
-// closes, goes to the archive once nothing there waits on the person, and comes back out when its conversation hands more
-// work there. A thread coordinate_bots opened with thread "new" for that one hand-off
-// (`openedBy.oneShot`) is due to close whether the work was done, failed or was stopped, and closes into the archive once no bot works there and nothing
-// there waits on the person. The person's Stop makes it due only an hour later, so a stop by mistake can be taken back by
-// writing there: a thread the person wrote in, or one a post_to_thread reached, stays open for good. A new message takes the
-// due close off, and brings a closed thread back. Every other thread stays as it is.
 import type { HandoffView } from "../coordinator.ts";
 import { STOPPED_BEFORE_RESUME, STOPPED_BEFORE_START, STOPPED_BY_USER, STOPPED_WITH_REQUEST, TURN_CUT } from "../runtime/types.ts";
 import type { Message, Store, TaskRecord } from "../store.ts";

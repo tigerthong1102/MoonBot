@@ -1,17 +1,4 @@
-// Which of a Starter Cloud's bots stay awake. Starter makes as many bots as the person likes, but only this many take turns;
-// the rest are paused until the person swaps them in or upgrades. The awake set is written down while every bot still fits,
-// so a bot made past the limit starts paused and never pushes out one the person was using, and a paused bot that receives
-// a message never does either. When places are filled (a restore or a move into a Cloud that never wrote a set down, or a
-// chosen bot deleted) they go to the most recently active, except that once the routines are known (useRoutines) a bot
-// with an enabled routine comes first.
-//
-// A routine gets priority for its bot (wakeForRoutine): the limit is the plan's, the routine is the person's, so a routine
-// never fails because its bot is paused for the limit. A bot with an enabled routine (or trigger that runs it) that is
-// paused takes the place of the awake bot that has none, has no work in flight and waits on nobody, was not paused by the
-// person, and was idle longest, at least STARTER_SWAP_MIN_IDLE_MS. That is written down like any choice, so the picker
-// shows it and the person can swap back. A routine bot the person left paused in their own last choice stays paused, and
-// so does one no awake bot can make room for; their routines run anyway without changing who is awake (starter-caps.ts
-// lets the run's own conversation through). A bot the PERSON paused (bot-holds.ts) is another thing: nothing here wakes it.
+// A person's explicit pause takes precedence over automatic routine wakeups. The Starter plan limits awake bots.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";

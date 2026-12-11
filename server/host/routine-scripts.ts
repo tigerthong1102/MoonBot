@@ -1,6 +1,3 @@
-// A routine's script as the scheduler's checks (RoutineChecks): each tick runs the program with no AI, and what it
-// returns becomes the routine's kept state, its end, or one ordinary AI run of the routine. Routines with checks (the
-// brief's calendar and mail) go on to those as before.
 import { randomUUID } from "node:crypto";
 
 import { runsOnce } from "../../shared/limit-reset.ts";

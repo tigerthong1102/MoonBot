@@ -1,9 +1,5 @@
-// Changes to a skill on all of the person's bots: skill_manage create (or import) with all_bots, update or delete of a
-// skill already on all their bots, and the Skills page's "Use on all bots". Like the bot's own skill changes, each applies
-// directly with a receipt and Undo where those do, and otherwise waits on a card; approval applies only the exact files the
-// card showed, kept on the server. In a room it always waits on the card: words a teammate posted there must not put a
-// skill on the person's bots by themselves. "All their bots" is the calling bot's person's (skills-for-all-bots.ts); on a
-// Team Cloud only a turn acting for that person may change them. Turning one on or off stays a per-bot switch.
+// A skill approval covers exactly the files shown on the card. A teammate's words in a room cannot authorize changes.
+// Team-wide changes to a person's bots require a turn acting for that person.
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";

@@ -1,4 +1,3 @@
-// Starts the per-bot memory cap (bot-memory-cap.ts) with this server's process list, bots, browsers and room.
 import { readFileSync } from "node:fs";
 
 import { startBotMemoryCap, type BotMemoryWatchdog, type CapPressure } from "../bot-memory-cap.ts";

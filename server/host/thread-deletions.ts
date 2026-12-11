@@ -1,13 +1,5 @@
-// Tells paging clients that a bot's conversation was deleted, and remembers it for the fetch-by-id route
-// (docs/design/threads-in-sqlite.md, section 13: "A missing thread never means deleted").
-//
-// It hears the store's own "thread.deleted" change, so every way a bot's conversation is removed is covered, not one
-// route. Not covered, on purpose: a room's conversations (the room's frame carries its list whole) and the
-// conversations of a deleted bot (`bot.deleted` says it).
-//
-// The memory is this server run's only. Before a folder keeps deleted rows there is no durable record that a
-// conversation existed, so after a restart a deleted one reads as unknown (404), the same as one that never was.
-
+// Only an explicit thread.deleted event establishes deletion. Room and bot deletions have separate wire events.
+// Without a durable tombstone, a missing thread after restart has unknown status (404).
 /** The newest deletions kept; an older one reads as unknown. */
 const REMEMBERED = 10_000;
 

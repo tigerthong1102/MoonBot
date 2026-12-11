@@ -1,7 +1,5 @@
-// Whether a bot's own cloud computer is held by a running turn other than its bot's own, so it is never set aside by
-// itself from under that turn. A turn takes a bot's computer through two resources, the bot's and the machine's. A
-// holder in the bot's own thread is the bot itself; a holder whose bot cannot be told (a room's turn, with room jobs
-// running side by side) may be any member, so it counts as another, unless it is the very turn that asks.
+// A room turn can hold a member bot's computer without identifying which member owns the turn.
+// Treat such a holder as another user unless it is the requesting turn itself.
 export interface CloudComputerUsersDeps {
   /** The running turn that holds this resource, if one does. */
   holder(resource: string): { threadId: string; generation: string } | undefined;

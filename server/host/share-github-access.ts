@@ -1,7 +1,5 @@
-// Which GitHub connection a template's private import or repository publish uses: the team's (or this computer's) own,
-// or, when a Team Cloud has each person connect GitHub themselves, the requesting person's. Security: the team's Rules
-// apply as they do to a bot's app calls, and the relay goes to the connected-apps service from here, so no token reaches
-// the app or a model.
+// GitHub access uses the requesting person's connection where the team has personal accounts.
+// Team Rules still apply, and the relay keeps credentials out of the app and model.
 import type * as Composio from "../composio.ts";
 import type { AppConfig } from "../config.ts";
 import { CONNECT_GITHUB, type GithubConnection } from "../share-github-repo.ts";

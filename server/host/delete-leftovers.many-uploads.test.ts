@@ -1,6 +1,3 @@
-// A delete of conversations holding thousands of uploads, against a transcript store of tens of thousands of rows: the
-// check of which uploads a remaining message still names is one pass over the rows in short slices, so the server keeps
-// answering while it runs, and it keeps and removes exactly the files the old per-name check did.
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { monitorEventLoopDelay } from "node:perf_hooks";

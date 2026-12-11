@@ -1,8 +1,4 @@
-// A Chief of Staff turns named skills on or off for several of its teammates in one call. Each change passes the rules a
-// bot's own switch does (skill-switch.ts), and they apply together or not at all: where the Chief's own skill changes
-// apply directly, with one receipt and one Undo; otherwise on one card, approved only while every skill is still the one
-// the card listed. Its record stays until Undo, which turns them back only while every skill is still as it was applied.
-// The server's `teammateSkills` setting (config-switches.ts) can send every such change to the card, or refuse them.
+// A batch skill approval covers the exact skills shown on the card. Undo applies only to the versions that approval changed.
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";

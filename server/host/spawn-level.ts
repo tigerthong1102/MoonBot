@@ -12,7 +12,7 @@ export interface SpawnLevelDeps {
   /** Whoever drives that conversation may set a level there: not work from outside, nor a guest or anyone but the owner on a
    * Cloud, nor a hosted workspace without its operator's policy. Lowering needs no one. */
   mayRaise(threadId: string): boolean;
-  /** `target` is reached from that bot across audiences by the department bridge alone (personal-reach.ts bridgeOnly). */
+  /** Whether the department bridge is the sole route across these audiences. */
   bridged(fromBotId: string, target: BotRecord): boolean;
 }
 
@@ -24,16 +24,13 @@ export function createSpawnLevel(deps: SpawnLevelDeps) {
   const needsAsk = (mode: ApprovalMode, from: ModelSelection, to: ModelSelection) =>
     modelSwitchNeedsAsk(mode, deps.driverKind(from.instanceId), deps.driverKind(to.instanceId));
 
-  /** What a new thread of `target` on `selection` saves: `from`'s level when that conversation has a settled one of its own and
-   * it differs from `target`'s, capped by the engine the thread runs on; undefined starts it at `target`'s own (task-record.ts). */
+  /** A new thread inherits a settled conversation-level grant within engine limits. Otherwise the target bot’s level applies. */
   return function levelFor(target: BotRecord, selection: ModelSelection = target.modelSelection, from?: Opener): NewThreadLevel | undefined {
     const own = approvalModeFor({ ...target, approvalGrant: undefined });
     const ownCarries = needsAsk(own, target.modelSelection, selection) ? "ask" as const : undefined;
     const task = from && store.taskByThread(from.botId, from.threadId);
     const view = from && store.projectBotForTask(from.botId, from.threadId);
-    // No level of its own, or none a person chose (a routine run's conversation copies its bot's), or one the desktop is still
-    // confirming (never its Ask mask, never an unconfirmed Full), or the target's own bot-wide change pending, under which a
-    // new thread follows its bot: as before.
+    // Unconfirmed grants and routine-inherited levels cannot authorize a new thread.
     // Security invariant: work handed across the department bridge starts at the receiving bot's own level.
     if (from && deps.bridged(from.botId, target)) return ownCarries;
     if (!from || !task || !view || view.approvalGrant || task.routineRunId || (task.approvalMode === undefined && task.autoApprove === undefined) ||
@@ -44,7 +41,7 @@ export function createSpawnLevel(deps: SpawnLevelDeps) {
     if (runs !== chosen) return "ask";
     // Custom is one Codex configuration the desktop alone may grant: never copied, and nothing above it comes in its place.
     const level: ApprovalMode = chosen === "custom" && (own !== "custom" || from.botId !== target.id) ? "ask" : chosen;
-    // A thread of a bot on Custom keeps the configuration the person wrote, as a Chief's level leaves it (delegated-level.ts).
+    // A bot on Custom retains the person’s own configuration.
     if (level === own || own === "custom") return ownCarries;
     if (!levelWithin(level, own) && !deps.mayRaise(from.threadId)) return ownCarries;
     return needsAsk(level, view.modelSelection, selection) ? "ask" : { from: level };

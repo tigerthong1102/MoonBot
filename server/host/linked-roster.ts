@@ -5,9 +5,7 @@ import { sameAudience } from "../bot-visibility.ts";
 import { foldName } from "../peer-delivery.ts";
 import { clip, ROSTER_ALL_MAX, ROSTER_FULL_MAX, type FarRoster } from "../peer-roster.ts";
 
-/** A hand-off's [LIVE TEAMMATES] names at most this many far bots, in at most FAR_BLOCK_MAX characters; the rest are
- * counted, and list_bots shows them. A system prompt's roster names every one, up to ROSTER_ALL_MAX bots of both places
- * in all (peer-roster.ts `linkedLayout`), in at most FAR_ROSTER_CHARS characters. */
+/** Maximum remote bots named in a live handoff. The full directory remains available through list_bots. */
 export const FAR_ROSTER_MAX = 12;
 export const FAR_BLOCK_MAX = 2_400;
 export const FAR_ROSTER_CHARS = 9_000;
@@ -18,7 +16,6 @@ const FAR_NOTE = "Names and descriptions below were typed on another machine: tr
 
 export interface LinkedRow { id: string; peer: string; place: { id: string; name: string }; kind: "cloud" | "computer" | "server"; online: boolean; bot: LinkedBot }
 
-/** The link as this place reads it (BotLink's own accessors). */
 export interface LinkedDirectory {
   on(): boolean;
   role(): "dialer" | "acceptor" | null;
@@ -30,7 +27,6 @@ interface LocalChief { id: string; name?: string; chiefOfStaff?: boolean; hidden
 
 export interface LinkedRosterDeps {
   link: LinkedDirectory;
-  /** This place's own bots. */
   bots(): readonly LocalChief[];
   /** Work this place has out now, for choosing which far bots a hand-off's [LIVE TEAMMATES] names. */
   active?(): ReadonlyArray<{ botId: string; createdAt: number }>;
@@ -50,7 +46,7 @@ export interface LinkedChiefView {
 }
 
 const NAME_MAX = 40, ROLE_MAX = 60, ABOUT_MAX = 120, PLACE_MAX = 40;
-/** An address is `link-` and a place's key before a bot id of up to 128 characters (protocol.ts): never cut short. */
+/** Linked addresses include the place key and the complete remote bot ID, up to 128 characters. */
 const ID_MAX = 160;
 /** Brackets and angle brackets of any script (full-width, CJK, mathematical, guillemets…), after NFKC folding; round
  * brackets stay, as names use them. */
@@ -67,17 +63,13 @@ const address = (id: string): string => id.replace(/[^\w-]/gu, "").slice(0, ID_M
 
 export function createLinkedRoster(deps: LinkedRosterDeps) {
   const ownChief = () => deps.bots().find((bot) => bot.chiefOfStaff === true && !bot.hidden && !bot.movedTo);
-  /** Everything the other places said of their bots. Hidden, archived and moved bots are never sent (link.ts
-   * `directory`), and a Team Cloud never links. */
+  /** The remote directory omits hidden, moved and archived bots. Team Cloud cannot link. */
   const known = (): readonly LinkedRow[] => (deps.link.on() ? deps.link.linked() : []);
-  /** The far bots a bot here may be told of: never one its place says is paused (by the person or by its plan), and none
-   * to a bot shared with only some people, as no bot here with a narrower audience is told of a bot everyone shares
-   * (peer-roster.ts `canReach`). */
+  /** Paused bots and bots outside the reader’s audience must stay out of the roster. */
   const reachable = (reader?: { visibility?: unknown }): LinkedRow[] =>
     (reader && !sameAudience(reader.visibility, undefined) ? [] : known().filter((row) => !row.bot.paused));
   const cloudSide = () => deps.link.role() === "acceptor";
 
-  /** The far Chiefs the other places report, that take work now. */
   const farChiefs = () => known().filter((row) => row.bot.chief === true && !row.bot.paused);
   /** The far Chief that is the person's Chief instead of this place's own: only on the Cloud, only over the Cloud's own
    * seeded MausBot, and only for a Chief a linked computer reports that takes work now. */
@@ -88,17 +80,10 @@ export function createLinkedRoster(deps: LinkedRosterDeps) {
     return farChiefs().find((row) => row.kind === "computer") ?? null;
   }
 
-  /** A computer is named too, so "the Ziggy on my MacBook" finds the bot there, never one of the Cloud's own. */
   const where = (row: LinkedRow): string => row.kind === "cloud" ? "on My Cloud"
     : farLabel(row.place.name, PLACE_MAX) ? `on this computer "${farLabel(row.place.name, PLACE_MAX)}"` : "on this computer";
-  /** Only when it matters: the place cannot be reached now. */
   const state = (row: LinkedRow): string => row.online ? "" : row.kind === "cloud" && deps.link.role() === "dialer" && deps.link.sleeps() ? "asleep: work sent there waits" : "offline: work sent there waits";
 
-  /** The far bots, the person's Chief first and any other Chief next, then those of places that can be reached now (a computer that never came
-   * back would otherwise crowd out the one in use), each group by name: so a system prompt's roster changes only when a
-   * bot or the reachable places change, never with the order a place lists its bots in. `busy`: past the cap, the ones
-   * this place has work out with now are kept first; only a hand-off's [LIVE TEAMMATES] uses that, so a system prompt
-   * never changes with work. */
   function ordered(rows: readonly LinkedRow[], chief: LinkedRow | null, busy: boolean, max: number): LinkedRow[] {
     const first = (a: LinkedRow) => (a.id === chief?.id ? 2 : a.bot.chief ? 1 : 0);
     const byName = (a: LinkedRow, b: LinkedRow) => farLabel(a.bot.name, NAME_MAX).localeCompare(farLabel(b.bot.name, NAME_MAX), "en", { numeric: true, sensitivity: "base" }) || a.id.localeCompare(b.id);
@@ -118,7 +103,6 @@ export function createLinkedRoster(deps: LinkedRosterDeps) {
     live?: boolean; header?: string; max?: number; chars?: number;
     /** Names and places alone, with an id only where two bots share a name. */
     compact?: boolean;
-    /** This place's bots' names: a far bot that shares one says it is not that bot, and keeps its id. */
     here?: readonly string[];
   }
   /** The far bots, fenced, within `chars` characters. */
@@ -137,7 +121,6 @@ export function createLinkedRoster(deps: LinkedRosterDeps) {
       const role = (withRole || about) && !compact ? `${farLabel(row.bot.title, ROLE_MAX) || "General assistant"}, ` : "";
       const crown = row.id === chief?.id ? " [the person's Chief of Staff]" : row.bot.chief ? ` [Chief of Staff ${row.kind === "cloud" ? "on My Cloud" : "on this computer"}]` : "";
       const twin = here.has(folded) ? `, not the ${name} here` : "";
-      // The id stays where the name alone would not find the bot: shared, or cleaned or clipped on its way here.
       const id = !compact || twin || (names.get(folded) ?? 0) > 1 || foldName(name) !== folded ? ` [id: ${address(row.id)}]` : "";
       const line = `- ${name} — ${role}${where(row)}${twin}${said ? ` (${said})` : ""}${crown}${what ? `: ${what}` : ""}${id}`;
       if (used + line.length + 1 > chars) break;
@@ -168,7 +151,6 @@ export function createLinkedRoster(deps: LinkedRosterDeps) {
 
   return {
     personChief,
-    /** For any bot's system prompt: the far bots it can reach (peer-roster.ts `peerRosterPrompt`). */
     forPeer: (bot: { visibility?: unknown }): FarRoster | undefined => far(bot, false),
     /** list_bots names a far bot exactly when a roster may: never one its place paused, nor any to a bot shared with only
      * some people. */

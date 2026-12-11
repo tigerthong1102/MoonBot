@@ -33,7 +33,7 @@ function serverLine(platform: NodeJS.Platform, read: Read, self: number, parent:
 export interface BrowserDaemonsOptions {
   platform?: NodeJS.Platform;
   read?: Read;
-  /** Elsewhere than Linux: whether the pid runs the session's daemon now (browser-processes.ts browserDaemonRuns). */
+  /** Off Linux, verify that the PID still belongs to this session’s daemon. */
   check?: (binaryPath: string, pid: number, session: string) => Promise<boolean>;
   self?: number;
   parent?: number;
@@ -49,7 +49,6 @@ export function createBrowserDaemons(options: BrowserDaemonsOptions = {}) {
   const check = options.check ?? browserDaemonRuns;
   let excluded: Set<number> | null = null;
   const server = () => (excluded ??= serverLine(platform, read, options.self ?? process.pid, options.parent ?? process.ppid));
-  /** By session: the pid checked, its start (Linux) or when it was checked (elsewhere), and whether it was the daemon. */
   const checked = new Map<string, { pid: number; start: string | null; at: number; daemon: boolean }>();
   const pending = new Set<string>();
   const remember = (session: string, entry: { pid: number; start: string | null; at: number; daemon: boolean }) => {

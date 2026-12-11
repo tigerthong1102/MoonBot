@@ -7,7 +7,7 @@ import type { RoutineRunStatus } from "../../shared/routines.ts";
 type Device = "PC" | "Mac" | "computer";
 type Refusal = { name: string; device: Device; used: boolean; startedAt?: number };
 
-/** What fits in a failed run's error (routines.ts keeps 500 characters): a long name gives way, never the instruction. */
+/** The persisted error allows 500 characters. Preserve the recovery instruction even with a long computer name. */
 const ERROR_ROOM = 500;
 const NAME_ROOM = 80;
 
@@ -38,7 +38,6 @@ export function createRefusedLending(deps: RefusedLendingDeps) {
     refused(threadId: string, runId: string, name: string, used: boolean): void {
       const device = deps.lentDevice(), run = deps.runOf(threadId);
       if (!device || run?.id !== runId) return;
-      // A run that has ended never takes its own, so it keeps none.
       for (const id of refused.keys()) {
         const status = id === runId ? undefined : deps.statusOf(id);
         if (id !== runId && (status === undefined || !NOT_FINISHED.has(status))) refused.delete(id);
@@ -56,7 +55,6 @@ export function createRefusedLending(deps: RefusedLendingDeps) {
     ending(threadId: string, handoff: string | null): string | RefusedRunLine | null {
       const run = deps.runOf(threadId), seen = run && refused.get(run.id);
       if (run) refused.delete(run.id);
-      // A retry starts afresh: the attempt that was refused is not the one ending now.
       if (!run || !seen || seen.startedAt !== run.startedAt) return handoff;
       const said = sentence(deps.language(threadId), seen);
       if (!seen.used && !handoff) {
@@ -67,7 +65,6 @@ export function createRefusedLending(deps: RefusedLendingDeps) {
       const text = handoff ? `${said} ${handoff}`.slice(0, ERROR_ROOM) : said;
       return seen.used ? { text, partial: false, lendingRefused: true } : { text, partial: false };
     },
-    /** The line a completed run's report carries under its reply, once (automation-reports.ts `notes`). */
     notes: {
       has: (runId: string): boolean => notes.has(runId),
       take(runId: string, language: string | undefined): string | null {

@@ -47,7 +47,7 @@ export function placeMoveLine(move: PlaceMove & { bot: string }, language: strin
   return serverLine(language, move.fresh && !move.vps && onCloud(move.to) ? "server.reach.placeMovedNew" : "server.reach.placeMoved", { bot: move.bot, from, to });
 }
 
-/** A request a turn is moving with select_computer, continued on its new place once the turn ends (server/index.ts). */
+/** An in-flight select_computer request continues on the selected computer after the current turn ends. */
 export interface ComputerSelection<Opts, Outcome, Source, Data> {
   generation: string;
   botId: string;

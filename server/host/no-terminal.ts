@@ -4,7 +4,7 @@ import { serverLine } from "../server-lines.ts";
 
 /** What a turn has for running commands, as it is about to start. */
 export interface TurnReach {
-  /** The engine runs commands itself (its own folder and shell: workspace.ts supportsWorkspaceFiles). */
+  /** The engine supplies its own shell and working directory. */
   ownShell: boolean;
   /** A cloud desktop or VPS is mounted for this turn, whose tools include exec. */
   computerMounted: boolean;
@@ -29,7 +29,7 @@ export function selectCloudPrompt(model: string): string {
 /** A shell tool by the names models reach for, bare or behind the prefix of the server that has one (computer_exec,
  * mcp__computer__exec, agents_vm_exec). */
 const COMMAND_TOOL = /^(?:computer_|agents_|vm_)?(?:exec|vm_exec|bash|sh|zsh|shell|terminal|run_command|run_shell|run_script|execute_command|python3?|powershell)$/iu;
-/** What the chat runtime answers a call to a tool this turn was not given (drivers/chat-mcp-tools.ts). */
+/** Error returned when the current turn lacks the execution tool. */
 const NOT_OFFERED = "not advertised for this turn";
 const lastPart = (name: string) => name.trim().split(/__|\.|\s/u).filter(Boolean).at(-1) ?? "";
 
@@ -98,13 +98,10 @@ export function createNoTerminal<Bot>(deps: NoTerminalDeps<Bot>) {
       const cloudDesktop = deps.cloudDesktop?.(bot) === true;
       if (reach.canSelect && cloudDesktop) return selectCloudPrompt(prompt.model);
       flagged.set(threadId, { at: now, model: prompt.model, cloudDesktop });
-      // Newest last: the oldest conversations' flags go first, long after any run of theirs was reported.
       for (const oldest of flagged.keys()) { if (flagged.size <= FLAGS_KEPT) break; flagged.delete(oldest); }
       return noTerminalPrompt({ ...prompt, cloudDesktop });
     },
-    /** The app's line under a run's line (automation-reports.ts notes): under its reply, or under the line saying it
-     * failed. It never makes a line by itself: a completed run that said nothing gets none, so the person is never
-     * pushed the note alone. */
+    /** A terminal notice accompanies an existing routine report. A silent run must not generate a notification. */
     notes: {
       has: (_runId: string): boolean => false,
       take(runId: string, language: string | undefined): string | null {

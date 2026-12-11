@@ -1,4 +1,3 @@
-/** The direct turns being set up or sent to their engine, by thread. A thread holding a claim reads busy. */
 export type DispatchClaims<Claim extends { id: string }> = Map<string, Claim> & {
   released(threadId: string): Promise<void>;
 };

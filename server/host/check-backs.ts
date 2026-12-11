@@ -27,8 +27,7 @@ const recordSchema = z.object({
   note: z.string().min(1).max(NOTE_MAX), condition: z.string().max(CONDITION_MAX).optional(),
   dueAt: z.number(), createdAt: z.number(), zone: z.string().max(100),
   origin: workOriginSchema,
-  /** The owner's line whose turn set it while that turn could use the lent computer: its wake may ask them on a card
-   * (host/lending-lifts.ts). Set only by the harness. */
+  /** Harness-owned request line authorizing a later check-back to ask for the lent computer. */
   ownerLine: id.optional(),
   lineMessageId: id.optional(),
   /** Set and saved right before the turn is asked for. */

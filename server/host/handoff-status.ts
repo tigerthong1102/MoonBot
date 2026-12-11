@@ -158,7 +158,6 @@ export function createHandoffStatus(deps: HandoffStatusDeps) {
   }
 
   return {
-    /** A "Sent to" row was written for this hand-off. */
     track(assignmentId: string, threadId: string, messageId: string): void {
       const node = deps.node(assignmentId);
       if (!node) return;

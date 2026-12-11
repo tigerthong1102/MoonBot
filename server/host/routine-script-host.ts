@@ -44,7 +44,6 @@ export function routineScriptTools(host: RoutineScriptHost): RoutineScriptToolsD
     folder: (botId) => {
       const own = host.bot(botId)?.cwd;
       if (own) return own;
-      // A new bot's own folder is made when it first works; a script may be first.
       const dir = host.workspaceDir(botId);
       mkdirSync(dir, { recursive: true });
       return dir;

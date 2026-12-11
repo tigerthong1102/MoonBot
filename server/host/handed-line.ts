@@ -13,7 +13,6 @@ function clipped(text: string): string {
   return characters.length <= SUMMARY_MAX ? text : `${characters.slice(0, SUMMARY_MAX - 1).join("").trimEnd()}…`;
 }
 
-/** What was asked, as the line says it: the title the sender gave, else the start of its message, on one line and short. */
 export function handedSummary(text: string, title?: string): string {
   const named = title?.replace(/\s+/g, " ").trim();
   return clipped(named || text.replace(/\s+/g, " ").trim());

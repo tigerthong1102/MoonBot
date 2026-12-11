@@ -109,7 +109,6 @@ export class BitwardenSecrets implements VaultProvider {
     return this.credentials() ? this.error?.failure : undefined;
   }
 
-  /** Reads the saved connection's list again. */
   refresh(): Promise<BitwardenSecretsStatus> {
     if (this.refreshing) return this.refreshing;
     const run = this.load().finally(() => { if (this.refreshing === run) this.refreshing = null; });
@@ -127,7 +126,6 @@ export class BitwardenSecrets implements VaultProvider {
     // A connection made or cleared meanwhile wins; a connect it overtook keeps nothing.
     if (generation !== this.generation) throw new BitwardenSecretsProblem("unavailable");
     save();
-    // A refresh started while this connection was checked read the old one; the next refresh reads this one.
     this.refreshing = null;
     this.publish(catalog);
     return this.status();
@@ -158,7 +156,6 @@ export class BitwardenSecrets implements VaultProvider {
     return this.client.client;
   }
 
-  /** Every listed secret by name; the first NOTES_MAX are read for their notes, which say which are logins. */
   private async catalog(credentials: BitwardenSecretsCredentials): Promise<Catalog> {
     const client = this.clientFor(credentials);
     const names = await client.list();

@@ -16,7 +16,6 @@ export { linuxProcessPaths };
 export const IDLE_RECLAIM_ENV = "OMB_IDLE_RECLAIM";
 export type IdleReclaimMode = "off" | "report" | "remove";
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Every number of the policy, in one place. None is a setting. */
 export const IDLE_RECLAIM = {
   startUsed: 0.7,
   stopUsed: 0.6,
@@ -273,7 +272,6 @@ export async function reclaimIdle(deps: IdleReclaimDeps): Promise<IdleReclaimRep
   const names = async (dir: string) => readdir(dir).catch(() => [] as string[]);
   const mtime = (path: string) => { try { return lstatSync(path).mtimeMs; } catch { return Infinity; } };
 
-  // Conversation folders whose conversation is registered and idle long enough, idle longest first.
   const activity = lastActivity(deps.records());
   const candidates: Array<{ botId: string; threadId: string; folder: string; since: number }> = [];
   for (const botId of await names(tasksRoot)) {
@@ -314,7 +312,6 @@ export async function reclaimIdle(deps: IdleReclaimDeps): Promise<IdleReclaimRep
   };
   const isFile = (path: string) => { try { return lstatSync(path).isFile(); } catch { return false; } };
   const isDir = (path: string) => { try { return lstatSync(path).isDirectory(); } catch { return false; } };
-  /** Why one install found by the mover must stay here, or null. */
   const extraHold = async (folder: string, tree: FoundTree): Promise<string | null> => {
     const parent = dirname(tree.path);
     const node = tree.path.endsWith(`${sep}node_modules`);
@@ -349,7 +346,6 @@ export async function reclaimIdle(deps: IdleReclaimDeps): Promise<IdleReclaimRep
     for (const candidate of candidates) {
       const { botId, threadId, folder } = candidate;
       if (before.usedBytes - freedSoFar <= target) { report.reachedTarget = true; reclaiming = false; break; }
-      /** Null while the conversation stays as idle as when it was picked. */
       const still = (): string | null => {
         const why = deps.paused?.() ?? null;
         if (why) return why;
@@ -428,7 +424,6 @@ export async function reclaimIdle(deps: IdleReclaimDeps): Promise<IdleReclaimRep
   }
   return save(report, reclaiming, (saved) => {
     if (mode !== "remove") return;
-    // Waiting only when nothing could go, not when a conversation was busy for now.
     if (report.folders === 0 && reclaiming && !deferred && !report.conversations.woke) { saved.quietUntil = now + IDLE_RECLAIM.quietMs; saved.quietAtUsed = usedBefore; }
     else { delete saved.quietUntil; delete saved.quietAtUsed; }
     saved.totals.folders += report.folders;

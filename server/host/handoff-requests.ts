@@ -111,7 +111,6 @@ export function createHandoffRequests(deps: HandoffRequestDeps) {
       ...(owner.group ? { from: { botId: from.id, name: from.name, color: from.color } } : {}),
       signIn: card,
     });
-    // A handoff stacks with the others; a site sign-in replaces the open one for its site.
     if (!instruction) {
       for (const prior of deps.store.activePath(threadId)) {
         if (prior.id !== message.id && prior.signIn && isPendingSignInRequest(prior, card.site, from.id, Boolean(owner.group))) deps.supersede(threadId, prior, message);
@@ -138,7 +137,6 @@ export function createHandoffRequests(deps: HandoffRequestDeps) {
   return {
     request,
     boot,
-    /** The card settled another way: its timer goes. */
     settled(messageId: string): void {
       timers.get(messageId)?.cancel();
       timers.delete(messageId);

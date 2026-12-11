@@ -58,7 +58,6 @@ export function engineHint(engine: EngineHintInput): EngineHint {
     const why = snapshot.ollama.state === "no-models" ? "its Ollama has no models yet" : "its Ollama server is not answering";
     return { why, connect: `start Ollama and pull a model, or change its address in ${providers}` };
   }
-  // The driver's own reason it can't sign in here wins (a ChatGPT plan on a Cloud says what to use instead).
   if (snapshot?.authenticationUnavailableReason) return { why: "can't be signed in here", connect: clip(snapshot.authenticationUnavailableReason) };
   const installed = snapshot?.state === "available" || Boolean(snapshot?.version);
   if (installed && snapshot?.authenticated === false) {
@@ -75,7 +74,6 @@ export function engineHint(engine: EngineHintInput): EngineHint {
     const then = keyOnly || engine.access === "api" ? `, then ${key}` : engine.signIn ? ", then sign in there with that provider's account (no API key)" : "; it then shows how it signs in";
     return { why: "not installed", connect: `install it in ${providers}${then}` };
   }
-  // Installed but refused for its own reason (a key it needs, a check that failed): the key when it takes only one.
   if (snapshot?.state === "unavailable" && keyOnly) return { why: "no working API key saved", connect: key };
   return { why: "can't run now", connect: `${providers} shows why` };
 }

@@ -1865,12 +1865,13 @@
   },
   "server/host/conversation-compaction.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Passes the conversation ID into model selection for auxiliary summaries, checks the live generation before applying the result, and retains upstream cancellation semantics.",
+    "reason": "Passes the conversation ID into model selection for auxiliary summaries, checks the live generation before applying the result, and retains upstream cancellation semantics. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
       "server/host/conversation-compaction.test.ts",
-      "server/index.ts"
+      "server/index.ts",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json"
     ],
-    "candidate_sha256": "55b89180312e70a590a9c49aa5d4537140f9a858cc543a93d2ebc460eee50a0b"
+    "candidate_sha256": "d3e9208fe2fd3b70be395d64d6d624d363bc8289682e1e5873486358f20b3a35"
   },
   "server/host/delete-leftovers.test.ts": {
     "category": "imported_unchanged",
@@ -1931,12 +1932,13 @@
   },
   "server/host/mcp-url-checks.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Uses the upstream checked remote initialization flow with StartupBot as its client identity, keeping response validation, cancellation and URL checks in the host.",
+    "reason": "Uses the upstream checked remote initialization flow with StartupBot as its client identity, keeping response validation, cancellation and URL checks in the host. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
       "server/host/mcp-url-checks.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json"
     ],
-    "candidate_sha256": "cf7873111f955735701e74f4ce24368e4b8f625b2c76dfa636ce211baeb6774e"
+    "candidate_sha256": "9141986b78f13ae1bc2afaab0787fc7aa72bd851321522daedb5c853ae0e9a30"
   },
   "server/host/meetings-host.ts": {
     "category": "stronger_startupbot",
@@ -2026,13 +2028,14 @@
   },
   "server/host/routine-script-tools.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Both consumers keep their response contract. Workflow execution receives the connector response envelope and routine app calls receive its validated result data.",
+    "reason": "Both consumers keep their response contract. Workflow execution receives the connector response envelope and routine app calls receive its validated result data. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
       "server/host/routine-script-tools.test.ts",
       "server/skill-burger/executors.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json"
     ],
-    "candidate_sha256": "229b3d910fff0d24c3054ca24e3ba4bb5f7974c28610ee806c5ef2147360be5c"
+    "candidate_sha256": "aa5957f6f4146ceb88474d02ee10f93c810441b9ae6e44fe305943225e197eac"
   },
   "server/host/sign-in-settle.ts": {
     "category": "imported_with_adaptation",

@@ -37,10 +37,6 @@ export function foldDue(input: {
     budget: compactBudget(window, input.configuredCompactAt, nativeCompactAt) * (input.idleFraction ?? 1), floor: input.floor, window, nativeCompactAt });
 }
 
-/** A harness fold keeps only the last two exchanges and summarizes the rest, so a reading taken after it should sit far
- * below what the fold measured. A reading back this close to the fold's own `tokensBefore` means the context refills
- * every turn — something in it (a file that was read, a tool's output) is too large to fold away — and folding again
- * only thrashes: fold, refill, fold, within a few turns each time. */
 export function foldThrashing(tokensBefore: number | undefined, tokensNow: number | undefined): boolean {
   return positive(tokensBefore) && positive(tokensNow) && tokensNow >= tokensBefore * 0.9;
 }
@@ -113,8 +109,6 @@ export function createConversationCompaction(deps: ConversationCompactionDeps) {
     const engineCompacts = instance.adapter.capabilities.nativeCompaction === true && deps.engineCompactionOn(instance);
     if (!manual && !foldDue({ engineCompacts, configuredCompactAt: settings?.compactAt, contextTokens: measurement?.tokens, estimatedBytes: bytes,
       window, nativeCompactAt: deps.nativeCompactTokens(instance, model), floor, idleFraction: idle ? deps.idleFraction : 1 })) return;
-    // A fold that did not shrink the context refills within a few turns and would fold again each time. Say what is
-    // happening once, and leave the conversation for the person instead of thrashing. Compact now still folds.
     if (!manual && record?.by === "harness" && foldThrashing(record.tokensBefore, measurement?.tokens)) {
       const note = serverLine(conversationLanguage(threadId), "server.compaction.thrashing");
       if (!messages.some((m) => m.kind === "activity" && m.tool?.name === note)) {
@@ -133,7 +127,6 @@ export function createConversationCompaction(deps: ConversationCompactionDeps) {
     idle?.addEventListener("abort", () => controller.abort(), { once: true });
     if (idle?.aborted) controller.abort();
     deps.controllers.set(threadId, { generation, controller });
-    // Someone waits on this summary (not an idle one): the status line says so until every way out below, in the finally.
     let shown = false;
     try {
       const engine = manual && engineCompacts ? await deps.engineCompact({ botId: bot.id, threadId, instanceId: instance.instanceId }, controller.signal, {

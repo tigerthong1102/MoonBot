@@ -1537,15 +1537,16 @@
     "source_sha256": "d81ec543117966602d6aa636c9b3aec408b6587d0a5ec87007a35c7381d6655d"
   },
   "server/host/check-backs.ts": {
-    "candidate_blob": "8b71d86785c1994a5a594b1885cd2c25183e2c80",
+    "candidate_blob": "47d720c91821f22f7603c7b290016086272fc635",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
       "server/host/check-backs.test.ts",
-      "server/host/check-back-time.test.ts"
+      "server/host/check-back-time.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json"
     ],
-    "reason": "Use StartupBot or the explicit Chrome extension role in late scheduled check-back explanations. Keep stored identifiers, permission decisions and transport contracts. Revalidate a queued check-back before dispatch after an earlier asynchronous start to honor completed cancellations. Retains the request ownership and legacy wire contracts while following the repository comment rules.",
-    "source_sha256": "743725d8e93beecfdebeb02f61f3513f51c2bcb4d765b441f3981c6fe57a974d"
+    "reason": "Use StartupBot or the explicit Chrome extension role in late scheduled check-back explanations. Keep stored identifiers, permission decisions and transport contracts. Revalidate a queued check-back before dispatch after an earlier asynchronous start to honor completed cancellations. Retains the request ownership and legacy wire contracts while following the repository comment rules. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
+    "source_sha256": "2654107745a096d040edcdc5ee921951e79d5a33bcf1e1c79f65707de55d6ddd"
   },
   "server/host/check-work.ts": {
     "candidate_blob": "89a1420c267be0b3fd02b6cffae3c396045df984",
@@ -1569,15 +1570,16 @@
     "source_sha256": "ca2318a235971638f1dcfcb3d8c33f224aecef898c2da1587f5489f3e78643fd"
   },
   "server/host/idle-reclaim.ts": {
-    "candidate_blob": "e7310c92ba14cf10364ae927e701ebe5559952ea",
+    "candidate_blob": "2c5b571e238f00511246a27cd616216f621162c1",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
       "server/host/idle-reclaim.test.ts",
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json"
     ],
-    "reason": "Use StartupBot or the explicit Chrome extension role in idle session reclaim notices. Keep stored identifiers, permission decisions and transport contracts. The scheduler waits for its initial delay, then checks the current operator mode on each interval. Controlled-clock tests exercise mode changes during startup and subsequent ticks.",
-    "source_sha256": "9b30bb1b8592de6e6e4167899ef721e3928917fbbc7a5ddaf622e0e17e005536"
+    "reason": "Use StartupBot or the explicit Chrome extension role in idle session reclaim notices. Keep stored identifiers, permission decisions and transport contracts. The scheduler waits for its initial delay, then checks the current operator mode on each interval. Controlled-clock tests exercise mode changes during startup and subsequent ticks. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
+    "source_sha256": "9fddb946a2e2f04a8a07203b57f693f3b578d1427431a7041228c977d7c47da9"
   },
   "server/host/remote-teammate-handoff.test.ts": {
     "candidate_blob": "389d6c59184412f850647f3a135591471ce53d43",
@@ -1601,15 +1603,17 @@
     "source_sha256": "b1024221bfcfed98a6eaef2ba6a23cb1b8fd0c52a402eec04cc46ae56a323fbd"
   },
   "server/host/skills-for-all-bots-host.ts": {
-    "candidate_blob": "694e13a810d497abac469cdbf14a18682202eca9",
+    "candidate_blob": "8f5d49e19b6af8c287642c2aa2385d0a15c2b8ea",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/startupbot-runtime-branding.test.ts",
       "server/host/skills-for-all-bots-host.ts",
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/skills-for-all-bots.test.ts"
     ],
-    "reason": "Use StartupBot or the explicit Chrome extension role in workspace-wide skill integrity warnings. Keep stored identifiers, permission decisions and transport contracts.",
-    "source_sha256": "58b66ed75fc0af7f0176f9aabbe11ef963ad3282d8268c5e5eff642ea02e0b80"
+    "reason": "Use StartupBot or the explicit Chrome extension role in workspace-wide skill integrity warnings. Keep stored identifiers, permission decisions and transport contracts. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
+    "source_sha256": "361900985f633775cc0a054e6361c69375b2a78e6cd7fa5475cad1b9f3443452"
   },
   "server/host/tool-results-sweep.test.ts": {
     "candidate_blob": "260ab7cb44858b4ca134742b86e006f286780d0a",

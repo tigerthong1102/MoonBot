@@ -54,7 +54,6 @@ export function createBrowserReclaim(deps: BrowserReclaimDeps) {
       }
       return count;
     },
-    /** Sessions asked within RECLAIM_ASK_MS: for tests. */
     asked: () => [...asked.keys()],
   };
 }

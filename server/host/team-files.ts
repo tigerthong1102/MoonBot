@@ -11,7 +11,7 @@ import { renameTeamEntryNoReplace } from "./team-files-rename.ts";
 import { writeFileAtomic } from "../atomic.ts";
 
 export const TEAM_FILES_DIR = "team-files";
-/** The team's library of templates, one folder of Team files (server/team-templates.ts): its admins' to change. */
+/** Only team admins may change the shared template library. */
 export const TEAM_FILES_TEMPLATES = "templates";
 export const TEAM_FILES_ACTIVITY = "team-files-activity.json";
 /** Where every bot's box has the folder. */
@@ -159,7 +159,6 @@ export function createTeamFiles(options: TeamFilesOptions) {
     return stat ?? null;
   };
 
-  /** Turns that could write the folder, by key, with the folder as it was when each started. */
   const open = new Map<string, { before: TeamFilesSnapshot; by: { bot: string; person?: string } }>();
   /** A change someone else made (the page, another turn) is never claimed by a turn still open. */
   const settle = (paths: readonly string[]) => {
@@ -492,10 +491,9 @@ export function createTeamFiles(options: TeamFilesOptions) {
     },
 
     activity(): readonly TeamFileChange[] { return readActivity().changes; },
-    /** For tests and a restore: forget what was read, so the file on disk is read again. */
+    /** Invalidate the cached state after a restore. */
     reload(): void { activity = null; usage = null; },
     exists: () => existsSync(root),
-    /** Turns still open, for tests. */
     openTurns: () => open.size,
   };
 }

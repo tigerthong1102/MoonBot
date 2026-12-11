@@ -64,7 +64,6 @@ const LINE = { clone: "server.github.card.clone", fetch: "server.github.card.fet
 export function createGithubSignInCards(deps: GithubSignInCardDeps) {
   const { store } = deps;
   const now = deps.now ?? Date.now;
-  /** When each person was last shown a card, or set one aside. */
   const lastShown = new Map<string, number>();
   const audienceOf = (threadId: string, generation?: string): string | null => (deps.team ? deps.turnPerson(threadId, generation) : OWNER);
   /** Whose sign-in a card asks for: the person it was raised for, never whoever the chat's turns act for now. */

@@ -167,9 +167,7 @@ export function createSkillsForAllBotsHost(deps: SkillsForAllBotsHostDeps) {
     return { ok: true, done, kept: applied.kept, failed: applied.failed };
   }
 
-  /** Null when the call is about the bot's own skill; then the usual paths take it. `actsFor`: on a Team Cloud, the person
-   * key the turn acts for (host/acting-person.ts); only the bot's own person's turn may change all of their bots, so a
-   * teammate chatting with a shared bot cannot reach its owner's private bots through it. */
+  /** Only a turn acting for the owner may modify all their bots. Shared-bot access does not extend to the owner’s private bots. */
   async function stage(from: BotRecord, threadId: string, received: Record<string, unknown>, direct: () => DirectApply | null,
     withImport: (body: Record<string, unknown>) => Promise<Record<string, unknown> | { importError: string }>, active: () => boolean,
     actsFor: () => string | null = () => null): Promise<Result | null> {

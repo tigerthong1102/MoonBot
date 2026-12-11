@@ -29,7 +29,7 @@ export interface BitwardenUriPlace {
   exactHost: boolean;
 }
 
-/** How an item with a password is listed: a login, a secret (no website, as before), or neither. */
+/** Password items with no website are available as secrets. */
 export type BitwardenLoginDisposition = "login" | "unplaced" | "skip";
 
 function modeOf(match: number | null, defaultMatch: number): number {
@@ -76,8 +76,7 @@ function httpUrl(raw: string): URL | null {
   }
 }
 
-/** A base-domain URI's host, read the way saved logins always have been (`normalizeLoginHost`), so localhost, an IP and
- * a host with a port keep filling as they did before match modes were read. */
+/** Base-domain logins also support localhost, IP addresses and hosts with explicit ports. */
 function baseDomainHost(raw: string): string | null {
   return normalizeLoginHost(raw);
 }

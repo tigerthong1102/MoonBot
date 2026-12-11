@@ -15,7 +15,6 @@ export interface ConnectorGateAppsDeps {
 
 export function createConnectorGateApps(deps: ConnectorGateAppsDeps): GateApps {
   const { composio } = deps;
-  // A tool's own listing is the same whoever connected its app, so the shared installation's listing is read for every call.
   const readOnlyTools = async () => new Set(Object.values(await composio.listConnectorTools(deps.cfg())).flat().filter((tool) => tool.readOnly).map((tool) => tool.name));
   return {
     configured: () => composio.configured(deps.cfg()),

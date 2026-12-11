@@ -1,4 +1,3 @@
-/** What the queue can see of a room and the turns holding it. */
 export interface RoomQueuedReasonDeps {
   group(groupId: string): { id: string; name: string; threadId: string } | undefined;
   /** The room a thread belongs to, its own thread or one of its task threads. */
@@ -7,14 +6,12 @@ export interface RoomQueuedReasonDeps {
   speakers(): Iterable<[string, { botId: string; name: string }]>;
 }
 
-/** The live store and speaker map, as `roomReasonFor` reads them. */
 export interface RoomReasonSource {
   group(groupId: string): { id: string; name: string; threadId: string } | undefined;
   groupByThread(threadId: string): { id: string; name: string } | undefined;
   speakers: ReadonlyMap<string, { botId: string; name: string }>;
 }
 
-/** The `roomReason` dependency of `createQueuedReason`, over a store and the server's room speakers. */
 export function roomReasonFor(source: RoomReasonSource): (node: { groupId?: string; botId: string; threadId: string }) => string | undefined {
   return (node) => roomQueuedReason(node, {
     group: (id) => source.group(id),

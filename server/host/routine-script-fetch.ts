@@ -16,9 +16,7 @@ type FetchInput = Parameters<ScriptTools["fetch"]>[0];
 type FetchAnswer = Awaited<ReturnType<ScriptTools["fetch"]>>;
 
 export interface PublicFetchOptions {
-  /** For tests: how a name resolves. */
   lookup?: (hostname: string) => Promise<LookupAddress[]>;
-  /** For tests: which addresses count as public. */
   allowed?: (address: string) => boolean;
   maxBytes?: number;
 }

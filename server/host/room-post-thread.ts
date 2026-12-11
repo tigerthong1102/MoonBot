@@ -1,10 +1,6 @@
 import type { Store } from "../store.ts";
 
-/**
- * Archiving a thread hides it but leaves it current, so a post there would be hidden too.
- * An archived current thread gets a fresh current thread, titled from the post, as the person's "New thread" would.
- * A confined poster keeps posting into the current thread: a fresh thread would carry none of its confinement.
- */
+/** A confined poster must stay in the current thread because the confinement belongs to that thread. */
 export function roomPostThread(
   store: Pick<Store, "activeGroupTask" | "createGroupTask" | "titleGroupTaskFromFirstMessage">,
   room: { id: string; threadId: string },

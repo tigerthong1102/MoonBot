@@ -248,7 +248,6 @@ export class BitwardenLogins implements VaultProvider {
         const hasTotp = Boolean(parseTotpKey(item.login.totp));
         const places = bitwardenLoginPlaces(rules);
         if (places.length === 0) {
-          // A secret of this item is `bitwarden:<item id>`, so a login with no host keeps a suffix.
           logins.push({ id: `${ID_PREFIX}${item.id}:uri`, itemId: item.id, site: "", hosts: [], exactHost: true, username, hasTotp, uris: rules, listed: false });
           continue;
         }

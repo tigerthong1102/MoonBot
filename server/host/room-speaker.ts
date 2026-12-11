@@ -1,4 +1,3 @@
-/** A room's speaker entry, kept while its turn still holds the room. */
 export interface RoomSpeaker {
   botId: string;
   name: string;
@@ -12,7 +11,6 @@ export const ROOM_SPEAKER_GRACE_MS = 10_000;
 interface SpeakerLiveness {
   /** The engine process this turn is running on. */
   engine(threadId: string): boolean;
-  /** A turn the harness is still following live (`liveTurns`). */
   liveTurn(threadId: string): boolean;
   /** A turn that has ended but whose state is still settling. */
   settling(threadId: string): boolean;
@@ -37,13 +35,11 @@ export function forgetStaleSpeakers(speakers: Map<string, RoomSpeaker>, live: Sp
   return forgotten;
 }
 
-/** The room shape the registry reads: a group and the threads it owns. */
 export interface RoomSpeakerGroup {
   id: string;
   threadId: string;
 }
 
-/** Queued work on a room thread, as the registry reads it. */
 export interface RoomSpeakerOperation {
   cancelled: boolean;
   threadId: string;

@@ -10,7 +10,7 @@ export type TeamBoxBots = ReadonlyArray<{ id: string; threadId?: string; tasks?:
 export interface TeamBoxScopeDeps {
   audienceOf(threadId: string): Audience;
   bots(): TeamBoxBots;
-  /** The team's shared folder as this bot's boxes get it (server/host/team-files-host.ts), whatever the audience. */
+  /** The shared team folder mounted for every bot audience. */
   teamFiles?(botId: string | null): BoxAudience["teamFiles"] | null;
 }
 

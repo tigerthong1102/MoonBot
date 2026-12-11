@@ -72,9 +72,7 @@ export interface McpUrlChecksDeps {
   servers(): Record<string, UrlServer>;
   /** The bots whose turns start `name`. */
   users(name: string): Bot[];
-  /** Sends the server MCP's first request (initializeAnswer). */
   probe(name: string, server: UrlServer): Promise<UrlAnswer>;
-  /** Says it to the person, once. */
   tell(text: string, about: Bot): void;
   /** Where the servers the person was told about are kept, so a restart does not tell them again. */
   file?: string;

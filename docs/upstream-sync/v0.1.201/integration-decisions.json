@@ -786,7 +786,7 @@
     "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity. Protect the templates identity and preserve other owners’ nested directories, perform no-replace renames, and retain recovery receipts for interrupted staged removals."
   },
   "server/host/team-files.ts": {
-    "candidate_sha256": "3244f99316b7d9b27cbe1c5d620581c5ff8812c7ac31f418bd6a5a1239855b2b",
+    "candidate_sha256": "52f4867bb440d4d984f5f8468cb45eb942ab316b1728f04aca97f4acb2828251",
     "category": "stronger_startupbot",
     "evidence": [
       "server/host/team-files.test.ts",
@@ -794,9 +794,10 @@
       "AGENTS.md",
       "server/host/team-files-directory.test.ts",
       "server/host/team-files-rename.node-test.mjs",
-      "docs/upstream-sync/v0.1.201/recovery.md"
+      "docs/upstream-sync/v0.1.201/recovery.md",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json"
     ],
-    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity. Removed an implementation-narrating header in accordance with the project comment policy. Operate through pinned directory identities for reads, directory walks, staged uploads, creation, rename and deletion. Team ACLs and quota checks remain active. Protect the templates identity and preserve other owners’ nested directories, perform no-replace renames, and retain recovery receipts for interrupted staged removals."
+    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity. Removed an implementation-narrating header in accordance with the project comment policy. Operate through pinned directory identities for reads, directory walks, staged uploads, creation, rename and deletion. Team ACLs and quota checks remain active. Protect the templates identity and preserve other owners’ nested directories, perform no-replace renames, and retain recovery receipts for interrupted staged removals. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite."
   },
   "server/initial-greeting.test.ts": {
     "candidate_sha256": "4d1a81564cac10c3f797d95298ea0b1d59c1185a03af0df1c5ec153b9f5a186c",
@@ -2115,19 +2116,23 @@
   },
   "server/host/bot-footprint-owners.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the bot footprint owners header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the bot footprint owners header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/perf/bot-footprint.test.ts"
     ],
-    "candidate_sha256": "b61e7c17a597eecaaacaa7494e8c4efa3635dad6b81f7065d81db29de658751d"
+    "candidate_sha256": "ebfcc10d8fb3792e70932a72ad87629ebfaa526d9ef6f19b4a6ddd8fabdbc428"
   },
   "server/host/bot-memory-cap-host.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the bot memory cap host header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the bot memory cap host header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/bot-memory-cap.test.ts"
     ],
-    "candidate_sha256": "76e4030908d9865dcb493ebdaf474521929e2865383e60f968331d2c5996546c"
+    "candidate_sha256": "a6630239f5f38dbe8fbc96f18cec48e9d969f0772cd80a477ba48e73541fdf1f"
   },
   "server/host/browser-cloud-sandbox.test.ts": {
     "category": "imported_with_adaptation",
@@ -2139,11 +2144,13 @@
   },
   "server/host/checkpoint-seeds.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the checkpoint seeds header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the checkpoint seeds header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/checkpoint-seeds.test.ts"
     ],
-    "candidate_sha256": "ce108695a03cbbf245d024b1ebc74271e0039a4b6ba40d5e5da087bddb8fbdee"
+    "candidate_sha256": "022e4f62779d40a7ac7e0046b5ea3e72ffd986999fcfb847f54d62575a9e8185"
   },
   "server/host/computer-park.ts": {
     "category": "imported_with_adaptation",
@@ -2212,11 +2219,13 @@
   },
   "server/host/handoff-requests.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the handoff requests header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the handoff requests header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/handoff-requests.test.ts"
     ],
-    "candidate_sha256": "3f1c0fa596f007b025f5122a81f901a73fcc49018acd01d9ef3f61c978a5cd9a"
+    "candidate_sha256": "a203ed497e39add5c515d2b74bc01ce6ec4fba891560b1e1f970bc2df7d40df6"
   },
   "server/host/message-person-bots.ts": {
     "category": "imported_with_adaptation",
@@ -2228,19 +2237,23 @@
   },
   "server/host/room-post-thread.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the room post thread header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the room post thread header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/room-post-thread.test.ts"
     ],
-    "candidate_sha256": "f4338e3674de0df9538d90710e14ec5fe3aa4ca44fd3fb1b5a8aa57ca1d3dee3"
+    "candidate_sha256": "491e70de7cb45623c1c0d2a7dac02b8c6c722c68a1012af90648226bc50a5f23"
   },
   "server/host/routine-scripts.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the routine scripts header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the routine scripts header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/routine-scripts.test.ts"
     ],
-    "candidate_sha256": "d5ebc81e45b29ec83617f17caf118f107268c98ff2492788f6c7d9677cb2fbc2"
+    "candidate_sha256": "0ef447a2d1bcbecfd0c45cff4ab1eadfc38434ba689d168564855d4b6465a14c"
   },
   "server/host/self-help-host.ts": {
     "category": "imported_with_adaptation",
@@ -2261,11 +2274,13 @@
   },
   "server/host/thread-pages-host.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the thread pages host header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the thread pages host header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/thread-deletions.test.ts"
     ],
-    "candidate_sha256": "a32ee889318def9e49e731e0a51d0230ae944aad4afd98e18b5d781574143b8b"
+    "candidate_sha256": "3f5d0984aac41fa6d69d6098e3ef027a9997dd8e4ac54c0eb0f108a4273f796e"
   },
   "server/host/transcript-mentions.ts": {
     "category": "imported_with_adaptation",
@@ -2277,27 +2292,33 @@
   },
   "server/host/bitwarden-vault.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the bitwarden vault header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the bitwarden vault header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/bitwarden-vault.test.ts"
     ],
-    "candidate_sha256": "9d5a210994fbf73a44f56f816587b7224d2838c9b3d7bfb8119245af16934af8"
+    "candidate_sha256": "b515ef7a6493e09a099c862989484a2172ed386644b578fd587308a66b9779d4"
   },
   "server/host/browser-daemons.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the browser daemons header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the browser daemons header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/browser-daemons.test.ts"
     ],
-    "candidate_sha256": "84586e4bb65cf07e92660c79b0bfd3b4abc9940c8f1e6affc03d085821ff2c71"
+    "candidate_sha256": "4c10b4037b42ee526f341c49804afe4cd2613a33540b419230ccd690c23fddde"
   },
   "server/host/browser-reclaim.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the browser reclaim header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the browser reclaim header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/browser-reclaim.test.ts"
     ],
-    "candidate_sha256": "056b36265317825becd0a83a92216c15f61c29c1d44ff8058e74918e322f974f"
+    "candidate_sha256": "dbe14fcb272de86a0a12d0696053c3a482d913247684390c8a2dbe3c54c5c5f4"
   },
   "server/host/clip-cost-notice.ts": {
     "category": "imported_with_adaptation",
@@ -2326,11 +2347,13 @@
   },
   "server/host/connector-gate-host.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the connector gate host header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the connector gate host header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/connector-gate-host.test.ts"
     ],
-    "candidate_sha256": "f0d7e8b8650f1a556244dea9dfd2dd0c5847676f7448a929b1e84aa02ba1829b"
+    "candidate_sha256": "f4c448dec2a2a8073f558bfbd6ddfe3c9d46387e2f78aebd90f656a9f832c421"
   },
   "server/host/conversation-folder-cleanup.linux.test.ts": {
     "category": "imported_with_adaptation",
@@ -2360,11 +2383,13 @@
   },
   "server/host/engine-hints.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the engine hints header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the engine hints header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/engine-hints.test.ts"
     ],
-    "candidate_sha256": "042c2a1fa1a723dcd00f7e7d8d591faa5834eccb6c0267bb3276a7d3f724cf42"
+    "candidate_sha256": "8e12ab250eb315046a1380df68ae217941dba158d6d29f4af175a5ebf04572a9"
   },
   "server/host/engine-session-sweep.ts": {
     "category": "imported_with_adaptation",
@@ -2378,11 +2403,13 @@
   },
   "server/host/github-sign-in-cards.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the github sign in cards header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the github sign in cards header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/github-sign-in-cards.test.ts"
     ],
-    "candidate_sha256": "d34df4d2b900912ab59b7cc193d88212423de00ae402c0d0d4ec9d3ddc85ccdd"
+    "candidate_sha256": "87226f680390b5286a742a72efd17d2119424b7b479779503962c53dc929ce6c"
   },
   "server/host/grok-handoff.ts": {
     "category": "imported_with_adaptation",
@@ -2394,19 +2421,23 @@
   },
   "server/host/handed-line.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the handed line header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the handed line header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/handed-line.test.ts"
     ],
-    "candidate_sha256": "e7507325c91a070cff1defba70929bf3c05572d2e35455ad506e6e454a3e326c"
+    "candidate_sha256": "4056a6e636b3dc4f6cd06760618f91b22438f91fba71eccc3221be1fa00a32c6"
   },
   "server/host/handoff-status.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the handoff status header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the handoff status header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/handoff-status.test.ts"
     ],
-    "candidate_sha256": "92f4700a1b7e3075c0309a5a6b14a23d36c16b800b28c2116038a0e1728af9a7"
+    "candidate_sha256": "4d106e8f98f3b58f8fe7b5d5bec4e861d60064fb01fcd1677b70301b5ec907d5"
   },
   "server/host/idle-reclaim-reinstall.test.ts": {
     "category": "imported_with_adaptation",
@@ -2418,19 +2449,23 @@
   },
   "server/host/linked-roster.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the linked roster header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the linked roster header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/linked-roster.test.ts"
     ],
-    "candidate_sha256": "3983131648207a109c3a835ce8ce36b5126a987dac18cbfffe9752866e753866"
+    "candidate_sha256": "87e17aed7d8519a8f53353e54d934172bc8d13af1846c25aaa0a19f80247ef15"
   },
   "server/host/no-terminal.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the no terminal header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the no terminal header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/no-terminal.test.ts"
     ],
-    "candidate_sha256": "2ee517f480977c7e28d103f01db896d710298026ce8472d920a01c7598405332"
+    "candidate_sha256": "98da2377bfcc187320c94c51822057a97201060ba6f4cc68a21a678224551d29"
   },
   "server/host/orphan-sweep.ts": {
     "category": "imported_with_adaptation",
@@ -2443,11 +2478,13 @@
   },
   "server/host/place-move.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the place move header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the place move header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/place-move.test.ts"
     ],
-    "candidate_sha256": "a895e46bf3940b4111040230f9be161e0f814612a85fd3312cb0aec1930cbeba"
+    "candidate_sha256": "6c5d63e10ab1057643d97529e32863f5a6b85bf3ecc57678cce08c1fa482ad91"
   },
   "server/host/question-routing.ts": {
     "category": "imported_with_adaptation",
@@ -2459,35 +2496,43 @@
   },
   "server/host/refused-lending.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the refused lending header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the refused lending header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/refused-lending.test.ts"
     ],
-    "candidate_sha256": "c1282031cc0c84c6ae8bd0bb47927c192efeac26169fb1de7e30b5f27d341504"
+    "candidate_sha256": "5b54cacbfe83a5fc133838c3bb7367a4d43b82d9f7aba5b5fd4d0cd7f0b29bbb"
   },
   "server/host/routine-script-fetch.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the routine script fetch header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the routine script fetch header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/routine-script-fetch.test.ts"
     ],
-    "candidate_sha256": "a2682f1edd9ad74cdefd64b2b100978dd18bdbe5cc9ef9a2721eeaeb5d4d3956"
+    "candidate_sha256": "0a9e3d344cd3e8cab4640fa16c0df4b1697392d906806e727c5d30e1540f2e96"
   },
   "server/host/routine-script-host.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the routine script host header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the routine script host header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/routine-script-host.test.ts"
     ],
-    "candidate_sha256": "859b37f56c9009a72c210f61b3e89018a356ce8cfa7c02a701b4ef7ed95c0592"
+    "candidate_sha256": "ec87157a017946b76516c9e6f723ef5df14b157129d74baf3758ab98e1f97ece"
   },
   "server/host/setup-recovered.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the setup recovered header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the setup recovered header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/setup-recovered.test.ts"
     ],
-    "candidate_sha256": "446b4c2bbc680f007a1d72dad8d972702f691daadc0c70d19679cc15ff56be61"
+    "candidate_sha256": "79d313de27202e41f0018b3168caa7f3770869f4c80a0a0136ce9f5892a04306"
   },
   "server/host/share-github-access.ts": {
     "category": "imported_with_adaptation",
@@ -2499,11 +2544,13 @@
   },
   "server/host/spawn-level.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the spawn level header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the spawn level header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/spawn-level.test.ts"
     ],
-    "candidate_sha256": "96926c3bda208a7d2f9549b607bd32a6fb61e27a0fa412328d803d92dbd66de0"
+    "candidate_sha256": "6d02edd3affe55b50f9e619e3a6786b356f2d130f5babcedf8bb042dbaf19135"
   },
   "server/host/start-upkeep.ts": {
     "category": "imported_with_adaptation",
@@ -2540,11 +2587,13 @@
   },
   "server/host/team-box-scope.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the team box scope header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Applied the repository comment rules to the team box scope header. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "docs/upstream-sync/v0.1.201/reference/host-header-review.json",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/team-box-scope.test.ts"
     ],
-    "candidate_sha256": "f5406d822f28f1dccf2bdab61deb017c957ce1fdb8d1374d7ffa9068d5a39029"
+    "candidate_sha256": "f1117a539c2e886d3379fee97d79cdfd32c231e8239ea1345a3226a882d77deb"
   },
   "server/host/team-connections-host.ts": {
     "category": "imported_with_adaptation",
@@ -3135,10 +3184,11 @@
     "category": "imported_with_adaptation",
     "evidence": [
       "server/host/archived-waits.test.ts",
-      "server/coordinator-restart-report.e2e.test.ts"
+      "server/coordinator-restart-report.e2e.test.ts",
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json"
     ],
-    "reason": "Recover archived waits before subscribing to changes, release the watcher on disposal, and keep the boot ordering requirement in executable tests.",
-    "candidate_sha256": "6a075d7a1a9b99ffc44f2cfc2cb29853788391e81ff35da63a6df5987556f0d1"
+    "reason": "Recover archived waits before subscribing to changes, release the watcher on disposal, and keep the boot ordering requirement in executable tests. Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
+    "candidate_sha256": "17cb78abc1f385ff2a24b26566f77ac1b6233b6bd59ae6a27223d29ccfdf8c84"
   },
   "server/host/archived-waits.test.ts": {
     "category": "imported_with_adaptation",
@@ -3247,5 +3297,77 @@
       "server/host/work-bot-host.test.ts"
     ],
     "candidate_sha256": "944ed981c19fbf1aafdcd87e82142ca6684f6850630c34d83f8c57b7d6625f38"
+  },
+  "server/host/bitwarden-secrets.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/bitwarden-secrets.test.ts"
+    ],
+    "candidate_sha256": "aacb804b0f819f510e6ceccecfb88554a5cf0a031c71fb2725390044b2ef3f7d"
+  },
+  "server/host/bitwarden-uri-match.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/bitwarden-uri-match.test.ts"
+    ],
+    "candidate_sha256": "9288a524ac9951a370fccd946d1e75b2d550df9cd14a28e600c57063d7a2468f"
+  },
+  "server/host/dispatch-claims.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/dispatch-claims.test.ts"
+    ],
+    "candidate_sha256": "d0d69ba64c261be49499c20cc600e1f7d58c041830e11c09a3ba1198aa3f0bc0"
+  },
+  "server/host/room-queued-reason.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/room-queued-reason.test.ts"
+    ],
+    "candidate_sha256": "4099a3079efb1a36b5a3938faf7ae6e00f6b29f60be892d52543df04d8476b26"
+  },
+  "server/host/room-speaker.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/room-speaker.test.ts"
+    ],
+    "candidate_sha256": "28528d684bbd2493f3d5dff2fb128d3149596157194ae4794950660d2de6c708"
+  },
+  "server/host/sign-in-activity.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/sign-in-activity.test.ts"
+    ],
+    "candidate_sha256": "56811efb596b32a0cff8ad385634550bc6c678e58a0c20ac9c80eb50340e7ac1"
+  },
+  "server/host/snapshot-tail.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/routes/threads-snapshot-tail.test.ts"
+    ],
+    "candidate_sha256": "04ae7c9ea6e54b8ecb83dd7a967171f1223a16bfb7f0cee9120dad8a6cabf54f"
+  },
+  "server/host/suggested-selection.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Removed internal narration or file references in the added host module. Verified equivalent emitted JavaScript and exercised its behavior in the linked suite.",
+    "evidence": [
+      "docs/upstream-sync/v0.1.201/reference/added-host-comment-review.json",
+      "server/host/suggested-selection.test.ts"
+    ],
+    "candidate_sha256": "0369e5f4e16a0979eb6cd8c7e9aa4b61ad83c42dd0ca235cc198a1f171785d53"
   }
 }

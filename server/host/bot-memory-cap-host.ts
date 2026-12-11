@@ -13,9 +13,7 @@ const startOf = (pid: number): string | null => {
   try { return parseProcStat(pid, readFileSync(`/proc/${pid}/stat`, "utf8"))?.start ?? null; } catch { return null; }
 };
 
-/** The room the watchdog weighs: engine-memory's room factor where turns wait for room (memory's and the pids limit's);
- * elsewhere (an explicit cap on a server without the gate) the same arithmetic from memory read directly. Short means
- * memory itself, below the floor admission keeps (never only the pids limit): the line a stopped turn ends with says so. */
+/** A PID limit may reduce admission capacity. Only low memory sets `short`. */
 export function capPressure(memory: Pick<EngineMemory, "enabled" | "roomFactor"> = engineMemory, read: () => HostMemory | null = () => readHostMemory()): CapPressure {
   const host = read();
   const free = host ? host.availableBytes + host.swapFreeBytes / 2 : null;

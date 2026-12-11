@@ -4,7 +4,6 @@ import type { MessagePage } from "../routes/threads.ts";
 
 type Row = { id: string; role?: string; kind?: string; text?: string; tool?: unknown; parentId?: string | null };
 
-/** The branch a client draws, oldest first: the chain up from the active leaf, or every row when the leaf is not held. */
 function branchOf(rows: readonly Row[], leafId: string | null | undefined): readonly Row[] {
   const byId = new Map(rows.map((row) => [row.id, row]));
   if (!leafId || !byId.has(leafId)) return rows;
@@ -17,13 +16,6 @@ const isPerson = (row: Row) => row.role === "user" && !peerLine(row as Parameter
 const notReceipt = (row: Row) => !isReceipt({ kind: row.kind ?? "" });
 const previewable = (row: Row) => notReceipt(row) && row.kind !== "screen";
 
-/**
- * Where in `rows` each line lies that a client reads from a conversation it is not showing (-1 when `rows` has none):
- * the sidebar preview's newest line and the line it quotes, the person's last line or the read cursor (the unread
- * divider goes after the later of them), the newest person-role line and tool step, the newest non-receipt of the rows
- * and of the branch (the sidebar mascot and its failed mark), the active leaf, and the end of every other branch (where
- * another client switching branches moves the leaf).
- */
 function readLines(rows: readonly Row[], leafId: string | null | undefined, cursorId: string | undefined): number[] {
   const at = new Map(rows.map((row, index) => [row.id, index]));
   const branch = branchOf(rows, leafId);

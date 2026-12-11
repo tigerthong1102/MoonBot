@@ -24,13 +24,9 @@ export interface ThreadPagesHostDeps {
 
 export function createThreadPagesHost(deps: ThreadPagesHostDeps) {
   const deletions = createThreadDeletions({ broadcast: deps.broadcast, unlisted: deps.unlisted });
-  // This run's memory first. A folder that keeps deleted rows (a flipped one) also answers after a restart: the row
-  // is there, marked deleted, so the conversation reads as deleted and not as one that never was.
   const deletedAt = (botId: string, threadId: string): number | undefined =>
     deletions.deletedAt(botId, threadId) ?? activeFlippedRegistry()?.deletedThreadAt({ kind: "bot", id: botId }, threadId);
   const paging = new WeakSet<object>();
-  /** Made afresh for every request, so a guard that began a moment ago holds. Each set is built once, on first use: a
-   * list of eleven thousand conversations asks about most of them. */
   const guardsFor = (botId: string): ThreadListGuards => {
     let armed: Set<string> | undefined;
     let parked: Set<string> | undefined;
@@ -49,8 +45,7 @@ export function createThreadPagesHost(deps: ThreadPagesHostDeps) {
     opened(stream: object, url: URL): void {
       if (asksForThreadPages(url)) paging.add(stream);
     },
-    /** Whether a stream is sent a frame of this kind: "thread.deleted" goes only to streams that page their lists, so
-     * every other client's stream is as it was. */
+    /** Only streams subscribed to paged lists receive thread.deleted frames. */
     takes: (stream: object, kind: string): boolean => kind !== "thread.deleted" || paging.has(stream),
   };
 }

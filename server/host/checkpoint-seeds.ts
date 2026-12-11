@@ -46,10 +46,7 @@ function inside(root: string, path: string): boolean {
 export function createCheckpointSeeds<Bot extends SeedBot>(deps: CheckpointSeedsDeps<Bot>) {
   const now = deps.now ?? Date.now;
   const later = deps.later ?? ((run) => { setTimeout(run, STARTUP_DELAY_MS).unref?.(); });
-  /** Bot and folder, once queued. */
   const queued = new Set<string>();
-  /** The folder each bot, and each conversation with one of its own, was last seen set to: a change to anything else about a
-   * bot reads nothing. */
   const folders = new Map<string, string | null | undefined>();
   for (const bot of deps.bots()) {
     folders.set(bot.id, bot.cwd);
@@ -101,7 +98,6 @@ export function createCheckpointSeeds<Bot extends SeedBot>(deps: CheckpointSeeds
     pump();
   };
 
-  /** Is the bot, or one of its conversations, still set to this folder? */
   const worksIn = (bot: Bot, folder: string): boolean => bot.cwd === folder || (bot.tasks ?? []).some((task) => task.cwd === folder);
 
   const forget = (botId: string, keep: (folder: string) => boolean = () => false): void => {

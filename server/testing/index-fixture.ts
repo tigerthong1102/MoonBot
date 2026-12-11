@@ -494,14 +494,14 @@ export function useIndexServer(options: { starterChief?: boolean } = {}): void {
     // a fleet of exactly one unknown driver: no CLI probes, no network
     mkdirSync(join(home, ".startupbot"), { recursive: true });
     mkdirSync(join(staticDir, "assets"), { recursive: true });
-    writeFileSync(join(staticDir, "index.html"), "<!doctype html><title>Packaged OpenMausBot</title>");
+    writeFileSync(join(staticDir, "index.html"), "<!doctype html><title>Packaged StartupBot</title>");
     writeFileSync(join(staticDir, "manifest.webmanifest"), '{"name":"Fixture web app","display":"standalone","start_url":"/"}');
     writeFileSync(join(staticDir, "assets", "smoke.css"), "body { color: white; }");
     writeFileSync(
       join(home, ".startupbot", "config.json"),
       JSON.stringify({
         // this suite owns the one-shot's reply file (FAKE_CLAUDE_TEXT_FILE below); the setup card's tests turn its answers on
-        features: { browser: false, smartSetupChoices: false },
+        features: { browser: false, smartSetupChoices: false, llmThreadTitles: true },
         instances: {
           ghost: { driver: "not-a-real-driver", displayName: "Ghost" },
           claude: { driver: "claudeAgent", displayName: "Fixture Claude", environment: { ANTHROPIC_API_KEY: "fixture-only-synthetic-key" }, config: { cli: FAKE_CLAUDE_CLI } },

@@ -3277,13 +3277,15 @@
   },
   "server/testing/index-fixture.ts": {
     "category": "imported_with_adaptation",
-    "reason": "The real-server fixture uses an isolated synthetic provider billing identity for each cloned instance to preserve production rejection of ambiguous payer mappings.",
+    "reason": "The real-server fixture uses an isolated synthetic provider billing identity for each cloned instance to preserve production rejection of ambiguous payer mappings. The disposable HTTP workspace opts into model-generated titles using its own synthetic Claude driver and serves the branded packaged HTML fixture.",
     "evidence": [
       "server/testing/index-fixture.ts",
       "server/index-9.test.ts",
-      "server/index-16.test.ts"
+      "server/index-16.test.ts",
+      "server/index.test.ts",
+      "server/index-2.test.ts"
     ],
-    "candidate_sha256": "670bdcae1222c86739133dc502b33a2936083b3556a458080e3b1977835c2f5a"
+    "candidate_sha256": "1abc3b865726443edfc0da54762e9331f62e4274e46d64ca34d0a8c07ae12934"
   },
   "server/testing/phone-relay-rig.ts": {
     "category": "stronger_startupbot",

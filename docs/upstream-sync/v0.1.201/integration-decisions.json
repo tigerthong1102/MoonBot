@@ -280,13 +280,14 @@
     "reason": "Preserve the local IPC message identifier and make capability synchronization success observable on both send and failure."
   },
   "electron/main.mjs": {
-    "candidate_sha256": "65186522c56df1e006d8942e664203bcc4d2412d429239f56708c2fc3e4ca31c",
+    "candidate_sha256": "e2549517eb0941b5e5f86fbff269ffd736cfbb6159fe493494c8e605a615dd25",
     "category": "imported_with_adaptation",
     "evidence": [
       "electron/personal-inbox-bots.test.mjs",
-      "electron/main.mjs"
+      "electron/main.mjs",
+      "electron/ssh-uninstall-session.node-test.mjs"
     ],
-    "reason": "Wire the upstream desktop and tab runtime to StartupBot's local-only personal account and Inbox IPC, keychain shutdown lifecycle, skill navigation and validated cloud and update origins."
+    "reason": "Wire the upstream desktop and tab runtime to StartupBot's local-only personal account and Inbox IPC, keychain shutdown lifecycle, skill navigation and validated cloud and update origins. Verify session revocation while the remote service is reachable before forgetting its SSH environment."
   },
   "electron/managed-composio.d.mts": {
     "candidate_sha256": "b9062f7c6eef21aff8a9cfb325ba821f8efdd2a9fb6b5d36075975aa4ffd1219",
@@ -738,7 +739,7 @@
       "server/host/team-files.test.ts",
       "server/host/team-files.ts"
     ],
-    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member\u2019s file or consume the same capacity."
+    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity."
   },
   "server/host/team-files.ts": {
     "candidate_sha256": "d16b7d7575427b5091e5875968f66401af41fc166a5aa74fd7a5c2e2559ddacd",
@@ -747,7 +748,7 @@
       "server/host/team-files.test.ts",
       "server/host/team-files.ts"
     ],
-    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member\u2019s file or consume the same capacity."
+    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity."
   },
   "server/initial-greeting.test.ts": {
     "candidate_sha256": "4d1a81564cac10c3f797d95298ea0b1d59c1185a03af0df1c5ec153b9f5a186c",
@@ -797,7 +798,7 @@
       "server/bot-library.test.ts",
       "server/message-db-bot-text-indexes.ts"
     ],
-    "reason": "The upstream schema includes the fork\u2019s indexed bot text filter and partial index for linked or attached library files."
+    "reason": "The upstream schema includes the fork’s indexed bot text filter and partial index for linked or attached library files."
   },
   "server/message-db.test.ts": {
     "candidate_sha256": "3da746f63f82043616bc973a17eef79b2bf44f7624cbfe6f653cb5136d6eeb43",

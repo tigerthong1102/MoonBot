@@ -4140,5 +4140,15 @@
       "src/state/thread-prefetch.test.ts"
     ],
     "candidate_sha256": "fa3475d924f9cc1a5b5f41e1de88fcb0ffbfebc331157d9f12b29f154ec91645"
+  },
+  "server/cloud-team-network-connector.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercise real enrollment, authorization and revocation using a fresh server and connector process per attempt. Wait for the selected connector’s advertised capabilities and version, and for its output streams to close.",
+    "evidence": [
+      "server/cloud-team-network-connector.e2e.test.ts",
+      "server/network-connectors.ts",
+      "scripts/network-connector.mjs"
+    ],
+    "candidate_sha256": "26c1811520a3c5928b22f80f04313e0426ef8131618371ccac3aef24a84c9a90"
   }
 }

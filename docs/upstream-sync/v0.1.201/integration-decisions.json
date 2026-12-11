@@ -3509,13 +3509,16 @@
   },
   "server/share.e2e.test.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Verify normal ZIP download and import through the real API, and require a content-validation refusal when a declared skill file is an ordinary directory.",
+    "reason": "Verify normal ZIP download and import through the real API, and require a content-validation refusal when a declared skill file is an ordinary directory. Give each share test attempt an isolated server and workspace. Run each chat turn on its exact thread through completion using the existing scenario budget, require a successful terminal result and record individual turn durations.",
     "evidence": [
       "server/share.ts",
       "server/routes/share.ts",
-      "server/template-fs.ts"
+      "server/template-fs.ts",
+      "server/share.e2e.test.ts",
+      "server/headless/run.test.ts",
+      "server/routes/mcp-servers.test.ts"
     ],
-    "candidate_sha256": "9c970e2f66e05e4de913db78deceb1b7887fda3ba9ba1c502b4bd81a3b861134"
+    "candidate_sha256": "ac6b1c4a79dc473c458b373806ef7973bf38931a44daa63d2f6e75ba786f8ffe"
   },
   "server/skill-export.ts": {
     "category": "imported_with_adaptation",
@@ -4452,5 +4455,16 @@
       "src/components/HandoffExchange.tsx"
     ],
     "candidate_sha256": "fd877feea5d8f5654394c5169fdc864d41d24ec796d483606fd70a16a90cefbf"
+  },
+  "server/setup-import.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The desktop import fixture records initial detection and import once per isolated home and verifies post-import detection separately. Independent starter, later-bot, and slash-command turns retain their original assertions and CI deadlines. The Hermes/OpenClaw suite owns a separate home, and each scenario selects its required feature settings.",
+    "evidence": [
+      "server/setup-import.e2e.test.ts",
+      "scripts/control-omb.ts",
+      "server/setup-import.test.ts",
+      "server/routes/setup-import.test.ts"
+    ],
+    "candidate_sha256": "da408dd31722b4f07bd7fe030ef99a57193e803d19747e0655756407244f1f3f"
   }
 }

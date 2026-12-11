@@ -1,10 +1,12 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it, type TestContext } from "vitest";
 
-import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
+import { launchVerificationServer } from "../scripts/control-omb.ts";
 import { TEMPLATE_SHARE_MESSAGE } from "../shared/share-card.ts";
+import { runHeadlessCommand } from "./headless/main.ts";
+import { removeTempDir } from "./testing/cleanup.ts";
 
 const KEY = "sk-ant-api03-SHAREFIXTUREKEY000000000000000000";
 const MEMORY_MARKER = "MEMORY_FIXTURE_Acme_contact_jane";
@@ -13,17 +15,6 @@ const CHAT_MARKER = "CHAT_FIXTURE_the_Acme_renewal";
 const MCP_TOKEN = "MCPFIXTURETOKEN0123456789";
 const skill = (name: string) => `---\nname: ${name}\ndescription: ${name} steps.\n---\n\n# ${name}\n\nQuote the list price.\n`;
 
-let fixture: Awaited<ReturnType<typeof launchVerificationServer>>;
-let work: string;
-let calls: string;
-let api: (method: string, path: string, body?: unknown) => Promise<{ status: number; body: any }>;
-const command = (...args: string[]) => runControlOmb([...args, "--url", fixture.info.url]) as Promise<any>;
-const toolCalls = (list: unknown[]) => writeFileSync(calls, JSON.stringify(list));
-const messages = async (threadId: string) => (await api("GET", `/api/threads/${threadId}/messages?limit=200`)).body.messages as any[];
-async function say(botId: string, text: string) {
-  await command("send", "--bot", botId, "--text", text);
-  expect(await command("wait", "--bot", botId, "--timeout", "30")).toMatchObject({ status: "settled" });
-}
 /** Every file under `dir`, as text. */
 function readTree(dir: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -35,15 +26,25 @@ function readTree(dir: string): Record<string, string> {
   return out;
 }
 
-beforeAll(async () => {
-  work = mkdtempSync(join(tmpdir(), "omb-share-e2e-"));
-  calls = join(work, "calls.json");
+async function startShareFixture(context: TestContext) {
+  const work = mkdtempSync(join(tmpdir(), "omb-share-e2e-"));
+  const calls = join(work, "calls.json");
+  const toolCalls = (list: unknown[]) => writeFileSync(calls, JSON.stringify(list));
   toolCalls([]);
-  fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_TOOL_CALLS_FILE: calls });
+  const launching = launchVerificationServer({ ...process.env, FAKE_CLAUDE_TOOL_CALLS_FILE: calls }, context.signal);
+  context.onTestFinished(async () => {
+    try {
+      const fixture = await launching.catch(() => undefined);
+      await fixture?.close();
+    } finally {
+      await removeTempDir(work);
+    }
+  });
+  const fixture = await launching;
   console.log(JSON.stringify({ fixture: fixture.info }));
-  api = async (method, path, body) => {
+  const api = async (method: string, path: string, body?: unknown): Promise<{ status: number; body: any }> => {
     const response = await fetch(`${fixture.info.url}${path}`, {
-      method, headers: { "content-type": "application/json", origin: fixture.info.url }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      method, signal: context.signal, headers: { "content-type": "application/json", origin: fixture.info.url }, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const text = await response.text();
     let parsed: unknown = text;
@@ -54,15 +55,14 @@ beforeAll(async () => {
     }
     return { status: response.status, body: parsed };
   };
-}, 120_000);
+  return { api, fixture, toolCalls, work };
+}
 
-afterAll(async () => {
-  await fixture?.close();
-  rmSync(work, { recursive: true, force: true });
-});
+const SHARE_TEST_TIMEOUT_MS = 180_000;
 
 describe("templates on a throwaway server", () => {
-  it("the old share formats and the folder scout are gone; backups stay", async () => {
+  it("the old share formats and the folder scout are gone; backups stay", async (context) => {
+    const { api } = await startShareFixture(context);
     expect((await api("GET", "/api/teams/scout?cwd=%2Ftmp")).status).toBe(404);
     expect((await api("GET", "/api/teams/scout/directory?cwd=%2Ftmp")).status).toBe(404);
     for (const body of [{ format: "package", version: 2, team: "Sales desk" }, { format: "package", version: 2, kind: "library" }, { format: "package" }, { name: "Manifest" }]) {
@@ -70,9 +70,10 @@ describe("templates on a throwaway server", () => {
     }
     const backup = await api("POST", "/api/teams/export", { format: "backup" });
     expect(backup.status, JSON.stringify(backup.body).slice(0, 300)).toBe(200);
-  });
+  }, 120_000);
 
-  it("a bot shares itself from chat: one card, a folder with no chats, memory or keys, and an equivalent bot when it is added back", async () => {
+  it("a bot shares itself from chat: one card, a folder with no chats, memory or keys, and an equivalent bot when it is added back", async (context) => {
+    const { api, fixture, toolCalls, work } = await startShareFixture(context);
     const seeded = await api("POST", "/api/teams/import", {
       format: "openmaus.package", version: 2,
       package: {
@@ -84,23 +85,40 @@ describe("templates on a throwaway server", () => {
     });
     expect(seeded.status, JSON.stringify(seeded.body)).toBe(201);
     const bot = seeded.body.bots[0];
+    const say = async (phase: string, text: string) => {
+      const started = performance.now();
+      try {
+        const result = await runHeadlessCommand(
+          ["run", "--thread", bot.threadId, "--text", text, "--wait", "turn", "--strict", "--url", fixture.info.url],
+          { signal: context.signal, defaultWaitMs: SHARE_TEST_TIMEOUT_MS, env: {}, requireExplicitForMutations: true },
+        );
+        expect(result).toMatchObject({ ok: true, exitCode: 0, status: "settled", state: "completed", threadId: bot.threadId });
+      } finally {
+        console.log(JSON.stringify({ shareTurn: phase, elapsedMs: Math.round(performance.now() - started) }));
+      }
+    };
+    const messages = async (threadId: string) => {
+      const response = await api("GET", `/api/threads/${threadId}/messages?limit=200`);
+      expect(response.status).toBe(200);
+      return response.body.messages as any[];
+    };
     // Skills from a template arrive switched off, and a template carries only switched-on ones.
     expect((await api("PATCH", `/api/bots/${bot.id}/skills/pricing`, { enabled: true })).status).toBe(200);
     expect((await api("PATCH", `/api/bots/${bot.id}`, { soul: `Quote from the list. The billing key is ${KEY}.\n${PRIVATE_LINE}\n` })).status).toBe(200);
     expect((await api("PUT", `/api/bots/${bot.id}/memory`, { text: `# Memory\n- ${MEMORY_MARKER}\n` })).status).toBe(200);
     const mcp = await api("POST", "/api/mcp/servers", { name: "crm", type: "http", url: `https://crm.example.com/mcp/${MCP_TOKEN}` });
-    expect(mcp.status, JSON.stringify(mcp.body)).toBeLessThan(300);
+    expect(mcp.status, JSON.stringify(mcp.body)).toBe(201);
     expect((await api("PATCH", `/api/bots/${bot.id}`, { mcpServers: ["crm"] })).status).toBe(200);
     const routine = await api("POST", "/api/routines", { name: "Morning quotes", prompt: "Check new quote requests.", botId: bot.id, enabled: true,
       schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] } });
     expect(routine.status, JSON.stringify(routine.body)).toBe(201);
-    await say(bot.id, `Remember ${CHAT_MARKER}.`);
+    await say("seed chat", `Remember ${CHAT_MARKER}.`);
 
     toolCalls([{ name: "share", server: "agents", input: { action: "export" } }]);
-    await say(bot.id, TEMPLATE_SHARE_MESSAGE);
+    await say("export", TEMPLATE_SHARE_MESSAGE);
     toolCalls([]);
     const thread = await messages(bot.threadId);
-    expect(thread.some((line) => line.role === "user" && line.text === TEMPLATE_SHARE_MESSAGE)).toBe(true);
+    expect(thread.filter((line) => line.role === "user" && line.text === TEMPLATE_SHARE_MESSAGE)).toHaveLength(1);
     const cards = thread.filter((line) => line.template);
     expect(cards).toHaveLength(1);
     const card = cards[0].template;
@@ -124,6 +142,7 @@ describe("templates on a throwaway server", () => {
     expect(files["bot.md"]).toContain("Quotes live in ~/Clients/quotes and <workspace>/out.md; ask <email> or <phone>.");
     expect(files["bot.md"]).toContain("enabledAfterInstall: false");
     const zip = await fetch(`${fixture.info.url}/api/share/${card.id}/download`, { headers: { origin: fixture.info.url } });
+    expect(zip.status).toBe(200);
     expect(zip.headers.get("content-type")).toBe("application/zip");
     expect(Buffer.from(await zip.arrayBuffer()).subarray(0, 2).toString()).toBe("PK");
 
@@ -154,18 +173,19 @@ describe("templates on a throwaway server", () => {
 
     const before = (await api("GET", "/api/bots")).body.bots.length;
     toolCalls([{ name: "share", server: "agents", input: { action: "import", path: saved.body.path } }]);
-    await say(bot.id, "Add the template I saved earlier.");
+    await say("refuse unmentioned import path", "Add the template I saved earlier.");
     expect((await api("GET", "/api/bots")).body.bots.length, "a path the person didn't write is refused").toBe(before);
-    await say(bot.id, `Add this: ${saved.body.path}`);
+    await say("import", `Add this: ${saved.body.path}`);
     toolCalls([]);
     expect((await api("GET", "/api/bots")).body.bots.length, "the path in the person's own message is added").toBe(before + 1);
 
     expect((await api("DELETE", `/api/share/${card.id}`)).body).toEqual({ ok: true });
     expect((await messages(bot.threadId)).find((line) => line.template?.id === card.id)?.template.status).toBe("gone");
     expect((await api("GET", `/api/share/${card.id}`)).status).toBe(404);
-  }, 180_000);
+  }, SHARE_TEST_TIMEOUT_MS);
 
-  it("a department exports and comes back as a new department with its bots, skills, group chat, brief and Chief", async () => {
+  it("a department exports and comes back as a new department with its bots, skills, group chat, brief and Chief", async (context) => {
+    const { api, work } = await startShareFixture(context);
     const seeded = await api("POST", "/api/teams/import", JSON.parse(readFileSync(join(import.meta.dirname, "..", "shared", "package-fixtures", "full-team.v2.json"), "utf8")));
     expect(seeded.status, JSON.stringify(seeded.body)).toBe(201);
     const section = seeded.body.section as string;

@@ -1,0 +1,173 @@
+{
+  "scope": "Offline iOS system-language readback for three rendered native scenes in English and Brazilian Portuguese.",
+  "status": "English verified; Portuguese welcome and unpaired home verified; paired roster partially translated.",
+  "sourceCatalogCommit": "c33fb5d1a0d307f7ae9d6fec4458a6732beba632",
+  "sourceIosTree": "f7f23674a44772a831bc6d2d346af437fd110c7e",
+  "method": "Copied the existing QA-Roster-Offline simulator app into a new synthetic iPhone 17e. Set the iOS global language and locale, restarted the simulator for each language, then read the effective settings. No app language override. Captured screenshots of the fresh welcome, unpaired home with welcome marked seen, and the Debug paired roster fixture. Read rendered text with local Apple Vision OCR, and visually inspected the Portuguese roster.",
+  "device": {
+    "model": "iPhone 17e",
+    "runtime": "iOS 27.2 (24B8117)",
+    "appId": "ai.startupbot.ios",
+    "version": "1.0.0",
+    "build": "17",
+    "mode": "existing native simulator Debug QA",
+    "appExecutableSha256": "30fbf35767851fc206d473ceac76547c9b721347e0bb305a6013933612b60b48",
+    "debugDylibSha256": "6a4b7b395ccc4bf474893cc6f2400028c510f63a0ecf9d1f8e7ea5bff1b28457",
+    "configuredInboxOrigin": "",
+    "configuredMobileOrigin": ""
+  },
+  "sourceEquivalence": {
+    "scope": "Localization content of the existing app compared against the stated source commit. The simulator executable has no verified source-commit mapping.",
+    "contentMatch": {
+      "en/Localizable.strings": {
+        "packaged": true,
+        "matches": true,
+        "currentKeys": 3,
+        "installedKeys": 3
+      },
+      "en/Localizable.stringsdict": {
+        "packaged": true,
+        "matches": true,
+        "currentKeys": 1,
+        "installedKeys": 1
+      },
+      "pt-BR/Localizable.strings": {
+        "packaged": true,
+        "matches": true,
+        "currentKeys": 532,
+        "installedKeys": 532
+      },
+      "pt-BR/Localizable.stringsdict": {
+        "packaged": true,
+        "matches": true,
+        "currentKeys": 1,
+        "installedKeys": 1
+      },
+      "pt-BR/PhoneTwin.strings": {
+        "packaged": true,
+        "matches": true,
+        "currentKeys": 47,
+        "installedKeys": 47
+      },
+      "pt-BR/StartupBotMobile.strings": {
+        "packaged": true,
+        "matches": true,
+        "currentKeys": 35,
+        "installedKeys": 35
+      }
+    }
+  },
+  "results": {
+    "en-US": {
+      "systemLanguage": "en-US",
+      "systemLocale": "en_US",
+      "screens": {
+        "welcome": {
+          "observed": [
+            "Welcome to",
+            "StartupBot",
+            "Connect my computer",
+            "Not now"
+          ],
+          "screenshot": "en-US-welcome.png",
+          "screenshotSha256": "56b8af06667188206bec326b516f52004771d7326ac3aefe88833c0b0a0be4f1",
+          "ocr": "en-US-welcome-ocr.json"
+        },
+        "unpaired": {
+          "observed": [
+            "Connect when you're ready",
+            "Connect computer"
+          ],
+          "screenshot": "en-US-unpaired.png",
+          "screenshotSha256": "5a8b768caa2f799fdd57c6a73ad911ed828ccd5282347a79bc92abbf2fa6d86f",
+          "ocr": "en-US-unpaired-ocr.json"
+        },
+        "roster": {
+          "observed": [
+            "Threads",
+            "MacBook Pro • Connected",
+            "GROUPS",
+            "New group",
+            "BOTS"
+          ],
+          "screenshot": "en-US-roster.png",
+          "screenshotSha256": "2774a58bfbeca85130d83cccebf2fe790ca1ebcd7c7e2f530657dd00145f2da1",
+          "ocr": "en-US-roster-ocr.json"
+        }
+      }
+    },
+    "pt-BR": {
+      "systemLanguage": "pt-BR",
+      "systemLocale": "pt_BR",
+      "screens": {
+        "welcome": {
+          "observed": [
+            "Boas-vindas",
+            "ao StartupBot",
+            "Conectar meu computador",
+            "Agora não"
+          ],
+          "screenshot": "pt-BR-welcome.png",
+          "screenshotSha256": "109a9d95ab7ba6036723e5a19e2f80a56bab3a3c4eb7ce4e504f2afdeccd035c",
+          "ocr": "pt-BR-welcome-ocr.json"
+        },
+        "unpaired": {
+          "observed": [
+            "Conecte quando quiser",
+            "Conectar computador"
+          ],
+          "screenshot": "pt-BR-unpaired.png",
+          "screenshotSha256": "29a6195f032144b066bccaebfca7bf65a681be17befd3134110502dad6b7b0b7",
+          "ocr": "pt-BR-unpaired-ocr.json"
+        },
+        "roster": {
+          "observed": [
+            "MacBook Pro • Conectado",
+            "11 de set.",
+            "Mais 2",
+            "Threads",
+            "GROUPS",
+            "New group"
+          ],
+          "screenshot": "pt-BR-roster.png",
+          "screenshotSha256": "595a7e36c53e86de55de81aea1993e11853c67511927635ea4f188af4e3726a6",
+          "ocr": "pt-BR-roster-ocr.json"
+        }
+      }
+    }
+  },
+  "portugueseRoster": {
+    "translated": [
+      "Conectado",
+      "11 de set.",
+      "Mais 2…"
+    ],
+    "visibleEnglishFallbacks": [
+      {
+        "label": "Threads",
+        "catalogKey": "Threads"
+      },
+      {
+        "label": "GROUPS",
+        "catalogKey": "Groups"
+      },
+      {
+        "label": "New group",
+        "catalogKey": "New group"
+      }
+    ],
+    "catalogObservation": "These three English source keys each lack a pt-BR localization. The Bots key explicitly translates to Bots.",
+    "fixtureContent": "Pepper, personal-assistant description and Gmail preview are synthetic persona/message content."
+  },
+  "restoration": {
+    "initialLanguageListRestored": true,
+    "initialLocaleRestored": true,
+    "disposableSimulatorDeleted": true,
+    "originalQaSimulatorUnchanged": true,
+    "allRemainingSimulatorsShutdown": true
+  },
+  "limitations": [
+    "Native iOS simulator and synthetic fixture only.",
+    "Tapped actions, provider responses, Android and the physical iPhone were outside this locale readback."
+  ]
+}

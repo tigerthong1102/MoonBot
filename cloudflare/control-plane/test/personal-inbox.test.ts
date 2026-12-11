@@ -2504,6 +2504,10 @@ it("requires a chosen username before Inbox and accepts exactly one concurrent c
     }
     expect((await call("rooms",account.cookie,{id:uuid(),kind:"group",title:"Blocked room"})).status).toBe(409);
   }
+  expect(await (await call("account/updates",a.cookie)).json()).toMatchObject({enabled:null});
+  expect(await (await call("account/updates",a.cookie,{email:a.email,enabled:true})).json()).toMatchObject({enabled:true});
+  expect(await (await call("account/updates",a.cookie,{email:a.email,enabled:false})).json()).toMatchObject({enabled:false});
+  expect(await (await call("me",a.cookie)).json()).toMatchObject({usernameRequired:true});
   expect((await call("auth/sign-out",b.cookie,{})).status).toBe(200);
   const bAgain = await login(b.email,undefined,false);
   expect(bAgain).toMatchObject({username:null,usernameRequired:true});
@@ -2518,7 +2522,12 @@ it("requires a chosen username before Inbox and accepts exactly one concurrent c
   const profile = await (await call("me",chosen.cookie)).json();
   expect(profile).toMatchObject({username:"tigerthong",twinHandle:"tigerthong"});
   expect(profile).not.toHaveProperty("usernameRequired");
-  expect((await claim(chosen,"other-name")).status).toBe(409);
+  const stale = await claim(chosen,"other-name");
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toEqual({error:"username_already_selected"});
+  await env.INBOX_DB.prepare("INSERT INTO inbox_retired_twin_usernames(handle) VALUES('retired-preview')").run();
+  const retired = await claim(stillPending,"RETIRED-PREVIEW");
+  expect(await retired.json()).toEqual({error:"twin_handle_unavailable"});
   expect((await claim(chosen,"tigerthong")).status).toBe(200);
   expect((await login(chosen.email)).username).toBe("tigerthong");
   expect((await claim(stillPending,"second-user")).status).toBe(200);
@@ -2549,7 +2558,6 @@ it("keeps human authorship separate from automation and preserves earlier userna
   const beforeText = "AI Twin · @Twin.old";
   expect((await post(beforeText)).ok).toBe(true);
   expect((await read()).posts).toMatchObject([{body:beforeText,authorUsername:owner.username}]);
-  // Simulate a changed live record so the test detects any read-time attribution lookup.
   await env.INBOX_DB.prepare("UPDATE inbox_twin_handles SET handle='tigerthong' WHERE owner=?").bind(owner.id).run();
   expect((await post("New human label")).ok).toBe(true);
   await env.INBOX_DB.prepare("INSERT INTO inbox_posts(room,author,nonce,kind,body,created,bot_name) VALUES(?,?,?,'text',?,?,'Notes bot')")

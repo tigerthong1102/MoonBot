@@ -18,9 +18,8 @@ it("requires newly chosen usernames without reassigning old automatic addresses 
     db.prepare("INSERT INTO inbox_twin_handles(owner,handle) VALUES(?,?)").bind(owner,handle)));
 
   await applyD1Migrations(db,migrations.slice(0,current));
-  const automatic = "u-fedcba9876543210";
-  // The earlier preview allocator had already locked this placeholder on first use.
-  await db.prepare("INSERT INTO inbox_twin_handles(owner,handle,automatic) VALUES('automatic',?,0)").bind(automatic).run();
+  const lockedAutomatic = "u-fedcba9876543210";
+  await db.prepare("INSERT INTO inbox_twin_handles(owner,handle,automatic) VALUES('automatic',?,0)").bind(lockedAutomatic).run();
   const stamp = "a".repeat(32);
   await db.prepare("INSERT INTO inbox_rooms(id,kind,title,owner,created) VALUES('legacy-room','group','Fixture','automatic',0)").run();
   await db.prepare("INSERT INTO inbox_group_twins(room,owner,stamp,named) VALUES('legacy-room','automatic',?,1)").bind(stamp).run();
@@ -30,19 +29,19 @@ it("requires newly chosen usernames without reassigning old automatic addresses 
   await db.prepare(`INSERT INTO inbox_generated_grants(id,owner,pairing,provider,rooms,expires)
     VALUES('old-grant','automatic','pair','{"delegatedGroup":true}',?,9999999999999)`).bind(JSON.stringify(["legacy-room."+stamp])).run();
   const previousPost = db.prepare("INSERT INTO inbox_posts(room,author,nonce,kind,body,created,author_username,twin_handle) VALUES('legacy-room','automatic',?,'text','Earlier',0,?,?)");
-  await db.batch([previousPost.bind("human",automatic,null),previousPost.bind("twin",null,automatic),previousPost.bind("legacy",null,null)]);
+  await db.batch([previousPost.bind("human",lockedAutomatic,null),previousPost.bind("twin",null,lockedAutomatic),previousPost.bind("legacy",null,null)]);
 
   await applyD1Migrations(db,migrations);
   expect((await db.prepare("SELECT owner,handle FROM inbox_twin_handles ORDER BY owner").all()).results).toEqual([
     {owner:"manual",handle:chosen},{owner:"manual-lookalike",handle:olderManual},
   ]);
-  expect(await db.prepare("SELECT handle FROM inbox_retired_twin_usernames").first("handle")).toBe(automatic);
+  expect(await db.prepare("SELECT handle FROM inbox_retired_twin_usernames").first("handle")).toBe(lockedAutomatic);
   expect((await db.prepare("SELECT owner FROM inbox_group_twins").all()).results).toEqual([]);
   expect((await db.prepare("SELECT id FROM inbox_twin_pairings").all()).results).toEqual([]);
   expect((await db.prepare("SELECT id FROM inbox_generated_grants").all()).results).toEqual([]);
   expect((await db.prepare("SELECT author_username,twin_handle FROM inbox_posts ORDER BY seq").all()).results).toEqual([
-    {author_username:automatic,twin_handle:null},
-    {author_username:null,twin_handle:automatic},
+    {author_username:lockedAutomatic,twin_handle:null},
+    {author_username:null,twin_handle:lockedAutomatic},
     {author_username:null,twin_handle:null},
   ]);
 

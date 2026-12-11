@@ -1,4 +1,16 @@
 {
+  ".github/workflows/docs.yml": {
+    "candidate_blob": "fa6024484e76ed2a54af2e96555b26b1b995db43",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "public/startupbot-icon-512.png",
+      "apps/docs/scripts/sync-assets.mjs",
+      "apps/docs/components/brand-title.tsx",
+      "apps/docs/app/layout.tsx"
+    ],
+    "reason": "Docs CI follows the actual product PNG consumed by sync-assets. The former screenshot source is excluded. The generated site uses StartupBot-owned artwork and SVG-embedded external references have been removed from its icon path.",
+    "source_sha256": "e936a3b55c6c7da67a9491bdde670bfa2b05b2eaa464bfabda75fdd8674ac852"
+  },
   "CONTRIBUTING.md": {
     "candidate_blob": "27c7a8829b62ac3d2fd23434a4017fe5c5f91405",
     "category": "imported_with_adaptation",
@@ -80,16 +92,14 @@
     "source_sha256": "a17f3f777900cd00581964fa76d1055c6b768e88dfe17dcde176fbc242b5eac7"
   },
   "android/app/src/test/kotlin/com/openmausbot/companion/ui/MausCatalogueGoldenTest.kt": {
-    "candidate_blob": "e06ccb597a55a3297993f796f4b30dad0183a7ab",
+    "candidate_blob": "b8f0bb0cd7c6d44382c5dac7aa705b7b8c1c995c",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/mascot-bodies/generated.test.mjs",
-      "ios/Tests/CompanionCoreTests/MausBodiesTests.swift",
-      "src/components/Avatar.test.ts",
       "android/app/src/test/kotlin/com/openmausbot/companion/ui/MausCatalogueGoldenTest.kt"
     ],
-    "reason": "Keeps persisted body and expression identifiers, including object avatars, while using original StartupBot geometry and the installed local artwork. The generated contours, face bounds and native catalogs are checked against the shared protocol.",
-    "source_sha256": "2652b6658268f9e2d86163704ecd3f8bd3975f4af0159258da38b94aa7157367"
+    "reason": "Measures progress between the actual idle and laughing curves in the independent Android face catalog. The test requires distinct endpoints and retains easing and duration assertions.",
+    "source_sha256": "0c8d97522e7fd7e0eb3eab6cbf964bf34d03c436c0c4d313f1fba65d3ff6084e"
   },
   "android/app/src/test/kotlin/com/openmausbot/companion/ui/MausFaceTest.kt": {
     "candidate_blob": "f2df5ebdcae67c37c2b5927841ddd5464ba99117",
@@ -417,6 +427,126 @@
     "reason": "Documents the product’s supported verification paths and operator-managed delivery and account prerequisites. Keeps proprietary enterprise deployment out of OSS instructions.",
     "source_sha256": "be3181e95e3ddff15ef5a318b9f17f3ccf8a67ba08ec565eabfdb60c86bd90c6"
   },
+  "docs/verification/automatic-recovery.md": {
+    "candidate_blob": "98eae1329515ad49ac2a54cf52d36aaa089a02f7",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/automatic-recovery.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 6 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "5e8555d9ca528b1828da12a2fd559837e9baf8386a760e984b8c371e3a75b496"
+  },
+  "docs/verification/automation-reports.md": {
+    "candidate_blob": "45f7544ed38fc086e9be9e8b217f2afe86a09fa8",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/automation-reports.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 4 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "5d770408ef74e4cd43b29dec2b7c21079fec5d8f1c3353335853b2ce550789ff"
+  },
+  "docs/verification/bot-continuity.md": {
+    "candidate_blob": "b0cdffe0c8c7e5ac4db00ec1a7fb70e20f982adc",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/bot-continuity.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 3 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "009c7b8dbd4e221e95cb07658881e1f90e81a23f76f4d908dafaba2e6b70d68b"
+  },
+  "docs/verification/browser-live.md": {
+    "candidate_blob": "cffd26b3e9b146662fd8e496fc51efbef6e5058b",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/browser-live.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 8 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "651c48ed8eb369473dc29a2877e11be84443af4430006739d64fd412c0ec11b1"
+  },
+  "docs/verification/chat-polish.md": {
+    "candidate_blob": "84b2627c8537f6525dab69c5ccc29dda3f2ac38d",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/chat-polish.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 3 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "b7b54b110a72ff20873767dc5b88c4ccb8d6ded9d86e8d944f3a7bdb93b84f61"
+  },
+  "docs/verification/chat-ui.md": {
+    "candidate_blob": "3858e047670b8e8be6fbe1dbc6a00f30c41b6230",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/chat-ui.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 3 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "25adfcf7ee8423c388bf0a65ad50707329d1b994379c95b61b12493720077e85"
+  },
+  "docs/verification/claude-account.md": {
+    "candidate_blob": "d642606065b9c7e8abdd7c2b1604de992d8f2928",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/claude-account.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 1 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "3daca242d17a2a0b05a63b1d03beaaaa19beb76c60d9ffb0ee81265bc5bb5d8e"
+  },
+  "docs/verification/cline.md": {
+    "candidate_blob": "d87bef0c1cab9cfdf592a47a3e76bdf06b40eca3",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/cline.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 4 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "67bd0bd746c6aea49aa32a1ae908867e43f7bd7ee56b34fa8a55d17c4c8885c0"
+  },
+  "docs/verification/cloud-rail.md": {
+    "candidate_blob": "95a3ed55e26d778f7e3cc498c2670010e9faab91",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/cloud-rail.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 2 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "ab160c24c47202b0ce12fec359ffcc9871f89c545dd01a521ae803db5ce8ca7d"
+  },
+  "docs/verification/codex-account.md": {
+    "candidate_blob": "58dc14459ebd24efcfa631af2830d81e495d96f6",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/codex-account.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 2 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "da26247465bb31e9884d978405f30af4a917ee62065e51e01e514c44f6ffbea3"
+  },
+  "docs/verification/custom-acp-models.md": {
+    "candidate_blob": "bee65e12dde6419879d2635a94f86b1691c0f009",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/custom-acp-models.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 3 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "832e8f80bd1408b342ed17b59e9adba1e3168d0ae52cd15deaeda0821ab7dc4e"
+  },
+  "docs/verification/dictation.md": {
+    "candidate_blob": "9d54ddb2563a591173ce356525b71245db548ce6",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/dictation.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 2 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "5be958a1e5863dc31e8be6f6c627aa84992214d4a954771398f7e6a67d04b55f"
+  },
   "docs/verification/enterprise-license.md": {
     "candidate_blob": "b7b509739f90f0a3cd7072a39e89e33aa2fd2f65",
     "category": "excluded_infrastructure",
@@ -426,6 +556,146 @@
     ],
     "reason": "The distribution excludes the upstream Enterprise tree. This guide verifies OSS behavior with the layer absent rather than documenting commercial license grants.",
     "source_sha256": "7d771e87f9899c2bc47ec5df66e5fccefe3798233ef56efb385e2ad2703bec34"
+  },
+  "docs/verification/interval-restrictions.md": {
+    "candidate_blob": "6de41663e3ee83d7979c8abbdffca0ec718aed8e",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/interval-restrictions.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 2 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "c4bac8023dc91d22d6ad7618f7a64aff7fdb0ce54a20bb7fb194790ca9dc7240"
+  },
+  "docs/verification/japanese-desktop.md": {
+    "candidate_blob": "18bca2f0de08e75b54d54bd805959ff1a736432c",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/japanese-desktop.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 3 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "a401ce6298300063ee7d6199d2933b15b940a62acdfc246a9c0abf78f9553569"
+  },
+  "docs/verification/local-vm-resume.md": {
+    "candidate_blob": "ad58d9e3985e0f3e2a763731e88d2c247575f2eb",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/local-vm-resume.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 5 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "ea52b770fbdba99ae114199b169da7f0d772586a38773dfeee5f54154d1b2e81"
+  },
+  "docs/verification/mausbot.md": {
+    "candidate_blob": "65b3dfcd9363267be16c1369924282b28f09f958",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/mausbot.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 12 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "990bbe2ef5383342bda4636b28a3177b77d7862dd81eacee0ac493759c3190dc"
+  },
+  "docs/verification/mentions.md": {
+    "candidate_blob": "1fc93c0b6028700c7c9e413d1812fc3c4f42dd19",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/mentions.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 11 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "e7432ec73718e55ffeb02517605758294f7b43b7e61df6926f04c58c77f9b375"
+  },
+  "docs/verification/mobile-generated-images.md": {
+    "candidate_blob": "3064e21501b358e85e20f4c3cc16d3522109ef72",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/mobile-generated-images.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 3 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "abf7c201032f150672511e3ec267b96f250164d8de8cfd4223e497c7efafbd75"
+  },
+  "docs/verification/opencode-variants.md": {
+    "candidate_blob": "dde82b177f19fe15881c75a719e294feef22d939",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/opencode-variants.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 4 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "a676797ec5e7625780873019db73de3bfac9715d47305dfd7170e3987dc0fa45"
+  },
+  "docs/verification/phone-web-app.md": {
+    "candidate_blob": "802148d5e1a1d8faa4fc6061945f2bd7b7370098",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/phone-web-app.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 5 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "efb41a1c65c7aa8365980eaf0232bd6f98c89f668770665ef12ee87561ad1efb"
+  },
+  "docs/verification/reactions.md": {
+    "candidate_blob": "f1accf4a2890ad3be4a47df1b4d0c81fb31e5a00",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/reactions.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 2 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "1fb3f80ed2e4bdb7f7d82fa03c3066c760c68697eb8c4626fa14c40572bdb64e"
+  },
+  "docs/verification/room-pages.md": {
+    "candidate_blob": "8f296bb0c0a42b133ac9023fc612970e357ba537",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/room-pages.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 3 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "ac5f683103ccebb47d918abc1ea59746d684873f27b5ce26163e52ff2da0d678"
+  },
+  "docs/verification/team-bot-access.md": {
+    "candidate_blob": "189fcb52431608a26e0cf14c10bacfe58f3dcf64",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/team-bot-access.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 44 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "9ebbef6b9d46381313a310536c3a8f0d91d2332d4219d8c3c3025d75aa98fdf3"
+  },
+  "docs/verification/threads.md": {
+    "candidate_blob": "c4b68a9cb2db13c187a1f77ca1f25108213e4404",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/threads.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 4 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "c4a87617a6af949ae4bd2dd641e9ca6dd1bf135b8186b7471c8c3cc93b8960fd"
+  },
+  "docs/verification/tool-selection.md": {
+    "candidate_blob": "c5e14061fb773deb5e79cb2e48f5cacb5bab5f43",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/tool-selection.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 2 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "47e24b6038efcf7deb9b819af7deed0cfa1eb5e5d2b29b91bd3acae891c90853"
+  },
+  "docs/verification/widgets.md": {
+    "candidate_blob": "17f468c52c85136abb1503da72cbd991e77e4ea0",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "docs/verification/widgets.md",
+      "scripts/upstream-sync/policy/v0.1.201.json"
+    ],
+    "reason": "Preserves the upstream verification description. The 2 figure links identify excluded evidence at the original source commit. Displaying the guide does not embed those third-party images. The historical illustrations are not claims about a StartupBot device run.",
+    "source_sha256": "10de0b62727974989995dba9e8f25705fa13e519b156a914f98265ec078c49f5"
   },
   "ios/App/MausFaceData.swift": {
     "candidate_blob": "56c3a94f71937869b204dc955c670d8a9681661d",

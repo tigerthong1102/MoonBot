@@ -3153,7 +3153,7 @@
   "keys.providers.subtitle": "Claves con las que funcionan todos los bots de esta instalación, con cobro por token en tu cuenta del proveedor.",
   "keys.integrations.title": "Integraciones",
   "keys.anthropic.label": "Clave de API de Anthropic",
-  "keys.anthropic.desc": "Añade «Claude (API key)» al selector de modelos, con cobro por token en tu consola de Anthropic. Los bots de Claude con sesión iniciada conservan su plan.",
+  "keys.anthropic.desc": "Añade «Claude (API key)» al selector de modelos, con cobro por token en tu consola de Anthropic.",
   "keys.anthropic.warning": "Mientras esta clave esté guardada, todos los bots de Claude la usan en lugar de un inicio de sesión de Claude, con cobro por token en tu cuenta de Anthropic.",
   "keys.anthropic.everyBot": "Usar esta clave para todos los bots de Claude",
   "keys.anthropic.everyBotOn": "Todos los bots de Claude funcionan con esta clave en lugar de su inicio de sesión.",

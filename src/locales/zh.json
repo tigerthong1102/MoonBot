@@ -4301,7 +4301,7 @@
   "ollama.short.unreachable": "无法访问",
   "keys.integrations.title": "集成",
   "keys.anthropic.label": "Anthropic API 密钥",
-  "keys.anthropic.desc": "在模型选择器中添加「Claude（API 密钥）」，按 token向你的 Anthropic 管理后台计费。已登录的 Claude 机器人继续使用原有方案。",
+  "keys.anthropic.desc": "在模型选择器中添加「Claude（API 密钥）」，按 token向你的 Anthropic 管理后台计费。",
   "keys.anthropic.warning": "保存此密钥期间，每个 Claude 机器人都会使用它，而不用 Claude 登录，费用按 token 计入你的 Anthropic 账户。",
   "keys.anthropic.everyBot": "让每个 Claude 机器人都使用此密钥",
   "keys.anthropic.everyBotOn": "每个 Claude 机器人都会使用此密钥，而不用各自的登录。",

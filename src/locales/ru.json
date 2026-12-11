@@ -3336,7 +3336,7 @@
   "keys.providers.subtitle": "Ключи, на которых работают все боты этой установки; оплата по токенам с вашего аккаунта у провайдера.",
   "keys.integrations.title": "Интеграции",
   "keys.anthropic.label": "API-ключ Anthropic",
-  "keys.anthropic.desc": "Добавляет «Claude (API key)» в выбор моделей; оплата по токенам через консоль Anthropic. Авторизованные боты Claude сохраняют свой тариф.",
+  "keys.anthropic.desc": "Добавляет «Claude (API key)» в выбор моделей; оплата по токенам через консоль Anthropic.",
   "keys.anthropic.warning": "Пока этот ключ сохранён, каждый бот Claude использует его вместо входа в учётную запись; оплата по токенам с вашего аккаунта Anthropic.",
   "keys.anthropic.everyBot": "Использовать этот ключ для всех ботов Claude",
   "keys.anthropic.everyBotOn": "Все боты Claude работают на этом ключе вместо своей учётной записи.",

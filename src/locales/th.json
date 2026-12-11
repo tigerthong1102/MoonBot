@@ -4319,7 +4319,7 @@
   "ollama.short.unreachable": "เชื่อมต่อไม่ได้",
   "keys.integrations.title": "การเชื่อมต่อบริการ",
   "keys.anthropic.label": "API key ของ Anthropic",
-  "keys.anthropic.desc": "เพิ่ม “Claude (API key)” ในตัวเลือกโมเดล คิดค่าบริการต่อ token ในคอนโซล Anthropic บอท Claude ที่ลงชื่อเข้าใช้ยังใช้แพ็กเกจเดิม",
+  "keys.anthropic.desc": "เพิ่ม “Claude (API key)” ในตัวเลือกโมเดล คิดค่าบริการต่อ token ในคอนโซล Anthropic",
   "keys.anthropic.warning": "ระหว่างบันทึกคีย์นี้ บอท Claude ทุกตัวจะใช้คีย์แทนการลงชื่อเข้าใช้ Claude และคิดค่าบริการต่อ token ในบัญชี Anthropic ของคุณ",
   "keys.anthropic.everyBot": "ใช้คีย์นี้กับบอท Claude ทุกตัว",
   "keys.anthropic.everyBotOn": "บอท Claude ทุกตัวใช้คีย์นี้แทนการลงชื่อเข้าใช้",

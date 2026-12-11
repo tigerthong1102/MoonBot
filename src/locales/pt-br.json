@@ -4529,7 +4529,7 @@
   "ollama.short.unreachable": "Fora de alcance",
   "keys.integrations.title": "Integrações",
   "keys.anthropic.label": "Chave de API da Anthropic",
-  "keys.anthropic.desc": "Adiciona “Claude (chave de API)” ao seletor de modelos, com cobrança por token no seu console da Anthropic. Bots do Claude com login mantêm o plano deles.",
+  "keys.anthropic.desc": "Adiciona “Claude (chave de API)” ao seletor de modelos, com cobrança por token no seu console da Anthropic.",
   "keys.anthropic.warning": "Enquanto esta chave estiver salva, todos os bots do Claude a usam em vez de um login do Claude. A cobrança é por token na sua conta da Anthropic.",
   "keys.anthropic.everyBot": "Usar esta chave para todos os bots do Claude",
   "keys.anthropic.everyBotOn": "Todos os bots do Claude usam esta chave em vez do login deles.",

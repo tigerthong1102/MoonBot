@@ -4502,7 +4502,7 @@
   "ollama.short.unreachable": "無法連線",
   "keys.integrations.title": "整合",
   "keys.anthropic.label": "Anthropic API 金鑰",
-  "keys.anthropic.desc": "在模型選擇器中加入「Claude (API key)」，依 token 計費至你的 Anthropic 主控台。已登入的 Claude 機器人仍使用各自的方案。",
+  "keys.anthropic.desc": "在模型選擇器中加入「Claude (API key)」，依 token 計費至你的 Anthropic 主控台。",
   "keys.anthropic.warning": "儲存這把金鑰期間，所有 Claude 機器人都會改用它，而非 Claude 登入，並依 token 計費至你的 Anthropic 帳戶。",
   "keys.anthropic.everyBot": "所有 Claude 機器人都使用這把金鑰",
   "keys.anthropic.everyBotOn": "所有 Claude 機器人都會改用這把金鑰，而非各自的登入。",

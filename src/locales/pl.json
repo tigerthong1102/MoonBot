@@ -3353,7 +3353,7 @@
   "keys.providers.subtitle": "Klucze, na których działają wszystkie boty w tej instalacji, rozliczane za token na twoim koncie dostawcy.",
   "keys.integrations.title": "Integracje",
   "keys.anthropic.label": "Klucz API Anthropic",
-  "keys.anthropic.desc": "Dodaje „Claude (klucz API)” do wyboru modelu, rozliczane za token w twojej konsoli Anthropic. Zalogowane boty Claude zachowują swój plan.",
+  "keys.anthropic.desc": "Dodaje „Claude (klucz API)” do wyboru modelu, rozliczane za token w twojej konsoli Anthropic.",
   "keys.anthropic.warning": "Gdy ten klucz jest zapisany, każdy bot Claude używa go zamiast logowania Claude, rozliczane za token na twoim koncie Anthropic.",
   "keys.anthropic.everyBot": "Używaj tego klucza dla każdego bota Claude",
   "keys.anthropic.everyBotOn": "Każdy bot Claude działa na tym kluczu zamiast swojego logowania.",

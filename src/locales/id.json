@@ -4441,7 +4441,7 @@
   "ollama.short.unreachable": "Tidak dapat dijangkau",
   "keys.integrations.title": "Integrasi",
   "keys.anthropic.label": "Kunci API Anthropic",
-  "keys.anthropic.desc": "Menambahkan “Claude (kunci API)” ke pemilih model, ditagih per token ke konsol Anthropic Anda. Bot Claude yang sudah masuk tetap memakai paketnya.",
+  "keys.anthropic.desc": "Menambahkan “Claude (kunci API)” ke pemilih model, ditagih per token ke konsol Anthropic Anda.",
   "keys.anthropic.warning": "Selama kunci ini tersimpan, setiap bot Claude menggunakannya alih-alih masuk dengan akun Claude, ditagih per token ke akun Anthropic Anda.",
   "keys.anthropic.everyBot": "Gunakan kunci ini untuk setiap bot Claude",
   "keys.anthropic.everyBotOn": "Setiap bot Claude berjalan dengan kunci ini, bukan dengan akun tempatnya masuk.",

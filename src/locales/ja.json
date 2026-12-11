@@ -4416,7 +4416,7 @@
   "ollama.short.unreachable": "接続できません",
   "keys.integrations.title": "連携",
   "keys.anthropic.label": "Anthropic API キー",
-  "keys.anthropic.desc": "モデル選択に「Claude（API キー）」を追加します。Anthropic コンソールにトークン単位で請求されます。サインイン済みの Claude ボットは引き続き自身のプランを使います。",
+  "keys.anthropic.desc": "モデル選択に「Claude（API キー）」を追加します。Anthropic コンソールにトークン単位で請求されます。",
   "keys.anthropic.warning": "このキーを保存している間は、すべての Claude ボットが Claude のログインの代わりにこのキーを使い、Anthropic アカウントにトークン単位で請求されます。",
   "keys.anthropic.everyBot": "すべての Claude ボットにこのキーを使う",
   "keys.anthropic.everyBotOn": "すべての Claude ボットが、サインインの代わりにこのキーで動きます。",

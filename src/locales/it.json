@@ -4452,7 +4452,7 @@
   "ollama.short.unreachable": "Non è raggiungibile",
   "keys.integrations.title": "Integrazioni",
   "keys.anthropic.label": "Chiave API Anthropic",
-  "keys.anthropic.desc": "Aggiunge “Claude (chiave API)” al selettore dei modelli, addebitata a token sulla tua console Anthropic. I bot Claude già connessi restano sul loro piano.",
+  "keys.anthropic.desc": "Aggiunge “Claude (chiave API)” al selettore dei modelli, addebitata a token sulla tua console Anthropic.",
   "keys.anthropic.warning": "Finché questa chiave è salvata, ogni bot Claude la usa al posto di un accesso Claude, addebitata a token sul tuo account Anthropic.",
   "keys.anthropic.everyBot": "Usa questa chiave per ogni bot Claude",
   "keys.anthropic.everyBotOn": "Ogni bot Claude gira su questa chiave invece del proprio accesso.",

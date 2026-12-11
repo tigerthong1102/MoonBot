@@ -3513,7 +3513,7 @@
   "lmStudio.added": "이미 추가된 서버예요.",
   "keys.integrations.title": "통합",
   "keys.anthropic.label": "Anthropic API 키",
-  "keys.anthropic.desc": "모델 선택기에 “Claude (API key)”를 추가하고, Anthropic 콘솔에 토큰 단위로 청구돼요. 로그인한 Claude 봇은 기존 요금제를 유지해요.",
+  "keys.anthropic.desc": "모델 선택기에 “Claude (API key)”를 추가하고, Anthropic 콘솔에 토큰 단위로 청구돼요.",
   "keys.anthropic.warning": "이 키가 저장되어 있는 동안 모든 Claude 봇이 Claude 로그인 대신 이 키를 쓰며, Anthropic 계정에 토큰 단위로 청구돼요.",
   "keys.anthropic.everyBot": "모든 Claude 봇에 이 키 사용",
   "keys.anthropic.everyBotOn": "모든 Claude 봇이 로그인 대신 이 키로 실행돼요.",

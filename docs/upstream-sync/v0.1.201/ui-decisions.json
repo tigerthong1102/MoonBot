@@ -1549,6 +1549,28 @@
     "reason": "Use StartupBot or the explicit Chrome extension role in workspace-wide skill integrity warnings. Keep stored identifiers, permission decisions and transport contracts.",
     "source_sha256": "35097667fe9dcad6bccd8ee832edc3b8e496c8ec3e6e33055b5c90860f58bfcc"
   },
+  "server/host/tool-results-sweep.test.ts": {
+    "candidate_blob": "9733d53981f95d691373ec9f751a3d9af7696825",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/host/tool-results-sweep.test.ts",
+      "server/compacted-tool-results.ts",
+      "server/tool-result-retention.ts"
+    ],
+    "reason": "Exercise real compacted tool output recall after gate cleanup and host sweeps, including truncated results, sanitized-ID collisions, orphan expiry, and unavailable or changing transcripts.",
+    "source_sha256": "2f7f02d897e3a86e1fc5561567350f869706efa9f05b7d077a6504bdd45f97f1"
+  },
+  "server/host/tool-results-sweep.ts": {
+    "candidate_blob": "2b12df8f25b9895d4a81eb60ebc458d02fa1c057",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/host/tool-results-sweep.test.ts",
+      "server/compacted-tool-results.ts",
+      "server/tool-result-retention.ts"
+    ],
+    "reason": "Apply the imported age and cap scheduling to verified unreferenced hook outputs. Both pruning paths require a current transcript reference snapshot and retain files when lookup fails.",
+    "source_sha256": "57dc45a1152bdbcae0304f41393106ec83e69c2d0d6787f1db04059b973c4893"
+  },
   "server/login-fill.ts": {
     "candidate_blob": "064f55fa437f118952deba2e8fb135c5e824ba3e",
     "category": "imported_with_adaptation",
@@ -1558,6 +1580,17 @@
     ],
     "reason": "Use StartupBot or the explicit Chrome extension role in sign-in form failure guidance. Keep stored identifiers, permission decisions and transport contracts.",
     "source_sha256": "250a7352fbbbdb46710f4cf19a67120120deacc3ba9769b71d617d59d4506c44"
+  },
+  "server/mcp-gate.ts": {
+    "candidate_blob": "5773fe66f3470c0573ff601d4b9fd57cef552541",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/host/tool-results-sweep.test.ts",
+      "server/compacted-tool-results.ts",
+      "server/tool-result-retention.ts"
+    ],
+    "reason": "Scope startup expiry to the gate writer’s regular timestamped JSON files so the gate cannot remove hook output needed by conversation recall.",
+    "source_sha256": "7715d92511771dcfc605d61a21d4029f2a70f6d01b46f69863becdb7d8ed11fd"
   },
   "server/mcp-sign-in-card.test.ts": {
     "candidate_blob": "c3ba33a5b0b10226a00303903812b9dd68f18ec0",
@@ -2046,6 +2079,17 @@
     ],
     "reason": "Use StartupBot or the explicit Chrome extension role in skill integrity diagnostics. Keep stored identifiers, permission decisions and transport contracts.",
     "source_sha256": "0af291db69d7e7a9e0e761c9399c699feff8ca201aa085276a67aa2ad2a6e774"
+  },
+  "server/tool-result-spill.ts": {
+    "candidate_blob": "c068fd28c8e652f62148365513efefe5139a80ea",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "server/host/tool-results-sweep.test.ts",
+      "server/compacted-tool-results.ts",
+      "server/tool-result-retention.ts"
+    ],
+    "reason": "Derive a hook output path with the same raw thread, turn and item key for the persisted evidence reader and retention scanner.",
+    "source_sha256": "e490a40ce5a5d1e59cb56c0de7358da0c60114ff53141b9948b85713671fd95c"
   },
   "server/user-errors.ts": {
     "candidate_blob": "63216c034233a6b0323afb08c68f08ea14181ffa",

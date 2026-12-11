@@ -13,11 +13,16 @@ function threadSpillDir(root: string, threadId: string) {
   return dir && dir !== "." && dir !== ".." ? join(root, dir) : undefined;
 }
 
+export function hookOutputPath(root: string, threadId: string, turnId: string, itemId: string) {
+  const dir = threadSpillDir(root, threadId);
+  return dir && spillPath(dir, `${threadId}:${turnId}:${itemId}`);
+}
+
 export function readSpilledToolResult(root: string, threadId: string, turnId: string, itemId: string): string | undefined {
-  const threadDir = threadSpillDir(root, threadId);
-  if (!threadDir) return undefined;
+  const path = hookOutputPath(root, threadId, turnId, itemId);
+  if (!path) return undefined;
   try {
-    return readFileSync(spillPath(threadDir, `${threadId}:${turnId}:${itemId}`), "utf8");
+    return readFileSync(path, "utf8");
   } catch { return undefined; }
 }
 

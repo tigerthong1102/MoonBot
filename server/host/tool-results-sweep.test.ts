@@ -1,10 +1,15 @@
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { retainedToolOutputs } from "../tool-result-retention.ts";
+import { readCompactedToolOutput } from "../compacted-tool-results.ts";
+import { sweepSpill } from "../mcp-gate-spill.ts";
+import type { Message } from "../store.ts";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { spillToolResult } from "../tool-result-spill.ts";
-import { FIRST_PASS_MS, MAX_AGE_MS, STAMP_FILE, schedulePasses, startToolResultsSweep, sweepLine, sweepToolResults, toolResultsSweepMode } from "./tool-results-sweep.ts";
+import { hookOutputPath, spillToolResult } from "../tool-result-spill.ts";
+import { FIRST_PASS_MS, MAX_AGE_MS, MIN_AGE_MS, STAMP_FILE, schedulePasses, startToolResultsSweep, sweepLine, sweepToolResults, toolResultsSweepMode } from "./tool-results-sweep.ts";
 
 const NOW = Date.parse("2026-11-23T12:00:00Z");
 let base: string, root: string;
@@ -12,6 +17,9 @@ beforeEach(() => {
   base = mkdtempSync(join(tmpdir(), "tool-results-sweep-"));
   root = join(base, "tool-results");
   mkdirSync(root);
+  const db = new DatabaseSync(join(base, "messages.db"));
+  db.exec("CREATE TABLE messages(thread_id TEXT, kind TEXT, json TEXT)");
+  db.close();
 });
 afterEach(() => rmSync(base, { recursive: true, force: true }));
 
@@ -34,6 +42,64 @@ function seed() {
 }
 
 describe("the tool results' sweep", () => {
+  it("keeps recalled outputs across both sweeps, including colliding folders and truncated results", async () => {
+    const folder = join(root, "thread_a");
+    const subscriptions = [
+      { threadId: "thread/a", age: MAX_AGE_MS * 2, max: 100 },
+      { threadId: "thread_a", age: MIN_AGE_MS * 2, max: 8 },
+    ];
+    const db = new DatabaseSync(join(base, "messages.db"));
+    const original = "stored invoice total 4102";
+    const rows: Message[] = [];
+    try {
+      for (const { threadId, age, max } of subscriptions) {
+        const fullResult = spillToolResult(folder, `${threadId}:turn:tool`, original, max);
+        const row: Message = { id: "invoice", kind: "activity", role: "bot", at: 1, turnId: "turn",
+          tool: { name: "Read", itemId: "tool", output: "preview only", ok: true, fullResult } };
+        rows.push(row);
+        db.prepare("INSERT INTO messages VALUES(?,?,?)").run(threadId, row.kind, JSON.stringify(row));
+        utimesSync(hookOutputPath(root, threadId, "turn", "tool")!, new Date(NOW - age), new Date(NOW - age));
+      }
+      const orphan = put(join(folder, `${"a".repeat(64)}.txt`), MIN_AGE_MS * 3);
+      const oldGate = put(join(folder, "1700000000000-42-0-search.json"), MAX_AGE_MS * 3);
+      const unrelated = put(join(folder, "other.json"), MAX_AGE_MS * 3);
+      sweepSpill(folder, NOW);
+      expect(existsSync(oldGate)).toBe(false);
+      expect(existsSync(unrelated)).toBe(true);
+      const result = await sweepToolResults({ root, mode: "on", cap: 0, now: () => NOW });
+      expect(result).toMatchObject({ files: 1, overCap: 1, stopped: false });
+      expect(existsSync(orphan)).toBe(false);
+      expect(existsSync(unrelated)).toBe(true);
+      for (const [i, { threadId, max }] of subscriptions.entries()) {
+        const output = readCompactedToolOutput(threadId, "invoice", [rows[i]!], root)?.text;
+        expect(output).toBe(max >= original.length ? original : `${original.slice(0, max)}\n[… ${original.length - max} more characters omitted]`);
+      }
+      db.exec("DELETE FROM messages");
+      expect(await sweepToolResults({ root, mode: "on", cap: 0, now: () => NOW })).toMatchObject({ files: 2, overCap: 1 });
+    } finally { db.close(); }
+  });
+
+  it("rejects a stale lookup when a new transcript row is committed between candidates", () => {
+    const database = join(base, "messages.db");
+    const snapshot = retainedToolOutputs(root, database);
+    const writer = new DatabaseSync(database);
+    try {
+      const path = hookOutputPath(root, "thread", "turn", "item")!;
+      expect(snapshot.retains(path)).toBe(false);
+      writer.prepare("INSERT INTO messages VALUES(?,?,?)").run("thread", "activity", JSON.stringify({turnId: "turn", tool: {itemId: "item", fullResult: true}}));
+      expect(() => snapshot.retains(path)).toThrow("changed during sweep");
+    } finally { writer.close(); snapshot.close(); }
+  });
+
+  it("retains hook outputs when transcript lookup fails and still expires recognized gate files", async () => {
+    const files = seed();
+    writeFileSync(join(base, "messages.db"), "unreadable fixture");
+    expect(await sweepToolResults({ root, mode: "on", cap: 0, now: () => NOW })).toMatchObject({ stopped: true, files: 1 });
+    expect(existsSync(files.oldGate)).toBe(false);
+    expect(existsSync(files.oldHook)).toBe(true);
+    expect(existsSync(files.newHook)).toBe(true);
+  });
+
   it("is off unless set", () => {
     expect(toolResultsSweepMode({})).toBe("off");
     expect(toolResultsSweepMode({ OMB_TOOL_RESULTS_SWEEP: "please" })).toBe("off");

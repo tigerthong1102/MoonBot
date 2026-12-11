@@ -1,32 +1,20 @@
-// A Cloud home's full tool results (tool-results/<thread>/) are swept on a timer: every file older than a day goes.
-//
-// Two writers share each conversation's folder. The MCP gate (mcp-gate.ts) saves a large result there and hands the
-// model the path; it already removes its folder's files older than SPILL_MAX_AGE_MS (a day), but only when a gate
-// starts in that conversation. The engine hook (index.ts, tool-result-spill.ts) saves each tool's full output as
-// <hash>.txt; nothing reads those back (a row keeps only `fullResult: true`). So the same one-day rule, run for every
-// conversation, removes nothing a turn or the person still reads.
-//
-// Size first, age as the tie-breaker: past CAP_BYTES the hook's outputs (nothing reads them back) go oldest first, down
-// to an hour old. The gate's saved results keep the day: a model may be told to read one later the same day.
-// Nothing is removed while any turn runs.
-//
-// Files only: both writers make their folder and then write into it, so a folder removed between the two would fail
-// the write. Folders of deleted conversations go with the conversation. A link is never followed or removed.
+// Gate results expire after a day. Hook results remain readable for as long as any retained transcript row
+// references them, including inactive branches and truncated spills. Both writers own only matching filenames.
 import { lstatSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { lstat, opendir } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { GATE_OUTPUT, SPILL_MAX_AGE_MS } from "../mcp-gate-spill.ts";
+import { HOOK_OUTPUT, retainedToolOutputs } from "../tool-result-retention.ts";
+import { basename, dirname, join } from "node:path";
 import { setImmediate as yieldNow, setTimeout as sleep } from "node:timers/promises";
 
 export type ToolResultsSweepMode = "off" | "report" | "on";
 
 /** The MCP gate's own age for its saved results (mcp-gate.ts SPILL_MAX_AGE_MS). */
-export const MAX_AGE_MS = 24 * 60 * 60_000;
+export const MAX_AGE_MS = SPILL_MAX_AGE_MS;
 /** Past this, the hook's outputs younger than a day go too, oldest first. */
 export const CAP_BYTES = 1024 ** 3;
 /** Never under the cap: a result this new may belong to a turn that has just paused. */
 export const MIN_AGE_MS = 60 * 60_000;
-/** The engine hook's full tool output (tool-result-spill.ts): a sha256 of its key, then .txt. */
-const HOOK_OUTPUT = /^[0-9a-f]{64}\.txt$/;
 /** Soon after a start (a home that sleeps by stopping may be up only minutes), after the logs' sweep (3 minutes) and
  * before the engine sessions' (7), so the three do not start at once. */
 export const FIRST_PASS_MS = 5 * 60_000;
@@ -84,6 +72,7 @@ export async function sweepToolResults(deps: {
   turnWaitMs?: number;
   cap?: number;
   now?(): number;
+  databasePath?: string;
 }): Promise<ToolResultsSweepResult> {
   const now = deps.now?.() ?? Date.now();
   const cap = deps.cap ?? CAP_BYTES;
@@ -95,10 +84,22 @@ export async function sweepToolResults(deps: {
     if (deps.paused?.()) result.stopped = true;
     return !result.stopped;
   };
+  let retained: ReturnType<typeof retainedToolOutputs> | undefined;
+  let lookupFailed = false;
   const remove = async (path: string, dev: number, ino: number): Promise<boolean> => {
     if (!(await quietMoment(deps, deps.turnWaitMs ?? TURN_WAIT_MS))) {
       result.stopped = true;
       return false;
+    }
+    if (HOOK_OUTPUT.test(basename(path))) {
+      if (lookupFailed) return false;
+      try {
+        retained ??= retainedToolOutputs(deps.root, deps.databasePath ?? join(dirname(deps.root), "messages.db"));
+        if (retained.retains(path)) return false;
+      } catch {
+        lookupFailed = true;
+        return false;
+      }
     }
     if (deps.mode !== "on") return true;
     // The file listed and nothing else: the check is by device and inode, so a folder swapped for a link since the
@@ -112,58 +113,64 @@ export async function sweepToolResults(deps: {
       return false;
     }
   };
-  const young: Array<{ path: string; dev: number; ino: number; size: number; mtimeMs: number }> = [];
-  let youngBytes = 0;
-  const top = await opendir(deps.root).catch(() => null);
-  if (!top) return result;
-  for await (const folder of top) {
-    if (!(await pace())) break;
-    if (!folder.isDirectory()) continue;
-    const dir = join(deps.root, folder.name);
-    // Dirent says what readdir saw; a folder swapped for a link since then is caught here.
-    if (!(await stat(dir))?.isDirectory()) continue;
-    result.folders++;
-    const inner = await opendir(dir).catch(() => null);
-    if (!inner) continue;
-    for await (const entry of inner) {
+  try {
+    const young: Array<{ path: string; dev: number; ino: number; size: number; mtimeMs: number }> = [];
+    let remainingBytes = 0;
+    const top = await opendir(deps.root).catch(() => null);
+    if (!top) return result;
+    for await (const folder of top) {
       if (!(await pace())) break;
-      if (!entry.isFile()) continue;
-      const path = join(dir, entry.name);
-      const stats = await stat(path);
-      if (!stats?.isFile()) continue;
-      if (now - stats.mtimeMs < MAX_AGE_MS) {
-        if (HOOK_OUTPUT.test(entry.name)) young.push({ path, dev: stats.dev, ino: stats.ino, size: stats.size, mtimeMs: stats.mtimeMs });
-        youngBytes += stats.size;
-        continue;
+      if (!folder.isDirectory()) continue;
+      const dir = join(deps.root, folder.name);
+      // Dirent says what readdir saw; a folder swapped for a link since then is caught here.
+      if (!(await stat(dir))?.isDirectory()) continue;
+      result.folders++;
+      const inner = await opendir(dir).catch(() => null);
+      if (!inner) continue;
+      for await (const entry of inner) {
+        if (!(await pace())) break;
+        if (!entry.isFile() || (!HOOK_OUTPUT.test(entry.name) && !GATE_OUTPUT.test(entry.name))) continue;
+        const path = join(dir, entry.name);
+        const stats = await stat(path);
+        if (!stats?.isFile()) continue;
+        if (now - stats.mtimeMs < MAX_AGE_MS) {
+          if (HOOK_OUTPUT.test(entry.name)) young.push({ path, dev: stats.dev, ino: stats.ino, size: stats.size, mtimeMs: stats.mtimeMs });
+          remainingBytes += stats.size;
+          continue;
+        }
+        if (!(await remove(path, stats.dev, stats.ino))) {
+          if (result.stopped) break;
+          remainingBytes += stats.size;
+          continue;
+        }
+        result.files++;
+        result.bytes += stats.size;
       }
-      if (!(await remove(path, stats.dev, stats.ino))) {
+      if (result.stopped) return result;
+    }
+    young.sort((a, b) => a.mtimeMs - b.mtimeMs);
+    for (const file of young) {
+      if (remainingBytes <= cap || now - file.mtimeMs < MIN_AGE_MS) break;
+      if (!(await remove(file.path, file.dev, file.ino))) {
         if (result.stopped) break;
         continue;
       }
+      remainingBytes -= file.size;
       result.files++;
-      result.bytes += stats.size;
+      result.overCap++;
+      result.bytes += file.size;
     }
-    if (result.stopped) return result;
+    return result;
+  } finally {
+    retained?.close();
+    if (lookupFailed) result.stopped = true;
   }
-  young.sort((a, b) => a.mtimeMs - b.mtimeMs);
-  for (const file of young) {
-    if (youngBytes <= cap || now - file.mtimeMs < MIN_AGE_MS) break;
-    if (!(await remove(file.path, file.dev, file.ino))) {
-      if (result.stopped) break;
-      continue;
-    }
-    youngBytes -= file.size;
-    result.files++;
-    result.overCap++;
-    result.bytes += file.size;
-  }
-  return result;
 }
 
 export function sweepLine(result: ToolResultsSweepResult): string {
   const verb = result.mode === "report" ? "would free" : "freed";
   return `[tool-results] ${result.mode}: ${result.files} saved results in ${result.folders} conversations (${result.overCap} under a day old, over the cap); ${verb} ${(result.bytes / 1024 / 1024).toFixed(1)} MB`
-    + (result.stopped ? " (stopped for a move, a backup or a running turn; the next pass carries on)" : "");
+    + (result.stopped ? " (incomplete; paused, busy or transcript references unavailable; will retry)" : "");
 }
 
 /** Cloud homes only, and only with OMB_TOOL_RESULTS_SWEEP set: a pass when due, at the earliest FIRST_PASS_MS after start. */
@@ -175,7 +182,7 @@ export function startToolResultsSweep(deps: { cloudHome: boolean; env: NodeJS.Pr
     // A frozen or backing-up home: no read, no change, and no stamp, so the pass is tried again soon.
     if (deps.paused?.()) return false;
     try {
-      const result = await sweepToolResults({ root: deps.root, mode, paused: deps.paused, turnsRunning: deps.turnsRunning });
+      const result = await sweepToolResults({ root: deps.root, databasePath: join(deps.dataDir, "messages.db"), mode, paused: deps.paused, turnsRunning: deps.turnsRunning });
       if (result.files || result.stopped) log(sweepLine(result));
       return !result.stopped;
     } catch (error) {

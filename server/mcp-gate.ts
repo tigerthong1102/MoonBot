@@ -1,6 +1,7 @@
 // stdout is the MCP transport. Never log there.
 import { spawn } from "node:child_process";
-import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { sweepSpill } from "./mcp-gate-spill.ts";
 import { join } from "node:path";
 import { allowsTool, parseToolScope, type ToolScope } from "../shared/tool-scope.ts";
 
@@ -46,7 +47,6 @@ const gateEnv = gateEnvironment();
 const NAME = gateEnv.OMB_GATE_NAME || "mcp";
 const SPILL_DIR = gateEnv.OMB_GATE_SPILL_DIR || "";
 const BUDGET = normalizeResultBudget(Number(gateEnv.OMB_GATE_BUDGET));
-const SPILL_MAX_AGE_MS = 24 * 60 * 60_000;
 const SPILL_HINT = gateEnv.OMB_GATE_SPILL_HINT === "1";
 /** The gate serves a tool search over its upstream's tools: "auto" once they are too many to list, "always" when the turn's
  * tool menu left this server out. */
@@ -105,23 +105,6 @@ function upstreamSpec(): Upstream {
     fail("OMB_GATE_UPSTREAM needs a command");
   }
   return spec;
-}
-
-function sweepSpill(dir: string): void {
-  let entries: string[];
-  try {
-    entries = readdirSync(dir);
-  } catch {
-    return;
-  }
-  const cutoff = Date.now() - SPILL_MAX_AGE_MS;
-  for (const entry of entries) {
-    try {
-      const path = join(dir, entry);
-      if (statSync(path).mtimeMs < cutoff) rmSync(path, { force: true });
-    } catch {
-    }
-  }
 }
 
 let spilled = 0;

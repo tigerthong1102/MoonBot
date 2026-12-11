@@ -9,13 +9,13 @@
     "reason": "Keep repository text normalization for captured skill fixtures and binary classification for native fonts, audio, PDF and spreadsheet fixtures."
   },
   ".github/workflows/ci.yml": {
-    "candidate_sha256": "d055d955023371fa759601f77068ec0c12dc413aae3e5bee44f8decfc556c9c0",
+    "candidate_sha256": "e39f86333265356cc86c00d06e033c060a418fbbbbfef3cb4307145c78ee7b5d",
     "category": "imported_with_adaptation",
     "evidence": [
       "scripts/ci-scope.test.ts",
       ".github/workflows/ci.yml"
     ],
-    "reason": "Retain upstream test selection, with StartupBot's native platform coverage, Vietnamese and private automation suites, Windows shard allocation and read-only integration CI. Restricted Enterprise tests do not ship."
+    "reason": "Retain upstream test selection, with StartupBot's native platform coverage, Vietnamese and private automation suites, Windows shard allocation and read-only integration CI. Restricted Enterprise tests do not ship. Package builds install Ubuntu tooling from the configured official Ubuntu source to avoid unrelated third-party repository outages."
   },
   ".github/workflows/connector-e2e.yml": {
     "candidate_sha256": "bf7356a60aaa94fd869adfd9ffade8bb5543ba305935374a8ddccbf18df46ee8",
@@ -44,12 +44,12 @@
     "reason": "Keep the original npm publication and package credentials workflow available for review without a runnable Actions event."
   },
   ".github/workflows/package-linux.yml": {
-    "candidate_sha256": "fffac1fd78744942d725ae5e43f6bc207a0e9045b988df6f7f795cba60b4c8b2",
+    "candidate_sha256": "c17f5875b7bc781f81700dde2a0d846e36ba04f14aabe6f65673cc5076132805",
     "category": "imported_with_adaptation",
     "evidence": [
       ".github/workflows/package-linux.yml"
     ],
-    "reason": "Build internal StartupBot packages with platform-specific identity, x86_64 and arm64 simulator support and privacy checks. Publish no app or update feeds. The installed macOS and Windows server smoke locates the packaged browser automation module under browser-automation."
+    "reason": "Build internal StartupBot packages with platform-specific identity, x86_64 and arm64 simulator support and privacy checks. Publish no app or update feeds. The installed macOS and Windows server smoke locates the packaged browser automation module under browser-automation. Package builds install Ubuntu tooling from the configured official Ubuntu source to avoid unrelated third-party repository outages."
   },
   ".github/workflows/prepare-release.yml": {
     "candidate_sha256": null,
@@ -348,6 +348,15 @@
       "electron/updater.test.mjs"
     ],
     "reason": "Apply existing StartupBot update policy and native version identity to the upstream quiet-update coordinator, staged download events and restart handling."
+  },
+  "evals/runners/local-vm-world.ts": {
+    "candidate_sha256": "e3b263231bf49481bfb182d905af530e6a876b3206c38d1d0713f2635b4a3935",
+    "category": "imported_with_adaptation",
+    "evidence": [
+      "evals/runners/local-vm-world.test.ts",
+      "evals/scenarios/lazy-claim-rejection.json"
+    ],
+    "reason": "Exercise the original lazy local VM scenarios with the configured fake Claude instance explicitly selected. Supply a synthetic local API key to satisfy the SDK admission requirement in the isolated evaluator."
   },
   "evals/tool-choice/run-tool-choice.ts": {
     "candidate_sha256": "083d34b19687a66fcbe48a0315410a7e2c31ce12865f496605210fb1e4c5bfb4",

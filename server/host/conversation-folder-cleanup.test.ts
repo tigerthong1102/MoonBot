@@ -9,6 +9,13 @@ import { createConversationFolderCleanup, deleteTimeCleanup, folderMentions, gat
 
 /** Hooks into the file calls the cleanup makes, to swap a folder for a link at the worst moment. */
 const fsHooks = vi.hoisted(() => ({ renames: 0 } as { renames: number; afterRename?: (n: number, from: string, to: string) => void; beforeReaddir?: (path: string) => void }));
+vi.mock("node:fs", async (importOriginal) => {
+  const real = await importOriginal<typeof import("node:fs")>();
+  return { ...real, renameSync: (from: string, to: string) => {
+    real.renameSync(from, to);
+    if (basename(to).startsWith("check-")) fsHooks.afterRename?.(++fsHooks.renames, from, to);
+  } };
+});
 vi.mock("node:fs/promises", async (importOriginal) => {
   const real = await importOriginal<typeof import("node:fs/promises")>();
   return {
@@ -323,9 +330,38 @@ describe("a folder something remaining still uses", () => {
     for (const path of tree.gone) expect(existsSync(path)).toBe(false);
   });
 
+  it.each(["busy", "referenced"] as const)("keeps the idle install when it becomes %s during quarantine preparation", async (change) => {
+    const f = fixture();
+    const folder = f.folder("scout", "old");
+    const install = f.install(folder);
+    const pass = await f.cleanup.idlePass(["old"]);
+    const { trees } = await f.cleanup.idleInstalls(folder, "old", pass);
+    expect(trees).toHaveLength(1);
+    let busy = false;
+    const pending = f.cleanup.retireIdle(folder, "old", trees[0]!, pass, () => busy ? "its bot is working" : null);
+    if (change === "busy") busy = true;
+    else f.bots.push({ id: "another", tasks: [{ threadId: "active", cwd: folder }] });
+    expect(await pending).toContain(change === "busy" ? "its bot is working" : "a remaining conversation works in");
+    expect(existsSync(join(install, "left-pad", "index.js"))).toBe(true);
+    expect(f.removingEmpty()).toBe(true);
+  });
+
+  it.each(["workspace", "results", "paused"] as const)("keeps a newly protected %s at the move boundary", async (change) => {
+    let paused: string | null = null;
+    const thread = "a".repeat(80);
+    const f = fixture({ paused: () => paused, beforeMove: () => {
+      if (change === "paused") paused = "backup";
+      else f.bots.push({ id: "scout", tasks: [{ threadId: thread + "b", cwd: f.folder("scout", thread) }] });
+    } });
+    const entry = change === "results" ? put(join(f.dataDir, "tool-results", thread, "result.txt")) : f.install(f.folder("scout", thread));
+    await deleteAndWait(f, thread);
+    expect(existsSync(entry)).toBe(true);
+    expect(f.removingEmpty()).toBe(true);
+  });
+
   it("checks again before each move: a conversation that starts working there keeps the rest", async () => {
-    let moves = 0;
-    const f = fixture({ paused: () => { if (++moves === 1) f.bots.push({ id: "scout", tasks: [{ threadId: "new", cwd: f.folder("scout", "t1") }] }); return null; } });
+    const f = fixture();
+    fsHooks.afterRename = (n) => { if (n === 1) f.bots.push({ id: "scout", tasks: [{ threadId: "new", cwd: f.folder("scout", "t1") }] }); };
     const tree = f.work("scout", "t1").fill();
     await deleteAndWait(f, "t1");
     expect(tree.gone.filter(existsSync)).toHaveLength(1);

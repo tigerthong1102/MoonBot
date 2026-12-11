@@ -2317,11 +2317,12 @@
   },
   "server/host/cloud-turn-cap.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the cloud turn cap header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "Keep the signed-plan contract and remove algorithm narration from the turn cap ledger. Its comment-free emitted JavaScript is unchanged. Tests verify the human reservation, the ordering of waiting people and background work, and gate limits.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "server/host/cloud-turn-cap.test.ts",
+      "server/engine-turn-cap.test.ts"
     ],
-    "candidate_sha256": "3711d384303d11c254d6cf2ba92a916e0dd665225b5acd0dffbb29f70667df35"
+    "candidate_sha256": "fed2fe57d1e8b2067b671860c5ff99e249ab00f3e0c26c91f83606b950f0603e"
   },
   "server/host/connector-gate-host.ts": {
     "category": "imported_with_adaptation",
@@ -2341,11 +2342,13 @@
   },
   "server/host/conversation-folder-cleanup.ts": {
     "category": "imported_with_adaptation",
-    "reason": "Applied the repository comment rules to the conversation folder cleanup header. All source bytes following that header match the reviewed integration checkpoint.",
+    "reason": "At the first quarantine rename, synchronously revalidate the latest pause, idle eligibility, live workspace records or colliding tool-result names, and filesystem identity. Unverified entries remain outside the drain queue.",
     "evidence": [
-      "docs/upstream-sync/v0.1.201/reference/host-header-review.json"
+      "server/host/conversation-folder-cleanup.test.ts",
+      "server/host/idle-reclaim.test.ts",
+      "server/host/idle-reclaim-reinstall.test.ts"
     ],
-    "candidate_sha256": "243ab454645d66c29759ee1f8fb8a48b7fbf91ab43ffb867f456b0ffb59f7dde"
+    "candidate_sha256": "02e4cbe13b869cf6b9e82b4aec32913c7177d3ea7bf2c26ecc10e828e1363912"
   },
   "server/host/email-draft-host.ts": {
     "category": "imported_with_adaptation",
@@ -3174,5 +3177,14 @@
     ],
     "reason": "Ask Windows PowerShell for the same LocalApplicationData known folder used by the real directory-pin compiler. Assert it resolves underneath the isolated profile, and exercise actual directory pinning and handle release.",
     "candidate_sha256": "342f6b6a6c8d5dc1ebfab491ffb2f83cfb2ad8dd7e362f77f28ba10a09ec9487"
+  },
+  "server/host/conversation-folder-cleanup.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercise a newly busy thread, live workspace reference, colliding tool-result thread, and backup pause before the first quarantine move. Preserve existing filesystem substitution, rollback, partial reclamation and quarantine draining coverage.",
+    "evidence": [
+      "server/host/conversation-folder-cleanup.test.ts",
+      "server/host/idle-reclaim.test.ts"
+    ],
+    "candidate_sha256": "83cf290eeb2088f3599c56c4c8eab0a0be94ed276746c921fc830839976815a7"
   }
 }

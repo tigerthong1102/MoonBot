@@ -61,14 +61,8 @@ export interface TurnCapReply { turnCap: { mode: TurnCapMode; max: number; sourc
 
 const noTotals = (): TurnCapTotals => ({ turns: 0, personWaits: 0, personWaitMs: 0, botWaits: 0, botWaitMs: 0, botHeld: 0 });
 
-/** Counts what a limit of `max()` turns at once would have done to the turns that ran, without holding any. Each turn that
- * starts takes a place in a line kept only here: a place when one is free (and, for work that is not a person's own, when
- * such work holds fewer than all but one), otherwise it "would have waited" until a turn with a place ends, a person's own
- * first. The wait is an estimate: a turn held back would also have ended later than it did. */
 export class TurnCapLedger {
-  /** Every turn running, and whether it is a person's own. */
   private readonly running = new Map<string, boolean>();
-  /** The ones that have a place in the line kept here. */
   private readonly placed = new Set<string>();
   private readonly pending: Array<{ threadId: string; since: number; person: boolean }> = [];
   private readonly boot = noTotals();
@@ -90,8 +84,6 @@ export class TurnCapLedger {
     this.hour.turns += 1; this.boot.turns += 1;
     const max = this.deps.max();
     const idle = this.asker();
-    // Fewer turns than places, and nothing in the line: it has a place whoever waits on others. Only the hour's most
-    // may still ask who does, and only when more turns run than it has counted.
     if (!this.pending.length && this.running.size < max) { this.placed.add(threadId); this.peak(max, idle); return; }
     this.seat(max, idle);
     const taken = this.taken(max, idle);
@@ -124,7 +116,6 @@ export class TurnCapLedger {
   /** Nothing is counted while the limit is off: what was running is forgotten, the hours kept. */
   clear(): void { this.running.clear(); this.placed.clear(); this.pending.length = 0; }
 
-  /** Whether a turn waits on work it handed out, and so holds no place: each turn is asked at most once in one look. */
   private asker(): (threadId: string) => boolean {
     const known = new Map<string, boolean>();
     return (threadId) => {
@@ -134,15 +125,12 @@ export class TurnCapLedger {
     };
   }
 
-  /** Turns running now that hold a place or would. */
   private occupied(idle: (threadId: string) => boolean): number {
     let all = 0;
     for (const threadId of this.running.keys()) if (!idle(threadId)) all += 1;
     return all;
   }
 
-  /** The places held in the line kept here. It stops asking once every place is found held: nothing can be given then,
-   * so on a home at its number a look asks about as many turns as there are places, not as many as run. */
   private taken(max: number, idle: (threadId: string) => boolean): { all: number; bots: number } {
     let all = 0, bots = 0;
     for (const threadId of this.placed) {
@@ -154,7 +142,6 @@ export class TurnCapLedger {
     return { all, bots };
   }
 
-  /** Gives free places to the turns in the line, a person's own first, then by arrival. */
   private seat(max: number, idle: (threadId: string) => boolean): void {
     if (!this.pending.length) return;
     const taken = this.taken(max, idle);
@@ -177,7 +164,6 @@ export class TurnCapLedger {
     this.hour[key] += ms; this.boot[key] += ms;
   }
 
-  /** The hour's most turns at once. No more can hold a place than are running, so nobody is asked until that passes it. */
   private peak(max: number, idle: (threadId: string) => boolean): void {
     if (this.running.size <= this.hour.peak) return;
     const now = this.occupied(idle);

@@ -5,7 +5,7 @@
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { chmod, lstat, mkdir, readFile, readdir, readlink, realpath, rename, rmdir, unlink } from "node:fs/promises";
-import { lstatSync, readdirSync, realpathSync } from "node:fs";
+import { lstatSync, readdirSync, realpathSync, renameSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export const REMOVING_DIR = ".removing";
@@ -458,13 +458,10 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
 
   const sameNode = (a: { dev: number; ino: number }, b: { dev: number; ino: number }) => a.dev === b.dev && a.ino === b.ino;
 
-  /** Moves `tree` into .removing; false (and the tree untouched) when that cannot be done safely. The move lands first
-   * under a name the drain never takes (check-…), is compared there by device and inode, and only then gets the drain's
-   * name; something else moved there (a link swapped in on the way) is put back, and if that fails it stays under check-…
-   * for a person to look at, never drained. */
-  async function retire(root: string, tree: FoundTree): Promise<boolean> {
-    const paused = deps.paused?.() ?? null;
-    if (paused) { log(`cleanup: kept ${tree.path} for now: ${paused}`); return false; }
+  /** Only entries verified after the move may enter the drain queue. Failed restorations stay under check- names. */
+  async function retire(root: string, tree: FoundTree, keep: () => string | null): Promise<string | null> {
+    const paused = deps.paused?.();
+    if (paused) { log(`cleanup: kept ${tree.path} for now: ${paused}`); return paused; }
     try {
       await mkdir(removing, { recursive: true, mode: 0o700 });
       if (!plainFolderUnder(dataDir, dataDir, removing)) throw new Error(`${REMOVING_DIR} is not a plain folder`);
@@ -473,11 +470,12 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
       if (!before.isDirectory() || !sameNode(before, tree)) throw new Error("it changed since it was checked");
       const parent = realpathSync.native(dirname(tree.path));
       deps.beforeMove?.(tree.path);
-      // The last look, with no wait before the move: the folder it is in is still where it was (no link swapped in).
-      if (real(dirname(tree.path)) !== parent || !sameNode(lstatSync(tree.path), tree)) throw new Error("it changed since it was checked");
       const name = `${Date.now()}-${randomBytes(6).toString("hex")}`;
       const checking = join(removing, `check-${name}`);
-      await rename(tree.path, checking);
+      const reason = deps.paused?.() ?? keep();
+      if (reason) { log(`cleanup: kept ${tree.path} for now: ${reason}`); return reason; }
+      if (real(dirname(tree.path)) !== parent || !sameNode(lstatSync(tree.path), tree)) throw new Error("it changed since it was checked");
+      renameSync(tree.path, checking);
       const moved = await lstat(checking);
       if (!sameNode(moved, tree)) {
         // Something else was moved: put it back where it was and keep it.
@@ -489,10 +487,10 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
         throw new Error("what was moved is not what was checked; put back");
       }
       await rename(checking, join(removing, name));
-      return true;
+      return null;
     } catch (error) {
       warn(`cleanup: kept ${tree.path}: ${message(error)}`);
-      return false;
+      return "it could not be moved safely";
     }
   }
 
@@ -568,25 +566,26 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
     if (job.kind === "results") {
       const name = job.name;
       // A name another thread's results may also be kept under (the gate cuts names at 80 characters) stays.
-      const shared = [...view.now().live].some((id) => hookResultsName(id) === name || gateResultsName(id) === name);
-      if (shared || !ID.test(name) || name === "thread") return;
+      const keep = () => [...view.now().live].some((id) => hookResultsName(id) === name || gateResultsName(id) === name)
+        ? "a remaining conversation shares the results folder" : null;
+      if (!ID.test(name) || name === "thread" || keep()) return;
       const path = join(resultsRoot, name);
       const stats = await lstat(path).catch(() => null);
-      if (stats?.isDirectory() && await retire(resultsRoot, { path, dev: stats.dev, ino: stats.ino })) totals.folders++;
+      if (stats?.isDirectory() && (await retire(resultsRoot, { path, dev: stats.dev, ino: stats.ino }, keep)) === null) totals.folders++;
       return;
     }
     if (!realFolder(job.folder)) return;
-    const why = heldByRecords(job.folder, view);
+    const keep = () => heldByRecords(job.folder, view);
+    const why = keep();
     if (why) return log(`cleanup: kept ${job.folder}: ${why}`);
     const trees = await rebuildable(job.folder, (path, reason) => log(`cleanup: kept ${path}: ${reason}`));
     if (!trees.length) return;
     const late = await heldBy(job.folder, view, await mentioned());
     if (late) return log(`cleanup: kept ${job.folder}: ${late}`);
     for (const tree of trees) {
-      // Checked again just before each move: a conversation may have started working there meanwhile.
-      const again = heldByRecords(job.folder, view);
-      if (again) return log(`cleanup: kept ${job.folder}: ${again}`);
-      if (await retire(tasksRoot, tree)) totals.folders++;
+      const reason = await retire(tasksRoot, tree, keep);
+      if (reason === null) totals.folders++;
+      else if (reason !== "it could not be moved safely") return;
     }
   }
 
@@ -699,9 +698,8 @@ export function createConversationFolderCleanup(deps: FolderCleanupDeps) {
    * (null while the conversation is still idle), both just before the rename. */
   async function retireIdle(folder: string, threadId: string, tree: FoundTree, pass: IdlePass, still: () => string | null): Promise<string | null> {
     if (!inside(folder, tree.path) || fold(resolve(folder)) === fold(resolve(tree.path))) return "not inside that conversation's folder";
-    const why = heldByRecords(folder, pass.view as View, threadId) ?? still();
-    if (why) return why;
-    return (await retire(tasksRoot, tree)) ? null : "it could not be moved safely";
+    const keep = () => heldByRecords(folder, pass.view as View, threadId) ?? still();
+    return keep() ?? retire(tasksRoot, tree, keep);
   }
 
   return {

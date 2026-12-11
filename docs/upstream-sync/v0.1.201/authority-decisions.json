@@ -673,6 +673,22 @@
     ],
     "candidate_sha256": "d7fd67833c72a567a8dc9c643d2ff303f43d221899fc8316abdbe4fa1685c355"
   },
+  "scripts/server-locale-plugin.mjs": {
+    "category": "imported_with_adaptation",
+    "reason": "Emits UTF-8 localized strings in the Node server bundle so all server lines fit the existing size budget and every renderer-only key stays excluded.",
+    "evidence": [
+      "scripts/server-locale-plugin.mjs"
+    ],
+    "candidate_sha256": "e33690b9a558acb070689334e54ab40af59ffdac9273384dece4961ee964e981"
+  },
+  "scripts/server-locale-plugin.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Measures the actual emitted UTF-8 byte length against the existing 1.2 MB budget and verifies localized StartupBot wording and absence of client screens.",
+    "evidence": [
+      "scripts/server-locale-plugin.test.ts"
+    ],
+    "candidate_sha256": "de3d54f8373ab65c80f0e098ad80f8914b9eb8eeab44342a20f08a5f89667db1"
+  },
   "scripts/testing/browser-script.e2e.test.ts": {
     "category": "stronger_startupbot",
     "reason": "Runs the pinned agent-browser and Chrome on local pages. The assertions read live form references for the observed accessible label, verify form state and require the StartupBot truncation notice on a large response.",
@@ -1093,6 +1109,14 @@
       "server/bulk-delete-tasks.e2e.test.ts"
     ],
     "candidate_sha256": "a933a207961d70db9a30cc9a9eae90884891fb0f2c24684cf8cadd42bd725fd9"
+  },
+  "server/cache-keepwarm-stopped.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Runs automated cache maintenance only on a fake, explicitly opted-in one-hour-cache endpoint and preserves its stopped diagnostics through a wait follow-up.",
+    "evidence": [
+      "server/cache-keepwarm-stopped.e2e.test.ts"
+    ],
+    "candidate_sha256": "1ecf08fe3f296805b3a0dbacf36343f160777676efcf269b3bb3e650c2d3c0d1"
   },
   "server/cache-keepwarm-waits.e2e.test.ts": {
     "category": "imported_with_adaptation",
@@ -1626,6 +1650,22 @@
       "server/email/send-turn-lifetime.test.ts"
     ],
     "candidate_sha256": "05672676ea44b739e34ae9b76ed8a9e61e5e620177d9ff10f8dcecc209ceffda"
+  },
+  "server/engine-limits.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Checks the actual SDK API-key quota contract and reason, along with valid, invalid and expired turn capabilities.",
+    "evidence": [
+      "server/engine-limits.e2e.test.ts"
+    ],
+    "candidate_sha256": "0b2e4e871d53295ef9ac4ee7cedbb20e95ca70efd4c1b2a558ba61acc6baf30b"
+  },
+  "server/engine-status-reads.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Uses an explicit synthetic workspace payer, tests probe sharing and invalidation across a key change, and verifies terminal login state cannot authorize a missing SDK payer.",
+    "evidence": [
+      "server/engine-status-reads.e2e.test.ts"
+    ],
+    "candidate_sha256": "3f32b93c48dff650fd571ebfd9da641f79aee38081a74cc5c7b2ba328919d063"
   },
   "server/environment.ts": {
     "category": "stronger_startupbot",
@@ -2222,6 +2262,14 @@
     ],
     "candidate_sha256": "378105b42d1830eba29dd43a6d7c8588334c9fec54ba2a181226420e9a4f1457"
   },
+  "server/license-seats.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Verifies the StartupBot seat-limit message, 409 response, structured counts and absence of an unauthorized invite.",
+    "evidence": [
+      "server/license-seats.test.ts"
+    ],
+    "candidate_sha256": "36f4f8989f8d801cc0710958ee675f1a84e0a5752996e688160d50010040dd96"
+  },
   "server/live-call.e2e.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Uses a scoped model credential and opts into generated titles for the title-specific call while preserving voice and approval isolation checks.",
@@ -2246,6 +2294,14 @@
       "server/thread-notes.test.ts"
     ],
     "candidate_sha256": "c462838e8ac43b9dd0fdfcd18181f8e2c2f87df90e4e5bee063e2f5722568cd1"
+  },
+  "server/managed-desktop-cleanup.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Models the saved bot and its selection while testing that a changed provider key revokes and disposes only that provider’s pending turns.",
+    "evidence": [
+      "server/managed-desktop-cleanup.test.ts"
+    ],
+    "candidate_sha256": "539a6ddf9c46c05330be3822ec477ecb829cca53e6c8b12473a718c19e29c695"
   },
   "server/mcp-oauth-discovery.test.ts": {
     "category": "imported_unchanged",
@@ -2674,6 +2730,14 @@
       "server/room-chat-wait.e2e.test.ts"
     ],
     "candidate_sha256": "b9f4d3831d579686663ac40d202681ef88351b99e7eb5434133e17ed178acb96"
+  },
+  "server/room-council.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Waits for completion of each budgeted room operation, records the first unmetered result and checks that no additional request starts once cost is unknown.",
+    "evidence": [
+      "server/room-council.e2e.test.ts"
+    ],
+    "candidate_sha256": "b30a2724c4dca176ba04693062963ec82f6f2586abf5a5008fd773ce3ddbcfcf"
   },
   "server/room-holds.e2e.test.ts": {
     "category": "imported_with_adaptation",
@@ -3309,6 +3373,14 @@
     ],
     "candidate_sha256": "1949a1ddbc2d1723ca98aade0dc34238bd29e4c43e455753a4301f13d2b204a8"
   },
+  "server/sign-in-resume.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Exercises genuine provider rejection and the explicit SDK credential check, then confirms retries occur once and moved conversations stay in place.",
+    "evidence": [
+      "server/sign-in-resume.e2e.test.ts"
+    ],
+    "candidate_sha256": "b2d55c77d06b41dfd8cbd12cfdf7d926187ab975b9148f7a0deb53693602fd73"
+  },
   "server/skill-burger/executors.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Both consumers keep their response contract. Workflow execution receives the connector response envelope and routine app calls receive its validated result data.",
@@ -3439,6 +3511,14 @@
     ],
     "candidate_sha256": "dd2be31aa07ca9ca76c0536f643d2c68a4ba91a42e4ab0990660d74a7a8c1b21"
   },
+  "server/team-mausbot-followup.e2e.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Checks team members are directed to their owner and the owner and admin receive the Settings instruction for connecting an authorized provider.",
+    "evidence": [
+      "server/team-mausbot-followup.e2e.test.ts"
+    ],
+    "candidate_sha256": "bebf41dceaf2c34bcedac0a2551ef1087f3bad0926b2479de549003f633539e4"
+  },
   "server/team-memory-mobile.test.ts": {
     "category": "imported_with_adaptation",
     "reason": "Cross-checks the iOS team-memory card fixture with real server resolution of Skip and Remember and verifies whether the note becomes accepted.",
@@ -3479,6 +3559,14 @@
       "server/team-setup-requests.test.ts"
     ],
     "candidate_sha256": "1dcd20bb31f49b0616fcf8d11172594885dcbcc284dc8d9a5c2a24cc6f1d1f75"
+  },
+  "server/team-slack.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Checks the Slack journal against the backup policy set that is consulted at runtime and retains the persisted filename assertion.",
+    "evidence": [
+      "server/team-slack.test.ts"
+    ],
+    "candidate_sha256": "777f3352ab82b0c78c101a63a283721e3414f38c9b733f712f53677644fe1497"
   },
   "server/testing/index-fixture.ts": {
     "category": "imported_with_adaptation",

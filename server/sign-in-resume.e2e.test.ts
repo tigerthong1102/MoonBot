@@ -1,6 +1,5 @@
-// The fake Claude CLI's sign-in is its own files (FAKE_CLAUDE_HOME_FILES, FAKE_CLAUDE_AUTH=file), written here as a
-// terminal's `claude auth login` would.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// The fake SDK rejects the fixture's configured payer until a simulated credential recovery.
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -15,7 +14,7 @@ async function withSignedOutClaude(check: (fixture: {
   control: (...args: string[]) => Promise<any>;
   /** How many prompts the fake CLI was given that carry `text`. */
   promptsWith: (text: string) => number;
-  signIn: () => Promise<void>;
+  signIn: (afterRejection?: boolean) => Promise<void>;
   signOut: () => Promise<void>;
   /** The conversation as it reads now: its active branch, from the root to the active leaf. */
   activePath: (threadId: string) => Promise<Row[]>;
@@ -24,8 +23,10 @@ async function withSignedOutClaude(check: (fixture: {
 }) => Promise<void>) {
   const scratch = mkdtempSync(join(tmpdir(), "omb-sign-in-resume-e2e-"));
   const promptsFile = join(scratch, "prompts.jsonl");
-  const fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_HOME_FILES: "1", FAKE_CLAUDE_AUTH: "file", FAKE_CLAUDE_PROMPTS: promptsFile });
-  const { url, dataDir } = fixture.info;
+  const rejected = join(scratch, "payer-rejected");
+  writeFileSync(rejected, "fixture");
+  const fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_SIGNED_OUT_FILE: rejected, FAKE_CLAUDE_PROMPTS: promptsFile });
+  const { url } = fixture.info;
   const evidence: unknown[] = [];
   try {
     const api = async (method: string, path: string, body?: unknown) => {
@@ -36,27 +37,27 @@ async function withSignedOutClaude(check: (fixture: {
     };
     const page = async (threadId: string) => await api("GET", `/api/threads/${threadId}/messages?limit=500`) as { messages: Row[]; activeLeafId?: string | null };
     const signedIn = async () => ((await api("GET", "/api/instances?fresh=1")).instances as any[]).find((instance) => instance.instanceId === "claude")?.snapshot.authenticated;
-    const claudeHome = join(dataDir, ".claude");
+
 
     await api("PUT", "/api/config", { automaticRecovery: { enabled: false } });
     const { bots } = await api("GET", "/api/bots") as { bots: Array<{ id: string; chiefOfStaff?: boolean }> };
     const starter = bots.find((bot) => bot.chiefOfStaff);
     if (starter) await api("PATCH", `/api/bots/${starter.id}`, { chiefOfStaff: false });
-    await expect.poll(signedIn, { timeout: 20_000 }).toBe(false);
+    await expect.poll(signedIn, { timeout: 20_000 }).toBe(true);
 
     await check({
       api, evidence,
       control: async (...args: string[]) => await runControlOmb([...args, "--url", url]) as any,
       promptsWith: (text) => (existsSync(promptsFile) ? readFileSync(promptsFile, "utf8").split("\n").filter(Boolean) : []).filter((line) => line.includes(text)).length,
-      signIn: async () => {
-        mkdirSync(claudeHome, { recursive: true });
-        writeFileSync(join(claudeHome, ".credentials.json"), JSON.stringify({ claudeAiOauth: { accessToken: "fixture-token-not-a-credential" } }));
-        writeFileSync(join(claudeHome, "fake-auth.json"), JSON.stringify({ email: "fixture@example.com" }));
+      signIn: async (afterRejection = true) => {
+        // Refresh the failed snapshot, then run the actual authenticated provider check.
+        expect(await signedIn()).toBe(!afterRejection);
+        rmSync(rejected, { force: true });
+        await api("POST", "/api/instances/claude/check", {});
         await expect.poll(signedIn, { timeout: 20_000 }).toBe(true);
       },
       signOut: async () => {
-        for (const file of [".credentials.json", "fake-auth.json"]) rmSync(join(claudeHome, file), { force: true });
-        await expect.poll(signedIn, { timeout: 20_000 }).toBe(false);
+        writeFileSync(rejected, "fixture");
       },
       activePath: async (threadId) => {
         const { messages, activeLeafId } = await page(threadId);
@@ -140,7 +141,7 @@ it("a message refused between two sign-ins a few seconds apart runs again after 
   await withSignedOutClaude(async ({ control, promptsWith, signIn, signOut, activePath, all, evidence }) => {
     const kai = (await control("new-bot", "--name", "Kai")).bot;
     const started = Date.now();
-    await signIn();
+    await signIn(false);
     await signOut();
     await control("send", "--bot", kai.id, "--task", kai.activeTaskId, "--text", "Draft the launch plan");
     expect((await control("wait", "--bot", kai.id, "--task", kai.activeTaskId, "--timeout", "30")).status).toBe("needs-user");

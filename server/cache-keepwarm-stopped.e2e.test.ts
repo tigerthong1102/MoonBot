@@ -11,7 +11,12 @@ it("preserves a stopped cache window's diagnostics in the task projection after 
     OMB_TEST_KEEPWARM_CLOCK: "1",
     FAKE_CLAUDE_CONTEXT_TOKENS: "100000",
     FAKE_CLAUDE_PING_USAGE: JSON.stringify({ input_tokens: 4, cache_read_input_tokens: 100_000, cache_creation_input_tokens: 10_000, output_tokens: 3 }),
-  }, undefined, undefined, undefined, undefined, { scripted: true });
+  }, undefined, undefined, undefined, undefined, { scripted: true }, [], undefined, undefined, (config) => {
+    const entry = config.instances.claude;
+    entry.environment.ANTHROPIC_BASE_URL = "http://127.0.0.1:9";
+    entry.config.endpointModels = ["claude-sonnet-5-5"];
+    entry.config.cacheKeepWarm = true;
+  });
   const { url, dataDir } = fixture.info;
   const control = (...args: string[]) => runControlOmb([...args, "--url", url]);
   const api = async <T>(method: string, path: string, body?: unknown): Promise<T> => {

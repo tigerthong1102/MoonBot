@@ -13,6 +13,8 @@ export function serverLinesOnly(pack) {
 export const serverLocalePlugin = {
   name: "server-locale",
   setup(build) {
+    // Node reads its server bundle as UTF-8, including the localized text.
+    build.initialOptions.charset ??= "utf8";
     build.onLoad({ filter: PACK }, (args) => ({
       contents: JSON.stringify(serverLinesOnly(JSON.parse(readFileSync(args.path, "utf8")))),
       loader: "json",

@@ -9,6 +9,7 @@ it("runs independent ballots, the optional critique and the chair from a real ro
   const models = ["gpt-council", "claude-council", "grok-council"];
   const calls: Array<{ model: string; prompt: string }> = [];
   let metered = true;
+  let firstUnmeteredRequests: typeof calls | undefined;
   const provider = createServer(async (req, res) => {
     res.setHeader("content-type", "application/json");
     if (req.url === "/v1/models") return res.end(JSON.stringify({ data: models.map(id => ({ id })) }));
@@ -19,6 +20,7 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     const prompt = body.messages[0].content;
     const stage = prompt.includes("Chair this council") ? "final" : prompt.includes("Critique the arguments") ? "critique" : "ballot";
     calls.push({ model: body.model, prompt });
+    if (!metered && !firstUnmeteredRequests) firstUnmeteredRequests = calls.filter(call => call.prompt.includes("Unmetered fixture"));
     res.end(JSON.stringify({ model: body.model, usage: metered ? { prompt_tokens: 10, completion_tokens: 5 } : undefined,
       choices: [{ message: { content: `${stage} from ${body.model}` }, finish_reason: "stop" }] }));
   });
@@ -84,6 +86,7 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     await api("PUT", "/api/usage/caps", { run: { tokens: 40 } });
     await send("/council --critique Budget fixture");
     await expect.poll(async () => (await messages()).filter(m => m.tool?.name?.includes("did not finish")).length, { timeout: 8000 }).toBeGreaterThanOrEqual(3);
+    await expect.poll(async () => (await api("GET", "/api/bots?messages=0")).groups.find((room: { id: string }) => room.id === group.id)?.working).toBe(false);
     expect(calls.filter(c => c.prompt.includes("Budget fixture"))).toHaveLength(3);
     metered = false;
     await api("PUT", "/api/usage/caps", { run: { tokens: 1000 } });
@@ -93,6 +96,10 @@ it("runs independent ballots, the optional critique and the chair from a real ro
       const request = rows.find(m => m.text === "/council --critique Unmetered fixture");
       return request && rows.some(m => m.replyToId === request.id && m.tool?.name?.includes("did not finish"));
     }, { timeout: 4000 }).toBe(true);
-    expect(calls.filter(c => c.prompt.includes("Unmetered fixture"))).toHaveLength(3);
+    await expect.poll(async () => (await api("GET", "/api/bots?messages=0")).groups.find((room: { id: string }) => room.id === group.id)?.working).toBe(false);
+    const unmetered = calls.filter(c => c.prompt.includes("Unmetered fixture"));
+    expect(unmetered).toEqual(firstUnmeteredRequests);
+    expect(unmetered).toHaveLength(1);
+    expect(unmetered[0]?.prompt).toContain("Give your independent answer");
   } finally { events?.close(); await host.close(); provider.closeAllConnections(); await new Promise<void>(r => provider.close(() => r())); }
 }, 90000);

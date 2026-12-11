@@ -19,6 +19,6 @@ describe("the server's bundle of the language packs", () => {
     expect(code).toContain("Sent to the StartupBot team");
     expect(code).not.toContain("notice.openFailed");
     // About 55 KB of server lines per language (up to 19 packs plus English); every screen of one pack alone is over 1 MB.
-    expect(code.length).toBeLessThan(1_200_000);
+    expect(bundled.outputFiles[0]!.contents.byteLength).toBeLessThan(1_200_000);
   });
 });

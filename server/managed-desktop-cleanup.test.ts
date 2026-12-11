@@ -317,7 +317,7 @@ function reloadFixture() {
       .map(thread => [thread.threadId, { instanceId: thread.engine }])),
     botForThread: (botId: string) => ({ modelSelection: { instanceId: botId === "eli" ? "compat" : "claude" } }),
     store: {
-      bots: [{ id: "eli" }, { id: "mira" }],
+      bots: [{ id: "eli", modelSelection: { instanceId: "compat", model: "fixture" } }, { id: "mira", modelSelection: { instanceId: "claude", model: "fixture" } }],
       tasks: (botId: string) => threads.filter(thread => thread.botId === botId),
       taskByThread: (_botId: string, threadId: string) => threads.find(thread => thread.threadId === threadId),
       appendMessage: (threadId: string, message: { tool: { name: string } }) => log.push(`message:${threadId}:${message.tool.name}`),

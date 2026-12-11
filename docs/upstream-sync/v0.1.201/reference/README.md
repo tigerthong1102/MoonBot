@@ -30,3 +30,12 @@ At `8921a01e2`, 338 original assertions passed on the vendor snapshot and 327 pa
 Use `--recovery-suites` in place of `--original-suites` for atomic writes, compaction, event reconnects, team memory, PDF viewing, spreadsheets and Skill imports. All 98 original assertions passed on the vendor and 97 passed on the candidate at `2efb145b2`. The one difference is the team-memory source field that StartupBot withholds from search results. All 98 candidate assertions passed. [Recovery and document results](recovery-suites-2efb.json)
 
 Use `--engine-suites` for Grok ACP sessions, Claude context usage, Pi persistence and process recovery, local model routing, parallel tools, lazy MCP loading, routine script permissions and webhook filtering. At `a49bdf0b1`, the vendor and candidate produced matching outcomes for all 107 original assertions across these 13 suites. [Engine and automation results](engines-a49.json)
+
+## StartupBot preservation
+
+With frozen workspace dependencies installed, run the seven preservation groups against an immutable candidate. The runner archives the commit and gives each group a fresh home and workspace. Outputs include each test log, Vitest assertion results and group totals. The bilingual HTTP fixture uses the running server's supported API.
+
+```sh
+python3 scripts/upstream-sync/reference/preservation.py "$candidate" /tmp/startupbot-preservation-results
+python3 scripts/upstream-sync/reference/claude-grace.py --candidate "$candidate" --output /tmp/startupbot-claude-grace.json
+```

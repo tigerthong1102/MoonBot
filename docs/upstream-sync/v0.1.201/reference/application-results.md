@@ -37,3 +37,9 @@ Three later paired trials at `a49bdf0b1` sampled the server process on a shared 
 ```sh
 node scripts/upstream-sync/reference/application-smoke.mjs a49bdf0b1 /tmp/routine-resources.json --resources
 ```
+
+At `633545011`, each application accepted a generated 1,049,823-byte PNG through the attachment upload endpoint and streamed the identical bytes back on each of three fresh launches. Median upload, time to first response chunk, and complete download were 8.2, 5.5 and 7.7 ms on the filtered vendor and 9.4, 5.3 and 8.6 ms on StartupBot. These measurements cover local loopback traffic. [Attachment samples and fixture digest](attachments-633.json)
+
+```sh
+node scripts/upstream-sync/reference/application-smoke.mjs "$candidate" /tmp/attachments.json --attachments
+```

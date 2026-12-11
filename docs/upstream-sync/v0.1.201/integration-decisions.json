@@ -948,21 +948,21 @@
     "reason": "Maintain the frozen default policy on self-updating the installed server. The discovery API reports disabled and makes no external request. Engine and CLI routes keep the upstream checks."
   },
   "server/runtime/store.test.ts": {
-    "candidate_sha256": "b15b309082b6230243befe1bff8288742fcc9db60500ba954bd3f05c39c52f27",
+    "candidate_sha256": "5f22e99ee0af23d5de468ccc7cbbd2f211e0512cddebddcdd054e2ad0a6c9f0c",
     "category": "imported_with_adaptation",
     "evidence": [
       "server/runtime/store.test.ts"
     ],
-    "reason": "Retain the indexed runtime assignment store and add the fork's worker turn lifecycle visibility, with active versus finished roots distinguished on cross-thread reads."
+    "reason": "Retain the indexed runtime assignment store and add the fork's worker turn lifecycle visibility, with active versus finished roots distinguished on cross-thread reads. SQLite reopen coverage distinguishes a bound receipt, an explicitly ordinary root and a persisted pre-link root."
   },
   "server/runtime/store.ts": {
-    "candidate_sha256": "bff4907087df94be4733b989316d1b38c21834c03b666ae4ac05ebca95d712f5",
+    "candidate_sha256": "e43f33870934c4b26b66a5628757a7346a32591aec2a9b615b7301cf3b9d3cb7",
     "category": "imported_with_adaptation",
     "evidence": [
       "server/runtime/store.test.ts",
       "server/runtime/store.ts"
     ],
-    "reason": "Retain the indexed runtime assignment store and add the fork's worker turn lifecycle visibility, with active versus finished roots distinguished on cross-thread reads."
+    "reason": "Retain the indexed runtime assignment store and add the fork's worker turn lifecycle visibility, with active versus finished roots distinguished on cross-thread reads. The validated persistent assignment preserves routed receipt IDs and explicit ordinary-root nulls over a close and reopen. Previously stored rows retain their legacy shape."
   },
   "server/sentinel/cli.ts": {
     "candidate_sha256": "3877147d12101b32811ccfb3c14e87e12d54659dcdaafbc3ba9ca54c36326350",
@@ -3195,5 +3195,57 @@
       "server/person-names.e2e.test.ts"
     ],
     "candidate_sha256": "d6e80fd56e30fde501629517a828fd635d39e7667a69e440ced50fb7e2101cc8"
+  },
+  "server/coordinator.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "The host supplies an optional routed receipt ID at admission and the interrupted-root check used while restoring the persisted coordinator.",
+    "evidence": [
+      "server/work-bot-setup-failure.e2e.test.ts",
+      "server/runtime/runtime.test.ts"
+    ],
+    "candidate_sha256": "c4192eac4ff98c8c3b0680ab3896deb58a59f4e62fdd041509575fe9e9ebf072"
+  },
+  "server/runtime-coordinator.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Routed starts pass their receipt to the runtime before the durable root is created. The coordinator forwards the startup interruption check for legacy and current roots.",
+    "evidence": [
+      "server/work-bot-setup-failure.e2e.test.ts",
+      "server/runtime/runtime.test.ts"
+    ],
+    "candidate_sha256": "732b6a59646dcfc167174f78c5f06e0da728b1d4b30485dd4afd2627507b8ec7"
+  },
+  "server/runtime/types.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Root assignments retain an optional, nullable routed receipt. A missing field denotes a pre-link root and explicit null denotes an ordinary request.",
+    "evidence": [
+      "server/runtime/store.test.ts",
+      "server/work-bot-setup-failure.e2e.test.ts"
+    ],
+    "candidate_sha256": "675070b2ea3722f4ede085d16e781cade8fa72a7b2dc30620d51c3480f3849e2"
+  },
+  "server/runtime/runtime.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Covers queued and parked descendants beneath a completed intermediate and root, plus independent parked and runnable controls in the same conversation.",
+    "evidence": [
+      "server/runtime/runtime.test.ts"
+    ],
+    "candidate_sha256": "a44ecf1e6588743b8bda2512e9e5634d1c3440db2eee82b02503afb6069a955c"
+  },
+  "server/host/work-bot-host.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Restart recovery checks the exact destination receipt for new roots. Legacy reconciliation uses the most recent matching original brief across branches, including clipped media references, and holds ambiguous same-time routed work.",
+    "evidence": [
+      "server/work-bot-setup-failure.e2e.test.ts",
+      "server/host/work-bot-host.test.ts"
+    ],
+    "candidate_sha256": "afde11a1165d91963ee12ffc25eccdd4ce9722a63a23148267716ddd44127325"
+  },
+  "server/host/work-bot-host.test.ts": {
+    "category": "imported_with_adaptation",
+    "reason": "Checks distinct roots with identical names and timestamps, missing receipts, unrelated check-backs and equivalent legacy clipped image or long-text briefs.",
+    "evidence": [
+      "server/host/work-bot-host.test.ts"
+    ],
+    "candidate_sha256": "944ed981c19fbf1aafdcd87e82142ca6684f6850630c34d83f8c57b7d6625f38"
   }
 }

@@ -1,3 +1,4 @@
+import { CHECK_BACK_FILE } from "./host/check-backs.ts";
 import { storedThread } from "./testing/registry.ts";
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -13,11 +14,12 @@ import type { BotRecord, Message } from "./store.ts";
 it.each([
   { method: "setTaskAskedAt", crash: false }, { method: "setTaskActivity", crash: false },
   { method: "setTaskAskedAt", crash: true }, { method: "setTaskActivity", crash: true },
+  { method: "setTaskActivity", crash: true, legacyRoot: true },
   { method: "setTaskActivity", crash: false, recoverFail: true },
   { method: "setTaskActivity", crash: false, cleanupFail: true, same: false },
   { method: "setTaskActivity", crash: false, cleanupFail: true, same: true },
   { method: "setTaskActivity", crash: false, cleanupFail: true, same: true, oldBranch: true },
-])("protects staged work after synthetic $method failure (crash: $crash, recovery failure: $recoverFail, cleanup: $cleanupFail, same: $same, old branch: $oldBranch)", async ({ method, crash, recoverFail, cleanupFail, same, oldBranch }) => {
+])("protects staged work after synthetic $method failure (crash: $crash, recovery failure: $recoverFail, cleanup: $cleanupFail, same: $same, old branch: $oldBranch, legacy root: $legacyRoot)", async ({ method, crash, recoverFail, cleanupFail, same, oldBranch, legacyRoot }) => {
   const dir = mkdtempSync(join(tmpdir(), "work-bot-failed-setup-"));
   const routes = join(dir, "routes.json"), prompts = join(dir, "prompts.jsonl"), marker = join(dir, "fault");
   const text = "Follow the synthetic inventory on Mondays";
@@ -53,9 +55,26 @@ it.each([
     await expect.poll(async () => (await rows(main.threadId)).some(row => row.card?.teamSetupRequest?.workBotOffer), { timeout: 20000 }).toBe(true);
     const card = (await rows(main.threadId)).find(row => row.card?.teamSetupRequest?.workBotOffer)!.card!;
     const workerId = same ? main.id : card.teamSetupRequest!.operations.find(operation => operation.action === "create")!.botId;
+    let cutRootId: string | undefined;
+    const wakeNote = "Read the synthetic status after restart";
+    const resumeCheckBack = crash && method === "setTaskActivity";
     if (crash) {
       await fetch(`${base}/api/threads/${main.threadId}/respond`, { method: "POST", headers: { origin: base, "content-type": "application/json" }, body: JSON.stringify({ requestId: card.requestId, behavior: "allow" }) }).catch(() => undefined);
       if (restarted.exitCode === null && restarted.signalCode === null) await new Promise<void>(resolve => restarted!.once("exit", () => resolve()));
+      if (resumeCheckBack) {
+        const threadId = card.teamSetupRequest!.operations.find(operation => operation.botId === workerId)!.threadId;
+        const ledger = new DatabaseSync(join(fixture.info.dataDir, "runtime.db"));
+        try {
+          const cut = ledger.prepare("SELECT id, json_extract(json, '$.workBotRequestId') AS receipt FROM assignments WHERE assignee_thread_id=? AND parent_id IS NULL AND status='running'").get(threadId!);
+          expect(cut?.receipt).toEqual(expect.any(String));
+          cutRootId = String(cut!.id);
+          if (legacyRoot) ledger.prepare("UPDATE assignments SET json=json_remove(json, '$.workBotRequestId') WHERE id=?").run(cutRootId);
+        } finally { ledger.close(); }
+        // A separate, already-due check-back survives the crash. It has no request of its own in this chat.
+        writeFileSync(join(fixture.info.dataDir, CHECK_BACK_FILE), JSON.stringify({ version: 1, checkBacks: [{
+          id: randomUUID(), botId: workerId, threadId, note: wakeNote, dueAt: Date.now() - 1, createdAt: Date.now() - 60_000, zone: "UTC", origin: { kind: "outside" },
+        }] }));
+      }
       restarted = spawn(process.execPath, verificationServerArgs(childEnv), { cwd: process.cwd(), env: childEnv, stdio: "ignore" });
       await expect.poll(async () => { try { return (await fetch(`${base}/api/health`)).ok; } catch { return false; } }, { timeout: 30000 }).toBe(true);
     } else {
@@ -120,12 +139,24 @@ it.each([
       await expect.poll(async () => { try { return (await fetch(`${base}/api/health`)).ok; } catch { return false; } }, { timeout: 30000 }).toBe(true);
       worker = (await bots()).find(bot => bot.id === workerId)!;
     }
+    if (resumeCheckBack) {
+      await expect.poll(() => existsSync(prompts) && readFileSync(prompts, "utf8").includes(wakeNote), { timeout: 20_000 }).toBe(true);
+      await expect.poll(async () => Boolean((await bots()).find(bot => bot.id === workerId)?.busy), { timeout: 20_000 }).toBe(false);
+    }
+    if (cutRootId) {
+      const ledger = new DatabaseSync(join(fixture.info.dataDir, "runtime.db"), { readOnly: true });
+      try {
+        expect(ledger.prepare("SELECT status, json_extract(json, '$.executions') AS executions, json_extract(json, '$.restarts') AS restarts FROM assignments WHERE id=?").get(cutRootId))
+          .toMatchObject({ status: "failed", executions: 1, restarts: 0 });
+      } finally { ledger.close(); }
+    }
     const target = (await rows(worker.threadId)).find(row => row.text === text)!;
     expect(target).toMatchObject({ workBotExecutionUncertain: true, requestPending: false });
     expect(target.workBotRecoveryPending).toBeUndefined();
     const followup = "Check the synthetic status";
     await api(`/api/bots/${worker.id}/messages`, { threadId: worker.threadId, text: followup, sendId: randomUUID() });
     await expect.poll(async () => { const messages = await rows(worker.threadId); const i = messages.findIndex(row => row.text === followup); return i >= 0 && messages.slice(i + 1).some(row => row.role === "bot" && row.kind === "text"); }, { timeout: 20000 }).toBe(true);
+    await expect.poll(() => existsSync(prompts) && readFileSync(prompts, "utf8").includes(followup), { timeout: 20_000 }).toBe(true);
     const captured = readFileSync(prompts, "utf8").trim().split("\n").map(line => JSON.parse(line) as unknown);
     const nextPrompt = JSON.stringify(captured.find(prompt => JSON.stringify(prompt).includes(followup)));
     expect(nextPrompt).not.toContain(text);

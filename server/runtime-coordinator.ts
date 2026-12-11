@@ -191,6 +191,7 @@ export class RuntimeCoordinator implements Coordinator {
       limits: { depth: 4, requests: REQUESTS_PER_ROOT, executions: EXECUTIONS_PER_ROOT, turnStallMs: TURN_STALL_MS, inputWaitMs: PARKED_LIMIT_MS, inputRemindMs: PARKED_REMIND_MS, ...handoffLimits(), ...options.runtimeLimits },
       ...(options.log ? { log: options.log } : {}),
       ...(options.restartCut ? { restartCut: options.restartCut } : {}),
+      interruptedWorkBotRoot: options.interruptedWorkBotRoot,
     });
   }
 
@@ -411,6 +412,7 @@ export class RuntimeCoordinator implements Coordinator {
       assignee: { botId: address.botId, destination: { kind: address.groupId ? "room_thread" : "standing_thread", threadId: address.threadId,
         ...(address.groupId ? { groupId: address.groupId } : {}) } },
       brief: req.brief.slice(0, BRIEF_MAX),
+      workBotRequestId: req.workBotRequestId,
       level: req.level,
       ...(opener?.requester.kind === "external_runtime" ? { reply: "poll" as const } : {}),
       ...(req.goalRunId ? { goalRunId: req.goalRunId } : {}),

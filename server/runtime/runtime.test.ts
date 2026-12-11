@@ -1847,3 +1847,28 @@ describe("Runtime: a settlement the store refused is retried, not lost", () => {
     expect(w.store.get(child.id)?.result).not.toBe("all done");
   });
 });
+
+it("interrupts every surviving part of an uncertain handoff before dispatch or repark", async () => {
+  const w = world();
+  const root = w.runtime.begin(beginReq({ workBotRequestId: "cut-receipt" }));
+  const middle = ok(w.runtime.enqueue(toBot("middle", root.id)));
+  w.store.update({ ...middle, status: "running", executions: 1 }, { kind: "started" });
+  const queued = ok(w.runtime.enqueue(toBot("queued", middle.id)));
+  const parked = ok(w.runtime.enqueue(toBot("parked", middle.id)));
+  const independent = w.runtime.begin(beginReq());
+  const waiting = ok(w.runtime.enqueue(toBot("independent", independent.id)));
+  for (const row of [root, middle]) w.store.update({ ...row, status: "completed", outcome: "done" }, { kind: "settled" });
+  w.store.update({ ...parked, status: "needs_input", question: "Continue?" }, { kind: "parked" });
+  w.store.update({ ...independent, status: "needs_input", question: "A separate question" }, { kind: "parked" });
+  const runner = fakeRunner();
+  const reads = vi.fn((row: Assignment) => row.workBotRequestId === "cut-receipt");
+  const reopened = new Runtime(w.store, runner, { clock: w.clock, interruptedWorkBotRoot: reads });
+  reopened.open();
+  reopened.tick();
+  await flush();
+  for (const row of [queued, parked]) expect(w.store.get(row.id)).toMatchObject({ status: "failed", outcome: "interrupted", executions: 0 });
+  expect(reads.mock.calls.map(([row]) => row.id)).toEqual([root.id]);
+  expect(runner.parks.map(row => row.a.id)).toContain(independent.id);
+  expect(runner.runs.map(row => row.a.id)).toEqual([waiting.id]);
+  w.store.close();
+});

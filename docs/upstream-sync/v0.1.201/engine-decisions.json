@@ -2037,14 +2037,15 @@
   },
   "server/runtime/runtime.ts": {
     "category": "imported_with_adaptation",
-    "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for RuntimeOptions,Runtime. Differences are confined to comments or printer-normalized formatting.",
+    "reason": "The TypeScript printer comparison retains the vendor statements, types and test assertions for RuntimeOptions,Runtime. Differences are confined to comments or printer-normalized formatting. At startup the runtime resolves every live assignment’s root, including already completed ancestors, and interrupts all surviving members of any uncertain routed request before dispatch or repark.",
     "evidence": [
       "server/runtime/runtime.test.ts",
       "server/runtime/envelope.test.ts",
-      "server/runtime/runtime.ts"
+      "server/runtime/runtime.ts",
+      "server/work-bot-setup-failure.e2e.test.ts"
     ],
-    "source_sha256": "b61b1d75b6895e77df2c7351dfe2a4cb13a3c5c3374584602869aaf216a9c1e9",
-    "candidate_blob": "fdc156a467e63ff6ca0087f2385c5918ab479345",
+    "source_sha256": "2580124b7dab19ef29b6e838ae0fe7053c05e547481d9726f416bba72ee88b74",
+    "candidate_blob": "f1cd8532c954cea1db72c786e3fcaf98ae69495b",
     "comparison": "TypeScript 6 syntax tree printed without comments"
   },
   "server/saved-steps/driver-wire.ts": {

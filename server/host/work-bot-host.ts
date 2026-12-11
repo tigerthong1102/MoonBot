@@ -1,4 +1,5 @@
 import { promptWithDataContext } from "../../shared/data-context.ts";
+import type { Assignment } from "../runtime/types.ts";
 import { routedWorkMarker } from "../delta-context.ts";
 import { workBotGrantsMatch } from "../work-bot-permissions.ts";
 import { parseToolScope, toolScopeWidens } from "../../shared/tool-scope.ts";
@@ -76,6 +77,49 @@ export function hasUncertainWorkBotStop(rows: readonly Message[], sendId: string
     const pending = row.workBotRouting?.stopPending;
     return Boolean(pending && ((sendId && pending.sendId === sendId) || (isTypedStop && (!sendId || !pending.sendId))));
   });
+}
+
+function unsettledRoutedRequest(row: Message, threadId: string): boolean {
+  const route = row.workBotRouting;
+  return Boolean(row.workBotExecutionUncertain || row.workBotRecoveryPending || (row.workBotHandoffSource && row.requestPending) ||
+    (route?.targetThreadId === threadId && (route.state === "dispatching" || row.requestPending)));
+}
+
+function legacyRoutedBrief(text: string, saved: string): boolean {
+  const limit = 12_000; // Runtime's persisted brief limit.
+  if (saved === text.slice(0, limit)) return true;
+  if (!text.includes("<attached-image")) return false;
+  // Normalise the same image/file tag and its canonical directory, retaining the file name, attributes and all prose.
+  const normalise = (value: string) => value.replace(/<attached-(?:image|file)[\t ]+path="([^"\r\n]+)"/g,
+    (_tag, path: string) => `<attached-file path="${path.split(/[\\/]/).at(-1)}"`);
+  // If clipping cut the transformed tag before its closing quote, only the preceding text and tag prefix survived.
+  if (saved.length === limit) {
+    const start = saved.lastIndexOf("<"), tail = saved.slice(start);
+    const tag = '<attached-file path="';
+    if (start >= 0 && (tag.startsWith(tail) || /^<attached-file[\t ]+path="[^"\r\n]*$/.test(tail)) &&
+        normalise(text).startsWith(normalise(saved.slice(0, start)) + tag)) return true;
+  }
+  const source = normalise(text), recorded = normalise(saved);
+  return saved.length === limit ? source.startsWith(recorded) : source === recorded;
+}
+
+/** Check the durable target receipt before restoring any part of its interrupted handoff. */
+export function interruptedWorkBotRoot(root: Pick<Assignment, "workBotRequestId" | "brief" | "createdAt" | "assignee">, messagesFor: (threadId: string) => readonly Message[]): boolean {
+  const threadId = root.assignee.destination.threadId;
+  if (root.workBotRequestId === null || root.assignee.destination.kind === "room_thread") return false;
+  const rows = messagesFor(threadId);
+  if (root.workBotRequestId !== undefined) {
+    const row = rows.find(message => message.id === root.workBotRequestId);
+    return !row || unsettledRoutedRequest(row, threadId);
+  }
+  // Before receipt IDs, use the most recent matching request across branches. Equal dates can be ambiguous.
+  let newest = -Infinity, uncertain = false;
+  for (const row of rows) {
+    if (row.role !== "user" || row.queueId || !row.text || row.at > root.createdAt || row.at < newest || !legacyRoutedBrief(row.text, root.brief)) continue;
+    uncertain = (row.at === newest && uncertain) || unsettledRoutedRequest(row, threadId);
+    newest = row.at;
+  }
+  return uncertain;
 }
 
 export function unambiguousWorkBotRequest(path: readonly Message[], ownerMessageId: string | undefined, verified: (message: Message) => boolean): boolean {

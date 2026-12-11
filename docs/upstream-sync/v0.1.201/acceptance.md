@@ -14,13 +14,17 @@ StartupBot v1.x integrates the filtered OpenMausBot v0.1.201 vendor snapshot. Ea
 | Performance | [Startup, streaming, cancellation and CPU samples](reference/application-results.md), [attachment streaming](reference/attachments-633.json), [resource and routine measurements](reference/resources-a49.json). Scripted provider timings cover local application overhead. |
 | Upgrade and recovery | [Workspace recovery, supported rollback and staged Team Files](recovery.md), [real server data-format round trip](reference/data-format-roundtrip.json), [backup and migration exercises](reference/backup-and-migrations.json). A legacy SSH connection that lacks authenticated pairing must be set up again. |
 
-## Candidate behavior at `ebf7e0189`
+## Candidate behavior at `9311c48da`
 
-The inventory accounts for all 6,903 changes relative to the pinned upstream baseline. StartupBot imported 4,833 unchanged and adapted 1,727. Another 40 were equivalent and 183 retained a stronger StartupBot contract. Licensing accounted for 113 exclusions and unavailable infrastructure for seven. No original upstream delta remains unclassified or technically blocked. The inventory includes path-level evidence and distinguishes original deltas from exclusions in the entire vendor tree. [Source inventory](source-inventory.json.gz)
+The inventory accounts for all 6,903 changes relative to the pinned upstream baseline. StartupBot imported 4,823 unchanged and adapted 1,737. Another 40 were equivalent and 183 retained a stronger StartupBot contract. Licensing accounted for 113 exclusions and unavailable infrastructure for seven. No original upstream delta remains unclassified or technically blocked. The inventory includes path-level evidence and distinguishes original deltas from exclusions in the entire vendor tree. [Source inventory](source-inventory.json.gz)
 
 Across 54 suites, the original reference passed 695/695. The same assertions passed 675/695 on StartupBot. The 20 differing assertions matched the previously recorded differences. The corresponding StartupBot suites passed 700/700, and the seven preservation groups passed 703/703. On the Claude Agent SDK driver, removing deadline renewal caused both #327 tests to fail. Restoring it made both pass. [Exact-commit contracts, migration, preservation and mutation results](reference/qualification-checkpoint.json)
 
 Restart tests on Linux and macOS exercise interrupted work-bot handoffs, outstanding checker assignments and independent work sharing the checker thread. Old receipts, queued descendants, durable notices and restart after a partial recovery have dedicated fixtures. A recovered check cannot consume a second model turn after reporting completion. [Restart regression and focused results](https://github.com/tigerthong1102/MoonBot/pull/375#issuecomment-7619596528)
+
+A native macOS arm64 package of `fa42081bc` exported a bot with a skill and returned a ZIP containing the expected manifest and skill text. The full iPhone simulator suite at that revision passed all 72 cases, including PDF import and focused-composer navigation. An unsigned iPhoneOS arm64 Release archive at `ebf7e0189` retained the bundle identifier `ai.startupbot.ios` and version 1.0.0 build 17. The archive qualified the device build and embedded configuration. Physical installation evidence is recorded separately. [Template fix](https://github.com/tigerthong1102/MoonBot/pull/375#issuecomment-7620705093)
+
+At `9311c48da`, fixture tests required a fetched vault login to match the selected account and the actual password-field URL. The provider's current URL rules also constrained subsequent navigation. All 159 focused and isolated tests passed. [Vault review resolution](https://github.com/tigerthong1102/MoonBot/pull/375#issuecomment-7621175580)
 
 ## Distribution and external acceptance
 

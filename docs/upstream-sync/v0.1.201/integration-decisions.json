@@ -775,24 +775,28 @@
     "reason": "Preserve language-specific first-hour messages using the StartupBot product identity, Vietnamese greetings and setup choices."
   },
   "server/host/team-files.test.ts": {
-    "candidate_sha256": "bb9775473efd164050b7ee2ff11697cb136aee7d4038db1b67adbdf38374b6dc",
+    "candidate_sha256": "b2f792575da3442bdc0b19c964ca045d10825bcae465bf177cc95ed3d449e512",
     "category": "stronger_startupbot",
     "evidence": [
       "server/host/team-files.test.ts",
-      "server/host/team-files.ts"
+      "server/host/team-files.ts",
+      "server/host/team-files-rename.node-test.mjs",
+      "docs/upstream-sync/v0.1.201/recovery.md"
     ],
-    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity."
+    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity. Protect the templates identity and preserve other owners’ nested directories, perform no-replace renames, and retain recovery receipts for interrupted staged removals."
   },
   "server/host/team-files.ts": {
-    "candidate_sha256": "7e655559e290242e58f913b031b8923683b59f58ea701671ad939297d223fed9",
+    "candidate_sha256": "27d6d9131f2d85142c55e9fbed375977fb100a385b806172049731213923243e",
     "category": "stronger_startupbot",
     "evidence": [
       "server/host/team-files.test.ts",
       "server/host/team-files.ts",
       "AGENTS.md",
-      "server/host/team-files-directory.test.ts"
+      "server/host/team-files-directory.test.ts",
+      "server/host/team-files-rename.node-test.mjs",
+      "docs/upstream-sync/v0.1.201/recovery.md"
     ],
-    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity. Removed an implementation-narrating header in accordance with the project comment policy. Operate through pinned directory identities for reads, directory walks, staged uploads, creation, rename and deletion. Team ACLs and quota checks remain active."
+    "reason": "Retain upstream streamed file staging. Check current owner and available capacity at commit, so concurrent writes cannot replace another member’s file or consume the same capacity. Removed an implementation-narrating header in accordance with the project comment policy. Operate through pinned directory identities for reads, directory walks, staged uploads, creation, rename and deletion. Team ACLs and quota checks remain active. Protect the templates identity and preserve other owners’ nested directories, perform no-replace renames, and retain recovery receipts for interrupted staged removals."
   },
   "server/initial-greeting.test.ts": {
     "candidate_sha256": "4d1a81564cac10c3f797d95298ea0b1d59c1185a03af0df1c5ec153b9f5a186c",

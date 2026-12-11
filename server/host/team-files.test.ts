@@ -91,6 +91,15 @@ describe("the folder", () => {
     expect(files.used()).toBe(60);
   });
 
+  it("preserves another member's empty folder inside the uploader's folder", async () => {
+    files.folder("shared", MIRA);
+    files.folder("shared/ben", BEN);
+    expect(await refused(() => files.remove("shared", MIRA))).toEqual({ status: 403, code: "forbidden" });
+    expect(files.list("shared", ADA).entries).toMatchObject([{ path: "shared/ben", owner: BEN.person }]);
+    files.remove("shared", ADA);
+    expect(files.list("", ADA).entries).toEqual([]);
+  });
+
   it("commits only one member's upload when two members choose the same name", async () => {
     const results = await Promise.allSettled([MIRA, BEN].map(actor =>
       files.upload("", "brief.txt", body(actor.person), null, actor)));
@@ -124,6 +133,8 @@ describe("the team's template library", () => {
     files.ensure();
     mkdirSync(join(dataDir, TEAM_FILES_DIR, "templates", "reporter"), { recursive: true });
     writeFileSync(join(dataDir, TEAM_FILES_DIR, "templates", "reporter", "bot.yaml"), "name: Reporter\n");
+    expect(await refused(() => files.upload("Templates", "notes.txt", body("x"), 1, MIRA))).toEqual({ status: 403, code: "forbidden" });
+    expect(await refused(() => files.folder("TEMPLATES/mine", MIRA))).toEqual({ status: 403, code: "forbidden" });
     expect(files.list("templates", MIRA).entries.map((entry) => entry.name)).toEqual(["reporter"]);
     expect(files.mayRemove("templates/reporter", MIRA)).toBe(false);
     expect(files.mayRemove("templates/reporter", ADA)).toBe(true);

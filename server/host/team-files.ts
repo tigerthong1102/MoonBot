@@ -6,6 +6,7 @@ import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import { withTeamDirectory } from "./team-files-directory.ts";
+import { renameTeamEntryNoReplace } from "./team-files-rename.ts";
 import { writeFileAtomic } from "../atomic.ts";
 
 export const TEAM_FILES_DIR = "team-files";
@@ -239,7 +240,17 @@ export function createTeamFiles(options: TeamFilesOptions) {
   };
 
   /** The template library is the admins': members see it, only an admin changes anything in it. */
-  const librarys = (rel: string) => inside(rel, TEAM_FILES_TEMPLATES);
+  const librarys = (rel: string) => {
+    const first = components(rel)[0];
+    if (!first) return false;
+    if (first.normalize("NFKC").toLowerCase() === TEAM_FILES_TEMPLATES) return true;
+    return folderAt("", directory => {
+      const reserved = lstatSync(join(directory, TEAM_FILES_TEMPLATES), { bigint: true, throwIfNoEntry: false });
+      if (!reserved) return false;
+      const entry = lstatSync(join(directory, first), { bigint: true, throwIfNoEntry: false });
+      return entry?.dev === reserved.dev && entry.ino === reserved.ino;
+    });
+  };
   const mayAdd = (folder: string, actor: TeamFilesActor) => {
     if (!actor.admin && librarys(folder)) throw new TeamFilesError(403, "forbidden", "The team's templates are the admins' to change.");
   };
@@ -286,12 +297,13 @@ export function createTeamFiles(options: TeamFilesOptions) {
      * streams it (`stream`) and so closes the descriptor. */
     open(rel: string): { fd: number; size: number; name: string } {
       return entryAt(rel, entry => {
-        const previous = inspect(entry, "file")!;
+        inspect(entry, "file");
+        const previous = lstatSync(entry, { bigint: true });
         const fd = openSync(entry, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
         try {
-          const stat = fstatSync(fd);
+          const stat = fstatSync(fd, { bigint: true });
           if (!stat.isFile() || stat.dev !== previous.dev || stat.ino !== previous.ino) throw new TeamFilesError(400, "link", "Team files never follow links.");
-          return { fd, size: stat.size, name: rel.split("/").at(-1)! };
+          return { fd, size: Number(stat.size), name: rel.split("/").at(-1)! };
         } catch (error) {
           closeSync(fd);
           throw error;
@@ -372,7 +384,11 @@ export function createTeamFiles(options: TeamFilesOptions) {
       entryAt(from, sourceEntry => entryAt(to, targetEntry => {
         inspect(sourceEntry, "any");
         inspect(targetEntry, "absent");
-        renameSync(sourceEntry, targetEntry);
+        try { renameTeamEntryNoReplace(sourceEntry, targetEntry); }
+        catch (error) {
+          if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new TeamFilesError(409, "exists", "Something with that name is already there.");
+          throw error;
+        }
       }));
       settle([...moved, ...moved.map((path) => `${to}${path.slice(from.length)}`)]);
       const owners = readActivity().owners;
@@ -387,18 +403,37 @@ export function createTeamFiles(options: TeamFilesOptions) {
       const stat = entryAt(rel, entry => inspect(entry, "any"))!;
       if (!mayRemove(rel, actor)) throw new TeamFilesError(403, "forbidden", "Only an admin, or whoever uploaded it, can delete this.");
       const owners = readActivity().owners;
-      if (stat!.isDirectory() && !actor.admin) {
-        // A member's own folder goes only when everything in it is theirs too.
-        const others = [...(walk()?.files.keys() ?? [])].filter((path) => inside(path, rel) && owners[path] !== actor.person);
-        if (others.length) throw new TeamFilesError(403, "forbidden", "That folder has other people's files in it: only an admin can delete it.");
-      }
+      const verifyContents = (base: string, parts: string[], prefix: string): void => {
+        withTeamDirectory(base, parts, directory => {
+          for (const name of readdirSync(directory)) {
+            const child = `${prefix}/${name}`;
+            if (owners[child] !== actor.person) throw new TeamFilesError(403, "forbidden", "That folder has other people's files in it: only an admin can delete it.");
+            if (lstatSync(join(directory, name)).isDirectory()) verifyContents(base, [...parts, name], child);
+          }
+        });
+      };
+      if (stat.isDirectory() && !actor.admin) verifyContents(root, components(rel), rel);
       const gone = stat!.isDirectory() ? [...(walk()?.files.keys() ?? [])].filter((path) => inside(path, rel)) : [rel];
       const staging = join(options.dataDir, STAGING);
       mkdirSync(staging, { recursive: true, mode: 0o700 });
       const trash = join(staging, randomBytes(16).toString("hex") + ".removed");
       entryAt(rel, entry => renameSync(entry, trash));
+      const detached = lstatSync(trash);
+      try {
+        if (detached.isDirectory() && !actor.admin) verifyContents(trash, [], rel);
+      } catch (error) {
+        try {
+          entryAt(rel, entry => renameTeamEntryNoReplace(trash, entry));
+        } catch {
+          writeFileAtomic(trash + ".json", JSON.stringify({ original: rel, action: "restore" }), { mode: 0o600 });
+        }
+        throw error;
+      }
       const removeChildren = (parts: string[]): void => withTeamDirectory(trash, parts, directory => {
         for (const name of readdirSync(directory)) {
+          if (!actor.admin && owners[[rel, ...parts, name].join("/")] !== actor.person) {
+            throw new TeamFilesError(403, "forbidden", "A folder entry no longer belongs to this member.");
+          }
           const entry = join(directory, name);
           if (lstatSync(entry).isDirectory()) {
             removeChildren([...parts, name]);
@@ -406,8 +441,12 @@ export function createTeamFiles(options: TeamFilesOptions) {
           } else unlinkSync(entry);
         }
       });
-      if (lstatSync(trash).isDirectory()) { removeChildren([]); rmdirSync(trash); }
-      else unlinkSync(trash);
+      try {
+        if (detached.isDirectory()) { removeChildren([]); rmdirSync(trash); }
+        else unlinkSync(trash);
+      } catch {
+        writeFileAtomic(trash + ".json", JSON.stringify({ original: rel, action: "finish-removal" }), { mode: 0o600 });
+      }
       settle(gone);
       changedSize();
       for (const path of Object.keys(owners)) if (inside(path, rel)) delete owners[path];

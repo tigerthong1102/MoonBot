@@ -9,3 +9,7 @@ The frozen StartupBot input is `3500479f095e3e87889b63f83e081c177daede59`. The c
 5. Use the Twin downgrade exporter only within its supported capacity and schema. It can refuse export, including when the older reader's capacity would discard lessons. Preserve the latest protected authority through recovery. [Twin downgrade and recovery](../../verification/twin-rollback.md)
 
 D1 migration IDs are deployment history. The rehearsed upgrade applies pending SQL to a populated disposable baseline and compares it to a clean candidate schema. A deployed Worker or D1 downgrade requires its own service and data recovery procedure. This integration performs no production D1 migration.
+
+## Interrupted Team Files removal
+
+The service stages a removed entry under the data directory in `tmp/team-files-uploads` before purging it. A `.removed.json` receipt beside a retained entry records its original relative path. An action of `restore` means authorization changed and the original path could not be restored safely. An action of `finish-removal` means the shared entry was removed and private cleanup was interrupted. Stop writers, preserve the staged entry and receipt, and compare the original path, contents, owners and activity before recovery. Only an authorized administrator should restore or purge these entries. Restore to a vacant path to preserve anything created since removal. Include the staging area separately in a recovery copy when a receipt is present.

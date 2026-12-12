@@ -1,12 +1,18 @@
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { existsSync } from "node:fs";
-import { terminalLaunch } from "../shared/provider-terminal.mjs";
-import { win32 } from "node:path";
+import { nvmBinDirs, terminalLaunch } from "../shared/provider-terminal.mjs";
+import { posix, win32 } from "node:path";
 
 const commands = new Map([
   ["open", "claude"], ["login", "claude auth login"], ["status", "claude auth status --text"], ["logout", "claude auth logout"],
 ]);
+
+export function linuxClaudeTerminalPath(home, inherited = "") {
+  const userBins = [".local/bin", ".claude/local", ".npm-global/bin", ".volta/bin", ".asdf/shims", ".local/share/mise/shims", ".bun/bin", "bin"];
+  const launchPath = inherited.split(":").filter(dir => posix.isAbsolute(dir) && !dir.split("/").includes("node_modules"));
+  return [...new Set(["/usr/local/bin", "/usr/bin", "/bin", ...userBins.map(dir => posix.join(home, dir)), ...launchPath, ...nvmBinDirs(home)])].join(":");
+}
 
 // Terminal owns the session. Renderer input selects a fixed command and never becomes shell text.
 export async function openClaudeTerminal(action, platform = process.platform, start = spawn, source = process.env) {
@@ -27,6 +33,7 @@ export async function openClaudeTerminal(action, platform = process.platform, st
     ? win32.join(env.SystemRoot, "System32", "WindowsPowerShell", "v1.0", launch.command)
     : "/usr/bin/" + launch.command;
   if (windows) env.Path = source.Path ?? source.PATH;
+  else if (platform === "linux") env.PATH = linuxClaudeTerminalPath(cwd, source.PATH);
   else env.PATH = cwd + "/.local/bin:/usr/local/bin:/usr/bin:/bin";
   return new Promise((resolve) => {
     try {

@@ -1,5 +1,20 @@
 import { spawnSync } from "node:child_process";
 
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+
+export function nvmBinDirs(home) {
+  try {
+    const base = join(home, ".nvm", "versions", "node");
+    return readdirSync(base)
+      .filter((v) => v.startsWith("v"))
+      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+      .map((v) => join(base, v, "bin"));
+  } catch {
+    return [];
+  }
+}
+
 /** The command that opens this computer's own terminal running `command`, for this platform; null where none is found. */
 export function terminalLaunch(command, platform = process.platform, has = onPath) {
   if (platform === "darwin") {

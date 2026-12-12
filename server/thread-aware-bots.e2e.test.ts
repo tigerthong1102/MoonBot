@@ -396,9 +396,10 @@ describe("start_thread on yourself", () => {
       const elsewhere = await api("POST", "/api/internal/threads", { title: "Retired engine", message: "go" },
         await mintedToken(pm.id, fresh.body.task.threadId));
       expect(elsewhere.status).toBe(201);
-      expect(await taskOf(pm.id, elsewhere.body.threadId)).toMatchObject({ modelSelection: sonnet, followsBotModel: true, approvalMode: "ask", alwaysAllow: [] });
-      expect((await messages(elsewhere.body.threadId)).filter((message) => message.tool?.name?.startsWith("notice: This thread's model (old-model)")))
-        .toHaveLength(1);
+      expect(await taskOf(pm.id, elsewhere.body.threadId)).toMatchObject({ modelSelection: retired, followsBotModel: false, approvalMode: "ask", alwaysAllow: [] });
+      expect(await messages(elsewhere.body.threadId)).toMatchObject([
+        { role: "bot", tool: { name: expect.stringContaining("The selected model is unavailable. Reconnect its provider") } },
+      ]);
       expect(await botState(pm.id)).toMatchObject({ modelSelection: sonnet, approvalMode: "edits" });
     } finally {
       await cleanup([pm.id, qa.id]);

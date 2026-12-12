@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The engines' usage limits on screen: the warning with "Move to after reset", the usage bars in the model button with
 // their card, the stopped turn's Continue button, and the calendar's reset marker that a bot or an automation is dropped on.
-import { createElement } from "react";
+import { act, createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -62,18 +62,20 @@ const button = (container: HTMLElement, label: string) => {
   if (!found) throw new Error(`no ${label} button in ${container.innerHTML}`);
   return found;
 };
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = async () => { await act(async () => { await Promise.resolve(); }); };
 /** What the app already knows and what the next poll answers. */
 const serve = (engines: EngineLimit[]) => {
   fixture.api.mockImplementation(async () => ({ checkedAt: NOW, engines }));
   limits.rememberLimits({ checkedAt: NOW, engines });
 };
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const advanceHover = async (ms: number) => {
+  await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+};
 const hover = (target: Element, pointerType: string) => flushSync(() => target.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType })));
 const leave = (target: Element) => flushSync(() => target.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType: "mouse" })));
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   vi.setSystemTime(NOW);
   setLocale("en");
   fixture.dispatch.mockReset();
@@ -235,22 +237,22 @@ describe("the bars", () => {
     const container = mount(createElement("button", { type: "button", onClick: opened }, createElement(UsageBars, { engine: "codex" })));
     const spot = container.querySelector("[data-usage-bars]")!;
     hover(spot, "touch");
-    await wait(HOVER_MS);
+    await advanceHover(HOVER_MS);
     expect(document.querySelector("[data-usage-card]")).toBeNull();
     hover(spot, "mouse");
-    await wait(HOVER_MS);
+    await advanceHover(HOVER_MS);
     const card = document.querySelector<HTMLElement>("[data-usage-card]")!;
     expect(card.querySelector("[data-usage-rows] > div")?.textContent).toBe("Codex usagechecked just now");
     expect([...card.querySelectorAll("[data-usage-row]")].map((row) => row.textContent)).toEqual(["5-hour62% left · resets 3:40 PM", "Weekly20% left · resets Mon 9:00 AM"]);
     expect([...card.querySelectorAll<HTMLElement>("[data-usage-track]")].map((track) => track.style.width)).toEqual(["38%", "80%"]);
     expect(card.textContent).not.toContain("Check again");
     leave(spot);
-    await wait(HOVER_MS);
+    await advanceHover(HOVER_MS);
     expect(document.querySelector("[data-usage-card]")).toBeNull();
 
     flushSync(() => serve([windows(100, 80, { blocked: true })]));
     hover(spot, "mouse");
-    await wait(HOVER_MS);
+    await advanceHover(HOVER_MS);
     const blocked = document.querySelector<HTMLElement>("[data-usage-card]")!;
     expect(blocked.querySelector('[data-usage-row="5-hour"]')?.textContent).toBe("5-hourAt its limit · resets 3:40 PM");
     expect(blocked.querySelector<HTMLElement>('[data-usage-row="5-hour"] [data-usage-track]')?.style.width).toBe("100%");
@@ -261,16 +263,17 @@ describe("the bars", () => {
     expect(fixture.api).toHaveBeenCalledWith("/api/limit-resets?refresh=1");
     expect(blocked.querySelector("[data-usage-release]"), "a full window: Try again now could not unblock it").toBeNull();
     leave(spot);
-    await wait(HOVER_MS);
+    await advanceHover(HOVER_MS);
 
     flushSync(() => serve([windows(100, 80, { blocked: true, held: true })]));
     hover(spot, "mouse");
-    await wait(HOVER_MS);
+    await advanceHover(HOVER_MS);
     const held = document.querySelector<HTMLElement>("[data-usage-card]")!;
     fixture.api.mockClear();
     fixture.api.mockImplementation(async () => ({ checkedAt: NOW, engines: [windows(100, 80)] }));
     // the check above keeps both buttons busy until its read settles
-    await vi.waitFor(() => expect(held.querySelector<HTMLButtonElement>("[data-usage-release]")!.disabled).toBe(false));
+    await settle();
+    expect(held.querySelector<HTMLButtonElement>("[data-usage-release]")?.disabled).toBe(false);
     flushSync(() => held.querySelector<HTMLButtonElement>("[data-usage-release]")!.click());
     await settle();
     expect(fixture.api, "Try again now ends the hold (emails 1a1c2500, 1a1c136d)").toHaveBeenCalledWith("/api/limit-resets/release", { method: "POST", body: JSON.stringify({ engine: "codex" }) });

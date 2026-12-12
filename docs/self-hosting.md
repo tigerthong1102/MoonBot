@@ -131,7 +131,7 @@ hetzner-1** finishes. You can also type the address (`maus.example.com`,
 
 `serve` with no way in mints no code. It lists the ways in instead. Every
 command the CLI prints starts the way you started it (`startupbot`,
-`openmausbot`, `pnpm omb`, or `docker compose exec omb openmausbot`), so you
+`openmausbot`, `pnpm startupbot`, or `docker compose exec omb openmausbot`), so you
 can paste it as is.
 
 ### Already have cloudflared, Caddy or nginx in front
@@ -1004,7 +1004,7 @@ reach it. On the server:
 
 ```sh
 startupbot pair                         # npm install
-pnpm omb pair                                # from a checkout
+pnpm startupbot pair                                # from a checkout
 docker compose exec omb startupbot pair     # Docker
 ```
 

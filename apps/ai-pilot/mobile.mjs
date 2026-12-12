@@ -1,3 +1,4 @@
+import {workAdmission} from "./opc-work.mjs";
 import { opcEntitled } from "./opc-commercial.mjs";
 import { companyStore } from "./opc.mjs";
 import { phoneClock } from "./mobile-clock.mjs";
@@ -34,6 +35,7 @@ const assets = new Map([
   ["/mobile", ["./mobile.html", "text/html"]],
   ["/mobile/mobile-ai-routine-ui.js", ["./mobile-ai-routine-ui.js", "application/javascript"]],
   ["/mobile/opc-cash.js", ["./opc-cash.js", "application/javascript"]],
+  ["/mobile/opc-plan.js", ["./opc-plan.js", "application/javascript"]],
   ["/mobile/opc-ui.js", ["./opc-ui.js", "application/javascript"]],
   ["/mobile/opc-copy.js", ["./opc-copy.js", "application/javascript"]],
   ["/mobile/mobile-reminder-ui.js", ["./mobile-reminder-ui.js", "application/javascript"]],
@@ -61,6 +63,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     });
   }
   const company = companyStore(db);
+  const admitWork = workAdmission();
   const canUseCompany = (owner,current) => {
     if (settings.opcSandboxCatalogVersion && settings.opcSandboxCatalogVersion !== (current ?? catalog(settings.catalog)).version)
       return opcEntitled(db,owner,{opcOwners:settings.opcOwners});
@@ -344,7 +347,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         return json(200, { ok: true });
       }
       initialGeneration = historyGeneration(session.owner);
-      const user = await accounts.me(session.token, { requireVerifiedEmail: true });
+      const verify = () => accounts.me(session.token, { requireVerifiedEmail: true });
+      const user = path==="/mobile/opc" && body.action==="work" ? await admitWork(session.owner,verify) : await verify();
       requireCurrentSession();
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
@@ -447,7 +451,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (body.account !== owner) throw new Fault(409,"account_changed");
       return json(200,withSession(() => {
         ledger.requireOpen(owner);
-        if (!["list","read","delete","revoke","pause","unschedule"].includes(body.action) && !canUseCompany(owner))
+        if (!["list","read","delete","revoke","pause","unschedule","cancelPlan"].includes(body.action) && !canUseCompany(owner))
           throw new Fault(403,"opc_disabled");
         return company(owner,body);
       }));

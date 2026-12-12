@@ -30,7 +30,7 @@ const drafts = new Map();
 const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("startupbot-account") : null;
 channel?.addEventListener("message", () => location.reload());
 window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
-window.addEventListener("pagehide", () => { active?.abort(); status(); el("chat").hidden = true; el("transcript").replaceChildren(); });
+window.addEventListener("pagehide", () => { active?.abort(); company(); status(); el("chat").hidden = true; el("transcript").replaceChildren(); });
 function status(message = "", announcement = message) {
   el("status").textContent = message;
   const live = el("announcement");

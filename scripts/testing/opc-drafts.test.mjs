@@ -145,3 +145,8 @@ it.each([
   expect(result).not.toContain(generic);
   expect(draft("sales", { ...company, quote: "" }, now)).not.toContain(clarify);
 });
+
+it.each([[en, "on the web"], [vi, "trên web"]])("directs a mobile founder to the web editor in case %#", (profile, where) => {
+  const setup = { ...profile, stage: "existing", priority: "", blocker: "", question: "", deadline: "" };
+  expect(draft("brief", setup, now)).toContain(where);
+});

@@ -7,7 +7,7 @@
 # tried again on request), an update whose terminal hangs up half-way (it finishes), a refused downgrade, and a
 # `docker compose stop` that fails (no copy, nothing changed), and the Update server button (deploy/update-runner.sh
 # under systemd): a request the server writes, carrying flags and another image, still runs only the standard update.
-#   LAYOUT=installer  /opt/openmausbot with compose.yaml and a ./data folder, as deploy/install.sh lays it out
+#   LAYOUT=installer  /opt/startupbot with compose.yaml and a ./data folder, as deploy/install.sh lays it out
 #   LAYOUT=checkout   a copy of deploy/ with docker-compose.yml and the named volume `data`
 #   OUT=<evidence folder> LAYOUT=installer bash deploy/e2e/update.sh
 # It removes whatever is in its install folder first. Nothing reaches a real server: the domain is made up.
@@ -29,7 +29,7 @@ for fixture_version in "$FROM" "$TO"; do
     docker build -q -t "$REPO:v$fixture_version" - || exit 1
   docker push -q "$REPO:v$fixture_version" || exit 1
 done
-if [ "$LAYOUT" = installer ]; then DIR=/opt/openmausbot DATA=/opt/openmausbot/data
+if [ "$LAYOUT" = installer ]; then DIR=/opt/startupbot DATA=/opt/startupbot/data
 else DIR=/srv/openmausbot-e2e/deploy DATA=deploy_data; fi
 # Under umask 000, as a root shell may have it: what update.sh writes must not take its modes from there.
 UPDATE=(bash -c "umask 000; exec bash \"\$0\" \"\$@\"" "$fixture/update.sh" --dir "$DIR")
@@ -76,7 +76,7 @@ prepare_like_a_server() {
 prepare_like_a_server
 
 step "a $LAYOUT install on $FROM"
-for old in /opt/openmausbot /srv/openmausbot-e2e/deploy; do
+for old in /opt/startupbot /opt/openmausbot /srv/openmausbot-e2e/deploy; do
   if [ -d "$old" ]; then (cd "$old" && docker compose down -v) >/dev/null 2>&1; fi
 done
 for volume in $(copies); do docker volume rm -f "$volume" >/dev/null 2>&1; done
@@ -286,21 +286,21 @@ step "11. the Update server button: the server asks with a file, systemd runs th
 cp "$fixture/update.sh" "$DIR/update.sh"
 OMB_RUNNER_GAP_S=0 OMB_RUNNER_QUIET_S=0 bash "$ROOT/deploy/update-runner.sh" --install --dir "$DIR" | tee "$OUT/11-install.txt"
 [ "${PIPESTATUS[0]}" = 0 ] || fail "update-runner.sh --install failed"
-systemctl is-active --quiet openmausbot-update.path || fail "the path unit is not watching"
+systemctl is-active --quiet startupbot-update.path || fail "the path unit is not watching"
 wait_version "$FROM" || fail "$FROM did not come back with the button's folders"
 in_server() { (cd "$DIR" && docker compose exec -T omb sh -c "$1"); }
 if in_server 'echo x > /run/omb-update/status/last' 2>/dev/null; then fail "the server can write the runner's status"; fi
 # As a server that wants more than "update now" would: flags, an image of its choosing, an older version.
 in_server "printf '%s\\n' --rollback --allow-older 'image=$REPO:v$FROM' 'version=0.1.1' > /run/omb-update/request/request" || fail "the server could not leave its request"
-for _ in $(seq 1 120); do grep -qx 'state=done' /var/lib/openmausbot-update/status/last && grep -qx 'run=1' /var/lib/openmausbot-update/status/last && break; sleep 3; done
-tee "$OUT/11-last.txt" </var/lib/openmausbot-update/status/last
-grep -qx 'result=updated' /var/lib/openmausbot-update/status/last || fail "the button's update did not end as updated"
+for _ in $(seq 1 120); do grep -qx 'state=done' /var/lib/startupbot-update/status/last && grep -qx 'run=1' /var/lib/startupbot-update/status/last && break; sleep 3; done
+tee "$OUT/11-last.txt" </var/lib/startupbot-update/status/last
+grep -qx 'result=updated' /var/lib/startupbot-update/status/last || fail "the button's update did not end as updated"
 wait_version "$TO" || fail "after the button's update the server says $(version)"
 grep -qx "OMB_IMAGE=$STABLE" "$DIR/.env" || fail "the button's update did not pin the stable image"
-[ ! -e /var/lib/openmausbot-update/request/request ] || fail "the request was left behind"
-journalctl -u openmausbot-update.service --no-pager >"$OUT/11-journal.txt" 2>&1 || true
+[ ! -e /var/lib/startupbot-update/request/request ] || fail "the request was left behind"
+journalctl -u startupbot-update.service --no-pager >"$OUT/11-journal.txt" 2>&1 || true
 bash "$ROOT/deploy/update-runner.sh" --remove --dir "$DIR" >/dev/null || fail "update-runner.sh --remove failed"
-[ ! -e /etc/systemd/system/openmausbot-update.path ] || fail "--remove left the path unit"
+[ ! -e /etc/systemd/system/startupbot-update.path ] || fail "--remove left the path unit"
 
 (cd "$DIR" && docker compose down -v) >/dev/null 2>&1
 for volume in $(copies); do docker volume rm -f "$volume" >/dev/null 2>&1; done

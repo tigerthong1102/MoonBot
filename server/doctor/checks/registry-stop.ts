@@ -1,7 +1,4 @@
-// A flipped folder whose start stopped (registry-stop.ts; docs/design/threads-in-sqlite.md, section 4 (c2)). The check
-// says why, and which recovery choices can work here. A choice is never one of the doctor's safe fixes: a start's own
-// run and a plain `--fix` change nothing. It runs only when a person names it
-// (`openmausbot doctor --data --recover registry-keep-rows`), under the folder's lease, so never on a running server.
+// Registry recovery requires an explicit --recover choice and the data directory lease; --fix cannot authorize it.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
@@ -41,7 +38,7 @@ export function registryStopCheck(recover?: RegistryRecoveryChoiceId): DoctorChe
         return {
           status: "problem",
           fixable: ctx.mode === "command" && Boolean(recover) && mine,
-          summary: `The choice ${recoveryFixName(stop.applying.choice)} had started and was not finished${stop.detail ? ` (${stop.detail})` : ""}; the next start tries again.${undo ? ` To undo it instead: "openmausbot doctor --data --recover registry-put-back" puts back the database it moved aside.` : ""}`,
+          summary: `The choice ${recoveryFixName(stop.applying.choice)} had started and was not finished${stop.detail ? ` (${stop.detail})` : ""}; the next start tries again.${undo ? ` To undo it instead: "startupbot doctor --data --recover registry-put-back" puts back the database it moved aside.` : ""}`,
           detail: { choice: recover ?? stop.applying.choice },
         };
       }

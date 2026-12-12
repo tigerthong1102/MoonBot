@@ -6,8 +6,7 @@
 
 [startupbot.ai](https://startupbot.ai) · [Source](https://github.com/tigerthong1102/MoonBot)
 
-StartupBot is an open-source fork of [OpenMausBot](https://github.com/milind-soni/OpenMausBot).
-It adds native mobile apps, private AI Twin memory and Vietnamese business workflows.
+StartupBot includes native mobile apps, private AI Twin memory and Vietnamese business workflows.
 No public StartupBot download is available from this repository.
 
 <br>
@@ -116,9 +115,7 @@ and suggested routines. In **Teams → Import**, select a `.md` file from disk o
 The format stays portable: StartupBot reads the structured YAML frontmatter for a reliable one-click
 install, while Grok, Claude, ChatGPT, and people can follow the ordinary Markdown playbook. Connections
 remain off until you approve them, routines arrive paused, and packages never carry credentials,
-conversations, permissions, memory, or computer access. Browse the
-[open-source playbook repository](https://github.com/milind-soni/openmausbot-teams) or read its
-[portable format](https://github.com/milind-soni/openmausbot-teams/blob/main/FORMAT.md).
+conversations, permissions, memory, or computer access.
 
 ### 🤝 Share a whole department
 
@@ -230,14 +227,14 @@ See [MCP server setup and tool reference](docs/mcp-server.md).
 
 ### Run it from scripts and CI
 
-The `openmausbot` command drives a running workspace without a screen: set a
+The `startupbot` command drives a running workspace without a screen: set a
 team up from a file, give a bot one job, wait until it and every teammate it
 asked are done, and export what they made. One JSON document with `--json`,
 and exit codes a script can branch on.
 
 ```sh
-openmausbot team apply team.yaml
-openmausbot run "Room Lead" "Rehearse the launch of https://example.com" --export ./out
+startupbot team apply team.yaml
+startupbot run "Room Lead" "Rehearse the launch of https://example.com" --export ./out
 ```
 
 Desktop browser automation uses a separately installed Chrome or Chromium with an isolated bot profile. For a custom installation, set `OMB_CHROME_PATH` to its absolute executable path. Android USB control uses the local Android Platform Tools installation. Set `OMB_ADB_PATH` if adb is outside the SDK's standard location and your PATH.
@@ -253,7 +250,6 @@ For signed customer installers, see the [macOS and Windows packaging instruction
 See the [StartupBot support guide](docs/startupbot/support.md) for installation and incident reports, and [release readiness](RELEASE_READINESS.md) for build evidence and blockers. Only link downloadable StartupBot artifacts after they exist and are approved.
 
 See the [Ubuntu Desktop guide](docs/linux-desktop.md) for installation, capabilities, and troubleshooting.
-Any desktop build can also open the bots of another Windows, macOS, or Ubuntu computer over Tailscale; see [open one computer's bots from another computer](docs/desktop-companion.md).
 
 
 **From source:**
@@ -295,10 +291,7 @@ preview-only screen capture above is unavailable. See [Computer use & browser us
 The Linux preview is user-initiated and never enables local bot control or Auto routing. On Xorg, the reviewed Cua
 Driver 0.41.3 runtime starts only after explicit opt-in and without its full-screen cursor overlay. On Wayland the
 app never starts it and clears legacy opt-ins while that real-seat safety gate remains unresolved. Chat, preview,
-Cloud, and Local VM remain available on both sessions. See the [Ubuntu Desktop guide](docs/linux-desktop.md) and tracking
-issues [#29](https://github.com/milind-soni/OpenMausBot/issues/29),
-[#345](https://github.com/milind-soni/OpenMausBot/issues/345), and
-[#113](https://github.com/milind-soni/OpenMausBot/issues/113).
+Cloud, and Local VM remain available on both sessions. See the [Ubuntu Desktop guide](docs/linux-desktop.md) for session support.
 
 The Linux packager downloads only the tag-pinned upstream archive during the build, verifies its size, SHA-256,
 complete member allowlist, and inner executable hashes, then packages only the CLI and cursor-theme sidecar. The
@@ -389,7 +382,7 @@ From this repository’s checkout with Node 24 or newer:
 ```sh
 pnpm install --frozen-lockfile
 pnpm build
-pnpm omb
+pnpm startupbot
 ```
 
 First launch guides you through AI access and optional phone pairing. The next
@@ -409,10 +402,10 @@ The web UI can also be installed from Safari or Chrome as a standalone phone
 app. See [Install the phone web app](docs/phone-web-app.md) for Home Screen
 installation and pairing.
 
-Run `pnpm omb setup` to reconfigure without resetting bots or conversations;
+Run `pnpm startupbot setup` to reconfigure without resetting bots or conversations;
 the saved model default applies only to new bots. Native setup confirms provider
 sign-in; API setup asks before a potentially billable test message. API keys
-from `pnpm omb setup` and the server are saved as plaintext, not encrypted,
+from `pnpm startupbot setup` and the server are saved as plaintext, not encrypted,
 in private `config.json` (`0600` on Unix). The packaged desktop app keeps your
 AI provider and service keys encrypted through the operating system instead;
 its `config.json` still holds OpenCode provider keys, keys given to one engine,
@@ -421,7 +414,7 @@ in the Vault, and `config.json` holds only a pointer to it).
 See the [short setup guide](docs/cli-onboarding.md) for account differences,
 phone choices, credential storage, and cancellation.
 
-For a server on a VPS or an always-on computer, run the StartupBot checkout’s CLI with `pnpm omb serve`
+For a server on a VPS or an always-on computer, run the StartupBot checkout’s CLI with `pnpm startupbot serve`
 with one way in: `--public-url` behind your own cloudflared, Caddy or nginx,
 `--domain` for a certificate on your own domain, `--tailscale` for your
 tailnet, or `--lan` for this network only. It prints one
@@ -432,6 +425,7 @@ scratch is [docs/deploy-vps.md](docs/deploy-vps.md).
 
 ## License
 
+StartupBot is an open-source fork of [OpenMausBot](https://github.com/milind-soni/OpenMausBot).
 The fork retains the [Apache License 2.0](LICENSE) and [upstream notices](NOTICE)
 for the OpenMausBot OSS code, © 2026 Milind Soni and OpenMausBot contributors.
 The current source tree excludes the upstream Enterprise directory. See

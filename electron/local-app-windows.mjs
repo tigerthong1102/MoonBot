@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { appFrameNavigationAllowed } from "./app-frame-guard.mjs";
 import { validAppId } from "./app-link.mjs";
+import { internalDeepLink } from "./startupbot-identity.mjs";
 import { chatLinkFrom } from "./chat-link.mjs";
 
 export const APP_WINDOW_SIZE = { width: 1100, height: 760 };
@@ -152,7 +153,7 @@ export function installLocalAppWindows({
   // Only an app's own window asks this, and only for a chat link: the main window comes up on that chat.
   ipcMain.handle("local-apps:open-chat", (event, link) => {
     const sender = [...open.values()].find((win) => !win.isDestroyed() && win.webContents === event?.sender);
-    const chat = chatLinkFrom(link);
+    const chat = chatLinkFrom(internalDeepLink(link));
     if (!sender || !chat || !/^openmausbot:\/\/(?:thread|bot)\//i.test(chat)) return false;
     return Boolean(openChat(chat));
   });

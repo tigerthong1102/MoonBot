@@ -6,6 +6,7 @@ import type { ReadableStream as WebReadableStream } from "node:stream/web";
 
 import { closeUnfinishedCodeFence } from "../../shared/markdown-code-fence.ts";
 import { boundedDisplayName, messageFileTargets } from "../message-file.ts";
+import { cliCommand } from "../cli-invocation.ts";
 import { EXIT, flag, HeadlessError, parseCount, parseSize, usageError } from "./args.ts";
 import { readJob, type HeadlessClient } from "./client.ts";
 import { resolveTarget, type VerbContext, type VerbOutcome } from "./context.ts";
@@ -145,7 +146,7 @@ export async function exportJob(client: HeadlessClient, options: ExportOptions, 
   const maxBytes = options.maxBytes ?? 500_000_000;
   const job = await readJob(client, options.threadId, { since: String(options.since ?? 0), full: "1" });
   const nodes: Rec[] = (job.nodes ?? []).filter((node: Rec) => !options.root || node.rootId === options.root);
-  if (options.root && !nodes.length) throw usageError(`no job with root ${options.root} in this conversation`, "openmausbot export TARGET without --root writes all of it");
+  if (options.root && !nodes.length) throw usageError(`no job with root ${options.root} in this conversation`, `${cliCommand("export TARGET")} without --root writes all of it`);
   if (options.force) removeEarlierExport(out);
   for (const dir of ["transcripts", "files", "screens"]) mkdirSync(join(out, dir), { recursive: true });
 

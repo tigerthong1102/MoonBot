@@ -225,14 +225,14 @@ describe("with no AI working yet", () => {
     expect(completed()).toEqual([{ reason: "skipped", at: "meet", replay: false }]);
   });
 
-  it("lands in the chat once a newly connected AI has answered its one test message", async () => {
+  it("lands in the chat once an AI connects without sending it a message", async () => {
     f.state = { ...f.state, instances: [claude(false)] };
     await show();
     expect(f.checks).toEqual([]);
     f.state = { ...f.state, instances: [claude(true)] };
     await show();
     await act(async () => {});
-    expect(f.checks).toEqual(["/api/instances/claude/check"]);
+    expect(f.checks).toEqual([]);
     expect(f.onDone).toHaveBeenCalledExactlyOnceWith("maus");
     expect(completed()).toEqual([{ reason: "completed", at: "meet", replay: false }]);
   });
@@ -256,7 +256,7 @@ describe("with no AI working yet", () => {
     expect([...host.querySelectorAll("[data-primary]")].map((node) => node.textContent), "one primary pill").toEqual(["Sign in with Claude"]);
   });
 
-  it("installs OpenCode from its pill and lands once its free model answered, since the person picked it", async () => {
+  it("installs OpenCode from its pill and lands once its free model is available, since the person picked it", async () => {
     f.state = { ...f.state, instances: [signIn(), notInstalledOpenCode] };
     await show();
     await press("Install OpenCode");
@@ -268,7 +268,7 @@ describe("with no AI working yet", () => {
     f.state = { ...f.state, instances: [signIn(), { ...freeOpenCode, aiTest: undefined }] };
     await show();
     await act(async () => {});
-    expect(f.checks).toEqual(["/api/instances/opencodeGo/check"]);
+    expect(f.checks).toEqual([]);
     expect(f.onDone).toHaveBeenCalledExactlyOnceWith("maus");
   });
 

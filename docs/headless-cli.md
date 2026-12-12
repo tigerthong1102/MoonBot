@@ -1,18 +1,20 @@
-# Run OpenMausBot from scripts and CI
+# Run StartupBot from scripts and CI
 
-The `openmausbot` command can drive a running workspace without a screen: set
+The `startupbot` command can drive a running workspace without a screen: set
 up a team from a file, give a bot a job, wait until it and every teammate it
 asked are done, and keep what they made. It works against the server on this
 computer or one somewhere else, and it is built for scripts, CI and other
 agents: every command can print one JSON document, and the exit code says how
 things went.
 
+[Build the server archive](cli-onboarding.md#install-from-a-startupbot-checkout), then switch to the directory containing it. Substitute your archive filename in the examples. For an existing global fork package named `openmausbot`, follow the [global upgrade instructions](cli-onboarding.md#upgrade-a-global-fork-installation-named-openmausbot).
+
 ```sh
-npm install -g openmausbot            # or use npx openmausbot …
-openmausbot serve --no-pair &         # a workspace with no screen (or use your desktop app)
-openmausbot engine set claude --key-env ANTHROPIC_API_KEY
-openmausbot team apply launch-room.yaml
-openmausbot run "Room Lead" "Rehearse the launch of https://example.com" --export ./rehearsal
+npm install -g ./startupbot-1.0.0.tgz  # archive built from the chosen checkout
+startupbot serve --no-pair &         # a workspace with no screen (or use your desktop app)
+startupbot engine set claude --key-env ANTHROPIC_API_KEY
+startupbot team apply launch-room.yaml
+startupbot run "Room Lead" "Rehearse the launch of https://example.com" --export ./rehearsal
 ```
 
 `run` prints progress as it goes, then the Room Lead's final reply and the
@@ -21,16 +23,16 @@ files it links, and writes everything to `./rehearsal`.
 ## Sign in once
 
 ```sh
-openmausbot login                     # the MausBot app on this computer
-openmausbot login https://maus.example.com   # a Cloud or a server elsewhere
+startupbot login                     # the StartupBot app on this computer
+startupbot login https://maus.example.com   # a Cloud or a server elsewhere
 ```
 
 `login` asks the server, and the person allows it with one click. On this
-computer the MausBot app shows a card, "A terminal wants to control MausBot",
+computer the StartupBot app shows a card, "A terminal wants to control MausBot",
 with a short code; the same code is printed in the terminal, so you allow the
 terminal you are looking at. For a Cloud or a server elsewhere your browser
 opens the server's page, where the same card waits (sign in there first if it
-asks). On a server you started yourself with `openmausbot serve`, a command on
+asks). On a server you started yourself with `startupbot serve`, a command on
 the same computer is its owner, so `login` signs in without a card.
 
 The sign-in lasts 30 days and renews while you use it. It is kept in the macOS
@@ -69,21 +71,21 @@ Full access, which runs as you.
 
 Without a sign-in, a command on this computer can read from the desktop app
 (`bots`, `status`, `messages`, `export`, `events`) but every change is refused
-until you run `openmausbot login`. A server you started with `openmausbot
+until you run `startupbot login`. A server you started with `openmausbot
 serve` treats a command on its own computer as its owner, and needs no
 sign-in. For scripts and CI, a token in a file works anywhere:
 
 ```sh
 openmausbot connect https://maus.example.com --code 7KQ2-M9XD-H4TP --out ~/.openmausbot-token
-openmausbot doctor --url https://maus.example.com --token-file ~/.openmausbot-token
+startupbot doctor --url https://maus.example.com --token-file ~/.openmausbot-token
 ```
 
 `connect` also takes the whole link the server printed
 (`https://maus.example.com/pair#code=…`), so `--code` can be left out then.
 Make the pairing code in the app's Settings → Devices, or on a server
-with `openmausbot pair` (add `--client --ttl 24h` for a chat-only code that
+with `startupbot pair` (add `--client --ttl 24h` for a chat-only code that
 stays open up to a day; a code works once). On a server you started with
-`openmausbot serve`, `connect` makes the code itself (`--client` gives a token
+`startupbot serve`, `connect` makes the code itself (`--client` gives a token
 that can chat but not change settings). The token goes to a file only
 you can read, and is never printed. Pass it with `--token-file FILE` or
 `OPENMAUSBOT_TOKEN`; there is no `--token` flag, because a command line can be
@@ -119,7 +121,7 @@ redaction the transcript uses). Durations are written `90`, `90s`, `5m`, `2h` or
 | 1 | Failed, stopped or stalled, or you answered no |
 | 2 | The command line or a file is wrong, or a script left out `--yes` |
 | 3 | Someone must answer (a question or an approval card) |
-| 4 | Needs you signed in (`openmausbot login`); for `run` and `wait`, also timed out (the work keeps running) |
+| 4 | Needs you signed in (`startupbot login`); for `run` and `wait`, also timed out (the work keeps running) |
 | 5 | Not allowed, cannot reach the server, or the server is too old |
 | 6 | Busy (stop it first); for `team apply --check`, it found changes |
 | 7 | Not found; for `doctor --host`, this machine is missing something the server needs |
@@ -128,19 +130,19 @@ redaction the transcript uses). Durations are written `90`, `90s`, `5m`, `2h` or
 
 ## Commands
 
-Run `openmausbot help VERB` for any of these. A TARGET is a bot or room by
+Run `startupbot help VERB` for any of these. A TARGET is a bot or room by
 name or id, or `--bot ID`, `--channel ID` or `--thread ID`; `--task ID` picks
 one of its conversations.
 
 | Command | What it does |
 |---|---|
-| `doctor [--wait 2m]` | Checks the server answers, is new enough, who you are to it (and when your session expires), that an engine is ready, and whether bots have a browser. On a shared server without a session (`docker compose exec omb openmausbot doctor`), it learns only how many engines are ready, not which (`GET /api/health/engines`). |
+| `doctor [--wait 2m]` | Checks the server answers, is new enough, who you are to it (and when your session expires), that an engine is ready, and whether bots have a browser. On a shared server without a session (`docker compose exec omb startupbot doctor`), it learns only how many engines are ready, not which (`GET /api/health/engines`). |
 | `doctor --host` | Checks this Linux machine can run the server and the bots' sandbox (below). |
 | `doctor --data [--fix] [--recover CHOICE] [--data-dir DIR]` | Checks this computer's data folder without the server; `--fix` applies the repairs that cannot lose data, while no server uses it; `--recover` applies the one recovery choice you name for a start that stopped ([self-hosting](self-hosting.md#the-doctor-checking-and-repairing-the-data)). |
 | `status` | Every bot at a glance: working, waiting on you, waiting on teammates, paused, failed or idle, with its computer and team. |
 | `bots`, `channels`, `models` | Your bots and what each is doing, your rooms, the engines and the models each offers. |
 | `bots get BOT` | One bot: its team, state, computer, model, approvals and conversations. |
-| `bots delete BOTS` | Deletes bots with their conversations (below). The MausBot bot and a busy bot are refused. |
+| `bots delete BOTS` | Deletes bots with their conversations (below). The StartupBot bot and a busy bot are refused. |
 | `bots pause BOTS`, `bots resume BOTS` | Pauses bots: their work stops and nothing new starts, across restarts, until resumed. `--team` pauses the team itself, so bots added to it later are paused too; `--all` pauses every bot. |
 | `stop BOTS` (or `bots stop`) | Stops the work these bots are doing now, and pauses nothing: a new message or routine starts them again. |
 | `threads list BOT`, `threads clear BOT`, `threads delete BOT THREAD…` | A bot's conversations; `clear` deletes all of them and the bot starts one new, empty one. A conversation that is working is kept. |
@@ -158,7 +160,7 @@ one of its conversations.
 | `connect [URL]` | Gets a token for a workspace elsewhere. |
 | `token create NAME`, `token list`, `token revoke ID` | Access tokens for CI that end on their date (above). |
 | `new-bot`, `new-channel`, `set-model`, `edit` | Make a bot or a room, change a bot's model, rewrite an earlier message. |
-| `mcp` | The OpenMausBot MCP server on stdin and stdout ([docs/mcp-server.md](mcp-server.md)). |
+| `mcp` | The StartupBot MCP server on stdin and stdout ([docs/mcp-server.md](mcp-server.md)). |
 
 The message for `send` and `run` can be the next word, `--text TEXT`,
 `--message-file FILE`, or `-` to read it from stdin.
@@ -190,7 +192,7 @@ Nothing was changed (--dry-run).
 Before you install a server, check the machine it will run on:
 
 ```text
-$ sudo openmausbot doctor --host --data-dir /srv/mausbot
+$ sudo startupbot doctor --host --data-dir /srv/mausbot
 ok    Ubuntu 24.04.1 LTS, kernel 6.8.0-45-generic
 ok    x86_64
 ok    Docker 27.3.1
@@ -218,7 +220,7 @@ and 100 GB for a Team server), disk encryption, CPUs and memory (a Team needs
 (required with `--domain HOST`, else only a warning), and the clock against
 network time (signed requests allow 300 seconds). It changes nothing.
 
-On a server that runs MausBot's own connector (a team on its own server), it
+On a server that runs StartupBot's own connector (a team on its own server), it
 also asks the connector for its checks (`mausbot-connector probe --json`,
 which starts the bots' box once under the home's own security settings) and
 lists any that fail. There the home runs under its own AppArmor profile, so
@@ -234,7 +236,7 @@ servers, and exits 7.
 ## run and wait
 
 ```sh
-openmausbot run "Room Lead" --message-file brief.md --timeout 45m --on-input exit --export ./out
+startupbot run "Room Lead" --message-file brief.md --timeout 45m --on-input exit --export ./out
 ```
 
 `run` starts a new conversation (titled by `--title` or the message's first
@@ -339,8 +341,8 @@ output longer than 1,000 characters arrives as its first 1,000 with
 ## engine
 
 ```sh
-openmausbot engine set claude --key-env ANTHROPIC_API_KEY --base-url https://gateway.example.com --install
-openmausbot engine list
+startupbot engine set claude --key-env ANTHROPIC_API_KEY --base-url https://gateway.example.com --install
+startupbot engine list
 ```
 
 KIND is `claude`, `openai`, `openrouter`, `openai-compatible` (needs
@@ -363,10 +365,10 @@ with their standing instructions, models, approval levels and computers,
 skills, rooms, and the engines they run on. Write it in YAML or JSON.
 
 ```sh
-openmausbot team apply launch-room.yaml             # plan, then apply
-openmausbot team apply launch-room.yaml --dry-run   # only the plan
-openmausbot team apply launch-room.yaml --check     # exit 6 if anything would change (CI)
-openmausbot team export --team "Launch Room" --out exported.yaml
+startupbot team apply launch-room.yaml             # plan, then apply
+startupbot team apply launch-room.yaml --dry-run   # only the plan
+startupbot team apply launch-room.yaml --check     # exit 6 if anything would change (CI)
+startupbot team export --team "Launch Room" --out exported.yaml
 ```
 
 Apply prints its plan, then makes the changes:
@@ -476,7 +478,7 @@ One Room Lead and the visitors who rehearse a launch, on a sandbox with no
 Claude login: the key runs every Claude bot.
 
 ```yaml
-# launch-room.yaml — openmausbot team apply launch-room.yaml
+# launch-room.yaml — startupbot team apply launch-room.yaml
 version: 1
 
 engines:
@@ -534,7 +536,7 @@ Then rehearse, wait for every visitor, and keep the report, transcripts and
 screenshots:
 
 ```sh
-openmausbot run "Room Lead" "Rehearse the launch of https://example.com with every visitor, then write report.md." \
+startupbot run "Room Lead" "Rehearse the launch of https://example.com with every visitor, then write report.md." \
   --timeout 45m --export ./rehearsal
 ```
 
@@ -548,21 +550,24 @@ an engine that can limit built-in tools.
 
 ## In CI
 
+
+Place the StartupBot archive from the chosen build in the job’s working directory before these steps.
+
 ```yaml
 # .github/workflows/rehearse.yml (a sketch)
-- run: npm install -g openmausbot @anthropic-ai/claude-code
-- run: openmausbot serve --no-pair --data-dir "$RUNNER_TEMP/omb" &
+- run: npm install -g ./startupbot-1.0.0.tgz @anthropic-ai/claude-code
+- run: startupbot serve --no-pair --data-dir "$RUNNER_TEMP/omb" &
   env: { OMB_ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}" }   # the workspace's Claude key from the start
-- run: openmausbot doctor --wait 2m          # the server answers and an engine is ready
-- run: openmausbot team apply team.yaml
-- run: openmausbot run "Release checker" "Check the deploy at ${{ env.URL }}" --timeout 20m --strict --export ./out
+- run: startupbot doctor --wait 2m          # the server answers and an engine is ready
+- run: startupbot team apply team.yaml
+- run: startupbot run "Release checker" "Check the deploy at ${{ env.URL }}" --timeout 20m --strict --export ./out
 - uses: actions/upload-artifact@v4
   with: { name: release-check, path: ./out }
 ```
 
 `doctor --wait` waits for an engine too, so the server gets its key in its
 own environment, as here (`OMB_ANTHROPIC_API_KEY`; the team file's `engines:`
-section, or `openmausbot engine set`, can set it later instead).
+section, or `startupbot engine set`, can set it later instead).
 
 The step fails when the job fails (exit 1), needs someone (exit 3) or runs out
 of time (exit 4). To drive a workspace that is already running elsewhere, set
@@ -571,7 +576,7 @@ file (`--token-file`).
 
 ## For other agents
 
-`openmausbot mcp` serves the same operations as MCP tools on stdin and stdout
+`startupbot mcp` serves the same operations as MCP tools on stdin and stdout
 ([docs/mcp-server.md](mcp-server.md)): `wait_for_conversation` waits on the
 same job, and returns the same result, as `wait`.
 
@@ -601,15 +606,15 @@ On the local macOS or Linux desktop, open **Computer → Files → Local agent t
 
 ### Read the active host's MCP catalog
 
-`openmausbot mcp-catalog --json` lists configured MCP servers through the same authenticated workspace connection used by Settings. Add `--bot ID` to see whether each server is available to that bot. The command prints names and status only. In Plugins, ClickUp, Airtable, Todoist, Zapier, Granola and Intercom offer direct provider sign-in. Use the Intercom region matching the workspace.
+`startupbot mcp-catalog --json` lists configured MCP servers through the same authenticated workspace connection used by Settings. Add `--bot ID` to see whether each server is available to that bot. The command prints names and status only. In Plugins, ClickUp, Airtable, Todoist, Zapier, Granola and Intercom offer direct provider sign-in. Use the Intercom region matching the workspace.
 
 ### Review an OpenClaw bot before adding it
 
-Use `openmausbot team import-openclaw WORKSPACE --out NEW_DIRECTORY` to preview
+Use `startupbot team import-openclaw WORKSPACE --out NEW_DIRECTORY` to preview
 its identity and SOUL.md. Add `--skills` to copy ordinary SKILL.md files as
 disabled skills. The importer validates the preview using StartupBot's normal
 team-file reader. Inspect the generated files and run
-`openmausbot team apply NEW_DIRECTORY/team.json --dry-run` to compare with
+`startupbot team apply NEW_DIRECTORY/team.json --dry-run` to compare with
 the target workspace. Add `--notes AGENTS.md,MEMORY.md --dry-run` to preview selected
 workspace notes by source and checksum. You may also select USER.md and dated
 memory/YYYY-MM-DD.md files. Omit `--dry-run` to stage them as disabled skills.

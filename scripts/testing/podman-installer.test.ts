@@ -36,13 +36,13 @@ const STUBS: Record<string, string> = {
   "image exists") grep -qx "$3" "$FAKE/local" 2>/dev/null ;;
   "image inspect")
     case "$4" in *RepoDigests*) printf '%s' "\${FAKE_DIGESTS-${DIGEST}}" | tr ' ' '\\n'; echo ;; *) echo v0.1.151 ;; esac ;;
-  "run --rm") case "$*" in *"--entrypoint grep"*) [ -z "\${FAKE_OLD_IMAGE:-}" ] ;; *) echo 1000 ;; esac ;;
+  "run --rm") case "$*" in *"--entrypoint sh"*) printf %s "\${FAKE_IMAGE_CLI-startupbot}" ;; *"--entrypoint grep"*) [ -z "\${FAKE_OLD_IMAGE:-}" ] ;; *) echo 1000 ;; esac ;;
   *) echo "podman stand-in: $*" >&2; exit 64 ;;
 esac`,
   // Podman's generator: what it was given, and the service it makes of it.
-  quadlet: `cp "$QUADLET_UNIT_DIRS/openmausbot.container" "$FAKE/dryrun.container"; echo "$QUADLET_UNIT_DIRS" >"$FAKE/dryrun.dir"
-[ -z "\${FAKE_QUADLET_FAILS:-}" ] || { echo "quadlet-generator[1]: converting \\"openmausbot.container\\": unsupported key 'HealthOnFailure'"; exit 0; }
-echo "---openmausbot.service---"`,
+  quadlet: `cp "$QUADLET_UNIT_DIRS/startupbot.container" "$FAKE/dryrun.container"; echo "$QUADLET_UNIT_DIRS" >"$FAKE/dryrun.dir"
+[ -z "\${FAKE_QUADLET_FAILS:-}" ] || { echo "quadlet-generator[1]: converting \\"startupbot.container\\": unsupported key 'HealthOnFailure'"; exit 0; }
+echo "---startupbot.service---"`,
   systemctl: `[ "$1" = --user ] || exit 64
 case "$2" in
   show-environment) ;;
@@ -81,8 +81,8 @@ function machine(options: { home?: string } = {}) {
     writeFileSync(join(bin, name), `#!/bin/sh\necho "$*" >>"$FAKE/${name}.log"\n${body}\n`);
     chmodSync(join(bin, name), 0o755);
   }
-  const dir = join(home, ".local", "share", "openmausbot");
-  const unitPath = join(home, ".config", "containers", "systemd", "openmausbot.container");
+  const dir = join(home, ".local", "share", "startupbot");
+  const unitPath = join(home, ".config", "containers", "systemd", "startupbot.container");
   const run = (args: string[] = [], env: Record<string, string> = {}) => {
     const result = spawnSync(SHELL, [SCRIPT, ...args], {
       encoding: "utf8", timeout: 30_000,
@@ -107,6 +107,85 @@ describe.skipIf(!posix)("deploy/podman/install.sh", () => {
     if (existsSync("/bin/dash")) expect(spawnSync("/bin/dash", ["-n", SCRIPT]).status).toBe(0);
   });
 
+  it("keeps the data folder of a legacy service while moving it to the StartupBot unit", () => {
+    const box = machine();
+    const legacyDir = join(box.home, ".local", "share", "openmausbot");
+    const legacyUnit = join(box.home, ".config", "containers", "systemd", "openmausbot.container");
+    mkdirSync(legacyDir, { recursive: true });
+    mkdirSync(join(box.home, ".config", "containers", "systemd"), { recursive: true });
+    writeFileSync(legacyUnit, `# Written by MausBot's Podman installer (deploy/podman/install.sh), and written again each time it runs. The server's\nContainerName=openmausbot\nImage=${DIGEST}\nVolume=${legacyDir}/data:/data\nEnvironmentFile=${legacyDir}/server.env\n`);
+    writeFileSync(join(legacyDir, "server.env"), "OMB_PORT=8799\nOMB_CLI_PREFIX=podman exec -it openmausbot openmausbot\n");
+
+    writeFileSync(join(legacyDir, ".env"), `OMB_IMAGE=${DIGEST}\n`);
+    const moved = box.run([], { FAKE_IMAGE_CLI: "openmausbot" });
+    expect(moved.status, moved.out).toBe(0);
+    expect(box.unit()).toContain(`Volume=${legacyDir}/data:/data\n`);
+    expect(box.unit()).toContain("ContainerName=startupbot\n");
+    expect(existsSync(legacyUnit)).toBe(false);
+    expect(box.log("systemctl")).toContain("--user stop openmausbot");
+    expect(existsSync(join(legacyDir, "data"))).toBe(true);
+    expect(box.read(join(legacyDir, "server.env"))).toContain("OMB_CLI_PREFIX=podman exec -it startupbot openmausbot\n");
+    expect(moved.stdout).toContain("Pair a device   podman exec -it startupbot openmausbot pair");
+    const probes = box.log("podman").filter(call => call.includes("--entrypoint sh"));
+    expect(probes).toHaveLength(1);
+    expect(probes[0]).toContain(`--network none --entrypoint sh ${DIGEST} -c if command -v startupbot`);
+    expect(box.log("podman").some(call => /\bpair\b/.test(call))).toBe(false);
+  });
+
+  it("checks the selected image before changing service files and keeps a custom CLI prefix", () => {
+    const box = machine();
+    const absent = box.run([], { FAKE_IMAGE_CLI: "" });
+    expect(absent.status).toBe(1);
+    expect(absent.stderr).toContain("no supported StartupBot CLI");
+    expect(existsSync(box.dir)).toBe(false);
+    expect(box.unit()).toBeNull();
+    expect(box.log("systemctl").some(call => /restart|stop/.test(call))).toBe(false);
+    expect(box.run().status).toBe(0);
+    const env = join(box.dir, "server.env");
+    const prefix = "podman exec -it my-container custom-cli";
+    writeFileSync(env, box.read(env)!.replace("podman exec -it startupbot startupbot", prefix));
+    box.reset();
+    const custom = box.run([], { FAKE_IMAGE_CLI: "" });
+    expect(custom.status, custom.out).toBe(0);
+    expect(box.read(env)).toContain(`OMB_CLI_PREFIX=${prefix}\n`);
+    expect(custom.stdout).toContain(`Pair a device   ${prefix} pair`);
+    expect(box.log("podman").some(call => call.includes("--entrypoint sh"))).toBe(false);
+  });
+
+  it("leaves an unrelated legacy Quadlet and folder untouched", () => {
+    const box = machine();
+    const legacyDir = join(box.home, ".local", "share", "openmausbot");
+    const legacyUnit = join(box.home, ".config", "containers", "systemd", "openmausbot.container");
+    mkdirSync(legacyDir, { recursive: true });
+    mkdirSync(join(box.home, ".config", "containers", "systemd"), { recursive: true });
+    const unrelated = `# Written by MausBot's Podman installer (deploy/podman/install.sh), and written again each time it runs. The server's\nContainerName=openmausbot\nImage=ghcr.io/another-owner/moonbot@sha256:${"a".repeat(64)}\nVolume=${legacyDir}/data:/data\nEnvironmentFile=${legacyDir}/server.env\n`;
+    writeFileSync(legacyUnit, unrelated);
+
+    const installed = box.run();
+    expect(installed.status, installed.out).toBe(0);
+    expect(box.read(legacyUnit)).toBe(unrelated);
+    expect(box.log("systemctl")).not.toContain("--user stop openmausbot");
+    expect(box.unit()).toContain("ContainerName=startupbot\n");
+    expect(installed.stdout).toContain("does not prove it belongs to this fork; it will be left untouched.");
+  });
+
+  it("does not retire a proven legacy unit bound to another workspace", () => {
+    const box = machine();
+    const installed = box.run();
+    expect(installed.status, installed.out).toBe(0);
+    const otherDir = join(box.home, ".local", "share", "openmausbot");
+    const legacyUnit = join(box.home, ".config", "containers", "systemd", "openmausbot.container");
+    mkdirSync(otherDir, { recursive: true });
+    const legacy = `# Written by MausBot's Podman installer (deploy/podman/install.sh), and written again each time it runs. The server's\nContainerName=openmausbot\nImage=${DIGEST}\nVolume=${otherDir}/data:/data\nEnvironmentFile=${otherDir}/server.env\n`;
+    writeFileSync(legacyUnit, legacy);
+
+    const rerun = box.run();
+    expect(rerun.status, rerun.out).toBe(0);
+    expect(box.read(legacyUnit)).toBe(legacy);
+    expect(box.log("systemctl")).not.toContain("--user stop openmausbot");
+    expect(rerun.stdout).toContain(`uses ${otherDir}, not ${box.dir}; it will be left untouched.`);
+  });
+
   it("installs the newest release while nothing is stable, pinned by digest, with a health check that reads the port when it runs", () => {
     const box = machine();
     const done = box.run(["--port", "8811"]);
@@ -120,13 +199,14 @@ describe.skipIf(!posix)("deploy/podman/install.sh", () => {
     expect(unit).not.toContain("8811");
     expect(box.read(join(box.dir, "server.env"))).toContain("OMB_PORT=8811\n");
     expect(unit).toContain(`EnvironmentFile=${box.dir}/server.env\n`);
-    expect(unit).toContain("Environment=OMB_PODMAN_SERVICE=~/.local/share/openmausbot\n");
+    expect(unit).toContain("Environment=OMB_PODMAN_SERVICE=~/.local/share/startupbot\n");
     expect(unit).toContain("WARNING: this isolates less than the Docker install.");
     // The generator read a copy in a folder of its own, never the live unit's folder.
     expect(box.read(join(box.fake, "dryrun.container"))).toBe(unit);
     expect(box.read(join(box.fake, "dryrun.dir"))!.trim()).not.toBe(join(box.home, ".config", "containers", "systemd"));
     expect(box.read(join(box.dir, ".env"))).toBe(`OMB_IMAGE=${DIGEST}\n`);
-    expect(done.stdout).toContain("MausBot is running as your user's service (openmausbot), on http://127.0.0.1:8811.");
+    expect(done.stdout).toContain("Pair a device   podman exec -it startupbot startupbot pair");
+    expect(done.stdout).toContain("StartupBot is running as your user's service (startupbot), on http://127.0.0.1:8811.");
     expect(done.stdout).toContain("Warning: it shares this machine's network, which isolates less than the Docker install.");
     expect(done.stdout).toContain("Bots run unboxed, beside the data folder that holds the engines' logins.");
     expect(done.stdout).toContain("Bots reach every service on this machine's loopback: databases, other programs' admin ports.");
@@ -162,12 +242,12 @@ describe.skipIf(!posix)("deploy/podman/install.sh", () => {
     const again = box.run([]);
     expect(again.status, again.out).toBe(0);
     expect(box.unit()).toBe(unit);
-    expect(box.log("systemctl")).not.toContain("--user restart openmausbot");
+    expect(box.log("systemctl")).not.toContain("--user restart startupbot");
 
     box.reset();
     const same = box.run([], { OMB_INSTALL_PODMAN_REMOTE: client });
     expect(same.status, same.out).toBe(0);
-    expect(box.log("systemctl")).not.toContain("--user restart openmausbot");
+    expect(box.log("systemctl")).not.toContain("--user restart startupbot");
 
     // The unit mounts the client file itself, so a new client only reaches the server through a restart.
     writeFileSync(client, "#!/bin/sh\necho podman-remote 2\n");
@@ -175,7 +255,7 @@ describe.skipIf(!posix)("deploy/podman/install.sh", () => {
     const swapped = box.run([], { OMB_INSTALL_PODMAN_REMOTE: client });
     expect(swapped.status, swapped.out).toBe(0);
     expect(box.read(join(box.dir, "bin", "podman-remote"))).toContain("podman-remote 2");
-    expect(box.log("systemctl")).toContain("--user restart openmausbot");
+    expect(box.log("systemctl")).toContain("--user restart startupbot");
 
     // A run that places a new client and stops before the restart still restarts on the next run, and only that one.
     writeFileSync(client, "#!/bin/sh\necho podman-remote 3\n");
@@ -183,15 +263,15 @@ describe.skipIf(!posix)("deploy/podman/install.sh", () => {
     const stopped = box.run([], { OMB_INSTALL_PODMAN_REMOTE: client, FAKE_RELOAD_FAILS: "1" });
     expect(stopped.status).not.toBe(0);
     expect(box.read(join(box.dir, "bin", "podman-remote"))).toContain("podman-remote 3");
-    expect(box.log("systemctl")).not.toContain("--user restart openmausbot");
+    expect(box.log("systemctl")).not.toContain("--user restart startupbot");
     box.reset();
     const rerun = box.run([], { OMB_INSTALL_PODMAN_REMOTE: client });
     expect(rerun.status, rerun.out).toBe(0);
-    expect(box.log("systemctl")).toContain("--user restart openmausbot");
+    expect(box.log("systemctl")).toContain("--user restart startupbot");
     box.reset();
     const settled = box.run([], { OMB_INSTALL_PODMAN_REMOTE: client });
     expect(settled.status, settled.out).toBe(0);
-    expect(box.log("systemctl")).not.toContain("--user restart openmausbot");
+    expect(box.log("systemctl")).not.toContain("--user restart startupbot");
 
     const off = box.run(["--no-local-vm"]);
     expect(off.status, off.out).toBe(0);
@@ -253,7 +333,7 @@ describe.skipIf(!posix)("deploy/podman/install.sh", () => {
     const box = machine();
     const unpinned = box.run([], { FAKE_DIGESTS: "" });
     expect(unpinned.status).toBe(1);
-    expect(unpinned.stderr).toContain(`MausBot ${REPO}:v0.1.151 was downloaded, but Podman did not say its digest, so it cannot be pinned`);
+    expect(unpinned.stderr).toContain(`StartupBot ${REPO}:v0.1.151 was downloaded, but Podman did not say its digest, so it cannot be pinned`);
     expect(box.unit()).toBeNull();
     expect(existsSync(join(box.dir, ".env"))).toBe(false);
 
@@ -322,12 +402,17 @@ describe.skipIf(!posix)("deploy/podman/install.sh", () => {
     expect(unit).toContain(`Volume=${elsewhere}/data:/data\n`);
     expect(unit).toContain(`Environment=OMB_PODMAN_SERVICE=${elsewhere}\n`);
     writeFileSync(join(elsewhere, "data", "bots.json"), "[]");
+    writeFileSync(join(elsewhere, "server.env"), box.read(join(elsewhere, "server.env"))!.replace(
+      "OMB_CLI_PREFIX=podman exec -it startupbot startupbot",
+      "OMB_CLI_PREFIX=podman exec -it my-container custom-cli",
+    ));
 
     const again = box.run(["--lan"]);
     expect(again.status, again.out).toBe(0);
     expect(again.stdout).toContain(`note  The service already uses ${elsewhere}, so this run does too (--dir names it).`);
     expect(box.unit()).toBe(unit);
     expect(box.read(join(elsewhere, "server.env"))).toContain("OMB_LAN=1\n");
+    expect(box.read(join(elsewhere, "server.env"))).toContain("OMB_CLI_PREFIX=podman exec -it my-container custom-cli\n");
     expect(existsSync(box.dir)).toBe(false);
 
     // The same folder, spelled with a trailing slash, is the same folder.
@@ -335,7 +420,7 @@ describe.skipIf(!posix)("deploy/podman/install.sh", () => {
 
     const other = box.run(["--dir", join(box.root, "srv", "other")]);
     expect(other.status).toBe(1);
-    expect(other.stderr).toContain(`This user's MausBot service already uses ${elsewhere}, and --dir names ${join(box.root, "srv", "other")}. Nothing was changed.`);
+    expect(other.stderr).toContain(`This user's StartupBot service already uses ${elsewhere}, and --dir names ${join(box.root, "srv", "other")}. Nothing was changed.`);
     expect(existsSync(join(box.root, "srv", "other"))).toBe(false);
     expect(box.unit()).toBe(unit);
 

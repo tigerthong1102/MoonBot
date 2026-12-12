@@ -18,10 +18,13 @@ export const NODE_PIN = {
   },
 };
 
-export const DEFAULT_INSTALL_FOLDER = ".openmausbot-server";
+export const DEFAULT_INSTALL_FOLDER = ".startupbot-server";
+export const LEGACY_INSTALL_FOLDER = ".openmausbot-server";
 export const DEFAULT_REMOTE_PORT = 8799;
-export const SYSTEMD_USER_UNIT = "openmausbot-server.service";
-export const LAUNCHD_SERVER_LABEL = "com.openmausbot.server";
+export const SYSTEMD_USER_UNIT = "startupbot-server.service";
+const LEGACY_SYSTEMD_UNIT = "openmausbot-server.service";
+export const LAUNCHD_SERVER_LABEL = "ai.startupbot.server";
+const LEGACY_LAUNCHD_LABEL = "com.openmausbot.server";
 /** Free space the install needs: Node.js, the server package and room for its data to start. */
 export const MIN_FREE_MB = 1024;
 
@@ -234,6 +237,14 @@ const LOCK_FUNCTIONS = [
   "gone() { [ -n \"${GONE:-}\" ] || ! (printf '@@alive\\n') 2>/dev/null; }",
 ];
 
+// Folder names alone cannot establish which installation owns a workspace.
+const DISCOVER_LEGACY_FOLDER = [
+  'OLD="$HOME"/' + shellQuote(LEGACY_INSTALL_FOLDER),
+  'if [ ! -e "$ROOT/install-id" ] && [ ! -e "$ROOT/current" ] && [ ! -L "$ROOT/current" ] && [ ! -L "$OLD" ] && [ -L "$OLD/current" ] && grep -Eq "^[0-9a-f]{32}$" "$OLD/install-id" 2>/dev/null; then',
+  '  M="$OLD/current/node_modules/openmausbot/package.json"',
+  `  if grep -Eq '"name"[[:space:]]*:[[:space:]]*"(openmausbot|startupbot)"' "$M" 2>/dev/null && grep -Fq '"https://github.com/tigerthong1102/MoonBot.git"' "$M"; then ROOT="$OLD"; fact legacy_folder yes; fi`,
+  'fi',
+];
 /** Reads the machine without changing it, beyond making the install folder and a test file there it removes at once.
  * Prints one `@@fact key=value` per line. */
 export function preflightScript({ folder = DEFAULT_INSTALL_FOLDER, port = DEFAULT_REMOTE_PORT, version = null } = {}) {
@@ -242,6 +253,7 @@ export function preflightScript({ folder = DEFAULT_INSTALL_FOLDER, port = DEFAUL
   return [
     ...SCRIPT_HEAD,
     rootLine(folder),
+    ...(folder === DEFAULT_INSTALL_FOLDER ? DISCOVER_LEGACY_FOLDER : []),
     `PORT=${port}`,
     // The version this app installs: a folder of it already there is kept, so it isn't room to count.
     `VERSION=${shellQuote(version ?? "")}`,
@@ -259,6 +271,7 @@ export function preflightScript({ folder = DEFAULT_INSTALL_FOLDER, port = DEFAUL
     "X=\"$ROOT/.exec-check\"",
     "if printf '#!/bin/sh\\necho ok\\n' >\"$X\" 2>/dev/null && chmod 700 \"$X\" 2>/dev/null; then if [ \"$(\"$X\" 2>/dev/null)\" = ok ]; then fact exec yes; else fact exec no; fi; else fact exec unknown; fi; rm -f \"$X\"",
     // Which install this is, whatever name reached it: the id the install wrote there once.
+    'for slot in current previous; do if [ -d "$ROOT/$slot/node_modules/openmausbot" ] && [ ! -d "$ROOT/$slot/node_modules/startupbot" ]; then fact legacy_entry yes; break; fi; done',
     "fact install_id \"$(head -c 64 \"$ROOT/install-id\" 2>/dev/null | tr -cd '0-9a-f')\"",
     "if have node; then fact node \"$(node --version 2>/dev/null)\"; else fact node none; fi",
     "if have docker; then fact docker yes; else fact docker no; fi",
@@ -374,8 +387,7 @@ export function installScript({ folder = DEFAULT_INSTALL_FOLDER, version, platfo
     ...PRUNE_FUNCTIONS,
     `atleast() { node -e ${shellQuote(`const order=(${compareVersions.toString()})(process.argv[1],process.argv[2]);process.exit(typeof order==="number"&&order>=0?0:1);`)} "$1" "$2"; }`,
     'if [ -n "$FLOOR" ]; then atleast "$VERSION" "$FLOOR" || fail newerMissing "Refusing to install below the current version"; fi',
-    // Existing StartupBot installs use this same repository, package name and CLI layout.
-    `validpackage() { [ -f "$1/dist-server/openmausbot.js" ] && node -e ${shellQuote('const p=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8"));process.exit(p.name==="openmausbot"&&p.bin?.openmausbot==="cli.js"&&p.repository?.url==="https://github.com/tigerthong1102/MoonBot.git"&&p.version===process.argv[2]?0:1)')} "$1/package.json" "$2" 2>/dev/null; }`,
+    `validpackage() { [ -f "$1/dist-server/openmausbot.js" ] && node -e ${shellQuote('const p=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8"));process.exit((p.name==="startupbot"||p.name==="openmausbot")&&p.bin?.[p.name]==="cli.js"&&p.repository?.url==="https://github.com/tigerthong1102/MoonBot.git"&&p.version===process.argv[2]?0:1)')} "$1/package.json" "$2" 2>/dev/null; }`,
     // A newer installer may have switched current since this client's preflight.
     'if [ -L "$ROOT/current" ]; then',
     '  C=$(currentversion) || fail folder "Unrecognized current release folder"',
@@ -392,6 +404,13 @@ export function installScript({ folder = DEFAULT_INSTALL_FOLDER, version, platfo
     "  prune \"$VERSION\"",
     "  rm -rf \"$APP.partial\"; mkdir -p \"$APP.partial\"",
     "  (trap '' HUP; exec npm install --prefix \"$APP.partial\" \"$ARCHIVE\" --no-audit --no-fund --omit=dev --loglevel=error) >\"$ROOT/logs/install.log\" 2>&1 || fail package \"$(tail -n 4 \"$ROOT/logs/install.log\")\"",
+    '  if [ -d "$APP.partial/node_modules/startupbot" ]; then',
+    '    validpackage "$APP.partial/node_modules/startupbot" "$VERSION" || fail package "Downloaded package does not match the requested StartupBot release"',
+    '    ln -s startupbot "$APP.partial/node_modules/openmausbot" || fail package "Cannot preserve the existing service entry point"',
+    '  else',
+    '    validpackage "$APP.partial/node_modules/openmausbot" "$VERSION" || fail package "Downloaded package does not match the requested StartupBot release"',
+    '    ln -s openmausbot "$APP.partial/node_modules/startupbot" || fail package "Cannot provide the StartupBot entry point"',
+    '  fi',
     '  validpackage "$APP.partial/node_modules/openmausbot" "$VERSION" || fail package "Downloaded package does not match the requested StartupBot release"',
     "  rm -rf \"$APP\"; mv \"$APP.partial\" \"$APP\" || fail package \"Couldn't finish the install\"",
     "fi",
@@ -435,7 +454,7 @@ function assertLine(value) {
 }
 
 /** The paths and command a service runs, from the folder and the facts the checks read. */
-export function serviceLayout({ home, folder = DEFAULT_INSTALL_FOLDER, port, pairingDigest }) {
+export function serviceLayout({ home, folder = DEFAULT_INSTALL_FOLDER, port, pairingDigest, legacyEntry = false }) {
   if (!validFolder(folder) || !validPort(port)) throw new Error("layout");
   const root = `${assertLine(home)}/${folder}`;
   const socket = sshService.managedSocket(home, port);
@@ -445,7 +464,7 @@ export function serviceLayout({ home, folder = DEFAULT_INSTALL_FOLDER, port, pai
   const dataDir = `${root}/data`;
   return {
     root, dataDir,
-    command: [node, `${root}/current/node_modules/openmausbot/dist-server/openmausbot.js`, "serve", "--port", String(port), "--data-dir", dataDir],
+    command: [node, `${root}/current/node_modules/${legacyEntry ? "openmausbot" : "startupbot"}/dist-server/openmausbot.js`, "serve", "--port", String(port), "--data-dir", dataDir],
     env: { HOME: home, OMB_DATA_DIR: dataDir, OMB_INSTALLED_BY: "desktop-ssh", OMB_LOOPBACK_TRUST: "service", OMB_TUNNEL_SOCKET: socket, ...(pairingDigest ? { OMB_SSH_PAIR_DIGEST: pairingDigest } : {}), PATH: `${root}/node/${NODE_PIN.version}/bin:${home}/.local/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin` },
     log: `${root}/logs/service.log`,
   };
@@ -477,14 +496,14 @@ export function userSystemdUnit(layout) {
 }
 
 /** A launchd agent in the person's own LaunchAgents: runs at their login and restarts if it stops. */
-export function userLaunchdPlist(layout) {
+export function userLaunchdPlist(layout, label = LAUNCHD_SERVER_LABEL) {
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
     '<plist version="1.0">',
     "<dict>",
     "\t<key>Label</key>",
-    `\t<string>${LAUNCHD_SERVER_LABEL}</string>`,
+    `\t<string>${label}</string>`,
     "\t<key>ProgramArguments</key>",
     "\t<array>",
     ...layout.command.map((arg) => `\t\t<string>${xml(assertLine(arg))}</string>`),
@@ -516,6 +535,17 @@ function hereDoc(path, text) {
   return `cat >${path}.tmp <<'${marker}'\n${text}${text.endsWith("\n") ? "" : "\n"}${marker}\nmv -f ${path}.tmp ${path}`;
 }
 
+// Service ownership must match the selected installation before removal.
+function serviceBinding(keep) {
+  if (keep === "systemd") return [
+    String.raw`BIND=$(printf '%s' "$ROOT/data" | sed 's/[\\"]/\\&/g; s/%/%%/g; s/\$/$$/g')`,
+    String.raw`ours() { [ ! -L "$1" ] && grep -Fxq "Environment=\"OMB_DATA_DIR=$BIND\"" "$1" 2>/dev/null && grep -Fxq 'Environment="OMB_INSTALLED_BY=desktop-ssh"' "$1"; }`,
+  ];
+  return [
+    String.raw`BIND=$(printf '%s' "$ROOT/data" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')`,
+    `ours() { [ ! -L "$1" ] && grep -Fq "<string>$BIND</string>" "$1" 2>/dev/null && grep -Fq '<string>desktop-ssh</string>' "$1"; }`,
+  ];
+}
 /** Writes the service file, (re)starts the service and waits for the server to answer. */
 export function startScript({ keep, layout, port, waitSeconds = 120 }) {
   if (!validPort(port)) throw new Error("port");
@@ -526,29 +556,37 @@ export function startScript({ keep, layout, port, waitSeconds = 120 }) {
     lines.push('mkdir -p "$ROOT/data" && rm -f "$ROOT/data"/.startupbot-ssh-pair-* || fail service',
       `: > "$ROOT/data/.startupbot-ssh-pair-${pairingDigest}" || fail service`);
   }
+  lines.push(...serviceBinding(keep));
   if (keep === "systemd") {
     lines.push(
       "[ -n \"${XDG_RUNTIME_DIR:-}\" ] || export XDG_RUNTIME_DIR=/run/user/$(id -u)",
       "D=\"$HOME/.config/systemd/user\"; mkdir -p \"$D\"",
-      hereDoc(`"$D/${SYSTEMD_USER_UNIT}"`, userSystemdUnit(layout)),
+      `UNIT=${SYSTEMD_USER_UNIT}; if ours "$D/${LEGACY_SYSTEMD_UNIT}"; then UNIT=${LEGACY_SYSTEMD_UNIT}; fi`,
+      'if [ -e "$D/$UNIT" ] || [ -L "$D/$UNIT" ]; then ours "$D/$UNIT" || fail service "Service file belongs to another installation"; fi',
+      hereDoc(`"$D/$UNIT"`, userSystemdUnit(layout)),
       "systemctl --user daemon-reload || fail service \"systemctl --user didn't answer\"",
-      `systemctl --user enable ${SYSTEMD_USER_UNIT} >/dev/null 2>&1`,
-      `systemctl --user restart ${SYSTEMD_USER_UNIT} || fail service "$(systemctl --user status ${SYSTEMD_USER_UNIT} --no-pager 2>&1 | tail -n 4)"`,
+      `systemctl --user enable $UNIT >/dev/null 2>&1`,
+      `systemctl --user restart $UNIT || fail service "$(systemctl --user status $UNIT --no-pager 2>&1 | tail -n 4)"`,
       "if have loginctl; then loginctl enable-linger \"$(id -un)\" >/dev/null 2>&1; fact linger \"$(loginctl show-user \"$(id -un)\" -p Linger --value 2>/dev/null || echo unknown)\"; fi",
     );
   } else if (keep === "launchd") {
     lines.push(
       "D=\"$HOME/Library/LaunchAgents\"; mkdir -p \"$D\"",
-      hereDoc(`"$D/${LAUNCHD_SERVER_LABEL}.plist"`, userLaunchdPlist(layout)),
-      `launchctl bootout "gui/$U/${LAUNCHD_SERVER_LABEL}" >/dev/null 2>&1 || launchctl bootout "user/$U/${LAUNCHD_SERVER_LABEL}" >/dev/null 2>&1`,
-      `launchctl bootstrap "gui/$U" "$D/${LAUNCHD_SERVER_LABEL}.plist" 2>/dev/null || launchctl bootstrap "user/$U" "$D/${LAUNCHD_SERVER_LABEL}.plist" || fail service "launchctl couldn't start it"`,
+      `if ours "$D/${LEGACY_LAUNCHD_LABEL}.plist"; then LABEL=${LEGACY_LAUNCHD_LABEL}`,
+      hereDoc(`"$D/$LABEL.plist"`, userLaunchdPlist(layout, LEGACY_LAUNCHD_LABEL)),
+      `else LABEL=${LAUNCHD_SERVER_LABEL}`,
+      'if [ -e "$D/$LABEL.plist" ] || [ -L "$D/$LABEL.plist" ]; then ours "$D/$LABEL.plist" || fail service "Service file belongs to another installation"; fi',
+      hereDoc(`"$D/$LABEL.plist"`, userLaunchdPlist(layout)),
+      "fi",
+      `launchctl bootout "gui/$U/$LABEL" >/dev/null 2>&1 || launchctl bootout "user/$U/$LABEL" >/dev/null 2>&1`,
+      `launchctl bootstrap "gui/$U" "$D/$LABEL.plist" 2>/dev/null || launchctl bootstrap "user/$U" "$D/$LABEL.plist" || fail service "launchctl couldn't start it"`,
     );
   } else throw new Error("keep");
   const restart = keep === "systemd"
-    ? `systemctl --user restart ${SYSTEMD_USER_UNIT}`
-    : `launchctl kickstart -k "gui/$U/${LAUNCHD_SERVER_LABEL}" 2>/dev/null || launchctl kickstart -k "user/$U/${LAUNCHD_SERVER_LABEL}"`;
+    ? `systemctl --user restart $UNIT`
+    : `launchctl kickstart -k "gui/$U/$LABEL" 2>/dev/null || launchctl kickstart -k "user/$U/$LABEL"`;
   const logTail = keep === "systemd"
-    ? `$(journalctl --user -u ${SYSTEMD_USER_UNIT} -n 6 --no-pager 2>/dev/null || tail -n 6 "$LOG" 2>/dev/null)`
+    ? `$(journalctl --user -u $UNIT -n 6 --no-pager 2>/dev/null || tail -n 6 "$LOG" 2>/dev/null)`
     : "$(tail -n 6 \"$LOG\" 2>/dev/null)";
   lines.push(
     "say step wait",
@@ -567,23 +605,89 @@ export function startScript({ keep, layout, port, waitSeconds = 120 }) {
   return lines.join("\n") + "\n";
 }
 
+// Deletion is authorized by the desktop's saved receipt and this fork's installed package.
+// Read a bounded manifest as data; never run an executable found in the directory being verified.
+function removalPaths(folder) {
+  return [
+    rootLine(folder),
+    'if [ ! -e "$ROOT" ] && [ ! -L "$ROOT" ]; then fact absent yes; say done; exit 0; fi',
+    `REAL=$(cd -P "$ROOT" && pwd -P) && BASE=$(cd -P "$HOME" && pwd -P) && [ "$REAL" = "$BASE"/${shellQuote(folder)} ] || fail folder "The workspace path changed"`,
+    'V=$(readlink "$ROOT/current") || fail folder "Missing installed release"',
+    'case "$V" in app/*) V=${V#app/};; *) fail folder "Unrecognized installed release";; esac',
+    'case "$V" in ""|.|..|*[!a-zA-Z0-9.-]*) fail folder "Unrecognized installed release";; esac',
+    'PKG=$(cd -P "$ROOT/current/node_modules/openmausbot" && pwd -P) || fail folder "Missing installed package"',
+    'case "$PKG" in "$REAL/app/$V/node_modules/openmausbot"|"$REAL/app/$V/node_modules/startupbot") ;; *) fail folder "Package path changed";; esac',
+    'M="$PKG/package.json"; [ -f "$M" ] && [ ! -L "$M" ] && [ "$(wc -c <"$M")" -le 16384 ] || fail folder "Unrecognized package manifest"',
+    'mark() { [ -f "$1" ] && [ ! -L "$1" ] && [ "$(wc -c <"$1")" -le 160 ] && cat "$1"; }',
+    'ID=$(mark "$ROOT/install-id") || ID=; ENV_ID=',
+    '[ ! -L "$ROOT/data" ] || fail folder "Workspace data path changed"',
+    'ENV_ID=$(mark "$ROOT/data/environment-id") || ENV_ID=',
+    'case "$ID" in *[!0-9a-f]*) ID=;; esac; [ "${#ID}" = 32 ] || ID=',
+    'case "$ENV_ID" in *[!A-Za-z0-9._-]*) ENV_ID=;; esac; [ "${#ENV_ID}" -le 128 ] || ENV_ID=',
+
+    'U=$(id -un) || fail folder "Cannot identify the SSH user"',
+  ];
+}
+
+export function inspectUninstallScript({ folder = DEFAULT_INSTALL_FOLDER } = {}) {
+  return [...SCRIPT_HEAD, ...removalPaths(folder), 'fact user "$U"; fact version "$V"; fact install_id "$ID"; fact environment_id "$ENV_ID"',
+    `fact manifest "$(od -An -v -tx1 "$M" | tr -d '[:space:]')"`, 'say done'].join("\n") + "\n";
+}
+
+export function uninstallReceipt(facts, saved) {
+  if (!USER.test(facts.user ?? "") || !validVersion(facts.version) || !/^(?:[a-f0-9]{2}){1,16384}$/.test(facts.manifest ?? "")) return null;
+  if (!saved?.install && !saved?.environmentId) return null;
+  if (saved.install && installKey(facts) !== saved.install) return null;
+  if (saved.environmentId && (!/^[a-zA-Z0-9_.-]{1,128}$/.test(saved.environmentId) || saved.environmentId !== facts.environment_id)) return null;
+  try {
+    const data = Buffer.from(facts.manifest, "hex");
+    const manifest = JSON.parse(data.toString("utf8"));
+    const name = manifest.name;
+    if ((name !== "startupbot" && name !== "openmausbot") || manifest.bin?.[name] !== "cli.js" || manifest.version !== facts.version ||
+      manifest.repository?.url !== "https://github.com/tigerthong1102/MoonBot.git") return null;
+    return { user: facts.user, installId: saved.install ? facts.install_id : "", environmentId: saved.environmentId ?? "",
+      hash: createHash("sha256").update(data).digest("hex") };
+  } catch { return null; }
+}
+
 /** Stops and removes the service. The data stays unless `removeData`. Waits for a setup running there, like another
  * setup does (`busy`). */
-export function uninstallScript({ folder = DEFAULT_INSTALL_FOLDER, removeData = false, lockWaitSeconds = 30 }) {
+export function uninstallScript({ folder = DEFAULT_INSTALL_FOLDER, removeData = false, receipt, lockWaitSeconds = 30 }) {
+  if (receipt && (!USER.test(receipt.user) || !/^[0-9a-f]{64}$/.test(receipt.hash) ||
+    !(receipt.installId || receipt.environmentId) || (receipt.installId && !/^[0-9a-f]{32}$/.test(receipt.installId)) ||
+    (receipt.environmentId && !/^[a-zA-Z0-9_.-]{1,128}$/.test(receipt.environmentId)))) throw new Error("invalid uninstall receipt");
   const lockTries = Math.max(1, Math.ceil(Number(lockWaitSeconds) / 2) || 1);
   return [
     ...SCRIPT_HEAD,
     rootLine(folder),
     ...LOCK_FUNCTIONS,
-    `if [ -d "$ROOT" ]; then takelock ${lockTries}; fi`,
+    'if [ ! -e "$ROOT" ] && [ ! -L "$ROOT" ]; then say done; exit 0; fi',
+    `BASE=$(cd -P "$HOME" && pwd -P) && [ "$(cd -P "$ROOT" && pwd -P)" = "$BASE"/${shellQuote(folder)} ] || fail folder "The workspace path changed"`,
+    `takelock ${lockTries}`,
+    ...removalPaths(folder),
+    ...(receipt ? [
+      `[ "$U" = ${shellQuote(receipt.user)} ] || fail folder "SSH account changed"`,
+      ...(receipt.installId ? [`[ "$ID" = ${shellQuote(receipt.installId)} ] || fail folder "Installation identity changed"`] : []),
+      ...(receipt.environmentId ? [`[ "$ENV_ID" = ${shellQuote(receipt.environmentId)} ] || fail folder "Workspace identity changed"`] : []),
+      'if have sha256sum; then HASH=$(sha256sum <"$M"); else HASH=$(shasum -a 256 <"$M"); fi',
+      `[ "\${HASH%% *}" = ${shellQuote(receipt.hash)} ] || fail folder "Installed package changed"`,
+    ] : ['fail folder "Reconnect this workspace to verify its installation before removal"']),
     "if [ \"$(uname -s)\" = Darwin ]; then",
     "  U=$(id -u)",
-    `  launchctl bootout "gui/$U/${LAUNCHD_SERVER_LABEL}" >/dev/null 2>&1 || launchctl bootout "user/$U/${LAUNCHD_SERVER_LABEL}" >/dev/null 2>&1`,
-    `  rm -f "$HOME/Library/LaunchAgents/${LAUNCHD_SERVER_LABEL}.plist"`,
+    ...serviceBinding("launchd"),
+    `  for LABEL in ${LAUNCHD_SERVER_LABEL} ${LEGACY_LAUNCHD_LABEL}; do`,
+    '    FILE="$HOME/Library/LaunchAgents/$LABEL.plist"; ours "$FILE" || continue',
+    '    launchctl bootout "gui/$U/$LABEL" >/dev/null 2>&1 || launchctl bootout "user/$U/$LABEL" >/dev/null 2>&1',
+    '    rm -f "$FILE"',
+    "  done",
     "else",
     "  [ -n \"${XDG_RUNTIME_DIR:-}\" ] || export XDG_RUNTIME_DIR=/run/user/$(id -u)",
-    `  systemctl --user disable --now ${SYSTEMD_USER_UNIT} >/dev/null 2>&1`,
-    `  rm -f "$HOME/.config/systemd/user/${SYSTEMD_USER_UNIT}"`,
+    ...serviceBinding("systemd"),
+    `  for UNIT in ${SYSTEMD_USER_UNIT} ${LEGACY_SYSTEMD_UNIT}; do`,
+    '    FILE="$HOME/.config/systemd/user/$UNIT"; ours "$FILE" || continue',
+    '    systemctl --user disable --now "$UNIT" >/dev/null 2>&1',
+    '    rm -f "$FILE"',
+    "  done",
     "  systemctl --user daemon-reload >/dev/null 2>&1",
     "fi",
     removeData

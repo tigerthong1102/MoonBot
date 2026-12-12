@@ -487,6 +487,7 @@ const __APP_VERSION__: string;
       };
       /** Copies an engine install command and opens a blank terminal. False
        * when no terminal could be launched; the clipboard still has it. */
+      openClaudeTerminal?(action: "open" | "login" | "status" | "logout"): Promise<boolean>;
       openInstallTerminal?(command: string): Promise<boolean>;
       /** Writes plain text to the system clipboard; false on failure. Absent on older builds. */
       mobileDraft?(action: "open" | "poll" | "close" | "ack", listener: string, id?: string): Promise<{id:string;prompt:string;expires:number} | null>;

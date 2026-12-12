@@ -199,7 +199,7 @@ describe("plans", () => {
     const two = createPlan({ registry: created.registry, slug: "globex", seed: { admins: ["g@x.test"], members: [] }, now, layout }).registry;
     for (const version of [undefined, "latest", "1.2.3;false", "https://registry.example/other.tgz"])
       expect(() => upgradePlan({ registry: two, version })).toThrow(/exact StartupBot server release/);
-    expect(argvOf(upgradePlan({ version: "1.2.3", registry: suspendPlan({ registry: two, slug: "globex", layout }).registry }))).toEqual(["npm install -g https://github.com/tigerthong1102/MoonBot/releases/download/v1.2.3/openmausbot-1.2.3.tgz", "systemctl restart openmausbot@acme.service"]);
+    expect(argvOf(upgradePlan({ version: "1.2.3", registry: suspendPlan({ registry: two, slug: "globex", layout }).registry }))).toEqual(["npm install -g https://github.com/tigerthong1102/MoonBot/releases/download/v1.2.3/startupbot-1.2.3.tgz", "systemctl restart openmausbot@acme.service"]);
   });
 
   it("seeds only the trusted portal gateway and reserves the portal hostname", () => {

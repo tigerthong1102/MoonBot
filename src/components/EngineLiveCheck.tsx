@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { Check, CircleAlert, LoaderCircle, RefreshCw } from "lucide-react";
-import { engineReady } from "@/components/EngineLibrary";
 import { t } from "@/lib/i18n";
-import { api, type InstanceInfo } from "@/state/store";
+import { api } from "@/state/store";
 import { serverErrorText } from "@/lib/server-error";
 import type { ServerErrorBody } from "../../shared/server-text";
 
@@ -10,11 +9,8 @@ import type { ServerErrorBody } from "../../shared/server-text";
 export type EngineLiveCheck = { state: "checking" } | { state: "working" } | ({ state: "failed"; reason?: string } & ServerErrorBody);
 type Answer = { ok: true } | ({ ok: false; reason?: string } & ServerErrorBody) | { ok: null };
 
-/** Right after one of these engines is connected here, one tiny real message checks that it answers. An engine already
- * connected when this first renders is left alone. */
-export function useEngineLiveCheck(engines: readonly InstanceInfo[]) {
+export function useEngineLiveCheck() {
   const [checks, setChecks] = useState<Record<string, EngineLiveCheck>>({});
-  const seen = useRef<Map<string, boolean> | null>(null);
   const run = useCallback(async (instanceId: string) => {
     setChecks((current) => ({ ...current, [instanceId]: { state: "checking" } }));
     let next: EngineLiveCheck | null;
@@ -26,17 +22,13 @@ export function useEngineLiveCheck(engines: readonly InstanceInfo[]) {
     }
     setChecks(({ [instanceId]: _done, ...rest }) => next ? { ...rest, [instanceId]: next } : rest);
   }, []);
-  useEffect(() => {
-    const now = new Map(engines.map((engine) => [engine.instanceId, engineReady(engine)]));
-    const before = seen.current;
-    seen.current = now;
-    if (!before) return;
-    for (const [instanceId, ready] of now) if (ready && before.get(instanceId) === false) void run(instanceId);
-  }, [engines, run]);
   return { checks, run };
 }
 
-export function EngineCheckLine({ name, check, onRetry }: { name: string; check: EngineLiveCheck; onRetry: () => void }) {
+export function EngineCheckLine({ name, check, onRetry }: { name: string; check?: EngineLiveCheck; onRetry: () => void }) {
+  if (!check) return <button type="button" data-engine-check="send" onClick={onRetry} className="mt-2 rounded-md px-2 py-1 text-left text-[13px] font-medium text-ink hover:bg-raised">
+    {t("engineCheck.send", { name })}
+  </button>;
   if (check.state === "checking") return <p role="status" data-engine-check="checking" className="mt-3 flex items-center gap-2 text-[13px] text-ink-secondary">
     <LoaderCircle size={14} aria-hidden="true" className="shrink-0 animate-spin" />{t("engineCheck.checking", { name })}
   </p>;

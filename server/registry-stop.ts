@@ -178,7 +178,7 @@ const RETRY_ADVICE: Record<(typeof RETRY_REASONS)[number], string> = {
 /** The one line the server prints, last in its log, when it stops. */
 export function registryStopLine(stop: Pick<RegistryStop, "reason" | "detail" | "choices" | "repeats" | "asideAt">): string {
   // Not a choice the stop offers, since the set may be old: named with its date, for a person at a terminal.
-  const older = stop.asideAt === undefined ? "" : ` An earlier choice moved a database aside on ${new Date(stop.asideAt).toISOString().slice(0, 10)}: "openmausbot doctor --data --recover ${recoveryFixName("put-back")}" puts back the conversations as they were on that date; newer ones are not shown.`;
+  const older = stop.asideAt === undefined ? "" : ` An earlier choice moved a database aside on ${new Date(stop.asideAt).toISOString().slice(0, 10)}: "startupbot doctor --data --recover ${recoveryFixName("put-back")}" puts back the conversations as they were on that date; newer ones are not shown.`;
   const head = `StartupBot startup failed: ${stop.detail}.`;
   if (retryReason(stop.reason) && !startAgain(stop)) {
     return `${head} This happened on ${stop.repeats} starts in a row, so StartupBot is not started again by itself. Nothing was changed and no data was touched. Send the server log to support; start StartupBot again once the cause is fixed.`;
@@ -188,9 +188,9 @@ export function registryStopLine(stop: Pick<RegistryStop, "reason" | "detail" | 
   }
   if (stop.reason === "db_newer_version") return `${head} Nothing was changed. Install the newer StartupBot version this folder was last used with.`;
   if (stop.reason === "records_unreadable") {
-    return `${head} Nothing was changed. With the server stopped, run "openmausbot doctor --data --fix" (it puts back a whole copy when an interrupted save left one), or put the file back from a backup.`;
+    return `${head} Nothing was changed. With the server stopped, run "startupbot doctor --data --fix" (it puts back a whole copy when an interrupted save left one), or put the file back from a backup.`;
   }
   if (!stop.choices.length) return `${head} Nothing was changed. No saved copy is in this folder to go back to: put the data folder back from a backup, or contact support.${older}`;
-  const offers = stop.choices.map((choice) => `"openmausbot doctor --data --recover ${recoveryFixName(choice)}" (${CHOICE_MEANS[choice]})`).join("; or ");
+  const offers = stop.choices.map((choice) => `"startupbot doctor --data --recover ${recoveryFixName(choice)}" (${CHOICE_MEANS[choice]})`).join("; or ");
   return `${head} Nothing was changed. With the server stopped, choose one: ${offers}. Whatever a choice replaces is moved aside in the data folder, never deleted.${older}`;
 }

@@ -1,6 +1,4 @@
-// Assemble the `openmausbot` npm package: the self-contained server bundle,
-// the built UI, the bundled skills and the CLI, with a package.json of its
-// own. `npx openmausbot serve` then needs Node 24+ and nothing else.
+// The standalone package requires Node 24 or newer.
 //
 //   pnpm build:server && pnpm exec vite build && node scripts/build-npm-package.mjs
 //   cd release/npm && npm pack
@@ -35,12 +33,12 @@ writeFileSync(
   join(out, "package.json"),
   JSON.stringify(
     {
-      name: "openmausbot",
+      name: "startupbot",
       version: app.version,
       description: "Run the StartupBot server and pair your devices",
       license: "Apache-2.0",
       type: "module",
-      bin: { openmausbot: "cli.js" },
+      bin: { startupbot: "cli.js", openmausbot: "cli.js" },
       dependencies: {
         "@1password/sdk": app.dependencies["@1password/sdk"],
         "@duckdb/node-api": app.dependencies["@duckdb/node-api"],
@@ -50,7 +48,7 @@ writeFileSync(
       engines: { node: ">=24" },
       repository: { type: "git", url: "https://github.com/tigerthong1102/MoonBot.git" },
       homepage: "https://github.com/tigerthong1102/MoonBot#readme",
-      keywords: ["openmausbot", "agents", "self-hosted", "server"],
+      keywords: ["startupbot", "agents", "self-hosted", "server"],
     },
     null,
     2,
@@ -64,23 +62,28 @@ writeFileSync(
 Your own team of AI bots, with guided terminal setup. Requires Node 24+.
 
 \`\`\`sh
-npm install -g ./openmausbot-${app.version}.tgz
-openmausbot
+npm install -g ./startupbot-${app.version}.tgz
+startupbot
 \`\`\`
 
-Run \`openmausbot\` again for the same installation. \`openmausbot start\` is an alias for the bare command.
+Run \`startupbot\` again for the same installation. \`startupbot start\` is an alias for the bare command.
+
+For an existing global fork installation named \`openmausbot\`, follow the
+[global upgrade instructions](https://github.com/tigerthong1102/MoonBot/blob/main/docs/cli-onboarding.md#upgrade-a-global-fork-installation-named-openmausbot)
+to update the existing package directory and keep the service command available.
 
 Guided setup configures Codex or an API service. Claude uses the operator's separately
 installed unmodified Claude CLI, the official Agent SDK, and an explicit Anthropic API key
-or authorized cloud provider. Set \`STARTUPBOT_CLAUDE_AGENT_SDK_DIR\` to the absolute
+or authorized cloud provider. Owners using the local desktop can install the verified SDK
+from Settings → AI. For a self-hosted or operator-managed installation, set \`STARTUPBOT_CLAUDE_AGENT_SDK_DIR\` to the absolute
 directory of your authorized \`@anthropic-ai/claude-agent-sdk@0.3.321\` installation.
-Grok Build uses an authorized \`@cursor/sdk@1.5.3\` installation selected through
+Grok Build uses an authorized \`@cursor/sdk@1.5.4\` installation selected through
 \`STARTUPBOT_GROK_BUILD_SDK_DIR\`. Restart StartupBot after configuring an SDK.
 
 One optional step connects your phone, defaulting to Skip for now. Choose
 an explicitly approved managed public HTTPS endpoint protected by pairing,
 existing Tailscale, or an HTTPS reverse proxy you already configured.
-Managed access uses a separate OpenMausBot account and asks permission for
+Managed access uses a separate account with the hosted access service and asks permission for
 the public endpoint and possible connector download. The pairing page and
 basic server identity are public; chat and settings require pairing.
 Tailscale must already be installed and signed in on both devices.
@@ -102,13 +105,13 @@ browser opening uses only the local address; it is skipped for SSH and
 headless sessions, and can be disabled with \`--no-open\`.
 
 \`\`\`sh
-openmausbot setup          # reconfigure AI and optional phone access; not a reset
-openmausbot --no-open      # do not open a browser
-openmausbot --local        # ignore saved remote access for this launch
-openmausbot --no-pair      # suppress phone prompts and invitations
-openmausbot pair           # another phone while the HTTPS server is running
-openmausbot sessions       # list devices; sessions revoke ID signs one out
-openmausbot serve          # no onboarding prompts; explicit remote flags for services
+startupbot setup          # reconfigure AI and optional phone access; not a reset
+startupbot --no-open      # do not open a browser
+startupbot --local        # ignore saved remote access for this launch
+startupbot --no-pair      # suppress phone prompts and invitations
+startupbot pair           # another phone while the HTTPS server is running
+startupbot sessions       # list devices; sessions revoke ID signs one out
+startupbot serve          # no onboarding prompts; explicit remote flags for services
 \`\`\`
 
 Stop an existing server before reconfiguring or changing access mode.
@@ -129,11 +132,11 @@ with owner-only permissions (0600 on Unix). Keep these files private.
 Ctrl-C before saving AI setup leaves its pending OMB changes unapplied.
 During the later phone step, it keeps the AI setup already saved and exits
 without starting a server. Completed installs and sign-ins remain; run
-\`openmausbot setup\` to continue without deleting your data.
+\`startupbot setup\` to continue without deleting your data.
 
 For a service, use \`serve --tunnel\` after \`login\` for managed HTTPS,
 \`serve --tailscale\` for your tailnet, or your own reverse proxy. The
-\`login\` command signs in to an OpenMausBot account, not an AI provider;
+\`login\` command signs in to the hosted access service.
 it does not start the tunnel itself.
 
 Scripts, CI and other agents can drive a running workspace without a screen:
@@ -141,9 +144,9 @@ set a team up from a file, give a bot one job and wait until it and every
 teammate it asked are done, and export what they made.
 
 \`\`\`sh
-openmausbot team apply team.yaml
-openmausbot run "Room Lead" "Rehearse the launch of https://example.com" --export ./out
-openmausbot help run       # every verb: doctor, run, wait, send, export, events, team, engine, connect, mcp
+startupbot team apply team.yaml
+startupbot run "Room Lead" "Rehearse the launch of https://example.com" --export ./out
+startupbot help run       # every verb: doctor, run, wait, send, export, events, team, engine, connect, mcp
 \`\`\`
 
 [Setup guide](https://github.com/tigerthong1102/MoonBot/blob/main/docs/cli-onboarding.md)
@@ -152,4 +155,4 @@ openmausbot help run       # every verb: doctor, run, wait, send, export, events
 `,
 );
 verifyEnginePayload(out);
-console.log(`npm package assembled at ${out} (openmausbot@${app.version})`);
+console.log(`npm package assembled at ${out} (startupbot@${app.version})`);

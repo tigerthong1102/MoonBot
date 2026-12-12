@@ -1,6 +1,7 @@
 // A key is read from an environment variable or a file and never printed; an engine already set up is left alone unless --rotate.
 import { readFileSync } from "node:fs";
 
+import { cliCommand } from "../cli-invocation.ts";
 import { EXIT, flag, usageError } from "./args.ts";
 import type { HeadlessClient } from "./client.ts";
 import type { VerbContext, VerbOutcome } from "./context.ts";
@@ -138,6 +139,6 @@ export async function engineVerb(ctx: VerbContext): Promise<VerbOutcome> {
     ? `${result.dryRun ? "Would set" : "Set"} ${result.changed.join(", ")} for ${kind}`
     : `${kind} was already set up; nothing changed (pass --rotate to replace its key)`;
   const installed = result.installed === undefined ? "" : result.installed === "already" ? " Its command was already installed." : " Installed its command.";
-  return { result, exitCode: EXIT.done, human: [`${done}.${installed} Bots use it as ${result.instanceId}/MODEL (openmausbot models).`,
+  return { result, exitCode: EXIT.done, human: [`${done}.${installed} Bots use it as ${result.instanceId}/MODEL (${cliCommand("models")}).`,
     ...((result.warnings ?? []) as string[]).map((line) => `warning: ${line}`)] };
 }

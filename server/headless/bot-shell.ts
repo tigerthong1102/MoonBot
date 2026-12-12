@@ -1,4 +1,5 @@
 // Inside a bot's own shell the CLI acts as that bot: it never uses the person's saved sign-in, and it signs nothing in.
+import { cliPrefix } from "../cli-invocation.ts";
 // Security: this keeps one bot from deleting or stopping the others by accident through the person's session. It is not
 // a boundary against a bot with Full access, which runs as the person and can read whatever they can.
 
@@ -11,5 +12,5 @@ export function inBotShell(env: NodeJS.ProcessEnv): boolean {
   return env.OMB_DESKTOP_PARENT === "1" || TURN_VARIABLES.some((name) => Boolean(env[name]?.trim()));
 }
 
-export const BOT_SHELL_REFUSAL = "inside a bot's shell the openmausbot command acts as that bot, so it does not sign in or use your saved sign-in";
+export const BOT_SHELL_REFUSAL = `inside a bot's shell the ${cliPrefix()} command acts as that bot, so it does not sign in or use your saved sign-in`;
 export const BOT_SHELL_HINT = "run this in your own terminal, or ask the person to do it";

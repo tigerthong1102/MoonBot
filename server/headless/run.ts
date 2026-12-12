@@ -1,5 +1,6 @@
 // Exit codes: 0 done, 1 failed or stopped, 3 needs you, 4 timed out, 130 Ctrl-C (the work keeps running).
 import { messageFileTargets } from "../message-file.ts";
+import { cliCommand } from "../cli-invocation.ts";
 import { EXIT, flag, HeadlessError, oneOf, parseCount, usageError } from "./args.ts";
 import { readJob, type HeadlessClient } from "./client.ts";
 import { conversationFor, conversationTitle, newSendId, readMessage, resolveTarget, waitPolicy, type Target, type VerbContext,
@@ -137,7 +138,7 @@ function finalReply(messages: readonly Rec[] | undefined): { text: string; from?
   return reply ? { text: reply.text, ...(reply.from?.name ? { from: reply.from.name } : {}), files: messageFileTargets(reply.text) } : undefined;
 }
 
-const waitAgain = (watching: Watching): string => `openmausbot wait --thread ${watching.threadId}${watching.since !== undefined ? ` --since ${watching.since}` : ""}`;
+const waitAgain = (watching: Watching): string => cliCommand(`wait --thread ${watching.threadId}${watching.since !== undefined ? ` --since ${watching.since}` : ""}`);
 
 function report(waited: Waited, threadId: string, extra: Rec = {}): { result: Rec; human: string[] } {
   const { result, exitCode } = waited;
@@ -160,7 +161,7 @@ function report(waited: Waited, threadId: string, extra: Rec = {}): { result: Re
 
 const interrupted = (watching: Watching): HeadlessError =>
   new HeadlessError("stopped waiting; the work keeps running", EXIT.interrupted,
-    watching.threadId ? `wait again: ${waitAgain(watching)}` : "openmausbot wait TARGET picks it up again");
+    watching.threadId ? `wait again: ${waitAgain(watching)}` : `${cliCommand("wait TARGET")} picks it up again`);
 
 export async function runVerb(ctx: VerbContext): Promise<VerbOutcome> {
   const named = Boolean(flag(ctx.flags, "bot") ?? flag(ctx.flags, "channel") ?? flag(ctx.flags, "thread"));
@@ -170,7 +171,7 @@ export async function runVerb(ctx: VerbContext): Promise<VerbOutcome> {
   waitPolicy(ctx);
   const out = flag(ctx.flags, "export")?.trim();
   // --wait none returns before the job ends, so nothing would ever be exported: refuse it before sending.
-  if (out && mode === "none") throw usageError("--export needs --wait job or --wait turn", "run openmausbot help run");
+  if (out && mode === "none") throw usageError("--export needs --wait job or --wait turn", `run ${cliCommand("help run")}`);
   if (out) exportFolder(out, ctx.flags.force === true);
   const task = flag(ctx.flags, "task")?.trim() || (flag(ctx.flags, "thread") ? undefined : "new");
   const target = await resolveTarget({ ...ctx, flags: { ...ctx.flags, task: undefined } }, named ? undefined : first);
@@ -198,7 +199,7 @@ export async function runVerb(ctx: VerbContext): Promise<VerbOutcome> {
     return {
       result: { ok: true, exitCode: EXIT.done, threadId, sendId, since, ...sent },
       exitCode: EXIT.done,
-      human: [`Sent. Thread: ${threadId}`, `Wait for it with: openmausbot wait --thread ${threadId} --since ${since}`],
+      human: [`Sent. Thread: ${threadId}`, `Wait for it with: ${cliCommand(`wait --thread ${threadId} --since ${since}`)}`],
     };
   }
   let waited: Waited;

@@ -492,8 +492,10 @@ describe("testing an AI with one tiny message before a new bot's default trusts 
 });
 
 describe("test messages in the background", () => {
-  it("are on unless OMB_AI_CHECKS=0, and under vitest only when a test asks for them, so fake engines log only the turns a test sends", () => {
-    expect(backgroundAiChecks({})).toBe(true);
+  it("require explicit opt-in in every environment", () => {
+    expect(backgroundAiChecks({})).toBe(false);
+    expect(backgroundAiChecks({ OMB_AI_CHECKS: "yes" })).toBe(false);
+    expect(backgroundAiChecks({ OMB_AI_CHECKS: " 1 " })).toBe(true);
     expect(backgroundAiChecks({ OMB_AI_CHECKS: "0" })).toBe(false);
     expect(backgroundAiChecks({ OMB_AI_CHECKS: " 0 " })).toBe(false);
     expect(backgroundAiChecks({ VITEST: "true" })).toBe(false);

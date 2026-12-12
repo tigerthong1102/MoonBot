@@ -8,7 +8,9 @@
 // (`claude auth login`, opened for them here or run themselves), so the sign-in never passes through OpenMausBot. Anyone
 // else (a Cloud home, a Team Cloud, a phone or a remote browser) uses the relay that runs the unmodified
 // `claude auth login` on this server and writes the code the person pastes to its standard input (claude-login-auth.ts).
-import { spawn, spawnSync } from "node:child_process";
+import { terminalLaunch } from "../../shared/provider-terminal.mjs";
+export { terminalLaunch };
+import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -127,28 +129,6 @@ export async function readClaudeAccount(input: { cli: string; executable: string
   const account = { ...status.account, ...read.account };
   if (account.method === undefined && status.signInEndsAt) account.signInEndsAt = status.signInEndsAt;
   return { authenticated, ...(Object.keys(account).length ? { account } : {}) };
-}
-
-/** The command that opens this computer's own terminal running `command`, for this platform; null where none is found. */
-export function terminalLaunch(command: string, platform: NodeJS.Platform = process.platform, has: (program: string) => boolean = onPath): { command: string; args: string[] } | null {
-  if (platform === "darwin") {
-    const script = `tell application "Terminal"\nactivate\ndo script ${JSON.stringify(command)}\nend tell`;
-    return { command: "osascript", args: ["-e", script] };
-  }
-  if (platform === "win32") {
-    // An encoded command carries the PowerShell line with no second layer of quoting.
-    const encoded = Buffer.from(command, "utf16le").toString("base64");
-    return { command: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", `Start-Process powershell.exe -ArgumentList '-NoExit','-EncodedCommand','${encoded}'`] };
-  }
-  const shell = ["sh", "-c", `${command}; exec "\${SHELL:-sh}"`];
-  for (const [program, flag] of [["x-terminal-emulator", "-e"], ["gnome-terminal", "--"], ["konsole", "-e"], ["xfce4-terminal", "-x"], ["xterm", "-e"]] as const) {
-    if (has(program)) return { command: program, args: [flag, ...shell] };
-  }
-  return null;
-}
-
-function onPath(program: string): boolean {
-  return spawnSync("sh", ["-c", `command -v ${program}`], { stdio: "ignore", windowsHide: true }).status === 0;
 }
 
 /** Opens Terminal (macOS), a PowerShell window (Windows) or the desktop's terminal (Linux) running `claude auth login`

@@ -80,6 +80,13 @@ describe("Grok Build account", () => {
     });
   });
 
+  it("keeps an explicitly empty model catalog empty", async () => {
+    const fetch = vi.fn(async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ items: [] }) }));
+    const models = await readGrokBuildModels("key_x", fetch);
+    expect(models).toEqual([]);
+    expect(catalogFromModels(models, { default: "auto", options: [{ id: "auto", label: "Auto" }] })).toEqual({ default: "auto", options: [] });
+  });
+
   it("says a refused key is a sign-out", async () => {
     const fetch = vi.fn(async () => ({ ok: false, status: 401, text: async () => "{}" }));
     await expect(readGrokBuildModels("key_x", fetch)).rejects.toMatchObject({ signedOut: true });

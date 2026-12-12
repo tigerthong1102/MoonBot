@@ -1,7 +1,7 @@
 #!/bin/sh
-# The Update server button's host side, for a Docker Compose install (the installer's /opt/openmausbot, or the deploy/
+# The Update server button's host side, for a Docker Compose install (the installer's /opt/startupbot, or the deploy/
 # folder of a git checkout). A server in a container cannot replace its own image, so it only leaves a file in a folder
-# it was given; systemd sees the file (openmausbot-update.path) and runs this, as root, outside every container. This
+# it was given; systemd sees the file (startupbot-update.path) and runs this, as root, outside every container. This
 # runs root's own copy of update.sh on the install, and writes how that ended where the server reads it.
 #
 #   sudo ./update-runner.sh --install     adds the button to this install, or refreshes it (run it again after git pull)
@@ -28,23 +28,15 @@ umask 022
 
 SBIN_DIR=${OMB_SBIN_DIR:-/usr/local/sbin}
 SYSTEMD_DIR=${OMB_SYSTEMD_DIR:-/etc/systemd/system}
-STATE=${OMB_UPDATE_STATE_DIR:-/var/lib/openmausbot-update}
 POLICY=${OMB_UPDATE_POLICY:-/etc/mausbot/policy.json}
 GAP_S=${OMB_RUNNER_GAP_S:-240}
 QUIET_S=${OMB_RUNNER_QUIET_S:-30}
 IDLE_S=${OMB_RUNNER_IDLE_S:-300}
-UNIT=openmausbot-update
-RUNNER=openmausbot-update-runner
-INSTALLER_MARK="# Written by MausBot's installer (deploy/install.sh)"
+INSTALLER_MARK="# Written by StartupBot's installer (deploy/install.sh)"
+LEGACY_MARK="# Written by MausBot's installer (deploy/install.sh)"
 OVERRIDE_MARK="# Written by update-runner.sh --install"
 # Where the server's container finds the two folders (SERVER_UPDATE_DIR in server/server-update.ts).
 IN_CONTAINER=/run/omb-update
-REQUESTS="$STATE/request"
-STATUS="$STATE/status"
-UPDATER="$STATE/update.sh"
-BLOCKED="$STATE/blocked"
-IDLE="$STATE/idle"
-TRUST="$STATE/trust"
 VERSION_LABEL=org.opencontainers.image.version
 
 say() { printf '%s\n' "$*"; }
@@ -73,15 +65,71 @@ while [ $# -gt 0 ]; do
 done
 if [ -z "$DIR" ]; then
   DIR=$(cd "$(dirname "$0")" && pwd)
-  if [ ! -f "$DIR/compose.yaml" ] && [ ! -f "$DIR/docker-compose.yml" ] && [ -f /opt/openmausbot/compose.yaml ]; then DIR=/opt/openmausbot; fi
+  if [ ! -f "$DIR/compose.yaml" ] && [ ! -f "$DIR/docker-compose.yml" ]; then
+    if [ -f /opt/startupbot/compose.yaml ]; then DIR=/opt/startupbot
+    elif [ -f /opt/openmausbot/compose.yaml ] && grep -Eq '^OMB_IMAGE=ghcr\.io/tigerthong1102/moonbot[:@]' /opt/openmausbot/.env; then DIR=/opt/openmausbot
+    fi
+  fi
 fi
 case "$DIR" in
   /*) ;;
-  *) fail "--dir needs a full path, like /opt/openmausbot." ;;
+  *) fail "--dir needs a full path, like /opt/startupbot." ;;
 esac
 case "$DIR" in
   *[!A-Za-z0-9/._-]*) fail "The install's folder may hold only letters, digits, / . _ and -." ;;
 esac
+
+UNIT=startupbot-update
+legacy=/var/lib/openmausbot-update
+legacy_units_absent() {
+  for root in "$SYSTEMD_DIR" /etc/systemd/system /run/systemd/system /usr/lib/systemd/system /lib/systemd/system; do
+    for file in "$root/openmausbot-update.path" "$root/openmausbot-update.service" \
+      "$root"/*.wants/openmausbot-update.path "$root"/*.wants/openmausbot-update.service \
+      "$root"/*.requires/openmausbot-update.path "$root"/*.requires/openmausbot-update.service; do
+      [ -e "$file" ] || [ -L "$file" ] || continue
+      return 1
+    done
+  done
+  for unit in openmausbot-update.path openmausbot-update.service; do
+    [ "$(systemctl show -p LoadState --value "$unit")" = not-found ] &&
+      [ "$(systemctl show -p ActiveState --value "$unit")" = inactive ] || return 1
+  done
+  return 0
+}
+legacy_slot_empty() {
+  [ ! -e "$1" ] && [ ! -L "$1" ] && return 0
+  [ -d "$1" ] && [ ! -L "$1" ] || return 1
+  unexpected=$(cd "$1" && find . -mindepth 1 ! \( -type d \( -path ./request -o -path ./status \) \) -print -quit) || return 1
+  [ -z "$unexpected" ]
+}
+if { [ -f "$DIR/.env" ] && grep -qxF "OMB_UPDATE_STATE_DIR=$legacy" "$DIR/.env"; } ||
+   { [ -f "$DIR/compose.yaml" ] && grep -qF "$legacy/request:/run/omb-update/request" "$DIR/compose.yaml"; }; then
+  legacy_state=${OMB_UPDATE_STATE_DIR:-$legacy}
+  legacy_receipt="$legacy_state/status/runner"
+  legacy_image=no
+  if [ -f "$DIR/.env" ] && grep -Eq '^OMB_IMAGE=ghcr\.io/tigerthong1102/moonbot[:@]' "$DIR/.env"; then legacy_image=yes; fi
+  for file in "$legacy_state" "$legacy_state/status" "$legacy_state/request" "$legacy_receipt" \
+    "$SYSTEMD_DIR/openmausbot-update.path" "$SYSTEMD_DIR/openmausbot-update.service" "$SBIN_DIR/openmausbot-update-runner"; do
+    [ ! -L "$file" ] || fail "$file is a link, so it was left alone."
+  done
+  if [ "$legacy_image" != yes ]; then
+    fail "Cannot verify the historical updater belongs to this StartupBot installation. Its files and service have been preserved."
+  fi
+  if ! { [ -f "$legacy_receipt" ] && grep -qxF "dir=$DIR" "$legacy_receipt"; }; then
+    if [ "$MODE" != install ] || ! legacy_units_absent || [ -e "$SBIN_DIR/openmausbot-update-runner" ] || ! legacy_slot_empty "$legacy_state"; then
+      fail "Cannot verify the historical updater belongs to this StartupBot installation. Its files and service have been preserved."
+    fi
+  fi
+  UNIT=openmausbot-update
+fi
+RUNNER=$UNIT-runner
+STATE=${OMB_UPDATE_STATE_DIR:-/var/lib/$UNIT}
+REQUESTS="$STATE/request"
+STATUS="$STATE/status"
+UPDATER="$STATE/update.sh"
+BLOCKED="$STATE/blocked"
+IDLE="$STATE/idle"
+TRUST="$STATE/trust"
 
 # Writes stdin to `target` through a temporary file in STATE, root's folder, never through a path in the install's
 # folder; a target that is a link is refused, never written through.
@@ -256,7 +304,7 @@ need_root() {
 }
 
 layout_of() {
-  if [ -f "$DIR/compose.yaml" ] && grep -qF "$INSTALLER_MARK" "$DIR/compose.yaml"; then echo installer
+  if [ -f "$DIR/compose.yaml" ] && grep -qF -e "$INSTALLER_MARK" -e "$LEGACY_MARK" "$DIR/compose.yaml"; then echo installer
   elif [ -f "$DIR/compose.yaml" ] || [ -f "$DIR/docker-compose.yml" ]; then echo compose
   fi
 }
@@ -345,7 +393,7 @@ install_button() {
   done
   place "$SYSTEMD_DIR/$UNIT.path" 644 <<UNIT
 [Unit]
-Description=Runs MausBot's update.sh when the server asks (Settings, Update server)
+Description=Runs StartupBot's update.sh when the server asks (Settings, Update server)
 
 [Path]
 PathExists=$REQUESTS/request
@@ -357,7 +405,7 @@ WantedBy=multi-user.target
 UNIT
   place "$SYSTEMD_DIR/$UNIT.service" 644 <<UNIT
 [Unit]
-Description=MausBot's update.sh for $DIR, asked for from the app
+Description=StartupBot's update.sh for $DIR, asked for from the app
 
 [Service]
 Type=oneshot

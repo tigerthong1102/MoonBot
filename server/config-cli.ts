@@ -5,8 +5,8 @@ import { defaultDataDir, type DataHomes } from "./data-dir.ts";
 import { parseStoredConfig } from "./config.ts";
 import { parseJson } from "./schema.ts";
 
-export const CONFIG_USAGE = `openmausbot config backups [--data-dir DIR] [--json]
-openmausbot config restore NAME [--data-dir DIR] [--dry-run] [--json]
+export const CONFIG_USAGE = `startupbot config backups [--data-dir DIR] [--json]
+startupbot config restore NAME [--data-dir DIR] [--dry-run] [--json]
 
 Shows and puts back the dated copies of the settings file. Every save keeps a
 copy of the file as it was, named config.json.bak.YYYYMMDD-HHMMSS, beside it,
@@ -66,9 +66,9 @@ export function parseConfigArgs(argv: string[], env: NodeJS.ProcessEnv = process
       dataDir = resolve(value);
       index += 1;
     } else if (command === "restore" && name === undefined && !arg.startsWith("-")) name = arg;
-    else return fail(`unknown argument "${arg}"; see openmausbot config --help`);
+    else return fail(`unknown argument "${arg}"; see startupbot config --help`);
   }
-  if (command === "restore" && name === undefined && !help) return fail("restore needs the name of a copy, or \"latest\"; run openmausbot config backups to see them");
+  if (command === "restore" && name === undefined && !help) return fail("restore needs the name of a copy, or \"latest\"; run startupbot config backups to see them");
   return { command, dataDir, name, json, help, dryRun };
 }
 

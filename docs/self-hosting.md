@@ -1,13 +1,13 @@
-# Self-hosting the MausBot server
+# Self-hosting the StartupBot server
 
-To keep MausBot and its agents on your current computer and use a VPS only as a
+To keep StartupBot and its agents on your current computer and use a VPS only as a
 bot’s remote desktop, see [Bring Your Own VPS](byo-vps.md) and the
-[published setup guide](https://docs.openmausbot.com/docs/computers/byo-vps).
+[published setup guide](../apps/docs/content/docs/computers/byo-vps.mdx).
 
 Run the server on a machine you control (a VPS, a home server, a Mac mini in a
 closet). Then connect the desktop app, browsers and phones to it. Every path
 below ends the same way: the server prints **one link**, and you paste it into
-MausBot under **＋ → Connect to another computer**.
+StartupBot under **＋ → Connect to another computer**.
 
 > **Security first:** the server listens on `127.0.0.1:8799`, and a program on
 > that machine counts as its owner. Never forward that port yourself. Let one
@@ -33,13 +33,13 @@ the server up for you: **Settings → Devices → Add a device → Your own serv
    and a SHA-256 tool, and on Linux a systemd user session. It changes nothing
    until the checks pass, and says plainly why a machine can't be used.
 3. **It installs without root, Docker or a domain**, all under
-   `~/.openmausbot-server` on that machine: Node.js 24 from nodejs.org (checked
+   `~/.startupbot-server` on that machine: Node.js 24 from nodejs.org (checked
    against its pinned SHA-256), the `openmausbot` npm package at this app's
    version in `app/<version>`, and the data in `data/`. The server listens on
    `127.0.0.1:8799` there (the next free pair of ports if that's taken).
 4. **It keeps it running** as you, not root: a systemd *user* unit
-   (`~/.config/systemd/user/openmausbot-server.service`) on Linux, a
-   LaunchAgent (`~/Library/LaunchAgents/com.openmausbot.server.plist`) on
+   (`~/.config/systemd/user/startupbot-server.service`) on Linux, a
+   LaunchAgent (`~/Library/LaunchAgents/ai.startupbot.server.plist`) on
    macOS. On Linux the app also tries `loginctl enable-linger`; when your
    distribution needs an administrator for that, the last screen shows the one
    command to run (`sudo loginctl enable-linger <you>`), because without
@@ -57,7 +57,7 @@ Every step is safe to run again: setting the same machine up again repairs it,
 and **Update** on its row installs this app's version beside the old one,
 switches over, and goes back to the old one if the new one doesn't start.
 **Uninstall** stops and removes the service and the program; your data stays
-in `~/.openmausbot-server/data`. If MausBot already runs on that machine on
+in `~/.startupbot-server/data`. If StartupBot already runs on that machine on
 port 8799 (started by hand), the app connects to it as it is.
 
 Advanced mode adds the SSH port, the server port and the install folder, and
@@ -76,12 +76,12 @@ Alpine, a machine without a systemd user session, or Docker and a domain.
 
 | You have | Run | Link it prints |
 |---|---|---|
-| HTTPS in front already (cloudflared, Caddy, nginx) | `npx openmausbot serve --public-url https://maus.example.com` | `https://maus.example.com/pair#code=…` |
-| A domain name, and ports 80 and 443 open | `npx openmausbot serve --domain maus.example.com` | `https://maus.example.com/pair#code=…` |
-| Tailscale on the server and your devices | `npx openmausbot serve --tailscale` | `https://<machine>.<tailnet>.ts.net/pair#code=…` |
-| Only this network (home or office) | `npx openmausbot serve --lan` | `http://192.168.1.20:8799/pair#code=…` |
-| Nothing at all | `npx openmausbot account login`, then `npx openmausbot serve --tunnel` | `https://c-….openmausbot.com/pair#code=…` |
-| Only the phone app, from anywhere (a machine with no tunnel address, for now) | `npx openmausbot login --relay`, then `npx openmausbot serve --relay` | a QR for the MausBot app ([MausBot Relay](phone-relay-server.md)) |
+| HTTPS in front already (cloudflared, Caddy, nginx) | `startupbot serve --public-url https://maus.example.com` | `https://maus.example.com/pair#code=…` |
+| A domain name, and ports 80 and 443 open | `startupbot serve --domain maus.example.com` | `https://maus.example.com/pair#code=…` |
+| Tailscale on the server and your devices | `startupbot serve --tailscale` | `https://<machine>.<tailnet>.ts.net/pair#code=…` |
+| Only this network (home or office) | `startupbot serve --lan` | `http://192.168.1.20:8799/pair#code=…` |
+| An operator-configured account and tunnel service | `startupbot account login`, then `startupbot serve --tunnel` | `https://<assigned-tunnel-host>/pair#code=…` |
+| Only the phone app, from anywhere (a machine with no tunnel address, for now) | `startupbot login --relay`, then `startupbot serve --relay` | a QR for the StartupBot app ([StartupBot Relay](phone-relay-server.md)) |
 
 `--lan` can be added to any of the others. Plain `http://` is only for a
 private network: the desktop app accepts it on LAN addresses, Tailscale
@@ -95,14 +95,14 @@ refuses plain http on the open internet.
 On any machine with Node 24 or newer:
 
 ```sh
-npx openmausbot setup                                        # once: AI access and a default model
-npx openmausbot serve --public-url https://maus.example.com  # or --domain, --tailscale, --lan, --tunnel
+startupbot setup                                        # once: AI access and a default model
+startupbot serve --public-url https://maus.example.com  # or --domain, --tailscale, --lan, --tunnel
 ```
 
 In a terminal, `serve` checks the address and prints one pairing block:
 
 ```
-MausBot 0.1.147 · server "hetzner-1"
+StartupBot 0.1.147 · server "hetzner-1"
 data: /home/maus/.openmausbot
 Reach    https://maus.example.com   ✓ answers as this server (11:04)
 
@@ -110,11 +110,11 @@ Pairing code   7KQ2-M9XD-H4TP   works once, until 11:14 · everything
 Link           https://maus.example.com/pair#code=7KQ2-M9XD-H4TP
 
   Desktop app   ＋ → Connect to another computer, paste the link
-  Phone         scan with your camera or the MausBot app
+  Phone         scan with your camera or the StartupBot app
 
   ▄▄▄▄▄▄▄ ▄ ▄▄ ▄▄▄▄▄▄▄   (QR of the link)
-For a phone (chat and approvals only)   npx openmausbot pair --phone
-New code later   npx openmausbot pair
+For a phone (chat and approvals only)   startupbot pair --phone
+New code later   startupbot pair
 Stop with Ctrl+C
 ```
 
@@ -122,16 +122,16 @@ Each way in has its own Reach line:
 
 - `--lan`: `http://192.168.1.20:8799   this network only, not encrypted`
 - `--tailscale`: `… · your tailnet`
-- `--tunnel`: `… · MausBot web address`
+- `--tunnel`: `… · StartupBot web address`
 
-Paste the link into MausBot: **＋ → Connect to another computer**. The sheet names the
-server it found ("✓ hetzner-1 · MausBot 0.1.147 · HTTPS"), and **Connect to
+Paste the link into StartupBot: **＋ → Connect to another computer**. The sheet names the
+server it found ("✓ hetzner-1 · StartupBot 0.1.147 · HTTPS"), and **Connect to
 hetzner-1** finishes. You can also type the address (`maus.example.com`,
 `192.168.1.20:8799`) and the pairing code in their own fields.
 
 `serve` with no way in mints no code. It lists the ways in instead. Every
-command the CLI prints starts the way you started it (`npx openmausbot`,
-`openmausbot`, `pnpm omb`, or `docker compose exec omb openmausbot`), so you
+command the CLI prints starts the way you started it (`startupbot`,
+`startupbot`, `pnpm startupbot`, or `docker compose exec omb startupbot`), so you
 can paste it as is.
 
 ### Already have cloudflared, Caddy or nginx in front
@@ -142,13 +142,13 @@ and don't buffer the event stream ([details](#putting-a-proxy-in-front)).
 Then:
 
 ```sh
-npx openmausbot serve --public-url https://maus.example.com
+startupbot serve --public-url https://maus.example.com
 ```
 
 Setting `OMB_PUBLIC_URL=https://maus.example.com` in the environment works the
 same way. If the Reach line says
 `✗ https://maus.example.com doesn't reach this server`, the tunnel points
-somewhere else. Fix that, then run `npx openmausbot account status` to check again.
+somewhere else. Fix that, then run `startupbot account status` to check again.
 
 ### Docker on your computer or home network
 
@@ -156,7 +156,7 @@ From a checkout of the repository:
 
 ```sh
 docker compose up -d --build                  # http://localhost:8080 on this machine
-docker compose exec omb openmausbot pair      # a code, and a sign-in link for this machine's browser
+docker compose exec omb startupbot pair      # a code, and a sign-in link for this machine's browser
 ```
 
 To pair from other devices on the same network, publish the port there and
@@ -164,7 +164,7 @@ name the address they use:
 
 ```sh
 OMB_BIND_ADDRESS=0.0.0.0 OMB_PUBLIC_URL=http://192.168.1.20:8080 docker compose up -d
-docker compose exec omb openmausbot pair      # Link http://192.168.1.20:8080/pair#code=…
+docker compose exec omb startupbot pair      # Link http://192.168.1.20:8080/pair#code=…
 ```
 
 Do this only on a machine behind your router. A machine with a public address
@@ -174,33 +174,33 @@ would answer the whole internet over plain http. More options are in
 ### Docker with your own domain
 
 On a fresh Ubuntu 22.04 or 24.04 server (x86-64), one command checks the
-server, installs MausBot under `/opt/openmausbot` and ends with HTTPS on your
+server, installs StartupBot under `/opt/startupbot` and ends with HTTPS on your
 domain:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/milind-soni/OpenMausBot/main/deploy/install.sh | sudo sh -s -- --domain maus.example.com
-cd /opt/openmausbot && sudo docker compose exec omb openmausbot pair   # Link https://<DOMAIN>/pair#code=…
+curl -fsSL https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/deploy/install.sh | sudo sh -s -- --domain maus.example.com
+cd /opt/startupbot && sudo docker compose exec omb startupbot pair   # Link https://<DOMAIN>/pair#code=…
 ```
 
 Add `--check` to only check the server. Running it again repairs;
-`sudo /opt/openmausbot/update.sh` updates, with a copy of the data first;
+`sudo /opt/startupbot/update.sh` updates, with a copy of the data first;
 `--uninstall` stops the server and keeps your data. The checks, the files it
 writes and what it contacts are in
 [Deploy on a VPS](deploy-vps.md#quick-start-one-command-on-your-own-domain).
 
 A licence goes in with the install, as `OMB_LICENSE_KEY` after `sudo` (it is
-kept in `/opt/openmausbot/.env`). Save the licence in a file first, so it does
+kept in `/opt/startupbot/.env`). Save the licence in a file first, so it does
 not end up in your shell history; the installer says whether it was accepted:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/milind-soni/OpenMausBot/main/deploy/install.sh | sudo OMB_LICENSE_KEY="$(cat licence.txt)" sh -s -- --domain maus.example.com
+curl -fsSL https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/deploy/install.sh | sudo OMB_LICENSE_KEY="$(cat licence.txt)" sh -s -- --domain maus.example.com
 ```
 
 Or put it in later, with no restart: the server also reads `license.key` in
 its data folder, checks it once a minute and takes a newer licence at once:
 
 ```sh
-cd /opt/openmausbot && sudo docker compose exec -T omb sh -c 'umask 077; cat > "$OMB_DATA_DIR/license.key"' < licence.txt
+cd /opt/startupbot && sudo docker compose exec -T omb sh -c 'umask 077; cat > "$OMB_DATA_DIR/license.key"' < licence.txt
 ```
 
 When several licences are on offer (`license.key`, `OMB_LICENSE_KEY`, and the
@@ -213,10 +213,10 @@ licence stays until its 14-day grace ends. To remove a licence, delete
 By hand, on any system with Docker:
 
 ```sh
-git clone https://github.com/milind-soni/OpenMausBot && cd OpenMausBot/deploy
+git clone https://github.com/tigerthong1102/MoonBot && cd MoonBot/deploy
 cp .env.example .env                          # set DOMAIN (and ENGINES)
 docker compose pull omb && docker compose up -d
-docker compose exec omb openmausbot pair      # Link https://<DOMAIN>/pair#code=…
+docker compose exec omb startupbot pair      # Link https://<DOMAIN>/pair#code=…
 ```
 
 Caddy gets the certificate. See [Docker (with HTTPS on your own domain)](#docker-with-https-on-your-own-domain).
@@ -224,7 +224,7 @@ Caddy gets the certificate. See [Docker (with HTTPS on your own domain)](#docker
 ### Keep it running (a service)
 
 ```sh
-npx openmausbot service install --public-url https://maus.example.com   # the same way-in options as serve
+startupbot service install --public-url https://maus.example.com   # the same way-in options as serve
 ```
 
 This writes a systemd unit (Linux) or a launchd agent (macOS) with the same
@@ -233,7 +233,7 @@ installs a copy of this exact version beside your data, because npm prunes
 its npx cache. The service log never shows a code. Get one with:
 
 ```sh
-npx openmausbot pair
+startupbot pair
 ```
 
 ### Podman (rootless, as a service)
@@ -257,11 +257,11 @@ without `sudo`, installs the published server image as your user's systemd
 service:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/milind-soni/OpenMausBot/main/deploy/podman/install.sh | sh
-podman exec -it openmausbot openmausbot pair      # a code, and a sign-in link for this machine's browser
+curl -fsSL https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/deploy/podman/install.sh | sh
+podman exec -it startupbot startupbot pair      # a code, and a sign-in link for this machine's browser
 ```
 
-It writes a Quadlet unit, `~/.config/containers/systemd/openmausbot.container`,
+It writes a Quadlet unit, `~/.config/containers/systemd/startupbot.container`,
 that runs the image pinned by its digest. systemd starts it again when it
 fails or stops answering its health check. It starts at boot once your user
 may run services without being logged in. The installer checks this and
@@ -271,7 +271,7 @@ prints the one line to run as an administrator; it never runs `sudo` itself:
 sudo loginctl enable-linger "$USER"
 ```
 
-The server uses the host's network, as `npx openmausbot serve` does. It
+The server uses the host's network, as `startupbot serve` does. It
 listens on `127.0.0.1:8799` only, and a program on this machine counts as its
 owner ([Loopback trust](#loopback-trust-owner-or-service)). Nothing is
 forwarded into a container. `--local` and `--lan` decide only which
@@ -298,12 +298,12 @@ uses; a `--dir` that names another folder is refused. It also refuses while
 
 | | Where |
 |---|---|
-| Data (chats, settings, engine logins) | `~/.local/share/openmausbot/data`, owned by your user on the host |
-| The server's settings | `~/.local/share/openmausbot/server.env`. Apply a change with `systemctl --user restart openmausbot` |
-| Log | `journalctl --user -u openmausbot -f` |
-| Status | `systemctl --user status openmausbot` |
+| Data (chats, settings, engine logins) | `~/.local/share/startupbot/data`, owned by your user on the host |
+| The server's settings | `~/.local/share/startupbot/server.env`. Apply a change with `systemctl --user restart startupbot` |
+| Log | `journalctl --user -u startupbot -f` |
+| Status | `systemctl --user status startupbot` |
 
-**Update.** `~/.local/share/openmausbot/update.sh` updates to the stable
+**Update.** `~/.local/share/startupbot/update.sh` updates to the stable
 version (`--version X.Y.Z` for another, `--check` to only look). It is
 `deploy/update.sh`, as for Docker installs: it downloads the image by digest,
 stops the service, copies the data into a Podman volume and checks the copy,
@@ -320,7 +320,7 @@ it as it is and says so, until the next `update.sh`.
 
 **Uninstall.** Run the same command with `--uninstall`. The data stays.
 Some of its files can belong to the container's other user ids, so remove
-it through Podman: `podman unshare rm -rf ~/.local/share/openmausbot`. The
+it through Podman: `podman unshare rm -rf ~/.local/share/startupbot`. The
 copy of the data the last update kept is a Podman volume:
 `podman volume ls --filter label=com.mausbot.role=update-backup`.
 
@@ -348,15 +348,15 @@ copy of the data the last update kept is a Podman volume:
 #### Local VM desktops on the Podman service
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/milind-soni/OpenMausBot/main/deploy/podman/install.sh | sh -s -- --local-vm
+curl -fsSL https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/deploy/podman/install.sh | sh -s -- --local-vm
 ```
 
 It starts your user's Podman socket (`systemctl --user enable --now
 podman.socket`), places the Podman client the server uses
-(`podman-remote` 5.8.3, checksum-pinned, in `~/.local/share/openmausbot/bin`)
+(`podman-remote` 5.8.3, checksum-pinned, in `~/.local/share/startupbot/bin`)
 and mounts both into the service. Each bot's desktop is then a container of
 your user's Podman, beside the server's, and its folder stays in the data
-folder. It needs a MausBot version that has `--local-vm` (update first), and
+folder. It needs a StartupBot version that has `--local-vm` (update first), and
 does not work on SELinux hosts yet. Later runs keep it on; `--no-local-vm`
 takes it out and prints how to remove desktops still running. On a machine
 without outbound HTTPS to GitHub, name a copy of that client with
@@ -385,19 +385,19 @@ image and opening a desktop through it have not been run there yet.
 |---|---|---|
 | "That's a pairing code. Also enter the server's address, like http://192.168.1.20:8799." | A code went into the address field. | Type the server's address in the first field; the code moves to its own field. |
 | "http://… is on the open internet and isn't encrypted…" | A plain http link to a public address. | Use its https address, or put HTTPS in front: `--public-url` behind cloudflared or Caddy, `--domain`, or `--tailscale`. |
-| "This points at this computer (127.0.0.1), not at the server." | A link to `127.0.0.1` or `localhost`, which is the computer you're on. | Use the address other devices reach the server at: run `openmausbot pair` on the server, or choose a way in. |
+| "This points at this computer (127.0.0.1), not at the server." | A link to `127.0.0.1` or `localhost`, which is the computer you're on. | Use the address other devices reach the server at: run `startupbot pair` on the server, or choose a way in. |
 | "Can't reach 192.168.1.20:8799. Check the server is running and reachable from this computer." | Nothing answers there. | Start it with a way in (`serve --lan` for this network), and check a firewall allows the port. |
 | "maus.example.com doesn't exist yet." / "…certificate isn't valid yet." | DNS or the certificate isn't ready. | Wait for the DNS record, or give a new server a minute. |
-| "That address answers, but it isn't a MausBot server." | Something else answers there, often a proxy pointing at the wrong port. | Point it at `http://127.0.0.1:8799`. |
-| "That's a sign-in code from an email…" / "That code is for the phone app…" / "That's a script key…" | The wrong kind of code. | On the server, run `openmausbot pair` for a 12-character pairing code. |
+| "That address answers, but it isn't a StartupBot server." | Something else answers there, often a proxy pointing at the wrong port. | Point it at `http://127.0.0.1:8799`. |
+| "That's a sign-in code from an email…" / "That code is for the phone app…" / "That's a script key…" | The wrong kind of code. | On the server, run `startupbot pair` for a 12-character pairing code. |
 | "Too many wrong codes. Try again at 11:19." | Five wrong codes in five minutes from one address. | Wait until then, or make a new code. |
-| `Reach    ✗ https://… doesn't reach this server (connection refused).` | Your tunnel or proxy doesn't reach port 8799. | Point it at `http://127.0.0.1:8799`, then run `openmausbot account status`. |
-| `Reach    ✗ https://… answers as a different server.` | The address leads to another MausBot server. | Point the tunnel at this machine's port. |
+| `Reach    ✗ https://… doesn't reach this server (connection refused).` | Your tunnel or proxy doesn't reach port 8799. | Point it at `http://127.0.0.1:8799`, then run `startupbot account status`. |
+| `Reach    ✗ https://… answers as a different server.` | The address leads to another StartupBot server. | Point the tunnel at this machine's port. |
 | `Reach    … https://… doesn't answer yet` (`--domain`) | DNS isn't pointing here yet, or ports 80 and 443 are closed. | Fix the A record and open the ports; the certificate follows. |
 | `--lan: this machine has no private network address…` | A VPS with only a public address. | Use `--public-url`, `--domain` or `--tailscale`. |
 | `tailscale: HTTPS certificates are off for this tailnet, so this server listens on http://…` | Tailscale can't serve HTTPS yet, so the server listens on its own tailnet address. It works, and only your tailnet reaches it. | For an `https://` address, turn on HTTPS certificates at https://login.tailscale.com/admin/dns, then run `serve --tailscale` again. |
-| `No MausBot server is running here. Start it: … serve` | `pair` found no server on this port. | Start it, or pass the server's `--port` and `--data-dir`. |
-| `Get a pairing code: openmausbot pair` and no code | The server runs as a service or under `docker compose logs`, where codes stay out of logs. | Run that command in a terminal. |
+| `No StartupBot server is running here. Start it: … serve` | `pair` found no server on this port. | Start it, or pass the server's `--port` and `--data-dir`. |
+| `Get a pairing code: startupbot pair` and no code | The server runs as a service or under `docker compose logs`, where codes stay out of logs. | Run that command in a terminal. |
 | "This shared server takes no pairing commands from this machine." | The server runs with `OMB_LOOPBACK_TRUST=service`. | Let people sign in with their email (`openmausbot access add you@example.com`), or pair from a signed-in admin's Settings. |
 
 ## Reference
@@ -419,7 +419,7 @@ Runs fully on a server:
 - text-to-speech (with a key), the web UI (the server serves it itself)
 
 - a browser for bots, once the engine is installed on the server
-  (`npx openmausbot browser install`, or nothing to do in the Docker image,
+  (`startupbot browser install`, or nothing to do in the Docker image,
   which ships it): each bot gets its own isolated, persistent session.
   Watching it live from the app is the next step (docs/plans/browser-engine.md).
   It reaches the public internet and the dev servers a bot starts itself,
@@ -432,7 +432,7 @@ Desktop-only for now (needs the Mac/Linux app):
 
 ## Ways in, in detail
 
-`npx openmausbot start` (or plain `npx openmausbot`) is the guided start. It
+`startupbot start` (or plain `startupbot`) is the guided start. It
 asks for AI access, an account or API key, and the default model, then opens
 the workspace in this machine's browser. `setup` only configures, and `serve`
 starts without questions from the saved configuration and the flags you give
@@ -443,7 +443,7 @@ engine sign-ins and the server as the same unprivileged user: engine
 credentials live in that user's home, not all under `.openmausbot`. For a
 Linux service, the [VPS guide](deploy-vps.md#before-you-start) covers the
 account, engines and browser libraries. After installing browser libraries
-as administrator, run `npx openmausbot browser install` as the service user
+as administrator, run `startupbot browser install` as the service user
 too.
 
 - **`--public-url URL`**: you already have HTTPS in front. The address must
@@ -462,7 +462,7 @@ too.
   this user, the server listens on this machine's own tailnet addresses at
   `http://<name>:<port>` and answers only tailnet peers that use that exact
   name. Otherwise `serve` checks that
-  no other MausBot server already answers on this machine's name. Then it
+  no other StartupBot server already answers on this machine's name. Then it
   runs `tailscale serve --https=443 http://127.0.0.1:8799` in the foreground,
   so the share ends when `serve` stops. If something already holds 443 in
   `tailscale serve`, it uses 8443 (then 10000), and when the computer has a
@@ -478,8 +478,8 @@ too.
   networks and VPN tunnels are skipped. A machine with no private address
   says so and stays on loopback. Plain http travels in clear, so use it only
   on a network you trust.
-- **`--tunnel`**: `npx openmausbot account login` reserves an address like
-  `https://c-….openmausbot.com` for this machine (an emailed code signs it
+- **`--tunnel`**: `startupbot account login` reserves an address like
+  `https://<assigned-tunnel-host>` for this machine (an emailed code signs it
   in). `serve --tunnel` connects it through a Cloudflare tunnel, the same one
   the desktop app uses for its companion. The first run downloads
   `cloudflared` (pinned version and digest) into the data dir. Only traffic
@@ -487,17 +487,17 @@ too.
   lands on a separate listener that the server treats as "through a proxy",
   never as the owner. That listener gzips JSON replies of 1 KB or more when
   the client accepts gzip; the loopback port never compresses.
-  `npx openmausbot account logout` releases the address. The account credentials
-  live in `~/.openmausbot/tunnel-account.json` (mode 0600). Started from a
+  `startupbot account logout` releases the address. The account credentials
+  live in `~/.startupbot/tunnel-account.json` (mode 0600). Started from a
   fleet or a container, where nobody can type an emailed code? Set
   `OMB_INSTALLATION_CREDENTIAL` to the installation credential the fleet
   issued and skip `login`. The address and connector token are fetched at
   every start, and nothing is written to disk. A rejected credential stops
   the start with a clear message rather than serving locally.
 
-Later: `npx openmausbot pair --label "Kitchen iPad"` for another device
+Later: `startupbot pair --label "Kitchen iPad"` for another device
 (`--phone` for one that may chat but not change settings), and
-`npx openmausbot devices` to see or sign them out. `openmausbot serve` is a
+`startupbot devices` to see or sign them out. `startupbot serve` is a
 plain foreground process. For unattended use, run `service install` (above)
 or follow the [systemd example](deploy-vps.md#keep-it-running). Restarting a
 service never downloads a new release on its own.
@@ -581,7 +581,7 @@ use the [local Compose setup](../deploy/local/README.md). It defaults to
 `http://localhost:8080` and supports optional `.env` overrides.
 
 On Ubuntu, the [installer](deploy-vps.md#quick-start-one-command-on-your-own-domain)
-sets this up with one command, keeping the data in `/opt/openmausbot/data`.
+sets this up with one command, keeping the data in `/opt/startupbot/data`.
 The rest of this section is the same setup by hand.
 
 One tenant = one container for the server plus Caddy for HTTPS.
@@ -589,7 +589,7 @@ Requirements: Docker with Compose, a DNS name pointing at the machine, and
 ports 80/443 open.
 
 ```sh
-git clone https://github.com/milind-soni/OpenMausBot && cd OpenMausBot/deploy
+git clone https://github.com/tigerthong1102/MoonBot && cd MoonBot/deploy
 cp .env.example .env            # set DOMAIN
 docker compose pull omb && docker compose up -d
 ```
@@ -608,10 +608,10 @@ pairing code for your first device:
 
 ```sh
 docker compose exec omb claude                       # each CLI you listed in ENGINES
-docker compose exec omb openmausbot pair             # prints a code, a link and a QR
+docker compose exec omb startupbot pair             # prints a code, a link and a QR
 ```
 
-Paste the link (`https://<DOMAIN>/pair#code=…`) into MausBot under **＋ →
+Paste the link (`https://<DOMAIN>/pair#code=…`) into StartupBot under **＋ →
 Connect to another computer**, or open it in a browser, and it is paired; see "Using it from your computer" for what a session is. Webhook
 URLs (`https://<DOMAIN>/hooks/wh_…`) work without a session, and that is the
 base the app prints on new hooks because the stack sets
@@ -669,7 +669,7 @@ hold. The server image (`ghcr.io/milind-soni/openmausbot`) is built for that:
   init of the platform's own on top (`docker run --init`, Compose's
   `init: true`) does no harm. A command you give the container runs as
   written, so start it with `openmausbot …` or `node …`
-  (`docker run --rm ghcr.io/milind-soni/openmausbot openmausbot --version`):
+  (`docker compose run --rm omb startupbot --version`):
   a bare `--version` or `dist-server/openmausbot.js`, which older images
   passed on to Node, no longer starts.
 - **Chrome does not need a larger `/dev/shm`.** Where `/dev/shm` is under
@@ -677,7 +677,7 @@ hold. The server image (`ghcr.io/milind-soni/openmausbot`) is built for that:
   nothing to set. `/tmp` is slower, and where it is itself in memory (Cloud
   Run) it counts against the container's memory limit; a 512 MB `/dev/shm`,
   where your platform lets you set one, avoids both.
-- **Mount a volume at `/data`.** Engine sign-ins and all of OpenMausBot's
+- **Mount a volume at `/data`.** Engine sign-ins and all of StartupBot's
   state live there.
 - **Give the platform a way in.** The server listens on `127.0.0.1` inside
   the container, which a proxy outside the container cannot reach. Any one
@@ -699,7 +699,7 @@ hold. The server image (`ghcr.io/milind-soni/openmausbot`) is built for that:
     with no forwarding header and a loopback `Host` is taken to be the
     server's owner.
   - A tunnel that dials out, so nothing has to reach the container:
-    `openmausbot serve --tunnel` as the start command ([`--tunnel`](#ways-in-in-detail)).
+    `startupbot serve --tunnel` as the start command ([`--tunnel`](#ways-in-in-detail)).
 
 **How many processes and how much memory.** A container's process limit
 (`pids.max`; Docker's `--pids-limit`, Kubernetes' `podPidsLimit`) counts
@@ -776,7 +776,7 @@ The worked-out number is the smaller of two: the memory limit less a tenth
 less a tenth (at least 32) and 40 for the server, divided by 60. A 4 GB
 container runs 5 turns at once, an 8 GB one 10; a process limit of 512 allows
 7, 1,024 allows 14, 4,096 allows 60. The desktop app never uses this setting,
-and a MausBot Cloud keeps its own rules.
+and a StartupBot Cloud keeps its own rules.
 
 On Kubernetes a pod's process limit (`podPidsLimit`) is set above the
 container, where the server cannot read it. The server then learns it from
@@ -858,30 +858,30 @@ Requirements: Node 24+, pnpm, and at least one agent CLI installed and
 signed in on the server.
 
 ```sh
-git clone https://github.com/milind-soni/OpenMausBot && cd OpenMausBot
+git clone https://github.com/tigerthong1102/MoonBot && cd MoonBot
 pnpm install
 
 # choose where data lives and start the server
-OMB_DATA_DIR="$HOME/.openmausbot" OMB_PORT=8799 \
+OMB_DATA_DIR="$HOME/.startupbot" OMB_PORT=8799 \
   node --experimental-strip-types server/index.ts
 ```
 
 For something durable, let the CLI write the service for you:
 
 ```sh
-npx openmausbot service install --domain maus.example.com   # or --public-url, --tunnel, --tailscale, --lan
+startupbot service install --domain maus.example.com   # or --public-url, --tunnel, --tailscale, --lan
 ```
 
 It renders a systemd unit (Linux) or a launchd agent (macOS) that runs the
-same `openmausbot serve …` with your options, restarts it if it stops, and,
+same `startupbot serve …` with your options, restarts it if it stops, and,
 for `--domain`, grants the unit the capability to bind ports 80 and 443
 without root. The file is written next to your data and the two commands
 that install and start it are printed (they need `sudo` on Linux).
-`openmausbot service uninstall` prints the reverse. Run from `npx`, it
+`startupbot service uninstall` prints the reverse. Run from `npx`, it
 first installs a copy of the same version into `<data dir>/app/<version>`,
 because npm may prune its npx cache. The unit points at that copy. Not being
 a terminal, the service writes no pairing code into its log: run
-`npx openmausbot pair` when you need one.
+`startupbot pair` when you need one.
 
 Engine CLIs read their logins from the service user's home: sign them in
 from Settings → AI → Providers (below), or as that user in a terminal, before you
@@ -926,7 +926,7 @@ Like `opencode` in a terminal, it reads provider keys from its environment
 (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`,
 `KIMI_API_KEY`, `MOONSHOT_API_KEY`, `MINIMAX_API_KEY`) and offers those
 providers' models, billed to that key. It does so only where the server's
-environment is one person's own: never on MausBot Cloud, a hosted team
+environment is one person's own: never on StartupBot Cloud, a hosted team
 workspace, an organisation-managed desktop, or a server whose sign-in list
 lets other people in (users, more than one admin, or a whole domain).
 Providers added with `opencode auth login` work everywhere.
@@ -1003,9 +1003,9 @@ Pair once, then use the server from any browser on any machine that can
 reach it. On the server:
 
 ```sh
-npx openmausbot pair                         # npm install
-pnpm omb pair                                # from a checkout
-docker compose exec omb openmausbot pair     # Docker
+startupbot pair                         # npm install
+pnpm startupbot pair                                # from a checkout
+docker compose exec omb startupbot pair     # Docker
 ```
 
 It prints a 12-character pairing code (it works once, for 10 minutes, or up
@@ -1014,18 +1014,18 @@ address the server is reached at (`--public-url`, `--domain`, `--tunnel`,
 `--tailscale`, `--lan`, or `OMB_PUBLIC_URL`). Open the link, or open `/pair`
 on that address and type the code. The browser gets a session cookie (30
 days, renewed on use up to 180 days from pairing, revocable) and the app
-loads. `npx openmausbot devices` lists the paired devices and
+loads. `startupbot devices` lists the paired devices and
 `devices revoke ID` signs one out.
 
 From the **desktop app**, choose **＋ → Connect to another computer** and paste the
 link. You can also type the address (`maus.example.com`,
 `192.168.1.20:8799`, a `*.ts.net` name) and the pairing code in its own
 field. The sheet looks the address up and names what it found, for example
-"✓ hetzner-1 · MausBot 0.1.147 · HTTPS". A bare address tries https first,
+"✓ hetzner-1 · StartupBot 0.1.147 · HTTPS". A bare address tries https first,
 then plain http when the address is private. Plain http works only on a
 private network (LAN addresses, Tailscale's 100.64/10 and `*.ts.net`,
 `*.local`); a public http address is refused with what to do instead.
-Generate a fresh code for each device: `npx openmausbot pair --label "My
+Generate a fresh code for each device: `startupbot pair --label "My
 desktop"` gives full access, and `--phone` gives chat and approvals only. A
 code already used by your phone cannot also pair your desktop.
 
@@ -1047,7 +1047,7 @@ asks once more in a native window, since that page comes from the server). On
 a Mac, macOS asks for Accessibility and Screen Recording the first time; on
 Windows there is nothing more. Folders and the terminal are added with
 **Choose what it can use**; the switch turns it off at once, and the menu bar's
-or tray's MausBot item pauses it with your Clouds. See
+or tray's StartupBot item pauses it with your Clouds. See
 `apps/docs/content/docs/computers/lend-to-your-server.mdx`. The server needs nothing turned on:
 it takes a computer from its owner's pairings only, and a phone code or another
 person's pairing is never asked. Set `features.sharedComputers` to `false` in the
@@ -1113,7 +1113,7 @@ To move by hand instead, export a backup from this computer in **Settings →
 Import & export → Export backup**, then import it on the server in **Settings → Import & export
 → Import backup**. API keys, engine sign-ins and paired devices stay where they
 are on both sides; routines arrive paused. An older desktop app's **Copy this
-computer here** is answered with "Update OpenMausBot to bring your bots here by
+computer here** is answered with "Update StartupBot to bring your bots here by
 itself."
 
 Only conversations you start yourself on that server can use what you share;
@@ -1161,7 +1161,7 @@ address of its own:
 
 ```sh
 ssh -L 8799:localhost:8799 you@your-server
-# then run `openmausbot pair` on the server and open the "Browser on this machine" link it prints
+# then run `startupbot pair` on the server and open the "Browser on this machine" link it prints
 ```
 
 The browser signs in once through the tunnel, like any browser on the server
@@ -1177,7 +1177,7 @@ server, even when it runs on the same machine. Programs are unaffected: the
 CLI, scripts, `curl` and the companion send neither header.
 
 So the first time you open the web UI in a browser on the server's own
-machine, it shows the sign-in page. With no way in, `openmausbot pair` prints
+machine, it shows the sign-in page. With no way in, `startupbot pair` prints
 a link for it:
 
 ```
@@ -1194,7 +1194,7 @@ server at all.
 For development, `pnpm dev:server` sets `OMB_DEV_TRUST_LOCAL_BROWSER=1`, so a
 browser on Vite's dev page (`pnpm dev`) is the owner as before. The server
 honours it only when it runs from source with owner trust, logs a warning, and
-ignores it in a build, the desktop app, a hosted workspace and MausBot Cloud.
+ignores it in a build, the desktop app, a hosted workspace and StartupBot Cloud.
 Run `OMB_DEV_TRUST_LOCAL_BROWSER=0 pnpm dev:server` to try the sign-in.
 
 ### Loopback trust: owner or service
@@ -1229,18 +1229,18 @@ Set `OMB_LOOPBACK_TRUST=service` on a self-hosted server people share (with
 an email sign-in list, say), or `OMB_LOOPBACK_TRUST=owner` to opt a hosted
 workspace back into the old behaviour (the log then warns). Any other value
 means `service`. The desktop app ignores the setting: its local changes
-already need the app's own per-launch capability. MausBot Cloud ignores
+already need the app's own per-launch capability. StartupBot Cloud ignores
 it too and is always `service` (docs/cloud-pro.md).
 
 With `service` on a self-hosted server:
 
-- `openmausbot serve` in a terminal still prints the first pairing code. It
+- `startupbot serve` in a terminal still prints the first pairing code. It
   hands the server it starts a one-off secret over the server's stdin (never
   its environment, which every engine inherits), and that secret opens the
   pairing route for that CLI alone. Pass `--no-pair` to skip the code; if
   the server refuses one anyway, `serve` says why and keeps running. Not in
   a terminal (a service), it prints no code and points at email sign-in.
-- `openmausbot pair` and `openmausbot devices`, run later from another
+- `startupbot pair` and `openmausbot devices`, run later from another
   terminal, are refused like any other admin change and say so. Pair from
   the server's Settings while signed in as an admin, or let people sign
   in with their email (`openmausbot access add you@example.com`, which edits
@@ -1280,14 +1280,14 @@ npm package, the same thing from the command line, with the server running
 or not, no restart needed:
 
 ```sh
-npx openmausbot access add her@yourcompany.com
-npx openmausbot access add freelancer@example.com --chat-only
-npx openmausbot access list
+startupbot access add her@yourcompany.com
+startupbot access add freelancer@example.com --chat-only
+startupbot access list
 ```
 
 An entry is an address or `@domain` (everyone at that domain). Admins get
-the same access as a pairing code from `openmausbot serve`; users get the
-chat-only scope, the same as `openmausbot pair --phone`. The same lists live
+the same access as a pairing code from `startupbot serve`; users get the
+chat-only scope, the same as `startupbot pair --phone`. The same lists live
 in `config.json` under `signIn.admins` and `signIn.members` and can be changed
 through the settings API without a restart. An environment variable that
 names someone wins over its list, which is how a container or a service unit
@@ -1295,8 +1295,7 @@ is bootstrapped; while it does, Settings refuses to change that list and says
 which variable to change instead. One that is empty, as `.env.example` and the
 Compose files leave them, leaves the list to Settings.
 
-The code itself comes from `accounts.openmausbot.com`, the OpenMausBot
-account service, so your server needs no email credentials. Your server asks
+Email sign-in requires a configured account service that sends the code for your deployment. Your server needs no email credentials. Your server asks
 it to send the code, checks the answer, and then issues its own session
 cookie: the browser only ever talks to your server, and who is welcome is
 decided only by your allow-list. Wrong codes count against a lockout of
@@ -1304,12 +1303,12 @@ their own: ten in a minute from one address pause sign-in there for a minute. Se
 `openmausbot devices` and can be revoked the same way.
 
 To send the codes through your own mail server instead, so nobody signs in
-through the account service and no MausBot account is made, give the server
+through the account service and no StartupBot account is made, give the server
 an SMTP address:
 
 ```sh
 OMB_SIGNIN_SMTP_URL="smtps://signin%40yourcompany.com:PASSWORD@smtp.yourcompany.com:465"
-OMB_SIGNIN_SMTP_FROM="OpenMausBot <signin@yourcompany.com>"   # else the user name, if it is an address
+OMB_SIGNIN_SMTP_FROM="StartupBot <signin@yourcompany.com>"   # else the user name, if it is an address
 ```
 
 `smtps://` uses TLS from the start (port 465); `smtp://` upgrades with
@@ -1339,7 +1338,7 @@ hosted workspace refuses them.
 
 ### Who may answer a card
 
-Approval cards are the provider's own (see the approval modes); OpenMausBot
+Approval cards are the provider's own (see the approval modes); StartupBot
 adds none. On a workspace several people share — portal membership, or an
 email sign-in list that names users — it narrows only whose answer counts,
 and only when the card can be traced to a person:
@@ -1441,7 +1440,7 @@ When someone opens the app, the server downloads the project's public announceme
 its cards in the corner: product news, a tip, or a sponsor's offer, each once per person
 ([docs/announcements.md](announcements.md)). Set `OMB_DISABLE_ANNOUNCEMENTS=1` in the server's environment to never
 download it and never show those cards. The same ask reads `announcements/prompts.json`, the project's switch for
-MausBot Cloud's upgrade prompts; those are only ever shown on MausBot Cloud and in the desktop app, never on a server of
+StartupBot Cloud's upgrade prompts; those are only ever shown on StartupBot Cloud and in the desktop app, never on a server of
 your own, and `OMB_UPGRADE_PROMPTS=off` turns them off outright.
 
 ## Attachment storage
@@ -1485,7 +1484,7 @@ is the reference implementation.
 
 In a paired admin browser, as in the desktop app, **Take control** turns the
 Computer panel's picture into the live desktop for Local VMs and your own VPS,
-through the same address as OpenMausBot; **Full screen** fills the window with
+through the same address as StartupBot; **Full screen** fills the window with
 the same session. Shared, per-bot and pool Local VMs connect through their
 managed container's loopback port. VPS desktops connect
 through an SSH tunnel opened by the server. Neither needs an additional public
@@ -1528,21 +1527,21 @@ creates a one-time code with a QR right in the browser, and lists every
 paired device with a sign-out button. Nobody needs the command line.
 
 The iOS app pairs with a server the same way a laptop does: scan the QR
-code that `openmausbot serve` (or `openmausbot pair`) prints, paste the
+code that `startupbot serve` (or `startupbot pair`) prints, paste the
 whole `https://host/pair#code=…` link into the address field on the pairing
 screen, or type the address and then the code. The phone gets a session of
 its own, listed and revocable with `openmausbot devices`. What it may do is
-the code's scope: a code from `openmausbot pair` carries `admin` and the app
-shows everything; a code from `openmausbot pair --phone` (also what the
+the code's scope: a code from `startupbot pair` carries `admin` and the app
+shows everything; a code from `startupbot pair --phone` (also what the
 guided phone setup mints) can chat, approve and read, and the app hides
 creating bots and sections, changing models, generating avatars, connecting
 apps and cloud desktops — those stay with the owner. A server reinstalled at
 the same address has a new identity; the app then asks to pair again rather
 than present the old session to it.
 
-Both native apps pair this way. `openmausbot pair --phone android` prints the
+Both native apps pair this way. `startupbot pair --phone android` prints the
 app-scheme QR that Android's scanner needs, and the iOS app accepts either
-that QR or the web link, for example `docker compose exec omb openmausbot
+that QR or the web link, for example `docker compose exec omb startupbot
 pair --phone android --public-url https://your-domain`. `pair` never asks
 questions, so it works the same from a script. Nothing extra to install, and
 the phone becomes a session like any other.
@@ -1664,13 +1663,15 @@ unless its status still says signed out.
 
 ### Which engine a new bot uses
 
-A saved default model (Settings, `openmausbot setup`, or the New Bot
+A saved default model (Settings, `startupbot setup`, or the New Bot
 defaults) always wins. Without one, new bots get the first engine that can
 run, in this order: a Claude account, a ChatGPT plan, Gemini, Grok (Grok Build or an xAI key), then the
 rest in the order of `instances`; OpenCode running only Zen's free no-login
 models comes last.
 
-The server picks at once at start, then sends the person's own engines one
+The server picks an engine at start from its connection status. Set
+`OMB_AI_CHECKS=1` to opt into background checks that consume provider quota or API credit.
+With this setting the server sends the person's own engines one
 tiny test message each in the background ("Reply with the single word OK",
 90 seconds at most), best first, stopping at the first that answers. One
 miss alone doesn't move the default: that engine is tried again two minutes
@@ -1688,8 +1689,7 @@ The first bot the app made follows the default until someone writes to it
 or picks a model for it or one of its conversations: it moves only after a
 test result, only to an engine that answered, and only away from one whose
 latest test missed or that is signed out or turned off, or up to a better
-one. A status read that timed out moves nothing. No other bot ever moves. To stop the
-background test messages, start the server with `OMB_AI_CHECKS=0`.
+one. A status read that timed out moves nothing. No other bot ever moves.
 
 ### The decision log
 
@@ -1834,7 +1834,7 @@ turns that was. Estimates use each vendor's standard short-context rate, so
 long prompts, cache writes and priority tiers cost more than estimated.
 DeepSeek estimates use the standard peak rate, and DeepSeek charges half that
 rate off-peak. The DeepSeek Harness (`dsh`) ACP prompt result carries no usage.
-MausBot reads the tokens for each model call, including subagent calls, from
+StartupBot reads the tokens for each model call, including subagent calls, from
 dsh's session logs. To estimate the turn's cost, it looks up the model name
 after the provider, with any trailing tag removed. Only the names DeepSeek's
 own price page lists are priced; the same model through another provider
@@ -1870,8 +1870,8 @@ umask 077
 BOT_ID=your-bot-id
 THREAD_ID=your-existing-thread-id
 TOKEN=$(openssl rand -hex 32)
-printf '{ "%s": {"token":"%s","threadId":"%s"} }\n' "$BOT_ID" "$TOKEN" "$THREAD_ID" > ~/.openmausbot/external-runtimes.json
-chmod 600 ~/.openmausbot/external-runtimes.json
+printf '{ "%s": {"token":"%s","threadId":"%s"} }\n' "$BOT_ID" "$TOKEN" "$THREAD_ID" > ~/.startupbot/external-runtimes.json
+chmod 600 ~/.startupbot/external-runtimes.json
 ```
 
 Keep the file private (`600` on Unix; restrict its Windows file permissions).
@@ -2057,9 +2057,9 @@ routine's run row, or in the Chief's "Problems to look at" chat.
 | `OMB_ROUTINE_FAILURE_SPACING_MS` | `3600000` (1 hour) | How long after the failure that starts the spacing the next run waits. From `60000`. |
 | `OMB_ROUTINE_FAILURE_SPACING_MAX_MS` | `14400000` (4 hours) | How long after each later failure the next run waits. Never below `OMB_ROUTINE_FAILURE_SPACING_MS`. |
 | `OMB_CHIEF_INCIDENT_TURNS_PER_HOUR` | `6` | The turns a Chief of Staff is started for problems in an hour, across all the chats it hears about. Past that, the Chief is not started: you are notified of each such problem, and one line in its "Problems to look at" chat counts them, names the first five chats they came from and links the newest. From `1`. |
-| `OMB_STARTUP_ROUTINE_GAP_MS` | `1800000` (30 minutes) | On a server not started by the desktop app, how soon after the start that last ran them routines set to "Also run when OpenMausBot starts" may run again. A start within that time leaves one row per routine: "Not run at 4 starts because OpenMausBot started again soon after the start that last ran it". `0` runs them at every start. |
+| `OMB_STARTUP_ROUTINE_GAP_MS` | `1800000` (30 minutes) | On a server not started by the desktop app, how soon after the start that last ran them routines set to "Also run when StartupBot starts" may run again. A start within that time leaves one row per routine: "Not run at 4 starts because StartupBot started again soon after the start that last ran it". `0` runs them at every start. |
 | `OMB_ROUTINE_RESTART_STAGGER_MS` | `30000` (30 seconds) | The time between the runs a restart cut off as each starts again, so they do not all start at once. From `0`. |
-| `OMB_BURST_PART_MAX_RESTARTS` | `2` | The times a burst's part, or its merge, starts again after a restart cut it off. Past that the part fails with "Not started again: OpenMausBot restarted while this part ran 3 times.", and the parts are posted as they came instead of merged. From `0`. |
+| `OMB_BURST_PART_MAX_RESTARTS` | `2` | The times a burst's part, or its merge, starts again after a restart cut it off. Past that the part fails with "Not started again: StartupBot restarted while this part ran 3 times.", and the parts are posted as they came instead of merged. From `0`. |
 | `OMB_ROUTINE_RUN_LIMIT_HOURS` | `3` | The hours of work a routine run may do when its routine sets no limit of its own. From `1` to `24`. |
 | `OMB_ROUTINE_GOAL_RUN_LIMIT_HOURS` | `12` | The same for a room goal's run, which stays running across every member's turn. From `1` to `24`. |
 
@@ -2128,11 +2128,11 @@ From a terminal, to stop spending at once:
 
 ```sh
 openmausbot bots pause --all      # openmausbot bots resume --all undoes it
-openmausbot stop --all            # or only stop the work running now, pausing nothing
+startupbot stop --all            # or only stop the work running now, pausing nothing
 ```
 
-Both are admin requests, so they need you signed in (`openmausbot login`),
-except on a server you started with `openmausbot serve` whose loopback trust is
+Both are admin requests, so they need you signed in (`startupbot login`),
+except on a server you started with `startupbot serve` whose loopback trust is
 `owner` (see "Loopback trust: owner or service"). With a token instead:
 
 ```sh
@@ -2147,14 +2147,14 @@ directory and lasts across restarts until it is resumed.
 
 Self-hosted servers follow the **stable** channel: a released version that our
 own Clouds have run for 48 hours, named by the image tag `stable` and by
-[`stable.json`](https://raw.githubusercontent.com/milind-soni/OpenMausBot/channels/stable.json).
+[`stable.json`](https://raw.githubusercontent.com/tigerthong1102/MoonBot/channels/stable.json).
 `latest` follows `main` and is not for a server you rely on. The update check
 (`GET /api/updates/check`, **Check for updates** in the app) compares the
 server with the stable version; `OMB_UPDATE_CHANNEL=newest` makes it follow
 every release instead.
 
 A server installed with the [installer](deploy-vps.md#quick-start-one-command-on-your-own-domain)
-updates with `sudo /opt/openmausbot/update.sh`, which the installer puts there.
+updates with `sudo /opt/startupbot/update.sh`, which the installer puts there.
 Its admins can also press **Update server** under **Updates** on the server's own page in Settings (the first one, named after the server), which runs
 that same script on the server; a Docker checkout gets the button with
 `sudo deploy/update-runner.sh --install`. Until the bots' sandbox is on for
@@ -2181,7 +2181,7 @@ update an earlier run left unfinished.
 For the [fixed-prefix Linux npm service](deploy-vps.md#paths-a-and-c-npm-with-the-service-above),
 run `sudo ./deploy/update-npm.sh` from a trusted checkout on the server. The
 [manual steps](deploy-vps.md#manual-update) cover custom units. For a foreground invocation,
-`npx --yes openmausbot@X.Y.Z serve --tunnel` selects a particular published
+`startupbot@X.Y.Z serve --tunnel` selects a particular published
 release; replace `X.Y.Z` with that version.
 
 The desktop and phone apps work with any server version that was the stable
@@ -2215,10 +2215,10 @@ starts the new version once more; otherwise it rolls back as before.
 You can run it yourself, as the server's user:
 
 ```sh
-openmausbot doctor --data                 # check and report; changes nothing
-openmausbot doctor --data --fix           # also apply the safe repairs (stop the server first)
-openmausbot doctor --data --json          # the report as JSON
-docker compose exec omb openmausbot doctor --data   # Docker
+startupbot doctor --data                 # check and report; changes nothing
+startupbot doctor --data --fix           # also apply the safe repairs (stop the server first)
+startupbot doctor --data --json          # the report as JSON
+docker compose exec omb startupbot doctor --data   # Docker
 ```
 
 `--data-dir DIR` points it at another folder. It exits 0 when everything is
@@ -2246,7 +2246,7 @@ names the choices that can work for this folder (exit code 78, which the service
 server stopped, run the one you choose:
 
 ```sh
-openmausbot doctor --data --recover registry-keep-rows
+startupbot doctor --data --recover registry-keep-rows
 ```
 
 It applies that one choice and nothing else, and only against the stop it answers. Whatever it replaces is moved
@@ -2265,4 +2265,4 @@ computer and are not part of a workspace backup.
 
 As a server starts, the doctor reads `messages.db` through and copies it before
 a checkpoint only while it and its write-ahead log come to 256 MB or less, so an update never waits on a large database;
-`openmausbot doctor --data` does both at any size.
+`startupbot doctor --data` does both at any size.

@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { Connect, Plugin } from "vite";
+import { searchForWorkspaceRoot, type Connect, type Plugin } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -143,6 +143,12 @@ export default defineConfig(({ command, mode }) => ({
     },
   },
   server: {
+    ...(command === "serve" && mode === "test" && process.env.VITEST === "true" ? {
+      fs: { allow: [
+        searchForWorkspaceRoot(root),
+        realpathSync(fileURLToPath(new URL("./node_modules/pdfjs-dist", import.meta.url))),
+      ] },
+    } : {}),
     // IPv4 explicitly — a bare ::1 bind makes localhost a coin-flip for
     // clients that resolve IPv4 first
     host: "127.0.0.1",

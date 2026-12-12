@@ -6,13 +6,9 @@
 #   ./update.sh --check          say what would change, and change nothing
 #   ./update.sh --rollback       put back the version and the data from before the last update (asks first; --yes)
 #   ./update.sh --allow-older    go ahead when the version asked for is older than, or no newer than, the one running
-#   ./update.sh --dir PATH       the install's folder, when it is not this one (the installer's: /opt/openmausbot)
+#   ./update.sh --dir PATH       the install's folder, when it is not this one (the installer's: /opt/startupbot)
 #
-# It runs on the server itself, beside docker-compose.yml, because a server cannot replace its own container. The steps
-# are the ones the MausBot connector runs for a connected server (connector/src/home.ts `update`): download the new
-# image by digest, stop the server and check that it stopped, copy its data into a new Docker volume and check the copy
-# file by file, start the new image, and wait until it answers and can still start bots. When it does not, the old image
-# and the copy are put back. The copy from the update before is removed only once the new copy has been checked.
+# A running container cannot replace its own image. Rollback requires the previous image and a verified data backup.
 #
 # Each step is written to .update/journal before it starts. A closed terminal does not stop an update: it carries on,
 # and says how it ended in .update/update.log. An update this run interrupts (Ctrl-C) is undone at once. One an earlier
@@ -52,8 +48,8 @@ POLL_S=${OMB_UPDATE_POLL_S:-5}
 BY_RUNNER=${OMB_UPDATE_BY_RUNNER:-}
 RUNNER_COPY="com.mausbot.by=runner"
 # The runner's own folder: a person's run here lets the button try again a version it gave up on (update-runner.sh).
-RUNNER_STATE=${OMB_UPDATE_STATE_DIR:-/var/lib/openmausbot-update}
-KEEP_TAG="openmausbot-before-update:local"
+RUNNER_STATE=${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}
+KEEP_TAG="startupbot-before-update:local"
 BACKUP_ROLE="com.mausbot.role=update-backup"
 
 # The install: --dir, else the folder this script is in when that holds a Compose file, else where the installer
@@ -65,7 +61,11 @@ for arg in "$@"; do
 done
 if [ -z "$DIR" ]; then
   DIR=$(cd "$(dirname "$0")" && pwd)
-  if [ ! -f "$DIR/docker-compose.yml" ] && [ ! -f "$DIR/compose.yaml" ] && [ ! -f "$DIR/podman.unit" ] && [ -f /opt/openmausbot/compose.yaml ]; then DIR=/opt/openmausbot; fi
+  if [ ! -f "$DIR/docker-compose.yml" ] && [ ! -f "$DIR/compose.yaml" ] && [ ! -f "$DIR/podman.unit" ]; then
+    if [ -f /opt/startupbot/compose.yaml ]; then DIR=/opt/startupbot
+    elif [ -f /opt/openmausbot/compose.yaml ]; then DIR=/opt/openmausbot
+    fi
+  fi
 fi
 STATE="$DIR/.update"
 JOURNAL="$STATE/journal"
@@ -73,6 +73,30 @@ LAST="$STATE/last"
 LOCK="$STATE/lock"
 LOG="$STATE/update.log"
 cd "$DIR" 2>/dev/null || { printf '%s\n' "There is no folder $DIR."; exit 4; }
+if [ -z "${OMB_UPDATE_STATE_DIR:-}" ]; then
+  OMB_UPDATE_STATE_DIR=$(sed -n 's/^OMB_UPDATE_STATE_DIR=//p' .env 2>/dev/null | tail -n 1)
+  if [ -z "$OMB_UPDATE_STATE_DIR" ] && [ -f compose.yaml ] && grep -qF '# Written by MausBot' compose.yaml &&
+    grep -qF '/var/lib/openmausbot-update/request:/run/omb-update/request' compose.yaml; then
+    image=$(sed -n 's/^OMB_IMAGE=//p' .env 2>/dev/null | tail -n 1)
+    case "$image" in
+      ghcr.io/tigerthong1102/moonbot:* | ghcr.io/tigerthong1102/moonbot@sha256:*) OMB_UPDATE_STATE_DIR=/var/lib/openmausbot-update ;;
+    esac
+  fi
+fi
+case "${OMB_UPDATE_STATE_DIR:-}" in
+  "") ;;
+  /var/lib/startupbot-update | /var/lib/openmausbot-update) ;;
+  *) refuse "The saved OMB_UPDATE_STATE_DIR is not a safe absolute path." ;;
+esac
+RUNNER_STATE=${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}
+project=${OMB_COMPOSE_PROJECT:-$(sed -n 's/^OMB_COMPOSE_PROJECT=//p' .env 2>/dev/null | tail -n 1)}
+if [ -z "$project" ] && [ -f compose.yaml ]; then project=$(sed -n 's/^name:[[:space:]]*//p' compose.yaml | head -n 1); fi
+case "$project" in
+  "") project=startupbot ;;
+  "\${OMB_COMPOSE_PROJECT:-openmausbot}") project=openmausbot ;;
+  *[!A-Za-z0-9_-]*) project=startupbot ;;
+esac
+KEEP_TAG="$project-before-update:local"
 # The pin is read from .env, never from the shell that happens to run this.
 unset OMB_IMAGE
 # A rootless Podman install (deploy/podman/install.sh) runs the server as its user's own systemd service, from the Quadlet
@@ -131,7 +155,6 @@ install_has_sandbox() {
 }
 image_version() { docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$1" 2>/dev/null | sed -n 's/^v\{0,1\}\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$/\1/p'; }
 if [ -n "$UNIT" ]; then
-  # The unit's name is its container's: openmausbot.container runs openmausbot.service, container openmausbot.
   SERVER_UNIT=$(basename "$UNIT" .container)
   STOP_HINT="systemctl --user stop $SERVER_UNIT" START_HINT="systemctl --user start $SERVER_UNIT" LOGS_HINT="journalctl --user -u $SERVER_UNIT"
   # Podman takes the same commands as Docker here. The helpers mount the data folder, which SELinux labels for the
@@ -431,22 +454,47 @@ restore_env() {
 # containers looked healthy. The installer rewrites its own two files at every run; an update does the same, with the
 # copies below, which are the installer's own (scripts/server-installer.test.ts keeps them equal).
 INSTALLER_MARK="# Written by MausBot's installer (deploy/install.sh)"
-old_installer_layout() { [ -f compose.yaml ] && grep -qF "$INSTALLER_MARK" compose.yaml && grep -q '^ *network_mode: "service:omb"' compose.yaml; }
+STARTUPBOT_INSTALLER_MARK="# Written by StartupBot's installer (deploy/install.sh)"
+old_installer_layout() {
+  [ -f compose.yaml ] && {
+    grep -qF "$INSTALLER_MARK" compose.yaml || grep -qF "$STARTUPBOT_INSTALLER_MARK" compose.yaml
+  } && grep -q '^ *network_mode: "service:omb"' compose.yaml
+}
 # A Compose file of this repository's (path B) with Caddy in the server's network: `git pull` brings the current one.
 old_repository_layout() { [ -f docker-compose.yml ] && grep -q '^ *network_mode: "service:omb"' docker-compose.yml; }
+save_env_value() { # key value: keep the other settings and the existing file mode
+  local key=$1 value=$2 tmp="$DIR/.env.update.tmp"
+  if [ -f .env ]; then
+    cp -p .env "$tmp" || return 1
+    { grep -v "^$key=" .env || true; } >"$tmp" || return 1
+  else
+    : >"$tmp" && chmod 600 "$tmp" || return 1
+  fi
+  printf '%s=%s\n' "$key" "$value" >>"$tmp" && mv "$tmp" .env
+}
 move_installer_layout() {
   cp -p compose.yaml "$STATE/compose.yaml.before" && cp -p Caddyfile "$STATE/Caddyfile.before" || return 1
+  local update_state=${OMB_UPDATE_STATE_DIR:-}
+  if [ -z "$update_state" ]; then
+    if grep -qF '/var/lib/openmausbot-update/request:/run/omb-update/request' compose.yaml; then
+      update_state=/var/lib/openmausbot-update
+    else
+      update_state=/var/lib/startupbot-update
+    fi
+  fi
+  save_env_value OMB_UPDATE_STATE_DIR "$update_state" &&
+    save_env_value OMB_COMPOSE_PROJECT "$project" || return 1
   installer_compose >compose.yaml.update.tmp && mv compose.yaml.update.tmp compose.yaml &&
     installer_caddyfile >Caddyfile.update.tmp && mv Caddyfile.update.tmp Caddyfile
 }
 installer_compose() {
   cat <<'COMPOSE'
-# Written by MausBot's installer (deploy/install.sh), and written again each time it runs: put your own settings in
+# Written by StartupBot's installer (deploy/install.sh), and written again each time it runs: put your own settings in
 # .env beside this file, which the installer keeps. The server only listens on loopback inside its container, and on
 # two Unix sockets in the `edge` volume, which Caddy, in its own container, reaches it through. A request on a socket is
 # always a remote one to the server. Caddy does not share the server's network: a server that restarted on its own came
 # back in a new one, and left Caddy refusing HTTPS in the old one.
-name: openmausbot
+name: ${OMB_COMPOSE_PROJECT:-openmausbot}
 services:
   omb:
     image: ${OMB_IMAGE:?run the installer again}
@@ -458,8 +506,8 @@ services:
       - edge:/run/openmausbot
       # The Update server button (update-runner.sh, root's folder): the server leaves a request in the first, reads the
       # outcome in the second.
-      - /var/lib/openmausbot-update/request:/run/omb-update/request
-      - /var/lib/openmausbot-update/status:/run/omb-update/status:ro
+      - ${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}/request:/run/omb-update/request
+      - ${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}/status:/run/omb-update/status:ro
     environment:
       OMB_PORT: "8799"
       OMB_WEBHOOK_PORT: "8800"
@@ -473,7 +521,7 @@ services:
       OMB_SIGNIN_MEMBER_EMAILS:
       OMB_SIGNIN_SMTP_URL:
       OMB_SIGNIN_SMTP_FROM:
-      # "1": phones pair by QR through MausBot Relay. Sign in once: docker compose exec omb openmausbot login --relay
+      # "1": phones pair by QR through StartupBot Relay. Sign in once: docker compose exec omb startupbot login --relay
       OMB_PHONE_RELAY:
       # The licence, when .env sets it. A license.key in the data folder is read first, and again while the server runs.
       OMB_LICENSE_KEY:

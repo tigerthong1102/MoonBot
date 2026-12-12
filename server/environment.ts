@@ -120,7 +120,7 @@ export function serverInstall(env: NodeJS.ProcessEnv = process.env, script = pro
   if (env.OMB_PODMAN_SERVICE?.trim()) return "podman-service";
   const prefix = cliPrefix(env, script);
   if (prefix.includes("docker") || docker()) return "docker";
-  if (prefix === "pnpm omb" || script.endsWith(".ts")) return "source";
+  if (prefix === "pnpm startupbot" || prefix === "pnpm omb" || script.endsWith(".ts")) return "source";
   return env.OMB_CLI_PREFIX?.startsWith("npx ") || /[\\/]_npx[\\/]/.test(script) ? "npx" : "global";
 }
 

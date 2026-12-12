@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { parseGrokAccountModels } from "./grok-models.ts";
 import { GrokAgentDriver, readGrokModelCatalog, STATIC_GROK_MODELS } from "./grok.ts";
 
 const scratchDirs: string[] = [];
@@ -110,4 +111,12 @@ describe("GrokAgentDriver catalog", () => {
       await instance.dispose();
     }
   });
+});
+
+it("shows only the models listed by the signed-in Grok CLI", () => {
+  const list = "Default model: grok-4.7\n\nAvailable models:\n  * grok-4.7 (default)\n  - grok-4.7-build-fast\n  - grok-4.6\n  - grok-4.5\n";
+  const catalog = parseGrokAccountModels("You are logged in with grok.com.\n" + list, STATIC_GROK_MODELS);
+  expect(catalog?.default).toBe("grok-4.7");
+  expect(catalog?.options.map((model) => model.id)).toEqual(["grok-4.7", "grok-4.7-build-fast", "grok-4.6", "grok-4.5"]);
+  expect(parseGrokAccountModels("You are not authenticated.\n" + list, STATIC_GROK_MODELS)).toBeUndefined();
 });

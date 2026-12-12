@@ -4,12 +4,12 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 import {
-  currentUser, launchdPlist, sentinelCommand, sentinelLaunchdPlist, sentinelServicePlan, sentinelSystemdService, sentinelSystemdTimer,
-  servicePlan, shippedSentinelCli, systemdUnit, unstableInstallWarning,
+  currentUser, LAUNCHD_LABEL, launchdPlist, SENTINEL_SYSTEMD_NAME, sentinelCommand, sentinelLaunchdPlist, sentinelServicePlan, sentinelSystemdService, sentinelSystemdTimer,
+  servicePlan, shippedSentinelCli, SYSTEMD_UNIT_NAME, systemdUnit, unstableInstallWarning,
 } from "./service-unit.ts";
 import { defaultSentinelOut, outRefusal } from "./sentinel/paths.ts";
-import { installedServerRelease } from "./installed-server-release.ts";
-import { cliCommand } from "./cli-invocation.ts";
+import { installedExecSource } from "./installed-server-release.ts";
+import { cliCommand, localCliPrefix } from "./cli-invocation.ts";
 
 export interface ServiceInstallInput {
   action: "install" | "uninstall";
@@ -31,7 +31,6 @@ export interface ServiceInstallInput {
   hasSentinel?: (script: string) => boolean;
   script: string;
   node: string;
-  /** Under npx: installs the exact StartupBot archive into `prefix` and resolves whether npm succeeded. */
   installCopy?: (prefix: string, archive: string) => boolean;
   platform?: NodeJS.Platform;
   home?: string;
@@ -63,7 +62,7 @@ export function runServiceCommand(input: ServiceInstallInput, io: ServiceIo): nu
   if (input.sentinel) return runSentinelService(input, platform, home, io);
   const plan = servicePlan(platform, input.dataDir, home);
   if (!plan) {
-    io.error("services are written for Linux (systemd) and macOS (launchd); on Windows, use Task Scheduler to run `openmausbot serve` at startup");
+    io.error("services are written for Linux (systemd) and macOS (launchd); on Windows, use Task Scheduler to run `startupbot serve` at startup");
     return 1;
   }
   if (input.action === "uninstall") {
@@ -71,13 +70,14 @@ export function runServiceCommand(input: ServiceInstallInput, io: ServiceIo): nu
     for (const line of plan.deactivate) io.log(`  ${line}`);
     return 0;
   }
+  if (plan.blocked) { io.error(plan.blocked); return 1; }
   let script = input.script;
   let cliPrefix: string | undefined;
   if (unstableInstallWarning(script)) {
     const pinned = pinnedCopy(input, io);
     if (!pinned) return 1;
     script = pinned.script;
-    cliPrefix = `npx --package=${pinned.archive} openmausbot`;
+    cliPrefix = pinned.cliPrefix;
   }
   const spec = {
     node: input.node,
@@ -90,7 +90,9 @@ export function runServiceCommand(input: ServiceInstallInput, io: ServiceIo): nu
     ...(input.label ? { label: input.label } : {}),
     ...(cliPrefix && { cliPrefix }),
   };
-  const rendered = platform === "darwin" ? launchdPlist(spec) : systemdUnit(spec);
+  let rendered: string;
+  try { rendered = platform === "darwin" ? launchdPlist(spec) : systemdUnit(spec); }
+  catch (error) { io.error(error instanceof Error ? error.message : String(error)); return 1; }
   mkdirSync(input.dataDir, { recursive: true, mode: 0o700 });
   writeFileSync(plan.file, rendered, { mode: 0o644 });
   io.log(`wrote ${plan.file}`);
@@ -99,31 +101,34 @@ export function runServiceCommand(input: ServiceInstallInput, io: ServiceIo): nu
   for (const line of plan.activate) io.log(`  ${line}`);
   io.log("");
   if (input.domain && platform === "linux") io.log("the unit grants Caddy the capability for ports 80 and 443, so no setcap is needed under the service");
-  io.log(`logs: ${platform === "darwin" ? `${input.dataDir}/logs/service.log` : "journalctl -u openmausbot -f"}`);
-  io.log(`change options later by running \`${cliCommand("service install")}\` again with the new ones, then: ${platform === "darwin" ? plan.activate[1] : "sudo systemctl daemon-reload && sudo systemctl restart openmausbot"}`);
+  io.log(`logs: ${platform === "darwin" ? `${input.dataDir}/logs/service.log` : `journalctl -u ${SYSTEMD_UNIT_NAME} -f`}`);
+  io.log(`change options later by running \`${cliCommand("service install")}\` again with the new ones, then: ${platform === "darwin" ? `launchctl kickstart -k gui/$(id -u)/${LAUNCHD_LABEL}` : `sudo systemctl daemon-reload && sudo systemctl restart ${SYSTEMD_UNIT_NAME}`}`);
   return 0;
 }
 
 /** npm prunes its npx cache, so a service runs a copy of this exact version kept beside the data instead. */
-function pinnedCopy(input: ServiceInstallInput, io: ServiceIo): { script: string; archive: string } | null {
-  const release = installedServerRelease(input.script);
+function pinnedCopy(input: ServiceInstallInput, io: ServiceIo): { script: string; cliPrefix: string } | null {
+  const release = installedExecSource(input.script);
   if (!release) {
-    io.error("Cannot identify the installed StartupBot release. Install the exact server archive from https://github.com/tigerthong1102/MoonBot/releases.");
+    io.error("Cannot identify the installed StartupBot release. Install the server archive built from your StartupBot checkout and run service install again.");
     return null;
   }
   const prefix = join(input.dataDir, "app", release.version);
   io.log(`Installing StartupBot ${release.version} into ${prefix} for the service.`);
-  const installed = (input.installCopy ?? installWithNpm)(prefix, release.archiveUrl);
-  const script = join(prefix, "node_modules", "openmausbot", "dist-server", "openmausbot.js");
-  if (installed && (input.exists ?? existsSync)(script)) return { script, archive: release.archiveUrl };
-  io.error(`Could not install ${release.archiveUrl}. Check access to that release and retry the service install.`);
+  const installed = (input.installCopy ?? installWithNpm)(prefix, release.source);
+  const script = join(prefix, "node_modules", release.packageName, "dist-server", "openmausbot.js");
+  if (installed && (input.exists ?? existsSync)(script)) {
+    const cliPrefix = release.published ? `npx --package=${release.archiveUrl} ${release.packageName}` : localCliPrefix(script);
+    return { script, cliPrefix };
+  }
+  io.error(`Could not install ${release.source}. Check access to that package and retry the service install.`);
   return null;
 }
 
 function installWithNpm(prefix: string, archive: string): boolean {
   mkdirSync(prefix, { recursive: true, mode: 0o700 });
   const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-  return spawnSync(npm, ["install", "--prefix", prefix, archive, "--no-audit", "--no-fund"], { stdio: "inherit", windowsHide: true }).status === 0;
+  return spawnSync(npm, ["install", "--install-links", "--prefix", prefix, archive, "--no-audit", "--no-fund"], { stdio: "inherit", windowsHide: true }).status === 0;
 }
 
 export function bundleHasSentinel(script: string): boolean {
@@ -139,7 +144,7 @@ export function bundleHasSentinel(script: string): boolean {
 
 function runSentinelService(input: ServiceInstallInput, platform: NodeJS.Platform, home: string, io: ServiceIo): number {
   const out = input.sentinelOut ?? defaultSentinelOut(input.dataDir, platform, home, input.env ?? process.env);
-  const plan = sentinelServicePlan(platform, out, home);
+  const plan = sentinelServicePlan(platform, out, home, input.dataDir);
   if (!plan) {
     // printed for the person to run, never executed: /TR takes the whole
     // command line as one argument, with its own quotes escaped
@@ -153,6 +158,7 @@ function runSentinelService(input: ServiceInstallInput, platform: NodeJS.Platfor
     for (const line of plan.deactivate) io.log(`  ${line}`);
     return 0;
   }
+  if (plan.blocked) { io.error(plan.blocked); return 1; }
   const refusal = outRefusal(out, input.dataDir);
   if (refusal) {
     io.error(refusal);
@@ -190,7 +196,7 @@ function runSentinelService(input: ServiceInstallInput, platform: NodeJS.Platfor
   for (const line of plan.activate) io.log(`  ${line}`);
   io.log("");
   io.log(`issues: ${join(out, "issues.jsonl")}`);
-  io.log(`logs: ${platform === "darwin" ? join(out, "sentinel.log") : "journalctl --user -u openmausbot-sentinel"}`);
-  io.log("after an app update or a Node upgrade, check the schedule still points at both: openmausbot sentinel --check-install");
+  io.log(`logs: ${platform === "darwin" ? join(out, "sentinel.log") : `journalctl --user -u ${SENTINEL_SYSTEMD_NAME}`}`);
+  io.log("after an app update or a Node upgrade, check the schedule still points at both: startupbot sentinel --check-install");
   return 0;
 }

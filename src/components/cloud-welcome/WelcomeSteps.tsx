@@ -52,7 +52,7 @@ export function WelcomeEngine({ name, headingRef, onFinish }: { name: string; he
       return <div key={kind} data-welcome-recommended={instance.instanceId} className={cn(index ? "mt-3" : "mt-6", "rounded-2xl border border-hairline/50 bg-card px-4 py-4")}
         onClickCapture={() => step("chosen", { driverKind: instance.driverKind })}>
         {engineReady(instance)
-          ? check && <EngineCheckLine name={name} check={check} onRetry={() => void engines.live.run(instance.instanceId)} />
+          ? <EngineCheckLine name={name} check={check} onRetry={() => void engines.live.run(instance.instanceId)} />
           : <EngineSetup instance={instance} unframed description={signInFollows(instance) ? t("onboarding.engines.signInHint", { name }) : undefined} />}
       </div>;
     })}
@@ -72,7 +72,6 @@ export function WelcomeEngine({ name, headingRef, onFinish }: { name: string; he
   </section></ConnectAiPlaceContext.Provider>;
 }
 
-/** A test message the step's setups sent (right after a sign-in) ending, once each time. */
 function useCheckSteps(checks: Record<string, EngineLiveCheck>, instances: readonly InstanceInfo[]) {
   const before = useRef<Record<string, EngineLiveCheck>>({});
   const started = useRef<Record<string, number>>({});

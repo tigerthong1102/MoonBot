@@ -337,7 +337,7 @@ describe("container images", () => {
     expect(stillBroken.stderr).toContain("@openai/codex@0.160.1 installed, but codex does not start");
     // names without versions, as the default build argument has them
     expect(run(["codex", "codex"], "@openai/codex").status).not.toBe(0);
-    for (const name of ["@anthropic-ai/claude-code@2.1.291", "@cursor/sdk@1.5.3"]) {
+    for (const name of ["@anthropic-ai/claude-code@2.1.291", "@cursor/sdk@1.5.4"]) {
       expect(run([], name)).toMatchObject({ status: 1, installs: 0 });
     }
   });

@@ -7,9 +7,9 @@ official `@cursor/sdk` agent. The person-facing page is
 ## Design
 
 The SDK runs in an engine process of its own, `server/drivers/grok-build/bridge.ts`.
-That process speaks ACP on stdio, so OpenMausBot's ACP runtime
+That process speaks ACP on stdio, so StartupBot's ACP runtime
 (`server/drivers/acp/core.ts`) starts and drives it like any other ACP engine:
-the bot box, engine homes, and the mounting of OpenMausBot's own and the
+the bot box, engine homes, and the mounting of StartupBot's own and the
 person's MCP servers all apply. The server starts it with its own executable
 (`process.execPath` with `ELECTRON_RUN_AS_NODE=1`) and loads the SDK from the administrator-selected installation.
 
@@ -45,16 +45,18 @@ to Pro."), and a run ends with `plan_required`, `PRO_USER_ONLY` or
 
 ## Sign-in and keys
 
-- **Sign in** runs `bridge.js login`. The SDK prints one link; the app shows
-  it, and the server finishes when the person signs in on any device. The
-  SDK mints an API key named "OpenMausBot" for this sign-in.
+- **Sign in** runs `bridge.js login` only from an approved operator's local
+  desktop session. The app shows the official Cursor sign-in link and the
+  operator completes it in their browser. Shared, remote, paired-device, hosted
+  and cloud execution is refused. The SDK requests a user API key named "StartupBot".
 - The key is written to `DATA_DIR/providers/grok-build/<sha256 of the
   instance id>/credentials.json`: a 0700 folder and a 0600 file in
-  OpenMausBot's own data folder. It goes to `pending.json` first and is moved
+  StartupBot's own data folder. It goes to `pending.json` first and is moved
   into place only once the login command has finished. It is never in the
   engine's HOME, so the bot box never sees it.
-- `GROK_BUILD_API_KEY` or `CURSOR_API_KEY` in the instance's or the server's
-  environment takes the place of a sign-in.
+- Only an API key explicitly configured for this Grok Build instance can take
+  the place of browser sign-in. An inherited server `CURSOR_API_KEY` is never
+  used to impersonate the person signing in.
 - The key reaches the engine process only in the `_meta` of ACP
   `authenticate`. The driver removes `GROK_BUILD_API_KEY`, `CURSOR_API_KEY` and
   `CURSOR_AUTH_TOKEN` from the engine's environment.
@@ -77,16 +79,16 @@ list do not cover its built-in shell.
 
 ## Packaging
 
-The runtime reads `STARTUPBOT_GROK_BUILD_SDK_DIR` from the server process
-environment. Set it to the absolute `node_modules/@cursor/sdk` directory of
-a separately authorized installation of version 1.5.3 with its dependencies.
-Restart StartupBot after changing it. A missing or incompatible installation
-leaves Grok Build unavailable. The development dependency supplies types and
-test fixtures. The desktop, npm and server distributions exclude the SDK.
+The operator environment may point `STARTUPBOT_GROK_BUILD_SDK_DIR` at the
+absolute `node_modules/@cursor/sdk` directory of an authorized `@cursor/sdk`
+1.5.4 installation with its dependencies. Restart StartupBot after changing
+it. A missing or incompatible installation leaves Grok Build unavailable.
+There is no end-user Settings installation flow. The desktop, npm and server
+distributions exclude the SDK.
 
 ## Usage
 
-MausBot does not read Grok Build's usage: nothing trades the key for a
+StartupBot does not read Grok Build's usage: nothing trades the key for a
 dashboard token. `server/plan-usage.ts` lists no Grok Build account, the
 limit tools call it `unsupported` with a pointer to Cursor's dashboard
 (`server/engine-limits.ts`), and Settings → Usage shows a signed-in Grok Build
@@ -95,7 +97,7 @@ account as unavailable with a link to https://cursor.com/dashboard
 
 ## Telemetry
 
-`@cursor/sdk` 1.5.3 sends basic usage events to Cursor's AnalyticsService with
+`@cursor/sdk` 1.5.4 sends basic usage events to Cursor's AnalyticsService with
 the key (`sdk.run.created`, `sdk.run.completed`, `sdk.run.send_latency`,
 `sdk.executor.startup`, operation errors, `sdk.request.pr_opened`) and
 bootstraps Statsig feature gates.
@@ -108,7 +110,7 @@ second Grok engine next to Grok Build. It runs xAI's official `grok` CLI over
 ACP on the person's own grok.com (SuperGrok) sign-in, which the app starts only
 with `grok login --device-auth`. It exists because a SuperGrok subscriber's
 linked Grok Build account is Free, and Grok Build's backend refuses Free
-accounts. MausBot never opens the CLI's sign-in file (`~/.grok/auth.json`): it
+accounts. StartupBot never opens the CLI's sign-in file (`~/.grok/auth.json`): it
 only checks that the file is there and asks `grok models` whether the login
 still works, and it reads no usage for this engine. Saved `grok` instances and
 their bots work again as they were, with their sessions. Grok Build stays the

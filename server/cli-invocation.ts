@@ -1,19 +1,27 @@
-import { installedServerRelease } from "./installed-server-release.ts";
-/** How this CLI was started, so every command it prints can be pasted as is: `npx openmausbot`, `pnpm omb` in a
- * checkout, the Docker image's `docker compose exec omb openmausbot` (OMB_CLI_PREFIX), or plain `openmausbot`. */
-export function cliPrefix(env: NodeJS.ProcessEnv = process.env, script = process.argv[1] ?? ""): string {
-  const fixed = env.OMB_CLI_PREFIX?.trim();
-  if (fixed && fixed !== "npx openmausbot") return fixed;
-  if (env.npm_lifecycle_event === "omb") return "pnpm omb";
-  // npm 7+ runs an `npx` package from its cache's `_npx` folder (npm_command=exec alone also marks `npx vitest`).
-  if (fixed === "npx openmausbot" || /[\\/]_npx[\\/]/.test(script)) {
-    const release = installedServerRelease(script);
-    if (release) return `npx --package=${release.archiveUrl} openmausbot`;
-  }
-  return "openmausbot";
+import { join } from "node:path";
+import { installedExecSource } from "./installed-server-release.ts";
+
+export function quoteCliArgument(value: string): string {
+  const quoted = process.platform === "win32" ? value.replaceAll("'", "''") : value.replaceAll("'", "'\\''");
+  return `'${quoted}'`;
 }
 
-/** `openmausbot <rest>` the way this CLI was started. */
+export function localCliPrefix(script: string): string {
+  return `node ${quoteCliArgument(script)}`;
+}
+
+export function cliPrefix(env: NodeJS.ProcessEnv = process.env, script = process.argv[1] ?? ""): string {
+  const fixed = env.OMB_CLI_PREFIX?.trim();
+  if (fixed && fixed !== "npx openmausbot" && fixed !== "npx startupbot") return fixed;
+  if (env.npm_lifecycle_event === "startupbot" || env.npm_lifecycle_event === "omb") return "pnpm startupbot";
+  // npm 7+ runs an `npx` package from its cache's `_npx` folder (npm_command=exec alone also marks `npx vitest`).
+  if (fixed === "npx openmausbot" || fixed === "npx startupbot" || /[\\/]_npx[\\/]/.test(script)) {
+    const release = installedExecSource(script);
+    if (release) return release.published ? `npx --package=${release.archiveUrl} ${release.packageName}` : localCliPrefix(join(release.packageRoot, "cli.js"));
+  }
+  return "startupbot";
+}
+
 export function cliCommand(rest: string, env?: NodeJS.ProcessEnv, script?: string): string {
   return `${cliPrefix(env, script)} ${rest}`;
 }

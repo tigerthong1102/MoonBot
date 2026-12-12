@@ -95,3 +95,20 @@ describe("Grok Build on an account without a paid plan", () => {
     }
   });
 });
+
+describe("local SDK setup", () => {
+  const setup = (driverKind: "grokBuild" | "claudeAgent", sdkSetup: "grok" | "claude" | "claude-operator") =>
+    ({ ...missing, driverKind, snapshot: { state: "unavailable" as const, sdkSetup } });
+  it("offers the qualified Claude download on the local desktop, with the billing source", () => {
+    const html = render(setup("claudeAgent", "claude"), desktop);
+    expect(html).toContain("Install Claude Agent SDK");
+    expect(html).toContain("your API key or authorized cloud account");
+    expect(render(setup("claudeAgent", "claude"), pairedDesktop)).not.toContain("Install Claude Agent SDK");
+    expect(render(setup("claudeAgent", "claude-operator"), desktop)).not.toContain("Install Claude Agent SDK");
+  });
+  it("identifies the required operator authorization in Vietnamese", () => {
+    setLocale("vi");
+    expect(render(setup("grokBuild", "grok"), desktop)).toContain("Cursor SDK được cấp phép");
+    expect(host.querySelector("button")).toBeNull();
+  });
+});

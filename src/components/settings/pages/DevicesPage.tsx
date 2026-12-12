@@ -291,7 +291,7 @@ export function DevicesPage() {
     try {
       const done = await window.ogb?.serverInstall?.uninstall(placeId);
       if (done && !done.ok) {
-        const failure = t("serverSetup.uninstallFailed", { name: device.name });
+        const failure = t(done.problem === "ownership" ? "serverSetup.uninstallOwnership" : "serverSetup.uninstallFailed", { name: device.name });
         setFailure(done.signedOut ? `${failure} ${t("servers.state.signedOut")}` : failure);
       }
       else {

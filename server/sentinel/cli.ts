@@ -17,15 +17,15 @@ export interface SentinelArgs {
   checkInstall?: boolean;
 }
 
-export const SENTINEL_USAGE = `openmausbot sentinel [--data-dir DIR] [--out DIR] [--once] [--json]
+export const SENTINEL_USAGE = `startupbot sentinel [--data-dir DIR] [--out DIR] [--once] [--json]
                      [--queue-wait SECONDS] [--cost USD]
-openmausbot sentinel --check-install [--json]
+startupbot sentinel --check-install [--json]
 
 Scans a StartupBot data dir, read-only, for failed tool calls, stopped or
 timed-out turns, long queue waits, expensive turns and retry loops, and keeps
 them as issues in issues.jsonl, outside the data dir: on macOS in
-~/Library/Application Support/openmausbot-sentinel, on Linux in
-$XDG_STATE_HOME/openmausbot-sentinel (~/.local/state/…), or in --out. Issues
+~/Library/Application Support/startupbot-sentinel, on Linux in
+$XDG_STATE_HOME/startupbot-sentinel (~/.local/state/…), or in --out. Issues
 point at the evidence by id and carry a normalized one-line title; they never
 copy tool output or message text.
 
@@ -64,7 +64,7 @@ export function parseSentinelArgs(argv: string[], env: NodeJS.ProcessEnv = proce
         if (!Number.isFinite(scaled) || number < 0) return { error: `${arg} takes a number of 0 or more`, json };
         if (arg === "--queue-wait") args.queueWaitMs = scaled;
         else args.costUsd = scaled;
-      } else return { error: `unknown argument "${arg}"; see openmausbot sentinel --help`, json };
+      } else return { error: `unknown argument "${arg}"; see startupbot sentinel --help`, json };
     } catch (error) {
       return { error: error instanceof Error ? error.message : String(error), json };
     }
@@ -84,10 +84,10 @@ const HOST: SentinelHost = { platform: process.platform, home: homedir(), exists
 export function describeInstallCheck(check: SentinelInstallCheck): string {
   switch (check.status) {
     case "ok": return `sentinel schedule ok: ${check.unit} runs ${check.script} with ${check.node}`;
-    case "stale": return `stale install: ${check.unit} needs ${check.missing.join(" and ")}, which no longer exists; rerun openmausbot service install --sentinel`;
-    case "not_installed": return `no Sentinel schedule at ${check.unit}; install one with openmausbot service install --sentinel`;
-    case "unreadable": return `could not read the command in ${check.unit}; rerun openmausbot service install --sentinel`;
-    default: return "no Sentinel schedule to check on this platform; openmausbot service install --sentinel prints the Task Scheduler command for Windows";
+    case "stale": return `stale install: ${check.unit} needs ${check.missing.join(" and ")}, which no longer exists; rerun startupbot service install --sentinel`;
+    case "not_installed": return `no Sentinel schedule at ${check.unit}; install one with startupbot service install --sentinel`;
+    case "unreadable": return `could not verify the command in ${check.unit}; rerun startupbot service install --sentinel`;
+    default: return "no Sentinel schedule to check on this platform; startupbot service install --sentinel prints the Task Scheduler command for Windows";
   }
 }
 
@@ -104,7 +104,7 @@ export function runSentinelCli(argv: string[], io: { log(line: string): void; er
     return 0;
   }
   if (args.checkInstall) {
-    const check = checkSentinelInstall(host.platform, host.home, host);
+    const check = checkSentinelInstall(host.platform, host.home, host, args);
     const ok = check.status === "ok";
     if (args.json) io.log(JSON.stringify({ ok, ...check }));
     else if (ok) io.log(describeInstallCheck(check));

@@ -16,6 +16,7 @@ import { AppCopyNotice } from "./EngineAppCopy";
 import { forgetAppCopySwitches } from "@/state/engine-install";
 import { AccountsCard, AddAccount, accountGroupOf, accountGroupTitle, accountsReady, type AccountGroup } from "./EngineAccounts";
 import { engineDisplayName } from "@/lib/engine-name";
+import { ClaudeCodeTerminal } from "./ClaudeCodeTerminal";
 import { ClaudeEndpoints, CodexEndpoints } from "./ClaudeEndpoints";
 import { ClaudeRenewal, ClaudeSignIn, ClaudeSignInFacts } from "./ClaudeSignIn";
 import { ClaudeBedrockEndpoints } from "./ClaudeBedrock";
@@ -420,7 +421,7 @@ function OwnSignIn({ instance, note = false }: { instance: InstanceInfo; note?: 
   </div>;
 }
 
-function EngineRow({ instance, bare = false }: { instance: InstanceInfo; bare?: boolean }) {
+function EngineRow({ instance, bare = false, terminal }: { instance: InstanceInfo; bare?: boolean; terminal?: ReactNode }) {
   const policyNote = instance.policy && <p className="mb-2 text-[12px] leading-relaxed text-ink-secondary">
     <span className="font-medium text-ink">{t("policy.managedBy", { organization: instance.policy.organizationName })}</span> · {instance.policy.reason}
   </p>;
@@ -441,6 +442,7 @@ function EngineRow({ instance, bare = false }: { instance: InstanceInfo; bare?: 
   return (
     <EngineCard instance={instance} bare={bare}>
       {policyNote}
+      {terminal}
       {!engineReady(instance) && <EngineSetup instance={instance} intent={instance.access === "custom" ? "inject" : "cloud"} description={instance.codexEndpoint ? t("agentEndpoints.codexHint") : undefined} unframed />}
       {engineReady(instance) && <ApiKeyEngineManage instance={instance} className="mt-3" />}
       {engineReady(instance) && instance.serverKind === "ollama" && <OllamaModels instance={instance} className="mt-3" />}
@@ -607,6 +609,7 @@ export function AiSignInSettings() {
       : <EngineRow instance={instance} bare={bare} />;
   };
   return <AdminOnly><div data-ai-sign-in="">
+    {state.instances.some((i) => i.instanceId === "claude" && i.driverKind === "claudeAgent" && !i.policy && !i.readOnly) && <ClaudeCodeTerminal />}
     <SimpleEngines rows={rows} isReady={isReady} renderEngine={renderEngine} accountsOnly more={{ id: "ai-sign-in-more", open: false, onToggle: () => {} }} />
   </div></AdminOnly>;
 }
@@ -624,10 +627,12 @@ export function EnginesSettings({ simple = false, more }: { simple?: boolean; mo
   const isReady = (instance: InstanceInfo) => { const group = groupOf(instance); return group ? accountsReady(groups.get(group)!) : engineReady(instance); };
   const renderEngine = (instance: InstanceInfo, bare = false) => {
     const group = groupOf(instance);
+    const terminal = instance.driverKind === "claudeAgent" && instance.instanceId === "claude" && !instance.policy && !instance.readOnly
+      ? <ClaudeCodeTerminal /> : null;
     return group
       ? <AccountsCard group={group} accounts={groups.get(group)!} bare={bare}
-        advanced={accountsAdvanced(group, groups.get(group)!)} />
-      : <EngineRow instance={instance} bare={bare} />;
+        advanced={<>{terminal}{accountsAdvanced(group, groups.get(group)!)}</>} />
+      : <EngineRow instance={instance} bare={bare} terminal={terminal} />;
   };
 
   if (simple && more) return <CliUpdatesProvider>

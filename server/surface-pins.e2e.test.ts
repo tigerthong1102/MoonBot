@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import type { BotComputersPayload } from "../shared/bot-computers.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
@@ -45,8 +47,8 @@ describe("surface pin provenance against the real server", () => {
     expect(result.status, `${method} ${path}: ${JSON.stringify(result.body)}`).toBeLessThan(400);
     return result.body;
   };
-  async function until<T>(read: () => T | Promise<T>, accept: (value: T) => boolean): Promise<T> {
-    const end = Date.now() + 20_000;
+  async function until<T>(read: () => T | Promise<T>, accept: (value: T) => boolean, timeoutMs = 20_000): Promise<T> {
+    const end = Date.now() + timeoutMs;
     for (;;) {
       const value = await read();
       if (accept(value)) return value;
@@ -91,6 +93,7 @@ describe("surface pin provenance against the real server", () => {
         APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
         TEMP: home, TMP: home, TMPDIR: home,
         OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1), OMB_STATIC_DIR: ui, OMB_TEST_VM_STATE: stateFile,
+        OMB_DISABLE_MODEL_MANIFEST_FETCH: "1", OMB_DISABLE_ANNOUNCEMENTS: "1",
         OMB_BOAT_API: boatApi, OMB_USER_DATA: join(home, "user-data"), OMB_TEST_DESKTOP_CUA_CONNECTION: cuaDescriptor,
         ...(withBrowser ? { OMB_AGENT_BROWSER_PATH: inertBrowser, AGENT_BROWSER_EXECUTABLE_PATH: inertBrowser } : {}),
       }, stdio: ["ignore", "pipe", "pipe"],
@@ -99,9 +102,14 @@ describe("surface pin provenance against the real server", () => {
     proc.stdout!.on("data", chunk => { output += chunk; });
     proc.stderr!.on("data", chunk => { output += chunk; });
     await until(async () => {
-      if (proc.exitCode !== null) throw new Error(`server exited during boot:\n${output}`);
-      try { return (await fetch(base + "/api/health")).ok; } catch { return false; }
-    }, Boolean);
+      if (proc.exitCode !== null || proc.signalCode !== null) throw new Error("Fixture server exited during boot");
+      try {
+        const response = await fetch(base + "/api/health", { signal: AbortSignal.timeout(2_000) });
+        return response.ok && (await response.json() as { pid?: unknown }).pid === proc.pid;
+      } catch { return false; }
+    }, Boolean, hostTimeout(20_000)).catch((cause: unknown) => {
+      throw new Error(`Fixture server did not become healthy:\n${output.slice(-4_000)}`, { cause });
+    });
     // Chief first makes the seeded bot its team's Chief, which answers a teammate's failed run with a Problems to look at
     // turn of its own on the same slow Claude: its dump would stand in for the turn under test. Stepped down, each dump
     // is the test's own. Only the first boot finds it a Chief.
@@ -171,7 +179,7 @@ describe("surface pin provenance against the real server", () => {
     expect(cleared.surfaceSource).toBeUndefined();
     await apiOk("DELETE", `/api/bots/${bot.id}`);
     await stop();
-  });
+  }, hostTimeout(30_000));
 
   it("still refuses to change a busy thread's surface", async () => {
     await start();
@@ -378,6 +386,10 @@ describe("surface pin provenance against the real server", () => {
       }
       // Linux requires a separately validated native runtime descriptor.
       if (process.platform !== "linux") {
+        await until(async () => {
+          const { rows }: BotComputersPayload = await apiOk("GET", "/api/computers/bots");
+          return rows.find(row => row.botId === bot.id && row.threadId === task.threadId && row.kind === "local")?.state;
+        }, state => state === "ready");
         resetTurn();
         await apiOk("POST", `/api/bots/${bot.id}/messages`, { text: "Stay where I pinned you.", threadId: task.threadId });
         const sent = await dump();
@@ -392,7 +404,7 @@ describe("surface pin provenance against the real server", () => {
     }
     await apiOk("DELETE", `/api/bots/${bot.id}`);
     await stop();
-  });
+  }, hostTimeout(45_000));
 
   // Linux needs a separately validated native runtime descriptor for this computer (see the test above).
   it.skipIf(process.platform === "linux")("runs two threads of one bot on two computers at once, and keeps each choice to its own thread", async () => {

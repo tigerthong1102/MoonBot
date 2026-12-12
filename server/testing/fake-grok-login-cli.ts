@@ -3,7 +3,7 @@
 // device instructions): no network, no real credential; needs explicit opt-in and a disposable HOME.
 //   FAKE_GROK_MODE  success | approve (once HOME/.omb-fake-grok-approved exists) | waiting | complete |
 //     evil (a page on another host) | expired | denied | crash | no-credential | old (no --device-auth) | ignore-term
-import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 
 const home = process.env.HOME;
@@ -23,6 +23,21 @@ const signIn = () => {
   process.exit(0);
 };
 
+if (args.join(" ") === "models") {
+  const authFile = join(grokHome, "auth.json");
+  const contents = existsSync(authFile) ? readFileSync(authFile, "utf8").trim() : "";
+  if (existsSync(join(home, ".omb-fake-grok-models-fail"))) {
+    process.stderr.write("You are logged in with grok.com.\nCould not read account models.\n");
+    process.exit(2);
+  }
+  if (existsSync(join(home, ".omb-fake-grok-models-unknown"))) {
+    process.stdout.write("Available models:\n  - grok-4.6\n");
+    process.exit(0);
+  }
+  process.stdout.write(contents && contents !== "{}" ? "You are logged in with grok.com.\nAvailable models:\n  - grok-4.6\n" : "You are not authenticated.\nAvailable models:\n  - grok-4.6\n");
+  process.exit(0);
+}
+
 if (args.join(" ") === "--version") {
   process.stdout.write("grok 1.0.41 (fixture)\n");
 } else if (args.join(" ") === "login --device-auth") {
@@ -39,7 +54,7 @@ if (args.join(" ") === "--version") {
   process.stderr.write(`\n${mode === "complete" ? "Confirm this code in your browser:" : "Then enter this code:"}\n    \u001b[1m${code}\u001b[0m\n`);
   process.stderr.write("\u001b[90mOnly continue with a code you requested. Don't share it with anyone.\u001b[0m\nWaiting for authorization...\n");
   const later = (then: () => void) => setTimeout(then, 80);
-  if (mode === "success" || mode === "complete") later(signIn);
+  if (mode === "success" || mode === "complete" || mode === "logout-empty" || mode === "logout-empty-unknown" || mode === "logout-empty-failure") later(signIn);
   else if (mode === "approve") setInterval(() => { if (existsSync(join(home, ".omb-fake-grok-approved"))) signIn(); }, 100);
   else if (mode === "no-credential") later(() => process.exit(0));
   else if (mode === "expired") later(() => { process.stderr.write("Device code expired. Run `grok login --device-auth` again. secret-token\n"); process.exit(1); });
@@ -50,7 +65,11 @@ if (args.join(" ") === "--version") {
     setInterval(() => {}, 1000);
   }
 } else if (args.join(" ") === "logout") {
-  rmSync(join(grokHome, "auth.json"), { force: true });
+  if (mode === "logout-empty" || mode === "logout-empty-unknown" || mode === "logout-empty-failure") {
+    writeFileSync(join(grokHome, "auth.json"), "{}");
+    if (mode === "logout-empty-unknown") writeFileSync(join(home, ".omb-fake-grok-models-unknown"), "fixture\n");
+    if (mode === "logout-empty-failure") writeFileSync(join(home, ".omb-fake-grok-models-fail"), "fixture\n");
+  } else rmSync(join(grokHome, "auth.json"), { force: true });
   process.stderr.write("Signed out of Grok.\n");
   process.exit(0);
 } else {

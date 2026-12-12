@@ -392,7 +392,7 @@ async function readOrCorrupt<T>(fn: () => Promise<T>): Promise<T> {
 
 /**
  * The SDK's `checkpoints.get` parses the whole shared file per blob, so an agent's blobs are copied in one pass over
- * `checkpoints.ndjson` in the SDK's own row shape (`@cursor/sdk` 1.5.3).
+ * `checkpoints.ndjson` in the SDK's own row shape (`@cursor/sdk` 1.5.4).
  */
 async function legacyCheckpointLines(legacyDir: string, agentId: string): Promise<string[]> {
   let raw: string;

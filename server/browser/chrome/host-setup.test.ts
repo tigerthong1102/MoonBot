@@ -30,7 +30,7 @@ describe("host setup", () => {
     const viewer = readFileSync(new URL("../../../src/lib/browser-stream-client.ts", import.meta.url), "utf8");
     expect(viewer).toContain(`"${SANDBOX_STEPS_URL}"`);
     expect(viewer).toContain(JSON.stringify(LIBRARIES_COMMAND));
-    expect(LIBRARIES_COMMAND).toBe('sudo env "PATH=$PATH" openmausbot browser install --with-deps');
+    expect(LIBRARIES_COMMAND).toBe('sudo env "PATH=$PATH" startupbot browser install --with-deps');
     expect(new BrowserHostError("libraries", ["libnss3.so"]).message).toContain(LIBRARIES_COMMAND);
     expect(await diagnoseLaunchFailure({ executable: "/opt/chrome", output: "something else", platform: "darwin" })).toBeNull();
     expect(sandboxDisabled({})).toBe(false);
@@ -41,7 +41,7 @@ describe("host setup", () => {
     expect(sandboxRefused("Running as root without --no-sandbox is not supported")).toBe(false);
   });
 
-  it.skipIf(process.platform === "win32")("gives a libraries command that finds an openmausbot installed only on the user's own PATH, under sudo's reset PATH", () => {
+  it.skipIf(process.platform === "win32")("gives a libraries command that finds startupbot installed only on the user's own PATH, under sudo's reset PATH", () => {
     const folder = mkdtempSync(join(tmpdir(), "omb-libraries-command-"));
     folders.push(folder);
     const own = join(folder, "own-bin");
@@ -51,7 +51,7 @@ describe("host setup", () => {
     const script = (name: string, body: string) => { writeFileSync(name, `#!/bin/sh\n${body}\n`); chmodSync(name, 0o755); };
     // sudo with Debian's secure_path: the command runs with a PATH that leaves out the user's own bin folder.
     script(join(system, "sudo"), `exec env -i PATH=/usr/bin:/bin "$@"`);
-    script(join(own, "openmausbot"), `echo "ran $*"`);
+    script(join(own, "startupbot"), `echo "ran $*"`);
     const output = execFileSync("/bin/sh", ["-c", LIBRARIES_COMMAND], { encoding: "utf8", env: { PATH: `${system}:${own}:/usr/bin:/bin` } });
     expect(output.trim()).toBe("ran browser install --with-deps");
     const message = new BrowserHostError("libraries", ["libnss3.so"]).message;

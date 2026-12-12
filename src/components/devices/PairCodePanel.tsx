@@ -1,5 +1,3 @@
-import { appVersion } from "@/lib/app-links";
-import { startupbotRelease } from "../../../shared/startupbot-release";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronRight, Copy, Loader2 } from "lucide-react";
 import { productName } from "@/lib/brand";
@@ -15,14 +13,6 @@ import { canPairDevices, computerLink, pairingBlockedReason, phoneRefusedHost, p
 import { Select } from "../Select";
 import { TeamPhoneCard } from "../TeamPhoneCard";
 import { EncryptedNoCode, PhoneCodeCard, TypedCode, Waiting } from "./CodeCard";
-
-/** One copyable line to run on a new server: the sign-in a tunnel needs, then the server, in one go. */
-const release = startupbotRelease(appVersion());
-const cli = release && `npx --package=${release.archiveUrl} openmausbot`;
-export const SERVER_COMMANDS = cli ? {
-  anywhere: `${cli} account login && ${cli} serve --tunnel`,
-  tailscale: `${cli} serve --tailscale`,
-} : null;
 
 /** How often an open code checks whether a device has used it. */
 export const PAIR_WATCH_MS = 2_000;

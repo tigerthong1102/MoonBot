@@ -54,7 +54,7 @@ async function start() {
   let apiPort = 0, webhookPort = 0;
   createInterface({ input: child.stdout! }).on("line", (line) => {
     log += line + "\n";
-    const bound = /^openmausbot (server|webhook receiver) on http:\/\/127\.0\.0\.1:([1-9]\d{0,4})$/.exec(line);
+    const bound = /^(?:StartupBot|openmausbot) (server|webhook receiver) on http:\/\/127\.0\.0\.1:([1-9]\d{0,4})$/.exec(line);
     if (!bound || Number(bound[2]) > 65535) return;
     if (bound[1] === "server") apiPort ||= Number(bound[2]);
     else webhookPort ||= Number(bound[2]);

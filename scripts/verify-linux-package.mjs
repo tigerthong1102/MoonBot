@@ -542,7 +542,7 @@ const rpmFields = execFileSync(
   { encoding: "utf8" },
 );
 for (const expected of [
-  "Name: openmausbot",
+  "Name: startupbot",
   "Arch: x86_64",
   `Version: ${JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version}`,
 ]) {

@@ -1,3 +1,4 @@
+import { installSupported } from "../provider-runtime/runtime.ts";
 export { claudeResultError } from "./claude-limits.ts";
 // Claude Code through the official Claude Agent SDK: one long-lived query (one CLI process) per thread, its prompt a
 // stream of user messages, each turn settled by the CLI's own `result` message.
@@ -1631,7 +1632,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       const update = claudeCliUpdate(version, config.cli, claudeToolSearchOn(claudeToolSearchSetting(homedir(), env)));
       const warning = claudeInheritWarning(env);
       const reason = payerProblem(env);
-      if (reason) return { state: "unavailable", version, reason };
+      if (reason) return { state: "unavailable", version, reason, ...(!claudeSdkEntry() ? { sdkSetup: installSupported() ? "claude" as const : "claude-operator" as const } : {}) };
       return { state: "available", version, authenticated: lastAuth.authenticated ?? true, billing: "metered", ...(env.ANTHROPIC_API_KEY ? { account: { method: "api-key" as const } } : {}), ...(update ? { update } : {}), ...(warning ? { warning } : {}) };
 
     };

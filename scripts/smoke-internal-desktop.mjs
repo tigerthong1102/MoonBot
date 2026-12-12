@@ -1,12 +1,12 @@
+import { desktopSmokeClaudeSdk } from "./smoke-desktop-provider.mjs";
 import { openConfiguredChat, openNotificationSettings } from "./smoke-desktop-onboarding.mjs";
 import assert from "node:assert/strict";
 import { verifyDesktopRuntime } from "./verify-desktop-runtime.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { DatabaseSync } from "node:sqlite";
-import { createDesktopSmokeFixture, removeDesktopSmokeFixture } from "./smoke-desktop-fixture.mjs";
+import { createDesktopSmokeFixture, freePort, freePortExcept, removeDesktopSmokeFixture } from "./smoke-desktop-fixture.mjs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -77,21 +77,6 @@ writeFileSync(path.join(data, "config.json"), JSON.stringify({ language: "en", p
     environment: { ENABLE_TOOL_SEARCH: "false", DISABLE_AUTO_COMPACT: "1", ANTHROPIC_API_KEY: "synthetic-fixture-key", FAKE_CLAUDE_ROOM_PLAN: plan, FAKE_CLAUDE_TEXT_ROUTES: textRoutes, FAKE_CLAUDE_PROMPTS: prompts } },
 } }));
 
-async function freePort() {
-  const server = createServer();
-  await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
-  const port = server.address().port;
-  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-  return port;
-}
-async function freePortExcept(used) {
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const port = await freePort();
-    if (!used.includes(port)) return port;
-  }
-  throw new Error("Could not allocate distinct synthetic test ports");
-}
-
 async function until(read, label, ms = 90_000) {
   const deadline = Date.now() + ms;
   let last;
@@ -109,7 +94,7 @@ const env = { PATH: process.env.PATH, HOME: mac ? process.env.HOME : home, USERP
   APPDATA: path.join(home, "AppData", "Roaming"), LOCALAPPDATA: path.join(home, "AppData", "Local"),
   XDG_CONFIG_HOME: path.join(home, ".config"), XDG_CACHE_HOME: path.join(home, ".cache"),
   OMB_COMPANION_DIR: path.join(fixture, "phones"), OMB_COMPANION_BONJOUR: "0", OMB_DATA_DIR: data, OMB_SMOKE_HOME: home, OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(webhook),
-  STARTUPBOT_CLAUDE_AGENT_SDK_DIR: path.join(root, "node_modules", "@anthropic-ai", "claude-agent-sdk"),
+  STARTUPBOT_CLAUDE_AGENT_SDK_DIR: baseline ? path.join(root, "node_modules", "@anthropic-ai", "claude-agent-sdk") : desktopSmokeClaudeSdk(root),
   OMB_SMOKE_TEST: "1", OMB_SMOKE_KEEP_OPEN: "1", OMB_SMOKE_CUA: "0",
   ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot, WINDIR: process.env.SystemRoot } : {}),
   ...(process.env.TEMP ? { TEMP: process.env.TEMP, TMP: process.env.TEMP } : {}),
@@ -210,7 +195,14 @@ try {
   const capabilities = await evaluate("window.ogb.getCapabilities()");
   const catalog = await request("/api/instances");
   assert.equal(catalog.status, 200); assert(JSON.stringify(catalog.body).includes("Internal package fixture"));
-  await openConfiguredChat({ baseline, evaluate, until });
+  try {
+    await openConfiguredChat({ baseline, evaluate, until });
+  } catch (error) {
+    const { body } = await request("/api/instances");
+    const snapshot = body.instances?.find(item => item.instanceId === "claude")?.snapshot;
+    console.error("Synthetic provider", { state: snapshot?.state, reason: snapshot?.reason, sdkSetup: snapshot?.sdkSetup });
+    throw error;
+  }
   const helperText = await evaluate("document.body.innerText");
   assert.match(helperText, /StartupBot/);
   assert.doesNotMatch(helperText, /\b(?:OpenMausBot|MausBot)\b/);

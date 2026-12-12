@@ -224,7 +224,7 @@ const dataCheck: SelfCheck = {
     if (!lines.length) return { status: "ok", lines: [`${report.counts.checked} checks of the data folder found nothing wrong.`] };
     return {
       status: "problem", lines,
-      ...(problems.some((result) => result.fixable) || atStart.length ? { instruction: "With the app closed, `openmausbot doctor --data --fix` repairs what is safe to; it copies what it changes first." } : {}),
+      ...(problems.some((result) => result.fixable) || atStart.length ? { instruction: "With the app closed, `startupbot doctor --data --fix` repairs what is safe to; it copies what it changes first." } : {}),
     };
   },
 };

@@ -18,6 +18,7 @@ import { z } from "zod";
 import { removeTempDir, waitForExit } from "./cleanup.ts";
 import { PHONE_SECRET_INFO, phoneSecretAAD, type PhoneSecretContext } from "../phone-secret.ts";
 import { workerPort } from "./worker-port.ts";
+import { hostTimeout } from "./host-timeout.ts";
 
 /** The stubs' state the tests set: one object, since a test file cannot assign another module's `let`. */
 export const fx = {
@@ -1331,11 +1332,11 @@ export function useIndexServer(options: { starterChief?: boolean; generatedTitle
       stderr = "";
       child = start();
       child.stderr!.on("data", (c) => (stderr += c));
-      const deadline = Date.now() + 20_000;
+      const deadline = Date.now() + hostTimeout(20_000);
       let up = false;
       while (!up) {
         try {
-          const res = await fetch(`${BASE}/api/health`);
+          const res = await fetch(`${BASE}/api/health`, { signal: AbortSignal.timeout(2_000) });
           if (res.ok) up = ((await res.json()) as { pid?: unknown }).pid === child.pid;
         } catch {
         }
@@ -1359,7 +1360,7 @@ export function useIndexServer(options: { starterChief?: boolean; generatedTitle
         if (bot.chiefOfStaff) expect((await api("PATCH", `/api/bots/${bot.id}`, { chiefOfStaff: false })).status).toBe(200);
       }
     }
-  }, 30_000);
+  }, hostTimeout(30_000));
 
   afterAll(async () => {
     boatStub?.close();

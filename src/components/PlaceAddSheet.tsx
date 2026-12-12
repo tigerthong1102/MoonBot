@@ -28,7 +28,7 @@ import { useTailscalePeers } from "./devices/use-tailscale-peers";
 export const AddCloudFlow = lazyScreen("AddCloudFlow", async () => (await import("./cloud-buy/AddCloudFlow")).AddCloudFlow);
 export const NewOrganization = lazyScreen("NewOrganization", async () => (await import("./cloud-buy/NewOrganization")).NewOrganization);
 
-const PAIR_COMMAND = "openmausbot pair";
+const PAIR_COMMAND = "startupbot pair";
 
 /** A command to run on the server, with its own Copy button. */
 function CommandLine({ command, inline = false }: { command: string; inline?: boolean }) {

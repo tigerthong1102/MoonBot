@@ -194,22 +194,32 @@ export const GROK_BUILD_SUPPORT: AcpSupport = {
   requireAuthenticationBeforeSpawn: true,
   // Security: the SDK raises no approval requests, so nothing could ask the person before it controls their own computer.
   localComputerFullAccessOnly: true,
-  isAuthenticated: (_env, _config, instanceId) => Boolean(grokBuildSdkVersion() && credentials(instanceId)?.current()),
+  isAuthenticated: async (_env, _config, instanceId) => {
+    if (!grokBuildSdkVersion()) return false;
+    const current = credentials(instanceId)?.current();
+    if (!current) return false;
+    // Unknown is not signed in: only a positive answer from Cursor's account endpoint unlocks a turn.
+    return (await plans.check(instanceId, current.apiKey)).verdict === "paid";
+  },
   snapshot: async (_env, _config, instanceId): Promise<ProviderSnapshot> => {
     const version = grokBuildSdkVersion();
-    if (!version) return { state: "unavailable", reason: GROK_BUILD_SETUP };
+    if (!version) return { state: "unavailable", reason: GROK_BUILD_SETUP, sdkSetup: "grok" };
     const current = credentials(instanceId)?.current();
-    if (!current) return { state: "available", version, billing: "subscription", authenticated: false };
+    if (!current) return { state: "available", version, authenticated: false };
     const { verdict, email } = await plans.check(instanceId, current.apiKey);
     const known = current.email ?? email;
     const account = { method: current.method, ...(known ? { email: known } : {}) };
     if (verdict === "required") {
       return {
-        state: "available", version, billing: "subscription", authenticated: false, account,
+        state: "available", version, authenticated: false, account,
         paidPlanRequired: current.method, authenticationUnavailableReason: paidPlanMessage(current.method),
       };
     }
-    return { state: "available", version, billing: "subscription", authenticated: verdict !== "rejected", account };
+    if (verdict === "unknown") {
+      return { state: "available", version, authenticated: false, unverified: true, account,
+        authenticationUnavailableReason: "Grok Build account status could not be verified. Check the connection and try again." };
+    }
+    return { state: "available", version, authenticated: verdict === "paid", account };
   },
   async configureSession({ request, sessionId, turn, currentModelId }) {
     if (!turn.model || turn.model === currentModelId) return;
@@ -228,7 +238,9 @@ export const GrokBuildDriver: ProviderDriver<AcpConfig> = {
   metadata: { ...acpDriver.metadata, displayName: DISPLAY_NAME },
   async create(input): Promise<ProviderInstance> {
     const directory = grokBuildDirectory(input.instanceId, DATA_DIR);
-    const store = new GrokBuildCredentials(directory, () => ({ ...process.env, ...input.environment }));
+    // Only credentials explicitly saved for this provider instance may override its browser sign-in. Inherited host
+    // variables belong to the operator process and must never impersonate the person signing in from this instance.
+    const store = new GrokBuildCredentials(directory, () => input.environment);
     credentialsByInstance.set(input.instanceId, store);
     const base = await acpDriver.create({ ...input, config: { ...input.config, cli: process.execPath } });
     const signIn = new DeviceAuthController(deviceSignIn(), {

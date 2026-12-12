@@ -65,10 +65,10 @@ describe("the Grok sign-in check", () => {
     expect(calls()).toBe(2);
   });
 
-  it.each(["hang", "signed-out-hang"])("keeps the file's answer when `grok models` does not finish in time (%s)", async (login) => {
+  it.each(["hang", "signed-out-hang"])("leaves the account unverified when `grok models` does not finish in time (%s)", async (login) => {
     const { env, authFile, calls } = home(login);
     const startedAt = Date.now();
-    expect(await grokLoginCheck({ timeoutMs: 2_000 })(FAKE_CLI, env, authFile)).toBe(true);
+    expect(await grokLoginCheck({ timeoutMs: 2_000 })(FAKE_CLI, env, authFile)).toBeUndefined();
     expect(Date.now() - startedAt).toBeGreaterThanOrEqual(1_000);
     expect(calls()).toBe(1);
   }, 30_000);
@@ -91,14 +91,22 @@ describe("the Grok sign-in check", () => {
     expect(calls()).toBe(3);
   });
 
-  it("answers an old check at once and asks again behind it", async () => {
+  it("waits for current provider evidence after the cached result expires", async () => {
     const { env, authFile, calls } = home("signed-in");
     const check = grokLoginCheck({ freshMs: 0 });
     expect(await check(FAKE_CLI, env, authFile)).toBe(true);
     env.FAKE_ACP_GROK_LOGIN = "signed-out";
-    expect(await check(FAKE_CLI, env, authFile)).toBe(true);
     expect(await check(FAKE_CLI, env, authFile)).toBe(false);
     expect(calls()).toBeGreaterThanOrEqual(3);
+  });
+
+  it("forces a new read for sign-in completion and logout even if the auth file stamp is unchanged", async () => {
+    const { env, authFile, calls } = home("signed-in");
+    const check = grokLoginCheck();
+    expect(await check(FAKE_CLI, env, authFile)).toBe(true);
+    env.FAKE_ACP_GROK_LOGIN = "signed-out";
+    expect(await check(FAKE_CLI, env, authFile, true)).toBe(false);
+    expect(calls()).toBe(3);
   });
 
   it("reports an expired login as signed out in the engine's status", async () => {

@@ -1,6 +1,6 @@
 // Grok Build: the official `grok` CLI over ACP stdio (`grok … agent stdio`) on the grok.com
 // subscription login (~/.grok/auth.json), not the xAI API key. Verified against grok 1.0.0.
-import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { parse as parseYaml } from "yaml";
@@ -11,6 +11,7 @@ import type { DeviceSignIn, DeviceSignInState } from "../device-auth.ts";
 import { decodeInjectId, hostApiKey, localHost, mergeLocalInject } from "../local-inject.ts";
 import { createAcpDriver, type AcpSupport } from "./core.ts";
 import { LiveSwitchRefused } from "./driver-hooks.ts";
+import { grokAccountModels } from "./grok-models.ts";
 import { grokLoginCheck } from "./grok-sign-in.ts";
 import { grokToolImages } from "./grok-media.ts";
 import { closeEndsBackgroundWork } from "./background-work.ts";
@@ -41,19 +42,14 @@ export function grokSignedIn(env: Record<string, string | undefined>): boolean {
 
 const grokLogin = grokLoginCheck();
 /** The engine's status: an auth.json whose login `grok models` reports gone (expired, revoked) is signed out too. */
-export function grokAuthenticated(cli: string, env: Record<string, string | undefined>): Promise<boolean> {
+export function grokAuthenticated(cli: string, env: Record<string, string | undefined>): Promise<boolean | undefined> {
   return grokLogin(cli, env, join(grokHome(env), "auth.json"));
 }
 
-/** The sign-out probe: an auth.json that cannot be read is `unknown`, so sign-out refuses instead of reporting a
- * removal that never happened. `grokSignedIn` keeps its boolean contract for turn gating. */
-export function grokSignInState(env: Record<string, string | undefined>): DeviceSignInState {
-  try {
-    statSync(join(grokHome(env), "auth.json"));
-    return "signed-in";
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "ENOENT" ? "signed-out" : "unknown";
-  }
+export async function grokSignInState(env: Record<string, string | undefined>, cli?: string): Promise<DeviceSignInState> {
+  if (!cli) return "unknown";
+  const state = await grokLogin(cli, env, join(grokHome(env), "auth.json"), true);
+  return state === true ? "signed-in" : state === false ? "signed-out" : "unknown";
 }
 
 function grokLoginFailure(output: string): string {
@@ -80,7 +76,7 @@ export const GROK_DEVICE_SIGN_IN: DeviceSignIn = {
   logoutArgs: ["logout"],
   install: "Install it with xAI's installer (https://x.ai/cli), then try again.",
   failure: grokLoginFailure,
-  signedIn: grokSignedIn,
+  signedIn: async (env, cli) => Boolean(cli && await grokLogin(cli, env, join(grokHome(env), "auth.json"), true)),
   signInState: grokSignInState,
 };
 
@@ -312,6 +308,11 @@ export function grokInheritedProfile(cli: string, env: Record<string, string | u
     // A small TOML subset over the whole file; unsupported syntax refuses the scoped turn.
     let section = "";
     for (const line of text.split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith("#"))) {
+      // The native CLI writes this array table when it initializes its marketplace.
+      if (/^\[\[marketplace\.sources\]\]\s*(?:#.*)?$/.test(line)) {
+        section = "marketplace.sources";
+        continue;
+      }
       const header = /^\[([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)\]\s*(?:#.*)?$/.exec(line);
       if (header) { section = header[1]!; if (section.startsWith("agent.")) return unsupported(); continue; }
       const assignment = /^([A-Za-z0-9_-]+)\s*=\s*(.+)$/.exec(line);
@@ -514,7 +515,10 @@ export const GROK_SUPPORT: AcpSupport = {
   images: true,
   acceptsUnadvertisedImages: grokAcceptsUnadvertisedImages,
   get models() { return currentEngineCatalog("grok"); },
-  resolveModels: (env) => mergeLocalInject(readGrokModelCatalog(env), env),
+  resolveModels: async (env, config) => {
+    const configured = readGrokModelCatalog(env);
+    return mergeLocalInject(grokSignedIn(env) ? await grokAccountModels(config.cli, env, configured) : configured, env);
+  },
   // Grok's levels vary by model and the CLI validates lazily (a rejected level only logs); grok-4.5 rejects xhigh.
   effortLevels: ["low", "medium", "high"],
   defaultCli: "grok",

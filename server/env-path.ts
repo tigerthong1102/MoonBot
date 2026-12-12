@@ -1,23 +1,12 @@
 // A macOS app launched from Finder inherits a bare PATH (no ~/.local/bin, /opt/homebrew/bin or nvm/volta/asdf shims),
 // so every agent CLI spawn goes through augmentedPath().
 import { spawn } from "node:child_process";
-import { closeSync, existsSync, openSync, readFileSync, readSync, statSync, readdirSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, delimiter, dirname, extname, join } from "node:path";
 import { homeProgramsDistrusted, serverMayRunFrom } from "./bot-box/program-trust.ts";
+import { nvmBinDirs } from "../shared/provider-terminal.mjs";
 import { resolvePortableHermes } from "./portable-hermes.ts";
-
-function nvmBinDirs(home: string): string[] {
-  try {
-    const base = join(home, ".nvm", "versions", "node");
-    return readdirSync(base)
-      .filter((v) => v.startsWith("v"))
-      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
-      .map((v) => join(base, v, "bin"));
-  } catch {
-    return [];
-  }
-}
 
 /** A sealed test fixture sees only its own PATH, OMB_EXTRA_PATH, app-managed dirs and its temporary home, never this machine's CLIs or keychain. */
 export function sealedFixture(): boolean {

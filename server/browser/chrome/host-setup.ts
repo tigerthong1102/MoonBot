@@ -17,7 +17,7 @@ import { isAbsolute } from "node:path";
 
 /** Installs the Linux libraries Chrome needs (as root, once), run by the user that runs serve: sudo keeps that user's
  * PATH, so an `openmausbot` installed only for them (npm --prefix ~/.local) is found. */
-export const LIBRARIES_COMMAND = "sudo env \"PATH=$PATH\" openmausbot browser install --with-deps";
+export const LIBRARIES_COMMAND = "sudo env \"PATH=$PATH\" startupbot browser install --with-deps";
 /** There is no command for the sandbox: an administrator allows one root-owned Chrome by hand. */
 export const SANDBOX_STEPS_URL = "https://github.com/tigerthong1102/MoonBot/blob/main/docs/deploy-vps.md#ubuntu-2404-browser-sandbox";
 

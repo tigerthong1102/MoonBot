@@ -1,7 +1,7 @@
-# OpenMausBot MCP server
+# StartupBot MCP server
 
-The OpenMausBot desktop app includes a local stdio MCP server. It lets another MCP client coordinate your
-OpenMausBot team while the desktop app and its harness are running.
+The StartupBot desktop app includes a local stdio MCP server. It lets another MCP client coordinate your
+StartupBot team while the desktop app and its harness are running.
 
 ## What it can do
 
@@ -32,7 +32,7 @@ The same operations are also commands of their own, for scripts and CI:
 
 ## From a source checkout
 
-Start OpenMausBot, then configure the MCP client to run:
+Start StartupBot, then configure the MCP client to run:
 
 ```json
 {
@@ -52,7 +52,7 @@ loopback without one. A hosted or shared server with service loopback trust
 session for almost every tool, reads included. To authorize an external MCP
 client:
 
-1. In OpenMausBot, open **Settings → Devices**, choose **Add a phone** and
+1. In StartupBot, open **Settings → Devices**, choose **Add a phone** and
    reveal the one-time pairing code (keep the access at everything for tools
    that change settings).
 2. Exchange it locally (remove spaces from the displayed code):
@@ -66,7 +66,7 @@ client:
    If the desktop selected a fallback port, replace `8799` with the port shown
    in Settings. Copy the returned `token`; the pairing code is single-use.
 3. Put the token in the MCP configuration. While the app runs it records the
-   port it bound in `listen-url.json` in its data folder, so `openmausbot mcp`
+   port it bound in `listen-url.json` in its data folder, so `startupbot mcp`
    follows a port that moves without probing. For a named local environment,
    also set `OMB_DATA_DIR` to that environment's folder, or pin the port with
    `OMB_PORT` / `OPENMAUSBOT_URL`:
@@ -80,7 +80,7 @@ client:
 
 The paired client appears under **Settings → Devices** and can be
 revoked there (or with `openmausbot devices revoke ID` once you signed the
-terminal in with `openmausbot login`). Do not share the token or commit it to a repository.
+terminal in with `startupbot login`). Do not share the token or commit it to a repository.
 
 ## From the installed desktop app
 
@@ -110,8 +110,8 @@ On Ubuntu `.deb` installs, the executable is normally `/opt/StartupBot/startupbo
 
 ## Connection discovery
 
-With no configuration, the MCP process probes OpenMausBot's three desktop ports (`8799`, `18799`, and `28799`)
-and accepts only a health response that identifies itself as OpenMausBot. This handles the desktop's normal
+With no configuration, the MCP process probes StartupBot's three desktop ports (`8799`, `18799`, and `28799`)
+and accepts only a health response that identifies itself as StartupBot. This handles the desktop's normal
 fallback when another local process already owns port 8799.
 
 Set `OMB_PORT` to force one local port, or `OPENMAUSBOT_URL` to use an explicit HTTP(S) origin. Plain HTTP is

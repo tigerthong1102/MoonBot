@@ -1,20 +1,20 @@
 # Bring Your Own VPS
 
-OpenMausBot can turn a Linux server you already own into a bot's computer. The agent process stays on your
+StartupBot can turn a Linux server you already own into a bot's computer. The agent process stays on your
 machine; Docker's own SSH transport reaches the daemon on the VPS, and each bot gets one managed, hardened
 Cua container there — a Linux desktop it can see and control. SSH is the only credential involved and the
-only surface exposed: OpenMausBot never opens a public port on the VPS, never stores your SSH key or
+only surface exposed: StartupBot never opens a public port on the VPS, never stores your SSH key or
 passphrase, and never runs an agent remotely.
 
 ## Choosing the backend
 
-The published [Your own VPS guide](https://docs.openmausbot.com/docs/computers/byo-vps)
+The published [Your own VPS guide](../apps/docs/content/docs/computers/byo-vps.mdx)
 shows the setup steps and configuration fields. In 0.1.151 and 0.1.152, the Simple layout can
 hide the backend selector for an existing bot (#5225; selector fix #5228). The guide
 includes a stopped-app `bots.json` workaround for affected builds. Do not look for
 an Advanced-only Access page in that layout.
 
-Using a VPS only as a bot’s computer leaves MausBot and its agents on their current
+Using a VPS only as a bot’s computer leaves StartupBot and its agents on their current
 host. To move the whole server to a VPS, use [Deploy on a VPS](deploy-vps.md).
 
 ## What works
@@ -60,7 +60,7 @@ transport runs it. Podman cannot replace the Docker CLI here: this backend only 
 
 ## The required SSH config alias
 
-OpenMausBot connects only through a named alias in your `~/.ssh/config` — you type the alias into
+StartupBot connects only through a named alias in your `~/.ssh/config` — you type the alias into
 Settings → API keys, nothing else. Every bot action becomes a `docker exec` over SSH, so the app
 supplies connection sharing and fail-fast timeouts itself: it runs each VPS command through its own
 `ssh_config` (under `~/.openmausbot/ssh/`) that includes your file first and fills in `ControlMaster`,
@@ -138,7 +138,7 @@ nothing changes. Only someone who can write to the data directory can add it; no
 my-provider resume "$1" && my-provider wait-ready "$1"
 ```
 
-**Host key first, by hand.** Connect once manually before pointing OpenMausBot at the alias:
+**Host key first, by hand.** Connect once manually before pointing StartupBot at the alias:
 
 ```sh
 ssh my-vps true
@@ -155,7 +155,7 @@ still gets its own managed desktop container on that machine; it does not take o
 
 1. On that machine: install Docker and Tailscale, sign in to Tailscale, and add the SSH user to the `docker`
    group.
-2. On the computer running OpenMausBot: join the same tailnet and add an alias whose `HostName` is the
+2. On the computer running StartupBot: join the same tailnet and add an alias whose `HostName` is the
    machine's Tailscale name (its MagicDNS name or `100.x` address):
 
    ```
@@ -176,12 +176,12 @@ internet, so firewall the machine: its SSH and Docker ports should accept connec
 
 ## Security
 
-- **No public ports.** The managed container is created with no published ports, and OpenMausBot refuses to
+- **No public ports.** The managed container is created with no published ports, and StartupBot refuses to
   use a container that publishes any — the check runs before every attach, not just at creation. Live view
   reaches the container's private bridge address through SSH and is loopback-only on your computer.
-- **Firewall the VPS to SSH only**, ideally from your IP. Nothing OpenMausBot does needs any other inbound
+- **Firewall the VPS to SSH only**, ideally from your IP. Nothing StartupBot does needs any other inbound
   port open, so anything else open is pure attack surface.
-- **Nothing sensitive is stored.** The only thing OpenMausBot persists is the alias name itself
+- **Nothing sensitive is stored.** The only thing StartupBot persists is the alias name itself
   (`~/.openmausbot/config.json`, plus a bot's own alias in `bots.json` when it has one); keys, passphrases,
   and agent state stay with SSH. Aliases are also kept out of the settings and bot records that paired phones
   and members of a shared workspace receive — they get configured-or-not, never the name. An SSH or Docker
@@ -209,7 +209,7 @@ that leaves memory or cores empty uses the default server's.
 
 A new container takes the limits at once. A stopped one takes them when it next starts. A running container keeps
 its limits until it stops; the next start applies the current ones, so recreating it is not needed. When you save a
-limit, OpenMausBot asks the VPS's Docker engine for its CPU count and memory over SSH and refuses cores or memory the
+limit, StartupBot asks the VPS's Docker engine for its CPU count and memory over SSH and refuses cores or memory the
 machine does not have. A host that does not answer does not hold the save up.
 
 - **Provision** (choosing **Cloud** for the bot, or the panel's button): builds the pinned Cua image on the
@@ -217,7 +217,7 @@ machine does not have. A host that does not answer does not hold the save up.
 - **Start** only wakes an existing stopped container; it never creates one.
 - **Sleep** stops the container. The VPS stops spending CPU on it; the filesystem stays put.
 - **Remove** is yours, done by hand when a bot no longer needs the server:
-  `docker -H ssh://my-vps rm -f <container>`. OpenMausBot never deletes a container on its own.
+  `docker -H ssh://my-vps rm -f <container>`. StartupBot never deletes a container on its own.
 
 What survives what: sleep/start preserves the container's filesystem; removal — including the recreate that
 follows a Cua image upgrade, since a container pinned to an old image is refused rather than reused — wipes

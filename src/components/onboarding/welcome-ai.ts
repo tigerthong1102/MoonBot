@@ -23,11 +23,6 @@ export type WelcomeAiNow = NonNullable<ReturnType<typeof welcomeAi<InstanceInfo>
   retry(): void;
 };
 
-/** The AI the welcome stands on (welcomeAi), after one tiny test message through the server's check when this sign-in
- * hasn't had one: the server shares a test already under way, and its result also settles the new-bot default. A check
- * that can't be made trusts the AI as before. `enabled` is false for a viewer who can't run checks; `chosen` is the AI the
- * person picked on the welcome, which counts even as OpenCode's free backup; `place` names the first-run flow for usage
- * analytics. */
 export function useWelcomeAi(instances: readonly InstanceInfo[], enabled = true, chosen: string | null = null,
   place: ConnectAiPlace | null = null): WelcomeAiNow | null {
   const [answers, setAnswers] = useState<Record<string, Known>>({});
@@ -58,14 +53,9 @@ export function useWelcomeAi(instances: readonly InstanceInfo[], enabled = true,
       });
   }, [place]);
   const known = (instance: InstanceInfo): Known | undefined => answers[keyOf(instance)]
-    ?? (instance.aiTest && instance.aiTest !== "testing" ? { state: instance.aiTest, ...(instance.aiTestError ? { error: instance.aiTestError } : {}), ...(instance.aiTestReason ? { reason: instance.aiTestReason } : {}) }
+    ?? (instance.aiTest ? { state: instance.aiTest, ...(instance.aiTestError ? { error: instance.aiTestError } : {}), ...(instance.aiTestReason ? { reason: instance.aiTestReason } : {}) }
       : undefined);
   const found = welcomeAi(instances, aiRuns, (instance) => known(instance)?.state, (instance) => instance.instanceId === chosen);
-  const asking = enabled && found?.state === "testing" ? keyOf(found.instance) : null;
-  const askingKind = found?.instance.driverKind ?? "";
-  useEffect(() => {
-    if (asking) ask(asking, askingKind);
-  }, [asking, askingKind, ask]);
   if (!found) return null;
   const key = keyOf(found.instance);
   const failure = found.state === "failed" ? known(found.instance) : undefined;

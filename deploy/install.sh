@@ -1,16 +1,16 @@
 #!/bin/sh
-# MausBot on a server of your own: checks the server, then installs the MausBot server with HTTPS on your domain.
+# StartupBot on a server of your own: checks the server, then installs the StartupBot server with HTTPS on your domain.
 # Running it again repairs or updates the install and never touches your data.
 #
 #   curl -fsSL https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/deploy/install.sh | sudo sh -s -- --domain maus.example.com
 #   ... | sudo sh -s -- --check --domain maus.example.com    only checks the server; changes nothing
 #   ... | sudo sh -s -- --uninstall                          stops the server; keeps your data
-#   ... | sudo sh -s -- --domain maus.example.com <code>     also connects the server to MausBot with a one-time code
+#   ... | sudo sh -s -- --domain maus.example.com <code>     also connects the server to StartupBot with a one-time code
 #   ... | sudo OMB_LICENSE_KEY="$(cat licence.txt)" sh -s -- --domain maus.example.com   also gives it its licence (kept in .env)
 #
 # A licence can also be put in later: the server reads license.key in its data folder (and OMB_LICENSE_KEY), checks the
 # file once a minute and takes a newer licence without a restart. From a file, so the licence stays out of your history:
-#   cd /opt/openmausbot && sudo docker compose exec -T omb sh -c 'umask 077; cat > "$OMB_DATA_DIR/license.key"' < licence.txt
+#   cd /opt/startupbot && sudo docker compose exec -T omb sh -c 'umask 077; cat > "$OMB_DATA_DIR/license.key"' < licence.txt
 #
 # Nothing runs until the last line calls main, so a download that is cut off part-way runs nothing. It sends no
 # telemetry. The addresses it contacts are the ones the checks name: the image registries, Let's Encrypt, GitHub's
@@ -19,8 +19,11 @@ set -eu
 
 settings() {
   SYSROOT="${OMB_INSTALL_SYSROOT:-}"
-  INSTALL_DIR="${OMB_INSTALL_DIR:-/opt/openmausbot}"
+  INSTALL_DIR="${OMB_INSTALL_DIR:-/opt/startupbot}"
+  if [ "${OMB_INSTALL_DIR+x}" = x ]; then INSTALL_DIR_EXPLICIT=yes; else INSTALL_DIR_EXPLICIT=no; fi
   IMAGE_REPO=tigerthong1102/moonbot
+  PROJECT=startupbot
+  UPDATE_STATE_DIR=/var/lib/startupbot-update
   RELEASES_URL=https://api.github.com/repos/tigerthong1102/MoonBot/releases/latest
   ADMIN_URL="${MAUSBOT_ADMIN_URL:-}"
   SCRIPT_URL=https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/deploy/install.sh
@@ -36,7 +39,6 @@ settings() {
   SANDBOX_WARN_ONLY="keyring-denied hostname-private cpu-list-readable fly-api-hidden egress-public-allowed nested-userns-blocked"
   SECCOMP=seccomp-omb-home.json
   APPARMOR_PROFILE=omb-home-narrow
-  PROJECT=openmausbot
   MIN_DOCKER=24
   MIN_CPUS=2
   MIN_MEMORY_MB=3500
@@ -85,9 +87,9 @@ usage() {
   say "  --domain NAME      the name people will open, already pointing at this server"
   say "  --email ADDRESS    the first admin's email, so they can sign in with an emailed code"
   say "  --install-docker   install Docker with Docker's official script when it is missing, without asking"
-  say "  --dir PATH         where the install lives (default /opt/openmausbot)"
+  say "  --dir PATH         where the install lives (default /opt/startupbot)"
   say "  --no-sandbox       do not prepare this server for the bots' sandbox (only for a server you alone sign in to)"
-  say "  <code>             the one-time code MausBot shows, to also connect this server to MausBot"
+  say "  <code>             the one-time code StartupBot shows, to also connect this server to StartupBot"
   say ""
   say "  A licence goes in as OMB_LICENSE_KEY after sudo: ... | sudo OMB_LICENSE_KEY=\"\$(cat licence.txt)\" sh -s -- --domain ..."
 }
@@ -104,13 +106,13 @@ parse() {
         case "$1" in
           --domain) DOMAIN=$2 ;;
           --email) EMAIL=$2 ;;
-          --dir) INSTALL_DIR=$2 ;;
+          --dir) INSTALL_DIR=$2; INSTALL_DIR_EXPLICIT=yes ;;
         esac
         shift
         ;;
       --domain=*) DOMAIN=${1#--domain=} ;;
       --email=*) EMAIL=${1#--email=} ;;
-      --dir=*) INSTALL_DIR=${1#--dir=} ;;
+      --dir=*) INSTALL_DIR=${1#--dir=}; INSTALL_DIR_EXPLICIT=yes ;;
       -h | --help)
         usage
         exit 0
@@ -134,7 +136,7 @@ parse() {
     *) fail "That email address doesn't look right. Give one address, like you@example.com." ;;
   esac
   case "$CODE" in
-    *[!A-Za-z0-9-]*) fail "That code doesn't look right. Copy the install command from MausBot again." ;;
+    *[!A-Za-z0-9-]*) fail "That code doesn't look right. Copy the install command from StartupBot again." ;;
   esac
   if [ -n "$CODE" ]; then
     case "$ADMIN_URL" in
@@ -154,16 +156,94 @@ parse() {
   fi
   case "$LICENSE_KEY" in
     "") ;;
-    *[!A-Za-z0-9._-]*) fail "OMB_LICENSE_KEY doesn't look like a MausBot licence. Copy it again: it is one line starting with omb1." ;;
+    *[!A-Za-z0-9._-]*) fail "OMB_LICENSE_KEY doesn't look like a StartupBot licence. Copy it again: it is one line starting with omb1." ;;
     omb1.?*.?*) ;;
-    *) fail "OMB_LICENSE_KEY doesn't look like a MausBot licence. Copy it again: it is one line starting with omb1." ;;
+    *) fail "OMB_LICENSE_KEY doesn't look like a StartupBot licence. Copy it again: it is one line starting with omb1." ;;
   esac
   case "$INSTALL_DIR" in
     /?*) ;;
-    *) fail "--dir needs a full path, like /opt/openmausbot." ;;
+    *) fail "--dir needs a full path, like /opt/startupbot." ;;
   esac
   case "$INSTALL_DIR" in
     *[!A-Za-z0-9/._-]*) fail "--dir may hold only letters, digits, / . _ and -." ;;
+  esac
+  if [ "$INSTALL_DIR_EXPLICIT" != yes ] && [ "$INSTALL_DIR" = /opt/startupbot ] && known_fork_install /opt/openmausbot; then
+    INSTALL_DIR=/opt/openmausbot
+  fi
+  if [ -e "$INSTALL_DIR" ] || [ -L "$INSTALL_DIR" ]; then
+    if [ ! -d "$INSTALL_DIR" ] || [ -L "$INSTALL_DIR" ]; then
+      fail "The existing install path $INSTALL_DIR is not a plain folder. Nothing was changed."
+    fi
+    check_managed_paths
+    first_entry=$(find "$INSTALL_DIR" -mindepth 1 -maxdepth 1 -print -quit) || fail "Cannot inspect $INSTALL_DIR."
+    [ -z "$first_entry" ] || known_fork_install "$INSTALL_DIR" ||
+      fail "The existing folder $INSTALL_DIR does not prove it belongs to this fork. Nothing was changed. Choose another path with --dir."
+  fi
+  if known_fork_install "$INSTALL_DIR"; then
+    existing_project=$(sed -n 's/^name: *//p' "$INSTALL_DIR/compose.yaml" 2>/dev/null | head -n 1)
+    if [ "$existing_project" = "\${OMB_COMPOSE_PROJECT:-openmausbot}" ]; then
+      saved_project=$(sed -n 's/^OMB_COMPOSE_PROJECT=//p' "$INSTALL_DIR/.env" | tail -n 1)
+      case "$saved_project" in
+        "") existing_project=openmausbot ;;
+        *[!A-Za-z0-9_-]*) fail "The saved Compose project name in $INSTALL_DIR/.env cannot be preserved safely. Nothing was changed." ;;
+        *) existing_project=$saved_project ;;
+      esac
+    fi
+    case "$existing_project" in
+      "") ;;
+      *[!A-Za-z0-9_-]*) fail "The existing Compose project name in $INSTALL_DIR/compose.yaml cannot be preserved safely. Nothing was changed." ;;
+      *) PROJECT=$existing_project ;;
+    esac
+    existing_state=$(sed -n 's/^OMB_UPDATE_STATE_DIR=//p' "$INSTALL_DIR/.env" | tail -n 1)
+    if [ -n "$existing_state" ]; then
+      case "$existing_state" in
+        /var/lib/startupbot-update | /var/lib/openmausbot-update) UPDATE_STATE_DIR=$existing_state ;;
+        *) fail "The existing OMB_UPDATE_STATE_DIR is not one of the supported updater folders; nothing was changed." ;;
+      esac
+    elif grep -qF '/var/lib/openmausbot-update/request:/run/omb-update/request' "$INSTALL_DIR/compose.yaml"; then
+      UPDATE_STATE_DIR=/var/lib/openmausbot-update
+    fi
+  fi
+}
+
+# The receipt identifies this installation directory. Each managed descendant must still be a plain file or directory.
+# Check parents first so a replaced directory cannot redirect subsequent reads, permission changes or helper scripts.
+check_managed_paths() {
+  for relative in data caddy caddy/data caddy/config box box/profiles; do
+    target="$INSTALL_DIR/$relative"
+    if [ -L "$target" ] || { [ -e "$target" ] && [ ! -d "$target" ]; }; then
+      fail "The managed path $target must be a plain directory. Nothing was changed."
+    fi
+  done
+  for relative in .startupbot-install .env compose.yaml Caddyfile compose.box.yaml compose.nobox.yaml update.sh update-runner.sh \
+    box/prepare-host.sh "box/profiles/$SECCOMP" "box/profiles/$APPARMOR_PROFILE.apparmor"; do
+    target="$INSTALL_DIR/$relative"
+    if [ -L "$target" ] || { [ -e "$target" ] && [ ! -f "$target" ]; }; then
+      fail "The managed path $target must be a regular file. Nothing was changed."
+    fi
+  done
+}
+
+installation_identity() {
+  (cd "$1" && pwd -P && { stat -c '%d:%i' . 2>/dev/null || stat -f '%d:%i' .; })
+}
+
+known_fork_install() {
+  [ -d "$1" ] && [ ! -L "$1" ] && [ ! -L "$1/compose.yaml" ] && [ ! -L "$1/.env" ] || return 1
+  receipt="$1/.startupbot-install"
+  if [ -e "$receipt" ] || [ -L "$receipt" ]; then
+    [ -f "$receipt" ] && [ ! -L "$receipt" ] || return 1
+    owner_mode=$(stat -c '%u:%a' "$receipt" 2>/dev/null || stat -f '%u:%Lp' "$receipt") || return 1
+    expected=$(installation_identity "$1") || return 1
+    [ "$owner_mode" = "$(/usr/bin/id -u):600" ] && [ "$(cat "$receipt")" = "$expected" ] && return 0
+    return 1
+  fi
+  [ -f "$1/compose.yaml" ] && [ -f "$1/.env" ] || return 1
+  grep -Eq "^# Written by (MausBot|StartupBot)'s installer \\(deploy/install\\.sh\\)" "$1/compose.yaml" || return 1
+  image=$(sed -n 's/^OMB_IMAGE=//p' "$1/.env" | tail -n 1)
+  case "$image" in
+    "ghcr.io/$IMAGE_REPO":* | "ghcr.io/$IMAGE_REPO"@sha256:*) return 0 ;;
+    *) return 1 ;;
   esac
 }
 
@@ -215,7 +295,7 @@ check_tools() {
 check_os() {
   release="$SYSROOT/etc/os-release"
   if [ ! -r "$release" ]; then
-    fix "This server's operating system can't be identified. MausBot's installer runs on Ubuntu 22.04 or 24.04: pick one of those."
+    fix "This server's operating system can't be identified. StartupBot's installer runs on Ubuntu 22.04 or 24.04: pick one of those."
     return
   fi
   field() { sed -n "s/^$1=//p" "$release" | head -n 1 | tr -d '"'; }
@@ -229,7 +309,7 @@ check_os() {
       if [ "${OMB_INSTALL_ALLOW_UNTESTED_OS:-}" = 1 ]; then
         note "This server runs $os_name, which the installer is not tested on; going on as asked."
       else
-        fix "This server runs $os_name. MausBot's installer runs on Ubuntu 22.04 or 24.04: pick one of those, or run again with OMB_INSTALL_ALLOW_UNTESTED_OS=1 to try anyway."
+        fix "This server runs $os_name. StartupBot's installer runs on Ubuntu 22.04 or 24.04: pick one of those, or run again with OMB_INSTALL_ALLOW_UNTESTED_OS=1 to try anyway."
       fi
       ;;
   esac
@@ -250,7 +330,7 @@ check_cpus() {
   if [ "$cpus" -ge "$MIN_CPUS" ]; then
     ok "processor cores: $cpus"
   else
-    fix "This server has $cpus processor core. MausBot needs at least $MIN_CPUS: pick a bigger server."
+    fix "This server has $cpus processor core. StartupBot needs at least $MIN_CPUS: pick a bigger server."
   fi
 }
 
@@ -259,7 +339,7 @@ check_memory() {
   case "$memory_mb" in '' | *[!0-9]*) memory_mb=0 ;; esac
   memory_gb=$(awk -v m="$memory_mb" 'BEGIN { printf "%.1f", m / 1024 }')
   if [ "$memory_mb" -lt "$MIN_MEMORY_MB" ]; then
-    fix "This server has $memory_gb GB of memory. MausBot needs at least 4 GB: pick a bigger server."
+    fix "This server has $memory_gb GB of memory. StartupBot needs at least 4 GB: pick a bigger server."
     return
   fi
   ok "memory: $memory_gb GB"
@@ -292,7 +372,7 @@ check_disk() {
   if [ "$least" -ge "$MIN_DISK_GB" ]; then
     ok "free disk: $least GB"
   else
-    fix "This server has only $least GB free at $least_place. MausBot needs at least $MIN_DISK_GB GB: free some space or add a disk."
+    fix "This server has only $least GB free at $least_place. StartupBot needs at least $MIN_DISK_GB GB: free some space or add a disk."
   fi
 }
 
@@ -317,13 +397,13 @@ check_docker() {
   major=${server%%.*}
   case "$major" in '' | *[!0-9]*) major=0 ;; esac
   if [ "$major" -lt "$MIN_DOCKER" ]; then
-    fix "Docker $server is too old; MausBot needs Docker $MIN_DOCKER or newer. Update it with: curl -fsSL https://get.docker.com | sudo sh  and then run this again."
+    fix "Docker $server is too old; StartupBot needs Docker $MIN_DOCKER or newer. Update it with: curl -fsSL https://get.docker.com | sudo sh  and then run this again."
     return
   fi
   security=$(docker info --format '{{json .SecurityOptions}}' 2>/dev/null || true)
   case "$security" in
     *rootless*)
-      fix "Docker runs in rootless mode here. MausBot needs the standard Docker service: run curl -fsSL https://get.docker.com | sudo sh  and then run this again."
+      fix "Docker runs in rootless mode here. StartupBot needs the standard Docker service: run curl -fsSL https://get.docker.com | sudo sh  and then run this again."
       return
       ;;
   esac
@@ -620,16 +700,16 @@ check_version() {
   fi
   release=$(newest_release || true)
   if [ -z "$release" ]; then
-    fix "The newest MausBot release could not be read from api.github.com. GitHub limits how often one address may ask, and that limit can take up to an hour to reset. To install now, name a release yourself (see github.com/tigerthong1102/MoonBot/releases): ... | sudo OMB_INSTALL_IMAGE=ghcr.io/$IMAGE_REPO:vX.Y.Z sh -s -- <the same options>. Otherwise check this server's outbound HTTPS and run this again later."
+    fix "The newest StartupBot release could not be read from api.github.com. GitHub limits how often one address may ask, and that limit can take up to an hour to reset. To install now, name a release yourself (see github.com/tigerthong1102/MoonBot/releases): ... | sudo OMB_INSTALL_IMAGE=ghcr.io/$IMAGE_REPO:vX.Y.Z sh -s -- <the same options>. Otherwise check this server's outbound HTTPS and run this again later."
     return
   fi
   registry_ask "$release"
   if [ "$REGISTRY_STATUS" = 404 ]; then
-    fix "MausBot $release has no server image yet. Run this again in a few minutes."
+    fix "StartupBot $release has no server image yet. Run this again in a few minutes."
     return
   fi
   if [ "$REGISTRY_STATUS" != 200 ]; then
-    fix "The image registry ghcr.io did not say whether it has MausBot $release (it answered $REGISTRY_STATUS). Run this again in a few minutes."
+    fix "The image registry ghcr.io did not say whether it has StartupBot $release (it answered $REGISTRY_STATUS). Run this again in a few minutes."
     return
   fi
   IMAGE="ghcr.io/$IMAGE_REPO:$release"
@@ -697,12 +777,12 @@ write_file() { # path, with the content on standard input: replaced in one step
 
 write_compose() {
   write_file "$INSTALL_DIR/compose.yaml" <<'COMPOSE'
-# Written by MausBot's installer (deploy/install.sh), and written again each time it runs: put your own settings in
+# Written by StartupBot's installer (deploy/install.sh), and written again each time it runs: put your own settings in
 # .env beside this file, which the installer keeps. The server only listens on loopback inside its container, and on
 # two Unix sockets in the `edge` volume, which Caddy, in its own container, reaches it through. A request on a socket is
 # always a remote one to the server. Caddy does not share the server's network: a server that restarted on its own came
 # back in a new one, and left Caddy refusing HTTPS in the old one.
-name: openmausbot
+name: ${OMB_COMPOSE_PROJECT:-openmausbot}
 services:
   omb:
     image: ${OMB_IMAGE:?run the installer again}
@@ -714,8 +794,8 @@ services:
       - edge:/run/openmausbot
       # The Update server button (update-runner.sh, root's folder): the server leaves a request in the first, reads the
       # outcome in the second.
-      - /var/lib/openmausbot-update/request:/run/omb-update/request
-      - /var/lib/openmausbot-update/status:/run/omb-update/status:ro
+      - ${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}/request:/run/omb-update/request
+      - ${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}/status:/run/omb-update/status:ro
     environment:
       OMB_PORT: "8799"
       OMB_WEBHOOK_PORT: "8800"
@@ -729,7 +809,7 @@ services:
       OMB_SIGNIN_MEMBER_EMAILS:
       OMB_SIGNIN_SMTP_URL:
       OMB_SIGNIN_SMTP_FROM:
-      # "1": phones pair by QR through MausBot Relay. Sign in once: docker compose exec omb openmausbot login --relay
+      # "1": phones pair by QR through StartupBot Relay. Sign in once: docker compose exec omb startupbot login --relay
       OMB_PHONE_RELAY:
       # The licence, when .env sets it. A license.key in the data folder is read first, and again while the server runs.
       OMB_LICENSE_KEY:
@@ -816,10 +896,12 @@ unset_env() { # name
 write_settings() {
   if [ ! -f "$INSTALL_DIR/.env" ]; then
     write_file "$INSTALL_DIR/.env" 600 <<'ENV'
-# MausBot's settings on this server. The installer sets DOMAIN, OMB_IMAGE and COMPOSE_FILE and keeps every other line.
+# StartupBot's settings on this server. The installer sets DOMAIN, OMB_IMAGE and COMPOSE_FILE and keeps every other line.
 # Who may sign in with an emailed code: OMB_SIGNIN_EMAILS (admins) and OMB_SIGNIN_MEMBER_EMAILS, comma-separated.
 ENV
   fi
+  set_env OMB_UPDATE_STATE_DIR "$UPDATE_STATE_DIR"
+  set_env OMB_COMPOSE_PROJECT "$PROJECT"
   set_env DOMAIN "$DOMAIN"
   set_env OMB_IMAGE "$IMAGE"
   if [ -n "$LICENSE_KEY" ]; then set_env OMB_LICENSE_KEY "$LICENSE_KEY"; fi
@@ -861,7 +943,7 @@ from_repository() { # what-to-fetch
   version=$(image_version || true)
   if [ -n "$version" ]; then
     SOURCE="$REPOSITORY_FILES/$version"
-    SOURCE_NAME="MausBot $version's own"
+    SOURCE_NAME="StartupBot $version's own"
     if "$1"; then return 0; fi
   fi
   SOURCE="$REPOSITORY_FILES/main"
@@ -927,7 +1009,7 @@ image_has_sandbox() {
 # shows the sandbox as switched off on purpose, and a later run without the flag takes it away again.
 write_nobox() {
   write_file "$INSTALL_DIR/compose.nobox.yaml" <<'NOBOX'
-# Written by MausBot's installer (deploy/install.sh) because it ran with --no-sandbox: bots run beside the server,
+# Written by StartupBot's installer (deploy/install.sh) because it ran with --no-sandbox: bots run beside the server,
 # unconfined, and Settings says so. Run the installer again without --no-sandbox to put them in the sandbox.
 services:
   omb:
@@ -959,7 +1041,7 @@ prepare_sandbox() {
     unset_env COMPOSE_FILE
     rm -f "$INSTALL_DIR/compose.nobox.yaml"
     SANDBOX=absent
-    note "This MausBot version has no bots' sandbox yet. Run this command again after updating to a version that has it."
+    note "This StartupBot version has no bots' sandbox yet. Run this command again after updating to a version that has it."
     return
   fi
   if ! from_repository fetch_sandbox; then
@@ -977,7 +1059,7 @@ prepare_sandbox() {
 # The self-check failed: the server it just started is stopped, so it never serves bots outside a sandbox that holds.
 sandbox_fail() { # why
   compose_quietly stop omb || true
-  fail "$1 MausBot was stopped, so no bot runs until this is fixed. To see why: cd $INSTALL_DIR && sudo docker compose start omb && sudo docker compose exec omb node dist-server/bot-box/box-check.js --public=none  and send us what it prints. Then run this again; or add --no-sandbox to install without the sandbox, on a server you alone sign in to."
+  fail "$1 StartupBot was stopped, so no bot runs until this is fixed. To see why: cd $INSTALL_DIR && sudo docker compose start omb && sudo docker compose exec omb node dist-server/bot-box/box-check.js --public=none  and send us what it prints. Then run this again; or add --no-sandbox to install without the sandbox, on a server you alone sign in to."
 }
 
 sandbox_field() { # result name: that field of one result of the self-check
@@ -992,11 +1074,11 @@ check_sandbox_runs() {
   report=$(compose exec -T omb node dist-server/bot-box/box-check.js --public=none 2>/dev/null | tr -d '\n' || true)
   case "$report" in
     *'"box":"bwrap"'*'"results":[{'*) ;;
-    *) sandbox_fail "MausBot's bots' sandbox gave no answer to its self-check, so bots may not be separated from the server." ;;
+    *) sandbox_fail "StartupBot's bots' sandbox gave no answer to its self-check, so bots may not be separated from the server." ;;
   esac
   case "$report" in
     *'"id":"config-hidden","ok":true'*) ;;
-    *) sandbox_fail "MausBot's sandbox self-check did not show that a bot cannot read the server's settings (config-hidden), so bots are not safely separated from the server." ;;
+    *) sandbox_fail "StartupBot's sandbox self-check did not show that a bot cannot read the server's settings (config-hidden), so bots are not safely separated from the server." ;;
   esac
   stopping=""
   set -f
@@ -1027,7 +1109,7 @@ check_sandbox_runs() {
       *) case "$report" in *'"ok":false'*) ;; *) stopping=" checks it did not name," ;; esac ;;
     esac
   fi
-  [ -z "$stopping" ] || sandbox_fail "MausBot's bots' sandbox failed its self-check:${stopping%,}. Bots are not safely separated from the server."
+  [ -z "$stopping" ] || sandbox_fail "StartupBot's bots' sandbox failed its self-check:${stopping%,}. Bots are not safely separated from the server."
   say "The bots' sandbox is on: a bot cannot read the server's settings, keys or database, or other bots' work folders."
   note "Bots on this server share one home folder for their AI engines, so a bot can read what other bots' engines keep there (their conversation history and settings), and the bots' web browser runs outside the sandbox. Give sign-ins to this server only to people who may see each other's bots' work."
 }
@@ -1038,7 +1120,7 @@ prepare_data() {
   owner=$(docker run --rm --network none --entrypoint id "$IMAGE" -u 2>/dev/null || true)
   group=$(docker run --rm --network none --entrypoint id "$IMAGE" -g 2>/dev/null || true)
   case "$owner:$group" in
-    *[!0-9:]* | : | :* | *:) fail "The MausBot image did not say which user it runs as. Run this again; if it still fails, send us this line." ;;
+    *[!0-9:]* | : | :* | *:) fail "The StartupBot image did not say which user it runs as. Run this again; if it still fails, send us this line." ;;
   esac
   mkdir -m 700 "$INSTALL_DIR/data"
   chown "$owner:$group" "$INSTALL_DIR/data"
@@ -1071,8 +1153,9 @@ wait_https() {
 
 # An install's folder, or its data, that others may write to (made by hand, or by an installer before this one) is closed
 # to them: root runs what is in it.
-close_to_others() { # folder, judged where a link to it leads
-  if [ -n "$(find -H "$1" -prune \( -perm -020 -o -perm -002 \) 2>/dev/null)" ]; then
+close_to_others() { # called on installer-managed directories only
+  if [ -L "$1" ] || [ ! -d "$1" ]; then fail "The managed path $1 must be a plain directory."; fi
+  if [ -n "$(find "$1" -prune \( -perm -020 -o -perm -002 \) 2>/dev/null)" ]; then
     chmod go-w "$1"
     note "$1 could be changed by others on this server; now only its owner can change it."
   fi
@@ -1088,32 +1171,34 @@ make_folders() { # folder...
 
 install_server() {
   say ""
-  say "Installing MausBot in $INSTALL_DIR..."
+  say "Installing StartupBot in $INSTALL_DIR..."
+  make_folders "$INSTALL_DIR"
+  check_managed_paths
   if [ -d "$INSTALL_DIR/data" ]; then close_to_others "$INSTALL_DIR/data"; fi
-  make_folders "$INSTALL_DIR" "$INSTALL_DIR/caddy" "$INSTALL_DIR/caddy/data" "$INSTALL_DIR/caddy/config"
+  make_folders "$INSTALL_DIR/caddy" "$INSTALL_DIR/caddy/data" "$INSTALL_DIR/caddy/config"
+  installation_identity "$INSTALL_DIR" | write_file "$INSTALL_DIR/.startupbot-install" 600
   PREVIOUS_IMAGE=$(env_value OMB_IMAGE)
   write_compose
   write_caddyfile
   write_settings
-  say "Downloading MausBot..."
-  compose_quietly pull -q || fail "MausBot could not be downloaded (Docker's message is above). Check this server's outbound HTTPS, then run this again."
+  say "Downloading StartupBot..."
+  compose_quietly pull -q || fail "StartupBot could not be downloaded (Docker's message is above). Check this server's outbound HTTPS, then run this again."
   place_update
   prepare_sandbox
   prepare_data
   place_button
-  say "Starting MausBot..."
-  compose_quietly up -d --remove-orphans || fail "MausBot could not be started (Docker's message is above). Fix that, then run this again."
-  wait_healthy || fail "MausBot started but did not report healthy within $HEALTH_WAIT_S seconds. Its log: cd $INSTALL_DIR && sudo docker compose logs omb --tail 50"
+  say "Starting StartupBot..."
+  compose_quietly up -d --remove-orphans || fail "StartupBot could not be started (Docker's message is above). Fix that, then run this again."
+  wait_healthy || fail "StartupBot started but did not report healthy within $HEALTH_WAIT_S seconds. Its log: cd $INSTALL_DIR && sudo docker compose logs omb --tail 50"
   check_sandbox_runs
   say "Waiting for the HTTPS certificate of $DOMAIN..."
-  wait_https || fail "MausBot is running, but https://$DOMAIN did not answer within $HTTPS_WAIT_S seconds, usually because the certificate could not be issued. Check that $DOMAIN points at this server and that ports 80 and 443 are open in your provider's firewall, then run this again. Caddy's reason: cd $INSTALL_DIR && sudo docker compose logs caddy --tail 30"
+  wait_https || fail "StartupBot is running, but https://$DOMAIN did not answer within $HTTPS_WAIT_S seconds, usually because the certificate could not be issued. Check that $DOMAIN points at this server and that ports 80 and 443 are open in your provider's firewall, then run this again. Caddy's reason: cd $INSTALL_DIR && sudo docker compose logs caddy --tail 30"
 }
 
-# The connector has its own installer, which MausBot serves with its address and the connector's image filled in.
-# It is run as it is, with the code.
+# The connector installer is supplied by the admin server for its own address and image.
 connect_server() {
   say ""
-  say "Connecting this server to MausBot..."
+  say "Connecting this server to StartupBot..."
   connector_script="${MAUSBOT_CONNECTOR_INSTALLER:-}"
   fetched=""
   if [ -z "$connector_script" ]; then
@@ -1121,12 +1206,12 @@ connect_server() {
     connector_script=$fetched
     if ! curl -fsSL --max-time 60 "$ADMIN_URL/install.sh" -o "$connector_script"; then
       rm -f "$fetched"
-      fail "MausBot is installed and running here, but the connector's installer could not be downloaded from $ADMIN_URL. Nothing needs reinstalling: run this again with your code once that address answers."
+      fail "StartupBot is installed and running here, but the connector's installer could not be downloaded from $ADMIN_URL. Nothing needs reinstalling: run this again with your code once that address answers."
     fi
   fi
   if ! grep -q 'mausbot-connector' "$connector_script" 2>/dev/null; then
     [ -z "$fetched" ] || rm -f "$fetched"
-    fail "MausBot is installed and running here, but what $ADMIN_URL sent is not the connector's installer. Nothing needs reinstalling: copy the install command from MausBot again."
+    fail "StartupBot is installed and running here, but what $ADMIN_URL sent is not the connector's installer. Nothing needs reinstalling: copy the install command from StartupBot again."
   fi
   # Always customer-run, on this install's folder (--dir included): the connector attaches to the server installed here
   # and never starts a second one beside it. A connector installer that does not know --customer-run refuses it, and
@@ -1138,24 +1223,37 @@ connect_server() {
     MAUSBOT_ADMIN_URL="$ADMIN_URL" MAUSBOT_INSTALL_DIR="$INSTALL_DIR" sh "$connector_script" "$CODE" --customer-run || status=$?
   fi
   [ -z "$fetched" ] || rm -f "$fetched"
-  [ "$status" = 0 ] || fail "MausBot is installed and running here, but connecting it did not finish (the reason is above). Nothing needs reinstalling: fix that and run this again with a new code."
+  [ "$status" = 0 ] || fail "StartupBot is installed and running here, but connecting it did not finish (the reason is above). Nothing needs reinstalling: fix that and run this again with a new code."
 }
 
-# The first admin's one-time sign-in link, as `openmausbot pair` prints it: its code line (until when it works) and the
-# link. Nothing when the server would not make one.
+first_admin_cli() {
+  cli=$(compose exec -T omb sh -c 'if command -v startupbot >/dev/null 2>&1; then printf startupbot; elif command -v openmausbot >/dev/null 2>&1; then printf openmausbot; else exit 127; fi' 2>/dev/null) || return 1
+  case "$cli" in startupbot | openmausbot) printf '%s\n' "$cli" ;; *) return 1 ;; esac
+}
+
 first_admin_link() {
-  made=$(compose exec -T omb openmausbot pair --label "First admin" 2>/dev/null) || return 1
+  made=$(compose exec -T omb "$1" pair --label "First admin" 2>/dev/null) || return 1
   lines=$(printf '%s\n' "$made" | grep -E '^(Pairing code|Link) ' || true)
   case "$lines" in *"Link "*"https://$DOMAIN/pair#code="*) printf '%s\n' "$lines" | sed 's/^/  /' ;; *) return 1 ;; esac
 }
 
 finish() {
   say ""
-  say "MausBot is running at https://$DOMAIN"
+  say "StartupBot is running at https://$DOMAIN"
   say ""
-  pair_command="cd $INSTALL_DIR && sudo docker compose exec omb openmausbot pair --label \"First admin\""
+  pair_cli=$(first_admin_cli 2>/dev/null || true)
+  case "$pair_cli" in startupbot | openmausbot)
+    pair_command="cd $INSTALL_DIR && sudo docker compose exec omb $pair_cli pair --label \"First admin\""
+    pair_cli_known=yes
+    ;;
+    *)
+      pair_command="cd $INSTALL_DIR && sudo docker compose exec omb sh -c 'if command -v startupbot >/dev/null 2>&1; then exec startupbot pair --label \"First admin\"; elif command -v openmausbot >/dev/null 2>&1; then exec openmausbot pair --label \"First admin\"; else echo \"No supported StartupBot CLI is installed\" >&2; exit 127; fi'"
+      pair_cli=startupbot
+      pair_cli_known=no
+      ;;
+  esac
   # Only to a terminal: in a log, the link would let whoever reads it sign in as the admin until it is used or expires.
-  if [ -t 1 ] && link=$(first_admin_link); then
+  if [ -t 1 ] && [ "$pair_cli_known" = yes ] && link=$(first_admin_link "$pair_cli"); then
     say "To sign in as the first admin, open this one-time link in your browser. Anyone who has it can use it, once:"
     say "$link"
     say "To make another: $pair_command"
@@ -1217,18 +1315,18 @@ run_check() {
     fail "This server is not ready: fix the $FAILED line(s) marked FIX above. Nothing was changed."
   fi
   say ""
-  say "This server is ready for MausBot. Nothing was changed."
+  say "This server is ready for StartupBot. Nothing was changed."
 }
 
 # Stops the server and removes its containers. The data, the settings and the certificates stay where they are.
 run_uninstall() {
   need_root --uninstall
-  [ -f "$INSTALL_DIR/compose.yaml" ] || fail "MausBot isn't installed in $INSTALL_DIR, so there is nothing to stop."
-  command -v docker >/dev/null 2>&1 || fail "Docker isn't installed here, so MausBot isn't running. Your data is in $INSTALL_DIR/data."
-  say "Stopping MausBot..."
-  compose_quietly down --remove-orphans || fail "MausBot could not be stopped (Docker's message is above)."
+  [ -f "$INSTALL_DIR/compose.yaml" ] || fail "StartupBot isn't installed in $INSTALL_DIR, so there is nothing to stop."
+  command -v docker >/dev/null 2>&1 || fail "Docker isn't installed here, so StartupBot isn't running. Your data is in $INSTALL_DIR/data."
+  say "Stopping StartupBot..."
+  compose_quietly down --remove-orphans || fail "StartupBot could not be stopped (Docker's message is above)."
   if [ -f "$INSTALL_DIR/update-runner.sh" ]; then sh "$INSTALL_DIR/update-runner.sh" --remove --dir "$INSTALL_DIR" >/dev/null 2>&1 || true; fi
-  say "MausBot is stopped and its containers are removed."
+  say "StartupBot is stopped and its containers are removed."
   say "Your data is kept in $INSTALL_DIR/data, your settings in $INSTALL_DIR/.env and the HTTPS certificates in $INSTALL_DIR/caddy."
   say "To start it again: $(command_line "--domain $(env_value DOMAIN)")"
   say "This command never deletes your data. To delete it yourself: sudo rm -rf $INSTALL_DIR"
@@ -1237,7 +1335,7 @@ run_uninstall() {
     sh "$INSTALL_DIR/box/prepare-host.sh" --remove || say "The sandbox's profiles could not be removed: /etc/mausbot/$SECCOMP and /etc/apparmor.d/$APPARMOR_PROFILE."
   fi
   if [ -n "$(docker ps -aq --filter name=mausbot-connector 2>/dev/null || true)" ]; then
-    say "This server is still connected to MausBot. To disconnect it, run the uninstall command MausBot shows for the connector."
+    say "This server is still connected to StartupBot. To disconnect it, run the uninstall command StartupBot shows for the connector."
   fi
 }
 

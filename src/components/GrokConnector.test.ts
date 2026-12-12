@@ -69,7 +69,7 @@ describe("Settings → Import & export: StartupBot MCP", () => {
     expect(shown()).toContain("On. The link never changes, so you add it to your agent once.");
     expect(host.querySelector<HTMLInputElement>('input[aria-label="Your MCP link"]')!.value).toBe(LINK);
     expect(button("Copy the link")).toBeDefined();
-    expect(shown()).toContain("claude mcp add --transport http mausbot <your link>");
+    expect(shown()).toContain("claude mcp add --transport http startupbot <your link>");
     await act(async () => button("Turn off")!.click());
     await tick();
     expect(calls.at(-1)).toBe("DELETE /api/setup-import/grok/connector");

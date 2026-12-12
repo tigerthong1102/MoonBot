@@ -295,7 +295,7 @@ describe("CloudWelcome", () => {
     expect(host.querySelector('[data-welcome-step="files"]')).not.toBeNull();
   });
 
-  it("right after an AI is connected here, checks it with one tiny real message and says it works, or what to fix", async () => {
+  it("waits for an explicit test after sign-in, then shows whether the provider answered", async () => {
     fixture.state.config.onboarding = { ...EMPTY_ONBOARDING, hintsSeen: [welcomeStepHint("bring")] };
     fixture.state.instances = [claude, codex];
     const checks: string[] = [];
@@ -313,12 +313,16 @@ describe("CloudWelcome", () => {
     expect(checks).toEqual([]);
     fixture.state = { ...fixture.state, instances: [{ ...claude, snapshot: { state: "available", authenticated: true } }, codex] };
     render();
+    expect(checks).toEqual([]);
+    click("Send Claude a test message (uses plan allowance or API credits)");
     await vi.waitFor(() => expect(text()).toContain("Claude is working"));
     expect(checks).toEqual(["claude"]);
     expect(host.querySelector('[data-engine-check="working"]')).not.toBeNull();
     answer = { ok: false, error: "ChatGPT isn't signed in on this computer anymore. Sign in again, then check again." };
     fixture.state = { ...fixture.state, instances: [{ ...claude, snapshot: { state: "available", authenticated: true } }, { ...codex, snapshot: { state: "available", authenticated: true } }] };
     render();
+    expect(checks).toEqual(["claude"]);
+    click("Send ChatGPT a test message (uses plan allowance or API credits)");
     await vi.waitFor(() => expect(host.querySelector('[data-engine-check="failed"]')).not.toBeNull());
     expect(text()).toContain("ChatGPT is connected but didn't answer a test message. ChatGPT isn't signed in on this computer anymore. Sign in again, then check again.");
     answer = { ok: true };
@@ -341,6 +345,8 @@ describe("CloudWelcome", () => {
     render();
     fixture.state = { ...fixture.state, instances: [claude, codex, { ...openCode, snapshot: { state: "available", authenticated: true, freeFallback: true } }] };
     render();
+    expect(checks).toEqual([]);
+    click("Send OpenCode a test message (uses plan allowance or API credits)");
     await vi.waitFor(() => expect(text()).toContain("OpenCode is working"));
     expect(checks).toEqual(["opencodeGo"]);
     click("Continue");

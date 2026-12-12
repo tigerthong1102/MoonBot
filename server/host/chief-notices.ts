@@ -1,3 +1,4 @@
+import { toolScopeWidens } from "../../shared/tool-scope.ts";
 import { failedTurnTool } from "../../shared/failed-turn.ts";
 import { admit } from "../admission.ts";
 import { engineMemory, memoryStopped } from "../engine-memory.ts";
@@ -286,12 +287,15 @@ export function createChiefNotices(deps: ChiefNoticeDeps) {
     };
     const count = incidentLedger.note(threadId);
     if (count.muted) return;
-    const chief = chiefForBot(store.bots, bot);
+    const candidate = chiefForBot(store.bots, bot);
+    const scopeWouldWiden = candidate && toolScopeWidens(bot.toolScope, candidate.toolScope);
+    const chief = scopeWouldWiden ? null : candidate;
     const report = (retry?: IncidentRetry): void => void deliver({
       chief, title: INCIDENTS_THREAD_TITLE, bot, threadId,
       chip: incidentChip(incident, deps.threadLanguage?.(threadId)), text: incidentText(incident, count, retry),
       alreadyNotified: input.notified === true || input.kind === "could-not-start" || input.kind === "routine-failed",
     });
+    if (scopeWouldWiden) return report();
     const chiefRetries = Boolean(chief && !group && reachesChief(chief, bot, threadId));
     const noRoom = outOfProcesses(input.detail), stoppedHere = !noRoom && memoryStopped(input.detail) && (deps.selfHosted ?? (() => engineMemory.selfHosted()))();
     if (noRoom || stoppedHere) {

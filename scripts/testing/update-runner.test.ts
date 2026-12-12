@@ -127,6 +127,15 @@ exec /usr/bin/stat "$@"
   };
 }
 
+function oldInstallerLayout(box: ReturnType<typeof install>, project = "legacyprod") {
+  const compose = `# Written by MausBot's installer (deploy/install.sh)\nname: ${project}\nservices:\n  omb:\n    image: \${OMB_IMAGE:?run the installer again}\n    network_mode: "service:omb"\n    volumes:\n      - /var/lib/openmausbot-update/request:/run/omb-update/request\n      - /var/lib/openmausbot-update/status:/run/omb-update/status:ro\n`;
+  const env = `DOMAIN=maus.example.test\nOMB_IMAGE=${OLD.refs[1]}\n`;
+  writeFileSync(join(box.deploy, "compose.yaml"), compose);
+  writeFileSync(join(box.deploy, "Caddyfile"), "old Caddy layout\n");
+  writeFileSync(join(box.deploy, ".env"), env);
+  return { compose, env };
+}
+
 /** What a server that wants more than "update now" might leave: flags, another image, an older version, a path. */
 const GREEDY = `--rollback\n--allow-older\n--version 0.1.100\n--image ${EVIL}\nimage=${EVIL}\nversion=0.1.100\n--dir /etc\n$(touch /tmp/omb-pwned)\n`;
 
@@ -143,7 +152,13 @@ while [ $# -gt 0 ]; do case "$1" in -o|-g) shift ;; *) args="$args $1" ;; esac; 
 # shellcheck disable=SC2086
 exec /usr/bin/install $args
 `);
-  writeFileSync(join(fakes, "systemctl"), `#!/bin/sh\necho "systemctl $*" >> "${log}"\n`);
+  writeFileSync(join(fakes, "systemctl"), `#!/bin/sh
+echo "systemctl $*" >> "${log}"
+case "$1:$3" in
+  show:LoadState) echo "\${FAKE_UNIT_LOAD:-not-found}" ;;
+  show:ActiveState) echo inactive ;;
+esac
+`);
   for (const name of ["id", "install", "systemctl"]) chmodSync(join(fakes, name), 0o755);
   return { fakes, log: () => readFileSync(log, "utf8").trim().split("\n") };
 }
@@ -461,6 +476,31 @@ describe.skipIf(!posix)("deploy/update-runner.sh", { timeout: hostTimeout(60_000
     expect(box.fakeState().containers.omb).toMatchObject({ image: OLD.id, status: "running" });
   });
 
+  it("persists the old Compose project and updater mount when it migrates an installer layout", () => {
+    const box = install();
+    const old = oldInstallerLayout(box, "longrunningprod");
+    const result = box.personRun({ OMB_UPDATE_STATE_DIR: "", OMB_COMPOSE_PROJECT: "" });
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    expect(box.env()).toContain("OMB_UPDATE_STATE_DIR=/var/lib/openmausbot-update\n");
+    expect(box.env()).toContain("OMB_COMPOSE_PROJECT=longrunningprod\n");
+    expect(readFileSync(join(box.deploy, "compose.yaml"), "utf8")).toContain("name: ${OMB_COMPOSE_PROJECT:-openmausbot}\n");
+    expect(readFileSync(join(box.deploy, "compose.yaml"), "utf8")).toContain("- ${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}/request:/run/omb-update/request\n");
+    expect(readFileSync(join(box.deploy, "compose.yaml"), "utf8")).toContain("- ${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}/status:/run/omb-update/status:ro\n");
+    expect(box.calls().filter((call) => call === "compose up -d --no-build")).toHaveLength(1);
+    expect(result.stdout).toContain("Caddy moves to its own container");
+    expect(old.compose).toContain("name: longrunningprod");
+  });
+
+  it("restores the old project, state setting, and installer files if the migrated update rolls back", () => {
+    const box = install({ stable: { ...NEW, behaviour: "crashes", lastWords: "Error: cannot read the data" } });
+    const old = oldInstallerLayout(box, "rollbackprod");
+    const result = box.personRun({ OMB_UPDATE_STATE_DIR: "", OMB_COMPOSE_PROJECT: "" });
+    expect(result.status).toBe(1);
+    expect(box.env()).toBe(old.env);
+    expect(readFileSync(join(box.deploy, "compose.yaml"), "utf8")).toBe(old.compose);
+    expect(readFileSync(join(box.deploy, "Caddyfile"), "utf8")).toBe("old Caddy layout\n");
+  });
+
   it("does nothing while the owner's policy holds updates, and says the hold again whenever systemd runs it", () => {
     const box = install({ updater: "recorder" });
     writeFileSync(box.policy, '{ "jobs": ["status"], "updates" : "hold" }');
@@ -480,6 +520,107 @@ describe.skipIf(!posix)("deploy/update-runner.sh", { timeout: hostTimeout(60_000
     rmSync(join(box.state, "update.sh"));
     box.ask();
     expect(box.last()).toMatchObject({ run: 1, result: "no-updater" });
+  });
+
+  it.each(["StartupBot", "MausBot"])("recognizes a %s installer layout without a checkout override", (product) => {
+    const box = install();
+    const tools = rootTools(box.root);
+    const systemd = join(box.root, "systemd");
+    mkdirSync(systemd);
+    writeFileSync(join(box.deploy, "compose.yaml"), "# Written by " + product + "'s installer (deploy/install.sh)\n");
+    writeFileSync(join(box.deploy, ".env"), "COMPOSE_FILE=compose.yaml\n");
+    const result = spawnSync("sh", [RUNNER, "--install", "--dir", box.deploy, "--no-restart", "--user", "1000:1000"], {
+      encoding: "utf8", timeout: 30_000,
+      env: {
+        PATH: tools.fakes + ":" + join(box.root, "bin") + ":/usr/bin:/bin:/usr/sbin:/sbin",
+        FAKE_DOCKER_DIR: box.fake, FAKE_GROUPS: "staff docker",
+        OMB_SBIN_DIR: join(box.root, "sbin"), OMB_SYSTEMD_DIR: systemd, OMB_UPDATE_STATE_DIR: box.state,
+      },
+    });
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    expect(box.runnerInfo().layout).toBe("installer");
+    expect(existsSync(join(box.deploy, "compose.override.yaml"))).toBe(false);
+  });
+
+  it("allows a proven legacy installer to set up or reinstall an absent updater", () => {
+    const box = install();
+    oldInstallerLayout(box, "legacyprod");
+    rmSync(box.state, { recursive: true, force: true });
+    mkdirSync(join(box.state, "status"), { recursive: true });
+    mkdirSync(join(box.state, "request"), { recursive: true });
+    const tools = rootTools(box.root);
+    const sbin = join(box.root, "sbin");
+    const systemd = join(box.root, "systemd");
+    mkdirSync(systemd);
+    const env = {
+      PATH: [tools.fakes, join(box.root, "bin"), "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":"),
+      FAKE_DOCKER_DIR: box.fake, OMB_SBIN_DIR: sbin, OMB_SYSTEMD_DIR: systemd, OMB_UPDATE_STATE_DIR: box.state,
+    };
+    const installRunner = () => spawnSync("sh", [RUNNER, "--install", "--dir", box.deploy, "--user", "1000:1000", "--no-restart", "--trust-folder-owner"], {
+      encoding: "utf8", env, timeout: 30_000,
+    });
+    const first = installRunner();
+    expect(first.status, first.stdout + first.stderr).toBe(0);
+    expect(existsSync(join(systemd, "openmausbot-update.path"))).toBe(true);
+    expect(readFileSync(join(box.state, "status", "runner"), "utf8")).toContain("dir=" + box.deploy + "\n");
+
+    const removed = spawnSync("sh", [RUNNER, "--remove", "--dir", box.deploy], { encoding: "utf8", env, timeout: 30_000 });
+    expect(removed.status, removed.stdout + removed.stderr).toBe(0);
+    expect(existsSync(box.state)).toBe(false);
+    expect(existsSync(join(systemd, "openmausbot-update.path"))).toBe(false);
+    expect(existsSync(join(sbin, "openmausbot-update-runner"))).toBe(false);
+
+    const reinstalled = installRunner();
+    expect(reinstalled.status, reinstalled.stdout + reinstalled.stderr).toBe(0);
+    expect(existsSync(join(systemd, "openmausbot-update.path"))).toBe(true);
+    expect(readFileSync(join(box.state, "status", "runner"), "utf8")).toContain("dir=" + box.deploy + "\n");
+  });
+
+  it("refuses a legacy updater slot with conflicting state or linked paths", () => {
+    const box = install();
+    oldInstallerLayout(box, "legacyprod");
+    const tools = rootTools(box.root);
+    const systemd = join(box.root, "systemd");
+    mkdirSync(systemd);
+    const env = {
+      PATH: [tools.fakes, join(box.root, "bin"), "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":"),
+      FAKE_DOCKER_DIR: box.fake, OMB_SBIN_DIR: join(box.root, "sbin"), OMB_SYSTEMD_DIR: systemd, OMB_UPDATE_STATE_DIR: box.state,
+    };
+    writeFileSync(join(box.state, "status", "runner"), "layout=installer\ndir=" + join(box.root, "other") + "\n");
+    const runInstall = () => spawnSync("sh", [RUNNER, "--install", "--dir", box.deploy, "--user", "1000:1000", "--no-restart", "--trust-folder-owner"], {
+      encoding: "utf8", env, timeout: 30_000,
+    });
+    const conflict = runInstall();
+    expect(conflict.status).toBe(1);
+    expect(conflict.stderr).toContain("Cannot verify the historical updater belongs to this StartupBot installation");
+    expect(readFileSync(join(box.state, "status", "runner"), "utf8")).toContain("dir=" + join(box.root, "other") + "\n");
+
+    const unit = join(systemd, "openmausbot-update.path");
+    writeFileSync(unit, "[Path]\nPathExists=/unrelated\n");
+    rmSync(box.state, { recursive: true, force: true });
+    const unitConflict = runInstall();
+    expect(unitConflict.status).toBe(1);
+    expect(unitConflict.stderr).toContain("Cannot verify the historical updater belongs to this StartupBot installation");
+    expect(readFileSync(unit, "utf8")).toBe("[Path]\nPathExists=/unrelated\n");
+
+    rmSync(unit);
+    const occupied = spawnSync("sh", [RUNNER, "--install", "--dir", box.deploy], {
+      env: { ...env, FAKE_UNIT_LOAD: "loaded" }, encoding: "utf8",
+    });
+    expect(occupied.stderr).toContain("Cannot verify the historical updater");
+    expect(existsSync(box.state)).toBe(false);
+    mkdirSync(join(box.state, "status"), { recursive: true });
+    mkdirSync(join(box.state, "status "));
+    expect(runInstall().status).toBe(1);
+    expect(readdirSync(box.state).sort()).toEqual(["status", "status "]);
+    rmSync(box.state, { recursive: true });
+    const victim = join(box.root, "victim");
+    mkdirSync(victim);
+    symlinkSync(victim, box.state);
+    const linked = runInstall();
+    expect(linked.status).toBe(1);
+    expect(linked.stderr).toContain(box.state + " is a link, so it was left alone");
+    expect(readdirSync(victim)).toEqual([]);
   });
 
   it("--install makes root's folder with the right owners and modes, copies update.sh into it, and --remove takes it all away", () => {
@@ -522,13 +663,13 @@ describe.skipIf(!posix)("deploy/update-runner.sh", { timeout: hostTimeout(60_000
     expect(mode(join(box.state, "update.sh"))).toBe(0o755);
     expect(readFileSync(join(box.state, "update.sh"), "utf8")).toBe(readFileSync(join(DEPLOY, "update.sh"), "utf8"));
     expect(readFileSync(victim, "utf8")).toBe("untouched");
-    expect(readFileSync(join(systemd, "openmausbot-update.path"), "utf8")).toContain(`PathExists=${box.state}/request/request\nPathChanged=${box.policy}\nPathChanged=${box.deploy}/.env\n`);
-    const service = readFileSync(join(systemd, "openmausbot-update.service"), "utf8");
-    expect(service).toContain(`ExecStart=${sbin}/openmausbot-update-runner`);
+    expect(readFileSync(join(systemd, "startupbot-update.path"), "utf8")).toContain(`PathExists=${box.state}/request/request\nPathChanged=${box.policy}\nPathChanged=${box.deploy}/.env\n`);
+    const service = readFileSync(join(systemd, "startupbot-update.service"), "utf8");
+    expect(service).toContain(`ExecStart=${sbin}/startupbot-update-runner`);
     // Root's settings at the install, and only plain values: one that is not is left out, `%` included (systemd expands it).
     expect(service).toContain(`Environment=HOME=/root OMB_INSTALL_DIR=${box.deploy} OMB_STABLE_URL=file:///srv/stable.json\n`);
-    expect(readFileSync(join(sbin, "openmausbot-update-runner"), "utf8")).toBe(readFileSync(RUNNER, "utf8"));
-    expect(tools.log()).toContain("systemctl enable --now openmausbot-update.path");
+    expect(readFileSync(join(sbin, "startupbot-update-runner"), "utf8")).toBe(readFileSync(RUNNER, "utf8"));
+    expect(tools.log()).toContain("systemctl enable --now startupbot-update.path");
     expect(box.runnerInfo()).toEqual({ layout: "compose", dir: box.deploy, held: false, release: true });
     // One install per server: another folder is refused while this one has the button.
     const other = join(box.root, "other");
@@ -548,10 +689,10 @@ describe.skipIf(!posix)("deploy/update-runner.sh", { timeout: hostTimeout(60_000
     expect(elsewhere.status).toBe(1);
     expect(elsewhere.stderr).toContain(`updates ${box.deploy}, not ${other}, so nothing was removed`);
     expect(existsSync(join(box.state, "update.sh"))).toBe(true);
-    expect(existsSync(join(systemd, "openmausbot-update.path"))).toBe(true);
+    expect(existsSync(join(systemd, "startupbot-update.path"))).toBe(true);
     const removed = spawnSync("sh", [RUNNER, "--remove", "--dir", box.deploy], { encoding: "utf8", env, timeout: 30_000 });
     expect(removed.status, removed.stdout + removed.stderr).toBe(0);
-    for (const gone of [join(systemd, "openmausbot-update.path"), join(systemd, "openmausbot-update.service"), join(sbin, "openmausbot-update-runner"),
+    for (const gone of [join(systemd, "startupbot-update.path"), join(systemd, "startupbot-update.service"), join(sbin, "startupbot-update-runner"),
       join(box.deploy, "docker-compose.override.yml"), box.state]) expect(existsSync(gone), gone).toBe(false);
     expect(existsSync(join(box.deploy, "update.sh"))).toBe(true);
   });

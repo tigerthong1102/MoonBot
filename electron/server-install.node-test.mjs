@@ -100,8 +100,8 @@ test("a fresh Linux machine: install, start, tunnel, pair, then saved with its s
   assert.deepEqual(view.notes, ["linger"]);
   assert.equal(view.machine.user, "maus");
   assert.deepEqual(client.runs.map((run) => run.target), Array(5).fill("maus@10.0.0.5"));
-  assert.deepEqual(tunnels.opened.get("new-id"), { target: "maus@10.0.0.5", socket: "/home/maus/.startupbot-ssh-8799.sock", remotePort: 8799, localPort: 47_001, folder: ".openmausbot-server" });
-  assert.deepEqual(saved, [{ id: "new-id", origin: "http://127.0.0.1:47001", name: "Box", ssh: { target: "maus@10.0.0.5", socket: "/home/maus/.startupbot-ssh-8799.sock", remotePort: 8799, localPort: 47_001, environmentId: "env-remote", folder: ".openmausbot-server" } }]);
+  assert.deepEqual(tunnels.opened.get("new-id"), { target: "maus@10.0.0.5", socket: "/home/maus/.startupbot-ssh-8799.sock", remotePort: 8799, localPort: 47_001, folder: ".startupbot-server" });
+  assert.deepEqual(saved, [{ id: "new-id", origin: "http://127.0.0.1:47001", name: "Box", ssh: { target: "maus@10.0.0.5", socket: "/home/maus/.startupbot-ssh-8799.sock", remotePort: 8799, localPort: 47_001, environmentId: "env-remote", folder: ".startupbot-server" } }]);
   const mint = net.calls.find((call) => call.url.endsWith("/api/auth/pairing"));
   assert.equal(mint, undefined, "the forwarded listener never receives the setup proof or a mint request");
   assert.ok(client.runs.some(run => run.script.includes("SSH_PAIR_END")));
@@ -124,7 +124,7 @@ test("a server picked by its Host name is called that; one typed as an address, 
 
 test("running it again on a server already up to date skips the restart and keeps the saved entry and port", async () => {
   const environments = [{ id: "kept", name: "Box", origin: "http://127.0.0.1:47555", ssh: { target: "box", socket: "/home/maus/.startupbot-ssh-8801.sock", environmentId: "env-remote", remotePort: 8801, localPort: 47_555, folder: ".openmausbot-server" } }];
-  const facts = ["ssh_socket=yes", ...LINUX.map((fact) => (fact === "installed=none" ? "installed=0.1.193" : fact === "running=no" ? "running=yes" : fact === "port=none" ? "port=8801" : fact))];
+  const facts = ["legacy_folder=yes", "ssh_socket=yes", ...LINUX.map((fact) => (fact === "installed=none" ? "installed=0.1.193" : fact === "running=no" ? "running=yes" : fact === "port=none" ? "port=8801" : fact))];
   const { install, client, saved, settled } = setup({ environments, net: fakeFetch({ signedIn: true }), client: fakeClient({ facts, install: ["@@fact port=8801", "@@fact version=0.1.193", "@@done"] }) });
   install.start({ target: "box" });
   const view = await settled();
@@ -292,7 +292,7 @@ test("one install reached by another name is the entry already saved; template c
   const saved0 = { id: "kept", name: "Box", origin: "http://127.0.0.1:47555", ssh: { target: "box", socket: "/home/maus/.startupbot-ssh-8799.sock", environmentId: "env-remote", remotePort: 8799, localPort: 47_555, folder: ".openmausbot-server", install: key } };
   // Machines cloned from one template share the machine id, host keys, host name, user and folder: only the id each
   // install wrote tells them apart.
-  const template = { machine_id: "4c4c4544004d3510804bb4c04f4e3732", hostname: "ubuntu" };
+  const template = { legacy_folder: "yes", machine_id: "4c4c4544004d3510804bb4c04f4e3732", hostname: "ubuntu" };
 
   const same = setup({ environments: [saved0], net: fakeFetch({ signedIn: true }), client: fakeClient({ facts: withFacts(template), install: installing(ID) }) });
   same.install.start({ target: "maus@10.0.0.5" });
@@ -398,7 +398,7 @@ test("saved legacy SSH entries never start an unauthenticated forward, including
 });
 
 test("repair of a saved legacy service installs service trust and private forwarding, then rotates the legacy sign-in", async () => {
-  const facts = withFacts({ installed: "0.1.193", running: "yes", port: "8799" });
+  const facts = withFacts({ legacy_entry: "yes", legacy_folder: "yes", installed: "0.1.193", running: "yes", port: "8799" });
   const old = { id: "legacy", name: "Box", ssh: { target: "box", remotePort: 8799, localPort: 47555, folder: ".openmausbot-server" } };
   const { client, saved, install, settled } = setup({ environments: [old], net: fakeFetch({ signedIn: true }), client: fakeClient({ facts }) });
   install.start({ target: "box" });
@@ -409,4 +409,19 @@ test("repair of a saved legacy service installs service trust and private forwar
   assert.equal(saved[0].id, old.id);
   assert.equal(saved[0].ssh.socket, "/home/maus/.startupbot-ssh-8799.sock");
   assert.equal(client.runs.some(run => run.script.includes("SSH_PAIR_END")), true);
+});
+
+test("a saved SSH connection cannot remove a replacement workspace when its local cookie is gone", async () => {
+  const pkg = Buffer.from(JSON.stringify({ name: "startupbot", version: "1.0.0", bin: { startupbot: "cli.js" }, repository: { url: "https://github.com/tigerthong1102/MoonBot.git" } })).toString("hex");
+  const scripts = [];
+  const client = { async run(_target, script, { onLine }) {
+    scripts.push(script);
+    for (const line of ["@@fact user=ada", "@@fact version=1.0.0", "@@fact install_id=" + "3".repeat(32), "@@fact environment_id=env-replacement", "@@fact manifest=" + pkg, "@@done"]) onLine?.(line);
+    return { code: 0, stderr: "" };
+  } };
+  const entry = { id: "old", origin: "http://127.0.0.1:47555", ssh: { target: "server", localPort: 47555, remotePort: 8799, environmentId: "env-original" } };
+  const { install } = setup({ environments: [entry], client });
+  assert.deepEqual(await install.uninstall("old", true), { ok: false, problem: "ownership" });
+  assert.equal(scripts.length, 1);
+  assert.doesNotMatch(scripts[0], /rm -rf/);
 });

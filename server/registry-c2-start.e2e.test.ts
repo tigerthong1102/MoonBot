@@ -108,7 +108,7 @@ it.runIf(DATA_FORMAT.writes >= 3)("an older database stops the start with exit 7
   expect(stopped.exitCode, stopped.output()).toBe(REGISTRY_STOP_EXIT_CODE);
   const last = stopped.output().trim().split("\n").at(-1)!;
   expect(last).toMatch(/^StartupBot startup failed: the conversation database is 7 changes behind/);
-  expect(last).toContain("openmausbot doctor --data --recover registry-keep-rows");
+  expect(last).toContain("startupbot doctor --data --recover registry-keep-rows");
   const stop = readRegistryStop(home)!;
   expect(stop).toMatchObject({ reason: "newer_generation", gap: 7, choices: ["keep-rows"] });
 
@@ -144,7 +144,7 @@ it.runIf(DATA_FORMAT.writes >= 3)("the active conversation's row is missing (an 
   const stopped = await boot(home);
   expect(stopped.exitCode, stopped.output()).toBe(REGISTRY_STOP_EXIT_CODE);
   expect(readRegistryStop(home)).toMatchObject({ reason: "missing_active_thread", choices: ["keep-rows"] });
-  expect(stopped.output().trim().split("\n").at(-1)).toContain("openmausbot doctor --data --recover registry-keep-rows");
+  expect(stopped.output().trim().split("\n").at(-1)).toContain("startupbot doctor --data --recover registry-keep-rows");
 
   expect(doctor(home, "--recover", "registry-keep-rows").report.checks.find((check) => check.id === "registry-stop")).toMatchObject({ status: "fixed" });
   for (let start = 0; start < 2; start++) {

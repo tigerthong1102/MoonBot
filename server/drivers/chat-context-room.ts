@@ -127,7 +127,6 @@ export function createContextRoom(window: () => number | undefined, request: Ope
   };
 }
 
-/** Remembers only the cut made before a successful single-round text reply, never after a refusal or tool round. */
 export function createTextTrimTracker(ephemeral: boolean) {
   let first = true;
   let source: { before: OpenAIChatMessage[]; key: string } | undefined;

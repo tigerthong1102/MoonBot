@@ -102,8 +102,6 @@ export function serveWithWindow(origin: string, model: string, fetchImpl: typeof
   const running = deciding.get(key);
   if (running) return running;
   // Someone tidying `ollama list` may have removed our name. Only a clear "not found" counts: a busy server is still fine.
-  // An original name may have been kept only because its running instance
-  // had enough context. Reconsider that decision after it unloads or changes.
   const stillThere = known && known.model !== model
     ? fetchImpl(`${origin}/api/show`, { ...post({ model: known.model }), signal: AbortSignal.timeout(3_000) }).then((response) => response.status !== 404, () => true)
     : Promise.resolve(false);

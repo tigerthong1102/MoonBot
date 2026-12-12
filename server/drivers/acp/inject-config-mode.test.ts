@@ -17,7 +17,6 @@ afterEach(() => {
   while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true });
 });
 
-// A fixed host from LOCAL_HOSTS: it carries its own key, so the written block really holds api_key and no probe runs.
 const MODEL = "omlx::qwen3-4b-instruct";
 
 describe("an injected local model's engine config", () => {

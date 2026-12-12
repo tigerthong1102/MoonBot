@@ -99,7 +99,6 @@ export function modelSelections(models: readonly ModelListItem[]): Map<string, M
 /** As long as the SDK's own model-catalog check waits for an answer before going ahead with the model unchecked. */
 const MODEL_LIST_TIMEOUT_MS = 10_000;
 
-/** The model list read for this key, or null when it fails or doesn't answer in time. */
 function readModelSelections(list: Promise<ModelListItem[]>): Promise<Map<string, ModelSelection> | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((resolve) => { timer = setTimeout(resolve, MODEL_LIST_TIMEOUT_MS, null); });
@@ -150,7 +149,6 @@ export class AgentHost {
     this.apiKey = apiKey.trim();
   }
 
-  /** The model as the SDK takes it; a model list that can't be read in time leaves the id alone for this call only. */
   private async modelSelection(id: string): Promise<ModelSelection> {
     const apiKey = this.apiKey;
     const models = this.options.sdk.Cursor?.models;
@@ -162,8 +160,6 @@ export class AgentHost {
     return selections?.get(id) ?? { id };
   }
 
-  /** The id the person picks for a model as the SDK reports it: a Fast run of a model offered at both speeds is its
-   * `<id>-fast` entry. */
   private async pickedModelId(model: ModelSelection): Promise<string> {
     const fast = `${model.id}-fast`;
     const selections = await this.selections?.read;

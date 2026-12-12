@@ -287,7 +287,8 @@ describe("the Devices page", () => {
 
   it("asks before Uninstall on a server set up over ssh, and uninstalls only on yes", async () => {
     saved = [...saved, { id: "garage", kind: "remote", name: "Garage NUC", origin: "http://127.0.0.1:47011", ssh: { target: "ada@192.168.1.40", remotePort: 8799, localPort: 47011, folder: ".openmausbot-server" } } as (typeof saved)[number]];
-    const uninstall = vi.fn(async () => ({ ok: true as const }));
+    const uninstall = vi.fn(async (): Promise<{ ok: boolean; problem?: string }> => ({ ok: true }))
+      .mockResolvedValueOnce({ ok: false, problem: "ownership" });
     (window as unknown as { ogb: Record<string, unknown> }).ogb.serverInstall = { uninstall, onTunnels: (cb: (view: unknown) => void) => { cb({ garage: { state: "up" } }); return () => {}; } };
     await render({ here: true });
     await click("[data-device-node='place:garage']");
@@ -308,6 +309,11 @@ describe("the Devices page", () => {
     await settle();
     expect(uninstall).toHaveBeenCalledWith("garage");
     expect($("[role=alertdialog]")).toBeNull();
+    expect(document.body.textContent).toContain("StartupBot could not verify the saved workspace on Garage NUC.");
+    expect($("[data-device-node='place:garage']")).not.toBeNull();
+    await click("[data-device-details='place:garage'] [data-device-action=uninstall]");
+    await act(async () => buttons()[1]!.click());
+    await settle();
     expect(document.body.textContent).toContain("Garage NUC is uninstalled. Its data stays on that machine.");
   });
 
@@ -777,7 +783,23 @@ describe("Add a device, in the page", () => {
     await render();
     await click("[data-add-device]");
     await click("[data-add-kind=server]");
-    const cli = `npx --package=https://github.com/tigerthong1102/MoonBot/releases/download/v${__APP_VERSION__}/openmausbot-${__APP_VERSION__}.tgz openmausbot`;
+    const commands = () => [...document.querySelectorAll("[data-server-command]")].map(line => line.textContent);
+    expect(commands()).toEqual(["pnpm startupbot account login && pnpm startupbot serve --tunnel", "pnpm startupbot serve --tailscale"]);
+    expect($("[data-add-server-why]")?.textContent).toContain("trusted StartupBot checkout");
+    const url = `https://github.com/tigerthong1102/MoonBot/releases/download/v${__APP_VERSION__}/startupbot-${__APP_VERSION__}.tgz`;
+    await click("[data-server-release-check]");
+    expect(document.body.textContent).toContain("The public archive could not be verified");
+    expect(commands().every(line => line?.startsWith("pnpm startupbot"))).toBe(true);
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+      draft: false, tag_name: `v${__APP_VERSION__}`, assets: [{ state: "uploaded", size: 35, browser_download_url: url.replace("/startupbot-", "/foreign-") }],
+    }));
+    await click("[data-server-release-check]");
+    expect(commands().every(line => line?.startsWith("pnpm startupbot"))).toBe(true);
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+      draft: false, tag_name: `v${__APP_VERSION__}`, assets: [{ state: "uploaded", size: 35, browser_download_url: url }],
+    }));
+    await click("[data-server-release-check]");
+    const cli = `npx --package=${url} startupbot`;
     expect([...document.querySelectorAll("[data-server-command]")].map((line) => line.textContent)).toEqual([
       `${cli} account login && ${cli} serve --tunnel`, `${cli} serve --tailscale`,
     ]);

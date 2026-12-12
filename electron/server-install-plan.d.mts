@@ -25,7 +25,10 @@ export declare function serviceLayout(options: { home: string; folder?: string; 
 export declare function userSystemdUnit(layout: ServiceLayout): string;
 export declare function userLaunchdPlist(layout: ServiceLayout): string;
 export declare function startScript(options: { keep: "systemd" | "launchd"; layout: ServiceLayout; port: number; waitSeconds?: number }): string;
-export declare function uninstallScript(options: { folder?: string; removeData?: boolean }): string;
+export interface UninstallReceipt { user: string; installId: string; environmentId: string; hash: string }
+export declare function inspectUninstallScript(options?: { folder?: string }): string;
+export declare function uninstallReceipt(facts: Record<string, string>, saved: { install?: string; environmentId?: string }): UninstallReceipt | null;
+export declare function uninstallScript(options: { folder?: string; removeData?: boolean; receipt?: UninstallReceipt }): string;
 export declare function parseLine(line: string):
   | { kind: "step"; step: string }
   | { kind: "done" }

@@ -12,8 +12,9 @@ import { networkLine, networkShort } from "./device-words";
 import type { SettingsShell } from "../settings/settings-shell";
 import type { NetworkAction } from "./DeviceRows";
 import { DeviceMoveControls } from "./DeviceMoveBots";
-import { CommandRow, PairCodePanel, SERVER_COMMANDS } from "./PairCodePanel";
+import { PairCodePanel } from "./PairCodePanel";
 import { StatusMark } from "./device-parts";
+import { ServerCommands } from "./ServerCommands";
 import { ServerSetup } from "./ServerSetup";
 
 const TAILSCALE_GET = "https://tailscale.com/download";
@@ -311,9 +312,7 @@ export function AddDevicePanel(props: AddDeviceProps) {
             {kind === "server" && <ServerSetup advanced={props.advanced === true} byHand={serverByHand} onByHand={setServerByHand}
               onFinished={(id) => onBack(id ? `place:${id}` : undefined)} manual={<Steps>
               <Step n={1} title={t("devicesPage.addFlow.serverRunTerminal")}>
-                <p data-add-server-why="" className={BODY}>{t("devicesPage.addFlow.serverCommandsLine", { app: productName() })}</p>
-                {SERVER_COMMANDS && <><CommandRow label={t("devicesPage.route.anywhere", { app: productName() })} command={SERVER_COMMANDS.anywhere} />
-                <CommandRow label={t("devicesPage.addFlow.serverPrivate")} command={SERVER_COMMANDS.tailscale} /></>}
+                <ServerCommands />
               </Step>
               <Step n={2} title={t("devicesPage.addFlow.pasteLink")}>
                 {canConnectServer

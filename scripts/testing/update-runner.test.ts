@@ -482,6 +482,26 @@ describe.skipIf(!posix)("deploy/update-runner.sh", { timeout: hostTimeout(60_000
     expect(box.last()).toMatchObject({ run: 1, result: "no-updater" });
   });
 
+  it.each(["StartupBot", "MausBot"])("recognizes a %s installer layout without a checkout override", (product) => {
+    const box = install();
+    const tools = rootTools(box.root);
+    const systemd = join(box.root, "systemd");
+    mkdirSync(systemd);
+    writeFileSync(join(box.deploy, "compose.yaml"), "# Written by " + product + "'s installer (deploy/install.sh)\n");
+    writeFileSync(join(box.deploy, ".env"), "COMPOSE_FILE=compose.yaml\n");
+    const result = spawnSync("sh", [RUNNER, "--install", "--dir", box.deploy, "--no-restart", "--user", "1000:1000"], {
+      encoding: "utf8", timeout: 30_000,
+      env: {
+        PATH: tools.fakes + ":" + join(box.root, "bin") + ":/usr/bin:/bin:/usr/sbin:/sbin",
+        FAKE_DOCKER_DIR: box.fake, FAKE_GROUPS: "staff docker",
+        OMB_SBIN_DIR: join(box.root, "sbin"), OMB_SYSTEMD_DIR: systemd, OMB_UPDATE_STATE_DIR: box.state,
+      },
+    });
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    expect(box.runnerInfo().layout).toBe("installer");
+    expect(existsSync(join(box.deploy, "compose.override.yaml"))).toBe(false);
+  });
+
   it("--install makes root's folder with the right owners and modes, copies update.sh into it, and --remove takes it all away", () => {
     const box = install();
     rmSync(box.state, { recursive: true });
@@ -522,13 +542,13 @@ describe.skipIf(!posix)("deploy/update-runner.sh", { timeout: hostTimeout(60_000
     expect(mode(join(box.state, "update.sh"))).toBe(0o755);
     expect(readFileSync(join(box.state, "update.sh"), "utf8")).toBe(readFileSync(join(DEPLOY, "update.sh"), "utf8"));
     expect(readFileSync(victim, "utf8")).toBe("untouched");
-    expect(readFileSync(join(systemd, "openmausbot-update.path"), "utf8")).toContain(`PathExists=${box.state}/request/request\nPathChanged=${box.policy}\nPathChanged=${box.deploy}/.env\n`);
-    const service = readFileSync(join(systemd, "openmausbot-update.service"), "utf8");
-    expect(service).toContain(`ExecStart=${sbin}/openmausbot-update-runner`);
+    expect(readFileSync(join(systemd, "startupbot-update.path"), "utf8")).toContain(`PathExists=${box.state}/request/request\nPathChanged=${box.policy}\nPathChanged=${box.deploy}/.env\n`);
+    const service = readFileSync(join(systemd, "startupbot-update.service"), "utf8");
+    expect(service).toContain(`ExecStart=${sbin}/startupbot-update-runner`);
     // Root's settings at the install, and only plain values: one that is not is left out, `%` included (systemd expands it).
     expect(service).toContain(`Environment=HOME=/root OMB_INSTALL_DIR=${box.deploy} OMB_STABLE_URL=file:///srv/stable.json\n`);
-    expect(readFileSync(join(sbin, "openmausbot-update-runner"), "utf8")).toBe(readFileSync(RUNNER, "utf8"));
-    expect(tools.log()).toContain("systemctl enable --now openmausbot-update.path");
+    expect(readFileSync(join(sbin, "startupbot-update-runner"), "utf8")).toBe(readFileSync(RUNNER, "utf8"));
+    expect(tools.log()).toContain("systemctl enable --now startupbot-update.path");
     expect(box.runnerInfo()).toEqual({ layout: "compose", dir: box.deploy, held: false, release: true });
     // One install per server: another folder is refused while this one has the button.
     const other = join(box.root, "other");
@@ -548,10 +568,10 @@ describe.skipIf(!posix)("deploy/update-runner.sh", { timeout: hostTimeout(60_000
     expect(elsewhere.status).toBe(1);
     expect(elsewhere.stderr).toContain(`updates ${box.deploy}, not ${other}, so nothing was removed`);
     expect(existsSync(join(box.state, "update.sh"))).toBe(true);
-    expect(existsSync(join(systemd, "openmausbot-update.path"))).toBe(true);
+    expect(existsSync(join(systemd, "startupbot-update.path"))).toBe(true);
     const removed = spawnSync("sh", [RUNNER, "--remove", "--dir", box.deploy], { encoding: "utf8", env, timeout: 30_000 });
     expect(removed.status, removed.stdout + removed.stderr).toBe(0);
-    for (const gone of [join(systemd, "openmausbot-update.path"), join(systemd, "openmausbot-update.service"), join(sbin, "openmausbot-update-runner"),
+    for (const gone of [join(systemd, "startupbot-update.path"), join(systemd, "startupbot-update.service"), join(sbin, "startupbot-update-runner"),
       join(box.deploy, "docker-compose.override.yml"), box.state]) expect(existsSync(gone), gone).toBe(false);
     expect(existsSync(join(box.deploy, "update.sh"))).toBe(true);
   });

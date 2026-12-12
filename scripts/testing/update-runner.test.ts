@@ -598,6 +598,11 @@ describe.skipIf(!posix)("deploy/update-runner.sh", { timeout: hostTimeout(60_000
     expect(readFileSync(unit, "utf8")).toBe("[Path]\nPathExists=/unrelated\n");
 
     rmSync(unit);
+    mkdirSync(join(box.state, "status"), { recursive: true });
+    mkdirSync(join(box.state, "status "));
+    expect(runInstall().status).toBe(1);
+    expect(readdirSync(box.state).sort()).toEqual(["status", "status "]);
+    rmSync(box.state, { recursive: true });
     const victim = join(box.root, "victim");
     mkdirSync(victim);
     symlinkSync(victim, box.state);

@@ -95,17 +95,8 @@ legacy_units_exist() {
 legacy_slot_empty() {
   [ ! -e "$1" ] && [ ! -L "$1" ] && return 0
   [ -d "$1" ] && [ ! -L "$1" ] || return 1
-  children=$(find "$1" -mindepth 1 -maxdepth 1 -print 2>/dev/null) || return 1
-  for child in $children; do
-    case "$child" in
-      "$1/request" | "$1/status") [ -d "$child" ] && [ ! -L "$child" ] || return 1 ;;
-      *) return 1 ;;
-    esac
-  done
-  files=$(find "$1" -mindepth 1 ! -type d -print -quit 2>/dev/null) || return 1
-  [ -z "$files" ] || return 1
-  nested=$(find "$1" -mindepth 2 -print -quit 2>/dev/null) || return 1
-  [ -z "$nested" ]
+  unexpected=$(cd "$1" && find . -mindepth 1 ! \( -type d \( -path ./request -o -path ./status \) \) -print -quit) || return 1
+  [ -z "$unexpected" ]
 }
 if { [ -f "$DIR/.env" ] && grep -qxF "OMB_UPDATE_STATE_DIR=$legacy" "$DIR/.env"; } ||
    { [ -f "$DIR/compose.yaml" ] && grep -qF "$legacy/request:/run/omb-update/request" "$DIR/compose.yaml"; }; then
@@ -117,15 +108,15 @@ if { [ -f "$DIR/.env" ] && grep -qxF "OMB_UPDATE_STATE_DIR=$legacy" "$DIR/.env";
     "$SYSTEMD_DIR/openmausbot-update.path" "$SYSTEMD_DIR/openmausbot-update.service" "$SBIN_DIR/openmausbot-update-runner"; do
     [ ! -L "$file" ] || fail "$file is a link, so it was left alone."
   done
-  if [ "$legacy_image" = yes ] && [ -f "$legacy_receipt" ] && grep -qxF "dir=$DIR" "$legacy_receipt"; then
-    UNIT=openmausbot-update
-  else
-    if [ "$MODE" != install ] || [ "$legacy_image" != yes ] || legacy_units_exist ||
-       [ -e "$SBIN_DIR/openmausbot-update-runner" ] || ! legacy_slot_empty "$legacy_state"; then
+  if [ "$legacy_image" != yes ]; then
+    fail "Cannot verify the historical updater belongs to this StartupBot installation. Its files and service have been preserved."
+  fi
+  if ! { [ -f "$legacy_receipt" ] && grep -qxF "dir=$DIR" "$legacy_receipt"; }; then
+    if [ "$MODE" != install ] || legacy_units_exist || [ -e "$SBIN_DIR/openmausbot-update-runner" ] || ! legacy_slot_empty "$legacy_state"; then
       fail "Cannot verify the historical updater belongs to this StartupBot installation. Its files and service have been preserved."
     fi
-    UNIT=openmausbot-update
   fi
+  UNIT=openmausbot-update
 fi
 RUNNER=$UNIT-runner
 STATE=${OMB_UPDATE_STATE_DIR:-/var/lib/$UNIT}

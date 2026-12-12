@@ -115,9 +115,7 @@ and suggested routines. In **Teams → Import**, select a `.md` file from disk o
 The format stays portable: StartupBot reads the structured YAML frontmatter for a reliable one-click
 install, while Grok, Claude, ChatGPT, and people can follow the ordinary Markdown playbook. Connections
 remain off until you approve them, routines arrive paused, and packages never carry credentials,
-conversations, permissions, memory, or computer access. Browse the
-[open-source playbook repository](https://github.com/milind-soni/openmausbot-teams) or read its
-[portable format](https://github.com/milind-soni/openmausbot-teams/blob/main/FORMAT.md).
+conversations, permissions, memory, or computer access.
 
 ### 🤝 Share a whole department
 
@@ -251,8 +249,7 @@ For signed customer installers, see the [macOS and Windows packaging instruction
 
 See the [StartupBot support guide](docs/startupbot/support.md) for installation and incident reports, and [release readiness](RELEASE_READINESS.md) for build evidence and blockers. Only link downloadable StartupBot artifacts after they exist and are approved.
 
-See the [Ubuntu Desktop guide](docs/linux-desktop.md) for installation, capabilities, and troubleshooting.
-Any desktop build can also open the bots of another Windows, macOS, or Ubuntu computer over Tailscale; see [open one computer's bots from another computer](docs/desktop-companion.md).
+See the [Ubuntu Desktop guide](docs/linux-desktop.md) for supported sessions and setup.
 
 
 **From source:**

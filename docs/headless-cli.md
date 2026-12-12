@@ -1,14 +1,16 @@
 # Run StartupBot from scripts and CI
 
-The `openmausbot` command can drive a running workspace without a screen: set
+The `startupbot` command can drive a running workspace without a screen: set
 up a team from a file, give a bot a job, wait until it and every teammate it
 asked are done, and keep what they made. It works against the server on this
 computer or one somewhere else, and it is built for scripts, CI and other
 agents: every command can print one JSON document, and the exit code says how
 things went.
 
+[Build the server archive](cli-onboarding.md#install-from-a-startupbot-checkout), then switch to the directory containing it. Substitute your archive filename in the examples.
+
 ```sh
-npm install -g openmausbot            # or use startupbot …
+npm install -g ./startupbot-1.0.0.tgz  # archive built from the chosen checkout
 startupbot serve --no-pair &         # a workspace with no screen (or use your desktop app)
 startupbot engine set claude --key-env ANTHROPIC_API_KEY
 startupbot team apply launch-room.yaml
@@ -548,9 +550,12 @@ an engine that can limit built-in tools.
 
 ## In CI
 
+
+Place the StartupBot archive from the chosen build in the job’s working directory before these steps.
+
 ```yaml
 # .github/workflows/rehearse.yml (a sketch)
-- run: npm install -g openmausbot @anthropic-ai/claude-code
+- run: npm install -g ./startupbot-1.0.0.tgz @anthropic-ai/claude-code
 - run: startupbot serve --no-pair --data-dir "$RUNNER_TEMP/omb" &
   env: { OMB_ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}" }   # the workspace's Claude key from the start
 - run: startupbot doctor --wait 2m          # the server answers and an engine is ready

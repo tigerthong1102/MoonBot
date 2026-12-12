@@ -1,18 +1,27 @@
 # Terminal setup
 
-Install [Node.js](https://nodejs.org/) 24 or newer, then choose either way to run StartupBot:
+## Install from a StartupBot checkout
+
+Use Node.js 24 or newer and the pnpm version pinned in the checkout. To run directly from the repository root:
 
 ```sh
-# Install once, then use the short command:
-npm install -g openmausbot
-openmausbot
+pnpm install --frozen-lockfile
+pnpm startupbot
 ```
 
-Or, without a global install:
+To install a standalone CLI or prepare a server archive for another machine, run the following at the same revision:
 
 ```sh
+pnpm install --frozen-lockfile
+pnpm build:server
+pnpm exec vite build
+node scripts/build-npm-package.mjs
+archive=$(cd release/npm && npm pack --silent --pack-destination ..)
+npm install --global "./release/$archive"
 startupbot
 ```
+
+Keep the archive in `release/` for CI or another server. A machine receiving the archive needs Node.js and npm. The public npm package named `openmausbot` belongs to the upstream project.
 
 Use the same command next time. The first launch guides you through setup; later launches reuse your saved AI connection and phone-access choice. `startupbot start` is the same as the bare command. If that workspace is already running, StartupBot opens it instead of starting a second server.
 
@@ -52,7 +61,7 @@ If the workspace starts but its HTTPS check fails, the local workspace remains u
 
 ## Commands
 
-The examples below assume a global install; prefix them with `npx` otherwise.
+The examples below assume a global install; use `pnpm startupbot` in the checkout otherwise.
 
 | Command | Use |
 | --- | --- |

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -62,6 +62,8 @@ describe("StartupBot service", () => {
     expect(install(true)).toBe(1);
     expect(installs).toEqual([]);
     writeFileSync(join(pkg, "package.json"), JSON.stringify({ ...identity, version: "1.2.3" }));
+    const lock = join(dir, "_npx", "cache", "package-lock.json");
+    writeFileSync(lock, JSON.stringify({ packages: { "node_modules/openmausbot": { version: "1.2.3", resolved: archive } } }));
     expect(install(false)).toBe(1);
     expect(err.join("\n")).toContain(archive);
     expect(existsSync(join(dir, "x", "startupbot.service"))).toBe(false);
@@ -73,6 +75,13 @@ describe("StartupBot service", () => {
     expect(pinned).not.toContain("--no-pair");
     expect(pinned).toContain(`Environment="OMB_CLI_PREFIX=npx --package=${archive} openmausbot"`);
     expect(installs).toEqual([archive, archive]);
+    writeFileSync(lock, JSON.stringify({ packages: { "node_modules/openmausbot": { version: "1.2.3", resolved: "file:../../local archive.tgz" } } }));
+    expect(install(true)).toBe(0);
+    expect(installs.at(-1)).toBe(realpathSync(pkg));
+    const localUnit = readFileSync(join(dir, "x", "startupbot.service"), "utf8");
+    expect(localUnit).toContain("OMB_CLI_PREFIX=node ");
+    expect(localUnit).not.toContain("github.com");
+    expect(localUnit).not.toContain("_npx");
   });
 
   it("writes a launchd agent on macOS and explains uninstall on both", () => {

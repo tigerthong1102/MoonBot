@@ -1,758 +1,993 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "On-device AI Twin": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI Twin trên điện thoại"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI Twin no aparelho"
-          }
-        }
-      }
-    },
-    "Could not read or save this chat.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Không thể đọc hoặc lưu cuộc trò chuyện này."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não foi possível ler ou salvar esta conversa."
-          }
-        }
-      }
-    },
-    "Retry": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thử lại"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tentar novamente"
-          }
-        }
-      }
-    },
-    "Withdraw lesson": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thu hồi bài học"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Revogar lição"
-          }
-        }
-      }
-    },
-    "Approve lesson": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Duyệt bài học"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aprovar lição"
-          }
-        }
-      }
-    },
-    "Delete message": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Xóa tin nhắn"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Excluir mensagem"
-          }
-        }
-      }
-    },
-    "Message": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tin nhắn"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mensagem"
-          }
-        }
-      }
-    },
-    "Send": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gửi"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enviar"
-          }
-        }
-      }
-    },
-    "AI Twin": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI Twin"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI Twin"
-          }
-        }
-      }
-    },
-    "This chat stays on your phone. Answer a question in the chat, approve that lesson, then send the same question to recall it.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cuộc trò chuyện này được lưu riêng trên điện thoại. Trả lời một câu hỏi trong chat, duyệt bài học rồi gửi lại đúng câu hỏi đó để tra cứu."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esta conversa fica no seu aparelho. Responda a uma pergunta, aprove a lição e envie a mesma pergunta para consultá-la."
-          }
-        }
-      }
-    },
-    "Answer this question": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trả lời câu hỏi này"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Responder a esta pergunta"
-          }
-        }
-      }
-    },
-    "Cancel reply": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hủy trả lời"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cancelar resposta"
-          }
-        }
-      }
-    },
-    "Unlock chat": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mở khóa cuộc trò chuyện"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desbloquear conversa"
-          }
-        }
-      }
-    },
-    "Unlock with your phone credentials to continue.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Xác thực bằng khóa màn hình điện thoại để tiếp tục."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desbloqueie com as credenciais do aparelho para continuar."
-          }
-        }
-      }
-    },
-    "Older messages": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tin nhắn cũ hơn"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mensagens anteriores"
-          }
-        }
-      }
-    },
-    "Newer messages": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tin nhắn mới hơn"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mensagens mais recentes"
-          }
-        }
-      }
-    },
-    "Source question was deleted.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Câu hỏi nguồn đã bị xóa."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A pergunta original foi excluída."
-          }
-        }
-      }
-    },
-    "Import excerpts": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nhập đoạn trích"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Importar trechos"
-          }
-        }
-      }
-    },
-    "Choose a document": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chọn tài liệu"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escolher documento"
-          }
-        }
-      }
-    },
-    "Transcript": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nội dung hội thoại"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcrição"
-          }
-        }
-      }
-    },
-    "Question line": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dòng câu hỏi"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Linha da pergunta"
-          }
-        }
-      }
-    },
-    "Answer line": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dòng trả lời"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Linha da resposta"
-          }
-        }
-      }
-    },
-    "Add excerpt": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chọn đoạn trích"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adicionar trecho"
-          }
-        }
-      }
-    },
-    "Approve selected excerpts": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Duyệt các đoạn đã chọn"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aprovar trechos selecionados"
-          }
-        }
-      }
-    },
-    "Pasted transcript": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hội thoại đã dán"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcrição colada"
-          }
-        }
-      }
-    },
-    "Withdraw imported source": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thu hồi nguồn đã nhập"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retirar fonte importada"
-          }
-        }
-      }
-    },
-    "Could not import this text. Check the format and limits.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Không thể nhập văn bản này. Hãy kiểm tra định dạng và giới hạn."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não foi possível importar este texto. Confira o formato e os limites."
-          }
-        }
-      }
-    },
-    "Discard import draft": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bỏ bản nháp nhập"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Descartar rascunho da importação"
-          }
-        }
-      }
-    },
-    "Paste text or choose TXT, MD or DOCX body text (up to 4 MiB). DOCX files with external links are unsupported. For PDFs, paste text you have permission to copy. Scans need separate transcription. Limit 64 KiB and 256 lines of extracted text. Select question and answer lines up to 2,000 characters. Your private draft stays on this device until you approve or discard it. Only approved excerpts become lessons. To update a source, withdraw it and import again.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dán văn bản hoặc chọn TXT, MD hay nội dung chính của DOCX (tối đa 4 MiB). DOCX có liên kết ngoài không được hỗ trợ. Với PDF, hãy dán đoạn bạn có quyền sao chép. Bản quét cần chuyển thành văn bản trước. Văn bản tối đa 64 KiB và 256 dòng. Chọn một dòng câu hỏi và một dòng trả lời, mỗi dòng tối đa 2.000 ký tự. Bản nháp riêng được lưu trên thiết bị đến khi bạn duyệt hoặc bỏ. Chỉ đoạn bạn duyệt trở thành bài học. Muốn cập nhật nguồn, hãy thu hồi rồi nhập lại."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cole texto ou escolha TXT, MD ou o corpo de um DOCX (até 4 MiB). DOCX com links externos não é aceito. Para PDF, cole o texto que você tem permissão para copiar. Digitalizações precisam ser transcritas antes. Texto de até 64 KiB e 256 linhas. Selecione linhas de pergunta e resposta de até 2.000 caracteres. Seu rascunho privado fica no aparelho até ser aprovado ou descartado. Apenas trechos aprovados viram lições. Para atualizar uma fonte, retire-a e importe novamente."
-          }
-        }
-      }
-    },
-    "Twin profile and permissions": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hồ sơ và quyền của Twin"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Perfil e permissões do Twin"
-          }
-        }
-      }
-    },
-    "Offline Twin looks up your approved answers by exact question. It uses no AI model, provider, network or paired computer.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Twin ngoại tuyến tra câu trả lời đã duyệt khi câu hỏi khớp chính xác. Chế độ này không dùng model AI, nhà cung cấp, mạng hay máy tính ghép nối."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O Twin offline consulta suas respostas aprovadas para perguntas idênticas. Não usa modelo de IA, provedor, rede nem computador emparelhado."
-          }
-        }
-      }
-    },
-    "Twin name": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tên Twin"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nome do Twin"
-          }
-        }
-      }
-    },
-    "Create named Twin": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tạo hồ sơ Twin"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Criar Twin com nome"
-          }
-        }
-      }
-    },
-    "Save name": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lưu tên"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Salvar nome"
-          }
-        }
-      }
-    },
-    "Pause learning and recall": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tạm dừng học và tra cứu"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pausar aprendizado e consulta"
-          }
-        }
-      }
-    },
-    "Resume learning and recall": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tiếp tục học và tra cứu"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Retomar aprendizado e consulta"
-          }
-        }
-      }
-    },
-    "Learning and recall are paused.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đang tạm dừng học và tra cứu."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O aprendizado e a consulta estão pausados."
-          }
-        }
-      }
-    },
-    "Export saves approved, unambiguous question and answer pairs as readable JSON. Anyone with the file can read them.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tệp JSON xuất ra chứa các cặp hỏi đáp đã duyệt và có đáp án duy nhất. Bất kỳ ai có tệp đều có thể đọc."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A exportação salva perguntas e respostas aprovadas e sem ambiguidade em JSON legível. Quem tiver o arquivo poderá ler seu conteúdo."
-          }
-        }
-      }
-    },
-    "Export approved lessons": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Xuất bài đã duyệt"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exportar lições aprovadas"
-          }
-        }
-      }
-    },
-    "Save approved lessons to selected file": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lưu bài đã duyệt vào tệp đã chọn"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Salvar lições aprovadas no arquivo escolhido"
-          }
-        }
-      }
-    },
-    "Delete local Twin": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Xóa Twin trên máy"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Excluir Twin local"
-          }
-        }
-      }
-    },
-    "Delete the Twin, all messages, drafts and imported lessons from this phone?": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Xóa Twin, toàn bộ tin nhắn, bản nháp và bài đã nhập khỏi điện thoại này?"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Excluir o Twin, todas as mensagens, rascunhos e lições importadas deste aparelho?"
-          }
-        }
-      }
-    },
-    "Cancel": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hủy"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cancelar"
-          }
-        }
-      }
-    },
-    "Edit answer": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sửa câu trả lời"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Editar resposta"
-          }
-        }
-      }
-    },
-    "Revised answer": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Câu trả lời đã sửa"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Resposta revisada"
-          }
-        }
-      }
-    },
-    "Save for review": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lưu để duyệt lại"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Salvar para revisão"
-          }
-        }
-      }
-    },
-    "Remove credentials or payment details before saving. The blocked content was not saved.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hãy bỏ thông tin đăng nhập hoặc thanh toán trước khi lưu. Nội dung bị chặn chưa được lưu."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remova credenciais ou dados de pagamento antes de salvar. O conteúdo bloqueado não foi salvo."
-          }
-        }
-      }
-    }
+    "On-device AI Twin": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "On-device AI Twin"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "AI Twin trên thiết bị này"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Gêmeo de IA neste dispositivo"}},
+        "de": {"stringUnit": {"state": "translated", "value": "KI-Zwilling auf diesem Gerät"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Gemelo de IA en este dispositivo"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Jumeau IA sur cet appareil"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "इस डिवाइस पर AI Twin"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "このデバイスの AI ツイン"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "本机 AI 分身"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "本機 AI 分身"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "ШІ-двійник на цьому пристрої"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bu cihazdaki yapay zekâ ikizi"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Bliźniak AI na tym urządzeniu"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "ИИ-двойник на этом устройстве"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Gemello IA su questo dispositivo"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 기기의 AI 트윈"}},
+        "id": {"stringUnit": {"state": "translated", "value": "AI Twin di perangkat ini"}},
+        "th": {"stringUnit": {"state": "translated", "value": "AI Twin บนอุปกรณ์นี้"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "همزاد هوش مصنوعی روی این دستگاه"}}
+      }},
+    "Could not read or save this chat.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Could not read or save this chat."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không thể đọc hoặc lưu cuộc trò chuyện này."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível ler ou salvar esta conversa."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Sie können diesen Chat nicht lesen oder speichern."}},
+        "es": {"stringUnit": {"state": "translated", "value": "No podéis leer ni guardar este chat."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Vous ne pouvez pas lire ou enregistrer ce chat."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "आप इस चैट को नहीं पढ़ सकते या बचा सकते हैं।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "このチャットを読んだり保存したりできません。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "无法阅读或保存这个聊天。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "無法閱讀或保存這個聊天。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Не можна читати або зберегти цей чат."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bu sohbetleri okuma veya kaydetmeyin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Nie można czytać ani zapisać tego czatu."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Не смогли прочитать или сохранить этот чат."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Non potete leggere o salvare questo chat."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 채팅을 읽거나 저장할 수 없습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Anda tidak bisa membaca atau menyimpan chat ini."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ไม่สามารถอ่านหรือบันทึกแชทนี้ได้"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "نمی توانم این چت را بخوانم یا ذخیره کنم."}}
+      }},
+    "Retry": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Retry"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Thử lại"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Tentar novamente"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Erneut versuchen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Reintentar"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Réessayer"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "फिर कोशिश करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "再試行"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "重试"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "重試"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Повторити"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Tekrar dene"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Ponów"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Повторить"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Riprova"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "다시 시도"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Coba lagi"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ลองอีกครั้ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "تلاش دوباره"}}
+      }},
+    "Withdraw lesson": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Withdraw lesson"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Thu hồi bài học"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Retirar lição"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Lektion zurückziehen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Retirar lección"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Retirer la leçon"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "पाठ वापस लें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "レッスンを撤回"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "撤回学习记录"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "撤回學習記錄"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Відкликати урок"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Dersi geri çek"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wycofaj lekcję"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Отозвать урок"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Ritira lezione"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "학습 내용 철회"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Tarik pelajaran"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ถอนบทเรียน"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پس گرفتن درس"}}
+      }},
+    "Approve lesson": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Approve lesson"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Duyệt bài học"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Aprovar lição"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Lektion bestätigen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Aprobar lección"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Approuver la leçon"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "पाठ मंज़ूर करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "レッスンを承認"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "批准学习记录"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "核准學習記錄"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Схвалити урок"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Dersi onayla"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Zatwierdź lekcję"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Одобрить урок"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Approva lezione"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "학습 내용 승인"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Setujui pelajaran"}},
+        "th": {"stringUnit": {"state": "translated", "value": "อนุมัติบทเรียน"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "تأیید درس"}}
+      }},
+    "Delete message": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Delete message"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Xóa tin nhắn"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Excluir mensagem"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Nachricht löschen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Eliminar mensaje"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Supprimer le message"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "संदेश हटाएँ"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "メッセージを削除"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "删除消息"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "刪除消息"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Видалити повідомлення"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Mesajı sil"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Usunąć wiadomość"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Удалить сообщение"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Elimina messaggio"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "메시지 삭제"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Hapus pesan"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ลบข้อความ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "حذف پیام"}}
+      }},
+    "Message": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Message"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tin nhắn"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Mensagem"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Nachricht"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Mensaje"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Message"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "संदेश"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "メッセージ"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "消息"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "訊息"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Повідомлення"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Mesaj"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wiadomość"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Сообщение"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Messaggio"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "메시지"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pesan"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ข้อความ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پیام"}}
+      }},
+    "Send": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Send"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Gửi"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Enviar"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Senden"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Enviar"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Envoyer"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "भेजें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "送信"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "发送"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "傳送"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Надіслати"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Gönder"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wyślij"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Отправить"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Invia"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "보내기"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Kirim"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ส่ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ارسال"}}
+      }},
+    "AI Twin": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "AI Twin"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "AI Twin"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "AI Twin"}},
+        "de": {"stringUnit": {"state": "translated", "value": "KI-Twin"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Gemelo IA"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Jumeau IA"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "एआई ट्विन"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "AIツイン"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "AI 分身"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "AI 分身"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "ШІ-двійник"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yapay Zekâ İkizi"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Bliźniak AI"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "ИИ-двойник"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Gemello IA"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "AI 트윈"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Kembaran AI"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ฝาแฝด AI"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "همزاد هوش مصنوعی"}}
+      }},
+    "This chat stays on your phone. Answer a question in the chat, approve that lesson, then send the same question to recall it.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "This chat stays on your phone. Answer a question in the chat, approve that lesson, then send the same question to recall it."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Cuộc trò chuyện này được lưu riêng trên điện thoại. Trả lời một câu hỏi trong chat, duyệt bài học rồi gửi lại đúng câu hỏi đó để tra cứu."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Esta conversa fica no seu telefone. Responda a uma pergunta na conversa, aprove a lição e envie a mesma pergunta novamente para recuperar a resposta."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Dieser Chat bleibt auf deinem Telefon. Beantworte eine Frage im Chat, bestätige die Lektion und sende dieselbe Frage erneut, um die Antwort abzurufen."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Este chat se queda en tu teléfono. Responde a una pregunta en el chat, aprueba esa lección y vuelve a enviar la misma pregunta para recuperar la respuesta."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Cette discussion reste sur votre téléphone. Répondez à une question dans la discussion, approuvez cette leçon puis renvoyez la même question pour retrouver la réponse."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "यह चैट आपके फ़ोन पर रहती है। चैट में सवाल का जवाब दें, उस पाठ को मंज़ूर करें और जवाब याद दिलाने के लिए वही सवाल फिर भेजें।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "このチャットはスマートフォン内に保存されます。チャットで質問に答え、そのレッスンを承認します。同じ質問を再度送ると回答を呼び出せます。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "聊天记录保留在手机上。在聊天中回答问题并批准该条学习记录后，再次发送相同问题即可调出答案。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "聊天記錄保留在手機上。在聊天中回答問題並核准該筆學習記錄後，再次傳送相同問題即可叫出答案。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Цей чат залишається на телефоні. Дайте відповідь на запитання в чаті, схваліть урок і знову надішліть те саме запитання, щоб отримати відповідь."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bu sohbet telefonunuzda kalır. Sohbette bir soruyu yanıtlayın, dersi onaylayın ve yanıtı hatırlatmak için aynı soruyu tekrar gönderin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Ten czat pozostaje na telefonie. Odpowiedz na pytanie w czacie, zatwierdź lekcję i wyślij ponownie to samo pytanie, aby przywołać odpowiedź."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Этот чат остаётся на телефоне. Ответьте на вопрос в чате, одобрите урок и снова отправьте тот же вопрос, чтобы получить сохранённый ответ."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Questa chat resta sul telefono. Rispondi a una domanda nella chat, approva la lezione e invia di nuovo la stessa domanda per richiamare la risposta."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 채팅은 휴대전화에 보관됩니다. 채팅에서 질문에 답한 후 해당 학습 내용을 승인하세요. 같은 질문을 다시 보내면 답변을 불러올 수 있습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Obrolan ini tetap di ponsel Anda. Jawab pertanyaan dalam obrolan, setujui pelajarannya, lalu kirim pertanyaan yang sama untuk memanggil kembali jawabannya."}},
+        "th": {"stringUnit": {"state": "translated", "value": "แชตนี้อยู่ในโทรศัพท์ของคุณ ตอบคำถามในแชต อนุมัติบทเรียนนั้น แล้วส่งคำถามเดิมอีกครั้งเพื่อเรียกดูคำตอบ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "این گفتگو در تلفن شما می‌ماند. در گفتگو به پرسشی پاسخ دهید، درس را تأیید کنید و برای بازیابی پاسخ همان پرسش را دوباره بفرستید."}}
+      }},
+    "Answer this question": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Answer this question"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Trả lời câu hỏi này"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Responder a esta pergunta"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Antworten auf diese Frage"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Responde a esta pregunta"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Répondre à cette question"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "इस सवाल का जवाब"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "この質問に答える"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "回答这个问题"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "回答這個問題"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Відповісти на це запитання"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bu soruya cevap verin"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Odpowiedz na to pytanie"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Ответить на этот вопрос"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Rispondi a questa domanda"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 질문에 대답하라"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Jawab pertanyaan ini"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ตอบคําถามนี้"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پاسخ به این سوال"}}
+      }},
+    "Cancel reply": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Cancel reply"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hủy trả lời"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Cancelar resposta"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Antwort verwerfen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Cancelar la respuesta"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Annuler la réponse"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "जवाब रद्द करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "返信をやめる"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "取消回复"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "取消回覆"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Скасувати відповідь"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yanıtı iptal et"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Anuluj odpowiedź"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Отменить ответ"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Annulla la risposta"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "답장 취소"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Batal membalas"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ยกเลิกการตอบกลับ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ردیابی لغو"}}
+      }},
+    "Unlock chat": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Unlock chat"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mở khóa cuộc trò chuyện"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Desbloquear conversa"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Chat entsperren"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Desbloquear el chat"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Déverrouiller le chat"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "चैट का लॉक खोलें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "チャットのロックを解除"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "解锁聊天"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "解鎖聊天"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Розблокувати чат"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Sohbetin kilidini aç"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Odblokuj czat"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Разблокировать чат"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Sblocca la chat"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "채팅 잠금 해제"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Buka kunci obrolan"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ปลดล็อกแชท"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "باز کردن قفل گفت‌وگو"}}
+      }},
+    "Unlock with your phone credentials to continue.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Unlock with your phone credentials to continue."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Xác thực bằng phương thức mở khóa điện thoại để tiếp tục."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Para continuar, confirme sua identidade com o método de desbloqueio do celular."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Bestätige deine Identität mit der Displaysperre deines Telefons, um fortzufahren."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Para continuar, autentícate con el método de desbloqueo de tu teléfono."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Pour continuer, authentifiez-vous avec la méthode de déverrouillage de votre téléphone."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "जारी रखने के लिए अपने फ़ोन का लॉक खोलने का तरीका इस्तेमाल करके पहचान की पुष्टि करें।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "続けるにはスマートフォンのロック解除方法で本人確認してください。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "请使用手机的解锁方式验证身份以继续。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "請使用手機的解鎖方式驗證身分以繼續。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Щоб продовжити, підтвердьте особу способом розблокування телефона."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Devam etmek için telefonunuzun kilit açma yöntemiyle kimliğinizi doğrulayın."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Aby kontynuować, potwierdź tożsamość metodą odblokowywania telefonu."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Для продолжения подтвердите личность способом разблокировки телефона."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Per continuare, autenticati con il metodo di sblocco del telefono."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "계속하려면 휴대전화 잠금 해제 방법으로 본인 인증을 하세요."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Untuk melanjutkan, verifikasi identitas dengan metode buka kunci ponsel Anda."}},
+        "th": {"stringUnit": {"state": "translated", "value": "หากต้องการดำเนินการต่อ โปรดยืนยันตัวตนด้วยวิธีปลดล็อกโทรศัพท์ของคุณ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "برای ادامه، با روش باز کردن قفل تلفن خود هویتتان را تأیید کنید."}}
+      }},
+    "Older messages": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Older messages"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tin nhắn cũ hơn"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Mensagens anteriores"}},
+        "de": {"stringUnit": {"state": "translated", "value": "ältere Nachrichten"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Más antiguos mensajes"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Les messages plus anciens"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "पुराने संदेश"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "古いメッセージ"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "较早的消息"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "較早的訊息"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Старіші повідомлення"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yaşlı Mesajlar"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Starsze wiadomości"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Старые сообщения"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Messaggi vecchi"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "오래된 메시지"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Mesej Lama"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ข้อความเก่า"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پیام های قدیمی"}}
+      }},
+    "Newer messages": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Newer messages"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tin nhắn mới hơn"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Mensagens mais recentes"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Neue Nachrichten"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Más mensajes"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Nouveaux messages"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "नए संदेश"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "新しいメッセージ"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "新消息"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "新消息"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Нові повідомлення"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yeni mesajlar"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Nowe wiadomości"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Новые сообщения"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Nuovi messaggi"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "새로운 메시지"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pesan Baru"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ข้อความใหม่"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پیام های جدید"}}
+      }},
+    "Source question was deleted.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Source question was deleted."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Câu hỏi nguồn đã bị xóa."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "A pergunta original foi excluída."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Die Quellfrage wurde gelöscht."}},
+        "es": {"stringUnit": {"state": "translated", "value": "La pregunta de fuente fue eliminada."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "La question source a été supprimée."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "स्रोत प्रश्न को हटा दिया गया है।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "ソース質問は削除されました。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "源问题已被删除。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "源問題已被刪除。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Питання джерела було видалено."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Kaynak sorusu kaldırıldı."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Pytanie źródłowe zostało usunięte."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Источник вопроса был удален."}},
+        "it": {"stringUnit": {"state": "translated", "value": "La domanda di fonte è stata cancellata."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "출처 질문이 삭제되었습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pertanyaan sumber telah dihapus."}},
+        "th": {"stringUnit": {"state": "translated", "value": "คําถามแหล่งข้อมูลถูกลบ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "سوال منبع حذف شد."}}
+      }},
+    "Import excerpts": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Import excerpts"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Nhập đoạn trích"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Importar trechos"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Auszüge importieren"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Importar fragmentos"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Importer des extraits"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "अंश इंपोर्ट करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "抜粋を読み込む"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "导入片段"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "匯入片段"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Імпортувати уривки"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Alıntıları içe aktar"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Importuj fragmenty"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Импортировать фрагменты"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Importa estratti"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "발췌문 가져오기"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Impor kutipan"}},
+        "th": {"stringUnit": {"state": "translated", "value": "นำเข้าข้อความที่คัดมา"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "درون‌ریزی گزیده‌ها"}}
+      }},
+    "Choose a document": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Choose a document"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chọn tài liệu"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Escolher documento"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Wählen Sie ein Dokument"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Elegir un documento"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Choisir un document"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "एक दस्तावेज़ चुनें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "ドキュメントを選択"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "选择文件"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "選擇文件"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Вибір документа"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bir belge seçin"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wybierz dokument"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Выберите документ"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Scegli un documento"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "문서를 선택하십시오"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pilih dokumen"}},
+        "th": {"stringUnit": {"state": "translated", "value": "เลือกเอกสาร"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "انتخاب یک سند"}}
+      }},
+    "Transcript": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Transcript"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Nội dung hội thoại"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Transcrição"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Transkript"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Transcrición"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Transcriptions"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "ट्रांसमिशन"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "文字起こし"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "文字记录"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "逐字稿"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Транскрипт"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Konuşma dökümü"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Transkrypcja"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Расшифровка"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Trascrizione"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "녹취록"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Transkrip"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ข้อความถอดเสียง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ترجمه"}}
+      }},
+    "Question line": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Question line"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Dòng câu hỏi"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Linha da pergunta"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Zeile mit Frage"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Línea de la pregunta"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Ligne de la question"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "सवाल की पंक्ति"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "質問の行"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "问题所在行"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "問題所在行"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Рядок запитання"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Soru satırı"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wiersz pytania"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Строка вопроса"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Riga della domanda"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "질문 행"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Baris pertanyaan"}},
+        "th": {"stringUnit": {"state": "translated", "value": "บรรทัดคำถาม"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "خط پرسش"}}
+      }},
+    "Answer line": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Answer line"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Dòng trả lời"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Linha da resposta"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Zeile mit Antwort"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Línea de la respuesta"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Ligne de la réponse"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "जवाब की पंक्ति"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "回答の行"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "答案所在行"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "答案所在行"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Рядок відповіді"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yanıt satırı"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wiersz odpowiedzi"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Строка ответа"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Riga della risposta"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "답변 행"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Baris jawaban"}},
+        "th": {"stringUnit": {"state": "translated", "value": "บรรทัดคำตอบ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "خط پاسخ"}}
+      }},
+    "Add excerpt": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Add excerpt"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Thêm đoạn trích"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Adicionar trecho"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Auszug hinzufügen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Añadir fragmento"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Ajouter un extrait"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "अंश जोड़ें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "抜粋を追加"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "添加片段"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "新增片段"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Додати уривок"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Alıntı ekle"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Dodaj fragment"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Добавить фрагмент"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Aggiungi estratto"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "발췌문 추가"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Tambahkan kutipan"}},
+        "th": {"stringUnit": {"state": "translated", "value": "เพิ่มข้อความที่คัดมา"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "افزودن گزیده"}}
+      }},
+    "Approve selected excerpts": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Approve selected excerpts"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Duyệt các đoạn đã chọn"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Aprovar trechos selecionados"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Ausgewählte Auszüge bestätigen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Aprobar fragmentos seleccionados"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Approuver les extraits sélectionnés"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "चुने गए अंश मंज़ूर करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "選択した抜粋を承認"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "批准所选摘录"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "核准所選摘錄"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Схвалити вибрані уривки"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Seçilen alıntıları onayla"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Zatwierdź wybrane fragmenty"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Одобрить выбранные фрагменты"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Approva gli estratti selezionati"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "선택한 발췌문 승인"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Setujui kutipan yang dipilih"}},
+        "th": {"stringUnit": {"state": "translated", "value": "อนุมัติข้อความที่เลือก"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "تأیید گزیده‌های انتخابی"}}
+      }},
+    "Pasted transcript": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Pasted transcript"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hội thoại đã dán"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Transcrição colada"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Eingefügtes Transkript"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Transcripción pegada"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Transcription collée"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "पेस्ट की गई बातचीत"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "貼り付けた会話記録"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "粘贴的聊天记录"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "貼上的聊天記錄"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Вставлений текст розмови"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yapıştırılan konuşma metni"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wklejony zapis rozmowy"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Вставленная расшифровка"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Trascrizione incollata"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "붙여넣은 대화 기록"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Transkrip yang ditempel"}},
+        "th": {"stringUnit": {"state": "translated", "value": "บันทึกการสนทนาที่วาง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "متن گفت‌وگوی جای‌گذاری‌شده"}}
+      }},
+    "Withdraw imported source": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Withdraw imported source"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Thu hồi nguồn đã nhập"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Retirar fonte importada"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Importierte Quelle zurückziehen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Retirar fuente importada"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Retirer la source importée"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "इंपोर्ट किया गया स्रोत वापस लें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "読み込んだソースを撤回"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "撤回导入的来源"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "撤回匯入的來源"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Відкликати імпортоване джерело"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "İçe aktarılan kaynağı geri çek"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wycofaj zaimportowane źródło"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Отозвать импортированный источник"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Ritira la fonte importata"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "가져온 출처 철회"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Tarik sumber yang diimpor"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ถอนแหล่งข้อมูลที่นำเข้า"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پس گرفتن منبع واردشده"}}
+      }},
+    "Could not import this text. Check the format and limits.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Could not import this text. Check the format and limits."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không thể nhập văn bản này. Hãy kiểm tra định dạng và giới hạn."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível importar este texto. Confira o formato e os limites."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Ich konnte diesen Text nicht importieren. Überprüfen Sie Format und Grenzen."}},
+        "es": {"stringUnit": {"state": "translated", "value": "No se puede importar este texto. Véase el formato y los límites."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Je ne pourrais pas importer ce texte. Vérifiez le format et les limites."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "इस पाठ को नहीं ले जाया जा सकता। प्रारूप और सीमाओं की जांच करें।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "このテキストは入力できません。 フォーマットと制限をチェック"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "不能引入这篇文章。 查看格式和限制。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "不能引入這篇文章。 查看格式和限制。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Цей текст не може бути імпортуваний. Перевірте формат і обмеження."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bu yazıyı içeri giremezsiniz. Formatı ve sınırlarını kontrol edin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Nie można importować tego tekstu. Sprawdź format i limity."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Не мог бы импортировать этот текст. Проверьте формат и границы."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Non si può importare questo testo. Verifica il formato e i limiti."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 글을 입력할 수는 없었다. 형식과 제한을 확인하십시오."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Tidak bisa mengimport teks ini. Periksa format dan batas."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ไม่สามารถนําเข้าข้อความนี้ได้ ตรวจสอบรูปแบบและข้อ จํากัด"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "نمی توانم این متن را وارد کنم. بررسی فرم و محدودیت ها"}}
+      }},
+    "Discard import draft": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Discard import draft"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Bỏ bản nháp nhập"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Descartar rascunho de importação"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Importentwurf verwerfen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Descartar borrador de importación"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Abandonner le brouillon d’importation"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "इंपोर्ट का ड्राफ़्ट हटाएँ"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "読み込みの下書きを破棄"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "丢弃导入草稿"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "捨棄匯入草稿"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Відкинути чернетку імпорту"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "İçe aktarma taslağını sil"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Odrzuć szkic importu"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Удалить черновик импорта"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Scarta la bozza di importazione"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "가져오기 초안 삭제"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Buang draf impor"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ทิ้งฉบับร่างการนำเข้า"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "حذف پیش‌نویس ورود داده"}}
+      }},
+    "Paste text or choose TXT, MD or DOCX body text (up to 4 MiB). DOCX files with external links are unsupported. For PDFs, paste text you have permission to copy. Scans need separate transcription. Limit 64 KiB and 256 lines of extracted text. Select question and answer lines up to 2,000 characters. Your private draft stays on this device until you approve or discard it. Only approved excerpts become lessons. To update a source, withdraw it and import again.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Paste text or choose TXT, MD or DOCX body text (up to 4 MiB). DOCX files with external links are unsupported. For PDFs, paste text you have permission to copy. Scans need separate transcription. Limit 64 KiB and 256 lines of extracted text. Select question and answer lines up to 2,000 characters. Your private draft stays on this device until you approve or discard it. Only approved excerpts become lessons. To update a source, withdraw it and import again."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Dán văn bản hoặc chọn TXT, MD hay nội dung chính của DOCX (tối đa 4 MiB). DOCX có liên kết ngoài không được hỗ trợ. Với PDF, hãy dán đoạn bạn có quyền sao chép. Bản quét cần chuyển thành văn bản trước. Văn bản tối đa 64 KiB và 256 dòng. Chọn một dòng câu hỏi và một dòng trả lời, mỗi dòng tối đa 2.000 ký tự. Bản nháp riêng được lưu trên thiết bị đến khi bạn duyệt hoặc bỏ. Chỉ đoạn bạn duyệt trở thành bài học. Muốn cập nhật nguồn, hãy thu hồi rồi nhập lại."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Cole texto ou escolha TXT, MD ou o corpo de um DOCX (até 4 MiB). DOCX com links externos não é aceito. Para PDF, cole o texto que você tem permissão para copiar. Digitalizações precisam ser transcritas antes. Texto de até 64 KiB e 256 linhas. Selecione linhas de pergunta e resposta de até 2.000 caracteres. Seu rascunho privado fica no aparelho até ser aprovado ou descartado. Apenas trechos aprovados viram lições. Para atualizar uma fonte, retire-a e importe novamente."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Füge Text ein oder wähle TXT, MD oder den Haupttext einer DOCX-Datei (bis zu 4 MiB). DOCX-Dateien mit externen Links werden nicht unterstützt. Füge bei PDFs nur Text ein, den du kopieren darfst. Scans müssen separat transkribiert werden. Der extrahierte Text darf höchstens 64 KiB und 256 Zeilen umfassen. Wähle je eine Frage- und Antwortzeile mit bis zu 2.000 Zeichen. Dein privater Entwurf bleibt auf diesem Gerät, bis du ihn genehmigst oder verwirfst. Nur genehmigte Auszüge werden zu Lektionen. Um eine Quelle zu aktualisieren, ziehe sie zurück und importiere sie erneut."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Pega texto o elige un archivo TXT, MD o el cuerpo de un DOCX (hasta 4 MiB). No se admiten DOCX con enlaces externos. Para PDF, pega solo texto que tengas permiso para copiar. Los escaneos requieren una transcripción aparte. El texto extraído se limita a 64 KiB y 256 líneas. Selecciona una línea de pregunta y otra de respuesta de hasta 2000 caracteres cada una. El borrador privado permanece en este dispositivo hasta que lo apruebes o descartes. Solo los fragmentos aprobados se convierten en lecciones. Para actualizar una fuente, retírala y vuelve a importarla."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Collez du texte ou choisissez un fichier TXT, MD ou le corps d’un DOCX (4 MiB maximum). Les DOCX contenant des liens externes ne sont pas pris en charge. Pour les PDF, collez du texte que vous avez le droit de copier. Les documents numérisés nécessitent une transcription distincte. Le texte extrait est limité à 64 KiB et 256 lignes. Sélectionnez une ligne de question et une ligne de réponse de 2 000 caractères maximum chacune. Votre brouillon privé reste sur cet appareil jusqu’à ce que vous l’approuviez ou le rejetiez. Seuls les extraits approuvés deviennent des leçons. Pour actualiser une source, retirez-la et réimportez-la."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "टेक्स्ट पेस्ट करें या TXT, MD या DOCX का मुख्य टेक्स्ट चुनें (अधिकतम 4 MiB)। बाहरी लिंक वाली DOCX फ़ाइलें समर्थित नहीं हैं। PDF से सिर्फ़ वही टेक्स्ट पेस्ट करें जिसे कॉपी करने की अनुमति है। स्कैन को अलग से टेक्स्ट में बदलना होगा। निकाले गए टेक्स्ट की सीमा 64 KiB और 256 पंक्तियाँ है। सवाल और जवाब की एक-एक पंक्ति चुनें, हर पंक्ति में अधिकतम 2,000 अक्षर हों। आपका निजी ड्राफ़्ट तब तक इसी डिवाइस पर रहता है जब तक आप उसे मंज़ूर या खारिज नहीं करते। केवल मंज़ूर किए गए अंश पाठ बनते हैं। स्रोत अपडेट करने के लिए उसे वापस लें और फिर से इंपोर्ट करें।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "テキストを貼り付けるか、TXT、MD、または DOCX の本文（最大 4 MiB）を選択してください。外部リンクを含む DOCX は非対応です。PDF の場合はコピーが許可されたテキストを貼り付けてください。スキャン画像は別途文字起こしが必要です。抽出できるテキストは最大 64 KiB、256 行です。質問と回答の行をそれぞれ 2,000 文字以内で選択してください。非公開の下書きは承認または破棄するまでこの端末に残ります。承認した抜粋だけが学習内容になります。ソースを更新するには、いったん撤回して再度読み込んでください。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "粘贴文本，或选择 TXT、MD 或 DOCX 正文（最大 4 MiB）。不支持含外部链接的 DOCX。对于 PDF，请粘贴你有权复制的文本。扫描件需要单独转录。提取的文本最多为 64 KiB、256 行。请选择问题行和答案行，每行最多 2,000 个字符。私密草稿会保留在此设备上，直到你批准或丢弃。只有批准的片段才会成为学习记录。要更新来源，请先撤回，再重新导入。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "貼上文字，或選擇 TXT、MD 或 DOCX 本文（最大 4 MiB）。不支援含外部連結的 DOCX。使用 PDF 時，請貼上你有權複製的文字。掃描檔需要另外轉錄。擷取的文字最多為 64 KiB、256 行。請選擇問題行和答案行，每行最多 2,000 個字元。私人草稿會保留在此裝置上，直到你核准或捨棄。只有核准的片段會成為學習記錄。如要更新來源，請先撤回，再重新匯入。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Вставте текст або виберіть TXT, MD чи основний текст DOCX (до 4 MiB). DOCX із зовнішніми посиланнями не підтримуються. Для PDF вставте текст, який маєте право копіювати. Скани потрібно розшифрувати окремо. Обмеження для видобутого тексту — 64 KiB та 256 рядків. Виберіть рядки запитання й відповіді до 2 000 символів кожен. Приватна чернетка залишається на пристрої, доки ви її не схвалите або не відкинете. Лише схвалені уривки стають уроками. Щоб оновити джерело, відкличте його й імпортуйте знову."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Metin yapıştırın veya TXT, MD ya da DOCX gövde metni seçin (en fazla 4 MiB). Dış bağlantı içeren DOCX dosyaları desteklenmez. PDF için kopyalama izniniz olan metni yapıştırın. Taramalar ayrıca metne dönüştürülmelidir. Çıkarılan metin en fazla 64 KiB ve 256 satır olabilir. Her biri en fazla 2.000 karakter olan soru ve yanıt satırlarını seçin. Özel taslağınız siz onaylayana veya silene kadar bu cihazda kalır. Yalnızca onaylanmış alıntılar ders olur. Kaynağı güncellemek için geri çekip yeniden içe aktarın."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wklej tekst lub wybierz TXT, MD albo treść główną DOCX (do 4 MiB). Pliki DOCX z linkami zewnętrznymi nie są obsługiwane. Z pliku PDF wklej tekst, który wolno Ci kopiować. Skany wymagają osobnej transkrypcji. Wyodrębniony tekst może mieć do 64 KiB i 256 wierszy. Wybierz wiersze pytania i odpowiedzi po maksymalnie 2 000 znaków. Prywatny szkic pozostaje na tym urządzeniu do zatwierdzenia lub odrzucenia. Tylko zatwierdzone fragmenty stają się lekcjami. Aby zaktualizować źródło, wycofaj je i zaimportuj ponownie."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Вставьте текст или выберите TXT, MD либо основной текст DOCX (до 4 MiB). DOCX с внешними ссылками не поддерживаются. Для PDF вставьте текст, который вам разрешено копировать. Сканы нужно расшифровать отдельно. Извлечённый текст ограничен 64 KiB и 256 строками. Выберите строки вопроса и ответа длиной до 2 000 символов каждая. Личный черновик остаётся на устройстве, пока вы его не одобрите или не отклоните. Только одобренные фрагменты становятся уроками. Чтобы обновить источник, отзовите его и импортируйте заново."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Incolla il testo o scegli TXT, MD o il corpo di un DOCX (fino a 4 MiB). I DOCX con link esterni non sono supportati. Per i PDF incolla testo che hai il permesso di copiare. Le scansioni richiedono una trascrizione separata. Il testo estratto è limitato a 64 KiB e 256 righe. Scegli una riga per la domanda e una per la risposta, fino a 2.000 caratteri ciascuna. La bozza privata resta sul dispositivo finché non la approvi o la scarti. Solo gli estratti approvati diventano lezioni. Per aggiornare una fonte, ritirala e importala di nuovo."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "텍스트를 붙여넣거나 TXT, MD 또는 DOCX 본문을 선택하세요(최대 4 MiB). 외부 링크가 있는 DOCX 파일은 지원되지 않습니다. PDF는 복사 권한이 있는 텍스트를 붙여넣으세요. 스캔본은 별도로 텍스트로 변환해야 합니다. 추출된 텍스트는 최대 64 KiB 및 256줄로 제한됩니다. 질문과 답변을 각각 최대 2,000자의 한 줄로 선택하세요. 비공개 초안은 승인하거나 폐기할 때까지 이 기기에 남습니다. 승인된 발췌문만 학습 내용이 됩니다. 출처를 업데이트하려면 철회한 후 다시 가져오세요."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Tempel teks atau pilih TXT, MD, atau isi utama DOCX (hingga 4 MiB). DOCX dengan tautan eksternal tidak didukung. Untuk PDF, tempel teks yang boleh Anda salin. Hasil pemindaian perlu ditranskripsikan terpisah. Teks yang diekstrak dibatasi hingga 64 KiB dan 256 baris. Pilih baris pertanyaan dan jawaban, masing-masing hingga 2.000 karakter. Draf pribadi tetap di perangkat ini hingga Anda menyetujui atau membuangnya. Hanya kutipan yang disetujui yang menjadi pelajaran. Untuk memperbarui sumber, tarik lalu impor kembali."}},
+        "th": {"stringUnit": {"state": "translated", "value": "วางข้อความหรือเลือก TXT, MD หรือเนื้อหาหลักของ DOCX (สูงสุด 4 MiB) ไม่รองรับ DOCX ที่มีลิงก์ภายนอก สำหรับ PDF ให้วางข้อความที่คุณมีสิทธิ์คัดลอก เอกสารสแกนต้องถอดข้อความแยกต่างหาก ข้อความที่ดึงออกมาจำกัดที่ 64 KiB และ 256 บรรทัด เลือกบรรทัดคำถามและคำตอบไม่เกินบรรทัดละ 2,000 อักขระ ฉบับร่างส่วนตัวจะอยู่ในอุปกรณ์นี้จนกว่าคุณจะอนุมัติหรือทิ้ง เฉพาะส่วนที่อนุมัติแล้วเท่านั้นที่จะกลายเป็นบทเรียน หากต้องการอัปเดตแหล่งข้อมูล ให้ถอนออกแล้วนำเข้าอีกครั้ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "متن را جای‌گذاری کنید یا TXT،‏ MD یا متن اصلی DOCX را انتخاب کنید (حداکثر 4 MiB). فایل‌های DOCX دارای پیوند خارجی پشتیبانی نمی‌شوند. برای PDF متنی را جای‌گذاری کنید که اجازهٔ کپی آن را دارید. اسکن‌ها باید جداگانه به متن تبدیل شوند. متن استخراج‌شده حداکثر 64 KiB و 256 خط است. خط پرسش و خط پاسخ را هر یک تا 2,000 نویسه انتخاب کنید. پیش‌نویس خصوصی تا زمان تأیید یا دور انداختن روی همین دستگاه می‌ماند. فقط گزیده‌های تأییدشده به درس تبدیل می‌شوند. برای به‌روزرسانی منبع، آن را پس بگیرید و دوباره وارد کنید."}}
+      }},
+    "Twin profile and permissions": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Twin profile and permissions"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hồ sơ và quyền của Twin"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Perfil e permissões do Twin"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Twin-Profil und Berechtigungen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Perfil y permisos de Twin"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Profil et autorisations de Twin"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "Twin की प्रोफ़ाइल और अनुमतियाँ"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "Twin のプロフィールと権限"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "分身资料和权限"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "分身資料與權限"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Профіль і дозволи двійника"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "İkiz profili ve izinleri"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Profil i uprawnienia bliźniaka"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Профиль и разрешения двойника"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Profilo e autorizzazioni di Twin"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "트윈 프로필 및 권한"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Profil dan izin Twin"}},
+        "th": {"stringUnit": {"state": "translated", "value": "โปรไฟล์และสิทธิ์ของ Twin"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "نمایه و مجوزهای همزاد"}}
+      }},
+    "Offline Twin looks up your approved answers by exact question. It uses no AI model, provider, network or paired computer.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Offline Twin looks up your approved answers by exact question. It uses no AI model, provider, network or paired computer."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Twin ngoại tuyến tra câu trả lời đã duyệt khi câu hỏi khớp chính xác. Chế độ này không dùng model AI, nhà cung cấp, mạng hay máy tính ghép nối."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "O Twin offline busca suas respostas aprovadas pela pergunta exata. Não usa modelo de IA, provedor, rede ou computador emparelhado."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Der Offline-Twin findet deine bestätigten Antworten anhand des genauen Wortlauts der Frage. Er verwendet weder KI-Modell noch Anbieter, Netzwerk oder gekoppelten Computer."}},
+        "es": {"stringUnit": {"state": "translated", "value": "El Twin sin conexión busca respuestas aprobadas por ti si la pregunta coincide exactamente. No usa modelos de IA, proveedores, red ni ordenadores vinculados."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Le Twin hors ligne recherche vos réponses approuvées à partir du texte exact de la question. Il n’utilise ni modèle d’IA, ni fournisseur, ni réseau, ni ordinateur associé."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "ऑफ़लाइन Twin हूबहू सवाल के आधार पर आपके मंज़ूर किए जवाब खोजता है। यह किसी AI मॉडल, प्रदाता, नेटवर्क या पेयर किए गए कंप्यूटर का उपयोग नहीं करता।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "オフラインの Twin は質問が完全に一致した場合に承認済みの回答を検索します。AI モデル、プロバイダー、ネットワーク、ペアリング済みのパソコンは使いません。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "离线 Twin 仅在问题完全匹配时查找你批准的答案。不使用 AI 模型、服务商、网络或已配对的电脑。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "離線 Twin 僅在問題完全相符時查找你核准的答案。不使用 AI 模型、服務供應商、網路或已配對的電腦。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Офлайн-Twin шукає схвалені відповіді за точним збігом запитання. Він не використовує модель ШІ, постачальника, мережу чи спарений комп’ютер."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Çevrimdışı Twin, onayladığınız yanıtları sorunun tam metniyle arar. Yapay zekâ modeli, sağlayıcı, ağ veya eşlenmiş bilgisayar kullanmaz."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Twin offline wyszukuje zatwierdzone odpowiedzi na podstawie dokładnej treści pytania. Nie korzysta z modelu AI, dostawcy, sieci ani sparowanego komputera."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Офлайн-Twin ищет одобренные вами ответы по точному совпадению вопроса. Он не использует модель ИИ, поставщика, сеть или сопряжённый компьютер."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Twin offline cerca le risposte approvate in base al testo esatto della domanda. Non usa modelli di IA, fornitori, rete o computer associati."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "오프라인 Twin은 질문이 정확히 일치할 때 승인된 답변을 찾습니다. AI 모델, 제공업체, 네트워크 또는 페어링된 컴퓨터를 사용하지 않습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Twin offline mencari jawaban yang Anda setujui berdasarkan pertanyaan yang sama persis. Tidak menggunakan model AI, penyedia, jaringan, atau komputer yang dipasangkan."}},
+        "th": {"stringUnit": {"state": "translated", "value": "Twin แบบออฟไลน์ค้นหาคำตอบที่คุณอนุมัติจากคำถามที่ตรงกันทุกคำ โดยไม่ใช้โมเดล AI ผู้ให้บริการ เครือข่าย หรือคอมพิวเตอร์ที่จับคู่ไว้"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "Twin آفلاین با تطبیق دقیق پرسش، پاسخ‌های تأییدشدهٔ شما را پیدا می‌کند. از مدل هوش مصنوعی، ارائه‌دهنده، شبکه یا رایانهٔ جفت‌شده استفاده نمی‌کند."}}
+      }},
+    "Twin name": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Twin name"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tên Twin"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Nome do Twin"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Name des Twins"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Nombre del gemelo"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Nom du jumeau"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "Twin का नाम"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "ツインの名前"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "分身名称"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "分身名稱"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Ім’я двійника"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "İkiz adı"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Nazwa bliźniaka"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Имя двойника"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Nome del gemello"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "트윈 이름"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Nama Twin"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ชื่อ Twin"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "نام همزاد"}}
+      }},
+    "Create named Twin": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Create named Twin"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tạo hồ sơ Twin"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Criar Twin com nome"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Twin mit Namen erstellen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Crear gemelo con nombre"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Créer un jumeau nommé"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "नाम वाला Twin बनाएँ"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "名前を付けてツインを作成"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "创建并命名分身"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "建立並命名分身"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Створити двійника з іменем"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Adlandırılmış ikiz oluştur"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Utwórz bliźniaka z nazwą"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Создать двойника с именем"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Crea un gemello con nome"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이름을 지정해 트윈 만들기"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Buat Twin dengan nama"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ตั้งชื่อและสร้าง Twin"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ایجاد همزاد با نام"}}
+      }},
+    "Save name": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Save name"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Lưu tên"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Salvar nome"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Namen speichern"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Guardar nombre"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Enregistrer le nom"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "नाम सहेजें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "名前を保存"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "保存名称"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "儲存名稱"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Зберегти ім’я"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Adı kaydet"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Zapisz nazwę"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Сохранить имя"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Salva nome"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이름 저장"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Simpan nama"}},
+        "th": {"stringUnit": {"state": "translated", "value": "บันทึกชื่อ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ذخیرهٔ نام"}}
+      }},
+    "Pause learning and recall": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Pause learning and recall"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tạm dừng học và gợi nhớ"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Pausar aprendizado e recuperação de memórias"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Lernen und Abrufen pausieren"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Pausar el aprendizaje y la recuperación de recuerdos"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Suspendre l’apprentissage et le rappel"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "सीखना और याद करना रोकें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "学習と記憶の呼び出しを一時停止"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "暂停学习和回忆"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "暫停學習與回憶"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Призупинити навчання та пригадування"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Öğrenmeyi ve hatırlamayı duraklat"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wstrzymaj uczenie się i przypominanie"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Приостановить обучение и воспоминание"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Sospendi apprendimento e richiamo dei ricordi"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "학습 및 기억 불러오기 일시 중지"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Jeda pembelajaran dan pengingatan"}},
+        "th": {"stringUnit": {"state": "translated", "value": "หยุดการเรียนรู้และการเรียกคืนความจำชั่วคราว"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "توقف موقت یادگیری و یادآوری"}}
+      }},
+    "Resume learning and recall": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Resume learning and recall"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tiếp tục học và gợi nhớ"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Retomar aprendizado e recuperação de memórias"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Lernen und Abrufen fortsetzen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Reanudar el aprendizaje y la recuperación de recuerdos"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Reprendre l’apprentissage et le rappel"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "सीखना और याद करना फिर शुरू करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "学習と記憶の呼び出しを再開"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "恢复学习和回忆"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "恢復學習與回憶"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Відновити навчання та пригадування"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Öğrenmeye ve hatırlamaya devam et"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wznów uczenie się i przypominanie"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Возобновить обучение и воспоминание"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Riprendi apprendimento e richiamo dei ricordi"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "학습 및 기억 불러오기 재개"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Lanjutkan pembelajaran dan pengingatan"}},
+        "th": {"stringUnit": {"state": "translated", "value": "เรียนรู้และเรียกคืนความจำต่อ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ازسرگیری یادگیری و یادآوری"}}
+      }},
+    "Learning and recall are paused.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Learning and recall are paused."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đã tạm dừng học và gợi nhớ."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Aprendizado e recuperação de memórias em pausa."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Lernen und Abrufen sind pausiert."}},
+        "es": {"stringUnit": {"state": "translated", "value": "El aprendizaje y la recuperación de recuerdos están en pausa."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "L’apprentissage et le rappel sont suspendus."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "सीखना और याद करना रुका हुआ है।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "学習と記憶の呼び出しは一時停止中です。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "学习和回忆已暂停。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "學習與回憶已暫停。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Навчання та пригадування призупинено."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Öğrenme ve hatırlama duraklatıldı."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Uczenie się i przypominanie są wstrzymane."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Обучение и воспоминание приостановлены."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Apprendimento e richiamo dei ricordi sospesi."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "학습 및 기억 불러오기가 일시 중지되었습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pembelajaran dan pengingatan dijeda."}},
+        "th": {"stringUnit": {"state": "translated", "value": "หยุดการเรียนรู้และการเรียกคืนความจำชั่วคราวแล้ว"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "یادگیری و یادآوری موقتاً متوقف شده‌اند."}}
+      }},
+    "Export saves approved, unambiguous question and answer pairs as readable JSON. Anyone with the file can read them.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Export saves approved, unambiguous question and answer pairs as readable JSON. Anyone with the file can read them."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tệp JSON xuất ra chứa các cặp hỏi đáp đã duyệt và có đáp án duy nhất. Bất kỳ ai có tệp đều có thể đọc."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "A exportação salva pares aprovados e inequívocos de perguntas e respostas em JSON legível. Qualquer pessoa com o arquivo pode ler o conteúdo."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Der Export speichert bestätigte, eindeutige Frage-Antwort-Paare als lesbares JSON. Wer die Datei hat, kann sie lesen."}},
+        "es": {"stringUnit": {"state": "translated", "value": "La exportación guarda pares inequívocos y aprobados de preguntas y respuestas en JSON legible. Cualquier persona que tenga el archivo puede leerlos."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "L’export enregistre les paires question-réponse approuvées et sans ambiguïté en JSON lisible. Toute personne qui possède le fichier peut les lire."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "एक्सपोर्ट में मंज़ूर किए गए स्पष्ट सवाल-जवाब के जोड़े पढ़ने योग्य JSON में सेव होते हैं। फ़ाइल पाने वाला कोई भी व्यक्ति इन्हें पढ़ सकता है।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "承認済みで対応が明確な質問と回答の組を、読める JSON 形式で書き出します。ファイルを持っている人は誰でも内容を読めます。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "导出时会将已批准且对应关系明确的问答对保存为可读的 JSON 文件。任何拿到文件的人都能阅读内容。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "匯出時會將已核准且對應關係明確的問答組合儲存為可讀的 JSON 檔案。任何取得檔案的人都能閱讀內容。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Експорт зберігає схвалені однозначні пари запитань і відповідей у читабельному форматі JSON. Їх може прочитати кожен, хто має файл."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Dışa aktarma, onaylanmış ve eşleşmesi kesin soru-yanıt çiftlerini okunabilir JSON olarak kaydeder. Dosyaya sahip herkes bunları okuyabilir."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Eksport zapisuje zatwierdzone, jednoznaczne pary pytań i odpowiedzi w czytelnym formacie JSON. Każdy, kto ma plik, może je przeczytać."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "При экспорте одобренные однозначные пары вопросов и ответов сохраняются в читаемом формате JSON. Их может прочитать любой, у кого есть файл."}},
+        "it": {"stringUnit": {"state": "translated", "value": "L’esportazione salva le coppie di domande e risposte approvate e univoche in formato JSON leggibile. Chiunque abbia il file può leggerle."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "승인되었고 대응 관계가 명확한 질문과 답변 쌍을 읽을 수 있는 JSON으로 내보냅니다. 파일이 있는 사람은 누구나 내용을 읽을 수 있습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Ekspor menyimpan pasangan pertanyaan dan jawaban yang disetujui dan tidak ambigu dalam format JSON yang dapat dibaca. Siapa pun yang memiliki file dapat membacanya."}},
+        "th": {"stringUnit": {"state": "translated", "value": "การส่งออกจะบันทึกคู่คำถามและคำตอบที่อนุมัติแล้วและจับคู่ได้ชัดเจนเป็น JSON ที่อ่านได้ ทุกคนที่มีไฟล์นี้สามารถอ่านเนื้อหาได้"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "هنگام خروجی گرفتن، جفت‌های تأییدشده و بدون ابهام پرسش و پاسخ به‌صورت JSON خوانا ذخیره می‌شوند. هر کسی که فایل را داشته باشد می‌تواند آن‌ها را بخواند."}}
+      }},
+    "Export approved lessons": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Export approved lessons"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Xuất bài đã duyệt"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Exportar lições aprovadas"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Bestätigte Lektionen exportieren"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Exportar lecciones aprobadas"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Exporter les leçons approuvées"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "मंज़ूर किए गए पाठ एक्सपोर्ट करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "承認済みレッスンを書き出す"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "导出已批准的学习记录"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "匯出已核准的學習記錄"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Експортувати схвалені уроки"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Onaylanmış dersleri dışa aktar"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Eksportuj zatwierdzone lekcje"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Экспортировать одобренные уроки"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Esporta lezioni approvate"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "승인된 학습 내용 내보내기"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Ekspor pelajaran yang disetujui"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ส่งออกบทเรียนที่อนุมัติแล้ว"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "خروجی گرفتن از درس‌های تأییدشده"}}
+      }},
+    "Save approved lessons to selected file": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Save approved lessons to selected file"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Lưu bài đã duyệt vào tệp đã chọn"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Salvar lições aprovadas no arquivo selecionado"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Bestätigte Lektionen in der gewählten Datei speichern"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Guardar las lecciones aprobadas en el archivo seleccionado"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Enregistrer les leçons approuvées dans le fichier sélectionné"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "मंज़ूर किए गए पाठ चुनी गई फ़ाइल में सेव करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "承認済みレッスンを選択したファイルに保存"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "将已批准的学习记录保存到所选文件"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "將已核准的學習記錄儲存到所選檔案"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Зберегти схвалені уроки у вибраний файл"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Onaylanmış dersleri seçilen dosyaya kaydet"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Zapisz zatwierdzone lekcje w wybranym pliku"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Сохранить одобренные уроки в выбранный файл"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Salva le lezioni approvate nel file selezionato"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "승인된 학습 내용을 선택한 파일에 저장"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Simpan pelajaran yang disetujui ke file yang dipilih"}},
+        "th": {"stringUnit": {"state": "translated", "value": "บันทึกบทเรียนที่อนุมัติแล้วลงในไฟล์ที่เลือก"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ذخیرهٔ درس‌های تأییدشده در فایل انتخابی"}}
+      }},
+    "Delete local Twin": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Delete local Twin"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Xóa Twin trên máy"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Excluir Twin local"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Lokalen Twin löschen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Eliminar gemelo local"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Supprimer le jumeau local"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "स्थानीय Twin हटाएँ"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "ローカルのツインを削除"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "删除本机分身"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "刪除本機分身"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Видалити локального двійника"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yerel ikizi sil"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Usuń lokalnego bliźniaka"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Удалить локального двойника"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Elimina gemello locale"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "로컬 트윈 삭제"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Hapus Twin lokal"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ลบ Twin ในเครื่อง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "حذف همزاد محلی"}}
+      }},
+    "Delete the Twin, all messages, drafts and imported lessons from this phone?": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Delete the Twin, all messages, drafts and imported lessons from this phone?"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Xóa Twin, toàn bộ tin nhắn, bản nháp và bài đã nhập khỏi điện thoại này?"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Excluir deste telefone o Twin, todas as mensagens, os rascunhos e as lições importadas?"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Den Twin, alle Nachrichten, Entwürfe und importierten Lektionen von diesem Telefon löschen?"}},
+        "es": {"stringUnit": {"state": "translated", "value": "¿Eliminar el Twin, todos los mensajes, los borradores y las lecciones importadas de este teléfono?"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Supprimer de ce téléphone le Twin, tous les messages, les brouillons et les leçons importées ?"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "इस फ़ोन से Twin, सभी संदेश, ड्राफ़्ट और इंपोर्ट किए गए पाठ मिटाएँ?"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "このスマートフォンから Twin、すべてのメッセージ、下書き、読み込んだレッスンを削除しますか？"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "从此手机删除 Twin、所有消息、草稿和导入的学习记录吗？"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "要從此手機刪除 Twin、所有訊息、草稿和匯入的學習記錄嗎？"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Видалити з цього телефона Twin, усі повідомлення, чернетки й імпортовані уроки?"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Twin, tüm mesajlar, taslaklar ve içe aktarılan dersler bu telefondan silinsin mi?"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Usunąć z tego telefonu Twin, wszystkie wiadomości, szkice i zaimportowane lekcje?"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Удалить с этого телефона Twin, все сообщения, черновики и импортированные уроки?"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Eliminare da questo telefono Twin, tutti i messaggi, le bozze e le lezioni importate?"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 휴대전화에서 Twin, 모든 메시지, 초안 및 가져온 학습 내용을 삭제할까요?"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Hapus Twin, semua pesan, draf, dan pelajaran yang diimpor dari ponsel ini?"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ลบ Twin ข้อความทั้งหมด ฉบับร่าง และบทเรียนที่นำเข้าออกจากโทรศัพท์เครื่องนี้หรือไม่"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "Twin، همهٔ پیام‌ها، پیش‌نویس‌ها و درس‌های واردشده از این تلفن حذف شوند؟"}}
+      }},
+    "Cancel": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Cancel"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hủy"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Cancelar"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Abbrechen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Cancelar"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Annuler"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "रद्द करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "キャンセル"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "取消"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "取消"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Скасувати"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "İptal"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Anuluj"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Отмена"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Annulla"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "취소"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Batal"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ยกเลิก"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "لغو"}}
+      }},
+    "Edit answer": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Edit answer"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Sửa câu trả lời"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Editar resposta"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Antwort bearbeiten"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Editar respuesta"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Modifier la réponse"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "जवाब संपादित करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "回答を編集"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "编辑回答"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "編輯回答"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Редагувати відповідь"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yanıtı düzenle"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Edytuj odpowiedź"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Изменить ответ"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Modifica risposta"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "답변 수정"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Edit jawaban"}},
+        "th": {"stringUnit": {"state": "translated", "value": "แก้ไขคำตอบ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ویرایش پاسخ"}}
+      }},
+    "Revised answer": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Revised answer"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Câu trả lời đã sửa"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Resposta revisada"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Revisierte Antwort"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Respuesta revisada"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Réponse révisée"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "समीक्षा जवाब"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "改訂回答"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "修订答案"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "修訂答案"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Рецензований відповідь"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Değiştirilmiş Cevap"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Przegląd odpowiedzi"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Ревизируемый ответ"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Risposta revisata"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "개정된 답변"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Jawaban yang disemak kembali"}},
+        "th": {"stringUnit": {"state": "translated", "value": "คําตอบที่ได้รับการตรวจสอบ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پاسخ های بازنگری"}}
+      }},
+    "Save for review": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Save for review"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Lưu để xem xét"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Salvar para revisão"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Zur Prüfung speichern"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Guardar para revisión"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Enregistrer pour révision"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "समीक्षा के लिए सहेजें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "確認用に保存"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "保存以供审核"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "儲存以供審核"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Зберегти для перевірки"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "İnceleme için kaydet"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Zapisz do sprawdzenia"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Сохранить для проверки"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Salva per la revisione"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "검토용으로 저장"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Simpan untuk ditinjau"}},
+        "th": {"stringUnit": {"state": "translated", "value": "บันทึกเพื่อตรวจสอบ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ذخیره برای بازبینی"}}
+      }},
+    "Remove credentials or payment details before saving. The blocked content was not saved.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Remove credentials or payment details before saving. The blocked content was not saved."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hãy bỏ thông tin đăng nhập hoặc thanh toán trước khi lưu. Nội dung bị chặn chưa được lưu."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Remova credenciais ou dados de pagamento antes de salvar. O conteúdo bloqueado não foi salvo."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Entferne vor dem Speichern Anmeldedaten oder Zahlungsinformationen. Der blockierte Inhalt wurde nicht gespeichert."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Quita las credenciales o los datos de pago antes de guardar. No se guardó el contenido bloqueado."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Retirez les identifiants ou les données de paiement avant d’enregistrer. Le contenu bloqué n’a pas été enregistré."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "सेव करने से पहले लॉगिन या भुगतान की जानकारी हटाएँ। रोकी गई सामग्री सेव नहीं की गई।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "保存する前に認証情報や支払い情報を削除してください。ブロックされた内容は保存されていません。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "保存前请移除登录凭据或付款信息。被拦截的内容未保存。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "儲存前請移除登入憑證或付款資訊。已封鎖的內容並未儲存。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Перед збереженням видаліть облікові або платіжні дані. Заблокований вміст не збережено."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Kaydetmeden önce oturum açma veya ödeme bilgilerini kaldırın. Engellenen içerik kaydedilmedi."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Przed zapisaniem usuń dane logowania lub płatności. Zablokowanej treści nie zapisano."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Перед сохранением удалите данные для входа или оплаты. Заблокированное содержимое не сохранено."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Rimuovi credenziali o dati di pagamento prima di salvare. Il contenuto bloccato non è stato salvato."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "저장하기 전에 로그인 정보나 결제 정보를 제거하세요. 차단된 내용은 저장되지 않았습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Hapus kredensial atau detail pembayaran sebelum menyimpan. Konten yang diblokir tidak disimpan."}},
+        "th": {"stringUnit": {"state": "translated", "value": "นำข้อมูลเข้าสู่ระบบหรือข้อมูลการชำระเงินออกก่อนบันทึก เนื้อหาที่ถูกบล็อกไม่ได้รับการบันทึก"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پیش از ذخیره، اطلاعات ورود یا پرداخت را حذف کنید. محتوای مسدودشده ذخیره نشد."}}
+      }}
   },
   "version": "1.0"
 }

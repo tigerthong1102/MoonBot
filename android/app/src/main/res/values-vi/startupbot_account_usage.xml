@@ -1,11 +1,11 @@
 <resources>
     <string name="usage_title">Số dư và mức sử dụng</string>
     <string name="usage_available">Có thể dùng cho AI</string>
-    <string name="usage_expiry">Khoản tín dụng tiếp theo hết hạn</string>
-    <string name="usage_byok">Khóa API riêng hôm nay (UTC)</string>
+    <string name="usage_expiry">Lần hết hạn tín dụng tiếp theo</string>
+    <string name="usage_byok">Khóa API của bạn hôm nay (UTC)</string>
     <string name="usage_settled">Đã quyết toán</string>
     <string name="usage_pending">Khoản tạm giữ đang chờ</string>
-    <string name="usage_failed">Chưa xem được số dư và mức sử dụng. Hãy thử làm mới.</string>
+    <string name="usage_failed">Không xem được số dư và mức sử dụng. Hãy thử làm mới.</string>
     <string name="usage_refresh">Làm mới số dư và mức sử dụng</string>
     <string name="usage_loading">Đang tải số dư và mức sử dụng</string>
     <string name="usage_close">Đóng</string>

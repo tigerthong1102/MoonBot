@@ -1,396 +1,1119 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "This removes the account from this device. It does not erase account history or revoke other sessions." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Thao tác này xóa tài khoản khỏi thiết bị này. Lịch sử tài khoản và các phiên khác không bị xóa hoặc thu hồi."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Remove a conta deste dispositivo. O histórico e outras sessões não são apagados ou revogados."}}}},
-    "Other accounts" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tài khoản khác"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Outras contas"}}}},
-    "Standalone account" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tài khoản độc lập"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Conta independente"}}}},
-    "Sign in to another account" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập bằng tài khoản khác"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Entrar com outra conta"}}}},
-    "Sign in to your account" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập vào tài khoản của bạn"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Entrar na sua conta"}}}},
-    "Change anyway" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Vẫn thay đổi"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Alterar mesmo assim"}}}},
-    "Change draft saving with unconfirmed messages?" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Đổi chế độ lưu nháp khi còn tin chưa xác nhận?"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Alterar o salvamento de rascunhos com mensagens sem confirmação?"}}}},
-    "Check history before resending after a restart or settings change. A new send may cost extra." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Sau khi khởi động lại hoặc đổi cài đặt, hãy kiểm tra lịch sử trước khi gửi lại để tránh phát sinh phí."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Após reiniciar ou alterar as configurações, confira o histórico antes de reenviar. Um novo envio pode gerar outra cobrança."}}}},
-    "Could not update local drafts." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không thể cập nhật bản nháp trên thiết bị."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível atualizar os rascunhos locais."}}}},
-    "Discard copies" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Bỏ các bản sao"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Descartar cópias"}}}},
-    "Includes imported and dictated text, up to 32 KiB per chat. Reconnect to restore within 24 hours of editing. The app cleans up expired copies when opened or resumed. Attachments are excluded. Sending clears the saved copy before delivery. Turning this off removes local drafts." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Bao gồm văn bản nhập từ tệp và giọng nói, tối đa 32 KiB mỗi cuộc trò chuyện. Kết nối lại trong vòng 24 giờ kể từ khi sửa để khôi phục. Ứng dụng dọn các bản hết hạn khi bạn mở hoặc quay lại ứng dụng. Không lưu tệp đính kèm. Khi bạn gửi, ứng dụng xóa bản lưu trước khi chuyển tin. Tắt tùy chọn này sẽ xóa các bản nháp trên thiết bị."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Inclui texto importado e ditado, até 32 KiB por conversa. Reconecte-se em até 24 horas após editar para restaurar. O app limpa as cópias vencidas ao abrir ou voltar ao primeiro plano. Não inclui anexos. Ao enviar, o app apaga a cópia salva antes da entrega. Desativar esta opção remove os rascunhos locais."}}}},
-    "Keep unsent text on this device" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Giữ văn bản chưa gửi trên thiết bị này"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Manter texto não enviado neste dispositivo"}}}},
-    "Local draft unavailable. Reopen this chat to verify it, or turn off local drafts in Settings." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Bản nháp trên thiết bị không khả dụng. Mở lại cuộc trò chuyện để kiểm tra hoặc tắt lưu bản nháp trong Cài đặt."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Rascunho local indisponível. Reabra a conversa para verificar ou desative os rascunhos locais em Ajustes."}}}},
-    "Messages may already have been processed. Changing this setting or restarting can give a retry a new ID and charge you twice. Check history before resending. Turning saving off also removes local drafts." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tin có thể đã được xử lý. Sau khi đổi cài đặt này hoặc khởi động lại, gửi lại có thể dùng mã mới và khiến bạn bị tính phí hai lần. Hãy kiểm tra lịch sử trước khi gửi lại. Tắt lưu cũng xóa bản nháp trên thiết bị."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "As mensagens podem já ter sido processadas. Após alterar esta opção ou reiniciar, um reenvio pode receber outro identificador e gerar cobrança duplicada. Confira o histórico antes de reenviar. Desativar o salvamento também apaga os rascunhos locais."}}}},
-    "Move to empty draft" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Chuyển vào bản nháp trống"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Mover para o rascunho vazio"}}}},
-    "New messages are paused because 20 sends are unconfirmed. Check chat history and usage. If you still need to send one, retry it unchanged in the same chat and saving mode. A server acknowledgement frees a slot. If unsure, contact support before resending. Restarting loses retry IDs and can lead to duplicate charges." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Tạm dừng gửi tin mới vì còn 20 lượt chưa xác nhận. Hãy kiểm tra lịch sử và chi phí. Nếu vẫn cần gửi một tin trong số đó, hãy gửi lại nguyên văn trong cùng cuộc trò chuyện và chế độ lưu nháp. Khi máy chủ xác nhận, bạn có thể gửi thêm một tin. Nếu chưa rõ, hãy liên hệ hỗ trợ trước khi gửi lại. Khởi động lại sẽ mất mã thử lại và có thể khiến bạn bị tính phí hai lần."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "O envio de novas mensagens está pausado porque há 20 envios sem confirmação. Confira o histórico e o uso. Se ainda precisar reenviar uma mensagem, mantenha o texto, a conversa e o modo de salvamento. Cada confirmação libera uma vaga. Em caso de dúvida, procure o suporte antes de reenviar. Reiniciar apaga os identificadores de reenvio e pode gerar cobrança duplicada."}}}},
-    "Retry draft check" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Kiểm tra lại bản nháp"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Verificar rascunho novamente"}}}},
-    "Shorten this message to 8,192 UTF-8 bytes or less. Accented letters and emoji can use several bytes. The message was not sent." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Hãy rút ngắn tin nhắn xuống tối đa 8.192 byte UTF-8. Chữ có dấu và emoji có thể chiếm nhiều byte. Tin nhắn chưa được gửi."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Reduza a mensagem para até 8.192 bytes em UTF-8. Letras acentuadas e emojis podem ocupar vários bytes. A mensagem não foi enviada."}}}},
-    "Temporary text stays separate. It is lost when you leave this chat." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Văn bản tạm được giữ riêng và sẽ mất khi bạn rời cuộc trò chuyện này."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "O texto temporário fica separado e será perdido ao sair desta conversa."}}}},
-    "This chat changed or could not be verified. The text below is only on this screen. Check the chat again and copy what you need." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Cuộc trò chuyện đã thay đổi hoặc không thể xác minh. Văn bản dưới đây chỉ còn trên màn hình này. Hãy kiểm tra lại cuộc trò chuyện và sao chép phần bạn cần."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "A conversa mudou ou não pôde ser verificada. O texto abaixo está apenas nesta tela. Confira a conversa novamente e copie o que precisar."}}}},
-    "This text cannot be moved automatically. Check the chat and copy only what you need." : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Không thể chuyển tự động văn bản này. Hãy kiểm tra cuộc trò chuyện và chỉ sao chép phần bạn cần."}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Não é possível mover este texto automaticamente. Confira a conversa e copie apenas o que precisar."}}}},
-    "Write temporary text" : {"localizations": {"vi": {"stringUnit": {"state": "translated", "value": "Soạn văn bản tạm"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Escrever texto temporário"}}}},
-      "Available for AI": {
-        "localizations": {
-          "vi": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "Có thể dùng cho AI"
-            }
-          }
-        }
-      },
-      "Balance and usage": {
-        "localizations": {
-          "vi": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "Số dư và mức sử dụng"
-            }
-          }
-        }
-      },
-      "Balance and usage are unavailable. Try refreshing.": {
-        "localizations": {
-          "vi": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "Chưa xem được số dư và mức sử dụng. Hãy thử làm mới."
-            }
-          }
-        }
-      },
-      "Data unavailable": {
-        "localizations": {
-          "vi": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "Chưa có số liệu"
-            }
-          },
-          "pt-BR": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "Dados indisponíveis"
-            }
-          }
-        }
-      },
-      "Earlier OpenRouter reservations still pending (before today, UTC)": {
-        "localizations": {
-          "vi": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "Khoản OpenRouter tạm giữ từ trước hôm nay (UTC) vẫn đang chờ"
-            }
-          },
-          "pt-BR": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "Reservas pendentes do OpenRouter anteriores a hoje (UTC)"
-            }
-          }
-        }
-      },
-      "Loading balance and usage": {
-        "localizations": {
-          "vi": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "Đang tải số dư và mức sử dụng"
-            }
-          }
-        }
-      },
-      "Next credit expires": {
-        "localizations": {
-          "vi": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "Khoản tín dụng tiếp theo hết hạn"
-            }
-          }
-        }
-      },
-      "Pending reservation": {
-        "localizations": {
-          "vi": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "Khoản tạm giữ đang chờ"
-            }
-          }
-        }
-      },
-      "Refresh balance and usage": {
-        "localizations": {
-          "vi": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "Làm mới số dư và mức sử dụng"
-            }
-          }
-        }
-      },
-      "Settled usage": {
-        "localizations": {
-          "vi": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "Đã quyết toán"
-            }
-          }
-        }
-      },
-      "Your own API key today (UTC)": {
-        "localizations": {
-          "vi": {
-            "stringUnit": {
-              "state": "translated",
-              "value": "Khóa API riêng hôm nay (UTC)"
-            }
-          }
-        }
-      },
-    "Workspace routines need a connected workspace": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lịch của không gian làm việc cần kết nối với không gian đó"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "As rotinas do espaço de trabalho precisam de uma conexão com esse espaço"
-          }
-        }
-      }
-    },
-    "In Settings, connect to StartupBot Desktop or a StartupBot Cloud workspace you can access, then select that connection.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trong Cài đặt, kết nối StartupBot Desktop hoặc không gian StartupBot Cloud mà bạn có quyền truy cập, rồi chọn kết nối đó."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Em Ajustes, conecte-se ao StartupBot Desktop ou a um espaço de trabalho do StartupBot Cloud ao qual você tenha acesso. Depois, selecione essa conexão."
-          }
-        }
-      }
-    },
-    "View personal AI results in Scheduled AI. Push notifications for these runs are unavailable.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Xem kết quả AI cá nhân trong AI theo lịch. Hiện chưa có thông báo đẩy cho các lượt chạy này."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Veja os resultados pessoais em IA agendada. As notificações push dessas execuções não estão disponíveis."
-          }
-        }
-      }
-    },
-    "Chat without a computer": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chat không cần máy tính"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conversar sem computador"
-          }
-        }
-      }
-    },
-    "Enter a valid email address.": {
-      "localizations": {
-        "vi": { "stringUnit": { "state": "translated", "value": "Nhập địa chỉ email hợp lệ." } },
-        "pt-BR": { "stringUnit": { "state": "translated", "value": "Insira um endereço de e-mail válido." } }
-      }
-    },
-    "I already have a code": {
-      "localizations": {
-        "vi": { "stringUnit": { "state": "translated", "value": "Tôi đã có mã" } },
-        "pt-BR": { "stringUnit": { "state": "translated", "value": "Já tenho um código" } }
-      }
-    },
-    "Email code": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mã xác minh qua email"
-          }
-        }
-      }
-    },
-    "Change email or resend": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đổi email hoặc gửi lại mã"
-          }
-        }
-      }
-    },
-    "Sign in": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đăng nhập"
-          }
-        }
-      }
-    },
-    "Send email code": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gửi mã qua email"
-          }
-        }
-      }
-    },
-    "Sign in again to continue chatting": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đăng nhập lại để tiếp tục trò chuyện"
-          }
-        }
-      }
-    },
-    "Save chats to my account": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lưu lịch sử chat vào tài khoản của tôi"
-          }
-        }
-      }
-    },
-    "Send desktop tasks to my receiving computer": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gửi việc cần máy tính dưới dạng bản nháp đến máy đang nhận của tôi"
-          }
-        }
-      }
-    },
-    "Too many sign-in attempts. Wait before trying again.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng đợi rồi thử lại."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Houve muitas tentativas de login. Aguarde antes de tentar novamente."
-          }
-        }
-      }
-    },
-    "The sign-in service is unavailable. Try again later.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dịch vụ đăng nhập tạm thời không khả dụng. Vui lòng thử lại sau."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O serviço de login está indisponível. Tente novamente mais tarde."
-          }
-        }
-      }
-    },
-    "The code could not be verified. Check the code or request a new one.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Không xác minh được mã. Hãy kiểm tra lại mã hoặc yêu cầu mã mới."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não foi possível verificar o código. Confira o código ou solicite outro."
-          }
-        }
-      }
-    },
-    "We could not confirm that the code was sent. Check your email, or request another code.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chưa xác nhận được việc gửi mã. Hãy kiểm tra email hoặc yêu cầu mã khác."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não foi possível confirmar o envio do código. Confira seu e-mail ou solicite outro código."
-          }
-        }
-      }
-    },
-    "Sign-in failed. Check the code and try again.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đăng nhập thất bại. Hãy kiểm tra lại mã và thử lại."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Falha no login. Confira o código e tente novamente."
-          }
-        }
-      }
-    },
-    "Erase standalone chat history": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Xóa lịch sử chat độc lập"
-          }
-        }
-      }
-    },
-    "Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Xóa vĩnh viễn mọi hội thoại chat độc lập của tài khoản này khỏi cơ sở dữ liệu chat đang hoạt động? Hộp thư, sổ giao dịch ví và bản sao lưu nằm ngoài phạm vi xóa."
-          }
-        }
-      }
-    }
+    "This removes the account from this device. It does not erase account history or revoke other sessions.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "This removes the account from this device. It does not erase account history or revoke other sessions."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Thao tác này xóa tài khoản khỏi thiết bị này. Lịch sử tài khoản và các phiên khác không bị xóa hoặc thu hồi."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Remove a conta deste dispositivo. O histórico e outras sessões não são apagados ou revogados."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Dies entfernt das Konto von diesem Gerät. Es löscht nicht die Konto-Historie oder widerruft andere Sitzungen."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Esto remove la cuenta de este dispositivo. no borra el historial de la cuenta ni revoca otras sesiones."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Ceci supprime le compte de ce dispositif. il ne supprime pas l'historique de compte ou ne révoque pas d'autres sessions."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "यह इस डिवाइस से खाता हटाता है. यह खाता इतिहास को हटा नहींता है या अन्य सत्रों को रद्द नहीं करता है."}},
+        "ja": {"stringUnit": {"state": "translated", "value": "このアカウントはこのデバイスから削除されます. アカウントの歴史を削除したり、他のセッションをキャンセルしたりしない。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "此将帐户从此设备中删除,不会删除帐户历史或取消其他会议。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "此將帳戶從此設備中刪除,不會刪除帳戶歷史或取消其他會議。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Це видаляє обліковий запис з цього пристрою. він не видаляє історію облікового запису або відкликає інші сесії."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bu, hesabı bu cihazdan kaldırır. hesab geçmişi silemez veya diğer oturumları iptal etmez."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "To usuwa konto z tego urządzenia. nie usuwa historii konta ani nie odwołuje innych sesji."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Это удаляет счет с этого устройства. не удаляет историю счета или отменяет другие сеансы."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Questo rimuove l'account da questo dispositivo. non cancella la storia dell'account o revoca altre sessioni."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 장치에서 계정을 제거합니다.이 장치는 계정 기록을 삭제하거나 다른 세션을 취소하지 않습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Ini menghapus akun dari perangkat ini. tidak menghapus sejarah akun atau membatalkan sesi lainnya."}},
+        "th": {"stringUnit": {"state": "translated", "value": "นี้จะลบบัญชีจากอุปกรณ์นี้ ไม่ลบประวัติบัญชีหรือยกเลิกการประชุมอื่น ๆ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "این حساب را از این دستگاه حذف می کند.این تاریخچه حساب را حذف نمی کند یا جلسات دیگر را لغو نمی کند."}}
+      }},
+    "Other accounts": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Other accounts"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tài khoản khác"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Outras contas"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Andere Konten"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Otras cuentas"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Autres comptes"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "अन्य खाते"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "その他のアカウント"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "其他账号"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "其他帳號"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Інші облікові записи"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Diğer hesaplar"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Inne konta"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Другие аккаунты"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Altri account"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "다른 계정"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Akun lain"}},
+        "th": {"stringUnit": {"state": "translated", "value": "บัญชีอื่น"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "حساب‌های دیگر"}}
+      }},
+    "Standalone account": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Standalone account"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tài khoản độc lập"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Conta independente"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Eigenständiges Konto"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Cuenta independiente"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Compte autonome"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "स्वतंत्र खाता"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "単独アカウント"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "独立账号"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "獨立帳號"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Автономний обліковий запис"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bağımsız hesap"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Konto niezależne"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Автономный аккаунт"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Account indipendente"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "독립 계정"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Akun mandiri"}},
+        "th": {"stringUnit": {"state": "translated", "value": "บัญชีแบบอิสระ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "حساب مستقل"}}
+      }},
+    "Sign in to another account": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Sign in to another account"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập bằng tài khoản khác"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Entrar com outra conta"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Bei einem anderen Konto anmelden"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Iniciar sesión en otra cuenta"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Se connecter à un autre compte"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "दूसरे खाते में साइन इन करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "別のアカウントにサインイン"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "登录其他账号"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "登入其他帳號"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Увійти в інший обліковий запис"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Başka bir hesapta oturum aç"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Zaloguj się na inne konto"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Войти в другой аккаунт"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Accedi a un altro account"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "다른 계정에 로그인"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Masuk ke akun lain"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ลงชื่อเข้าใช้บัญชีอื่น"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ورود به حساب دیگر"}}
+      }},
+    "Sign in to your account": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Sign in to your account"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập vào tài khoản của bạn"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Entrar na sua conta"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Bei deinem Konto anmelden"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Inicia sesión en tu cuenta"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Connectez-vous à votre compte"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "अपने खाते में साइन इन करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "アカウントにサインイン"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "登录你的账号"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "登入你的帳號"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Увійдіть у свій обліковий запис"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Hesabınızda oturum açın"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Zaloguj się na swoje konto"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Войдите в свой аккаунт"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Accedi al tuo account"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "내 계정에 로그인"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Masuk ke akun Anda"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ลงชื่อเข้าใช้บัญชีของคุณ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "به حساب خود وارد شوید"}}
+      }},
+    "Change anyway": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Change anyway"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Vẫn thay đổi"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Alterar mesmo assim"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Ändern in jedem Fall"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Cambiar de cualquier manera"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Changement en tout cas"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "किसी भी तरह से बदलाव"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "とにかく変え"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "仍要更改"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "仍要更改"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Змінюйте будь-який"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Her halükarda değiş"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Zmiany w każdym razie"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Измениться в любом случае"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Cambiare comunque"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "어쨌든 변함"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Perubahan apapun"}},
+        "th": {"stringUnit": {"state": "translated", "value": "เปลี่ยนอย่างไรก็ตาม"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "تغییر به هر حال"}}
+      }},
+    "Change draft saving with unconfirmed messages?": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Change draft saving with unconfirmed messages?"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đổi chế độ lưu nháp khi còn tin chưa xác nhận?"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Alterar o salvamento de rascunhos com mensagens sem confirmação?"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Ändern Sie das Projekt mit unbekräftigen Nachrichten?"}},
+        "es": {"stringUnit": {"state": "translated", "value": "¿Cambiar el proyecto de ahorro con mensajes no confirmados?"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Changer le projet d'épargne avec des messages non confirmés?"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "अनधिकृत संदेशों के साथ बचत योजना को बदलना?"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "未確認のメッセージで節約のプロジェクトを変更する?"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "用未经确认的邮件更改节约计划?"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "用未經確認的郵件更改節約計劃?"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Змінити проект збереження з непідтвердженими повідомленнями?"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Tasarım tasarımı doğrulanmamış mesajlarla değiştirmek?"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Zmiana projektu oszczędności z niepotwierdzonymi wiadomościami?"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Изменить проект сбережения с не подтвержденными сообщениями?"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Cambiare il progetto di risparmio con messaggi non confermati?"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "확인되지 않은 메시지로 저축 계획을 변경합니까?"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Mengubah rancangan simpanan dengan pesan yang tidak disahkan?"}},
+        "th": {"stringUnit": {"state": "translated", "value": "เปลี่ยนโครงการการประหยัดด้วยข้อความที่ไม่ได้รับการยืนยัน"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "تغییر طرح پس انداز با پیام های تایید نشده؟"}}
+      }},
+    "Check history before resending after a restart or settings change. A new send may cost extra.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Check history before resending after a restart or settings change. A new send may cost extra."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Sau khi khởi động lại hoặc đổi cài đặt, hãy kiểm tra lịch sử trước khi gửi lại để tránh phát sinh phí."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Após reiniciar ou alterar as configurações, confira o histórico antes de reenviar. Um novo envio pode gerar outra cobrança."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Prüfe nach einem Neustart oder einer Einstellungsänderung den Verlauf, bevor du erneut sendest. Erneutes Senden kann zusätzlich kosten."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Tras reiniciar o cambiar los ajustes, consulta el historial antes de reenviar. Un nuevo envío puede tener un coste adicional."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Après un redémarrage ou un changement de réglage, vérifiez l’historique avant de renvoyer un message. Un nouvel envoi peut entraîner des frais supplémentaires."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "रीस्टार्ट या सेटिंग बदलने के बाद दोबारा भेजने से पहले इतिहास देखें। नए सिरे से भेजने पर अतिरिक्त शुल्क लग सकता है।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "再起動や設定変更後は、再送する前に履歴を確認してください。新たな送信には追加料金がかかる場合があります。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "重启或更改设置后，请先查看历史记录再重新发送。重新发送可能产生额外费用。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "重新啟動或變更設定後，請先查看歷史記錄再重新傳送。重新傳送可能產生額外費用。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Після перезапуску або зміни налаштувань перевірте історію перед повторним надсиланням. Нове надсилання може коштувати додатково."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yeniden başlatma veya ayar değişikliğinden sonra tekrar göndermeden önce geçmişi kontrol edin. Yeni gönderim ek ücrete yol açabilir."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Po ponownym uruchomieniu lub zmianie ustawień sprawdź historię przed ponowną wysyłką. Nowa wysyłka może kosztować dodatkowo."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "После перезапуска или изменения настроек проверьте историю перед повторной отправкой. Новая отправка может потребовать дополнительной оплаты."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Dopo un riavvio o una modifica delle impostazioni, controlla la cronologia prima di inviare di nuovo. Un nuovo invio può costare di più."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "재시작하거나 설정을 변경한 후 다시 보내기 전에 기록을 확인하세요. 새로 보내면 추가 비용이 발생할 수 있습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Setelah memulai ulang atau mengubah pengaturan, periksa riwayat sebelum mengirim ulang. Pengiriman baru dapat dikenai biaya tambahan."}},
+        "th": {"stringUnit": {"state": "translated", "value": "หลังรีสตาร์ทหรือเปลี่ยนการตั้งค่า ให้ตรวจสอบประวัติก่อนส่งซ้ำ การส่งใหม่อาจมีค่าใช้จ่ายเพิ่ม"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "بعد از راه‌اندازی مجدد یا تغییر تنظیمات، پیش از ارسال دوباره سابقه را بررسی کنید. ارسال جدید ممکن است هزینهٔ اضافی داشته باشد."}}
+      }},
+    "Could not update local drafts.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Could not update local drafts."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không thể cập nhật bản nháp trên thiết bị."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível atualizar os rascunhos locais."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Die lokalen Entwürfe konnten nicht aktualisiert werden."}},
+        "es": {"stringUnit": {"state": "translated", "value": "No podían actualizar los proyectos locales."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Je ne pourrais pas mettre à jour les projets locaux."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "स्थानीय योजनाओं को अपडेट नहीं किया जा सकता है।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "地元の計画を更新することはできません。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "不能更新本地草案。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "不能更新本地草案。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Не можна було оновлювати місцеві проекти."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yerel projeleri güncelleyemezsiniz."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Nie mogłem aktualizować lokalnych projektów."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Не смогли бы обновить местные проекты."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Non si possono aggiornare i progetti locali."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "지역 프로젝트를 업데이트할 수 없었습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Tidak bisa mengemas kini rancangan lokal."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ไม่สามารถปรับปรุงแผนภูมิท้องถิ่นได้"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "نمی توانم طرح های محلی را به روز کنم."}}
+      }},
+    "Discard copies": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Discard copies"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Bỏ các bản sao"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Descartar cópias"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Kopien verwerfen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Descartar copias"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Supprimer les copies"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "प्रतियाँ हटाएँ"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "コピーを破棄"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "丢弃副本"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "捨棄副本"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Видалити копії"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Kopyaları sil"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Usuń kopie"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Удалить копии"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Scarta le copie"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "복사본 삭제"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Buang salinan"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ทิ้งสำเนา"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "حذف نسخه‌های کپی"}}
+      }},
+    "Includes imported and dictated text, up to 32 KiB per chat. Reconnect to restore within 24 hours of editing. The app cleans up expired copies when opened or resumed. Attachments are excluded. Sending clears the saved copy before delivery. Turning this off removes local drafts.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Includes imported and dictated text, up to 32 KiB per chat. Reconnect to restore within 24 hours of editing. The app cleans up expired copies when opened or resumed. Attachments are excluded. Sending clears the saved copy before delivery. Turning this off removes local drafts."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Bao gồm văn bản nhập từ tệp và giọng nói, tối đa 32 KiB mỗi cuộc trò chuyện. Kết nối lại trong vòng 24 giờ kể từ khi sửa để khôi phục. Ứng dụng dọn các bản hết hạn khi bạn mở hoặc quay lại ứng dụng. Không lưu tệp đính kèm. Khi bạn gửi, ứng dụng xóa bản lưu trước khi chuyển tin. Tắt tùy chọn này sẽ xóa các bản nháp trên thiết bị."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Inclui texto importado e ditado, até 32 KiB por conversa. Reconecte-se em até 24 horas após editar para restaurar. O app limpa as cópias vencidas ao abrir ou voltar ao primeiro plano. Não inclui anexos. Ao enviar, o app apaga a cópia salva antes da entrega. Desativar esta opção remove os rascunhos locais."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Enthält importierten und diktierten Text bis zu 32 KiB pro Chat. Stelle innerhalb von 24 Stunden nach der Bearbeitung die Verbindung wieder her, um den Text wiederherzustellen. Die App löscht abgelaufene Kopien beim Öffnen oder Fortsetzen. Anhänge sind ausgeschlossen. Beim Senden wird die Kopie vor der Zustellung gelöscht. Beim Ausschalten werden lokale Entwürfe entfernt."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Incluye texto importado y dictado, hasta 32 KiB por chat. Vuelve a conectarte en las 24 horas siguientes a la edición para restaurarlo. La app elimina las copias caducadas al abrirse o reanudarse. No incluye adjuntos. Al enviar, la copia se borra antes de la entrega. Desactivar esta opción elimina los borradores locales."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Inclut le texte importé et dicté, jusqu’à 32 KiB par discussion. Reconnectez-vous dans les 24 heures suivant la modification pour le restaurer. L’app supprime les copies expirées à l’ouverture ou à la reprise. Les pièces jointes sont exclues. Lors de l’envoi, la copie est effacée avant la livraison. Désactiver cette option supprime les brouillons locaux."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "हर चैट में इंपोर्ट किया और बोलकर लिखा टेक्स्ट शामिल है, अधिकतम 32 KiB। वापस पाने के लिए बदलाव के 24 घंटे में फिर कनेक्ट करें। ऐप खुलने या फिर शुरू होने पर पुरानी प्रतियाँ हटाता है। अटैचमेंट शामिल नहीं हैं। भेजने पर डिलीवरी से पहले सहेजी गई प्रति हट जाती है। इसे बंद करने पर स्थानीय ड्राफ़्ट हट जाते हैं।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "読み込んだテキストと音声入力を含め、チャットごとに最大 32 KiB です。復元するには編集から 24 時間以内に再接続してください。アプリの起動時や再開時に期限切れのコピーを削除します。添付ファイルは対象外です。送信すると配信前に保存済みのコピーが消去されます。オフにするとローカルの下書きが削除されます。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "包含导入和听写的文本，每个聊天最多 32 KiB。请在编辑后 24 小时内重新连接以恢复内容。应用打开或恢复运行时会清理过期副本。不包含附件。发送时会在送达前清除已保存的副本。关闭此选项会删除本地草稿。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "包含匯入和聽寫的文字，每個聊天最多 32 KiB。請在編輯後 24 小時內重新連線以還原內容。App 開啟或恢復執行時會清理過期副本。不包含附件。傳送時會在送達前清除已儲存的副本。關閉此選項會刪除本機草稿。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Містить імпортований і надиктований текст до 32 KiB на чат. Для відновлення підключіться протягом 24 годин після редагування. Під час відкриття або відновлення роботи програма видаляє прострочені копії. Вкладення не входять. Під час надсилання копія видаляється до доставки. Вимкнення видаляє локальні чернетки."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Sohbet başına 32 KiB’ye kadar içe aktarılan ve dikte edilen metin dahildir. Geri yüklemek için düzenlemeden sonraki 24 saat içinde yeniden bağlanın. Uygulama açıldığında veya devam ettiğinde süresi dolmuş kopyaları temizler. Ekler dahil değildir. Gönderirken kayıtlı kopya teslimden önce silinir. Kapatmak yerel taslakları kaldırır."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Obejmuje tekst importowany i dyktowany, do 32 KiB na czat. Aby przywrócić tekst, połącz się ponownie w ciągu 24 godzin od edycji. Aplikacja usuwa wygasłe kopie po otwarciu lub wznowieniu. Załączniki są wykluczone. Wysłanie usuwa kopię przed dostarczeniem. Wyłączenie usuwa lokalne szkice."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Включает импортированный и надиктованный текст до 32 KiB на чат. Для восстановления подключитесь в течение 24 часов после редактирования. При открытии или возобновлении работы приложение удаляет просроченные копии. Вложения не включены. При отправке копия удаляется до доставки. Отключение удаляет локальные черновики."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Include il testo importato e dettato, fino a 32 KiB per chat. Per ripristinarlo riconnettiti entro 24 ore dalla modifica. L’app elimina le copie scadute all’apertura o alla ripresa. Gli allegati sono esclusi. L’invio elimina la copia prima della consegna. Disattivando l’opzione si cancellano le bozze locali."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "채팅당 최대 32 KiB의 가져온 텍스트와 받아쓴 텍스트를 포함합니다. 복원하려면 편집 후 24시간 이내에 다시 연결하세요. 앱을 열거나 재개하면 만료된 복사본이 삭제됩니다. 첨부 파일은 제외됩니다. 전송하면 전달 전에 저장된 복사본이 삭제됩니다. 이 옵션을 끄면 로컬 초안이 삭제됩니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Termasuk teks impor dan dikte hingga 32 KiB per obrolan. Hubungkan kembali dalam 24 jam setelah mengedit untuk memulihkan. Aplikasi membersihkan salinan kedaluwarsa saat dibuka atau dilanjutkan. Lampiran tidak disertakan. Saat dikirim, salinan tersimpan dihapus sebelum pesan sampai. Menonaktifkan fitur ini menghapus draf lokal."}},
+        "th": {"stringUnit": {"state": "translated", "value": "รวมข้อความที่นำเข้าและป้อนด้วยเสียงสูงสุด 32 KiB ต่อแชท เชื่อมต่อใหม่ภายใน 24 ชั่วโมงหลังแก้ไขเพื่อกู้คืน แอปจะลบสำเนาที่หมดอายุเมื่อเปิดหรือกลับมาทำงาน ไม่รวมไฟล์แนบ เมื่อส่งจะลบสำเนาที่บันทึกไว้ก่อนส่งถึงผู้รับ การปิดตัวเลือกนี้จะลบฉบับร่างในเครื่อง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "شامل متن واردشده و دیکته‌شده تا 32 KiB در هر گفت‌وگو است. برای بازیابی تا 24 ساعت پس از ویرایش دوباره متصل شوید. برنامه هنگام باز شدن یا ازسرگیری، نسخه‌های منقضی را پاک می‌کند. پیوست‌ها شامل نمی‌شوند. هنگام ارسال، نسخهٔ ذخیره‌شده پیش از تحویل حذف می‌شود. خاموش کردن این گزینه پیش‌نویس‌های محلی را حذف می‌کند."}}
+      }},
+    "Keep unsent text on this device": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Keep unsent text on this device"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Giữ văn bản chưa gửi trên thiết bị này"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Manter texto não enviado neste dispositivo"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Halten Sie unschönes Text auf diesem Gerät"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Mantener texto inútil en este dispositivo"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Gardez un texte inexacte sur ce dispositif"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "इस डिवाइस पर अनैच्छिक पाठ रखें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "このデバイスで不正なテキストを保持する"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "将不正确的文本保存在此设备上"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "將不正確的文本保存在此設備上"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Зберігайте неправдивий текст на цьому пристрої"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bu cihazda yazılı olmayan bir yazı tutun"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Utrzymuj nieprawidłowy tekst na tym urządzeniu"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Сохраняйте неточный текст на этом устройстве"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Mantenere un testo inesistente su questo dispositivo"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 장치에 쓸데없는 텍스트를 유지하십시오."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Simpan teks yang tidak jelas pada perangkat ini"}},
+        "th": {"stringUnit": {"state": "translated", "value": "บันทึกข้อความที่ไม่ถูกต้องบนอุปกรณ์นี้"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "متن غیرقانونی را در این دستگاه نگه دارید"}}
+      }},
+    "Local draft unavailable. Reopen this chat to verify it, or turn off local drafts in Settings.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Local draft unavailable. Reopen this chat to verify it, or turn off local drafts in Settings."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Bản nháp trên thiết bị không khả dụng. Mở lại cuộc trò chuyện để kiểm tra hoặc tắt lưu bản nháp trong Cài đặt."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Rascunho local indisponível. Reabra a conversa para verificar ou desative os rascunhos locais em Ajustes."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Lokaler Entwurf nicht verfügbar. Öffne diesen Chat zur Überprüfung erneut oder deaktiviere lokale Entwürfe in den Einstellungen."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Borrador local no disponible. Vuelve a abrir el chat para comprobarlo o desactiva los borradores locales en Ajustes."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Brouillon local indisponible. Rouvrez cette discussion pour le vérifier ou désactivez les brouillons locaux dans Réglages."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "स्थानीय ड्राफ़्ट उपलब्ध नहीं है। जाँचने के लिए चैट फिर खोलें या सेटिंग्स में स्थानीय ड्राफ़्ट बंद करें।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "ローカルの下書きを利用できません。このチャットを開き直して確認するか、「設定」でローカルの下書きをオフにしてください。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "本地草稿不可用。请重新打开聊天进行验证，或在设置中关闭本地草稿。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "無法使用本機草稿。請重新開啟聊天進行驗證，或在設定中關閉本機草稿。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Локальна чернетка недоступна. Повторно відкрийте чат для перевірки або вимкніть локальні чернетки в параметрах."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yerel taslak kullanılamıyor. Doğrulamak için sohbeti yeniden açın veya Ayarlar’dan yerel taslakları kapatın."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Lokalny szkic jest niedostępny. Otwórz czat ponownie, aby to sprawdzić, lub wyłącz lokalne szkice w ustawieniach."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Локальный черновик недоступен. Откройте чат повторно для проверки или отключите локальные черновики в настройках."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Bozza locale non disponibile. Riapri questa chat per verificarla o disattiva le bozze locali nelle impostazioni."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "로컬 초안을 사용할 수 없습니다. 채팅을 다시 열어 확인하거나 설정에서 로컬 초안을 끄세요."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Draf lokal tidak tersedia. Buka kembali obrolan untuk memeriksanya atau nonaktifkan draf lokal di Pengaturan."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ฉบับร่างในเครื่องไม่พร้อมใช้ เปิดแชทใหม่เพื่อตรวจสอบหรือปิดฉบับร่างในเครื่องในการตั้งค่า"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پیش‌نویس محلی در دسترس نیست. برای بررسی، گفت‌وگو را دوباره باز کنید یا پیش‌نویس‌های محلی را در تنظیمات خاموش کنید."}}
+      }},
+    "Messages may already have been processed. Changing this setting or restarting can give a retry a new ID and charge you twice. Check history before resending. Turning saving off also removes local drafts.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Messages may already have been processed. Changing this setting or restarting can give a retry a new ID and charge you twice. Check history before resending. Turning saving off also removes local drafts."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tin có thể đã được xử lý. Sau khi đổi cài đặt này hoặc khởi động lại, gửi lại có thể dùng mã mới và khiến bạn bị tính phí hai lần. Hãy kiểm tra lịch sử trước khi gửi lại. Tắt lưu cũng xóa bản nháp trên thiết bị."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "As mensagens podem já ter sido processadas. Após alterar esta opção ou reiniciar, um reenvio pode receber outro identificador e gerar cobrança duplicada. Confira o histórico antes de reenviar. Desativar o salvamento também apaga os rascunhos locais."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Nachrichten wurden möglicherweise schon verarbeitet. Nach einer Änderung dieser Einstellung oder einem Neustart kann ein erneuter Versuch eine neue ID erhalten und doppelte Kosten verursachen. Prüfe vor dem erneuten Senden den Verlauf. Das Ausschalten der Speicherung löscht auch lokale Entwürfe."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Es posible que los mensajes ya se hayan procesado. Cambiar este ajuste o reiniciar puede asignar otro ID al reintento y generar un cobro doble. Consulta el historial antes de reenviar. Desactivar el guardado también elimina los borradores locales."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Les messages ont peut-être déjà été traités. Une modification de ce réglage ou un redémarrage peut attribuer un nouvel identifiant à la tentative et entraîner une double facturation. Vérifiez l’historique avant tout renvoi. Désactiver l’enregistrement supprime aussi les brouillons locaux."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "संदेश पहले ही संसाधित हो चुके हो सकते हैं। यह सेटिंग बदलने या रीस्टार्ट करने पर दोबारा कोशिश के लिए नई आईडी मिल सकती है और दो बार शुल्क लग सकता है। फिर से भेजने से पहले इतिहास देखें। सहेजना बंद करने पर स्थानीय ड्राफ़्ट भी हट जाते हैं।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "メッセージは処理済みの可能性があります。この設定の変更や再起動により再試行に新しい ID が割り当てられ、二重に請求される場合があります。再送前に履歴を確認してください。保存をオフにするとローカルの下書きも削除されます。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "消息可能已经处理。更改此设置或重启可能会为重试分配新 ID，导致重复扣费。重新发送前请查看历史记录。关闭保存也会删除本地草稿。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "訊息可能已經處理。變更此設定或重新啟動可能會為重試指派新 ID，導致重複扣款。重新傳送前請查看歷史記錄。關閉儲存也會刪除本機草稿。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Повідомлення вже могли бути оброблені. Зміна цього параметра або перезапуск може призначити повторній спробі новий ID і призвести до подвійного списання. Перевірте історію перед повторним надсиланням. Вимкнення збереження також видаляє локальні чернетки."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Mesajlar zaten işlenmiş olabilir. Ayarı değiştirmek veya yeniden başlatmak yeni denemeye farklı bir kimlik verip iki kez ücret alınmasına neden olabilir. Yeniden göndermeden önce geçmişi kontrol edin. Kaydı kapatmak yerel taslakları da siler."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wiadomości mogły już zostać przetworzone. Zmiana tego ustawienia lub ponowne uruchomienie może nadać ponownej próbie nowy identyfikator i skutkować podwójną opłatą. Sprawdź historię przed ponowną wysyłką. Wyłączenie zapisywania usuwa też lokalne szkice."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Сообщения уже могли быть обработаны. После изменения этой настройки или перезапуска повторная попытка может получить новый ID, что приведёт к двойному списанию. Проверьте историю перед повторной отправкой. Отключение сохранения также удаляет локальные черновики."}},
+        "it": {"stringUnit": {"state": "translated", "value": "I messaggi potrebbero essere già stati elaborati. Modificare questa impostazione o riavviare può assegnare un nuovo ID al tentativo e causare un doppio addebito. Controlla la cronologia prima di inviare di nuovo. Disattivare il salvataggio elimina anche le bozze locali."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "메시지가 이미 처리되었을 수 있습니다. 설정을 변경하거나 재시작하면 재시도에 새 ID가 할당되어 이중 청구될 수 있습니다. 다시 보내기 전에 기록을 확인하세요. 저장을 끄면 로컬 초안도 삭제됩니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pesan mungkin sudah diproses. Mengubah pengaturan ini atau memulai ulang dapat memberi percobaan ulang ID baru dan menimbulkan tagihan ganda. Periksa riwayat sebelum mengirim ulang. Menonaktifkan penyimpanan juga menghapus draf lokal."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ข้อความอาจได้รับการประมวลผลแล้ว การเปลี่ยนการตั้งค่านี้หรือรีสตาร์ทอาจทำให้การลองใหม่ได้รับ ID ใหม่และถูกเรียกเก็บเงินซ้ำ ตรวจสอบประวัติก่อนส่งซ้ำ การปิดการบันทึกจะลบฉบับร่างในเครื่องด้วย"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ممکن است پیام‌ها قبلاً پردازش شده باشند. تغییر این تنظیم یا راه‌اندازی مجدد ممکن است به تلاش دوباره شناسهٔ جدیدی بدهد و هزینه دو بار دریافت شود. پیش از ارسال دوباره سابقه را بررسی کنید. خاموش کردن ذخیره‌سازی پیش‌نویس‌های محلی را نیز حذف می‌کند."}}
+      }},
+    "Move to empty draft": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Move to empty draft"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chuyển vào bản nháp trống"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Mover para o rascunho vazio"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Verwandeln Sie sich auf leer Entwurf"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Mover a un proyecto vacío"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Mettre un projet vide"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "खाली योजना में आगे बढ़ें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "空っぽのプロジェクトへ移動"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "移至空白草稿"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "移至空白草稿"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Перейти до порожнього проекту"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Boş bir projeye geçin"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Przejdź do pustych projektów"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Перейти к пустым проектам"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Trasferimento a progetto vuoto"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "빈 프로젝트로 이동"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Bergerak ke kosong"}},
+        "th": {"stringUnit": {"state": "translated", "value": "การเคลื่อนไหวไปยังโครงการที่ว่างเปล่า"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "حرکت به طرح خالی"}}
+      }},
+    "New messages are paused because 20 sends are unconfirmed. Check chat history and usage. If you still need to send one, retry it unchanged in the same chat and saving mode. A server acknowledgement frees a slot. If unsure, contact support before resending. Restarting loses retry IDs and can lead to duplicate charges.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "New messages are paused because 20 sends are unconfirmed. Check chat history and usage. If you still need to send one, retry it unchanged in the same chat and saving mode. A server acknowledgement frees a slot. If unsure, contact support before resending. Restarting loses retry IDs and can lead to duplicate charges."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tạm dừng gửi tin mới vì còn 20 lượt chưa xác nhận. Hãy kiểm tra lịch sử và chi phí. Nếu vẫn cần gửi một tin trong số đó, hãy gửi lại nguyên văn trong cùng cuộc trò chuyện và chế độ lưu nháp. Khi máy chủ xác nhận, bạn có thể gửi thêm một tin. Nếu chưa rõ, hãy liên hệ hỗ trợ trước khi gửi lại. Khởi động lại sẽ mất mã thử lại và có thể khiến bạn bị tính phí hai lần."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "O envio de novas mensagens está pausado porque há 20 envios sem confirmação. Confira o histórico e o uso. Se ainda precisar reenviar uma mensagem, mantenha o texto, a conversa e o modo de salvamento. Cada confirmação libera uma vaga. Em caso de dúvida, procure o suporte antes de reenviar. Reiniciar apaga os identificadores de reenvio e pode gerar cobrança duplicada."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Neue Nachrichten sind pausiert, weil 20 Sendungen unbestätigt sind. Prüfe Chatverlauf und Nutzung. Falls nötig, sende die Nachricht unverändert im selben Chat und Speichermodus erneut. Jede Serverbestätigung gibt einen Platz frei. Wende dich im Zweifel vor dem erneuten Senden an den Support. Ein Neustart löscht die IDs für Wiederholungen und kann zu doppelten Kosten führen."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Los mensajes nuevos están en pausa porque hay 20 envíos sin confirmar. Revisa el historial y el uso. Si aún necesitas reenviar uno, hazlo sin cambios en el mismo chat y modo de guardado. Cada confirmación del servidor libera un espacio. Si tienes dudas, contacta con soporte antes de reenviar. Al reiniciar se pierden los ID de reintento y pueden duplicarse los cobros."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Les nouveaux messages sont suspendus car 20 envois restent à confirmer. Vérifiez l’historique et la consommation. Si nécessaire, renvoyez le message sans le modifier, dans la même discussion et avec le même mode d’enregistrement. Chaque confirmation du serveur libère une place. En cas de doute, contactez l’assistance avant le renvoi. Un redémarrage efface les identifiants des tentatives et peut entraîner une double facturation."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "20 संदेशों की पुष्टि नहीं हुई है इसलिए नए संदेश रोक दिए गए हैं। चैट का इतिहास और उपयोग देखें। ज़रूरत हो तो उसी चैट और उसी सेव मोड में बिना बदलाव के संदेश फिर भेजें। सर्वर की हर पुष्टि से एक जगह खाली होती है। संदेह हो तो फिर भेजने से पहले सहायता लें। रीस्टार्ट पर दोबारा कोशिश की आईडी खो जाती हैं और दो बार शुल्क लग सकता है।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "未確認の送信が 20 件あるため新規メッセージを一時停止しています。履歴と使用量を確認してください。再送が必要なら同じチャットと保存モードで内容を変更せずに再試行してください。サーバーが確認するたびに 1 件分の空きができます。不明な場合は再送前にサポートにお問い合わせください。再起動すると再試行 ID が失われ、二重請求の原因になることがあります。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "有 20 次发送尚未确认，已暂停发送新消息。请查看聊天记录和用量。如仍需发送某条消息，请在同一聊天中使用相同的保存模式，保持内容不变并重试。服务器每确认一次就会释放一个名额。如有疑问，请先联系支持人员再重新发送。重启会丢失重试 ID，可能导致重复扣费。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "有 20 次傳送尚未確認，已暫停傳送新訊息。請查看聊天記錄和用量。如仍需傳送某則訊息，請在同一聊天中使用相同的儲存模式，保持內容不變並重試。伺服器每確認一次就會釋出一個名額。如有疑問，請先聯絡支援人員再重新傳送。重新啟動會遺失重試 ID，可能導致重複扣款。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Нові повідомлення призупинено через 20 непідтверджених надсилань. Перевірте історію чату та використання. За потреби повторіть спробу без змін у тому самому чаті та режимі збереження. Кожне підтвердження сервера звільняє одне місце. Якщо сумніваєтеся, зверніться до підтримки перед повторним надсиланням. Перезапуск стирає ID повторних спроб і може призвести до подвійного списання."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "20 gönderim doğrulanmadığından yeni mesajlar duraklatıldı. Sohbet geçmişini ve kullanımı kontrol edin. Gerekirse aynı sohbette ve kayıt modunda mesajı değiştirmeden yeniden deneyin. Her sunucu onayı bir yer açar. Emin değilseniz tekrar göndermeden önce destekle iletişime geçin. Yeniden başlatma deneme kimliklerini siler ve çift ücretlendirmeye neden olabilir."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wstrzymano nowe wiadomości z powodu 20 niepotwierdzonych wysyłek. Sprawdź historię czatu i użycie. W razie potrzeby ponów wysyłkę bez zmian w tym samym czacie i trybie zapisu. Każde potwierdzenie serwera zwalnia jedno miejsce. W razie wątpliwości skontaktuj się z pomocą przed ponowną wysyłką. Ponowne uruchomienie usuwa identyfikatory prób i może skutkować podwójnymi opłatami."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Новые сообщения приостановлены из-за 20 неподтверждённых отправок. Проверьте историю чата и расход. При необходимости повторите отправку без изменений в том же чате и режиме сохранения. Каждое подтверждение сервера освобождает одно место. Если сомневаетесь, обратитесь в поддержку до повторной отправки. Перезапуск стирает ID повторных попыток и может привести к двойному списанию."}},
+        "it": {"stringUnit": {"state": "translated", "value": "I nuovi messaggi sono sospesi perché 20 invii non sono confermati. Controlla cronologia e utilizzo. Se necessario, riprova senza modifiche nella stessa chat e modalità di salvataggio. Ogni conferma del server libera un posto. In caso di dubbi contatta l’assistenza prima di inviare di nuovo. Il riavvio cancella gli ID dei tentativi e può causare doppi addebiti."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "확인되지 않은 전송이 20건 있어 새 메시지가 일시 중지되었습니다. 채팅 기록과 사용량을 확인하세요. 필요하면 같은 채팅과 저장 모드에서 내용 변경 없이 다시 시도하세요. 서버에서 한 건을 확인할 때마다 한 자리가 생깁니다. 확실하지 않으면 다시 보내기 전에 지원팀에 문의하세요. 재시작하면 재시도 ID가 사라져 이중 청구될 수 있습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pesan baru dijeda karena 20 pengiriman belum dikonfirmasi. Periksa riwayat obrolan dan penggunaan. Jika perlu, coba lagi tanpa perubahan di obrolan dan mode penyimpanan yang sama. Setiap konfirmasi server membebaskan satu tempat. Jika ragu, hubungi dukungan sebelum mengirim ulang. Memulai ulang menghapus ID percobaan ulang dan dapat menimbulkan tagihan ganda."}},
+        "th": {"stringUnit": {"state": "translated", "value": "หยุดส่งข้อความใหม่ชั่วคราวเพราะมีการส่ง 20 รายการที่ยังไม่ยืนยัน ตรวจสอบประวัติแชทและการใช้งาน หากจำเป็น ให้ลองส่งข้อความเดิมโดยไม่แก้ไขในแชทและโหมดบันทึกเดิม การยืนยันจากเซิร์ฟเวอร์แต่ละครั้งจะคืนหนึ่งช่อง หากไม่แน่ใจให้ติดต่อฝ่ายสนับสนุนก่อนส่งซ้ำ การรีสตาร์ทจะทำให้ ID การลองใหม่หายไปและอาจถูกเรียกเก็บเงินซ้ำ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ارسال پیام جدید به دلیل 20 ارسال تأییدنشده متوقف شده است. سابقهٔ گفت‌وگو و مصرف را بررسی کنید. در صورت نیاز همان پیام را بدون تغییر در همان گفت‌وگو و حالت ذخیره‌سازی دوباره بفرستید. هر تأیید سرور یک جای خالی ایجاد می‌کند. اگر مطمئن نیستید پیش از ارسال دوباره با پشتیبانی تماس بگیرید. راه‌اندازی مجدد شناسه‌های تلاش دوباره را پاک می‌کند و ممکن است هزینه دو بار دریافت شود."}}
+      }},
+    "Retry draft check": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Retry draft check"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Kiểm tra lại bản nháp"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Verificar rascunho novamente"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Retry-Vorschlag überprüfen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Retiro del proyecto de verificación"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Retrait du projet de vérification"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "रिट्री चेक"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "リトリックチェック"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "重新检查草稿"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "重新檢查草稿"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Програма відправлення перевірки"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Retry Projesi Kontrolü"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wniosek o powrót do kontroli"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Проекты Retry Check"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Ritorno del progetto di controllo"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "Retry 프로젝트 체크"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Rencana Retry Check"}},
+        "th": {"stringUnit": {"state": "translated", "value": "การตรวจสอบการคืนเงิน"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "بررسی طرح بازگشت"}}
+      }},
+    "Shorten this message to 8,192 UTF-8 bytes or less. Accented letters and emoji can use several bytes. The message was not sent.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Shorten this message to 8,192 UTF-8 bytes or less. Accented letters and emoji can use several bytes. The message was not sent."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hãy rút ngắn tin nhắn xuống tối đa 8.192 byte UTF-8. Chữ có dấu và emoji có thể chiếm nhiều byte. Tin nhắn chưa được gửi."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Reduza a mensagem para até 8.192 bytes em UTF-8. Letras acentuadas e emojis podem ocupar vários bytes. A mensagem não foi enviada."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Kürze die Nachricht auf höchstens 8.192 UTF-8-Bytes. Buchstaben mit Akzenten und Emojis können mehrere Bytes belegen. Die Nachricht wurde nicht gesendet."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Acorta el mensaje a un máximo de 8192 bytes UTF-8. Los caracteres acentuados y los emojis pueden ocupar varios bytes. El mensaje no se envió."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Limitez le message à 8 192 octets UTF-8. Les lettres accentuées et les emojis peuvent occuper plusieurs octets. Le message n’a pas été envoyé."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "संदेश को अधिकतम 8,192 UTF-8 बाइट तक छोटा करें। मात्राओं वाले अक्षर और इमोजी कई बाइट ले सकते हैं। संदेश नहीं भेजा गया।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "メッセージを UTF-8 で 8,192 バイト以内に短縮してください。アクセント付き文字や絵文字には複数バイトが必要な場合があります。メッセージは送信されませんでした。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "请将消息缩短至 8,192 个 UTF-8 字节以内。带重音的字母和表情符号可能占用多个字节。消息未发送。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "請將訊息縮短至 8,192 個 UTF-8 位元組以內。帶重音的字母和表情符號可能佔用多個位元組。訊息未傳送。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Скоротіть повідомлення до 8 192 байтів UTF-8. Літери з діакритикою та емодзі можуть займати кілька байтів. Повідомлення не надіслано."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Mesajı en fazla 8.192 UTF-8 baytına kısaltın. Aksanlı harfler ve emojiler birkaç bayt kullanabilir. Mesaj gönderilmedi."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Skróć wiadomość do 8192 bajtów UTF-8. Litery ze znakami diakrytycznymi i emoji mogą zajmować kilka bajtów. Wiadomości nie wysłano."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Сократите сообщение до 8192 байтов UTF-8. Буквы с диакритикой и эмодзи могут занимать несколько байтов. Сообщение не отправлено."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Riduci il messaggio a 8192 byte UTF-8 o meno. Le lettere accentate e le emoji possono occupare più byte. Il messaggio non è stato inviato."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "메시지를 UTF-8 기준 8,192바이트 이하로 줄이세요. 악센트 문자와 이모지는 여러 바이트를 사용할 수 있습니다. 메시지가 전송되지 않았습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Persingkat pesan hingga maksimal 8.192 byte UTF-8. Huruf beraksen dan emoji bisa memakai beberapa byte. Pesan tidak terkirim."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ย่อข้อความให้เหลือไม่เกิน 8,192 ไบต์แบบ UTF-8 ตัวอักษรที่มีเครื่องหมายกำกับและอีโมจิอาจใช้หลายไบต์ ไม่ได้ส่งข้อความนี้"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پیام را به حداکثر 8,192 بایت UTF-8 کوتاه کنید. حروف دارای نشانه و ایموجی‌ها ممکن است چند بایت باشند. پیام ارسال نشد."}}
+      }},
+    "Temporary text stays separate. It is lost when you leave this chat.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Temporary text stays separate. It is lost when you leave this chat."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Văn bản tạm được giữ riêng và sẽ mất khi bạn rời cuộc trò chuyện này."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "O texto temporário fica separado e será perdido ao sair desta conversa."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Temporary Text bleibt getrennt. Es wird verloren, wenn Sie diesen Chat verlassen."}},
+        "es": {"stringUnit": {"state": "translated", "value": "El texto temporal permanece separado. se pierde cuando se deja este chat."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Le texte temporaire reste séparé. Il est perdu lorsque vous quittez ce chat."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "अस्थायी पाठ अलग रहता है. यह खो जाता है जब आप इस चैट छोड़ देते हैं."}},
+        "ja": {"stringUnit": {"state": "translated", "value": "暫定的なテキストは別々に残ります. このチャットを離れたときに失われます。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "暂时的文本保持分开,当你离开这个聊天时,它会失去。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "暫時的文本保持分開,當你離開這個聊天時,它會失去。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Тимчасовий текст залишається окремим. він втрачається, коли ви залишите цей чат."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Geçici metin ayrı kalır. bu sohbetten ayrıldığınızda kaybolur."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Tekst tymczasowy pozostaje oddzielony. jest utracony, gdy opuszczasz ten czat."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Временный текст остается отдельным. он теряется, когда вы покидаете этот чат."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Il testo temporaneo rimane separato. si perde quando si lascia questo chat."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "일시적인 텍스트는 분리됩니다.이 채팅을 떠날 때 그것은 잃어 버립니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Teks sementara tetap terpisah. ia hilang ketika Anda meninggalkan chat ini."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ภาษาไทย ภาษาไทย เป็นภาษาไทย ไทย เป็นภาษาญี่ปุ่น ไทย เป็น ไทย เป็น ประเทศไทย เป็น ภาษาไทย"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "متن موقت جدا می شود. آن را از دست می دهد زمانی که شما این چت را ترک کنید."}}
+      }},
+    "This chat changed or could not be verified. The text below is only on this screen. Check the chat again and copy what you need.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "This chat changed or could not be verified. The text below is only on this screen. Check the chat again and copy what you need."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Cuộc trò chuyện đã thay đổi hoặc không thể xác minh. Văn bản dưới đây chỉ còn trên màn hình này. Hãy kiểm tra lại cuộc trò chuyện và sao chép phần bạn cần."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "A conversa mudou ou não pôde ser verificada. O texto abaixo está apenas nesta tela. Confira a conversa novamente e copie o que precisar."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Dieser Chat wurde geändert oder konnte nicht verifiziert werden. Der Text unten ist nur auf diesem Bildschirm. Überprüfen Sie den Chat erneut und kopieren Sie, was Sie brauchen."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Este chat cambió o no podría ser verificado. el texto a continuación está sólo en esta pantalla. ver el chat de nuevo y copiar lo que necesita."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Ce chat a changé ou ne pouvait pas être vérifié. le texte ci-dessous est uniquement sur cet écran. Vérifier le chat à nouveau et copier ce dont vous avez besoin."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "यह चैट बदल गया है या सत्यापित नहीं किया जा सकता है. नीचे दिए गए पाठ केवल इस स्क्रीन पर है. चैट को फिर से देखें और कॉपी करें कि आपको क्या चाहिए."}},
+        "ja": {"stringUnit": {"state": "translated", "value": "このチャットは変更されたか確認されなかったか、以下のテキストはこの画面にのみ表示されます。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "这个聊天改变了,或者无法验证。下面的文本仅在这个屏幕上。 再次检查聊天并复制你需要的东西。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "這個聊天改變了,或者無法驗證。下面的文本僅在這個屏幕上。 再次檢查聊天並複製你需要的東西。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Цей чат змінився або не може бути перевірений. текст нижче знаходиться тільки на цьому екрані. Перевірте чат знову і скопіюйте те, що вам потрібно."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bu sohbet değiştirildi ya da doğrulanamazdı. aşağıdaki metin sadece bu ekranda. tekrar sohbet kontrol ve ihtiyacınız olanı kopyalayın."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Ten czat zmienił się lub nie mógł być sprawdzony. tekst poniżej znajduje się tylko na tym ekranie. Sprawdź czat ponownie i skopiować to, czego potrzebujesz."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Этот чат изменился или не мог быть проверен. текст ниже находится только на этом экране. проверите чат снова и копируйте то, что вам нужно."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Questo chat è cambiato o non può essere verificato. il testo qui sotto è solo su questo schermo. controllare il chat di nuovo e copiare ciò che è necessario."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 채팅이 변경되거나 확인할 수 없습니다. 아래의 텍스트는 이 화면에만 있습니다. 다시 채팅을 확인하고 필요한 것을 복사합니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Perbualan ini berubah atau tidak dapat disahkan. teks di bawah ini hanya pada layar ini. periksa perbualan lagi dan salin apa yang Anda butuhkan."}},
+        "th": {"stringUnit": {"state": "translated", "value": "แชทนี้ได้เปลี่ยนแปลงหรือไม่สามารถตรวจสอบได้ข้อความด้านล่างนี้จะอยู่ในหน้าจอนี้เท่านั้น ตรวจสอบการแชทอีกครั้งและคัดลอกสิ่งที่คุณต้องการ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "این چت تغییر کرده است یا نمی تواند تایید شود. متن زیر فقط در این صفحه نمایش است. چت را دوباره بررسی کنید و آنچه را که نیاز دارید کپی کنید."}}
+      }},
+    "This text cannot be moved automatically. Check the chat and copy only what you need.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "This text cannot be moved automatically. Check the chat and copy only what you need."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không thể chuyển tự động văn bản này. Hãy kiểm tra cuộc trò chuyện và chỉ sao chép phần bạn cần."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Não é possível mover este texto automaticamente. Confira a conversa e copie apenas o que precisar."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Dieser Text kann nicht automatisch bewegen. prüfen Sie den Chat und kopieren Sie nur das, was Sie brauchen."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Este texto no se puede mover de forma automática. ver el chat y copiar sólo lo que necesita."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Ce texte ne peut pas être déplacé automatiquement. vérifier le chat et copier seulement ce dont vous avez besoin."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "यह पाठ स्वचालित रूप से स्थानांतरित नहीं किया जा सकता है. चैट की जांच करें और केवल आप की जरूरत को कॉपी करें."}},
+        "ja": {"stringUnit": {"state": "translated", "value": "このテキストは自動的に移動することはできません. チャットをチェックし、必要なものだけをコピーします。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "此文本不能自动移动. 查看聊天,并仅复制您需要的内容。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "此文本不能自動移動. 查看聊天,並僅複製您需要的內容。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Цей текст не може бути переміщений автоматично. перевірте чат і копіюйте тільки те, що вам потрібно."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bu metin otomatik olarak aktarılamaz. sohbet kontrol edin ve sadece ihtiyacınız olanı kopyalayın."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Ten tekst nie może być przeniesiony automatycznie. sprawdź czat i skopiować tylko to, czego potrzebujesz."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Этот текст не может быть перемещен автоматически. проверьте чат и копируйте только то, что вам нужно."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Questo testo non può essere spostato automaticamente. controllare il chat e copiare solo ciò di cui hai bisogno."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 텍스트는 자동으로 이동할 수 없습니다. 채팅을 확인하고 필요한 것을 복사합니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Teks ini tidak dapat dialihkan secara otomatis. periksa chat dan salin hanya apa yang Anda butuhkan."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ข้อความนี้ไม่สามารถเคลื่อนย้ายได้โดยอัตโนมัติ ตรวจสอบแชทและคัดลอกสิ่งที่คุณต้องการเท่านั้น"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "این متن نمی تواند به طور خودکار حرکت کند. چت را بررسی کنید و فقط آنچه را که نیاز دارید کپی کنید."}}
+      }},
+    "Write temporary text": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Write temporary text"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Soạn văn bản tạm"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Escrever texto temporário"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Schrift temporär Text"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Escribir texto temporal"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Écrire un texte temporaire"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "अस्थायी पाठ लिखें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "暫定文書"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "写临时文本"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "寫臨時文本"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Напишіть тимчасовий текст"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Geçici Yazı Yazma"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Napisz tekst tymczasowy"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Напишите временный текст"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Scrivere testo temporaneo"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "일시적인 글을 쓰기"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Menulis teks sementara"}},
+        "th": {"stringUnit": {"state": "translated", "value": "เขียนข้อความชั่วคราว"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "نوشتن متن موقت"}}
+      }},
+    "Available for AI": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Available for AI"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Có thể dùng cho AI"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Für KI verfügbar"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Disponible para IA"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Disponible pour l’IA"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "AI के लिए उपलब्ध"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "AI に利用可能"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Disponível para IA"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "AI 可用余额"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "AI 可用餘額"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Доступно для ШІ"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yapay zekâ için kullanılabilir"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Dostępne dla AI"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Доступно для ИИ"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Disponibile per l’IA"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "AI 사용 가능 금액"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Tersedia untuk AI"}},
+        "th": {"stringUnit": {"state": "translated", "value": "พร้อมใช้สำหรับ AI"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "در دسترس برای هوش مصنوعی"}}
+      }},
+    "Balance and usage": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Balance and usage"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Số dư và mức sử dụng"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Guthaben und Nutzung"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Saldo y uso"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Solde et utilisation"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "शेष राशि और उपयोग"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "残高と利用状況"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Saldo e uso"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "余额与用量"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "餘額與用量"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Баланс і використання"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bakiye ve kullanım"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Saldo i użycie"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Баланс и использование"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Saldo e utilizzo"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "잔액 및 사용량"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Saldo dan penggunaan"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ยอดคงเหลือและการใช้งาน"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "موجودی و مصرف"}}
+      }},
+    "Balance and usage are unavailable. Try refreshing.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Balance and usage are unavailable. Try refreshing."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không xem được số dư và mức sử dụng. Hãy thử làm mới."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Guthaben und Nutzung sind nicht verfügbar. Bitte aktualisieren."}},
+        "es": {"stringUnit": {"state": "translated", "value": "El saldo y el uso no están disponibles. Prueba a actualizar."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Solde et utilisation indisponibles. Essayez d’actualiser."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "शेष राशि और उपयोग उपलब्ध नहीं हैं। रीफ़्रेश करके देखें।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "残高と使用状況を取得できません。更新してください。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Saldo e uso indisponíveis. Tente atualizar."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "无法获取余额和用量，请尝试刷新。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "無法取得餘額與用量，請嘗試重新整理。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Баланс і дані про використання недоступні. Спробуйте оновити."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bakiye ve kullanım bilgileri alınamadı. Yenilemeyi deneyin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Saldo i zużycie są niedostępne. Spróbuj odświeżyć."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Баланс и расход недоступны. Попробуйте обновить."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Saldo e utilizzo non disponibili. Prova ad aggiornare."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "잔액과 사용량을 확인할 수 없습니다. 새로고침해 보세요."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Saldo dan penggunaan tidak tersedia. Coba muat ulang."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ดูยอดคงเหลือและการใช้งานไม่ได้ โปรดลองรีเฟรช"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "موجودی و مصرف در دسترس نیست. دوباره تازه‌سازی کنید."}}
+      }},
+    "Data unavailable": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Data unavailable"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chưa có số liệu"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Dados indisponíveis"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Daten unzugänglich"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Datos inaccesibles"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Les données inaccessibles"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "डेटा उपलब्ध नहीं"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "データ不利用"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "数据不可用"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "數據不可用"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Недоступні дані"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bilgiler mevcut değil"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Dane niedostępne"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Данные недоступны"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Dati non disponibili"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "데이터가 불가능"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Data yang tidak tersedia"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ข้อมูลไม่สามารถใช้ได้"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "اطلاعات غیر قابل دسترس"}}
+      }},
+    "Earlier OpenRouter reservations still pending (before today, UTC)": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Earlier OpenRouter reservations still pending (before today, UTC)"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Khoản OpenRouter tạm giữ từ trước hôm nay (UTC) vẫn đang chờ"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Reservas pendentes do OpenRouter anteriores a hoje (UTC)"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Frühere OpenRouter-Besicherungen sind noch in Ablauf (vor heute, UTC)"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Las reservas anteriores de OpenRouter todavía están pendentes (hasta hoy, UTC)"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Les réservations précédentes de OpenRouter sont toujours en cours (avant aujourd'hui, UTC)"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "पहले OpenRouter आरक्षण अभी भी लंबे समय तक (आज से पहले, UTC)"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "以前の OpenRouter 予約はまだ延期中(今日の前に、UTC)"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "此前的 OpenRouter 预订仍在延迟(到目前为止,UTC)"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "此前的 OpenRouter 預訂仍在延遲(到目前為止,UTC)"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Раніше відкриті резервації в OpenRouter все ще тривають (до сьогодні, UTC)"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Önceki OpenRouter rezervasyonları hala devam ediyor (bugüne kadar, UTC)"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wcześniejsze rezerwacje OpenRoutera wciąż wciąż w trakcie (do dzisiaj, UTC)"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Ранние резервации OpenRouter все еще в ожидании (до сегодня, UTC)"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Precedente OpenRouter prenotazioni ancora in attesa (prima oggi, UTC)"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이전 OpenRouter 예약은 여전히 연기 (오늘 이전, UTC)"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Sebelumnya OpenRouter reservasi masih ditangguhkan (sebelum hari ini, UTC)"}},
+        "th": {"stringUnit": {"state": "translated", "value": "การจอง OpenRouter ก่อนหน้านี้ยังคงรอ (ก่อนวันนี้ UTC)"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "رزروهای قبلی OpenRouter هنوز در حال اجرا هستند (قبل از امروز، UTC)"}}
+      }},
+    "Loading balance and usage": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Loading balance and usage"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đang tải số dư và mức sử dụng"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Guthaben und Nutzung werden geladen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Cargando saldo y uso"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Chargement du solde et de l’utilisation"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "शेष राशि और उपयोग लोड हो रहे हैं"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "残高と使用状況を読み込み中"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Carregando saldo e uso"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "正在加载余额和用量"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在載入餘額與用量"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Завантаження балансу й використання"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bakiye ve kullanım yükleniyor"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wczytywanie salda i zużycia"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Загрузка баланса и расхода"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Caricamento di saldo e utilizzo"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "잔액 및 사용량 불러오는 중"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Memuat saldo dan penggunaan"}},
+        "th": {"stringUnit": {"state": "translated", "value": "กำลังโหลดยอดคงเหลือและการใช้งาน"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "در حال بارگیری موجودی و مصرف"}}
+      }},
+    "Next credit expires": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Next credit expires"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Lần hết hạn tín dụng tiếp theo"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Nächstes Guthaben verfällt am"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Próximo vencimiento de crédito"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Prochaine expiration de crédit"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "अगला क्रेडिट समाप्त होने का समय"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "次のクレジット有効期限"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Próximo vencimento de crédito"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "下次额度到期时间"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "下次額度到期時間"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Найближче завершення строку дії кредиту"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Sonraki kredi sona erme tarihi"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Najbliższy termin wygaśnięcia środków"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Ближайший срок истечения кредита"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Prossima scadenza del credito"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "다음 크레딧 만료일"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Masa berlaku kredit berikutnya berakhir"}},
+        "th": {"stringUnit": {"state": "translated", "value": "เครดิตถัดไปหมดอายุ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "زمان انقضای اعتبار بعدی"}}
+      }},
+    "Pending reservation": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Pending reservation"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Khoản tạm giữ đang chờ"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Offene Reservierung"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Reserva pendiente"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Réservation en attente"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "आरक्षण लंबित"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "仮押さえ中"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Reserva pendente"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "待结算预留金额"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "待結算預留金額"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Очікує на резервування"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bekleyen rezervasyon"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Oczekująca rezerwacja"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Ожидает резервирования"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Prenotazione in sospeso"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "예약 보류 중"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Reservasi tertunda"}},
+        "th": {"stringUnit": {"state": "translated", "value": "การจองที่รอดำเนินการ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "رزرو در انتظار"}}
+      }},
+    "Refresh balance and usage": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Refresh balance and usage"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Làm mới số dư và mức sử dụng"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Guthaben und Nutzung aktualisieren"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Actualizar saldo y uso"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Actualiser le solde et l’utilisation"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "शेष राशि और उपयोग रीफ़्रेश करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "残高と使用状況を更新"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Atualizar saldo e uso"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "刷新余额和用量"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "重新整理餘額與用量"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Оновити баланс і використання"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bakiyeyi ve kullanımı yenile"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Odśwież saldo i zużycie"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Обновить баланс и расход"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Aggiorna saldo e utilizzo"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "잔액 및 사용량 새로고침"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Muat ulang saldo dan penggunaan"}},
+        "th": {"stringUnit": {"state": "translated", "value": "รีเฟรชยอดคงเหลือและการใช้งาน"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "تازه‌سازی موجودی و مصرف"}}
+      }},
+    "Settled usage": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Settled usage"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đã quyết toán"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Abgerechnete Nutzung"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Uso liquidado"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Utilisation facturée"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "निपटाया गया उपयोग"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "精算済みの利用量"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Uso liquidado"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "已结算用量"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "已結算用量"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Оплачене використання"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Ödenen kullanım"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Rozliczone użycie"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Оплаченное использование"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Utilizzo contabilizzato"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "정산된 사용량"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Penggunaan yang telah dibayar"}},
+        "th": {"stringUnit": {"state": "translated", "value": "การใช้งานที่ชำระแล้ว"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "مصرف تسویه‌شده"}}
+      }},
+    "Your own API key today (UTC)": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Your own API key today (UTC)"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Khóa API của bạn hôm nay (UTC)"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Eigener API-Schlüssel heute (UTC)"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Tu propia clave de API hoy (UTC)"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Votre propre clé API aujourd’hui (UTC)"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "आज आपकी अपनी API कुंजी (UTC)"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "今日の自分の API キー（UTC）"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Sua própria chave de API hoje (UTC)"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "今天使用自己的 API 密钥 (UTC)"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "今天使用自己的 API 金鑰 (UTC)"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Ваш власний ключ API сьогодні (UTC)"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bugün kendi API anahtarınız (UTC)"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Twój własny klucz API dzisiaj (UTC)"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Ваш собственный ключ API сегодня (UTC)"}},
+        "it": {"stringUnit": {"state": "translated", "value": "La tua chiave API oggi (UTC)"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "오늘 내 API 키 사용량(UTC)"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Kunci API Anda sendiri hari ini (UTC)"}},
+        "th": {"stringUnit": {"state": "translated", "value": "คีย์ API ของคุณเองวันนี้ (UTC)"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "کلید API شخصی شما در امروز (UTC)"}}
+      }},
+    "Workspace routines need a connected workspace": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Workspace routines need a connected workspace"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Lịch của không gian làm việc cần kết nối với không gian đó"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "As rotinas do espaço de trabalho precisam de uma conexão com esse espaço"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Arbeitsplatz-Routine benötigen einen verbundenen Arbeitsplatz"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Las rutinas de espacio de trabajo necesitan un espacio de trabajo conectado"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Les routines de travail ont besoin d'un espace de travail connecté"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "कार्यस्थल रूटीन को एक कनेक्ट कार्यस्थल की आवश्यकता होती है"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "ワークスペースルーチンには、接続されたワークスペースが必要です。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "工作空间路由需要连接的工作空间"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "工作空間路由需要連接的工作空間"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Робочі простір потрібен підключеному робочому простору"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Çalışma alanı rutinleri bağlantılı bir çalışma alanı gerektirir"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Routiny pracy wymagają połączonego miejsca pracy"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Рабочее пространство требует подключенного рабочего пространства"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Le routine di lavoro richiedono uno spazio di lavoro collegato"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "워크 공간의 일상은 연결된 워크 공간이 필요합니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Ruang kerja yang perlu dihubungkan"}},
+        "th": {"stringUnit": {"state": "translated", "value": "สารทํางานที่จําเป็นต้องมีพื้นที่ทํางานที่เชื่อมต่อ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "روال های کار نیاز به یک فضای کار متصل دارند"}}
+      }},
+    "In Settings, connect to StartupBot Desktop or a StartupBot Cloud workspace you can access, then select that connection.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "In Settings, connect to StartupBot Desktop or a StartupBot Cloud workspace you can access, then select that connection."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Trong Cài đặt, kết nối StartupBot Desktop hoặc không gian StartupBot Cloud mà bạn có quyền truy cập, rồi chọn kết nối đó."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Em Ajustes, conecte-se ao StartupBot Desktop ou a um espaço de trabalho do StartupBot Cloud ao qual você tenha acesso. Depois, selecione essa conexão."}},
+        "de": {"stringUnit": {"state": "translated", "value": "In Settings, verbinden Sie sich mit StartupBot Desktop oder einem StartupBat Cloud-Worksplatz, an dem Sie zugreifen können, und wählen Sie dann die Verbindung aus."}},
+        "es": {"stringUnit": {"state": "translated", "value": "En Settings, conecte a StartupBot Desktop o a un espacio de trabajo de StartupBon Cloud que puede acceder, y seleccione esa conexión."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Dans les paramètres, connectez-vous à StartupBot Desktop ou à un espace de travail StartupBon Cloud que vous pouvez accéder, puis sélectionnez cette connexion."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "सेटिंग्स में, आप एक्सेस कर सकते हैं StartupBot डेस्कटॉप या एक StartupBat क्लाउड कार्यक्षेत्र से कनेक्ट करें, फिर उस कनेक्शन का चयन करें।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "設定では、アクセスできる StartupBot Desktop または StartupBat Cloud ワークスペースに接続して、その接続を選択します。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "在设置中,连接到 StartupBot Desktop 或您可以访问的 StartupBat Cloud 工作空间,然后选择该连接。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "在設置中,連接到 StartupBot Desktop 或您可以訪問的 StartupBat Cloud 工作空間,然後選擇該連接。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "У Налаштуваннях, підключитися до StartupBot Desktop або робочого простору StartupBat Cloud, до якого ви можете отримати доступ, а потім виберіть цю підключення."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Ayarlar'da, erişebileceğiniz StartupBot Desktop veya bir StartupBat Cloud çalışma alanına bağlanın ve ardından bu bağlantıyı seçin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "W ustawieniach, połączyć się z StartupBot Desktop lub StartupBat Cloud obszar roboczy, do którego można uzyskać dostęp, a następnie wybierz tę połączenie."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "В Настройках, подключитесь к StartupBot Desktop или рабочему пространству StartupBat Cloud, к которому вы можете получить доступ, а затем выберите это соединение."}},
+        "it": {"stringUnit": {"state": "translated", "value": "In Impostazioni, connettersi a StartupBot Desktop o a uno spazio di lavoro StartupBat Cloud che puoi accedere, quindi selezionare quella connessione."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "설정에서 StartupBot Desktop 또는 StartupBat Cloud 작업 공간에 연결하여 액세스할 수 있는 다음 해당 연결을 선택합니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Dalam Settings, sambungkan ke StartupBot Desktop atau ruang kerja StartupBon Cloud yang dapat Anda akses, kemudian pilih sambungan tersebut."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ในตั้งค่าการเชื่อมต่อกับ StartupBot Desktop หรือพื้นที่ทํางาน StartupBat Cloud ที่คุณสามารถเข้าถึงแล้วเลือกการเชื่อมโยงนั้น"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "در تنظیمات، به StartupBot Desktop یا یک فضای کاری StartupBat Cloud که می توانید به آن دسترسی داشته باشید، متصل شوید و سپس آن اتصال را انتخاب کنید."}}
+      }},
+    "View personal AI results in Scheduled AI. Push notifications for these runs are unavailable.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "View personal AI results in Scheduled AI. Push notifications for these runs are unavailable."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Xem kết quả AI cá nhân trong AI theo lịch. Hiện chưa có thông báo đẩy cho các lượt chạy này."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Veja os resultados pessoais em IA agendada. As notificações push dessas execuções não estão disponíveis."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Persönliche AI-Ergebnisse in Scheduled AI ansehen. Push-Nachrichten für diese Rennen sind nicht verfügbar."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Ver los resultados de la AI personal en Planificado AI. Notificaciones de impulso para estas carreras no están disponibles."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Voir les résultats personnels de l'IA dans L'IA programmée. Les notifications de pression pour ces courses ne sont pas disponibles."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "व्यक्तिगत AI परिणामों को देखें, में शेड्यूलित AI। इन दौड़ों के लिए धक्का सूचनाएं उपलब्ध नहीं हैं।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "プライベートAIの結果をスケジュールAIで表示します。 これらのレースのためのポッシュ通知は利用できません。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "查看个人 AI 结果 在 安排 AI 。 对于这些跑步的推通知不适用。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "查看個人 AI 結果 在 安排 AI 。 對於這些跑步的推通知不適用。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Переглянути особисті результати AI в Планований AI. Повідомлення про поштовх для цих поїздок недоступні."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Kişisel AI sonuçlarını programlı AI'de görüntüleyin. Bu sürüşler için push bildirimleri mevcut değildir."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Zobacz wyniki osobistej AI w Programu AI. Powiadomienia o wycieczce dla tych wyścigów nie są dostępne."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Посмотреть результаты личного ИИ в Планированном ИИ. Пожалуйста, уведомления о пуске для этих прогулок недоступны."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Visualizza i risultati personali di AI in Programmata AI. Le notifiche di push per queste corse non sono disponibili."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "개인 AI 결과를 일정한 AI에서 확인합니다. 이러한 경주에 대한 펄스 알림은 사용할 수 없습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Lihat hasil AI pribadi di Jadual AI. Pemberitahuan push untuk rute ini tidak tersedia."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ดูผลการ AI ส่วนตัวใน AI ระยะเวลา ข้อแจ้งเตือน push สําหรับการแข่งขันเหล่านี้ไม่สามารถใช้ได้"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "مشاهده نتایج AI شخصی در برنامه ریزی شده AI. اطلاع رسانی های فشار برای این مسابقات در دسترس نیست."}}
+      }},
+    "Chat without a computer": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Chat without a computer"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chat không cần máy tính"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Conversar sem computador"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Ohne Computer chatten"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Chatear sin ordenador"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Discuter sans ordinateur"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "कंप्यूटर के बिना चैट करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "パソコンなしでチャット"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "无需电脑即可聊天"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "不用電腦也能聊天"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Чат без комп’ютера"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bilgisayarsız sohbet et"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Czat bez komputera"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Чат без компьютера"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Chatta senza computer"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "컴퓨터 없이 채팅"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Mengobrol tanpa komputer"}},
+        "th": {"stringUnit": {"state": "translated", "value": "แชตโดยไม่ใช้คอมพิวเตอร์"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "گفتگو بدون رایانه"}}
+      }},
+    "Enter a valid email address.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Enter a valid email address."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Nhập địa chỉ email hợp lệ."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Insira um endereço de e-mail válido."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Gib eine gültige E-Mail-Adresse ein."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Introduce una dirección de correo válida."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Saisissez une adresse e-mail valide."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "मान्य ईमेल पता डालें।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "有効なメールアドレスを入力してください。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "请输入有效的邮箱地址。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "請輸入有效的電子郵件地址。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Введіть дійсну адресу електронної пошти."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Geçerli bir e-posta adresi girin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wpisz prawidłowy adres e-mail."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Введите действительный адрес электронной почты."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Inserisci un indirizzo email valido."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "올바른 이메일 주소를 입력하세요."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Masukkan alamat email yang valid."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ป้อนที่อยู่อีเมลที่ถูกต้อง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "یک نشانی ایمیل معتبر وارد کنید."}}
+      }},
+    "I already have a code": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "I already have a code"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tôi đã có mã"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Já tenho um código"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Ich habe bereits einen Code"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Ya tengo un código"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "J’ai déjà un code"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "मेरे पास पहले से कोड है"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "コードをすでにお持ちの場合"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "我已有验证码"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "我已有驗證碼"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "У мене вже є код"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Zaten kodum var"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Mam już kod"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "У меня уже есть код"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Ho già un codice"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이미 코드가 있습니다"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Saya sudah punya kode"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ฉันมีรหัสแล้ว"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "از قبل کد دارم"}}
+      }},
+    "Email code": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Email code"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mã xác minh qua email"}},
+        "de": {"stringUnit": {"state": "translated", "value": "E-Mail-Code"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Código del correo"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Code reçu par e-mail"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "ईमेल कोड"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "メールの確認コード"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Código do e-mail"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "邮箱验证码"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "電子郵件驗證碼"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Код із листа"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "E-posta kodu"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Kod z wiadomości e-mail"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Код из письма"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Codice ricevuto via email"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이메일 인증 코드"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Kode email"}},
+        "th": {"stringUnit": {"state": "translated", "value": "รหัสจากอีเมล"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "کد ایمیل"}}
+      }},
+    "Change email or resend": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Change email or resend"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đổi email hoặc gửi lại mã"}},
+        "de": {"stringUnit": {"state": "translated", "value": "E-Mail-Adresse ändern oder Code erneut senden"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Cambiar correo o reenviar código"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Modifier l’adresse ou renvoyer le code"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "ईमेल बदलें या कोड फिर से भेजें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "メールアドレスを変更またはコードを再送"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Alterar e-mail ou reenviar"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "更改邮箱或重新发送"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "變更電子郵件地址或重新傳送"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Змінити адресу або надіслати код ще раз"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "E-postayı değiştir veya kodu tekrar gönder"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Zmień adres lub wyślij kod ponownie"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Изменить адрес или отправить код ещё раз"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Modifica email o invia di nuovo"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이메일 변경 또는 코드 다시 보내기"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Ubah email atau kirim ulang"}},
+        "th": {"stringUnit": {"state": "translated", "value": "เปลี่ยนอีเมลหรือส่งรหัสอีกครั้ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "تغییر ایمیل یا ارسال دوباره"}}
+      }},
+    "Sign in": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Sign in"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Anmelden"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Iniciar sesión"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Se connecter"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "साइन इन करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "サインイン"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Entrar"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "登录"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "登入"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Увійти"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Oturum aç"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Zaloguj się"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Войти"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Accedi"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "로그인"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Masuk"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ลงชื่อเข้าใช้"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ورود"}}
+      }},
+    "Send email code": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Send email code"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Gửi mã qua email"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Code per E-Mail senden"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Enviar código por correo"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Envoyer le code par e-mail"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "ईमेल पर कोड भेजें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "確認コードをメールで送信"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Enviar código por e-mail"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "发送邮箱验证码"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "傳送電子郵件驗證碼"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Надіслати код на пошту"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Kodu e-postayla gönder"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wyślij kod e-mailem"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Отправить код на почту"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Invia codice via email"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이메일로 코드 보내기"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Kirim kode lewat email"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ส่งรหัสทางอีเมล"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ارسال کد با ایمیل"}}
+      }},
+    "Sign in again to continue chatting": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Sign in again to continue chatting"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập lại để tiếp tục trò chuyện"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Melde dich erneut an, um weiterzuchatten"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Vuelve a iniciar sesión para seguir chateando"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Reconnectez-vous pour continuer à discuter"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "चैट जारी रखने के लिए फिर से साइन इन करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "チャットを続けるには再度サインインしてください"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Entre novamente para continuar conversando"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "请重新登录以继续聊天"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "請重新登入以繼續聊天"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Увійдіть знову, щоб продовжити спілкування"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Sohbete devam etmek için tekrar oturum açın"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Zaloguj się ponownie, aby kontynuować rozmowę"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Войдите снова, чтобы продолжить общение"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Accedi di nuovo per continuare a chattare"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "채팅을 계속하려면 다시 로그인하세요"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Masuk lagi untuk melanjutkan obrolan"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ลงชื่อเข้าใช้อีกครั้งเพื่อแชทต่อ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "برای ادامهٔ گفت‌وگو دوباره وارد شوید"}}
+      }},
+    "Save chats to my account": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Save chats to my account"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Lưu lịch sử chat vào tài khoản của tôi"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Chats in meinem Konto speichern"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Guardar chats en mi cuenta"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Enregistrer les discussions dans mon compte"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "चैट मेरे खाते में सहेजें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "チャットをアカウントに保存"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Salvar conversas na minha conta"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "将聊天记录保存到我的账号"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "將聊天記錄儲存到我的帳號"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Зберігати чати в моєму обліковому записі"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Sohbetleri hesabıma kaydet"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Zapisuj czaty na moim koncie"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Сохранять чаты в моём аккаунте"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Salva le chat nel mio account"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "내 계정에 채팅 저장"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Simpan obrolan ke akun saya"}},
+        "th": {"stringUnit": {"state": "translated", "value": "บันทึกแชทลงในบัญชีของฉัน"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ذخیرهٔ گفت‌وگوها در حساب من"}}
+      }},
+    "Send desktop tasks to my receiving computer": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Send desktop tasks to my receiving computer"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Gửi việc cần máy tính dưới dạng bản nháp đến máy đang nhận của tôi"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Send Desktop-Task an meinen Empfangscomputer"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Envíe tareas de escritorio a mi ordenador receptor"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Envoyer des tâches de bureau à mon ordinateur recevant"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "मेरे डिस्कटॉप को मेरे रिसेप्शन कंप्यूटर में भेजें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "デスクトップタスクを受信コンピュータに送信"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Envie tarefas de desktop para o meu computador de recepção"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "将桌面任务发送到我的接收计算机"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "將桌面任務發送到我的接收計算機"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Надіслати робочі завдання на моєму комп'ютері"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yazılımcılarım için masaüstü görevleri alıyorum"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wyślij zadania na komputerze, który otrzymuje"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Посылайте десктопные задания в мой приемный компьютер"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Invia i compiti desktop al mio computer ricevente"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "내 수신 컴퓨터에 데스크톱 작업을 보내기"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Mengirim tugas desktop ke komputer yang saya terima"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ส่งงานเดสก์ท็อปไปยังคอมพิวเตอร์ที่รับ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ارسال وظایف دسکتاپ به کامپیوتر دریافتی من"}}
+      }},
+    "Too many sign-in attempts. Wait before trying again.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Too many sign-in attempts. Wait before trying again."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Bạn đã thử đăng nhập quá nhiều lần. Vui lòng đợi rồi thử lại."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Houve muitas tentativas de login. Aguarde antes de tentar novamente."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Zu viele Sign-in Versuche. Warten Sie, bevor Sie erneut versuchen."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Tanto muchos intentos de firma. Espera antes de intentarlo de nuevo."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Trop d’essai de signature. Attendons avant de essayer de nouveau."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "बहुत सारे हस्ताक्षर-इन प्रयास हैं। फिर से कोशिश करने से पहले इंतजार करें।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "サインイン試みが多すぎる。 再度試してみる前に待ってください。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "太多的签名尝试。 等待,再试一次。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "太多的簽名嘗試。 等待,再試一次。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Занадто багато підписів. Чекайте, перш ніж спробувати знову."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Çok fazla imza girişimleri var. Tekrar denemeden önce bekle."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Zbyt wiele prób podpisania. Poczekaj, zanim spróbuj ponownie."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Слишком много попыток подписаться. Дождайтесь, пока не попробуете снова."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Tanti tentativi di firma. Aspettate prima di provare di nuovo."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "너무 많은 서명 시도. 다시 시도하기 전에 기다려라."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Terlalu banyak upaya pendaftaran. Tunggu sebelum mencoba lagi."}},
+        "th": {"stringUnit": {"state": "translated", "value": "การพยายามลงทะเบียนมากเกินไป รอก่อนที่จะลองอีกครั้ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "تلاش های زیادی برای ثبت نام منتظر بمانید تا دوباره امتحان کنید."}}
+      }},
+    "The sign-in service is unavailable. Try again later.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "The sign-in service is unavailable. Try again later."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Dịch vụ đăng nhập tạm thời không khả dụng. Vui lòng thử lại sau."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "O serviço de login está indisponível. Tente novamente mais tarde."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Der Sign-in-Service ist nicht verfügbar. Versuchen Sie es später wieder."}},
+        "es": {"stringUnit": {"state": "translated", "value": "El servicio de inscripción no está disponible. Probar otra vez más tarde."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Le service de signature n’est pas disponible. Essayez encore plus tard."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "साइन इन सेवा उपलब्ध नहीं है। बाद में फिर से कोशिश करें।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "サインインサービスは利用できません。 後で再度試してみる。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "登录服务不适用。 再试一次后。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "登錄服務不適用。 再試一次後。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Сервіс підпису не доступний. Попробуйте знову пізніше."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "İşe giriş hizmeti mevcut değildir. Daha sonra tekrar deneyin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Usługa rejestracji nie jest dostępna. Spróbuj ponownie później."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Сервис подписки недоступен. Попробуйте снова позже."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Il servizio di iscrizione non è disponibile. Prova di nuovo dopo."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "등록 서비스는 사용할 수 없습니다. 나중에 다시 시도해 보세요."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Layanan sign-in tidak tersedia. Cobalah lagi nanti."}},
+        "th": {"stringUnit": {"state": "translated", "value": "บริการลงทะเบียนไม่สามารถใช้ได้ ลองอีกครั้งหลังจากนั้น"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "سرویس ثبت نام در دسترس نیست. بعدا دوباره امتحان کنید."}}
+      }},
+    "The code could not be verified. Check the code or request a new one.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "The code could not be verified. Check the code or request a new one."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không xác minh được mã. Hãy kiểm tra lại mã hoặc yêu cầu mã mới."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível verificar o código. Confira o código ou solicite outro."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Der Code konnte nicht verifiziert werden. Schauen Sie sich den Code an oder bitten Sie um einen neuen."}},
+        "es": {"stringUnit": {"state": "translated", "value": "El código no se puede verificar. Véase el código o solicite un nuevo."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Le code ne pouvait pas être vérifié. Vérifiez le code ou demandez un nouveau."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "कोड की पुष्टि नहीं की जा सकती। कोड की जांच करें या एक नया अनुरोध करें।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "コードは確認できなかった。 コードをチェックするか、新しいコードを要求するか。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "代码无法验证。 查看代码或请求新的代码。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "代碼無法驗證。 查看代碼或請求新的代碼。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Код не може бути перевірений. Перевірте код або замовити новий."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Kodu doğrulamıyordu. Kodu kontrol edin veya yeni birini isteyin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Kod nie może być sprawdzony. Sprawdź kod lub poproś o nowy."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Код не может быть проверен. Проверьте код или попросите новый."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Il codice non è stato verificato. Verificare il codice o richiedere un nuovo."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "코드는 확인할 수 없었다. 코드를 확인하거나 새 코드를 요청하십시오."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Kode tersebut tidak bisa diperiksa. Periksa kode atau minta kode baru."}},
+        "th": {"stringUnit": {"state": "translated", "value": "รหัสไม่สามารถตรวจสอบได้ ตรวจสอบรหัสหรือขอรหัสใหม่"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "کد را نمی توان تایید کرد. کد را چک کنید یا یک کد جدید بخواهید."}}
+      }},
+    "We could not confirm that the code was sent. Check your email, or request another code.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "We could not confirm that the code was sent. Check your email, or request another code."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chưa xác nhận được việc gửi mã. Hãy kiểm tra email hoặc yêu cầu mã khác."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível confirmar o envio do código. Confira seu e-mail ou solicite outro código."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Wir konnten nicht bestätigen, dass der Code gesendet wurde. Schauen Sie sich Ihre E-Mail an oder bitten Sie um einen anderen Code."}},
+        "es": {"stringUnit": {"state": "translated", "value": "No se pudo confirmar que el código fue enviado. Véase su correo electrónico o solicite otro código."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Nous ne pouvons pas confirmer que le code a été envoyé. Vérifiez votre email ou demandez un autre code."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "हम यह पुष्टि नहीं कर सकते कि कोड भेजा गया था। अपने ईमेल की जांच करें, या एक और कोड के लिए पूछें।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "コードが送られたことを確認できませんでした。 メールをチェックするか、別のコードを要求するか。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "我们无法确认该代码已发送。 查看您的电子邮件,或者请求另一个代码。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "我們無法確認該代碼已發送。 查看您的電子郵件,或者請求另一個代碼。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Ми не змогли підтвердити, що код був відправлений. Перевірте свій електронний лист або запитуйте інший код."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Kodu gönderildiğini doğrulamadık. E-postanızı kontrol edin veya başka bir kod isteyin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Nie potwierdziliśmy, że kod został wysłany. Sprawdź swój e-mail lub poproś o inny kod."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Мы не могли подтвердить, что код был направлен. Проверьте свой адрес электронной почты или попросите другой код."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Non potremmo confermare che il codice è stato inviato. Verifica il tuo email o chiedi un altro codice."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "코드가 발송되었는지 확인할 수 없었습니다. 이메일을 확인하거나 다른 코드를 요청하십시오."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Kami tidak dapat mengkonfirmasi bahwa kode tersebut dikirim. Periksa email Anda atau minta kode lain."}},
+        "th": {"stringUnit": {"state": "translated", "value": "เราไม่สามารถยืนยันว่ารหัสถูกส่ง ตรวจสอบอีเมลของคุณหรือขอรหัสอื่น ๆ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ما نمی توانستیم تایید کنیم که کد ارسال شده است. ایمیل خود را چک کنید یا کد دیگری بخواهید."}}
+      }},
+    "Sign-in failed. Check the code and try again.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Sign-in failed. Check the code and try again."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập thất bại. Hãy kiểm tra lại mã và thử lại."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Falha no login. Confira o código e tente novamente."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Sign-in ist nicht gelungen. Überprüfen Sie den Code und versuchen Sie es erneut."}},
+        "es": {"stringUnit": {"state": "translated", "value": "El registro falló. Véase el código y intenta de nuevo."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Sign-in a échoué Vérifiez le code et essayez à nouveau."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "हस्ताक्षर विफल हो गए। कोड की जांच करें और फिर से कोशिश करें।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "サインインが失敗。 コードをチェックして、また試してみてください。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "签名失败了。 查看代码,再试一次。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "簽名失敗了。 查看代碼,再試一次。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Підписання провалилося. Перевірте код і спробуйте знову."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "İmza başarısız oldu. Kodu kontrol edin ve tekrar deneyin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Sign-in się nie udało Sprawdź kod i spróbuj ponownie."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Подпис неудачен. Проверьте код и попробуйте снова."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Il Sign-in è fallito Verifica il codice e prova di nuovo."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "서명 실패 코드를 확인하고 다시 시도하십시오."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Tanda masuk gagal. Periksa kode dan coba lagi."}},
+        "th": {"stringUnit": {"state": "translated", "value": "การลงทะเบียนล้มเหลว ตรวจสอบรหัสและลองอีกครั้ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ثبت نام شکست خورده است. کد را بررسی کنید و دوباره امتحان کنید."}}
+      }},
+    "Erase standalone chat history": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Erase standalone chat history"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Xóa lịch sử chat độc lập"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Chatverlauf des eigenständigen Kontos löschen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Borrar historial de chats de la cuenta independiente"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Effacer l’historique des discussions du compte autonome"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "स्वतंत्र खाते की चैट का इतिहास मिटाएँ"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "単独アカウントのチャット履歴を消去"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Apagar histórico de conversas da conta independente"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "清除独立账号的聊天记录"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "清除獨立帳號的聊天記錄"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Стерти історію чатів автономного облікового запису"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bağımsız hesabın sohbet geçmişini sil"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Usuń historię czatów konta niezależnego"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Стереть историю чатов автономного аккаунта"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Cancella la cronologia chat dell’account indipendente"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "독립 계정의 채팅 기록 삭제"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Hapus riwayat obrolan akun mandiri"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ลบประวัติแชทของบัญชีแบบอิสระ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پاک کردن تاریخچهٔ گفت‌وگوهای حساب مستقل"}}
+      }},
+    "Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Xóa vĩnh viễn mọi hội thoại chat độc lập của tài khoản này khỏi cơ sở dữ liệu chat đang hoạt động? Hộp thư, sổ giao dịch ví và bản sao lưu nằm ngoài phạm vi xóa."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Alle eigenständigen Chats dieses Kontos dauerhaft aus der aktiven Chatdatenbank löschen? Posteingang, Wallet-Daten und Backups bleiben erhalten."}},
+        "es": {"stringUnit": {"state": "translated", "value": "¿Borrar definitivamente todos los chats independientes de esta cuenta de la base de datos activa de chats? No se verán afectados la bandeja de entrada, los registros de la cartera ni las copias de seguridad."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Effacer définitivement toutes les discussions autonomes de ce compte de la base de données active des discussions ? La boîte de réception, les relevés du portefeuille et les sauvegardes seront conservés."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "सक्रिय चैट डेटाबेस से इस खाते की सभी स्वतंत्र चैट हमेशा के लिए मिटाएँ? इनबॉक्स, वॉलेट रिकॉर्ड और बैकअप बने रहेंगे।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "このアカウントで単独利用したすべてのチャットを使用中のチャットデータベースから完全に削除しますか？受信トレイ、ウォレットの記録、バックアップは残ります。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Apagar permanentemente todas as conversas independentes desta conta do banco de dados de conversas ativo? A caixa de entrada, os registros da carteira e os backups serão preservados."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "从当前聊天数据库中永久删除此账户的所有独立聊天记录？收件箱、钱包记录和备份不受影响。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "要從目前的聊天資料庫中永久刪除此帳戶的所有獨立聊天記錄嗎？收件匣、錢包記錄和備份不受影響。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Назавжди стерти всі автономні чати цього облікового запису з активної бази чатів? Вхідні, записи гаманця та резервні копії залишаться."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bu hesabın tüm bağımsız sohbetleri etkin sohbet veritabanından kalıcı olarak silinsin mi? Gelen kutusu, cüzdan kayıtları ve yedekler korunur."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Trwale usunąć wszystkie niezależne czaty tego konta z aktywnej bazy czatów? Skrzynka odbiorcza, historia portfela i kopie zapasowe pozostaną bez zmian."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Навсегда удалить все автономные чаты этого аккаунта из активной базы чатов? Входящие, записи кошелька и резервные копии сохранятся."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Eliminare definitivamente tutte le chat autonome di questo account dal database delle chat attivo? La posta in arrivo, i registri del portafoglio e i backup verranno conservati."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "현재 채팅 데이터베이스에서 이 계정의 모든 독립 채팅을 영구 삭제할까요? 받은 편지함, 지갑 기록 및 백업은 유지됩니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Hapus permanen semua obrolan mandiri akun ini dari basis data obrolan aktif? Kotak masuk, catatan dompet, dan cadangan tetap tersimpan."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ลบแชตแบบสแตนด์อโลนทั้งหมดของบัญชีนี้ออกจากฐานข้อมูลแชตที่ใช้งานอย่างถาวรหรือไม่ กล่องข้อความ ประวัติกระเป๋าเงิน และข้อมูลสำรองจะยังอยู่"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "همهٔ گفتگوهای مستقل این حساب برای همیشه از پایگاه دادهٔ فعال گفتگوها پاک شوند؟ صندوق ورودی، سوابق کیف پول و نسخه‌های پشتیبان حفظ می‌شوند."}}
+      }}
   },
   "version": "1.0"
 }

@@ -23,6 +23,7 @@ struct CompanionApp: App {
             RootView()
                 .environmentObject(session)
                 .environment(\.locale, AppLanguage.resolved(language).locale ?? .autoupdatingCurrent)
+                .environment(\.layoutDirection, AppLanguage.resolved(language).layoutDirection(preferredLanguage: Bundle.main.preferredLocalizations.first))
                 .id(language)
                 .onAppear {
                     #if DEBUG && targetEnvironment(simulator)

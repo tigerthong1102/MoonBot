@@ -1,7 +1,14 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.content.res.Resources
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -53,6 +61,27 @@ import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.Session
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+// Android recreates the activity after a language change and reloads localized resources.
+private fun openLanguageSettings(context: Context) {
+    val targets = buildList {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            add(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+        }
+        add(Intent(Settings.ACTION_LOCALE_SETTINGS))
+        add(Intent(Settings.ACTION_SETTINGS))
+    }
+    for (target in targets) {
+        try {
+            context.startActivity(target)
+            return
+        } catch (_: ActivityNotFoundException) {
+            // Some devices omit individual Settings screens.
+        } catch (_: SecurityException) {
+            // A managed device may restrict access to a particular screen.
+        }
+    }
+}
 
 @Composable
 fun SettingsScreen(
@@ -124,6 +153,13 @@ fun SettingsScreen(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
+            SettingsSection(null) {
+                val context = LocalContext.current
+                SettingsButton(stringResource(R.string.ui_language)) {
+                    openLanguageSettings(context)
+                }
+            }
+
             SettingsSection(stringResource(R.string.ui_computer)) {
                 val bound = connection
                 if (bound != null) {
@@ -180,7 +216,7 @@ fun SettingsScreen(
 
             if (connection != null) {
                 SettingsSection(stringResource(R.string.ui_troubleshooting)) {
-                    Footnote(troubleshootingText(status))
+                    Footnote(troubleshootingText(resources, status))
                     SettingsButton(
                         text = stringResource(R.string.ui_try_reconnecting),
                         enabled = !reconnecting,
@@ -220,7 +256,10 @@ fun SettingsScreen(
 
             SettingsSection(stringResource(R.string.ui_background_connection)) {
                 val alwaysOnEnabled by environment.alwaysOnEnabled.collectAsState()
-                SettingsRow(stringResource(R.string.ui_status), if (alwaysOnEnabled) "Always on" else "Only while open")
+                SettingsRow(
+                    stringResource(R.string.ui_status),
+                    stringResource(if (alwaysOnEnabled) R.string.settings_always_on else R.string.settings_only_open),
+                )
                 SettingsButton(
                     text = if (alwaysOnEnabled) stringResource(R.string.ui_turn_off) else stringResource(R.string.ui_turn_on),
                     onClick = environment.onToggleAlwaysOn,
@@ -230,12 +269,9 @@ fun SettingsScreen(
                     if (isStandalone) {
                         stringResource(R.string.mobile_routines_background_limits)
                     } else if (alwaysOnEnabled) {
-                        "StartupBot keeps a permanent notification while this is on, so scheduled " +
-                            "reminders and routine results reach you even with the app fully closed."
+                        stringResource(R.string.settings_background_on)
                     } else {
-                        "Notifications only arrive while the app is open or was recently backgrounded. " +
-                            "Turn this on if you rely on scheduled routines to notify you later — it adds " +
-                            "a permanent low-priority notification and uses a little more battery."
+                        stringResource(R.string.settings_background_off)
                     },
                 )
             }
@@ -585,11 +621,11 @@ private const val ADDRESS_CLIP_LABEL = "StartupBot computer address"
 
 private const val COPIED_LABEL_MILLIS = 2_000L
 
-internal fun troubleshootingText(status: Session.Status): String = when (status) {
-    Session.Status.Live -> "This computer is connected and responding normally."
-    Session.Status.Connecting -> "StartupBot is trying the saved connection automatically."
-    Session.Status.Unauthorized -> "This phone was removed from the computer. Pair it again to reconnect."
-    Session.Status.Unpaired -> "This phone is not paired with a computer."
+internal fun troubleshootingText(resources: Resources, status: Session.Status): String = when (status) {
+    Session.Status.Live -> resources.getString(R.string.settings_connected)
+    Session.Status.Connecting -> resources.getString(R.string.settings_connecting)
+    Session.Status.Unauthorized -> resources.getString(R.string.settings_removed)
+    Session.Status.Unpaired -> resources.getString(R.string.settings_unpaired)
     is Session.Status.Offline -> status.message
 }
 

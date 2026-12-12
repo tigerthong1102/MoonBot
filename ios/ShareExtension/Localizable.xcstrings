@@ -1,496 +1,1035 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "%@ is larger than %lld MB.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ vượt quá %lld MB."
-          }
-        }
-      }
-    },
-    "%@ isn't a supported document. Try PDF, text, Word, Excel, or PowerPoint.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Định dạng của %@ chưa được hỗ trợ. Hãy thử tệp PDF, văn bản, Word, Excel hoặc PowerPoint."
-          }
-        }
-      }
-    },
-    "%lld links": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld liên kết"
-          }
-        }
-      }
-    },
-    "%lld text items": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld mục văn bản"
-          }
-        }
-      }
-    },
-    "%lld unsupported items were left out.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đã bỏ qua %lld mục chưa được hỗ trợ."
-          }
-        }
-      }
-    },
-    "1 unsupported item was left out.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đã bỏ qua 1 mục chưa được hỗ trợ."
-          }
-        }
-      }
-    },
-    "Bot · %@": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bot · %@"
-          }
-        }
-      }
-    },
-    "Bots": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Các bot"
-          }
-        }
-      }
-    },
-    "Cancel": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hủy"
-          }
-        }
-      }
-    },
-    "Cancel sending": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hủy gửi"
-          }
-        }
-      }
-    },
-    "Channel": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kênh"
-          }
-        }
-      }
-    },
-    "Channel · %@": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kênh · %@"
-          }
-        }
-      }
-    },
-    "Channels": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kênh"
-          }
-        }
-      }
-    },
-    "Choose a bot or channel": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chọn bot hoặc kênh"
-          }
-        }
-      }
-    },
-    "Choose a computer": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chọn máy tính"
-          }
-        }
-      }
-    },
-    "Choose where this should go": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chọn nơi gửi nội dung"
-          }
-        }
-      }
-    },
-    "Computer": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Máy tính"
-          }
-        }
-      }
-    },
-    "Couldn't reach %@. Keep StartupBot open and Phone access on, then try again.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Không thể kết nối với %@. Hãy mở StartupBot, bật quyền truy cập từ điện thoại rồi thử lại."
-          }
-        }
-      }
-    },
-    "Couldn't reach your computer. Keep StartupBot open and Phone access on, then try again.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Không kết nối được với máy tính. Hãy mở StartupBot, bật quyền truy cập từ điện thoại rồi thử lại."
-          }
-        }
-      }
-    },
-    "Couldn't send": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Không thể gửi"
-          }
-        }
-      }
-    },
-    "For example: summarize this and list the next steps": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ví dụ: tóm tắt điều này và liệt kê các bước tiếp theo"
-          }
-        }
-      }
-    },
-    "Instruction (optional)": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chỉ dẫn (tùy chọn)"
-          }
-        }
-      }
-    },
-    "LAST USED": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DÙNG GẦN ĐÂY"
-          }
-        }
-      }
-    },
-    "Link": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Liên kết"
-          }
-        }
-      }
-    },
-    "Local network": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mạng cục bộ"
-          }
-        }
-      }
-    },
-    "Needs your attention": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cần bạn kiểm tra"
-          }
-        }
-      }
-    },
-    "Open the StartupBot app once after updating. If this phone still isn't connected, pair it before sharing.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sau khi cập nhật, hãy mở StartupBot một lần. Nếu điện thoại vẫn chưa kết nối, hãy ghép nối trước khi chia sẻ."
-          }
-        }
-      }
-    },
-    "Preparing your share…": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đang chuẩn bị nội dung chia sẻ…"
-          }
-        }
-      }
-    },
-    "Reading shared content": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đang đọc nội dung chia sẻ"
-          }
-        }
-      }
-    },
-    "Secure HTTPS": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kết nối HTTPS bảo mật"
-          }
-        }
-      }
-    },
-    "Send": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gửi"
-          }
-        }
-      }
-    },
-    "Send to": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gửi đến"
-          }
-        }
-      }
-    },
-    "Send to StartupBot": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gửi đến StartupBot"
-          }
-        }
-      }
-    },
-    "Send up to %lld items at a time.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mỗi lần bạn có thể gửi tối đa %lld mục."
-          }
-        }
-      }
-    },
-    "Sending securely…": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đang gửi qua kết nối bảo mật…"
-          }
-        }
-      }
-    },
-    "Sending took too long. Check your connection and try again.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gửi nội dung quá lâu. Hãy kiểm tra kết nối rồi thử lại."
-          }
-        }
-      }
-    },
-    "Sending…": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đang gửi…"
-          }
-        }
-      }
-    },
-    "Sent": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đã gửi"
-          }
-        }
-      }
-    },
-    "Sharing": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chia sẻ"
-          }
-        }
-      }
-    },
-    "StartupBot couldn't open its secure sharing folder. Open the app once, then try again.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "StartupBot không mở được thư mục chia sẻ bảo mật. Hãy mở ứng dụng một lần rồi thử lại."
-          }
-        }
-      }
-    },
-    "StartupBot couldn't read %@. Try exporting it to Files first.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "StartupBot không đọc được %@. Hãy thử xuất sang ứng dụng Tệp trước."
-          }
-        }
-      }
-    },
-    "Text": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Văn bản"
-          }
-        }
-      }
-    },
-    "That text is too large to share. Send a shorter selection.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Văn bản quá dài để chia sẻ. Hãy chọn một đoạn ngắn hơn."
-          }
-        }
-      }
-    },
-    "There aren't any bots or channels to send this to yet. Create one on your computer first.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chưa có bot hoặc kênh nào để nhận nội dung này. Hãy tạo bot hoặc kênh trên máy tính trước."
-          }
-        }
-      }
-    },
-    "There isn't any text, link, image, or supported document to send.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Không có văn bản, liên kết, hình ảnh hoặc tài liệu được hỗ trợ để gửi."
-          }
-        }
-      }
-    },
-    "This phone's pairing has expired. Open StartupBot and pair it again.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Liên kết ghép nối của điện thoại đã hết hạn. Hãy mở StartupBot và ghép nối lại."
-          }
-        }
-      }
-    },
-    "Try again": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thử lại"
-          }
-        }
-      }
-    },
-    "Try sending again": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gửi lại"
-          }
-        }
-      }
-    },
-    "Update StartupBot on this computer before sharing images.": {
-      "localizations": {
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hãy cập nhật StartupBot trên máy tính này trước khi chia sẻ ảnh."
-          }
-        }
-      }
-    }
+    "%@ is larger than %lld MB.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "%@ is larger than %lld MB."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "%@ vượt quá %lld MB."}},
+        "de": {"stringUnit": {"state": "translated", "value": "%@ ist größer als %lld MB."}},
+        "es": {"stringUnit": {"state": "translated", "value": "%@ supera los %lld MB."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "%@ dépasse %lld Mo."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "%@ %lld MB से बड़ा है।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "%@ は %lld MB を超えています。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "%@ tem mais de %lld MB."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 超过 %lld MB。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "%@ 超過 %lld MB。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Розмір %@ перевищує %lld МБ."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "%@ dosyası %lld MB sınırını aşıyor."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "%@ jest większy niż %lld MB."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Размер %@ превышает %lld МБ."}},
+        "it": {"stringUnit": {"state": "translated", "value": "%@ è più grande di %lld MB."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "%@의 크기가 %lldMB를 초과합니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "%@ lebih besar dari %lld MB."}},
+        "th": {"stringUnit": {"state": "translated", "value": "%@ ขนาดใหญ่กว่า %lld MB"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "%@ بزرگتر از %lld مگابایت است."}}
+      }},
+    "%@ isn't a supported document. Try PDF, text, Word, Excel, or PowerPoint.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "%@ isn't a supported document. Try PDF, text, Word, Excel, or PowerPoint."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Định dạng của %@ chưa được hỗ trợ. Hãy thử tệp PDF, văn bản, Word, Excel hoặc PowerPoint."}},
+        "de": {"stringUnit": {"state": "translated", "value": "%@ wird nicht unterstützt. Versuche es mit PDF, Text, Word, Excel oder PowerPoint."}},
+        "es": {"stringUnit": {"state": "translated", "value": "%@ no es compatible. Prueba con PDF, texto, Word, Excel o PowerPoint."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "%@ n’est pas pris en charge. Essayez un fichier PDF, texte, Word, Excel ou PowerPoint."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "%@ एक समर्थित दस्तावेज़ नहीं है. PDF, पाठ, Word, Excel, या PowerPoint का प्रयास करें."}},
+        "ja": {"stringUnit": {"state": "translated", "value": "%@ は対応していません。PDF、テキスト、Word、Excel、PowerPoint をお試しください。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "O documento %@ não é compatível. Tente PDF, texto, Word, Excel ou PowerPoint."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "不支持文档 %@。请尝试 PDF、文本、Word、Excel 或 PowerPoint。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "不支援文件 %@。請嘗試 PDF、文字、Word、Excel 或 PowerPoint。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Документ %@ не підтримується. Спробуйте PDF, текст, Word, Excel або PowerPoint."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "%@ desteklenen bir belge değildir. PDF, metin, Word, Excel veya PowerPoint'i deneyin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "%@ nie jest dokumentem obsługiwanym. spróbuj PDF, tekstu, Word, Excel lub PowerPoint."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Документ %@ не поддерживается. Попробуйте PDF, текст, Word, Excel или PowerPoint."}},
+        "it": {"stringUnit": {"state": "translated", "value": "%@ non è un documento supportato. prova PDF, testo, Word, Excel, o PowerPoint."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "%@은(는) 지원하지 않는 문서입니다. PDF, 텍스트, Word, Excel 또는 PowerPoint를 사용하세요."}},
+        "id": {"stringUnit": {"state": "translated", "value": "%@ bukan dokumen yang didukung.Coba PDF, teks, Word, Excel, atau PowerPoint."}},
+        "th": {"stringUnit": {"state": "translated", "value": "%@ ไม่ใช่เอกสารที่สนับสนุน พยายาม PDF, ข้อความ, Word, Excel หรือ PowerPoint"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "%@ یک سند پشتیبانی نشده است. سعی کنید PDF، متن، Word، Excel، یا PowerPoint."}}
+      }},
+    "%lld links": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "%lld links"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "%lld liên kết"}},
+        "de": {"stringUnit": {"state": "translated", "value": "%lld Links"}},
+        "es": {"stringUnit": {"state": "translated", "value": "%lld enlaces"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "%lld liens"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "%lld लिंक"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "リンク %lld 件"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "%lld links"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "%lld 个链接"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "%lld 個連結"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Кількість посилань: %lld"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "%lld bağlantı"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Liczba linków: %lld"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Ссылок: %lld"}},
+        "it": {"stringUnit": {"state": "translated", "value": "%lld link"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "링크 %lld개"}},
+        "id": {"stringUnit": {"state": "translated", "value": "%lld tautan"}},
+        "th": {"stringUnit": {"state": "translated", "value": "%lld ลิงก์"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "%lld پیوند"}}
+      }},
+    "%lld text items": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "%lld text items"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "%lld mục văn bản"}},
+        "de": {"stringUnit": {"state": "translated", "value": "%lld Textelemente"}},
+        "es": {"stringUnit": {"state": "translated", "value": "%lld elementos de texto"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "%lld éléments de texte"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "%lld टेक्स्ट आइटम"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "テキスト %lld 件"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "%lld itens de texto"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "%lld 条文本"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "%lld 個文字項目"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Текстових елементів: %lld"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "%lld metin öğesi"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Elementy tekstowe: %lld"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Текстовых элементов: %lld"}},
+        "it": {"stringUnit": {"state": "translated", "value": "%lld elementi di testo"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "텍스트 항목 %lld개"}},
+        "id": {"stringUnit": {"state": "translated", "value": "%lld item teks"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ข้อความ %lld รายการ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "%lld مورد متنی"}}
+      }},
+    "%lld unsupported items were left out.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "%lld unsupported items were left out."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đã bỏ qua %lld mục chưa được hỗ trợ."}},
+        "de": {"stringUnit": {"state": "translated", "value": "%lld nicht unterstützte Elemente wurden ausgelassen."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Se omitieron %lld elementos no compatibles."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "%lld éléments non pris en charge ont été ignorés."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "%lld असमर्थित आइटम छोड़ दिए गए।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "未対応の項目 %lld 件を除外しました。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "%lld itens incompatíveis foram ignorados."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "已跳过 %lld 个不支持的项目。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "已略過 %lld 個不支援的項目。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Пропущено непідтримуваних елементів: %lld."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Desteklenmeyen %lld öğe atlandı."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Pominięte nieobsługiwane elementy: %lld."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Пропущено неподдерживаемых элементов: %lld."}},
+        "it": {"stringUnit": {"state": "translated", "value": "%lld elementi non supportati sono stati esclusi."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "지원하지 않는 항목 %lld개를 제외했습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "%lld item yang tidak didukung dilewati."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ข้ามรายการที่ไม่รองรับ %lld รายการ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "%lld مورد پشتیبانی‌نشده نادیده گرفته شد."}}
+      }},
+    "1 unsupported item was left out.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "1 unsupported item was left out."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đã bỏ qua 1 mục chưa được hỗ trợ."}},
+        "de": {"stringUnit": {"state": "translated", "value": "1 unerträglichem Artikel wurde verlassen."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Se ha dejado 1 elemento no apoyado."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "1 objet non soutenu a été laissé."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "1 अपरिवर्तित वस्तुओं को छोड़ दिया गया है।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "1 未サポートの項目が残されました。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "1 item incompatível foi ignorado."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "已被遗弃1个未支持的项目。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "已被遺棄1個未支持的項目。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "1 непідтримлений елемент залишився."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "1 destek olmayan öğe bırakıldı."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "1 niepotrzebny element został usunięty."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "1 не поддержанный объект был оставлен."}},
+        "it": {"stringUnit": {"state": "translated", "value": "1 elemento non supportato è stato lasciato."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "1개의 지원되지 않은 항목이 남아있었습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "1 item yang tidak didukung ditinggalkan."}},
+        "th": {"stringUnit": {"state": "translated", "value": "1 รายการที่ไม่ได้สนับสนุนถูกปล่อยออก"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "1 مورد غیر قابل پشتیبانی باقی مانده است."}}
+      }},
+    "Bot · %@": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Bot · %@"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Bot · %@"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Bot · %@"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Bot · %@"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Bot · %@"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "बॉट · %@"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "ボット · %@"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Bot · %@"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "机器人 · %@"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "機器人 · %@"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Бот · %@"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bot · %@"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Bot · %@"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Бот · %@"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Bot · %@"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "봇 · %@"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Bot · %@"}},
+        "th": {"stringUnit": {"state": "translated", "value": "บอต · %@"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ربات · %@"}}
+      }},
+    "Bots": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Bots"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Các bot"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Bots"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Bot"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Les Bots"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "बॉट"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "ボット"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "BOTS"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "机器人"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "機器人"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Боти"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Botlar"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Boty"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Боты"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Bot"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "봇"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Bot"}},
+        "th": {"stringUnit": {"state": "translated", "value": "บอท"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "بوت"}}
+      }},
+    "Cancel": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Cancel"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hủy"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Abbrechen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Cancelar"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Annuler"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "रद्द करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "キャンセル"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Cancelar"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "取消"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "取消"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Скасувати"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "İptal"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Anuluj"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Отмена"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Annulla"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "취소"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Batal"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ยกเลิก"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "لغو"}}
+      }},
+    "Cancel sending": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Cancel sending"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hủy gửi"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Absenden von Sendung"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Cancelar el envío"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Annuler l’envoi"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "रद्द भेजने"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "送信キャンセル"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Cancelar o Envio"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "取消发送"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "取消發送"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Відмінити відправлення"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "İptal gönderme"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Anuluj wysyłkę"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Отменить отправление"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Annullamento di spedizione"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "배송 취소"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pembatalan Pengiriman"}},
+        "th": {"stringUnit": {"state": "translated", "value": "การยกเลิกการส่ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "لغو ارسال"}}
+      }},
+    "Channel": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Channel"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Kênh"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Kanal"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Canales"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Channels"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "चैनल"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "チャンネル"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Canal"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "频道"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "頻道"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Канал"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Kanal"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "kanał"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Канал"}},
+        "it": {"stringUnit": {"state": "translated", "value": "canale"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "채널"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Channel"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ช่อง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "کانال"}}
+      }},
+    "Channel · %@": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Channel · %@"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Kênh · %@"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Kanal · %@"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Canal · %@"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Canal · %@"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "चैनल · %@"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "チャンネル · %@"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Canal · %@"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "频道 · %@"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "頻道 · %@"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Канал · %@"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Kanal · %@"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Kanał · %@"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Канал · %@"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Canale · %@"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "채널 · %@"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Kanal · %@"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ช่อง · %@"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "کانال · %@"}}
+      }},
+    "Channels": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Channels"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Kênh"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Kanäle"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Canales"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Les canaux"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "चैनल"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "チャンネル"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Canais"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "频道"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "頻道"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Канали"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Kanalları"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "kanały"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Каналы"}},
+        "it": {"stringUnit": {"state": "translated", "value": "canali"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "채널"}},
+        "id": {"stringUnit": {"state": "translated", "value": "saluran"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ช่อง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "کانال ها"}}
+      }},
+    "Choose a bot or channel": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Choose a bot or channel"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chọn bot hoặc kênh"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Wählen Sie einen Bot oder einen Kanal"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Elegir un bot o canal"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Choisir un bot ou un canal"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "एक बॉट या चैनल चुनें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "ボットまたはチャンネルを選択"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Escolha um bot ou canal"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "选择一个机器人或频道"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "選擇一個機器人或頻道"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Виберіть канал або бот"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bir bot veya kanal seçin"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wybierz bot lub kanał"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Выберите канал или бот"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Scegli un bot o un canale"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "보트 또는 채널을 선택합니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pilih bot atau saluran"}},
+        "th": {"stringUnit": {"state": "translated", "value": "เลือกบ็อตหรือช่อง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "انتخاب یک بوت یا کانال"}}
+      }},
+    "Choose a computer": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Choose a computer"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chọn máy tính"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Wählen Sie einen Computer"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Elegir un ordenador"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Choisir un ordinateur"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "एक कंप्यूटर चुनें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "コンピュータを選ぶ"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Escolha um computador"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "选择计算机"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "選擇計算機"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Вибір комп'ютера"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bilgisayar seçin"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wybierz komputer"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Выберите компьютер"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Scegli un computer"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "컴퓨터를 선택하라"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pilih sebuah komputer"}},
+        "th": {"stringUnit": {"state": "translated", "value": "เลือกคอมพิวเตอร์"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "انتخاب یک کامپیوتر"}}
+      }},
+    "Choose where this should go": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Choose where this should go"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chọn nơi gửi nội dung"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Wählen Sie, wo dies gehen sollte"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Elegir dónde va esto"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Choisissez où cela va"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "यह चुनें कि यह कहां जाना है"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "どこへ行くべきかを選ぶ"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Escolha o destino"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "选择这应该去哪里"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "選擇這應該去哪裡"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Вибирайте, куди це йде"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bu nereye gidecek seçin"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wybierz, gdzie to powinno iść"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Выбирайте, куда это должно идти"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Scegliamo dove questo dovrebbe andare"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이것이 어디로 가야 할지 선택하십시오."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pilih ke mana hal ini harus"}},
+        "th": {"stringUnit": {"state": "translated", "value": "เลือกที่ควรจะไป"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "انتخاب کنید که این باید به کجا برسد"}}
+      }},
+    "Computer": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Computer"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Máy tính"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Computer"}},
+        "es": {"stringUnit": {"state": "translated", "value": "equipo"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "ordinateur"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "कंप्यूटर"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "コンピューター"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Computador"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "电脑"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "電腦"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "комп'ютер"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "bilgisayar"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Komputer"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Компьютер"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Il computer"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "컴퓨터"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Komputer"}},
+        "th": {"stringUnit": {"state": "translated", "value": "คอมพิวเตอร์"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "کامپیوتر"}}
+      }},
+    "Couldn't reach %@. Keep StartupBot open and Phone access on, then try again.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Couldn't reach %@. Keep StartupBot open and Phone access on, then try again."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không thể kết nối với %@. Hãy mở StartupBot, bật quyền truy cập từ điện thoại rồi thử lại."}},
+        "de": {"stringUnit": {"state": "translated", "value": "%@ ist nicht erreichbar. Lass StartupBot geöffnet und den Telefonzugriff aktiviert und versuche es erneut."}},
+        "es": {"stringUnit": {"state": "translated", "value": "No se pudo conectar con %@. Mantén StartupBot abierto y el acceso del teléfono activado e inténtalo de nuevo."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Impossible de joindre %@. Gardez StartupBot ouvert et l’accès du téléphone activé, puis réessayez."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "%@ तक नहीं पहुंच सकता. StartupBot को खुला रखें और फ़ोन एक्सेस को चालू करें, फिर फिर से कोशिश करें."}},
+        "ja": {"stringUnit": {"state": "translated", "value": "%@ に接続できません。StartupBot を開いたままスマートフォンからのアクセスを有効にして、再試行してください。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível conectar a %@. Mantenha o StartupBot aberto e o acesso do celular ativado e tente novamente."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "无法连接到%@。请保持 StartupBot 打开并启用手机访问，然后重试。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "無法連線至%@。請讓 StartupBot 保持開啟並啟用手機存取，然後再試一次。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Не вдалося підключитися до %@. Залиште StartupBot відкритим, увімкніть доступ із телефона й повторіть спробу."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "%@'e ulaşamazdı.StartupBot'u açın ve Telefon erişimi açın, sonra tekrar deneyin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Nie mogłaby dotrzeć do %@.Zatrzymaj StartupBot otwarty i telefon dostęp, a następnie spróbuj ponownie."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Не удалось подключиться к %@. Оставьте StartupBot открытым, включите доступ с телефона и повторите попытку."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Non potrei raggiungere %@.Mantenere aperto StartupBot e accedere al telefono, poi provare di nuovo."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "%@에 연결할 수 없습니다. StartupBot을 열어 두고 휴대전화 접근을 켠 후 다시 시도하세요."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Tidak bisa mencapai %@.Tahan StartupBot terbuka dan akses telepon, kemudian coba lagi."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ไม่สามารถเข้าถึง %@ ปล่อยให้ StartupBot เปิดและใช้การเข้าถึงโทรศัพท์แล้วลองอีกครั้ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "%@ را نمی توانم به دست بیاورم.StartupBot را باز نگه دارید و دسترسی به تلفن را فعال کنید، سپس دوباره امتحان کنید."}}
+      }},
+    "Couldn't reach your computer. Keep StartupBot open and Phone access on, then try again.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Couldn't reach your computer. Keep StartupBot open and Phone access on, then try again."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không kết nối được với máy tính. Hãy mở StartupBot, bật quyền truy cập từ điện thoại rồi thử lại."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Holen Sie StartupBot öffnet und Telefon-Zugang aktiviert, dann versuchen Sie erneut."}},
+        "es": {"stringUnit": {"state": "translated", "value": "No podría llegar a su ordenador. Mantenga StartupBot abierto y en el acceso al teléfono, luego intente de nuevo."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Ne pouvais pas atteindre votre ordinateur. Gardez StartupBot ouvert et accéder au téléphone, puis essayez de nouveau."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "StartupBot खुला रखें और फ़ोन एक्सेस बंद करें, फिर फिर फिर से कोशिश करें।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "StartupBot を開いて電話アクセスを開始し、再度試してみてください。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Mantenha o StartupBot aberto e o acesso ao telefone, então tente novamente."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "保持 StartupBot 开放和电话访问,然后再试一次。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "保持 StartupBot 開放和電話訪問,然後再試一次。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Зберігайте StartupBot відкритий і доступ до телефону, а потім спробуйте знову."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "StartupBot'u açın ve Telefon erişimi açın, sonra tekrar deneyin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Nie można dotrzeć do komputera. utrzymaj StartupBot otwarty i telefon dostęp, a następnie spróbuj ponownie."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Не смог бы дойти до вашего компьютера. Дайте StartupBot открытым и подключите телефон, а затем попробуйте снова."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Non riesco a raggiungere il tuo computer. Mantenere StartupBot aperto e accedere al telefono, poi provare di nuovo."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "StartupBot 열리고 전화 액세스를 시작하고 다시 시도하십시오."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Tetap StartupBot terbuka dan akses telepon, kemudian coba lagi."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ไม่สามารถเข้าถึงคอมพิวเตอร์ของคุณได้ ปล่อยให้ StartupBot เปิดและใช้การเข้าถึงโทรศัพท์แล้วลองอีกครั้ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "در ادامه به StartupBot باز و تلفن دسترسی داشته باشید و دوباره آن را امتحان کنید."}}
+      }},
+    "Couldn't send": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Couldn't send"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không thể gửi"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Könnte nicht senden"}},
+        "es": {"stringUnit": {"state": "translated", "value": "No podía enviar"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "ne pouvait pas envoyer"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "नहीं भेज सकते"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "送ることはできない"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Não podia enviar"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "不能发送"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "不能發送"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Не можна було відправити"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "gönderemezdim"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Nie mogłabym wysłać"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "не мог бы отправить"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Non poteva inviare"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "보내지 못할"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Tidak bisa mengirim"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ไม่สามารถส่ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "نمی توانم ارسال کنم"}}
+      }},
+    "For example: summarize this and list the next steps": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "For example: summarize this and list the next steps"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Ví dụ: tóm tắt điều này và liệt kê các bước tiếp theo"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Zum Beispiel: Zusammenfassung dieses und Liste der nächsten Schritte"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Por ejemplo: resumir esto y listar los siguientes pasos"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Par exemple : résumez ceci et envoyez les étapes suivantes"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "उदाहरण के लिए: इसे संक्षेप में संक्षेप करें और अगले चरणों की सूची करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "例えば、これをまとめて次のステップを記録する。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Por exemplo: resume isso e enumera os próximos passos"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "例如:总结此事并列出下一步"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "例如:總結此事並列出下一步"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Наприклад: резюмуйте це і перечистіть наступні кроки"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Örneğin: bunları özetleyin ve bir sonraki adımları listeleyin"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Na przykład: podsumuj to i wyznacz następne kroki"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Например: обобщайте это и перечислите следующие шаги"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Ad esempio: riassumere questo e elencare i passaggi successivi"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "예를 들어: 이것을 요약하고 다음 단계를 나열하십시오."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Contohnya: menyimpulkan ini dan daftar langkah-langkah berikutnya"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ตัวอย่าง: ลบคํานวณนี้และจัดอันดับขั้นตอนต่อไป"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "به عنوان مثال: این را خلاصه کنید و مراحل بعدی را لیست کنید."}}
+      }},
+    "Instruction (optional)": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Instruction (optional)"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chỉ dẫn (tùy chọn)"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Anweisung (optional )"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Instrucción ( Opcional )"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Instructions (optionnelles)"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "अनुरोध (वैकल्पिक)"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "オプション(オプション)"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Instruções (Opcional)"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "指示(可选)"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "指示(可選)"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Інструкція (опозиційна)"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "İpucu ( Seçmeli )"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Instrukcja (opcjonalna)"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Указания (опциональные)"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Istruzione (opzionale )"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "옵션 (Optional)"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pengaturan ( optional )"}},
+        "th": {"stringUnit": {"state": "translated", "value": "คําแนะนํา (ตัวเลือก)"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "دستورالعمل (اختیاری )"}}
+      }},
+    "LAST USED": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "LAST USED"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "DÙNG GẦN ĐÂY"}},
+        "de": {"stringUnit": {"state": "translated", "value": "letztes Gebrauch"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Último usado"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Dernière utilisation"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "अंतिम उपयोग"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "最後に使用"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Última usada"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "最后使用"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "最後使用"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Останнє використання"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Son Kullanılan"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Ostatnio używany"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Последний используемый"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Ultimo utilizzato"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "마지막 사용"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Terakhir digunakan"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ใช้อยู่ล่าสุด"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "آخرین استفاده"}}
+      }},
+    "Link": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Link"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Liên kết"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Link"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Enlace"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Lien"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "लिंक"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "リンク"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Link"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "链接"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "連結"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Посилання"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bağlantı"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Link"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Ссылка"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Link"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "링크"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Tautan"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ลิงก์"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پیوند"}}
+      }},
+    "Local network": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Local network"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mạng cục bộ"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Lokale Netzwerk"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Red Local"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Réseau local"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "स्थानीय नेटवर्क"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "地元ネットワーク"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Rede Local"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "本地网络"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "本地網路"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Місцева мережа"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yerel ağ"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Lokalna sieć"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Местная сеть"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Rete locale"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "지역 네트워크"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Jaringan lokal"}},
+        "th": {"stringUnit": {"state": "translated", "value": "เครือข่ายท้องถิ่น"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "شبکه محلی"}}
+      }},
+    "Needs your attention": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Needs your attention"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Cần bạn kiểm tra"}},
+        "de": {"stringUnit": {"state": "translated", "value": "braucht deine Aufmerksamkeit"}},
+        "es": {"stringUnit": {"state": "translated", "value": "necesita tu atención"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "demande votre attention"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "आपका ध्यान चाहता है"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "確認が必要です"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "precisa da sua atenção"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "需要你处理"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "需要你處理"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "потребує вашої уваги"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "ilginizi bekliyor"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "wymaga twojej uwagi"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "требует вашего внимания"}},
+        "it": {"stringUnit": {"state": "translated", "value": "richiede la tua attenzione"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "확인이 필요해요"}},
+        "id": {"stringUnit": {"state": "translated", "value": "memerlukan perhatian Anda"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ต้องการให้คุณดำเนินการ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "به توجه شما نیاز دارد"}}
+      }},
+    "Open the StartupBot app once after updating. If this phone still isn't connected, pair it before sharing.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Open the StartupBot app once after updating. If this phone still isn't connected, pair it before sharing."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Sau khi cập nhật, hãy mở StartupBot một lần. Nếu điện thoại vẫn chưa kết nối, hãy ghép nối trước khi chia sẻ."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Öffnen Sie die StartupBot-App einmal nach der Aktualisierung. Wenn dieses Telefon noch nicht verbunden ist, Paare es vor dem Teilen."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Apriere la aplicación StartupBot una vez después de la actualización. si este teléfono todavía no está conectado, se le paran antes de compartir."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Ouvrez l'application StartupBot une fois après la mise à jour. Si ce téléphone n'est pas encore connecté, parlez-le avant de partager."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "अपडेट के बाद एक बार StartupBot ऐप खोलें. यदि यह फोन अभी भी कनेक्ट नहीं है, तो इसे साझा करने से पहले जोड़ें."}},
+        "ja": {"stringUnit": {"state": "translated", "value": "アップデート後、一度 StartupBot アプリを開きます. この電話がまだ接続されていない場合は、共有する前にそれをカップルしてください。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Abra o aplicativo StartupBot uma vez após a atualização. se este telefone ainda não está conectado, pará-lo antes de compartilhar."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "更新后一次打开 StartupBot 应用程序. 如果此手机尚未连接,在共享之前将其加倍。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "更新後一次打開 StartupBot 應用程序. 如果此手機尚未連接,在共享之前將其加倍。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Відкрийте додаток StartupBot один раз після оновлення. якщо цей телефон ще не підключений, підключіть його до спілкування."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "StartupBot uygulamasını güncelleştirildikten sonra bir kez açın. eğer bu telefon hala bağlantılı değilse, paylaşmadan önce çift edin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Otwórz aplikację StartupBot raz po aktualizacji.Jeśli ten telefon nie jest jeszcze podłączony, podziel go przed udostępnianiem."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Откройте приложение StartupBot один раз после обновления.Если этот телефон еще не подключен, то перед тем, как поделиться, пару его."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Apri l'app StartupBot una volta dopo l'aggiornamento. se questo telefono non è ancora connesso, si coniuga prima di condividere."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "업데이트 후에 StartupBot 앱을 열어보세요.이 전화가 아직 연결되지 않은 경우 공유하기 전에 쌍으로 연결하십시오."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Buka aplikasi StartupBot setelah update.Jika ponsel ini belum terhubung, pasang sebelum berbagi."}},
+        "th": {"stringUnit": {"state": "translated", "value": "เปิดแอป StartupBot เมื่อมีการอัพเดต หากโทรศัพท์นี้ยังไม่ได้เชื่อมต่อแล้วคู่ไว้ก่อนที่จะแบ่งปัน"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "برنامه StartupBot را یک بار پس از به روز رسانی باز کنید.اگر این تلفن هنوز متصل نیست، قبل از به اشتراک گذاری آن را با هم ترکیب کنید."}}
+      }},
+    "Preparing your share…": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Preparing your share…"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đang chuẩn bị nội dung chia sẻ…"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Bereiten Sie Ihre Aktie vor..."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Preparando tu participación..."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Préparez votre part..."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "अपनी हिस्सेदारी के लिए तैयार..."}},
+        "ja": {"stringUnit": {"state": "translated", "value": "あなたの株式を準備する..."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Preparando o compartilhamento…"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "正在准备分享内容…"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "正在準備分享內容…"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Підготуйте свій акціонер..."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Paylaşımınızı hazırlayın..."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Przygotuj swój udział..."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Подготовка к вашей акции..."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Preparare la tua azione..."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "당신의 주식을 준비하십시오 ..."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Untuk mempersiapkan saham Anda..."}},
+        "th": {"stringUnit": {"state": "translated", "value": "การเตรียมการของส่วนร่วมของคุณ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "برای سهم خود آماده کنید..."}}
+      }},
+    "Reading shared content": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Reading shared content"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đang đọc nội dung chia sẻ"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Lesen Sie gemeinsames Inhalt"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Leer contenido compartido"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Lire le contenu partagé"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "साझा सामग्री पढ़ने के लिए"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "共有コンテンツの読み方"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Lendo conteúdo compartilhado"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "阅读共享内容"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "閱讀共享內容"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Читати Поділений вміст"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Paylaşımlı içerik okuyun"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Czytanie zawartości udostępnionej"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Читать общённое содержание"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Leggi il contenuto condiviso"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "공유 콘텐츠 읽기"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Membaca konten yang dibagi"}},
+        "th": {"stringUnit": {"state": "translated", "value": "อ่านเนื้อหาที่แบ่งปัน"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "خواندن محتوای به اشتراک گذاشته شده"}}
+      }},
+    "Secure HTTPS": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Secure HTTPS"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Kết nối HTTPS bảo mật"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Sicher HTTPS"}},
+        "es": {"stringUnit": {"state": "translated", "value": "HTTPS seguro"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "HTTPS sécurisé"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "सुरक्षित HTTPS"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "セキュア HTTPS"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Segurança HTTPS"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "安全的HTTPS"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "安全的HTTPS"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Безпечний HTTPS"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Güvenli HTTPS"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Bezpieczny HTTPS"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Безопасный HTTPS"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Il sicuro HTTPS"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "안전한 HTTPS"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pastikan HTTPS"}},
+        "th": {"stringUnit": {"state": "translated", "value": "HTTPS ที่ปลอดภัย"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "HTTPS امن"}}
+      }},
+    "Send": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Send"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Gửi"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Senden"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Enviar"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Envoyer"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "भेजें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "送信"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Enviar"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "发送"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "傳送"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Надіслати"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Gönder"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wyślij"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Отправить"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Invia"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "보내기"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Kirim"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ส่ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ارسال"}}
+      }},
+    "Send to": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Send to"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Gửi đến"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Senden Sie zu"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Envío a"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Envoyez à"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "भेजें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "送信"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Enviar para"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "发送到"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "發送到"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Послати до"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Gönder"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wyślij do"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Посылать"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Inviare a"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "보내기"}},
+        "id": {"stringUnit": {"state": "translated", "value": "mengirimkan kepada"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ส่ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ارسال به"}}
+      }},
+    "Send to StartupBot": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Send to StartupBot"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Gửi đến StartupBot"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Anschicken Sie StartupBot"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Envío a StartupBot"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Envoyer à StartupBot"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "StartupBot के लिए भेजें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "StartupBot に送信"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Enviar para StartupBot"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "发送到 StartupBot"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "發送到 StartupBot"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Завантажити StartupBot"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "StartupBot'a Gönder"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wyślij do StartupBot"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Отправлять на StartupBot"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Inviare a StartupBot"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "StartupBot에 보내기"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Untuk StartupBot"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ส่งไปยัง StartupBot"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ارسال به StartupBot"}}
+      }},
+    "Send up to %lld items at a time.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Send up to %lld items at a time."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mỗi lần bạn có thể gửi tối đa %lld mục."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Sende bis zu %lld Elemente gleichzeitig."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Envía hasta %lld elementos a la vez."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Envoyez jusqu’à %lld éléments à la fois."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "एक बार में अधिकतम %lld आइटम भेजें।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "一度に送信できるのは %lld 件までです。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Envie até %lld itens por vez."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "每次最多可发送 %lld 项。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "每次最多可傳送 %lld 個項目。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "За раз можна надіслати до %lld елементів."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bir defada en fazla %lld öğe gönderin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wyślij maksymalnie %lld elementów naraz."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "За раз можно отправить до %lld элементов."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Invia fino a %lld elementi alla volta."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "한 번에 최대 %lld개까지 보내세요."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Kirim maksimal %lld item sekaligus."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ส่งได้ครั้งละไม่เกิน %lld รายการ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "هر بار حداکثر %lld مورد بفرستید."}}
+      }},
+    "Sending securely…": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Sending securely…"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đang gửi qua kết nối bảo mật…"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Sichere Sendung..."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Enviando de forma segura..."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Envoyez en toute sécurité..."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "सुरक्षित रूप से भेजने के लिए..."}},
+        "ja": {"stringUnit": {"state": "translated", "value": "安全に送る..."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Enviando com segurança…"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "安全发送..."}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "安全發送..."}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Повідомлення безпечно..."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Güvenli bir şekilde göndermek..."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Bezpiecznie wysyłamy..."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Посылаем безопасно..."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Inviare in modo sicuro..."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "안전하게 보내는 ..."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Menerima dengan aman..."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ส่งโดยปลอดภัย"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ارسال به صورت امن..."}}
+      }},
+    "Sending took too long. Check your connection and try again.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Sending took too long. Check your connection and try again."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Gửi nội dung quá lâu. Hãy kiểm tra kết nối rồi thử lại."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Die Sendung dauert zu lange. Überprüfen Sie Ihre Verbindung und versuchen Sie es wieder."}},
+        "es": {"stringUnit": {"state": "translated", "value": "La entrega tardó demasiado tiempo. comprobar su conexión y intentarlo de nuevo."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "L'envoi a pris trop longtemps. vérifier votre connexion et essayer à nouveau."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "यह बहुत लंबे समय तक चला. अपने कनेक्शन की जांच करें और फिर से कोशिश करें."}},
+        "ja": {"stringUnit": {"state": "translated", "value": "送信は長すぎるので、接続をチェックして再度試してみてください。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "A mensagem demorou muito tempo. verificar a sua conexão e tente novamente."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "发送需要太长时间,请检查您的连接,然后再试一次。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "發送需要太長時間,請檢查您的連接,然後再試一次。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Повідомлення зайняло занадто довго. перевірити зв'язок і спробувати знову."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "İletişim çok uzun sürdü. bağlantınızı kontrol edin ve tekrar deneyin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Przesyłka zajęła za dużo czasu. sprawdź połączenie i spróbuj ponownie."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Посылание заняло слишком много времени. проверите свой подключение и попробуйте снова."}},
+        "it": {"stringUnit": {"state": "translated", "value": "La trasmissione è stata troppo lunga. controllare la connessione e provare di nuovo."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "전송이 너무 오래 걸렸습니다. 연결을 확인하고 다시 시도하십시오."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pesan yang sudah lama. periksa koneksi Anda dan coba lagi."}},
+        "th": {"stringUnit": {"state": "translated", "value": "การส่งใช้เวลานานเกินไป ตรวจสอบการเชื่อมต่อของคุณและลองอีกครั้ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ارسال طولانی شد.نگاه کنید به اتصال خود را و دوباره امتحان کنید."}}
+      }},
+    "Sending…": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Sending…"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đang gửi…"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Wird gesendet…"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Enviando…"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Envoi…"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "भेजा जा रहा है…"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "送信中…"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Enviando…"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "正在发送…"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "傳送中…"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Надсилаємо…"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Gönderiliyor…"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wysyłanie…"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Отправка…"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Invio…"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "보내는 중…"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Mengirim…"}},
+        "th": {"stringUnit": {"state": "translated", "value": "กำลังส่ง…"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "در حال ارسال…"}}
+      }},
+    "Sent": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Sent"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đã gửi"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Senden"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Enviado"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Envoyé"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "भेजने"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "送信しました"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Enviado"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "已发送"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "已傳送"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Послання"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Gönderildi"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wysłano"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Отправлено"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Inviato"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "보냄"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Terkirim"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ส่งแล้ว"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ارسال"}}
+      }},
+    "Sharing": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Sharing"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chia sẻ"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Wird geteilt"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Compartiendo"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Partage en cours"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "साझा हो रहा है"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "共有中"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Compartilhando"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "共享中"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "分享中"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Поширюємо"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Paylaşılıyor"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Udostępnianie"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Демонстрация"}},
+        "it": {"stringUnit": {"state": "translated", "value": "In condivisione"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "공유 중"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Berbagi"}},
+        "th": {"stringUnit": {"state": "translated", "value": "กำลังแชร์"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "به اشتراک گذاری"}}
+      }},
+    "StartupBot couldn't open its secure sharing folder. Open the app once, then try again.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "StartupBot couldn't open its secure sharing folder. Open the app once, then try again."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "StartupBot không mở được thư mục chia sẻ bảo mật. Hãy mở ứng dụng một lần rồi thử lại."}},
+        "de": {"stringUnit": {"state": "translated", "value": "StartupBot konnte seine sichere Teilenfolie nicht öffnen. Öffnen Sie die App einmal, dann versuchen Sie es wieder."}},
+        "es": {"stringUnit": {"state": "translated", "value": "StartupBot no pudo abrir su paquete de compartir seguro. abrir la aplicación una vez, luego intentarlo de nuevo."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "StartupBot ne pouvait pas ouvrir sa dossier de partage sécurisé.Ouvrez l'application une fois, puis essayez à nouveau."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "StartupBot अपने सुरक्षित साझा फ़ोल्डर को खोलने में सक्षम नहीं था. ऐप को एक बार खोलें, फिर फिर फिर से कोशिश करें."}},
+        "ja": {"stringUnit": {"state": "translated", "value": "StartupBot はセキュア シェア フォルダーを開くことができませんでした. アプリを開いて、再度試してみてください。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "StartupBot não conseguiu abrir sua pasta de compartilhamento segura. Abra o aplicativo uma vez, então tente novamente."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "StartupBot 无法打开其安全共享文件夹. 打开应用程序一次,然后再试一次。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "StartupBot 無法打開其安全共享文件夾. 打開應用程序一次,然後再試一次。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "StartupBot не змогла відкрити свою безпечну папку обміну. Відкрийте додаток один раз, а потім спробуйте знову."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "StartupBot güvenli paylaşım klasörünü açamadı. uygulama bir kez açın, sonra tekrar deneyin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "StartupBot nie mógł otworzyć swojej bezpiecznej folderu udostępniania. otwórz aplikację raz, a następnie spróbuj ponownie."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "StartupBot не смог открыть свою безопасную папку обмена. открыть приложение один раз, а затем попробовать снова."}},
+        "it": {"stringUnit": {"state": "translated", "value": "StartupBot non poteva aprire la sua cartella di condivisione sicura. Apri l'app una volta, poi prova di nuovo."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "StartupBot은 안전한 공유 폴더를 열 수 없었습니다.이 앱을 한 번 열고 다시 시도하십시오."}},
+        "id": {"stringUnit": {"state": "translated", "value": "StartupBot tidak bisa membuka folder berbagi yang aman.Buka aplikasi sekali, kemudian coba lagi."}},
+        "th": {"stringUnit": {"state": "translated", "value": "StartupBot ไม่สามารถเปิดโฟลเดอร์การแบ่งปันที่ปลอดภัยได้ เปิดแอปครั้งหนึ่งแล้วลองอีกครั้ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "StartupBot نمی توانست پوشه اشتراک گذاری امن خود را باز کند.این برنامه را یک بار باز کنید و سپس دوباره امتحان کنید."}}
+      }},
+    "StartupBot couldn't read %@. Try exporting it to Files first.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "StartupBot couldn't read %@. Try exporting it to Files first."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "StartupBot không đọc được %@. Hãy thử xuất sang ứng dụng Tệp trước."}},
+        "de": {"stringUnit": {"state": "translated", "value": "StartupBot konnte %@ nicht lesen. Exportiere die Datei zuerst in die App „Dateien“."}},
+        "es": {"stringUnit": {"state": "translated", "value": "StartupBot no pudo leer %@. Prueba a exportarlo primero a Archivos."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "StartupBot n’a pas pu lire %@. Essayez d’abord de l’exporter dans Fichiers."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "StartupBot को पढ़ने में सक्षम नहीं था %@. पहले फ़ाइलों में इसे निर्यात करने का प्रयास करें."}},
+        "ja": {"stringUnit": {"state": "translated", "value": "StartupBot は %@ を読み取れませんでした。まず「ファイル」に書き出してください。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "O StartupBot não conseguiu ler %@. Tente exportar para Arquivos primeiro."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "StartupBot 无法读取%@。请先尝试导出至“文件”。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "StartupBot 無法讀取%@。請先試著輸出至「檔案」。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "StartupBot не вдалося прочитати %@. Спробуйте спочатку експортувати документ у «Файли»."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "StartupBot %@'i okumadı.İlk olarak Dosyaya ihraç etmeye çalışın."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "StartupBot nie mógł przeczytać %@. spróbuj eksportować go do Archiwum najpierw."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "StartupBot не удалось прочитать %@. Сначала попробуйте экспортировать файл в «Файлы»."}},
+        "it": {"stringUnit": {"state": "translated", "value": "StartupBot non poteva leggere %@.Spero esportarlo a Fichieri prima."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "StartupBot이 %@을(를) 읽지 못했습니다. 먼저 파일 앱으로 내보내 보세요."}},
+        "id": {"stringUnit": {"state": "translated", "value": "StartupBot tidak bisa membaca %@.Coba mengekspor ke File terlebih dahulu."}},
+        "th": {"stringUnit": {"state": "translated", "value": "StartupBot ไม่สามารถอ่านได้ %@. ลองส่งออกไปยังไฟล์แรก"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "StartupBot نمی توانست %@ را بخواند.اول آن را به فایل ها صادر کنید."}}
+      }},
+    "Text": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Text"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Văn bản"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Text"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Texto"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Texte"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "पाठ"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "テキスト"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Texto"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "文本"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "文字"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Текст"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yazı"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "tekst"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Текст"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Testo"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "텍스트"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Teks"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ข้อความ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "متن"}}
+      }},
+    "That text is too large to share. Send a shorter selection.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "That text is too large to share. Send a shorter selection."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Văn bản quá dài để chia sẻ. Hãy chọn một đoạn ngắn hơn."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Dieser Text ist zu groß, um zu teilen.Senden Sie eine kürzere Auswahl."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Este texto es demasiado grande para compartir.Enviar una selección más corta."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Ce texte est trop grand pour partager.Envoyez une sélection plus courte."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "यह पाठ साझा करने के लिए बहुत बड़ा है. एक छोटी सी चयन भेजें."}},
+        "ja": {"stringUnit": {"state": "translated", "value": "短い部分を共有するには、短い部分を選択します。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Esse texto é grande demais para compartilhar.Enviar uma seleção mais curta."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "这个字太大了,可以分享,发送更短的选择。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "這個字太大了,可以分享,發送更短的選擇。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Ця стаття занадто велика, щоб поділитися.Надіслати короткий вибір."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bu yazı paylaşmak için çok büyük. daha kısa bir seçim gönderin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Ten tekst jest zbyt duży, aby podzielić się. wysłać krótszy wybór."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Этот текст слишком большой, чтобы поделиться.Послать кратчайший выбор."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Questo testo è troppo grande per condividere. inviare una selezione più breve."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 글은 공유하기에 너무 크다.더 짧은 선택을 보내십시오."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Teks itu terlalu besar untuk dibagikan.Sila kirim seleksi yang lebih pendek."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ข้อความนั้นใหญ่เกินไปที่จะแบ่งปัน ส่งตัวเลือกที่สั้นลง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "این متن برای به اشتراک گذاشتن بسیار بزرگ است. ارسال یک انتخاب کوتاه تر."}}
+      }},
+    "There aren't any bots or channels to send this to yet. Create one on your computer first.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "There aren't any bots or channels to send this to yet. Create one on your computer first."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chưa có bot hoặc kênh nào để nhận nội dung này. Hãy tạo bot hoặc kênh trên máy tính trước."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Es gibt keine Bots oder Kanäle, um dies zu senden noch. Erstellen Sie einen auf Ihrem Computer zuerst."}},
+        "es": {"stringUnit": {"state": "translated", "value": "No hay botes o canales para enviar esto a todavía. Crea uno en tu ordenador primero."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Il n'y a pas de bots ou de canaux pour envoyer cela à ce jour. Créez un sur votre ordinateur d'abord."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "अभी तक इसे भेजने के लिए कोई बॉट या चैनल नहीं हैं. पहले अपने कंप्यूटर पर एक बनाएं."}},
+        "ja": {"stringUnit": {"state": "translated", "value": "これを送信するボットやチャンネルはまだありません. まずコンピュータに1つを作成します。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Não há bots ou canais para enviar isso para ainda. crie um no seu computador primeiro."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "目前还没有任何机器人或频道将此发送到您之前,首先在您的计算机上创建一个。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "目前還沒有任何機器人或頻道將此發送到您之前,首先在您的計算機上創建一個。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Не існує жодних ботів або каналів, щоб відправити це дотепер."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bunu henüz göndermek için herhangi bir bot veya kanal yok. önce bilgisayarınızda bir oluşturun."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Nie ma botów ani kanałów, aby wysłać to do jeszcze."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Нет ботов или каналов, чтобы отправить это еще. Створите один на вашем компьютере сначала."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Non ci sono bot o canali per inviare questo ancora. creare uno sul tuo computer prima."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "아직까지 이 게시물을 보내는 로봇이나 채널이 없습니다. 먼저 컴퓨터에 하나를 만들 수 있습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Tidak ada bot atau saluran untuk mengirimkan ini ke sekarang. membuat satu pada komputer Anda terlebih dahulu."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ไม่มีบ็อตหรือช่องที่จะส่งสิ่งนี้ไปจนถึงตอนนี้ สร้างหนึ่งในคอมพิวเตอร์ของคุณก่อน"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "هیچ بوت یا کانال برای ارسال این به هنوز وجود ندارد.اول یک را در کامپیوتر خود ایجاد کنید."}}
+      }},
+    "There isn't any text, link, image, or supported document to send.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "There isn't any text, link, image, or supported document to send."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không có văn bản, liên kết, hình ảnh hoặc tài liệu được hỗ trợ để gửi."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Es gibt keinen Text, Link, Bild oder unterstütztes Dokument zu senden."}},
+        "es": {"stringUnit": {"state": "translated", "value": "No hay ningún texto, enlace, imagen o documento apoyado para enviar."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Il n'y a pas de texte, de lien, d'image ou de document supporté à envoyer."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "कोई पाठ, लिंक, छवि या समर्थित दस्तावेज नहीं भेजता है।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "送信するテキスト、リンク、画像、サポートされた文書はありません。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Não há texto, link, imagem ou documento suportado para enviar."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "没有任何文本、链接、图像或支持的文件可以发送。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "沒有任何文本、鏈接、圖像或支持的文件可以發送。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Немає жодного тексту, посилання, зображення або підтримуваного документа для відправлення."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Gönderilecek herhangi bir metin, bağlantı, görüntü veya destekli belge yoktur."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Nie ma żadnego tekstu, linku, obrazu lub obsługiwanego dokumentu do wysłania."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Нет никакого текста, ссылки, изображения или поддерживаемого документа для отправки."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Non ci sono testo, link, immagine o documenti supportati da inviare."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "보내는 텍스트, 링크, 이미지 또는 지원되는 문서가 없습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Tidak ada teks, link, gambar, atau dokumen yang didukung untuk dikirim."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ไม่มีข้อความลิงค์ภาพหรือเอกสารที่ได้รับการสนับสนุนที่จะส่ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "هیچ متن، لینک، تصویر یا سند پشتیبانی شده برای ارسال وجود ندارد."}}
+      }},
+    "This phone's pairing has expired. Open StartupBot and pair it again.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "This phone's pairing has expired. Open StartupBot and pair it again."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Liên kết ghép nối của điện thoại đã hết hạn. Hãy mở StartupBot và ghép nối lại."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Das Paar des Telefons ist abgeschlossen. Open StartupBot und Paar es wieder."}},
+        "es": {"stringUnit": {"state": "translated", "value": "La pared de este teléfono ha terminado. abre StartupBot y la pared de nuevo."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Le couple de ce téléphone est terminé. ouvrir StartupBot et le pair à nouveau."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "इस फोन का जोड़ समाप्त हो गया है. StartupBot खोलें और इसे फिर से जोड़ें."}},
+        "ja": {"stringUnit": {"state": "translated", "value": "この電話のパイリングは終了しました. StartupBot を開いて再びパイリングします。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "O paramento deste telefone já expirou. abre o StartupBot e o pare novamente."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "此手机的配对已结束 打开 StartupBot 并重新配对。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "此手機的配對已結束 打開 StartupBot 並重新配對。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Відкрийте StartupBot і знову з'єднайте його."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bu telefonun çiftleşmesi sona erdi. StartupBot'u açın ve tekrar çiftleşin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Ten telefon jest już w parze. otwórz StartupBot i ponownie parować."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Парирование этого телефона закончилось. открыть StartupBot и снова пареть."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Il pareggio di questo telefono è finito. aprire StartupBot e pareggiarlo di nuovo."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 전화의 쌍이 끝났습니다. StartupBot를 열고 다시 쌍합니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Ini adalah aplikasi yang sudah selesai.Buka StartupBot dan kembalikan lagi."}},
+        "th": {"stringUnit": {"state": "translated", "value": "คู่ของโทรศัพท์นี้หมดอายุ เปิด StartupBot และคู่อีกครั้ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "این گوشی به پایان رسیده است. StartupBot را باز کنید و دوباره آن را به هم بزنید."}}
+      }},
+    "Try again": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Try again"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Thử lại"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Erneut versuchen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Reintentar"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Réessayer"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "फिर से कोशिश करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "もう一度試す"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Tentar de novo"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "再试一次"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "再試一次"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Спробувати ще раз"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Tekrar dene"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Spróbuj ponownie"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Повторить"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Prova ancora"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "다시 시도"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Coba lagi"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ลองอีกครั้ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "تلاش دوباره"}}
+      }},
+    "Try sending again": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Try sending again"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Gửi lại"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Versuchen Sie wieder zu senden"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Intentando enviar de nuevo"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Essayez de revenir"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "फिर से भेजने की कोशिश करें"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "また送信してみる"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Tente enviar novamente"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "重新发送"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "重新傳送"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Спробуйте відправити знову"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "tekrar göndermeye çalışın"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Spróbuj ponownie wysłać"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Попробуйте снова отправить"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Prova a inviare di nuovo"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "다시 보내려고 합니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Cobalah mengirimkan lagi"}},
+        "th": {"stringUnit": {"state": "translated", "value": "พยายามส่งอีกครั้ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "دوباره ارسال کنید"}}
+      }},
+    "Update StartupBot on this computer before sharing images.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Update StartupBot on this computer before sharing images."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hãy cập nhật StartupBot trên máy tính này trước khi chia sẻ ảnh."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Aktualisieren Sie StartupBot auf diesem Computer, bevor Sie Bilder teilen."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Actualizar StartupBot en este ordenador antes de compartir imágenes."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Mettre à jour StartupBot sur ce ordinateur avant de partager des images."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "इस कंप्यूटर पर StartupBot को अपडेट करें, इससे पहले कि आप छवियों को साझा करें।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "画像を共有する前にこのコンピュータで StartupBot を更新します。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Atualize o StartupBot neste computador antes de compartilhar imagens."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "更新 StartupBot 在此计算机上之前共享图像。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "更新 StartupBot 在此計算機上之前共享圖像。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Оновлення StartupBot на цьому комп'ютері перед поділом зображень."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Bu bilgisayarda StartupBot'u paylaşmadan önce güncelleyin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Aktualizuj StartupBot na tym komputerze przed udostępnianiem obrazów."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Обновление StartupBot на этом компьютере перед тем, как поделиться изображениями."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Aggiornare StartupBot su questo computer prima di condividere le immagini."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 컴퓨터에서 StartupBot을 업데이트 하 고 이미지를 공유 하기 전에."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Update StartupBot pada komputer ini sebelum berbagi gambar."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ปรับปรุง StartupBot บนคอมพิวเตอร์นี้ก่อนที่จะแบ่งปันภาพ"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "StartupBot را در این کامپیوتر قبل از به اشتراک گذاشتن تصاویر به روز کنید."}}
+      }}
   },
   "version": "1.0"
 }

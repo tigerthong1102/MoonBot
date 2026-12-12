@@ -49,7 +49,7 @@
     <string name="ui_choose_all_that_apply">Chọn tất cả các phương án phù hợp</string>
     <string name="ui_choose_an_agent">Chọn trợ lý</string>
     <string name="ui_choose_more_bots_for_another_section_or_tap_done">Chọn thêm bot cho một mục khác hoặc nhấn Xong.</string>
-    <string name="ui_claude_updated_send_your_message_again">Claude đã cập nhật lên %1$s. Hãy gửi lại tin nhắn.</string>
+    <string name="ui_claude_updated_send_your_message_again">Claude đã cập nhật — %1$s. Hãy gửi lại tin nhắn.</string>
     <string name="ui_clear_search">Xóa tìm kiếm</string>
     <string name="ui_close">Đóng</string>
     <string name="ui_close_slash_commands">Đóng danh sách lệnh /</string>
@@ -78,9 +78,9 @@
     <string name="ui_custom_interval">Khoảng thời gian tùy chỉnh</string>
     <string name="ui_data_table">BẢNG DỮ LIỆU</string>
     <string name="ui_delete">Xoá %1$s không?</string>
-    <string name="ui_delete_14">Xoá %1$s</string>
+    <string name="ui_delete_14">Xóa %1$s</string>
     <string name="ui_delete_9">Xóa</string>
-    <string name="ui_delete_routine">Xoá tác vụ định kỳ</string>
+    <string name="ui_delete_routine">Xóa tác vụ định kỳ</string>
     <string name="ui_delete_this_queued_message">Xóa tin nhắn này trong hàng đợi</string>
     <string name="ui_dismiss">Đóng</string>
     <string name="ui_done">Xong</string>
@@ -165,7 +165,7 @@
     <string name="ui_open">Mở</string>
     <string name="ui_open_desktop">Mở màn hình máy tính</string>
     <string name="ui_open_settings">Mở Cài đặt</string>
-    <string name="ui_open_the_chat_to_review_skill_md">Mở cuộc trò chuyện để xem lại SKILL.md</string>
+    <string name="ui_open_the_chat_to_review_skill_md">Mở cuộc trò chuyện để xem SKILL.md</string>
     <string name="ui_open_thread">Mở luồng trò chuyện</string>
     <string name="ui_opening">Đang mở %1$s...</string>
     <string name="ui_or_enter_the_address">Hoặc nhập địa chỉ</string>
@@ -201,16 +201,16 @@
     <string name="ui_rename">Đổi tên %1$s</string>
     <string name="ui_requesting_camera_access">Đang yêu cầu quyền dùng camera…</string>
     <string name="ui_reset">Đặt lại</string>
-    <string name="ui_reset_quick_replies">Đặt lại các câu trả lời nhanh?</string>
+    <string name="ui_reset_quick_replies">Đặt lại câu trả lời nhanh?</string>
     <string name="ui_respond_when_a_bot_needs_you">Phản hồi khi bot cần bạn</string>
     <string name="ui_resume">Tiếp tục</string>
     <string name="ui_retry">Thử lại</string>
-    <string name="ui_retry_send">Gửi lại</string>
+    <string name="ui_retry_send">Thử gửi lại</string>
     <string name="ui_review_approvals_without_going_back_to_your_desk">Duyệt yêu cầu ngay trên điện thoại.</string>
     <string name="ui_routine_name">Tên tác vụ định kỳ</string>
     <string name="ui_routinerules_checking_cloud">Đang kiểm tra khả năng sử dụng máy ảo đám mây…</string>
     <string name="ui_routinerules_cloud_status_unavailable">Chưa lấy được trạng thái máy ảo đám mây</string>
-    <string name="ui_routinerules_delete_message">Bạn vẫn có thể xem kết quả những lần chạy trước.</string>
+    <string name="ui_routinerules_delete_message">Bạn vẫn có thể xem bản ghi các lần chạy trước.</string>
     <string name="ui_routinerules_header_footer">Bạn không cần viết biểu thức cron. Mỗi lượt chạy dùng mô hình, công cụ, quyền, máy tính và các ứng dụng đã kết nối của bot. Lịch dùng múi giờ của máy tính đã ghép nối.</string>
     <string name="ui_routinerules_header_routine">Mỗi tác vụ định kỳ chạy theo lịch và có một luồng riêng để xem kết quả.</string>
     <string name="ui_routinerules_header_task">Mỗi luồng gồm một cuộc trò chuyện và kết quả của cuộc trò chuyện đó.</string>
@@ -273,7 +273,7 @@
     <string name="ui_steering">Đang chuyển hướng…</string>
     <string name="ui_steps">%1$s bước</string>
     <string name="ui_stop_dictation">Dừng nhập bằng giọng nói</string>
-    <string name="ui_stop_if_still_running_after">Dừng nếu vẫn còn chạy sau</string>
+    <string name="ui_stop_if_still_running_after">Nếu vẫn đang chạy, dừng sau</string>
     <string name="ui_stop_this_thread_before_snoozing_it">Hãy dừng luồng đang chạy trước khi tạm ẩn.</string>
     <string name="ui_submit_answer">Gửi câu trả lời</string>
     <string name="ui_submit_answers">Gửi tất cả câu trả lời</string>
@@ -345,7 +345,7 @@
     <string name="chat_choose_file">Chọn tệp</string>
     <string name="chat_add_a_document_from_files">Thêm tài liệu từ ứng dụng Tệp</string>
     <string name="chat_start_a_fresh_thread_with_1_s">Bắt đầu luồng trò chuyện mới với %1$s</string>
-    <string name="chat_switch_rename_or_remove_one">Chuyển, đổi tên hoặc xóa luồng</string>
+    <string name="chat_switch_rename_or_remove_one">Chuyển đổi, đổi tên hoặc gỡ</string>
     <string name="chat_model_profile_voice_and_notifications">Mô hình, hồ sơ, giọng nói và thông báo</string>
     <string name="chat_watch_computer">Xem màn hình máy tính</string>
     <string name="chat_live_view_of_what_1_s_is_doing">Xem trực tiếp các thao tác của %1$s</string>
@@ -355,7 +355,7 @@
     <string name="chat_share_as_json">Chia sẻ dưới dạng JSON</string>
     <string name="chat_structured_transcript_data">Dữ liệu hội thoại có cấu trúc</string>
     <string name="chat_interrupt">Ngắt lượt xử lý</string>
-    <string name="chat_stop_the_current_turn">Dừng lượt xử lý hiện tại</string>
+    <string name="chat_stop_the_current_turn">Dừng lượt hiện tại</string>
     <string name="settings_not_paired">Chưa ghép nối</string>
     <string name="settings_unpaired_on_the_computer">Máy tính đã hủy ghép nối</string>
     <string name="settings_allowed">Đã cho phép</string>
@@ -373,7 +373,7 @@
     <string name="ui_command_retry">Thử lại lượt vừa rồi với ngữ cảnh mới</string>
     <string name="ui_command_steer">Điều chỉnh tác vụ đang chạy</string>
     <string name="ui_file_badge">TỆP</string>
-    <string name="ui_always_allow_tool">Luôn cho phép công cụ này</string>
+    <string name="ui_always_allow_tool">Luôn cho phép dùng công cụ này</string>
     <string name="ui_screenshot_unavailable">Không xem được ảnh chụp màn hình</string>
     <string name="ui_frame_description">Ảnh màn hình máy tính của bot này</string>
     <string name="ui_running_steps">Đang thực hiện %1$d bước</string>
@@ -381,15 +381,15 @@
     <string name="ui_file_preview">Tệp đính kèm: %1$s. Chạm để xem trước.</string>
     <string name="ui_image_preview">Ảnh đính kèm: %1$s. Chạm để xem trước.</string>
     <string name="ui_seek_voice">Tua tin nhắn thoại</string>
-    <string name="ui_pause_voice">Tạm dừng tin nhắn thoại</string>
-    <string name="ui_play_voice">Phát tin nhắn thoại</string>
+    <string name="ui_pause_voice">Tạm dừng ghi chú thoại</string>
+    <string name="ui_play_voice">Phát ghi chú thoại</string>
     <string name="ui_expanded">Đã mở rộng</string>
     <string name="ui_collapsed">Đã thu gọn</string>
     <string name="ui_sharing_heading">NỘI DUNG CHIA SẺ</string>
     <string name="ui_computer_heading">MÁY TÍNH</string>
     <string name="ui_remove_attachment">Gỡ %1$s</string>
     <string name="ui_change_interval">Đổi thời điểm bắt đầu chu kỳ</string>
-    <string name="ui_routine_timeout">Giới hạn thời gian chạy</string>
+    <string name="ui_routine_timeout">Giới hạn thời gian của tác vụ định kỳ</string>
     <string name="ui_open_chat_settings">Mở cài đặt của %1$s</string>
     <string name="ui_diff_prompt">Hiển thị thay đổi bằng git diff và liệt kê các tệp đã sửa</string>
     <string name="ui_retry_prompt">Hãy thử lại lượt vừa rồi</string>
@@ -402,6 +402,6 @@
     <string name="ui_create_thread_failure">Không tạo được cuộc trò chuyện. Vui lòng thử lại.</string>
     <string name="ui_send_failure">Không gửi được tin nhắn. Vui lòng thử lại.</string>
     <string name="ui_switch_thread">Chuyển cuộc trò chuyện</string>
-    <string name="ui_chat_options">Mở tùy chọn trò chuyện với %1$s</string>
+    <string name="ui_chat_options">Mở tùy chọn trò chuyện của %1$s</string>
     <string name="notification_other_computer">Mở trên máy tính khác?</string>
 </resources>

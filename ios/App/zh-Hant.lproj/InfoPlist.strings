@@ -1,0 +1,5 @@
+"NSLocalNetworkUsageDescription" = "StartupBot 會在此網路上尋找你的電腦，讓機器人能在這裡聯絡你。";
+"NSCameraUsageDescription" = "StartupBot 只會使用相機掃描電腦上顯示的配對 QR 碼。";
+"NSMicrophoneUsageDescription" = "當你口述要傳給機器人的訊息時，StartupBot 會使用麥克風。";
+"NSSpeechRecognitionUsageDescription" = "StartupBot 會將語音轉成文字，讓你傳給機器人。裝置支援時，語音辨識會在此手機上完成。";
+"NSFaceIDUsageDescription" = "解鎖此手機上的 AI Twin 私人聊天。";

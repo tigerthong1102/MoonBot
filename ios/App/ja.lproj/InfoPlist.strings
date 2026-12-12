@@ -1,0 +1,5 @@
+"NSLocalNetworkUsageDescription" = "StartupBot は、ボットがここであなたに連絡できるように、このネットワーク上のコンピュータを探します。";
+"NSCameraUsageDescription" = "StartupBot は、コンピュータに表示されるペアリング用の QR コードを読み取るときにのみカメラを使用します。";
+"NSMicrophoneUsageDescription" = "StartupBot は、ボットへのメッセージを音声入力するときにマイクを使用します。";
+"NSSpeechRecognitionUsageDescription" = "StartupBot はボットに送信できるように音声をテキストに変換します。可能な場合はこの端末で音声を認識します。";
+"NSFaceIDUsageDescription" = "この端末で AI Twin のプライベートチャットのロックを解除します。";

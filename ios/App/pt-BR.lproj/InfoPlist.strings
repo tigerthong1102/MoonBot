@@ -1,0 +1,5 @@
+"NSLocalNetworkUsageDescription" = "O StartupBot procura seu computador nesta rede para que seus bots possam entrar em contato com você aqui.";
+"NSCameraUsageDescription" = "O StartupBot usa a câmera apenas para ler o código QR de emparelhamento exibido no computador.";
+"NSMicrophoneUsageDescription" = "O StartupBot usa o microfone quando você dita uma mensagem para um bot.";
+"NSSpeechRecognitionUsageDescription" = "O StartupBot converte sua fala em texto para enviar a um bot. Sempre que possível, o reconhecimento ocorre neste celular.";
+"NSFaceIDUsageDescription" = "Desbloqueie a conversa privada com o AI Twin neste celular.";

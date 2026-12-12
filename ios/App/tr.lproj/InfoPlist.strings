@@ -1,0 +1,5 @@
+"NSLocalNetworkUsageDescription" = "StartupBot, botlarınızın size buradan ulaşabilmesi için bu ağda bilgisayarınızı arar.";
+"NSCameraUsageDescription" = "StartupBot kamerayı yalnızca bilgisayarınızdaki eşleme QR kodunu taramak için kullanır.";
+"NSMicrophoneUsageDescription" = "StartupBot, bir bota mesaj dikte ettiğinizde mikrofonu kullanır.";
+"NSSpeechRecognitionUsageDescription" = "StartupBot, bota gönderebilmeniz için konuşmanızı metne dönüştürür. Mümkünse ses tanıma bu telefonda yapılır.";
+"NSFaceIDUsageDescription" = "Bu telefondaki özel AI Twin sohbetinin kilidini açın.";

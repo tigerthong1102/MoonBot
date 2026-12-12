@@ -1,0 +1,5 @@
+"NSLocalNetworkUsageDescription" = "StartupBot은 봇이 여기에서 연락할 수 있도록 이 네트워크에서 컴퓨터를 찾습니다.";
+"NSCameraUsageDescription" = "StartupBot은 컴퓨터에 표시된 페어링 QR 코드를 스캔할 때만 카메라를 사용합니다.";
+"NSMicrophoneUsageDescription" = "StartupBot은 봇에게 보낼 메시지를 음성으로 입력할 때 마이크를 사용합니다.";
+"NSSpeechRecognitionUsageDescription" = "StartupBot은 봇에게 보낼 수 있도록 음성을 텍스트로 변환합니다. 가능하면 이 휴대전화에서 음성을 인식합니다.";
+"NSFaceIDUsageDescription" = "이 휴대전화에서 AI Twin 비공개 채팅의 잠금을 해제합니다.";

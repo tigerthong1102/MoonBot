@@ -1,6 +1,7 @@
 # Modified for StartupBot; original copyright and license retained.
 name: StartupBot
 options:
+  developmentLanguage: en
   bundleIdPrefix: ai.startupbot
   deploymentTarget:
     iOS: "17.0"

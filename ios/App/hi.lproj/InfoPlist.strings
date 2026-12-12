@@ -1,0 +1,5 @@
+"NSLocalNetworkUsageDescription" = "StartupBot इस नेटवर्क पर आपका कंप्यूटर ढूँढता है ताकि आपके बॉट यहाँ आपसे संपर्क कर सकें।";
+"NSCameraUsageDescription" = "StartupBot कैमरे का इस्तेमाल केवल कंप्यूटर पर दिख रहे पेयरिंग QR कोड को स्कैन करने के लिए करता है।";
+"NSMicrophoneUsageDescription" = "बॉट के लिए संदेश बोलते समय StartupBot माइक्रोफ़ोन का इस्तेमाल करता है।";
+"NSSpeechRecognitionUsageDescription" = "StartupBot आपकी आवाज़ को टेक्स्ट में बदलता है ताकि आप उसे बॉट को भेज सकें। जब संभव हो, आवाज़ की पहचान इसी फ़ोन पर होती है।";
+"NSFaceIDUsageDescription" = "इस फ़ोन पर AI Twin की निजी चैट अनलॉक करें।";

@@ -1,0 +1,5 @@
+"NSLocalNetworkUsageDescription" = "StartupBot ищет ваш компьютер в этой сети, чтобы боты могли связаться с вами здесь.";
+"NSCameraUsageDescription" = "StartupBot использует камеру только для сканирования QR-кода сопряжения на компьютере.";
+"NSMicrophoneUsageDescription" = "StartupBot использует микрофон, когда вы диктуете сообщение боту.";
+"NSSpeechRecognitionUsageDescription" = "StartupBot преобразует речь в текст для отправки боту. По возможности распознавание выполняется на этом телефоне.";
+"NSFaceIDUsageDescription" = "Разблокируйте приватный чат AI Twin на этом телефоне.";

@@ -15,10 +15,10 @@
     <string name="ui_room_council_critique">Thêm vòng phản biện</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">Hỏi AI Twin</string>
-    <string name="ai_twin_lookup">Tra bài học</string>
-    <string name="ai_twin_semantic">Tra theo ý nghĩa</string>
-    <string name="ai_twin_draft">Soạn nháp kèm bài học</string>
-    <string name="ai_twin_disclosure">AI dùng %1$s (%2$s). Tra theo ý nghĩa có thể gửi câu hỏi từ những bài học bạn đã cho phép. Soạn nháp có thể gửi thêm đáp án phù hợp và thói quen viết.</string>
+    <string name="ai_twin_lookup">Tra cứu bài học</string>
+    <string name="ai_twin_semantic">Tra cứu theo nghĩa</string>
+    <string name="ai_twin_draft">Soạn nháp bằng bộ nhớ</string>
+    <string name="ai_twin_disclosure">AI sử dụng %1$s (%2$s). Khi tra cứu, ứng dụng có thể chia sẻ câu hỏi trong các bài học bạn đã bật với nhà cung cấp. Khi soạn bản nháp, ứng dụng cũng có thể chia sẻ câu trả lời phù hợp và thói quen viết của bạn.</string>
     <string name="ai_twin_unavailable">Kết nối qua HTTPS hoặc Tailscale. Cho phép điện thoại truy cập trên máy đã ghép nối hoặc tạo AI Twin trên Cloud cá nhân.</string>
     <string name="ai_twin_failed">AI Twin chưa trả lời được. Hãy tải lại và thử lại.</string>
     <string name="ai_twin_refresh">Tải lại</string>
@@ -27,7 +27,16 @@
     <string name="ai_twin_scanning">Đang kiểm tra bài học đã lưu. Hãy tra cứu lại.</string>
     <string name="ai_twin_workspace_changed">Không gian làm việc đã thay đổi. Hãy làm mới rồi thử lại.</string>
     <string name="ai_twin_incomplete">Chưa thể xác minh đầy đủ các bài học đã lưu.</string>
-    <string name="ai_twin_missing">Không tìm thấy bài học phù hợp.</string>
+    <string name="ai_twin_missing">Không có bài học phù hợp.</string>
     <string name="ai_twin_private_draft">Bản nháp riêng tư</string>
     <string name="ai_twin_paused">AI Twin đang tạm dừng.</string>
+    <string name="ui_language">Ngôn ngữ</string>
+    <string name="settings_only_open">Chỉ khi mở ứng dụng</string>
+    <string name="settings_background_on">Khi bật, StartupBot duy trì một thông báo thường trực để bạn nhận được lời nhắc và kết quả tác vụ định kỳ ngay cả khi đã đóng hẳn ứng dụng.</string>
+    <string name="settings_background_off">Bạn chỉ nhận được thông báo khi ứng dụng đang mở hoặc vừa chuyển sang chạy nền. Bật tùy chọn này để nhận thông báo từ tác vụ định kỳ sau đó. Một thông báo thường trực có mức ưu tiên thấp sẽ xuất hiện và điện thoại sẽ tốn thêm một chút pin.</string>
+    <string name="settings_connected">Máy tính này đã kết nối và phản hồi bình thường.</string>
+    <string name="settings_connecting">StartupBot đang tự động thử kết nối đã lưu.</string>
+    <string name="settings_removed">Điện thoại này đã bị xóa khỏi máy tính. Hãy ghép đôi lại để kết nối.</string>
+    <string name="settings_unpaired">Điện thoại này chưa ghép đôi với máy tính nào.</string>
+    <string name="settings_always_on">Luôn bật</string>
 </resources>

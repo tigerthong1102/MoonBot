@@ -7,14 +7,14 @@ struct CompanionWelcomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 28) {
-                Spacer(minLength: 28)
+            VStack(spacing: 20) {
+                Spacer(minLength: 8)
 
                 ZStack {
                     RoundedRectangle(cornerRadius: 32, style: .continuous)
                         .fill(MausPalette.color("blue").opacity(0.12))
-                        .frame(width: 148, height: 148)
-                    MausAvatar(color: "blue", size: 108, state: .happy, animated: false)
+                        .frame(width: 120, height: 120)
+                    MausAvatar(color: "blue", size: 92, state: .happy, animated: false)
                         .accessibilityHidden(true)
                 }
 

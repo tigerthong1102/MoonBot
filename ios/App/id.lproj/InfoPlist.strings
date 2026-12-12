@@ -1,0 +1,5 @@
+"NSLocalNetworkUsageDescription" = "StartupBot mencari komputer Anda di jaringan ini agar bot dapat menghubungi Anda di sini.";
+"NSCameraUsageDescription" = "StartupBot hanya menggunakan kamera untuk memindai kode QR pemasangan di komputer.";
+"NSMicrophoneUsageDescription" = "StartupBot menggunakan mikrofon saat Anda mendiktekan pesan untuk bot.";
+"NSSpeechRecognitionUsageDescription" = "StartupBot mengubah suara menjadi teks untuk dikirim ke bot. Jika memungkinkan, pengenalan suara dilakukan di ponsel ini.";
+"NSFaceIDUsageDescription" = "Buka kunci obrolan pribadi AI Twin di ponsel ini.";

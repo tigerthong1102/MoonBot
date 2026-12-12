@@ -2,7 +2,7 @@
     <string name="ai_schedule_title">IA agendada</string>
     <string name="ai_schedule_error">Não foi possível confirmar. Revise a agenda antes de tentar novamente.</string>
     <string name="ai_schedule_remaining">Execuções restantes: %1$d</string>
-    <string name="ai_schedule_expiry">A autorização expira em: %1$s</string>
+    <string name="ai_schedule_expiry">A autorização expira em %1$s</string>
     <string name="ai_schedule_first">Primeira execução: %1$s</string>
     <string name="ai_schedule_revoke">Interromper próximas execuções</string>
     <string name="ai_schedule_prompt">Instrução para a IA</string>

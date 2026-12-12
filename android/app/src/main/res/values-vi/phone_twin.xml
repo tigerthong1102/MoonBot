@@ -1,5 +1,5 @@
 <resources>
-    <string name="phone_twin_title">AI Twin trên điện thoại</string>
+    <string name="phone_twin_title">AI Twin trên thiết bị này</string>
     <string name="phone_twin_failed">Không thể đọc hoặc lưu cuộc trò chuyện này.</string>
     <string name="phone_twin_retry">Thử lại</string>
     <string name="phone_twin_withdraw">Thu hồi bài học</string>
@@ -11,7 +11,7 @@
     <string name="phone_twin_answer">Trả lời câu hỏi này</string>
     <string name="phone_twin_cancel_reply">Hủy trả lời</string>
     <string name="phone_twin_unlock">Mở khóa cuộc trò chuyện</string>
-    <string name="phone_twin_credentials">Xác thực bằng khóa màn hình điện thoại để tiếp tục.</string>
+    <string name="phone_twin_credentials">Xác thực bằng phương thức mở khóa điện thoại để tiếp tục.</string>
     <string name="phone_twin_older">Tin nhắn cũ hơn</string>
     <string name="phone_twin_newer">Tin nhắn mới hơn</string>
     <string name="phone_twin_deleted_source">Câu hỏi nguồn đã bị xóa.</string>
@@ -22,7 +22,7 @@
     <string name="twin_import_transcript">Nội dung hội thoại</string>
     <string name="twin_import_question">Dòng câu hỏi</string>
     <string name="twin_import_answer">Dòng trả lời</string>
-    <string name="twin_import_add">Chọn đoạn trích</string>
+    <string name="twin_import_add">Thêm đoạn trích</string>
     <string name="twin_import_approve">Duyệt các đoạn đã chọn</string>
     <string name="twin_import_pasted">Hội thoại đã dán</string>
     <string name="twin_import_withdraw">Thu hồi nguồn đã nhập</string>
@@ -32,9 +32,9 @@
     <string name="twin_profile_name">Tên Twin</string>
     <string name="twin_profile_create">Tạo hồ sơ Twin</string>
     <string name="twin_profile_save">Lưu tên</string>
-    <string name="twin_profile_pause">Tạm dừng học và tra cứu</string>
-    <string name="twin_profile_resume">Tiếp tục học và tra cứu</string>
-    <string name="twin_profile_paused">Đang tạm dừng học và tra cứu.</string>
+    <string name="twin_profile_pause">Tạm dừng học và gợi nhớ</string>
+    <string name="twin_profile_resume">Tiếp tục học và gợi nhớ</string>
+    <string name="twin_profile_paused">Đã tạm dừng học và gợi nhớ.</string>
     <string name="twin_profile_export_help">Tệp JSON xuất ra chứa các cặp hỏi đáp đã duyệt và có đáp án duy nhất. Bất kỳ ai có tệp đều có thể đọc.</string>
     <string name="twin_profile_export">Xuất bài đã duyệt</string>
     <string name="twin_profile_write">Lưu bài đã duyệt vào tệp đã chọn</string>
@@ -43,6 +43,6 @@
     <string name="twin_profile_cancel">Hủy</string>
     <string name="twin_profile_edit">Sửa câu trả lời</string>
     <string name="twin_profile_revised">Câu trả lời đã sửa</string>
-    <string name="twin_profile_review">Lưu để duyệt lại</string>
+    <string name="twin_profile_review">Lưu để xem xét</string>
     <string name="phone_twin_sensitive">Hãy bỏ thông tin đăng nhập hoặc thanh toán trước khi lưu. Nội dung bị chặn chưa được lưu.</string>
 </resources>

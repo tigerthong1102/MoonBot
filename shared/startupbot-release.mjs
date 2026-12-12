@@ -1,4 +1,3 @@
-/** Canonical fork releases. Version-only lookups preserve the historical 0.x archive convention. */
 export const STARTUPBOT_RELEASES = "https://github.com/tigerthong1102/MoonBot/releases";
 
 export function startupbotRelease(version, installedPackage) {

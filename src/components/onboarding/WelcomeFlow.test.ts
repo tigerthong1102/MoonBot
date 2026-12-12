@@ -306,6 +306,8 @@ describe("a hosted place's admin", () => {
 
 it("lets a newcomer pick Vietnamese without completing setup or changing server settings", async () => {
   f.state = { ...f.state, instances: [claude(false)] };
+  const set = vi.fn(async () => {});
+  vi.stubGlobal("ogb", { desktopLanguage: { choice: () => null, set, onChange: () => () => {} } });
   await show();
   const picker = host.querySelector("select")!;
   expect(picker.value).toBe("");
@@ -314,6 +316,7 @@ it("lets a newcomer pick Vietnamese without completing setup or changing server 
     picker.value = "vi";
     picker.dispatchEvent(new Event("change", { bubbles: true }));
   });
+  expect(set).toHaveBeenCalledWith("vi");
   expect(localStorage.getItem("omb-language")).toBe("vi");
   expect(f.onDone).not.toHaveBeenCalled();
   expect(saved()).toEqual([]);

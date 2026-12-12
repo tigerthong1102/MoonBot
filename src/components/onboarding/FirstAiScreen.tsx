@@ -65,10 +65,10 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
   return (
     <ConnectAiPlaceContext.Provider value="meet">
       <div className="flex min-h-full w-full flex-col items-center justify-center px-4 py-6 text-center">
-        <div className="mb-5 flex max-w-full items-center gap-2 text-ink-secondary">
+        {window.ogb?.desktopLanguage && <div className="mb-5 flex max-w-full items-center gap-2 text-ink-secondary">
           <Globe size={16} aria-hidden="true" />
           <LanguageSelect simple />
-        </div>
+        </div>}
         <span className="flex shrink-0" style={{ width: MASCOT_SIZE, height: MASCOT_SIZE }}>
           {logo ? (
             <img src={logo} alt="" width={MASCOT_SIZE} height={MASCOT_SIZE} className="size-full object-contain" />

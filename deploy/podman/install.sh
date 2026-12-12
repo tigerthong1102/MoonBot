@@ -1,16 +1,16 @@
 #!/bin/sh
-# MausBot's server as your own user's service, with rootless Podman: no root, no Docker. One line, run as yourself:
+# StartupBot's server as your own user's service, with rootless Podman: no root, no Docker. One line, run as yourself:
 #
 #   curl -fsSL https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/deploy/podman/install.sh | sh
 #   ... | sh -s -- --lan                 also answer other devices on this network (private addresses only)
 #   ... | sh -s -- --local-vm            also run per-bot Linux desktops (Local VM) through your Podman
 #   ... | sh -s -- --uninstall           stops and removes the service; keeps your data
 #
-# It writes a Quadlet unit (~/.config/containers/systemd/openmausbot.container) that runs the published server image,
+# It writes a Quadlet unit (~/.config/containers/systemd/startupbot.container) that runs the published server image,
 # pinned by its digest, as your user: systemd restarts it when it fails, and starts it at boot once your user may run
 # services without being logged in (it prints the one `loginctl enable-linger` line for that; it never runs sudo).
-# Your data stays in ~/.local/share/openmausbot/data. Running it again repairs the install and never touches your data.
-# Updates, with a copy of the data first and a way back: ~/.local/share/openmausbot/update.sh
+# Your data stays in ~/.local/share/startupbot/data. Running it again repairs the install and never touches your data.
+# Updates, with a copy of the data first and a way back: ~/.local/share/startupbot/update.sh
 #
 # WARNING: the server shares this machine's network, with less isolation than the Docker install (docs/self-hosting.md,
 # Podman). A port a bot or tool opens on 0.0.0.0 is open on every address of the machine; bots reach every service on
@@ -28,9 +28,10 @@ settings() {
   PINNED='^ghcr\.io/tigerthong1102/moonbot@sha256:[0-9a-f]{64}$'
   # One copy of this repository's files to use instead (https://… or file:///…), as deploy/install.sh takes it.
   SOURCE_ASKED="${OMB_INSTALL_SOURCE:-}"
-  INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/openmausbot"
+  INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/startupbot"
   UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/containers/systemd"
-  NAME=openmausbot
+  NAME=startupbot
+  LEGACY_NAME=openmausbot
   HEALTH_WAIT_S="${OMB_INSTALL_HEALTH_WAIT_S:-240}"
   MODE=install
   DIR_GIVEN=no
@@ -61,7 +62,7 @@ usage() {
   say "  --local            answer this machine only again (the default)"
   say "  --port N           the server's port on this machine (default 8799; webhooks use the next one)"
   say "  --public-url URL   the HTTPS address a proxy or tunnel in front of it serves, for pairing links"
-  say "  --dir PATH         where the data and settings live (default ~/.local/share/openmausbot)"
+  say "  --dir PATH         where the data and settings live (default ~/.local/share/startupbot)"
   say "  --local-vm         also run per-bot Linux desktops (Local VM) through your user's Podman (x86-64)"
   say "  --no-local-vm      no Local VM desktops again (the default)"
   say "  --uninstall        stop and remove the service; keeps the data"
@@ -106,13 +107,16 @@ parse() {
   esac
   case "$PUBLIC_URL" in *[!A-Za-z0-9:/._-]*) fail "--public-url takes a plain address, like https://maus.example.com." ;; esac
   UNIT="$UNIT_DIR/$NAME.container"
+  LEGACY_UNIT="$UNIT_DIR/$LEGACY_NAME.container"
 }
 
 # The folder the service's unit already names, from an earlier run: its settings file, else its data volume.
 installed_dir() {
-  [ -f "$UNIT" ] || return 1
-  from=$(sed -n 's|^EnvironmentFile=\(.*\)/server\.env$|\1|p' "$UNIT" | head -n 1)
-  [ -n "$from" ] || from=$(sed -n 's|^Volume=\([^:]*\)/data:/data.*$|\1|p' "$UNIT" | head -n 1)
+  from_unit=$UNIT
+  if [ ! -f "$from_unit" ] && [ -f "$LEGACY_UNIT" ]; then from_unit=$LEGACY_UNIT; LEGACY_INSTALLED=yes; fi
+  [ -f "$from_unit" ] || return 1
+  from=$(sed -n 's|^EnvironmentFile=\(.*\)/server\.env$|\1|p' "$from_unit" | head -n 1)
+  [ -n "$from" ] || from=$(sed -n 's|^Volume=\([^:]*\)/data:/data.*$|\1|p' "$from_unit" | head -n 1)
   [ -n "$from" ] || return 1
   printf '%s' "$from"
 }
@@ -123,12 +127,12 @@ choose_dir() {
   INSTALL_DIR=$(printf '%s' "$INSTALL_DIR" | sed 's|//*$||')
   case "$INSTALL_DIR" in
     /?*) ;;
-    *) fail "--dir takes an absolute path of a folder, like /srv/openmausbot." ;;
+    *) fail "--dir takes an absolute path of a folder, like /srv/startupbot." ;;
   esac
   existing=$(installed_dir || true)
   if [ -n "$existing" ] && [ "$existing" != "$INSTALL_DIR" ]; then
     if [ "$DIR_GIVEN" = yes ]; then
-      fail "This user's MausBot service already uses $existing, and --dir names $INSTALL_DIR. Nothing was changed. Run this again with --dir $existing, or without --dir. To move it: --uninstall first, move the folder, then install with --dir and the new place."
+      fail "This user's StartupBot service already uses $existing, and --dir names $INSTALL_DIR. Nothing was changed. Run this again with --dir $existing, or without --dir. To move it: --uninstall first, move the folder, then install with --dir and the new place."
     fi
     INSTALL_DIR=$existing
     note "The service already uses $INSTALL_DIR, so this run does too (--dir names it)."
@@ -138,7 +142,9 @@ choose_dir() {
   DATA_DIR="$INSTALL_DIR/data"
   CLIENT="$INSTALL_DIR/bin/podman-remote"
   LOCAL_VM_BEFORE=0
-  if [ -f "$UNIT" ] && grep -q '^Environment=CONTAINER_HOST=' "$UNIT"; then LOCAL_VM_BEFORE=1; fi
+  active_unit=$UNIT
+  if [ ! -f "$active_unit" ] && [ -f "$LEGACY_UNIT" ]; then active_unit=$LEGACY_UNIT; fi
+  if [ -f "$active_unit" ] && grep -q '^Environment=CONTAINER_HOST=' "$active_unit"; then LOCAL_VM_BEFORE=1; fi
   # Without --local-vm or --no-local-vm, a run keeps what the unit already does.
   LOCAL_VM="${LOCAL_VM:-$LOCAL_VM_BEFORE}"
 }
@@ -276,8 +282,8 @@ choose_image() {
   else
     stable_image
   fi
-  say "Downloading MausBot (the first time is about a gigabyte)..."
-  podman pull -q "$IMAGE" >/dev/null || fail "MausBot could not be downloaded ($IMAGE; Podman's message is above). Check this machine's outbound HTTPS, then run this again."
+  say "Downloading StartupBot (the first time is about a gigabyte)..."
+  podman pull -q "$IMAGE" >/dev/null || fail "StartupBot could not be downloaded ($IMAGE; Podman's message is above). Check this machine's outbound HTTPS, then run this again."
   # A tag moves; the digest does not, so a restart never brings a different version than update.sh chose.
   case "$IMAGE" in
     *@sha256:*) ;;
@@ -291,7 +297,7 @@ choose_image() {
           ;;
         esac
       done
-      [ -n "$digest" ] || fail "MausBot $IMAGE was downloaded, but Podman did not say its digest, so it cannot be pinned (a tag moves, a digest does not). Nothing was changed. Run this again, or name the image by its digest: OMB_INSTALL_IMAGE=$repo@sha256:..."
+      [ -n "$digest" ] || fail "StartupBot $IMAGE was downloaded, but Podman did not say its digest, so it cannot be pinned (a tag moves, a digest does not). Nothing was changed. Run this again, or name the image by its digest: OMB_INSTALL_IMAGE=$repo@sha256:..."
       IMAGE=$digest
       ;;
   esac
@@ -311,7 +317,7 @@ stable_image() {
       ;;
     404)
       release=$(curl -fsS --max-time 20 "$RELEASES_URL" 2>/dev/null | sed -n 's/.*"tag_name": *"\(v[0-9][0-9.]*\)".*/\1/p' | head -n 1)
-      [ -n "$release" ] || fail "The newest MausBot release could not be read from api.github.com. Check this machine's outbound HTTPS, then run this again."
+      [ -n "$release" ] || fail "The newest StartupBot release could not be read from api.github.com. Check this machine's outbound HTTPS, then run this again."
       IMAGE="$IMAGE_REPO:$release"
       ok "version: $release, the newest release (no version is stable yet)"
       ;;
@@ -325,7 +331,7 @@ image_user() {
   RUN_UID=$(podman run --rm --network none --entrypoint id "$IMAGE" -u 2>/dev/null || true)
   RUN_GID=$(podman run --rm --network none --entrypoint id "$IMAGE" -g 2>/dev/null || true)
   case "$RUN_UID:$RUN_GID" in
-    *[!0-9:]* | : | :* | *:) fail "The MausBot image did not say which user it runs as. Run this again; if it still fails, send us this line." ;;
+    *[!0-9:]* | : | :* | *:) fail "The StartupBot image did not say which user it runs as. Run this again; if it still fails, send us this line." ;;
   esac
 }
 
@@ -338,7 +344,7 @@ check_local_vm() {
   ! selinux_on || fail "--local-vm has not been made to work with SELinux yet. Nothing was changed. Run this again without --local-vm."
   # A server from before --local-vm mounts desktop folders by its own /data path, which the host does not have.
   podman run --rm --network none --entrypoint grep "$IMAGE" -rqs OMB_LOCAL_VM_PATH_MAP /app/dist-server >/dev/null 2>&1 ||
-    fail "This MausBot version ($IMAGE) is older than --local-vm. Nothing was changed. Update it first ($INSTALL_DIR/update.sh), then run this again."
+    fail "This StartupBot version ($IMAGE) is older than --local-vm. Nothing was changed. Update it first ($INSTALL_DIR/update.sh), then run this again."
   # The socket's folder, not the socket: systemd makes a new socket when podman.socket restarts.
   SOCKET_DIR="$XDG_RUNTIME_DIR/podman"
   case "$SOCKET_DIR" in *[!A-Za-z0-9/._@-]*) fail "Podman's socket folder $SOCKET_DIR has characters this installer does not write into a service's unit. Nothing was changed." ;; esac
@@ -425,11 +431,11 @@ write_settings() {
   if [ ! -f "$INSTALL_DIR/server.env" ]; then
     write_file "$INSTALL_DIR/server.env" 600 <<'ENV'
 # The server's settings (docs/self-hosting.md). The Podman installer sets OMB_PORT, OMB_WEBHOOK_PORT, OMB_LAN and
-# OMB_PUBLIC_URL when asked, and keeps every other line. Apply a change with: systemctl --user restart openmausbot
+# OMB_PUBLIC_URL when asked, and keeps every other line. Apply a change with: systemctl --user restart startupbot
 OMB_PORT=8799
 OMB_WEBHOOK_PORT=8800
-OMB_SERVER_NAME=mausbot-podman
-OMB_CLI_PREFIX=podman exec -it openmausbot openmausbot
+OMB_SERVER_NAME=startupbot-podman
+OMB_CLI_PREFIX=podman exec -it startupbot startupbot
 ENV
   fi
   if [ -n "$PORT" ]; then
@@ -465,10 +471,10 @@ unit_text() {
   label=""
   if selinux_on; then label=":Z"; fi
   cat <<UNIT
-# Written by MausBot's Podman installer (deploy/podman/install.sh), and written again each time it runs. The server's
+# Written by StartupBot's Podman installer (deploy/podman/install.sh), and written again each time it runs. The server's
 # settings are in $INSTALL_DIR/server.env; update.sh changes Image= below.
 [Unit]
-Description=MausBot server (rootless Podman)
+Description=StartupBot server (rootless Podman)
 Documentation=https://github.com/tigerthong1102/MoonBot/blob/main/docs/self-hosting.md#podman-rootless-as-a-service$(local_vm_needs)
 
 [Container]
@@ -533,6 +539,10 @@ write_unit() {
   if [ ! -f "$UNIT" ] || [ "$(unit_text)" != "$(cat "$UNIT")" ] || [ "$SETTINGS_BEFORE" != "$(cat "$INSTALL_DIR/server.env")" ] || [ "$CLIENT_CHANGED" = yes ]; then CHANGED=yes; fi
   unit_text | write_file "$UNIT"
   systemctl --user daemon-reload
+  if [ -f "$LEGACY_UNIT" ]; then
+    systemctl --user stop "$LEGACY_NAME" 2>/dev/null || true
+    systemctl --user daemon-reload
+  fi
 }
 
 # update.sh (deploy/update.sh) updates with a copy of the data and a way back. Its copy from the installed version's tag
@@ -568,25 +578,29 @@ port_taken() { ss -ltnH "( sport = :$1 )" 2>/dev/null | grep -q .; }
 start_service() {
   update_busy
   if ! systemctl --user is-active --quiet "$NAME" && port_taken "$SERVER_PORT"; then
-    fail "Something else on this machine already listens on port $SERVER_PORT (another MausBot server?). Stop it, or run this again with --port and a free port, like --port 8811."
+    fail "Something else on this machine already listens on port $SERVER_PORT (another StartupBot server?). Stop it, or run this again with --port and a free port, like --port 8811."
   fi
   if [ "$CHANGED" = yes ] || ! systemctl --user is-active --quiet "$NAME"; then
-    say "Starting MausBot..."
+    say "Starting StartupBot..."
     systemctl --user restart "$NAME" ||
-      fail "MausBot could not be started. Its log: journalctl --user -u $NAME -n 50"
+      fail "StartupBot could not be started. Its log: journalctl --user -u $NAME -n 50"
   fi
-  wait_healthy || fail "MausBot started but did not answer within $HEALTH_WAIT_S seconds. Its log: journalctl --user -u $NAME -n 50"
+  wait_healthy || fail "StartupBot started but did not answer within $HEALTH_WAIT_S seconds. Its log: journalctl --user -u $NAME -n 50"
+  if [ -f "$LEGACY_UNIT" ]; then
+    rm -f "$LEGACY_UNIT"
+    systemctl --user daemon-reload
+  fi
   rm -f "$CLIENT.restart"
 }
 
 finish() {
   say ""
-  say "MausBot is running as your user's service ($NAME), on http://127.0.0.1:$SERVER_PORT."
+  say "StartupBot is running as your user's service ($NAME), on http://127.0.0.1:$SERVER_PORT."
   if [ "$(env_value "$INSTALL_DIR/server.env" OMB_LAN)" = 1 ]; then say "Its port $SERVER_PORT also answers other devices on this network, from private addresses only, over plain http; each device pairs."; fi
   if [ "$LOCAL_VM" = 1 ]; then say "Local VM desktops run through your user's Podman: in Settings, Local VM, prepare the desktop image."; fi
   if [ "$LOCAL_VM_BEFORE:$LOCAL_VM" = 1:0 ]; then desktops_left; fi
   say ""
-  say "  Pair a device   podman exec -it $NAME openmausbot pair"
+  say "  Pair a device   podman exec -it $NAME startupbot pair"
   say "  Log             journalctl --user -u $NAME -f"
   say "  Update          $INSTALL_DIR/update.sh"
   say "  Data            $DATA_DIR"
@@ -630,10 +644,12 @@ run_uninstall() {
   update_busy
   user_systemd || fail "systemd for your user is not reachable (systemctl --user). Log in to this machine directly or over SSH, then run this again."
   systemctl --user stop "$NAME" 2>/dev/null || true
+  systemctl --user stop "$LEGACY_NAME" 2>/dev/null || true
   rm -f "$UNIT"
+  rm -f "$LEGACY_UNIT"
   systemctl --user daemon-reload 2>/dev/null || true
   rm -f "$INSTALL_DIR/podman.unit"
-  say "MausBot's service is stopped and removed. Your data stays in $DATA_DIR."
+  say "StartupBot's service is stopped and removed. Your data stays in $DATA_DIR."
   say "To remove the data too (some files belong to the container's other ids, so through Podman):"
   say "  podman unshare rm -rf $INSTALL_DIR"
   say "The copies of the data update.sh kept: podman volume ls --filter label=com.mausbot.role=update-backup"

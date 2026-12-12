@@ -7,7 +7,7 @@
 # tried again on request), an update whose terminal hangs up half-way (it finishes), a refused downgrade, and a
 # `docker compose stop` that fails (no copy, nothing changed), and the Update server button (deploy/update-runner.sh
 # under systemd): a request the server writes, carrying flags and another image, still runs only the standard update.
-#   LAYOUT=installer  /opt/openmausbot with compose.yaml and a ./data folder, as deploy/install.sh lays it out
+#   LAYOUT=installer  /opt/startupbot with compose.yaml and a ./data folder, as deploy/install.sh lays it out
 #   LAYOUT=checkout   a copy of deploy/ with docker-compose.yml and the named volume `data`
 #   OUT=<evidence folder> LAYOUT=installer bash deploy/e2e/update.sh
 # It removes whatever is in its install folder first. Nothing reaches a real server: the domain is made up.
@@ -29,7 +29,7 @@ for fixture_version in "$FROM" "$TO"; do
     docker build -q -t "$REPO:v$fixture_version" - || exit 1
   docker push -q "$REPO:v$fixture_version" || exit 1
 done
-if [ "$LAYOUT" = installer ]; then DIR=/opt/openmausbot DATA=/opt/openmausbot/data
+if [ "$LAYOUT" = installer ]; then DIR=/opt/startupbot DATA=/opt/startupbot/data
 else DIR=/srv/openmausbot-e2e/deploy DATA=deploy_data; fi
 # Under umask 000, as a root shell may have it: what update.sh writes must not take its modes from there.
 UPDATE=(bash -c "umask 000; exec bash \"\$0\" \"\$@\"" "$fixture/update.sh" --dir "$DIR")
@@ -76,7 +76,7 @@ prepare_like_a_server() {
 prepare_like_a_server
 
 step "a $LAYOUT install on $FROM"
-for old in /opt/openmausbot /srv/openmausbot-e2e/deploy; do
+for old in /opt/startupbot /opt/openmausbot /srv/openmausbot-e2e/deploy; do
   if [ -d "$old" ]; then (cd "$old" && docker compose down -v) >/dev/null 2>&1; fi
 done
 for volume in $(copies); do docker volume rm -f "$volume" >/dev/null 2>&1; done

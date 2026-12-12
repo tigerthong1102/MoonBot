@@ -17,8 +17,10 @@ export interface ServiceSpec {
   cliPrefix?: string;
 }
 
-export const SYSTEMD_UNIT_NAME = "openmausbot.service";
-export const LAUNCHD_LABEL = "com.openmausbot.serve";
+export const SYSTEMD_UNIT_NAME = "startupbot.service";
+export const LAUNCHD_LABEL = "ai.startupbot.serve";
+export const LEGACY_SYSTEMD_UNIT_NAME = "openmausbot.service";
+export const LEGACY_LAUNCHD_LABEL = "com.openmausbot.serve";
 
 function quoteSystemd(value: string): string {
   // systemd's ExecStart splits on whitespace and understands double quotes.
@@ -35,7 +37,7 @@ export function serviceCommand(spec: Pick<ServiceSpec, "node" | "script" | "serv
 
 export function systemdUnit(spec: ServiceSpec): string {
   const lines = [
-    "# Written by `openmausbot service install`. Re-run it to change the options.",
+    "# Written by `startupbot service install`. Re-run it to change the options.",
     "[Unit]",
     `Description=StartupBot${spec.label ? ` (${spec.label})` : ""}`,
     "After=network-online.target",
@@ -113,7 +115,7 @@ export function launchdPlist(spec: ServiceSpec): string {
 export function unstableInstallWarning(script: string): string | null {
   const normalized = script.replace(/\\/g, "/");
   if (/\/_npx\//.test(normalized) || /\/\.npm\/_npx\//.test(normalized)) {
-    return `this command runs from an npx cache (${dirname(script)}), which npm may delete at any time. Install the exact server archive from https://github.com/tigerthong1102/MoonBot/releases first and run \`openmausbot service install\` from that install.`;
+    return `this command runs from an npx cache (${dirname(script)}), which npm may delete at any time. Install the exact server archive from https://github.com/tigerthong1102/MoonBot/releases first and run \`startupbot service install\` from that install.`;
   }
   return null;
 }
@@ -121,27 +123,54 @@ export function unstableInstallWarning(script: string): string | null {
 export function servicePlan(platform: NodeJS.Platform, dataDir: string, home = homedir()): { file: string; installed: string; activate: string[]; deactivate: string[] } | null {
   if (platform === "linux") {
     const installed = `/etc/systemd/system/${SYSTEMD_UNIT_NAME}`;
+    const legacy = `/etc/systemd/system/${LEGACY_SYSTEMD_UNIT_NAME}`;
     return {
       file: join(dataDir, SYSTEMD_UNIT_NAME),
       installed,
-      activate: [`sudo install -m 644 ${join(dataDir, SYSTEMD_UNIT_NAME)} ${installed}`, "sudo systemctl daemon-reload", `sudo systemctl enable --now ${basename(SYSTEMD_UNIT_NAME, ".service")}`],
-      deactivate: [`sudo systemctl disable --now ${basename(SYSTEMD_UNIT_NAME, ".service")}`, `sudo rm ${installed}`, "sudo systemctl daemon-reload"],
+      activate: [
+        `sudo install -m 644 ${join(dataDir, SYSTEMD_UNIT_NAME)} ${installed}`,
+        "sudo systemctl daemon-reload",
+        `sudo systemctl disable --now ${basename(LEGACY_SYSTEMD_UNIT_NAME, ".service")} 2>/dev/null || true`,
+        `sudo rm -f ${legacy}`,
+        "sudo systemctl daemon-reload",
+        `sudo systemctl enable --now ${basename(SYSTEMD_UNIT_NAME, ".service")}`,
+      ],
+      deactivate: [
+        `sudo systemctl disable --now ${basename(SYSTEMD_UNIT_NAME, ".service")} 2>/dev/null || true`,
+        `sudo rm -f ${installed}`,
+        `sudo systemctl disable --now ${basename(LEGACY_SYSTEMD_UNIT_NAME, ".service")} 2>/dev/null || true`,
+        `sudo rm -f ${legacy}`,
+        "sudo systemctl daemon-reload",
+      ],
     };
   }
   if (platform === "darwin") {
     const installed = join(home, "Library", "LaunchAgents", `${LAUNCHD_LABEL}.plist`);
+    const legacy = join(home, "Library", "LaunchAgents", `${LEGACY_LAUNCHD_LABEL}.plist`);
     return {
       file: join(dataDir, `${LAUNCHD_LABEL}.plist`),
       installed,
-      activate: [`mkdir -p ${dirname(installed)} && cp ${join(dataDir, `${LAUNCHD_LABEL}.plist`)} ${installed}`, `launchctl bootstrap gui/$(id -u) ${installed}`],
-      deactivate: [`launchctl bootout gui/$(id -u)/${LAUNCHD_LABEL}`, `rm ${installed}`],
+      activate: [
+        `mkdir -p ${dirname(installed)} && cp ${join(dataDir, `${LAUNCHD_LABEL}.plist`)} ${installed}`,
+        `launchctl bootout gui/$(id -u)/${LEGACY_LAUNCHD_LABEL} 2>/dev/null || true`,
+        `rm -f ${legacy}`,
+        `launchctl bootstrap gui/$(id -u) ${installed}`,
+      ],
+      deactivate: [
+        `launchctl bootout gui/$(id -u)/${LAUNCHD_LABEL} 2>/dev/null || true`,
+        `rm -f ${installed}`,
+        `launchctl bootout gui/$(id -u)/${LEGACY_LAUNCHD_LABEL} 2>/dev/null || true`,
+        `rm -f ${legacy}`,
+      ],
     };
   }
   return null;
 }
 
-export const SENTINEL_LAUNCHD_LABEL = "com.openmausbot.sentinel";
-export const SENTINEL_SYSTEMD_NAME = "openmausbot-sentinel";
+export const SENTINEL_LAUNCHD_LABEL = "ai.startupbot.sentinel";
+export const SENTINEL_SYSTEMD_NAME = "startupbot-sentinel";
+export const LEGACY_SENTINEL_LAUNCHD_LABEL = "com.openmausbot.sentinel";
+export const LEGACY_SENTINEL_SYSTEMD_NAME = "openmausbot-sentinel";
 export const SENTINEL_INTERVAL_SECONDS = 120;
 
 export type SentinelServiceSpec = Pick<ServiceSpec, "node" | "script" | "dataDir" | "home"> & {
@@ -225,7 +254,7 @@ function systemdQuoted(value: string, command = false): string {
 export function sentinelSystemdService(spec: SentinelServiceSpec): string {
   for (const [label, value] of [["home", spec.home], ["node", spec.node], ["script", spec.script], ["data dir", spec.dataDir], ["output", spec.out]] as const) assertUnitValue(label, value);
   return [
-    "# Written by `openmausbot service install --sentinel`. Started by its timer.",
+    "# Written by `startupbot service install --sentinel`. Started by its timer.",
     "[Unit]",
     "Description=StartupBot Sentinel health scan",
     "",
@@ -242,7 +271,7 @@ export function sentinelSystemdService(spec: SentinelServiceSpec): string {
 
 export function sentinelSystemdTimer(): string {
   return [
-    "# Written by `openmausbot service install --sentinel`.",
+    "# Written by `startupbot service install --sentinel`.",
     "[Unit]",
     "Description=Run the StartupBot Sentinel health scan every two minutes",
     "",
@@ -260,19 +289,45 @@ export function sentinelServicePlan(platform: NodeJS.Platform, out: string, home
   if (platform === "linux") {
     const dir = join(home, ".config", "systemd", "user");
     const files = [`${SENTINEL_SYSTEMD_NAME}.service`, `${SENTINEL_SYSTEMD_NAME}.timer`].map((name) => ({ name, installed: join(dir, name) }));
+    const legacyFiles = [`${LEGACY_SENTINEL_SYSTEMD_NAME}.service`, `${LEGACY_SENTINEL_SYSTEMD_NAME}.timer`].map((name) => join(dir, name));
     return {
       files,
-      activate: [`mkdir -p ${shellArg(dir)} && cp ${files.map((file) => shellArg(join(out, file.name))).join(" ")} ${shellArg(dir)}/`, "systemctl --user daemon-reload", `systemctl --user enable --now ${SENTINEL_SYSTEMD_NAME}.timer`],
-      deactivate: [`systemctl --user disable --now ${SENTINEL_SYSTEMD_NAME}.timer`, `rm ${files.map((file) => shellArg(file.installed)).join(" ")}`, "systemctl --user daemon-reload"],
+      activate: [
+        `systemctl --user disable --now ${LEGACY_SENTINEL_SYSTEMD_NAME}.timer 2>/dev/null || true`,
+        `rm -f ${legacyFiles.map(shellArg).join(" ")}`,
+        "systemctl --user daemon-reload",
+        `mkdir -p ${shellArg(dir)} && cp ${files.map((file) => shellArg(join(out, file.name))).join(" ")} ${shellArg(dir)}/`,
+        "systemctl --user daemon-reload",
+        `systemctl --user enable --now ${SENTINEL_SYSTEMD_NAME}.timer`,
+      ],
+      deactivate: [
+        `systemctl --user disable --now ${SENTINEL_SYSTEMD_NAME}.timer 2>/dev/null || true`,
+        `rm -f ${files.map((file) => shellArg(file.installed)).join(" ")}`,
+        `systemctl --user disable --now ${LEGACY_SENTINEL_SYSTEMD_NAME}.timer 2>/dev/null || true`,
+        `rm -f ${legacyFiles.map(shellArg).join(" ")}`,
+        "systemctl --user daemon-reload",
+      ],
     };
   }
   if (platform === "darwin") {
     const name = `${SENTINEL_LAUNCHD_LABEL}.plist`;
     const installed = join(home, "Library", "LaunchAgents", name);
+    const legacyName = `${LEGACY_SENTINEL_LAUNCHD_LABEL}.plist`;
+    const legacy = join(home, "Library", "LaunchAgents", legacyName);
     return {
       files: [{ name, installed }],
-      activate: [`mkdir -p ${shellArg(dirname(installed))} && cp ${shellArg(join(out, name))} ${shellArg(installed)}`, `launchctl bootstrap gui/$(id -u) ${shellArg(installed)}`],
-      deactivate: [`launchctl bootout gui/$(id -u)/${SENTINEL_LAUNCHD_LABEL}`, `rm ${shellArg(installed)}`],
+      activate: [
+        `mkdir -p ${shellArg(dirname(installed))} && cp ${shellArg(join(out, name))} ${shellArg(installed)}`,
+        `launchctl bootout gui/$(id -u)/${LEGACY_SENTINEL_LAUNCHD_LABEL} 2>/dev/null || true`,
+        `rm -f ${shellArg(legacy)}`,
+        `launchctl bootstrap gui/$(id -u) ${shellArg(installed)}`,
+      ],
+      deactivate: [
+        `launchctl bootout gui/$(id -u)/${SENTINEL_LAUNCHD_LABEL} 2>/dev/null || true`,
+        `rm -f ${shellArg(installed)}`,
+        `launchctl bootout gui/$(id -u)/${LEGACY_SENTINEL_LAUNCHD_LABEL} 2>/dev/null || true`,
+        `rm -f ${shellArg(legacy)}`,
+      ],
     };
   }
   return null;
@@ -304,7 +359,11 @@ export type SentinelInstallCheck =
 export function checkSentinelInstall(platform: NodeJS.Platform, home: string, fs: { exists(path: string): boolean; read(path: string): string }): SentinelInstallCheck {
   const plan = sentinelServicePlan(platform, "", home);
   if (!plan) return { status: "unsupported" };
-  const unit = plan.files[0]!.installed;
+  const legacyUnit = platform === "linux"
+    ? join(home, ".config", "systemd", "user", `${LEGACY_SENTINEL_SYSTEMD_NAME}.service`)
+    : join(home, "Library", "LaunchAgents", `${LEGACY_SENTINEL_LAUNCHD_LABEL}.plist`);
+  const usingLegacy = !fs.exists(plan.files[0]!.installed) && fs.exists(legacyUnit);
+  const unit = usingLegacy ? legacyUnit : plan.files[0]!.installed;
   if (!fs.exists(unit)) return { status: "not_installed", unit };
   let command: { node: string; script: string } | null;
   try {
@@ -314,7 +373,10 @@ export function checkSentinelInstall(platform: NodeJS.Platform, home: string, fs
   }
   if (!command) return { status: "unreadable", unit };
   // on Linux the timer is what runs the service: without it, nothing does
-  const missing = [command.node, command.script, ...plan.files.slice(1).map((file) => file.installed)].filter((path) => !fs.exists(path));
+  const timer = usingLegacy && platform === "linux"
+    ? join(home, ".config", "systemd", "user", `${LEGACY_SENTINEL_SYSTEMD_NAME}.timer`)
+    : null;
+  const missing = [command.node, command.script, ...(timer ? [timer] : plan.files.slice(1).map((file) => file.installed))].filter((path) => !fs.exists(path));
   return missing.length ? { status: "stale", unit, ...command, missing } : { status: "ok", unit, ...command };
 }
 

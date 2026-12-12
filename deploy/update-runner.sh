@@ -1,5 +1,5 @@
 #!/bin/sh
-# The Update server button's host side, for a Docker Compose install (the installer's /opt/openmausbot, or the deploy/
+# The Update server button's host side, for a Docker Compose install (the installer's /opt/startupbot, or the deploy/
 # folder of a git checkout). A server in a container cannot replace its own image, so it only leaves a file in a folder
 # it was given; systemd sees the file (openmausbot-update.path) and runs this, as root, outside every container. This
 # runs root's own copy of update.sh on the install, and writes how that ended where the server reads it.
@@ -73,11 +73,15 @@ while [ $# -gt 0 ]; do
 done
 if [ -z "$DIR" ]; then
   DIR=$(cd "$(dirname "$0")" && pwd)
-  if [ ! -f "$DIR/compose.yaml" ] && [ ! -f "$DIR/docker-compose.yml" ] && [ -f /opt/openmausbot/compose.yaml ]; then DIR=/opt/openmausbot; fi
+  if [ ! -f "$DIR/compose.yaml" ] && [ ! -f "$DIR/docker-compose.yml" ]; then
+    if [ -f /opt/startupbot/compose.yaml ]; then DIR=/opt/startupbot
+    elif [ -f /opt/openmausbot/compose.yaml ]; then DIR=/opt/openmausbot
+    fi
+  fi
 fi
 case "$DIR" in
   /*) ;;
-  *) fail "--dir needs a full path, like /opt/openmausbot." ;;
+  *) fail "--dir needs a full path, like /opt/startupbot." ;;
 esac
 case "$DIR" in
   *[!A-Za-z0-9/._-]*) fail "The install's folder may hold only letters, digits, / . _ and -." ;;

@@ -152,7 +152,13 @@ while [ $# -gt 0 ]; do case "$1" in -o|-g) shift ;; *) args="$args $1" ;; esac; 
 # shellcheck disable=SC2086
 exec /usr/bin/install $args
 `);
-  writeFileSync(join(fakes, "systemctl"), `#!/bin/sh\necho "systemctl $*" >> "${log}"\n`);
+  writeFileSync(join(fakes, "systemctl"), `#!/bin/sh
+echo "systemctl $*" >> "${log}"
+case "$1:$3" in
+  show:LoadState) echo "\${FAKE_UNIT_LOAD:-not-found}" ;;
+  show:ActiveState) echo inactive ;;
+esac
+`);
   for (const name of ["id", "install", "systemctl"]) chmodSync(join(fakes, name), 0o755);
   return { fakes, log: () => readFileSync(log, "utf8").trim().split("\n") };
 }
@@ -598,6 +604,11 @@ describe.skipIf(!posix)("deploy/update-runner.sh", { timeout: hostTimeout(60_000
     expect(readFileSync(unit, "utf8")).toBe("[Path]\nPathExists=/unrelated\n");
 
     rmSync(unit);
+    const occupied = spawnSync("sh", [RUNNER, "--install", "--dir", box.deploy], {
+      env: { ...env, FAKE_UNIT_LOAD: "loaded" }, encoding: "utf8",
+    });
+    expect(occupied.stderr).toContain("Cannot verify the historical updater");
+    expect(existsSync(box.state)).toBe(false);
     mkdirSync(join(box.state, "status"), { recursive: true });
     mkdirSync(join(box.state, "status "));
     expect(runInstall().status).toBe(1);

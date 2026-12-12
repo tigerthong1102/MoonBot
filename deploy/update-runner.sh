@@ -81,16 +81,20 @@ esac
 
 UNIT=startupbot-update
 legacy=/var/lib/openmausbot-update
-legacy_units_exist() {
+legacy_units_absent() {
   for root in "$SYSTEMD_DIR" /etc/systemd/system /run/systemd/system /usr/lib/systemd/system /lib/systemd/system; do
     for file in "$root/openmausbot-update.path" "$root/openmausbot-update.service" \
       "$root"/*.wants/openmausbot-update.path "$root"/*.wants/openmausbot-update.service \
       "$root"/*.requires/openmausbot-update.path "$root"/*.requires/openmausbot-update.service; do
       [ -e "$file" ] || [ -L "$file" ] || continue
-      return 0
+      return 1
     done
   done
-  return 1
+  for unit in openmausbot-update.path openmausbot-update.service; do
+    [ "$(systemctl show -p LoadState --value "$unit")" = not-found ] &&
+      [ "$(systemctl show -p ActiveState --value "$unit")" = inactive ] || return 1
+  done
+  return 0
 }
 legacy_slot_empty() {
   [ ! -e "$1" ] && [ ! -L "$1" ] && return 0
@@ -112,7 +116,7 @@ if { [ -f "$DIR/.env" ] && grep -qxF "OMB_UPDATE_STATE_DIR=$legacy" "$DIR/.env";
     fail "Cannot verify the historical updater belongs to this StartupBot installation. Its files and service have been preserved."
   fi
   if ! { [ -f "$legacy_receipt" ] && grep -qxF "dir=$DIR" "$legacy_receipt"; }; then
-    if [ "$MODE" != install ] || legacy_units_exist || [ -e "$SBIN_DIR/openmausbot-update-runner" ] || ! legacy_slot_empty "$legacy_state"; then
+    if [ "$MODE" != install ] || ! legacy_units_absent || [ -e "$SBIN_DIR/openmausbot-update-runner" ] || ! legacy_slot_empty "$legacy_state"; then
       fail "Cannot verify the historical updater belongs to this StartupBot installation. Its files and service have been preserved."
     fi
   fi

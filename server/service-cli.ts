@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
 import {
-  currentUser, launchdPlist, SENTINEL_SYSTEMD_NAME, sentinelCommand, sentinelLaunchdPlist, sentinelServicePlan, sentinelSystemdService, sentinelSystemdTimer,
+  currentUser, LAUNCHD_LABEL, launchdPlist, SENTINEL_SYSTEMD_NAME, sentinelCommand, sentinelLaunchdPlist, sentinelServicePlan, sentinelSystemdService, sentinelSystemdTimer,
   servicePlan, shippedSentinelCli, SYSTEMD_UNIT_NAME, systemdUnit, unstableInstallWarning,
 } from "./service-unit.ts";
 import { defaultSentinelOut, outRefusal } from "./sentinel/paths.ts";
@@ -71,6 +71,7 @@ export function runServiceCommand(input: ServiceInstallInput, io: ServiceIo): nu
     for (const line of plan.deactivate) io.log(`  ${line}`);
     return 0;
   }
+  if (plan.blocked) { io.error(plan.blocked); return 1; }
   let script = input.script;
   let cliPrefix: string | undefined;
   if (unstableInstallWarning(script)) {
@@ -102,7 +103,7 @@ export function runServiceCommand(input: ServiceInstallInput, io: ServiceIo): nu
   io.log("");
   if (input.domain && platform === "linux") io.log("the unit grants Caddy the capability for ports 80 and 443, so no setcap is needed under the service");
   io.log(`logs: ${platform === "darwin" ? `${input.dataDir}/logs/service.log` : `journalctl -u ${SYSTEMD_UNIT_NAME} -f`}`);
-  io.log(`change options later by running \`${cliCommand("service install")}\` again with the new ones, then: ${platform === "darwin" ? plan.activate[plan.activate.length - 1] : `sudo systemctl daemon-reload && sudo systemctl restart ${SYSTEMD_UNIT_NAME}`}`);
+  io.log(`change options later by running \`${cliCommand("service install")}\` again with the new ones, then: ${platform === "darwin" ? `launchctl kickstart -k gui/$(id -u)/${LAUNCHD_LABEL}` : `sudo systemctl daemon-reload && sudo systemctl restart ${SYSTEMD_UNIT_NAME}`}`);
   return 0;
 }
 
@@ -158,6 +159,7 @@ function runSentinelService(input: ServiceInstallInput, platform: NodeJS.Platfor
     for (const line of plan.deactivate) io.log(`  ${line}`);
     return 0;
   }
+  if (plan.blocked) { io.error(plan.blocked); return 1; }
   const refusal = outRefusal(out, input.dataDir);
   if (refusal) {
     io.error(refusal);

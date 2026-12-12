@@ -80,7 +80,7 @@ describe("service units", () => {
     const mac = sentinelServicePlan("darwin", out, "/Users/maus");
     expect(mac?.files).toEqual([{ name: "ai.startupbot.sentinel.plist", installed: "/Users/maus/Library/LaunchAgents/ai.startupbot.sentinel.plist" }]);
     // a path with a space is one argument in the printed commands
-    expect(mac?.activate[0]).toBe("mkdir -p /Users/maus/Library/LaunchAgents && cp '/Users/maus/Library/Application Support/openmausbot-sentinel/ai.startupbot.sentinel.plist' /Users/maus/Library/LaunchAgents/ai.startupbot.sentinel.plist");
+    expect(mac?.activate.join("\n")).toContain("mkdir -p /Users/maus/Library/LaunchAgents && cp '/Users/maus/Library/Application Support/openmausbot-sentinel/ai.startupbot.sentinel.plist' /Users/maus/Library/LaunchAgents/ai.startupbot.sentinel.plist");
     expect(mac?.deactivate[0]).toBe("launchctl bootout gui/$(id -u)/ai.startupbot.sentinel 2>/dev/null || true");
     expect(mac?.activate.join("\n")).not.toContain("launchctl bootout gui/$(id -u)/com.openmausbot.sentinel");
     expect(mac?.activate.join("\n")).toContain("launchctl bootout gui/$(id -u)/ai.startupbot.sentinel 2>/dev/null || true");

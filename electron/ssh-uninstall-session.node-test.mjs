@@ -10,6 +10,7 @@ const json = (status, body) => ({ ok: status >= 200 && status < 300, status, jso
 function fixture() {
   const data = new Map([[name, "our-session"], ["omb_session_8799_other", "another-session"]]);
   const calls = [];
+  const events = [];
   let signedIn = true;
   const cookieStore = {
     async get({ url, name }) {
@@ -27,6 +28,7 @@ function fixture() {
       assert.ok(init.signal instanceof AbortSignal);
       const path = new URL(url).pathname;
       calls.push(path);
+      events.push(`http:${path}`);
       if (path === "/.well-known/openmausbot/environment") {
         assert.equal(init.headers, undefined);
         return json(200, { environmentId });
@@ -39,7 +41,26 @@ function fixture() {
       return json(200, { ok: true });
     },
   };
-  return { options, data, calls };
+  return { options, data, calls, events };
+}
+const manifest = Buffer.from(JSON.stringify({
+  name: "startupbot", version: "1.0.0", bin: { startupbot: "cli.js" },
+  repository: { url: "https://github.com/tigerthong1102/MoonBot.git" },
+})).toString("hex");
+function verifiedClient(events, remove = async () => ({ code: 0 })) {
+  return {
+    async run(target, script, { onLine } = {}) {
+      if (script.includes('fact user "$U"; fact version')) {
+        events.push("ssh:ownership");
+        for (const [key, value] of Object.entries({ user: "maus", version: "1.0.0", install_id: "", environment_id: environmentId, manifest })) {
+          onLine?.(`@@fact ${key}=${value}`);
+        }
+        return { code: 0, stderr: "" };
+      }
+      events.push("ssh:remove");
+      return remove(target, script);
+    },
+  };
 }
 test("revokes only the SSH environment's session, verifies the old credential, and clears only its cookie", async () => {
   const { options, data, calls } = fixture();
@@ -48,12 +69,13 @@ test("revokes only the SSH environment's session, verifies the old credential, a
   assert.deepEqual([...data], [["omb_session_8799_other", "another-session"]]);
 });
 test("a signed-out target can be uninstalled while offline without touching another saved server", async () => {
-  const { options, calls, data } = fixture();
+  const { options, calls, data, events } = fixture();
   data.delete(name);
   options.tunnels = { ready: () => assert.fail("no target session to revoke"), stop() {} };
-  const install = createServerInstall({ ...options, client: { run: async () => ({ code: 0 }) }, environments: () => [entry] });
+  const install = createServerInstall({ ...options, client: verifiedClient(events), environments: () => [entry] });
   assert.deepEqual(await install.uninstall(entry.id), { ok: true });
   assert.deepEqual(calls, []);
+  assert.deepEqual(events, ["ssh:ownership", "ssh:remove"]);
   assert.equal(data.get("omb_session_8799_other"), "another-session");
 });
 test("an older saved SSH entry identifies its cookie through its own authenticated tunnel", async () => {
@@ -92,26 +114,30 @@ test("a changed destination or replacement session stays intact", async () => {
   assert.equal(data.get(name), "replacement");
 });
 test("an unverified sign-out blocks SSH shutdown after two attempts", async () => {
-  const { options, data } = fixture();
+  const { options, data, events } = fixture();
   const fetch = options.fetch;
   let attempts = 0;
   options.fetch = (url, init) => {
     if (url.endsWith("/logout")) { attempts++; return json(503, {}); }
     return fetch(url, init);
   };
-  const install = createServerInstall({ ...options, environments: () => [entry], client: { run: () => assert.fail("SSH was invoked") } });
+  const install = createServerInstall({ ...options, environments: () => [entry], client: verifiedClient(events, () => assert.fail("destructive SSH ran before logout was verified")) });
   assert.deepEqual(await install.uninstall(entry.id), { ok: false, problem: "sign-out" });
   assert.equal(attempts, 2);
+  assert.equal(events[0], "ssh:ownership");
+  assert.equal(events.includes("ssh:remove"), false);
   assert.equal(data.get(name), "our-session");
 });
 test("a failed SSH removal keeps the saved entry signed out and permits an explicit uninstall retry", async () => {
-  const { options, data, calls } = fixture();
+  const { options, data, calls, events } = fixture();
   let runs = 0, stopped = 0;
   options.tunnels.stop = () => { stopped++; };
-  const client = { run: async () => { assert.equal(data.has(name), false); return { code: ++runs === 1 ? 255 : 0, stderr: "" }; } };
+  const client = verifiedClient(events, async () => { assert.equal(data.has(name), false); return { code: ++runs === 1 ? 255 : 0, stderr: "" }; });
   const install = createServerInstall({ ...options, client, environments: () => [entry] });
   assert.equal((await install.uninstall(entry.id)).signedOut, true);
   assert.equal(stopped, 0);
+  assert.ok(events.indexOf("ssh:ownership") < events.indexOf("http:/api/auth/logout"));
+  assert.ok(events.indexOf("http:/api/auth/logout") < events.indexOf("ssh:remove"));
   assert.deepEqual(await install.uninstall(entry.id), { ok: true });
   assert.equal(stopped, 1);
   assert.equal(calls.filter(path => path.endsWith("/logout")).length, 1);
@@ -135,14 +161,14 @@ test("ordinary server removal reports an unreachable logout, while completed SSH
 });
 
 test("refuses overlapping uninstall and pairing while the first credential decision is in flight", async () => {
-  const { options } = fixture();
+  const { options, events } = fixture();
   let finish;
   const pending = new Promise(resolve => { finish = resolve; });
   const jar = options.cookies();
   let reads = 0;
   options.cookies = () => ({ ...jar, async get(query) { if (++reads === 1) await pending; return jar.get(query); } });
   options.tunnels.stop = () => {};
-  const install = createServerInstall({ ...options, client: { run: async () => ({ code: 0 }) }, environments: () => [entry] });
+  const install = createServerInstall({ ...options, client: verifiedClient(events), environments: () => [entry] });
   const first = install.uninstall(entry.id);
   assert.deepEqual(await install.uninstall(entry.id), { ok: false, problem: "busy" });
   assert.equal(install.start({ target: "box" }).failure.code, "busy");

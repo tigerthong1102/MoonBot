@@ -373,7 +373,7 @@
     <string name="ui_command_retry">Rückkehr der letzten Runde mit frischem Kontext</string>
     <string name="ui_command_steer">Steuern und umleiten aktive Ausführung</string>
     <string name="ui_file_badge">Datei</string>
-    <string name="ui_always_allow_tool">Dieses Werkzeug immer zulassen</string>
+    <string name="ui_always_allow_tool">Dieses Tool immer zulassen</string>
     <string name="ui_screenshot_unavailable">Bildschirm nicht verfügbar</string>
     <string name="ui_frame_description">Ein Rahmen des Computers dieses Bots</string>
     <string name="ui_running_steps">%1$d Schritte werden ausgeführt</string>

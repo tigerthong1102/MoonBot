@@ -373,7 +373,7 @@
     <string name="ui_command_retry">신선한 맥락으로 마지막 회전을 꺼내라.</string>
     <string name="ui_command_steer">활성 실행을 지시하고 리디렉션</string>
     <string name="ui_file_badge">파일</string>
-    <string name="ui_always_allow_tool">이 도구 항상 허용</string>
+    <string name="ui_always_allow_tool">이 도구를 항상 허용</string>
     <string name="ui_screenshot_unavailable">스크린 촬영 불가능</string>
     <string name="ui_frame_description">이 보트의 컴퓨터의 프레임</string>
     <string name="ui_running_steps">%1$d단계 실행 중</string>

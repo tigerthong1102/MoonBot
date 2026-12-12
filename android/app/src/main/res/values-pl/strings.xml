@@ -373,7 +373,7 @@
     <string name="ui_command_retry">Odzyskuj ostatni kierunek z świeżym kontekstem</string>
     <string name="ui_command_steer">Przeprowadzanie i redystracja aktywnej realizacji</string>
     <string name="ui_file_badge">Plik</string>
-    <string name="ui_always_allow_tool">Zawsze zezwalaj na to narzędzie</string>
+    <string name="ui_always_allow_tool">Zawsze zezwalaj na używanie tego narzędzia</string>
     <string name="ui_screenshot_unavailable">Zdjęcie ekranu nie dostępne</string>
     <string name="ui_frame_description">Ramy tego komputera bot</string>
     <string name="ui_running_steps">Wykonywanie kroków: %1$d</string>

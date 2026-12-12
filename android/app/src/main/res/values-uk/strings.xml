@@ -373,7 +373,7 @@
     <string name="ui_command_retry">Зверніть останній поворот з свіжим контекстом</string>
     <string name="ui_command_steer">Перенаправляти та перенаправлять активну експлуатацію</string>
     <string name="ui_file_badge">Файл</string>
-    <string name="ui_always_allow_tool">Завжди дозволяти цей інструмент</string>
+    <string name="ui_always_allow_tool">Завжди дозволяти використання цього інструмента</string>
     <string name="ui_screenshot_unavailable">Сценарій недоступний</string>
     <string name="ui_frame_description">Поняття комп\'ютера цього бота</string>
     <string name="ui_running_steps">Виконується кроків: %1$d</string>

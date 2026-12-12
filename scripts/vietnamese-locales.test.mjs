@@ -40,6 +40,28 @@ test("iOS app and share catalogs cover every desktop language and preserve forma
   }
 });
 
+const standingPermission = {
+  "en": "Always allow this tool",
+  "de": "Dieses Tool immer zulassen",
+  "es": "Permitir siempre esta herramienta",
+  "fr": "Toujours autoriser cet outil",
+  "hi": "इस टूल को हमेशा अनुमति दें",
+  "ja": "このツールを常に許可する",
+  "pt-br": "Sempre permitir esta ferramenta",
+  "zh": "始终允许使用此工具",
+  "zh-tw": "一律允許使用此工具",
+  "uk": "Завжди дозволяти використання цього інструмента",
+  "vi": "Luôn cho phép dùng công cụ này",
+  "tr": "Bu aracın kullanımına her zaman izin ver",
+  "pl": "Zawsze zezwalaj na używanie tego narzędzia",
+  "ru": "Всегда разрешать использование этого инструмента",
+  "it": "Consenti sempre questo strumento",
+  "ko": "이 도구를 항상 허용",
+  "id": "Selalu izinkan alat ini",
+  "th": "อนุญาตให้ใช้เครื่องมือนี้เสมอ",
+  "fa": "همیشه اجازهٔ استفاده از این ابزار را بده"
+};
+
 const writingHabits = {
   en: "writing habits", de: "Schreibgewohnheiten", es: "hábitos de escritura", fr: "habitudes d’écriture",
   hi: "लिखने की आदतें", ja: "書き方の傾向", "pt-br": "hábitos de escrita", zh: "写作习惯", "zh-tw": "寫作習慣",
@@ -67,6 +89,7 @@ test("Android exposes every desktop language and preserves translated format arg
     const ios = load("ios/App/Localizable.xcstrings").strings;
     const disclosure = strings("main", "values").get("ai_twin_disclosure").replace(/%[12]\$s/g, "%@");
     assert.ok(disclosure.includes(writingHabits.en));
+    assert.equal(strings("main", "values").get("ui_always_allow_tool"), standingPermission.en);
     const config = readFileSync(new URL("../android/app/src/main/res/xml/locales_config.xml", import.meta.url), "utf8");
     const locales = parser.parseFromString(config, "application/xml").querySelectorAll("locale");
     const tags = [...locales].map(item => item.getAttribute("android:name").toLowerCase());
@@ -79,6 +102,9 @@ test("Android exposes every desktop language and preserves translated format arg
         const localized = strings(bundle, androidFolder(tag));
         assert.deepEqual([...localized.keys()].sort(), [...english.keys()].sort(), tag);
         if (bundle === "main") {
+          const grant = ios[standingPermission.en].localizations[iosTag(tag)].stringUnit.value;
+          assert.equal(grant, standingPermission[tag], tag + " iOS standing permission");
+          assert.equal(localized.get("ui_always_allow_tool"), standingPermission[tag], tag + " Android standing permission");
           const notice = ios[disclosure].localizations[iosTag(tag)].stringUnit.value;
           assert.ok(notice.includes(writingHabits[tag]), tag + " AI Twin drafting disclosure");
           assert.equal(localized.get("ai_twin_disclosure").replace(/%[12]\$s/g, "%@").replaceAll("\\'", "'"), notice, tag);

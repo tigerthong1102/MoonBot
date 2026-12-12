@@ -373,7 +373,7 @@
     <string name="ui_command_retry">Отправляйте последний поворот с свежим контекстом</string>
     <string name="ui_command_steer">Стремить и перенаправлять активное выполнение</string>
     <string name="ui_file_badge">Файл</string>
-    <string name="ui_always_allow_tool">Всегда разрешать этот инструмент</string>
+    <string name="ui_always_allow_tool">Всегда разрешать использование этого инструмента</string>
     <string name="ui_screenshot_unavailable">Скриншоты недоступны</string>
     <string name="ui_frame_description">Рамка компьютера этого бота</string>
     <string name="ui_running_steps">Выполняется шагов: %1$d</string>

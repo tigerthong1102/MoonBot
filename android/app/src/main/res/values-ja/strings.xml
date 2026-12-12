@@ -373,7 +373,7 @@
     <string name="ui_command_retry">最新のコンテキストで最後の回転を回す</string>
     <string name="ui_command_steer">アクティブ実行を導入・リダイレクト</string>
     <string name="ui_file_badge">ファイル</string>
-    <string name="ui_always_allow_tool">このツールを常に許可</string>
+    <string name="ui_always_allow_tool">このツールを常に許可する</string>
     <string name="ui_screenshot_unavailable">スクリーンショット 未利用</string>
     <string name="ui_frame_description">このボットのコンピュータのフレーム</string>
     <string name="ui_running_steps">%1$d ステップを実行中</string>

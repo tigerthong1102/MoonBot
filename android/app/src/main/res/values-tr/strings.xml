@@ -373,7 +373,7 @@
     <string name="ui_command_retry">Son dönemi taze bir bağlamla geri getirin</string>
     <string name="ui_command_steer">Aktif uygulama yönlendirmek ve yönlendirmek</string>
     <string name="ui_file_badge">Dosya</string>
-    <string name="ui_always_allow_tool">Bu araca her zaman izin ver</string>
+    <string name="ui_always_allow_tool">Bu aracın kullanımına her zaman izin ver</string>
     <string name="ui_screenshot_unavailable">Ekran Görüntüleme Kullanılamıyor</string>
     <string name="ui_frame_description">Bu bot bilgisayarının bir çerçevesi</string>
     <string name="ui_running_steps">%1$d adım yürütülüyor</string>

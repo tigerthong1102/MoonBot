@@ -373,7 +373,7 @@
     <string name="ui_command_retry">آخرین چرخش را با یک زمینه تازه بازگردانید</string>
     <string name="ui_command_steer">هدایت و هدایت اجرای فعال</string>
     <string name="ui_file_badge">فایل</string>
-    <string name="ui_always_allow_tool">همیشه به این ابزار اجازه بده</string>
+    <string name="ui_always_allow_tool">همیشه اجازهٔ استفاده از این ابزار را بده</string>
     <string name="ui_screenshot_unavailable">صفحه نمایش در دسترس نیست</string>
     <string name="ui_frame_description">یک چارچوب از کامپیوتر این بوت</string>
     <string name="ui_running_steps">در حال اجرای %1$d مرحله</string>

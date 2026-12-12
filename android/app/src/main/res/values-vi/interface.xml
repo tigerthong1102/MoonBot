@@ -373,7 +373,7 @@
     <string name="ui_command_retry">Thử lại lượt vừa rồi với ngữ cảnh mới</string>
     <string name="ui_command_steer">Điều chỉnh tác vụ đang chạy</string>
     <string name="ui_file_badge">TỆP</string>
-    <string name="ui_always_allow_tool">Luôn cho phép công cụ này</string>
+    <string name="ui_always_allow_tool">Luôn cho phép dùng công cụ này</string>
     <string name="ui_screenshot_unavailable">Không xem được ảnh chụp màn hình</string>
     <string name="ui_frame_description">Ảnh màn hình máy tính của bot này</string>
     <string name="ui_running_steps">Đang thực hiện %1$d bước</string>

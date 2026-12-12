@@ -152,6 +152,7 @@ export function servicePlan(platform: NodeJS.Platform, dataDir: string, home = h
       installed,
       activate: [
         `mkdir -p ${dirname(installed)} && cp ${join(dataDir, `${LAUNCHD_LABEL}.plist`)} ${installed}`,
+        `launchctl bootout gui/$(id -u)/${LAUNCHD_LABEL} 2>/dev/null || true`,
         `launchctl bootout gui/$(id -u)/${LEGACY_LAUNCHD_LABEL} 2>/dev/null || true`,
         `rm -f ${legacy}`,
         `launchctl bootstrap gui/$(id -u) ${installed}`,
@@ -293,7 +294,10 @@ export function sentinelServicePlan(platform: NodeJS.Platform, out: string, home
     return {
       files,
       activate: [
+        `systemctl --user disable --now ${SENTINEL_SYSTEMD_NAME}.timer 2>/dev/null || true`,
+        `systemctl --user stop ${SENTINEL_SYSTEMD_NAME}.service 2>/dev/null || true`,
         `systemctl --user disable --now ${LEGACY_SENTINEL_SYSTEMD_NAME}.timer 2>/dev/null || true`,
+        `systemctl --user stop ${LEGACY_SENTINEL_SYSTEMD_NAME}.service 2>/dev/null || true`,
         `rm -f ${legacyFiles.map(shellArg).join(" ")}`,
         "systemctl --user daemon-reload",
         `mkdir -p ${shellArg(dir)} && cp ${files.map((file) => shellArg(join(out, file.name))).join(" ")} ${shellArg(dir)}/`,
@@ -302,8 +306,10 @@ export function sentinelServicePlan(platform: NodeJS.Platform, out: string, home
       ],
       deactivate: [
         `systemctl --user disable --now ${SENTINEL_SYSTEMD_NAME}.timer 2>/dev/null || true`,
+        `systemctl --user stop ${SENTINEL_SYSTEMD_NAME}.service 2>/dev/null || true`,
         `rm -f ${files.map((file) => shellArg(file.installed)).join(" ")}`,
         `systemctl --user disable --now ${LEGACY_SENTINEL_SYSTEMD_NAME}.timer 2>/dev/null || true`,
+        `systemctl --user stop ${LEGACY_SENTINEL_SYSTEMD_NAME}.service 2>/dev/null || true`,
         `rm -f ${legacyFiles.map(shellArg).join(" ")}`,
         "systemctl --user daemon-reload",
       ],
@@ -318,6 +324,7 @@ export function sentinelServicePlan(platform: NodeJS.Platform, out: string, home
       files: [{ name, installed }],
       activate: [
         `mkdir -p ${shellArg(dirname(installed))} && cp ${shellArg(join(out, name))} ${shellArg(installed)}`,
+        `launchctl bootout gui/$(id -u)/${SENTINEL_LAUNCHD_LABEL} 2>/dev/null || true`,
         `launchctl bootout gui/$(id -u)/${LEGACY_SENTINEL_LAUNCHD_LABEL} 2>/dev/null || true`,
         `rm -f ${shellArg(legacy)}`,
         `launchctl bootstrap gui/$(id -u) ${shellArg(installed)}`,

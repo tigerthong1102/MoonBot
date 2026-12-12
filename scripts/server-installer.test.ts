@@ -815,6 +815,13 @@ describe.skipIf(!posix)("deploy/install.sh", () => {
 
   // update.sh moves an install from before Caddy had its own container, writing these two files as the installer does.
   const UPDATE = join(ROOT, "deploy", "update.sh");
+  it("recognizes both historical and StartupBot installer Compose markers", () => {
+    const updater = readFileSync(UPDATE, "utf8");
+    expect(script).toContain("# Written by StartupBot's installer (deploy/install.sh)");
+    expect(updater).toContain('INSTALLER_MARK="# Written by MausBot\'s installer (deploy/install.sh)"');
+    expect(updater).toContain('STARTUPBOT_INSTALLER_MARK="# Written by StartupBot\'s installer (deploy/install.sh)"');
+    expect(updater).toContain('grep -qF "$INSTALLER_MARK" compose.yaml || grep -qF "$STARTUPBOT_INSTALLER_MARK" compose.yaml');
+  });
   it.skipIf(!existsSync(UPDATE))("hands update.sh the very compose.yaml and Caddyfile it writes", () => {
     const heredoc = (text: string, mark: string) => text.slice(text.indexOf(`<<'${mark}'\n`) + `<<'${mark}'\n`.length, text.indexOf(`\n${mark}\n`));
     const updater = readFileSync(UPDATE, "utf8");

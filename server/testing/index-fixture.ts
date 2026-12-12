@@ -408,6 +408,7 @@ export const statusWithHeaders = (headers: Record<string, string>): Promise<numb
  * Chief role to a bot it then deleted, and every later test ran with no Chief. Each file starts that way too, unless it
  * asks for the starter as it comes (`starterChief`), as index.test.ts does since that test is its own. */
 export function useIndexServer(options: { starterChief?: boolean; generatedTitles?: boolean } = {}): void {
+  const bootTimeoutMs = process.platform === "win32" && process.env.CI ? 60_000 : 20_000;
   beforeAll(async () => {
     home = mkdtempSync(join(tmpdir(), "omb-api-test-"));
     writeFileSync(join(home, "fake-agent-browser"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
@@ -1331,11 +1332,11 @@ export function useIndexServer(options: { starterChief?: boolean; generatedTitle
       stderr = "";
       child = start();
       child.stderr!.on("data", (c) => (stderr += c));
-      const deadline = Date.now() + 20_000;
+      const deadline = Date.now() + bootTimeoutMs;
       let up = false;
       while (!up) {
         try {
-          const res = await fetch(`${BASE}/api/health`);
+          const res = await fetch(`${BASE}/api/health`, { signal: AbortSignal.timeout(2_000) });
           if (res.ok) up = ((await res.json()) as { pid?: unknown }).pid === child.pid;
         } catch {
         }
@@ -1359,7 +1360,7 @@ export function useIndexServer(options: { starterChief?: boolean; generatedTitle
         if (bot.chiefOfStaff) expect((await api("PATCH", `/api/bots/${bot.id}`, { chiefOfStaff: false })).status).toBe(200);
       }
     }
-  }, 30_000);
+  }, bootTimeoutMs + 10_000);
 
   afterAll(async () => {
     boatStub?.close();

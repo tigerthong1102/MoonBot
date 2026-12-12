@@ -313,6 +313,11 @@ export function grokInheritedProfile(cli: string, env: Record<string, string | u
     // A small TOML subset over the whole file; unsupported syntax refuses the scoped turn.
     let section = "";
     for (const line of text.split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith("#"))) {
+      // The native CLI writes this array table when it initializes its marketplace.
+      if (/^\[\[marketplace\.sources\]\]\s*(?:#.*)?$/.test(line)) {
+        section = "marketplace.sources";
+        continue;
+      }
       const header = /^\[([A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)\]\s*(?:#.*)?$/.exec(line);
       if (header) { section = header[1]!; if (section.startsWith("agent.")) return unsupported(); continue; }
       const assignment = /^([A-Za-z0-9_-]+)\s*=\s*(.+)$/.exec(line);

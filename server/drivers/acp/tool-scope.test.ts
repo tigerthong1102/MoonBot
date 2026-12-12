@@ -23,7 +23,7 @@ async function fixture(driver = GrokAgentDriver, environment: Record<string, str
   const home = mkdtempSync(join(tmpdir(), "omb-acp-selection-")); directories.push(home);
   mkdirSync(join(home, ".grok")); writeFileSync(join(home, ".grok/auth.json"), "{}");
   const dump = join(home, "dump.json"); const launches = join(home, "launches.txt");
-  const instance = await driver.create({ instanceId: "selection", displayName: "Scope fixture", enabled: true, config: { cli, fullAuto: true }, environment: { HOME: home, USERPROFILE: home, FAKE_ACP_DUMP: dump, FAKE_ACP_LAUNCH_COUNT_FILE: launches, ...environment } });
+  const instance = await driver.create({ instanceId: "selection", displayName: "Scope fixture", enabled: true, config: { cli, fullAuto: true }, environment: { HOME: home, USERPROFILE: home, FAKE_ACP_GROK_LOGIN: "signed-in", FAKE_ACP_DUMP: dump, FAKE_ACP_LAUNCH_COUNT_FILE: launches, ...environment } });
   instances.push(instance);
   return { instance, recorder: recordEvents(instance.adapter), dump, launches };
 }
@@ -64,7 +64,7 @@ it("reads the actual configured Grok profile and refuses unknown profile sources
   const directory = join(home, ".grok"); mkdirSync(directory);
   const path = join(home, "profile.md");
   writeFileSync(path, '---\nname: reader\ndescription: Existing profile\ninjectDefaultTools: false\ntools: [read_file]\ndisallowedTools: [write]\n---\nKeep the owner instructions.\n');
-  writeFileSync(join(directory, "config.toml"), `[agent]\nname="grok-build"\ndefinition=${JSON.stringify(path)}\n[cli]\nauto_update=false\n`);
+  writeFileSync(join(directory, "config.toml"), `[agent]\nname="grok-build"\ndefinition=${JSON.stringify(path)}\n[marketplace]\n[[marketplace.sources]]\nname="default"\ngit="https://example.test/source"\n[ui]\nfollow_up_behavior="steer"\n[cli]\nauto_update=false\n`);
   const base = grokInheritedProfile("grok", { HOME: home }, home);
   const scoped = grokToolScopeProfile({ allow: ["native:read_file", "native:write"] }, init, base);
   expect(scoped.toolConfig.tools.map((tool) => tool.name_override)).toEqual(["read_file"]);
@@ -140,7 +140,9 @@ it("refreshes a pooled Grok session when its inherited profile narrows without a
 it("refuses an unsupported inherited Grok harness before spawning instead of overwriting it", async () => {
   const f = await fixture(GrokAgentDriver, { GROK_AGENT: "unverified" });
   await expect(f.instance.adapter.sendTurn({ threadId: "unverified", text: "Must not run", toolScope: { allow: [] } })).rejects.toThrow(/existing agent profile/);
-  expect(existsSync(f.dump)).toBe(false);
+  // Instance creation may have run the read-only account catalog command.
+  if (existsSync(f.dump)) expect(JSON.parse(readFileSync(f.dump, "utf8")).argv).toEqual(["models"]);
+  expect(existsSync(`${f.dump}.initialize.json`)).toBe(false);
 });
 
 it("gates eligible ACP servers and retires a pooled process when selection changes", async () => {

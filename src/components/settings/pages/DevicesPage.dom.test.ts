@@ -309,7 +309,7 @@ describe("the Devices page", () => {
     await settle();
     expect(uninstall).toHaveBeenCalledWith("garage");
     expect($("[role=alertdialog]")).toBeNull();
-    expect(document.body.textContent).toContain("StartupBot could not verify the saved workspace on Garage NUC.");
+    expect(document.body.textContent).toContain("StartupBot could not verify this StartupBot installation on Garage NUC.");
     expect($("[data-device-node='place:garage']")).not.toBeNull();
     await click("[data-device-details='place:garage'] [data-device-action=uninstall]");
     await act(async () => buttons()[1]!.click());

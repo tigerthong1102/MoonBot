@@ -13566,7 +13566,7 @@
   "serverSetup.uninstallAskBody": "Thao tác này dừng nó và xóa chương trình. Bot và dữ liệu của bạn trên máy đó vẫn được giữ.",
   "serverSetup.uninstalled": "Đã gỡ cài đặt {name}. Dữ liệu vẫn được giữ trên máy đó.",
   "serverSetup.uninstallFailed": "Không gỡ cài đặt được {name}. Kiểm tra máy tính này có kết nối tới máy đó qua SSH được không, rồi thử lại.",
-  "serverSetup.uninstallOwnership": "StartupBot chưa xác minh được không gian làm việc đã lưu trên {name}. Hãy thiết lập lại kết nối SSH trước khi gỡ cài đặt.",
+  "serverSetup.uninstallOwnership": "StartupBot chưa xác minh được bản cài đặt trên {name}. Hãy thiết lập lại kết nối SSH trước khi gỡ cài đặt.",
   "serverSetup.update": "Cập nhật",
   "serverSetup.setUpAgain": "Thiết lập lại",
   "serverSetup.fail.rolledBack": "Phiên bản mới không khởi động được trên {host}, nên máy đã quay về phiên bản trước.",

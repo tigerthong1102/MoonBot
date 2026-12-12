@@ -1,3 +1,4 @@
+import {founderToday,revealDraftSection} from "./opc-today.js";
 import {roleFor,workKinds} from "./opc-roles.js";
 import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
@@ -217,7 +218,7 @@ export function installCompany({el,api,owner,locale}) {
     const decided = tasks.filter(task=>task.status!=="review");
     const recorded = decided.filter(task=>task.measurement);
     const counts = ["review","accepted","rejected"].map(key=>t(key)+" "+count(key));
-    section.append(node("summary",t("outcomes")+" · "+counts.join(" · ")),node("p",t("costs")));
+    section.append(node("summary",t("outcomes")+" · "+counts.join(" · ")));
     if (decided.length) {
       section.append(node("p",t("measured")+" · "+recorded.length+"/"+decided.length));
       if (recorded.length === decided.length) {
@@ -262,24 +263,22 @@ export function installCompany({el,api,owner,locale}) {
     const {id,revision,profile,tasks,paused,history} = data;
     const scope = {id,revision};
     content.replaceChildren(button("back",list),node("h3",profile.name));
+    const items=new Map();
     if (profile.revoked) content.append(node("p",t("revoked")));
-    else {
-      content.append(node("p",profile.goal),node("p",t("updated")+" · "+profile.source+" · "+new Date(profile.updatedAt).toLocaleString(locale)));
-      if (data.stale) content.append(node("p",t("stale")));
-    }
+    else content.append(founderToday(data,{node,button,t,locale,access,items}));
+    const confirmation = node("details");
     if (!profile.revoked && !paused && access === "pilot" && data.stale) {
-      const confirmation = node("details");
       confirmation.append(node("summary",t("opc_stale")));
       for (const key of ["product","audience","brand","performance","priority","deadline","blocker","customer","question","quote"]) {
         if (profile[key]) confirmation.append(node("p",t(key)+" · "+profile[key]));
       }
       if (profile.cash) confirmation.append(node("p",profile.cashSource),node("pre",profile.cash));
+      if (data.remaining?.length) confirmation.append(node("p",t("resetPlan")));
       confirmation.append(node("p",t("consent")+" · "+t(profile.consent ? "yes":"no")),
         button("verify",()=>request("verify",{...scope,confirm:id})));
       content.append(confirmation);
     }
     if (tasks.length) content.append(outcomes(tasks));
-    if (paused) content.append(node("p",t("paused")));
     if (access === "pilot") {
       content.append(button("edit",()=>edit(scope,profile)));
       if (!profile.revoked) {
@@ -301,8 +300,7 @@ export function installCompany({el,api,owner,locale}) {
       if (controls) content.append(controls);
     }
     if (data.schedule) {
-      content.append(node("p",t("next")+" · "+new Date(data.schedule.nextAt).toLocaleString(locale)+" · "+data.schedule.time+" "+data.schedule.timeZone),
-        button("unschedule",()=>request("unschedule",scope)));
+      content.append(button("unschedule",()=>request("unschedule",scope)));
     } else if (!paused && access === "pilot") {
       const schedule = node("details");
       const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -317,6 +315,7 @@ export function installCompany({el,api,owner,locale}) {
     }
     for (const task of tasks) {
       const item = node("details");
+      items.set(task,item);
       item.open = task === tasks[0];
       if (!workKinds.includes(task.kind)) {
         item.append(node("summary",t("unsupportedWork")));
@@ -328,8 +327,10 @@ export function installCompany({el,api,owner,locale}) {
       if (task.roleVersion===contract.version && task.role===contract.role)
         item.append(node("p",t(task.role)+" · "+t(contract.approvalCheck)));
       if (task.status === "review" && access === "pilot") {
-        for (const action of ["accept","reject"])
-          item.append(button(action,()=>request(action,{...scope,task:task.id})));
+        if (!data.stale) item.append(button("accept",()=>request("accept",{...scope,task:task.id})));
+        else if (paused) item.append(node("p",t("resumeFirst")));
+        else item.append(button("opc_stale",()=>revealDraftSection(confirmation)));
+        item.append(button("reject",()=>request("reject",{...scope,task:task.id})));
       }
       if (task.status !== "review" && access === "pilot") item.append(timing(task,scope));
       content.append(item);

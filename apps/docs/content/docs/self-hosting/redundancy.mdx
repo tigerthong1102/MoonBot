@@ -230,10 +230,10 @@ The last line is the standby's lease: StartupBot on A refuses to start on that f
 
 ## What we tested, and what we did not
 
-**On Linux.** We ran the five scripts in an Ubuntu 24.04 container (`/bin/sh` is dash, GNU rsync 3.2.7, sqlite3 3.45.1, OpenSSH 9.6) with StartupBot 0.1.173 from npm (`startupbot serve`), run as a user with id 1001 in folders laid out as the installer lays them out. A and B were the same machine: B's two scripts as printed, A's two with `/opt/startupbot` changed to `/srv/a/opt/startupbot`, and B reaching A over SSH at `127.0.0.1` with the restricted key above. What we saw:
+**Historical Linux reference test (release 0.1.173).** The [original report](https://github.com/milind-soni/OpenMausBot/blob/92fdf885484044a4040200d204a5847082e1acab/apps/docs/content/docs/self-hosting/redundancy.mdx#what-we-tested-and-what-we-did-not) records the exact package, commands, errors and Ubuntu 24.04 environment. It tested the five copy and takeover scripts with 40 bots on A, 24 successful pulls by B, an abrupt-stop takeover from a 2-second-old copy, lease and path refusals, concurrent pulls, the deletion limit, SSH restrictions and recovery. This is historical reference evidence only; it does not establish a StartupBot release test or that this fork published release 0.1.173.
 
-- A made 40 bots while B pulled 24 times without a failure. A server started on B by mistake before the takeover refused (`This StartupBot data directory is already owned by a process on another machine`).
-- A was stopped with `kill -9` after 3 more bots. `startupbot-takeover` reported a 2-second-old copy. B answered with the 41 bots of the last copy, A's paired device was signed in on B, and both had the same server id and A's `.env`.
+- A server started on B by mistake before the takeover was refused while A owned the data.
+- A was stopped with `kill -9` after 3 more bots. The takeover command reported a 2-second-old copy. B answered with all 41 bots from the last copy, A's paired device was signed in on B, and both had the same server id and A's `.env`.
 - A pull after the takeover refused, and so did a pull with the marker removed by hand while B's server ran, and a pull with a lease a crashed server left. B's bots and `messages.db` were unchanged.
 - Pulls running in a loop during a takeover: 8 copied before it, 1,909 refused after it. B's three databases matched the last copies, and B started with every bot in them.
 - `DATA`, `COPIES`, `A_DATA`, `A_COPIES`, `STATE` or `A_ENV` set to `/`, a relative path, `..` or an absolute path where a relative one belongs: each pull refused before calling rsync (checked with an rsync stand-in that records calls: none). Left empty or unset, each took its default. Relative paths run from inside a scratch folder of 55 entries left it unchanged.
@@ -241,7 +241,7 @@ The last line is the standby's lease: StartupBot on A refuses to start on that f
 - B's data owned by another user id: refused. B's own `.ssh` was kept and A's was not copied.
 - The restricted key: any other command, and an rsync write to A, were refused.
 - With the cron file above, cron ran the pull at the start of each minute.
-- The rescue commands under "Bring A back", run on a copy of A's folder: StartupBot then refused to start on it.
+- The rescue commands under "Bring A back", run on a copy of A's folder: the server refused to start on it.
 
 **On macOS** (SQLite 3.51), `VACUUM INTO` copied a 400 MB database in about 2 seconds while another process wrote to it as fast as it could. SQLite's `.backup` command, under the same load, did not finish until the writing stopped, because it starts over whenever the database changes. A plain copy of a live `messages.db` was missing the rows still in its WAL file.
 

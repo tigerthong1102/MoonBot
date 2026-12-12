@@ -254,8 +254,7 @@ jobs:
       - name: Install frozen test dependencies in the Windows user profile
         if: runner.os == 'Windows'
         shell: pwsh
-        # The hosted checkout is on a shared drive. Even a server with a throwaway
-        # HOME and no inherited SDK override must resolve a private, pinned SDK.
+        # The hosted checkout inherits shared-drive permissions that the SDK loader rejects.
         run: |
           $store = Join-Path ([Environment]::GetFolderPath('UserProfile')) ([IO.Path]::GetRandomFileName())
           pnpm install --frozen-lockfile --virtual-store-dir $store

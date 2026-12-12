@@ -80,7 +80,7 @@
     <string name="ui_delete">Eliminare %1$s?</string>
     <string name="ui_delete_14">Elimina %1$s</string>
     <string name="ui_delete_9">Elimina</string>
-    <string name="ui_delete_routine">Rimuovere la routine</string>
+    <string name="ui_delete_routine">Elimina routine</string>
     <string name="ui_delete_this_queued_message">Elimina questo messaggio in coda</string>
     <string name="ui_dismiss">Chiudi</string>
     <string name="ui_done">Fatto</string>
@@ -201,7 +201,7 @@
     <string name="ui_rename">Rinomina %1$s</string>
     <string name="ui_requesting_camera_access">Richiesta di accesso alla fotocamera...</string>
     <string name="ui_reset">Reimposta</string>
-    <string name="ui_reset_quick_replies">Ristrutturare le risposte veloci?</string>
+    <string name="ui_reset_quick_replies">Reimpostare le risposte rapide?</string>
     <string name="ui_respond_when_a_bot_needs_you">Rispondi quando un bot ha bisogno di te</string>
     <string name="ui_resume">Riprendi</string>
     <string name="ui_retry">Riprova</string>
@@ -345,7 +345,7 @@
     <string name="chat_choose_file">Scegli il file</string>
     <string name="chat_add_a_document_from_files">Aggiungi un documento da File</string>
     <string name="chat_start_a_fresh_thread_with_1_s">Inizia un thread fresco con %1$s</string>
-    <string name="chat_switch_rename_or_remove_one">Switch, ristrutturare o rimuovere uno</string>
+    <string name="chat_switch_rename_or_remove_one">Cambia, rinomina o rimuovi</string>
     <string name="chat_model_profile_voice_and_notifications">Modello, profilo, voce e notifiche</string>
     <string name="chat_watch_computer">Visualizza lo schermo del computer</string>
     <string name="chat_live_view_of_what_1_s_is_doing">Vediamo cosa sta facendo %1$s</string>
@@ -439,12 +439,12 @@
     <string name="today_add">Aggiungi un ricordo quotidiano</string>
     <string name="today_name">Ricordare il titolo</string>
     <string name="today_clock">Tempo giornaliero (HH:mm)</string>
-    <string name="today_remove">Rimuovere il quotidiano</string>
+    <string name="today_remove">Elimina promemoria giornaliero</string>
     <string name="today_review">Non potrei confermare il cambiamento. Scopri la lista corrente prima di provare di nuovo.</string>
     <string name="today_open_receipts">Apri oggi e i ricordi per vedere i ricordi registrati per il tuo account.</string>
     <string name="today_next">Successivo Articolo successivo: %1$s</string>
     <string name="today_remove_scope">Rimuovendo questo promemoria giornaliero si eliminano dall’account anche le occorrenze registrate.</string>
-    <string name="today_undo">Rimuovere in 10 secondi</string>
+    <string name="today_undo">Annulla l’eliminazione entro 10 secondi</string>
     <string name="today_edit">Modifica %1$s</string>
     <string name="today_edit_heading">Edit il quotidiano</string>
     <string name="today_save">Salva modifiche</string>

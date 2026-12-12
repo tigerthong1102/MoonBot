@@ -80,7 +80,7 @@
     <string name="ui_delete">%1$s silinsin mi?</string>
     <string name="ui_delete_14">%1$s botunu sil</string>
     <string name="ui_delete_9">Sil</string>
-    <string name="ui_delete_routine">Rutin Çözünür</string>
+    <string name="ui_delete_routine">Rutini sil</string>
     <string name="ui_delete_this_queued_message">Sıraya alınmış bu mesajı sil</string>
     <string name="ui_dismiss">Kapat</string>
     <string name="ui_done">Tamam</string>
@@ -201,7 +201,7 @@
     <string name="ui_rename">%1$s adını değiştir</string>
     <string name="ui_requesting_camera_access">Kamera erişimine başvurmak...</string>
     <string name="ui_reset">Sıfırla</string>
-    <string name="ui_reset_quick_replies">Hızlı cevaplar mı?</string>
+    <string name="ui_reset_quick_replies">Hızlı yanıtlar sıfırlansın mı?</string>
     <string name="ui_respond_when_a_bot_needs_you">Botun isteklerine yanıt verin</string>
     <string name="ui_resume">Devam ettir</string>
     <string name="ui_retry">Tekrar dene</string>
@@ -345,7 +345,7 @@
     <string name="chat_choose_file">Dosya Seçimi</string>
     <string name="chat_add_a_document_from_files">Dosyadan bir belge ekle</string>
     <string name="chat_start_a_fresh_thread_with_1_s">Yeni bir çerçeveyi %1$s ile başlatın</string>
-    <string name="chat_switch_rename_or_remove_one">Birini değiştirin, yeniden adlandırın veya kaldırın</string>
+    <string name="chat_switch_rename_or_remove_one">Değiştir, yeniden adlandır veya kaldır</string>
     <string name="chat_model_profile_voice_and_notifications">Model, profil, ses ve bildirimler</string>
     <string name="chat_watch_computer">Bilgisayar ekranını izle</string>
     <string name="chat_live_view_of_what_1_s_is_doing">%1$s\'in ne yaptığını canlı izle</string>
@@ -439,12 +439,12 @@
     <string name="today_add">Günlük hatırlatma</string>
     <string name="today_name">Anıtı Başlık</string>
     <string name="today_clock">Günlük saat (HH:mm)</string>
-    <string name="today_remove">Günlük hatırlatma</string>
+    <string name="today_remove">Günlük hatırlatıcıyı sil</string>
     <string name="today_review">Değişimi doğrulayamazdım. Tekrar denemeden önce mevcut listesini inceleyin.</string>
     <string name="today_open_receipts">Bugün açın ve hatırlatmalar hesabınız için kaydedilen hatırlatmalar görmek için.</string>
     <string name="today_next">Sonraki Görüntüleme: %1$s</string>
     <string name="today_remove_scope">Bu günlük hatırlatıcıyı kaldırmak, hesaptaki geçmiş hatırlatma kayıtlarını da siler.</string>
-    <string name="today_undo">10 saniye içinde kaldırma</string>
+    <string name="today_undo">Silme işlemini 10 saniye içinde geri al</string>
     <string name="today_edit">%1$s düzenle</string>
     <string name="today_edit_heading">Edit Günlük Hatırlatma</string>
     <string name="today_save">Değişiklikleri kaydet</string>

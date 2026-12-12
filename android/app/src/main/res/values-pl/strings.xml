@@ -201,7 +201,7 @@
     <string name="ui_rename">Zmień nazwę: %1$s</string>
     <string name="ui_requesting_camera_access">Wniosek o dostęp do kamery...</string>
     <string name="ui_reset">Resetuj</string>
-    <string name="ui_reset_quick_replies">Szybkie odpowiedzi na reset?</string>
+    <string name="ui_reset_quick_replies">Zresetować szybkie odpowiedzi?</string>
     <string name="ui_respond_when_a_bot_needs_you">Odpowiadaj na prośby bota</string>
     <string name="ui_resume">Wznów</string>
     <string name="ui_retry">Spróbuj ponownie</string>
@@ -345,7 +345,7 @@
     <string name="chat_choose_file">Wybierz plik</string>
     <string name="chat_add_a_document_from_files">Dodaj dokument z plików</string>
     <string name="chat_start_a_fresh_thread_with_1_s">Rozpocznij świeży strumień z %1$s</string>
-    <string name="chat_switch_rename_or_remove_one">Switch, rename lub usunąć jeden</string>
+    <string name="chat_switch_rename_or_remove_one">Przełącz, zmień nazwę lub usuń</string>
     <string name="chat_model_profile_voice_and_notifications">Model, profil, głos i powiadomienia</string>
     <string name="chat_watch_computer">Zobacz ekran komputera</string>
     <string name="chat_live_view_of_what_1_s_is_doing">Zobacz, co robi %1$s</string>
@@ -439,12 +439,12 @@
     <string name="today_add">Dodaj codzienne przypomnienia</string>
     <string name="today_name">Pamięć tytuł</string>
     <string name="today_clock">Czas dzienny (HH:mm)</string>
-    <string name="today_remove">Usuń codzienne przypomnienia</string>
+    <string name="today_remove">Usuń codzienne przypomnienie</string>
     <string name="today_review">Nie potwierdziłbym tej zmiany. Przegląd aktualnej listy przed ponownym próbą.</string>
     <string name="today_open_receipts">Otwórz dziś i przypomnienia, aby zobaczyć przypomnienia zapisane na Twoim koncie.</string>
     <string name="today_next">Następny wpis: %1$s</string>
     <string name="today_remove_scope">Usunięcie tego codziennego przypomnienia usuwa też z konta historię jego wystąpień.</string>
-    <string name="today_undo">Odstąpienie w ciągu 10 sekund</string>
+    <string name="today_undo">Cofnij usunięcie w ciągu 10 sekund</string>
     <string name="today_edit">Edytuj %1$s</string>
     <string name="today_edit_heading">Edit codzienne przypomnienie</string>
     <string name="today_save">Zapisz zmiany</string>

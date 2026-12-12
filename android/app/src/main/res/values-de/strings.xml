@@ -201,7 +201,7 @@
     <string name="ui_rename">%1$s umbenennen</string>
     <string name="ui_requesting_camera_access">Beantragung von Kamera-Ansatz...</string>
     <string name="ui_reset">Zurücksetzen</string>
-    <string name="ui_reset_quick_replies">Wiederherstellen schneller Antworten?</string>
+    <string name="ui_reset_quick_replies">Schnellantworten zurücksetzen?</string>
     <string name="ui_respond_when_a_bot_needs_you">Antworte, wenn ein Bot dich braucht</string>
     <string name="ui_resume">Fortsetzen</string>
     <string name="ui_retry">Erneut versuchen</string>
@@ -345,7 +345,7 @@
     <string name="chat_choose_file">Datei wählen</string>
     <string name="chat_add_a_document_from_files">Ein Dokument aus Dateien hinzufügen</string>
     <string name="chat_start_a_fresh_thread_with_1_s">Start ein frisches thread mit %1$s</string>
-    <string name="chat_switch_rename_or_remove_one">Schalten, neu benennen oder entfernen Sie einen</string>
+    <string name="chat_switch_rename_or_remove_one">Wechseln, umbenennen oder entfernen</string>
     <string name="chat_model_profile_voice_and_notifications">Modell, Profil, Stimme und Benachrichtigungen</string>
     <string name="chat_watch_computer">Computerbildschirm ansehen</string>
     <string name="chat_live_view_of_what_1_s_is_doing">Live-Seiten von %1$s was er tut</string>
@@ -439,12 +439,12 @@
     <string name="today_add">Tagebuchs erinnern</string>
     <string name="today_name">Denken Sie an den Titel</string>
     <string name="today_clock">Tagliche Zeit (HH:mm)</string>
-    <string name="today_remove">Tagebeminnerungen entfernen</string>
+    <string name="today_remove">Tägliche Erinnerung entfernen</string>
     <string name="today_review">Das Veränderung konnte nicht bestätigen. Überprüfen Sie die aktuelle Liste, bevor Sie es erneut versuchen.</string>
     <string name="today_open_receipts">Öffnen Sie heute und Erinnerungen, um Erinnerungen für Ihr Konto zu sehen.</string>
     <string name="today_next">Nächster Beitrag: %1$s</string>
     <string name="today_remove_scope">Wenn du diese tägliche Erinnerung entfernst, werden auch die protokollierten Erinnerungen dazu aus deinem Konto gelöscht.</string>
-    <string name="today_undo">Undo Entfernung innerhalb von 10 Sekunden</string>
+    <string name="today_undo">Entfernen innerhalb von 10 Sekunden rückgängig machen</string>
     <string name="today_edit">%1$s bearbeiten</string>
     <string name="today_edit_heading">Edit tägliche Erinnerung</string>
     <string name="today_save">Veränderungen sparen</string>

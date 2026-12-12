@@ -201,7 +201,7 @@
     <string name="ui_rename">نام : %1$s</string>
     <string name="ui_requesting_camera_access">درخواست دسترسی به دوربین...</string>
     <string name="ui_reset">بازسازی</string>
-    <string name="ui_reset_quick_replies">پاسخ های سریع را بازگردانید.</string>
+    <string name="ui_reset_quick_replies">پاسخ‌های سریع بازنشانی شوند؟</string>
     <string name="ui_respond_when_a_bot_needs_you">به درخواست‌های ربات پاسخ دهید</string>
     <string name="ui_resume">خلاصه</string>
     <string name="ui_retry">تلاش دوباره</string>
@@ -345,7 +345,7 @@
     <string name="chat_choose_file">انتخاب فایل</string>
     <string name="chat_add_a_document_from_files">اضافه کردن یک سند از فایل ها</string>
     <string name="chat_start_a_fresh_thread_with_1_s">شروع یک نوار تازه با %1$s</string>
-    <string name="chat_switch_rename_or_remove_one">تغییر نام یا حذف یکی از</string>
+    <string name="chat_switch_rename_or_remove_one">تغییر، تغییر نام یا حذف</string>
     <string name="chat_model_profile_voice_and_notifications">مدل، پروفایل، صدا و اطلاعیه ها</string>
     <string name="chat_watch_computer">مشاهدهٔ صفحهٔ رایانه</string>
     <string name="chat_live_view_of_what_1_s_is_doing">مشاهده آنچه %1$s انجام می دهد</string>
@@ -444,7 +444,7 @@
     <string name="today_open_receipts">امروز را باز کنید و یادآوری ها را برای مشاهده یادآوری های ثبت شده برای حساب خود مشاهده کنید.</string>
     <string name="today_next">تعداد بازدید : %1$s</string>
     <string name="today_remove_scope">با حذف این یادآور روزانه، سوابق آن نیز از حسابتان حذف می‌شود.</string>
-    <string name="today_undo">حذف در عرض 10 ثانیه</string>
+    <string name="today_undo">لغو حذف تا ۱۰ ثانیه</string>
     <string name="today_edit">ویرایش %1$s</string>
     <string name="today_edit_heading">ویرایش یادآوری روزانه</string>
     <string name="today_save">حفظ تغییرات</string>

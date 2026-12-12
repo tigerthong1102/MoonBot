@@ -80,7 +80,7 @@
     <string name="ui_delete">%1$s을(를) 삭제할까요?</string>
     <string name="ui_delete_14">%1$s 삭제</string>
     <string name="ui_delete_9">삭제</string>
-    <string name="ui_delete_routine">룰렛 삭제</string>
+    <string name="ui_delete_routine">루틴 삭제</string>
     <string name="ui_delete_this_queued_message">이 대기 중인 메시지 삭제</string>
     <string name="ui_dismiss">닫기</string>
     <string name="ui_done">완료</string>
@@ -201,7 +201,7 @@
     <string name="ui_rename">%1$s 이름 바꾸기</string>
     <string name="ui_requesting_camera_access">카메라 접근을 요청하는 ...</string>
     <string name="ui_reset">초기화</string>
-    <string name="ui_reset_quick_replies">빠른 응답을 다시 시작하십시오.</string>
+    <string name="ui_reset_quick_replies">빠른 답장을 초기화할까요?</string>
     <string name="ui_respond_when_a_bot_needs_you">봇이 도움을 요청할 때 응답하세요</string>
     <string name="ui_resume">재개</string>
     <string name="ui_retry">다시 시도</string>
@@ -345,7 +345,7 @@
     <string name="chat_choose_file">파일 선택</string>
     <string name="chat_add_a_document_from_files">파일에서 문서를 추가</string>
     <string name="chat_start_a_fresh_thread_with_1_s">신선한 스트립을 시작하십시오 %1$s</string>
-    <string name="chat_switch_rename_or_remove_one">스위치, 이름을 다시 이름 또는 하나를 제거</string>
+    <string name="chat_switch_rename_or_remove_one">전환, 이름 변경 또는 삭제</string>
     <string name="chat_model_profile_voice_and_notifications">모델, 프로필, 음성 및 통지</string>
     <string name="chat_watch_computer">컴퓨터 화면 보기</string>
     <string name="chat_live_view_of_what_1_s_is_doing">%1$s이 하는 일에 대한 라이브 보기</string>
@@ -439,12 +439,12 @@
     <string name="today_add">매일 추억을 추가합니다.</string>
     <string name="today_name">제목을 기억하라</string>
     <string name="today_clock">매일 시간 (HH:mm)</string>
-    <string name="today_remove">매일의 추억을 제거합니다.</string>
+    <string name="today_remove">매일 알림 삭제</string>
     <string name="today_review">변화를 확인할 수는 없었다. 다시 시도하기 전에 현재 목록을 검토하십시오.</string>
     <string name="today_open_receipts">오늘 열고 추억을 보려면 계정에 기록된 추억을 볼 수 있습니다.</string>
     <string name="today_next">다음 이벤트 : %1$s</string>
     <string name="today_remove_scope">이 일일 알림을 삭제하면 계정에서 해당 알림의 기존 기록도 삭제됩니다.</string>
-    <string name="today_undo">10초 안에 제거</string>
+    <string name="today_undo">10초 이내에 삭제 실행 취소</string>
     <string name="today_edit">%1$s 수정</string>
     <string name="today_edit_heading">매일의 추억을 편집</string>
     <string name="today_save">변경 사항 저장</string>

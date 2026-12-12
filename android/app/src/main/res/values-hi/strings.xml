@@ -80,7 +80,7 @@
     <string name="ui_delete">%1$s को हटाएँ?</string>
     <string name="ui_delete_14">%1$s को हटाया</string>
     <string name="ui_delete_9">हटाएँ</string>
-    <string name="ui_delete_routine">रूटीन को हटा दें</string>
+    <string name="ui_delete_routine">रूटीन हटाएँ</string>
     <string name="ui_delete_this_queued_message">कतार का यह संदेश हटाएँ</string>
     <string name="ui_dismiss">हटाएँ</string>
     <string name="ui_done">हो गया</string>
@@ -201,7 +201,7 @@
     <string name="ui_rename">%1$s का नाम बदलें</string>
     <string name="ui_requesting_camera_access">कैमरा पहुंच के लिए आवेदन...</string>
     <string name="ui_reset">रीसेट</string>
-    <string name="ui_reset_quick_replies">जल्दी जवाब देना?</string>
+    <string name="ui_reset_quick_replies">तुरंत जवाब रीसेट करें?</string>
     <string name="ui_respond_when_a_bot_needs_you">बॉट को ज़रूरत पड़ने पर जवाब दें</string>
     <string name="ui_resume">जारी रखें</string>
     <string name="ui_retry">फिर से कोशिश करें</string>
@@ -345,7 +345,7 @@
     <string name="chat_choose_file">फ़ाइल चुनें</string>
     <string name="chat_add_a_document_from_files">फ़ाइलों से एक दस्तावेज़ जोड़ें</string>
     <string name="chat_start_a_fresh_thread_with_1_s">एक ताजा तार %1$s के साथ शुरू करें</string>
-    <string name="chat_switch_rename_or_remove_one">स्विच करें, नाम बदल दें या एक को हटा दें</string>
+    <string name="chat_switch_rename_or_remove_one">बदलें, नाम बदलें या हटाएँ</string>
     <string name="chat_model_profile_voice_and_notifications">मॉडल, प्रोफ़ाइल, वॉयस और सूचनाएं</string>
     <string name="chat_watch_computer">कंप्यूटर की स्क्रीन देखें</string>
     <string name="chat_live_view_of_what_1_s_is_doing">%1$s क्या कर रहे हैं</string>
@@ -439,12 +439,12 @@
     <string name="today_add">दैनिक स्मृति</string>
     <string name="today_name">याद रखें शीर्षक</string>
     <string name="today_clock">दैनिक समय (HH:mm)</string>
-    <string name="today_remove">दैनिक यादों को हटा दें</string>
+    <string name="today_remove">दैनिक रिमाइंडर हटाएँ</string>
     <string name="today_review">परिवर्तन की पुष्टि नहीं कर सकते। वर्तमान सूची की समीक्षा करें, फिर से कोशिश करने से पहले।</string>
     <string name="today_open_receipts">आज खोलें और यादें आपके खाते के लिए रिकॉर्ड किए गए यादों को देखने के लिए।</string>
     <string name="today_next">अगला लेखअगला: %1$s</string>
     <string name="today_remove_scope">यह दैनिक रिमाइंडर हटाने पर आपके खाते से इसके पहले के रिकॉर्ड भी मिट जाएँगे।</string>
-    <string name="today_undo">10 सेकंड में हटाया</string>
+    <string name="today_undo">10 सेकंड के भीतर हटाना पूर्ववत करें</string>
     <string name="today_edit">%1$s संपादित करें</string>
     <string name="today_edit_heading">दैनिक स्मृति संपादित करें</string>
     <string name="today_save">परिवर्तन बचाएं</string>

@@ -80,7 +80,7 @@
     <string name="ui_delete">Xoá %1$s không?</string>
     <string name="ui_delete_14">Xoá %1$s</string>
     <string name="ui_delete_9">Xóa</string>
-    <string name="ui_delete_routine">Xoá tác vụ định kỳ</string>
+    <string name="ui_delete_routine">Xóa tác vụ định kỳ</string>
     <string name="ui_delete_this_queued_message">Xóa tin nhắn này trong hàng đợi</string>
     <string name="ui_dismiss">Đóng</string>
     <string name="ui_done">Xong</string>
@@ -201,7 +201,7 @@
     <string name="ui_rename">Đổi tên %1$s</string>
     <string name="ui_requesting_camera_access">Đang yêu cầu quyền dùng camera…</string>
     <string name="ui_reset">Đặt lại</string>
-    <string name="ui_reset_quick_replies">Đặt lại các câu trả lời nhanh?</string>
+    <string name="ui_reset_quick_replies">Đặt lại câu trả lời nhanh?</string>
     <string name="ui_respond_when_a_bot_needs_you">Phản hồi khi bot cần bạn</string>
     <string name="ui_resume">Tiếp tục</string>
     <string name="ui_retry">Thử lại</string>
@@ -345,7 +345,7 @@
     <string name="chat_choose_file">Chọn tệp</string>
     <string name="chat_add_a_document_from_files">Thêm tài liệu từ ứng dụng Tệp</string>
     <string name="chat_start_a_fresh_thread_with_1_s">Bắt đầu luồng trò chuyện mới với %1$s</string>
-    <string name="chat_switch_rename_or_remove_one">Chuyển, đổi tên hoặc xóa luồng</string>
+    <string name="chat_switch_rename_or_remove_one">Chuyển đổi, đổi tên hoặc gỡ</string>
     <string name="chat_model_profile_voice_and_notifications">Mô hình, hồ sơ, giọng nói và thông báo</string>
     <string name="chat_watch_computer">Xem màn hình máy tính</string>
     <string name="chat_live_view_of_what_1_s_is_doing">Xem trực tiếp các thao tác của %1$s</string>

@@ -80,7 +80,7 @@
     <string name="ui_delete">Hapus %1$s?</string>
     <string name="ui_delete_14">Hapus %1$s</string>
     <string name="ui_delete_9">Hapus</string>
-    <string name="ui_delete_routine">Menghapus rutinitas</string>
+    <string name="ui_delete_routine">Hapus rutinitas</string>
     <string name="ui_delete_this_queued_message">Hapus pesan dalam antrean ini</string>
     <string name="ui_dismiss">Tutup</string>
     <string name="ui_done">Selesai</string>
@@ -201,7 +201,7 @@
     <string name="ui_rename">Ubah nama %1$s</string>
     <string name="ui_requesting_camera_access">Meminta akses kamera...</string>
     <string name="ui_reset">Atur ulang</string>
-    <string name="ui_reset_quick_replies">Mengembalikan jawaban cepat?</string>
+    <string name="ui_reset_quick_replies">Setel ulang balasan cepat?</string>
     <string name="ui_respond_when_a_bot_needs_you">Tanggapi saat bot membutuhkan Anda</string>
     <string name="ui_resume">Lanjutkan</string>
     <string name="ui_retry">Coba lagi</string>
@@ -345,7 +345,7 @@
     <string name="chat_choose_file">Pilih file</string>
     <string name="chat_add_a_document_from_files">Menambahkan dokumen dari File</string>
     <string name="chat_start_a_fresh_thread_with_1_s">Mulai thread segar dengan %1$s</string>
-    <string name="chat_switch_rename_or_remove_one">Tukar, menamakan atau menghapus satu</string>
+    <string name="chat_switch_rename_or_remove_one">Beralih, ganti nama, atau hapus</string>
     <string name="chat_model_profile_voice_and_notifications">Model, profil, suara dan pemberitahuan</string>
     <string name="chat_watch_computer">Lihat layar komputer</string>
     <string name="chat_live_view_of_what_1_s_is_doing">Lihat apa yang dilakukan %1$s</string>
@@ -439,12 +439,12 @@
     <string name="today_add">Menambahkan kenangan harian</string>
     <string name="today_name">Ingat judul</string>
     <string name="today_clock">Waktu harian (HH:mm)</string>
-    <string name="today_remove">Menghapus kenangan harian</string>
+    <string name="today_remove">Hapus pengingat harian</string>
     <string name="today_review">Tidak bisa mengkonfirmasi perubahan itu. Periksa daftar saat ini sebelum mencoba lagi.</string>
     <string name="today_open_receipts">Buka Hari ini dan kenangan untuk melihat kenangan yang tercatat untuk akun Anda.</string>
     <string name="today_next">Jumlah yang ditampilkan : %1$s</string>
     <string name="today_remove_scope">Menghapus pengingat harian ini juga menghapus riwayat kemunculannya dari akun Anda.</string>
-    <string name="today_undo">Menghilangkan dalam 10 detik</string>
+    <string name="today_undo">Urungkan penghapusan dalam 10 detik</string>
     <string name="today_edit">Edit %1$s</string>
     <string name="today_edit_heading">Edit kenangan harian</string>
     <string name="today_save">Simpan perubahan</string>

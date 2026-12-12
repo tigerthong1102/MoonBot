@@ -80,7 +80,7 @@
     <string name="ui_delete">Видалити %1$s?</string>
     <string name="ui_delete_14">Змінюється %1$s</string>
     <string name="ui_delete_9">Видалити</string>
-    <string name="ui_delete_routine">Виключити рутину</string>
+    <string name="ui_delete_routine">Видалити регулярне завдання</string>
     <string name="ui_delete_this_queued_message">Видалити це повідомлення з черги</string>
     <string name="ui_dismiss">Приховати</string>
     <string name="ui_done">Готово</string>
@@ -201,7 +201,7 @@
     <string name="ui_rename">Перейменувати %1$s</string>
     <string name="ui_requesting_camera_access">Заявка на доступ до камери</string>
     <string name="ui_reset">Скинути</string>
-    <string name="ui_reset_quick_replies">Відновлення швидких відповідей?</string>
+    <string name="ui_reset_quick_replies">Скинути швидкі відповіді?</string>
     <string name="ui_respond_when_a_bot_needs_you">Відповідайте на запити бота</string>
     <string name="ui_resume">Відновити</string>
     <string name="ui_retry">Повторити</string>
@@ -345,7 +345,7 @@
     <string name="chat_choose_file">Вибір файлу</string>
     <string name="chat_add_a_document_from_files">Додати документ з файлів</string>
     <string name="chat_start_a_fresh_thread_with_1_s">Почніть свіжу смугу з %1$s</string>
-    <string name="chat_switch_rename_or_remove_one">Перемістити, перейменувати або видалити</string>
+    <string name="chat_switch_rename_or_remove_one">Перемкнути, перейменувати або видалити</string>
     <string name="chat_model_profile_voice_and_notifications">Модель, профіль, голос і повідомлення</string>
     <string name="chat_watch_computer">Переглянути екран комп’ютера</string>
     <string name="chat_live_view_of_what_1_s_is_doing">Показати, що робить %1$s</string>
@@ -439,12 +439,12 @@
     <string name="today_add">Додайте щоденні спогади</string>
     <string name="today_name">Нагадуємо титул</string>
     <string name="today_clock">Щоденний час (HH:mm)</string>
-    <string name="today_remove">Зняти щоденні спогади</string>
+    <string name="today_remove">Видалити щоденне нагадування</string>
     <string name="today_review">Не змогли підтвердити зміну. Перегляньте теперішній список, перш ніж спробувати знову.</string>
     <string name="today_open_receipts">Відкрийте сьогодні та спогади, щоб побачити спогади зафіксовані для вашого облікового запису.</string>
     <string name="today_next">Наступна стаття: %1$s</string>
     <string name="today_remove_scope">Видалення цього щоденного нагадування також видалить з облікового запису всі записи про його спрацювання.</string>
-    <string name="today_undo">Витяг за 10 секунд</string>
+    <string name="today_undo">Скасувати видалення протягом 10 секунд</string>
     <string name="today_edit">Редагувати %1$s</string>
     <string name="today_edit_heading">Единознавство щоденного спогаду</string>
     <string name="today_save">Зберегти зміни</string>

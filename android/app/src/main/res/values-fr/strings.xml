@@ -201,7 +201,7 @@
     <string name="ui_rename">Renommer %1$s</string>
     <string name="ui_requesting_camera_access">Demande d’accès à la caméra...</string>
     <string name="ui_reset">Réinitialiser</string>
-    <string name="ui_reset_quick_replies">Réécrire des réponses rapides ?</string>
+    <string name="ui_reset_quick_replies">Réinitialiser les réponses rapides ?</string>
     <string name="ui_respond_when_a_bot_needs_you">Répondez aux demandes des bots</string>
     <string name="ui_resume">Reprendre</string>
     <string name="ui_retry">Réessayer</string>
@@ -345,7 +345,7 @@
     <string name="chat_choose_file">Choisir le fichier</string>
     <string name="chat_add_a_document_from_files">Ajouter un document à partir de fichiers</string>
     <string name="chat_start_a_fresh_thread_with_1_s">Démarrez un fil frais avec %1$s</string>
-    <string name="chat_switch_rename_or_remove_one">Switch, renommée ou suppression d’une</string>
+    <string name="chat_switch_rename_or_remove_one">Changer, renommer ou supprimer</string>
     <string name="chat_model_profile_voice_and_notifications">Modèle, profil, voix et notifications</string>
     <string name="chat_watch_computer">Voir l’écran de l’ordinateur</string>
     <string name="chat_live_view_of_what_1_s_is_doing">Voir ce que %1$s fait</string>
@@ -439,12 +439,12 @@
     <string name="today_add">Ajoutez des souvenirs quotidiens</string>
     <string name="today_name">Rappelant le titre</string>
     <string name="today_clock">Temps quotidien (HH:mm)</string>
-    <string name="today_remove">Supprimer les souvenirs quotidiens</string>
+    <string name="today_remove">Supprimer le rappel quotidien</string>
     <string name="today_review">Je ne pourrais pas confirmer le changement. Vérifiez la liste actuelle avant de essayer à nouveau.</string>
     <string name="today_open_receipts">Ouvrez aujourd\'hui et les rappels pour voir les rappels enregistrés pour votre compte.</string>
     <string name="today_next">Suivant Article suivant : %1$s</string>
     <string name="today_remove_scope">Supprimer ce rappel quotidien efface aussi de votre compte les occurrences enregistrées de ce rappel.</string>
-    <string name="today_undo">Réserver en 10 secondes</string>
+    <string name="today_undo">Annuler la suppression dans les 10 secondes</string>
     <string name="today_edit">Modifier %1$s</string>
     <string name="today_edit_heading">Edit Remarque quotidien</string>
     <string name="today_save">Sauver les changements</string>

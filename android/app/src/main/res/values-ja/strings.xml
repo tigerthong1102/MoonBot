@@ -80,7 +80,7 @@
     <string name="ui_delete">%1$s を削除しますか？</string>
     <string name="ui_delete_14">%1$s を削除</string>
     <string name="ui_delete_9">削除</string>
-    <string name="ui_delete_routine">ルーチン削除</string>
+    <string name="ui_delete_routine">ルーチンを削除</string>
     <string name="ui_delete_this_queued_message">順番待ちのこのメッセージを削除</string>
     <string name="ui_dismiss">閉じる</string>
     <string name="ui_done">完了</string>
@@ -201,7 +201,7 @@
     <string name="ui_rename">%1$s の名前を変更</string>
     <string name="ui_requesting_camera_access">カメラのアクセスを求める...</string>
     <string name="ui_reset">リセット</string>
-    <string name="ui_reset_quick_replies">早速返信?</string>
+    <string name="ui_reset_quick_replies">クイック返信をリセットしますか？</string>
     <string name="ui_respond_when_a_bot_needs_you">ボットのリクエストに対応</string>
     <string name="ui_resume">再開</string>
     <string name="ui_retry">もう一度試す</string>
@@ -345,7 +345,7 @@
     <string name="chat_choose_file">ファイルを選択</string>
     <string name="chat_add_a_document_from_files">ファイルから文書を追加する</string>
     <string name="chat_start_a_fresh_thread_with_1_s">新鮮な線を%1$sでスタートさせる</string>
-    <string name="chat_switch_rename_or_remove_one">スイッチ、改名、または削除</string>
+    <string name="chat_switch_rename_or_remove_one">切り替え、名前変更、削除</string>
     <string name="chat_model_profile_voice_and_notifications">モデル、プロフィール、声、通知</string>
     <string name="chat_watch_computer">パソコンの画面を表示</string>
     <string name="chat_live_view_of_what_1_s_is_doing">見る 何をしている %1$s</string>
@@ -439,12 +439,12 @@
     <string name="today_add">毎日の思い出を</string>
     <string name="today_name">タイトル 思い出</string>
     <string name="today_clock">毎日の時間(HH:mm)</string>
-    <string name="today_remove">日常の思い出を削除する</string>
+    <string name="today_remove">毎日のリマインダーを削除</string>
     <string name="today_review">変化を確認できなかった。 再度試す前に現在のリストをチェックします。</string>
     <string name="today_open_receipts">今日を開いて、アカウントに記録された思い出を見るためにメモを表示します。</string>
     <string name="today_next">次回の投稿: %1$s</string>
     <string name="today_remove_scope">この毎日のリマインダーを削除すると、アカウントからその過去の記録も削除されます。</string>
-    <string name="today_undo">解除 10秒以内</string>
+    <string name="today_undo">10秒以内に削除を取り消す</string>
     <string name="today_edit">%1$s を編集</string>
     <string name="today_edit_heading">編集日記</string>
     <string name="today_save">変更を保存</string>

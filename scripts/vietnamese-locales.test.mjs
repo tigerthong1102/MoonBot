@@ -62,6 +62,28 @@ const standingPermission = {
   "fa": "همیشه اجازهٔ استفاده از این ابزار را بده"
 };
 
+const discardLabels = {
+  "en": ["Discard import draft", "Discard copies"],
+  "de": ["Importentwurf verwerfen", "Kopien verwerfen"],
+  "es": ["Descartar borrador de importación", "Descartar copias"],
+  "fr": ["Abandonner le brouillon d’importation", "Supprimer les copies"],
+  "hi": ["इंपोर्ट का ड्राफ़्ट हटाएँ", "प्रतियाँ हटाएँ"],
+  "ja": ["読み込みの下書きを破棄", "コピーを破棄"],
+  "pt-br": ["Descartar rascunho de importação", "Descartar cópias"],
+  "zh": ["丢弃导入草稿", "丢弃副本"],
+  "zh-tw": ["捨棄匯入草稿", "捨棄副本"],
+  "uk": ["Відкинути чернетку імпорту", "Видалити копії"],
+  "vi": ["Bỏ bản nháp nhập", "Bỏ các bản sao"],
+  "tr": ["İçe aktarma taslağını sil", "Kopyaları sil"],
+  "pl": ["Odrzuć szkic importu", "Usuń kopie"],
+  "ru": ["Удалить черновик импорта", "Удалить копии"],
+  "it": ["Scarta la bozza di importazione", "Scarta le copie"],
+  "ko": ["가져오기 초안 삭제", "복사본 삭제"],
+  "id": ["Buang draf impor", "Buang salinan"],
+  "th": ["ทิ้งฉบับร่างการนำเข้า", "ทิ้งสำเนา"],
+  "fa": ["حذف پیش‌نویس ورود داده", "حذف نسخه‌های کپی"]
+};
+
 const writingHabits = {
   en: "writing habits", de: "Schreibgewohnheiten", es: "hábitos de escritura", fr: "habitudes d’écriture",
   hi: "लिखने की आदतें", ja: "書き方の傾向", "pt-br": "hábitos de escrita", zh: "写作习惯", "zh-tw": "寫作習慣",
@@ -87,6 +109,9 @@ test("Android exposes every desktop language and preserves translated format arg
     }
     const formats = value => (value.match(/%(?:\d+\$)?[sdf]/g) ?? []).sort();
     const ios = load("ios/App/Localizable.xcstrings").strings;
+    const twin = load("ios/App/PhoneTwin.xcstrings").strings;
+    const mobile = load("ios/App/StartupBotMobile.xcstrings").strings;
+    assert.equal(strings("main", "values").get("twin_import_discard"), discardLabels.en[0]);
     const disclosure = strings("main", "values").get("ai_twin_disclosure").replace(/%[12]\$s/g, "%@");
     assert.ok(disclosure.includes(writingHabits.en));
     assert.equal(strings("main", "values").get("ui_always_allow_tool"), standingPermission.en);
@@ -102,6 +127,10 @@ test("Android exposes every desktop language and preserves translated format arg
         const localized = strings(bundle, androidFolder(tag));
         assert.deepEqual([...localized.keys()].sort(), [...english.keys()].sort(), tag);
         if (bundle === "main") {
+          const [draft, copies] = discardLabels[tag];
+          assert.equal(twin[discardLabels.en[0]].localizations[iosTag(tag)].stringUnit.value, draft, tag + " iOS discard draft");
+          assert.equal(localized.get("twin_import_discard"), draft, tag + " Android discard draft");
+          assert.equal(mobile[discardLabels.en[1]].localizations[iosTag(tag)].stringUnit.value, copies, tag + " iOS discard copies");
           const grant = ios[standingPermission.en].localizations[iosTag(tag)].stringUnit.value;
           assert.equal(grant, standingPermission[tag], tag + " iOS standing permission");
           assert.equal(localized.get("ui_always_allow_tool"), standingPermission[tag], tag + " Android standing permission");

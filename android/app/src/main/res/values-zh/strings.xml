@@ -80,7 +80,7 @@
     <string name="ui_delete">要删除 %1$s 吗？</string>
     <string name="ui_delete_14">删除 %1$s</string>
     <string name="ui_delete_9">删除</string>
-    <string name="ui_delete_routine">取消日常</string>
+    <string name="ui_delete_routine">删除例行任务</string>
     <string name="ui_delete_this_queued_message">删除这条排队的消息</string>
     <string name="ui_dismiss">关闭</string>
     <string name="ui_done">完成</string>
@@ -201,7 +201,7 @@
     <string name="ui_rename">重命名 %1$s</string>
     <string name="ui_requesting_camera_access">请求相机接入</string>
     <string name="ui_reset">重置</string>
-    <string name="ui_reset_quick_replies">快速回复?</string>
+    <string name="ui_reset_quick_replies">重置快捷回复？</string>
     <string name="ui_respond_when_a_bot_needs_you">及时回应机器人的请求</string>
     <string name="ui_resume">继续</string>
     <string name="ui_retry">重试</string>
@@ -345,7 +345,7 @@
     <string name="chat_choose_file">选择文件</string>
     <string name="chat_add_a_document_from_files">添加文件到文件</string>
     <string name="chat_start_a_fresh_thread_with_1_s">用%1$s开始新鲜的线条</string>
-    <string name="chat_switch_rename_or_remove_one">转换、改名或删除一个</string>
+    <string name="chat_switch_rename_or_remove_one">切换、重命名或移除</string>
     <string name="chat_model_profile_voice_and_notifications">模型、个人资料、声音和通知</string>
     <string name="chat_watch_computer">查看电脑屏幕</string>
     <string name="chat_live_view_of_what_1_s_is_doing">直播%1$s正在做什么</string>
@@ -439,12 +439,12 @@
     <string name="today_add">添加日常提醒</string>
     <string name="today_name">提及标题</string>
     <string name="today_clock">每日时间(HH:mm)</string>
-    <string name="today_remove">删除日常提醒</string>
+    <string name="today_remove">删除每日提醒</string>
     <string name="today_review">不能确认改变。 查看当前列表,然后再试一次。</string>
     <string name="today_open_receipts">打开今天和提醒,以查看记录您的帐户的提醒。</string>
     <string name="today_next">下次提醒：%1$s</string>
     <string name="today_remove_scope">删除此每日提醒也会从你的账户中删除该提醒的历史记录。</string>
-    <string name="today_undo">除去 10 秒内</string>
+    <string name="today_undo">在 10 秒内撤销删除</string>
     <string name="today_edit">编辑 %1$s</string>
     <string name="today_edit_heading">编辑 日常提醒</string>
     <string name="today_save">保存更改</string>

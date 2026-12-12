@@ -80,7 +80,7 @@
     <string name="ui_delete">Excluir %1$s?</string>
     <string name="ui_delete_14">Excluir %1$s</string>
     <string name="ui_delete_9">Excluir</string>
-    <string name="ui_delete_routine">Eliminar a rotina</string>
+    <string name="ui_delete_routine">Excluir rotina</string>
     <string name="ui_delete_this_queued_message">Excluir esta mensagem da fila</string>
     <string name="ui_dismiss">Dispensar</string>
     <string name="ui_done">Concluído</string>
@@ -201,7 +201,7 @@
     <string name="ui_rename">Renomear %1$s</string>
     <string name="ui_requesting_camera_access">Pedido de acesso à câmera...</string>
     <string name="ui_reset">Redefinir</string>
-    <string name="ui_reset_quick_replies">Resetando respostas rápidas?</string>
+    <string name="ui_reset_quick_replies">Redefinir respostas rápidas?</string>
     <string name="ui_respond_when_a_bot_needs_you">Responda quando um bot precisar de você</string>
     <string name="ui_resume">Retomar</string>
     <string name="ui_retry">Tentar novamente</string>
@@ -345,7 +345,7 @@
     <string name="chat_choose_file">Escolher arquivo</string>
     <string name="chat_add_a_document_from_files">Adicionar um documento a partir de arquivos</string>
     <string name="chat_start_a_fresh_thread_with_1_s">Comece um novo thread com %1$s</string>
-    <string name="chat_switch_rename_or_remove_one">Switch, renome ou remova um</string>
+    <string name="chat_switch_rename_or_remove_one">Alternar, renomear ou remover</string>
     <string name="chat_model_profile_voice_and_notifications">Modelo, perfil, voz e notificações</string>
     <string name="chat_watch_computer">Ver tela do computador</string>
     <string name="chat_live_view_of_what_1_s_is_doing">Veja o que o %1$s está fazendo</string>
@@ -416,12 +416,12 @@
     <string name="today_add">Adicionar lembranças diárias</string>
     <string name="today_name">Rememorar o título</string>
     <string name="today_clock">Tempo diário (HH:mm)</string>
-    <string name="today_remove">Remova o relato diário</string>
+    <string name="today_remove">Remover lembrete diário</string>
     <string name="today_review">Não poderia confirmar a mudança. Revise a lista atual antes de tentar novamente.</string>
     <string name="today_open_receipts">Abra hoje e lembranças para ver lembranças registradas para sua conta.</string>
     <string name="today_next">Próximo artigo: %1$s</string>
     <string name="today_remove_scope">Ao remover este lembrete diário, as ocorrências registradas dele também serão excluídas da sua conta.</string>
-    <string name="today_undo">Remover em 10 segundos</string>
+    <string name="today_undo">Desfazer a exclusão em até 10 segundos</string>
     <string name="today_edit">Editar %1$s</string>
     <string name="today_edit_heading">Editando o dia a dia</string>
     <string name="today_save">Salvar alterações</string>

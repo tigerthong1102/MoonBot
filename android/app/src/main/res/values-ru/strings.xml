@@ -80,7 +80,7 @@
     <string name="ui_delete">Удалить %1$s?</string>
     <string name="ui_delete_14">Удалить %1$s</string>
     <string name="ui_delete_9">Удалить</string>
-    <string name="ui_delete_routine">Удаление рутины</string>
+    <string name="ui_delete_routine">Удалить регулярную задачу</string>
     <string name="ui_delete_this_queued_message">Удалить это сообщение из очереди</string>
     <string name="ui_dismiss">Скрыть</string>
     <string name="ui_done">Готово</string>
@@ -201,7 +201,7 @@
     <string name="ui_rename">Переименовать %1$s</string>
     <string name="ui_requesting_camera_access">Заявление о доступе к камерам...</string>
     <string name="ui_reset">Сбросить</string>
-    <string name="ui_reset_quick_replies">Быстрые ответы?</string>
+    <string name="ui_reset_quick_replies">Сбросить быстрые ответы?</string>
     <string name="ui_respond_when_a_bot_needs_you">Отвечайте на запросы бота</string>
     <string name="ui_resume">Возобновить</string>
     <string name="ui_retry">Повторить</string>
@@ -345,7 +345,7 @@
     <string name="chat_choose_file">Выберите файл</string>
     <string name="chat_add_a_document_from_files">Добавить документ из файлов</string>
     <string name="chat_start_a_fresh_thread_with_1_s">Запускайте свежую ленту с %1$s</string>
-    <string name="chat_switch_rename_or_remove_one">Переключите, переимените или удалите один</string>
+    <string name="chat_switch_rename_or_remove_one">Переключить, переименовать или удалить</string>
     <string name="chat_model_profile_voice_and_notifications">Модель, профиль, голос и уведомления</string>
     <string name="chat_watch_computer">Смотреть экран компьютера</string>
     <string name="chat_live_view_of_what_1_s_is_doing">Смотреть что делает %1$s</string>
@@ -439,12 +439,12 @@
     <string name="today_add">Добавить ежедневные напоминания</string>
     <string name="today_name">Напомним титул</string>
     <string name="today_clock">Время в день (HH:mm)</string>
-    <string name="today_remove">Удаление повседневной памяти</string>
+    <string name="today_remove">Удалить ежедневное напоминание</string>
     <string name="today_review">Не мог подтвердить эту перемену. Проверьте текущий список, прежде чем попробовать снова.</string>
     <string name="today_open_receipts">Откройте сегодня и напоминания, чтобы увидеть напоминания записаны для вашего аккаунта.</string>
     <string name="today_next">Следующая запись: %1$s</string>
     <string name="today_remove_scope">При удалении этого ежедневного напоминания из аккаунта также удаляется история его срабатываний.</string>
-    <string name="today_undo">Удаление в течение 10 секунд</string>
+    <string name="today_undo">Отменить удаление в течение 10 секунд</string>
     <string name="today_edit">Изменить %1$s</string>
     <string name="today_edit_heading">Единый повседневный напоминание</string>
     <string name="today_save">Сохранить изменения</string>

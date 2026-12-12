@@ -80,7 +80,7 @@
     <string name="ui_delete">ลบ %1$s หรือไม่?</string>
     <string name="ui_delete_14">ลบ %1$s</string>
     <string name="ui_delete_9">ลบ</string>
-    <string name="ui_delete_routine">ลบรูติน</string>
+    <string name="ui_delete_routine">ลบกิจวัตร</string>
     <string name="ui_delete_this_queued_message">ลบข้อความที่เข้าคิวนี้</string>
     <string name="ui_dismiss">ปิด</string>
     <string name="ui_done">เสร็จ</string>
@@ -201,7 +201,7 @@
     <string name="ui_rename">เปลี่ยนชื่อ %1$s</string>
     <string name="ui_requesting_camera_access">การขอเข้าถึงกล้อง</string>
     <string name="ui_reset">รีเซ็ต</string>
-    <string name="ui_reset_quick_replies">ตอบกลับอย่างรวดเร็ว</string>
+    <string name="ui_reset_quick_replies">รีเซ็ตข้อความตอบกลับด่วนไหม</string>
     <string name="ui_respond_when_a_bot_needs_you">ตอบเมื่อบอตต้องการคุณ</string>
     <string name="ui_resume">กลับมาทำงาน</string>
     <string name="ui_retry">ลองอีกครั้ง</string>
@@ -345,7 +345,7 @@
     <string name="chat_choose_file">เลือกไฟล์</string>
     <string name="chat_add_a_document_from_files">เพิ่มเอกสารจากไฟล์</string>
     <string name="chat_start_a_fresh_thread_with_1_s">เริ่มต้นสายใหม่ด้วย %1$s</string>
-    <string name="chat_switch_rename_or_remove_one">สวิตช์, เปลี่ยนชื่อหรือลบหนึ่ง</string>
+    <string name="chat_switch_rename_or_remove_one">สลับ เปลี่ยนชื่อ หรือนำออก</string>
     <string name="chat_model_profile_voice_and_notifications">รูปแบบโปรไฟล์เสียงและแจ้งเตือน</string>
     <string name="chat_watch_computer">ดูหน้าจอคอมพิวเตอร์</string>
     <string name="chat_live_view_of_what_1_s_is_doing">ดูสดสิ่งที่ %1$s ทํา</string>
@@ -439,12 +439,12 @@
     <string name="today_add">เพิ่มคําเตือนประจําวัน</string>
     <string name="today_name">ชื่อจําลอง</string>
     <string name="today_clock">เวลาในแต่ละวัน (HH:mm)</string>
-    <string name="today_remove">ลบคําเตือนประจําวัน</string>
+    <string name="today_remove">ลบการเตือนรายวัน</string>
     <string name="today_review">ไม่สามารถยืนยันการเปลี่ยนแปลงได้ ดูรายการปัจจุบันก่อนที่จะลองอีกครั้ง</string>
     <string name="today_open_receipts">เปิดวันนี้และคําเตือนเพื่อดูคําเตือนที่บันทึกไว้สําหรับบัญชีของคุณ</string>
     <string name="today_next">ครั้งถัดไป: %1$s</string>
     <string name="today_remove_scope">การลบการเตือนรายวันนี้จะลบประวัติการเตือนนี้ออกจากบัญชีของคุณด้วย</string>
-    <string name="today_undo">Undo การกําจัดภายใน 10 วินาที</string>
+    <string name="today_undo">เลิกทำการลบภายใน 10 วินาที</string>
     <string name="today_edit">แก้ไข %1$s</string>
     <string name="today_edit_heading">Edit คําเตือนประจําวัน</string>
     <string name="today_save">บันทึกการเปลี่ยนแปลง</string>

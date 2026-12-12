@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -31,7 +31,7 @@ test("opens a fixed Claude command without passing app credentials to the termin
 
 
 test("the Linux terminal can run Claude from nvm or a custom npm prefix without inheriting relative search paths", { skip: process.platform === "win32" }, t => {
-  const home = mkdtempSync(join(tmpdir(), "startupbot-claude-path-"));
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "startupbot-claude-path-")));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const nvm = join(home, ".nvm/versions/node/v22/bin");
   const custom = join(home, "custom prefix/bin");
@@ -39,11 +39,17 @@ test("the Linux terminal can run Claude from nvm or a custom npm prefix without 
     mkdirSync(bin, { recursive: true });
     writeFileSync(join(bin, "startupbot-claude-test"), "#!/bin/sh\nprintf '%s' \"$1\"", { mode: 0o755 });
   }
-  for (const prefix of ["", custom]) {
-    const PATH = linuxClaudeTerminalPath(home, [prefix, ".", "bin", "/workspace/node_modules/.bin"].join(":"));
-    const parts = PATH.split(":");
-    assert.ok(parts.includes(nvm));
-    assert.ok(!parts.includes("/workspace/node_modules/.bin") && parts.every(p => p.startsWith("/")));
-    assert.equal(execFileSync("/bin/sh", ["-c", "command -v startupbot-claude-test"], { env: { HOME: home, PATH }, encoding: "utf8" }).trim(), join(prefix || nvm, "startupbot-claude-test"));
-  }
+  const config = join(home, ".npmrc");
+  const cli = "startupbot-claude-test";
+  const discover = () => execFileSync("/bin/sh", ["-c", "command -v " + cli], {
+    env: { HOME: home, PATH: linuxClaudeTerminalPath(home) }, encoding: "utf8",
+  }).trim();
+  assert.equal(discover(), join(nvm, cli));
+  rmSync(join(nvm, cli));
+  writeFileSync(config, "prefix=\"${HOME}/custom prefix\"\n", { mode: 0o600 });
+  assert.equal(discover(), join(custom, cli));
+  chmodSync(custom, 0o777);
+  assert.ok(!linuxClaudeTerminalPath(home).split(":").includes(custom));
+  writeFileSync(config, "prefix=/tmp/arbitrary\n");
+  assert.ok(!linuxClaudeTerminalPath(home).split(":").includes("/tmp/arbitrary/bin"));
 });

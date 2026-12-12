@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { nvmBinDirs, terminalLaunch } from "../shared/provider-terminal.mjs";
 import { posix, win32 } from "node:path";
 
@@ -8,10 +8,44 @@ const commands = new Map([
   ["open", "claude"], ["login", "claude auth login"], ["status", "claude auth status --text"], ["logout", "claude auth logout"],
 ]);
 
-export function linuxClaudeTerminalPath(home, inherited = "") {
-  const userBins = [".local/bin", ".claude/local", ".npm-global/bin", ".volta/bin", ".asdf/shims", ".local/share/mise/shims", ".bun/bin", "bin"];
-  const launchPath = inherited.split(":").filter(dir => posix.isAbsolute(dir) && !dir.split("/").includes("node_modules"));
-  return [...new Set(["/usr/local/bin", "/usr/bin", "/bin", ...userBins.map(dir => posix.join(home, dir)), ...launchPath, ...nvmBinDirs(home)])].join(":");
+function privateHomePath(path, home, file = false) {
+  if (path !== home && !path.startsWith(home + "/")) return false;
+  try {
+    let current = path;
+    while (true) {
+      const stat = lstatSync(current);
+      if (stat.uid !== process.getuid() && stat.uid !== 0) return false;
+      if ((stat.mode & 0o022) || stat.isSymbolicLink()) return false;
+      const expectFile = current === path && file;
+      if (expectFile ? !stat.isFile() : !stat.isDirectory()) return false;
+      if (current === home) break;
+      current = posix.dirname(current);
+    }
+    return true;
+  } catch { return false; }
+}
+
+function configuredNpmBin(home) {
+  const config = posix.join(home, ".npmrc");
+  if (!privateHomePath(config, home, true) || lstatSync(config).size > 64 * 1024) return [];
+  const match = /^\s*prefix\s*=\s*(.+?)\s*$/m.exec(readFileSync(config, "utf8"));
+  if (!match) return [];
+  const prefix = match[1].replace(/^["'](.*)["']$/, "$1").replace(/^(?:~|\$\{HOME\})(?=\/)/, home);
+  return posix.isAbsolute(prefix) ? [posix.resolve(prefix, "bin")] : [];
+}
+
+export function linuxClaudeTerminalPath(home) {
+  const system = ["/usr/local/bin", "/usr/bin", "/bin"];
+  try {
+    const base = realpathSync(home);
+    const userBins = [".local/bin", ".claude/local", ".npm-global/bin", ".volta/bin", ".asdf/shims", ".local/share/mise/shims", ".bun/bin", "bin"];
+    const dirs = [...userBins.map(dir => posix.join(base, dir)), ...nvmBinDirs(base), ...configuredNpmBin(base)];
+    return [...new Set([...system, ...dirs.filter(dir => {
+      if (!privateHomePath(dir, base)) return false;
+      const cli = posix.join(dir, "claude");
+      return !existsSync(cli) || privateHomePath(realpathSync(cli), base, true);
+    })])].join(":");
+  } catch { return system.join(":"); }
 }
 
 // Terminal owns the session. Renderer input selects a fixed command and never becomes shell text.
@@ -33,7 +67,7 @@ export async function openClaudeTerminal(action, platform = process.platform, st
     ? win32.join(env.SystemRoot, "System32", "WindowsPowerShell", "v1.0", launch.command)
     : "/usr/bin/" + launch.command;
   if (windows) env.Path = source.Path ?? source.PATH;
-  else if (platform === "linux") env.PATH = linuxClaudeTerminalPath(cwd, source.PATH);
+  else if (platform === "linux") env.PATH = linuxClaudeTerminalPath(cwd);
   else env.PATH = cwd + "/.local/bin:/usr/local/bin:/usr/bin:/bin";
   return new Promise((resolve) => {
     try {

@@ -60,7 +60,7 @@ export function installCompany({el,api,owner,locale}) {
       content.append(access === "pilot" ? button("add",()=>edit({version},{})) : node("p",t("limited")));
     });
   }
-  function edit(scope,profile) {
+  function edit(scope,profile,original=profile) {
     const form = node("form"), optional = node("details");
     form.autocomplete = "off";
     optional.append(node("summary",t("more")));
@@ -94,6 +94,20 @@ export function installCompany({el,api,owner,locale}) {
     field("source",200);
     for (const [key,max] of Object.entries({priority:300,deadline:0,blocker:300,customer:120,question:500,
       consent:0,quote:200,brand:200,performance:300})) field(key,max);
+    const resetConsent = () => { inputs.consent.checked = false; };
+    let priorCustomer = inputs.customer.value.trim();
+    inputs.customer.oninput = () => {
+      const customer = inputs.customer.value.trim();
+      if (customer === priorCustomer) return;
+      if (priorCustomer) {
+        inputs.question.value = "";
+        inputs.quote.value = "";
+      }
+      priorCustomer = customer;
+      resetConsent();
+    };
+    inputs.question.oninput = resetConsent;
+    inputs.source.oninput = resetConsent;
     const submit = button("preview",null);
     submit.type = "submit";
     form.append(optional,submit);
@@ -109,8 +123,24 @@ export function installCompany({el,api,owner,locale}) {
       }
       preview.append(node("p",t("policy")));
       if (scope.id) preview.append(node("p",t("replace")));
-      preview.append(button("edit",()=>edit(scope,proposed)),button("save",()=>request(scope.id ? "replace":"create",
-        {...scope,profile:proposed,clearTasks:true})));
+      const reviewedFor = {};
+      const save = button("save",()=>request(scope.id ? "replace":"create",
+        {...scope,profile:proposed,clearTasks:true,reviewedFor,consentFor:proposed.consent ? proposed.customer : undefined}));
+      const repeated = ["question","quote"].filter(key => original.customer && original.customer !== proposed.customer &&
+        proposed[key] && proposed[key] === original[key]);
+      if (repeated.length) {
+        save.disabled = true;
+        const label = node("label",t("reviewContact")+" · "+proposed.customer);
+        const checked = node("input");
+        checked.type = "checkbox";
+        checked.onchange = () => {
+          save.disabled = !checked.checked;
+          for (const key of repeated) reviewedFor[key] = checked.checked ? proposed.customer : undefined;
+        };
+        label.prepend(checked);
+        preview.append(label);
+      }
+      preview.append(button("edit",()=>edit(scope,proposed,original)),save);
       preview.dataset.preview = "true";
       content.replaceChildren(preview);
       panel.scrollTop = 0;
@@ -181,7 +211,7 @@ export function installCompany({el,api,owner,locale}) {
       versions.append(node("summary",t("previous")));
       for (const record of history) {
         if (!record.revoked) {
-          const restore = button("edit",()=>edit(scope,record));
+          const restore = button("edit",()=>edit(scope,{...record,consent:false},profile));
           restore.textContent += " · "+new Date(record.updatedAt).toLocaleString(locale);
           versions.append(restore);
         }

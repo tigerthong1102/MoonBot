@@ -7,6 +7,7 @@ const labels = {
   priority:["Top priority","Ưu tiên hàng đầu"],deadline:["Due date","Hạn chót"],blocker:["Blocker","Vướng mắc"],
   customer:["Customer name","Tên khách hàng"],question:["Customer question","Câu hỏi của khách"],quote:["Approved quote","Báo giá đã duyệt"],
   brand:["Brand guidance","Hướng dẫn thương hiệu"],performance:["Results and period, if known","Kết quả và kỳ đo nếu có"],
+  reviewContact:["I checked that the repeated details belong to this customer","Tôi đã kiểm tra thông tin trùng với hồ sơ trước và xác nhận đúng khách hàng này"],
   consent:["The customer has agreed to follow-up","Khách đã đồng ý nhận phản hồi"],
   more:["Optional details for reports and drafts","Bổ sung thông tin cho báo cáo và bản nháp"],
   intro:["Only enter data you may store on this pilot server. No personal chat is imported.","Chỉ nhập dữ liệu được phép lưu trên máy chủ thử nghiệm. Trò chuyện cá nhân được giữ riêng."],

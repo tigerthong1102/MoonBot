@@ -94,6 +94,15 @@ export function companyStore(db) {
     }
     if (action === "replace") {
       const profile = approved(body.profile,now);
+      if (profile.customer !== state.profile.customer && state.profile.customer) {
+        for (const key of ["question","quote"]) {
+          if (profile[key] && profile[key] === state.profile[key] && body.reviewedFor?.[key] !== profile.customer)
+            invalid();
+        }
+      }
+      const changedContact = ["customer","question","source"].some(key => profile[key] !== state.profile[key]);
+      if (profile.consent && (changedContact || !state.profile.consent) &&
+          (!profile.customer || body.consentFor !== profile.customer)) invalid();
       if (Object.entries(profile).every(([key,value]) => key === "updatedAt" || value === state.profile[key]))
         return view(revision);
       if (state.tasks.length && body.clearTasks !== true) invalid();

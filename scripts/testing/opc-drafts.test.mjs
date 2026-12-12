@@ -73,8 +73,10 @@ it("distinguishes recent, stale and unavailable company records", () => {
     ...vi, updatedAt: undefined, priority: "", deadline: "", customer: "", question: "", blocker: "",
   }, now);
   expect(missing).toContain("Chưa xác định được thời điểm cập nhật");
-  expect(missing).toContain("Hạn chót — Chưa cung cấp");
-  expect(missing).toContain("chọn bước tiếp theo");
+  expect(missing).toContain("Chưa cung cấp — Việc ưu tiên, Hạn chót, Vướng mắc, Khách hàng trong hồ sơ, Câu hỏi trong hồ sơ");
+  expect(missing.match(/Chưa cung cấp/g)).toHaveLength(1);
+  expect(missing).toContain("Chọn một vấn đề của khách");
+  expect(missing).not.toContain("xác nhận việc ưu tiên");
 });
 
 it.each([
@@ -120,4 +122,15 @@ it.each([
   expect(established).toContain("one recurring task");
   expect(established).toContain(processPlan);
   expect(established).toContain("record the time and corrections");
+});
+
+it("directs the owner to a blocker, recorded question or first task if no priority is set",()=>{
+  const company = {...en,stage:"existing",priority:""};
+  expect(draft("brief",company,now)).toContain("Decide who can remove");
+  const clear = {...company,blocker:""};
+  expect(draft("brief",clear,now)).toContain("Review the customer question first");
+  const empty = draft("brief",{...clear,question:"",customer:""},now);
+  expect(empty).toContain("Choose a task for today");
+  expect(empty).toContain("Not provided — Priority, Blocker, Customer activity on file, Customer question on file");
+  expect(empty).not.toContain("Confirm the priority");
 });

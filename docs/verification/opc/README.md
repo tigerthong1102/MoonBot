@@ -63,3 +63,22 @@ Use approved non-sensitive data only. Keep personal and customer material out of
 Before paid testing, request a bounded provider allowance and test identities, approved recipient and
 connector scope, sandbox merchant access, device/signing access and distribution review.
 Without approval the real-provider spending ceiling is zero. Keep external actions disabled.
+
+### Follow-up verification
+
+#386 requires fresh review when changing customers. On the local combination of #378–386
+and main 42c15bff8c, 850 tests passed across 41 suites at 4b08de76dd. TypeScript checks,
+a fake personal chat and the packaged server smoke passed on the preceding integration
+4bb2728183. Those server checks do not cover a packaged OPC client.
+
+The compact brief follow-up adds four minimal records (new and existing, English and Vietnamese)
+to the original 120 cases. The original 20 per language and pack keep their own gate. All four
+additional cases must pass. The archived JSON above remains the earlier run at ed7a270.
+The extended run produced 112 pending drafts and 12 required blocks. All 124 structural checks passed.
+The first brief listed five absent fields separately. The revised brief groups them and suggests
+a specific step without assuming a priority exists. Existing reviewed text remains unchanged.
+
+The [before](./brief-before.png) and [after](./brief-after.png) captures use Safari in an isolated
+iPhone 17e simulator on iOS 27.2. A synthetic signed-in shell and temporary pilot fixture drove
+the Vietnamese company view. Both reported a 390 CSS pixel panel with no horizontal overflow.
+This does not qualify sign-in, the native app or any physical phone.

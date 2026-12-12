@@ -477,8 +477,6 @@ OMB_SERVER_NAME=startupbot-podman
 OMB_CLI_PREFIX=podman exec -it startupbot startupbot
 ENV
   fi
-  # The only CLI prefix emitted by shipped MausBot Podman installers used both the old container and command names.
-  # Migrate that generated default; keep any operator-supplied prefix unchanged.
   case "$(env_value "$INSTALL_DIR/server.env" OMB_CLI_PREFIX)" in
     "podman exec -it openmausbot openmausbot")
       set_env "$INSTALL_DIR/server.env" OMB_CLI_PREFIX "podman exec -it startupbot startupbot"

@@ -459,6 +459,13 @@ Tạm dừng để chặn việc mới. Hủy lịch để chấm dứt các l�
 lịch và kết quả trong cơ sở dữ liệu hoạt động. Bản xuất và bản sao lưu cần xóa riêng.
 Duyệt bản nháp chỉ ghi nhận đánh giá nội bộ. Không có lệnh gửi, đăng, gọi AI hoặc chi tiền.
 
+Trên iPhone, dùng tài khoản di động có quyền thử và mở **Cài đặt → Hôm nay và lời nhắc → Công ty của tôi**.
+Chọn **Tạo**, điền hồ sơ, kiểm tra lại rồi lưu. Hồ sơ mới chưa cấp quyền dùng dữ liệu khách hàng.
+Dùng web để bổ sung nguồn, xác nhận lại dữ liệu quá 24 giờ, xuất hoặc xóa hồ sơ và quản lý lịch.
+Mở công ty trên điện thoại cũng có thể chạy lịch đến hạn. Tạm dừng hủy phần kế hoạch còn lại.
+Nếu mất kết nối khi lưu, tải lại danh sách rồi kiểm tra công ty trước khi thử lại.
+Khi hết quyền, mục công ty trên iPhone sẽ ẩn. Các thao tác quản lý dữ liệu vẫn có trên web.
+
 Khi hết kỳ, hủy gói, hoàn tiền dù chỉ một phần, có tranh chấp chưa giải quyết hoặc sai phiên bản,
 quyền theo gói bị dừng. Người dùng vẫn có thể đọc, xuất, dừng, thu hồi và xóa. Không yêu cầu khách mua lại.
 Đơn cũ có thể chặn mua cho tới hết kỳ. Đối chiếu kỳ, đơn và trạng thái hoàn tiền trên môi trường thử.

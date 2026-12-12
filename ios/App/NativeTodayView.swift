@@ -26,6 +26,8 @@ struct NativeTodayView: View {
     let connectionID: String
     @State private var snapshot: (CompanionClient.TodayActivity, CompanionClient.ReminderList)?
     @State private var failed = false
+    @State private var company: CompanyScope?
+    private struct CompanyScope: Identifiable { let id: UUID; let account: String }
 
     @State private var editing: CompanionClient.ReminderList?
     @State private var removal: PendingReminderRemoval?
@@ -44,6 +46,10 @@ struct NativeTodayView: View {
                 if failed {
                     Text("Could not load today’s activity.")
                 } else if loadedRevision == session.clientRevision, let (report, list) = snapshot {
+                    if let account = report.opcAccount, account == list.account {
+                        Button("My company") { company = CompanyScope(id: session.clientRevision, account: account) }
+                            .disabled(saving || removal != nil)
+                    }
                     Section("Completed replies today") {
                         if report.lines.isEmpty { Text("No completed replies today.") }
                         ForEach(report.lines, id: \.id) { row in
@@ -120,6 +126,9 @@ struct NativeTodayView: View {
             }
         }
         .navigationTitle("Today and reminders")
+        .sheet(item: $company) { scope in
+            CompanyWorkspaceView(connectionID: connectionID, revision: scope.id, account: scope.account)
+        }
         .sheet(isPresented: Binding(get: { editing != nil }, set: { if !$0 { closeEditor(discard: false) } })) {
             NavigationStack {
                 Form {

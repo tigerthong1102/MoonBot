@@ -1,0 +1,219 @@
+import CompanionCore
+import SwiftUI
+
+struct CompanyWorkspaceView: View {
+    @EnvironmentObject private var session: Session
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
+    let connectionID: String
+    let revision: UUID
+    let account: String
+    @State private var index: CompanyIndex?
+    @State private var record: CompanyRecord?
+    @State private var setup = CompanySetup()
+    @State private var editing = false
+    @State private var preview = false
+    @State private var failed = false
+    @State private var busy = false
+    @State private var ticket = UUID()
+    @State private var preparedID: String?
+
+    private var current: Bool {
+        session.isMobileAccount && session.connection?.id == connectionID && session.clientRevision == revision
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollViewReader { reader in
+                Form {
+                    if current, phase == .active {
+                        if failed {
+                            Text("Could not confirm the change. Review the current list before trying again.")
+                            Button("Refresh") { run(nil) }
+                        } else if editing, let index {
+                            companySetup(index)
+                        } else if let record {
+                            company(record)
+                        } else if let index {
+                            ForEach(index.companies) { entry in
+                                Button { run(.visit(entry.id)) } label: { Text(verbatim: entry.name) }
+                            }
+                            if index.companies.count < 8 {
+                                Button("Create") { editing = true }
+                            } else { Text("Limit of 8 companies reached.") }
+                        }
+                        if busy { ProgressView() }
+                    }
+                }
+                .onChange(of: preparedID) { _, id in
+                    if let id { reader.scrollTo(id, anchor: .top) }
+                }
+            }
+            .disabled(busy)
+            .navigationTitle("My company")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    if editing {
+                        Button("Back") {
+                            if preview { preview = false } else { editing = false }
+                        }.disabled(busy)
+                    } else if record != nil {
+                        Button("Back") { run(nil) }.disabled(busy)
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }.disabled(busy)
+                }
+            }
+        }
+        .interactiveDismissDisabled(busy)
+        .onChange(of: current, initial: true) { _, valid in if !valid { dismiss() } }
+        .onChange(of: phase, initial: true) { _, value in
+            if value == .active {
+                if current && !editing && !failed { run(nil) }
+            } else {
+                ticket = UUID()
+                if busy { failed = true; editing = false; preview = false }
+                busy = false
+                record = nil
+                if !editing { index = nil }
+            }
+        }
+        .onDisappear { ticket = UUID() }
+    }
+
+    @ViewBuilder private func companySetup(_ index: CompanyIndex) -> some View {
+        Text("Only save information you may store on this pilot server.")
+        if preview {
+            Section {
+                LabeledContent("Name", value: setup.name)
+                LabeledContent("Business stage") { Text(setup.stage == "existing" ? "Operating" : "Testing an idea") }
+                LabeledContent("Business type") {
+                    if setup.template == "saas" { Text(verbatim: "SaaS") }
+                    else { Text(setup.template == "agency" ? "Services" : "Online store") }
+                }
+                LabeledContent("Goal", value: setup.goal)
+                LabeledContent("Product or service", value: setup.product)
+                LabeledContent("Target customers", value: setup.audience)
+                LabeledContent("Source", value: setup.source)
+            }
+            Button("Save") {
+                run(.create(setup, version: index.version, language: locale.language.languageCode?.identifier ?? "en"))
+            }
+        } else {
+            Section {
+                TextField("Name", text: $setup.name)
+                Picker("Business stage", selection: $setup.stage) {
+                    Text(verbatim: "—").tag("")
+                    Text("Testing an idea").tag("new")
+                    Text("Operating").tag("existing")
+                }
+                Picker("Business type", selection: $setup.template) {
+                    Text(verbatim: "—").tag("")
+                    Text(verbatim: "SaaS").tag("saas")
+                    Text("Services").tag("agency")
+                    Text("Online store").tag("shop")
+                }
+                TextField("Goal", text: $setup.goal, axis: .vertical)
+                TextField("Product or service", text: $setup.product, axis: .vertical)
+                TextField("Target customers", text: $setup.audience, axis: .vertical)
+                TextField("Source", text: $setup.source, axis: .vertical)
+            }
+            .autocorrectionDisabled()
+            if !setup.complete { Text("Complete all fields. Use one line per field.").foregroundStyle(.secondary) }
+            Button("Continue") { preview = true }.disabled(!setup.complete)
+        }
+    }
+
+    @ViewBuilder private func company(_ value: CompanyRecord) -> some View {
+        Section {
+            Text(verbatim: value.name).font(.headline)
+            if let goal = value.goal { Text(verbatim: goal) }
+            if let priority = value.priority, !priority.isEmpty { Text(verbatim: priority).bold() }
+            if let deadline = value.deadline, !deadline.isEmpty { LabeledContent("Deadline", value: deadline) }
+            if let blocker = value.blocker, !blocker.isEmpty { LabeledContent("Blocker", value: blocker) }
+            if let source = value.source { LabeledContent("Source", value: source) }
+            if let updated = value.updatedAt {
+                Text(Date(timeIntervalSince1970: Double(updated)/1000), format: .dateTime).foregroundStyle(.secondary)
+            }
+            if value.revoked || value.stale { Text("Check the source in the web app before continuing.") }
+            if !value.revoked {
+                if !value.paused && value.hasRemaining == true { Text("Pausing cancels the remaining plan.").foregroundStyle(.secondary) }
+                Button(value.paused ? "Resume" : "Pause") { run(.pause(value, paused: !value.paused)) }
+                Button("Refresh") { run(.visit(value.id)) }
+            }
+        }
+        if !value.revoked {
+            Section {
+                Text("Internal drafts only. No paid AI or sending.")
+                ForEach(value.available, id: \.self) { kind in
+                    Button(title(kind)) { run(.draft(value, kind: kind)) }
+                }
+            }
+            ForEach(value.tasks) { draft in
+                Section {
+                    Text(verbatim: draft.output).textSelection(.enabled).id(draft.id)
+                    if draft.status == "review" {
+                        if !value.stale {
+                            Button("Accept draft") { run(.decide(value, task: draft.id, accept: true)) }
+                        }
+                        Button("Reject draft", role: .destructive) { run(.decide(value, task: draft.id, accept: false)) }
+                    } else if draft.status == "accepted" { Text("Accepted") }
+                    else if draft.status == "rejected" { Text("Rejected") }
+                } header: { Text(title(draft.kind)) }
+            }
+        }
+    }
+
+    private func title(_ kind: String) -> LocalizedStringKey {
+        switch kind {
+        case "brief": return "Daily brief"
+        case "sales": return "Sales reply"
+        case "marketing": return "Campaign"
+        case "cash": return "Cash reconciliation"
+        case "week": return "First week"
+        default: return "—"
+        }
+    }
+
+    private func run(_ action: CompanyAction?) {
+        guard current, phase == .active, !busy else { return }
+        let request = UUID()
+        ticket = request
+        busy = true
+        failed = false
+        Task { @MainActor in
+            defer { if ticket == request { busy = false } }
+            do {
+                guard ticket == request, current else { return }
+                if let action {
+                    let next = try await session.mobileAccountRequest(connectionID: connectionID) {
+                        try await $0.company(account: account, action: action)
+                    }
+                    guard ticket == request, current else { return }
+                    if case .create = action { setup = CompanySetup() }
+                    record = next
+                    if case let .draft(_, kind) = action {
+                        preparedID = next.tasks.first(where: { $0.kind == kind })?.id
+                    }
+                    index = nil
+                } else {
+                    let next = try await session.mobileAccountRequest(connectionID: connectionID) {
+                        try await $0.companies(account: account)
+                    }
+                    guard ticket == request, current else { return }
+                    index = next
+                    record = nil
+                }
+            } catch {
+                guard ticket == request, current else { return }
+                record = nil
+                index = nil
+                failed = true
+            }
+            editing = false
+            preview = false
+        }
+    }
+}

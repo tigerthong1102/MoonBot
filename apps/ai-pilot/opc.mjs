@@ -65,7 +65,7 @@ export function companyStore(db) {
   const read = db.prepare("SELECT revision,state FROM opc_companies WHERE owner=? AND id=?");
   const version = db.prepare("SELECT version FROM opc_versions WHERE owner=?");
   const bump = db.prepare("INSERT INTO opc_versions VALUES(?,1) ON CONFLICT(owner) DO UPDATE SET version=version+1");
-  return function company(owner, body) {
+  return function company(owner, body, {freshDraft=false}={}) {
     if (!db.isTransaction) throw new Error("Company operation requires a transaction");
     const {action,id,revision} = body;
     const now = Date.now();
@@ -175,6 +175,7 @@ export function companyStore(db) {
     } else if (action === "unschedule") {
       delete state.schedule;
     } else if (action === "draft") {
+      if (freshDraft) requireFresh(state,now);
       if (state.paused || state.profile.revoked) throw new Fault(409,"opc_paused");
       if (!workKinds.includes(body.kind)) invalid();
       if (state.tasks.some(task => task.kind === body.kind)) return view(revision);

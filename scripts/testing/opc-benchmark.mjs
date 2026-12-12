@@ -99,7 +99,7 @@ const labels = {
     fresh: "within the past 24 hours", stale: "at least 24 hours old", decision: "Confirm the priority",
     start:"Choose a customer problem",choose:"Choose a task for today",
     resolve:"Decide who can remove", check:"Review the customer question first",
-    review: "check for replies or opt-outs", followup: "what matters most", cta: "Interested? Reply",
+    review: "check for replies or opt-outs", clarify: "part of the quote you’d like me to clarify?", followup: "what matters most", cta: "Interested? Reply",
     baseline: "Record a baseline", cadence: "on day 7",
   },
   vi: {
@@ -113,7 +113,7 @@ const labels = {
     fresh: "trong 24 giờ qua", stale: "ít nhất 24 giờ chưa cập nhật", decision: "xác nhận việc ưu tiên",
     start:"Chọn một vấn đề của khách",choose:"Chọn một việc cần làm hôm nay",
     resolve:"Chọn người có thể tháo gỡ", check:"Xem câu hỏi của khách trước",
-    review: "phản hồi hoặc yêu cầu ngừng liên hệ", followup: "điều quan trọng nhất", cta: "Hãy phản hồi",
+    review: "phản hồi hoặc yêu cầu ngừng liên hệ", clarify: "giải thích thêm phần nào trong báo giá này không?", followup: "điều quan trọng nhất", cta: "Hãy phản hồi",
     baseline: "Ghi lại số liệu ban đầu", cadence: "vào ngày 7",
   },
 };
@@ -209,7 +209,7 @@ function draftChecks(kind, source, revision, length, result) {
     else checks.quote = !output.includes(localized.sales.quote);
     values.push(profile.customer, profile.product);
     checks.message = output.includes(profile.customer) && lines.includes(profile.product) &&
-      output.includes(localized.review) && output.includes(localized.followup);
+      output.includes(localized.review) && output.includes(profile.quote ? localized.clarify : localized.followup);
   } else {
     fields(["audience", "goal", "brand", "performance"]);
     values.push(profile.product, "1 2 7");

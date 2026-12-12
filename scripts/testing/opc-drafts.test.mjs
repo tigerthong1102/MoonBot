@@ -134,3 +134,14 @@ it("directs the owner to a blocker, recorded question or first task if no priori
   expect(empty).toContain("Not provided — Priority, Blocker, Customer activity on file, Customer question on file");
   expect(empty).not.toContain("Confirm the priority");
 });
+
+it.each([
+  [en, "£15 per month, printing excluded.", "part of the quote", "what matters most"],
+  [vi, "6 triệu đồng, chưa bao gồm in ấn.", "phần nào trong báo giá", "điều quan trọng nhất"],
+])("keeps the approved terms intact and follows up on the quote in case %#", (company, quote, clarify, generic) => {
+  const result = draft("sales", { ...company, quote }, now);
+  expect(result.split(quote)).toHaveLength(2);
+  expect(result.indexOf(clarify)).toBeGreaterThan(result.indexOf(quote));
+  expect(result).not.toContain(generic);
+  expect(draft("sales", { ...company, quote: "" }, now)).not.toContain(clarify);
+});

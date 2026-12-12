@@ -34,6 +34,8 @@ const copy = {
       review: "Before using this draft, confirm the details and check for replies or opt-outs.",
       greeting: (name) => `Hi ${name},`,
       message: (product) => `Thank you for your question. Here’s the information I have about our offer.\n\n${product}`,
+      quoted: "Thanks for asking. Here’s the quote for this offer.",
+      clarify: "Is there a part of the quote you’d like me to clarify?",
       action: "Could you tell me what matters most for your decision? That will help me confirm the details for you.",
     },
     marketing: {
@@ -105,6 +107,8 @@ const copy = {
       review: "Trước khi dùng bản nháp, hãy xác nhận nội dung và kiểm tra phản hồi hoặc yêu cầu ngừng liên hệ.",
       greeting: (name) => `Chào ${name},`,
       message: (product) => `Cảm ơn bạn đã gửi câu hỏi. Mình gửi bạn thông tin về sản phẩm hoặc dịch vụ bên mình.\n\n${product}`,
+      quoted: "Cảm ơn bạn đã hỏi. Mình gửi bạn báo giá cho hạng mục sau.",
+      clarify: "Bạn muốn mình giải thích thêm phần nào trong báo giá này không?",
       action: "Bạn có thể chia sẻ điều quan trọng nhất khi cân nhắc lựa chọn không? Mình sẽ dựa vào đó để xác nhận thông tin phù hợp.",
     },
     marketing: {
@@ -204,9 +208,9 @@ function render(kind, company, now) {
         sales.review,
         "",
         sales.greeting(company.customer),
-        sales.message(company.product),
-        ...(company.quote ? [field(sales.quote, company.quote)] : []),
-        sales.action,
+        ...(company.quote
+          ? [sales.quoted, company.product, field(sales.quote, company.quote), sales.clarify]
+          : [sales.message(company.product), sales.action]),
       ].join("\n");
     }
     case "marketing": {

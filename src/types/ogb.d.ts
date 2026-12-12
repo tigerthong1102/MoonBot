@@ -487,6 +487,7 @@ const __APP_VERSION__: string;
       };
       /** Copies an engine install command and opens a blank terminal. False
        * when no terminal could be launched; the clipboard still has it. */
+      readClaudeTerminalAccount?(): Promise<{ authenticated: boolean; email?: string; plan?: string; method?: "api-key" } | null>;
       openClaudeTerminal?(action: "open" | "login" | "status" | "logout"): Promise<boolean>;
       openInstallTerminal?(command: string): Promise<boolean>;
       /** Writes plain text to the system clipboard; false on failure. Absent on older builds. */

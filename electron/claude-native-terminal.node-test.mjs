@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
-import { linuxClaudeTerminalPath, openClaudeTerminal } from "./claude-native-terminal.mjs";
+import { linuxClaudeTerminalPath, openClaudeTerminal, readClaudeTerminalAccount } from "./claude-native-terminal.mjs";
 
 test("opens a fixed Claude command without passing app credentials to the terminal launcher", async () => {
   const calls = [];
@@ -52,4 +52,27 @@ test("the Linux terminal can run Claude from nvm or a custom npm prefix without 
   assert.ok(!linuxClaudeTerminalPath(home).split(":").includes(custom));
   writeFileSync(config, "prefix=/tmp/arbitrary\n");
   assert.ok(!linuxClaudeTerminalPath(home).split(":").includes("/tmp/arbitrary/bin"));
+});
+
+test("local Claude status exposes only confirmed account details and never forwards app billing", async t => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "startupbot-account-")));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const bin = join(home, ".local", "bin");
+  mkdirSync(bin, { recursive: true });
+  const cli = join(bin, process.platform === "win32" ? "claude.exe" : "claude");
+  writeFileSync(cli, "");
+  const check = (value, error = null) => readClaudeTerminalAccount((exe, args, options, done) => {
+    assert.equal(exe, cli);
+    assert.deepEqual(args, ["auth", "status", "--json"]);
+    assert.equal(options.env.ANTHROPIC_API_KEY, undefined);
+    assert.equal(options.env.CLAUDE_CONFIG_DIR, undefined);
+    done(error, JSON.stringify(value));
+  }, process.platform === "win32" ? "win32" : "darwin", home, { HOME: home, ANTHROPIC_API_KEY: "fixture", CLAUDE_CONFIG_DIR: "fixture" });
+  const user = { loggedIn: true, email: "test@example.org", subscriptionType: "max", extra: "ignored" };
+  assert.deepEqual(await check(user), { authenticated: true, email: user.email, plan: "max" });
+  assert.deepEqual(await check({ ...user, authMethod: "api_key" }), { authenticated: true, method: "api-key" });
+  assert.deepEqual(await check({ ...user, loggedIn: false }, { code: 1 }), { authenticated: false });
+  assert.deepEqual(await check({ ...user, subscriptionType: "unknown", email: "invalid" }), { authenticated: true });
+  assert.equal(await check(user, { killed: true }), null);
+  assert.equal(await check({}), null);
 });

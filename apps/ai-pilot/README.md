@@ -468,3 +468,25 @@ Hàm đối soát nội bộ opcReferrals.estimate cần bằng chứng số thu
 đã hoàn lũy kế. Thiếu dữ liệu thì kết quả chưa xác định. Chính sách v1 tính 10% số đủ điều kiện,
 làm tròn xuống theo đơn vị nhỏ nhất của tiền tệ, loại trừ nạp thêm. Đây là dự tính chờ duyệt.
 Chưa có phê duyệt chi, xử lý gian lận đầy đủ hoặc trả tiền. Không dùng làm cam kết với đối tác.
+
+### OPC draft batches
+
+Open a reviewed company and choose **Prepare several drafts**. Check the selected tasks and source before starting.
+Sales requires consent, a question and a customer. Cash requires a balanced statement and separate reference.
+The gateway accepts only the predefined draft kinds with a zero paid-call limit. Individual decisions remain separate.
+
+Closing the panel stops new requests. Requests already sent can finish. After a disconnect, reopen the company and
+check saved drafts. Continue only the remaining work, or cancel it. A pause invalidates the plan. Resuming requires a
+new selection. Canceling or pausing keeps completed drafts. Editing, revoking or deleting the source can remove them.
+A scheduled or manual draft that satisfies a pending step is identified by its origin. Only one plan can be pending
+per company, and a new selection replaces the completed plan metadata. Export before changing records.
+
+The browser overlaps independent HTTP requests, with lower concurrency on constrained devices. The gateway bounds
+concurrent issuer checks for these requests per owner and process. It rechecks the current session, grant, source
+age and plan before a serialized SQLite mutation. No background worker, paid retry or provider route is enabled.
+A busy response stops further launches. Reload before continuing. The controls do not limit other pilot features.
+Do not use this as a general scheduler for paid tools or external actions.
+
+Run `node scripts/testing/opc-work-benchmark.mjs` for 12 paired single-company trials per issuer condition on
+synthetic data. The delayed condition adds 15 ms inside the test issuer. The timing covers the five step requests,
+excluding setup and human review. Peak RSS includes the fixture. These numbers do not measure human acceptance.

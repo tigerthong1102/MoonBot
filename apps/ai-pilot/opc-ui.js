@@ -1,3 +1,4 @@
+import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
 import { companyText } from "./opc-copy.js";
 
@@ -48,6 +49,29 @@ export function installCompany({el,api,owner,locale}) {
       panel.scrollTop = 0;
     } finally {
       if (version === generation) { pending = false; content.inert = false; }
+    }
+  }
+  async function start(data) {
+    if (!panel.open) return;
+    const version = ++generation, account = owner(), id = data.id;
+    const current = () => panel.open && version===generation && owner()===account && access==="pilot";
+    pending = false;
+    content.inert = false;
+    const progress = node("p");
+    progress.setAttribute("role","status");
+    content.replaceChildren(node("h3",data.profile.name),progress,node("p",t("workCost")),
+      button("cancelWork",()=>request("cancelPlan",{id,plan:data.plan.id})));
+    try {
+      await runPlan(data,{
+        current,device:globalThis.navigator,
+        step:async body=>(await api("opc",body,AbortSignal.timeout(15000))).json(),
+        progress:done=>{progress.textContent=t("prepared")+" · "+done+"/"+data.plan.kinds.length;},
+      });
+      if (current()) await request("read",{id});
+    } catch (error) {
+      if (!current()) return;
+      progress.textContent = t(error.code) || t("error");
+      content.append(button("retry",()=>request("read",{id})));
     }
   }
   function list() {
@@ -259,6 +283,12 @@ export function installCompany({el,api,owner,locale}) {
         }
       }
     } else content.append(node("p",t("limited")));
+    if (access!=="pilot" && data.remaining?.length) {
+      content.append(button("cancelWork",()=>request("cancelPlan",{id,plan:data.plan.id})));
+    } else if (access==="pilot") {
+      const controls = workControls(data,{node,button,t,request,start});
+      if (controls) content.append(controls);
+    }
     if (data.schedule) {
       content.append(node("p",t("next")+" · "+new Date(data.schedule.nextAt).toLocaleString(locale)+" · "+data.schedule.time+" "+data.schedule.timeZone),
         button("unschedule",()=>request("unschedule",scope)));
@@ -315,7 +345,7 @@ export function installCompany({el,api,owner,locale}) {
   panel.ontoggle = () => {
     if (content.querySelector("[data-setup],[data-preview]")) return;
     if (panel.open) void list();
-    else { generation++; pending = false; content.replaceChildren(); notice.replaceChildren(); }
+    else { generation++; pending = false; content.inert = false; content.replaceChildren(); notice.replaceChildren(); }
   };
   return reset;
 }

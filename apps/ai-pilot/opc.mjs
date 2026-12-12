@@ -1,3 +1,4 @@
+import {capacity,planWork,remaining,requireFresh} from "./opc-work.mjs";
 import { reconcileCash } from "./opc-cash.js";
 import { nextDaily } from "./mobile-reminders.mjs";
 import { draft } from "./opc-drafts.mjs";
@@ -40,9 +41,10 @@ function approved(input, now) {
   return profile;
 }
 
-function prepare(state,kind,now) {
+function prepare(state,kind,now,origin="manual") {
   const output = draft(kind,state.profile,now);
-  state.tasks.unshift({id:randomUUID(),kind,status:"review",createdAt:now,
+  const plan = state.plan?.kinds.includes(kind) ? {plan:state.plan.id,origin} : {};
+  state.tasks.unshift({id:randomUUID(),kind,...plan,status:"review",createdAt:now,
     sourceUpdatedAt:state.profile.updatedAt,output,modelCalls:0,providerCostMicros:0});
 }
 
@@ -83,16 +85,28 @@ export function companyStore(db) {
     const row = read.get(owner,id);
     if (!row) throw new Fault(404,"opc_missing");
     const state = JSON.parse(row.state);
-    const view = current => ({id,revision:current,...state,stale:now-state.profile.updatedAt >= 86400000});
+    const view = current => ({id,revision:current,...state,...(state.plan ? {workLimit:capacity(),remaining:remaining(state)} : {}),stale:now-state.profile.updatedAt >= 86400000});
     if (action === "read") return view(row.revision);
     if (action === "visit") {
       const plan = state.schedule;
       if (!plan || state.paused || state.profile.revoked || now < plan.nextAt) return view(row.revision);
       plan.nextAt = nextDaily(plan.time,plan.timeZone,now);
-      if (!state.tasks.some(task=>task.kind === "brief")) prepare(state,"brief",now);
+      if (!state.tasks.some(task=>task.kind === "brief")) prepare(state,"brief",now,"schedule");
       db.prepare("UPDATE opc_companies SET state=?,revision=revision+1 WHERE owner=? AND id=? AND revision=?")
         .run(JSON.stringify(state),owner,id,row.revision);
       return view(row.revision+1);
+    }
+    if (action === "work" || action === "cancelPlan") {
+      if (!state.plan || state.plan.id!==body.plan || state.plan.version!==1) throw new Fault(409,"opc_changed");
+      if (action === "work") {
+        requireFresh(state,now);
+        if (!state.plan.kinds.includes(body.kind) || state.plan.limitMicros!==0) invalid();
+        if (!remaining(state).includes(body.kind)) return {kind:body.kind,revision:row.revision};
+        prepare(state,body.kind,now,"plan");
+      } else delete state.plan;
+      db.prepare("UPDATE opc_companies SET state=?,revision=revision+1 WHERE owner=? AND id=? AND revision=?")
+        .run(JSON.stringify(state),owner,id,row.revision);
+      return action==="work" ? {kind:body.kind,revision:row.revision+1} : view(row.revision+1);
     }
     if (revision !== row.revision) throw new Fault(409,"opc_changed");
     if (action === "delete") {
@@ -101,7 +115,9 @@ export function companyStore(db) {
       bump.run(owner);
       return index();
     }
-    if (action === "replace") {
+    if (action === "plan") {
+      state.plan = planWork(state,body,now);
+    } else if (action === "replace") {
       const profile = approved(body.profile,now);
       if (state.profile.cash && body.profile.cash === undefined) invalid();
       if (profile.customer !== state.profile.customer && state.profile.customer) {
@@ -118,21 +134,25 @@ export function companyStore(db) {
       if (state.tasks.length && body.clearTasks !== true) invalid();
       state.history = [state.profile,...state.history].slice(0,4);
       state.profile = profile;
+      delete state.plan;
       state.tasks = [];
     } else if (action === "revoke") {
       if (body.confirm !== id) invalid();
       const {name,locale,stage,template} = state.profile;
       state.profile = {name,locale,stage,template,version:1,revoked:true};
+      delete state.plan;
       state.tasks = [];
       state.history = [];
       delete state.schedule;
       state.paused = true;
     } else if (action === "pause" || action === "resume") {
       if (state.profile.revoked && action === "resume") invalid();
+      if (action === "pause") delete state.plan;
       state.paused = action === "pause";
     } else if (action === "verify") {
       if (state.paused || state.profile.revoked || body.confirm !== id) invalid();
       if (now - state.profile.updatedAt < 86400000) throw new Fault(409,"opc_changed");
+      delete state.plan;
       state.profile.updatedAt = now;
       for (const task of state.tasks) {
         if (task.status !== "review") continue;

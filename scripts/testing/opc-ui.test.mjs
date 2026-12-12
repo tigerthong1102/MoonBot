@@ -9,6 +9,7 @@ let f;
 afterEach(async () => {
   vi.unstubAllGlobals();
   await f?.close();
+  f=undefined;
 });
 
 it.each(["vi","en"])("creates a reviewed company, accepts a draft and revokes its source in %s", async locale => {
@@ -137,4 +138,43 @@ it.each(["vi","en"])("creates a reviewed company, accepts a draft and revokes it
   reset();
   expect(el("opcContent").textContent).toBe("");
   expect(f.generations).toEqual([]);
+});
+
+it.each(["plan","work"])("does not send new requests after closing while awaiting %s",async waitFor=>{
+  vi.stubGlobal("document",new Window().document);
+  document.body.innerHTML='<details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details>';
+  const panel=el("opc"),t=companyText("en");
+  const gate=Promise.withResolvers(),calls=[];
+  const kinds=["brief","marketing","week"];
+  const data={id:"one",revision:1,profile:{name:"Studio",goal:"Test",source:"File"},history:[],tasks:[]};
+  const api=async (_path,body)=>{
+    calls.push(body.action);
+    if(body.action===waitFor)await gate.promise;
+    return Response.json({list:{companies:[{id:"one",name:"Studio"}]},visit:data,
+      plan:{...data,remaining:kinds,workLimit:1,plan:{id:"run",kinds}},work:{kind:body.kind}}[body.action]);
+  };
+  const reset=installCompany({el,api,locale:"en",owner:()=>"alice"});
+  reset("pilot");
+  panel.open=true;
+  panel.ontoggle();
+  const click=async name=>{
+    const b=await vi.waitFor(()=>{
+      const current=Array.from(panel.querySelectorAll("button")).find(x=>x.textContent===name);
+      expect(current).toBeTruthy();
+      return current;
+    });
+    b.click();
+  };
+  await click("Studio");
+  await click(t("startWork"));
+  await vi.waitFor(()=>expect(calls.at(-1)).toBe(waitFor));
+  const close=panel.ontoggle;
+  panel.ontoggle=null;
+  panel.open=false;
+  const count=calls.length;
+  gate.resolve();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  expect(calls).toHaveLength(count);
+  close();
+  expect(el("opcContent").textContent).toBe("");
 });

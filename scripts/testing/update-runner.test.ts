@@ -127,6 +127,15 @@ exec /usr/bin/stat "$@"
   };
 }
 
+function oldInstallerLayout(box: ReturnType<typeof install>, project = "legacyprod") {
+  const compose = `# Written by MausBot's installer (deploy/install.sh)\nname: ${project}\nservices:\n  omb:\n    image: \${OMB_IMAGE:?run the installer again}\n    network_mode: "service:omb"\n    volumes:\n      - /var/lib/openmausbot-update/request:/run/omb-update/request\n      - /var/lib/openmausbot-update/status:/run/omb-update/status:ro\n`;
+  const env = `DOMAIN=maus.example.test\nOMB_IMAGE=${OLD.refs[1]}\n`;
+  writeFileSync(join(box.deploy, "compose.yaml"), compose);
+  writeFileSync(join(box.deploy, "Caddyfile"), "old Caddy layout\n");
+  writeFileSync(join(box.deploy, ".env"), env);
+  return { compose, env };
+}
+
 /** What a server that wants more than "update now" might leave: flags, another image, an older version, a path. */
 const GREEDY = `--rollback\n--allow-older\n--version 0.1.100\n--image ${EVIL}\nimage=${EVIL}\nversion=0.1.100\n--dir /etc\n$(touch /tmp/omb-pwned)\n`;
 
@@ -459,6 +468,31 @@ describe.skipIf(!posix)("deploy/update-runner.sh", { timeout: hostTimeout(60_000
     box.ask();
     expect(box.last()?.result).toBe("rolled-back");
     expect(box.fakeState().containers.omb).toMatchObject({ image: OLD.id, status: "running" });
+  });
+
+  it("persists the old Compose project and updater mount when it migrates an installer layout", () => {
+    const box = install();
+    const old = oldInstallerLayout(box, "longrunningprod");
+    const result = box.personRun({ OMB_UPDATE_STATE_DIR: "", OMB_COMPOSE_PROJECT: "" });
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    expect(box.env()).toContain("OMB_UPDATE_STATE_DIR=/var/lib/openmausbot-update\n");
+    expect(box.env()).toContain("OMB_COMPOSE_PROJECT=longrunningprod\n");
+    expect(readFileSync(join(box.deploy, "compose.yaml"), "utf8")).toContain("name: ${OMB_COMPOSE_PROJECT:-openmausbot}\n");
+    expect(readFileSync(join(box.deploy, "compose.yaml"), "utf8")).toContain("- ${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}/request:/run/omb-update/request\n");
+    expect(readFileSync(join(box.deploy, "compose.yaml"), "utf8")).toContain("- ${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}/status:/run/omb-update/status:ro\n");
+    expect(box.calls().filter((call) => call === "compose up -d --no-build")).toHaveLength(1);
+    expect(result.stdout).toContain("Caddy moves to its own container");
+    expect(old.compose).toContain("name: longrunningprod");
+  });
+
+  it("restores the old project, state setting, and installer files if the migrated update rolls back", () => {
+    const box = install({ stable: { ...NEW, behaviour: "crashes", lastWords: "Error: cannot read the data" } });
+    const old = oldInstallerLayout(box, "rollbackprod");
+    const result = box.personRun({ OMB_UPDATE_STATE_DIR: "", OMB_COMPOSE_PROJECT: "" });
+    expect(result.status).toBe(1);
+    expect(box.env()).toBe(old.env);
+    expect(readFileSync(join(box.deploy, "compose.yaml"), "utf8")).toBe(old.compose);
+    expect(readFileSync(join(box.deploy, "Caddyfile"), "utf8")).toBe("old Caddy layout\n");
   });
 
   it("does nothing while the owner's policy holds updates, and says the hold again whenever systemd runs it", () => {

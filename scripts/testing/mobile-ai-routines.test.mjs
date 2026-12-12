@@ -166,15 +166,15 @@ it("does not dispatch after system sleep even if the monotonic clock stopped",as
     expect(peer.db.prepare("SELECT state,cost FROM requests").get()).toMatchObject({state:"retryable",cost:0});
   } finally { clock.mockRestore(); }
 });
-it("fails closed if the issuer is unavailable or a legacy grant has no proof",async()=>{
+it.each(["issuer unavailable","legacy grant without proof"])("skips scheduled dispatch with %s", async reason=>{
   await enable();
-  f.behavior.authOffline=true;
-  await worker.tick();
+  if (reason==="issuer unavailable") f.behavior.authOffline=true;
+  else peer.db.prepare("UPDATE ai_schedules SET issuerProof=NULL WHERE owner=? AND id=?").run("alice",body.id);
+  expect(await worker.tick()).toBe(true);
   expect(calls).toBe(0);
-  f.behavior.authOffline=false;
-  peer.db.prepare("UPDATE ai_schedules SET issuerProof=NULL,remaining=1,nextAt=?").run(Date.now()-100);
-  await worker.tick();
-  expect(calls).toBe(0);
+  expect(peer.db.prepare("SELECT status FROM ai_schedule_runs WHERE owner=? AND routine=?").all("alice",body.id))
+    .toEqual([{status:"skipped"}]);
+  expect(peer.db.prepare("SELECT count(*) AS n FROM requests WHERE owner=?").get("alice").n).toBe(0);
 });
 it("discloses the issuer session expiry in the quote and rejects a shorter replacement session",async()=>{
   f.behavior.scheduleExpiry=Date.now()+2*86400000;

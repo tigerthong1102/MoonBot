@@ -81,9 +81,11 @@ selected computer/account and do not automatically replay uncertain actions.
 
 ## Claude setup
 
-Install the unmodified Claude Code CLI on the host. In a dedicated location, install the official TypeScript package `@anthropic-ai/claude-agent-sdk@0.3.321` from Anthropic under your agreement. Set `STARTUPBOT_CLAUDE_AGENT_SDK_DIR` to the absolute path of its `node_modules/@anthropic-ai/claude-agent-sdk` directory and restart StartupBot. In a container, mount the installation at that path.
+On your own desktop, open **Settings → AI → Claude**. Under **Claude Code in your terminal**, choose **Sign in or reconnect** to complete Anthropic’s official login. **Check account** shows the identity reported by Claude Code in the terminal. **Open Claude Code** starts its interactive session under that account. For a missing CLI, follow [Anthropic’s installation instructions](https://code.claude.com/docs/en/setup).
 
-Configure an explicit Anthropic API key or authorized cloud provider on the host. The SDK uses that payer for requests. Consumer Claude subscription sign-in remains available directly in the unmodified CLI. On Team Cloud, the team administrator configures the payer for shared work.
+For chats and automations in StartupBot, install the Claude Code CLI on the execution host and select an Anthropic API key or supported cloud provider as the payer. On an eligible local desktop, the setup card offers to install the required SDK from the npm registry into your private StartupBot data folder. StartupBot verifies the pinned package and its dependencies before loading them. The SDK version for this release is `@anthropic-ai/claude-agent-sdk@0.3.321`.
+
+Administrators can point `STARTUPBOT_CLAUDE_AGENT_SDK_DIR` at an independently installed, approved SDK package and restart the host. In a container, mount the installation at that path. For shared work on Team Cloud, the administrator configures the authorized payer.
 
 **Stop** interrupts Claude's running turn and keeps its process for the next message, as Claude Code does.
 

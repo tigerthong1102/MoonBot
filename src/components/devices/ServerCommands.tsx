@@ -2,6 +2,7 @@ import { useState } from "react";
 import { appVersion } from "@/lib/app-links";
 import { productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
+import { serverFetch } from "@/lib/relay-server";
 import { startupbotRelease } from "../../../shared/startupbot-release";
 import { CommandRow } from "./PairCodePanel";
 
@@ -17,7 +18,7 @@ export function ServerCommands() {
     if (!release) return;
     setState("checking");
     try {
-      const response = await fetch(`https://api.github.com/repos/tigerthong1102/MoonBot/releases/tags/v${release.version}`, {
+      const response = await serverFetch(`https://api.github.com/repos/tigerthong1102/MoonBot/releases/tags/v${release.version}`, {
         credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(8_000),
       });
       const record = response.ok && await response.json();

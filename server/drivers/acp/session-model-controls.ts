@@ -72,6 +72,18 @@ export class SessionModelControls {
     return selected === model || (selected === null && this.input.selection?.unsetIds?.includes(model) === true);
   }
 
+  assertRequested(displayName: string, turn: SendTurnInput, requestedWireModel: string | undefined, cliTurn: SendTurnInput, variant: string | undefined): void {
+    if (turn.preserveModel && (!cliTurn.model || !matchesRequestedModel(requestedWireModel, turn, cliTurn) ||
+      (this.input.selection && !this.confirms(cliTurn.model)) ||
+      (cliTurn.model !== requestedWireModel && (variant !== cliTurn.variant || this.variant(variant).currentValue !== variant)))) {
+      throw new Error(`${displayName} could not confirm the requested model`);
+    }
+    if (turn.strictVariant && (!requestedWireModel || !this.confirms(requestedWireModel) || cliTurn.model !== requestedWireModel ||
+      !turn.variant || variant !== turn.variant || this.variant(variant).currentValue !== turn.variant)) {
+      throw new Error(`${displayName} could not confirm the requested model and variant`);
+    }
+  }
+
   usageLimit(resolve: (model: string | undefined) => { limit: "engine" | "model"; limitModels?: string[] }) {
     const model = this.modelOf(this.input.state()) ?? this.input.model();
     const facts = resolve(model);
@@ -138,6 +150,11 @@ export interface SessionModelPick {
   noticeText?: ServerText;
 }
 
+function matchesRequestedModel(id: string | undefined, requested: SendTurnInput, actual: SendTurnInput): boolean {
+  if (!id || !actual.model) return false;
+  return actual.model === id || (requested.variant === undefined && !!actual.variant && id === `${actual.model}-${actual.variant}`);
+}
+
 /** The model this turn asks the live session for, before the setter runs: a legacy id the driver maps
  * onto the session's catalog, or the driver's fallback for a model the session no longer offers. */
 export function pickSessionModel(
@@ -164,6 +181,9 @@ export function pickSessionModel(
     turn = normalized;
     variant = turn.variant;
   }
+  if (requested.preserveModel && !matchesRequestedModel(input.requestedWireModel, requested, turn)) {
+    throw new Error("The requested model cannot be substituted");
+  }
   if (requested.strictVariant && (!input.requestedWireModel || turn.model !== input.requestedWireModel || variant !== requested.variant)) {
     throw new Error("The requested model and variant cannot be substituted");
   }
@@ -179,7 +199,7 @@ export function pickSessionModel(
       && !staleProcess && (!wanted || !offered.includes(wanted))) {
     const fallback = support.fallbackModel(session.sessionConfigResult, catalog.default);
     if (fallback && fallback !== wanted && offered.includes(fallback)) {
-      if (requested.strictVariant) throw new Error("The requested model is unavailable in this session");
+      if (requested.strictVariant || requested.preserveModel) throw new Error("The requested model is unavailable in this session");
       const noticeKey = wanted ? `${wanted}\n${fallback}` : null;
       if (noticeKey && session.fallbackNotice !== noticeKey) {
         session.fallbackNotice = noticeKey;

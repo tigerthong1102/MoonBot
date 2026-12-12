@@ -23,6 +23,40 @@ describe("threads follow their bot's model", () => {
     rmSync(DATA_DIR, { recursive: true, force: true });
   });
 
+  it("stops automatic economy routing after a deliberate same-model selection, including after restart", () => {
+    const store = open();
+    const bot = store.createBot();
+    store.patchBot(bot.id, { modelSelection: sonnet, automaticModel: sonnet });
+    expect(open().bot(bot.id)?.automaticModel).toEqual(sonnet);
+    store.switchTaskModel(bot.id, bot.threadId, sonnet, false, false, {}, { ownerPicked: true });
+    expect(open().bot(bot.id)?.automaticModel).toBeUndefined();
+    store.patchBot(bot.id, { modelSelection: sonnet, automaticModel: sonnet });
+    store.patchBot(bot.id, { modelSelection: sonnet });
+    expect(open().bot(bot.id)?.automaticModel).toBeUndefined();
+  });
+
+  it("keeps a configured backup explicit even when it matches an automatic default", () => {
+    const store = open();
+    const bot = store.createBot();
+    store.patchBot(bot.id, { modelSelection: sonnet, automaticModel: sonnet });
+    store.switchTaskModel(bot.id, bot.threadId, opus, false, false, {}, { ownerPicked: true });
+    store.switchTaskModel(bot.id, bot.threadId, sonnet, false, false);
+    expect(ownModel(open(), bot.id, bot.threadId)).toEqual(sonnet);
+  });
+
+  it("returns an automatic thread to inheritance when the temporary backup ends", () => {
+    const store = open();
+    const bot = store.createBot();
+    store.patchBot(bot.id, { modelSelection: sonnet, automaticModel: sonnet });
+    store.switchTaskModel(bot.id, bot.threadId, codex, false, false);
+    const restarted = open();
+    restarted.switchTaskModel(bot.id, bot.threadId, sonnet, false, false, {}, { restoring: true });
+    expect(ownModel(open(), bot.id, bot.threadId)).toBeUndefined();
+    expect(open().bot(bot.id)?.automaticModel).toEqual(sonnet);
+    restarted.patchBot(bot.id, { modelSelection: opus });
+    expect(runsOn(open(), bot.id, bot.threadId)).toEqual(opus);
+  });
+
   it("a new thread has no model of its own and follows every change of its bot's model", () => {
     const store = open();
     const bot = store.createBot();

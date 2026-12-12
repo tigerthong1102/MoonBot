@@ -113,6 +113,7 @@ export type StoreChange =
 
 export interface BotRecord extends Omit<WireBot, "avatarUrl" | "tasks" | "strictModelVariant"> {
   strictVariant?: ModelSelection;
+  automaticModel?: ModelSelection;
   tasks?: TaskRecord[];
   avatarUrl?: string;
   resumeCursors: Record<string, unknown>; /** Set on a stand-in: the place this bot lives in, and its id there. */ home?: { place: string; placeName: string; botId: string; /** What that place is, as the sidebar's rows say it. */ kind?: "computer" | "cloud" | "server"; /** It cannot be reached now: the link is off or its place is unlinked ("off"), or its place no longer has it ("missing"). */ gone?: "off" | "missing" }; mainThreadChoice?: string; mainThreadKept?: { id: string; under?: string }; // Host-only; clients get mainThreadId. mainThreadChoice is the person's "Set as main thread"; mainThreadKept is the one saved for them so it stays put, and no memory follows it. It holds only under the choice it was saved with, and is dropped once that choice changes: a version that does not know it can change the choice and leave it behind, then clear it.
@@ -132,7 +133,7 @@ export interface BotRecord extends Omit<WireBot, "avatarUrl" | "tasks" | "strict
   assignedSkills?: string[];
 }
 
-export type BotWirePrivateKeys = "strictVariant" | "resumeCursors" | "home" | "mainThreadChoice" | "mainThreadKept" | "tasks" | "avatarUrl" | "approvalGrant" | "lastProfileRequestId" | "lastTeamSetupReceipt" | "packageBase" | "assignedSkills";
+export type BotWirePrivateKeys = "automaticModel" | "strictVariant" | "resumeCursors" | "home" | "mainThreadChoice" | "mainThreadKept" | "tasks" | "avatarUrl" | "approvalGrant" | "lastProfileRequestId" | "lastTeamSetupReceipt" | "packageBase" | "assignedSkills";
 export type BotWireProjection = Pick<BotRecord, Exclude<keyof BotRecord, BotWirePrivateKeys>>;
 export type BotWireProjectionIsExact = AssertExact<Omit<WireBot, "avatarUrl" | "tasks" | "strictModelVariant">, BotWireProjection> & AssertSameKeys<Omit<WireBot, "avatarUrl" | "tasks" | "strictModelVariant">, BotWireProjection>;
 export const botWireProjectionIsExact: BotWireProjectionIsExact = true;
@@ -1273,7 +1274,7 @@ export class Store {
         if (at < 0) throw new Error("A setup target no longer exists");
         const previous = nextBots[at];
         next = { ...previous, ...reshowWhenMoved(previous, operation.fields) };
-        if (operation.fields.modelSelection) { next.tasks = this.withDefaultModel(previous, operation.fields.modelSelection); delete next.newThreadModel; }
+        if (operation.fields.modelSelection) { delete next.automaticModel; next.tasks = this.withDefaultModel(previous, operation.fields.modelSelection); delete next.newThreadModel; }
         nextBots[at] = next;
       }
       if (operation.fields.chiefOfStaff === false) delete next.managedSections; if (!Array.isArray(next.mcpServers)) delete next.mcpServers; // Undo's "every enabled server"
@@ -1323,7 +1324,7 @@ export class Store {
   applyModelDefault(id: string, modelSelection: ModelSelection): BotRecord | null {
     const previous = this.own(id);
     if (!previous) return null;
-    const next: BotRecord = { ...previous, strictVariant: undefined, modelSelection: structuredClone(modelSelection), newThreadModel: undefined, tasks: this.withDefaultModel(previous, modelSelection) };
+    const next: BotRecord = { ...previous, automaticModel: undefined, strictVariant: undefined, modelSelection: structuredClone(modelSelection), newThreadModel: undefined, tasks: this.withDefaultModel(previous, modelSelection) };
     this.saveBots(this.bots.map((candidate) => candidate.id === id ? next : candidate));
     this.bots = this.bots.map((candidate) => candidate.id === id ? next : candidate);
     this.emit({ type: "bot", botId: id });
@@ -1395,7 +1396,7 @@ export class Store {
     const bot = this.own(id);
     if (!bot) return null; patch = reshowWhenMoved(bot, patch);
     if (patch.modelSelection && !Object.hasOwn(patch, "strictVariant")) patch = { ...patch, strictVariant: undefined };
-    if (patch.modelSelection) patch = { ...patch, newThreadModel: undefined };
+    if (patch.modelSelection) patch = { automaticModel: undefined, ...patch, newThreadModel: undefined };
     if (patch.connectorTools !== undefined) {
       const parsed = parseConnectorTools(patch.connectorTools);
       if (!parsed.ok) throw new Error(parsed.error);
@@ -1453,7 +1454,7 @@ export class Store {
     const bot = this.own(id);
     if (!bot) return null;
     const next = { ...bot, ...reshowWhenMoved(bot, patch), ...(modelSelection ? {
-      strictVariant: undefined, modelSelection: structuredClone(modelSelection), tasks: this.withDefaultModel(bot, modelSelection),
+      automaticModel: undefined, strictVariant: undefined, modelSelection: structuredClone(modelSelection), tasks: this.withDefaultModel(bot, modelSelection),
     } : {}) };
     if (patch.soul !== undefined) {
       next.soulHash = soulHash(patch.soul);
@@ -1994,21 +1995,21 @@ export class Store {
 
   /** One write: never publish a new provider before its approval downgrade. `picked`: an owner's pick, which new threads start on. */
   switchTaskModel(botId: string, threadId: string, selection: ModelSelection,
-    updateBotDefault: boolean, resetApprovalToAsk: boolean, taskPatch: TaskPatch = {}, choice: { strict?: boolean; ownerPicked?: boolean } | boolean = {}): TaskRecord | null {
-    const { strict = false, ownerPicked = false } = typeof choice === "boolean" ? { strict: choice } : choice;
+    updateBotDefault: boolean, resetApprovalToAsk: boolean, taskPatch: TaskPatch = {}, choice: { strict?: boolean; ownerPicked?: boolean; restoring?: boolean } | boolean = {}): TaskRecord | null {
+    const { strict = false, ownerPicked = false, restoring = false } = typeof choice === "boolean" ? { strict: choice } : choice;
     const bot = this.own(botId);
     const task = this.taskByThread(botId, threadId);
     if (!bot || !task) return null;
     const approval = resetApprovalToAsk ? structuredClone(ASK_NOW) : {};
-    const followsDefault = updateBotDefault || (!strict && sameModelSelection(selection, bot.modelSelection));
+    const followsDefault = updateBotDefault || (!strict && (ownerPicked || restoring || !bot.automaticModel) && sameModelSelection(selection, bot.modelSelection));
     const own = followsDefault ? undefined : structuredClone(selection);
     const strictVariant = strict ? structuredClone(selection) : undefined;
     const nextTask = persistedPin({ ...task, ...taskPatch, strictVariant: own ? strictVariant : undefined, modelSelection: own, ...approval,
       ...(typeof taskPatch.title === "string" ? { title: taskPatch.title.trim().slice(0, 80) || UNTITLED_THREAD, titleMode: taskPatch.titleMode ?? "manual" } : {}) });
     const others = updateBotDefault ? this.withDefaultModel(bot, selection)! : bot.tasks!;
     const nextTasks = bot.tasks!.map((candidate, index) => candidate === task ? nextTask : others[index]!);
-    const botPatch = updateBotDefault ? { strictVariant, modelSelection: structuredClone(selection), newThreadModel: undefined, ...approval }
-      : ownerPicked ? { newThreadModel: sameModelSelection(selection, bot.modelSelection) ? undefined : structuredClone(selection) } : {};
+    const botPatch = updateBotDefault ? { automaticModel: undefined, strictVariant, modelSelection: structuredClone(selection), newThreadModel: undefined, ...approval }
+      : ownerPicked ? { ...(followsDefault ? { automaticModel: undefined } : {}), newThreadModel: sameModelSelection(selection, bot.modelSelection) ? undefined : structuredClone(selection) } : {};
     this.saveBots(this.bots.map((candidate) => candidate === bot ? { ...bot, ...botPatch, tasks: nextTasks } : candidate)); if (taskPatch.title !== undefined) this.taskTitleChanges.set(task, Symbol());
     bot.tasks!.forEach((candidate, index) => Object.assign(candidate, nextTasks[index]));
     Object.assign(bot, botPatch);

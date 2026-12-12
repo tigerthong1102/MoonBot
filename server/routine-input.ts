@@ -85,19 +85,17 @@ export function routineThreadModel(routine: Pick<Routine, "botId" | "modelSelect
 }
 
 /** What a routine's next run works on, for checks made before it starts: a run that continues its trigger's conversation
- * keeps that thread's model; any other opens on its own model unless turn start gives that way to the bot's (undefined: the bot's). */
+ * keeps that thread's model. Other runs keep the permitted selection even when the engine is offline. */
 export function routineRunModel(routine: Pick<Routine, "id" | "botId" | "modelSelection" | "target" | "sameConversation">,
   checks: Pick<RoutineModelChecks, "bot" | "engineSwitchNeedsAsk"> & {
     continued(routine: Pick<Routine, "id" | "botId">): string | null;
     threadModel(botId: string, threadId: string): ModelSelection | undefined;
-    givesWay(own: ModelSelection, botModel: ModelSelection): unknown;
   }): ModelSelection | undefined {
   const bot = checks.bot(routine.botId);
   if (!bot) return undefined;
   const thread = routine.sameConversation && routine.target === "bot" ? checks.continued(routine) : null;
   if (thread) return checks.threadModel(routine.botId, thread);
-  const own = routineThreadModel(routine, checks);
-  return own && !checks.givesWay(own, bot.modelSelection) ? own : undefined;
+  return routineThreadModel(routine, checks);
 }
 
 export function scriptScopeRefusal(routine: Pick<Routine, "access" | "deliverables" | "twinAssignment">): string | undefined {

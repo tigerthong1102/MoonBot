@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { classifyTurn, fastModelFor, routeDirectTurn, routeTurn, type RouteInput } from "./turn-route.ts";
+import { automaticEconomyRoute, classifyTurn, fastModelFor, routeDirectTurn, routeTurn, type RouteInput } from "./turn-route.ts";
 import type { ModelCatalog } from "./contracts.ts";
 
 const plain = { attachments: 0, priorTurnUsedTools: false };
@@ -266,4 +266,18 @@ describe("routeDirectTurn", () => {
       });
     },
   );
+});
+
+it("requires a verified automatic cloud choice before taking the economy route", () => {
+  const modelSelection = { instanceId: "codex", model: "gpt-5.4" };
+  const auto = { modelSelection, automaticModel: { ...modelSelection } };
+  expect(automaticEconomyRoute(auto, {}, "codex")).toBe(true);
+  expect(automaticEconomyRoute({ modelSelection }, {}, "codex")).toBe(false);
+  expect(automaticEconomyRoute(auto, { modelSelection }, "codex")).toBe(false);
+  expect(automaticEconomyRoute(auto, {}, "openaiCompat")).toBe(false);
+  for (const model of ["ollama::qwen", "lmstudio::chosen"]) {
+    const local = { ...modelSelection, model };
+    expect(automaticEconomyRoute({ modelSelection: local, automaticModel: local }, {}, "codex")).toBe(false);
+  }
+  expect(automaticEconomyRoute({ ...auto, modelSelection: { ...modelSelection, model: "other" } }, {}, "codex")).toBe(false);
 });

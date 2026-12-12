@@ -97,39 +97,24 @@ async function sendAndSettle(fixture: Fixture, botId: string, threadId: string, 
   return (await fixture.api("GET", `/api/threads/${threadId}/messages?limit=100`)).messages as any[];
 }
 
-it.each([
-  ["missing", "claude-opus-5"],
-  ["disabled", "Spare Claude · Claude Opus 5"],
-] as const)("runs a thread whose engine is %s on its bot's model, once, and the thread follows the bot", async (state, ownName) => {
+it.each(["missing","disabled","signed-out"] as const)("keeps the chosen thread model when its engine is %s", async state => {
   await withEngines(async (fixture) => {
-    const { bot, threadId, thread } = await botWithOwnModel(fixture, { instanceId: SPARE, model: "claude-opus-5" });
+    const own = { instanceId: SPARE, model: "claude-opus-5" };
+    const { bot, threadId, thread } = await botWithOwnModel(fixture, own);
     await fixture.restart({ spare: state });
-    const messages = await sendAndSettle(fixture, bot.id, threadId, "FOLLOW_THE_BOT_4K");
-    expect(fixture.prompts("claude")).toHaveLength(1);
-    expect(fixture.prompts(SPARE)).toHaveLength(0);
-    expect(messages.filter(notice)).toHaveLength(1);
-    expect(messages.find(notice).tool.name).toBe(
-      `notice: This thread's model (${ownName}) isn't available, so it now uses Ada's model (Verification fixture · Claude Sonnet 5.5).`,
-    );
-    expect(messages.findLast((message) => message.role === "bot" && message.kind === "text")).toMatchObject({ turnSucceeded: true });
-    expect(bot.modelSelection).toEqual({ instanceId: "claude", model: "claude-sonnet-5-5" });
-    expect(await thread()).toMatchObject({ modelSelection: bot.modelSelection, followsBotModel: true });
-    const again = await sendAndSettle(fixture, bot.id, threadId, "STILL_FOLLOWING_5L");
-    expect(again.filter(notice)).toHaveLength(1);
-    expect(fixture.prompts("claude")).toHaveLength(2);
-  });
-}, 120_000);
-
-it("gives way to a signed-out engine when the bot's model is on another engine that can run", async () => {
-  await withEngines(async (fixture) => {
-    const { bot, threadId, thread } = await botWithOwnModel(fixture, { instanceId: SPARE, model: "claude-opus-5" });
-    await fixture.restart({ spare: "signed-out" });
-    const messages = await sendAndSettle(fixture, bot.id, threadId, "SIGNED_OUT_ELSEWHERE_6M");
-    expect(fixture.prompts(SPARE)).toHaveLength(0);
-    expect(fixture.prompts("claude")).toHaveLength(1);
-    expect(messages.filter(notice)).toHaveLength(1);
-    expect(messages.find(notice).tool.name).toContain("This thread's model (Spare Claude · Claude Opus 5) isn't available");
-    expect((await thread()).followsBotModel).toBe(true);
+    for (const text of ["KEEP_MY_MODEL_4K", "STILL_PINNED_5L"]) {
+      await expect(fixture.control("send", "--bot", bot.id, "--task", threadId, "--text", text)).rejects.toThrow("Reconnect its provider");
+      const messages = (await fixture.api("GET", `/api/threads/${threadId}/messages?limit=100`)).messages as any[];
+      expect(messages.filter(notice)).toHaveLength(0);
+      expect(fixture.prompts("claude")).toHaveLength(0);
+      expect(fixture.prompts(SPARE)).toHaveLength(0);
+      expect(await thread()).toMatchObject({ modelSelection: own, followsBotModel: false });
+    }
+    await fixture.restart({});
+    await sendAndSettle(fixture, bot.id, threadId, "BACK_ON_MY_MODEL");
+    expect(fixture.prompts("claude")).toHaveLength(0);
+    expect(fixture.prompts(SPARE)).toHaveLength(1);
+    expect(await thread()).toMatchObject({ modelSelection: own, followsBotModel: false });
   });
 }, 120_000);
 

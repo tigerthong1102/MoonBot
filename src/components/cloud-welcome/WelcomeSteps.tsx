@@ -72,7 +72,6 @@ export function WelcomeEngine({ name, headingRef, onFinish }: { name: string; he
   </section></ConnectAiPlaceContext.Provider>;
 }
 
-/** A test message the person requested ending, once each time. */
 function useCheckSteps(checks: Record<string, EngineLiveCheck>, instances: readonly InstanceInfo[]) {
   const before = useRef<Record<string, EngineLiveCheck>>({});
   const started = useRef<Record<string, number>>({});

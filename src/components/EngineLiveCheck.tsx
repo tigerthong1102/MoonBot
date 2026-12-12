@@ -9,7 +9,6 @@ import type { ServerErrorBody } from "../../shared/server-text";
 export type EngineLiveCheck = { state: "checking" } | { state: "working" } | ({ state: "failed"; reason?: string } & ServerErrorBody);
 type Answer = { ok: true } | ({ ok: false; reason?: string } & ServerErrorBody) | { ok: null };
 
-/** Every test message uses the chosen provider and must start from a deliberate button press. */
 export function useEngineLiveCheck() {
   const [checks, setChecks] = useState<Record<string, EngineLiveCheck>>({});
   const run = useCallback(async (instanceId: string) => {

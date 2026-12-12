@@ -23,7 +23,6 @@ export type WelcomeAiNow = NonNullable<ReturnType<typeof welcomeAi<InstanceInfo>
   retry(): void;
 };
 
-/** Only the manual test action sends a provider message. Readiness and previous results come from status. */
 export function useWelcomeAi(instances: readonly InstanceInfo[], enabled = true, chosen: string | null = null,
   place: ConnectAiPlace | null = null): WelcomeAiNow | null {
   const [answers, setAnswers] = useState<Record<string, Known>>({});

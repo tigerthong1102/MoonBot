@@ -217,7 +217,6 @@ export function welcomeAi<Instance extends RankableAi>(
   return silent ? { instance: silent, state: "failed" } : null;
 }
 
-/** Account readiness is sufficient to continue. An explicitly requested test can also confirm it answers. */
 export function aiWorks(found: { state: AiTestState | "connected" } | null): boolean {
   return found?.state === "connected" || found?.state === "passed" || found?.state === "untestable";
 }

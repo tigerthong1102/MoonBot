@@ -1,0 +1,5 @@
+"NSLocalNetworkUsageDescription" = "StartupBot sucht in diesem Netzwerk nach deinem Computer, damit deine Bots dich hier erreichen können.";
+"NSCameraUsageDescription" = "StartupBot verwendet die Kamera nur zum Scannen des Kopplungs-QR-Codes auf deinem Computer.";
+"NSMicrophoneUsageDescription" = "StartupBot nutzt das Mikrofon, wenn du einem Bot eine Nachricht diktierst.";
+"NSSpeechRecognitionUsageDescription" = "StartupBot wandelt Sprache in Text für deine Nachricht an einen Bot um. Wenn möglich, erfolgt die Erkennung auf diesem Gerät.";
+"NSFaceIDUsageDescription" = "Entsperre den privaten AI Twin-Chat auf diesem Gerät.";

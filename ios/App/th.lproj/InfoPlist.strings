@@ -1,0 +1,5 @@
+"NSLocalNetworkUsageDescription" = "StartupBot ค้นหาคอมพิวเตอร์ของคุณในเครือข่ายนี้เพื่อให้บอตติดต่อคุณได้ที่นี่";
+"NSCameraUsageDescription" = "StartupBot ใช้กล้องเพื่อสแกนรหัส QR สำหรับจับคู่บนคอมพิวเตอร์เท่านั้น";
+"NSMicrophoneUsageDescription" = "StartupBot ใช้ไมโครโฟนเมื่อคุณพูดข้อความที่จะส่งให้บอต";
+"NSSpeechRecognitionUsageDescription" = "StartupBot แปลงเสียงพูดเป็นข้อความเพื่อให้คุณส่งให้บอต หากทำได้ ระบบจะรู้จำเสียงบนโทรศัพท์เครื่องนี้";
+"NSFaceIDUsageDescription" = "ปลดล็อกแชทส่วนตัวของ AI Twin บนโทรศัพท์เครื่องนี้";

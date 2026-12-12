@@ -93,10 +93,11 @@ case "${OMB_UPDATE_STATE_DIR:-}" in
   *) refuse "The saved OMB_UPDATE_STATE_DIR is not a safe absolute path." ;;
 esac
 RUNNER_STATE=${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}
-project=$(sed -n 's/^OMB_COMPOSE_PROJECT=//p' .env 2>/dev/null | tail -n 1)
+project=${OMB_COMPOSE_PROJECT:-$(sed -n 's/^OMB_COMPOSE_PROJECT=//p' .env 2>/dev/null | tail -n 1)}
 if [ -z "$project" ] && [ -f compose.yaml ]; then project=$(sed -n 's/^name:[[:space:]]*//p' compose.yaml | head -n 1); fi
 case "$project" in
   "") project=startupbot ;;
+  "\${OMB_COMPOSE_PROJECT:-openmausbot}") project=openmausbot ;;
   *[!A-Za-z0-9_-]*) project=startupbot ;;
 esac
 KEEP_TAG="$project-before-update:local"
@@ -158,7 +159,6 @@ install_has_sandbox() {
 }
 image_version() { docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$1" 2>/dev/null | sed -n 's/^v\{0,1\}\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$/\1/p'; }
 if [ -n "$UNIT" ]; then
-  # Historical Podman installs use openmausbot.container; fresh installs use startupbot.container.
   SERVER_UNIT=$(basename "$UNIT" .container)
   STOP_HINT="systemctl --user stop $SERVER_UNIT" START_HINT="systemctl --user start $SERVER_UNIT" LOGS_HINT="journalctl --user -u $SERVER_UNIT"
   # Podman takes the same commands as Docker here. The helpers mount the data folder, which SELinux labels for the
@@ -466,8 +466,28 @@ old_installer_layout() {
 }
 # A Compose file of this repository's (path B) with Caddy in the server's network: `git pull` brings the current one.
 old_repository_layout() { [ -f docker-compose.yml ] && grep -q '^ *network_mode: "service:omb"' docker-compose.yml; }
+save_env_value() { # key value: keep the other settings and the existing file mode
+  local key=$1 value=$2 tmp="$DIR/.env.update.tmp"
+  if [ -f .env ]; then
+    cp -p .env "$tmp" || return 1
+    { grep -v "^$key=" .env || true; } >"$tmp" || return 1
+  else
+    : >"$tmp" && chmod 600 "$tmp" || return 1
+  fi
+  printf '%s=%s\n' "$key" "$value" >>"$tmp" && mv "$tmp" .env
+}
 move_installer_layout() {
   cp -p compose.yaml "$STATE/compose.yaml.before" && cp -p Caddyfile "$STATE/Caddyfile.before" || return 1
+  local update_state=${OMB_UPDATE_STATE_DIR:-}
+  if [ -z "$update_state" ]; then
+    if grep -qF '/var/lib/openmausbot-update/request:/run/omb-update/request' compose.yaml; then
+      update_state=/var/lib/openmausbot-update
+    else
+      update_state=/var/lib/startupbot-update
+    fi
+  fi
+  save_env_value OMB_UPDATE_STATE_DIR "$update_state" &&
+    save_env_value OMB_COMPOSE_PROJECT "$project" || return 1
   installer_compose >compose.yaml.update.tmp && mv compose.yaml.update.tmp compose.yaml &&
     installer_caddyfile >Caddyfile.update.tmp && mv Caddyfile.update.tmp Caddyfile
 }

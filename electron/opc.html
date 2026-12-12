@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StartupBot</title>
+<link rel="stylesheet" href="opc.css">
+<script type="module" src="opc-renderer.js"></script>
+</head>
+<body>
+<main>
+<header><strong>StartupBot</strong><span id="location"></span></header>
+<p role="alert" id="loadError">Company unavailable · Không mở được dữ liệu công ty</p>
+<details id="opc" hidden><summary id="opcTitle"></summary><p role="status" id="opcStatus"></p><div id="opcContent"></div></details>
+</main>
+</body>
+</html>

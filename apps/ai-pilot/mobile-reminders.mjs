@@ -1,13 +1,11 @@
-import { createRequire } from "node:module";
+import nextCronRuns from "./daily-cron.cjs";
 import { TODAY_MAX_LINES, TODAY_MAX_WINDOW_MS } from "../../shared/today.ts";
 import { Fault } from "./ledger.mjs";
 
-const require = createRequire(import.meta.url);
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const dailyTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 export function nextDaily(time, timeZone, now) {
-  const {nextCronRuns} = require("../../shared/routine-schedule.ts");
   const [hour, minute] = time.split(":").map(Number);
   try {
     return nextCronRuns({type:"cron", expression:minute+" "+hour+" * * *", timeZone},now,1)[0];

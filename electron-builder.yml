@@ -38,6 +38,8 @@ files:
   - shared/service-hosts.mjs
   - shared/startupbot-release.mjs
   - electron/**
+  - apps/ai-pilot/opc-*.js
+  - dist-electron/opc-store.mjs
   - "!electron/**/*.test.*"
   - "!electron/**/*.node-test.*"
   - "!electron/resources/speech-helper"

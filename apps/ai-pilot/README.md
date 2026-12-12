@@ -503,3 +503,13 @@ Do not use this as a general scheduler for paid tools or external actions.
 Run `node scripts/testing/opc-work-benchmark.mjs` for 12 paired single-company trials per issuer condition on
 synthetic data. The delayed condition adds 15 ms inside the test issuer. The timing covers the five step requests,
 excluding setup and human review. Peak RSS includes the fixture. These numbers do not measure human acceptance.
+
+### Dùng thử công ty trên máy tính
+
+Trong ứng dụng, chọn **Công ty của tôi trên máy này** từ menu StartupBot trên macOS hoặc Tệp trên Windows và Linux.
+Bản thử dùng dữ liệu mẫu và lưu riêng trong `company-preview/companies.sqlite` thuộc thư mục dữ liệu Electron.
+Mọi không gian và tài khoản StartupBot cùng dùng hồ sơ hệ điều hành này đều có thể mở dữ liệu đó.
+Dữ liệu không được mã hóa riêng, không tải lên gateway và không đồng bộ với iPhone.
+Không nhập thông tin khách hàng thật. Dùng chức năng xóa công ty để gỡ dữ liệu thử, xóa riêng các tệp đã xuất.
+Cửa sổ chỉ mở khi người dùng chọn. Tạo bản nháp dùng mẫu trên máy. Lịch chạy khi mở công ty.
+Muốn dùng cùng dữ liệu gateway với điện thoại, mở **Tài khoản di động** khi có cấu hình pilot và quyền truy cập.

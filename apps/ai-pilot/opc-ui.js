@@ -4,9 +4,10 @@ import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
 import { companyText } from "./opc-copy.js";
 
-export function installCompany({el,api,owner,locale}) {
+export function installCompany({el,api,owner,locale,localOnly=false}) {
   const panel = el("opc"), content = el("opcContent"), notice = el("opcStatus");
-  const t = companyText(locale);
+  const label = companyText(locale);
+  const t = key => (localOnly && label(key+"Local")) || label(key);
   el("opcTitle").textContent = t("title");
   let generation = 0, access, pending = false;
   function reset(mode) {

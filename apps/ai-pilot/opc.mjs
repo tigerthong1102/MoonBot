@@ -50,12 +50,14 @@ function prepare(state,kind,now,origin="manual") {
     sourceUpdatedAt:state.profile.updatedAt,output,modelCalls:0,providerCostMicros:0});
 }
 
-export function companyStore(db) {
+export function companyStore(db, {localOnly = false} = {}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS opc_companies(
       owner TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, state TEXT NOT NULL,
       PRIMARY KEY(owner,id));
     CREATE TABLE IF NOT EXISTS opc_versions(owner TEXT PRIMARY KEY, version INTEGER NOT NULL);
+  `);
+  if (!localOnly) db.exec(`
     CREATE TRIGGER IF NOT EXISTS opc_retire AFTER INSERT ON account_deletions BEGIN
       DELETE FROM opc_companies WHERE owner=NEW.owner;
       DELETE FROM opc_versions WHERE owner=NEW.owner;

@@ -14583,6 +14583,8 @@
   "skills.maintenance.dep.team": "Đã gán cho bot.",
   "skills.maintenance.dep.template": "Có mẫu cài đặt sử dụng.",
   "teamImport.newer": "Tập tin này được tạo bởi một StartupBot mới hơn. Hãy cập nhật ứng dụng, rồi nhập nó lại.",
+  "native.menu.localCompany": "Công ty của tôi trên máy này",
+  "native.menu.companyError": "Không mở được dữ liệu công ty. Hãy kiểm tra hồ sơ trên máy và thử lại.",
   "native.menu.accountChat": "Tài khoản di động",
   "native.dialog.phoneKeyRetry": "StartupBot chưa lưu được khóa ghép điện thoại. Hãy kiểm tra yêu cầu của Chuỗi khóa macOS rồi thử ghép lại.",
   "native.dialog.keychainQuit.title": "Đang chờ Chuỗi khóa macOS",

@@ -14583,6 +14583,8 @@
   "skills.maintenance.dep.team": "Assigned to a bot.",
   "skills.maintenance.dep.template": "Used by a template.",
   "teamImport.newer": "This file was made by a newer StartupBot. Update the app, then import it again.",
+  "native.menu.localCompany": "My company on this computer",
+  "native.menu.companyError": "Couldn’t open the local company records. Check the desktop profile and try again.",
   "native.menu.accountChat": "Mobile account",
   "native.dialog.phoneKeyRetry": "StartupBot couldn’t save the phone key. Check the macOS Keychain prompt, then try pairing again.",
   "native.dialog.keychainQuit.title": "Waiting for macOS Keychain",

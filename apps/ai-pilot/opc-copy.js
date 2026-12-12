@@ -1,4 +1,9 @@
 const labels = {
+  introLocal:["Use sample data only. Companies are shared across all StartupBot accounts and workspaces under this computer login.","Chỉ dùng dữ liệu mẫu. Mọi tài khoản và không gian StartupBot trong cùng hồ sơ hệ điều hành đều đọc được công ty đã lưu."],
+  workCostLocal:["Drafts stay on this computer. Review each one. No paid AI or sending.","Bản nháp lưu trên máy này. Hãy duyệt từng bản. Không gọi AI trả phí hoặc gửi đi."],
+  costsLocal:["No paid AI calls. Device costs are unmeasured.","Không gọi AI trả phí. Chưa đo chi phí thiết bị."],
+  localNote:["Local preview · Shared across accounts on this computer login · No phone sync","Bản thử dùng chung trong hồ sơ máy tính · Không đồng bộ điện thoại"],
+
   title:["My company","Công ty của tôi"], add:["New company","Tạo công ty"], back:["All companies","Danh sách công ty"],
   name:["Company or project","Tên công ty hoặc dự án"], goal:["What do you want to achieve?","Bạn muốn đạt mục tiêu gì?"],
   stage:["Business stage","Giai đoạn"], new:["Testing an idea","Đang kiểm chứng ý tưởng"], existing:["Operating","Đang kinh doanh"],

@@ -1,4 +1,5 @@
 import { clearForgottenEnvironment } from "./remote-sessions.mjs";
+import { phonePairingReadiness } from "./phone-pairing-readiness.mjs";
 import { createMacKeychainQuit, installQuitSignals } from "./mac-keychain-quit.mjs";
 import { app, autoUpdater as nativeAutoUpdater, BrowserWindow, Tray, WebContentsView, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, net, powerMonitor, powerSaveBlocker, safeStorage as nativeSafeStorage, screen, session, shell, systemPreferences, utilityProcess, nativeTheme } from "electron";
 import { launchRecord } from "./launch-record-main.mjs";
@@ -370,7 +371,7 @@ async function stopUtilityServer(proc, timeoutMs = UTILITY_SERVER_STOP_TIMEOUT_M
   ]).finally(() => clearTimeout(timer));
 }
 let phoneSecretIdentity = null;
-let pendingPhoneSecretIdentity = null;
+const pairingReadiness = phonePairingReadiness({ provision: provisionPhoneSecretIdentity, persisted: () => !!phoneSecretIdentity, waiting: () => keychainQuit.pending?.() });
 let companionE2E = null;
 let desktopRemoteAccess = null;
 let desktopCompanionRelay = null;
@@ -540,8 +541,6 @@ async function provisionPhoneSecretIdentity() {
     if (serverProc) syncPhoneSecretKey(serverProc);
   } catch (error) {
     slog(`phone credential key unavailable: ${error?.message ?? error}`);
-  } finally {
-    pendingPhoneSecretIdentity = null;
   }
 }
 
@@ -656,9 +655,12 @@ async function startDesktopCompanion({ waitForHosted = true, remember = true, ro
   companionDesiredThisLaunch = true;
   const generation = companionLaunchGeneration;
   if (app.isPackaged && serverProc && !phoneSecretIdentity) {
-    pendingPhoneSecretIdentity ??= provisionPhoneSecretIdentity();
-    await pendingPhoneSecretIdentity;
+    const ready = await pairingReadiness();
     if (generation !== companionLaunchGeneration || desktopShutdownStarted) return desktopCompanionState();
+    if (!ready && process.platform === "darwin") {
+      companionDesiredThisLaunch = false;
+      return { ...await desktopCompanionState(), enabled: false, error: nativeT("native.dialog.phoneKeyRetry") };
+    }
   }
   const localState = await startCompanion(companionLaunchOptions());
   if (!localState.enabled || localState.error) {

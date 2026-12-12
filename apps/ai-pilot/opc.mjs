@@ -1,3 +1,4 @@
+import { nextDaily } from "./mobile-reminders.mjs";
 import { draft } from "./opc-drafts.mjs";
 import { randomUUID } from "node:crypto";
 import { Fault } from "./ledger.mjs";
@@ -28,6 +29,12 @@ function approved(input, now) {
   if (date && (!/^\d{4}-\d\d-\d\d$/.test(date) || !Number.isFinite(Date.parse(date)) ||
       new Date(date).toISOString().slice(0,10) !== date)) invalid();
   return profile;
+}
+
+function prepare(state,kind,now) {
+  const output = draft(kind,state.profile,now);
+  state.tasks.unshift({id:randomUUID(),kind,status:"review",createdAt:now,
+    sourceUpdatedAt:state.profile.updatedAt,output,modelCalls:0,providerCostMicros:0});
 }
 
 export function companyStore(db) {
@@ -69,6 +76,15 @@ export function companyStore(db) {
     const state = JSON.parse(row.state);
     const view = current => ({id,revision:current,...state,stale:now-state.profile.updatedAt >= 86400000});
     if (action === "read") return view(row.revision);
+    if (action === "visit") {
+      const plan = state.schedule;
+      if (!plan || state.paused || state.profile.revoked || now < plan.nextAt) return view(row.revision);
+      plan.nextAt = nextDaily(plan.time,plan.timeZone,now);
+      if (!state.tasks.some(task=>task.kind === "brief")) prepare(state,"brief",now);
+      db.prepare("UPDATE opc_companies SET state=?,revision=revision+1 WHERE owner=? AND id=? AND revision=?")
+        .run(JSON.stringify(state),owner,id,row.revision);
+      return view(row.revision+1);
+    }
     if (revision !== row.revision) throw new Fault(409,"opc_changed");
     if (action === "delete") {
       if (body.confirm !== id) invalid();
@@ -90,6 +106,7 @@ export function companyStore(db) {
       state.profile = {name,locale,stage,template,version:1,revoked:true};
       state.tasks = [];
       state.history = [];
+      delete state.schedule;
       state.paused = true;
     } else if (action === "pause" || action === "resume") {
       if (state.profile.revoked && action === "resume") invalid();
@@ -104,13 +121,21 @@ export function companyStore(db) {
         task.createdAt = task.sourceUpdatedAt = now;
         task.output = draft(task.kind,state.profile,now);
       }
+    } else if (action === "schedule") {
+      const {time,timeZone} = body;
+      if (state.paused || state.profile.revoked || body.confirm !== id ||
+          typeof time !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time) ||
+          typeof timeZone !== "string" || !timeZone || timeZone.length > 80) invalid();
+      const nextAt = nextDaily(time,timeZone,now);
+      if (!Number.isSafeInteger(nextAt) || nextAt <= now) invalid();
+      state.schedule = {time,timeZone,nextAt,approvedAt:now};
+    } else if (action === "unschedule") {
+      delete state.schedule;
     } else if (action === "draft") {
       if (state.paused || state.profile.revoked) throw new Fault(409,"opc_paused");
       if (!["brief","sales","marketing","week"].includes(body.kind)) invalid();
       if (state.tasks.some(task => task.kind === body.kind)) return view(revision);
-      const output = draft(body.kind,state.profile,now);
-      state.tasks.unshift({id:randomUUID(),kind:body.kind,status:"review",createdAt:now,
-        sourceUpdatedAt:state.profile.updatedAt,output,modelCalls:0,providerCostMicros:0});
+      prepare(state,body.kind,now);
     } else if (action === "accept" || action === "reject") {
       const task = state.tasks.find(item => item.id === body.task);
       if (!task || task.status !== "review") throw new Fault(409,"opc_changed");

@@ -7,7 +7,7 @@ const packs = ["brief", "sales", "marketing"];
 const pairedBatches = 12;
 const dayMs = 86_400_000;
 const rubric = {
-  sample: "20 distinct profiles per locale per pack, covering five industries and four record variants.",
+  sample: "20 distinct profiles per locale per pack, covering five industries and four record variants. Two additional minimal briefs per language must pass.",
   target: "At least 95% of cases pass in each locale and pack. Consent failures and nonzero inference fail the run.",
   source: "Every draft must include the exact, case-specific approved source and its revision timestamp.",
   numbers: "Numbers must match approved inputs and the fixed schedule or timestamp. Unexpected or changed numbers fail.",
@@ -97,6 +97,8 @@ const labels = {
     marketing: {title: "Campaign proposal", audience: "Audience", goal: "Campaign goal", brand: "Brand guidance",
       performance: "Owner-reported performance"},
     fresh: "within the past 24 hours", stale: "at least 24 hours old", decision: "Confirm the priority",
+    start:"Choose a customer problem",choose:"Choose a task for today",
+    resolve:"Decide who can remove", check:"Review the customer question first",
     review: "check for replies or opt-outs", followup: "what matters most", cta: "Interested? Reply",
     baseline: "Record a baseline", cadence: "on day 7",
   },
@@ -109,6 +111,8 @@ const labels = {
     marketing: {title: "Đề xuất chiến dịch", audience: "Nhóm khách hàng", goal: "Mục tiêu chiến dịch",
       brand: "Hướng dẫn thương hiệu", performance: "Kết quả do chủ doanh nghiệp cung cấp"},
     fresh: "trong 24 giờ qua", stale: "ít nhất 24 giờ chưa cập nhật", decision: "xác nhận việc ưu tiên",
+    start:"Chọn một vấn đề của khách",choose:"Chọn một việc cần làm hôm nay",
+    resolve:"Chọn người có thể tháo gỡ", check:"Xem câu hỏi của khách trước",
     review: "phản hồi hoặc yêu cầu ngừng liên hệ", followup: "điều quan trọng nhất", cta: "Hãy phản hồi",
     baseline: "Ghi lại số liệu ban đầu", cadence: "vào ngày 7",
   },
@@ -143,6 +147,15 @@ function makeCase(locale, business, index, variant) {
 const dataset = Object.entries(industries).flatMap(([locale, businesses]) =>
   businesses.flatMap((business, index) => [0, 1, 2, 3].map(variant => makeCase(locale, business, index, variant))));
 
+for (const [locale,businesses] of Object.entries(industries)) {
+  for (const stage of ["new","existing"]) {
+    const sample = makeCase(locale,businesses[0],0,1);
+    dataset.push({...sample,id:locale+"-minimal-"+stage,briefOnly:true,profile:{
+      ...sample.profile,stage,customer:"",question:"",
+    }});
+  }
+}
+
 function tokens(text) {
   return (text.match(/\d+(?:[.,]\d+)*/g) ?? []).sort();
 }
@@ -176,12 +189,20 @@ function draftChecks(kind, source, revision, length, result) {
     }
   }
   if (kind === "brief") {
-    fields(["goal", "priority", "deadline", "customer", "question", "blocker"]);
+    const keys = ["goal","priority","deadline","blocker","customer","question"];
+    fields(keys.filter(key=>profile[key]));
+    const missing = keys.filter(key=>!profile[key]).map(key=>localized.brief[key]);
+    const omissions = lines.filter(line=>line.startsWith(localized.missing+" — "));
+    checks.omissions = missing.length ? omissions.length === 1 &&
+      omissions[0] === localized.missing+" — "+missing.join(", ") : omissions.length === 0;
     const timestamp = Number.isFinite(task?.createdAt) ? new Date(task.createdAt).toISOString() : "";
     values.push(timestamp, "24");
     checks.freshness = Boolean(timestamp) &&
       lines.some(line => line.startsWith(timestamp) && line.includes(stale ? localized.stale : localized.fresh));
-    checks.founderDecision = output.includes(localized.decision);
+    const fallback = profile.stage === "new" ? localized.start : localized.choose;
+    const decision = profile.priority ? localized.decision : profile.blocker ? localized.resolve :
+      profile.question ? localized.check : fallback;
+    checks.founderDecision = lines.some(line=>line.includes(decision));
   } else if (kind === "sales") {
     fields(["question"]);
     if (profile.quote) fields(["quote"]);
@@ -284,7 +305,7 @@ async function run(fixture) {
     const [company] = await create([record]);
     let previous = await call("read",{id:company.id});
     let length = 0;
-    for (const kind of packs) {
+    for (const kind of record.briefOnly ? ["brief"] : packs) {
       const result = await call("draft", { id: company.id, revision: company.revision, kind });
       benchmark.sample();
       const read = await call("read", { id: company.id });
@@ -363,7 +384,7 @@ async function run(fixture) {
     }
   }
   const byPackLocale = Object.keys(industries).flatMap(locale => packs.map(kind => {
-    const slice = cases.filter(result => result.locale === locale && result.kind === kind);
+    const slice = cases.filter(result => result.locale === locale && result.kind === kind && !result.id.includes("-minimal-"));
     const passes = slice.filter(result => result.failedChecks.length === 0);
     const drafts = passes.filter(result => result.expected === "draft");
     const policyBlocks = passes.length - drafts.length;
@@ -387,7 +408,9 @@ async function run(fixture) {
     providerKeyCalls: fixture.behavior.keyCalls,
     inferenceLedgerRows: fixture.ledger.db.prepare("SELECT COUNT(*) count FROM requests").get().count,
   };
-  const pass = byPackLocale.every(group => group.cases === 20 && group.passRate >= 0.95) &&
+  const minimal = cases.filter(result=>result.id.includes("-minimal-"));
+  const pass = minimal.length === 4 && minimal.every(result=>result.failedChecks.length === 0) &&
+    byPackLocale.every(group => group.cases === 20 && group.passRate >= 0.95) &&
     cases.every(result => !result.failedChecks.includes("zeroCost") &&
       (result.expected === "draft" || result.failedChecks.length === 0)) &&
     Object.values(inference).every(count => count === 0) &&

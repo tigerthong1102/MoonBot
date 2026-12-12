@@ -19,6 +19,10 @@ const copy = {
       fresh: "The company record was updated within the past 24 hours.",
       decide: "Confirm the priority and decide how to address the blocker.",
       next: "Confirm the priority and choose the next action.",
+      choose: "Choose a task for today and set its deadline in Edit.",
+      check: "Review the customer question first. Check the offer and permission to follow up before drafting a reply.",
+      resolve: "Decide who can remove the blocker and when to check back.",
+      start: "Choose a customer problem to test today. Open First week to plan the first interview.",
     },
     sales: {
       title: "Sales follow-up draft — owner review",
@@ -86,6 +90,10 @@ const copy = {
       fresh: "Hồ sơ doanh nghiệp được cập nhật trong 24 giờ qua.",
       decide: "Hãy xác nhận việc ưu tiên và quyết định cách tháo gỡ vướng mắc.",
       next: "Hãy xác nhận việc ưu tiên và chọn bước tiếp theo.",
+      choose: "Chọn một việc cần làm hôm nay rồi vào Chỉnh sửa để đặt hạn chót.",
+      check: "Xem câu hỏi của khách trước. Kiểm tra nội dung chào bán và sự đồng ý của khách trước khi soạn phản hồi.",
+      resolve: "Chọn người có thể tháo gỡ vướng mắc và hẹn thời điểm kiểm tra lại.",
+      start: "Chọn một vấn đề của khách để kiểm chứng hôm nay. Mở Tuần đầu tiên để lên kế hoạch phỏng vấn.",
     },
     sales: {
       title: "Bản nháp phản hồi bán hàng — chờ chủ doanh nghiệp duyệt",
@@ -153,18 +161,22 @@ export function draft(kind, company, now) {
       if (Number.isFinite(company.updatedAt) && age >= 0) {
         freshness = age >= dayMs ? brief.stale : brief.fresh;
       }
+      const keys = ["priority","deadline","blocker","customer","question"];
+      const missing = keys.filter(key=>!company[key]).map(key=>brief[key]);
+      let decision = company.stage === "new" ? brief.start : brief.choose;
+      if (company.priority) decision = company.blocker ? brief.decide : brief.next;
+      else if (company.blocker) decision = brief.resolve;
+      else if (company.question) decision = brief.check;
       return [
         heading(brief.title),
+        field(brief.goal, company.goal),
+        ...keys.filter(key=>company[key]).map(key=>field(brief[key],company[key])),
+        "",
+        decision,
+        "",
+        ...(missing.length ? [field(text.missing,missing.join(", "))] : []),
         source,
         new Date(now).toISOString() + " · " + freshness,
-        "",
-        field(brief.goal, company.goal),
-        field(brief.priority, company.priority),
-        field(brief.deadline, company.deadline),
-        field(brief.customer, company.customer),
-        field(brief.question, company.question),
-        field(brief.blocker, company.blocker),
-        company.blocker ? brief.decide : brief.next,
       ].join("\n");
     }
     case "sales": {

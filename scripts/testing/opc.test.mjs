@@ -210,13 +210,15 @@ it("rechecks the sandbox subscription at the gateway and keeps export after refu
 });
 
 it("requires an owner acknowledgement for the new contact and drops the old draft",async()=>{
-  const first = {...profile,customer:"Mai",question:"Private question",consent:true};
+  const first = {...profile,customer:"Mai",question:"Private question",quote:"Private quote",consent:true};
   const {id} = await (await create({profile:first})).json();
   await call("draft",{id,revision:1,kind:"sales"});
   const update = {id,revision:2,clearTasks:true,profile:{...first,customer:"An",question:"Support?"}};
   expect((await call("replace",update)).status).toBe(400);
   expect((await call("replace",{...update,consentFor:"Mai"})).status).toBe(400);
-  const carried = {...update,profile:{...first,customer:"An"},consentFor:"An"};
+  const carried = {...update,profile:{...first,customer:"An",quote:""},consentFor:"An"};
+  expect((await call("replace",{...update,consentFor:"An"})).status).toBe(400);
+  update.profile.quote = "";
   expect((await call("replace",carried)).status).toBe(400);
   expect((await call("replace",{...carried,reviewedFor:{question:"Mai"}})).status).toBe(400);
   const next = await (await call("replace",{...update,consentFor:"An"})).json();

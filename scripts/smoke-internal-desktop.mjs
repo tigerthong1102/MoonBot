@@ -5,9 +5,8 @@ import { verifyDesktopRuntime } from "./verify-desktop-runtime.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { DatabaseSync } from "node:sqlite";
-import { createDesktopSmokeFixture, removeDesktopSmokeFixture } from "./smoke-desktop-fixture.mjs";
+import { createDesktopSmokeFixture, freePort, freePortExcept, removeDesktopSmokeFixture } from "./smoke-desktop-fixture.mjs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -77,21 +76,6 @@ writeFileSync(path.join(data, "config.json"), JSON.stringify({ language: "en", p
     // Exercise the harness summary used to guard a handoff across compacted file/data context.
     environment: { ENABLE_TOOL_SEARCH: "false", DISABLE_AUTO_COMPACT: "1", ANTHROPIC_API_KEY: "synthetic-fixture-key", FAKE_CLAUDE_ROOM_PLAN: plan, FAKE_CLAUDE_TEXT_ROUTES: textRoutes, FAKE_CLAUDE_PROMPTS: prompts } },
 } }));
-
-async function freePort() {
-  const server = createServer();
-  await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
-  const port = server.address().port;
-  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-  return port;
-}
-async function freePortExcept(used) {
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const port = await freePort();
-    if (!used.includes(port)) return port;
-  }
-  throw new Error("Could not allocate distinct synthetic test ports");
-}
 
 async function until(read, label, ms = 90_000) {
   const deadline = Date.now() + ms;

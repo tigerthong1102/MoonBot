@@ -1,3 +1,4 @@
+import { createServer } from "node:net";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,4 +25,19 @@ export function removeDesktopSmokeFixture(fixture, baselineScratch, report, evid
     writeFileSync(path.join(evidence, "desktop-smoke.json"), JSON.stringify(report, null, 2) + "\n");
     console.warn("The closed baseline profile was copied. Windows still holds its empty temporary directory.", fixture);
   }
+}
+
+export async function freePort() {
+  const server = createServer();
+  await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); });
+  const port = server.address().port;
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  return port;
+}
+export async function freePortExcept(used) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const port = await freePort();
+    if (!used.includes(port)) return port;
+  }
+  throw new Error("Could not allocate distinct synthetic test ports");
 }

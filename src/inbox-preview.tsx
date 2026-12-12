@@ -25,8 +25,8 @@ await loadLocale(params.get("lang") ?? "en");
 const NOW = Date.now();
 const ago = (minutes: number) => NOW - minutes * 60_000;
 const BEN = { name: "Ben", email: "ben@acme.test" };
-const LEDGER = { name: "Ledger", botId: "ledger" };
-const SCOUT = { name: "Scout", botId: "scout" };
+const LEDGER = { name: "Cody", botId: "ledger" };
+const SCOUT = { name: "Ken", botId: "scout" };
 const origin = (botId: string, threadId: string, title: string, groupId?: string) => ({ botId, threadId, title, ...(groupId ? { groupId } : {}) });
 
 const question: InboxRow = {
@@ -58,7 +58,7 @@ const teamRows: InboxRow[] = [
     text: "Yes, Thursday works. I'll take the slides." },
   { id: "message", kind: "message", tab: "info", unread: false, at: ago(64), from: LEDGER, origin: origin("ledger", "ledger-deploy", "Staging deploy"), replies: true,
     text: "The staging deploy is done. Want me to ship it to everyone?" },
-  { id: "shared", kind: "notice", tab: "info", unread: true, at: ago(130), from: BEN, origin: origin("ledger", "ledger-main", "Ledger"), reason: "shared",
+  { id: "shared", kind: "notice", tab: "info", unread: true, at: ago(130), from: BEN, origin: origin("ledger", "ledger-main", "Cody"), reason: "shared",
     text: "Ben shared Ledger with you." },
   finishedRead,
 ];
@@ -76,8 +76,8 @@ const personalRows: InboxRow[] = [
 
 const BASE = { title: "", description: "", notifications: true, unread: false, modelSelection: { instanceId: "claude", model: "claude-opus-5-5" } } as const;
 const bots: Bot[] = [
-  { ...BASE, id: "ledger", name: "Ledger", title: "Developer", color: "teal", threadId: "ledger-work", tasks: [{ threadId: "ledger-work", title: "Pricing page: fix", createdAt: ago(600) }], messages: [] },
-  { ...BASE, id: "scout", name: "Scout", title: "Cleo's Chief", color: "orange", chiefOfStaff: team, threadId: "scout-inbox",
+  { ...BASE, id: "ledger", name: "Cody", title: "Developer", color: "teal", threadId: "ledger-work", tasks: [{ threadId: "ledger-work", title: "Pricing page: fix", createdAt: ago(600) }], messages: [] },
+  { ...BASE, id: "scout", name: "Ken", title: "CEO", color: "orange", chiefOfStaff: team, threadId: "scout-inbox",
     tasks: [{ threadId: "scout-inbox", title: "Inbox", createdAt: ago(6000), ...(team ? { inbox: true } : {}) }], messages: [] },
 ] as Bot[];
 

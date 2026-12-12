@@ -1,3 +1,4 @@
+import { chiefRole } from "@/lib/chief-role";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Crown, Pencil } from "lucide-react";
 
@@ -92,9 +93,9 @@ export function PanelHero({ bot, activeState, patch, editorOpen, onToggleEditor 
           <Pencil size={20} />
         </span>
         {bot.chiefOfStaff && (
-          <span data-panel-chief title={t("chat.chiefOfStaff")} className="absolute -bottom-0.5 -right-0.5 flex size-[22px] items-center justify-center rounded-full bg-accent text-accent-ink ring-[3px] ring-app">
+          <span data-panel-chief title={chiefRole(bot)} className="absolute -bottom-0.5 -right-0.5 flex size-[22px] items-center justify-center rounded-full bg-accent text-accent-ink ring-[3px] ring-app">
             <Crown size={12} aria-hidden="true" />
-            <span className="sr-only">{t("chat.chiefOfStaff")}</span>
+            <span className="sr-only">{chiefRole(bot)}</span>
           </span>
         )}
         <span

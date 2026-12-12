@@ -1,12 +1,12 @@
 const NAMES = [
-  "Scout", "Pixel", "Atlas", "Nova", "Juno", "Koda", "Miso", "Mochi",
-  "Biscuit", "Pepper", "Clover", "Ember", "Willow", "Comet", "Orbit", "Echo",
-  "Indigo", "Sage", "Zephyr", "Poppy", "Maple", "Cosmo", "Luna", "Otto",
-  "Ivy", "Finch", "Wren", "Basil", "Hazel", "Nimbus", "Onyx", "Pearl",
-  "Quill", "Rocket", "Sunny", "Tango", "Vega", "Waffle", "Ziggy", "Noodle",
-  "Pickle", "Churro", "Panko", "Dumpling", "Pesto", "Olive", "Cocoa", "Taffy",
-  "Bramble", "Fig", "Juniper", "Moss", "Pebble", "Rio", "Skye", "Tuli",
-  "Ursa", "Yuki", "Zuko", "Momo", "Kiwi", "Plum", "Sprout", "Turnip",
+  "Jack", "Sophie", "Luke", "Grace", "Tom", "Ruby", "Noah", "Ella",
+  "Ben", "Rose", "Eric", "Alice", "Liam", "Kate", "Finn", "Lucy",
+  "Paul", "Maya", "Alex", "Anna", "James", "Julia", "David", "Ava",
+  "Ian", "Sara", "Sean", "Bella", "John", "Jane", "Eli", "Clara",
+  "Theo", "Laura", "Jake", "Jade", "Andy", "Nora", "Mike", "Isabel",
+  "Ryan", "Helen", "Carl", "Marie", "Luis", "Molly", "Matt", "Jenny",
+  "Mark", "Eva", "Adam", "Mary", "Nick", "Rita", "Tim", "Lisa",
+  "Kevin", "Gina", "Felix", "Kelly", "Henry", "Emily", "Julian", "Diana",
 ];
 
 export function pickBotName(taken: Iterable<string>): string {
@@ -21,7 +21,7 @@ export function pickBotName(taken: Iterable<string>): string {
 
 const PICKED = new Set(NAMES.map((name) => name.toLowerCase()));
 
-/** A name pickBotName could have given ("Pesto", "Pesto 2"): New bot sends one from /api/bot-defaults' suggestedName. */
+/** A name pickBotName could have given ("Jack", "Jack 2"): New bot sends one from /api/bot-defaults' suggestedName. */
 export function isPickedBotName(name: string): boolean {
   return PICKED.has(name.trim().toLowerCase().replace(/ \d+$/, ""));
 }

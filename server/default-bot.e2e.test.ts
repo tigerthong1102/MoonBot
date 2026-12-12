@@ -42,7 +42,8 @@ it("makes StartupBot a new install's first bot, never deleted, hidden by its swi
   try {
     const [maus] = await bots();
     // The fixture renames its starter; it is still the new install's MausBot.
-    expect(maus).toMatchObject({ color: "chrome", chiefOfStaff: true, defaultBot: {} });
+    expect(maus).toMatchObject({ name: "Fixture Starter", title: "CEO", color: "chrome", chiefOfStaff: true, defaultBot: {} });
+    expect(maus.messages[0].text).toContain("I'm Ken. I'm new here. I'm your AI CEO.");
     expect(maus.messages.map((message: any) => [message.kind, message.helperIntro])).toEqual([["options", true]]);
 
     const refused = await api("DELETE", `/api/bots/${maus.id}`);
@@ -69,7 +70,7 @@ it("makes StartupBot a new install's first bot, never deleted, hidden by its swi
     const { bot: clive } = await control(["new-bot", "--name", "Clive"]);
     expect((await api("PATCH", `/api/bots/${clive.id}`, { sidebarHidden: true })).status).toBe(400);
     expect((await api("PATCH", `/api/bots/${clive.id}`, { chiefOfStaff: true })).status).toBe(200);
-    expect((await bots()).find((bot) => bot.id === maus.id)?.chiefOfStaff).toBeFalsy();
+    expect((await bots()).find((bot) => bot.id === maus.id)).toMatchObject({ title: "", chiefOfStaff: false });
 
     await control(["send", "--bot", maus.id, "--text", "Stay active."]);
     await expect.poll(() => existsSync(fixture.fixtureDumpPath), { timeout: 30_000 }).toBe(true);
@@ -77,7 +78,7 @@ it("makes StartupBot a new install's first bot, never deleted, hidden by its swi
     rmSync(fixture.fixtureDumpPath, { force: true });
     const agents = launched.mcpConfig.mcpServers.agents!;
     expect(agents.env.OMB_CHIEF_OF_STAFF).toBe("1");
-    expect(launched.systemPrompt).toContain("You are also this person's StartupBot");
+    expect(launched.systemPrompt).toContain("You are also this person's built-in helper in StartupBot");
     expect(launched.systemPrompt).toContain("but you are not the Chief");
     const created = await callTool(agents, "create_bot", { name: "Scout", role: "Researcher", instructions: "Find what the person asks for." });
     expect(created.error).toBeUndefined();

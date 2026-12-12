@@ -7,7 +7,7 @@
 //   Invite your team) &together=0 (main does not call the notice due)
 // The one list: ?page=cloud (My Cloud's own page), ?home=cloud (the person's home is My Cloud),
 // ?other=asleep|waking|offline|signin (the other place lists no rows and says why), and ?arranged=1 (the person dragged
-// Scout under Git Tasks and Atlas into Finance).
+// Ray under Git Tasks and Tony into Finance).
 import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import type { CloudAccountState } from "../electron/cloud-account.mjs";
@@ -43,14 +43,14 @@ const page: BotHome = params.get("page") === "cloud" ? "cloud" : "computer", hom
 const otherState = (["asleep", "waking", "offline", "signin"] as const).find((name) => name === params.get("other")) ?? null;
 // Each place's own bots: the page's are its store, the other place's come as rows. Each place has its own MausBot: the
 // tile on its own page, and a row (first, as main lists it) among its rows on the other page.
-const chief = here("mausbot", "StartupBot", "violet", "Today", "Your week is planned; three things need you.", { chiefOfStaff: true } as Partial<Bot>);
+const chief = here("mausbot", "Ken", "violet", "Today", "Your week is planned; three things need you.", { defaultBot: {}, chiefOfStaff: true, title: "CEO" } as Partial<Bot>);
 const computerBots: Bot[] = [
-  here("ledger", "Ledger", "orange", "Invoices", "The March invoices are filed in your Drive.", { section: "Finance" }),
-  here("git", "Git Tasks", "teal", "Release notes", "Release notes drafted from the last 40 commits."),
+  here("ledger", "Dan", "orange", "Invoices", "The March invoices are filed in your Drive.", { section: "Finance" }),
+  here("git", "Cody", "teal", "Release notes", "Release notes drafted from the last 40 commits."),
 ];
 const cloudBots: Bot[] = [
-  here("scout", "Scout", "blue", "Flat hunt", "Found four flats under budget near the park."),
-  here("atlas", "Atlas", "green", "Trip", "Booked: the 9:40 train to Leeds on Friday.", { unread: true }),
+  here("scout", "Ray", "blue", "Flat hunt", "Found four flats under budget near the park."),
+  here("atlas", "Tony", "green", "Trip", "Booked: the 9:40 train to Leeds on Friday.", { unread: true }),
 ];
 const bots: Bot[] = [chief, ...(page === "cloud" ? cloudBots : computerBots)];
 const rowOf = (home: BotHome, bot: Bot): PlaceBotRow => ({ home, id: bot.id, threadId: bot.threadId, name: bot.name, color: bot.color, lastAt: AT + 20 * 60_000,

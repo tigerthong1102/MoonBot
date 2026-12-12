@@ -1817,19 +1817,19 @@ describe("Store", () => {
     expect(reloaded.bots[0]?.chiefOfStaff).toBe(true);
   });
 
-  it("seedIfEmpty makes the new install's Chief its StartupBot in chrome, introduced, and no bot after it takes chrome or silver in turn", () => {
+  it("seedIfEmpty makes the new install's Chief Ken in chrome, introduced, and no bot after it takes chrome or silver in turn", () => {
     const store = new Store(selection);
     store.seedIfEmpty();
     const chief = store.bots[0]!;
-    expect(chief).toMatchObject({ name: "StartupBot", color: "chrome", chiefOfStaff: true, defaultBot: {} });
+    expect(chief).toMatchObject({ name: "Ken", color: "chrome", chiefOfStaff: true, defaultBot: {} });
     expect(store.messagesFor(chief.threadId).map((message) => [message.kind, message.helperIntro, message.card?.options.length])).toEqual([["options", true, 4]]);
-    expect(store.messagesFor(chief.threadId)[0]!.text).toContain("Hey! I'm StartupBot. I'm new here. I'm here to be your Chief of Staff.");
+    expect(store.messagesFor(chief.threadId)[0]!.text).toContain("Hey! I'm Ken. I'm new here. I'm your AI CEO.");
     const later = Array.from({ length: 25 }, () => store.createBot());
     expect(later.map((bot) => bot.color)).not.toContain("silver");
     expect(later.map((bot) => bot.color)).not.toContain("chrome");
     expect(later[0]?.color).toBe("blue");
-    expect(later.map((bot) => bot.name)).not.toContain("StartupBot");
-    expect(new Store(selection).bot(chief.id)).toMatchObject({ name: "StartupBot", color: "chrome", defaultBot: {} });
+    expect(later.map((bot) => bot.name)).not.toContain("Ken");
+    expect(new Store(selection).bot(chief.id)).toMatchObject({ name: "Ken", color: "chrome", defaultBot: {} });
   });
 
   it("seedIfEmpty leaves an existing workspace without a Chief as it is", () => {

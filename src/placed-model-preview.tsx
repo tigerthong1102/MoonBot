@@ -34,7 +34,7 @@ const bot = (id: string, name: string, model: string): Bot => ({
   threadId: `${id}-main`, mainThreadId: `${id}-main`, busy: params.get("busy") === "1", modelSelection: { instanceId: "claude", model },
   tasks: [{ threadId: `${id}-main`, title: "Flats", createdAt: 1 }],
 }) as Bot;
-const BOTS = [bot("cloud:atlas", "Atlas", "claude-opus-5-5"), bot("scout", "Scout", "claude-sonnet-5-5")];
+const BOTS = [bot("cloud:atlas", "Tony", "claude-opus-5-5"), bot("scout", "Ray", "claude-sonnet-5-5")];
 
 const realFetch = window.fetch.bind(window);
 window.fetch = async (input, init) => {

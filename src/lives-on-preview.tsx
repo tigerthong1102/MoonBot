@@ -44,15 +44,15 @@ const bot = (id: string, name: string, color: MausColor, title: string, line: st
   tasks: [{ threadId: `${id}-main`, title, createdAt: AT, updatedAt: AT + 5 * 60_000 }], messages: [said(`${id}-1`, line)],
 }) as Bot;
 const BOTS: Bot[] = onCloud
-  ? [bot("atlas", "Atlas", "green", "Travel", "Booked: the 9:40 train to Leeds on Friday."), bot("courier", "Courier", "teal", "Inbox", "Three replies drafted; nothing urgent.")]
-  : [bot("scout", "Scout", "blue", "Researcher", "Found four flats under budget near the park."), bot("ledger", "Ledger", "orange", "Bookkeeper", "The March invoices are filed in your Drive."),
+  ? [bot("atlas", "Tony", "green", "Travel", "Booked: the 9:40 train to Leeds on Friday."), bot("courier", "Emma", "teal", "Inbox", "Three replies drafted; nothing urgent.")]
+  : [bot("scout", "Ray", "blue", "Researcher", "Found four flats under budget near the park."), bot("ledger", "Dan", "orange", "Bookkeeper", "The March invoices are filed in your Drive."),
     bot("writer", "Writer", "purple", "Newsletter", "Draft 2 of the newsletter is ready for you.")];
 if (params.get("chief") === "1" && !onCloud) BOTS[0] = { ...BOTS[0]!, chiefOfStaff: true };
 
 const moveTarget = params.get("move"), movingAs = params.get("moving");
 const MINI_KEY = "s0a1b2c3d";
 const moveView = (): PlaceMoveView[] => {
-  const base = { bot: { id: "ledger", name: "Ledger" }, to: { key: MINI_KEY, name: "Mac mini" }, step: "copy", cancel: true };
+  const base = { bot: { id: "ledger", name: "Dan" }, to: { key: MINI_KEY, name: "Mac mini" }, step: "copy", cancel: true };
   if (movingAs === "moving") return [{ ...base, state: "moving", progress: { done: 2, total: 5 } }];
   if (movingAs === "waiting") return [{ ...base, state: "waiting", error: "Mac mini can't be reached. The move goes on when it's back." }];
   if (movingAs === "finishing") return [{ ...base, state: "finishing", step: "switch", cancel: false }];
@@ -76,7 +76,7 @@ const saved = [
   ...(miniStatus ? [{ id: "mini", kind: "remote" as const, name: "Mac mini", origin: "https://mini.example" }] : []),
 ];
 const placedRows = params.get("placed") === "1" && !onCloud ? [{ home: "cloud" as const, id: "ivy", threadId: "t-ivy", name: "Ivy", color: "pink", preview: "Booked the dentist for Tuesday." },
-  { home: "cloud" as const, id: "atlas", threadId: "t-atlas", name: "Atlas", color: "green", preview: "Booked: the 9:40 train to Leeds on Friday." }] : [];
+  { home: "cloud" as const, id: "atlas", threadId: "t-atlas", name: "Tony", color: "green", preview: "Booked: the 9:40 train to Leeds on Friday." }] : [];
 const togetherState: PlacesTogetherState | null = onePlace ? null : together
   ? { v: 1, available: true, on: true, here: onCloud ? "cloud" : "computer", home: "computer", other: { home: onCloud ? "computer" : "cloud", state: "ready", bots: placedRows, newBot: true } }
   : { v: 1, available: true, on: false, here: onCloud ? "cloud" : "computer", other: null };
@@ -114,7 +114,7 @@ Object.assign(window, { ogb: {
       sources: [{ key: MINI_KEY, name: "Mac mini", state: moveTarget }, { key: "cloud", name: "My Cloud", state: "ready" }] }),
     facts: async (botId: string, key: string) => (key === "computer"
       ? { bot: { id: botId, name: "Rover" }, to: { key: "computer", name: "This computer" }, from: { key: MINI_KEY, name: "Mac mini" }, ai: null, folder: null, webhooks: 1 }
-      : { bot: { id: botId, name: "Scout" }, to: { key: MINI_KEY, name: "Mac mini" }, ai: { name: "Claude", kind: "claudeAgent" }, folder: "~/code/flats" }),
+      : { bot: { id: botId, name: "Ray" }, to: { key: MINI_KEY, name: "Mac mini" }, ai: { name: "Claude", kind: "claudeAgent" }, folder: "~/code/flats" }),
     start: async (botId: string, key: string) => { log("move to place", botId, key); return { started: true }; },
     cancel: async (botId: string) => { log("cancel move", botId); return { cancelled: true, moves: [] }; }, retry: async () => ({ moves: moveView() }), seen: async () => ({ moves: [] }),
     open: async (key: string) => { log("open place", key); return { opened: true }; }, onChanged: () => () => {},
@@ -133,7 +133,7 @@ window.fetch = async (input, init) => {
   return Response.json({ error: "not in the preview" }, { status: 404 });
 };
 
-const NEW: Array<[string, MausColor]> = [["Nova", "cyan"], ["Pixel", "yellow"], ["Juniper", "coral"]];
+const NEW: Array<[string, MausColor]> = [["Zoe", "cyan"], ["Daisy", "yellow"], ["Nina", "coral"]];
 
 function Gallery() {
   const [state, raw] = useReducer(reducer, null, (): AppState => ({ ...initialState, bots: BOTS, selectedId: params.get("select") ?? BOTS[0]!.id, connected: true, hydrated: true,

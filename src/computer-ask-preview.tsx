@@ -34,7 +34,7 @@ const ASK: Record<string, { ask: Partial<ComputerAskCard>; answered?: string }> 
 function messages(): Message[] {
   const shown = ASK[view] ?? ASK.asking!;
   const card = {
-    title: "Scout wants to use your PC's apps and screen", subtitle: "", options: ["Turn on", "Not now"], requestId: "ask-1", requestType: "permission" as const,
+    title: "Ray wants to use your PC's apps and screen", subtitle: "", options: ["Turn on", "Not now"], requestId: "ask-1", requestType: "permission" as const,
     tool: "turn_on_your_computer", ...(shown.answered ? { answered: shown.answered } : {}),
     computerAsk: { need: "screen", device: "PC", why: "Fill in this month's invoice in Excel and save it as a PDF", ...shown.ask } as ComputerAskCard,
   };
@@ -48,7 +48,7 @@ function messages(): Message[] {
 
 const bot: Bot = {
   title: "", description: "", notifications: true, unread: false, modelSelection: { instanceId: "claude", model: "claude-opus-5-5" },
-  id: "scout", name: "Scout", color: "teal", threadId: THREAD, mainThreadId: THREAD, busy: view !== "on", activity: view === "on" ? "working" : "waiting-on-you",
+  id: "scout", name: "Ray", color: "teal", threadId: THREAD, mainThreadId: THREAD, busy: view !== "on", activity: view === "on" ? "working" : "waiting-on-you",
   tasks: [{ threadId: THREAD, title: "Invoice in Excel", createdAt: AT }], messages: messages(),
 } as Bot;
 

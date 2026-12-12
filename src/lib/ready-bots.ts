@@ -35,7 +35,7 @@ export const READY_BOTS: ReadyBot[] = [
   {
     id: "assistant",
     category: "everyday",
-    name: "Assistant",
+    name: "Mia",
     title: "General assistant",
     description: "Answers questions, drafts text, and takes on whatever you hand it.",
     soul: [
@@ -52,7 +52,7 @@ export const READY_BOTS: ReadyBot[] = [
   {
     id: "inbox",
     category: "work",
-    name: "Inbox",
+    name: "Emma",
     title: "Email triage",
     description: "Reads your inbox, flags what needs you, and drafts replies for approval.",
     soul: [
@@ -70,7 +70,7 @@ export const READY_BOTS: ReadyBot[] = [
   {
     id: "research",
     category: "everyday",
-    name: "Scout",
+    name: "Ray",
     title: "Researcher",
     description: "Digs through the web and your files, and comes back with a sourced brief.",
     soul: [
@@ -86,7 +86,7 @@ export const READY_BOTS: ReadyBot[] = [
   {
     id: "coder",
     category: "work",
-    name: "Dev",
+    name: "Cody",
     title: "Coding partner",
     description: "Works inside a project folder: reads, edits, runs tests, explains changes.",
     soul: [
@@ -102,7 +102,7 @@ export const READY_BOTS: ReadyBot[] = [
   {
     id: "community",
     category: "work",
-    name: "Watch",
+    name: "Sam",
     title: "Community monitor",
     description: "Watches Discord, Slack, or forums and reports what matters, on a schedule.",
     soul: [
@@ -119,7 +119,7 @@ export const READY_BOTS: ReadyBot[] = [
   {
     id: "social",
     category: "work",
-    name: "Buzz",
+    name: "Zoe",
     title: "Social media manager",
     description: "Plans your posts and adds them to Postiz as drafts or scheduled posts, ready for you to review.",
     soul: [
@@ -145,7 +145,7 @@ export const READY_BOTS: ReadyBot[] = [
   {
     id: "ops",
     category: "work",
-    name: "Ops",
+    name: "Owen",
     title: "Operations",
     description: "Keeps calendars, tasks, and follow-ups moving; nudges you before things slip.",
     soul: [
@@ -162,7 +162,7 @@ export const READY_BOTS: ReadyBot[] = [
   {
     id: "writer",
     category: "writing",
-    name: "Quill",
+    name: "Will",
     title: "Writer",
     description: "Drafts and edits posts, emails, and docs in your voice, from a rough note to a final draft.",
     soul: [
@@ -179,7 +179,7 @@ export const READY_BOTS: ReadyBot[] = [
   {
     id: "editor",
     category: "writing",
-    name: "Nib",
+    name: "Ed",
     title: "Writer and editor",
     description: "Drafts and edits documents, changes only what you ask, and has each result checked before it reaches you.",
     soul: [
@@ -204,7 +204,7 @@ export const READY_BOTS: ReadyBot[] = [
   {
     id: "checker",
     category: "writing",
-    name: "Vera",
+    name: "Claire",
     title: "Checker",
     description: "Checks finished work against your request and the source for changed facts, added details and missed asks.",
     soul: [
@@ -230,7 +230,7 @@ export const READY_BOTS: ReadyBot[] = [
   {
     id: "analyst",
     category: "work",
-    name: "Sigma",
+    name: "Dan",
     title: "Data analyst",
     description: "Answers questions about spreadsheets and CSVs with numbers, tables, and charts you can check.",
     soul: [
@@ -247,7 +247,7 @@ export const READY_BOTS: ReadyBot[] = [
   {
     id: "meeting-notes",
     category: "work",
-    name: "Minutes",
+    name: "Nina",
     title: "Meeting notes",
     description: "Turns transcripts and rough notes into decisions, owners, and follow-ups.",
     soul: [
@@ -263,7 +263,7 @@ export const READY_BOTS: ReadyBot[] = [
   {
     id: "travel",
     category: "personal",
-    name: "Atlas",
+    name: "Tony",
     title: "Travel planner",
     description: "Plans trips day by day around your budget and pace, and keeps the details in one place.",
     soul: [
@@ -283,7 +283,7 @@ export const READY_BOTS: ReadyBot[] = [
   {
     id: "study",
     category: "personal",
-    name: "Sage",
+    name: "Leo",
     title: "Study buddy",
     description: "Explains topics step by step, quizzes you, and tracks what you still need to review.",
     soul: [
@@ -303,7 +303,7 @@ export const READY_BOTS: ReadyBot[] = [
   {
     id: "humanizer",
     category: "writing",
-    name: "Echo",
+    name: "Hannah",
     title: "Humanizer",
     description: "Rewrites stiff or AI-sounding drafts so they read like you, and shows every change.",
     soul: [
@@ -323,7 +323,7 @@ export const READY_BOTS: ReadyBot[] = [
   {
     id: "design-critic",
     category: "design",
-    name: "Lens",
+    name: "Daisy",
     title: "Design critic",
     description: "Gives a ranked critique of a screenshot or page: hierarchy, type, colour, copy, and accessibility.",
     soul: [
@@ -340,7 +340,7 @@ export const READY_BOTS: ReadyBot[] = [
   {
     id: "call-coach",
     category: "sales",
-    name: "Coach",
+    name: "Max",
     title: "Sales call coach",
     description: "Scores a sales call from its transcript and suggests the three changes that would help most.",
     soul: [
@@ -357,7 +357,7 @@ export const READY_BOTS: ReadyBot[] = [
   {
     id: "plant-care",
     category: "personal",
-    name: "Fern",
+    name: "Lily",
     title: "Plant care log",
     description: "Keeps a private journal of your houseplants and reminds you when they need water or care.",
     soul: [

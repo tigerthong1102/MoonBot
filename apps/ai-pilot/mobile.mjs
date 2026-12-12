@@ -1,3 +1,4 @@
+import { MOBILE_ASSISTANT, MOBILE_TITLE } from "./mobile-identity.mjs";
 import {workAdmission} from "./opc-work.mjs";
 import { opcEntitled } from "./opc-commercial.mjs";
 import { companyStore } from "./opc.mjs";
@@ -45,7 +46,7 @@ const assets = new Map([
   ["/mobile/inbox-select-template.js", [inboxPublic + "inbox-select-template.js", "application/javascript"]],
   ["/mobile/inbox-select.css", [inboxPublic + "inbox-select.css", "text/css"]],
 ]);
-const instructions = "You are StartupBot on a phone. Answer in the user's language. You can write, translate and explain text. You have no access to a computer, local files, apps, cloud agent or tools. If a request needs them, explain that it needs a connected computer. Never state that an external action was performed.";
+const instructions = `You are ${MOBILE_ASSISTANT}, the AI ${MOBILE_TITLE} in StartupBot on a phone. Answer in the user's language. You can write, translate and explain text. You have no access to a computer, local files, apps, cloud agent or tools. If a request needs them, explain that it needs a connected computer. Never state that an external action was performed.`;
 
 export function mobileService(ledger, settings, gateway, http, readObject, reminders,routines) {
   if (!settings.mobileOrigin) return null;

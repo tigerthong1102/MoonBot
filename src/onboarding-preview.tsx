@@ -24,7 +24,7 @@ function fromUrl() {
   };
 }
 
-const NAMES = ["Research", "Inbox", "Writer", "Scout", "Ledger", "Atlas", "Pixel", "Harbor", "Juniper", "Quill"];
+const NAMES = ["Ray", "Emma", "Will", "Cody", "Dan", "Tony", "Daisy", "Owen", "Nina", "Ed"];
 const COLORS = ["blue", "orange", "purple", "teal", "pink", "green", "red", "cyan", "yellow", "coral"] as const;
 
 function bot(id: string, name: string, color: string, extra: Record<string, unknown> = {}) {
@@ -38,7 +38,7 @@ function fixture(url: string, ai: boolean, bots: number): unknown {
   const path = new URL(url, location.href).pathname;
   if (path === "/api/bots") {
     return { bots: [
-      bot("maus", "StartupBot", "chrome", { defaultBot: {}, chiefOfStaff: true }),
+      bot("maus", "Ken", "chrome", { defaultBot: {}, chiefOfStaff: true, title: "CEO" }),
       ...Array.from({ length: bots }, (_, i) => bot(`bot-${i}`, NAMES[i % NAMES.length]!, COLORS[i % COLORS.length]!, { title: i % 3 === 0 ? "Finds and summarises" : "" })),
     ], groups: [], sections: [] };
   }

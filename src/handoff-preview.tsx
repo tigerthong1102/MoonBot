@@ -61,13 +61,13 @@ function messages(): Message[] {
 
 const bot: Bot = {
   title: "", description: "", notifications: true, unread: false, modelSelection: { instanceId: "claude", model: "claude-opus-5-5" },
-  id: "scout", name: "Scout", color: "teal", threadId: THREAD, mainThreadId: THREAD, busy: false, activity: view === "collapsed" ? "idle" : "waiting-on-you",
+  id: "scout", name: "Ray", color: "teal", threadId: THREAD, mainThreadId: THREAD, busy: false, activity: view === "collapsed" ? "idle" : "waiting-on-you",
   tasks: [{ threadId: THREAD, title: "GitHub issues", createdAt: AT, ...(view === "collapsed" ? {} : { activity: "waiting-on-you" }) }], messages: messages(),
 } as Bot;
 const others: Bot[] = [
-  { ...bot, id: "ledger", name: "Ledger", color: "orange", threadId: "ledger-main", mainThreadId: "ledger-main", activity: "idle", tasks: [{ threadId: "ledger-main", title: "Invoices", createdAt: AT }],
+  { ...bot, id: "ledger", name: "Dan", color: "orange", threadId: "ledger-main", mainThreadId: "ledger-main", activity: "idle", tasks: [{ threadId: "ledger-main", title: "Invoices", createdAt: AT }],
     messages: [message("l1", 0, { text: "The March invoices are filed in your Drive." })] } as Bot,
-  { ...bot, id: "atlas", name: "Atlas", color: "blue", threadId: "atlas-main", mainThreadId: "atlas-main", activity: "idle", tasks: [{ threadId: "atlas-main", title: "Trip", createdAt: AT }],
+  { ...bot, id: "atlas", name: "Tony", color: "blue", threadId: "atlas-main", mainThreadId: "atlas-main", activity: "idle", tasks: [{ threadId: "atlas-main", title: "Trip", createdAt: AT }],
     messages: [message("a1", 0, { text: "Booked: the 9:40 train to Leeds on Friday." })] } as Bot,
 ];
 
@@ -107,8 +107,8 @@ function Gallery() {
     <StoreContext.Provider value={value}>
       {view === "suggest-waiting" ? (
         <Frame><div className="mx-auto w-full max-w-[600px] p-6" data-preview={view}>
-          <HandoffSuggestion app={GITHUB} status={{ connected: false }} request={{ botId: bot.id, threadId: THREAD, messageId: "card", place: "browser" }} botName="Scout" initialPhase="waiting" />
-          <HandoffSuggestion app={GITHUB} status={{ connected: false }} request={{ botId: bot.id, threadId: THREAD, messageId: "card2", place: "browser" }} botName="Scout" initialPhase="connected" />
+          <HandoffSuggestion app={GITHUB} status={{ connected: false }} request={{ botId: bot.id, threadId: THREAD, messageId: "card", place: "browser" }} botName="Ray" initialPhase="waiting" />
+          <HandoffSuggestion app={GITHUB} status={{ connected: false }} request={{ botId: bot.id, threadId: THREAD, messageId: "card2", place: "browser" }} botName="Ray" initialPhase="connected" />
         </div></Frame>
       ) : view === "sidebar" ? (
         <Frame><div className="flex h-full w-[280px] shrink-0" data-preview={view}><Sidebar open onClose={() => {}} /></div><div className="flex min-w-0 flex-1 flex-col"><ChatView bot={bot} /></div></Frame>

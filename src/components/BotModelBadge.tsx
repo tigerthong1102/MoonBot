@@ -1,3 +1,4 @@
+import { chiefRole } from "@/lib/chief-role";
 import type { Bot, InstanceInfo } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -44,7 +45,7 @@ export function botTooltip(bot: Pick<Bot, "name" | "title" | "chiefOfStaff" | "m
   return [
     bot.name,
     bot.title.trim(),
-    bot.chiefOfStaff ? t("sidebar.bot.chiefOfStaff") : "",
+    bot.chiefOfStaff && bot.title.trim() !== chiefRole(bot) ? chiefRole(bot) : "",
     model ? botModelDescription(model) : "",
   ].filter(Boolean).join(" · ");
 }

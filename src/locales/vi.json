@@ -2012,6 +2012,7 @@
   "engineCheck.checking": "Đang gởi cho {name} một thư thử ngắn...",
   "engineCheck.working": "{name} đang hoạt động",
   "engineCheck.failed": "{name} đã kết nối nhưng không trả lời một thông điệp kiểm tra.",
+  "engineCheck.send": "Gửi tin nhắn thử đến {name} (dùng hạn mức gói hoặc tín dụng API)",
   "engineCheck.retry": "Thử lại",
   "cloudWelcome.files.title": "Tập tin và ứng dụng",
   "cloudWelcome.files.optional": "tùy chọn",

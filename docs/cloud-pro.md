@@ -1666,12 +1666,10 @@ credit, the Admin also sets:
   ([Routines wait while the owner has left](#routines-wait-while-the-owner-has-left)).
   A bot can still be put on the credit by hand. That an engine of the person's
   own was signed in is kept in `providers/trial-credit/own.json`.
-- **Checked once connected.** Right after an engine is connected in the
-  welcome's **Connect your AI** step or the engine sign-in, the app sends it
-  one tiny real message (`POST /api/instances/:id/check`) and says
-  **Claude is working** or what to fix (sign in again, the provider's own
-  refusal in plain words), with **Test again**. No step is added; an engine
-  already connected is not checked again.
+- **Optional connection test.** A connected account is ready to use. The
+  **Send a test message** button sends one real message to the selected provider
+  (`POST /api/instances/:id/check`) and uses its plan allowance or API credits.
+  The result shows whether the provider answered and any reason it gave.
 - **Used up or gone.** The relay's refusal reads as one plain sentence that
   names the next step, never the API's JSON (`server/trial-credit.ts`), told
   apart by the relay's own error `code`, which it puts first in its error

@@ -2012,6 +2012,7 @@
   "engineCheck.checking": "Enviando uma mensagem de teste curta para {name}…",
   "engineCheck.working": "{name} está funcionando",
   "engineCheck.failed": "{name} está conectado, mas não respondeu à mensagem de teste.",
+  "engineCheck.send": "Enviar uma mensagem de teste para {name} (usa a franquia do plano ou créditos de API)",
   "engineCheck.retry": "Testar novamente",
   "cloudWelcome.files.title": "Arquivos e apps",
   "cloudWelcome.files.optional": "opcional",

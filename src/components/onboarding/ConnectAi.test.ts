@@ -53,6 +53,11 @@ const freeOpenCode = (): InstanceInfo => ({ ...openCode(), snapshot: { state: "a
 const bridge = { onState: vi.fn(), state: vi.fn() } as unknown as ManagedDesktopBridge;
 let host: HTMLDivElement, root: Root;
 const text = () => host.textContent ?? "";
+const sendTest = async () => {
+  const button = host.querySelector<HTMLButtonElement>('[data-engine-check="send"]')!;
+  expect(button.textContent).toContain("uses plan allowance or API credits");
+  await act(async () => { button.click(); });
+};
 const show = async (extra: { hosted?: boolean } = {}) => {
   await act(async () => { root.render(createElement(FirstScreenAi, extra)); });
 };
@@ -160,11 +165,13 @@ describe("connecting an AI on the first screen", () => {
     expect(text()).not.toContain("Other ways");
   });
 
-  it("says Connected only after the AI answered a test message, and plainly while it checks", async () => {
+  it("sends no model request on sign-in and runs one test only when explicitly requested", async () => {
     let answer!: (value: object) => void;
     f.check = () => new Promise((resolve) => { answer = resolve; });
     f.instances = [engine("grokBuild", "grokBuild", "Grok Build", true), engine("claude", "claudeAgent", "Claude", true)];
     await show();
+    expect(f.checks).toEqual([]);
+    await sendTest();
     expect(f.checks).toEqual(["/api/instances/claude/check"]);
     expect(host.querySelector("[data-ai-connected]")).toBeNull();
     expect(host.querySelector("[data-ai-checking]")?.textContent).toBe("Checking that Claude answers…");
@@ -177,16 +184,19 @@ describe("connecting an AI on the first screen", () => {
     f.check = () => Promise.resolve({ ok: false, error: "Claude didn't answer within 90 seconds." });
     f.instances = [engine("claude", "claudeAgent", "Claude", true), engine("codex", "codex", "Codex", false), engine("kimi", "kimiAgent", "Kimi", false)];
     await show();
+    await sendTest();
     expect(host.querySelector("[data-ai-silent] [data-ai-reason]")?.textContent).toBe("Claude didn't answer within 90 seconds.");
     expect(host.querySelector("[data-ai-silent]")?.textContent).toContain("Or connect another AI below.");
     expect(host.querySelector("[data-ai-connected]")).toBeNull();
     expect(host.querySelector("[data-ai-recommended]")?.getAttribute("data-ai-recommended")).toBe("codex");
     await otherWays();
     expect(text()).toContain("Kimi");
-    // The next ready AI gets its own test.
+    // A failed check never sends a follow-up to a different provider.
     f.instances = [...f.instances, engine("grokBuild", "grokBuild", "Grok Build", true)];
     f.check = () => Promise.resolve({ ok: true });
     await show();
+    expect(f.checks).toEqual(["/api/instances/claude/check"]);
+    await sendTest();
     expect(f.checks).toEqual(["/api/instances/claude/check", "/api/instances/grokBuild/check"]);
     expect(host.querySelector("[data-ai-connected]")?.textContent).toBe("Connected · Grok Build");
   });
@@ -195,6 +205,7 @@ describe("connecting an AI on the first screen", () => {
     f.check = () => Promise.resolve({ ok: false, error: "Claude isn't signed in on this computer anymore. Sign in again, then check again." });
     f.instances = [engine("claude", "claudeAgent", "Claude", true), engine("codex", "codex", "Codex", false)];
     await show();
+    await sendTest();
     expect(host.querySelector("[data-ai-reason]")?.textContent).toBe("Claude isn't signed in on this computer anymore. Sign in again, then check again.");
     expect(text()).not.toContain("is signed in but didn't answer");
     let answer!: (value: object) => void;
@@ -236,6 +247,8 @@ describe("connecting an AI on the first screen", () => {
     expect(f.checks, "nothing to test until it is installed").toEqual([]);
     f.instances = [engine("claude", "claudeAgent", "Claude", false), freeOpenCode()];
     await show();
+    expect(f.checks).toEqual([]);
+    await sendTest();
     expect(f.checks).toEqual(["/api/instances/opencodeGo/check"]);
     expect(host.querySelector("[data-ai-connected]")?.textContent).toBe("Connected · OpenCode");
     expect(host.querySelector("[data-ai-backup]")).toBeNull();
@@ -249,6 +262,7 @@ describe("connecting an AI on the first screen", () => {
     f.check = () => Promise.resolve({ ok: false, error: "No answer." });
     f.instances = [engine("claude", "claudeAgent", "Claude", false), engine("codex", "codex", "Codex", true), plan];
     await show();
+    await sendTest();
     expect([...host.querySelectorAll("[data-ai-recommended]")].map((node) => node.getAttribute("data-ai-recommended"))).toEqual(["claude"]);
   });
 

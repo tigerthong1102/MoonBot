@@ -1670,7 +1670,9 @@ run, in this order: a Claude account, a ChatGPT plan, Gemini, Grok (Grok Build o
 rest in the order of `instances`; OpenCode running only Zen's free no-login
 models comes last.
 
-The server picks at once at start, then sends the person's own engines one
+The server picks an engine at start from its connection status. Set
+`OMB_AI_CHECKS=1` to opt into background checks that consume provider quota or API credit.
+With this setting the server sends the person's own engines one
 tiny test message each in the background ("Reply with the single word OK",
 90 seconds at most), best first, stopping at the first that answers. One
 miss alone doesn't move the default: that engine is tried again two minutes
@@ -1688,8 +1690,7 @@ The first bot the app made follows the default until someone writes to it
 or picks a model for it or one of its conversations: it moves only after a
 test result, only to an engine that answered, and only away from one whose
 latest test missed or that is signed out or turned off, or up to a better
-one. A status read that timed out moves nothing. No other bot ever moves. To stop the
-background test messages, start the server with `OMB_AI_CHECKS=0`.
+one. A status read that timed out moves nothing. No other bot ever moves.
 
 ### The decision log
 

@@ -46,7 +46,7 @@ function OtherWay({ instance, open, onToggle }: { instance: InstanceInfo; open: 
   );
 }
 
-/** Every way to connect an AI, until one has answered a test message (`tested`, from useWelcomeAi): Claude's, ChatGPT's
+/** Every way to connect an AI, until one is ready (`tested`, from useWelcomeAi): Claude's, ChatGPT's
  * and OpenCode's own setups first (else the recommended one's), then the organization and every other AI. One that
  * didn't answer says why, with Check again; OpenCode's free model is only a backup until the person picks it
  * (`onChoose`). */
@@ -98,11 +98,15 @@ export function ConnectAi({ hosted = false, tested, onChoose }: { hosted?: boole
   return (
     <div className="flex w-full flex-col">
       {connected ? (
-        <p role="status" data-ai-connected className="animate-rise flex items-center gap-2 text-[14px] text-success">
-          <Check size={15} strokeWidth={2.5} aria-hidden="true" />
-          {/* An AI with no way to send a test message keeps the line it always had. */}
-          {t(tested?.state === "passed" ? "onboarding.engines.answered" : "onboarding.engines.connected", { name: engineDisplayName(connected) })}
-        </p>
+        <div>
+          <p role="status" data-ai-connected className="animate-rise flex items-center gap-2 text-[14px] text-success">
+            <Check size={15} strokeWidth={2.5} aria-hidden="true" />
+            {t(tested?.state === "passed" ? "onboarding.engines.answered" : "onboarding.engines.connected", { name: engineDisplayName(connected) })}
+          </p>
+          {tested?.state === "connected" && !hosted && <button type="button" data-engine-check="send" onClick={tested.retry} className="mt-2 rounded-md px-2 py-1 text-left text-[13px] font-medium text-ink hover:bg-raised">
+            {t("engineCheck.send", { name: engineDisplayName(connected) })}
+          </button>}
+        </div>
       ) : tested?.state === "testing" ? (
         <p role="status" data-ai-checking className="animate-rise flex items-center gap-2 text-[14px] text-ink-secondary">
           <LoaderCircle size={15} aria-hidden="true" className="shrink-0 animate-spin" />

@@ -53,7 +53,7 @@ export function useCloudEngineChoices() {
       ? [{ id: "superGrok" as const, driverKind: "grokAgent" as const, label: t("cloudSignIn.superGrok"), hint: t("cloudSignIn.superGrokHint") }]
       : []),
   ];
-  const live = useEngineLiveCheck(choices.flatMap((choice) => cloudEngine(instances, choice.driverKind) ?? []));
+  const live = useEngineLiveCheck();
   return { instances, dispatch, open, setOpen, checking, recheck, choices, live };
 }
 
@@ -107,7 +107,7 @@ export function cloudEngineChoices(engines: CloudEngineChoices, { handing = fals
     {choices.map((choice) => {
       const instance = cloudEngine(instances, choice.driverKind);
       const check = instance && live.checks[instance.instanceId];
-      return check ? <EngineCheckLine key={choice.id} name={choice.label} check={check} onRetry={() => void live.run(instance.instanceId)} /> : null;
+      return instance && engineReady(instance) && (check || open === choice.id) ? <EngineCheckLine key={choice.id} name={choice.label} check={check} onRetry={() => void live.run(instance.instanceId)} /> : null;
     })}
 
     {open && !handing && (() => {

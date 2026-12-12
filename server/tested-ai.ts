@@ -1,6 +1,6 @@
 // Test before trusting: a new bot's default is an AI that answered one tiny test message whenever any AI did.
 //
-// Nothing waits for a test. The default is chosen by ranking at once (shared/ai-ranking.ts); the person's own AIs are
+// Nothing waits for a test. The default is chosen by ranking at once (shared/ai-ranking.ts); with OMB_AI_CHECKS=1, the person's own AIs are
 // tested in the background in the order the default takes them, one at a time, stopping at the first that answers. One
 // miss demotes nothing: that AI is tried again in two minutes, and only two misses in a row count as "didn't answer"
 // (selectDefaultModelSelection's `answered`), when the default moves to the best AI that did; a failed AI is tried once
@@ -57,12 +57,9 @@ const SLOW_RETRY_MS = 60 * 60_000;
 const MISSES_TO_FAIL = 2;
 const RESULT_TTL_MS = 24 * 60 * 60_000;
 
-/** On unless OMB_AI_CHECKS=0. Under vitest or a sealed test fixture (env-path.ts) only with OMB_AI_CHECKS=1, as
- * local-inject's probe: a fake engine's turn log then holds only the turns a test sends. */
+/** Background checks can consume a subscription allowance or API credit. Only an explicit operator opt-in enables them. */
 export function backgroundAiChecks(env: NodeJS.ProcessEnv = process.env): boolean {
-  const flag = env.OMB_AI_CHECKS?.trim();
-  if (flag === "0") return false;
-  return (env.VITEST !== "true" && env.OMB_TEST_SEALED_PATH !== "1") || flag === "1";
+  return env.OMB_AI_CHECKS?.trim() === "1";
 }
 
 /** What makes an engine sign in: its driver, settings and environment (keys among them), never its name or icon. Kept as a

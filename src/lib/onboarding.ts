@@ -201,25 +201,25 @@ export function signInFollows(instance: SignInStep & { driverKind: string }): bo
 
 /** The AI the welcome's Connect an AI step stands on: the best ready AI (the same ranking) that isn't OpenCode's free
  * backup unless the person `chose` it on the welcome, passing over one whose test message got no answer. An AI not
- * tested yet is `testing`; none ready is null. */
+ * tested yet is connected; none ready is null. */
 export function welcomeAi<Instance extends RankableAi>(
   instances: readonly Instance[],
   ready: (instance: Instance) => boolean,
   test: (instance: Instance) => AiTestState | undefined,
   chose: (instance: Instance) => boolean = () => false,
-): { instance: Instance; state: AiTestState } | null {
+): { instance: Instance; state: AiTestState | "connected" } | null {
   let silent: Instance | undefined;
   for (const instance of rankAis(instances.filter((candidate) => ready(candidate) && (!freeFallback(candidate) || chose(candidate))))) {
-    const state = test(instance) ?? "testing";
+    const state = test(instance) ?? "connected";
     if (state !== "failed") return { instance, state };
     silent ??= instance;
   }
   return silent ? { instance: silent, state: "failed" } : null;
 }
 
-/** It answered its test, or has no way to be tested and is trusted as before. */
-export function aiWorks(found: { state: AiTestState } | null): boolean {
-  return found?.state === "passed" || found?.state === "untestable";
+/** Account readiness is sufficient to continue. An explicitly requested test can also confirm it answers. */
+export function aiWorks(found: { state: AiTestState | "connected" } | null): boolean {
+  return found?.state === "connected" || found?.state === "passed" || found?.state === "untestable";
 }
 
 interface SignInStep {

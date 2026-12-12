@@ -44,7 +44,8 @@ it("serializes competing creates, edits and lost responses across restart",async
   const next = await call("replace",{id,revision,profile:{...profile,name:"New"}});
   expect(await next.json()).toMatchObject({revision:2,history:[{name:"Studio"}],profile:{name:"New"}});
   expect((await call("pause",{id,revision})).status).toBe(409);
-  const revoked = await (await call("revoke",{id,revision:2})).json();
+  expect((await call("revoke",{id,revision:2})).status).toBe(400);
+  const revoked = await (await call("revoke",{id,revision:2,confirm:id})).json();
   expect(revoked).toMatchObject({paused:true,profile:{revoked:true},history:[],tasks:[]});
   expect(JSON.stringify(revoked)).not.toContain(profile.source);
   expect((await call("resume",{id,revision:3})).status).toBe(400);
@@ -94,7 +95,7 @@ it("persists four scoped deliverables through restart, prevents duplicates and r
   revision++;
   expect((await call("accept",{id,revision,task})).status).toBe(409);
   expect((await call("replace",{id,revision,profile})).status).toBe(400);
-  const revoked = await (await call("revoke",{id,revision})).json();
+  const revoked = await (await call("revoke",{id,revision,confirm:id})).json();
   expect(revoked.tasks).toEqual([]);
   expect(JSON.stringify(revoked)).not.toContain("Mai");
   expect(f.generations).toEqual([]);

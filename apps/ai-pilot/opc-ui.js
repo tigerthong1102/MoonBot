@@ -1,0 +1,197 @@
+import { companyText } from "./opc-copy.js";
+
+export function installCompany({el,api,owner,locale}) {
+  const panel = el("opc"), content = el("opcContent"), notice = el("opcStatus");
+  const t = companyText(locale);
+  el("opcTitle").textContent = t("title");
+  let generation = 0, access, pending = false;
+  function reset(mode) {
+    if (access === mode && mode) return;
+    generation++;
+    pending = false;
+    access = mode;
+    content.inert = false;
+    panel.open = false;
+    panel.hidden = !mode;
+    content.replaceChildren();
+    notice.replaceChildren();
+  }
+  const node = (tag,text) => {
+    const element = document.createElement(tag);
+    if (text) element.textContent = text;
+    return element;
+  };
+  function button(key,run) {
+    const control = node("button",t(key));
+    control.type = "button";
+    control.className = "ui-button";
+    control.onclick = run;
+    return control;
+  }
+  async function request(action,fields={},render=show) {
+    if (pending || !access || !owner()) return;
+    pending = true;
+    const version = ++generation, account = owner();
+    content.inert = true;
+    notice.textContent = t("loading");
+    try {
+      const data = await (await api("opc",{action,...fields})).json();
+      if (version !== generation || account !== owner()) return;
+      notice.replaceChildren();
+      render(data);
+      panel.scrollTop = 0;
+    } catch (error) {
+      if (version !== generation || account !== owner()) return;
+      notice.textContent = t(error.code) || t("error");
+      notice.append(button("retry",error.code === "opc_stale" ? ()=>request("read",{id:fields.id}) : list));
+      panel.scrollTop = 0;
+    } finally {
+      if (version === generation) { pending = false; content.inert = false; }
+    }
+  }
+  function list() {
+    return request("list",{},({companies,version}) => {
+      content.replaceChildren();
+      for (const company of companies) {
+        const item = button("edit",()=>request("read",{id:company.id}));
+        item.textContent = company.name;
+        content.append(item);
+      }
+      content.append(access === "pilot" ? button("add",()=>edit({version},{})) : node("p",t("limited")));
+    });
+  }
+  function edit(scope,profile) {
+    const form = node("form"), optional = node("details");
+    form.autocomplete = "off";
+    optional.append(node("summary",t("more")));
+    const inputs = {};
+    function field(key,max,choices) {
+      const label = node("label",t(key));
+      const input = node(choices ? "select" : "input");
+      if (choices) {
+        for (const choice of choices) {
+          const option = node("option",t(choice));
+          option.value = choice;
+          input.append(option);
+        }
+      } else if (key === "consent") {
+        input.type = "checkbox";
+        input.checked = profile.consent === true;
+      } else if (key === "deadline") input.type = "date";
+      else input.maxLength = max;
+      if (key !== "consent" && profile[key]) input.value = profile[key];
+      input.required = Boolean(max || choices) && !["priority","customer","question","blocker","quote","brand","performance"].includes(key);
+      inputs[key] = input;
+      label.append(input);
+      (input.required ? form : optional).append(label);
+    }
+    field("name",100);
+    field("stage",0,["existing","new"]);
+    field("template",0,["saas","agency","shop"]);
+    field("goal",300);
+    field("product",300);
+    field("audience",200);
+    field("source",200);
+    for (const [key,max] of Object.entries({priority:300,deadline:0,blocker:300,customer:120,question:500,
+      consent:0,quote:200,brand:200,performance:300})) field(key,max);
+    const submit = button("preview",null);
+    submit.type = "submit";
+    form.append(optional,submit);
+    form.onsubmit = event => {
+      event.preventDefault();
+      const proposed = {locale:profile.locale ?? (locale === "vi" ? "vi" : "en"),version:1,approved:true};
+      const preview = node("div");
+      for (const [key,input] of Object.entries(inputs)) {
+        const value = key === "consent" ? input.checked : input.value.trim();
+        proposed[key] = value;
+        const display = key === "consent" ? t(value ? "yes":"no") : input.tagName === "SELECT" ? t(value) : value;
+        if (display) preview.append(node("p",t(key)+" · "+display));
+      }
+      preview.append(node("p",t("policy")));
+      if (scope.id) preview.append(node("p",t("replace")));
+      preview.append(button("edit",()=>edit(scope,proposed)),button("save",()=>request(scope.id ? "replace":"create",
+        {...scope,profile:proposed,clearTasks:true})));
+      preview.dataset.preview = "true";
+      content.replaceChildren(preview);
+      panel.scrollTop = 0;
+    };
+    content.replaceChildren(button("back",list),node("p",t("intro")),form);
+  }
+  function show(data) {
+    const {id,revision,profile,tasks,paused,history} = data;
+    const scope = {id,revision};
+    content.replaceChildren(button("back",list),node("h3",profile.name));
+    if (profile.revoked) content.append(node("p",t("revoked")));
+    else {
+      content.append(node("p",profile.goal),node("p",t("updated")+" · "+profile.source+" · "+new Date(profile.updatedAt).toLocaleString(locale)));
+      if (data.stale) content.append(node("p",t("stale")));
+    }
+    if (!profile.revoked && !paused && access === "pilot" && data.stale) {
+      const confirmation = node("details");
+      confirmation.append(node("summary",t("opc_stale")));
+      for (const key of ["product","audience","brand","performance","priority","deadline","blocker","customer","question","quote"]) {
+        if (profile[key]) confirmation.append(node("p",t(key)+" · "+profile[key]));
+      }
+      confirmation.append(node("p",t("consent")+" · "+t(profile.consent ? "yes":"no")),
+        button("verify",()=>request("verify",{...scope,confirm:id})));
+      content.append(confirmation);
+    }
+    if (paused) content.append(node("p",t("paused")));
+    if (access === "pilot") {
+      content.append(button("edit",()=>edit(scope,profile)));
+      if (!profile.revoked) {
+        const change = paused ? "resume" : "pause";
+        content.append(button(change,()=>request(change,scope)));
+      }
+      if (!paused) {
+        content.append(node("p",t("policy")));
+        for (const kind of ["week","brief","sales","marketing"]) {
+          if (!tasks.some(task=>task.kind===kind))
+            content.append(button(kind,()=>request("draft",{...scope,kind})));
+        }
+      }
+    } else content.append(node("p",t("limited")));
+    for (const task of tasks) {
+      const item = node("details");
+      item.open = task === tasks[0];
+      item.append(node("summary",t(task.kind)+" · "+t(task.status)),node("pre",task.output));
+      if (task.status === "review" && access === "pilot") {
+        for (const action of ["accept","reject"])
+          item.append(button(action,()=>request(action,{...scope,task:task.id})));
+      }
+      content.append(item);
+    }
+    if (history.length && access === "pilot") {
+      const versions = node("details");
+      versions.append(node("summary",t("previous")));
+      for (const record of history) {
+        if (!record.revoked) {
+          const restore = button("edit",()=>edit(scope,record));
+          restore.textContent += " · "+new Date(record.updatedAt).toLocaleString(locale);
+          versions.append(restore);
+        }
+      }
+      content.append(versions);
+    }
+    content.append(button("export",()=>request("read",{id},current=>{
+      const link = node("a");
+      link.download = "startupbot-company.json";
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(current,null,2)],{type:"application/json"}));
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    })));
+    for (const action of profile.revoked ? ["delete"] : ["revoke","delete"]) {
+      content.append(button(action,()=>content.replaceChildren(node("p",profile.name+" · "+t(action)),
+        button("cancel",()=>show(data)),button("confirm",()=>request(action,{...scope,confirm:id},action === "delete" ? listAfterDelete : show)))));
+    }
+  }
+  function listAfterDelete() {
+    content.replaceChildren(button("back",list));
+  }
+  panel.ontoggle = () => {
+    if (content.querySelector("form,[data-preview]")) return;
+    if (panel.open) void list();
+    else { generation++; pending = false; content.replaceChildren(); notice.replaceChildren(); }
+  };
+  return reset;
+}

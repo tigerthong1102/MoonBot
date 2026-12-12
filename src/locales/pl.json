@@ -6843,6 +6843,8 @@
   "serverError.emailDraft.sendUnreadable": "Gmail nie podał, co teraz zawiera ta wersja robocza, więc nic nie wysłano. Spróbuj ponownie za kilka minut.",
   "serverError.emailDraft.sendUnknown": "Gmail nie odpowiedział na wysłanie, więc wiadomość mogła już wyjść. Sprawdź Gmaila, zanim spróbujesz ponownie.",
   "serverError.emailDraft.htmlUnsendable": "Ta wersja robocza ma treść w HTML, której karta nie może porównać z kopią w Gmailu. Otwórz ją w Gmailu, aby ją wysłać.",
+  "native.company.previewLanguage": "Wybierz język lokalnego podglądu firmy. Język aplikacji się nie zmieni.",
+  "native.menu.localCompany": "Moja firma na tym komputerze",
   "native.menu.newLocal": "Nowy obszar roboczy na tym komputerze…",
   "native.recovery.windowTitle": "StartupBot potrzebuje Twojej pomocy, aby się uruchomić",
   "native.recovery.title": "Wybierz, jak StartupBot ma kontynuować",

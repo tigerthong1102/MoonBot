@@ -10566,6 +10566,7 @@
   "native.menu.forgetServer": "Quên máy chủ",
   "native.menu.addCloud": "Thêm mây...",
   "native.menu.orgSignIn": "Đăng nhập vào tổ chức của bạn...",
+  "native.company.previewLanguage": "Chọn ngôn ngữ cho bản thử Công ty trên máy này. Ngôn ngữ ứng dụng vẫn giữ nguyên.",
   "native.menu.newLocal": "Không gian làm việc mới trên máy tính này…",
   "native.role.about": "Giới thiệu về {app}",
   "native.role.hide": "Ẩn {app}",

@@ -10337,6 +10337,8 @@
   "native.menu.forgetServer": "サーバーを一覧から外す",
   "native.menu.addCloud": "Cloud を追加…",
   "native.menu.orgSignIn": "組織でサインイン…",
+  "native.company.previewLanguage": "会社のローカルプレビューの言語を選択してください。アプリの言語は変わりません。",
+  "native.menu.localCompany": "このコンピュータ上の会社",
   "native.menu.newLocal": "このコンピューターに新しいワークスペース…",
   "native.role.about": "{app} について",
   "native.role.hide": "{app} を非表示",

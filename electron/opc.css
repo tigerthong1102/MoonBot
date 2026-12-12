@@ -1,12 +1,7 @@
-:root { color-scheme: light dark; font: 15px/1.5 system-ui, sans-serif; color: CanvasText; background: Canvas;
-  --hairline: color-mix(in srgb, CanvasText 16%, Canvas);
-  --muted: color-mix(in srgb, CanvasText 72%, Canvas);
-  --surface: color-mix(in srgb, CanvasText 5%, Canvas); }
-* { box-sizing: border-box; }
-body { margin: 0; overflow-wrap: anywhere; }
+body { overflow: auto; overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; }
 main { max-width: 760px; padding: 24px clamp(16px, 5vw, 48px); margin: auto; }
 header { display:flex; align-items:baseline; flex-wrap:wrap; gap: 12px; padding-bottom: 20px; }
-header span { color: var(--muted); font-size: 13px; }
+header span { color: var(--color-ink-secondary); font-size: 13px; }
 summary { cursor: pointer; font-weight: 550; padding-block: 10px; }
 #opc { max-height: calc(100vh - 100px); overflow: auto; padding: 4px; }
 #opcTitle { font-size: 22px; letter-spacing: -.02em; }
@@ -15,14 +10,9 @@ h3,h4 { margin: 12px 0; }
 p { margin-block: 10px; }
 label { display:block; margin: 12px 0; }
 textarea,input:not([type=checkbox]),select { display:block; font:inherit; color:inherit; width:100%;
-  border:1px solid var(--hairline); background:Canvas; border-radius:10px; padding:9px 12px; margin-top:5px; }
+  border:1px solid var(--color-hairline); background:var(--color-inset); border-radius:10px; padding:9px 12px; margin-top:5px; }
 textarea { min-height:120px; }
-button { font: inherit; font-weight:500; max-width: 100%; cursor:pointer; background:var(--surface);
-  color:inherit; border:1px solid var(--hairline); padding:8px 16px; margin:4px 6px 4px 0; border-radius:999px; }
-button:disabled { opacity:.55; cursor:default; }
-button:enabled:hover { border-color:var(--muted); }
-form > button[type=submit], [data-preview] > button:last-child { background: CanvasText; color: Canvas; }
-:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
-#opcContent > details, [data-today] { border-top:1px solid var(--hairline); margin-top:14px; padding-block:8px; }
+button { margin-block: 4px; margin-inline-end: 6px; max-width: 100%; }
+#opcContent > details, [data-today] { border-top:1px solid var(--color-hairline); margin-top:14px; padding-block:8px; }
 [data-today] > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr)); }
-pre { white-space:pre-wrap; font:inherit; background:var(--surface); padding:16px; border-radius:12px; }
+pre { white-space:pre-wrap; font:inherit; background:var(--color-raised); padding:16px; border-radius:12px; }

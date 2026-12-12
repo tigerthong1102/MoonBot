@@ -6896,6 +6896,8 @@
   "serverError.emailDraft.sendUnreadable": "Gmail не сообщил, что сейчас в этом черновике, поэтому ничего не отправлено. Попробуйте снова через несколько минут.",
   "serverError.emailDraft.sendUnknown": "Gmail не ответил на отправку, поэтому письмо могло уйти. Проверьте Gmail, прежде чем пробовать снова.",
   "serverError.emailDraft.htmlUnsendable": "У этого черновика HTML-текст, который карточка не может сверить с копией в Gmail. Откройте его в Gmail, чтобы отправить.",
+  "native.company.previewLanguage": "Выберите язык для локального предпросмотра компании. Язык приложения не изменится.",
+  "native.menu.localCompany": "Моя компания на этом компьютере",
   "native.menu.newLocal": "Новое рабочее пространство на этом компьютере…",
   "native.recovery.windowTitle": "StartupBot нужна ваша помощь, чтобы запуститься",
   "native.recovery.title": "Выберите, как StartupBot следует продолжить",

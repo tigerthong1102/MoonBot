@@ -6155,6 +6155,8 @@
   "serverError.emailDraft.sendUnreadable": "Gmail no dijo qué contiene ahora este borrador, así que no se envió nada. Inténtalo de nuevo en unos minutos.",
   "serverError.emailDraft.sendUnknown": "Gmail no respondió al envío, así que puede que se haya enviado. Revisa Gmail antes de intentarlo de nuevo.",
   "serverError.emailDraft.htmlUnsendable": "Este borrador tiene un cuerpo HTML, que la tarjeta no puede comparar con la copia de Gmail. Ábrelo en Gmail para enviarlo.",
+  "native.company.previewLanguage": "Elige un idioma para la vista previa local de la empresa. El idioma de la aplicación no cambiará.",
+  "native.menu.localCompany": "Mi empresa en este equipo",
   "native.menu.newLocal": "Nuevo espacio de trabajo en este equipo…",
   "native.recovery.windowTitle": "StartupBot necesita tu ayuda para iniciarse",
   "native.recovery.title": "Elige cómo debe continuar StartupBot",

@@ -3852,6 +3852,8 @@
   "serverError.emailDraft.sendUnreadable": "Gmail не повідомив, що зараз у цій чернетці, тому нічого не надіслано. Спробуйте ще раз за кілька хвилин.",
   "serverError.emailDraft.sendUnknown": "Gmail не відповів на надсилання, тож лист міг піти. Перевірте Gmail, перш ніж пробувати ще раз.",
   "serverError.emailDraft.htmlUnsendable": "Ця чернетка має HTML-текст, який картка не може звірити з копією в Gmail. Відкрийте її в Gmail, щоб надіслати.",
+  "native.company.previewLanguage": "Виберіть мову локального перегляду компанії. Мова застосунку не зміниться.",
+  "native.menu.localCompany": "Моя компанія на цьому комп’ютері",
   "native.menu.newLocal": "Новий робочий простір на цьому комп'ютері…",
   "native.recovery.windowTitle": "StartupBot потребує вашої допомоги, щоб запуститися",
   "native.recovery.title": "Виберіть, як StartupBot має продовжити",

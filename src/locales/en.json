@@ -10566,6 +10566,7 @@
   "native.menu.forgetServer": "Forget Server",
   "native.menu.addCloud": "Add a Cloud…",
   "native.menu.orgSignIn": "Sign in with your organization…",
+  "native.company.previewLanguage": "Choose a language for the local company preview. Your app language will stay the same.",
   "native.menu.newLocal": "New workspace on this computer…",
   "native.role.about": "About {app}",
   "native.role.hide": "Hide {app}",

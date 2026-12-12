@@ -10056,6 +10056,8 @@
   "native.menu.forgetServer": "忘记 Server",
   "native.menu.addCloud": "添加 Cloud…",
   "native.menu.orgSignIn": "使用组织账号登录…",
+  "native.company.previewLanguage": "请选择本地公司预览的语言。应用语言不会改变。",
+  "native.menu.localCompany": "此电脑上的公司",
   "native.menu.newLocal": "在这台电脑上新建工作区…",
   "native.role.about": "关于 {app}",
   "native.role.hide": "隐藏 {app}",

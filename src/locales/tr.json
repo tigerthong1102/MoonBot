@@ -5647,6 +5647,8 @@
   "serverError.emailDraft.sendUnreadable": "Gmail bu taslağın şu anda ne içerdiğini söylemedi, bu yüzden hiçbir şey gönderilmedi. Birkaç dakika sonra tekrar deneyin.",
   "serverError.emailDraft.sendUnknown": "Gmail gönderime yanıt vermedi, bu yüzden e-posta gitmiş olabilir. Tekrar denemeden önce Gmail'i kontrol edin.",
   "serverError.emailDraft.htmlUnsendable": "Bu taslağın gövdesi HTML; kart bunu Gmail'deki kopyayla karşılaştıramaz. Göndermek için Gmail'de açın.",
+  "native.company.previewLanguage": "Yerel şirket önizlemesinin dilini seçin. Uygulama dili değişmeyecek.",
+  "native.menu.localCompany": "Bu bilgisayardaki şirketim",
   "native.menu.newLocal": "Bu bilgisayarda yeni çalışma alanı…",
   "native.recovery.windowTitle": "StartupBot'un başlaması için yardımınız gerekiyor",
   "native.recovery.title": "StartupBot'un nasıl devam edeceğini seçin",

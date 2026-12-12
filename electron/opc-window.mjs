@@ -1,4 +1,6 @@
 import { app, BrowserWindow, ipcMain } from "electron";
+import { existsSync, readFileSync } from "node:fs";
+import { isKnownSkin } from "./skin-overlay.cjs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
@@ -6,7 +8,7 @@ import { randomUUID } from "node:crypto";
 const windows = new WeakSet();
 export const isCompanyWindow = window => windows.has(window);
 
-export function localCompanyWindow({ language, unavailable }) {
+export function localCompanyWindow({ language, unavailable, skin = () => undefined, t = key => key }) {
   let current;
   ipcMain.handle("opc:local", (event, body) => {
     const frame = event.senderFrame;
@@ -31,7 +33,21 @@ export function localCompanyWindow({ language, unavailable }) {
     try {
       const root = app.getAppPath();
       const url = pathToFileURL(join(root,"electron","opc.html"));
-      url.searchParams.set("lang",language() === "vi" ? "vi" : "en");
+      const locale = language();
+      const selectedSkin = skin();
+      url.searchParams.set("lang",locale);
+      url.searchParams.set("skin",isKnownSkin(selectedSkin) ? selectedSkin : "midnight");
+      url.searchParams.set("heading",t("native.menu.localCompany"));
+      url.searchParams.set("prompt",t("native.company.previewLanguage"));
+      url.searchParams.set("error",t("native.menu.companyError"));
+      // The app's Vite entry owns the shared tokens, typography and controls.
+      const ui = app.isPackaged ? join(process.resourcesPath,"ui") : join(root,"dist");
+      if (app.isPackaged || existsSync(join(ui,"index.html"))) {
+        const html = readFileSync(join(ui,"index.html"),"utf8");
+        const css = html.match(/<link[^>]+rel="stylesheet"[^>]+href="\/assets\/([\w.-]+\.css)"/);
+        if (!css) throw new Error("Missing desktop styles");
+        url.searchParams.set("css",pathToFileURL(join(ui,"assets",css[1])).href);
+      }
       entry.url = url.href;
       const window = new BrowserWindow({
         title: "StartupBot", width: 860, height: 780, minWidth: 360, minHeight: 400,

@@ -303,3 +303,18 @@ describe("a hosted place's admin", () => {
     expect(f.checks).toEqual([]);
   });
 });
+
+it("lets a newcomer pick Vietnamese without completing setup or changing server settings", async () => {
+  f.state = { ...f.state, instances: [claude(false)] };
+  await show();
+  const picker = host.querySelector("select")!;
+  expect(picker.value).toBe("");
+  expect(picker.textContent).toContain("Tiếng Việt");
+  await act(async () => {
+    picker.value = "vi";
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(localStorage.getItem("omb-language")).toBe("vi");
+  expect(f.onDone).not.toHaveBeenCalled();
+  expect(saved()).toEqual([]);
+});

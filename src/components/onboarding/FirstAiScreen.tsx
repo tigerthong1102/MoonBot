@@ -1,3 +1,5 @@
+import { Globe } from "lucide-react";
+import { LanguageSelect } from "@/components/LanguageSelect";
 import { useEffect, useState } from "react";
 import { BotAvatar, MausAvatar } from "@/components/Avatar";
 import { engineReady } from "@/components/EngineLibrary";
@@ -62,7 +64,11 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
     ?? (tested?.state === "failed" ? tested.error ?? t("onboarding.engines.noAnswer", { name: tested.instance.displayName }) : null);
   return (
     <ConnectAiPlaceContext.Provider value="meet">
-      <div className="flex min-h-full w-full flex-col items-center justify-center px-4 py-12 text-center">
+      <div className="flex min-h-full w-full flex-col items-center justify-center px-4 py-6 text-center">
+        <div className="mb-5 flex max-w-full items-center gap-2 text-ink-secondary">
+          <Globe size={16} aria-hidden="true" />
+          <LanguageSelect simple />
+        </div>
         <span className="flex shrink-0" style={{ width: MASCOT_SIZE, height: MASCOT_SIZE }}>
           {logo ? (
             <img src={logo} alt="" width={MASCOT_SIZE} height={MASCOT_SIZE} className="size-full object-contain" />

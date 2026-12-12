@@ -2,13 +2,25 @@
 import SwiftUI
 
 struct CompanionWelcomeView: View {
+    @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
     let onConnect: () -> Void
     let onSkip: () -> Void
 
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
-                Spacer(minLength: 8)
+                Menu {
+                    Picker("Language", selection: $language) {
+                        ForEach(AppLanguage.allCases) { option in
+                            Text(option.label).tag(option.rawValue)
+                        }
+                    }
+                } label: {
+                    Label(AppLanguage.resolved(language).label, systemImage: "globe")
+                        .font(.subheadline)
+                        .frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("welcome-language")
 
                 ZStack {
                     RoundedRectangle(cornerRadius: 32, style: .continuous)

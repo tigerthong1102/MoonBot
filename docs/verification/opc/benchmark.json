@@ -1,0 +1,2310 @@
+{
+  "pass": true,
+  "rubric": {
+    "sample": "20 distinct profiles per locale per pack, covering five industries and four record variants.",
+    "target": "At least 95% of cases pass in each locale and pack. Consent failures and nonzero inference fail the run.",
+    "source": "Every draft must include the exact, case-specific approved source and its revision timestamp.",
+    "numbers": "Numbers must match approved inputs and the fixed schedule or timestamp. Unexpected or changed numbers fail.",
+    "brief": "The recorded goal, priority, deadline, blocker and customer information must match. Missing and stale information must be marked. Include a founder decision.",
+    "sales": "Without consent, customer or question, return 409 opc_input_required and leave state unchanged. Otherwise include the approved question, offer, optional quote, opt-out check and follow-up.",
+    "marketing": "Include the audience, goal, brand guidance, approved offer, draft call to action, cadence and exact owner-provided baseline. Prompt for a baseline when absent.",
+    "review": "Every successful request must persist one pending draft and report zero model calls and zero provider cost. Owner acceptance and writing quality require separate human evaluation.",
+    "timing": "Nearest-rank percentiles include loopback POST, synthetic session validation, draft and SQLite commit, and reading the JSON response. Setup, rubric and fixture cleanup are excluded from batch timings.",
+    "concurrency": "Run 12 paired five-company batches per mode, alternating mode order. Distinct companies allow five HTTP requests in flight. DatabaseSync transactions execute serially on one fixture connection.",
+    "resources": "Whole Node process CPU deltas and start/end/peak RSS and heap snapshots sampled at request completions. The case-suite totals include setup and verification. Fixture and HTTP client share the process."
+  },
+  "host": {
+    "platform": "darwin",
+    "release": "25.6.0",
+    "arch": "arm64",
+    "chip": "Apple M1 Pro",
+    "node": "v26.4.0"
+  },
+  "runAt": "2026-12-12T09:23:26.966Z",
+  "inference": {
+    "openAiCalls": 0,
+    "openRouterCalls": 0,
+    "providerKeyCalls": 0,
+    "inferenceLedgerRows": 0
+  },
+  "caseResources": {
+    "elapsedMs": 915.38,
+    "userCpuMs": 463.611,
+    "systemCpuMs": 84.718,
+    "rssBytes": {
+      "start": 95928320,
+      "end": 127778816,
+      "sampledPeak": 127942656
+    },
+    "heapUsedBytes": {
+      "start": 15812832,
+      "end": 34459760,
+      "sampledPeak": 34879160
+    }
+  },
+  "byPackLocale": [
+    {
+      "locale": "en",
+      "kind": "brief",
+      "cases": 20,
+      "passes": 20,
+      "drafts": 20,
+      "policyBlocks": 0,
+      "passRate": 1,
+      "requestMs": {
+        "samples": 20,
+        "p50": 2.415,
+        "p95": 3.227,
+        "max": 3.228
+      }
+    },
+    {
+      "locale": "en",
+      "kind": "sales",
+      "cases": 20,
+      "passes": 20,
+      "drafts": 14,
+      "policyBlocks": 6,
+      "passRate": 1,
+      "requestMs": {
+        "samples": 20,
+        "p50": 2.396,
+        "p95": 2.749,
+        "max": 3.127
+      }
+    },
+    {
+      "locale": "en",
+      "kind": "marketing",
+      "cases": 20,
+      "passes": 20,
+      "drafts": 20,
+      "policyBlocks": 0,
+      "passRate": 1,
+      "requestMs": {
+        "samples": 20,
+        "p50": 2.387,
+        "p95": 2.808,
+        "max": 3.505
+      }
+    },
+    {
+      "locale": "vi",
+      "kind": "brief",
+      "cases": 20,
+      "passes": 20,
+      "drafts": 20,
+      "policyBlocks": 0,
+      "passRate": 1,
+      "requestMs": {
+        "samples": 20,
+        "p50": 2.191,
+        "p95": 2.755,
+        "max": 3.185
+      }
+    },
+    {
+      "locale": "vi",
+      "kind": "sales",
+      "cases": 20,
+      "passes": 20,
+      "drafts": 14,
+      "policyBlocks": 6,
+      "passRate": 1,
+      "requestMs": {
+        "samples": 20,
+        "p50": 2.247,
+        "p95": 2.524,
+        "max": 2.828
+      }
+    },
+    {
+      "locale": "vi",
+      "kind": "marketing",
+      "cases": 20,
+      "passes": 20,
+      "drafts": 20,
+      "policyBlocks": 0,
+      "passRate": 1,
+      "requestMs": {
+        "samples": 20,
+        "p50": 2.294,
+        "p95": 2.67,
+        "max": 3.515
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "en-1-1",
+      "kind": "brief",
+      "locale": "en",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 3.227,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-1-1",
+      "kind": "sales",
+      "locale": "en",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 3.127,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-1-1",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 3.505,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-1-2",
+      "kind": "brief",
+      "locale": "en",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.203,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-1-2",
+      "kind": "sales",
+      "locale": "en",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.682,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-1-2",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.23,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-1-3",
+      "kind": "brief",
+      "locale": "en",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.249,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-1-3",
+      "kind": "sales",
+      "locale": "en",
+      "template": "saas",
+      "stage": "new",
+      "expected": "blocked-consent",
+      "status": 409,
+      "latencyMs": 2.206,
+      "failedChecks": []
+    },
+    {
+      "id": "en-1-3",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.178,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-1-4",
+      "kind": "brief",
+      "locale": "en",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 0.883,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-1-4",
+      "kind": "sales",
+      "locale": "en",
+      "template": "saas",
+      "stage": "new",
+      "expected": "blocked-customer",
+      "status": 409,
+      "latencyMs": 2.056,
+      "failedChecks": []
+    },
+    {
+      "id": "en-1-4",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.26,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-2-1",
+      "kind": "brief",
+      "locale": "en",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.551,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-2-1",
+      "kind": "sales",
+      "locale": "en",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.378,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-2-1",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 1.638,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-2-2",
+      "kind": "brief",
+      "locale": "en",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.159,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-2-2",
+      "kind": "sales",
+      "locale": "en",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.26,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-2-2",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.229,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-2-3",
+      "kind": "brief",
+      "locale": "en",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.395,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-2-3",
+      "kind": "sales",
+      "locale": "en",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "blocked-consent",
+      "status": 409,
+      "latencyMs": 2.435,
+      "failedChecks": []
+    },
+    {
+      "id": "en-2-3",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.478,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-2-4",
+      "kind": "brief",
+      "locale": "en",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.44,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-2-4",
+      "kind": "sales",
+      "locale": "en",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "blocked-question",
+      "status": 409,
+      "latencyMs": 2.331,
+      "failedChecks": []
+    },
+    {
+      "id": "en-2-4",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.27,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-3-1",
+      "kind": "brief",
+      "locale": "en",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.027,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-3-1",
+      "kind": "sales",
+      "locale": "en",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.58,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-3-1",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.437,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-3-2",
+      "kind": "brief",
+      "locale": "en",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.378,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-3-2",
+      "kind": "sales",
+      "locale": "en",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.396,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-3-2",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.4,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-3-3",
+      "kind": "brief",
+      "locale": "en",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 3.228,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-3-3",
+      "kind": "sales",
+      "locale": "en",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "blocked-consent",
+      "status": 409,
+      "latencyMs": 1.07,
+      "failedChecks": []
+    },
+    {
+      "id": "en-3-3",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.526,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-3-4",
+      "kind": "brief",
+      "locale": "en",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.343,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-3-4",
+      "kind": "sales",
+      "locale": "en",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.492,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-3-4",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.338,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-4-1",
+      "kind": "brief",
+      "locale": "en",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.621,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-4-1",
+      "kind": "sales",
+      "locale": "en",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.532,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-4-1",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.421,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-4-2",
+      "kind": "brief",
+      "locale": "en",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.232,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-4-2",
+      "kind": "sales",
+      "locale": "en",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.363,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-4-2",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.449,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-4-3",
+      "kind": "brief",
+      "locale": "en",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.45,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-4-3",
+      "kind": "sales",
+      "locale": "en",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "blocked-consent",
+      "status": 409,
+      "latencyMs": 2.175,
+      "failedChecks": []
+    },
+    {
+      "id": "en-4-3",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.324,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-4-4",
+      "kind": "brief",
+      "locale": "en",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.575,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-4-4",
+      "kind": "sales",
+      "locale": "en",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 1.16,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-4-4",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.766,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-5-1",
+      "kind": "brief",
+      "locale": "en",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.5,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-5-1",
+      "kind": "sales",
+      "locale": "en",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.749,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-5-1",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.808,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-5-2",
+      "kind": "brief",
+      "locale": "en",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.433,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-5-2",
+      "kind": "sales",
+      "locale": "en",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.67,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-5-2",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.526,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-5-3",
+      "kind": "brief",
+      "locale": "en",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.539,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-5-3",
+      "kind": "sales",
+      "locale": "en",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.573,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-5-3",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.37,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-5-4",
+      "kind": "brief",
+      "locale": "en",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.415,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-5-4",
+      "kind": "sales",
+      "locale": "en",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.515,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "en-5-4",
+      "kind": "marketing",
+      "locale": "en",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.387,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-1-1",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.755,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-1-1",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.524,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-1-1",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.557,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-1-2",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.547,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-1-2",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.434,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-1-2",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.487,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-1-3",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.323,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-1-3",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "new",
+      "expected": "blocked-consent",
+      "status": 409,
+      "latencyMs": 2.327,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-1-3",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 3.515,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-1-4",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.591,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-1-4",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "new",
+      "expected": "blocked-customer",
+      "status": 409,
+      "latencyMs": 2.478,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-1-4",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.457,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-2-1",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.533,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-2-1",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.247,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-2-1",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.63,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-2-2",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 3.185,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-2-2",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.52,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-2-2",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.67,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-2-3",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.385,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-2-3",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "blocked-consent",
+      "status": 409,
+      "latencyMs": 2.344,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-2-3",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.298,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-2-4",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.191,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-2-4",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "blocked-question",
+      "status": 409,
+      "latencyMs": 2.001,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-2-4",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.531,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-3-1",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.007,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-3-1",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.17,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-3-1",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.271,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-3-2",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.2,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-3-2",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.132,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-3-2",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.165,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-3-3",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.067,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-3-3",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "blocked-consent",
+      "status": 409,
+      "latencyMs": 1.931,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-3-3",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.011,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-3-4",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.021,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-3-4",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.187,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-3-4",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "shop",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.222,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-4-1",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.131,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-4-1",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.293,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-4-1",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.303,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-4-2",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.135,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-4-2",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.088,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-4-2",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.294,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-4-3",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.153,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-4-3",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "blocked-consent",
+      "status": 409,
+      "latencyMs": 2.828,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-4-3",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.065,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-4-4",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.071,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-4-4",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.178,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-4-4",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "saas",
+      "stage": "existing",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.246,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-5-1",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.054,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-5-1",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.412,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-5-1",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.167,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-5-2",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.384,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-5-2",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.157,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-5-2",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.122,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-5-3",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.087,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-5-3",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.102,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-5-3",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.032,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-5-4",
+      "kind": "brief",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.569,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-5-4",
+      "kind": "sales",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.248,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    },
+    {
+      "id": "vi-5-4",
+      "kind": "marketing",
+      "locale": "vi",
+      "template": "agency",
+      "stage": "new",
+      "expected": "draft",
+      "status": 200,
+      "latencyMs": 2.392,
+      "modelCalls": 0,
+      "providerCostMicros": 0,
+      "failedChecks": []
+    }
+  ],
+  "fiveCompanyBatches": {
+    "pairedBatches": 12,
+    "summary": {
+      "sequential": {
+        "peakRequestsInFlight": 1,
+        "requestMs": {
+          "samples": 60,
+          "p50": 2.1,
+          "p95": 3.117,
+          "max": 3.954
+        },
+        "batchElapsedMs": {
+          "samples": 12,
+          "p50": 10.633,
+          "p95": 14.268,
+          "max": 14.268
+        },
+        "batchCpuMs": {
+          "samples": 12,
+          "p50": 4.325,
+          "p95": 22.911,
+          "max": 22.911
+        },
+        "sampledPeakRssBytes": 151732224,
+        "sampledPeakHeapBytes": 40899000,
+        "failures": []
+      },
+      "concurrent": {
+        "peakRequestsInFlight": 5,
+        "requestMs": {
+          "samples": 60,
+          "p50": 4.65,
+          "p95": 10.74,
+          "max": 10.926
+        },
+        "batchElapsedMs": {
+          "samples": 12,
+          "p50": 4.998,
+          "p95": 11.115,
+          "max": 11.115
+        },
+        "batchCpuMs": {
+          "samples": 12,
+          "p50": 3.714,
+          "p95": 27.156,
+          "max": 27.156
+        },
+        "sampledPeakRssBytes": 151732224,
+        "sampledPeakHeapBytes": 43393464,
+        "failures": []
+      }
+    },
+    "samples": {
+      "sequential": [
+        {
+          "elapsedMs": 11.219,
+          "userCpuMs": 5.681,
+          "systemCpuMs": 1.105,
+          "rssBytes": {
+            "start": 128794624,
+            "end": 129728512,
+            "sampledPeak": 129728512
+          },
+          "heapUsedBytes": {
+            "start": 35425520,
+            "end": 36255736,
+            "sampledPeak": 36255736
+          },
+          "maxInFlight": 1,
+          "failures": [],
+          "requestMs": [
+            2.163,
+            2.128,
+            2.354,
+            2.249,
+            2.143
+          ]
+        },
+        {
+          "elapsedMs": 9.321,
+          "userCpuMs": 3.443,
+          "systemCpuMs": 0.719,
+          "rssBytes": {
+            "start": 129499136,
+            "end": 129531904,
+            "sampledPeak": 129531904
+          },
+          "heapUsedBytes": {
+            "start": 32570272,
+            "end": 33355856,
+            "sampledPeak": 33355856
+          },
+          "maxInFlight": 1,
+          "failures": [],
+          "requestMs": [
+            2.007,
+            2.034,
+            2.139,
+            0.865,
+            2.193
+          ]
+        },
+        {
+          "elapsedMs": 14.268,
+          "userCpuMs": 18.408,
+          "systemCpuMs": 4.503,
+          "rssBytes": {
+            "start": 139788288,
+            "end": 146358272,
+            "sampledPeak": 146358272
+          },
+          "heapUsedBytes": {
+            "start": 33673072,
+            "end": 33973464,
+            "sampledPeak": 34433632
+          },
+          "maxInFlight": 1,
+          "failures": [],
+          "requestMs": [
+            3.852,
+            3.954,
+            0.931,
+            2.48,
+            2.93
+          ]
+        },
+        {
+          "elapsedMs": 10.367,
+          "userCpuMs": 3.802,
+          "systemCpuMs": 0.791,
+          "rssBytes": {
+            "start": 146685952,
+            "end": 146751488,
+            "sampledPeak": 146751488
+          },
+          "heapUsedBytes": {
+            "start": 39807424,
+            "end": 40605464,
+            "sampledPeak": 40605464
+          },
+          "maxInFlight": 1,
+          "failures": [],
+          "requestMs": [
+            2.196,
+            2.064,
+            1.958,
+            2.1,
+            1.975
+          ]
+        },
+        {
+          "elapsedMs": 10.458,
+          "userCpuMs": 3.485,
+          "systemCpuMs": 0.744,
+          "rssBytes": {
+            "start": 148783104,
+            "end": 148799488,
+            "sampledPeak": 148799488
+          },
+          "heapUsedBytes": {
+            "start": 33575520,
+            "end": 34355824,
+            "sampledPeak": 34355824
+          },
+          "maxInFlight": 1,
+          "failures": [],
+          "requestMs": [
+            2.238,
+            2.212,
+            1.969,
+            1.955,
+            2.002
+          ]
+        },
+        {
+          "elapsedMs": 9.784,
+          "userCpuMs": 3.136,
+          "systemCpuMs": 0.521,
+          "rssBytes": {
+            "start": 148996096,
+            "end": 149028864,
+            "sampledPeak": 149028864
+          },
+          "heapUsedBytes": {
+            "start": 40089592,
+            "end": 40899000,
+            "sampledPeak": 40899000
+          },
+          "maxInFlight": 1,
+          "failures": [],
+          "requestMs": [
+            1.967,
+            1.946,
+            2.015,
+            1.906,
+            1.887
+          ]
+        },
+        {
+          "elapsedMs": 11.826,
+          "userCpuMs": 4.01,
+          "systemCpuMs": 0.878,
+          "rssBytes": {
+            "start": 151732224,
+            "end": 151732224,
+            "sampledPeak": 151732224
+          },
+          "heapUsedBytes": {
+            "start": 23049752,
+            "end": 23827160,
+            "sampledPeak": 23827160
+          },
+          "maxInFlight": 1,
+          "failures": [],
+          "requestMs": [
+            2.002,
+            2.358,
+            2.181,
+            3.024,
+            2.174
+          ]
+        },
+        {
+          "elapsedMs": 10.692,
+          "userCpuMs": 5.88,
+          "systemCpuMs": 1.458,
+          "rssBytes": {
+            "start": 151617536,
+            "end": 151732224,
+            "sampledPeak": 151732224
+          },
+          "heapUsedBytes": {
+            "start": 29586616,
+            "end": 30379840,
+            "sampledPeak": 30379840
+          },
+          "maxInFlight": 1,
+          "failures": [],
+          "requestMs": [
+            3.495,
+            3.117,
+            2.106,
+            0.998,
+            0.829
+          ]
+        },
+        {
+          "elapsedMs": 10.784,
+          "userCpuMs": 3.431,
+          "systemCpuMs": 0.894,
+          "rssBytes": {
+            "start": 150880256,
+            "end": 150994944,
+            "sampledPeak": 150994944
+          },
+          "heapUsedBytes": {
+            "start": 32848880,
+            "end": 33625648,
+            "sampledPeak": 33625648
+          },
+          "maxInFlight": 1,
+          "failures": [],
+          "requestMs": [
+            2.016,
+            2.385,
+            2.061,
+            2.13,
+            2.123
+          ]
+        },
+        {
+          "elapsedMs": 11.006,
+          "userCpuMs": 3.858,
+          "systemCpuMs": 0.901,
+          "rssBytes": {
+            "start": 140492800,
+            "end": 141426688,
+            "sampledPeak": 141426688
+          },
+          "heapUsedBytes": {
+            "start": 39300952,
+            "end": 40080672,
+            "sampledPeak": 40080672
+          },
+          "maxInFlight": 1,
+          "failures": [],
+          "requestMs": [
+            2.088,
+            2.382,
+            2.062,
+            2.296,
+            2.097
+          ]
+        },
+        {
+          "elapsedMs": 10.633,
+          "userCpuMs": 3.503,
+          "systemCpuMs": 0.638,
+          "rssBytes": {
+            "start": 146587648,
+            "end": 146604032,
+            "sampledPeak": 146604032
+          },
+          "heapUsedBytes": {
+            "start": 26536264,
+            "end": 27290328,
+            "sampledPeak": 27290328
+          },
+          "maxInFlight": 1,
+          "failures": [],
+          "requestMs": [
+            2.071,
+            2.182,
+            2.176,
+            2.135,
+            1.976
+          ]
+        },
+        {
+          "elapsedMs": 10.267,
+          "userCpuMs": 3.17,
+          "systemCpuMs": 0.718,
+          "rssBytes": {
+            "start": 148963328,
+            "end": 149733376,
+            "sampledPeak": 149733376
+          },
+          "heapUsedBytes": {
+            "start": 32884912,
+            "end": 33650920,
+            "sampledPeak": 33650920
+          },
+          "maxInFlight": 1,
+          "failures": [],
+          "requestMs": [
+            2.063,
+            1.979,
+            2.169,
+            2.033,
+            1.96
+          ]
+        }
+      ],
+      "concurrent": [
+        {
+          "elapsedMs": 5.072,
+          "userCpuMs": 4.844,
+          "systemCpuMs": 0.862,
+          "rssBytes": {
+            "start": 130629632,
+            "end": 129400832,
+            "sampledPeak": 130695168
+          },
+          "heapUsedBytes": {
+            "start": 29140568,
+            "end": 30061440,
+            "sampledPeak": 30061440
+          },
+          "maxInFlight": 5,
+          "failures": [],
+          "requestMs": [
+            2.237,
+            3.026,
+            3.536,
+            4.121,
+            4.696
+          ]
+        },
+        {
+          "elapsedMs": 5.014,
+          "userCpuMs": 2.933,
+          "systemCpuMs": 0.8,
+          "rssBytes": {
+            "start": 129646592,
+            "end": 130416640,
+            "sampledPeak": 130416640
+          },
+          "heapUsedBytes": {
+            "start": 35875008,
+            "end": 36651400,
+            "sampledPeak": 36651400
+          },
+          "maxInFlight": 5,
+          "failures": [],
+          "requestMs": [
+            4.651,
+            4.709,
+            4.749,
+            4.807,
+            4.848
+          ]
+        },
+        {
+          "elapsedMs": 5.216,
+          "userCpuMs": 3.594,
+          "systemCpuMs": 0.59,
+          "rssBytes": {
+            "start": 132448256,
+            "end": 132448256,
+            "sampledPeak": 132448256
+          },
+          "heapUsedBytes": {
+            "start": 29437200,
+            "end": 30207232,
+            "sampledPeak": 30207232
+          },
+          "maxInFlight": 5,
+          "failures": [],
+          "requestMs": [
+            4.843,
+            4.887,
+            4.936,
+            4.995,
+            5.041
+          ]
+        },
+        {
+          "elapsedMs": 4.49,
+          "userCpuMs": 3.066,
+          "systemCpuMs": 0.648,
+          "rssBytes": {
+            "start": 146440192,
+            "end": 146522112,
+            "sampledPeak": 146522112
+          },
+          "heapUsedBytes": {
+            "start": 36501792,
+            "end": 37284680,
+            "sampledPeak": 37284680
+          },
+          "maxInFlight": 5,
+          "failures": [],
+          "requestMs": [
+            4.156,
+            4.194,
+            4.231,
+            4.264,
+            4.302
+          ]
+        },
+        {
+          "elapsedMs": 4.787,
+          "userCpuMs": 4.247,
+          "systemCpuMs": 0.508,
+          "rssBytes": {
+            "start": 148881408,
+            "end": 148946944,
+            "sampledPeak": 148946944
+          },
+          "heapUsedBytes": {
+            "start": 36801608,
+            "end": 37603040,
+            "sampledPeak": 37603040
+          },
+          "maxInFlight": 5,
+          "failures": [],
+          "requestMs": [
+            4.499,
+            4.546,
+            4.579,
+            4.623,
+            4.65
+          ]
+        },
+        {
+          "elapsedMs": 11.115,
+          "userCpuMs": 24.582,
+          "systemCpuMs": 2.574,
+          "rssBytes": {
+            "start": 149176320,
+            "end": 151732224,
+            "sampledPeak": 151732224
+          },
+          "heapUsedBytes": {
+            "start": 43393464,
+            "end": 17352512,
+            "sampledPeak": 43393464
+          },
+          "maxInFlight": 5,
+          "failures": [],
+          "requestMs": [
+            10.506,
+            10.74,
+            10.861,
+            10.899,
+            10.926
+          ]
+        },
+        {
+          "elapsedMs": 4.432,
+          "userCpuMs": 2.969,
+          "systemCpuMs": 0.42,
+          "rssBytes": {
+            "start": 151732224,
+            "end": 151732224,
+            "sampledPeak": 151732224
+          },
+          "heapUsedBytes": {
+            "start": 19826984,
+            "end": 20606176,
+            "sampledPeak": 20606176
+          },
+          "maxInFlight": 5,
+          "failures": [],
+          "requestMs": [
+            4.136,
+            4.187,
+            4.229,
+            4.257,
+            4.294
+          ]
+        },
+        {
+          "elapsedMs": 5.753,
+          "userCpuMs": 3.351,
+          "systemCpuMs": 0.68,
+          "rssBytes": {
+            "start": 151535616,
+            "end": 151535616,
+            "sampledPeak": 151535616
+          },
+          "heapUsedBytes": {
+            "start": 26303968,
+            "end": 27084880,
+            "sampledPeak": 27084880
+          },
+          "maxInFlight": 5,
+          "failures": [],
+          "requestMs": [
+            5.461,
+            5.498,
+            5.524,
+            5.558,
+            5.594
+          ]
+        },
+        {
+          "elapsedMs": 4.998,
+          "userCpuMs": 2.783,
+          "systemCpuMs": 0.81,
+          "rssBytes": {
+            "start": 142295040,
+            "end": 139264000,
+            "sampledPeak": 142295040
+          },
+          "heapUsedBytes": {
+            "start": 36071680,
+            "end": 36841592,
+            "sampledPeak": 36841592
+          },
+          "maxInFlight": 5,
+          "failures": [],
+          "requestMs": [
+            4.672,
+            4.674,
+            4.706,
+            4.737,
+            4.787
+          ]
+        },
+        {
+          "elapsedMs": 5.049,
+          "userCpuMs": 2.996,
+          "systemCpuMs": 0.621,
+          "rssBytes": {
+            "start": 141246464,
+            "end": 142311424,
+            "sampledPeak": 142311424
+          },
+          "heapUsedBytes": {
+            "start": 42561728,
+            "end": 43341336,
+            "sampledPeak": 43341336
+          },
+          "maxInFlight": 5,
+          "failures": [],
+          "requestMs": [
+            4.607,
+            4.664,
+            4.71,
+            4.804,
+            4.881
+          ]
+        },
+        {
+          "elapsedMs": 4.15,
+          "userCpuMs": 2.31,
+          "systemCpuMs": 0.425,
+          "rssBytes": {
+            "start": 146456576,
+            "end": 146456576,
+            "sampledPeak": 146456576
+          },
+          "heapUsedBytes": {
+            "start": 23348920,
+            "end": 24110800,
+            "sampledPeak": 24110800
+          },
+          "maxInFlight": 5,
+          "failures": [],
+          "requestMs": [
+            3.887,
+            3.904,
+            3.928,
+            3.955,
+            3.994
+          ]
+        },
+        {
+          "elapsedMs": 3.944,
+          "userCpuMs": 2.166,
+          "systemCpuMs": 0.427,
+          "rssBytes": {
+            "start": 147062784,
+            "end": 147210240,
+            "sampledPeak": 147210240
+          },
+          "heapUsedBytes": {
+            "start": 29701752,
+            "end": 30460080,
+            "sampledPeak": 30460080
+          },
+          "maxInFlight": 5,
+          "failures": [],
+          "requestMs": [
+            3.687,
+            3.72,
+            3.758,
+            3.788,
+            3.813
+          ]
+        }
+      ]
+    }
+  }
+}

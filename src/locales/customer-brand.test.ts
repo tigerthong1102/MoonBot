@@ -37,4 +37,33 @@ describe("customer-facing StartupBot command examples", () => {
       }
     }
   });
+
+  it("shows StartupBot in packaged skill labels while preserving stable skill and storage identities", () => {
+    const manifest = JSON.parse(readFileSync(new URL("../../skills/openmausbot-docs/manifest.json", directory), "utf8")) as {
+      id: string; name: string; description: string; triggerTerms: string[];
+    };
+    const guide = readFileSync(new URL("../../skills/openmausbot-docs/SKILL.md", directory), "utf8");
+    const wrapper = readFileSync(new URL("../../skills/wrap-api/SKILL.md", directory), "utf8");
+    const phoneTools = readFileSync(new URL("../../skills/phone-harness/agents/openai.yaml", directory), "utf8");
+
+    expect(manifest).toMatchObject({ id: "openmausbot-docs", name: "StartupBot Docs" });
+    expect(manifest.description).toContain("StartupBot");
+    expect(manifest.triggerTerms).toContain("openmausbot");
+    expect(guide).toContain("# StartupBot, documented");
+    expect(guide).toContain("~/.openmausbot/");
+    expect(guide).toContain("github.com/milind-soni/OpenMausBot");
+    expect(wrapper).toContain("computer StartupBot runs on");
+    expect(phoneTools).toContain("StartupBot's bundled physical Android phone tools");
+  });
+
+  it("keeps native launcher and installer display labels branded", () => {
+    const android = readFileSync(new URL("../../android/app/src/main/res/values/strings.xml", directory), "utf8");
+    const androidVi = readFileSync(new URL("../../android/app/src/main/res/values-vi/strings.xml", directory), "utf8");
+    const iosProject = readFileSync(new URL("../../ios/project.yml", directory), "utf8");
+    const desktopInstaller = readFileSync(new URL("../../electron-builder.yml", directory), "utf8");
+    expect(android).toContain('<string name="app_name">StartupBot</string>');
+    expect(androidVi).toContain('<string name="app_name">StartupBot</string>');
+    expect(iosProject.match(/CFBundleDisplayName: StartupBot/g)?.length).toBeGreaterThan(0);
+    expect(desktopInstaller).toContain("productName: StartupBot");
+  });
 });

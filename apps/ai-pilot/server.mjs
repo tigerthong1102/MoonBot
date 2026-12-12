@@ -186,6 +186,11 @@ export function pilotServer(ledger, settings, http = fetch) {
       }
       throw new Fault(404, "not_found");
     } catch (e) {
+      if (res.headersSent || res.writableEnded || res.destroyed) {
+        console.error("AI pilot request failed after response started");
+        if (!res.writableEnded && !res.destroyed) res.destroy();
+        return;
+      }
       const status = e instanceof Fault ? e.status : 503;
       const code = e instanceof Fault ? e.message : "pilot_unavailable";
       json(status, { error: { code, message: code } });

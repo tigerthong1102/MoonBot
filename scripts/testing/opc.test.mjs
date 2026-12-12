@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { companyStore } from "../../apps/ai-pilot/opc.mjs";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
 let f, alice, bob;
@@ -70,4 +71,67 @@ it("requires reviewed bounded inputs, checks issuer availability and retires com
   expect(db.prepare("SELECT owner FROM opc_companies").all()).toEqual([{owner:"bob"}]);
   expect(db.prepare("SELECT owner FROM opc_versions").all()).toEqual([{owner:"bob"}]);
   expect((await call("read",{account:"bob",id:(await second.json()).id},bob)).status).toBe(200);
+});
+
+it("persists four scoped deliverables through restart, prevents duplicates and requires a human decision",async () => {
+  const info = {...profile,customer:"Mai",question:"Chi phí?",quote:"200.000 VND",consent:true};
+  const {id} = await (await create({profile:info})).json();
+  let revision = 1;
+  for (const kind of ["brief","sales","marketing","week"]) {
+    const result = await (await call("draft",{id,revision,kind})).json();
+    expect(result.tasks[0]).toMatchObject({kind,status:"review",modelCalls:0,providerCostMicros:0});
+    expect(result.tasks[0].output).toContain(info.source);
+    revision++;
+    expect(await (await call("draft",{id,revision,kind})).json()).toEqual(result);
+  }
+  await f.reopen();
+  alice = await f.login("alice");
+  const {tasks} = await (await call("read",{id})).json();
+  expect(tasks).toHaveLength(4);
+  const task = tasks[0].id;
+  const answers = await Promise.all(["accept","reject"].map(action=>call(action,{id,revision,task})));
+  expect(answers.map(r=>r.status).sort()).toEqual([200,409]);
+  revision++;
+  expect((await call("accept",{id,revision,task})).status).toBe(409);
+  expect((await call("replace",{id,revision,profile})).status).toBe(400);
+  const revoked = await (await call("revoke",{id,revision})).json();
+  expect(revoked.tasks).toEqual([]);
+  expect(JSON.stringify(revoked)).not.toContain("Mai");
+  expect(f.generations).toEqual([]);
+  expect(f.ledger.db.prepare("SELECT * FROM requests").all()).toEqual([]);
+});
+
+it("blocks unconsented contact, paused work, stale acceptance and cross-company reviews",async () => {
+  const {id} = await (await create()).json();
+  expect((await call("draft",{id,revision:1,kind:"sales"})).status).toBe(409);
+  await call("pause",{id,revision:1});
+  expect((await call("draft",{id,revision:2,kind:"brief"})).status).toBe(409);
+  await call("resume",{id,revision:2});
+  const {tasks} = await (await call("draft",{id,revision:3,kind:"brief"})).json();
+  const other = await (await create({version:1})).json();
+  const task = tasks[0].id;
+  expect((await call("accept",{id:other.id,revision:1,task})).status).toBe(409);
+  f.ledger.db.prepare("UPDATE opc_companies SET state=json_set(state,'$.tasks[0].sourceUpdatedAt',0) WHERE id=?").run(id);
+  expect((await call("accept",{id,revision:4,task})).status).toBe(409);
+  expect((await call("reject",{id,revision:4,task})).status).toBe(200);
+});
+
+it("requires explicit re-verification after a day and replaces only pending previews",async () => {
+  const {id} = await (await create()).json();
+  const first = await (await call("draft",{id,revision:1,kind:"week"})).json();
+  await call("accept",{id,revision:2,task:first.tasks[0].id});
+  const {tasks} = await (await call("draft",{id,revision:3,kind:"brief"})).json();
+  const verify = () => call("verify",{id,revision:4,confirm:id});
+  expect((await verify()).status).toBe(409);
+  const clock = vi.spyOn(Date,"now").mockReturnValue(Date.now()+86401000);
+  try {
+    const store = companyStore(f.ledger.db);
+    const check = () => f.ledger.tx(()=>store("alice",{action:"verify",id,revision:4,confirm:id}));
+    const result = check();
+    expect(result.tasks[0].id).not.toBe(tasks[0].id);
+    expect(result.tasks[0].output).toContain(new Date(Date.now()).toISOString());
+    expect(result.tasks[1]).toEqual(tasks[1]);
+    expect(()=>check()).toThrow();
+    expect(f.ledger.tx(()=>store("alice",{action:"accept",id,revision:5,task:result.tasks[0].id})).tasks[0].status).toBe("accepted");
+  } finally { clock.mockRestore(); }
 });

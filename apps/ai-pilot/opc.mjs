@@ -1,3 +1,4 @@
+import { draft } from "./opc-drafts.mjs";
 import { randomUUID } from "node:crypto";
 import { Fault } from "./ledger.mjs";
 
@@ -91,6 +92,30 @@ export function companyStore(db) {
     } else if (action === "pause" || action === "resume") {
       if (state.profile.revoked && action === "resume") invalid();
       state.paused = action === "pause";
+    } else if (action === "verify") {
+      if (state.paused || state.profile.revoked || body.confirm !== id) invalid();
+      if (now - state.profile.updatedAt < 86400000) throw new Fault(409,"opc_changed");
+      state.profile.updatedAt = now;
+      for (const task of state.tasks) {
+        if (task.status !== "review") continue;
+        task.id = randomUUID();
+        task.createdAt = task.sourceUpdatedAt = now;
+        task.output = draft(task.kind,state.profile,now);
+      }
+    } else if (action === "draft") {
+      if (state.paused || state.profile.revoked) throw new Fault(409,"opc_paused");
+      if (!["brief","sales","marketing","week"].includes(body.kind)) invalid();
+      if (state.tasks.some(task => task.kind === body.kind)) return {id,revision,...state};
+      const output = draft(body.kind,state.profile,now);
+      state.tasks.unshift({id:randomUUID(),kind:body.kind,status:"review",createdAt:now,
+        sourceUpdatedAt:state.profile.updatedAt,output,modelCalls:0,providerCostMicros:0});
+    } else if (action === "accept" || action === "reject") {
+      const task = state.tasks.find(item => item.id === body.task);
+      if (!task || task.status !== "review") throw new Fault(409,"opc_changed");
+      if (action === "accept" && (now < task.sourceUpdatedAt || now-task.sourceUpdatedAt >= 86400000))
+        throw new Fault(409,"opc_stale");
+      task.status = action === "accept" ? "accepted" : "rejected";
+      task.reviewedAt = now;
     } else invalid();
     db.prepare("UPDATE opc_companies SET state=?,revision=revision+1 WHERE owner=? AND id=? AND revision=?")
       .run(JSON.stringify(state),owner,id,revision);

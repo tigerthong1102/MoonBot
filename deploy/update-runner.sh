@@ -81,10 +81,14 @@ esac
 
 UNIT=startupbot-update
 legacy=/var/lib/openmausbot-update
-if [ -f "$legacy/status/runner" ] && grep -qxF "dir=$DIR" "$legacy/status/runner" &&
-   grep -Eq '^OMB_IMAGE=ghcr\.io/tigerthong1102/moonbot[:@]' "$DIR/.env" &&
-   { grep -qxF "OMB_UPDATE_STATE_DIR=$legacy" "$DIR/.env" || grep -qF "$legacy/request:/run/omb-update/request" "$DIR/compose.yaml"; }; then
-  UNIT=openmausbot-update
+if { [ -f "$DIR/.env" ] && grep -qxF "OMB_UPDATE_STATE_DIR=$legacy" "$DIR/.env"; } ||
+   { [ -f "$DIR/compose.yaml" ] && grep -qF "$legacy/request:/run/omb-update/request" "$DIR/compose.yaml"; }; then
+  if [ -f "$legacy/status/runner" ] && grep -qxF "dir=$DIR" "$legacy/status/runner" &&
+     grep -Eq '^OMB_IMAGE=ghcr\.io/tigerthong1102/moonbot[:@]' "$DIR/.env"; then
+    UNIT=openmausbot-update
+  else
+    fail "Cannot verify the historical updater belongs to this StartupBot installation. Its files and service have been preserved."
+  fi
 fi
 RUNNER=$UNIT-runner
 STATE=${OMB_UPDATE_STATE_DIR:-/var/lib/$UNIT}

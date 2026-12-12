@@ -84,7 +84,9 @@ export function installCompany({el,api,owner,locale}) {
         item.textContent = company.name;
         content.append(item);
       }
-      content.append(access === "pilot" ? button("add",()=>edit({version},{})) : node("p",t("limited")));
+      if (access !== "pilot") content.append(node("p",t("limited")));
+      else if (companies.length >= 8) content.append(node("p",t("opc_limit")));
+      else content.append(button("add",()=>edit({version},{})));
     });
   }
   function roles() {

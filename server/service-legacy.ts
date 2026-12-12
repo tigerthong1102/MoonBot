@@ -50,7 +50,6 @@ export function activateWithLegacy(legacy: LegacyMigration, commands: string[]):
   return [`${legacy.gate} && {`, ...commands.map((command, i) => `  { ${command}; }${i < commands.length - 1 ? " &&" : ""}`), "}"];
 }
 
-/** Older releases wrote the source file beside the data or Sentinel output before the operator installed it. */
 export function legacyCleanup(platform: "linux" | "darwin", files: string[], dataDir: string | undefined, out?: string, expectedTimer?: string): LegacyMigration {
   const preserve = "printf '%s\\n' 'Existing legacy service preserved. Its StartupBot installation could not be verified.'";
   const reason = `StartupBot activation paused. Inspect ${files[0]} for the selected workspace ${dataDir}${out ? ` and Sentinel output ${out}` : ""}. Stop and move the old service using its original installer, or choose a separate workspace, then rerun this command.`;

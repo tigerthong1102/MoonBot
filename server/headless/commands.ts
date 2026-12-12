@@ -175,14 +175,14 @@ function modelArgs(ctx: VerbContext, required: boolean): Rec {
   const instance = flag(ctx.flags, "instance")?.trim();
   const effort = flag(ctx.flags, "effort")?.trim();
   if (!model) {
-    if (instance || effort || required) throw usageError("--model is required (INSTANCE/MODEL, such as claude/claude-sonnet-5-5)", "openmausbot models lists them");
+    if (instance || effort || required) throw usageError("--model is required (INSTANCE/MODEL, such as claude/claude-sonnet-5-5)", `${cliCommand("models")} lists them`);
     return {};
   }
   let instanceId = instance;
   let modelId = model;
   if (!instanceId) {
     const slash = model.indexOf("/");
-    if (slash <= 0 || slash === model.length - 1) throw usageError("--model must be INSTANCE/MODEL, such as claude/claude-sonnet-5-5", "openmausbot models lists them");
+    if (slash <= 0 || slash === model.length - 1) throw usageError("--model must be INSTANCE/MODEL, such as claude/claude-sonnet-5-5", `${cliCommand("models")} lists them`);
     instanceId = model.slice(0, slash);
     modelId = model.slice(slash + 1);
   }
@@ -208,7 +208,7 @@ export async function newChannel(ctx: VerbContext): Promise<VerbOutcome> {
   const memberIds = wanted.map((member) => {
     const found = bots.filter((bot) => bot.id === member);
     const byName = found.length ? found : bots.filter((bot) => String(bot.name).trim().toLowerCase() === member.toLowerCase());
-    if (byName.length !== 1) throw usageError(byName.length ? `"${member}" names ${byName.length} bots: use their ids` : `no bot named "${member}"`, "openmausbot bots lists them");
+    if (byName.length !== 1) throw usageError(byName.length ? `"${member}" names ${byName.length} bots: use their ids` : `no bot named "${member}"`, `${cliCommand("bots")} lists them`);
     return byName[0]!.id as string;
   });
   const team = (flag(ctx.flags, "team") ?? flag(ctx.flags, "section"))?.trim();
@@ -230,8 +230,8 @@ export async function edit(ctx: VerbContext): Promise<VerbOutcome> {
   const named = Boolean(flag(ctx.flags, "bot") ?? flag(ctx.flags, "channel") ?? flag(ctx.flags, "thread"));
   const [first, second] = ctx.positionals;
   if (named && second !== undefined) throw usageError("edit with a named target takes at most one message argument",
-    "openmausbot edit --thread ID --message ID TEXT, or edit BOT --message ID TEXT");
-  if (!named && !first) throw usageError("a bot is required", "openmausbot edit BOT --message ID TEXT, or --bot ID or --thread ID");
+    `${cliCommand("edit --thread ID --message ID TEXT")}, or edit BOT --message ID TEXT`);
+  if (!named && !first) throw usageError("a bot is required", `${cliCommand("edit BOT --message ID TEXT")}, or --bot ID or --thread ID`);
   const messageId = requiredFlag(ctx.flags, "message");
   const text = await readMessage(ctx, named ? first : second);
   const resolved = await resolveTarget(ctx, named ? undefined : first, "bot");

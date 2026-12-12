@@ -35,5 +35,6 @@ describe("cliPrefix", () => {
     expect(cliPrefix({ OMB_CLI_PREFIX: "docker compose exec omb openmausbot" }, "/app/dist-server/openmausbot.js")).toBe("docker compose exec omb openmausbot");
     expect(cliPrefix({}, "/usr/lib/node_modules/openmausbot/dist-server/openmausbot.js")).toBe("startupbot");
     expect(cliCommand("pair", {}, "C:\\Users\\me\\AppData\\Local\\npm-cache\\_npx\\9\\node_modules\\openmausbot\\x.js")).toBe("startupbot pair");
+    expect(cliCommand("login", { OMB_CLI_PREFIX: "$& $' $$ $`" })).toBe("$& $' $$ $` login");
   });
 });

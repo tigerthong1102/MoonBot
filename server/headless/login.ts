@@ -3,6 +3,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { hostname } from "node:os";
 
+import { cliCommand } from "../cli-invocation.ts";
 import { EXIT, flag, HeadlessError, oneOf, usageError } from "./args.ts";
 import { BOT_SHELL_HINT, BOT_SHELL_REFUSAL } from "./bot-shell.ts";
 import { loadMcp, namedServer } from "./client.ts";
@@ -80,7 +81,7 @@ async function signInWithCard(ctx: VerbContext, origin: string, label: string, s
   const verifierHash = createHash("sha256").update(verifier).digest("base64url");
   const started = await call(origin, "/api/auth/cli-login", { method: "POST", body: JSON.stringify({ label, scope, verifierHash }) }, ctx.signal);
   if (started.status === 404) {
-    throw new HeadlessError("this server does not take startupbot login yet", EXIT.failed, "update StartupBot there, or use openmausbot connect URL --code CODE --out FILE");
+    throw new HeadlessError("this server does not take startupbot login yet", EXIT.failed, `update StartupBot there, or use ${cliCommand("connect URL --code CODE --out FILE")}`);
   }
   if (started.status !== 201 || typeof started.body.id !== "string") {
     throw new HeadlessError(`the server would not start a sign-in: ${started.body.error ?? started.status}`, started.status === 403 ? EXIT.notAllowed : EXIT.failed);
@@ -146,7 +147,7 @@ export async function logoutVerb(ctx: VerbContext): Promise<VerbOutcome> {
   const name = ctx.positionals[0]?.trim() || saved.current()?.name;
   const server = name ? saved.get(name) : null;
   if (!name || !server) {
-    if (ctx.positionals[0]) throw new HeadlessError(`no saved server named "${name}"`, EXIT.notFound, "openmausbot servers lists them");
+    if (ctx.positionals[0]) throw new HeadlessError(`no saved server named "${name}"`, EXIT.notFound, `${cliCommand("servers")} lists them`);
     return { result: { ok: true, signedOut: null }, exitCode: EXIT.done,
       human: ["You are not signed in to any server. (To release a --tunnel address and sign this machine out of its StartupBot account: startupbot account logout.)"] };
   }
@@ -185,7 +186,7 @@ export async function whoamiVerb(ctx: VerbContext): Promise<VerbOutcome> {
 export async function useVerb(ctx: VerbContext): Promise<VerbOutcome> {
   const saved = savedOnly(ctx);
   const name = ctx.positionals[0]?.trim();
-  if (!name) throw usageError("name a saved server", "openmausbot servers lists them");
+  if (!name) throw usageError("name a saved server", `${cliCommand("servers")} lists them`);
   saved.use(name);
   const server = saved.get(name)!;
   return { result: { ok: true, current: name, url: server.url }, exitCode: EXIT.done, human: [`Every command now goes to "${server.label}" (${server.url}).`] };

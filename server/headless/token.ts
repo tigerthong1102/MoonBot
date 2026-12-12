@@ -20,7 +20,7 @@ async function tokens(ctx: VerbContext): Promise<Rec[]> {
 
 async function create(ctx: VerbContext): Promise<VerbOutcome> {
   const name = ctx.positionals[0]?.trim();
-  if (!name) throw usageError("name the token", "openmausbot token create NAME --out FILE [--scope client|admin] [--expires 90d]");
+  if (!name) throw usageError("name the token", cliCommand("token create NAME --out FILE [--scope client|admin] [--expires 90d]"));
   const out = flag(ctx.flags, "out")?.trim();
   if (!out) throw usageError("--out FILE is required: where to keep the token");
   if (existsSync(out) && ctx.flags.force !== true) throw usageError(`${out} already exists`, "pass --force to replace it");
@@ -36,7 +36,7 @@ async function create(ctx: VerbContext): Promise<VerbOutcome> {
   if (session.token !== true) {
     // A server from before tokens opened an ordinary session that renews itself: end it rather than hand it out.
     if (typeof session.id === "string") await client.json(`/api/auth/sessions/${encodeURIComponent(session.id)}`, { method: "DELETE" }).catch(() => undefined);
-    throw new HeadlessError("this StartupBot server cannot make access tokens", EXIT.unreachable, "update StartupBot on the server, or use openmausbot connect");
+    throw new HeadlessError("this StartupBot server cannot make access tokens", EXIT.unreachable, `update StartupBot on the server, or use ${cliCommand("connect")}`);
   }
   writeTokenFile(out, paired.token, ctx.flags.force === true);
   return {
@@ -63,9 +63,9 @@ async function list(ctx: VerbContext): Promise<VerbOutcome> {
 
 async function revoke(ctx: VerbContext): Promise<VerbOutcome> {
   const id = ctx.positionals[0]?.trim();
-  if (!id) throw usageError("give the token's id", "openmausbot token list shows them");
+  if (!id) throw usageError("give the token's id", `${cliCommand("token list")} shows them`);
   const token = (await tokens(ctx)).find((session) => session.id === id);
-  if (!token) throw new HeadlessError(`no access token with id ${id}`, EXIT.failed, "openmausbot token list shows them; a device's session is revoked with startupbot sessions revoke ID");
+  if (!token) throw new HeadlessError(`no access token with id ${id}`, EXIT.failed, `${cliCommand("token list")} shows them; a device's session is revoked with ${cliCommand("sessions revoke ID")}`);
   await (await ctx.client()).json(`/api/auth/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
   return { result: { ok: true, revoked: { id, name: token.label } }, exitCode: EXIT.done, human: [`Revoked "${token.label}" (${id}): it no longer works.`] };
 }

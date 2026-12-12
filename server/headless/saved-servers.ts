@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { cliCommand } from "../cli-invocation.ts";
 import { HeadlessError, EXIT } from "./args.ts";
 import { inBotShell } from "./bot-shell.ts";
 
@@ -108,7 +109,7 @@ export class SavedServers {
 
   use(name: string): void {
     const saved = this.read();
-    if (!saved.servers[name]) throw new HeadlessError(`no saved server named "${name}"`, EXIT.notFound, "openmausbot servers lists them");
+    if (!saved.servers[name]) throw new HeadlessError(`no saved server named "${name}"`, EXIT.notFound, `${cliCommand("servers")} lists them`);
     this.write({ ...saved, current: name });
   }
 

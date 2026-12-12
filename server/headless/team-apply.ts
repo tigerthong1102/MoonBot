@@ -8,6 +8,7 @@ import { stringify as stringifyYaml } from "yaml";
 import { approvalModeFor } from "../../shared/approval-mode.ts";
 import { assertToolScopeSupported } from "../../shared/tool-scope-support.ts";
 import { lineDiff } from "../../shared/line-diff.ts";
+import { cliCommand } from "../cli-invocation.ts";
 import { mask, redactSecretsInText } from "../../shared/redact.ts";
 import { offeredEffortLevels } from "../../shared/wire.ts";
 import { describeMs, EXIT, flag, HeadlessError, parseDuration, usageError } from "./args.ts";
@@ -193,7 +194,7 @@ export async function reconcile(client: HeadlessClient, file: TeamFile, options:
       refused.push(`bot "${desired.name}": ${instanceId}/${model} offers no effort "${desired.effort}" (${efforts.length ? `try ${efforts.join(", ")}` : "leave effort out"})`);
     }
   }
-  if (refused.length) throw new HeadlessError(refused.join("\n"), EXIT.failed, "openmausbot models lists the engines and their models");
+  if (refused.length) throw new HeadlessError(refused.join("\n"), EXIT.failed, `${cliCommand("models")} lists the engines and their models`);
   let current = await fleet();
   const existingFor = (desired: DesiredBot): Rec | undefined =>
     (desired.was ? findBot(current.bots ?? [], desired.was, teamOf(desired)) : undefined) ?? findBot(current.bots ?? [], desired.name, teamOf(desired));

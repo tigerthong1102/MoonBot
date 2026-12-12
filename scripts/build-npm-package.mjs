@@ -70,6 +70,10 @@ startupbot
 
 Run \`startupbot\` again for the same installation. \`startupbot start\` is an alias for the bare command.
 
+For an existing global fork installation named \`openmausbot\`, follow the
+[global upgrade instructions](https://github.com/tigerthong1102/MoonBot/blob/main/docs/cli-onboarding.md#upgrade-a-global-fork-installation-named-openmausbot)
+to update the existing package directory and keep the service command available.
+
 Guided setup configures Codex or an API service. Claude uses the operator's separately
 installed unmodified Claude CLI, the official Agent SDK, and an explicit Anthropic API key
 or authorized cloud provider. Owners using the local desktop can install the verified SDK

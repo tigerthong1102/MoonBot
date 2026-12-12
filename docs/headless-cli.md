@@ -7,7 +7,7 @@ computer or one somewhere else, and it is built for scripts, CI and other
 agents: every command can print one JSON document, and the exit code says how
 things went.
 
-[Build the server archive](cli-onboarding.md#install-from-a-startupbot-checkout), then switch to the directory containing it. Substitute your archive filename in the examples.
+[Build the server archive](cli-onboarding.md#install-from-a-startupbot-checkout), then switch to the directory containing it. Substitute your archive filename in the examples. For an existing global fork package named `openmausbot`, follow the [global upgrade instructions](cli-onboarding.md#upgrade-a-global-fork-installation-named-openmausbot).
 
 ```sh
 npm install -g ./startupbot-1.0.0.tgz  # archive built from the chosen checkout

@@ -1,3 +1,5 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
@@ -221,4 +223,39 @@ describe("server update check", () => {
     fetch.mockImplementation(async () => release("v0.1.93"));
     expect(await check()).toMatchObject({ available: true, command: "git pull && pnpm install", restart: true });
   });
+});
+
+it("updates the verified global npm slot in place, including after its manifest changes name", () => {
+  const prefix = realpathSync(mkdtempSync(join(tmpdir(), "fork npm prefix ")));
+  const windows = process.platform === "win32";
+  const modules = windows ? join(prefix, "node_modules") : join(prefix, "lib", "node_modules");
+  const root = join(modules, "openmausbot");
+  const serverRoot = join(root, "dist-server");
+  const command = () => updateCommand("npm", { version: "1.2.3", stable: true }, {}, serverRoot);
+  try {
+    mkdirSync(serverRoot, { recursive: true });
+    writeFileSync(join(root, "cli.js"), "");
+    writeFileSync(join(serverRoot, "openmausbot.js"), "");
+    const bin = windows ? join(prefix, "openmausbot.cmd") : join(prefix, "bin", "openmausbot");
+    if (windows) writeFileSync(bin, '"%_prog%" "%dp0%\\node_modules\\openmausbot\\cli.js" %*\r\n');
+    else {
+      mkdirSync(join(prefix, "bin"));
+      symlinkSync(join(root, "cli.js"), bin);
+    }
+    const manifest = (name: string, url: string) => writeFileSync(join(root, "package.json"), JSON.stringify({
+      name, version: "1.0.0", bin: { [name]: "cli.js" }, repository: { url },
+    }));
+    for (const name of ["openmausbot", "startupbot"]) {
+      manifest(name, "https://github.com/tigerthong1102/MoonBot.git");
+      expect(command()?.command).toBe(`npm install -g --prefix '${prefix}' openmausbot@https://github.com/tigerthong1102/MoonBot/releases/download/v1.2.3/startupbot-1.2.3.tgz`);
+    }
+    manifest("openmausbot", "https://example.test/unrelated");
+    expect(command()).toBeUndefined();
+    manifest("openmausbot", "https://github.com/tigerthong1102/MoonBot.git");
+    rmSync(bin);
+    writeFileSync(bin, "foreign command");
+    expect(command()).toBeUndefined();
+  } finally {
+    rmSync(prefix, { recursive: true, force: true });
+  }
 });

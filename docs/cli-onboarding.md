@@ -9,7 +9,7 @@ pnpm install --frozen-lockfile
 pnpm startupbot
 ```
 
-To install a standalone CLI or prepare a server archive for another machine, run the following at the same revision:
+For a new standalone CLI installation, or to prepare an archive for another machine, run the following at the same revision. Existing global fork installations named `openmausbot` use the upgrade instructions below.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -24,6 +24,17 @@ startupbot
 Keep the archive in `release/` for CI or another server. A machine receiving the archive needs Node.js and npm. The public npm package named `openmausbot` belongs to the upstream project.
 
 Use the same command next time. The first launch guides you through setup; later launches reuse your saved AI connection and phone-access choice. `startupbot start` is the same as the bare command. If that workspace is already running, StartupBot opens it instead of starting a second server.
+
+### Upgrade a global fork installation named openmausbot
+
+Use the account and npm prefix that own the existing service. From the directory containing the new StartupBot archive, run the following in a POSIX shell or PowerShell 7. Substitute the downloaded archive filename.
+
+```sh
+node -e 'const p=require(process.argv[1]); process.exitCode = Number(p.repository?.url !== "https://github.com/tigerthong1102/MoonBot.git" || !["openmausbot","startupbot"].includes(p.name) || p.bin?.[p.name] !== "cli.js")' "$(npm root -g)/openmausbot/package.json" &&
+  npm install --global "openmausbot@file:./startupbot-1.0.0.tgz"
+```
+
+The ownership check must succeed before npm runs. The named archive updates the existing package directory and supplies both `openmausbot` and `startupbot`. Restart the existing service under its usual account with the same `OMB_DATA_DIR`. If the previous release used `~/.openmausbot` implicitly, set `OMB_DATA_DIR` to that workspace’s absolute path in the service environment before restarting. If npm reports `EEXIST`, inspect which installation owns the conflicting command. A separate npm prefix can host an independent installation.
 
 ## First launch
 

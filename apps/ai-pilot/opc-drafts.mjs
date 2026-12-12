@@ -21,7 +21,7 @@ const copy = {
       fresh: "The company record was updated within the past 24 hours.",
       decide: "Confirm the priority and decide how to address the blocker.",
       next: "Confirm the priority and choose the next action.",
-      choose: "Choose a task for today and set its deadline in Edit.",
+      choose: "Choose a task for today. Set its deadline on the web by editing your company profile.",
       check: "Review the customer question first. Check the offer and permission to follow up before drafting a reply.",
       resolve: "Decide who can remove the blocker and when to check back.",
       start: "Choose a customer problem to test today. Open First week to plan the first interview.",
@@ -34,6 +34,8 @@ const copy = {
       review: "Before using this draft, confirm the details and check for replies or opt-outs.",
       greeting: (name) => `Hi ${name},`,
       message: (product) => `Thank you for your question. Here’s the information I have about our offer.\n\n${product}`,
+      quoted: "Thanks for asking. Here’s the quote for this offer.",
+      clarify: "Is there a part of the quote you’d like me to clarify?",
       action: "Could you tell me what matters most for your decision? That will help me confirm the details for you.",
     },
     marketing: {
@@ -92,7 +94,7 @@ const copy = {
       fresh: "Hồ sơ doanh nghiệp được cập nhật trong 24 giờ qua.",
       decide: "Hãy xác nhận việc ưu tiên và quyết định cách tháo gỡ vướng mắc.",
       next: "Hãy xác nhận việc ưu tiên và chọn bước tiếp theo.",
-      choose: "Chọn một việc cần làm hôm nay rồi vào Chỉnh sửa để đặt hạn chót.",
+      choose: "Chọn một việc cần làm hôm nay. Mở hồ sơ công ty trên web và chọn Chỉnh sửa để đặt hạn chót.",
       check: "Xem câu hỏi của khách trước. Kiểm tra nội dung chào bán và sự đồng ý của khách trước khi soạn phản hồi.",
       resolve: "Chọn người có thể tháo gỡ vướng mắc và hẹn thời điểm kiểm tra lại.",
       start: "Chọn một vấn đề của khách để kiểm chứng hôm nay. Mở Tuần đầu tiên để lên kế hoạch phỏng vấn.",
@@ -105,6 +107,8 @@ const copy = {
       review: "Trước khi dùng bản nháp, hãy xác nhận nội dung và kiểm tra phản hồi hoặc yêu cầu ngừng liên hệ.",
       greeting: (name) => `Chào ${name},`,
       message: (product) => `Cảm ơn bạn đã gửi câu hỏi. Mình gửi bạn thông tin về sản phẩm hoặc dịch vụ bên mình.\n\n${product}`,
+      quoted: "Cảm ơn bạn đã hỏi. Mình gửi bạn báo giá cho hạng mục sau.",
+      clarify: "Bạn muốn mình giải thích thêm phần nào trong báo giá này không?",
       action: "Bạn có thể chia sẻ điều quan trọng nhất khi cân nhắc lựa chọn không? Mình sẽ dựa vào đó để xác nhận thông tin phù hợp.",
     },
     marketing: {
@@ -204,9 +208,9 @@ function render(kind, company, now) {
         sales.review,
         "",
         sales.greeting(company.customer),
-        sales.message(company.product),
-        ...(company.quote ? [field(sales.quote, company.quote)] : []),
-        sales.action,
+        ...(company.quote
+          ? [sales.quoted, company.product, field(sales.quote, company.quote), sales.clarify]
+          : [sales.message(company.product), sales.action]),
       ].join("\n");
     }
     case "marketing": {

@@ -257,3 +257,20 @@ it("never assigns a default baseline to accepted work",async () => {
   for (const manualMinutes of [undefined,null,-1,"30",1441])
     expect((await call("measure",{id,task,revision:3,manualMinutes,spentMinutes:0,corrected:false})).status).toBe(400);
 });
+
+it("rechecks known drafts without rewriting unknown work or granting it approval",async()=>{
+  const {id}=await (await create()).json();
+  const prior=await (await call("draft",{id,revision:1,kind:"brief"})).json();
+  const future={kind:"future",status:"review",id:"future-id",sourceUpdatedAt:1,createdAt:1,output:"Later"};
+  const db=f.ledger.db;
+  db.prepare("UPDATE opc_companies SET state=json_insert(state,'$.tasks[#]',json(?)) WHERE owner=? AND id=?")
+    .run(JSON.stringify(future),"alice",id);
+  const clock=vi.spyOn(Date,"now").mockReturnValue(prior.profile.updatedAt+86400001);
+  try {
+    const store=companyStore(db);
+    const next=f.ledger.tx(()=>store("alice",{action:"verify",id,revision:2,confirm:id}));
+    expect(next.tasks[0]).toMatchObject({kind:"brief",role:"chief",roleVersion:1,sourceUpdatedAt:Date.now()});
+    expect(next.tasks[1]).toEqual(future);
+    expect(()=>f.ledger.tx(()=>store("alice",{action:"accept",id,revision:3,task:future.id}))).toThrow("opc_changed");
+  }finally{clock.mockRestore()}
+});

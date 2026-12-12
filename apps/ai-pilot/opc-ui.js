@@ -1,3 +1,4 @@
+import {roleFor,workKinds} from "./opc-roles.js";
 import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
 import { companyText } from "./opc-copy.js";
@@ -84,6 +85,16 @@ export function installCompany({el,api,owner,locale}) {
       }
       content.append(access === "pilot" ? button("add",()=>edit({version},{})) : node("p",t("limited")));
     });
+  }
+  function roles() {
+    const box=node("details");
+    box.append(node("summary",t("roles")));
+    for (const kind of workKinds) {
+      const {role,fields}=roleFor(kind);
+      const names=fields.map(key=>t(({goal:"goalField",consent:"consentField",cash:"cashField"})[key] ?? key));
+      box.append(node("strong",t(role)+" · "+t(kind)),node("p",names.join(", ")));
+    }
+    return box;
   }
   function edit(scope,profile,original=profile) {
     const form = node("form"), optional = node("details");
@@ -174,7 +185,7 @@ export function installCompany({el,api,owner,locale}) {
         const display = key === "consent" ? t(value ? "yes":"no") : input.tagName === "SELECT" ? t(value) : value;
         if (display) preview.append(node("p",t(key)+" · "+display));
       }
-      preview.append(node("p",t("policy")));
+      preview.append(node("p",t("policy")),roles());
       if (scope.id) preview.append(node("p",t("replace")));
       const reviewedFor = {};
       const save = button("save",()=>request(scope.id ? "replace":"create",
@@ -276,7 +287,7 @@ export function installCompany({el,api,owner,locale}) {
         content.append(button(change,()=>request(change,scope)));
       }
       if (!paused) {
-        content.append(node("p",t("policy")));
+        content.append(node("p",t("policy")),roles());
         for (const kind of ["week","brief","sales","marketing",...(profile.cash ? ["cash"] : [])]) {
           if (!tasks.some(task=>task.kind===kind))
             content.append(button(kind,()=>request("draft",{...scope,kind})));
@@ -307,7 +318,15 @@ export function installCompany({el,api,owner,locale}) {
     for (const task of tasks) {
       const item = node("details");
       item.open = task === tasks[0];
+      if (!workKinds.includes(task.kind)) {
+        item.append(node("summary",t("unsupportedWork")));
+        content.append(item);
+        continue;
+      }
       item.append(node("summary",t(task.kind)+" · "+t(task.status)),node("pre",task.output));
+      const contract=roleFor(task.kind);
+      if (task.roleVersion===contract.version && task.role===contract.role)
+        item.append(node("p",t(task.role)+" · "+t(contract.approvalCheck)));
       if (task.status === "review" && access === "pilot") {
         for (const action of ["accept","reject"])
           item.append(button(action,()=>request(action,{...scope,task:task.id})));

@@ -1,3 +1,4 @@
+import {readyFor,workKinds} from "./opc-roles.js";
 export function clientLimit(max,device) {
   if (!max) return 0;
   if (device?.connection?.saveData || ["slow-2g","2g","3g"].includes(device?.connection?.effectiveType) ||
@@ -37,8 +38,8 @@ export function workControls(data,{node,button,t,request,start}) {
     return box;
   }
   if (data.paused || data.stale) return null;
-  const available = ["brief","sales","cash","marketing","week"].filter(kind=>!tasks.some(task=>task.kind===kind));
-  const enabled = kind=>kind==="cash" ? !!profile.cash : kind!=="sales" || !!(profile.customer && profile.question && profile.consent);
+  const available = workKinds.filter(kind=>!tasks.some(task=>task.kind===kind));
+  const enabled = kind=>readyFor(kind,profile);
   if (available.filter(enabled).length<2) return null;
   box.append(node("summary",t("planWork")),node("p",t("workCost")));
   const selected = [];

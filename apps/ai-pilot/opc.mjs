@@ -1,4 +1,5 @@
-import {capacity,planWork,remaining,requireFresh} from "./opc-work.mjs";
+import {roleFor,workKinds} from "./opc-roles.js";
+import {hostCapacity,planWork,remaining,requireFresh} from "./opc-work.mjs";
 import { reconcileCash } from "./opc-cash.js";
 import { nextDaily } from "./mobile-reminders.mjs";
 import { draft } from "./opc-drafts.mjs";
@@ -43,8 +44,9 @@ function approved(input, now) {
 
 function prepare(state,kind,now,origin="manual") {
   const output = draft(kind,state.profile,now);
+  const {role,version:roleVersion} = roleFor(kind);
   const plan = state.plan?.kinds.includes(kind) ? {plan:state.plan.id,origin} : {};
-  state.tasks.unshift({id:randomUUID(),kind,...plan,status:"review",createdAt:now,
+  state.tasks.unshift({id:randomUUID(),kind,role,roleVersion,...plan,status:"review",createdAt:now,
     sourceUpdatedAt:state.profile.updatedAt,output,modelCalls:0,providerCostMicros:0});
 }
 
@@ -85,7 +87,7 @@ export function companyStore(db) {
     const row = read.get(owner,id);
     if (!row) throw new Fault(404,"opc_missing");
     const state = JSON.parse(row.state);
-    const view = current => ({id,revision:current,...state,...(state.plan ? {workLimit:capacity(),remaining:remaining(state)} : {}),stale:now-state.profile.updatedAt >= 86400000});
+    const view = current => ({id,revision:current,...state,...(state.plan ? {workLimit:hostCapacity(),remaining:remaining(state)} : {}),stale:now-state.profile.updatedAt >= 86400000});
     if (action === "read") return view(row.revision);
     if (action === "visit") {
       const plan = state.schedule;
@@ -155,10 +157,12 @@ export function companyStore(db) {
       delete state.plan;
       state.profile.updatedAt = now;
       for (const task of state.tasks) {
-        if (task.status !== "review") continue;
+        if (task.status !== "review" || !workKinds.includes(task.kind)) continue;
         task.id = randomUUID();
         task.createdAt = task.sourceUpdatedAt = now;
         task.output = draft(task.kind,state.profile,now);
+        task.role = roleFor(task.kind).role;
+        task.roleVersion = roleFor(task.kind).version;
       }
     } else if (action === "schedule") {
       const {time,timeZone} = body;
@@ -172,7 +176,7 @@ export function companyStore(db) {
       delete state.schedule;
     } else if (action === "draft") {
       if (state.paused || state.profile.revoked) throw new Fault(409,"opc_paused");
-      if (!["brief","sales","marketing","week","cash"].includes(body.kind)) invalid();
+      if (!workKinds.includes(body.kind)) invalid();
       if (state.tasks.some(task => task.kind === body.kind)) return view(revision);
       prepare(state,body.kind,now);
     } else if (action === "measure") {
@@ -185,7 +189,7 @@ export function companyStore(db) {
       task.measurement = {manualMinutes,spentMinutes,corrected,updatedAt:now};
     } else if (action === "accept" || action === "reject") {
       const task = state.tasks.find(item => item.id === body.task);
-      if (!task || task.status !== "review") throw new Fault(409,"opc_changed");
+      if (!task || !workKinds.includes(task.kind) || task.status !== "review") throw new Fault(409,"opc_changed");
       if (action === "accept" && (now < task.sourceUpdatedAt || now-task.sourceUpdatedAt >= 86400000))
         throw new Fault(409,"opc_stale");
       task.status = action === "accept" ? "accepted" : "rejected";

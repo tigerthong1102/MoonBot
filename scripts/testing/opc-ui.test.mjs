@@ -178,3 +178,23 @@ it.each(["plan","work"])("does not send new requests after closing while awaitin
   close();
   expect(el("opcContent").textContent).toBe("");
 });
+
+it.each(["vi","en"])("explains role inputs neutrally and retains export for older and unfamiliar work in %s",async locale=>{
+  vi.stubGlobal("document",new Window().document);
+  document.body.innerHTML='<details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details>';
+  const panel=el("opc"),t=companyText(locale);
+  const api=async (_path,body)=>Response.json(body.action==="list"?{companies:[{id:"one",name:"Studio"}]}:{
+    id:"one",revision:1,profile:{name:"Studio",goal:"Test",source:"File",consent:false},history:[],
+    tasks:[{kind:"future",status:"review",output:"Unsupported"},{kind:"brief",status:"review",output:"Old brief"}],
+  });
+  installCompany({el,api,locale,owner:()=>"alice"})("pilot");
+  panel.open=true;
+  panel.ontoggle();
+  await vi.waitFor(()=>expect(panel.querySelector("button")?.textContent).toBe("Studio"));
+  panel.querySelector("button").click();
+  await vi.waitFor(()=>expect(panel.textContent).toContain("Old brief"));
+  for (const key of ["export","delete","unsupportedWork","consentField","cashField"])expect(panel.textContent).toContain(t(key));
+  expect(panel.textContent).not.toContain(t("consent"));
+  expect(panel.textContent).not.toContain(t("checkPriority"));
+  expect(panel.querySelectorAll("pre")).toHaveLength(1);
+});

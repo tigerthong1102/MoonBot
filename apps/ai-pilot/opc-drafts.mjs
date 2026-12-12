@@ -1,3 +1,4 @@
+import {allowedInputs} from "./opc-roles.js";
 import { reconcileCash } from "./opc-cash.js";
 import { Fault } from "./ledger.mjs";
 
@@ -148,7 +149,11 @@ const copy = {
   },
 };
 
-export function draft(kind, company, now) {
+export function draft(kind, record, now) {
+  return render(kind,allowedInputs(kind,record),now);
+}
+
+function render(kind, company, now) {
   const text = copy[company.locale];
   const field = (label, value) => `${label} — ${value || text.missing}`;
   const heading = (title) => `${title} · ${company.name}`;

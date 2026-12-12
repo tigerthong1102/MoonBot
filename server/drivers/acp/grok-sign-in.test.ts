@@ -100,6 +100,15 @@ describe("the Grok sign-in check", () => {
     expect(calls()).toBeGreaterThanOrEqual(3);
   });
 
+  it("forces a new read for sign-in completion and logout even if the auth file stamp is unchanged", async () => {
+    const { env, authFile, calls } = home("signed-in");
+    const check = grokLoginCheck();
+    expect(await check(FAKE_CLI, env, authFile)).toBe(true);
+    env.FAKE_ACP_GROK_LOGIN = "signed-out";
+    expect(await check(FAKE_CLI, env, authFile, true)).toBe(false);
+    expect(calls()).toBe(3);
+  });
+
   it("reports an expired login as signed out in the engine's status", async () => {
     ensureDirs();
     const { env } = home("signed-out");

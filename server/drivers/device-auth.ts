@@ -45,10 +45,10 @@ export interface DeviceSignIn {
   /** Checked before a sign-in, so a working one is never replaced, and after it to confirm. */
   status?: { args: readonly string[]; read(code: number | null, output: string): DeviceSignInState };
   /** Without a status command: whether the sign-in a turn uses is now there. */
-  signedIn?(env: Env): boolean;
+  signedIn?(env: Env, cli?: string): boolean | Promise<boolean>;
   /** The sign-out probe when a plain boolean is not enough: a credential folder that cannot be read is `unknown`,
    * and sign-out refuses instead of reporting a removal that never happened. */
-  signInState?(env: Env): DeviceSignInState;
+  signInState?(env: Env, cli?: string): DeviceSignInState | Promise<DeviceSignInState>;
   logoutArgs?: readonly string[];
   /** Sign-out without a CLI command: remove the stored credential files the CLI reads. */
   removeCredentials?(env: Env): void | Promise<void>;
@@ -149,7 +149,7 @@ export class DeviceAuthController {
         }
         flow.startupTimer = setTimeout(() => this.finish(flow, "failed", `${product} finished sign-in but could not confirm the account. Refresh Settings and try again.`, "timed_out"), this.options.startupTimeoutMs ?? 30_000);
         flow.startupTimer.unref();
-        this.confirm(flow, env, home, (signedIn) => this.finish(flow, signedIn ? "succeeded" : "failed",
+        void this.confirm(flow, env, home, (signedIn) => this.finish(flow, signedIn ? "succeeded" : "failed",
           `${product} finished sign-in but did not confirm a ${account} account. Refresh Settings and try again.`, signedIn ? undefined : "failed"));
       }, true);
       // Never overwrite a working login; one the provider refused is not working, whatever status says.
@@ -214,8 +214,8 @@ export class DeviceAuthController {
     authenticatingHomes.add(homeKey);
     try {
       const held = async (): Promise<DeviceSignInState> => {
-        if (signInState) return signInState(env);
-        if (!status) return signedIn!(env) ? "signed-in" : "signed-out";
+        if (signInState) return signInState(env, this.options.cli);
+        if (!status) return await signedIn!(env, this.options.cli) ? "signed-in" : "signed-out";
         const probe = await this.exec([...status.args], env, home);
         return status.read(probe.code, probe.output);
       };
@@ -246,14 +246,14 @@ export class DeviceAuthController {
     }
   }
 
-  private confirm(flow: Flow, env: Env, home: string, done: (signedIn: boolean) => void): void {
+  private async confirm(flow: Flow, env: Env, home: string, done: (signedIn: boolean) => void): Promise<void> {
     const status = this.spec.status;
     if (status) {
       this.run(flow, [...status.args], env, home, (code, output) => done(status.read(code, output) === "signed-in"));
       return;
     }
     let signedIn = false;
-    try { signedIn = this.spec.signedIn?.(env) === true; } catch {}
+    try { signedIn = await this.spec.signedIn?.(env, this.options.cli) === true; } catch {}
     done(signedIn);
   }
 

@@ -18,7 +18,7 @@ export function readGrokModelsLogin(output: string): GrokLogin {
 
 function askGrokModels(cli: string, env: Record<string, string | undefined>, timeoutMs: number): Promise<GrokLogin> {
   return new Promise((resolve) => execCli(cli, ["models"], { timeout: timeoutMs, env }, (error, stdout, stderr) => {
-    resolve((error as { killed?: boolean } | null)?.killed ? "unknown" : readGrokModelsLogin(`${stdout}\n${stderr ?? ""}`));
+    resolve(error ? "unknown" : readGrokModelsLogin(`${stdout}\n${stderr ?? ""}`));
   }));
 }
 
@@ -34,7 +34,7 @@ export function grokLoginCheck(options: { timeoutMs?: number; freshMs?: number }
   const timeoutMs = options.timeoutMs ?? 8_000;
   const freshMs = options.freshMs ?? 5 * 60_000;
   const probes = new Map<string, Probe>();
-  return async (cli: string, env: Record<string, string | undefined>, authFile: string): Promise<boolean | undefined> => {
+  return async (cli: string, env: Record<string, string | undefined>, authFile: string, fresh = false): Promise<boolean | undefined> => {
     let stamp: string;
     try {
       const info = statSync(authFile);
@@ -50,7 +50,7 @@ export function grokLoginCheck(options: { timeoutMs?: number; freshMs?: number }
       probes.set(key, next);
       return next;
     };
-    const current = !known || known.stamp !== stamp || (known.settled !== undefined && Date.now() - known.at >= freshMs)
+    const current = fresh || !known || known.stamp !== stamp || (known.settled !== undefined && Date.now() - known.at >= freshMs)
       ? probe() : known;
     const result = await current.login;
     return result === "unknown" ? undefined : result === "signed-in";

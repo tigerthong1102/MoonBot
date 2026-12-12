@@ -117,7 +117,7 @@ describe.skipIf(process.platform === "win32")("Grok Build sign-in with a device 
     mkdirSync(join(home, ".grok"));
     writeFileSync(join(home, ".grok", "auth.json"), "{}");
     const instance = await grok("waiting");
-    expect((await instance.snapshot()).authenticated).toBe(true);
+    expect((await instance.snapshot()).authenticated).toBe(false);
     expect(await instance.startAuthentication!()).toMatchObject({ phase: "waiting", userCode: CODE });
     await instance.cancelAuthentication!();
   });
@@ -226,4 +226,23 @@ describe.skipIf(process.platform === "win32")("Grok Build sign-in with a device 
       { args: ["logout"], home, grokHome: join(home, ".grok"), xaiKey: null },
     ]);
   });
+
+  it("confirms logout from `grok models` when 1.0.106 leaves an empty auth file", async () => {
+    const instance = await grok("logout-empty");
+    const start = await instance.startAuthentication!();
+    await expect.poll(async () => (await instance.getAuthentication!(start.flowId!)).phase, { timeout: 5_000 }).toBe("succeeded");
+    await instance.signOut!();
+    expect(readFileSync(join(home, ".grok", "auth.json"), "utf8")).toBe("{}");
+    expect(calls().filter((call) => call.args[0] === "models").length).toBeGreaterThanOrEqual(4);
+  });
+
+  it.each(["logout-empty-unknown", "logout-empty-failure"]) (
+    "does not report logout success when the post-logout models check is inconclusive (%s)", async (mode) => {
+      const instance = await grok(mode);
+      const start = await instance.startAuthentication!();
+      await expect.poll(async () => (await instance.getAuthentication!(start.flowId!)).phase, { timeout: 5_000 }).toBe("succeeded");
+      await expect(instance.signOut!()).rejects.toThrow(/still reports a sign-in/);
+      expect(readFileSync(join(home, ".grok", "auth.json"), "utf8")).toBe("{}");
+    },
+  );
 });

@@ -1,6 +1,6 @@
 // Grok Build: the official `grok` CLI over ACP stdio (`grok … agent stdio`) on the grok.com
 // subscription login (~/.grok/auth.json), not the xAI API key. Verified against grok 1.0.0.
-import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { parse as parseYaml } from "yaml";
@@ -46,15 +46,12 @@ export function grokAuthenticated(cli: string, env: Record<string, string | unde
   return grokLogin(cli, env, join(grokHome(env), "auth.json"));
 }
 
-/** The sign-out probe: an auth.json that cannot be read is `unknown`, so sign-out refuses instead of reporting a
- * removal that never happened. `grokSignedIn` keeps its boolean contract for turn gating. */
-export function grokSignInState(env: Record<string, string | undefined>): DeviceSignInState {
-  try {
-    statSync(join(grokHome(env), "auth.json"));
-    return "signed-in";
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "ENOENT" ? "signed-out" : "unknown";
-  }
+/** Fresh CLI evidence for sign-in completion and sign-out. Only grok models decides; missing or unreadable evidence stays
+ * unknown rather than claiming an account is connected or signed out. */
+export async function grokSignInState(env: Record<string, string | undefined>, cli?: string): Promise<DeviceSignInState> {
+  if (!cli) return "unknown";
+  const state = await grokLogin(cli, env, join(grokHome(env), "auth.json"), true);
+  return state === true ? "signed-in" : state === false ? "signed-out" : "unknown";
 }
 
 function grokLoginFailure(output: string): string {
@@ -81,7 +78,7 @@ export const GROK_DEVICE_SIGN_IN: DeviceSignIn = {
   logoutArgs: ["logout"],
   install: "Install it with xAI's installer (https://x.ai/cli), then try again.",
   failure: grokLoginFailure,
-  signedIn: grokSignedIn,
+  signedIn: async (env, cli) => Boolean(cli && await grokLogin(cli, env, join(grokHome(env), "auth.json"), true)),
   signInState: grokSignInState,
 };
 

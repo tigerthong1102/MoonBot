@@ -416,7 +416,6 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["server/computer-engine-removal.ts", "Choose a model that can use a desktop, or clear this conversation's pl"],
     ["server/computer-engine-removal.ts", "… 's permissions are now Ask, but this conversation's stay as they wer"],
     ["server/computer-engine-removal.ts", "Its permissions are now Ask."],
-    ["server/index.ts", "notice: This thread's model ( … ) isn't available, so it now uses  … '"],
     ["server/index.ts", "Company connection changed — choose whether to reconnect or use a pers"],
     ["server/quota-switch.ts", "while  …  is signed out"],
     ["server/quota-switch.ts", "after hitting the usage limit"],

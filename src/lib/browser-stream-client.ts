@@ -19,7 +19,7 @@ export type PreviewStreamHostSetup =
   | { readonly need: "libraries" | "container"; readonly command: string };
 
 /** The server's LIBRARIES_COMMAND and SANDBOX_STEPS_URL: a close reason is too short to carry the link. */
-export const PREVIEW_STREAM_LIBRARIES_COMMAND = "sudo env \"PATH=$PATH\" openmausbot browser install --with-deps";
+export const PREVIEW_STREAM_LIBRARIES_COMMAND = "sudo env \"PATH=$PATH\" startupbot browser install --with-deps";
 /** What a container's operator sets to run its browser without Chrome's own sandbox. */
 export const PREVIEW_STREAM_SANDBOX_OFF = "OMB_BROWSER_SANDBOX=0";
 export const PREVIEW_STREAM_SANDBOX_STEPS_URL =

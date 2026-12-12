@@ -76,8 +76,8 @@ it("the update note shows only for a server behind this app, with the command th
   expect(updateCommand("global", "1.0.0 invalid")).toBeNull();
   expect(updateCommand(null, "")).toBeNull();
   expect(updateCommand("docker", "0.1.147")).toBe("git pull && ./update.sh");
-  expect(updateCommand("npx", "0.1.147")).toBe("npx --package=https://github.com/tigerthong1102/MoonBot/releases/download/v0.1.147/openmausbot-0.1.147.tgz openmausbot serve");
-  expect(updateCommand(null, "0.1.147")).toBe("npx --package=https://github.com/tigerthong1102/MoonBot/releases/download/v0.1.147/openmausbot-0.1.147.tgz openmausbot serve");
+  expect(updateCommand("npx", "0.1.147")).toBe("npx --package=https://github.com/tigerthong1102/MoonBot/releases/download/v0.1.147/openmausbot-0.1.147.tgz startupbot serve");
+  expect(updateCommand(null, "0.1.147")).toBe("npx --package=https://github.com/tigerthong1102/MoonBot/releases/download/v0.1.147/openmausbot-0.1.147.tgz startupbot serve");
   expect(updateCommand("global", "0.1.147")).toBe("npm install -g https://github.com/tigerthong1102/MoonBot/releases/download/v0.1.147/openmausbot-0.1.147.tgz");
   expect(updateCommand("podman-service", "0.1.147")).toBe("~/.local/share/openmausbot/update.sh");
 });

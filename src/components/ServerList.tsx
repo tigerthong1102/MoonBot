@@ -32,7 +32,7 @@ export function updateCommand(install: ServerInstall | null, version: string): s
   if (install === "source") return "git pull && pnpm install";
   const release = startupbotRelease(version);
   if (!release) return null;
-  return install === "global" ? `npm install -g ${release.archiveUrl}` : `npx --package=${release.archiveUrl} openmausbot serve`;
+  return install === "global" ? `npm install -g ${release.archiveUrl}` : `npx --package=${release.archiveUrl} startupbot serve`;
 }
 
 function UpdateNote({ name, status, appVersion, onHide }: { name: string; status: ServerStatus; appVersion: string; onHide: () => void }) {

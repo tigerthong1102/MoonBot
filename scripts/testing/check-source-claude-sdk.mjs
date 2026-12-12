@@ -1,4 +1,3 @@
-// Exercise the clean source server's SDK lookup before the native CI shards spawn their fake CLIs.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";

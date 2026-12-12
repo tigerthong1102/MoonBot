@@ -35,6 +35,7 @@ const assets = new Map([
   ["/mobile", ["./mobile.html", "text/html"]],
   ["/mobile/mobile-ai-routine-ui.js", ["./mobile-ai-routine-ui.js", "application/javascript"]],
   ["/mobile/opc-cash.js", ["./opc-cash.js", "application/javascript"]],
+  ["/mobile/opc-roles.js", ["./opc-roles.js", "application/javascript"]],
   ["/mobile/opc-plan.js", ["./opc-plan.js", "application/javascript"]],
   ["/mobile/opc-ui.js", ["./opc-ui.js", "application/javascript"]],
   ["/mobile/opc-copy.js", ["./opc-copy.js", "application/javascript"]],

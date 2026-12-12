@@ -80,6 +80,8 @@ it("persists five selected results under a single company and requires five sepa
 
 it("limits resource use across companies, and frees issuer slots after rejection",async()=>{
   expect(capacity(8,128*1024**2,0)).toBe(0);
+  expect(capacity(8,128*1024**2,0,1024**3)).toBe(1);
+  expect(capacity(8,1024**3,0,128*1024**2)).toBe(0);
   expect(capacity(8,1024**3,10)).toBe(1);
   expect(capacity(8,1024**3,0)).toBe(5);
   expect(clientLimit(5,{hardwareConcurrency:8,connection:{saveData:true}})).toBe(1);

@@ -1,13 +1,10 @@
+import {readyFor,workKinds} from "./opc-roles.js";
 import {randomUUID} from "node:crypto";
 import {availableParallelism,freemem,loadavg} from "node:os";
 import {Fault} from "./ledger.mjs";
 
 export function eligibleWork({profile,tasks}) {
-  const kinds = ["brief"];
-  if (profile.customer && profile.question && profile.consent) kinds.push("sales");
-  if (profile.cash) kinds.push("cash");
-  kinds.push("marketing","week");
-  return kinds.filter(kind=>!tasks.some(task=>task.kind===kind));
+  return workKinds.filter(kind=>readyFor(kind,profile) && !tasks.some(task=>task.kind===kind));
 }
 
 export function requireFresh(state,now) {
@@ -31,13 +28,20 @@ export function remaining(state) {
   return state.plan.kinds.filter(kind=>!state.tasks.some(task=>task.kind===kind));
 }
 
-export function capacity(cores=availableParallelism(),memory=freemem(),load=loadavg()[0]) {
-  if (memory<256*1024*1024) return 0;
+export function capacity(cores=availableParallelism(),memory=freemem(),load=loadavg()[0],available=memory) {
+  if (available<256*1024*1024 || (memory<256*1024*1024 && available<768*1024*1024)) return 0;
+  if (available<768*1024*1024) return 1;
   if (memory<768*1024*1024 || load>=cores) return 1;
   return Math.min(5,Math.max(1,cores-1));
 }
 
-export function workAdmission(readLimit=capacity) {
+export function hostCapacity() {
+  const free = freemem();
+  const available = process.availableMemory?.();
+  return capacity(availableParallelism(),free,loadavg()[0],Number.isFinite(available) ? available : free);
+}
+
+export function workAdmission(readLimit=hostCapacity) {
   const active = new Map();
   let total=0;
   return async (owner,verify)=>{

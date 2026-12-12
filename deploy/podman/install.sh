@@ -113,7 +113,7 @@ parse() {
 # The folder the service's unit already names, from an earlier run: its settings file, else its data volume.
 installed_dir() {
   from_unit=$UNIT
-  if [ ! -f "$from_unit" ] && [ -f "$LEGACY_UNIT" ]; then from_unit=$LEGACY_UNIT; LEGACY_INSTALLED=yes; fi
+  if [ ! -f "$from_unit" ] && [ -f "$LEGACY_UNIT" ]; then from_unit=$LEGACY_UNIT; fi
   [ -f "$from_unit" ] || return 1
   from=$(sed -n 's|^EnvironmentFile=\(.*\)/server\.env$|\1|p' "$from_unit" | head -n 1)
   [ -n "$from" ] || from=$(sed -n 's|^Volume=\([^:]*\)/data:/data.*$|\1|p' "$from_unit" | head -n 1)

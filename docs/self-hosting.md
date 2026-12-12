@@ -33,13 +33,13 @@ the server up for you: **Settings → Devices → Add a device → Your own serv
    and a SHA-256 tool, and on Linux a systemd user session. It changes nothing
    until the checks pass, and says plainly why a machine can't be used.
 3. **It installs without root, Docker or a domain**, all under
-   `~/.openmausbot-server` on that machine: Node.js 24 from nodejs.org (checked
+   `~/.startupbot-server` on that machine: Node.js 24 from nodejs.org (checked
    against its pinned SHA-256), the `openmausbot` npm package at this app's
    version in `app/<version>`, and the data in `data/`. The server listens on
    `127.0.0.1:8799` there (the next free pair of ports if that's taken).
 4. **It keeps it running** as you, not root: a systemd *user* unit
-   (`~/.config/systemd/user/openmausbot-server.service`) on Linux, a
-   LaunchAgent (`~/Library/LaunchAgents/com.openmausbot.server.plist`) on
+   (`~/.config/systemd/user/startupbot-server.service`) on Linux, a
+   LaunchAgent (`~/Library/LaunchAgents/ai.startupbot.server.plist`) on
    macOS. On Linux the app also tries `loginctl enable-linger`; when your
    distribution needs an administrator for that, the last screen shows the one
    command to run (`sudo loginctl enable-linger <you>`), because without
@@ -57,7 +57,7 @@ Every step is safe to run again: setting the same machine up again repairs it,
 and **Update** on its row installs this app's version beside the old one,
 switches over, and goes back to the old one if the new one doesn't start.
 **Uninstall** stops and removes the service and the program; your data stays
-in `~/.openmausbot-server/data`. If StartupBot already runs on that machine on
+in `~/.startupbot-server/data`. If StartupBot already runs on that machine on
 port 8799 (started by hand), the app connects to it as it is.
 
 Advanced mode adds the SSH port, the server port and the install folder, and
@@ -80,7 +80,7 @@ Alpine, a machine without a systemd user session, or Docker and a domain.
 | A domain name, and ports 80 and 443 open | `startupbot serve --domain maus.example.com` | `https://maus.example.com/pair#code=…` |
 | Tailscale on the server and your devices | `startupbot serve --tailscale` | `https://<machine>.<tailnet>.ts.net/pair#code=…` |
 | Only this network (home or office) | `startupbot serve --lan` | `http://192.168.1.20:8799/pair#code=…` |
-| Nothing at all | `startupbot account login`, then `startupbot serve --tunnel` | `https://c-….openmausbot.com/pair#code=…` |
+| An operator-configured account and tunnel service | `startupbot account login`, then `startupbot serve --tunnel` | `https://<assigned-tunnel-host>/pair#code=…` |
 | Only the phone app, from anywhere (a machine with no tunnel address, for now) | `startupbot login --relay`, then `startupbot serve --relay` | a QR for the StartupBot app ([StartupBot Relay](phone-relay-server.md)) |
 
 `--lan` can be added to any of the others. Plain `http://` is only for a
@@ -131,7 +131,7 @@ hetzner-1** finishes. You can also type the address (`maus.example.com`,
 
 `serve` with no way in mints no code. It lists the ways in instead. Every
 command the CLI prints starts the way you started it (`startupbot`,
-`openmausbot`, `pnpm startupbot`, or `docker compose exec omb openmausbot`), so you
+`startupbot`, `pnpm startupbot`, or `docker compose exec omb startupbot`), so you
 can paste it as is.
 
 ### Already have cloudflared, Caddy or nginx in front
@@ -174,22 +174,22 @@ would answer the whole internet over plain http. More options are in
 ### Docker with your own domain
 
 On a fresh Ubuntu 22.04 or 24.04 server (x86-64), one command checks the
-server, installs StartupBot under `/opt/openmausbot` and ends with HTTPS on your
+server, installs StartupBot under `/opt/startupbot` and ends with HTTPS on your
 domain:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/deploy/install.sh | sudo sh -s -- --domain maus.example.com
-cd /opt/openmausbot && sudo docker compose exec omb startupbot pair   # Link https://<DOMAIN>/pair#code=…
+cd /opt/startupbot && sudo docker compose exec omb startupbot pair   # Link https://<DOMAIN>/pair#code=…
 ```
 
 Add `--check` to only check the server. Running it again repairs;
-`sudo /opt/openmausbot/update.sh` updates, with a copy of the data first;
+`sudo /opt/startupbot/update.sh` updates, with a copy of the data first;
 `--uninstall` stops the server and keeps your data. The checks, the files it
 writes and what it contacts are in
 [Deploy on a VPS](deploy-vps.md#quick-start-one-command-on-your-own-domain).
 
 A licence goes in with the install, as `OMB_LICENSE_KEY` after `sudo` (it is
-kept in `/opt/openmausbot/.env`). Save the licence in a file first, so it does
+kept in `/opt/startupbot/.env`). Save the licence in a file first, so it does
 not end up in your shell history; the installer says whether it was accepted:
 
 ```sh
@@ -200,7 +200,7 @@ Or put it in later, with no restart: the server also reads `license.key` in
 its data folder, checks it once a minute and takes a newer licence at once:
 
 ```sh
-cd /opt/openmausbot && sudo docker compose exec -T omb sh -c 'umask 077; cat > "$OMB_DATA_DIR/license.key"' < licence.txt
+cd /opt/startupbot && sudo docker compose exec -T omb sh -c 'umask 077; cat > "$OMB_DATA_DIR/license.key"' < licence.txt
 ```
 
 When several licences are on offer (`license.key`, `OMB_LICENSE_KEY`, and the
@@ -213,7 +213,7 @@ licence stays until its 14-day grace ends. To remove a licence, delete
 By hand, on any system with Docker:
 
 ```sh
-git clone https://github.com/milind-soni/OpenMausBot && cd OpenMausBot/deploy
+git clone https://github.com/tigerthong1102/MoonBot && cd MoonBot/deploy
 cp .env.example .env                          # set DOMAIN (and ENGINES)
 docker compose pull omb && docker compose up -d
 docker compose exec omb startupbot pair      # Link https://<DOMAIN>/pair#code=…
@@ -257,11 +257,11 @@ without `sudo`, installs the published server image as your user's systemd
 service:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/milind-soni/OpenMausBot/main/deploy/podman/install.sh | sh
-podman exec -it openmausbot startupbot pair      # a code, and a sign-in link for this machine's browser
+curl -fsSL https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/deploy/podman/install.sh | sh
+podman exec -it startupbot startupbot pair      # a code, and a sign-in link for this machine's browser
 ```
 
-It writes a Quadlet unit, `~/.config/containers/systemd/openmausbot.container`,
+It writes a Quadlet unit, `~/.config/containers/systemd/startupbot.container`,
 that runs the image pinned by its digest. systemd starts it again when it
 fails or stops answering its health check. It starts at boot once your user
 may run services without being logged in. The installer checks this and
@@ -298,12 +298,12 @@ uses; a `--dir` that names another folder is refused. It also refuses while
 
 | | Where |
 |---|---|
-| Data (chats, settings, engine logins) | `~/.local/share/openmausbot/data`, owned by your user on the host |
-| The server's settings | `~/.local/share/openmausbot/server.env`. Apply a change with `systemctl --user restart openmausbot` |
-| Log | `journalctl --user -u openmausbot -f` |
-| Status | `systemctl --user status openmausbot` |
+| Data (chats, settings, engine logins) | `~/.local/share/startupbot/data`, owned by your user on the host |
+| The server's settings | `~/.local/share/startupbot/server.env`. Apply a change with `systemctl --user restart startupbot` |
+| Log | `journalctl --user -u startupbot -f` |
+| Status | `systemctl --user status startupbot` |
 
-**Update.** `~/.local/share/openmausbot/update.sh` updates to the stable
+**Update.** `~/.local/share/startupbot/update.sh` updates to the stable
 version (`--version X.Y.Z` for another, `--check` to only look). It is
 `deploy/update.sh`, as for Docker installs: it downloads the image by digest,
 stops the service, copies the data into a Podman volume and checks the copy,
@@ -320,7 +320,7 @@ it as it is and says so, until the next `update.sh`.
 
 **Uninstall.** Run the same command with `--uninstall`. The data stays.
 Some of its files can belong to the container's other user ids, so remove
-it through Podman: `podman unshare rm -rf ~/.local/share/openmausbot`. The
+it through Podman: `podman unshare rm -rf ~/.local/share/startupbot`. The
 copy of the data the last update kept is a Podman volume:
 `podman volume ls --filter label=com.mausbot.role=update-backup`.
 
@@ -348,12 +348,12 @@ copy of the data the last update kept is a Podman volume:
 #### Local VM desktops on the Podman service
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/milind-soni/OpenMausBot/main/deploy/podman/install.sh | sh -s -- --local-vm
+curl -fsSL https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/deploy/podman/install.sh | sh -s -- --local-vm
 ```
 
 It starts your user's Podman socket (`systemctl --user enable --now
 podman.socket`), places the Podman client the server uses
-(`podman-remote` 5.8.3, checksum-pinned, in `~/.local/share/openmausbot/bin`)
+(`podman-remote` 5.8.3, checksum-pinned, in `~/.local/share/startupbot/bin`)
 and mounts both into the service. Each bot's desktop is then a container of
 your user's Podman, beside the server's, and its folder stays in the data
 folder. It needs a StartupBot version that has `--local-vm` (update first), and
@@ -479,7 +479,7 @@ too.
   says so and stays on loopback. Plain http travels in clear, so use it only
   on a network you trust.
 - **`--tunnel`**: `startupbot account login` reserves an address like
-  `https://c-….openmausbot.com` for this machine (an emailed code signs it
+  `https://<assigned-tunnel-host>` for this machine (an emailed code signs it
   in). `serve --tunnel` connects it through a Cloudflare tunnel, the same one
   the desktop app uses for its companion. The first run downloads
   `cloudflared` (pinned version and digest) into the data dir. Only traffic
@@ -488,7 +488,7 @@ too.
   never as the owner. That listener gzips JSON replies of 1 KB or more when
   the client accepts gzip; the loopback port never compresses.
   `startupbot account logout` releases the address. The account credentials
-  live in `~/.openmausbot/tunnel-account.json` (mode 0600). Started from a
+  live in `~/.startupbot/tunnel-account.json` (mode 0600). Started from a
   fleet or a container, where nobody can type an emailed code? Set
   `OMB_INSTALLATION_CREDENTIAL` to the installation credential the fleet
   issued and skip `login`. The address and connector token are fetched at
@@ -581,7 +581,7 @@ use the [local Compose setup](../deploy/local/README.md). It defaults to
 `http://localhost:8080` and supports optional `.env` overrides.
 
 On Ubuntu, the [installer](deploy-vps.md#quick-start-one-command-on-your-own-domain)
-sets this up with one command, keeping the data in `/opt/openmausbot/data`.
+sets this up with one command, keeping the data in `/opt/startupbot/data`.
 The rest of this section is the same setup by hand.
 
 One tenant = one container for the server plus Caddy for HTTPS.
@@ -589,7 +589,7 @@ Requirements: Docker with Compose, a DNS name pointing at the machine, and
 ports 80/443 open.
 
 ```sh
-git clone https://github.com/milind-soni/OpenMausBot && cd OpenMausBot/deploy
+git clone https://github.com/tigerthong1102/MoonBot && cd MoonBot/deploy
 cp .env.example .env            # set DOMAIN
 docker compose pull omb && docker compose up -d
 ```
@@ -669,7 +669,7 @@ hold. The server image (`ghcr.io/milind-soni/openmausbot`) is built for that:
   init of the platform's own on top (`docker run --init`, Compose's
   `init: true`) does no harm. A command you give the container runs as
   written, so start it with `openmausbot …` or `node …`
-  (`docker run --rm ghcr.io/milind-soni/openmausbot openmausbot --version`):
+  (`docker compose run --rm omb startupbot --version`):
   a bare `--version` or `dist-server/openmausbot.js`, which older images
   passed on to Node, no longer starts.
 - **Chrome does not need a larger `/dev/shm`.** Where `/dev/shm` is under
@@ -858,11 +858,11 @@ Requirements: Node 24+, pnpm, and at least one agent CLI installed and
 signed in on the server.
 
 ```sh
-git clone https://github.com/milind-soni/OpenMausBot && cd StartupBot
+git clone https://github.com/tigerthong1102/MoonBot && cd MoonBot
 pnpm install
 
 # choose where data lives and start the server
-OMB_DATA_DIR="$HOME/.openmausbot" OMB_PORT=8799 \
+OMB_DATA_DIR="$HOME/.startupbot" OMB_PORT=8799 \
   node --experimental-strip-types server/index.ts
 ```
 
@@ -1295,8 +1295,7 @@ is bootstrapped; while it does, Settings refuses to change that list and says
 which variable to change instead. One that is empty, as `.env.example` and the
 Compose files leave them, leaves the list to Settings.
 
-The code itself comes from `accounts.openmausbot.com`, the StartupBot
-account service, so your server needs no email credentials. Your server asks
+Email sign-in requires a configured account service that sends the code for your deployment. Your server needs no email credentials. Your server asks
 it to send the code, checks the answer, and then issues its own session
 cookie: the browser only ever talks to your server, and who is welcome is
 decided only by your allow-list. Wrong codes count against a lockout of
@@ -1542,7 +1541,7 @@ than present the old session to it.
 
 Both native apps pair this way. `startupbot pair --phone android` prints the
 app-scheme QR that Android's scanner needs, and the iOS app accepts either
-that QR or the web link, for example `docker compose exec omb openmausbot
+that QR or the web link, for example `docker compose exec omb startupbot
 pair --phone android --public-url https://your-domain`. `pair` never asks
 questions, so it works the same from a script. Nothing extra to install, and
 the phone becomes a session like any other.
@@ -1871,8 +1870,8 @@ umask 077
 BOT_ID=your-bot-id
 THREAD_ID=your-existing-thread-id
 TOKEN=$(openssl rand -hex 32)
-printf '{ "%s": {"token":"%s","threadId":"%s"} }\n' "$BOT_ID" "$TOKEN" "$THREAD_ID" > ~/.openmausbot/external-runtimes.json
-chmod 600 ~/.openmausbot/external-runtimes.json
+printf '{ "%s": {"token":"%s","threadId":"%s"} }\n' "$BOT_ID" "$TOKEN" "$THREAD_ID" > ~/.startupbot/external-runtimes.json
+chmod 600 ~/.startupbot/external-runtimes.json
 ```
 
 Keep the file private (`600` on Unix; restrict its Windows file permissions).
@@ -2155,7 +2154,7 @@ server with the stable version; `OMB_UPDATE_CHANNEL=newest` makes it follow
 every release instead.
 
 A server installed with the [installer](deploy-vps.md#quick-start-one-command-on-your-own-domain)
-updates with `sudo /opt/openmausbot/update.sh`, which the installer puts there.
+updates with `sudo /opt/startupbot/update.sh`, which the installer puts there.
 Its admins can also press **Update server** under **Updates** on the server's own page in Settings (the first one, named after the server), which runs
 that same script on the server; a Docker checkout gets the button with
 `sudo deploy/update-runner.sh --install`. Until the bots' sandbox is on for

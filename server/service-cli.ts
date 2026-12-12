@@ -8,8 +8,8 @@ import {
   servicePlan, shippedSentinelCli, SYSTEMD_UNIT_NAME, systemdUnit, unstableInstallWarning,
 } from "./service-unit.ts";
 import { defaultSentinelOut, outRefusal } from "./sentinel/paths.ts";
-import { installedServerRelease } from "./installed-server-release.ts";
-import { cliCommand } from "./cli-invocation.ts";
+import { installedExecSource } from "./installed-server-release.ts";
+import { cliCommand, localCliPrefix } from "./cli-invocation.ts";
 
 export interface ServiceInstallInput {
   action: "install" | "uninstall";
@@ -31,7 +31,7 @@ export interface ServiceInstallInput {
   hasSentinel?: (script: string) => boolean;
   script: string;
   node: string;
-  /** Under npx: installs the exact StartupBot archive into `prefix` and resolves whether npm succeeded. */
+  /** Install the verified npm-exec package source into a persistent service prefix. */
   installCopy?: (prefix: string, archive: string) => boolean;
   platform?: NodeJS.Platform;
   home?: string;
@@ -77,7 +77,7 @@ export function runServiceCommand(input: ServiceInstallInput, io: ServiceIo): nu
     const pinned = pinnedCopy(input, io);
     if (!pinned) return 1;
     script = pinned.script;
-    cliPrefix = `npx --package=${pinned.archive} ${pinned.packageName}`;
+    cliPrefix = pinned.cliPrefix;
   }
   const spec = {
     node: input.node,
@@ -105,25 +105,28 @@ export function runServiceCommand(input: ServiceInstallInput, io: ServiceIo): nu
 }
 
 /** npm prunes its npx cache, so a service runs a copy of this exact version kept beside the data instead. */
-function pinnedCopy(input: ServiceInstallInput, io: ServiceIo): { script: string; archive: string; packageName: string } | null {
-  const release = installedServerRelease(input.script);
+function pinnedCopy(input: ServiceInstallInput, io: ServiceIo): { script: string; cliPrefix: string } | null {
+  const release = installedExecSource(input.script);
   if (!release) {
-    io.error("Cannot identify the installed StartupBot release. Install the exact server archive from https://github.com/tigerthong1102/MoonBot/releases.");
+    io.error("Cannot identify the installed StartupBot release. Install the server archive built from your StartupBot checkout and run service install again.");
     return null;
   }
   const prefix = join(input.dataDir, "app", release.version);
   io.log(`Installing StartupBot ${release.version} into ${prefix} for the service.`);
-  const installed = (input.installCopy ?? installWithNpm)(prefix, release.archiveUrl);
+  const installed = (input.installCopy ?? installWithNpm)(prefix, release.source);
   const script = join(prefix, "node_modules", release.packageName, "dist-server", "openmausbot.js");
-  if (installed && (input.exists ?? existsSync)(script)) return { script, archive: release.archiveUrl, packageName: release.packageName };
-  io.error(`Could not install ${release.archiveUrl}. Check access to that release and retry the service install.`);
+  if (installed && (input.exists ?? existsSync)(script)) {
+    const cliPrefix = release.published ? `npx --package=${release.archiveUrl} ${release.packageName}` : localCliPrefix(script);
+    return { script, cliPrefix };
+  }
+  io.error(`Could not install ${release.source}. Check access to that package and retry the service install.`);
   return null;
 }
 
 function installWithNpm(prefix: string, archive: string): boolean {
   mkdirSync(prefix, { recursive: true, mode: 0o700 });
   const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-  return spawnSync(npm, ["install", "--prefix", prefix, archive, "--no-audit", "--no-fund"], { stdio: "inherit", windowsHide: true }).status === 0;
+  return spawnSync(npm, ["install", "--install-links", "--prefix", prefix, archive, "--no-audit", "--no-fund"], { stdio: "inherit", windowsHide: true }).status === 0;
 }
 
 export function bundleHasSentinel(script: string): boolean {

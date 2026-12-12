@@ -184,19 +184,19 @@ The [installer](#quick-start-one-command-on-your-own-domain) does these steps fo
 3. **Get the deploy files and set the name:**
 
    ```sh
-   git clone https://github.com/milind-soni/OpenMausBot && cd OpenMausBot/deploy
+   git clone https://github.com/tigerthong1102/MoonBot && cd MoonBot/deploy
    cp .env.example .env
    nano .env                # DOMAIN=maus.example.com ; ENGINES=@anthropic-ai/claude-code @openai/codex
    ```
 
    `ENGINES` lists the engine CLIs baked into your image, separated by spaces. Change it later and rebuild if you add one.
 
-4. **Start it:**
+4. **Build and start the selected checkout.** Set `OMB_IMAGE=startupbot-local:preview` in `.env` and run:
 
    ```sh
-   docker compose pull omb && docker compose up -d
-   ./update.sh              # move to the stable version (see "Update")
-   docker compose ps        # omb "healthy", caddy "running"
+   docker compose build omb
+   docker compose up -d --no-build
+   docker compose ps
    ```
 
    Caddy requests the certificate on its own; give it a minute. Then `https://maus.example.com` shows a page asking for a pairing code. That is correct: nothing works until you pair.
@@ -298,11 +298,10 @@ startupbot account status                # the address others use, and whether i
 ## Keep it running
 
 `startupbot serve` is a plain foreground process. `startupbot service install --tunnel` (or `--tailscale`) writes a unit like the one below for you, with a copy of the release it runs beside your data. To write it by hand for systemd (paths A and C),
-install a chosen release first, from the `maus` shell. Replace `X.Y.Z` with the
-published version you want to run:
+[build the server archive](cli-onboarding.md#install-from-a-startupbot-checkout) on your build machine, then copy it to `/home/maus/releases/` on the server. From the `maus` shell, substitute the actual filename:
 
 ```sh
-npm install --global --prefix "$HOME/.local" openmausbot@X.Y.Z
+npm install --global --prefix "$HOME/.local" "$HOME/releases/startupbot-X.Y.Z.tgz"
 ```
 
 Stop the foreground server with Ctrl-C before enabling the service. From the
@@ -484,7 +483,7 @@ has no checkout, with its `compose.yaml`, `.env` and `data/` in one folder such
 as `/opt/openmausbot`, runs the same script on that folder:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/milind-soni/OpenMausBot/main/deploy/update.sh -o update.sh
+curl -fsSL https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/deploy/update.sh -o update.sh
 sudo bash update.sh --dir /opt/openmausbot
 ```
 
@@ -511,7 +510,7 @@ every file's owner and mode either way. The script then:
    changed. The copy from the update before is removed only after this one
    has matched. The server is down from here until step 4; how long depends
    on how much data there is.
-3. Writes the image into `.env` (`OMB_IMAGE=ghcr.io/milind-soni/openmausbot@sha256:…`)
+3. Writes the image into `.env` (`OMB_IMAGE=ghcr.io/tigerthong1102/moonbot@sha256:…`)
    and starts it. An install the installer made while Caddy still shared the
    server's network gets the installer's current `compose.yaml` and
    `Caddyfile` here, as a run of the installer would write them (the rollback
@@ -621,31 +620,14 @@ is saved alongside the backup. Update between runs to avoid interrupting work.
 
 #### Manual update
 
-For a custom unit, apply the same steps by hand. Take the stable version number from
-[`stable.json`](https://raw.githubusercontent.com/tigerthong1102/MoonBot/channels/stable.json)
-(`"version"`), and note the one you run now (`openmausbot --version`). From
-the administrator shell, replacing `X.Y.Z`:
+Keep the exact current archive and [build the replacement archive](cli-onboarding.md#install-from-a-startupbot-checkout) before scheduling a service interruption. Record the active unit name, its installed command, any explicit `OMB_DATA_DIR` and the live data directory. Use the service’s existing user and npm prefix.
 
-```sh
-sudo systemctl stop openmausbot
-sudo -iu maus sh -c 'umask 077; tar czf ~/openmausbot-before-update.tgz -C ~ .openmausbot && chmod 600 ~/openmausbot-before-update.tgz'
-sudo -iu maus npm install --global --prefix /home/maus/.local openmausbot@X.Y.Z
-sudo systemctl start openmausbot
-curl -sf http://127.0.0.1:8799/api/health && sudo -iu maus startupbot doctor
-```
+1. Confirm that both archives exist under `/home/maus/releases/`, then stop the active unit and back up its actual data directory.
+2. As the service user, run `npm install --global --prefix "$HOME/.local" "$HOME/releases/startupbot-X.Y.Z.tgz"` with the replacement filename.
+3. Start the same unit. Check `curl -fsS http://127.0.0.1:8799/api/health`, confirm the version, then run `startupbot doctor` as the service user.
+4. If recovery is needed, stop the unit, preserve the failed workspace, reinstall the exact previous archive and restore its matching backup before restarting. Historical fork archives may have names such as `openmausbot-0.x.y.tgz`.
 
-If the install fails, or the last line does not end with the server answering
-and an engine ready, go back (replace `OLD` with the version you noted):
-
-```sh
-sudo systemctl stop openmausbot
-sudo -iu maus npm install --global --prefix /home/maus/.local openmausbot@OLD
-sudo -iu maus sh -c 'mv ~/.openmausbot ~/.openmausbot-failed-update && tar xzf ~/openmausbot-before-update.tgz -C ~'
-sudo systemctl start openmausbot
-```
-
-A service restart keeps the installed release. For foreground `npx` usage,
-start the version you want with `startupbot@X.Y.Z serve --tunnel`.
+For a foreground run without a global install, use `npm exec --package="$HOME/releases/startupbot-X.Y.Z.tgz" -- startupbot serve --tunnel`.
 
 ### How far behind a server may fall
 

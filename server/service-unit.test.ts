@@ -55,9 +55,12 @@ describe("service units", () => {
     expect(unstableInstallWarning("/usr/lib/node_modules/openmausbot/cli.js")).toBeNull();
     const linux = servicePlan("linux", "/home/maus/.openmausbot");
     expect(linux?.installed).toBe("/etc/systemd/system/startupbot.service");
+    expect(linux?.activate.join("\n")).toContain("sudo systemctl disable --now openmausbot 2>/dev/null || true");
     expect(linux?.activate.join("\n")).toContain("systemctl enable --now startupbot");
     const mac = servicePlan("darwin", "/Users/maus/.openmausbot", "/Users/maus");
     expect(mac?.installed).toBe("/Users/maus/Library/LaunchAgents/ai.startupbot.serve.plist");
+    expect(mac?.activate.join("\n")).toContain("launchctl bootout gui/$(id -u)/ai.startupbot.serve 2>/dev/null || true");
+    expect(mac?.activate.join("\n")).toContain("launchctl bootout gui/$(id -u)/com.openmausbot.serve 2>/dev/null || true");
     expect(mac?.activate.join("\n")).toContain("launchctl bootstrap gui/$(id -u)");
     expect(servicePlan("win32", "C:\\x")).toBeNull();
   });
@@ -79,6 +82,8 @@ describe("service units", () => {
     // a path with a space is one argument in the printed commands
     expect(mac?.activate[0]).toBe("mkdir -p /Users/maus/Library/LaunchAgents && cp '/Users/maus/Library/Application Support/openmausbot-sentinel/ai.startupbot.sentinel.plist' /Users/maus/Library/LaunchAgents/ai.startupbot.sentinel.plist");
     expect(mac?.deactivate[0]).toBe("launchctl bootout gui/$(id -u)/ai.startupbot.sentinel 2>/dev/null || true");
+    expect(mac?.activate.join("\n")).toContain("launchctl bootout gui/$(id -u)/com.openmausbot.sentinel 2>/dev/null || true");
+    expect(mac?.activate.join("\n")).toContain("launchctl bootout gui/$(id -u)/ai.startupbot.sentinel 2>/dev/null || true");
   });
 
   it("renders Sentinel as a systemd user timer, with no root", () => {
@@ -90,6 +95,9 @@ describe("service units", () => {
     expect(sentinelSystemdTimer()).toContain("OnUnitActiveSec=120s");
     expect(sentinelSystemdTimer()).toContain("WantedBy=timers.target");
     const linux = sentinelServicePlan("linux", sentinel.out, "/home/maus");
+    expect(linux?.activate.join("\n")).toContain("systemctl --user disable --now openmausbot-sentinel.timer 2>/dev/null || true");
+    expect(linux?.activate.join("\n")).toContain("systemctl --user stop openmausbot-sentinel.service 2>/dev/null || true");
+    expect(linux?.deactivate.join("\n")).toContain("systemctl --user stop startupbot-sentinel.service 2>/dev/null || true");
     expect(linux?.files.map((file) => file.installed)).toEqual(["/home/maus/.config/systemd/user/startupbot-sentinel.service", "/home/maus/.config/systemd/user/startupbot-sentinel.timer"]);
     expect(linux?.activate.join("\n")).toContain("cp /home/maus/.local/state/openmausbot-sentinel/startupbot-sentinel.service");
     expect(linux?.activate.join("\n")).toContain("systemctl --user enable --now startupbot-sentinel.timer");

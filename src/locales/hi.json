@@ -3438,6 +3438,8 @@
   "serverError.emailDraft.sendUnreadable": "Gmail ने नहीं बताया कि इस ड्राफ़्ट में अब क्या है, इसलिए कुछ नहीं भेजा गया। कुछ मिनट बाद फिर कोशिश करें।",
   "serverError.emailDraft.sendUnknown": "Gmail ने भेजने का जवाब नहीं दिया, इसलिए हो सकता है यह चला गया हो। फिर से कोशिश करने से पहले Gmail देखें।",
   "serverError.emailDraft.htmlUnsendable": "इस ड्राफ़्ट का मुख्य भाग HTML है, जिसे कार्ड Gmail की कॉपी से नहीं मिला सकता। भेजने के लिए इसे Gmail में खोलें।",
+  "native.company.previewLanguage": "कंपनी के स्थानीय पूर्वावलोकन की भाषा चुनें। ऐप की भाषा नहीं बदलेगी।",
+  "native.menu.localCompany": "इस कंप्यूटर पर मेरी कंपनी",
   "native.menu.newLocal": "इस कंप्यूटर पर नया वर्कस्पेस…",
   "native.recovery.windowTitle": "StartupBot को शुरू होने के लिए आपकी मदद चाहिए",
   "native.recovery.title": "चुनें कि StartupBot कैसे आगे बढ़े",

@@ -10553,6 +10553,7 @@
   "native.menu.forgetServer": "Esquecer servidor",
   "native.menu.addCloud": "Adicionar um Cloud…",
   "native.menu.orgSignIn": "Entrar com a conta da sua organização…",
+  "native.company.previewLanguage": "Escolha o idioma da prévia local da empresa. O idioma do aplicativo não mudará.",
   "native.menu.newLocal": "Novo espaço de trabalho neste computador…",
   "native.role.about": "Sobre {app}",
   "native.role.hide": "Ocultar {app}",

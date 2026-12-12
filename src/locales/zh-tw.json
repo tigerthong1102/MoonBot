@@ -10492,6 +10492,8 @@
   "native.menu.forgetServer": "忘記伺服器",
   "native.menu.addCloud": "新增 Cloud…",
   "native.menu.orgSignIn": "使用你的組織帳號登入…",
+  "native.company.previewLanguage": "請選擇本機公司預覽的語言。應用程式語言不會改變。",
+  "native.menu.localCompany": "這部電腦上的公司",
   "native.menu.newLocal": "在這台電腦上新增工作區…",
   "native.role.about": "關於 {app}",
   "native.role.hide": "隱藏 {app}",

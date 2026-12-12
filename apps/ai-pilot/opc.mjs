@@ -1,0 +1,99 @@
+import { randomUUID } from "node:crypto";
+import { Fault } from "./ledger.mjs";
+
+const fields = {
+  name: 100, goal: 300, source: 200, product: 300, audience: 200,
+  priority: 300, deadline: 10, blocker: 300, customer: 120, question: 500,
+  quote: 200, brand: 200, performance: 300,
+};
+
+function invalid() {
+  throw new Fault(400, "opc_invalid");
+}
+
+function approved(input, now) {
+  if (!input || input.version !== 1 || input.approved !== true ||
+      !["vi","en"].includes(input.locale) || !["saas","agency","shop"].includes(input.template) ||
+      !["new","existing"].includes(input.stage) || typeof input.consent !== "boolean") invalid();
+  const profile = {version:1, locale:input.locale, template:input.template, stage:input.stage,
+    consent:input.consent, updatedAt:now};
+  for (const [key,max] of Object.entries(fields)) {
+    const value = input[key] ?? "";
+    if (typeof value !== "string" || value.length > max || /[\p{Cc}\p{Cf}]/u.test(value)) invalid();
+    profile[key] = value.trim();
+  }
+  if (!profile.name || !profile.source || !profile.goal || !profile.product || !profile.audience) invalid();
+  const date = profile.deadline;
+  if (date && (!/^\d{4}-\d\d-\d\d$/.test(date) || !Number.isFinite(Date.parse(date)) ||
+      new Date(date).toISOString().slice(0,10) !== date)) invalid();
+  return profile;
+}
+
+export function companyStore(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS opc_companies(
+      owner TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, state TEXT NOT NULL,
+      PRIMARY KEY(owner,id));
+    CREATE TABLE IF NOT EXISTS opc_versions(owner TEXT PRIMARY KEY, version INTEGER NOT NULL);
+    CREATE TRIGGER IF NOT EXISTS opc_retire AFTER INSERT ON account_deletions BEGIN
+      DELETE FROM opc_companies WHERE owner=NEW.owner;
+      DELETE FROM opc_versions WHERE owner=NEW.owner;
+    END;
+  `);
+  const list = db.prepare("SELECT id,revision,json_extract(state,'$.profile.name') AS name FROM opc_companies WHERE owner=? ORDER BY id");
+  const read = db.prepare("SELECT revision,state FROM opc_companies WHERE owner=? AND id=?");
+  const version = db.prepare("SELECT version FROM opc_versions WHERE owner=?");
+  const bump = db.prepare("INSERT INTO opc_versions VALUES(?,1) ON CONFLICT(owner) DO UPDATE SET version=version+1");
+  return function company(owner, body) {
+    if (!db.isTransaction) throw new Error("Company operation requires a transaction");
+    const {action,id,revision} = body;
+    const now = Date.now();
+    function index() {
+      return {version:version.get(owner)?.version ?? 0, companies:list.all(owner)};
+    }
+    if (action === "list") return index();
+    if (action === "create") {
+      const current = index();
+      if (body.version !== current.version) throw new Fault(409,"opc_changed");
+      if (current.companies.length >= 8) throw new Fault(409,"opc_limit");
+      const key = randomUUID();
+      const state = {profile:approved(body.profile,now),paused:false,history:[],tasks:[]};
+      db.prepare("INSERT INTO opc_companies VALUES(?,?,1,?)").run(owner,key,JSON.stringify(state));
+      bump.run(owner);
+      return {id:key,revision:1,...state};
+    }
+    if (typeof id !== "string" || id.length !== 36) invalid();
+    const row = read.get(owner,id);
+    if (!row) throw new Fault(404,"opc_missing");
+    const state = JSON.parse(row.state);
+    if (action === "read") return {id,revision:row.revision,...state};
+    if (revision !== row.revision) throw new Fault(409,"opc_changed");
+    if (action === "delete") {
+      if (body.confirm !== id) invalid();
+      db.prepare("DELETE FROM opc_companies WHERE owner=? AND id=?").run(owner,id);
+      bump.run(owner);
+      return index();
+    }
+    if (action === "replace") {
+      const profile = approved(body.profile,now);
+      if (Object.entries(profile).every(([key,value]) => key === "updatedAt" || value === state.profile[key]))
+        return {id,revision,...state};
+      if (state.tasks.length && body.clearTasks !== true) invalid();
+      state.history = [state.profile,...state.history].slice(0,4);
+      state.profile = profile;
+      state.tasks = [];
+    } else if (action === "revoke") {
+      const {name,locale,stage,template} = state.profile;
+      state.profile = {name,locale,stage,template,version:1,revoked:true};
+      state.tasks = [];
+      state.history = [];
+      state.paused = true;
+    } else if (action === "pause" || action === "resume") {
+      if (state.profile.revoked && action === "resume") invalid();
+      state.paused = action === "pause";
+    } else invalid();
+    db.prepare("UPDATE opc_companies SET state=?,revision=revision+1 WHERE owner=? AND id=? AND revision=?")
+      .run(JSON.stringify(state),owner,id,revision);
+    return {id,revision:revision+1,...state};
+  };
+}

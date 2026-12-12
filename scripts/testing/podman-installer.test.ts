@@ -114,7 +114,7 @@ describe.skipIf(!posix)("deploy/podman/install.sh", () => {
     mkdirSync(legacyDir, { recursive: true });
     mkdirSync(join(box.home, ".config", "containers", "systemd"), { recursive: true });
     writeFileSync(legacyUnit, `# Written by MausBot's Podman installer (deploy/podman/install.sh), and written again each time it runs. The server's\nContainerName=openmausbot\nImage=${DIGEST}\nVolume=${legacyDir}/data:/data\nEnvironmentFile=${legacyDir}/server.env\n`);
-    writeFileSync(join(legacyDir, "server.env"), "OMB_PORT=8799\n");
+    writeFileSync(join(legacyDir, "server.env"), "OMB_PORT=8799\nOMB_CLI_PREFIX=podman exec -it openmausbot openmausbot\n");
 
     const moved = box.run();
     expect(moved.status, moved.out).toBe(0);
@@ -123,6 +123,7 @@ describe.skipIf(!posix)("deploy/podman/install.sh", () => {
     expect(existsSync(legacyUnit)).toBe(false);
     expect(box.log("systemctl")).toContain("--user stop openmausbot");
     expect(existsSync(join(legacyDir, "data"))).toBe(true);
+    expect(box.read(join(legacyDir, "server.env"))).toContain("OMB_CLI_PREFIX=podman exec -it startupbot startupbot\n");
   });
 
   it("leaves an unrelated legacy Quadlet and folder untouched", () => {
@@ -374,12 +375,17 @@ describe.skipIf(!posix)("deploy/podman/install.sh", () => {
     expect(unit).toContain(`Volume=${elsewhere}/data:/data\n`);
     expect(unit).toContain(`Environment=OMB_PODMAN_SERVICE=${elsewhere}\n`);
     writeFileSync(join(elsewhere, "data", "bots.json"), "[]");
+    writeFileSync(join(elsewhere, "server.env"), box.read(join(elsewhere, "server.env"))!.replace(
+      "OMB_CLI_PREFIX=podman exec -it startupbot startupbot",
+      "OMB_CLI_PREFIX=podman exec -it my-container custom-cli",
+    ));
 
     const again = box.run(["--lan"]);
     expect(again.status, again.out).toBe(0);
     expect(again.stdout).toContain(`note  The service already uses ${elsewhere}, so this run does too (--dir names it).`);
     expect(box.unit()).toBe(unit);
     expect(box.read(join(elsewhere, "server.env"))).toContain("OMB_LAN=1\n");
+    expect(box.read(join(elsewhere, "server.env"))).toContain("OMB_CLI_PREFIX=podman exec -it my-container custom-cli\n");
     expect(existsSync(box.dir)).toBe(false);
 
     // The same folder, spelled with a trailing slash, is the same folder.

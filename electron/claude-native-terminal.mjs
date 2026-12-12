@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { existsSync } from "node:fs";
-import { terminalLaunch } from "./terminal-launch.mjs";
+import { terminalLaunch } from "../shared/provider-terminal.mjs";
 import { win32 } from "node:path";
 
 const commands = new Map([

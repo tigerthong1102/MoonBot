@@ -8,7 +8,7 @@
 // (`claude auth login`, opened for them here or run themselves), so the sign-in never passes through OpenMausBot. Anyone
 // else (a Cloud home, a Team Cloud, a phone or a remote browser) uses the relay that runs the unmodified
 // `claude auth login` on this server and writes the code the person pastes to its standard input (claude-login-auth.ts).
-import { terminalLaunch } from "../../electron/terminal-launch.mjs";
+import { terminalLaunch } from "../../shared/provider-terminal.mjs";
 export { terminalLaunch };
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";

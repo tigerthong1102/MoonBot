@@ -62,6 +62,7 @@ export function installCompany({el,api,owner,locale}) {
   }
   function edit(scope,profile,original=profile) {
     const form = node("form"), optional = node("details");
+    form.dataset.setup = "true";
     form.autocomplete = "off";
     optional.append(node("summary",t("more")));
     const inputs = {};
@@ -147,6 +148,53 @@ export function installCompany({el,api,owner,locale}) {
     };
     content.replaceChildren(button("back",list),node("p",t("intro")),form);
   }
+  function outcomes(tasks) {
+    const section = node("details");
+    const count = status => tasks.filter(task=>task.status===status).length;
+    const decided = tasks.filter(task=>task.status!=="review");
+    const recorded = decided.filter(task=>task.measurement);
+    const counts = ["review","accepted","rejected"].map(key=>t(key)+" "+count(key));
+    section.append(node("summary",t("outcomes")+" · "+counts.join(" · ")),node("p",t("costs")));
+    if (decided.length) {
+      section.append(node("p",t("measured")+" · "+recorded.length+"/"+decided.length));
+      if (recorded.length === decided.length) {
+        const saved = recorded.reduce((total,{measurement:m})=>total+(m.manualMinutes ?? 0)-m.spentMinutes,0);
+        section.append(node("p",t("estimated")+" · "+saved),node("p",t("sourceTime")));
+      } else section.append(node("p",t("incomplete")));
+    }
+    return section;
+  }
+  function timing(task,scope) {
+    const section = node("details"), form = node("form");
+    const prior = task.measurement;
+    section.append(node("summary",t("timing")));
+    if (prior) section.append(node("p",t("lastTime")+" · "+new Date(prior.updatedAt).toLocaleString(locale)));
+    function field(key,type) {
+      const label = node("label",t(key)), input = node("input");
+      input.type = type;
+      if (type === "number") {
+        input.min = "0";
+        input.max = "1440";
+        input.required = true;
+        input.value = prior?.[key] ?? "";
+      } else input.checked = prior?.[key] ?? false;
+      label.append(input);
+      form.append(label);
+      return input;
+    }
+    const manual = task.status === "accepted" ? field("manualMinutes","number") : null;
+    const spent = field("spentMinutes","number"), corrected = field("corrected","checkbox");
+    const save = button("record",null);
+    save.type = "submit";
+    form.append(save);
+    form.onsubmit = event => {
+      event.preventDefault();
+      request("measure",{...scope,task:task.id,manualMinutes:manual ? manual.valueAsNumber : null,
+        spentMinutes:spent.valueAsNumber,corrected:corrected.checked});
+    };
+    section.append(form);
+    return section;
+  }
   function show(data) {
     const {id,revision,profile,tasks,paused,history} = data;
     const scope = {id,revision};
@@ -166,6 +214,7 @@ export function installCompany({el,api,owner,locale}) {
         button("verify",()=>request("verify",{...scope,confirm:id})));
       content.append(confirmation);
     }
+    if (tasks.length) content.append(outcomes(tasks));
     if (paused) content.append(node("p",t("paused")));
     if (access === "pilot") {
       content.append(button("edit",()=>edit(scope,profile)));
@@ -204,6 +253,7 @@ export function installCompany({el,api,owner,locale}) {
         for (const action of ["accept","reject"])
           item.append(button(action,()=>request(action,{...scope,task:task.id})));
       }
+      if (task.status !== "review" && access === "pilot") item.append(timing(task,scope));
       content.append(item);
     }
     if (history.length && access === "pilot") {
@@ -234,7 +284,7 @@ export function installCompany({el,api,owner,locale}) {
     content.replaceChildren(button("back",list));
   }
   panel.ontoggle = () => {
-    if (content.querySelector("form,[data-preview]")) return;
+    if (content.querySelector("[data-setup],[data-preview]")) return;
     if (panel.open) void list();
     else { generation++; pending = false; content.replaceChildren(); notice.replaceChildren(); }
   };

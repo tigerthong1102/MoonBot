@@ -11,6 +11,7 @@ import type { DeviceSignIn, DeviceSignInState } from "../device-auth.ts";
 import { decodeInjectId, hostApiKey, localHost, mergeLocalInject } from "../local-inject.ts";
 import { createAcpDriver, type AcpSupport } from "./core.ts";
 import { LiveSwitchRefused } from "./driver-hooks.ts";
+import { grokAccountModels } from "./grok-models.ts";
 import { grokLoginCheck } from "./grok-sign-in.ts";
 import { grokToolImages } from "./grok-media.ts";
 import { closeEndsBackgroundWork } from "./background-work.ts";
@@ -514,7 +515,10 @@ export const GROK_SUPPORT: AcpSupport = {
   images: true,
   acceptsUnadvertisedImages: grokAcceptsUnadvertisedImages,
   get models() { return currentEngineCatalog("grok"); },
-  resolveModels: (env) => mergeLocalInject(readGrokModelCatalog(env), env),
+  resolveModels: async (env, config) => {
+    const configured = readGrokModelCatalog(env);
+    return mergeLocalInject(grokSignedIn(env) ? await grokAccountModels(config.cli, env, configured) : configured, env);
+  },
   // Grok's levels vary by model and the CLI validates lazily (a rejected level only logs); grok-4.5 rejects xhigh.
   effortLevels: ["low", "medium", "high"],
   defaultCli: "grok",

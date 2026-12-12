@@ -1,3 +1,4 @@
+import { opcEntitled, opcReferrals } from "./opc-commercial.mjs";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
@@ -107,9 +108,20 @@ export function pilotServer(ledger, settings, http = fetch) {
         await validateWalletIssuer(ledger, settings.accountOrigin, http, bearer, owner);
       ledger.requireOpen(owner);
       const config = catalog(settings.catalog);
+      if (method === "POST" && (path === "/wallet/opc/code" || path === "/wallet/opc/attribute")) {
+        if (!settings.opcSandboxCatalogVersion || settings.opcSandboxCatalogVersion !== config.version)
+          throw new Fault(404,"not_found");
+        if (body.account !== owner || body.version !== config.version) throw new Fault(409,"account_or_catalog_changed");
+        const referrals = opcReferrals(ledger,settings);
+        if (path === "/wallet/opc/code") return json(200,{code:referrals.code(owner)});
+        if (body.confirm !== true) throw new Fault(400,"confirmation_required");
+        referrals.attribute(owner,body.code);
+        return json(200,{attributed:true});
+      }
       if (method === "GET" && path === "/wallet")
         return json(200, {
           account: owner,
+          ...(settings.opcSandboxCatalogVersion === config.version ? {opc:{version:1,enabled:opcEntitled(ledger.db,owner,settings)}} : {}),
           ...ledger.summary(owner, config.managedLimits?.trialPaused),
           currency: config.currency,
           offers: config.offers,
@@ -210,6 +222,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     openRouterOAuth: process.env.STARTUPBOT_MOBILE_OPENROUTER_OAUTH === "1",
     mobileAccountChat: process.env.STARTUPBOT_MOBILE_ACCOUNT_CHAT === "1",
     mobileDesktopHandoff: process.env.STARTUPBOT_MOBILE_DESKTOP_HANDOFF === "1",
+    opcSandboxCatalogVersion: process.env.STARTUPBOT_OPC_SANDBOX_CATALOG_VERSION,
     opcOwners: process.env.STARTUPBOT_OPC_PILOT_OWNERS?.split(",").map(id => id.trim()).filter(Boolean),
     mobileReminderEditing: process.env.STARTUPBOT_MOBILE_REMINDER_EDITING === "1",
     mobileOrigin: process.env.STARTUPBOT_MOBILE_ORIGIN,

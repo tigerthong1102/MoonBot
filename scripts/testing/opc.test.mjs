@@ -177,3 +177,34 @@ it("checks a daily brief on the next authorized visit only and coalesces missed 
   expect(revoked.tasks).toEqual([]);
   expect(f.generations).toEqual([]);
 });
+
+it("rechecks the sandbox subscription at the gateway and keeps export after refund or expiry", async () => {
+  f.settings.opcOwners = [];
+  f.settings.opcSandboxCatalogVersion = f.config.version;
+  const access = async () => (await (await f.call("/threads",alice)).json()).opc;
+  expect(await access()).toBeUndefined();
+  f.ledger.issue("alice");
+  const order = f.ledger.order("alice","monthly",f.config,"subscription");
+  f.ledger.trackSubscription(order,{id:"test",metadata:{order:"subscription"},status:"active"});
+  expect((await create()).status).toBe(403);
+  f.ledger.grant(order,{id:"grant",payment:"payment",start:Date.now()-1000,end:Date.now()+60000});
+  expect(await access()).toBe("pilot");
+  const {id} = await (await create()).json();
+  const db = f.ledger.db;
+  f.config.version = "next-version";
+  f.save();
+  expect(await access()).toBe("export");
+  expect((await call("draft",{id,revision:1,kind:"week"})).status).toBe(403);
+  f.config.version = order.version;
+  f.save();
+  db.prepare("UPDATE grants SET end=? WHERE id='grant'").run(Date.now());
+  expect(await access()).toBe("export");
+  expect((await call("draft",{id,revision:1,kind:"week"})).status).toBe(403);
+  db.prepare("UPDATE grants SET end=? WHERE id='grant'").run(Date.now()+60000);
+  expect(await access()).toBe("pilot");
+  db.prepare("INSERT INTO reversals VALUES ('refund','payment',1)").run();
+  expect(await access()).toBe("export");
+  expect((await call("draft",{id,revision:1,kind:"week"})).status).toBe(403);
+  expect((await call("read",{id})).status).toBe(200);
+  expect((await call("delete",{id,revision:1,confirm:id})).status).toBe(200);
+});

@@ -1,3 +1,4 @@
+import { opcEntitled } from "./opc-commercial.mjs";
 import { companyStore } from "./opc.mjs";
 import { phoneClock } from "./mobile-clock.mjs";
 import { boundedRequest } from "./router.mjs";
@@ -59,7 +60,11 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     });
   }
   const company = companyStore(db);
-  const canUseCompany = owner => Array.isArray(settings.opcOwners) && settings.opcOwners.includes(owner);
+  const canUseCompany = (owner,current) => {
+    if (settings.opcSandboxCatalogVersion && settings.opcSandboxCatalogVersion !== (current ?? catalog(settings.catalog)).version)
+      return opcEntitled(db,owner,{opcOwners:settings.opcOwners});
+    return opcEntitled(db,owner,settings);
+  };
   const deletion=accountDeletion(ledger,accounts);
   const textSkills = mobileTextSkills();
   db.exec(`
@@ -441,7 +446,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (body.account !== owner) throw new Fault(409,"account_changed");
       return json(200,withSession(() => {
         ledger.requireOpen(owner);
-        if (!canUseCompany(owner) && !["list","read","delete","revoke","pause","unschedule"].includes(body.action))
+        if (!["list","read","delete","revoke","pause","unschedule"].includes(body.action) && !canUseCompany(owner))
           throw new Fault(403,"opc_disabled");
         return company(owner,body);
       }));
@@ -521,10 +526,11 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       path = input.source ? "/mobile/desktop-draft" : "/mobile/send";
     }
     const threadList = () => {
-      const disabledSkills = catalog(settings.catalog).disabledMobileSkills ?? [];
+      const current = catalog(settings.catalog);
+      const disabledSkills = current.disabledMobileSkills ?? [];
       const desktopHandoff = settings.mobileDesktopHandoff === true && !disabledSkills.includes("desktop");
       return {account:owner,historyGeneration:historyGeneration(owner),desktopHandoff,
-        ...(canUseCompany(owner) ? {opc:"pilot"} : db.prepare("SELECT 1 FROM opc_companies WHERE owner=?").get(owner) ? {opc:"export"} : {}),...(settings.accountDeletionReview===true?{accountDeletionReview:true}:{}),
+        ...(canUseCompany(owner,current) ? {opc:"pilot"} : db.prepare("SELECT 1 FROM opc_companies WHERE owner=?").get(owner) ? {opc:"export"} : {}),...(settings.accountDeletionReview===true?{accountDeletionReview:true}:{}),
         transferFromHistory:settings.mobileAccountChat === true && desktopHandoff,
         provider:personalAI.info(session),threads:lists.all(owner),disabledSkills};
     };

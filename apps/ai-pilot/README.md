@@ -438,3 +438,33 @@ implemented. Verify each identity binding separately before any external action.
 [OpenMausBot's published guidance](https://github.com/milind-soni/OpenMausBot/blob/f146eefbcc51e51c776625180c288b33c8b84a3f/docs/ios-privacy.md#L93-L113)
 separates privately verified hosted requests from local computer data. Its
 support channel does not operate this fork.
+
+### OPC · thử nghiệm nội bộ
+
+Chỉ dùng máy chủ thử và dữ liệu giả. Mặc định không có quyền tạo công ty. Để thử phần mềm độc lập
+với số dư AI, đặt `STARTUPBOT_OPC_PILOT_OWNERS` thành danh sách ID tài khoản bất biến phân cách bởi
+dấu phẩy. Đây là quyền cấp riêng, vẫn có hiệu lực khi gói thử hết hạn. Không dùng email. Để kiểm tra
+quyền theo thanh toán, bỏ tài khoản khỏi danh sách và đặt `STARTUPBOT_OPC_SANDBOX_CATALOG_VERSION`
+trùng chính xác phiên bản danh mục thử. Cấu hình này áp dụng cho cả gói tháng và năm thuộc phiên bản đó.
+Không đổi giá trong cùng phiên bản. Không cấu hình trên hệ thống thật.
+
+Mở /mobile trên origin thử, đăng nhập và chọn Công ty của tôi. Xem lại mẫu và nguồn trước khi lưu.
+Mỗi công ty giữ hồ sơ hiện tại và tối đa bốn bản cũ trong SQLite. Sửa hồ sơ thay thế kết quả hiện tại
+sau bước xem lại. Lịch kiểm tra chỉ chạy khi mở công ty sau giờ đã chọn. Lịch vẫn còn khi sửa hồ sơ.
+Tạm dừng để chặn việc mới. Hủy lịch để chấm dứt các lần kiểm tra. Thu hồi để xóa dữ liệu nguồn,
+lịch và kết quả trong cơ sở dữ liệu hoạt động. Bản xuất và bản sao lưu cần xóa riêng.
+Duyệt bản nháp chỉ ghi nhận đánh giá nội bộ. Không có lệnh gửi, đăng, gọi AI hoặc chi tiền.
+
+Khi hết kỳ, hủy gói, hoàn tiền dù chỉ một phần, có tranh chấp chưa giải quyết hoặc sai phiên bản,
+quyền theo gói bị dừng. Người dùng vẫn có thể đọc, xuất, dừng, thu hồi và xóa. Không yêu cầu khách mua lại.
+Đơn cũ có thể chặn mua cho tới hết kỳ. Đối chiếu kỳ, đơn và trạng thái hoàn tiền trên môi trường thử.
+Nếu cần tiếp tục thử sau khi đã xác nhận, cấp quyền thử riêng có thời hạn theo dõi thủ công, ghi lý do
+và gỡ ID khi kết thúc. Không sửa sổ ví. Khi tắt thử nghiệm, bỏ cả hai cấu hình và khởi động lại.
+Giữ phiên bản có chức năng xuất và xóa cho đến khi xử lý xong mọi dữ liệu thử.
+
+Hai API ví thử POST /wallet/opc/code và /wallet/opc/attribute dùng phiên ví, ID tài khoản và phiên bản
+danh mục đang mở. Gán mã cần code và confirm=true trước đơn đầu tiên. Không có giao diện chi trả.
+Hàm đối soát nội bộ opcReferrals.estimate cần bằng chứng số thuế còn lại theo từng khoản thu và số
+đã hoàn lũy kế. Thiếu dữ liệu thì kết quả chưa xác định. Chính sách v1 tính 10% số đủ điều kiện,
+làm tròn xuống theo đơn vị nhỏ nhất của tiền tệ, loại trừ nạp thêm. Đây là dự tính chờ duyệt.
+Chưa có phê duyệt chi, xử lý gian lận đầy đủ hoặc trả tiền. Không dùng làm cam kết với đối tác.

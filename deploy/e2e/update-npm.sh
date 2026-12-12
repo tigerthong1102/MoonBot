@@ -194,8 +194,6 @@ wait_version 0.1.2
 [[ -f $home/.openmausbot/before-update && ! -e $home/.openmausbot/new-after-reboot && ! -e $journal ]]
 [[ -f $failed/data/0.1.5 ]]
 compgen -G "$workspace/failed-data.*/data/new-after-reboot" >/dev/null
-# Both homes may exist. The update must preserve the actual workspace and keep the
-# legacy service command working after switching package identity.
 as_account mkdir "$home/.startupbot"
 as_account touch "$home/.startupbot/unrelated"
 stable 1.0.0

@@ -1,4 +1,3 @@
-// The packaged process must accept the same private operator SDK an end user could select.
 // Hosted runners may put the checkout on a shared drive. Copy only the locked SDK closure.
 import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";

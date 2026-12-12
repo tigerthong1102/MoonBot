@@ -140,7 +140,6 @@ it("refreshes a pooled Grok session when its inherited profile narrows without a
 it("refuses an unsupported inherited Grok harness before spawning instead of overwriting it", async () => {
   const f = await fixture(GrokAgentDriver, { GROK_AGENT: "unverified" });
   await expect(f.instance.adapter.sendTurn({ threadId: "unverified", text: "Must not run", toolScope: { allow: [] } })).rejects.toThrow(/existing agent profile/);
-  // Instance creation may have run the read-only account catalog command.
   if (existsSync(f.dump)) expect(JSON.parse(readFileSync(f.dump, "utf8")).argv).toEqual(["models"]);
   expect(existsSync(`${f.dump}.initialize.json`)).toBe(false);
 });

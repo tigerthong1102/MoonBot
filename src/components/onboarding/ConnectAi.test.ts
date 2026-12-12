@@ -191,7 +191,6 @@ describe("connecting an AI on the first screen", () => {
     expect(host.querySelector("[data-ai-recommended]")?.getAttribute("data-ai-recommended")).toBe("codex");
     await otherWays();
     expect(text()).toContain("Kimi");
-    // A failed check never sends a follow-up to a different provider.
     f.instances = [...f.instances, engine("grokBuild", "grokBuild", "Grok Build", true)];
     f.check = () => Promise.resolve({ ok: true });
     await show();

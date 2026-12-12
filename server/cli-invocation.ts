@@ -1,7 +1,6 @@
 import { join } from "node:path";
 import { installedExecSource } from "./installed-server-release.ts";
 
-/** Quote one argument for POSIX shells and PowerShell. */
 export function quoteCliArgument(value: string): string {
   const quoted = process.platform === "win32" ? value.replaceAll("'", "''") : value.replaceAll("'", "'\\''");
   return `'${quoted}'`;
@@ -11,7 +10,6 @@ export function localCliPrefix(script: string): string {
   return `node ${quoteCliArgument(script)}`;
 }
 
-/** Format a command for the active checkout, installed package or container. */
 export function cliPrefix(env: NodeJS.ProcessEnv = process.env, script = process.argv[1] ?? ""): string {
   const fixed = env.OMB_CLI_PREFIX?.trim();
   if (fixed && fixed !== "npx openmausbot" && fixed !== "npx startupbot") return fixed;
@@ -24,7 +22,6 @@ export function cliPrefix(env: NodeJS.ProcessEnv = process.env, script = process
   return "startupbot";
 }
 
-/** `startupbot <rest>` the way this CLI was started. */
 export function cliCommand(rest: string, env?: NodeJS.ProcessEnv, script?: string): string {
   return `${cliPrefix(env, script)} ${rest}`;
 }

@@ -249,7 +249,18 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - if: runner.os != 'Windows'
+        run: pnpm install --frozen-lockfile
+      - name: Install frozen test dependencies in the Windows user profile
+        if: runner.os == 'Windows'
+        shell: pwsh
+        # The hosted checkout is on a shared drive. Even a server with a throwaway
+        # HOME and no inherited SDK override must resolve a private, pinned SDK.
+        run: |
+          $store = Join-Path ([Environment]::GetFolderPath('UserProfile')) ([IO.Path]::GetRandomFileName())
+          pnpm install --frozen-lockfile --virtual-store-dir $store
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/testing/check-source-claude-sdk.mjs $store
       - name: Prepare Electron test runtime
         # Electron lazily downloads its runtime on first import. Resolve it
         # before Vitest starts so a cold download cannot consume the fixture

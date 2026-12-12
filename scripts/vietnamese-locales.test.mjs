@@ -40,6 +40,14 @@ test("iOS app and share catalogs cover every desktop language and preserve forma
   }
 });
 
+const writingHabits = {
+  en: "writing habits", de: "Schreibgewohnheiten", es: "hábitos de escritura", fr: "habitudes d’écriture",
+  hi: "लिखने की आदतें", ja: "書き方の傾向", "pt-br": "hábitos de escrita", zh: "写作习惯", "zh-tw": "寫作習慣",
+  uk: "звички письма", vi: "thói quen viết", tr: "yazma alışkanlıklarınız", pl: "nawyki pisarskie",
+  ru: "привычках при письме", it: "abitudini di scrittura", ko: "글쓰기 습관", id: "kebiasaan menulis",
+  th: "นิสัยการเขียน", fa: "عادت‌های نوشتاری",
+};
+
 test("Android exposes every desktop language and preserves translated format arguments", async () => {
   const window = new Window();
   try {
@@ -56,6 +64,9 @@ test("Android exposes every desktop language and preserves translated format arg
       return entries;
     }
     const formats = value => (value.match(/%(?:\d+\$)?[sdf]/g) ?? []).sort();
+    const ios = load("ios/App/Localizable.xcstrings").strings;
+    const disclosure = strings("main", "values").get("ai_twin_disclosure").replace(/%[12]\$s/g, "%@");
+    assert.ok(disclosure.includes(writingHabits.en));
     const config = readFileSync(new URL("../android/app/src/main/res/xml/locales_config.xml", import.meta.url), "utf8");
     const locales = parser.parseFromString(config, "application/xml").querySelectorAll("locale");
     const tags = [...locales].map(item => item.getAttribute("android:name").toLowerCase());
@@ -67,6 +78,11 @@ test("Android exposes every desktop language and preserves translated format arg
       for (const tag of translations) {
         const localized = strings(bundle, androidFolder(tag));
         assert.deepEqual([...localized.keys()].sort(), [...english.keys()].sort(), tag);
+        if (bundle === "main") {
+          const notice = ios[disclosure].localizations[iosTag(tag)].stringUnit.value;
+          assert.ok(notice.includes(writingHabits[tag]), tag + " AI Twin drafting disclosure");
+          assert.equal(localized.get("ai_twin_disclosure").replace(/%[12]\$s/g, "%@").replaceAll("\\'", "'"), notice, tag);
+        }
         for (const [name, text] of localized) {
           assert.ok(text.trim(), tag + " " + name);
           assert.doesNotMatch(text, /<unk>|ZX[A-Z]QZ/, tag + " " + name);

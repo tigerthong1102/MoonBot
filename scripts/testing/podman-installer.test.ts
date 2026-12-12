@@ -36,7 +36,7 @@ const STUBS: Record<string, string> = {
   "image exists") grep -qx "$3" "$FAKE/local" 2>/dev/null ;;
   "image inspect")
     case "$4" in *RepoDigests*) printf '%s' "\${FAKE_DIGESTS-${DIGEST}}" | tr ' ' '\\n'; echo ;; *) echo v0.1.151 ;; esac ;;
-  "run --rm") case "$*" in *"--entrypoint grep"*) [ -z "\${FAKE_OLD_IMAGE:-}" ] ;; *) echo 1000 ;; esac ;;
+  "run --rm") case "$*" in *"--entrypoint sh"*) printf %s "\${FAKE_IMAGE_CLI-startupbot}" ;; *"--entrypoint grep"*) [ -z "\${FAKE_OLD_IMAGE:-}" ] ;; *) echo 1000 ;; esac ;;
   *) echo "podman stand-in: $*" >&2; exit 64 ;;
 esac`,
   // Podman's generator: what it was given, and the service it makes of it.
@@ -116,14 +116,40 @@ describe.skipIf(!posix)("deploy/podman/install.sh", () => {
     writeFileSync(legacyUnit, `# Written by MausBot's Podman installer (deploy/podman/install.sh), and written again each time it runs. The server's\nContainerName=openmausbot\nImage=${DIGEST}\nVolume=${legacyDir}/data:/data\nEnvironmentFile=${legacyDir}/server.env\n`);
     writeFileSync(join(legacyDir, "server.env"), "OMB_PORT=8799\nOMB_CLI_PREFIX=podman exec -it openmausbot openmausbot\n");
 
-    const moved = box.run();
+    writeFileSync(join(legacyDir, ".env"), `OMB_IMAGE=${DIGEST}\n`);
+    const moved = box.run([], { FAKE_IMAGE_CLI: "openmausbot" });
     expect(moved.status, moved.out).toBe(0);
     expect(box.unit()).toContain(`Volume=${legacyDir}/data:/data\n`);
     expect(box.unit()).toContain("ContainerName=startupbot\n");
     expect(existsSync(legacyUnit)).toBe(false);
     expect(box.log("systemctl")).toContain("--user stop openmausbot");
     expect(existsSync(join(legacyDir, "data"))).toBe(true);
-    expect(box.read(join(legacyDir, "server.env"))).toContain("OMB_CLI_PREFIX=podman exec -it startupbot startupbot\n");
+    expect(box.read(join(legacyDir, "server.env"))).toContain("OMB_CLI_PREFIX=podman exec -it startupbot openmausbot\n");
+    expect(moved.stdout).toContain("Pair a device   podman exec -it startupbot openmausbot pair");
+    const probes = box.log("podman").filter(call => call.includes("--entrypoint sh"));
+    expect(probes).toHaveLength(1);
+    expect(probes[0]).toContain(`--network none --entrypoint sh ${DIGEST} -c if command -v startupbot`);
+    expect(box.log("podman").some(call => /\bpair\b/.test(call))).toBe(false);
+  });
+
+  it("checks the selected image before changing service files and keeps a custom CLI prefix", () => {
+    const box = machine();
+    const absent = box.run([], { FAKE_IMAGE_CLI: "" });
+    expect(absent.status).toBe(1);
+    expect(absent.stderr).toContain("no supported StartupBot CLI");
+    expect(existsSync(box.dir)).toBe(false);
+    expect(box.unit()).toBeNull();
+    expect(box.log("systemctl").some(call => /restart|stop/.test(call))).toBe(false);
+    expect(box.run().status).toBe(0);
+    const env = join(box.dir, "server.env");
+    const prefix = "podman exec -it my-container custom-cli";
+    writeFileSync(env, box.read(env)!.replace("podman exec -it startupbot startupbot", prefix));
+    box.reset();
+    const custom = box.run([], { FAKE_IMAGE_CLI: "" });
+    expect(custom.status, custom.out).toBe(0);
+    expect(box.read(env)).toContain(`OMB_CLI_PREFIX=${prefix}\n`);
+    expect(custom.stdout).toContain(`Pair a device   ${prefix} pair`);
+    expect(box.log("podman").some(call => call.includes("--entrypoint sh"))).toBe(false);
   });
 
   it("leaves an unrelated legacy Quadlet and folder untouched", () => {
@@ -179,6 +205,7 @@ describe.skipIf(!posix)("deploy/podman/install.sh", () => {
     expect(box.read(join(box.fake, "dryrun.container"))).toBe(unit);
     expect(box.read(join(box.fake, "dryrun.dir"))!.trim()).not.toBe(join(box.home, ".config", "containers", "systemd"));
     expect(box.read(join(box.dir, ".env"))).toBe(`OMB_IMAGE=${DIGEST}\n`);
+    expect(done.stdout).toContain("Pair a device   podman exec -it startupbot startupbot pair");
     expect(done.stdout).toContain("StartupBot is running as your user's service (startupbot), on http://127.0.0.1:8811.");
     expect(done.stdout).toContain("Warning: it shares this machine's network, which isolates less than the Docker install.");
     expect(done.stdout).toContain("Bots run unboxed, beside the data folder that holds the engines' logins.");

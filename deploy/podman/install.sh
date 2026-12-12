@@ -461,6 +461,21 @@ desktops_left() {
 
 selinux_on() { command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled; }
 
+choose_cli_prefix() {
+  saved_prefix=$(env_value "$INSTALL_DIR/server.env" OMB_CLI_PREFIX)
+  case "$saved_prefix" in
+    "" | "podman exec -it openmausbot openmausbot" | "podman exec -it startupbot openmausbot" | "podman exec -it startupbot startupbot") ;;
+    *) CLI_PREFIX=$saved_prefix; return 0 ;;
+  esac
+  # The running service may use a different image until restart. Inspect the chosen image without starting the server.
+  cli=$(podman run --rm --network none --entrypoint sh "$IMAGE" -c 'if command -v startupbot >/dev/null 2>&1; then printf startupbot; elif command -v openmausbot >/dev/null 2>&1; then printf openmausbot; fi') ||
+    fail "Podman could not check the CLI in $IMAGE. The service and its settings were left alone."
+  case "$cli" in
+    startupbot | openmausbot) CLI_PREFIX="podman exec -it $NAME $cli" ;;
+    *) fail "The selected image has no supported StartupBot CLI. Choose an image with startupbot or openmausbot." ;;
+  esac
+}
+
 write_settings() {
   update_busy
   SETTINGS_BEFORE=$(cat "$INSTALL_DIR/server.env" 2>/dev/null || true)
@@ -474,14 +489,11 @@ write_settings() {
 OMB_PORT=8799
 OMB_WEBHOOK_PORT=8800
 OMB_SERVER_NAME=startupbot-podman
-OMB_CLI_PREFIX=podman exec -it startupbot startupbot
 ENV
   fi
-  case "$(env_value "$INSTALL_DIR/server.env" OMB_CLI_PREFIX)" in
-    "podman exec -it openmausbot openmausbot")
-      set_env "$INSTALL_DIR/server.env" OMB_CLI_PREFIX "podman exec -it startupbot startupbot"
-      ;;
-  esac
+  if [ "$saved_prefix" != "$CLI_PREFIX" ]; then
+    set_env "$INSTALL_DIR/server.env" OMB_CLI_PREFIX "$CLI_PREFIX"
+  fi
   if [ -n "$PORT" ]; then
     set_env "$INSTALL_DIR/server.env" OMB_PORT "$PORT"
     set_env "$INSTALL_DIR/server.env" OMB_WEBHOOK_PORT "$((PORT + 1))"
@@ -644,7 +656,7 @@ finish() {
   if [ "$LOCAL_VM" = 1 ]; then say "Local VM desktops run through your user's Podman: in Settings, Local VM, prepare the desktop image."; fi
   if [ "$LOCAL_VM_BEFORE:$LOCAL_VM" = 1:0 ]; then desktops_left; fi
   say ""
-  say "  Pair a device   podman exec -it $NAME startupbot pair"
+  say "  Pair a device   $CLI_PREFIX pair"
   say "  Log             journalctl --user -u $NAME -f"
   say "  Update          $INSTALL_DIR/update.sh"
   say "  Data            $DATA_DIR"
@@ -674,6 +686,7 @@ run_install() {
   check_host
   choose_image
   image_user
+  choose_cli_prefix
   check_local_vm
   check_unit
   prepare_local_vm

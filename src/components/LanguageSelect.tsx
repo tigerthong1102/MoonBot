@@ -1,3 +1,4 @@
+import { useActiveLocale } from "@/lib/use-active-locale";
 import { localeChoices } from "@/locales";
 import { effectiveLanguage, setLanguageChoice, useLanguageChoice } from "@/lib/language-preference";
 import { Select } from "./Select";
@@ -5,6 +6,7 @@ import { sameFields, useStoreSelector } from "@/state/store-select";
 import { t } from "@/lib/i18n";
 
 export function LanguageSelect({ simple = false }: { simple?: boolean }) {
+  useActiveLocale();
   const state = useStoreSelector((s) => ({ config: s.config }), sameFields);
   const current = effectiveLanguage(useLanguageChoice(), state.config?.language);
 

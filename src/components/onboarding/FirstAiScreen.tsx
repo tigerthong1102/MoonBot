@@ -1,3 +1,4 @@
+import { useActiveLocale } from "@/lib/use-active-locale";
 import { Globe } from "lucide-react";
 import { LanguageSelect } from "@/components/LanguageSelect";
 import { useEffect, useState } from "react";
@@ -28,6 +29,7 @@ export const aiReadyForChat = (instance: InstanceInfo): boolean => aiRuns(instan
 export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: {
   onConnected: () => void; onLater: () => void; usageData: boolean | null; onUsageData: (on: boolean) => void;
 }) {
+  useActiveLocale();
   const state = useStoreSelector((s) => ({ bots: s.bots, instances: s.instances }), sameFields);
   const maus = myDefaultBot(state.bots, useViewerEmail());
   // OpenCode's free model counts only once picked here.

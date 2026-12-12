@@ -56,7 +56,7 @@ async function serverToSignInTo(ctx: VerbContext): Promise<string> {
     return await mcp.probeBaseUrls(DISCOVERY_PORTS.map((port) => `http://127.0.0.1:${port}`));
   } catch {
     throw new HeadlessError("StartupBot is not running on this computer", EXIT.unreachable,
-      "open the StartupBot app, or name a server: openmausbot login https://maus.example.com (a StartupBot account for --tunnel is openmausbot account login)");
+      "open the StartupBot app, or name a server: startupbot login https://maus.example.com (a StartupBot account for --tunnel is startupbot account login)");
   }
 }
 
@@ -67,7 +67,7 @@ export function defaultServerName(origin: string): string {
   return url.hostname.replace(/[^\w.-]/g, "-").slice(0, 80);
 }
 
-/** A server run by `openmausbot serve` with owner trust makes a code for a program on its own computer, as `connect` does. */
+/** A server run by `startupbot serve` with owner trust makes a code for a program on its own computer, as `connect` does. */
 async function signInDirectly(origin: string, label: string, scopes: string[], signal: AbortSignal): Promise<Rec | null> {
   const minted = await call(origin, "/api/auth/pairing", { method: "POST", body: JSON.stringify({ label, scopes }) }, signal);
   if (minted.status !== 200 || typeof minted.body.code !== "string") return null;
@@ -80,7 +80,7 @@ async function signInWithCard(ctx: VerbContext, origin: string, label: string, s
   const verifierHash = createHash("sha256").update(verifier).digest("base64url");
   const started = await call(origin, "/api/auth/cli-login", { method: "POST", body: JSON.stringify({ label, scope, verifierHash }) }, ctx.signal);
   if (started.status === 404) {
-    throw new HeadlessError("this server does not take openmausbot login yet", EXIT.failed, "update StartupBot there, or use openmausbot connect URL --code CODE --out FILE");
+    throw new HeadlessError("this server does not take startupbot login yet", EXIT.failed, "update StartupBot there, or use openmausbot connect URL --code CODE --out FILE");
   }
   if (started.status !== 201 || typeof started.body.id !== "string") {
     throw new HeadlessError(`the server would not start a sign-in: ${started.body.error ?? started.status}`, started.status === 403 ? EXIT.notAllowed : EXIT.failed);
@@ -105,9 +105,9 @@ async function signInWithCard(ctx: VerbContext, origin: string, label: string, s
     if (polled.status === 200 && typeof polled.body.token === "string") return polled.body;
     if (polled.body.state === "denied") throw new HeadlessError("the sign-in was denied in StartupBot", EXIT.notAllowed);
     throw new HeadlessError(`the sign-in did not finish: ${polled.body.error ?? polled.status}`, polled.status === 403 ? EXIT.notAllowed : EXIT.failed,
-      "run openmausbot login again");
+      "run startupbot login again");
   }
-  throw new HeadlessError("nobody allowed the sign-in within ten minutes", EXIT.failed, "run openmausbot login again, then press Allow in StartupBot");
+  throw new HeadlessError("nobody allowed the sign-in within ten minutes", EXIT.failed, "run startupbot login again, then press Allow in StartupBot");
 }
 
 export async function loginVerb(ctx: VerbContext): Promise<VerbOutcome> {
@@ -148,7 +148,7 @@ export async function logoutVerb(ctx: VerbContext): Promise<VerbOutcome> {
   if (!name || !server) {
     if (ctx.positionals[0]) throw new HeadlessError(`no saved server named "${name}"`, EXIT.notFound, "openmausbot servers lists them");
     return { result: { ok: true, signedOut: null }, exitCode: EXIT.done,
-      human: ["You are not signed in to any server. (To release a --tunnel address and sign this machine out of its StartupBot account: openmausbot account logout.)"] };
+      human: ["You are not signed in to any server. (To release a --tunnel address and sign this machine out of its StartupBot account: startupbot account logout.)"] };
   }
   const token = saved.token(name);
   const ended = token
@@ -172,7 +172,7 @@ export async function whoamiVerb(ctx: VerbContext): Promise<VerbOutcome> {
   const who = session.kind === "session"
     ? `"${session.label || "unnamed"}" on ${where}: ${reach(session.scopes ?? [])}${typeof session.expiresAt === "number" ? `, until ${day(session.expiresAt)}` : ""}`
     : session.trust === "service" || desktopApp(environment)
-      ? `this computer, not signed in, on ${where}: you can look; a change needs openmausbot login`
+      ? `this computer, not signed in, on ${where}: you can look; a change needs startupbot login`
       : `this computer's owner on ${where}`;
   return {
     result: { ok: true, url: client.baseUrl, server: { label: environment.label, environmentId: environment.environmentId }, botShell: ctx.botShell,
@@ -199,6 +199,6 @@ export async function serversVerb(ctx: VerbContext): Promise<VerbOutcome> {
     exitCode: EXIT.done,
     human: rows.length
       ? rows.map((server) => `${server.current ? "*" : " "} ${server.name}  ${server.url}  "${server.label}"  ${reach(server.scopes)}${server.expiresAt ? `, until ${day(server.expiresAt)}` : ""}`)
-      : ["No saved servers. Sign in with: openmausbot login [SERVER]"],
+      : ["No saved servers. Sign in with: startupbot login [SERVER]"],
   };
 }

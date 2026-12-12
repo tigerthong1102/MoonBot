@@ -10,7 +10,7 @@ change to it on `main` and every install that runs this version or later picks i
   `https://raw.githubusercontent.com/milind-soni/OpenMausBot/main/announcements/announcements.json` when a page of the app
   asks for the cards: at launch, then about hourly while the app is in use. Whoever can merge to `main` can publish a card;
   there is no other sign-in and no backend.
-- **The server fetches, the page decides.** The desktop app's own server, a MausBot Cloud and a self-hosted server all
+- **The server fetches, the page decides.** The desktop app's own server, a StartupBot Cloud and a self-hosted server all
   download the file the same way (`server/announcements/feed.ts`) and hand the cards to their pages at
   `GET /api/announcements`. Each page then decides, from what it already knows, whether a card is for the person looking
   at it (`src/lib/announcements.ts`). Nothing about the person goes anywhere.
@@ -80,7 +80,7 @@ shows it again to everyone.
       "kind": "sponsor",
       "label": "Sponsor",
       "title": "Acme Inference: $5 of free credit",
-      "body": "Acme Inference sponsors MausBot. New accounts get $5 of credit for any model they serve.",
+      "body": "Acme Inference sponsors StartupBot. New accounts get $5 of credit for any model they serve.",
       "primary": { "label": "Get a key", "action": { "open_url": "https://example.com/acme?utm_source=openmausbot&utm_medium=sponsorship" } },
       "secondary": { "label": "Add a key", "action": { "open": "api_keys" } },
       "starts": "2026-12-01T00:00:00Z",
@@ -142,7 +142,7 @@ so a card written for a newer app never reaches an older one by accident):
 | --- | --- | --- |
 | `minVersion`, `maxVersion` | `"0.1.153"` | The page's app version, inclusive. A Cloud's page has its Cloud's version. |
 | `platforms` | `mac`, `windows`, `linux`, `ios`, `android` | The device the page is open on. |
-| `surfaces` | `desktop`, `cloud`, `server` | The desktop app's own page; a MausBot Cloud's page (in a browser or in the desktop's window); any other server's page (self-hosted, or the app in a browser). |
+| `surfaces` | `desktop`, `cloud`, `server` | The desktop app's own page; a StartupBot Cloud's page (in a browser or in the desktop's window); any other server's page (self-hosted, or the app in a browser). |
 | `plans` | `none`, `cloud`, `team` | `none`: no Cloud plan of one's own (signed out, or a free account); `cloud`: a Cloud of one's own, or its page; `team`: a Team Cloud's page. Known on the desktop app's page and on a Cloud's page; a card with `plans` never shows on another server's page. |
 | `people` | `new`, `existing` | `existing`: a bot here has answered someone before this launch; `new`: none has. |
 | `languages` | the language codes above | The app's language, or its language without the region. |
@@ -165,7 +165,7 @@ that use it.
   that launch and follows it there.
 - **At most one remote card a launch**, and **at most one `sponsor` card in any 7 days** per person (counted from the day
   one was shown).
-- **Never** in the launch whose welcome just finished, over MausBot's first-launch card, during a live call, or while a
+- **Never** in the launch whose welcome just finished, over StartupBot's first-launch card, during a live call, or while a
   move to My Cloud is under way.
 - **Never on a branded build** (`brandStatus().source === "file"`), any kind, as the What's new popup.
 - **Sponsor cards** also skip a desktop whose organization's policy limits the AI providers (company models only, or a
@@ -244,7 +244,7 @@ the list newest first and moves `updatedAt` forward. Read the diff, then merge i
   desktop app's own server inherits the app's environment, so it holds there when the app is started with it set.
 - **The upgrade prompts have a file of their own**, `announcements/prompts.json` (server/announcements/prompts.ts), kept the
   same way and asked for with the cards: `{"updatedAt": "…", "off": []}`. A name in `off` (`upgrade-cards`: the card in a
-  chat at a limit; `cloud-popup`: the MausBot Cloud popup coming back, and its upgrade form) stops that prompt on every
+  chat at a limit; `cloud-popup`: the StartupBot Cloud popup coming back, and its upgrade form) stops that prompt on every
   server at its pages' next ask after it merges with a newer `updatedAt` (they ask at launch and hourly, and this one
   file is waited for when the server's copy is past its hour); it can only turn a prompt off, and a server that can't
   fetch it keeps the copy it has. An operator stops

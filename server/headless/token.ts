@@ -64,7 +64,7 @@ async function revoke(ctx: VerbContext): Promise<VerbOutcome> {
   const id = ctx.positionals[0]?.trim();
   if (!id) throw usageError("give the token's id", "openmausbot token list shows them");
   const token = (await tokens(ctx)).find((session) => session.id === id);
-  if (!token) throw new HeadlessError(`no access token with id ${id}`, EXIT.failed, "openmausbot token list shows them; a device's session is revoked with openmausbot sessions revoke ID");
+  if (!token) throw new HeadlessError(`no access token with id ${id}`, EXIT.failed, "openmausbot token list shows them; a device's session is revoked with startupbot sessions revoke ID");
   await (await ctx.client()).json(`/api/auth/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
   return { result: { ok: true, revoked: { id, name: token.label } }, exitCode: EXIT.done, human: [`Revoked "${token.label}" (${id}): it no longer works.`] };
 }

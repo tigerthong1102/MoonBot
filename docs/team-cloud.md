@@ -15,11 +15,11 @@ The rest of this page is how the machine keeps people apart. In short, for an Ow
   description, instructions and colour changes are there too; for instructions it keeps only their length and a short
   fingerprint, not the text before and after. Restoring instructions from a bot's History is not there: that route
   (`POST /api/bots/<id>/history/rollback`) is not in `adminAuditPlan`, so look in the bot's own History, which records
-  the restore. What a person changes on their own MausBot is not there. See
+  the restore. What a person changes on their own StartupBot is not there. See
   [Team admin](#team-admin-the-admins-signed-read) and [Admin activity](self-hosting.md#admin-activity).
 - **Who used how much.** Team admin → Usage shows usage and cost by person, bot and model, and the runs behind them. A
   private chat's usage counts toward its person's and the team's totals but names no conversation; a person's own
-  MausBot shows as *Private bot*.
+  StartupBot shows as *Private bot*.
 - **Which engines, models and apps may be used.** Team admin → Rules: one set of limits for the whole team (AI engines,
   computers, MCP servers, connected apps), and role tiers that give named people, or everyone else, a narrower list of
   apps, engines and models. The team's limits hold for Owners and Admins too; only tiers never apply to them. A group
@@ -63,7 +63,7 @@ The rest of this page is how the machine keeps people apart. In short, for an Ow
   the team (or are removed), your private chats and everything only yours there are deleted, never handed to an admin
   (below). The Owner's export of the team's machine (the workspace backup, `OMB_CLOUD_EXPORT_ONLY`) leaves them out too
   (`server/workspace-backup-team-private.ts`): no private conversation, none of its work folders or files only it used, no
-  routine that lives in one nor any run that names one, no member's memory layer, no member's own MausBot, their inbox
+  routine that lives in one nor any run that names one, no member's memory layer, no member's own StartupBot, their inbox
   or anything under `people/`. Restoring such an export gives a team back everything but those.
 - **A department's people.** *Manage people* on a department's menu ticks members of the Organization into it, each
   with an optional role and a star for a Lead (`members` in `section-contexts.json`). The list is the access itself
@@ -71,7 +71,7 @@ The rest of this page is how the machine keeps people apart. In short, for an Ow
   bot of the department, one added later included, and the department's own group; a Lead can also edit those bots, and
   change the department's people and brief, and move bots they can edit into and out of it
   (`PUT /api/sidebar-sections/bots`), without being an Admin, and nothing wider. Unticking someone takes it away
-  at once. A person's own MausBot is never covered, a bot open to everyone stays as open as it was, and a bot's own
+  at once. A person's own StartupBot is never covered, a bot open to everyone stays as open as it was, and a bot's own
   sharing still counts: a person gets the higher of the two. People are matched by address, as sharing is, and a saved
   person who is not a member of the Organization gets nothing. Bots still reach each other only with the same audience,
   and that audience counts the department's people, so nobody reads through a bot they see the words of one they cannot.
@@ -166,7 +166,7 @@ The rest of this page is how the machine keeps people apart. In short, for an Ow
   *Paired devices* lists the phones those codes opened as *device · member* (`GET /api/team/phones`): a member sees their
   own, the Super admin and Admins every member's. **Remove** (`DELETE /api/team/phones/<id>`, the same rule) signs that
   phone out at once and closes its open streams; the app windows the Admin signs in are not listed there.
-- **Slack.** With the team's Slack connected on MausBot Cloud, a message to `@MausBot` in a channel, or a direct
+- **Slack.** With the team's Slack connected on StartupBot Cloud, a message to `@MausBot` in a channel, or a direct
   message, is its writer's own request here: the Admin hands it over with a session it opened for that member, so their
   level on the bot, their run and their right to stop it hold as in the app. A channel thread is a conversation shared
   with the team; a direct message is their private chat. It is never the relayed, information-only kind of line. See
@@ -182,10 +182,10 @@ The rest of this page is how the machine keeps people apart. In short, for an Ow
   session across a restart; a My Cloud revokes every session that is not its owner's at each boot.
 
 
-- **In a browser, with nothing installed.** The join page's Open <team> (and a User's team home on MausBot Cloud) signs the
+- **In a browser, with nothing installed.** The join page's Open <team> (and a User's team home on StartupBot Cloud) signs the
   browser in here as that person, at their role: the Admin's browser sign-in with their member claim, "Open Acme as
   <address>" and one Continue (`/pair#signin=`, BrowserSignInPage). The browser is the same app, at phone width too.
-  When its session ends, the sign-in page offers "Open Acme with MausBot Cloud": the person's team page there, which their
+  When its session ends, the sign-in page offers "Open Acme with StartupBot Cloud": the person's team page there, which their
   signed-in session told this browser (`/api/auth/session` `teamSignIn`, kept in the browser); never told before sign-in.
   With the team's rule turning remote access off, a User's browser sign-in is refused (`remote_access_off`) and their open
   browsers sign out with their phones (`closeMemberBrowsers`); an Owner's and an Admin's stay, since their admin pages
@@ -198,10 +198,10 @@ The rest of this page is how the machine keeps people apart. In short, for an Ow
   welcomed: true }`). Only the Owner, who set the team up, gets the Cloud's own welcome and its setup list (the session's
   `team.role`); its record (shown, done, hidden: `TEAM_PERSONAL_HINTS`) is each person's, kept in the same file (the Owner
   also keeps what the team's record said before). So are whether they saw the Teams What's new and when they last opened
-  Announcements (`announcements-read-<ms>`, the newest kept), which every member saves with `PUT /api/me/welcome { hints }`. An empty team starts fresh: the Owner's own MausBot and the team's first
+  Announcements (`announcements-read-<ms>`, the newest kept), which every member saves with `PUT /api/me/welcome { hints }`. An empty team starts fresh: the Owner's own StartupBot and the team's first
   bot don't count as bots already there. The finished list ("Acme is ready") shows once: it is recorded as done as it
   shows, names the first bot ("Say hi to Poppy", never a Chief of Staff) and offers Invite people, the team's People page
-  on MausBot Cloud.
+  on StartupBot Cloud.
 - **What a User isn't shown.** No sponsor card (the Owner and Admins, who choose the team's providers, still get them), no
   "Meet MausBot" card (an Admin gets it at a later launch than their welcome, without the line about a Chief of Staff's
   powers), no Rename on a bot they can't edit, and in Settings no AI, bots' computers, usage, import or domain: what only
@@ -328,7 +328,7 @@ this server shares with every bot. It exists only on a Team Cloud.
   `refused`, `account-failed`, `cant-connect`, `timeout`, `not-found`, `bad-answer`; never what a server said),
   `lastUsedAt` (the last real tool call on it), `addedBy` (`{ email, name }`, `name` null when they set none) with
   `addedAt` (recorded from when this was built, so older connections have none), and `bots` (the names of the team bots
-  that use it; each member's own MausBot is left out). An `mcp` entry adds `expiresAt` for a sign-in that expires and
+  that use it; each member's own StartupBot is left out). An `mcp` entry adds `expiresAt` for a sign-in that expires and
   that nothing can refresh, and each app account adds `health`, its status word as one of the four (`ACTIVE` working,
   `FAILED` refused, `EXPIRED`, `INACTIVE` and an unfinished connection needs-sign-in).
   - **Real use decides it.** A tool call that works marks it working. One a server refuses with HTTP 401 on a sign-in
@@ -349,7 +349,7 @@ this server shares with every bot. It exists only on a Team Cloud.
 - **The team's Vault** (`server/host/team-vault-report.ts`), additive: `vault: { secrets: [{ name, addedAt, usedBy }],
   providers: [{ kind: "1password" | "bitwarden", connected, label, lastError? }] }`. `secrets` are the team's saved secrets (an
   Admin's, or a shared or group chat's card), never a member's own; `usedBy` names the team bots that may use each (each
-  member's own MausBot left out). `label` is the 1Password vaults the token reads, or Bitwarden's server host ("" while
+  member's own StartupBot left out). `label` is the 1Password vaults the token reads, or Bitwarden's server host ("" while
   not connected); `lastError`
   a fixed class (`refused`, `rate-limited`, `cant-connect`, `unavailable`, `unreadable`). 1Password's own items and
   saved logins are not listed. Never a value, the token or a header. The Admin's Apps page shows it as *Keys &
@@ -366,16 +366,16 @@ this server shares with every bot. It exists only on a Team Cloud.
   shows there as metadata only: its usage counts and cost by person and bot, an activity row's when, bot, tool and
   outcome; never its runs' titles or a decision's words. To anyone but its person a usage row from a private chat names
   no conversation (the export's `thread` is empty), a routine that lives in one is the one line *Private routine* (key
-  `routine:private`, no name, no id) and a person's own MausBot is *Private bot* (`bot:private`); the amounts still count
+  `routine:private`, no name, no id) and a person's own StartupBot is *Private bot* (`bot:private`); the amounts still count
   toward the person's and the team's totals (`server/host/private-records.ts`). What a person changes on their own
-  MausBot is never recorded in admin activity.
+  StartupBot is never recorded in admin activity.
 - For a business sign-in (Claude or ChatGPT on this server), the Admin opens this server's own pages signed in as that
   admin (a browser sign-in with the member's claim) at `/?connect=ai` (or `apps`, `mcp`, `keys`, and `bots` for Settings → Bot access, which opens for an admin only).
 
 ## Connections: the team's or each person's
 
 Every app (a Composio toolkit) and MCP server has a scope. `team` is one connection an Admin makes and every turn uses.
-`person` is one connection per member, made by that member on their team page in MausBot Cloud (the Admin's Cloud page
+`person` is one connection per member, made by that member on their team page in StartupBot Cloud (the Admin's Cloud page
 calls the routes below as them).
 
 - **A new connection is each person's own.** What the team already connected stays the team's. An app the catalog lists, whose scope
@@ -477,7 +477,7 @@ scripts/network-connector.mjs).
 The Admin signs the usual pairing body with two more fields:
 
 ```json
-{ "label": "OpenMausBot app (Team Cloud)", "ttlSeconds": 300,
+{ "label": "StartupBot app (Team Cloud)", "ttlSeconds": 300,
   "team": { "id": "<team id>", "name": "Acme" },
   "member": { "email": "mira@example.com", "role": "owner" | "admin" | "member" } }
 ```
@@ -508,7 +508,7 @@ a member's own request never sets it.
 /api/cloud/team/member-left` with `{ "email": "<address>" }`, signed with its body like the sleep request (400
 `invalid_member` for a bad address; only on a Team Cloud). The machine then deletes what was that person's alone and
 answers `{ ok, chats, layers, sessions, files, browsers, bots, routines, routinesHandedOver, botsHandedBack }`: every
-session and phone of theirs and any open code of theirs end at once; their own MausBot is deleted as the app deletes a
+session and phone of theirs and any open code of theirs end at once; their own StartupBot is deleted as the app deletes a
 bot, with its chats and notes (`bots`, its chats counted in `chats`), and should they join again they get a new one;
 their private chats with every bot are deleted as the app deletes a conversation (messages, notifications, follow-ups,
 a running turn stopped first), with the routines that live in them (`routines`, below "Routines"), the uploaded files
@@ -689,7 +689,7 @@ anything, a member what they uploaded) and a preview of text and pictures.
 
 ## Routines
 
-A routine lives where it was made or where it reports (`server/routine-home.ts`). One for a member's own MausBot, or that
+A routine lives where it was made or where it reports (`server/routine-home.ts`). One for a member's own StartupBot, or that
 names someone's private chat (the chat a bot made it in, `sourceThreadId`, or the one it reports into,
 `resultsThreadId`), is that person's alone, as the chat is: no other member and no Admin, the Super admin included, sees
 it or learns of it, in `GET /api/routines`, the `routine` and `routine.run` frames, a bot's overview, the Today counts, a
@@ -713,13 +713,13 @@ routine its writer's alone, as Just me does; when no private chat can be opened 
 that reports into a chat whose audience is not its own, such as one made before this for the shared chat whose results
 chat was opened privately for its writer, gets a results chat of its own place at its next run; the old chat stays
 where it is, unchanged. The chat a routine opened for its own results does not make it anyone's until they write in it.
-The routine picker lists only the bots the person can chat with and never a teammate's own MausBot, which takes no
+The routine picker lists only the bots the person can chat with and never a teammate's own StartupBot, which takes no
 routine from anyone else (404 *no such bot*).
 
 ## The shared chat's name
 
 A team bot's main chat is called *"Shared chat"* on every person's copy (`WireTask.sharedChat`), whatever its stored title,
-so nobody takes it for one of their own, and it can't be renamed. A member's own MausBot has none.
+so nobody takes it for one of their own, and it can't be renamed. A member's own StartupBot has none.
 
 ## Just me and Team
 
@@ -728,17 +728,17 @@ the sidebar in each of its shapes: full width, the rail of icons (two icon butto
 in the window's rail of Clouds, which is the desktop window's own chrome: a browser and a phone have none, one place has
 none, and the person can hide it.
 
-- **Just me** lists the bots the person can chat with privately (their own MausBot among them), each with their own
+- **Just me** lists the bots the person can chat with privately (their own StartupBot among them), each with their own
   conversations with it, and no group chat. A bot opens the person's own chat with it, made through `POST
   /api/bots/<id>/tasks` the first time.
 - **Team** lists the bots shared with someone (everyone, or at least one person besides whoever looks after it), each
-  with its shared conversations only, and the group chats. A bot opens its shared chat. A person's own MausBot is not
+  with its shared conversations only, and the group chats. A bot opens its shared chat. A person's own StartupBot is not
   listed there, and neither is a bot only its owner and the admins can use (`sharedWithOthers`): that one is under Just
   me whole, its main chat with it, which still says who reads it by the message box (*"Shared · only people added and
   admins can see"*) and is never called private. No new conversation is
   offered beside a shared chat: a conversation a person opens is always private, so New conversation is under Just me.
 - **Which side a conversation is on is the server's answer**, never the switch: `private: true` on the task (or a
-  conversation this page just made through that route, or the person's own MausBot) is Just me; everything else, a
+  conversation this page just made through that route, or the person's own StartupBot) is Just me; everything else, a
   conversation the page knows nothing of included, is Team. Neither side's list shows a conversation, an unread mark or a
   preview line of the other's.
 - **By the message box**, every conversation on a team says who can read it, from that same answer: *"Private · only
@@ -788,7 +788,7 @@ already in it and its files included, and that it can't be made private again (`
 
 ## Saving to team memory
 
-**Save to team memory** on a message of a conversation with a team bot (not a group chat, not one's own MausBot) puts
+**Save to team memory** on a message of a conversation with a team bot (not a group chat, not one's own StartupBot) puts
 that message into the bot's team notes (MEMORY.md in its own folder, which every conversation with it reads) in one
 click, as one line saying who saved it and the day: *"We ship on 3 March (saved by Rui, 2026-11-11)"*. A message longer
 than one note keeps its start and says *"shortened"*. Undo on the toast takes it out again (`POST`/`GET
@@ -832,18 +832,18 @@ private chat goes to that person instead), and it retries their threads and chan
 chat with it is their inbox (below). A crowned bot nobody owns stays its department's Chief, as on any other server.
 The app offers no crown on a team, so this is reached only through the API (`PATCH /api/bots/<id>` with `chiefOfStaff`).
 
-**A person's MausBot hands work to the bots they can use.** A member's MausBot is not crowned and has no authority over any
+**A person's StartupBot hands work to the bots they can use.** A member's StartupBot is not crowned and has no authority over any
 bot, but from a chat private to its person, with their own request behind the turn, it can hand work to any team bot that
-person may chat with, at their level (`server/host/personal-reach.ts`): the receiving bot reads it as `[From @MausBot (bot)
+person may chat with, at their level (`server/host/personal-reach.ts`): the receiving bot reads it as `[From @StartupBot (bot)
 · assignment … for Mira · on their behalf at your level]`. The work runs in that bot's own private chat with the person,
 exactly as if they had opened it themselves: it is created private to them before anyone's app hears of it, reads and
 writes their layer, and comes back whole to the chat they asked in. Nothing of it reaches the bot's shared chat, a room,
 the team's notes, another member or an admin, in lists, counts, search, notifications or streams. It never widens what the
-person could do: a bot they cannot see is never named to their MausBot (by name or id it is refused exactly like a bot that
+person could do: a bot they cannot see is never named to their StartupBot (by name or id it is refused exactly like a bot that
 does not exist, and it is never counted), and a bot they can only view is refused. A routine, a relayed line, an event, a
 guest and another person's words can't use this, and it can answer a waiting question only in that person's own chats.
-The same holds for an Owner's or Admin's MausBot, which reaches every bot but other people's MausBots. Nothing reaches a
-person's MausBot from outside it: no other bot is told of it.
+The same holds for an Owner's or Admin's StartupBot, which reaches every bot but other people's MausBots. Nothing reaches a
+person's StartupBot from outside it: no other bot is told of it.
 
 **Every bot reaches every bot.** Departments are folders, not walls. Any bot can ask, hand work to or @mention any
 other bot on the team, in any department, someone's Chief included, with nothing to set up (`canReach` in
@@ -853,7 +853,7 @@ setup changes and automations follow ownership and departments as above (`hasAut
 change (profile, model, skills, team setup or deletion) to a bot that not everyone who can see the Chief can see waits
 on the person's card, at Full access too, and `list_team_setup` lists such a bot without its name, title or model
 (`setupChangeCovered`). Only two
-things narrow reach: archived bots, and the audience rule below (a bot shared with different people; a person's own MausBot is the
+things narrow reach: archived bots, and the audience rule below (a bot shared with different people; a person's own StartupBot is the
 one exception, above). A turn in someone's
 private chat may ask any bot, and the work it hands on stays in that person's audience; it never hands work into a room
 or posts in one.
@@ -866,7 +866,7 @@ Every bot still reaches every bot there.
 Someone with a My Cloud moves a bot into a team from two places: **Move to Acme** in the bot's menu on My Cloud, and on the
 team's own page in the desktop app, **Bring your stuff**, which lists My Cloud's bots with one **Move** each. Both say the
 same before anything moves: that only they and the team's admins can use it there until they share it, what goes (instructions, skills, files, routines, their chats), what
-stays on My Cloud (what the bot remembers, their connections, MausBot), and that there is no way back.
+stays on My Cloud (what the bot remembers, their connections, StartupBot), and that there is no way back.
 
 A team's server isn't the person's own, so its page gets less than My Cloud's does (`electron/team-move-main.mjs`). It reads
 only the names of My Cloud's bots and which can go, and only while it is the window's active page and the Admin's verified
@@ -896,7 +896,7 @@ allow, folders), where it runs, its department, whom it answers to or directs, c
   current member of the team (an older list's address or `@domain` may stay), and the owner is never stored. The bot's
   `visibility` follows in the same write (everyone when everyone may at least view it, else the owner and the people
   added), so every rule of the audience rule above that reads who sees a bot holds unchanged. A member's own
-  MausBot stays theirs alone, as before.
+  StartupBot stays theirs alone, as before.
 - **A new bot is its maker's until they share it** (`server/new-bot-sharing.ts`, the one place that decides, set on the
   store before anything is made). A bot made on a team starts as Only people added with nobody added: whoever looks
   after it and the admins reach it, and to every other member it does not exist. That holds for New bot, a preset, a
@@ -926,7 +926,7 @@ allow, folders), where it runs, its department, whom it answers to or directs, c
 - **Being told.** Sharing a bot with a person (`PUT /api/bots/<id>/access` newly naming a User who could not use it)
   puts one line in that person's inbox, "Ada shared Quotes with you.", linked to the bot (`server/host/share-notice.ts`).
   Sharing with everyone tells nobody, and neither does adding an admin or someone who could already use it.
-- **A person's own MausBot exists for nobody else.** To every other member and every Admin, the Owner included, it is
+- **A person's own StartupBot exists for nobody else.** To every other member and every Admin, the Owner included, it is
   in no list, stream, search, export, routine picker or group chat, whatever its stored sharing says
   (`VisibleSet.bot`), and every route naming it, by path (its memory layers too) or in a body, answers exactly as an id
   no bot has: on a Team Cloud both are refused at the one gate, 404 *no such bot*, before any route can answer them
@@ -959,7 +959,7 @@ allow, folders), where it runs, its department, whom it answers to or directs, c
   until they are removed, so the levels keep working underneath for a finer switch later. Someone who can only view a
   bot sees "You can view Payroll, not chat with it." where the composer would be (and in a room with that bot), opens
   its main chat rather than a new one of their own, and is offered no New conversation. Off a team none of this shows.
-- **Bot access** (its own Settings page, for a team's admins): one row per team bot (each person's own MausBot stays
+- **Bot access** (its own Settings page, for a team's admins): one row per team bot (each person's own StartupBot stays
   out) with its owner, what everyone gets and the faces of those added; a row opens that bot's Share dialog.
   Everyone's access reads as one column, "Everyone can use it" or "Only people added". By person lists each User, and
   opening one shows their bots, each with Remove where they were added. The same sharing as the Share dialog, applied at
@@ -1028,7 +1028,7 @@ started by hand reads *"No AI is connected yet, so nothing can run."*
 ## One inbox per person
 
 Everything addressed to a person reaches one place, their **inbox** (`server/host/person-inbox.ts`): their own private
-chat with their own MausBot (every member gets one; a Chief of Staff of their own, crowned through the API or before the
+chat with their own StartupBot (every member gets one; a Chief of Staff of their own, crowned through the API or before the
 app stopped offering it, holds it instead). It is the chat that bot opens to for them (`WireTask.inbox`, sent to its
 person alone): the one their brief was in, else their newest own chat with that bot, else a new one, "Inbox". Nothing is
 turned on: every member of a team has one, and off a team none exists. The app shows the inbox as one list, newest first, with a dot on
@@ -1163,7 +1163,7 @@ A private chat shows none of it. Nothing says when someone was last here, and no
   the people and its own session again, so a role the Admin changed shows without reopening the team. A stream that
   reconnects without its replay reads the people again and sends its window again. Types: `shared/team-presence.ts`.
 - **Private means private.** A conversation counts only when more than one person can read it (the team's or a group
-  chat's audience, with nobody's own MausBot in it) and the person sending can read it; anything else, a private chat
+  chat's audience, with nobody's own StartupBot in it) and the person sending can read it; anything else, a private chat
   above all, is taken as no conversation and is never kept. Each list is checked again as it is sent, against who may
   read the conversation then (`VisibleSet.thread`). So nobody, the Owner and every Admin included, learns from
   presence that a person has a private chat open, which bot they talk to privately, or that a private chat exists: that
@@ -1244,7 +1244,7 @@ opens the team's page on the Cloud site (`/cloud/team/<id>`), not a chat. Nothin
 
 ## The desktop app and a team it was invited to
 
-- **`openmausbot://team/<team id>`** (the join page's Open in the MausBot app; `electron/team-join.mjs`): the id only. Main
+- **`openmausbot://team/<team id>`** (the join page's Open in the StartupBot app; `electron/team-join.mjs`): the id only. Main
   opens the team as the verified session lists it: signed in as the same address it reads the session again at once and
   opens the team; signed out it starts its own browser sign-in and opens the team once signed in; signed in as someone
   the team isn't listed for, main's own dialog says so and offers to sign in with another address (Add another account:

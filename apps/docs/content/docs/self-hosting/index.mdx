@@ -33,21 +33,21 @@ Add `--check` to only check the server; it changes nothing. Run the command agai
 
 ## On your own computer, or by hand
 
-1. Download the server archive for your version from [StartupBot releases](https://github.com/tigerthong1102/MoonBot/releases). Install the downloaded file with `npm install --global ./openmausbot-X.Y.Z.tgz`, replacing `X.Y.Z` with its version. This installs the `openmausbot` command.
+1. Download the server archive for your version from [StartupBot releases](https://github.com/tigerthong1102/MoonBot/releases). Install the downloaded file with `npm install --global ./startupbot-X.Y.Z.tgz`, replacing `X.Y.Z` with its version. This installs the `openmausbot` command.
 2. Install and authenticate the agent CLIs you want to use separately; the StartupBot server archive does not include them. Use the same operating-system account for setup and the running server.
 3. Add optional third-party keys only for the services you need.
 4. Keep the harness on loopback.
-5. Use it from other devices by pairing them. `openmausbot serve` prints one pairing link for the way in you choose; paste it into the desktop app under **＋ → Connect to another computer**, open it in a browser, or scan its QR with a phone.
+5. Use it from other devices by pairing them. `startupbot serve` prints one pairing link for the way in you choose; paste it into the desktop app under **＋ → Connect to another computer**, open it in a browser, or scan its QR with a phone.
 
 | You have | Run |
 |---|---|
-| HTTPS in front already (cloudflared, Caddy, nginx) | `openmausbot serve --public-url https://maus.example.com` |
-| A domain name, ports 80 and 443 open | `openmausbot serve --domain maus.example.com` |
-| Tailscale | `openmausbot serve --tailscale` |
-| Only this network | `openmausbot serve --lan` |
-| Nothing at all | `openmausbot account login`, then `openmausbot serve --tunnel` |
+| HTTPS in front already (cloudflared, Caddy, nginx) | `startupbot serve --public-url https://maus.example.com` |
+| A domain name, ports 80 and 443 open | `startupbot serve --domain maus.example.com` |
+| Tailscale | `startupbot serve --tailscale` |
+| Only this network | `startupbot serve --lan` |
+| Nothing at all | `startupbot account login`, then `startupbot serve --tunnel` |
 
-A code works once, for 10 minutes. `openmausbot pair` makes another, and `openmausbot devices` lists the paired devices. See [Deploy on a VPS](/docs/self-hosting/deploy-vps) for a server from scratch, and [Networking](/docs/self-hosting/networking).
+A code works once, for 10 minutes. `startupbot pair` makes another, and `openmausbot devices` lists the paired devices. See [Deploy on a VPS](/docs/self-hosting/deploy-vps) for a server from scratch, and [Networking](/docs/self-hosting/networking).
 
 For a Linux service, the VPS guide covers [account setup](/docs/self-hosting/deploy-vps#before-you-start), [browser installation](/docs/self-hosting/deploy-vps#give-the-bots-a-browser-optional), and [unattended startup](/docs/self-hosting/deploy-vps#keep-it-running). Installing browser libraries as administrator still requires installing the browser in the service user's home. The service runs an installed, chosen release; upgrading it is an explicit step.
 
@@ -59,7 +59,7 @@ Self-hosting StartupBot does not self-host every service it talks to. A standalo
 
 - Agent providers authenticate and bill through their own CLI or API.
 - Composio owns connected-app OAuth grants. StartupBot's connected-apps service serves only the desktop app and StartupBot's Clouds; a server you run yourself needs your own Composio project key, in **Settings → AI → Other services**.
-- The StartupBot account service (`accounts.openmausbot.com`) sends emailed sign-in codes unless you set your own mail server (`OMB_SIGNIN_SMTP_URL`), reserves the `serve --tunnel` address, and signs a server in to StartupBot Relay for phones (`OMB_PHONE_RELAY`).
+- The configured account service sends emailed sign-in codes unless you set your own mail server (`OMB_SIGNIN_SMTP_URL`), reserves the `serve --tunnel` address, and signs a server in to StartupBot Relay for phones (`OMB_PHONE_RELAY`).
 - Cloudflare carries path A's traffic: `serve --tunnel` is a Cloudflare tunnel.
 - GitHub answers update checks (the release list and the stable channel's file), and by default serves the model list, refreshed about hourly (`OMB_DISABLE_MODEL_MANIFEST_FETCH=1` turns it off), and the announcements feed (`OMB_DISABLE_ANNOUNCEMENTS=1`).
 - PostHog receives usage data from the web UI, on unless turned off under **Settings → Privacy** (or for every page of the server with `OMB_TELEMETRY=0` or `DO_NOT_TRACK=1`), and the server's own daily check-in, one anonymous event a day (`OMB_DAILY_CHECKIN=0` turns it off). `OMB_OFF_THE_GRID=1` turns off everything StartupBot sends about the people using the server. [Privacy and usage data](/docs/security/analytics) lists what is sent.

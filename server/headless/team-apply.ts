@@ -354,7 +354,7 @@ const summary = (tally: Tally) => `${tally.created} to create, ${tally.changed} 
 
 export async function teamApplyVerb(ctx: VerbContext): Promise<VerbOutcome> {
   const path = ctx.positionals[0];
-  if (!path) throw usageError("name the team file: openmausbot team apply FILE");
+  if (!path) throw usageError("name the team file: startupbot team apply FILE");
   const check = ctx.flags.check === true;
   const dryRun = ctx.flags["dry-run"] === true;
   if (check && dryRun) throw usageError("choose one of --dry-run and --check");
@@ -487,7 +487,7 @@ export async function teamExportVerb(ctx: VerbContext): Promise<VerbOutcome> {
   if (!botEntries.length) throw new HeadlessError("no bots to export", EXIT.failed);
   const serialized = /\.json$/i.test(out)
     ? `${JSON.stringify(document, null, 2)}\n`
-    : `# Written by openmausbot team export on ${new Date().toISOString().slice(0, 10)}.\n# Engine keys are placeholders (SET_ME): set them before applying this elsewhere.\n${stringifyYaml(document, { lineWidth: 0 })}`;
+    : `# Written by startupbot team export on ${new Date().toISOString().slice(0, 10)}.\n# Engine keys are placeholders (SET_ME): set them before applying this elsewhere.\n${stringifyYaml(document, { lineWidth: 0 })}`;
   writeFileSync(resolve(out), serialized);
   return {
     result: { ok: true, file: resolve(out), teams: teamEntries.length, bots: botEntries.length, rooms: roomEntries.length, skills, engines: Object.keys(engines), skipped, redacted },

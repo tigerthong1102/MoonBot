@@ -6,8 +6,7 @@
 
 [startupbot.ai](https://startupbot.ai) · [Source](https://github.com/tigerthong1102/MoonBot)
 
-StartupBot is an open-source fork of [OpenMausBot](https://github.com/milind-soni/OpenMausBot).
-It adds native mobile apps, private AI Twin memory and Vietnamese business workflows.
+StartupBot includes native mobile apps, private AI Twin memory and Vietnamese business workflows.
 No public StartupBot download is available from this repository.
 
 <br>
@@ -230,14 +229,14 @@ See [MCP server setup and tool reference](docs/mcp-server.md).
 
 ### Run it from scripts and CI
 
-The `openmausbot` command drives a running workspace without a screen: set a
+The `startupbot` command drives a running workspace without a screen: set a
 team up from a file, give a bot one job, wait until it and every teammate it
 asked are done, and export what they made. One JSON document with `--json`,
 and exit codes a script can branch on.
 
 ```sh
-openmausbot team apply team.yaml
-openmausbot run "Room Lead" "Rehearse the launch of https://example.com" --export ./out
+startupbot team apply team.yaml
+startupbot run "Room Lead" "Rehearse the launch of https://example.com" --export ./out
 ```
 
 Desktop browser automation uses a separately installed Chrome or Chromium with an isolated bot profile. For a custom installation, set `OMB_CHROME_PATH` to its absolute executable path. Android USB control uses the local Android Platform Tools installation. Set `OMB_ADB_PATH` if adb is outside the SDK's standard location and your PATH.
@@ -432,6 +431,7 @@ scratch is [docs/deploy-vps.md](docs/deploy-vps.md).
 
 ## License
 
+StartupBot is an open-source fork of [OpenMausBot](https://github.com/milind-soni/OpenMausBot).
 The fork retains the [Apache License 2.0](LICENSE) and [upstream notices](NOTICE)
 for the OpenMausBot OSS code, © 2026 Milind Soni and OpenMausBot contributors.
 The current source tree excludes the upstream Enterprise directory. See

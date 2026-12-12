@@ -82,7 +82,7 @@ On a host the sandbox cannot use (no AppArmor, user namespaces switched off, a D
 **Sign in as the first admin** with a one-time link made on the server. Run in a terminal, the installer makes one and prints it when it finishes. It does not when its output goes anywhere else, such as a log, because whoever reads the link can sign in as the admin until it is used or expires. To make one yourself:
 
 ```sh
-cd /opt/openmausbot && sudo docker compose exec omb openmausbot pair --label "First admin"
+cd /opt/openmausbot && sudo docker compose exec omb startupbot pair --label "First admin"
 ```
 
 Open the link it prints, or paste it into the desktop app under **＋ → Connect to another computer**. To sign in with an emailed code instead, run the installer with `--email you@example.com`.
@@ -150,16 +150,16 @@ root, sign in again as `maus`; those accounts have different homes and credentia
 
 ## Path A: a public address with one command
 
-No domain, no proxy, no open port. The server gets an address like `https://c-7f3a9c.openmausbot.com` through a Cloudflare tunnel; only traffic through the tunnel reaches it, and that traffic still has to pair.
+No domain, no proxy, no open port. The server gets an address like `https://workspace.example.com` through a Cloudflare tunnel; only traffic through the tunnel reaches it, and that traffic still has to pair.
 
 ```sh
-openmausbot account login          # once: an emailed code signs this machine in and reserves its address
-openmausbot serve --tunnel # runs the server there and prints the pairing link with a QR code
+startupbot account login          # once: an emailed code signs this machine in and reserves its address
+startupbot serve --tunnel # runs the server there and prints the pairing link with a QR code
 ```
 
 `login` asks for your email, sends an 8-digit code, and prints the address it reserved for this machine. `serve --tunnel` downloads `cloudflared` on the first run (a pinned version with a verified digest, into `~/.openmausbot`), starts the server, connects the tunnel, and after a few seconds prints `tunnel: live at https://…`. Leave it running; see "Keep it running" for a service.
 
-The account credentials live in `~/.openmausbot/tunnel-account.json`, readable only by your user. `openmausbot account logout` releases the address.
+The account credentials live in `~/.openmausbot/tunnel-account.json`, readable only by your user. `startupbot account logout` releases the address.
 
 Skip to "Install and sign the engines in".
 
@@ -206,7 +206,7 @@ The [installer](#quick-start-one-command-on-your-own-domain) does these steps fo
 In this path, every `openmausbot …` command below is run inside the container instead:
 
 ```sh
-docker compose exec omb openmausbot pair --label "My MacBook"
+docker compose exec omb startupbot pair --label "My MacBook"
 ```
 
 ### On ARM64: Raspberry Pi 4/5 and ARM servers
@@ -227,7 +227,7 @@ browser and pair it as below.
 From the administrator shell, install Tailscale on the server and sign in (`curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up`). Enable HTTPS certificates for your tailnet once at https://login.tailscale.com/admin/dns (HTTPS Certificates), then run this from the `maus` shell:
 
 ```sh
-openmausbot serve --tailscale
+startupbot serve --tailscale
 ```
 
 Tailscale terminates HTTPS with its own certificate and the pairing link uses the server's MagicDNS name (`https://maus.tail1234.ts.net`). `serve` runs `tailscale serve` in the foreground, so the share ends when it stops. Only devices on your tailnet can reach it, which is a very good property for a server that can run tools.
@@ -239,13 +239,13 @@ the image. For paths A and C, install Linux system libraries once from the
 administrator shell:
 
 ```sh
-sudo -H npx --yes openmausbot browser install --with-deps
+sudo -H startupbot browser install --with-deps
 ```
 
 Then install the browser in the service account's home, from the `maus` shell:
 
 ```sh
-npx --yes openmausbot browser install
+startupbot browser install
 ```
 
 The administrator's browser download is in a different home; it does not install
@@ -288,12 +288,12 @@ restarting or upgrading. The systemd example below includes `~/.local/bin` in PA
 `serve` already printed a pairing block when it started in a terminal (a service prints none into its log). For another device later:
 
 ```sh
-openmausbot pair --label "Kitchen iPad"
+startupbot pair --label "Kitchen iPad"
 ```
 
 ```
 Pairing code   RR8Y-BLR6-H939   works once, until 10:59 · everything
-Link           https://c-7f3a9c.openmausbot.com/pair#code=RR8Y-BLR6-H939
+Link           https://workspace.example.com/pair#code=RR8Y-BLR6-H939
 
   Desktop app   ＋ → Connect to another computer, paste the link
   Phone         scan with your camera or the StartupBot app
@@ -312,17 +312,17 @@ Every paired device is a session:
 ```sh
 openmausbot devices               # id, device, scope, last seen, expires
 openmausbot devices revoke ID     # signs that device out and closes its stream at once
-openmausbot account status                # what the server says about itself
+startupbot account status                # what the server says about itself
 ```
 
 ## Keep it running
 
-`openmausbot serve` is a plain foreground process. For systemd (paths A and C),
+`startupbot serve` is a plain foreground process. For systemd (paths A and C),
 install a chosen release first, from the `maus` shell. Replace `X.Y.Z` with the
 published version you want to run:
 
 ```sh
-npm install --global --prefix "$HOME/.local" https://github.com/tigerthong1102/MoonBot/releases/download/vX.Y.Z/openmausbot-X.Y.Z.tgz
+npm install --global --prefix "$HOME/.local" https://github.com/tigerthong1102/MoonBot/releases/download/vX.Y.Z/startupbot-X.Y.Z.tgz
 ```
 
 Stop the foreground server with Ctrl-C before enabling the service. From the
@@ -352,7 +352,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now openmausbot
 journalctl -u openmausbot -f            # the server's log, including "tunnel: live at …"
 ```
 
-Use `--tailscale` instead of `--tunnel` for path C. A service is not a terminal, so `serve` writes no pairing code into the journal; mint one with `openmausbot pair` when you need it. Docker (path B) restarts on its own (`restart: unless-stopped`).
+Use `--tailscale` instead of `--tunnel` for path C. A service is not a terminal, so `serve` writes no pairing code into the journal; mint one with `startupbot pair` when you need it. Docker (path B) restarts on its own (`restart: unless-stopped`).
 
 Adjust the account, home, and PATH if yours differ; Node 24 must be available on
 that PATH. The service runs the installed CLI directly, so a restart uses the
@@ -536,7 +536,7 @@ every file's owner and mode either way. The script then:
 4. Waits, up to two minutes (`OMB_UPDATE_WAIT_S` for longer), until the new server answers `/api/health`
    steadily, says it is the new version, can still start a bot if it could
    before (the server's own count of ready engines, `GET /api/health/engines`,
-   which a hardened server answers too; `openmausbot doctor` on a version
+   which a hardened server answers too; `startupbot doctor` on a version
    without it), and Caddy runs again.
 5. If any of that fails: puts back the data from the copy, `.env` and the old
    image, starts the old version, and tells you what went wrong. Your server
@@ -643,9 +643,9 @@ the administrator shell, replacing `X.Y.Z`:
 ```sh
 sudo systemctl stop openmausbot
 sudo -iu maus sh -c 'umask 077; tar czf ~/openmausbot-before-update.tgz -C ~ .openmausbot && chmod 600 ~/openmausbot-before-update.tgz'
-sudo -iu maus npm install --global --prefix /home/maus/.local https://github.com/tigerthong1102/MoonBot/releases/download/vX.Y.Z/openmausbot-X.Y.Z.tgz
+sudo -iu maus npm install --global --prefix /home/maus/.local https://github.com/tigerthong1102/MoonBot/releases/download/vX.Y.Z/startupbot-X.Y.Z.tgz
 sudo systemctl start openmausbot
-curl -sf http://127.0.0.1:8799/api/health && sudo -iu maus openmausbot doctor
+curl -sf http://127.0.0.1:8799/api/health && sudo -iu maus startupbot doctor
 ```
 
 If the install fails, or the last line does not end with the server answering
@@ -659,7 +659,7 @@ sudo systemctl start openmausbot
 ```
 
 A service restart keeps the installed release. For foreground `npx` usage,
-start the version you want with `npx --package=https://github.com/tigerthong1102/MoonBot/releases/download/vX.Y.Z/openmausbot-X.Y.Z.tgz openmausbot serve --tunnel`.
+start the version you want with `npx --package=https://github.com/tigerthong1102/MoonBot/releases/download/vX.Y.Z/startupbot-X.Y.Z.tgz startupbot serve --tunnel`.
 
 ### How far behind a server may fall
 
@@ -761,11 +761,11 @@ Read this before putting anything else in front of the server.
 
 ## Troubleshooting
 
-**`serve --tunnel` says "no account on this machine yet".** Run `openmausbot account login` on this machine first; the credentials are per machine.
+**`serve --tunnel` says "no account on this machine yet".** Run `startupbot account login` on this machine first; the credentials are per machine.
 
 **The server does not start and says its data "was written by a newer StartupBot".** An older version was started on data a newer one had already changed, which happens when a version is put back without its data. Nothing was changed. Install the version the message names (or a newer one), or put back the copy of the data from before that update.
 
-**The tunnel stays on "retrying".** The server is running and usable locally; the public hop is not verified yet. Wait a minute (Cloudflare needs a moment on a fresh address), then check `journalctl`/the terminal for the reason. If it never comes up, `openmausbot account logout && openmausbot account login` issues a fresh address.
+**The tunnel stays on "retrying".** The server is running and usable locally; the public hop is not verified yet. Wait a minute (Cloudflare needs a moment on a fresh address), then check `journalctl`/the terminal for the reason. If it never comes up, `startupbot account logout && startupbot account login` issues a fresh address.
 
 **Path B: the page never loads or shows a certificate error.** Caddy could not get a certificate. Check that the name resolves to the server and that ports 80 and 443 are open; `docker compose logs caddy` shows the reason.
 
@@ -775,7 +775,7 @@ Read this before putting anything else in front of the server.
 
 **A bot says the engine is not signed in.** Sign that engine in again on the server.
 
-**What does the server think it is?** `https://<address>/.well-known/openmausbot/environment` is public and shows its id, label, version and capabilities; `openmausbot account status` prints the same on the server.
+**What does the server think it is?** `https://<address>/.well-known/openmausbot/environment` is public and shows its id, label, version and capabilities; `startupbot account status` prints the same on the server.
 
 **Something else.** `journalctl -u openmausbot --since -10m` (or `docker compose logs omb --tail 100`) shows the server's startup lines. Paste them with your question in the community channel.
 

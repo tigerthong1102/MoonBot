@@ -3,14 +3,14 @@ import { installedServerRelease } from "./installed-server-release.ts";
  * checkout, the Docker image's `docker compose exec omb openmausbot` (OMB_CLI_PREFIX), or plain `openmausbot`. */
 export function cliPrefix(env: NodeJS.ProcessEnv = process.env, script = process.argv[1] ?? ""): string {
   const fixed = env.OMB_CLI_PREFIX?.trim();
-  if (fixed && fixed !== "npx openmausbot") return fixed;
+  if (fixed && fixed !== "npx openmausbot" && fixed !== "npx startupbot") return fixed;
   if (env.npm_lifecycle_event === "omb") return "pnpm omb";
   // npm 7+ runs an `npx` package from its cache's `_npx` folder (npm_command=exec alone also marks `npx vitest`).
-  if (fixed === "npx openmausbot" || /[\\/]_npx[\\/]/.test(script)) {
+  if (fixed === "npx openmausbot" || fixed === "npx startupbot" || /[\\/]_npx[\\/]/.test(script)) {
     const release = installedServerRelease(script);
-    if (release) return `npx --package=${release.archiveUrl} openmausbot`;
+    if (release) return `npx --package=${release.archiveUrl} ${release.packageName}`;
   }
-  return "openmausbot";
+  return "startupbot";
 }
 
 /** `openmausbot <rest>` the way this CLI was started. */

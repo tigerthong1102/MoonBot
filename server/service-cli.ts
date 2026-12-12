@@ -77,7 +77,7 @@ export function runServiceCommand(input: ServiceInstallInput, io: ServiceIo): nu
     const pinned = pinnedCopy(input, io);
     if (!pinned) return 1;
     script = pinned.script;
-    cliPrefix = `npx --package=${pinned.archive} openmausbot`;
+    cliPrefix = `npx --package=${pinned.archive} ${pinned.packageName}`;
   }
   const spec = {
     node: input.node,
@@ -105,7 +105,7 @@ export function runServiceCommand(input: ServiceInstallInput, io: ServiceIo): nu
 }
 
 /** npm prunes its npx cache, so a service runs a copy of this exact version kept beside the data instead. */
-function pinnedCopy(input: ServiceInstallInput, io: ServiceIo): { script: string; archive: string } | null {
+function pinnedCopy(input: ServiceInstallInput, io: ServiceIo): { script: string; archive: string; packageName: string } | null {
   const release = installedServerRelease(input.script);
   if (!release) {
     io.error("Cannot identify the installed StartupBot release. Install the exact server archive from https://github.com/tigerthong1102/MoonBot/releases.");
@@ -114,8 +114,8 @@ function pinnedCopy(input: ServiceInstallInput, io: ServiceIo): { script: string
   const prefix = join(input.dataDir, "app", release.version);
   io.log(`Installing StartupBot ${release.version} into ${prefix} for the service.`);
   const installed = (input.installCopy ?? installWithNpm)(prefix, release.archiveUrl);
-  const script = join(prefix, "node_modules", "openmausbot", "dist-server", "openmausbot.js");
-  if (installed && (input.exists ?? existsSync)(script)) return { script, archive: release.archiveUrl };
+  const script = join(prefix, "node_modules", release.packageName, "dist-server", "openmausbot.js");
+  if (installed && (input.exists ?? existsSync)(script)) return { script, archive: release.archiveUrl, packageName: release.packageName };
   io.error(`Could not install ${release.archiveUrl}. Check access to that release and retry the service install.`);
   return null;
 }

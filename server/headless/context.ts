@@ -18,7 +18,7 @@ export interface VerbContext {
   defaultWaitMs: number;
   /** Running in a bot's own shell: it acts as that bot (bot-shell.ts). */
   botShell: boolean;
-  /** What `openmausbot login` saved; null in a bot's shell. */
+  /** What `startupbot login` saved; null in a bot's shell. */
   saved: SavedServers | null;
   /** Someone is at a terminal to answer a question. */
   interactive: boolean;

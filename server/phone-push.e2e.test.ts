@@ -5,7 +5,7 @@
 // plane not once, at start or after an alert. Two more servers, switched off in config.json and by OMB_PHONE_PUSH=0, keep
 // nothing and call nobody.
 import { spawn, type ChildProcess } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, rmSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -243,6 +243,9 @@ describe("a phone off screen with its stream still open", () => {
 describe("Live Activities by push", () => {
   it("updates and ends a closed phone's activity for a bot as it works, with the phone's own words and no reply text", async () => {
     const ACTIVITY = "ac".repeat(40);
+    const firstPush = stub.pushes.length;
+    const activityEvents = () => stub.pushes.slice(firstPush).filter(push => push.body.token === ACTIVITY);
+    rmSync(join(on.home, "finish-gate"), { force: true });
     const phone = await pair(on, "Phone C");
     const pip = await createBot(on, "Pip", "slow", "claude-sonnet-5");
     expect((await api(on, "PUT", "/api/push/device", { platform: "apns", token: "c3".repeat(32) }, phone.token)).status).toBe(200);
@@ -255,9 +258,9 @@ describe("Live Activities by push", () => {
     }, phone.token);
     expect(registered.body).toMatchObject({ push: "on", activity: { activities: [pip.id], canStart: false } });
     expect(JSON.stringify(registered.body)).not.toContain(ACTIVITY);
-    expect(stub.pushes.at(-1)!.body).toEqual({ v: 1, platform: "apns", purpose: "activity", token: ACTIVITY, environment: "production" });
+    expect(activityEvents().map(push => push.body)).toEqual([{ v: 1, platform: "apns", purpose: "activity", token: ACTIVITY, environment: "production" }]);
 
-    const activityPushes = () => stub.pushes.filter((push) => push.path.endsWith("/push/activity")).map((push) => push.body);
+    const activityPushes = () => stub.pushes.slice(firstPush).filter((push) => push.path.endsWith("/push/activity")).map((push) => push.body);
     expect((await api(on, "POST", `/api/bots/${pip.id}/messages`, { text: "go" })).status).toBe(202);
     await expect.poll(() => activityPushes().map((body) => body.event), { timeout: 30_000 }).toEqual(["update"]);
     writeFileSync(join(on.home, "finish-gate"), "");
@@ -273,6 +276,8 @@ describe("Live Activities by push", () => {
     });
     for (const body of activityPushes()) expect(body).not.toHaveProperty("alert");
     expect(JSON.stringify(activityPushes())).not.toContain("PRIVATE-REPLY-TEXT");
-    await expect.poll(() => stub.pushes.at(-1), { timeout: 10_000 }).toEqual({ path: "/v1/installations/self/push/unregister", body: { v: 1, platform: "apns", token: ACTIVITY } });
+    await expect.poll(() => activityEvents().at(-1), { timeout: 10_000 }).toEqual({ path: "/v1/installations/self/push/unregister", body: { v: 1, platform: "apns", token: ACTIVITY } });
+    expect(activityEvents()).toHaveLength(4);
+    expect(activityPushes().map(body => body.event)).toEqual(["update", "end"]);
   }, 90_000);
 });

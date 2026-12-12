@@ -11,7 +11,7 @@
     <string name="phone_twin_answer">Trả lời câu hỏi này</string>
     <string name="phone_twin_cancel_reply">Hủy trả lời</string>
     <string name="phone_twin_unlock">Mở khóa cuộc trò chuyện</string>
-    <string name="phone_twin_credentials">Xác thực bằng khóa màn hình điện thoại để tiếp tục.</string>
+    <string name="phone_twin_credentials">Xác thực bằng phương thức mở khóa điện thoại để tiếp tục.</string>
     <string name="phone_twin_older">Tin nhắn cũ hơn</string>
     <string name="phone_twin_newer">Tin nhắn mới hơn</string>
     <string name="phone_twin_deleted_source">Câu hỏi nguồn đã bị xóa.</string>

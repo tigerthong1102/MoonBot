@@ -49,7 +49,7 @@
     <string name="ui_choose_all_that_apply">Chọn tất cả các phương án phù hợp</string>
     <string name="ui_choose_an_agent">Chọn trợ lý</string>
     <string name="ui_choose_more_bots_for_another_section_or_tap_done">Chọn thêm bot cho một mục khác hoặc nhấn Xong.</string>
-    <string name="ui_claude_updated_send_your_message_again">Claude đã cập nhật lên %1$s. Hãy gửi lại tin nhắn.</string>
+    <string name="ui_claude_updated_send_your_message_again">Claude đã cập nhật — %1$s. Hãy gửi lại tin nhắn.</string>
     <string name="ui_clear_search">Xóa tìm kiếm</string>
     <string name="ui_close">Đóng</string>
     <string name="ui_close_slash_commands">Đóng danh sách lệnh /</string>

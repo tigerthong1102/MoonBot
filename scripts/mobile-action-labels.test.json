@@ -5,7 +5,10 @@
     "ui_delete_14": "Delete %1$s",
     "ui_retry_prompt": "Please retry the last turn",
     "ui_diff_prompt": "Show git diff and list modified files",
-    "ui_steer_prompt": "Pause and explain your current plan"
+    "ui_steer_prompt": "Pause and explain your current plan",
+    "phone_twin_unlock": "Unlock chat",
+    "phone_twin_credentials": "Unlock with your phone credentials to continue.",
+    "ai_twin_draft": "Draft with memory"
   },
   "de": {
     "ui_pause": "Pausieren",
@@ -13,7 +16,10 @@
     "ui_delete_14": "%1$s löschen",
     "ui_retry_prompt": "Bitte versuche den letzten Schritt erneut.",
     "ui_diff_prompt": "Zeige git diff und liste die geänderten Dateien auf.",
-    "ui_steer_prompt": "Pausiere und erkläre deinen aktuellen Plan."
+    "ui_steer_prompt": "Pausiere und erkläre deinen aktuellen Plan.",
+    "phone_twin_unlock": "Chat entsperren",
+    "phone_twin_credentials": "Bestätige deine Identität mit der Displaysperre deines Telefons, um fortzufahren.",
+    "ai_twin_draft": "Mit Erinnerungen einen Entwurf erstellen"
   },
   "es": {
     "ui_pause": "Pausar",
@@ -21,7 +27,10 @@
     "ui_delete_14": "Eliminar %1$s",
     "ui_retry_prompt": "Vuelve a intentar el último turno, por favor.",
     "ui_diff_prompt": "Muestra git diff y enumera los archivos modificados.",
-    "ui_steer_prompt": "Haz una pausa y explica tu plan actual."
+    "ui_steer_prompt": "Haz una pausa y explica tu plan actual.",
+    "phone_twin_unlock": "Desbloquear el chat",
+    "phone_twin_credentials": "Para continuar, autentícate con el método de desbloqueo de tu teléfono.",
+    "ai_twin_draft": "Redactar con memoria"
   },
   "fr": {
     "ui_pause": "Mettre en pause",
@@ -29,7 +38,10 @@
     "ui_delete_14": "Supprimer %1$s",
     "ui_retry_prompt": "Réessaie le dernier tour, s’il te plaît.",
     "ui_diff_prompt": "Affiche git diff et liste les fichiers modifiés.",
-    "ui_steer_prompt": "Fais une pause et explique ton plan actuel."
+    "ui_steer_prompt": "Fais une pause et explique ton plan actuel.",
+    "phone_twin_unlock": "Déverrouiller le chat",
+    "phone_twin_credentials": "Pour continuer, authentifiez-vous avec la méthode de déverrouillage de votre téléphone.",
+    "ai_twin_draft": "Rédiger avec la mémoire"
   },
   "hi": {
     "ui_pause": "रोकें",
@@ -37,7 +49,10 @@
     "ui_delete_14": "%1$s हटाएँ",
     "ui_retry_prompt": "कृपया पिछले चरण को फिर से आज़माएँ।",
     "ui_diff_prompt": "git diff दिखाएँ और बदली गई फ़ाइलों की सूची दें।",
-    "ui_steer_prompt": "थोड़ी देर रुकें और अपनी मौजूदा योजना समझाएँ।"
+    "ui_steer_prompt": "थोड़ी देर रुकें और अपनी मौजूदा योजना समझाएँ।",
+    "phone_twin_unlock": "चैट का लॉक खोलें",
+    "phone_twin_credentials": "जारी रखने के लिए अपने फ़ोन का लॉक खोलने का तरीका इस्तेमाल करके पहचान की पुष्टि करें।",
+    "ai_twin_draft": "मेमोरी की मदद से ड्राफ़्ट बनाएँ"
   },
   "ja": {
     "ui_pause": "一時停止",
@@ -45,7 +60,10 @@
     "ui_delete_14": "%1$s を削除",
     "ui_retry_prompt": "直前のターンをもう一度試してください。",
     "ui_diff_prompt": "git diff を表示し、変更されたファイルを一覧にしてください。",
-    "ui_steer_prompt": "一時停止して現在の計画を説明してください。"
+    "ui_steer_prompt": "一時停止して現在の計画を説明してください。",
+    "phone_twin_unlock": "チャットのロックを解除",
+    "phone_twin_credentials": "続けるにはスマートフォンのロック解除方法で本人確認してください。",
+    "ai_twin_draft": "記憶を使って下書きを作成"
   },
   "pt-br": {
     "ui_pause": "Pausar",
@@ -53,7 +71,10 @@
     "ui_delete_14": "Excluir %1$s",
     "ui_retry_prompt": "Tente novamente o último turno, por favor.",
     "ui_diff_prompt": "Mostre git diff e liste os arquivos modificados.",
-    "ui_steer_prompt": "Faça uma pausa e explique seu plano atual."
+    "ui_steer_prompt": "Faça uma pausa e explique seu plano atual.",
+    "phone_twin_unlock": "Desbloquear conversa",
+    "phone_twin_credentials": "Para continuar, confirme sua identidade com o método de desbloqueio do celular.",
+    "ai_twin_draft": "Criar rascunho com memória"
   },
   "zh": {
     "ui_pause": "暂停",
@@ -61,7 +82,10 @@
     "ui_delete_14": "删除 %1$s",
     "ui_retry_prompt": "请重试上一轮。",
     "ui_diff_prompt": "显示 git diff 并列出已修改的文件。",
-    "ui_steer_prompt": "暂停并说明你当前的计划。"
+    "ui_steer_prompt": "暂停并说明你当前的计划。",
+    "phone_twin_unlock": "解锁聊天",
+    "phone_twin_credentials": "请使用手机的解锁方式验证身份以继续。",
+    "ai_twin_draft": "使用记忆起草"
   },
   "zh-tw": {
     "ui_pause": "暫停",
@@ -69,7 +93,10 @@
     "ui_delete_14": "刪除 %1$s",
     "ui_retry_prompt": "請重試上一輪。",
     "ui_diff_prompt": "顯示 git diff 並列出已修改的檔案。",
-    "ui_steer_prompt": "暫停並說明你目前的計畫。"
+    "ui_steer_prompt": "暫停並說明你目前的計畫。",
+    "phone_twin_unlock": "解鎖聊天",
+    "phone_twin_credentials": "請使用手機的解鎖方式驗證身分以繼續。",
+    "ai_twin_draft": "使用記憶撰寫草稿"
   },
   "uk": {
     "ui_pause": "Призупинити",
@@ -77,7 +104,10 @@
     "ui_delete_14": "Видалити %1$s",
     "ui_retry_prompt": "Будь ласка, повтори останній крок.",
     "ui_diff_prompt": "Покажи git diff і переліч змінені файли.",
-    "ui_steer_prompt": "Призупини роботу й поясни свій поточний план."
+    "ui_steer_prompt": "Призупини роботу й поясни свій поточний план.",
+    "phone_twin_unlock": "Розблокувати чат",
+    "phone_twin_credentials": "Щоб продовжити, підтвердьте особу способом розблокування телефона.",
+    "ai_twin_draft": "Створити чернетку з використанням пам’яті"
   },
   "vi": {
     "ui_pause": "Tạm dừng",
@@ -85,7 +115,10 @@
     "ui_delete_14": "Xóa %1$s",
     "ui_retry_prompt": "Hãy thử lại lượt vừa rồi",
     "ui_diff_prompt": "Hiển thị thay đổi bằng git diff và liệt kê các tệp đã sửa",
-    "ui_steer_prompt": "Hãy tạm dừng và giải thích kế hoạch hiện tại"
+    "ui_steer_prompt": "Hãy tạm dừng và giải thích kế hoạch hiện tại",
+    "phone_twin_unlock": "Mở khóa cuộc trò chuyện",
+    "phone_twin_credentials": "Xác thực bằng phương thức mở khóa điện thoại để tiếp tục.",
+    "ai_twin_draft": "Soạn nháp bằng bộ nhớ"
   },
   "tr": {
     "ui_pause": "Duraklat",
@@ -93,7 +126,10 @@
     "ui_delete_14": "%1$s görevini sil",
     "ui_retry_prompt": "Lütfen son adımı yeniden dene.",
     "ui_diff_prompt": "git diff çıktısını göster ve değiştirilen dosyaları listele.",
-    "ui_steer_prompt": "Durakla ve mevcut planını açıkla."
+    "ui_steer_prompt": "Durakla ve mevcut planını açıkla.",
+    "phone_twin_unlock": "Sohbetin kilidini aç",
+    "phone_twin_credentials": "Devam etmek için telefonunuzun kilit açma yöntemiyle kimliğinizi doğrulayın.",
+    "ai_twin_draft": "Belleği kullanarak taslak oluştur"
   },
   "pl": {
     "ui_pause": "Wstrzymaj",
@@ -101,7 +137,10 @@
     "ui_delete_14": "Usuń %1$s",
     "ui_retry_prompt": "Spróbuj ponownie wykonać ostatni krok.",
     "ui_diff_prompt": "Pokaż git diff i wymień zmodyfikowane pliki.",
-    "ui_steer_prompt": "Wstrzymaj pracę i wyjaśnij swój obecny plan."
+    "ui_steer_prompt": "Wstrzymaj pracę i wyjaśnij swój obecny plan.",
+    "phone_twin_unlock": "Odblokuj czat",
+    "phone_twin_credentials": "Aby kontynuować, potwierdź tożsamość metodą odblokowywania telefonu.",
+    "ai_twin_draft": "Utwórz szkic z użyciem pamięci"
   },
   "ru": {
     "ui_pause": "Приостановить",
@@ -109,7 +148,10 @@
     "ui_delete_14": "Удалить %1$s",
     "ui_retry_prompt": "Пожалуйста, повтори последнюю попытку.",
     "ui_diff_prompt": "Покажи git diff и перечисли изменённые файлы.",
-    "ui_steer_prompt": "Приостанови работу и объясни свой текущий план."
+    "ui_steer_prompt": "Приостанови работу и объясни свой текущий план.",
+    "phone_twin_unlock": "Разблокировать чат",
+    "phone_twin_credentials": "Для продолжения подтвердите личность способом разблокировки телефона.",
+    "ai_twin_draft": "Создать черновик с использованием памяти"
   },
   "it": {
     "ui_pause": "Metti in pausa",
@@ -117,7 +159,10 @@
     "ui_delete_14": "Elimina %1$s",
     "ui_retry_prompt": "Riprova l’ultimo turno, per favore.",
     "ui_diff_prompt": "Mostra git diff ed elenca i file modificati.",
-    "ui_steer_prompt": "Fai una pausa e spiega il tuo piano attuale."
+    "ui_steer_prompt": "Fai una pausa e spiega il tuo piano attuale.",
+    "phone_twin_unlock": "Sblocca la chat",
+    "phone_twin_credentials": "Per continuare, autenticati con il metodo di sblocco del telefono.",
+    "ai_twin_draft": "Crea una bozza usando la memoria"
   },
   "ko": {
     "ui_pause": "일시 중지",
@@ -125,7 +170,10 @@
     "ui_delete_14": "%1$s 삭제",
     "ui_retry_prompt": "직전 턴을 다시 시도해 주세요.",
     "ui_diff_prompt": "git diff를 표시하고 수정된 파일을 나열해 주세요.",
-    "ui_steer_prompt": "잠시 멈추고 현재 계획을 설명해 주세요."
+    "ui_steer_prompt": "잠시 멈추고 현재 계획을 설명해 주세요.",
+    "phone_twin_unlock": "채팅 잠금 해제",
+    "phone_twin_credentials": "계속하려면 휴대전화 잠금 해제 방법으로 본인 인증을 하세요.",
+    "ai_twin_draft": "기억을 활용해 초안 작성"
   },
   "id": {
     "ui_pause": "Jeda",
@@ -133,7 +181,10 @@
     "ui_delete_14": "Hapus %1$s",
     "ui_retry_prompt": "Tolong coba lagi giliran terakhir.",
     "ui_diff_prompt": "Tampilkan git diff dan cantumkan file yang diubah.",
-    "ui_steer_prompt": "Jeda dan jelaskan rencanamu saat ini."
+    "ui_steer_prompt": "Jeda dan jelaskan rencanamu saat ini.",
+    "phone_twin_unlock": "Buka kunci obrolan",
+    "phone_twin_credentials": "Untuk melanjutkan, verifikasi identitas dengan metode buka kunci ponsel Anda.",
+    "ai_twin_draft": "Buat draf dengan memori"
   },
   "th": {
     "ui_pause": "หยุดชั่วคราว",
@@ -141,7 +192,10 @@
     "ui_delete_14": "ลบ %1$s",
     "ui_retry_prompt": "โปรดลองทำรอบล่าสุดอีกครั้ง",
     "ui_diff_prompt": "แสดง git diff และแสดงรายชื่อไฟล์ที่แก้ไข",
-    "ui_steer_prompt": "หยุดชั่วคราวและอธิบายแผนปัจจุบันของคุณ"
+    "ui_steer_prompt": "หยุดชั่วคราวและอธิบายแผนปัจจุบันของคุณ",
+    "phone_twin_unlock": "ปลดล็อกแชท",
+    "phone_twin_credentials": "หากต้องการดำเนินการต่อ โปรดยืนยันตัวตนด้วยวิธีปลดล็อกโทรศัพท์ของคุณ",
+    "ai_twin_draft": "เขียนฉบับร่างโดยใช้ความจำ"
   },
   "fa": {
     "ui_pause": "توقف موقت",
@@ -149,6 +203,9 @@
     "ui_delete_14": "حذف %1$s",
     "ui_retry_prompt": "لطفاً آخرین نوبت را دوباره امتحان کن.",
     "ui_diff_prompt": "خروجی git diff را نشان بده و فایل‌های تغییریافته را فهرست کن.",
-    "ui_steer_prompt": "موقتاً توقف کن و برنامهٔ فعلی‌ات را توضیح بده."
+    "ui_steer_prompt": "موقتاً توقف کن و برنامهٔ فعلی‌ات را توضیح بده.",
+    "phone_twin_unlock": "باز کردن قفل گفت‌وگو",
+    "phone_twin_credentials": "برای ادامه، با روش باز کردن قفل تلفن خود هویتتان را تأیید کنید.",
+    "ai_twin_draft": "تهیهٔ پیش‌نویس با استفاده از حافظه"
   }
 }

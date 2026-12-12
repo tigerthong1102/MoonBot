@@ -152,13 +152,18 @@ test("Android exposes every desktop language and preserves translated format arg
             const expected = actions[tag][name];
             assert.equal(localized.get(name), expected, tag + " Android " + name);
             if (name !== "ui_delete_14") {
-              assert.equal(ios[source].localizations[iosTag(tag)].stringUnit.value, expected, tag + " iOS " + name);
+              const catalog = name.startsWith("phone_twin_") ? twin : ios;
+              assert.equal(catalog[source].localizations[iosTag(tag)].stringUnit.value, expected, tag + " iOS " + name);
             }
           }
           for (const [name, source] of Object.entries(twinActions)) {
             assert.equal(english.get(name), source);
             assert.equal(localized.get(name).replaceAll("\\'", "'"), twin[source].localizations[iosTag(tag)].stringUnit.value, tag + " " + name);
           }
+          for (const name of ["usage_title", "usage_available", "usage_settled", "usage_pending", "usage_expiry", "usage_byok", "usage_loading", "usage_refresh", "usage_failed"]) {
+            assert.equal(localized.get(name), mobile[english.get(name)].localizations[iosTag(tag)].stringUnit.value, tag + " " + name);
+          }
+          assert.ok(localized.get("ui_claude_updated_send_your_message_again").includes("Claude"), tag);
           const [draft, copies] = discardLabels[tag];
           assert.equal(twin[discardLabels.en[0]].localizations[iosTag(tag)].stringUnit.value, draft, tag + " iOS discard draft");
           assert.equal(localized.get("twin_import_discard"), draft, tag + " Android discard draft");

@@ -14583,6 +14583,7 @@
   "skills.maintenance.dep.team": "Assigned to a bot.",
   "skills.maintenance.dep.template": "Used by a template.",
   "teamImport.newer": "This file was made by a newer StartupBot. Update the app, then import it again.",
+  "native.dialog.phoneKeyRetry": "StartupBot couldn’t save the phone key. Check the macOS Keychain prompt, then try pairing again.",
   "native.dialog.keychainQuit.title": "Waiting for macOS Keychain",
   "native.dialog.keychainQuit.detail": "Choose Allow or Deny in the macOS Keychain prompt. StartupBot will quit after Keychain responds.",
   "native.dialog.keychainQuit.wait": "Wait and quit",

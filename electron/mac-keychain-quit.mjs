@@ -83,6 +83,7 @@ export function createMacKeychainQuit({ platform, storage, quit, windowForDialog
   }
 
   return {
+    pending: () => pending > 0,
     storage: {
       isAsyncEncryptionAvailable: () => track(() => storage.isAsyncEncryptionAvailable()),
       encryptStringAsync: value => track(() => storage.encryptStringAsync(value)),

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
+import { phonePairingReadiness } from "./phone-pairing-readiness.mjs";
 
 import { managedEndpointNeed } from "./companion-account-service.mjs";
 import localOrigin from "./local-origin.cjs";
@@ -198,7 +199,7 @@ test("concurrent starts share the encrypted key write and a stop during that wri
   let writes = 0;
   const context = vm.createContext({
     app: { isPackaged: true }, serverProc: {}, desktopShutdownStarted: false,
-    phoneSecretIdentity: null, pendingPhoneSecretIdentity: null,
+    phoneSecretIdentity: null, phonePairingReadiness, keychainQuit: {}, process: { platform: "darwin" },
     createPhoneSecretIdentity: async () => ({ publicKey: "fixture" }),
     updateSecureCredentialDocument: async (derive) => {
       assert.equal(derive({}).publicKey, "fixture");
@@ -218,6 +219,7 @@ test("concurrent starts share the encrypted key write and a stop during that wri
   vm.runInContext(`${slice("async function provisionPhoneSecretIdentity()", "function publicManagedCompanionState()")}
     ${slice("async function startDesktopCompanion(", "const tailnetShare =")}
     globalThis.start = startDesktopCompanion;
+    const pairingReadiness = phonePairingReadiness({ provision: provisionPhoneSecretIdentity, persisted: () => !!phoneSecretIdentity, waiting: () => false });
     globalThis.stop = stopDesktopCompanion;`, context);
   const options = { remember: false, routes: [] };
   const first = context.start(options);
@@ -233,4 +235,26 @@ test("concurrent starts share the encrypted key write and a stop during that wri
   await context.start(options);
   assert.deepEqual(starts, ["fixture"]);
   assert.equal(writes, 1);
+});
+
+test("a Mac that cannot save the phone identity starts no listener or route and accepts a later retry", async () => {
+  const events = [];
+  const context = vm.createContext({
+    app: { isPackaged: true }, serverProc: {}, desktopShutdownStarted: false, process: { platform: "darwin" },
+    managedRemoteAccessRefusal: () => null, companionDesiredThisLaunch: false, companionLaunchGeneration: 0,
+    phoneSecretIdentity: null, pairingReadiness: async () => false, nativeT: key => key,
+    startCompanion: async () => { events.push("start"); return { enabled: true }; },
+    companionRouteOn: () => false, companionLaunchOptions: () => ({}), rememberCompanionRoute: async route => events.push(route),
+    phoneLinkRoutes: { touched() {} }, startCheckedManagedConnection: async () => {},
+    startManagedCompanionConnection: async () => {}, desktopCompanionState: async () => ({}),
+  });
+  vm.runInContext(slice("async function startDesktopCompanion(", "async function stopDesktopCompanion("), context);
+  const result = await context.startDesktopCompanion();
+  assert.equal(result.enabled, false);
+  assert.equal(result.error, "native.dialog.phoneKeyRetry");
+  assert.equal(context.companionDesiredThisLaunch, false);
+  assert.deepEqual(events, []);
+  context.pairingReadiness = async () => { context.phoneSecretIdentity = {}; return true; };
+  await context.startDesktopCompanion();
+  assert.deepEqual(events, ["start", "wifi", "relay"]);
 });

@@ -197,7 +197,9 @@ parse() {
     fi
   fi
   if [ -e "$INSTALL_DIR" ] || [ -L "$INSTALL_DIR" ]; then
-    [ -d "$INSTALL_DIR" ] && [ ! -L "$INSTALL_DIR" ] || fail "The existing install path $INSTALL_DIR is not a plain folder. Nothing was changed."
+    if [ ! -d "$INSTALL_DIR" ] || [ -L "$INSTALL_DIR" ]; then
+      fail "The existing install path $INSTALL_DIR is not a plain folder. Nothing was changed."
+    fi
     [ -z "$(ls -A "$INSTALL_DIR" 2>/dev/null)" ] || legacy_fork_install "$INSTALL_DIR" ||
       fail "The existing folder $INSTALL_DIR does not prove it belongs to this fork. Nothing was changed. Choose another path with --dir."
   fi

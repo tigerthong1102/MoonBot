@@ -150,7 +150,7 @@ describe("openmausbot command line", () => {
       const guided = browserSignInLines(local, "ABCD-EFGH-JKLM", Date.now() + 60_000);
       expect(guided).toContain(local);
       expect(guided).toContain("ABCD-EFGH-JKLM");
-      expect(guided).toContain("openmausbot pair");
+      expect(guided).toContain("startupbot pair");
     });
   });
 
@@ -192,7 +192,7 @@ describe("openmausbot command line", () => {
       expect(out).toContain('server "cli test"');
       expect(out).toMatch(/Reach {4}✗ https:\/\/mini\.example doesn't reach this server/);
       expect(out, "not a terminal: no code goes into a log").not.toMatch(/Pairing code {3}[A-Z2-9]{4}-/);
-      expect(out).toContain("Get a pairing code: openmausbot pair");
+      expect(out).toContain("Get a pairing code: startupbot pair");
       expect(out).not.toContain("Ctrl+C");
       const paired = spawnSync(process.execPath, ["--experimental-strip-types", join(SERVER_DIR, "openmausbot.ts"), "pair", "--port", String(port)], { cwd: join(SERVER_DIR, ".."), env: { ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}), PATH: process.env.PATH ?? "", HOME: home }, encoding: "utf8" });
       expect(paired.stdout).toMatch(/Pairing code {3}[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4} {3}works once, until .+ · everything/);
@@ -293,7 +293,7 @@ describe("terminal onboarding commands", () => {
     expect(setup.runSetup).toHaveBeenCalledWith({ dataDir: options.dataDir, port: options.port });
     expect(setup.isSetupComplete).not.toHaveBeenCalled();
     expect(serve).not.toHaveBeenCalled();
-    expect(output.log).toHaveBeenCalledWith(expect.stringContaining("Start with: openmausbot"));
+    expect(output.log).toHaveBeenCalledWith(expect.stringContaining("Start with: startupbot"));
     expect(phoneSetup).toHaveBeenCalledOnce();
     expect(setup.saveCliStartup).toHaveBeenCalledWith(options.dataDir, { access: "local" });
   });
@@ -473,7 +473,7 @@ describe.skipIf(process.platform === "win32")("serve --tunnel", () => {
     child.stderr?.on("data", (chunk) => (err += String(chunk)));
     try {
       expect(await exited(child)).toBe(1);
-      expect(err).toContain("run openmausbot account login first");
+      expect(err).toContain("run startupbot account login first");
       let dead = false;
       try {
         await fetch(`http://127.0.0.1:${port}/api/health`);

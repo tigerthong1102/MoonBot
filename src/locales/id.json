@@ -10418,6 +10418,8 @@
   "native.menu.forgetServer": "Lupakan Server",
   "native.menu.addCloud": "Tambahkan Cloud…",
   "native.menu.orgSignIn": "Masuk dengan organisasi Anda…",
+  "native.company.previewLanguage": "Pilih bahasa untuk pratinjau perusahaan lokal. Bahasa aplikasi tidak akan berubah.",
+  "native.menu.localCompany": "Perusahaan saya di komputer ini",
   "native.menu.newLocal": "Ruang kerja baru di komputer ini…",
   "native.role.about": "Tentang {app}",
   "native.role.hide": "Sembunyikan {app}",

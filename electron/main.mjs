@@ -1493,7 +1493,7 @@ const inbox = createPersonalInbox({ safeStorage,
 });
 inbox.install(ipcMain, localOnly, requireMainWindowSender);
 
-const openLocalCompany = localCompanyWindow({ language: nativeText.language, unavailable: () => void dialog.showMessageBox({ message: nativeT("native.menu.companyError") }) });
+const openLocalCompany = localCompanyWindow({ language: nativeText.language, skin: () => inbox.skin(mainWindow), t: nativeT, unavailable: () => void dialog.showMessageBox({ message: nativeT("native.menu.companyError") }) });
 function refreshApplicationMenu() {
   Menu.setApplicationMenu(
     buildApplicationMenu({

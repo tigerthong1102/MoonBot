@@ -7358,6 +7358,8 @@
   "serverError.emailDraft.sendUnreadable": "Gmail이 이 임시보관 메일의 현재 내용을 알려주지 않아 아무것도 보내지 않았습니다. 몇 분 후에 다시 시도하세요.",
   "serverError.emailDraft.sendUnknown": "Gmail이 전송에 응답하지 않아 메일이 이미 보내졌을 수 있습니다. 다시 시도하기 전에 Gmail을 확인하세요.",
   "serverError.emailDraft.htmlUnsendable": "이 임시보관 메일은 본문이 HTML이라 카드에서 Gmail의 사본과 비교할 수 없습니다. 보내려면 Gmail에서 여세요.",
+  "native.company.previewLanguage": "로컬 회사 미리보기 언어를 선택하세요. 앱 언어는 변경되지 않습니다.",
+  "native.menu.localCompany": "이 컴퓨터의 내 회사",
   "native.menu.newLocal": "이 컴퓨터에 새 작업 공간…",
   "native.recovery.windowTitle": "StartupBot을 시작하려면 도움이 필요합니다",
   "native.recovery.title": "StartupBot을 어떻게 계속할지 선택하세요",

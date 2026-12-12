@@ -66,3 +66,14 @@ it("never brings back a window closed during startup",async()=>{
   expect(unavailable).not.toHaveBeenCalled();
   expect(state.close).toHaveBeenCalledOnce();
 });
+
+it("keeps the app locale and skin for the preview language choice",async()=>{
+  const open=localCompanyWindow({language:()=>"pt-br",skin:()=>"atelier",unavailable:vi.fn(),t:key=>key});
+  await open();
+  const win=state.windows[0];
+  const params=new URL(win.webContents.mainFrame.url).searchParams;
+  expect(params.get("lang")).toBe("pt-br");
+  expect(params.get("skin")).toBe("atelier");
+  expect(params.get("prompt")).toBe("native.company.previewLanguage");
+  win.destroy();
+});

@@ -1,5 +1,4 @@
 // Session secrets belong in the macOS Keychain or a private file, outside servers.json.
-// Session paths must respect the command's supplied home directory.
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -29,7 +29,6 @@ async function probeGrokLogin(cli: string, env: Record<string, string | undefine
   return first === "signed-out" ? askGrokModels(cli, env, timeoutMs) : first;
 }
 
-/** A missing file is signed out. An inconclusive provider response leaves authentication unknown. */
 export function grokLoginCheck(options: { timeoutMs?: number; freshMs?: number } = {}) {
   const timeoutMs = options.timeoutMs ?? 8_000;
   const freshMs = options.freshMs ?? 5 * 60_000;

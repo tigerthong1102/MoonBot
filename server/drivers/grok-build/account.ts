@@ -33,7 +33,6 @@ export class GrokBuildAccountError extends Error {
   get signedOut(): boolean {
     return this.status === 401;
   }
-  /** The provider accepted the key and denied the requested capability. */
   get planRequired(): boolean {
     return refusesPlan(this.code, this.message);
   }

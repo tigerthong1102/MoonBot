@@ -55,9 +55,9 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         self == .system ? nil : Locale(identifier: rawValue)
     }
 
-    func layoutDirection(system: LayoutDirection) -> LayoutDirection {
-        if self == .system { return system }
-        return self == .persian ? .rightToLeft : .leftToRight
+    func layoutDirection(preferredLanguage: String?) -> LayoutDirection {
+        let tag = self == .system ? preferredLanguage : rawValue
+        return tag == Self.persian.rawValue ? .rightToLeft : .leftToRight
     }
 
     static func message(_ resource: LocalizedStringResource) -> String {

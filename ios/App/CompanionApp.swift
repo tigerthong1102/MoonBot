@@ -7,7 +7,6 @@ import UserNotifications
 struct CompanionApp: App {
     @StateObject private var session = Session()
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.layoutDirection) private var systemDirection
     @State private var liveActivities = LiveActivityCoordinator()
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
 
@@ -24,7 +23,7 @@ struct CompanionApp: App {
             RootView()
                 .environmentObject(session)
                 .environment(\.locale, AppLanguage.resolved(language).locale ?? .autoupdatingCurrent)
-                .environment(\.layoutDirection, AppLanguage.resolved(language).layoutDirection(system: systemDirection))
+                .environment(\.layoutDirection, AppLanguage.resolved(language).layoutDirection(preferredLanguage: Bundle.main.preferredLocalizations.first))
                 .id(language)
                 .onAppear {
                     #if DEBUG && targetEnvironment(simulator)

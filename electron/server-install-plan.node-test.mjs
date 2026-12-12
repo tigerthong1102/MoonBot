@@ -538,7 +538,19 @@ test("ssh's own words when the far end hangs up", () => {
   assert.equal(sshProblem("Connection to 203.0.113.7 closed by remote host."), "unreachable");
 });
 
-test("formerly managed remote installs keep their folder and their service entry point", () => {
+test("a desktop client plans legacy and fresh services using the remote account home", () => {
+  for (const [home, keep] of [["/home/operator", "systemd"], ["/Users/operator", "launchd"]]) {
+    const legacy = serviceLayout({ home, folder: ".openmausbot-server", port: 8799, legacyEntry: true });
+    const fresh = serviceLayout({ home, port: 8799 });
+    assert.equal(legacy.command[1], home + "/.openmausbot-server/current/node_modules/openmausbot/dist-server/openmausbot.js");
+    assert.equal(fresh.command[1], home + "/.startupbot-server/current/node_modules/startupbot/dist-server/openmausbot.js");
+    const start = startScript({ layout: fresh, keep, port: 8799 });
+    assert.ok(start.includes(keep === "systemd" ? "startupbot-server.service" : "ai.startupbot.server"));
+    assert.ok(start.includes(keep === "systemd" ? "openmausbot-server.service" : "com.openmausbot.server"));
+  }
+});
+
+test("preflight recognizes a formerly managed install by its fork manifest", posix, () => {
   const box = fakeInstallHome();
   try {
     const old = join(box.home, ".openmausbot-server");
@@ -555,12 +567,10 @@ test("formerly managed remote installs keep their folder and their service entry
     assert.equal(check().legacy_folder, "yes");
     assert.equal(check().legacy_entry, "yes");
     assert.equal(check().installed, manifest.version);
-    assert.match(serviceLayout({ home: box.home, folder: ".openmausbot-server", port: 8799, legacyEntry: true }).command[1], /node_modules\/openmausbot\//);
-    assert.match(serviceLayout({ home: box.home, port: 8799 }).command[1], /\.startupbot-server\/current\/node_modules\/startupbot\//);
   } finally { box.done(); }
 });
 
-test("fresh services use StartupBot IDs and repairs and removals follow the matching workspace", () => {
+test("fresh services use StartupBot IDs and repairs and removals follow the matching workspace", posix, () => {
   for (const keep of ["systemd", "launchd"]) {
     const box = fakeInstallHome();
     try {

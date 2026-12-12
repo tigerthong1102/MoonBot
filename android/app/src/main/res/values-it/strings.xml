@@ -87,7 +87,7 @@
     <string name="ui_each_computer_is_paired_separately_only_the_selected_computer_is">Ogni computer è separato. Solo il computer selezionato è attivo in un momento.</string>
     <string name="ui_edit">Modifica</string>
     <string name="ui_edit_address">Modifica indirizzo</string>
-    <string name="ui_edit_and_retry">Edit e Retrato</string>
+    <string name="ui_edit_and_retry">Modifica e riprova</string>
     <string name="ui_edit_quick_reply">Edit Risposta rapida</string>
     <string name="ui_edit_reorder_or_remove_the_prompts_shown_above_an_empty_composer">Editare, reordine o rimuovere i prompt mostrati sopra un compositore vuoto.</string>
     <string name="ui_edit_routine">Modifica routine</string>
@@ -186,7 +186,7 @@
     <string name="ui_preview_voice">Previsioni voce</string>
     <string name="ui_previous_version">Versione precedente</string>
     <string name="ui_private_by_design">Privacy fin da subito</string>
-    <string name="ui_prompt">Pronto</string>
+    <string name="ui_prompt">Istruzione</string>
     <string name="ui_provider">Provider</string>
     <string name="ui_quick_replies">Risposte rapide</string>
     <string name="ui_reading_shared_content">Leggi il contenuto condiviso</string>
@@ -228,7 +228,7 @@
     <string name="ui_rows">%1$s righe</string>
     <string name="ui_run">Esegui</string>
     <string name="ui_run_now">Esegui ora</string>
-    <string name="ui_run_receipts">Raggiungi i ricetti</string>
+    <string name="ui_run_receipts">Resoconti di esecuzione</string>
     <string name="ui_run_this_in_terminal_on_your_computer_then_send_your_message_aga">Eseguire questo in Terminal sul tuo computer, quindi inviare il tuo messaggio di nuovo:</string>
     <string name="ui_runs_every">Si esegue ogni</string>
     <string name="ui_s_computer">Computer di %1$s</string>
@@ -419,13 +419,13 @@
     <string name="ai_schedule_per">Massimo per esecuzione: %1$s</string>
     <string name="ai_schedule_total">Massimo totale: %1$s</string>
     <string name="ai_schedule_enable">Autorizza pianificazione</string>
-    <string name="ai_run_planned">Pianificata</string>
+    <string name="ai_run_planned">Pianificato</string>
     <string name="ai_run_reserved">Fondi riservati</string>
     <string name="ai_run_dispatched">Inviato al fornitore</string>
     <string name="ai_run_received">Attesa di risoluzione</string>
     <string name="ai_run_skipped">Saltato</string>
     <string name="ai_run_completed">è terminata</string>
-    <string name="ai_run_incomplete">incompleto</string>
+    <string name="ai_run_incomplete">Incompleto</string>
     <string name="ai_run_unconfirmed">Risultati non confermati</string>
     <string name="today_title">Oggi e i ricordi</string>
     <string name="today_replies">Risposte completate oggi</string>
@@ -574,7 +574,7 @@
     <string name="ui_room_council">Consiglio dell\'AI</string>
     <string name="ui_room_council_critique">Includere un giro di critiche</string>
     <string name="ai_twin_title">AI Twin</string>
-    <string name="ai_twin_question">Chiedi ai Twin</string>
+    <string name="ai_twin_question">Chiedi ad AI Twin</string>
     <string name="ai_twin_lookup">Guardate una lezione</string>
     <string name="ai_twin_semantic">Guardate il significato</string>
     <string name="ai_twin_draft">Progetto con memoria</string>
@@ -589,7 +589,7 @@
     <string name="ai_twin_incomplete">Le lezioni salvate non possono essere completamente verificate.</string>
     <string name="ai_twin_missing">Nessuna lezione di corrispondenza.</string>
     <string name="ai_twin_private_draft">Progetto privato</string>
-    <string name="ai_twin_paused">Il Twin è in pausa.</string>
+    <string name="ai_twin_paused">AI Twin è in pausa.</string>
     <string name="ui_language">Lingua</string>
     <string name="settings_only_open">Solo con l’app aperta</string>
     <string name="settings_background_on">StartupBot mantiene una notifica permanente per ricevere promemoria e risultati delle routine anche con l’app chiusa.</string>

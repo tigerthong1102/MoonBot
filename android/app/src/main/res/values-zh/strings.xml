@@ -87,7 +87,7 @@
     <string name="ui_each_computer_is_paired_separately_only_the_selected_computer_is">每个计算机都分开。 只有所选择的计算机在某个时候才会活跃。</string>
     <string name="ui_edit">编辑</string>
     <string name="ui_edit_address">编辑地址</string>
-    <string name="ui_edit_and_retry">编辑和退出</string>
+    <string name="ui_edit_and_retry">编辑并重试</string>
     <string name="ui_edit_quick_reply">编辑快速回复</string>
     <string name="ui_edit_reorder_or_remove_the_prompts_shown_above_an_empty_composer">编辑、重新订单或删除在空的作曲器上显示的插件。</string>
     <string name="ui_edit_routine">编辑例行任务</string>
@@ -186,7 +186,7 @@
     <string name="ui_preview_voice">预测声音</string>
     <string name="ui_previous_version">上一个版本</string>
     <string name="ui_private_by_design">保护你的隐私</string>
-    <string name="ui_prompt">快速</string>
+    <string name="ui_prompt">提示词</string>
     <string name="ui_provider">模型提供方</string>
     <string name="ui_quick_replies">快捷回复</string>
     <string name="ui_reading_shared_content">阅读共享内容</string>
@@ -228,7 +228,7 @@
     <string name="ui_rows">%1$s 行</string>
     <string name="ui_run">运行</string>
     <string name="ui_run_now">立即运行</string>
-    <string name="ui_run_receipts">跑步收件</string>
+    <string name="ui_run_receipts">运行记录</string>
     <string name="ui_run_this_in_terminal_on_your_computer_then_send_your_message_aga">在您的计算机上在终端中运行此,然后再次发送您的消息:</string>
     <string name="ui_runs_every">运行间隔</string>
     <string name="ui_s_computer">%1$s 的电脑</string>
@@ -419,13 +419,13 @@
     <string name="ai_schedule_per">每次执行费用上限：%1$s</string>
     <string name="ai_schedule_total">总费用上限：%1$s</string>
     <string name="ai_schedule_enable">授权定时任务</string>
-    <string name="ai_run_planned">已调度</string>
-    <string name="ai_run_reserved">基金保留</string>
-    <string name="ai_run_dispatched">发送给供应商</string>
+    <string name="ai_run_planned">已计划</string>
+    <string name="ai_run_reserved">资金已预留</string>
+    <string name="ai_run_dispatched">已发送给提供商</string>
     <string name="ai_run_received">等待安排</string>
     <string name="ai_run_skipped">已跳过</string>
     <string name="ai_run_completed">已完成</string>
-    <string name="ai_run_incomplete">未完</string>
+    <string name="ai_run_incomplete">未完成</string>
     <string name="ai_run_unconfirmed">未确认的结果</string>
     <string name="today_title">今天和回忆</string>
     <string name="today_replies">今天完成的回复</string>
@@ -574,7 +574,7 @@
     <string name="ui_room_council">人工智能委员会</string>
     <string name="ui_room_council_critique">包括批评轮</string>
     <string name="ai_twin_title">AI Twin</string>
-    <string name="ai_twin_question">问什么双胞胎</string>
+    <string name="ai_twin_question">询问 AI Twin</string>
     <string name="ai_twin_lookup">看一看教训</string>
     <string name="ai_twin_semantic">看著意义</string>
     <string name="ai_twin_draft">与记忆的设计</string>
@@ -589,7 +589,7 @@
     <string name="ai_twin_incomplete">保存的教训无法完全验证。</string>
     <string name="ai_twin_missing">没有匹配的教训。</string>
     <string name="ai_twin_private_draft">个人草案</string>
-    <string name="ai_twin_paused">双胞胎停了下来。</string>
+    <string name="ai_twin_paused">AI Twin 已暂停。</string>
     <string name="ui_language">语言</string>
     <string name="settings_only_open">仅在应用打开时</string>
     <string name="settings_background_on">开启后，StartupBot 会常驻一条通知，即使完全关闭应用，你也能收到定时提醒和例行任务结果。</string>

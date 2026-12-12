@@ -87,7 +87,7 @@
     <string name="ui_each_computer_is_paired_separately_only_the_selected_computer_is">Кожен комп\'ютер розрахований окремо. Тільки вибраний комп\'ютер є активним в один час.</string>
     <string name="ui_edit">Змінити</string>
     <string name="ui_edit_address">Змінити адресу</string>
-    <string name="ui_edit_and_retry">Едрі і ретри</string>
+    <string name="ui_edit_and_retry">Змінити й повторити</string>
     <string name="ui_edit_quick_reply">Редагувати швидкий відповідь</string>
     <string name="ui_edit_reorder_or_remove_the_prompts_shown_above_an_empty_composer">Редагувати, перезавантажувати або видаляти промітки, що зображені вище порожнього композитора.</string>
     <string name="ui_edit_routine">Реєстрація рутини</string>
@@ -186,7 +186,7 @@
     <string name="ui_preview_voice">Голос превізії</string>
     <string name="ui_previous_version">Попередня версія</string>
     <string name="ui_private_by_design">Захист приватності</string>
-    <string name="ui_prompt">Швидко</string>
+    <string name="ui_prompt">Запит</string>
     <string name="ui_provider">Провайдер</string>
     <string name="ui_quick_replies">Швидкі відповіді</string>
     <string name="ui_reading_shared_content">Читати Поділений вміст</string>
@@ -227,8 +227,8 @@
     <string name="ui_routines">Рутини</string>
     <string name="ui_rows">%1$s перевірки</string>
     <string name="ui_run">Запустити</string>
-    <string name="ui_run_now">РУК зараз</string>
-    <string name="ui_run_receipts">Завантажити Рецепти</string>
+    <string name="ui_run_now">Запустити зараз</string>
+    <string name="ui_run_receipts">Звіти про запуск</string>
     <string name="ui_run_this_in_terminal_on_your_computer_then_send_your_message_aga">Виконайте це в Терміналі на вашому комп\'ютері, а потім відправляйте повідомлення знову:</string>
     <string name="ui_runs_every">Кожен пробіг</string>
     <string name="ui_s_computer">Комп\'ютер %1$s</string>
@@ -419,13 +419,13 @@
     <string name="ai_schedule_per">Ліміт за запуск: %1$s</string>
     <string name="ai_schedule_total">Загальний ліміт: %1$s</string>
     <string name="ai_schedule_enable">Дозволити розклад</string>
-    <string name="ai_run_planned">За розкладом</string>
-    <string name="ai_run_reserved">Фонд зарезервований</string>
-    <string name="ai_run_dispatched">Послання до провайдера</string>
+    <string name="ai_run_planned">Заплановано</string>
+    <string name="ai_run_reserved">Кошти зарезервовано</string>
+    <string name="ai_run_dispatched">Надіслано постачальнику</string>
     <string name="ai_run_received">Очікується врегулювання</string>
-    <string name="ai_run_skipped">пропущено</string>
+    <string name="ai_run_skipped">Пропущено</string>
     <string name="ai_run_completed">завершена</string>
-    <string name="ai_run_incomplete">Недосконало</string>
+    <string name="ai_run_incomplete">Незавершено</string>
     <string name="ai_run_unconfirmed">Результати не підтверджені</string>
     <string name="today_title">Сьогодні та спогади</string>
     <string name="today_replies">Завершені відповіді сьогодні</string>
@@ -574,7 +574,7 @@
     <string name="ui_room_council">ІІ рада</string>
     <string name="ui_room_council_critique">Включіть раунд критики</string>
     <string name="ai_twin_title">AI Twin</string>
-    <string name="ai_twin_question">Запитайте у Твіні</string>
+    <string name="ai_twin_question">Запитати AI Twin</string>
     <string name="ai_twin_lookup">Подивіться на уроки</string>
     <string name="ai_twin_semantic">Подивіться на значення</string>
     <string name="ai_twin_draft">Проект з пам\'яттю</string>
@@ -589,7 +589,7 @@
     <string name="ai_twin_incomplete">Збережених уроків не можна було повністю перевірити.</string>
     <string name="ai_twin_missing">Не дорівнює уроку.</string>
     <string name="ai_twin_private_draft">Приватний проект</string>
-    <string name="ai_twin_paused">І Двічі перерваються.</string>
+    <string name="ai_twin_paused">AI Twin призупинено.</string>
     <string name="ui_language">Мова</string>
     <string name="settings_only_open">Лише коли застосунок відкрито</string>
     <string name="settings_background_on">StartupBot показує постійне сповіщення, щоб нагадування та результати завдань надходили навіть після закриття застосунку.</string>

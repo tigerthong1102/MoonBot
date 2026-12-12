@@ -87,7 +87,7 @@
     <string name="ui_each_computer_is_paired_separately_only_the_selected_computer_is">每個計算機都分開。 只有所選擇的計算機在某個時候才會活躍。</string>
     <string name="ui_edit">編輯</string>
     <string name="ui_edit_address">編輯位址</string>
-    <string name="ui_edit_and_retry">編輯和退出</string>
+    <string name="ui_edit_and_retry">編輯並重試</string>
     <string name="ui_edit_quick_reply">編輯快速回復</string>
     <string name="ui_edit_reorder_or_remove_the_prompts_shown_above_an_empty_composer">編輯、重新訂單或刪除在空的作曲器上顯示的插件。</string>
     <string name="ui_edit_routine">編輯例行工作</string>
@@ -186,7 +186,7 @@
     <string name="ui_preview_voice">預測聲音</string>
     <string name="ui_previous_version">上一個版本</string>
     <string name="ui_private_by_design">保護你的隱私</string>
-    <string name="ui_prompt">快速</string>
+    <string name="ui_prompt">提示詞</string>
     <string name="ui_provider">供應商</string>
     <string name="ui_quick_replies">快速回覆</string>
     <string name="ui_reading_shared_content">閱讀共享內容</string>
@@ -228,7 +228,7 @@
     <string name="ui_rows">%1$s 列</string>
     <string name="ui_run">執行</string>
     <string name="ui_run_now">立即執行</string>
-    <string name="ui_run_receipts">跑步收件</string>
+    <string name="ui_run_receipts">執行紀錄</string>
     <string name="ui_run_this_in_terminal_on_your_computer_then_send_your_message_aga">在您的計算機上在終端中運行此,然後再次發送您的消息:</string>
     <string name="ui_runs_every">執行頻率：每</string>
     <string name="ui_s_computer">%1$s 的電腦</string>
@@ -420,12 +420,12 @@
     <string name="ai_schedule_total">總費用上限：%1$s</string>
     <string name="ai_schedule_enable">授權排程</string>
     <string name="ai_run_planned">已排程</string>
-    <string name="ai_run_reserved">基金保留</string>
-    <string name="ai_run_dispatched">發送給供應商</string>
+    <string name="ai_run_reserved">已預留款項</string>
+    <string name="ai_run_dispatched">已傳送給供應商</string>
     <string name="ai_run_received">等待安排</string>
     <string name="ai_run_skipped">已略過</string>
     <string name="ai_run_completed">已完成</string>
-    <string name="ai_run_incomplete">未完</string>
+    <string name="ai_run_incomplete">未完成</string>
     <string name="ai_run_unconfirmed">未確認的結果</string>
     <string name="today_title">今天和回憶</string>
     <string name="today_replies">今天完成的回覆</string>
@@ -574,7 +574,7 @@
     <string name="ui_room_council">人工智慧委員會</string>
     <string name="ui_room_council_critique">包括批評輪</string>
     <string name="ai_twin_title">AI Twin</string>
-    <string name="ai_twin_question">問什麼雙胞胎</string>
+    <string name="ai_twin_question">詢問 AI Twin</string>
     <string name="ai_twin_lookup">看一看教訓</string>
     <string name="ai_twin_semantic">看著意義</string>
     <string name="ai_twin_draft">與記憶的設計</string>
@@ -589,7 +589,7 @@
     <string name="ai_twin_incomplete">保存的教訓無法完全驗證。</string>
     <string name="ai_twin_missing">沒有匹配的教訓。</string>
     <string name="ai_twin_private_draft">個人草案</string>
-    <string name="ai_twin_paused">雙胞胎停了下來。</string>
+    <string name="ai_twin_paused">AI Twin 已暫停。</string>
     <string name="ui_language">語言</string>
     <string name="settings_only_open">僅在開啟應用程式時</string>
     <string name="settings_background_on">開啟後，StartupBot 會常駐一則通知，即使完全關閉應用程式，你也能收到排程提醒和例行工作結果。</string>

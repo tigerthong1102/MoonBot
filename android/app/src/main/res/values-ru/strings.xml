@@ -87,7 +87,7 @@
     <string name="ui_each_computer_is_paired_separately_only_the_selected_computer_is">Каждый компьютер распределяется отдельно. Только выбранный компьютер в один момент активен.</string>
     <string name="ui_edit">Изменить</string>
     <string name="ui_edit_address">Изменить адрес</string>
-    <string name="ui_edit_and_retry">Edit и Retry</string>
+    <string name="ui_edit_and_retry">Изменить и повторить</string>
     <string name="ui_edit_quick_reply">Edit быстрый ответ</string>
     <string name="ui_edit_reorder_or_remove_the_prompts_shown_above_an_empty_composer">Редактировать, перенаправить или удалить пробки, отображенные выше пустой композитор.</string>
     <string name="ui_edit_routine">Изменить рутину</string>
@@ -186,7 +186,7 @@
     <string name="ui_preview_voice">Предварительный голос</string>
     <string name="ui_previous_version">Предыдущая версия</string>
     <string name="ui_private_by_design">Конфиденциальность</string>
-    <string name="ui_prompt">Сразу</string>
+    <string name="ui_prompt">Запрос</string>
     <string name="ui_provider">Провайдер</string>
     <string name="ui_quick_replies">Быстрые ответы</string>
     <string name="ui_reading_shared_content">Читать общённое содержание</string>
@@ -228,7 +228,7 @@
     <string name="ui_rows">%1$s строк</string>
     <string name="ui_run">Запустить</string>
     <string name="ui_run_now">Запустить сейчас</string>
-    <string name="ui_run_receipts">Пройдите рецепты</string>
+    <string name="ui_run_receipts">Отчёты о запусках</string>
     <string name="ui_run_this_in_terminal_on_your_computer_then_send_your_message_aga">Проведите это в терминале на вашем компьютере, а затем отправьте сообщение снова:</string>
     <string name="ui_runs_every">Все проходят</string>
     <string name="ui_s_computer">Компьютер %1$s</string>
@@ -419,13 +419,13 @@
     <string name="ai_schedule_per">Лимит на запуск: %1$s</string>
     <string name="ai_schedule_total">Общий лимит: %1$s</string>
     <string name="ai_schedule_enable">Разрешить запуск по расписанию</string>
-    <string name="ai_run_planned">По расписанию</string>
-    <string name="ai_run_reserved">Резервированные средства</string>
-    <string name="ai_run_dispatched">Послание на поставщика</string>
+    <string name="ai_run_planned">Запланировано</string>
+    <string name="ai_run_reserved">Средства зарезервированы</string>
+    <string name="ai_run_dispatched">Отправлено поставщику</string>
     <string name="ai_run_received">Ожидание расстановки</string>
     <string name="ai_run_skipped">Пропущено</string>
     <string name="ai_run_completed">завершена</string>
-    <string name="ai_run_incomplete">Неполный</string>
+    <string name="ai_run_incomplete">Не завершено</string>
     <string name="ai_run_unconfirmed">Результат не подтвержден</string>
     <string name="today_title">Сегодня и воспоминания</string>
     <string name="today_replies">Завершенные ответы сегодня</string>
@@ -574,7 +574,7 @@
     <string name="ui_room_council">Совет ИИ</string>
     <string name="ui_room_council_critique">Включить раунд критики</string>
     <string name="ai_twin_title">AI Twin</string>
-    <string name="ai_twin_question">Попросите близнецов</string>
+    <string name="ai_twin_question">Спросить AI Twin</string>
     <string name="ai_twin_lookup">Посмотрите на урок</string>
     <string name="ai_twin_semantic">Посмотрите по смыслу</string>
     <string name="ai_twin_draft">Проект с памятью</string>
@@ -589,7 +589,7 @@
     <string name="ai_twin_incomplete">Спасенные уроки не могли быть полностью проверенными.</string>
     <string name="ai_twin_missing">Не совпадает урока.</string>
     <string name="ai_twin_private_draft">частный проект</string>
-    <string name="ai_twin_paused">А вот Двенадцать перерывается.</string>
+    <string name="ai_twin_paused">AI Twin приостановлен.</string>
     <string name="ui_language">Язык</string>
     <string name="settings_only_open">Только при открытом приложении</string>
     <string name="settings_background_on">StartupBot показывает постоянное уведомление, чтобы напоминания и результаты задач приходили даже после закрытия приложения.</string>

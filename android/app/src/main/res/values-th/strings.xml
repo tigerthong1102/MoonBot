@@ -87,7 +87,7 @@
     <string name="ui_each_computer_is_paired_separately_only_the_selected_computer_is">คอมพิวเตอร์แต่ละชิ้นจะถูกจัดเก็บแยกต่างหาก คอมพิวเตอร์ที่เลือกเท่านั้นจะใช้งานในเวลาหนึ่ง</string>
     <string name="ui_edit">แก้ไข</string>
     <string name="ui_edit_address">แก้ไขที่อยู่</string>
-    <string name="ui_edit_and_retry">Edit และ Retry</string>
+    <string name="ui_edit_and_retry">แก้ไขแล้วลองอีกครั้ง</string>
     <string name="ui_edit_quick_reply">ตอบอย่างรวดเร็ว</string>
     <string name="ui_edit_reorder_or_remove_the_prompts_shown_above_an_empty_composer">การแก้ไขการสั่งซื้อใหม่หรือลบการแสดงตัวอักษรที่แสดงไว้ด้านบนของคอมโพสิตที่ว่างเปล่า</string>
     <string name="ui_edit_routine">แก้ไข routine</string>
@@ -186,7 +186,7 @@
     <string name="ui_preview_voice">วิดีโอการแสดงเสียง</string>
     <string name="ui_previous_version">เวอร์ชันก่อนหน้า</string>
     <string name="ui_private_by_design">ปกป้องความเป็นส่วนตัว</string>
-    <string name="ui_prompt">ระยะเวลา</string>
+    <string name="ui_prompt">คำสั่ง</string>
     <string name="ui_provider">ผู้ให้บริการ</string>
     <string name="ui_quick_replies">คำตอบด่วน</string>
     <string name="ui_reading_shared_content">อ่านเนื้อหาที่แบ่งปัน</string>
@@ -227,8 +227,8 @@
     <string name="ui_routines">Routine</string>
     <string name="ui_rows">%1$s แถว</string>
     <string name="ui_run">เรียกใช้</string>
-    <string name="ui_run_now">รันตอนนี้</string>
-    <string name="ui_run_receipts">การดําเนินการรับ</string>
+    <string name="ui_run_now">เรียกใช้ตอนนี้</string>
+    <string name="ui_run_receipts">บันทึกการเรียกใช้</string>
     <string name="ui_run_this_in_terminal_on_your_computer_then_send_your_message_aga">ดําเนินการนี้ใน Terminal บนคอมพิวเตอร์ของคุณแล้วส่งข้อความของคุณอีกครั้ง:</string>
     <string name="ui_runs_every">รันทุก ๆ</string>
     <string name="ui_s_computer">คอมพิวเตอร์ของ %1$s</string>
@@ -419,13 +419,13 @@
     <string name="ai_schedule_per">วงเงินต่อครั้ง: %1$s</string>
     <string name="ai_schedule_total">วงเงินรวม: %1$s</string>
     <string name="ai_schedule_enable">อนุมัติกำหนดการ</string>
-    <string name="ai_run_planned">ตามกำหนดเวลา</string>
-    <string name="ai_run_reserved">เงินฝาก</string>
-    <string name="ai_run_dispatched">ส่งไปยังผู้ให้บริการ</string>
+    <string name="ai_run_planned">ตั้งเวลาแล้ว</string>
+    <string name="ai_run_reserved">กันเงินไว้แล้ว</string>
+    <string name="ai_run_dispatched">ส่งให้ผู้ให้บริการแล้ว</string>
     <string name="ai_run_received">การจัดเรียง</string>
     <string name="ai_run_skipped">ข้ามแล้ว</string>
     <string name="ai_run_completed">เสร็จแล้ว</string>
-    <string name="ai_run_incomplete">ไม่สมบูรณ์</string>
+    <string name="ai_run_incomplete">ยังไม่เสร็จ</string>
     <string name="ai_run_unconfirmed">ผลลัพธ์ที่ไม่ได้รับการยืนยัน</string>
     <string name="today_title">วันนี้และคําเตือน</string>
     <string name="today_replies">คําตอบที่เสร็จสิ้นวันนี้</string>
@@ -573,8 +573,8 @@
     <string name="always_on_notification_text">ข้อความจะมาถึงคุณแม้แต่แอปปิด</string>
     <string name="ui_room_council">เคล็ดลับ</string>
     <string name="ui_room_council_critique">รวมถึงการวิจารณ์รอบ</string>
-    <string name="ai_twin_title">ฝาแฝด AI</string>
-    <string name="ai_twin_question">คําถามที่พบบ่อย</string>
+    <string name="ai_twin_title">AI Twin</string>
+    <string name="ai_twin_question">ถาม AI Twin</string>
     <string name="ai_twin_lookup">ดูบทเรียน</string>
     <string name="ai_twin_semantic">ดูตามความหมาย</string>
     <string name="ai_twin_draft">การออกแบบด้วยความจํา</string>
@@ -589,7 +589,7 @@
     <string name="ai_twin_incomplete">การเรียนรู้ที่บันทึกไม่ได้รับการตรวจสอบอย่างเต็มที่</string>
     <string name="ai_twin_missing">ไม่ได้จัดเรียน</string>
     <string name="ai_twin_private_draft">โครงการส่วนตัว</string>
-    <string name="ai_twin_paused">AI Twin เป็นหยุด</string>
+    <string name="ai_twin_paused">หยุด AI Twin ชั่วคราวแล้ว</string>
     <string name="ui_language">ภาษา</string>
     <string name="settings_only_open">เฉพาะเมื่อเปิดแอป</string>
     <string name="settings_background_on">StartupBot จะแสดงการแจ้งเตือนถาวรเพื่อให้คุณได้รับการเตือนและผลลัพธ์ของกิจวัตรตามกำหนดแม้ปิดแอปแล้ว</string>

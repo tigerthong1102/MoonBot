@@ -87,7 +87,7 @@
     <string name="ui_each_computer_is_paired_separately_only_the_selected_computer_is">هر کامپیوتر به صورت جداگانه تنظیم می شود. فقط کامپیوتر انتخاب شده در یک زمان فعال است.</string>
     <string name="ui_edit">ویرایش</string>
     <string name="ui_edit_address">آدرس Edit</string>
-    <string name="ui_edit_and_retry">Edit و Retry</string>
+    <string name="ui_edit_and_retry">ویرایش و تلاش دوباره</string>
     <string name="ui_edit_quick_reply">ویرایش سریع پاسخ</string>
     <string name="ui_edit_reorder_or_remove_the_prompts_shown_above_an_empty_composer">ویرایش، ترتیب مجدد یا حذف تگ های نشان داده شده در بالای یک آهنگساز خالی.</string>
     <string name="ui_edit_routine">ویرایش روال</string>
@@ -186,7 +186,7 @@
     <string name="ui_preview_voice">پیش نمایش صدا</string>
     <string name="ui_previous_version">نسخه قبلی</string>
     <string name="ui_private_by_design">حفظ حریم خصوصی</string>
-    <string name="ui_prompt">سریع</string>
+    <string name="ui_prompt">دستور</string>
     <string name="ui_provider">ارائه‌دهنده</string>
     <string name="ui_quick_replies">پاسخ‌های سریع</string>
     <string name="ui_reading_shared_content">خواندن محتوای به اشتراک گذاشته شده</string>
@@ -227,8 +227,8 @@
     <string name="ui_routines">روتین</string>
     <string name="ui_rows">%1$s بازدید</string>
     <string name="ui_run">اجرا</string>
-    <string name="ui_run_now">اکنون اجرا کنید</string>
-    <string name="ui_run_receipts">رها کردن دریافت</string>
+    <string name="ui_run_now">اجرای فوری</string>
+    <string name="ui_run_receipts">گزارش‌های اجرا</string>
     <string name="ui_run_this_in_terminal_on_your_computer_then_send_your_message_aga">این را در ترمینال در کامپیوتر خود اجرا کنید و سپس پیام خود را دوباره ارسال کنید:</string>
     <string name="ui_runs_every">هر بار اجرا می شود</string>
     <string name="ui_s_computer">%1$s کامپیوتر</string>
@@ -290,7 +290,7 @@
     <string name="ui_this_removes_the_saved_connection_from_this_phone_only_another_s">اتصال ذخیره‌شده فقط از این دستگاه حذف می‌شود. رایانهٔ ذخیره‌شدهٔ دیگری همچنان در دسترس خواهد بود.</string>
     <string name="ui_this_restores_the_four_chips_the_app_came_with_and_discards_your">این چهار تراشه را که اپلیکیشن به همراه آن آمده است بازگردانید و خودتان را از بین ببرید.</string>
     <string name="ui_thought_process">فرایند تفکر</string>
-    <string name="ui_threads">رشته‌ها</string>
+    <string name="ui_threads">گفتگوها</string>
     <string name="ui_threads_routines">گفتگوها و کارهای تکراری</string>
     <string name="ui_time">زمان</string>
     <string name="ui_title">عنوان</string>
@@ -419,13 +419,13 @@
     <string name="ai_schedule_per">سقف هزینهٔ هر اجرا: %1$s</string>
     <string name="ai_schedule_total">سقف کل: %1$s</string>
     <string name="ai_schedule_enable">تأیید زمان‌بندی</string>
-    <string name="ai_run_planned">برنامه ریزی</string>
-    <string name="ai_run_reserved">بودجه ذخیره شده</string>
-    <string name="ai_run_dispatched">ارسال به ارائه دهنده</string>
+    <string name="ai_run_planned">زمان‌بندی شده</string>
+    <string name="ai_run_reserved">مبلغ رزرو شد</string>
+    <string name="ai_run_dispatched">برای ارائه‌دهنده فرستاده شد</string>
     <string name="ai_run_received">منتظر حل مسئله</string>
-    <string name="ai_run_skipped">کشتی</string>
+    <string name="ai_run_skipped">رد شد</string>
     <string name="ai_run_completed">تکمیل شد</string>
-    <string name="ai_run_incomplete">بی نهایت</string>
+    <string name="ai_run_incomplete">ناقص</string>
     <string name="ai_run_unconfirmed">نتایج ناشناخته</string>
     <string name="today_title">امروز و خاطرات</string>
     <string name="today_replies">پاسخ های کامل امروز</string>
@@ -573,8 +573,8 @@
     <string name="always_on_notification_text">پیام ها حتی با بسته شدن اپلیکیشن هم به شما می رسند.</string>
     <string name="ui_room_council">شورای</string>
     <string name="ui_room_council_critique">شامل انتقادات دور</string>
-    <string name="ai_twin_title">همزاد هوش مصنوعی</string>
-    <string name="ai_twin_question">از توکین بپرسید</string>
+    <string name="ai_twin_title">AI Twin</string>
+    <string name="ai_twin_question">پرسش از AI Twin</string>
     <string name="ai_twin_lookup">نگاهی به درس</string>
     <string name="ai_twin_semantic">نگاهی به معنی</string>
     <string name="ai_twin_draft">طراحی با حافظه</string>
@@ -589,7 +589,7 @@
     <string name="ai_twin_incomplete">درس های نجات یافته به طور کامل تایید نمی شود.</string>
     <string name="ai_twin_missing">هیچ درس مطابقت ندارد.</string>
     <string name="ai_twin_private_draft">طرح خصوصی</string>
-    <string name="ai_twin_paused">دوقلوها استراحت می کنند.</string>
+    <string name="ai_twin_paused">AI Twin موقتاً متوقف است.</string>
     <string name="ui_language">زبان</string>
     <string name="settings_only_open">فقط هنگام باز بودن برنامه</string>
     <string name="settings_background_on">StartupBot یک اعلان دائمی نشان می‌دهد تا حتی هنگام بسته بودن برنامه یادآوری‌ها و نتایج کارهای زمان‌بندی‌شده را دریافت کنید.</string>

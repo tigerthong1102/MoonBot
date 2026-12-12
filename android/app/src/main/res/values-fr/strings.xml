@@ -87,7 +87,7 @@
     <string name="ui_each_computer_is_paired_separately_only_the_selected_computer_is">Chaque ordinateur est séparé. Seul l’ordinateur sélectionné est actif à un moment donné.</string>
     <string name="ui_edit">Modifier</string>
     <string name="ui_edit_address">Modifier l\'adresse</string>
-    <string name="ui_edit_and_retry">Edit et retraite</string>
+    <string name="ui_edit_and_retry">Modifier et réessayer</string>
     <string name="ui_edit_quick_reply">Réponse rapide Edit</string>
     <string name="ui_edit_reorder_or_remove_the_prompts_shown_above_an_empty_composer">Éditer, réorder ou supprimer les promptes affichés au-dessus d\'un compositeur vide.</string>
     <string name="ui_edit_routine">Edit de routine</string>
@@ -186,7 +186,7 @@
     <string name="ui_preview_voice">Voix de prévision</string>
     <string name="ui_previous_version">Version précédente</string>
     <string name="ui_private_by_design">Votre vie privée est protégée</string>
-    <string name="ui_prompt">Près</string>
+    <string name="ui_prompt">Consigne</string>
     <string name="ui_provider">Fournisseur</string>
     <string name="ui_quick_replies">Réponses rapides</string>
     <string name="ui_reading_shared_content">Lire le contenu partagé</string>
@@ -227,8 +227,8 @@
     <string name="ui_routines">Routine</string>
     <string name="ui_rows">%1$s Résultats</string>
     <string name="ui_run">Exécuter</string>
-    <string name="ui_run_now">Courir maintenant</string>
-    <string name="ui_run_receipts">Réservation des réceptions</string>
+    <string name="ui_run_now">Exécuter maintenant</string>
+    <string name="ui_run_receipts">Comptes rendus d’exécution</string>
     <string name="ui_run_this_in_terminal_on_your_computer_then_send_your_message_aga">Exécuter ceci dans Terminal sur votre ordinateur, puis envoyer votre message à nouveau:</string>
     <string name="ui_runs_every">Ronde tous</string>
     <string name="ui_s_computer">L’ordinateur de %1$s</string>
@@ -420,12 +420,12 @@
     <string name="ai_schedule_total">Plafond total : %1$s</string>
     <string name="ai_schedule_enable">Autoriser la planification</string>
     <string name="ai_run_planned">Planifié</string>
-    <string name="ai_run_reserved">Les fonds réservés</string>
+    <string name="ai_run_reserved">Fonds réservés</string>
     <string name="ai_run_dispatched">Envoyé au fournisseur</string>
     <string name="ai_run_received">Attendre la résolution</string>
-    <string name="ai_run_skipped">ignorée</string>
+    <string name="ai_run_skipped">Ignoré</string>
     <string name="ai_run_completed">est terminée</string>
-    <string name="ai_run_incomplete">incomplète</string>
+    <string name="ai_run_incomplete">Incomplet</string>
     <string name="ai_run_unconfirmed">Résultat non confirmé</string>
     <string name="today_title">Aujourd’hui et les souvenirs</string>
     <string name="today_replies">Réponses complètes aujourd\'hui</string>
@@ -574,7 +574,7 @@
     <string name="ui_room_council">Conseil de l\'IA</string>
     <string name="ui_room_council_critique">Inclure un cycle de critiques</string>
     <string name="ai_twin_title">AI Twin</string>
-    <string name="ai_twin_question">Demandez à Twin</string>
+    <string name="ai_twin_question">Demander à AI Twin</string>
     <string name="ai_twin_lookup">Regardez une leçon</string>
     <string name="ai_twin_semantic">Regardez par le sens</string>
     <string name="ai_twin_draft">Un projet avec mémoire</string>
@@ -589,7 +589,7 @@
     <string name="ai_twin_incomplete">Les leçons sauvées ne pouvaient pas être complètement vérifiées.</string>
     <string name="ai_twin_missing">Pas de leçon de match.</string>
     <string name="ai_twin_private_draft">Projet privé</string>
-    <string name="ai_twin_paused">Le Twin est en pause.</string>
+    <string name="ai_twin_paused">AI Twin est en pause.</string>
     <string name="ui_language">Langue</string>
     <string name="settings_only_open">Seulement si l’application est ouverte</string>
     <string name="settings_background_on">StartupBot affiche une notification permanente pour recevoir les rappels et les résultats des routines même quand l’application est fermée.</string>

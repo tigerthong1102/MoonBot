@@ -87,7 +87,7 @@
     <string name="ui_each_computer_is_paired_separately_only_the_selected_computer_is">各コンピュータは別々にパイアリングされています。 選択したコンピュータだけが一時的にアクティブです。</string>
     <string name="ui_edit">編集</string>
     <string name="ui_edit_address">アドレスを編集</string>
-    <string name="ui_edit_and_retry">編集&amp;リトリ</string>
+    <string name="ui_edit_and_retry">編集して再試行</string>
     <string name="ui_edit_quick_reply">編集 迅速回答</string>
     <string name="ui_edit_reorder_or_remove_the_prompts_shown_above_an_empty_composer">編集、再編集、または空のコンポーネーターの上に示されたプロモットを削除します。</string>
     <string name="ui_edit_routine">ルーティンを編集</string>
@@ -186,7 +186,7 @@
     <string name="ui_preview_voice">声の予測</string>
     <string name="ui_previous_version">前のバージョン</string>
     <string name="ui_private_by_design">プライバシーを保護</string>
-    <string name="ui_prompt">急速</string>
+    <string name="ui_prompt">プロンプト</string>
     <string name="ui_provider">プロバイダー</string>
     <string name="ui_quick_replies">クイック返信</string>
     <string name="ui_reading_shared_content">共有コンテンツの読み方</string>
@@ -228,7 +228,7 @@
     <string name="ui_rows">%1$s 行</string>
     <string name="ui_run">実行</string>
     <string name="ui_run_now">今すぐ実行</string>
-    <string name="ui_run_receipts">レシピ走る</string>
+    <string name="ui_run_receipts">実行記録</string>
     <string name="ui_run_this_in_terminal_on_your_computer_then_send_your_message_aga">コンピュータのターミナルでこれを実行し、再度メッセージを送信します。</string>
     <string name="ui_runs_every">実行間隔</string>
     <string name="ui_s_computer">%1$s のコンピューター</string>
@@ -419,13 +419,13 @@
     <string name="ai_schedule_per">1 回あたりの上限：%1$s</string>
     <string name="ai_schedule_total">合計上限：%1$s</string>
     <string name="ai_schedule_enable">スケジュールを許可</string>
-    <string name="ai_run_planned">スケジュール</string>
-    <string name="ai_run_reserved">資金保有</string>
-    <string name="ai_run_dispatched">プロバイダーに送信</string>
+    <string name="ai_run_planned">予約済み</string>
+    <string name="ai_run_reserved">資金を確保済み</string>
+    <string name="ai_run_dispatched">プロバイダーに送信済み</string>
     <string name="ai_run_received">解決を待つ</string>
     <string name="ai_run_skipped">スキップ済み</string>
     <string name="ai_run_completed">完了しました</string>
-    <string name="ai_run_incomplete">未完</string>
+    <string name="ai_run_incomplete">未完了</string>
     <string name="ai_run_unconfirmed">未確認の結果</string>
     <string name="today_title">今日と思い出</string>
     <string name="today_replies">今日の回答完了</string>
@@ -574,7 +574,7 @@
     <string name="ui_room_council">AI協議会</string>
     <string name="ui_room_council_critique">批評ラウンドを含める</string>
     <string name="ai_twin_title">AI Twin</string>
-    <string name="ai_twin_question">ツインを尋ねる</string>
+    <string name="ai_twin_question">AI Twin に質問</string>
     <string name="ai_twin_lookup">レッスンを見上げる</string>
     <string name="ai_twin_semantic">意味を上げる</string>
     <string name="ai_twin_draft">記憶のプロジェクト</string>
@@ -589,7 +589,7 @@
     <string name="ai_twin_incomplete">保存されたレッスンは完全に確認されなかった。</string>
     <string name="ai_twin_missing">合わないレッスン</string>
     <string name="ai_twin_private_draft">プライベートプロジェクト</string>
-    <string name="ai_twin_paused">ふたりは休憩。</string>
+    <string name="ai_twin_paused">AI Twin は一時停止中です。</string>
     <string name="ui_language">言語</string>
     <string name="settings_only_open">アプリを開いている間のみ</string>
     <string name="settings_background_on">StartupBot が通知を常時表示し、アプリを閉じても予定のリマインダーやルーチンの結果が届きます。</string>

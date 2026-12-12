@@ -87,7 +87,7 @@
     <string name="ui_each_computer_is_paired_separately_only_the_selected_computer_is">Setiap komputer terpasang secara terpisah. Hanya komputer yang dipilih yang aktif pada satu waktu.</string>
     <string name="ui_edit">Edit</string>
     <string name="ui_edit_address">Edit alamat</string>
-    <string name="ui_edit_and_retry">Edit dan Retry</string>
+    <string name="ui_edit_and_retry">Edit dan coba lagi</string>
     <string name="ui_edit_quick_reply">Edit Jawaban Cepat</string>
     <string name="ui_edit_reorder_or_remove_the_prompts_shown_above_an_empty_composer">Edit, reorder, atau menghapus prompt yang ditunjukkan di atas komposer kosong.</string>
     <string name="ui_edit_routine">Edit rutinitas</string>
@@ -186,7 +186,7 @@
     <string name="ui_preview_voice">Prospek suara</string>
     <string name="ui_previous_version">Versi sebelumnya</string>
     <string name="ui_private_by_design">Privasi terjaga</string>
-    <string name="ui_prompt">Cepat</string>
+    <string name="ui_prompt">Perintah</string>
     <string name="ui_provider">Penyedia</string>
     <string name="ui_quick_replies">Balasan cepat</string>
     <string name="ui_reading_shared_content">Membaca konten yang dibagi</string>
@@ -228,7 +228,7 @@
     <string name="ui_rows">%1$s baris</string>
     <string name="ui_run">Jalankan</string>
     <string name="ui_run_now">Jalankan sekarang</string>
-    <string name="ui_run_receipts">Menggunakan resep</string>
+    <string name="ui_run_receipts">Catatan eksekusi</string>
     <string name="ui_run_this_in_terminal_on_your_computer_then_send_your_message_aga">Lakukan ini di Terminal pada komputer Anda, kemudian kirim pesan Anda lagi:</string>
     <string name="ui_runs_every">Berjalan setiap</string>
     <string name="ui_s_computer">Komputer %1$s</string>
@@ -420,12 +420,12 @@
     <string name="ai_schedule_total">Batas total: %1$s</string>
     <string name="ai_schedule_enable">Izinkan jadwal</string>
     <string name="ai_run_planned">Terjadwal</string>
-    <string name="ai_run_reserved">dana yang tersisa</string>
-    <string name="ai_run_dispatched">dikirim kepada penyedia</string>
+    <string name="ai_run_reserved">Dana dicadangkan</string>
+    <string name="ai_run_dispatched">Dikirim ke penyedia</string>
     <string name="ai_run_received">Menunggu penyelesaian</string>
     <string name="ai_run_skipped">Dilewati</string>
     <string name="ai_run_completed">selesai</string>
-    <string name="ai_run_incomplete">Tidak lengkap</string>
+    <string name="ai_run_incomplete">Belum selesai</string>
     <string name="ai_run_unconfirmed">Hasil yang tidak disahkan</string>
     <string name="today_title">Hari ini dan kenangan</string>
     <string name="today_replies">Jawaban lengkap hari ini</string>
@@ -573,8 +573,8 @@
     <string name="always_on_notification_text">Pemberitahuan akan sampai ke Anda bahkan dengan aplikasi ditutup</string>
     <string name="ui_room_council">yang Dewan</string>
     <string name="ui_room_council_critique">Termasuk kritik</string>
-    <string name="ai_twin_title">Kembaran AI</string>
-    <string name="ai_twin_question">Tanya Twin</string>
+    <string name="ai_twin_title">AI Twin</string>
+    <string name="ai_twin_question">Tanya AI Twin</string>
     <string name="ai_twin_lookup">Lihatlah pelajaran</string>
     <string name="ai_twin_semantic">Lihatlah dengan makna</string>
     <string name="ai_twin_draft">Rencana dengan memori</string>
@@ -589,7 +589,7 @@
     <string name="ai_twin_incomplete">Pelajaran yang disimpan tidak dapat disahkan sepenuhnya.</string>
     <string name="ai_twin_missing">Tidak ada pelajaran yang sesuai.</string>
     <string name="ai_twin_private_draft">Rencana pribadi</string>
-    <string name="ai_twin_paused">Kembar sudah berhenti.</string>
+    <string name="ai_twin_paused">AI Twin dijeda.</string>
     <string name="ui_language">Bahasa</string>
     <string name="settings_only_open">Hanya saat aplikasi terbuka</string>
     <string name="settings_background_on">StartupBot menampilkan notifikasi permanen agar pengingat dan hasil rutinitas tetap diterima meski aplikasi ditutup.</string>

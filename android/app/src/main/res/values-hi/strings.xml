@@ -87,7 +87,7 @@
     <string name="ui_each_computer_is_paired_separately_only_the_selected_computer_is">प्रत्येक कंप्यूटर को अलग-अलग पैक किया जाता है। केवल एक ही समय में चुने गए कंप्यूटर सक्रिय हैं।</string>
     <string name="ui_edit">बदलें</string>
     <string name="ui_edit_address">पता बदलें</string>
-    <string name="ui_edit_and_retry">Edit और Retry</string>
+    <string name="ui_edit_and_retry">बदलकर फिर कोशिश करें</string>
     <string name="ui_edit_quick_reply">जल्दी जवाब देना</string>
     <string name="ui_edit_reorder_or_remove_the_prompts_shown_above_an_empty_composer">संपादित करें, पुन: आदेश दें, या एक खाली कॉम्प्लेयर के ऊपर दिखाए गए प्रॉम्प्ट को हटा दें।</string>
     <string name="ui_edit_routine">रूटीन संपादित करें</string>
@@ -186,7 +186,7 @@
     <string name="ui_preview_voice">आवाज का पूर्वावलोकन</string>
     <string name="ui_previous_version">पिछला संस्करण</string>
     <string name="ui_private_by_design">आपकी निजता सुरक्षित है</string>
-    <string name="ui_prompt">जल्दी</string>
+    <string name="ui_prompt">निर्देश</string>
     <string name="ui_provider">प्रदाता</string>
     <string name="ui_quick_replies">तुरंत जवाब</string>
     <string name="ui_reading_shared_content">साझा सामग्री पढ़ने के लिए</string>
@@ -227,8 +227,8 @@
     <string name="ui_routines">रूटीन</string>
     <string name="ui_rows">%1$s करोड़</string>
     <string name="ui_run">चलाएँ</string>
-    <string name="ui_run_now">अब चलना</string>
-    <string name="ui_run_receipts">रिसेप्शन चलाएं</string>
+    <string name="ui_run_now">अभी चलाएँ</string>
+    <string name="ui_run_receipts">निष्पादन का रिकॉर्ड</string>
     <string name="ui_run_this_in_terminal_on_your_computer_then_send_your_message_aga">अपने कंप्यूटर पर टर्मिनल में यह चलाएं, फिर फिर अपना संदेश भेजें:</string>
     <string name="ui_runs_every">हर दौड़</string>
     <string name="ui_s_computer">%1$s के कंप्यूटर</string>
@@ -290,7 +290,7 @@
     <string name="ui_this_removes_the_saved_connection_from_this_phone_only_another_s">सेव किया हुआ कनेक्शन सिर्फ़ इस डिवाइस से हटेगा। सेव किया गया दूसरा कंप्यूटर उपलब्ध रहेगा।</string>
     <string name="ui_this_restores_the_four_chips_the_app_came_with_and_discards_your">यह चार चिप्स को पुनर्स्थापित करता है जो ऐप के साथ आया है और अपने स्वयं के डिस्कार्टर को छोड़ देता है।</string>
     <string name="ui_thought_process">विचार प्रक्रिया</string>
-    <string name="ui_threads">थ्रेड्स</string>
+    <string name="ui_threads">थ्रेड</string>
     <string name="ui_threads_routines">चैट और रूटीन</string>
     <string name="ui_time">समय</string>
     <string name="ui_title">शीर्षक</string>
@@ -419,13 +419,13 @@
     <string name="ai_schedule_per">प्रति बार अधिकतम: %1$s</string>
     <string name="ai_schedule_total">अधिकतम कुल राशि: %1$s</string>
     <string name="ai_schedule_enable">शेड्यूल की अनुमति दें</string>
-    <string name="ai_run_planned">योजना</string>
-    <string name="ai_run_reserved">आरक्षित धन</string>
-    <string name="ai_run_dispatched">प्रदाता को भेजा</string>
+    <string name="ai_run_planned">शेड्यूल किया गया</string>
+    <string name="ai_run_reserved">राशि आरक्षित है</string>
+    <string name="ai_run_dispatched">प्रदाता को भेजा गया</string>
     <string name="ai_run_received">सुलझाने का इंतजार</string>
-    <string name="ai_run_skipped">छोड़ा गया</string>
+    <string name="ai_run_skipped">छोड़ दिया गया</string>
     <string name="ai_run_completed">पूरा हुआ</string>
-    <string name="ai_run_incomplete">असफल</string>
+    <string name="ai_run_incomplete">अधूरा</string>
     <string name="ai_run_unconfirmed">परिणाम अस्वीकार</string>
     <string name="today_title">आज और यादें</string>
     <string name="today_replies">आज पूरा जवाब</string>
@@ -574,7 +574,7 @@
     <string name="ui_room_council">एआई परिषद</string>
     <string name="ui_room_council_critique">समालोचना दौर शामिल करें</string>
     <string name="ai_twin_title">AI Twin</string>
-    <string name="ai_twin_question">तौलिया से पूछें</string>
+    <string name="ai_twin_question">AI Twin से पूछें</string>
     <string name="ai_twin_lookup">एक सबक देखो</string>
     <string name="ai_twin_semantic">अर्थ के साथ देखो</string>
     <string name="ai_twin_draft">स्मृति के साथ डिजाइन</string>
@@ -589,7 +589,7 @@
     <string name="ai_twin_incomplete">बचाए गए सबक पूरी तरह से सत्यापित नहीं हो सकते थे।</string>
     <string name="ai_twin_missing">कोई अनुकूलन सबक नहीं</string>
     <string name="ai_twin_private_draft">निजी योजना</string>
-    <string name="ai_twin_paused">ट्विन को आराम मिल रहा है।</string>
+    <string name="ai_twin_paused">AI Twin रुका हुआ है।</string>
     <string name="ui_language">भाषा</string>
     <string name="settings_only_open">केवल ऐप खुला होने पर</string>
     <string name="settings_background_on">StartupBot एक स्थायी सूचना दिखाता है ताकि ऐप बंद होने पर भी आपको तय रिमाइंडर और रूटीन के नतीजे मिलें।</string>

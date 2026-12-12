@@ -4,7 +4,8 @@ set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 umask 077
 
-unit=openmausbot.service
+unit=
+needs_pin=false
 state_dir=/var/lib/openmausbot-npm-update
 journal=$state_dir/pending.json
 stable_url=https://raw.githubusercontent.com/tigerthong1102/MoonBot/channels/stable.json
@@ -23,13 +24,14 @@ physical_dir() {
   service_test -d "$1" && [[ $(as_service /usr/bin/readlink -f -- "$1") == "$1" ]]
 }
 package_version() {
-  as_service /usr/bin/jq -er 'select(.name == "openmausbot" and .bin.openmausbot == "cli.js" and .repository.url == "https://github.com/tigerthong1102/MoonBot.git") | .version | strings' "$1/package.json"
+  as_service /usr/bin/jq -er 'select((.name == "startupbot" or .name == "openmausbot") and .bin[.name] == "cli.js" and .repository.url == "https://github.com/tigerthong1102/MoonBot.git") | .version | strings' "$1/package.json"
 }
 
 read_service() {
-  local account uid home exec_start env entry
-  [[ $(property LoadState) == loaded && $(property NeedDaemonReload) == no &&
-    $(property FragmentPath) == "/etc/systemd/system/$unit" && -z $(property DropInPaths) &&
+  local account uid home exec_start env entry drops
+  local -a entries
+  [[ $(property LoadState) == loaded && ( $(property NeedDaemonReload) == no || -f $journal ) &&
+    $(property FragmentPath) == "/etc/systemd/system/$unit" &&
     $(property Type) == simple && $(property KillMode) == control-group && $(property Slice) == system.slice ]] ||
     die "Expected the documented systemd unit at /etc/systemd/system/$unit, with no overrides."
   for entry in EnvironmentFiles PassEnvironment UnsetEnvironment RootDirectory RootImage \
@@ -45,24 +47,84 @@ read_service() {
   service_home=$home
   prefix=$home/.local
   modules=$prefix/lib/node_modules
-  package_dir=$modules/openmausbot
-  data_dir=$home/.openmausbot
-  cli=$prefix/bin/openmausbot
+  pin_dir=/etc/systemd/system/$unit.d
+  pin_file=$pin_dir/90-startupbot-workspace.conf
+  drops=$(property DropInPaths)
+  [[ -z $drops || ( $drops == "$pin_file" && -f $pin_file && ! -L $pin_file &&
+    $(stat -c %u "$pin_file") == 0 && $(cat "$pin_file") == "$(pin_contents)" ) ]] ||
+    die "$unit has unrecognized overrides."
   exec_start=$(property ExecStart)
+  case "$exec_start" in
+    "{ path=$prefix/bin/startupbot ; "*) cli=$prefix/bin/startupbot ;;
+    "{ path=$prefix/bin/openmausbot ; "*) cli=$prefix/bin/openmausbot ;;
+    *) die "$unit does not start a recognized npm CLI." ;;
+  esac
   case "$exec_start" in
     "{ path=$cli ; argv[]=$cli serve --tunnel ; ignore_errors=no ; "*|\
     "{ path=$cli ; argv[]=$cli serve --tailscale ; ignore_errors=no ; "*) ;;
     *) die "$unit does not start the fixed-prefix npm CLI with --tunnel or --tailscale." ;;
   esac
   env=$(property Environment)
-  [[ $env == "HOME=$home PATH="* ]] || die "$unit must set HOME and PATH as in the Linux VPS guide."
-  service_path=${env#"HOME=$home PATH="}
-  [[ $service_path =~ ^(/[[:alnum:]_./-]+)(:/[[:alnum:]_./-]+)*$ ]] ||
-    die "$unit has additional environment settings or an unsupported PATH."
+  local found_home=false
+  service_path=
+  pinned_data=
+  read -r -a entries <<<"$env"
+  for entry in "${entries[@]}"; do
+    case "$entry" in
+      "HOME=$home") [[ $found_home == false ]] || die "Duplicate HOME."; found_home=true ;;
+      PATH=*) [[ -z $service_path ]] || die "Duplicate PATH."; service_path=${entry#PATH=} ;;
+      "OMB_DATA_DIR=$home/.openmausbot"|"OMB_DATA_DIR=$home/.startupbot")
+        [[ -z $pinned_data ]] || die "Duplicate OMB_DATA_DIR."; pinned_data=${entry#OMB_DATA_DIR=} ;;
+      *) die "$unit has additional environment settings or an unsupported PATH." ;;
+    esac
+  done
+  [[ $found_home == true && $service_path =~ ^(/[[:alnum:]_./-]+)(:/[[:alnum:]_./-]+)*$ ]] ||
+    die "$unit must set HOME and PATH as in the Linux VPS guide."
+  # Keep the actual installation slot throughout backup, upgrade and recovery;
+  # the legacy executable of a modern install also points into the startupbot package.
+  local cli_target
+  cli_target=$(as_service /usr/bin/readlink -m -- "$cli") || die "Cannot resolve the service CLI."
+  case "$cli_target" in
+    "$modules/startupbot/cli.js") package_dir=$modules/startupbot ;;
+    "$modules/openmausbot/cli.js") package_dir=$modules/openmausbot ;;
+    *) die "The CLI points outside a recognized installation." ;;
+  esac
 }
 
 fetch_json() {
   curl --disable -fsS --max-time 5 --max-filesize 65536 --noproxy '*' "$1"
+}
+# Unit account/home are validated above. Only an identified running fork may need this
+# service-local setting when an older binary implicitly used the historical folder.
+pin_contents() { printf '[Service]\nEnvironment=OMB_DATA_DIR=%s/.openmausbot\n' "$service_home"; }
+pin_workspace() {
+  local tmp
+  [[ $needs_pin == true ]] || return 0
+  [[ ! -e $pin_file && ! -L $pin_file && ! -L $pin_dir ]] || return 1
+  install -d -m 0755 -- "$pin_dir" || return 1
+  tmp=$(mktemp "$pin_dir/.workspace.XXXXXXXX") || return 1
+  if ! pin_contents >"$tmp" || ! chmod 0644 "$tmp" || ! ln -- "$tmp" "$pin_file"; then rm -f -- "$tmp"; return 1; fi
+  rm -- "$tmp" && sync -f "$pin_dir" && systemctl daemon-reload
+}
+unpin_workspace() {
+  [[ $needs_pin == true ]] || return 0
+  if [[ -e $pin_file || -L $pin_file ]]; then
+    [[ -f $pin_file && ! -L $pin_file && $(stat -c %u "$pin_file") == 0 &&
+      $(cat "$pin_file") == "$(pin_contents)" ]] || return 1
+    rm -- "$pin_file" && sync -f "$pin_dir" || return 1
+  fi
+  systemctl daemon-reload
+}
+identify_workspace() {
+  local pid candidate
+  if [[ -n $pinned_data ]]; then data_dir=$pinned_data; return; fi
+  pid=$(fetch_json "$local_url/api/health" | jq -er '.pid | numbers') || die "Cannot identify the active workspace."
+  if [[ ! $pid =~ ^[1-9][0-9]*$ || $(property ControlGroup) != "/system.slice/$unit" ]] ||
+    ! grep -Fxq "0::/system.slice/$unit" "/proc/$pid/cgroup"; then die "Cannot identify the active service process."; fi
+  for candidate in "$service_home/.startupbot" "$service_home/.openmausbot"; do
+    if grep -zFxq "OMB_DATA_DIR=$candidate" "/proc/$pid/environ"; then data_dir=$candidate; return; fi
+  done
+  die "Cannot identify the active workspace."
 }
 healthy() {
   local health pid group process_data
@@ -119,14 +181,15 @@ stop_service() {
 set_work_paths() {
   data_work=$service_home/.openmausbot-update.$run_id
   package_work=$modules/.openmausbot-update.$run_id
-  staged_package=$package_work/install/lib/node_modules/openmausbot
+  case "$target_version" in 0.*) archive_name=openmausbot ;; *) archive_name=startupbot ;; esac
+  staged_package=$package_work/install/lib/node_modules/$archive_name
 }
 write_phase() {
   local next=$1 temporary
   temporary=$(mktemp "$state_dir/.pending.XXXXXXXX") || return 1
   jq -n --arg phase "$next" --arg run "$run_id" --arg user "$service_user" --arg home "$service_home" \
-    --arg old "$old_version" --arg target "$target_version" --arg engines "$engine_before" --arg inode "$restore_inode" \
-    '{phase: $phase, run: $run, user: $user, home: $home, old: $old, target: $target, engines: $engines, restoreInode: $inode}' \
+    --arg unit "$unit" --argjson pin "$needs_pin" --arg dataName "${data_dir##*/}" --arg old "$old_version" --arg target "$target_version" --arg engines "$engine_before" --arg inode "$restore_inode" \
+    '{phase: $phase, run: $run, user: $user, home: $home, old: $old, target: $target, engines: $engines, restoreInode: $inode, dataName: $dataName, unit: $unit, pin: $pin}' \
     >"$temporary" && mv -fT -- "$temporary" "$journal" || return 1
   phase=$next
   sync -f "$state_dir"
@@ -172,18 +235,24 @@ restore_previous() {
       as_service /usr/bin/sync -f "$data_dir" && write_phase restored || return 1
   fi
   [[ $(package_version "$package_dir") == "$old_version" ]] &&
-    systemctl start "$unit" && wait_healthy "$old_version" && clear_journal
+    unpin_workspace && systemctl start "$unit" && wait_healthy "$old_version" && clear_journal
 }
 
 failed_update() {
   printf '%s\n' "$*" >&2
   if restore_previous; then
-    die "OpenMausBot $old_version is running again. Update files are in $data_work and $package_work."
+    die "StartupBot $old_version is running again. Update files are in $data_work and $package_work."
   fi
   die "Recovery is incomplete. See $journal and $data_work, then run this script with --rollback."
 }
 
 read_pending() {
+  local data_name
+  data_name=$(jq -er '.dataName // ".openmausbot" | strings' "$journal")
+  case "$data_name" in .startupbot|.openmausbot) data_dir=$service_home/$data_name ;; *) die "Unrecognized workspace in recovery journal." ;; esac
+  [[ -z $pinned_data || $pinned_data == "$data_dir" ]] || die "The service workspace changed during recovery."
+  needs_pin=$(jq -r 'if has("pin") then .pin else false end | tostring' "$journal")
+  [[ $needs_pin == false || ( $needs_pin == true && $data_name == .openmausbot ) ]] || die "Invalid recovery workspace setting."
   phase=$(jq -er '.phase | strings' "$journal")
   run_id=$(jq -er '.run | strings' "$journal")
   old_version=$(jq -er '.old | strings' "$journal")
@@ -221,6 +290,16 @@ install -d -m 0700 -- "$state_dir"
 [[ $(stat -c %u -- "$state_dir") == 0 ]] || die "$state_dir must be owned by root."
 exec 9>"$state_dir/lock"
 flock -n 9 || die "Another npm service update is running."
+if [[ -f $journal ]]; then
+  unit=$(jq -er '.unit // "openmausbot.service" | strings' "$journal")
+elif [[ -e /etc/systemd/system/startupbot.service && -e /etc/systemd/system/openmausbot.service ]]; then
+  die "Both service definitions exist. Select the intended installation manually."
+elif [[ -e /etc/systemd/system/startupbot.service ]]; then
+  unit=startupbot.service
+else
+  unit=openmausbot.service
+fi
+[[ $unit == startupbot.service || $unit == openmausbot.service ]] || die "Invalid recovery service."
 read_service
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -229,13 +308,14 @@ if [[ -f $journal ]]; then
   read_pending
   [[ $mode == rollback ]] ||
     die "An update to $target_version stopped at $phase. See $journal and $data_work. Use --rollback to restore $old_version."
-  printf 'Recovering OpenMausBot %s from %s.\n' "$old_version" "$data_work"
+  printf 'Recovering StartupBot %s from %s.\n' "$old_version" "$data_work"
   restore_previous || die "Recovery is incomplete. Check $journal and journalctl -u $unit, then retry --rollback."
-  printf 'OpenMausBot %s is running again.\n' "$old_version"
+  printf 'StartupBot %s is running again.\n' "$old_version"
   exit 0
 fi
 [[ $mode == update ]] || die "There is no interrupted update to recover."
 
+identify_workspace
 for dir in "$service_home" "$package_dir" "$data_dir"; do
   physical_dir "$dir" || die "Expected a real directory at $dir."
 done
@@ -244,26 +324,29 @@ for dir in "$package_dir" "$data_dir"; do
 done
 [[ $(as_service /usr/bin/readlink -f -- "$cli") == "$package_dir/cli.js" ]] ||
   die "The service CLI does not point into the fixed npm prefix."
-old_version=$(package_version "$package_dir") || die "Can't read the installed OpenMausBot package."
+old_version=$(package_version "$package_dir") || die "Can't read the installed StartupBot package."
 [[ $old_version =~ $version_pattern ]] || die "Unsupported installed version: $old_version"
 target_version=$(curl --disable -fsS --proto '=https' --max-time 15 --max-filesize 65536 "$stable_url" |
   jq -er '.version | strings') || die "Can't read the stable release. The service was not stopped."
 [[ $target_version =~ $version_pattern ]] || die "The stable channel returned an invalid version."
 if [[ $target_version == "$old_version" ||
   $(printf '%s\n' "$old_version" "$target_version" | LC_ALL=C sort -V | tail -n 1) != "$target_version" ]]; then
-  printf 'OpenMausBot %s is already at or ahead of stable (%s).\n' "$old_version" "$target_version"
+  printf 'StartupBot %s is already at or ahead of stable (%s).\n' "$old_version" "$target_version"
   exit 0
 fi
-healthy "$old_version" || die "Can't verify that $unit is serving OpenMausBot $old_version on port 8799."
+healthy "$old_version" || die "Can't verify that $unit is serving StartupBot $old_version on port 8799."
 
+if [[ $target_version != 0.* && $data_dir == "$service_home/.openmausbot" && -z $pinned_data ]]; then
+  needs_pin=true
+fi
 run_slot=$(mktemp -d "$state_dir/run.XXXXXXXX")
 run_id=${run_slot##*.}
 rmdir -- "$run_slot"
 set_work_paths
 as_service /usr/bin/mkdir -m 0700 -- "$data_work" "$package_work"
-printf 'Staging OpenMausBot %s for %s.\n' "$target_version" "$unit"
-as_service npm install --global --prefix "$package_work/install" --no-audit --no-fund "https://github.com/tigerthong1102/MoonBot/releases/download/v$target_version/openmausbot-$target_version.tgz" ||
-  die "npm could not stage OpenMausBot $target_version. The service was not stopped."
+printf 'Staging StartupBot %s for %s.\n' "$target_version" "$unit"
+as_service npm install --global --prefix "$package_work/install" --no-audit --no-fund "https://github.com/tigerthong1102/MoonBot/releases/download/v$target_version/$archive_name-$target_version.tgz" ||
+  die "npm could not stage StartupBot $target_version. The service was not stopped."
 [[ $(package_version "$staged_package") == "$target_version" ]] ||
   die "The staged package did not report version $target_version. The service was not stopped."
 physical_dir "$staged_package" || die "npm staged the package at an unexpected path."
@@ -282,12 +365,16 @@ if ! physical_dir "$data_dir" ||
 fi
 write_phase applying || failed_update "Could not record the backup."
 
-if ! as_service /usr/bin/mv -T -- "$package_dir" "$package_work/previous" ||
+if ! pin_workspace || ! as_service /usr/bin/mv -T -- "$package_dir" "$package_work/previous" ||
   ! as_service /usr/bin/mv -T -- "$staged_package" "$package_dir" ||
   ! as_service /usr/bin/sync -f "$package_dir" ||
   ! systemctl start "$unit" || ! wait_healthy "$target_version"; then
-  failed_update "OpenMausBot $target_version could not be started successfully."
+  failed_update "StartupBot $target_version could not be started successfully."
+fi
+if [[ $archive_name == startupbot && ! -e $prefix/bin/startupbot && ! -L $prefix/bin/startupbot ]]; then
+  as_service /usr/bin/ln -s -- "../lib/node_modules/${package_dir##*/}/cli.js" "$prefix/bin/startupbot" ||
+    failed_update "Could not install the startupbot command."
 fi
 clear_journal
-printf 'OpenMausBot %s is running. Backup: %s/snapshot. Previous package: %s/previous.\n' \
+printf 'StartupBot %s is running. Backup: %s/snapshot. Previous package: %s/previous.\n' \
   "$target_version" "$data_work" "$package_work"

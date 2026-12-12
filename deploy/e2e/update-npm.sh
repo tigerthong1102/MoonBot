@@ -39,7 +39,7 @@ const port = require('update-fixture-dependency');
 const { version } = require('./package.json');
 if (!process.argv.includes('--http-child')) {
   const child = fork(__filename, ['--http-child'], {
-    env: { ...process.env, OMB_DATA_DIR: join(process.env.HOME, '.openmausbot'), OMB_PORT: String(port) },
+    env: { ...process.env, OMB_DATA_DIR: process.env.OMB_DATA_DIR || join(process.env.HOME, version.startsWith('0.') ? '.openmausbot' : '.startupbot'), OMB_PORT: String(port) },
   });
   child.on('exit', code => process.exit(code ?? 1));
 } else {
@@ -53,9 +53,10 @@ if (!process.argv.includes('--http-child')) {
 }
 JS
 chmod 755 "$fixture/package/cli.js"
-for version in 0.1.1 0.1.2 0.1.3 0.1.4 0.1.5; do
-  jq -n --arg version "$version" --arg dep "file:$fixture/update-fixture-dependency-1.0.0.tgz" \
-    '{name:"openmausbot", $version, repository:{url:"https://github.com/tigerthong1102/MoonBot.git"}, bin:{openmausbot:"cli.js"}, dependencies:{"update-fixture-dependency":$dep}}' >"$fixture/package/package.json"
+for version in 0.1.1 0.1.2 0.1.3 0.1.4 0.1.5 1.0.0; do
+  if [[ $version == 0.* ]]; then name=openmausbot; else name=startupbot; fi
+  jq -n --arg name "$name" --arg version "$version" --arg dep "file:$fixture/update-fixture-dependency-1.0.0.tgz" \
+    '{$name, $version, repository:{url:"https://github.com/tigerthong1102/MoonBot.git"}, bin:{($name):"cli.js", openmausbot:"cli.js"}, dependencies:{"update-fixture-dependency":$dep}}' >"$fixture/package/package.json"
   "$npm_bin" pack --quiet --pack-destination "$fixture" "$fixture/package"
 done
 as_account "$npm_bin" install --offline --global --prefix "$home/.local" "$fixture/openmausbot-0.1.1.tgz"
@@ -63,10 +64,10 @@ ln -s "$npm_bin" "$fixture/npm"
 cat >"$home/.local/bin/npm" <<'EOF'
 #!/bin/bash
 args=("$@")
-[[ ${args[-1]} =~ ^https://github\.com/tigerthong1102/MoonBot/releases/download/v([0-9.]+)/openmausbot-([0-9.]+)\.tgz$ ]] && [[ ${BASH_REMATCH[1]} == "${BASH_REMATCH[2]}" ]] || exit 1
-release=${BASH_REMATCH[1]}
+[[ ${args[-1]} =~ ^https://github\.com/tigerthong1102/MoonBot/releases/download/v([0-9.]+)/(openmausbot|startupbot)-([0-9.]+)\.tgz$ ]] && [[ ${BASH_REMATCH[1]} == "${BASH_REMATCH[3]}" ]] || exit 1
+release=${BASH_REMATCH[2]}-${BASH_REMATCH[1]}
 unset 'args[-1]'
-exec /var/lib/omb-npm-update-fixture/npm "${args[@]}" --offline "/var/lib/omb-npm-update-fixture/openmausbot-$release.tgz"
+exec /var/lib/omb-npm-update-fixture/npm "${args[@]}" --offline "/var/lib/omb-npm-update-fixture/$release.tgz"
 EOF
 chmod 755 "$home/.local/bin/npm"
 chown "$account:$account" "$home/.local/bin/npm"
@@ -193,4 +194,14 @@ wait_version 0.1.2
 [[ -f $home/.openmausbot/before-update && ! -e $home/.openmausbot/new-after-reboot && ! -e $journal ]]
 [[ -f $failed/data/0.1.5 ]]
 compgen -G "$workspace/failed-data.*/data/new-after-reboot" >/dev/null
+# Both homes may exist. The update must preserve the actual workspace and keep the
+# legacy service command working after switching package identity.
+as_account mkdir "$home/.startupbot"
+as_account touch "$home/.startupbot/unrelated"
+stable 1.0.0
+"$updater"
+[[ $(health version) == 1.0.0 && -f $home/.openmausbot/1.0.0 && ! -e $home/.startupbot/1.0.0 ]]
+[[ -f $home/.startupbot/unrelated && -x $home/.local/bin/startupbot && -x $home/.local/bin/openmausbot ]]
+[[ $(jq -r .name "$modules/openmausbot/package.json") == startupbot ]]
+[[ $(systemctl show openmausbot.service -p Environment --value) == *"OMB_DATA_DIR=$home/.openmausbot"* && ! -e $journal ]]
 printf 'Linux npm service update fixture passed.\n'

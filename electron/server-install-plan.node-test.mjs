@@ -106,14 +106,14 @@ test("install and uninstall scripts take only validated values", () => {
 test("service files quote paths with spaces, quotes, % and $, and refuse line breaks", () => {
   const layout = serviceLayout({ home: "/home/it's 100% $me", port: 8801 });
   const unit = userSystemdUnit(layout);
-  assert.match(unit, /^ExecStart="\/home\/it's 100%% \$\$me\/\.openmausbot-server\/node\/24\.22\.0\/bin\/node" .* "serve" "--port" "8801" "--data-dir" /m);
-  assert.match(unit, /^Environment="OMB_DATA_DIR=\/home\/it's 100%% \$\$me\/\.openmausbot-server\/data"$/m);
+  assert.match(unit, /^ExecStart="\/home\/it's 100%% \$\$me\/\.startupbot-server\/node\/24\.22\.0\/bin\/node" .* "serve" "--port" "8801" "--data-dir" /m);
+  assert.match(unit, /^Environment="OMB_DATA_DIR=\/home\/it's 100%% \$\$me\/\.startupbot-server\/data"$/m);
   assert.match(unit, /^WantedBy=default\.target$/m);
   assert.match(unit, /^Environment="OMB_INSTALLED_BY=desktop-ssh"$/m, "the server knows this app updates it");
   assert.doesNotMatch(unit, /^User=/m);
   const plist = userLaunchdPlist(serviceLayout({ home: "/Users/a&b <c>", port: 8799 }));
-  assert.match(plist, /<string>\/Users\/a&amp;b &lt;c&gt;\/\.openmausbot-server\/data<\/string>/);
-  assert.match(plist, /<string>com\.openmausbot\.server<\/string>/);
+  assert.match(plist, /<string>\/Users\/a&amp;b &lt;c&gt;\/\.startupbot-server\/data<\/string>/);
+  assert.match(plist, /<string>ai\.startupbot\.server<\/string>/);
   assert.throws(() => serviceLayout({ home: "/home/a\nExecStartPre=/bin/evil", port: 8799 }) && userSystemdUnit(serviceLayout({ home: "/home/a\nx", port: 8799 })), /line break/);
 });
 
@@ -168,13 +168,13 @@ function fakeInstallHome() {
     "case \"$1\" in",
     "  view) echo \"registry lookup refused\" >&2; exit 1;;",
     "  install)",
-    "    V=${4##*/openmausbot-}; V=${V%.tgz}",
-    "    [ \"$4\" = \"https://github.com/tigerthong1102/MoonBot/releases/download/v$V/openmausbot-$V.tgz\" ] || exit 1",
+    "    F=${4##*/}; N=${F%%-*}; V=${F#*-}; V=${V%.tgz}",
+    "    [ \"$4\" = \"https://github.com/tigerthong1102/MoonBot/releases/download/v$V/$N-$V.tgz\" ] || exit 1",
     "    [ ! -f \"$L\" ] || grep -qx \"$V\" \"$L\" || exit 1",
     "    [ -f \"$HOME/npmfail\" ] && { echo 'npm ERR! network' >&2; exit 1; }",
     "    [ -f \"$HOME/npmslow\" ] && sleep 3",
-    "    D=\"$3/node_modules/openmausbot\"; mkdir -p \"$D/dist-server\" \"$npm_config_cache\"; echo x >\"$D/dist-server/openmausbot.js\"",
-    "    printf '{\"name\":\"openmausbot\",\"version\":\"%s\",\"bin\":{\"openmausbot\":\"cli.js\"},\"repository\":{\"url\":\"https://github.com/tigerthong1102/MoonBot.git\"}}' \"$V\" >\"$D/package.json\"; head -c 200000 /dev/zero >\"$npm_config_cache/blob\";;",
+    "    D=\"$3/node_modules/$N\"; mkdir -p \"$D/dist-server\" \"$npm_config_cache\"; echo x >\"$D/dist-server/openmausbot.js\"",
+    "    printf '{\"name\":\"%s\",\"version\":\"%s\",\"bin\":{\"openmausbot\":\"cli.js\",\"startupbot\":\"cli.js\"},\"repository\":{\"url\":\"https://github.com/tigerthong1102/MoonBot.git\"}}' \"$N\" \"$V\" >\"$D/package.json\"; head -c 200000 /dev/zero >\"$npm_config_cache/blob\";;",
     "esac",
   ].join("\n") + "\n");
   chmodSync(join(bin, "node"), 0o755);
@@ -530,4 +530,57 @@ test("an install is known by the id it wrote there and the user, never by the ma
 
 test("ssh's own words when the far end hangs up", () => {
   assert.equal(sshProblem("Connection to 203.0.113.7 closed by remote host."), "unreachable");
+});
+
+test("formerly managed remote installs keep their folder and their service entry point", () => {
+  const box = fakeInstallHome();
+  try {
+    const old = join(box.home, ".openmausbot-server");
+    const pkg = join(old, "app", "0.1.201", "node_modules", "openmausbot");
+    mkdirSync(pkg, { recursive: true });
+    symlinkSync("app/0.1.201", join(old, "current"));
+    writeFileSync(join(old, "install-id"), "1".repeat(32));
+    const manifest = { name: "openmausbot", version: "0.1.201", repository: { url: "https://example.invalid/unrelated" } };
+    writeFileSync(join(pkg, "package.json"), JSON.stringify(manifest));
+    const check = () => parseFacts(box.run(preflightScript()).out);
+    assert.equal(check().legacy_folder, undefined);
+    manifest.repository.url = "https://github.com/tigerthong1102/MoonBot.git";
+    writeFileSync(join(pkg, "package.json"), JSON.stringify(manifest));
+    assert.equal(check().legacy_folder, "yes");
+    assert.equal(check().legacy_entry, "yes");
+    assert.equal(check().installed, manifest.version);
+    assert.match(serviceLayout({ home: box.home, folder: ".openmausbot-server", port: 8799, legacyEntry: true }).command[1], /node_modules\/openmausbot\//);
+    assert.match(serviceLayout({ home: box.home, port: 8799 }).command[1], /\.startupbot-server\/current\/node_modules\/startupbot\//);
+  } finally { box.done(); }
+});
+
+test("fresh services use StartupBot IDs and repairs and removals follow the matching workspace", () => {
+  for (const keep of ["systemd", "launchd"]) {
+    const box = fakeInstallHome();
+    try {
+      const bin = join(box.home, "standins");
+      mkdirSync(bin);
+      for (const command of ["systemctl", "loginctl", "launchctl", "curl", "uname"]) {
+        const reply = command === "uname" ? (keep === "systemd" ? "Linux" : "Darwin") : command === "curl" ? '{"app":"openmausbot"}' : "ok";
+        writeFileSync(join(bin, command), `#!/bin/sh\nprintf '%s\\n' '${reply}'\n`, { mode: 0o755 });
+      }
+      box.env.PATH = bin + ":" + box.env.PATH;
+      const dir = join(box.home, keep === "systemd" ? ".config/systemd/user" : "Library/LaunchAgents");
+      const current = join(dir, keep === "systemd" ? "startupbot-server.service" : "ai.startupbot.server.plist");
+      const legacy = join(dir, keep === "systemd" ? "openmausbot-server.service" : "com.openmausbot.server.plist");
+      const layout = serviceLayout({ home: box.home, port: 8799 });
+      const start = () => box.run(startScript({ layout, keep, port: 8799, waitSeconds: 2 }));
+      assert.equal(start().code, 0);
+      assert.ok(existsSync(current));
+      const oldUnit = keep === "systemd" ? userSystemdUnit(layout) : userLaunchdPlist(layout, "com.openmausbot.server");
+      rmSync(current);
+      writeFileSync(legacy, oldUnit);
+      assert.equal(start().code, 0);
+      assert.equal(existsSync(current), false);
+      writeFileSync(current, "an unrelated service");
+      assert.equal(box.run(uninstallScript({})).code, 0);
+      assert.equal(existsSync(legacy), false);
+      assert.equal(readFileSync(current, "utf8"), "an unrelated service");
+    } finally { box.done(); }
+  }
 });

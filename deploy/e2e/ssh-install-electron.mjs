@@ -203,7 +203,7 @@ try {
   const saved = environments().environments.find((entry) => entry.ssh?.target === "e2e-box");
   assert.ok(saved, "saved with its ssh details");
   const origin = saved.origin;
-  const unit = "~/.config/systemd/user/openmausbot-server.service";
+  const unit = "~/.config/systemd/user/startupbot-server.service";
   const readVerifier = () => box.asMaus(`sed -n 's/.*OMB_SSH_PAIR_DIGEST=\\([0-9a-f]*\\).*/\\1/p' ${unit}`).trim();
   const verifiers = [readVerifier()];
   const cookies = await main(`return (await electron.session.defaultSession.cookies.get({ url: ${JSON.stringify(origin)} })).map((cookie) => cookie.name);`);
@@ -237,7 +237,7 @@ try {
   assert.equal(await until(`document.querySelector("[data-setup-ready]") ? "ready" : document.querySelector("[data-setup-failure]")?.textContent ?? ""`, { ms: 600_000, what: "the update to finish" }), "ready");
   await shot("06-updated");
   assert.equal(JSON.parse(box.asMaus("curl -fsS http://127.0.0.1:8799/api/health")).version, NEW);
-  assert.equal(box.asMaus("readlink ~/.openmausbot-server/previous").trim(), `app/${OLD}`);
+  assert.equal(box.asMaus("readlink ~/.startupbot-server/previous").trim(), `app/${OLD}`);
   await click("[data-setup-done]");
   await until(`Boolean(document.querySelector('[data-device-node="${node}"]'))`, { what: "the server's row after the update" });
   if (!(await inPage(`Boolean(document.querySelector('[data-device-details="${node}"]'))`))) await click(`[data-device-node="${node}"]`);
@@ -257,7 +257,7 @@ try {
   writeFileSync(join(paths.userData, "environments.json"), JSON.stringify(legacy), { mode: 0o600 });
   box.asMaus(`sed -i '/OMB_SSH_PAIR_DIGEST=/d; /OMB_TUNNEL_SOCKET=/d; /OMB_LOOPBACK_TRUST=/d' ${unit}`);
   box.asMaus("systemctl --user daemon-reload");
-  box.asMaus("systemctl --user restart openmausbot-server.service");
+  box.asMaus("systemctl --user restart startupbot-server.service");
   await launch(NEW);
   await until(`location.port === "${PORTS[0]}" && Boolean(document.querySelector("#root > *"))`, { ms: 120_000, what: "the local page with a legacy entry" });
   const before = await inPage(`new Promise(resolve => { const off = window.ogb.serverInstall.onTunnels(v => { off(); resolve(v[${JSON.stringify(saved.id)}]); }); })`);
@@ -280,7 +280,7 @@ try {
   const sessions = await main(`return (await (await electron.session.defaultSession.fetch(${JSON.stringify(origin + "/api/auth/sessions")}, { credentials: "include" })).json()).sessions.map(s => s.id);`);
   assert.ok(sessions.includes(freshSession) && !sessions.includes(oldSession), "only the repaired session is still active");
   assert.match(freshSession, /^[A-Za-z0-9_-]+$/);
-  const cookieOnly = box.asMaus(`~/.openmausbot-server/node/*/bin/node -e 'const data=JSON.parse(require("node:fs").readFileSync(process.env.HOME+"/.openmausbot-server/data/sessions.json")); console.log(data.sessions.some(s=>s.id===process.argv[1] && s.cookieOnly===true))' ${freshSession}`).trim();
+  const cookieOnly = box.asMaus(`~/.startupbot-server/node/*/bin/node -e 'const data=JSON.parse(require("node:fs").readFileSync(process.env.HOME+"/.startupbot-server/data/sessions.json")); console.log(data.sessions.some(s=>s.id===process.argv[1] && s.cookieOnly===true))' ${freshSession}`).trim();
   assert.equal(cookieOnly, "true", "issued a cookie-only session");
   assert.deepEqual(await (await fetch(origin + "/api/health")).json(), { app: "openmausbot" });
   assert.equal((await fetch(origin + "/api/auth/sessions")).status, 403, "unpaired forwarded client has no session access");
@@ -289,7 +289,7 @@ try {
   verifiers.push(readVerifier());
   assert.ok(verifiers.every(v => /^[0-9a-f]{64}$/.test(v)));
   const publicState = await inPage(`new Promise(resolve => { const off = window.ogb.serverInstall.onState(v => { off(); resolve(JSON.stringify(v)); }); })`);
-  const outputs = [publicState, JSON.stringify(repaired), readFileSync(join(paths.evidence, "electron.log"), "utf8"), box.asMaus("journalctl --user -u openmausbot-server.service --no-pager")];
+  const outputs = [publicState, JSON.stringify(repaired), readFileSync(join(paths.evidence, "electron.log"), "utf8"), box.asMaus("journalctl --user -u startupbot-server.service --no-pager")];
   for (const output of outputs) {
     assert.equal(/omb_(?:sess|pair)_[A-Za-z0-9_-]{43}|SSH_PAIR_END/.test(output), false, "logs and public results must omit session, pairing and setup material");
     assert.equal([...output.matchAll(/[A-Za-z0-9_-]{43}/g)].some(([value]) => verifiers.includes(createHash("sha256").update(value).digest("hex"))), false, "logs and public results must omit the setup proof");
@@ -311,7 +311,7 @@ try {
   const remainingCookies = await main(`return (await electron.session.defaultSession.cookies.get({ url: ${JSON.stringify(origin)} })).map(cookie => cookie.name);`);
   const sessionCookie = cookies.find(name => name.startsWith("omb_session_"));
   assert.ok(!remainingCookies.includes(sessionCookie), "cleared the removed server’s paired session cookie");
-  const left = box.asMaus("ls -A ~/.openmausbot-server; ls ~/.config/systemd/user/ 2>/dev/null || true").trim().split("\n");
+  const left = box.asMaus("ls -A ~/.startupbot-server; ls ~/.config/systemd/user/ 2>/dev/null || true").trim().split("\n");
   assert.deepEqual(left.filter((line) => line && line !== "default.target.wants"), ["data", "logs"]);
   const egress = existsSync(join(root, "egress.log")) ? readFileSync(join(root, "egress.log"), "utf8").split("\n").filter((line) => line.includes("blocked")) : [];
   log(`   the app's own blocked attempts to reach beyond this computer: ${egress.length}`);

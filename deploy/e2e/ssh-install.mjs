@@ -84,7 +84,7 @@ try {
   assert.equal(health.app, "openmausbot");
   assert.equal(docker("exec", "-u", "maus", NAME, "sh", "-c", "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user is-enabled openmausbot-server").trim(), "enabled");
 
-  const ROOT = "/home/maus/.openmausbot-server";
+  const ROOT = "/home/maus/.startupbot-server";
   const versionsThere = () => docker("exec", "-u", "maus", NAME, "ls", `${ROOT}/app`).trim().split("\n").filter(Boolean).sort((a, b) => compareVersions(a, b));
   const installId = () => docker("exec", "-u", "maus", NAME, "cat", `${ROOT}/install-id`).trim();
   const firstId = installId();
@@ -126,7 +126,7 @@ try {
 
   console.log("2b. an update whose new version doesn't start goes back to the one before");
   const brokenManifest = JSON.stringify({ name: "openmausbot", version: "9.9.9", bin: { openmausbot: "cli.js" }, repository: { url: "https://github.com/tigerthong1102/MoonBot.git" } });
-  docker("exec", "-u", "maus", NAME, "sh", "-c", `d=~/.openmausbot-server/app/9.9.9/node_modules/openmausbot && mkdir -p "$d/dist-server" && echo 'process.exit(3)' >"$d/dist-server/openmausbot.js" && printf '%s' '${brokenManifest}' >"$d/package.json"`);
+  docker("exec", "-u", "maus", NAME, "sh", "-c", `d=~/.startupbot-server/app/9.9.9/node_modules/openmausbot && mkdir -p "$d/dist-server" && echo 'process.exit(3)' >"$d/dist-server/openmausbot.js" && printf '%s' '${brokenManifest}' >"$d/package.json"`);
   const broken = createServerInstall({
     client, tunnels, version: "9.9.9", deviceLabel: "e2e laptop", freePort: () => freeLoopbackPort(), newId: () => "e2e-id",
     environments: () => saved, save: (entry) => entry.id, fetch, sessionFetch, cookies,
@@ -134,7 +134,7 @@ try {
   broken.start({ target: "e2e-box" });
   while (broken.view().status === "running") await sleep(500);
   assert.deepEqual([broken.view().failure?.step, broken.view().failure?.code], ["start", "rolledBack"]);
-  assert.equal(docker("exec", "-u", "maus", NAME, "readlink", "/home/maus/.openmausbot-server/current").trim(), `app/${version}`);
+  assert.equal(docker("exec", "-u", "maus", NAME, "readlink", "/home/maus/.startupbot-server/current").trim(), `app/${version}`);
   assert.equal((await (await sessionFetch(`${origin}/api/health`)).json()).version, version);
 
   console.log("3. the service restarts there: the tunnel keeps answering");
@@ -205,7 +205,7 @@ try {
   const removed = await install.uninstall("e2e-id");
   assert.equal(cookieJar.size, 0, "removed the verified SSH session");
   assert.deepEqual(removed, { ok: true });
-  const left = docker("exec", "-u", "maus", NAME, "sh", "-c", "ls -A ~/.openmausbot-server; ls ~/.config/systemd/user/ 2>/dev/null || true").trim().split("\n");
+  const left = docker("exec", "-u", "maus", NAME, "sh", "-c", "ls -A ~/.startupbot-server; ls ~/.config/systemd/user/ 2>/dev/null || true").trim().split("\n");
   assert.deepEqual(left.filter((line) => line && line !== "default.target.wants"), ["data", "logs"]);
   console.log("ssh install e2e: passed");
 } finally {

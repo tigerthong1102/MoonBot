@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { startupbotRelease } from "../../shared/startupbot-release.mjs";
 
@@ -19,20 +19,25 @@ export function prepareArchives(home, versions) {
   const manifestFile = join(stage, "package.json"), bundleFile = join(stage, "dist-server", "package.json");
   const originalManifest = readFileSync(manifestFile), originalBundle = readFileSync(bundleFile);
   const manifest = JSON.parse(originalManifest.toString()), bundle = JSON.parse(originalBundle.toString());
-  assert.equal(manifest.name, "openmausbot");
+  assert.equal(manifest.name, "startupbot");
+  assert.equal(manifest.bin?.startupbot, "cli.js");
   assert.equal(manifest.bin?.openmausbot, "cli.js");
   assert.equal(manifest.repository?.url, "https://github.com/tigerthong1102/MoonBot.git");
   assert.equal(bundle.version, manifest.version);
   assert.equal(versions.at(-1), manifest.version);
   for (const version of versions) {
-    assert.ok(startupbotRelease(version));
+    const release = startupbotRelease(version);
+    assert.ok(release);
+    const archive = basename(new URL(release.archiveUrl).pathname);
+    const packageName = archive.split("-")[0];
+    const fixture = { ...manifest, name: packageName, version, bin: packageName === "openmausbot" ? { openmausbot: "cli.js" } : manifest.bin };
     const current = version === manifest.version;
-    writeFileSync(manifestFile, current ? originalManifest : JSON.stringify({ ...manifest, version }));
+    writeFileSync(manifestFile, current ? originalManifest : JSON.stringify(fixture));
     writeFileSync(bundleFile, current ? originalBundle : JSON.stringify({ ...bundle, version }));
     const fileName = execFileSync("npm", ["pack", "--offline", "--ignore-scripts", "--silent", "--pack-destination", output], { cwd: stage, encoding: "utf8" }).trim();
-    assert.equal(fileName, `openmausbot-${version}.tgz`);
+    assert.equal(fileName, archive);
     const packed = JSON.parse(execFileSync("tar", ["-xOf", join(output, fileName), "package/package.json"], { encoding: "utf8" }));
-    assert.deepEqual(packed, { ...manifest, version });
+    assert.deepEqual(packed, fixture);
     if (current) {
       for (const file of ["package.json", "dist-server/package.json", "cli.js", "dist-server/openmausbot.js", "dist-server/index.js", "dist/index.html"]) {
         const delivered = execFileSync("tar", ["-xOf", join(output, fileName), "package/" + file], { maxBuffer: 64 * 1024 * 1024 });
@@ -55,7 +60,7 @@ export function withLocalArchives(client) {
       assert.ok(script.split("\n").includes(line), "SSH script must request the matching fork archive");
       assert.ok(script.includes('npm install --prefix "$APP.partial" "$ARCHIVE"'), "SSH npm must install the validated archive");
       assert.doesNotMatch(script, /npm view/);
-      script = script.replace(line, `ARCHIVE='${ARCHIVES_DIR}/openmausbot-${version}.tgz'`);
+      script = script.replace(line, `ARCHIVE='${ARCHIVES_DIR}/${basename(new URL(release.archiveUrl).pathname)}'`);
     }
     return client.run(target, script, options);
   } };

@@ -80,8 +80,6 @@ read_service() {
   done
   [[ $found_home == true && $service_path =~ ^(/[[:alnum:]_./-]+)(:/[[:alnum:]_./-]+)*$ ]] ||
     die "$unit must set HOME and PATH as in the Linux VPS guide."
-  # Keep the actual installation slot throughout backup, upgrade and recovery;
-  # the legacy executable of a modern install also points into the startupbot package.
   local cli_target
   cli_target=$(as_service /usr/bin/readlink -m -- "$cli") || die "Cannot resolve the service CLI."
   case "$cli_target" in
@@ -94,8 +92,6 @@ read_service() {
 fetch_json() {
   curl --disable -fsS --max-time 5 --max-filesize 65536 --noproxy '*' "$1"
 }
-# Unit account/home are validated above. Only an identified running fork may need this
-# service-local setting when an older binary implicitly used the historical folder.
 pin_contents() { printf '[Service]\nEnvironment=OMB_DATA_DIR=%s/.openmausbot\n' "$service_home"; }
 pin_workspace() {
   local tmp
@@ -149,7 +145,7 @@ engine_count() {
     printf '%s\n' "$count"
     return
   fi
-  # Older releases expose engine readiness through doctor. A zero count can have a nonzero exit status.
+  # The doctor command can return a nonzero exit status for a valid zero engine count.
   report=$(as_service /usr/bin/timeout 15 "$cli" doctor --json 2>/dev/null) || :
   jq -er 'select(.health.app == "openmausbot") | .availableEngineCount | select(type == "number" and . >= 0 and floor == .)' <<<"$report"
 }

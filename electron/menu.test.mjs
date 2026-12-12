@@ -34,6 +34,16 @@ describe("buildApplicationMenu", () => {
       }),
     );
 
+  it.each(["darwin", "linux", "win32"])("opens the mobile account only from its menu on %s", platform => {
+    const onAccountChat = vi.fn();
+    const find = options => build(platform,options).flatMap(m=>m.submenu ?? []).find(i=>i.id==="account-chat");
+    expect(find({})).toBeUndefined();
+    const item = find({onAccountChat});
+    expect(onAccountChat).not.toHaveBeenCalled();
+    item.click();
+    expect(onAccountChat).toHaveBeenCalledOnce();
+  });
+
   it.each(["darwin", "linux", "win32"])("lists a saved local environment by its folder, so switching servers never fails on %s", platform => {
     const onSwitch = vi.fn();
     const local = { id: "e1", kind: "local", name: "Work", dataDir: "/Users/me/.openmausbot-work" };

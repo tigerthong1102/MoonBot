@@ -4,9 +4,9 @@ import { companionAccountCleanupPending, storedAccount } from "./companion-accou
 
 const cookieName = "__Host-startupbot-mobile";
 
-export function createMobileAccountChatWindow(environment) {
+export function createMobileAccountChatWindow(environment, unavailable) {
   const configured = environment.STARTUPBOT_ACCOUNT_CHAT_ORIGIN;
-  if (!configured) return () => {};
+  if (!configured) return { sync() {} };
   const url = new URL(configured);
   if (url.protocol !== "https:" || url.origin !== configured || url.origin !== environment.OMB_CONTROL_PLANE_URL)
     throw Error("Account chat requires the configured HTTPS account service");
@@ -21,7 +21,6 @@ export function createMobileAccountChatWindow(environment) {
     await entry.window.loadURL(url.origin + "/mobile?lang=vi");
     if (current !== entry || entry.window.isDestroyed()) return;
     entry.loaded = true;
-    entry.window.show();
   }
   async function signIn(entry) {
     try {
@@ -44,17 +43,30 @@ export function createMobileAccountChatWindow(environment) {
       entry.timer = setTimeout(() => void signIn(entry), 7 * 3600_000);
     } catch {
       if (current === entry && !entry.window.isDestroyed()) {
+        if (!entry.loaded) { current = undefined; stop(entry); unavailable(); return; }
         entry.timer = setTimeout(() => void signIn(entry), 20000);
       }
     }
   }
-  return credentials => {
+  function selected(credentials) {
     const stored = !companionAccountCleanupPending(credentials) && storedAccount(credentials);
-    const account = stored?.accountToken ? stored : null;
-    if (current && !current.window.isDestroyed() && account?.userId === current.account?.userId && account?.accountToken === current.account?.accountToken) return;
+    return stored?.accountToken ? stored : null;
+  }
+  function sync(credentials) {
+    if (!current) return;
+    const account = selected(credentials);
+    if (account?.userId === current.account?.userId && account?.accountToken === current.account?.accountToken) return;
     const previous = current;
     current = undefined;
-    if (previous) stop(previous);
+    stop(previous);
+  }
+  function open(credentials) {
+    sync(credentials);
+    if (current && !current.window.isDestroyed()) {
+      current.window.show(); current.window.focus();
+      return;
+    }
+    const account = selected(credentials);
     const partition = session.fromPartition("account-chat-" + randomUUID());
     partition.setPermissionRequestHandler((_contents, _permission, answer) => answer(false));
     partition.setPermissionCheckHandler(() => false);
@@ -66,7 +78,9 @@ export function createMobileAccountChatWindow(environment) {
     const restrict = (event, target) => { if (new URL(target).origin !== url.origin) event.preventDefault(); };
     window.webContents.on("will-navigate", restrict);
     window.webContents.on("will-redirect", restrict);
-    window.on("closed", () => { clearTimeout(entry.timer); void partition.clearStorageData().catch(() => {}); });
+    window.on("closed", () => { if (current === entry) current = undefined; clearTimeout(entry.timer); void partition.clearStorageData().catch(() => {}); });
+    window.show();
     void signIn(entry);
-  };
+  }
+  return { sync, open };
 }

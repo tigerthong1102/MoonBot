@@ -14565,6 +14565,7 @@
   "skills.maintenance.dep.team": "Esta habilidade está atribuída a um bot.",
   "skills.maintenance.dep.template": "Um modelo usa esta habilidade.",
   "teamImport.newer": "Este arquivo foi feito por uma versão mais nova do StartupBot. Atualize o app e importe novamente.",
+  "native.menu.accountChat": "Conta móvel",
   "native.dialog.phoneKeyRetry": "O StartupBot não conseguiu salvar a chave do telefone. Verifique a solicitação das Chaves do macOS e tente emparelhar novamente.",
   "native.dialog.keychainQuit.title": "Aguardando o Acesso às Chaves do macOS",
   "native.dialog.keychainQuit.detail": "Na solicitação do Acesso às Chaves do macOS, escolha Permitir ou Negar. O StartupBot será encerrado após a resposta.",

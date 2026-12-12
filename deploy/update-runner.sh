@@ -81,13 +81,50 @@ esac
 
 UNIT=startupbot-update
 legacy=/var/lib/openmausbot-update
+legacy_units_exist() {
+  for root in "$SYSTEMD_DIR" /etc/systemd/system /run/systemd/system /usr/lib/systemd/system /lib/systemd/system; do
+    for file in "$root/openmausbot-update.path" "$root/openmausbot-update.service" \
+      "$root"/*.wants/openmausbot-update.path "$root"/*.wants/openmausbot-update.service \
+      "$root"/*.requires/openmausbot-update.path "$root"/*.requires/openmausbot-update.service; do
+      [ -e "$file" ] || [ -L "$file" ] || continue
+      return 0
+    done
+  done
+  return 1
+}
+legacy_slot_empty() {
+  [ ! -e "$1" ] && [ ! -L "$1" ] && return 0
+  [ -d "$1" ] && [ ! -L "$1" ] || return 1
+  children=$(find "$1" -mindepth 1 -maxdepth 1 -print 2>/dev/null) || return 1
+  for child in $children; do
+    case "$child" in
+      "$1/request" | "$1/status") [ -d "$child" ] && [ ! -L "$child" ] || return 1 ;;
+      *) return 1 ;;
+    esac
+  done
+  files=$(find "$1" -mindepth 1 ! -type d -print -quit 2>/dev/null) || return 1
+  [ -z "$files" ] || return 1
+  nested=$(find "$1" -mindepth 2 -print -quit 2>/dev/null) || return 1
+  [ -z "$nested" ]
+}
 if { [ -f "$DIR/.env" ] && grep -qxF "OMB_UPDATE_STATE_DIR=$legacy" "$DIR/.env"; } ||
    { [ -f "$DIR/compose.yaml" ] && grep -qF "$legacy/request:/run/omb-update/request" "$DIR/compose.yaml"; }; then
-  if [ -f "$legacy/status/runner" ] && grep -qxF "dir=$DIR" "$legacy/status/runner" &&
-     grep -Eq '^OMB_IMAGE=ghcr\.io/tigerthong1102/moonbot[:@]' "$DIR/.env"; then
+  legacy_state=${OMB_UPDATE_STATE_DIR:-$legacy}
+  legacy_receipt="$legacy_state/status/runner"
+  legacy_image=no
+  if [ -f "$DIR/.env" ] && grep -Eq '^OMB_IMAGE=ghcr\.io/tigerthong1102/moonbot[:@]' "$DIR/.env"; then legacy_image=yes; fi
+  for file in "$legacy_state" "$legacy_state/status" "$legacy_state/request" "$legacy_receipt" \
+    "$SYSTEMD_DIR/openmausbot-update.path" "$SYSTEMD_DIR/openmausbot-update.service" "$SBIN_DIR/openmausbot-update-runner"; do
+    [ ! -L "$file" ] || fail "$file is a link, so it was left alone."
+  done
+  if [ "$legacy_image" = yes ] && [ -f "$legacy_receipt" ] && grep -qxF "dir=$DIR" "$legacy_receipt"; then
     UNIT=openmausbot-update
   else
-    fail "Cannot verify the historical updater belongs to this StartupBot installation. Its files and service have been preserved."
+    if [ "$MODE" != install ] || [ "$legacy_image" != yes ] || legacy_units_exist ||
+       [ -e "$SBIN_DIR/openmausbot-update-runner" ] || ! legacy_slot_empty "$legacy_state"; then
+      fail "Cannot verify the historical updater belongs to this StartupBot installation. Its files and service have been preserved."
+    fi
+    UNIT=openmausbot-update
   fi
 fi
 RUNNER=$UNIT-runner

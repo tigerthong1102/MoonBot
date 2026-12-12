@@ -536,6 +536,77 @@ describe.skipIf(!posix)("deploy/update-runner.sh", { timeout: hostTimeout(60_000
     expect(existsSync(join(box.deploy, "compose.override.yaml"))).toBe(false);
   });
 
+  it("allows a proven legacy installer to set up or reinstall an absent updater", () => {
+    const box = install();
+    oldInstallerLayout(box, "legacyprod");
+    rmSync(box.state, { recursive: true, force: true });
+    mkdirSync(join(box.state, "status"), { recursive: true });
+    mkdirSync(join(box.state, "request"), { recursive: true });
+    const tools = rootTools(box.root);
+    const sbin = join(box.root, "sbin");
+    const systemd = join(box.root, "systemd");
+    mkdirSync(systemd);
+    const env = {
+      PATH: [tools.fakes, join(box.root, "bin"), "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":"),
+      FAKE_DOCKER_DIR: box.fake, OMB_SBIN_DIR: sbin, OMB_SYSTEMD_DIR: systemd, OMB_UPDATE_STATE_DIR: box.state,
+    };
+    const installRunner = () => spawnSync("sh", [RUNNER, "--install", "--dir", box.deploy, "--user", "1000:1000", "--no-restart", "--trust-folder-owner"], {
+      encoding: "utf8", env, timeout: 30_000,
+    });
+    const first = installRunner();
+    expect(first.status, first.stdout + first.stderr).toBe(0);
+    expect(existsSync(join(systemd, "openmausbot-update.path"))).toBe(true);
+    expect(readFileSync(join(box.state, "status", "runner"), "utf8")).toContain("dir=" + box.deploy + "\n");
+
+    const removed = spawnSync("sh", [RUNNER, "--remove", "--dir", box.deploy], { encoding: "utf8", env, timeout: 30_000 });
+    expect(removed.status, removed.stdout + removed.stderr).toBe(0);
+    expect(existsSync(box.state)).toBe(false);
+    expect(existsSync(join(systemd, "openmausbot-update.path"))).toBe(false);
+    expect(existsSync(join(sbin, "openmausbot-update-runner"))).toBe(false);
+
+    const reinstalled = installRunner();
+    expect(reinstalled.status, reinstalled.stdout + reinstalled.stderr).toBe(0);
+    expect(existsSync(join(systemd, "openmausbot-update.path"))).toBe(true);
+    expect(readFileSync(join(box.state, "status", "runner"), "utf8")).toContain("dir=" + box.deploy + "\n");
+  });
+
+  it("refuses a legacy updater slot with conflicting state or linked paths", () => {
+    const box = install();
+    oldInstallerLayout(box, "legacyprod");
+    const tools = rootTools(box.root);
+    const systemd = join(box.root, "systemd");
+    mkdirSync(systemd);
+    const env = {
+      PATH: [tools.fakes, join(box.root, "bin"), "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":"),
+      FAKE_DOCKER_DIR: box.fake, OMB_SBIN_DIR: join(box.root, "sbin"), OMB_SYSTEMD_DIR: systemd, OMB_UPDATE_STATE_DIR: box.state,
+    };
+    writeFileSync(join(box.state, "status", "runner"), "layout=installer\ndir=" + join(box.root, "other") + "\n");
+    const runInstall = () => spawnSync("sh", [RUNNER, "--install", "--dir", box.deploy, "--user", "1000:1000", "--no-restart", "--trust-folder-owner"], {
+      encoding: "utf8", env, timeout: 30_000,
+    });
+    const conflict = runInstall();
+    expect(conflict.status).toBe(1);
+    expect(conflict.stderr).toContain("Cannot verify the historical updater belongs to this StartupBot installation");
+    expect(readFileSync(join(box.state, "status", "runner"), "utf8")).toContain("dir=" + join(box.root, "other") + "\n");
+
+    const unit = join(systemd, "openmausbot-update.path");
+    writeFileSync(unit, "[Path]\nPathExists=/unrelated\n");
+    rmSync(box.state, { recursive: true, force: true });
+    const unitConflict = runInstall();
+    expect(unitConflict.status).toBe(1);
+    expect(unitConflict.stderr).toContain("Cannot verify the historical updater belongs to this StartupBot installation");
+    expect(readFileSync(unit, "utf8")).toBe("[Path]\nPathExists=/unrelated\n");
+
+    rmSync(unit);
+    const victim = join(box.root, "victim");
+    mkdirSync(victim);
+    symlinkSync(victim, box.state);
+    const linked = runInstall();
+    expect(linked.status).toBe(1);
+    expect(linked.stderr).toContain(box.state + " is a link, so it was left alone");
+    expect(readdirSync(victim)).toEqual([]);
+  });
+
   it("--install makes root's folder with the right owners and modes, copies update.sh into it, and --remove takes it all away", () => {
     const box = install();
     rmSync(box.state, { recursive: true });

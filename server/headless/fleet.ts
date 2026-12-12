@@ -1,6 +1,7 @@
 // status, bots get|delete|pause|resume|stop, stop, threads and computers. Each change is the request the app makes, so
 // the server's own refusals stand: the StartupBot bot is never deleted, and a busy bot or conversation answers "busy".
 import { EXIT, flag, HeadlessError, usageError } from "./args.ts";
+import { cliCommand } from "../cli-invocation.ts";
 import { explain, type HeadlessClient } from "./client.ts";
 import type { VerbContext, VerbOutcome } from "./context.ts";
 import { shortId } from "./output.ts";
@@ -194,7 +195,7 @@ async function pauseBots(ctx: VerbContext, client: HeadlessClient, selection: Se
     result: { ok: true, action: verb, requests: bodies, stopped },
     exitCode: EXIT.done,
     human: paused
-      ? [`Paused ${what}${stopped ? `, and stopped ${plural(stopped, "conversation")} that ${stopped === 1 ? "was" : "were"} working` : ""}. A pause lasts across restarts: openmausbot bots resume ${selection.kind === "all" ? "--all" : selection.kind === "team" ? `--team "${selection.team}"` : "NAME"} undoes it.`]
+      ? [`Paused ${what}${stopped ? `, and stopped ${plural(stopped, "conversation")} that ${stopped === 1 ? "was" : "were"} working` : ""}. A pause lasts across restarts: ${cliCommand(`bots resume ${selection.kind === "all" ? "--all" : selection.kind === "team" ? `--team "${selection.team}"` : "NAME"}`)} undoes it.`]
       : [`Resumed ${what}. A bot or team paused on its own stays paused.`],
   };
 }
@@ -275,7 +276,7 @@ async function deleteThreads(ctx: VerbContext, client: HeadlessClient, bot: Rec,
     exitCode: refused.length === 0 ? EXIT.done : busy ? EXIT.conflict : EXIT.notFound,
     human: [
       `Deleted ${plural(deleted.length, "conversation")} of ${bot.name}.`,
-      ...(refused.length ? [`Kept ${refused.length}: ${busy ? `${busy} working now (stop it first: openmausbot stop "${bot.name}")` : ""}${refused.length - busy ? `${busy ? "; " : ""}${refused.length - busy} not found` : ""}.`] : []),
+      ...(refused.length ? [`Kept ${refused.length}: ${busy ? `${busy} working now (stop it first: ${cliCommand(`stop "${bot.name}"`)})` : ""}${refused.length - busy ? `${busy ? "; " : ""}${refused.length - busy} not found` : ""}.`] : []),
     ],
   };
 }

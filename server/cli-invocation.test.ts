@@ -3,9 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { cliCommand, cliPrefix } from "./cli-invocation.ts";
+import { cliCommand, cliPrefix, quoteCliArgument } from "./cli-invocation.ts";
 
 describe("cliPrefix", () => {
+  it("quotes explicit arguments for the active shell", () => {
+    expect(quoteCliArgument("/a path/o'k")).toBe(process.platform === "win32" ? "'/a path/o''k'" : "'/a path/o'\\''k'");
+  });
   it("uses the exact archive for a recognized cached package and never resolves a legacy prefix through npm", () => {
     const root = mkdtempSync(join(tmpdir(), "startupbot-cli-"));
     try {

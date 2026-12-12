@@ -1,4 +1,5 @@
 import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
+import { formatCliHint } from "../cli-invocation.ts";
 
 /** What the process exits with. Scripts and CI branch on these. A refusal from the server maps the same way for every verb:
  * needsLogin (401), notAllowed (403), conflict (409, busy) and notFound (404). `run`/`wait` keep 4 for a timeout,
@@ -29,7 +30,7 @@ export class HeadlessError extends Error {
   constructor(message: string, exitCode: number = EXIT.failed, hint?: string) {
     super(message);
     this.exitCode = exitCode;
-    if (hint !== undefined) this.hint = hint;
+    if (hint !== undefined) this.hint = formatCliHint(hint);
   }
 }
 

@@ -1,9 +1,14 @@
 import { join } from "node:path";
 import { installedExecSource } from "./installed-server-release.ts";
 /** Runnable from a POSIX shell or PowerShell, including cache paths with spaces. */
+export function quoteCliArgument(value: string): string {
+  const quoted = process.platform === "win32" ? value.replaceAll("'", "''") : value.replaceAll("'", "'\\''");
+  return `'${quoted}'`;
+}
+
+/** Runnable from a POSIX shell or PowerShell, including cache paths with spaces. */
 export function localCliPrefix(script: string): string {
-  const quoted = process.platform === "win32" ? script.replaceAll("'", "''") : script.replaceAll("'", "'\\''");
-  return `node '${quoted}'`;
+  return `node ${quoteCliArgument(script)}`;
 }
 
 /** Format a command for the active checkout, installed package or container. */
@@ -22,4 +27,9 @@ export function cliPrefix(env: NodeJS.ProcessEnv = process.env, script = process
 /** `startupbot <rest>` the way this CLI was started. */
 export function cliCommand(rest: string, env?: NodeJS.ProcessEnv, script?: string): string {
   return `${cliPrefix(env, script)} ${rest}`;
+}
+
+/** Keep CLI examples in user-facing refusal/help hints aligned with the command that launched this process. */
+export function formatCliHint(hint: string): string {
+  return hint.replaceAll("openmausbot", cliPrefix());
 }

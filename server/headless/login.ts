@@ -120,7 +120,7 @@ export async function loginVerb(ctx: VerbContext): Promise<VerbOutcome> {
   }
   const environment = described.body;
   const name = flag(ctx.flags, "name")?.trim() || defaultServerName(origin);
-  const label = `openmausbot CLI on ${hostname().slice(0, 50)}`;
+  const label = `StartupBot CLI on ${hostname().slice(0, 50)}`;
   const scopes = scope === "admin" ? ["admin", "client"] : ["client"];
   const direct = LOOPBACK.test(origin) && !desktopApp(environment) ? await signInDirectly(origin, label, scopes, ctx.signal) : null;
   const answer = direct ?? await signInWithCard(ctx, origin, label, scope, environment);

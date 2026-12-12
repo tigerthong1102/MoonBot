@@ -1,4 +1,5 @@
 // `--json` prints a tool's result unchanged; plain output is a line per item.
+import { cliCommand } from "../cli-invocation.ts";
 import { EXIT, flag, parseCount, parseDuration, requiredFlag, usageError } from "./args.ts";
 import { conversationFor, conversationTitle, newSendId, readMessage, resolveTarget, type Target, type VerbContext, type VerbOutcome } from "./context.ts";
 import { oneLine, shortId } from "./output.ts";
@@ -43,7 +44,7 @@ async function doctorOnce(ctx: VerbContext): Promise<VerbOutcome> {
   if (isOmb && !availableCount) problems.push("no engine is available: set one up with `startupbot engine set KIND --key-env VAR`");
   if (session?.kind === "session" && typeof session.expiresAt === "number" && session.expiresAt - Date.now() < 14 * DAY) {
     const days = Math.max(0, Math.floor((session.expiresAt - Date.now()) / DAY));
-    warnings.push(`this session expires in ${days} day${days === 1 ? "" : "s"}: sign in again with startupbot login (a script: openmausbot token create)`);
+    warnings.push(`this session expires in ${days} day${days === 1 ? "" : "s"}: sign in again with ${cliCommand("login")} (a script: ${cliCommand("token create")})`);
   }
   const browser = config?.browserEngine ?? null;
   if (browser && browser.kind !== "engine") warnings.push(`bots have no built-in browser here: ${browser.reason ?? "not installed"}${browser.installable ? " (install it with `startupbot browser install`)" : ""}`);
@@ -149,7 +150,7 @@ export async function send(ctx: VerbContext): Promise<VerbOutcome> {
   return {
     result, exitCode: EXIT.done,
     human: [`Sent to ${target.name ?? target.id} ${title !== undefined ? `in a new conversation, "${title}", ` : ""}(thread ${result.taskId})${result.queued ? "; it waits until the turn running there ends" : ""}.`,
-      `Follow it with: openmausbot wait --thread ${result.taskId}${since !== undefined ? ` --since ${since}` : ""}`],
+      `Follow it with: ${cliCommand(`wait --thread ${result.taskId}${since !== undefined ? ` --since ${since}` : ""}`)}`],
   };
 }
 

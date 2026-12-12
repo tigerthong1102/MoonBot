@@ -64,7 +64,7 @@ describe("openmausbot login, then status, bots, stop and threads against the des
   it("signs in only after Allow in the app, then acts as the person; a bot's shell never uses that sign-in", async () => {
     const before = await cli(["bots", "delete", "QA Tester 1", "--url", fixture.info.url, "--yes"]);
     expect(before.code).toBe(4);
-    expect(before.out).toContain("hint: sign in once with `openmausbot login`");
+    expect(before.out).toContain("hint: sign in once with `startupbot login`");
 
     let shown = "";
     const approving = (async () => {

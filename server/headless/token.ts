@@ -2,6 +2,7 @@
 // any session, and, like `connect`'s, written to a file only you can read and never printed.
 import { existsSync } from "node:fs";
 
+import { cliCommand } from "../cli-invocation.ts";
 import { EXIT, flag, HeadlessError, oneOf, parseDuration, usageError } from "./args.ts";
 import { writeTokenFile } from "./connect.ts";
 import type { VerbContext, VerbOutcome } from "./context.ts";
@@ -43,8 +44,8 @@ async function create(ctx: VerbContext): Promise<VerbOutcome> {
     exitCode: EXIT.done,
     human: [
       `Token "${session.label}" (${scope === "admin" ? "full access" : "chat and approvals only"}) until ${day(session.expiresAt)}, id ${session.id}.`,
-      `Saved to ${out}. Use it with: openmausbot ${scope === "admin" ? "doctor" : "bots"} --url ${client.baseUrl} --token-file ${out}`,
-      `Revoke it with: openmausbot token revoke ${session.id}`,
+      `Saved to ${out}. Use it with: ${cliCommand(`${scope === "admin" ? "doctor" : "bots"} --url ${client.baseUrl} --token-file ${out}`)}`,
+      `Revoke it with: ${cliCommand(`token revoke ${session.id}`)}`,
     ],
   };
 }
@@ -56,7 +57,7 @@ async function list(ctx: VerbContext): Promise<VerbOutcome> {
     result: { tokens: found }, exitCode: EXIT.done,
     human: found.length
       ? found.map((token) => `${token.name} · ${token.scope} · until ${day(token.expiresAt)} · last used ${day(token.lastSeenAt)} · id ${token.id}`)
-      : ["No access tokens. Make one with: openmausbot token create NAME --out FILE"],
+      : [`No access tokens. Make one with: ${cliCommand("token create NAME --out FILE")}`],
   };
 }
 

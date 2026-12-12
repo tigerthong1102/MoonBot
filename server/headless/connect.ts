@@ -40,7 +40,7 @@ export function writeTokenFile(path: string, token: string, force: boolean): voi
 
 const PROBLEM: Record<string, string> = {
   empty: "give the server's address or its pairing link",
-  codeOnly: "that is a pairing code: give the server's address too, like openmausbot connect http://192.168.1.20:8799 --code CODE",
+  codeOnly: `that is a pairing code: give the server's address too, like ${cliCommand("connect http://192.168.1.20:8799 --code CODE")}`,
   emailCode: "that is a sign-in code from an email; pairing needs a 12-character code like 7KQ2-M9XD-H4TP",
   oldCode: "that is a code from an older StartupBot; pairing needs a 12-character code like 7KQ2-M9XD-H4TP",
   scriptKey: "that is a script key; pass it with --token-file instead of pairing",

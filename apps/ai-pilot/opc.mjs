@@ -67,7 +67,8 @@ export function companyStore(db) {
     const row = read.get(owner,id);
     if (!row) throw new Fault(404,"opc_missing");
     const state = JSON.parse(row.state);
-    if (action === "read") return {id,revision:row.revision,...state};
+    const view = current => ({id,revision:current,...state,stale:now-state.profile.updatedAt >= 86400000});
+    if (action === "read") return view(row.revision);
     if (revision !== row.revision) throw new Fault(409,"opc_changed");
     if (action === "delete") {
       if (body.confirm !== id) invalid();
@@ -78,12 +79,13 @@ export function companyStore(db) {
     if (action === "replace") {
       const profile = approved(body.profile,now);
       if (Object.entries(profile).every(([key,value]) => key === "updatedAt" || value === state.profile[key]))
-        return {id,revision,...state};
+        return view(revision);
       if (state.tasks.length && body.clearTasks !== true) invalid();
       state.history = [state.profile,...state.history].slice(0,4);
       state.profile = profile;
       state.tasks = [];
     } else if (action === "revoke") {
+      if (body.confirm !== id) invalid();
       const {name,locale,stage,template} = state.profile;
       state.profile = {name,locale,stage,template,version:1,revoked:true};
       state.tasks = [];
@@ -105,7 +107,7 @@ export function companyStore(db) {
     } else if (action === "draft") {
       if (state.paused || state.profile.revoked) throw new Fault(409,"opc_paused");
       if (!["brief","sales","marketing","week"].includes(body.kind)) invalid();
-      if (state.tasks.some(task => task.kind === body.kind)) return {id,revision,...state};
+      if (state.tasks.some(task => task.kind === body.kind)) return view(revision);
       const output = draft(body.kind,state.profile,now);
       state.tasks.unshift({id:randomUUID(),kind:body.kind,status:"review",createdAt:now,
         sourceUpdatedAt:state.profile.updatedAt,output,modelCalls:0,providerCostMicros:0});
@@ -119,6 +121,6 @@ export function companyStore(db) {
     } else invalid();
     db.prepare("UPDATE opc_companies SET state=?,revision=revision+1 WHERE owner=? AND id=? AND revision=?")
       .run(JSON.stringify(state),owner,id,revision);
-    return {id,revision:revision+1,...state};
+    return view(revision+1);
   };
 }

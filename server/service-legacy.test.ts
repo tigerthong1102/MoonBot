@@ -74,7 +74,6 @@ describe.skipIf(process.platform === "win32")("installed legacy service ownershi
     writeFileSync(manager, "#!/bin/sh\ncase $4 in FragmentPath) echo /unrelated/unit ;; esac\n", { mode: 0o700 });
     expect(execute(verified)).toContain("preserved");
     expect(readFileSync(join(dir, timer), "utf8")).toBe(schedule);
-    // Simulate the selected user's systemd registry and retain its stop order.
     const run = `#!/bin/sh\ncase $4 in FragmentPath) printf '%s/%s\\n' "$UNIT_DIR" "$6" ;; esac\nprintf '%s\\n' "$*" >> "$UNIT_DIR/calls"\n`;
     writeFileSync(manager, run);
     execFileSync("/bin/sh", ["-ec", verified], { env: { ...process.env, PATH: tools + ":" + process.env.PATH, UNIT_DIR: dir } });

@@ -536,7 +536,6 @@ describe.skipIf(!posix)("deploy/install.sh", () => {
       expect(readFileSync(document, "utf8")).toBe("customer data");
       unlinkSync(path);
       renameSync(saved, path);
-      // Exercise both current receipts and historical installs whose marker and fork image establish ownership.
       if (entry === "box") unlinkSync(join(first.install, ".startupbot-install"));
     }
   });

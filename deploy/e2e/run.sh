@@ -277,6 +277,7 @@ contains "$OUT/pinned.txt" "version: the one update.sh pinned here" "the install
 sudo grep -qx "OMB_IMAGE=$pin" "$DIR/.env" || fail "the installer overwrote the pinned version"
 
 step "an install from before, with Caddy in the server's network, moves to the new layout when the installer runs"
+(cd "$DIR" && sudo docker compose down)
 sudo tee "$DIR/compose.yaml" >/dev/null <<'OLD'
 name: openmausbot
 services:

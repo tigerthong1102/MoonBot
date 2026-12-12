@@ -168,11 +168,11 @@ parse() {
     *[!A-Za-z0-9/._-]*) fail "--dir may hold only letters, digits, / . _ and -." ;;
   esac
   # Keep a pre-rebrand install in place only when its compose marker and configured image identify this fork.
-  if [ "$INSTALL_DIR_EXPLICIT" != yes ] && [ "$INSTALL_DIR" = /opt/startupbot ] && legacy_fork_install /opt/openmausbot; then
+  if [ "$INSTALL_DIR_EXPLICIT" != yes ] && [ "$INSTALL_DIR" = /opt/startupbot ] && known_fork_install /opt/openmausbot; then
     INSTALL_DIR=/opt/openmausbot
   fi
-  if legacy_fork_install "$INSTALL_DIR"; then
-    existing_project=$(sed -n 's/^name: *//p' "$INSTALL_DIR/compose.yaml" | head -n 1)
+  if known_fork_install "$INSTALL_DIR"; then
+    existing_project=$(sed -n 's/^name: *//p' "$INSTALL_DIR/compose.yaml" 2>/dev/null | head -n 1)
     if [ "$existing_project" = "\${OMB_COMPOSE_PROJECT:-openmausbot}" ]; then
       saved_project=$(sed -n 's/^OMB_COMPOSE_PROJECT=//p' "$INSTALL_DIR/.env" | tail -n 1)
       case "$saved_project" in
@@ -200,13 +200,27 @@ parse() {
     if [ ! -d "$INSTALL_DIR" ] || [ -L "$INSTALL_DIR" ]; then
       fail "The existing install path $INSTALL_DIR is not a plain folder. Nothing was changed."
     fi
-    [ -z "$(ls -A "$INSTALL_DIR" 2>/dev/null)" ] || legacy_fork_install "$INSTALL_DIR" ||
+    first_entry=$(find "$INSTALL_DIR" -mindepth 1 -maxdepth 1 -print -quit) || fail "Cannot inspect $INSTALL_DIR."
+    [ -z "$first_entry" ] || known_fork_install "$INSTALL_DIR" ||
       fail "The existing folder $INSTALL_DIR does not prove it belongs to this fork. Nothing was changed. Choose another path with --dir."
   fi
 }
 
-legacy_fork_install() { # folder: marker plus a configured image from this repository identify the workspace
-  [ -f "$1/compose.yaml" ] && [ ! -L "$1/compose.yaml" ] && [ -f "$1/.env" ] && [ ! -L "$1/.env" ] || return 1
+installation_identity() {
+  (cd "$1" && pwd -P && { stat -c '%d:%i' . 2>/dev/null || stat -f '%d:%i' .; })
+}
+
+known_fork_install() {
+  [ -d "$1" ] && [ ! -L "$1" ] && [ ! -L "$1/compose.yaml" ] && [ ! -L "$1/.env" ] || return 1
+  receipt="$1/.startupbot-install"
+  if [ -e "$receipt" ] || [ -L "$receipt" ]; then
+    [ -f "$receipt" ] && [ ! -L "$receipt" ] || return 1
+    owner_mode=$(stat -c '%u:%a' "$receipt" 2>/dev/null || stat -f '%u:%Lp' "$receipt") || return 1
+    expected=$(installation_identity "$1") || return 1
+    [ "$owner_mode" = "$(/usr/bin/id -u):600" ] && [ "$(cat "$receipt")" = "$expected" ] && return 0
+    return 1
+  fi
+  [ -f "$1/compose.yaml" ] && [ -f "$1/.env" ] || return 1
   grep -Eq "^# Written by (MausBot|StartupBot)'s installer \\(deploy/install\\.sh\\)" "$1/compose.yaml" || return 1
   image=$(sed -n 's/^OMB_IMAGE=//p' "$1/.env" | tail -n 1)
   case "$image" in
@@ -1141,6 +1155,7 @@ install_server() {
   say "Installing StartupBot in $INSTALL_DIR..."
   if [ -d "$INSTALL_DIR/data" ]; then close_to_others "$INSTALL_DIR/data"; fi
   make_folders "$INSTALL_DIR" "$INSTALL_DIR/caddy" "$INSTALL_DIR/caddy/data" "$INSTALL_DIR/caddy/config"
+  installation_identity "$INSTALL_DIR" | write_file "$INSTALL_DIR/.startupbot-install" 600
   PREVIOUS_IMAGE=$(env_value OMB_IMAGE)
   write_compose
   write_caddyfile

@@ -499,6 +499,19 @@ describe.skipIf(!posix)("deploy/install.sh", () => {
     }
   });
 
+  it("recognizes its own private-registry installation and refuses its copied receipt in another folder", () => {
+    const env = { OMB_INSTALL_IMAGE: "localhost:5000/startupbot:candidate" };
+    const first = run(["--domain", "maus.example.com"], { env });
+    expect(first.status, first.all).toBe(0);
+    const again = run([], { env }, { dir: first.dir });
+    expect(again.status, again.all).toBe(0);
+    const receipt = join(first.install, ".startupbot-install");
+    writeFileSync(receipt, readFileSync(receipt, "utf8").replace(first.install, "/another/installation"));
+    const refused = run([], { env }, { dir: first.dir });
+    expect(refused.status).not.toBe(0);
+    expect(refused.all).toContain("does not prove it belongs to this fork");
+  });
+
   it("run again, it repairs its own files and keeps the person's settings and data", () => {
     const first = run(["--domain", "maus.example.com"]);
     expect(first.status).toBe(0);

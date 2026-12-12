@@ -50,8 +50,8 @@ describe("ready-made bots gallery", () => {
   it("says on each card of the checked-work pair which bot it works with", () => {
     render();
     const card = (id: string) => host.querySelector(`[data-ready-bot="${id}"]`)!.textContent;
-    expect(card("editor")).toContain("Pairs with Vera, Checker");
-    expect(card("checker")).toContain("Pairs with Nib, Writer and editor");
+    expect(card("editor")).toContain("Pairs with Claire, Checker");
+    expect(card("checker")).toContain("Pairs with Ed, Writer and editor");
     expect(card("writer")).not.toContain("Pairs with");
   });
 
@@ -73,7 +73,7 @@ describe("ready-made bots gallery", () => {
 
   it("opens New bot filled in with the chosen bot, and tells Templates to step aside", () => {
     render();
-    flushSync(() => button("Add Fern, Plant care log").click());
+    flushSync(() => button("Add Lily, Plant care log").click());
     expect(opened.props?.readyBotId).toBe("plant-care");
     expect(onDialog).toHaveBeenLastCalledWith(true);
     opened.props!.onCreated!({ id: "new-bot" });
@@ -84,14 +84,14 @@ describe("ready-made bots gallery", () => {
   it("on a paired device, which cannot read the host's defaults, makes the bot at once", () => {
     vi.stubGlobal("ogb", { remoteClient: { active: true } });
     render();
-    flushSync(() => button("Add Fern, Plant care log").click());
+    flushSync(() => button("Add Lily, Plant care log").click());
     expect(opened.props).toBeNull();
     expect(opened.dispatch).toHaveBeenCalledWith({ type: "newBot", onCreated: onAdded });
   });
 
   it("gives Templates its keys back when New bot is closed without creating", () => {
     render();
-    flushSync(() => button("Add Echo, Humanizer").click());
+    flushSync(() => button("Add Hannah, Humanizer").click());
     flushSync(() => opened.props!.onClose!());
     expect(onDialog).toHaveBeenLastCalledWith(false);
     expect(onAdded).not.toHaveBeenCalled();
@@ -101,7 +101,7 @@ describe("ready-made bots gallery", () => {
     const { botLimitShown, closeBotLimit } = await import("@/lib/bot-limit");
     opened.state = { config: { botLimit: 5 }, bots: Array.from({ length: 5 }, () => ({})) };
     render();
-    flushSync(() => button("Add Fern, Plant care log").click());
+    flushSync(() => button("Add Lily, Plant care log").click());
     expect(opened.props).toBeNull();
     expect(onDialog).not.toHaveBeenCalled();
     expect(botLimitShown()).toBe(true);

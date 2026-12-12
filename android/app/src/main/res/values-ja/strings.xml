@@ -438,7 +438,7 @@
     <string name="today_failed">今日のアクティビティを読み込めませんでした。</string>
     <string name="today_add">毎日のリマインダーを追加</string>
     <string name="today_name">リマインダーのタイトル</string>
-    <string name="today_clock">毎日の時間(HH:mm)</string>
+    <string name="today_clock">毎日の通知時刻（HH:mm）</string>
     <string name="today_remove">毎日のリマインダーを削除</string>
     <string name="today_review">変化を確認できなかった。 再度試す前に現在のリストをチェックします。</string>
     <string name="today_open_receipts">今日を開いて、アカウントに記録された思い出を見るためにメモを表示します。</string>
@@ -449,7 +449,7 @@
     <string name="today_edit_heading">毎日のリマインダーを編集</string>
     <string name="today_save">変更を保存</string>
     <string name="today_current">現在のリマインダー</string>
-    <string name="today_zone">タイムゾーン(例えば、 東京/アジア)</string>
+    <string name="today_zone">タイムゾーン（例：Asia/Tokyo）</string>
     <string name="today_draft">Edit を開いて、あなたのプロジェクトを検討します。</string>
     <string name="phone_twin_title">このデバイスの AI ツイン</string>
     <string name="phone_twin_failed">このチャットを読んだり保存したりできません。</string>
@@ -546,7 +546,7 @@
     <string name="mobile_import_text_failed">このファイルは読めなかった。</string>
     <string name="pdf_preview">プレビュー PDF</string>
     <string name="pdf_description">あなたのデザインに追加する前に、その内蔵テキストとページを比較します。</string>
-    <string name="pdf_failed">このPDFを予測できません。 解除ファイルを選択し、最大 4 MiB と 64 ページ。</string>
+    <string name="pdf_failed">PDF をプレビューできません。ロックされていない 4 MiB 以下、64 ページ以内のファイルを選んでください。</string>
     <string name="pdf_page">ページ %1$d から %2$d</string>
     <string name="pdf_image">選択したPDFページ</string>
     <string name="pdf_previous">前へ</string>

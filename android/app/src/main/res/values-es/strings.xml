@@ -438,7 +438,7 @@
     <string name="today_failed">No se pudo cargar la actividad de hoy.</string>
     <string name="today_add">Añadir recordatorio diario</string>
     <string name="today_name">Título del recordatorio</string>
-    <string name="today_clock">El tiempo diario (HH:mm)</string>
+    <string name="today_clock">Hora diaria (HH:mm)</string>
     <string name="today_remove">Eliminar recordatorio diario</string>
     <string name="today_review">No podía confirmar el cambio. Revise la lista actual antes de intentarlo de nuevo.</string>
     <string name="today_open_receipts">Abre hoy y los recuerdos para ver los recuerdeos registrados para tu cuenta.</string>
@@ -449,7 +449,7 @@
     <string name="today_edit_heading">Editar recordatorio diario</string>
     <string name="today_save">Guardar cambios</string>
     <string name="today_current">Recordatorio actual</string>
-    <string name="today_zone">Zona de tiempo (por ejemplo, Asia y Tokio)</string>
+    <string name="today_zone">Zona horaria (p. ej., Asia/Tokyo)</string>
     <string name="today_draft">Abra Edit para revisar tu proyecto.</string>
     <string name="phone_twin_title">Gemelo de IA en este dispositivo</string>
     <string name="phone_twin_failed">No podéis leer ni guardar este chat.</string>
@@ -546,7 +546,7 @@
     <string name="mobile_import_text_failed">No podía leer este archivo.</string>
     <string name="pdf_preview">Previsiones PDF</string>
     <string name="pdf_description">Compare una página con su texto incorporado antes de agregarlo a su proyecto.</string>
-    <string name="pdf_failed">No puedo ver este PDF. Seleccione un archivo desbloqueado hasta 4 MiB y 64 páginas.</string>
+    <string name="pdf_failed">No se pudo previsualizar el PDF. Elige un archivo desbloqueado de hasta 4 MiB y 64 páginas.</string>
     <string name="pdf_page">Página %1$d de %2$d</string>
     <string name="pdf_image">Página PDF seleccionada</string>
     <string name="pdf_previous">Anterior</string>

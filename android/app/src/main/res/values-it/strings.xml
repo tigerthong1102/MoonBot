@@ -165,7 +165,7 @@
     <string name="ui_open">Apri</string>
     <string name="ui_open_desktop">Apri desktop</string>
     <string name="ui_open_settings">Apri Impostazioni</string>
-    <string name="ui_open_the_chat_to_review_skill_md">Apri il chat per recensione SKILL.md</string>
+    <string name="ui_open_the_chat_to_review_skill_md">Apri la chat per esaminare SKILL.md</string>
     <string name="ui_open_thread">Apri conversazione</string>
     <string name="ui_opening">Apertura di %1$s…</string>
     <string name="ui_or_enter_the_address">o inserite l’indirizzo</string>
@@ -438,7 +438,7 @@
     <string name="today_failed">Impossibile caricare l\'attività di oggi.</string>
     <string name="today_add">Aggiungi promemoria giornaliero</string>
     <string name="today_name">Titolo del promemoria</string>
-    <string name="today_clock">Tempo giornaliero (HH:mm)</string>
+    <string name="today_clock">Orario giornaliero (HH:mm)</string>
     <string name="today_remove">Elimina promemoria giornaliero</string>
     <string name="today_review">Non potrei confermare il cambiamento. Scopri la lista corrente prima di provare di nuovo.</string>
     <string name="today_open_receipts">Apri oggi e i ricordi per vedere i ricordi registrati per il tuo account.</string>
@@ -449,7 +449,7 @@
     <string name="today_edit_heading">Modifica promemoria giornaliero</string>
     <string name="today_save">Salva modifiche</string>
     <string name="today_current">Promemoria attuale</string>
-    <string name="today_zone">Zona di tempo (ad esempio Asia e Tokyo)</string>
+    <string name="today_zone">Fuso orario (es. Asia/Tokyo)</string>
     <string name="today_draft">Apri Edit per rivedere il tuo progetto.</string>
     <string name="phone_twin_title">Gemello IA su questo dispositivo</string>
     <string name="phone_twin_failed">Non potete leggere o salvare questo chat.</string>
@@ -546,7 +546,7 @@
     <string name="mobile_import_text_failed">Non potevo leggere questo file.</string>
     <string name="pdf_preview">Previsioni PDF</string>
     <string name="pdf_description">Confronta una pagina con il suo testo incorporato prima di aggiungerla al tuo progetto.</string>
-    <string name="pdf_failed">Non si può preview questo PDF. Scegli un file disattivato fino a 4 MiB e 64 pagine.</string>
+    <string name="pdf_failed">Anteprima PDF non disponibile. Scegli un file sbloccato di massimo 4 MiB e 64 pagine.</string>
     <string name="pdf_page">Pagina %1$d di %2$d</string>
     <string name="pdf_image">Pagina PDF selezionata</string>
     <string name="pdf_previous">Precedente</string>

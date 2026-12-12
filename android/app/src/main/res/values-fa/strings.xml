@@ -165,7 +165,7 @@
     <string name="ui_open">باز کردن</string>
     <string name="ui_open_desktop">دسکتاپ باز</string>
     <string name="ui_open_settings">باز کردن تنظیمات</string>
-    <string name="ui_open_the_chat_to_review_skill_md">چت را باز کنید تا SKILL.md را بررسی کنید</string>
+    <string name="ui_open_the_chat_to_review_skill_md">برای بررسی SKILL.md گفت‌وگو را باز کنید</string>
     <string name="ui_open_thread">تریلر باز</string>
     <string name="ui_opening">در این مطلب به %1$s...</string>
     <string name="ui_or_enter_the_address">یا آدرس را وارد کنید.</string>
@@ -438,7 +438,7 @@
     <string name="today_failed">نمی توانیم فعالیت های امروز را تحمل کنیم.</string>
     <string name="today_add">افزودن یادآوری روزانه</string>
     <string name="today_name">عنوان یادآوری</string>
-    <string name="today_clock">زمان روزانه (HH:mm)</string>
+    <string name="today_clock">زمان یادآوری روزانه (HH:mm)</string>
     <string name="today_remove">حذف یادآوری روزانه</string>
     <string name="today_review">نمی توانم این تغییر را تایید کنم. لیست فعلی را قبل از اینکه دوباره امتحان کنید بررسی کنید.</string>
     <string name="today_open_receipts">امروز را باز کنید و یادآوری ها را برای مشاهده یادآوری های ثبت شده برای حساب خود مشاهده کنید.</string>
@@ -449,7 +449,7 @@
     <string name="today_edit_heading">ویرایش یادآوری روزانه</string>
     <string name="today_save">ذخیرهٔ تغییرات</string>
     <string name="today_current">یادآوری فعلی</string>
-    <string name="today_zone">منطقه زمانی (به عنوان مثال آسیای جنوبی / توکیو</string>
+    <string name="today_zone">منطقهٔ زمانی (مثلاً Asia/Tokyo)</string>
     <string name="today_draft">Edit را باز کنید تا طرح خود را بررسی کنید.</string>
     <string name="phone_twin_title">همزاد هوش مصنوعی روی این دستگاه</string>
     <string name="phone_twin_failed">نمی توانم این چت را بخوانم یا ذخیره کنم.</string>
@@ -546,7 +546,7 @@
     <string name="mobile_import_text_failed">نمی توانستم این فایل را بخوانم.</string>
     <string name="pdf_preview">پیش نمایش PDF</string>
     <string name="pdf_description">یک صفحه را با متن درگیر آن مقایسه کنید قبل از اینکه آن را به طرح خود اضافه کنید.</string>
-    <string name="pdf_failed">نمی توانم این PDF را پیش بینی کنم. یک فایل غیر قفل را تا 4 مئی و 64 صفحه انتخاب کنید.</string>
+    <string name="pdf_failed">پیش‌نمایش PDF ممکن نیست. فایلی بدون قفل با حداکثر 4 MiB و 64 صفحه انتخاب کنید.</string>
     <string name="pdf_page">صفحه %1$d از %2$d</string>
     <string name="pdf_image">انتخاب صفحه PDF</string>
     <string name="pdf_previous">قبلی</string>

@@ -164,6 +164,22 @@ test("Android exposes every desktop language and preserves translated format arg
             assert.equal(localized.get(name), mobile[english.get(name)].localizations[iosTag(tag)].stringUnit.value, tag + " " + name);
           }
           assert.ok(localized.get("ui_claude_updated_send_your_message_again").includes("Claude"), tag);
+          for (const name of ["today_zone", "today_clock", "ui_open_the_chat_to_review_skill_md"]) {
+            assert.equal(localized.get(name), ios[english.get(name)].localizations[iosTag(tag)].stringUnit.value, tag + " " + name);
+          }
+          const zone = localized.get("today_zone").match(/[A-Za-z_]+\/[A-Za-z_]+/)?.[0];
+          assert.equal(zone, tag === "vi" ? "Asia/Ho_Chi_Minh" : "Asia/Tokyo", tag);
+          assert.doesNotThrow(() => new Intl.DateTimeFormat(tag, { timeZone: zone }), tag);
+          assert.ok(localized.get("today_clock").includes("HH:mm"), tag);
+          assert.ok(localized.get("pdf_failed").includes("4 MiB"), tag);
+          for (const [source, literal] of [
+            ["Open the chat to review SKILL.md", "SKILL.md"],
+            ["Review the complete SKILL.md", "SKILL.md"],
+            ["ElevenLabs is not configured", "ElevenLabs"],
+            ["Tailscale connection", "Tailscale"],
+          ]) {
+            assert.ok(ios[source].localizations[iosTag(tag)].stringUnit.value.includes(literal), tag + " " + literal);
+          }
           const [draft, copies] = discardLabels[tag];
           assert.equal(twin[discardLabels.en[0]].localizations[iosTag(tag)].stringUnit.value, draft, tag + " iOS discard draft");
           assert.equal(localized.get("twin_import_discard"), draft, tag + " Android discard draft");

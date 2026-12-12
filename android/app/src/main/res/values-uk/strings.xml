@@ -438,7 +438,7 @@
     <string name="today_failed">Не вдалося завантажити сьогоднішню активність.</string>
     <string name="today_add">Додати щоденне нагадування</string>
     <string name="today_name">Назва нагадування</string>
-    <string name="today_clock">Щоденний час (HH:mm)</string>
+    <string name="today_clock">Щоденний час нагадування (HH:mm)</string>
     <string name="today_remove">Видалити щоденне нагадування</string>
     <string name="today_review">Не змогли підтвердити зміну. Перегляньте теперішній список, перш ніж спробувати знову.</string>
     <string name="today_open_receipts">Відкрийте сьогодні та спогади, щоб побачити спогади зафіксовані для вашого облікового запису.</string>
@@ -449,7 +449,7 @@
     <string name="today_edit_heading">Редагувати щоденне нагадування</string>
     <string name="today_save">Зберегти зміни</string>
     <string name="today_current">Поточне нагадування</string>
-    <string name="today_zone">Зона часу (наприклад Азія / Токіо</string>
+    <string name="today_zone">Часовий пояс (наприклад, Asia/Tokyo)</string>
     <string name="today_draft">Відкрийте Edit для перегляду вашого проекту.</string>
     <string name="phone_twin_title">ШІ-двійник на цьому пристрої</string>
     <string name="phone_twin_failed">Не можна читати або зберегти цей чат.</string>
@@ -546,7 +546,7 @@
     <string name="mobile_import_text_failed">Я не можу прочитати цей файл.</string>
     <string name="pdf_preview">Предыдущая PDF</string>
     <string name="pdf_description">Порівняйте сторінку з вбудованим текстом, перш ніж додати її до вашого проекту.</string>
-    <string name="pdf_failed">Не можна переглядати цей PDF. Виберіть розблокований файл до 4 Мб і 64 сторінок.</string>
+    <string name="pdf_failed">Не вдалося переглянути PDF. Виберіть розблокований файл розміром до 4 MiB і не більше 64 сторінок.</string>
     <string name="pdf_page">Сторінка %1$d з %2$d</string>
     <string name="pdf_image">Вибрана сторінка PDF</string>
     <string name="pdf_previous">Попередній</string>

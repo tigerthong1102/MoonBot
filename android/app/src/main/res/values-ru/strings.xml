@@ -438,7 +438,7 @@
     <string name="today_failed">Не удалось загрузить сегодняшнюю активность.</string>
     <string name="today_add">Добавить ежедневное напоминание</string>
     <string name="today_name">Название напоминания</string>
-    <string name="today_clock">Время в день (HH:mm)</string>
+    <string name="today_clock">Время ежедневного напоминания (HH:mm)</string>
     <string name="today_remove">Удалить ежедневное напоминание</string>
     <string name="today_review">Не мог подтвердить эту перемену. Проверьте текущий список, прежде чем попробовать снова.</string>
     <string name="today_open_receipts">Откройте сегодня и напоминания, чтобы увидеть напоминания записаны для вашего аккаунта.</string>
@@ -449,7 +449,7 @@
     <string name="today_edit_heading">Изменить ежедневное напоминание</string>
     <string name="today_save">Сохранить изменения</string>
     <string name="today_current">Текущее напоминание</string>
-    <string name="today_zone">Временная зона (например, Азии и Токио)</string>
+    <string name="today_zone">Часовой пояс (например, Asia/Tokyo)</string>
     <string name="today_draft">Откройте Edit для пересмотра вашего проекта.</string>
     <string name="phone_twin_title">ИИ-двойник на этом устройстве</string>
     <string name="phone_twin_failed">Не смогли прочитать или сохранить этот чат.</string>
@@ -546,7 +546,7 @@
     <string name="mobile_import_text_failed">Я не мог прочитать этот файл.</string>
     <string name="pdf_preview">Предыдущая PDF</string>
     <string name="pdf_description">Сравнить страницу с ее встроенным текстом, прежде чем добавить ее в свой проект.</string>
-    <string name="pdf_failed">Не смог бы пересмотреть этот PDF. Выберите отключенный файл до 4 Мб и 64 страниц.</string>
+    <string name="pdf_failed">Не удалось открыть предпросмотр PDF. Выберите разблокированный файл до 4 MiB и 64 страниц.</string>
     <string name="pdf_page">Страница %1$d из %2$d</string>
     <string name="pdf_image">Выбранная PDF страница</string>
     <string name="pdf_previous">Предыдущий</string>

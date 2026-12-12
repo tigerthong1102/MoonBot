@@ -165,7 +165,7 @@
     <string name="ui_open">เปิด</string>
     <string name="ui_open_desktop">เปิดเดสก์ท็อป</string>
     <string name="ui_open_settings">เปิดการตั้งค่า</string>
-    <string name="ui_open_the_chat_to_review_skill_md">เปิดแชทเพื่อดู SKILL.md</string>
+    <string name="ui_open_the_chat_to_review_skill_md">เปิดแชทเพื่อตรวจสอบ SKILL.md</string>
     <string name="ui_open_thread">เปิดเธรด</string>
     <string name="ui_opening">กำลังเปิด %1$s…</string>
     <string name="ui_or_enter_the_address">หรือเข้าสู่ที่อยู่</string>
@@ -438,7 +438,7 @@
     <string name="today_failed">ไม่สามารถโหลดกิจกรรมของวันนี้ได้</string>
     <string name="today_add">เพิ่มการเตือนรายวัน</string>
     <string name="today_name">ชื่อการเตือน</string>
-    <string name="today_clock">เวลาในแต่ละวัน (HH:mm)</string>
+    <string name="today_clock">เวลาแจ้งเตือนรายวัน (HH:mm)</string>
     <string name="today_remove">ลบการเตือนรายวัน</string>
     <string name="today_review">ไม่สามารถยืนยันการเปลี่ยนแปลงได้ ดูรายการปัจจุบันก่อนที่จะลองอีกครั้ง</string>
     <string name="today_open_receipts">เปิดวันนี้และคําเตือนเพื่อดูคําเตือนที่บันทึกไว้สําหรับบัญชีของคุณ</string>
@@ -449,7 +449,7 @@
     <string name="today_edit_heading">แก้ไขการเตือนรายวัน</string>
     <string name="today_save">บันทึกการเปลี่ยนแปลง</string>
     <string name="today_current">การเตือนปัจจุบัน</string>
-    <string name="today_zone">ระยะเวลา (เช่น ประเทศเอเชีย / ประเทศโตเกียว</string>
+    <string name="today_zone">เขตเวลา (เช่น Asia/Tokyo)</string>
     <string name="today_draft">เปิด Edit เพื่อดูโครงการของคุณ</string>
     <string name="phone_twin_title">AI Twin บนอุปกรณ์นี้</string>
     <string name="phone_twin_failed">ไม่สามารถอ่านหรือบันทึกแชทนี้ได้</string>
@@ -546,7 +546,7 @@
     <string name="mobile_import_text_failed">ฉันไม่สามารถอ่านไฟล์นี้ได้</string>
     <string name="pdf_preview">การตรวจสอบ PDF</string>
     <string name="pdf_description">คัดลอกหน้ากับข้อความที่รวมก่อนที่จะเพิ่มมันไปยังแผนที่ของคุณ</string>
-    <string name="pdf_failed">ไม่สามารถดู PDF นี้ เลือกไฟล์ที่เปิดเผยได้ถึง 4 MiB และ 64 หน้า</string>
+    <string name="pdf_failed">ดูตัวอย่าง PDF ไม่ได้ โปรดเลือกไฟล์ที่ไม่ล็อก ขนาดไม่เกิน 4 MiB และไม่เกิน 64 หน้า</string>
     <string name="pdf_page">หน้า %1$d ของ %2$d</string>
     <string name="pdf_image">หน้า PDF ที่เลือก</string>
     <string name="pdf_previous">ก่อนหน้า</string>

@@ -165,7 +165,7 @@
     <string name="ui_open">खोलें</string>
     <string name="ui_open_desktop">डेस्कटॉप खुले</string>
     <string name="ui_open_settings">सेटिंग्स खोलें</string>
-    <string name="ui_open_the_chat_to_review_skill_md">चैट खोलने के लिए समीक्षा करें SKILL.md</string>
+    <string name="ui_open_the_chat_to_review_skill_md">SKILL.md की समीक्षा करने के लिए चैट खोलें</string>
     <string name="ui_open_thread">Open Thread के बारे में</string>
     <string name="ui_opening">%1$s खोला जा रहा है…</string>
     <string name="ui_or_enter_the_address">या पता लगाएं</string>
@@ -438,7 +438,7 @@
     <string name="today_failed">आज की गतिविधि लोड नहीं की जा सकी.</string>
     <string name="today_add">दैनिक रिमाइंडर जोड़ें</string>
     <string name="today_name">रिमाइंडर का शीर्षक</string>
-    <string name="today_clock">दैनिक समय (HH:mm)</string>
+    <string name="today_clock">रोज़ का समय (HH:mm)</string>
     <string name="today_remove">दैनिक रिमाइंडर हटाएँ</string>
     <string name="today_review">परिवर्तन की पुष्टि नहीं कर सकते। वर्तमान सूची की समीक्षा करें, फिर से कोशिश करने से पहले।</string>
     <string name="today_open_receipts">आज खोलें और यादें आपके खाते के लिए रिकॉर्ड किए गए यादों को देखने के लिए।</string>
@@ -449,7 +449,7 @@
     <string name="today_edit_heading">दैनिक रिमाइंडर संपादित करें</string>
     <string name="today_save">बदलाव सहेजें</string>
     <string name="today_current">मौजूदा रिमाइंडर</string>
-    <string name="today_zone">समय क्षेत्र (जैसे समय क्षेत्र) एशिया / टोक्यो</string>
+    <string name="today_zone">समय क्षेत्र (जैसे Asia/Tokyo)</string>
     <string name="today_draft">अपने डिजाइन की समीक्षा करने के लिए Edit खोलें।</string>
     <string name="phone_twin_title">इस डिवाइस पर AI Twin</string>
     <string name="phone_twin_failed">आप इस चैट को नहीं पढ़ सकते या बचा सकते हैं।</string>
@@ -546,9 +546,9 @@
     <string name="mobile_import_text_failed">इस फ़ाइल को पढ़ नहीं पाया।</string>
     <string name="pdf_preview">प्रारंभ PDF</string>
     <string name="pdf_description">अपने डिजाइन में जोड़ने से पहले एक पृष्ठ को उसके अंतर्निहित पाठ के साथ तुलना करें।</string>
-    <string name="pdf_failed">इस PDF को नहीं देख सकते। एक अनलॉक फ़ाइल का चयन करें 4 मिबी और 64 पृष्ठों तक।</string>
+    <string name="pdf_failed">इस PDF का पूर्वावलोकन नहीं हो सका। अधिकतम 4 MiB और 64 पेज वाली अनलॉक फ़ाइल चुनें।</string>
     <string name="pdf_page">पृष्ठ %1$d में से %2$d</string>
-    <string name="pdf_image">पीडीएफ पृष्ठ चुनें</string>
+    <string name="pdf_image">PDF पृष्ठ चुनें</string>
     <string name="pdf_previous">पिछला</string>
     <string name="pdf_next">आगे</string>
     <string name="pdf_no_text">इस पृष्ठ पर कोई संलग्न पाठ नहीं है।</string>

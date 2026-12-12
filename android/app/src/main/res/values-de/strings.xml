@@ -165,7 +165,7 @@
     <string name="ui_open">Öffnen</string>
     <string name="ui_open_desktop">Desktop öffnen</string>
     <string name="ui_open_settings">Einstellungen öffnen</string>
-    <string name="ui_open_the_chat_to_review_skill_md">Öffnen Sie den Chat, um SKILL.md zu überprüfen</string>
+    <string name="ui_open_the_chat_to_review_skill_md">Chat öffnen, um SKILL.md zu prüfen</string>
     <string name="ui_open_thread">Öffnen Thread</string>
     <string name="ui_opening">%1$s wird geöffnet…</string>
     <string name="ui_or_enter_the_address">Oder die Adresse eingeben</string>
@@ -438,7 +438,7 @@
     <string name="today_failed">Die heutige Aktivität konnte nicht geladen werden.</string>
     <string name="today_add">Tägliche Erinnerung hinzufügen</string>
     <string name="today_name">Titel der Erinnerung</string>
-    <string name="today_clock">Tagliche Zeit (HH:mm)</string>
+    <string name="today_clock">Tägliche Uhrzeit (HH:mm)</string>
     <string name="today_remove">Tägliche Erinnerung entfernen</string>
     <string name="today_review">Das Veränderung konnte nicht bestätigen. Überprüfen Sie die aktuelle Liste, bevor Sie es erneut versuchen.</string>
     <string name="today_open_receipts">Öffnen Sie heute und Erinnerungen, um Erinnerungen für Ihr Konto zu sehen.</string>
@@ -449,7 +449,7 @@
     <string name="today_edit_heading">Tägliche Erinnerung bearbeiten</string>
     <string name="today_save">Änderungen speichern</string>
     <string name="today_current">Aktuelle Erinnerung</string>
-    <string name="today_zone">Zeitzone (z. B. Asien / Tokio</string>
+    <string name="today_zone">Zeitzone (z. B. Asia/Tokyo)</string>
     <string name="today_draft">Öffnen Sie Edit, um Ihr Entwurf zu überprüfen.</string>
     <string name="phone_twin_title">KI-Zwilling auf diesem Gerät</string>
     <string name="phone_twin_failed">Sie können diesen Chat nicht lesen oder speichern.</string>
@@ -546,7 +546,7 @@
     <string name="mobile_import_text_failed">Ich konnte dieses Datei nicht lesen.</string>
     <string name="pdf_preview">Vorabend PDF</string>
     <string name="pdf_description">Vergleichen Sie eine Seite mit ihrem eingebetteten Text, bevor Sie sie zu Ihrem Entwurf hinzufügen.</string>
-    <string name="pdf_failed">Ich kann dieses PDF nicht vorsehen. Wählen Sie eine unlocked Datei bis zu 4 MiB und 64 Seiten.</string>
+    <string name="pdf_failed">Keine PDF-Vorschau möglich. Wähle eine entsperrte Datei mit höchstens 4 MiB und 64 Seiten.</string>
     <string name="pdf_page">Seite %1$d von %2$d</string>
     <string name="pdf_image">ausgewählte PDF-Seite</string>
     <string name="pdf_previous">Zurück</string>

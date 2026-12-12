@@ -165,7 +165,7 @@
     <string name="ui_open">Otwórz</string>
     <string name="ui_open_desktop">Otwórz pulpit</string>
     <string name="ui_open_settings">Otwórz ustawienia</string>
-    <string name="ui_open_the_chat_to_review_skill_md">Otwórz czat, aby przeglądać SKILL.md</string>
+    <string name="ui_open_the_chat_to_review_skill_md">Otwórz czat, aby sprawdzić SKILL.md</string>
     <string name="ui_open_thread">Otwarte thread</string>
     <string name="ui_opening">Otwieranie %1$s…</string>
     <string name="ui_or_enter_the_address">lub wstawić adres</string>
@@ -438,7 +438,7 @@
     <string name="today_failed">Nie udało się wczytać dzisiejszej aktywności.</string>
     <string name="today_add">Dodaj codzienne przypomnienie</string>
     <string name="today_name">Tytuł przypomnienia</string>
-    <string name="today_clock">Czas dzienny (HH:mm)</string>
+    <string name="today_clock">Godzina codziennego przypomnienia (HH:mm)</string>
     <string name="today_remove">Usuń codzienne przypomnienie</string>
     <string name="today_review">Nie potwierdziłbym tej zmiany. Przegląd aktualnej listy przed ponownym próbą.</string>
     <string name="today_open_receipts">Otwórz dziś i przypomnienia, aby zobaczyć przypomnienia zapisane na Twoim koncie.</string>
@@ -449,7 +449,7 @@
     <string name="today_edit_heading">Edytuj codzienne przypomnienie</string>
     <string name="today_save">Zapisz zmiany</string>
     <string name="today_current">Bieżące przypomnienie</string>
-    <string name="today_zone">Zespół czasowy (np. Azja / Tokio</string>
+    <string name="today_zone">Strefa czasowa (np. Asia/Tokyo)</string>
     <string name="today_draft">Otwórz Edit, aby przeglądać Twój projekt.</string>
     <string name="phone_twin_title">Bliźniak AI na tym urządzeniu</string>
     <string name="phone_twin_failed">Nie można czytać ani zapisać tego czatu.</string>
@@ -546,7 +546,7 @@
     <string name="mobile_import_text_failed">Nie mogłam przeczytać tego pliku.</string>
     <string name="pdf_preview">Preview PDF</string>
     <string name="pdf_description">Porównaj stronę z jej wbudowanym tekstem przed dodaniem do projektu.</string>
-    <string name="pdf_failed">Nie można przewidzieć tego PDF. Wybierz odblokowany plik do 4 MiB i 64 stron.</string>
+    <string name="pdf_failed">Nie można wyświetlić podglądu PDF. Wybierz odblokowany plik do 4 MiB i 64 stron.</string>
     <string name="pdf_page">Strona %1$d z %2$d</string>
     <string name="pdf_image">Wybrane strony PDF</string>
     <string name="pdf_previous">Poprzedni</string>

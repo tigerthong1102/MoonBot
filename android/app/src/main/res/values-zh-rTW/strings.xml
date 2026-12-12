@@ -165,7 +165,7 @@
     <string name="ui_open">開啟</string>
     <string name="ui_open_desktop">開啟桌面</string>
     <string name="ui_open_settings">開啟設定</string>
-    <string name="ui_open_the_chat_to_review_skill_md">開啟聊天查看 SKILL.md</string>
+    <string name="ui_open_the_chat_to_review_skill_md">開啟聊天以檢閱 SKILL.md</string>
     <string name="ui_open_thread">開啟對話</string>
     <string name="ui_opening">正在開啟 %1$s…</string>
     <string name="ui_or_enter_the_address">或者輸入地址</string>
@@ -438,7 +438,7 @@
     <string name="today_failed">無法載入今天的活動。</string>
     <string name="today_add">新增每日提醒</string>
     <string name="today_name">提醒標題</string>
-    <string name="today_clock">每日時間(HH:mm)</string>
+    <string name="today_clock">每日提醒時間 (HH:mm)</string>
     <string name="today_remove">刪除每日提醒</string>
     <string name="today_review">不能確認改變。 查看當前列表,然後再試一次。</string>
     <string name="today_open_receipts">打開今天和提醒,以查看記錄您的帳戶的提醒。</string>
@@ -449,7 +449,7 @@
     <string name="today_edit_heading">編輯每日提醒</string>
     <string name="today_save">儲存變更</string>
     <string name="today_current">目前的提醒</string>
-    <string name="today_zone">時間區(例如 東京 / 東京)</string>
+    <string name="today_zone">時區（例如 Asia/Tokyo）</string>
     <string name="today_draft">打開 Edit 來審查您的草案。</string>
     <string name="phone_twin_title">本機 AI 分身</string>
     <string name="phone_twin_failed">無法閱讀或保存這個聊天。</string>
@@ -546,7 +546,7 @@
     <string name="mobile_import_text_failed">我不能讀到這份文件。</string>
     <string name="pdf_preview">預覽 PDF</string>
     <string name="pdf_description">將頁面與其內置文本進行比較,然後將其添加到您的草案中。</string>
-    <string name="pdf_failed">無法預覽此PDF。 選擇一個未鎖定文件,高達 4 MiB 和 64 頁。</string>
+    <string name="pdf_failed">無法預覽此 PDF。請選擇不超過 4 MiB 且不超過 64 頁的未鎖定檔案。</string>
     <string name="pdf_page">頁面 %1$d 的 %2$d</string>
     <string name="pdf_image">選擇的 PDF 頁面</string>
     <string name="pdf_previous">上一個</string>

@@ -165,7 +165,7 @@
     <string name="ui_open">Ouvrir</string>
     <string name="ui_open_desktop">Ouvrir le bureau</string>
     <string name="ui_open_settings">Ouvrir les Réglages</string>
-    <string name="ui_open_the_chat_to_review_skill_md">Ouvrez le chat pour voir SKILL.md</string>
+    <string name="ui_open_the_chat_to_review_skill_md">Ouvrez le chat pour consulter SKILL.md</string>
     <string name="ui_open_thread">Le thème ouvert</string>
     <string name="ui_opening">Ouverture de %1$s…</string>
     <string name="ui_or_enter_the_address">Ou entrer dans l’adresse</string>
@@ -438,7 +438,7 @@
     <string name="today_failed">Impossible de charger l\'activité d\'aujourd\'hui.</string>
     <string name="today_add">Ajouter un rappel quotidien</string>
     <string name="today_name">Titre du rappel</string>
-    <string name="today_clock">Temps quotidien (HH:mm)</string>
+    <string name="today_clock">Heure du rappel quotidien (HH:mm)</string>
     <string name="today_remove">Supprimer le rappel quotidien</string>
     <string name="today_review">Je ne pourrais pas confirmer le changement. Vérifiez la liste actuelle avant de essayer à nouveau.</string>
     <string name="today_open_receipts">Ouvrez aujourd\'hui et les rappels pour voir les rappels enregistrés pour votre compte.</string>
@@ -449,7 +449,7 @@
     <string name="today_edit_heading">Modifier le rappel quotidien</string>
     <string name="today_save">Enregistrer les modifications</string>
     <string name="today_current">Rappel actuel</string>
-    <string name="today_zone">Zone de temps (par exemple Aïe / Tokyo</string>
+    <string name="today_zone">Fuseau horaire (ex. Asia/Tokyo)</string>
     <string name="today_draft">Ouvrez Edit pour réviser votre projet.</string>
     <string name="phone_twin_title">Jumeau IA sur cet appareil</string>
     <string name="phone_twin_failed">Vous ne pouvez pas lire ou enregistrer ce chat.</string>
@@ -546,7 +546,7 @@
     <string name="mobile_import_text_failed">Je ne pouvais pas lire ce fichier.</string>
     <string name="pdf_preview">Prévisions PDF</string>
     <string name="pdf_description">Comparaissez une page avec son texte intégré avant de l’ajouter à votre projet.</string>
-    <string name="pdf_failed">Je ne peux pas prévoir ce PDF. Choisissez un fichier déverrouillé jusqu\'à 4 MiB et 64 pages.</string>
+    <string name="pdf_failed">Aperçu du PDF impossible. Choisissez un fichier déverrouillé de 4 MiB et 64 pages maximum.</string>
     <string name="pdf_page">Page %1$d sur %2$d</string>
     <string name="pdf_image">Page PDF sélectionnée</string>
     <string name="pdf_previous">Précédent</string>

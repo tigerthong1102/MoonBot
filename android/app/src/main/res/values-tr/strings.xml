@@ -165,7 +165,7 @@
     <string name="ui_open">Aç</string>
     <string name="ui_open_desktop">Open Desktop için</string>
     <string name="ui_open_settings">Ayarları Aç</string>
-    <string name="ui_open_the_chat_to_review_skill_md">Görüntüleme için sohbet açın SKILL.md</string>
+    <string name="ui_open_the_chat_to_review_skill_md">SKILL.md dosyasını incelemek için sohbeti açın</string>
     <string name="ui_open_thread">açık thread</string>
     <string name="ui_opening">%1$s açılıyor…</string>
     <string name="ui_or_enter_the_address">veya adresi girin</string>
@@ -438,7 +438,7 @@
     <string name="today_failed">Bugünün etkinliği yüklenemedi.</string>
     <string name="today_add">Günlük hatırlatıcı ekle</string>
     <string name="today_name">Hatırlatıcı başlığı</string>
-    <string name="today_clock">Günlük saat (HH:mm)</string>
+    <string name="today_clock">Günlük hatırlatma saati (HH:mm)</string>
     <string name="today_remove">Günlük hatırlatıcıyı sil</string>
     <string name="today_review">Değişimi doğrulayamazdım. Tekrar denemeden önce mevcut listesini inceleyin.</string>
     <string name="today_open_receipts">Bugün açın ve hatırlatmalar hesabınız için kaydedilen hatırlatmalar görmek için.</string>
@@ -449,7 +449,7 @@
     <string name="today_edit_heading">Günlük hatırlatıcıyı düzenle</string>
     <string name="today_save">Değişiklikleri kaydet</string>
     <string name="today_current">Geçerli hatırlatıcı</string>
-    <string name="today_zone">Zaman alanı (Örneğin Asya / Tokyo</string>
+    <string name="today_zone">Saat dilimi (ör. Asia/Tokyo)</string>
     <string name="today_draft">Edit\'i açın ve taslakınızı inceleyin.</string>
     <string name="phone_twin_title">Bu cihazdaki yapay zekâ ikizi</string>
     <string name="phone_twin_failed">Bu sohbetleri okuma veya kaydetmeyin.</string>
@@ -546,7 +546,7 @@
     <string name="mobile_import_text_failed">Bu dosyayı okumadım.</string>
     <string name="pdf_preview">Önizleme PDF</string>
     <string name="pdf_description">Bir sayfa, tasarımınıza eklemeden önce içine yerleştirilmiş metinle karşılaştırın.</string>
-    <string name="pdf_failed">Bu PDF\'yi önceden göremeyeceğim. 4 MiB ve 64 sayfa kadar kilitlenmiş bir dosyayı seçin.</string>
+    <string name="pdf_failed">PDF önizlenemedi. En fazla 4 MiB ve 64 sayfalık, kilitsiz bir dosya seçin.</string>
     <string name="pdf_page">Sayfa %1$d / %2$d</string>
     <string name="pdf_image">seçilmiş PDF sayfa</string>
     <string name="pdf_previous">Önceki</string>

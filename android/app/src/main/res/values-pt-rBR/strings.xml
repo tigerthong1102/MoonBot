@@ -415,7 +415,7 @@
     <string name="today_failed">Não foi possível carregar a atividade de hoje.</string>
     <string name="today_add">Adicionar lembrete diário</string>
     <string name="today_name">Título do lembrete</string>
-    <string name="today_clock">Tempo diário (HH:mm)</string>
+    <string name="today_clock">Horário diário (HH:mm)</string>
     <string name="today_remove">Remover lembrete diário</string>
     <string name="today_review">Não poderia confirmar a mudança. Revise a lista atual antes de tentar novamente.</string>
     <string name="today_open_receipts">Abra hoje e lembranças para ver lembranças registradas para sua conta.</string>
@@ -426,7 +426,7 @@
     <string name="today_edit_heading">Editar lembrete diário</string>
     <string name="today_save">Salvar alterações</string>
     <string name="today_current">Lembrete atual</string>
-    <string name="today_zone">A zona de tempo (por exemplo, Ásia e Tóquio)</string>
+    <string name="today_zone">Fuso horário (ex.: Asia/Tokyo)</string>
     <string name="today_draft">Abra Edit para revisar o seu projeto.</string>
     <string name="phone_twin_title">Gêmeo de IA neste dispositivo</string>
     <string name="phone_twin_failed">Não podia ler ou salvar este chat.</string>

@@ -165,7 +165,7 @@
     <string name="ui_open">Buka</string>
     <string name="ui_open_desktop">Buka desktop</string>
     <string name="ui_open_settings">Buka Pengaturan</string>
-    <string name="ui_open_the_chat_to_review_skill_md">Buka chat untuk melihat SKILL.md</string>
+    <string name="ui_open_the_chat_to_review_skill_md">Buka obrolan untuk meninjau SKILL.md</string>
     <string name="ui_open_thread">Buka percakapan</string>
     <string name="ui_opening">Membuka %1$s…</string>
     <string name="ui_or_enter_the_address">Atau masuk ke alamat</string>
@@ -449,7 +449,7 @@
     <string name="today_edit_heading">Edit pengingat harian</string>
     <string name="today_save">Simpan perubahan</string>
     <string name="today_current">Pengingat saat ini</string>
-    <string name="today_zone">Zona waktu (seperti Asia dan Tokyo)</string>
+    <string name="today_zone">Zona waktu (mis. Asia/Tokyo)</string>
     <string name="today_draft">Buka Edit untuk meninjau rancangan Anda.</string>
     <string name="phone_twin_title">AI Twin di perangkat ini</string>
     <string name="phone_twin_failed">Anda tidak bisa membaca atau menyimpan chat ini.</string>
@@ -546,7 +546,7 @@
     <string name="mobile_import_text_failed">Saya tidak bisa membaca file ini.</string>
     <string name="pdf_preview">Praktek PDF</string>
     <string name="pdf_description">Bandingkan halaman dengan teks tertanam sebelum menambahkan ke rancangan Anda.</string>
-    <string name="pdf_failed">Tidak bisa melihat PDF ini. Pilih file yang tidak terblokir hingga 4 MiB dan 64 halaman.</string>
+    <string name="pdf_failed">PDF tidak dapat dipratinjau. Pilih file tanpa kunci hingga 4 MiB dan 64 halaman.</string>
     <string name="pdf_page">Halaman %1$d dari %2$d</string>
     <string name="pdf_image">Page PDF yang dipilih</string>
     <string name="pdf_previous">Sebelumnya</string>

@@ -165,7 +165,7 @@
     <string name="ui_open">열기</string>
     <string name="ui_open_desktop">데스크톱 열기</string>
     <string name="ui_open_settings">설정 열기</string>
-    <string name="ui_open_the_chat_to_review_skill_md">채팅을 열어 SKILL.md을 검토합니다.</string>
+    <string name="ui_open_the_chat_to_review_skill_md">채팅을 열어 SKILL.md 검토</string>
     <string name="ui_open_thread">오픈 트레일러</string>
     <string name="ui_opening">%1$s 여는 중…</string>
     <string name="ui_or_enter_the_address">또는 주소를 입력</string>
@@ -438,7 +438,7 @@
     <string name="today_failed">오늘의 활동을 로드할 수 없습니다.</string>
     <string name="today_add">매일 알림 추가</string>
     <string name="today_name">알림 제목</string>
-    <string name="today_clock">매일 시간 (HH:mm)</string>
+    <string name="today_clock">매일 알림 시간(HH:mm)</string>
     <string name="today_remove">매일 알림 삭제</string>
     <string name="today_review">변화를 확인할 수는 없었다. 다시 시도하기 전에 현재 목록을 검토하십시오.</string>
     <string name="today_open_receipts">오늘 열고 추억을 보려면 계정에 기록된 추억을 볼 수 있습니다.</string>
@@ -449,7 +449,7 @@
     <string name="today_edit_heading">매일 알림 수정</string>
     <string name="today_save">변경 사항 저장</string>
     <string name="today_current">현재 알림</string>
-    <string name="today_zone">시간대(예를 들어 시간대) 아시아 / 도쿄</string>
+    <string name="today_zone">시간대(예: Asia/Tokyo)</string>
     <string name="today_draft">Edit를 열어 프로젝트를 검토합니다.</string>
     <string name="phone_twin_title">이 기기의 AI 트윈</string>
     <string name="phone_twin_failed">이 채팅을 읽거나 저장할 수 없습니다.</string>
@@ -546,7 +546,7 @@
     <string name="mobile_import_text_failed">이 파일을 읽을 수 없었다.</string>
     <string name="pdf_preview">프리미엄 PDF</string>
     <string name="pdf_description">당신의 디자인에 추가하기 전에 페이지를 그것의 내장 텍스트와 비교하십시오.</string>
-    <string name="pdf_failed">이 PDF를 예보할 수는 없습니다. 최대 4 MiB 및 64 페이지까지의 잠금 파일을 선택합니다.</string>
+    <string name="pdf_failed">PDF를 미리 볼 수 없습니다. 잠금이 해제된 4 MiB 이하, 64페이지 이내 파일을 선택하세요.</string>
     <string name="pdf_page">페이지 %1$d 의 %2$d</string>
     <string name="pdf_image">선택된 PDF 페이지</string>
     <string name="pdf_previous">이전</string>

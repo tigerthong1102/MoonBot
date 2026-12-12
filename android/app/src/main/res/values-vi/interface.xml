@@ -165,7 +165,7 @@
     <string name="ui_open">Mở</string>
     <string name="ui_open_desktop">Mở màn hình máy tính</string>
     <string name="ui_open_settings">Mở Cài đặt</string>
-    <string name="ui_open_the_chat_to_review_skill_md">Mở cuộc trò chuyện để xem lại SKILL.md</string>
+    <string name="ui_open_the_chat_to_review_skill_md">Mở cuộc trò chuyện để xem SKILL.md</string>
     <string name="ui_open_thread">Mở luồng trò chuyện</string>
     <string name="ui_opening">Đang mở %1$s...</string>
     <string name="ui_or_enter_the_address">Hoặc nhập địa chỉ</string>

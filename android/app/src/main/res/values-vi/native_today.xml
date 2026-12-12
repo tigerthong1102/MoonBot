@@ -10,7 +10,7 @@
     <string name="today_failed">Chưa tải được hoạt động hôm nay.</string>
     <string name="today_add">Thêm lời nhắc hằng ngày</string>
     <string name="today_name">Tiêu đề lời nhắc</string>
-    <string name="today_clock">Giờ hằng ngày (HH:mm)</string>
+    <string name="today_clock">Giờ nhắc hằng ngày (HH:mm)</string>
     <string name="today_remove">Xóa lời nhắc hằng ngày</string>
     <string name="today_review">Chưa xác nhận được thay đổi. Hãy kiểm tra danh sách hiện tại trước khi thử lại.</string>
     <string name="today_open_receipts">Mở Hôm nay và lời nhắc để xem các lời nhắc đã ghi nhận cho tài khoản của bạn.</string>

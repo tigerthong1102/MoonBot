@@ -449,6 +449,10 @@ trùng chính xác phiên bản danh mục thử. Cấu hình này áp dụng ch
 Không đổi giá trong cùng phiên bản. Không cấu hình trên hệ thống thật.
 
 Mở /mobile trên origin thử, đăng nhập và chọn Công ty của tôi. Xem lại mẫu và nguồn trước khi lưu.
+Mục Hôm nay hiển thị ưu tiên, vướng mắc, hạn theo ngày trên thiết bị khi mở công ty và lịch kiểm tra.
+Mở bản nháp từ mục này để tới đúng nội dung. Thao tác mở không duyệt, gửi hoặc đăng nội dung.
+Nếu nguồn đã cũ, kiểm tra lại trước khi duyệt. Việc xác nhận lại nguồn sẽ xóa kế hoạch chưa hoàn tất,
+cần chọn lại các bản còn thiếu. Các số đo phí chỉ áp dụng cho bản nháp hiện có và không bao gồm máy chủ.
 Mỗi công ty giữ hồ sơ hiện tại và tối đa bốn bản cũ trong SQLite. Sửa hồ sơ thay thế kết quả hiện tại
 sau bước xem lại. Lịch kiểm tra chỉ chạy khi mở công ty sau giờ đã chọn. Lịch vẫn còn khi sửa hồ sơ.
 Tạm dừng để chặn việc mới. Hủy lịch để chấm dứt các lần kiểm tra. Thu hồi để xóa dữ liệu nguồn,

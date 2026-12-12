@@ -105,7 +105,7 @@ describe("surface pin provenance against the real server", () => {
       if (proc.exitCode !== null || proc.signalCode !== null) throw new Error("Fixture server exited during boot");
       try {
         const response = await fetch(base + "/api/health", { signal: AbortSignal.timeout(2_000) });
-        return response.ok && (await response.json()).pid === proc.pid;
+        return response.ok && (await response.json() as { pid?: unknown }).pid === proc.pid;
       } catch { return false; }
     }, Boolean, hostTimeout(20_000)).catch((cause: unknown) => {
       throw new Error(`Fixture server did not become healthy:\n${output.slice(-4_000)}`, { cause });

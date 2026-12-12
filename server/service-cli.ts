@@ -31,7 +31,6 @@ export interface ServiceInstallInput {
   hasSentinel?: (script: string) => boolean;
   script: string;
   node: string;
-  /** Install the verified npm-exec package source into a persistent service prefix. */
   installCopy?: (prefix: string, archive: string) => boolean;
   platform?: NodeJS.Platform;
   home?: string;

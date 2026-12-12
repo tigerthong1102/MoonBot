@@ -635,15 +635,64 @@ it("holds ambiguous charges across reopen and frees the concurrency slot on trun
   expect(await (await f.call("/send", cookie, message())).text()).toContain('"state":"complete"');
 });
 
+it("does not send another response if writer cleanup fails after a streamed answer", async () => {
+  f.ledger.db.exec(`CREATE TEMP TRIGGER fail_release BEFORE DELETE ON mobile_history_writers
+    BEGIN SELECT RAISE(ABORT, 'fixture cleanup failure'); END`);
+  const warning = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const response = await f.call("/send", cookie, message());
+    expect(response.status).toBe(200);
+    const frames = (await response.text()).trim().split("\n").map(line => JSON.parse(line));
+    expect(frames.filter(frame => frame.state)).toEqual([{state:"complete"}]);
+    expect(warning).toHaveBeenCalledWith("AI pilot request failed after response started");
+    expect(f.generations).toHaveLength(1);
+  } finally {
+    warning.mockRestore();
+    f.ledger.db.exec("DROP TRIGGER fail_release");
+  }
+});
+
+it("closes a partial stream when neither completion nor interruption can be saved", async () => {
+  const gate = Promise.withResolvers();
+  f.behavior.chatGate = gate.promise;
+  f.ledger.db.exec(`CREATE TEMP TRIGGER fail_finish BEFORE UPDATE OF state ON mobile_turns
+    WHEN NEW.state IN ('complete','interrupted') BEGIN SELECT RAISE(ABORT, 'fixture write failure'); END`);
+  const warning = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const response = await f.call("/send", cookie, message());
+    expect(response.status).toBe(200);
+    const reader = response.body.getReader();
+    expect(new TextDecoder().decode((await reader.read()).value)).toContain("Xin ");
+    gate.resolve();
+    let rest = "";
+    await expect((async () => {
+      for (;;) {
+        const chunk = await reader.read();
+        if (chunk.done) return;
+        rest += new TextDecoder().decode(chunk.value);
+      }
+    })()).rejects.toThrow();
+    expect(rest).not.toContain('"state":"complete"');
+    expect(warning).toHaveBeenCalledWith("AI pilot request failed after response started");
+    expect(f.generations).toHaveLength(1);
+  } finally {
+    gate.resolve();
+    warning.mockRestore();
+    f.ledger.db.exec("DROP TRIGGER fail_finish");
+  }
+});
+
 it("keeps simultaneous accounts within one global monetary ceiling and reloads the kill switch", async () => {
   f.grant("bob");
   const bob = await f.login("bob");
   f.config.managedLimits.dailyMicros = 11500;
   f.save();
-  f.behavior.delay = 100;
-  const attempts = await Promise.all([f.call("/send", cookie, message()), f.call("/send", bob, message({ account:"bob" }))]);
-  expect(attempts.map(r => r.status).sort()).toEqual([200,429]);
+  const gate = Promise.withResolvers();
+  f.behavior.chatGate = gate.promise;
+  const attempts = await Promise.all([f.call("/send", cookie, message()), f.call("/send", bob, message({ account:"bob" }))])
+    .finally(() => gate.resolve());
   await Promise.all(attempts.map(r => r.text()));
+  expect(attempts.map(r => r.status).sort()).toEqual([200,429]);
   f.config.managedLimits.enabled = false;
   f.save();
   expect((await f.call("/send", cookie, message())).status).toBe(503);

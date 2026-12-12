@@ -1,6 +1,20 @@
 import type { Dispatch } from "react";
 import type { Action, Message } from "@/state/store";
 import { t } from "@/lib/i18n";
+import { workBotMarkers } from "../../shared/work-bot-markers";
+
+export function workBotCopyText(message: Pick<Message, "workBotCopy">, text: string) {
+  if (!message.workBotCopy) return text;
+  switch (text) {
+    case workBotMarkers.assigned: return t("workBotRouting.assignedCopy");
+    case workBotMarkers.held:
+    case workBotMarkers.heldCopy: return t("workBotRouting.heldCopy");
+    case workBotMarkers.cancelled: return t("workBotRouting.stoppedCopy");
+    case workBotMarkers.interrupted:
+    case workBotMarkers.uncertain: return t("workBotRouting.interrupted");
+    default: return text;
+  }
+}
 
 export function WorkBotRoutingStatus({ message, botId, threadId, dispatch }: { message: Message; botId: string; threadId: string; dispatch: Dispatch<Action> }) {
   const route = message.workBotRouting;

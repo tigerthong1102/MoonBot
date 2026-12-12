@@ -1,5 +1,6 @@
 // What a resumed provider session has not received yet. Whenever the record cannot say what the session holds, the turn replays.
 
+import { workBotMarkers } from "../shared/work-bot-markers.ts";
 import { withoutCitationMarkers } from "../src/lib/citations.ts";
 import { randomUUID } from "node:crypto";
 import { promptWithDataContext } from "../shared/data-context.ts";
@@ -24,15 +25,15 @@ export function voiceNoteTexts(m: Pick<Message, "attachments">): string[] {
 
 /** Replace held or uncertain work with its status before building provider context. */
 export function routedWorkMarker(m: Pick<Message, "workBotReviewHold" | "workBotRouting" | "workBotExecutionUncertain" | "workBotRecoveryPending" | "workBotHandoffSource" | "requestCancelled" | "requestPending" | "workBotCopy">): string | undefined {
-  if (m.workBotReviewHold) return "[This work is held for review. Do not execute it automatically.]";
-  if (m.workBotRouting?.state === "cancelled" || m.workBotCopy?.status === "cancelled" || (m.requestCancelled && (m.workBotRouting || m.workBotHandoffSource))) return "[This earlier request was stopped. Its execution status may be uncertain. Do not execute or repeat it automatically; check its results and ask before retrying.]";
-  if (m.workBotExecutionUncertain || m.workBotRecoveryPending || m.workBotCopy?.status === "unsettled" || (m.requestPending && (m.workBotRouting || m.workBotHandoffSource))) return "[This earlier request may already have started. Do not repeat it automatically; check its results and ask before retrying.]";
+  if (m.workBotReviewHold) return workBotMarkers.held;
+  if (m.workBotRouting?.state === "cancelled" || m.workBotCopy?.status === "cancelled" || (m.requestCancelled && (m.workBotRouting || m.workBotHandoffSource))) return workBotMarkers.cancelled;
+  if (m.workBotExecutionUncertain || m.workBotRecoveryPending || m.workBotCopy?.status === "unsettled" || (m.requestPending && (m.workBotRouting || m.workBotHandoffSource))) return workBotMarkers.uncertain;
   const route = m.workBotRouting;
-  if (route?.state === "held_for_review") return "[This request was sent to another bot and held for review. Do not execute it automatically.]";
+  if (route?.state === "held_for_review") return workBotMarkers.heldCopy;
   if (!route?.sourceBotId || !route.targetBotId || route.sourceBotId === route.targetBotId || !["dispatching", "dispatched", "interrupted"].includes(route.state)) return undefined;
   return route.state === "interrupted"
-    ? "[This request was handed to another bot, but its execution status is uncertain. Do not repeat it here; check the assigned bot before any retry.]"
-    : "[This request was assigned to another bot. Do not execute or repeat it here; continue the work in the assigned bot.]";
+    ? workBotMarkers.interrupted
+    : workBotMarkers.assigned;
 }
 
 /** What a provider reads for a message: its text, then each voice note's words, with hidden citation payloads

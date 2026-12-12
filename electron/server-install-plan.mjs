@@ -237,8 +237,7 @@ const LOCK_FUNCTIONS = [
   "gone() { [ -n \"${GONE:-}\" ] || ! (printf '@@alive\\n') 2>/dev/null; }",
 ];
 
-// A branded folder can coexist with unrelated applications. Recover the former default
-// only when both the install receipt and the current package identify this fork.
+// Folder names alone cannot establish which installation owns a workspace.
 const DISCOVER_LEGACY_FOLDER = [
   'OLD="$HOME"/' + shellQuote(LEGACY_INSTALL_FOLDER),
   'if [ ! -e "$ROOT/install-id" ] && [ ! -e "$ROOT/current" ] && [ ! -L "$ROOT/current" ] && [ ! -L "$OLD" ] && [ -L "$OLD/current" ] && grep -Eq "^[0-9a-f]{32}$" "$OLD/install-id" 2>/dev/null; then',
@@ -388,7 +387,6 @@ export function installScript({ folder = DEFAULT_INSTALL_FOLDER, version, platfo
     ...PRUNE_FUNCTIONS,
     `atleast() { node -e ${shellQuote(`const order=(${compareVersions.toString()})(process.argv[1],process.argv[2]);process.exit(typeof order==="number"&&order>=0?0:1);`)} "$1" "$2"; }`,
     'if [ -n "$FLOOR" ]; then atleast "$VERSION" "$FLOOR" || fail newerMissing "Refusing to install below the current version"; fi',
-    // Both package identities belong to the same fork. The old service command remains a valid rollback target.
     `validpackage() { [ -f "$1/dist-server/openmausbot.js" ] && node -e ${shellQuote('const p=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8"));process.exit((p.name==="startupbot"||p.name==="openmausbot")&&p.bin?.[p.name]==="cli.js"&&p.repository?.url==="https://github.com/tigerthong1102/MoonBot.git"&&p.version===process.argv[2]?0:1)')} "$1/package.json" "$2" 2>/dev/null; }`,
     // A newer installer may have switched current since this client's preflight.
     'if [ -L "$ROOT/current" ]; then',
@@ -537,8 +535,7 @@ function hereDoc(path, text) {
   return `cat >${path}.tmp <<'${marker}'\n${text}${text.endsWith("\n") ? "" : "\n"}${marker}\nmv -f ${path}.tmp ${path}`;
 }
 
-// The same binding selects the historical service during repair and prevents
-// stopping or replacing a different installation during removal.
+// Service ownership must match the selected installation before removal.
 function serviceBinding(keep) {
   if (keep === "systemd") return [
     String.raw`BIND=$(printf '%s' "$ROOT/data" | sed 's/[\\"]/\\&/g; s/%/%%/g; s/\$/$$/g')`,

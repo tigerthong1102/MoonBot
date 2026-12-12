@@ -1,4 +1,3 @@
-// Persisted in handoff copies and replayed to providers. Keep these strings stable for old transcripts.
 export const workBotMarkers = {
   held: "[This work is held for review. Do not execute it automatically.]",
   cancelled: "[This earlier request was stopped. Its execution status may be uncertain. Do not execute or repeat it automatically; check its results and ask before retrying.]",

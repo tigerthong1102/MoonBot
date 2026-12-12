@@ -3,7 +3,6 @@ import type { Action, Message } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { workBotMarkers } from "../../shared/work-bot-markers";
 
-// Only translate a complete provider marker on a copied row. Never rewrite ordinary messages.
 export function workBotCopyText(message: Pick<Message, "workBotCopy">, text: string) {
   if (!message.workBotCopy) return text;
   switch (text) {

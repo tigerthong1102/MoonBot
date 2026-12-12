@@ -414,6 +414,7 @@ export interface InstanceInfo extends InstanceEndpointInfo {
     chatgptPlan?: boolean;
     /** Ready only through OpenCode's free no-login models: a backup, never "an AI already works". */
     freeFallback?: boolean;
+    sdkSetup?: "claude" | "claude-operator" | "grok";
     authenticationUnavailableReason?: string; /** Signed in to an account whose plan cannot run this engine here (Grok Build on a Free account). */ paidPlanRequired?: "login" | "api-key";
     account?: { email?: string; organization?: string; method?: "login" | "api-key" | "token"; plan?: string; signInEndsAt?: string };
     version?: string | null;

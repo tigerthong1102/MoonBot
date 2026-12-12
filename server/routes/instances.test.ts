@@ -843,3 +843,24 @@ describe("Claude's own Update button", () => {
   });
 });
 
+
+describe("local provider software installation", () => {
+  const owner: RequestAuth = { kind: "loopback", desktopOwner: true, desktopViewer: true, scopes: ["admin"] };
+  async function submit(auth: RequestAuth, extra: Partial<InstanceRouteDeps> = {}, headers: Record<string, string> = {}) {
+    const { base } = await serve(extra, auth);
+    return fetch(base + "/api/instances/a/install-sdk", { method: "POST", headers: { "content-type": "application/json", ...headers } });
+  }
+  it("requires a local desktop owner and rejects remote, guest, service and cloud execution", async () => {
+    expect((await submit({ kind: "loopback", scopes: ["admin"] })).status).toBe(403);
+    expect((await submit({ ...owner, trust: "service" })).status).toBe(403);
+    expect((await submit(owner, {}, phoneHeaders)).status).toBe(403);
+    expect((await submit(owner, {}, { "x-forwarded-for": "192.0.2.1" })).status).toBe(403);
+    expect((await submit(owner, { env: { OMB_CLOUD_ROLE: "home" } })).status).toBe(403);
+    expect((await submit(owner, { teamHomes: () => true })).status).toBe(403);
+    expect((await submit(owner, { hostedModels: true })).status).toBe(403);
+  });
+  it("restricts the target to the registered provider and enforces JSON requests", async () => {
+    expect((await submit(owner)).status).toBe(409);
+    expect((await submit(owner, {}, { "content-type": "text/plain" })).status).toBe(415);
+  });
+});

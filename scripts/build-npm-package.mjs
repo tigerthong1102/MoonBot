@@ -72,9 +72,10 @@ Run \`openmausbot\` again for the same installation. \`openmausbot start\` is an
 
 Guided setup configures Codex or an API service. Claude uses the operator's separately
 installed unmodified Claude CLI, the official Agent SDK, and an explicit Anthropic API key
-or authorized cloud provider. Set \`STARTUPBOT_CLAUDE_AGENT_SDK_DIR\` to the absolute
+or authorized cloud provider. Owners using the local desktop can install the verified SDK
+from Settings → AI. For a self-hosted or operator-managed installation, set \`STARTUPBOT_CLAUDE_AGENT_SDK_DIR\` to the absolute
 directory of your authorized \`@anthropic-ai/claude-agent-sdk@0.3.321\` installation.
-Grok Build uses an authorized \`@cursor/sdk@1.5.3\` installation selected through
+Grok Build uses an authorized \`@cursor/sdk@1.5.4\` installation selected through
 \`STARTUPBOT_GROK_BUILD_SDK_DIR\`. Restart StartupBot after configuring an SDK.
 
 One optional step connects your phone, defaulting to Skip for now. Choose

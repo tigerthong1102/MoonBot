@@ -1,6 +1,5 @@
 // StartupBot runs the operator's SDK with their separately installed Claude CLI.
-import { readFileSync, statSync } from "node:fs";
-import { dirname, isAbsolute, join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { ChildProcessByStdio } from "node:child_process";
 import type { Readable, Writable } from "node:stream";
@@ -10,32 +9,25 @@ import type { Options, Query, SDKMessage, SDKUserMessage, SpawnOptions } from "@
 
 import { killCliTree, spawnCli, type CliOwner, type CliSpawnOptions } from "../procs.ts";
 
+import { qualifiedEntry, runtimes, managedClaudeDirectory } from "../provider-runtime/runtime.ts";
+
 export type { Options as ClaudeQueryOptions, Query as ClaudeQuery, SDKMessage, SDKUserMessage };
 export type ClaudeSdkModule = typeof ClaudeSdk;
 
-export const CLAUDE_SDK_PACKAGE = "@anthropic-ai/claude-agent-sdk";
+export const CLAUDE_SDK_PACKAGE = runtimes.claude.name;
 /** A new session's title (the SDK's `title`). Without one the CLI names the session itself from each turn's message, a model
  * call of its own (`generate_session_title`, Claude Code 2.1.337), while OpenMausBot names its conversations already. */
 export const CLAUDE_SESSION_TITLE = "StartupBot";
 
-export const CLAUDE_SDK_VERSION = "0.3.321";
-export const CLAUDE_SDK_INSTALL = `Set STARTUPBOT_CLAUDE_AGENT_SDK_DIR to the absolute directory of your installed ${CLAUDE_SDK_PACKAGE}@${CLAUDE_SDK_VERSION} package and restart StartupBot.`;
+export const CLAUDE_SDK_VERSION = runtimes.claude.version;
+export const CLAUDE_SDK_INSTALL = `Install the Claude Agent SDK in Settings → AI, or select an authorized installation with STARTUPBOT_CLAUDE_AGENT_SDK_DIR.`;
 
 export function claudeSdkEntry(): string | undefined {
-  // The source checkout ships the SDK as a development dependency. A release
-  // resolves only the installation its operator selected.
+  if (process.env.STARTUPBOT_CLAUDE_AGENT_SDK_DIR !== undefined) return qualifiedEntry("claude", process.env.STARTUPBOT_CLAUDE_AGENT_SDK_DIR);
+  const managed = qualifiedEntry("claude", managedClaudeDirectory());
+  if (managed) return managed;
   const source = fileURLToPath(import.meta.url);
-  const directory = process.env.STARTUPBOT_CLAUDE_AGENT_SDK_DIR ??
-    (source.endsWith("claude-sdk.ts") ? join(dirname(source), "../../node_modules", CLAUDE_SDK_PACKAGE) : undefined);
-  if (!directory || !isAbsolute(directory)) return undefined;
-  try {
-    const manifest = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
-    if (manifest.name !== CLAUDE_SDK_PACKAGE || manifest.version !== CLAUDE_SDK_VERSION) return undefined;
-    const entry = join(directory, "sdk.mjs");
-    return statSync(entry).isFile() ? entry : undefined;
-  } catch {
-    return undefined;
-  }
+  return source.endsWith("claude-sdk.ts") ? qualifiedEntry("claude", join(dirname(source), "../../node_modules", CLAUDE_SDK_PACKAGE)) : undefined;
 }
 
 export async function loadClaudeSdk(): Promise<ClaudeSdkModule> {

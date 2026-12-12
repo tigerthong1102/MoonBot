@@ -29,6 +29,9 @@ import {
   withClaudeBedrockInfo,
 } from "../claude-bedrock.ts";
 import { busyProviderSelections as busySelections } from "../busy-providers.ts";
+import { installSupported } from "../provider-runtime/runtime.ts";
+import { cancelClaudeSdkInstall, installClaudeSdk } from "../provider-runtime/install.ts";
+import { cloudHomeConfigured } from "../cloud-home.ts";
 import { updateClaudeCli } from "../claude-update.ts";
 import { appUpdateLock } from "../cli-updates.ts";
 import { instanceConfigs, persistableInstanceConfigs, saveConfig, withInstanceCli, type AppConfig } from "../config.ts";
@@ -400,13 +403,40 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
     // Each phone has its own sign-in, so it never resumes or reads the computer's, or another phone's.
     const signInOwner = () => auth.kind === "session" ? auth.session.id
       : fromPairedDevice(req, auth) ? `companion:${String(req.headers["x-openmausbot-companion-device"] ?? "")}` : "loopback";
+    const grokBuildOperatorViewer = () => auth.kind === "loopback" && auth.desktopOwner === true && auth.desktopViewer === true
+      && auth.trust !== "service" && !fromPairedDevice(req, auth) && !isProxied(req) && isLoopbackHost(req.socket.remoteAddress)
+      && !hostedModels && !cloudHomeConfigured(deps.env ?? process.env)
+      && !(deps.env ?? process.env).OMB_CLOUD_ROLE
+      && (deps.env ?? process.env).OMB_SHARED_WORKSPACE_FULL_ACCESS !== "1"
+      && !(deps.teamHomes ?? (() => engineHomes.active()))();
+    const grokBuildAuthRefusal = { error: "Grok Build sign-in can only be managed in StartupBot on its own desktop." };
     const authStatus = /^\/api\/instances\/([\w.-]+)\/auth\/status$/.exec(path);
     if (method === "GET" && authStatus) {
       res.setHeader("cache-control", "no-store");
+      if (registry.get(authStatus[1])?.driverKind === "grokBuild" && !grokBuildOperatorViewer()) return json(res, 403, grokBuildAuthRefusal);
       const state = await providerAuthSessions.status(authStatus[1], signInOwner(), url.searchParams.get("flowId") ?? "");
       // A finished device sign-in changed what the engine reports; the page reads the engines next.
       if (state.phase !== "waiting") registry.forgetSnapshots();
       return json(res, 200, { auth: state });
+    }
+    const sdkInstall = /^\/api\/instances\/([\w.-]+)\/install-sdk(\/cancel)?$/.exec(path);
+    if (method === "POST" && sdkInstall) {
+      const env = deps.env ?? process.env;
+      if (auth.kind !== "loopback" || auth.desktopOwner !== true || auth.desktopViewer !== true || auth.trust === "service"
+        || fromPairedDevice(req, auth) || isProxied(req) || hostedModels || cloudHomeConfigured(env)
+        || env.OMB_CLOUD_ROLE === "home" || env.OMB_CLOUD_ROLE === "team" || env.OMB_SHARED_WORKSPACE_FULL_ACCESS === "1" || (deps.teamHomes ?? (() => engineHomes.active()))()) {
+        return json(res, 403, { error: "Open AI settings on the computer running StartupBot to install this SDK." });
+      }
+      if (req.headers["content-type"]?.split(";")[0]?.trim().toLowerCase() !== "application/json") return json(res, 415, { error: "content-type must be application/json" });
+      if (registry.get(sdkInstall[1])?.driverKind !== "claudeAgent" || !installSupported()) return json(res, 409, { error: "This host requires an operator-provided SDK." });
+      if (sdkInstall[2]) { cancelClaudeSdkInstall(); return json(res, 200, { ok: true }); }
+      try {
+        await installClaudeSdk();
+        registry.forgetSnapshots();
+        return json(res, 200, { instances: await describeInstances() });
+      } catch {
+        return json(res, 409, { error: "The SDK installation failed. Check the network connection, disk space and private data-folder permissions, then try again." });
+      }
     }
     const installStep = /^\/api\/instances\/([\w.-]+)\/install$/.exec(path);
     if (method === "GET" && installStep) {
@@ -436,6 +466,9 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       const owner = signInOwner();
       if (action.startsWith("auth/")) res.setHeader("cache-control", "no-store");
       try {
+        if (action.startsWith("auth/") && registry.get(instanceId)?.driverKind === "grokBuild" && !grokBuildOperatorViewer()) {
+          return json(res, 403, grokBuildAuthRefusal);
+        }
         if (action === "check") {
           const instance = registry.get(instanceId);
           if (!instance) return json(res, 404, { error: "unknown instance" });

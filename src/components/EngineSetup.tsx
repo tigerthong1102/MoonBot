@@ -10,6 +10,7 @@ import { engineDisplayName } from "@/lib/engine-name";
 import { copyText } from "@/lib/copy-text";
 import { DEVICE_SIGN_IN_COPY, DeviceSignIn, deviceSignInProvider } from "./DeviceSignIn";
 import { EngineBrowserSignIn } from "./EngineBrowserSignIn";
+import { ProviderRuntimeSetup } from "./ProviderRuntimeSetup";
 import { ClaudeSignIn, useClaudeSignInWay } from "./ClaudeSignIn";
 import { claudeSignInOffered, claudeWayFor } from "@/lib/claude-sign-in";
 import { CopySignInLink, opensLinkLater, SignInPlaceNote, useRemoteSignInPlace } from "./SignInPlace";
@@ -750,6 +751,10 @@ export function EngineSetup({
         <p className="mt-1 text-[12px] leading-relaxed text-ink-secondary">{t("remote.client.setUpOnHost", { name: instance.displayName })}</p>
       </div>
     );
+  }
+
+  if (instance.snapshot.sdkSetup) {
+    return <ProviderRuntimeSetup key={instance.instanceId} instance={instance} local={serverTerminal(cloudHome)} className={className} />;
   }
 
   if (apiKeySetup(instance) || usesClaudeSdkKey(instance)) {

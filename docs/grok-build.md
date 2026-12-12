@@ -79,7 +79,7 @@ list do not cover its built-in shell.
 
 The runtime reads `STARTUPBOT_GROK_BUILD_SDK_DIR` from the server process
 environment. Set it to the absolute `node_modules/@cursor/sdk` directory of
-a separately authorized installation of version 1.5.3 with its dependencies.
+a separately authorized installation of version 1.5.4 with its dependencies.
 Restart StartupBot after changing it. A missing or incompatible installation
 leaves Grok Build unavailable. The development dependency supplies types and
 test fixtures. The desktop, npm and server distributions exclude the SDK.
@@ -95,7 +95,7 @@ account as unavailable with a link to https://cursor.com/dashboard
 
 ## Telemetry
 
-`@cursor/sdk` 1.5.3 sends basic usage events to Cursor's AnalyticsService with
+`@cursor/sdk` 1.5.4 sends basic usage events to Cursor's AnalyticsService with
 the key (`sdk.run.created`, `sdk.run.completed`, `sdk.run.send_latency`,
 `sdk.executor.startup`, operation errors, `sdk.request.pr_opened`) and
 bootstraps Statsig feature gates.

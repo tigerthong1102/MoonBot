@@ -388,14 +388,11 @@ to it, the page's cursor and copied text).
 
 ## Main and releases
 
-Every push to main gets its own whole CI run: a push's concurrency group is its
-commit, so no merge cancels or replaces another merge's run, and a red main
-names the merge that broke it. A burst of merges queues runs rather than
-skipping them, so it costs a run per merge; Boat (`BOAT_CI`) keeps that queue
-short. Every other run has a group no push can join, so nothing a merge does
-cancels it: a merge group is named by its own ref, and the nightly run and each
-manual run (the release branch's CI and the release lane among them) by their
-event and branch.
+When several changes land together, the latest push to main replaces earlier
+push checks. If the previous commit has no successful run, even a docs-only
+push runs the main test suite. A cancelled run gives no release credit.
+Rerunning a historical push uses a separate group for that run ID. Each PR,
+merge group, nightly run and manual workflow keeps its existing group.
 
 `release.yml` ships only a commit whose code passed CI
 (`scripts/release-ci.mjs`, overlapping the platform builds). A run counts only

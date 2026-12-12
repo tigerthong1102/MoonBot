@@ -32,20 +32,15 @@ function gateNeeds(selected: string[]) {
 }
 
 describe("CI concurrency", () => {
-  it("supersedes old PR checks but never cancels a running main or merge-queue run", () => {
+  it("supersedes PR and main checks while isolating merge queues and other events", () => {
     expect(workflow.on.push.branches).toEqual(["main"]);
     expect(workflow.on).toHaveProperty("merge_group");
-    expect(workflow.concurrency["cancel-in-progress"]).toBe("${{ github.event_name == 'pull_request' }}");
+    expect(workflow.concurrency["cancel-in-progress"]).toBe("${{ github.event_name == 'pull_request' || github.event_name == 'push' }}");
   });
 
-  it("gives every push to main its own run, and every other run a group no push joins", () => {
-    // A push's group is its commit, so no merge cancels or replaces another
-    // merge's run and a red main names the merge that broke it. A merge group
-    // has its own ref; the nightly run and each manual run (the release lane
-    // among them) are named by event and branch, so a push never replaces one
-    // that is waiting.
+  it("groups initial main pushes together and isolates manual reruns by run ID", () => {
     expect(workflow.concurrency.group).toBe(
-      "ci-${{ github.event_name == 'merge_group' && github.event.merge_group.head_ref || github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && format('push-{0}', github.sha) || format('{0}-{1}', github.event_name, github.ref) }}",
+      "ci-${{ github.event_name == 'merge_group' && github.event.merge_group.head_ref || github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && github.run_attempt != '1' && format('rerun-{0}', github.run_id) || format('{0}-{1}', github.event_name, github.ref) }}",
     );
   });
 

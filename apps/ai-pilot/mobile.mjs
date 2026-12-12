@@ -1,3 +1,4 @@
+import { companyStore } from "./opc.mjs";
 import { phoneClock } from "./mobile-clock.mjs";
 import { boundedRequest } from "./router.mjs";
 import { accountDeletion, deletionPreflight } from "./account-deletion.mjs";
@@ -55,6 +56,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       return sessions.issue(res,owner,...args);
     });
   }
+  const company = companyStore(db);
+  const canUseCompany = owner => Array.isArray(settings.opcOwners) && settings.opcOwners.includes(owner);
   const deletion=accountDeletion(ledger,accounts);
   const textSkills = mobileTextSkills();
   db.exec(`
@@ -432,6 +435,15 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         return routines.edit(owner,aiRoutineRoute[1],body,issuerProof);
       }));
     }
+    if (method === "POST" && path === "/mobile/opc") {
+      if (body.account !== owner) throw new Fault(409,"account_changed");
+      return json(200,withSession(() => {
+        ledger.requireOpen(owner);
+        if (!canUseCompany(owner) && !["list","read","delete","revoke","pause"].includes(body.action))
+          throw new Fault(403,"opc_disabled");
+        return company(owner,body);
+      }));
+    }
     const today = since => admitHistory(() => {
       native.roster(owner);
       const result=reminders.today(owner,since);
@@ -509,7 +521,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     const threadList = () => {
       const disabledSkills = catalog(settings.catalog).disabledMobileSkills ?? [];
       const desktopHandoff = settings.mobileDesktopHandoff === true && !disabledSkills.includes("desktop");
-      return {account:owner,historyGeneration:historyGeneration(owner),desktopHandoff,...(settings.accountDeletionReview===true?{accountDeletionReview:true}:{}),
+      return {account:owner,historyGeneration:historyGeneration(owner),desktopHandoff,
+        ...(canUseCompany(owner) ? {opc:"pilot"} : db.prepare("SELECT 1 FROM opc_companies WHERE owner=?").get(owner) ? {opc:"export"} : {}),...(settings.accountDeletionReview===true?{accountDeletionReview:true}:{}),
         transferFromHistory:settings.mobileAccountChat === true && desktopHandoff,
         provider:personalAI.info(session),threads:lists.all(owner),disabledSkills};
     };

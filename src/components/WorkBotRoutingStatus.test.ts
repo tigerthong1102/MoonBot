@@ -21,3 +21,18 @@ it("shows a red review warning for staged work", () => {
   const copied = { ...message, workBotCopy: { sourceThreadId: "source", sourceMessageId: "old", requestMessageId: "request" } };
   expect(renderToStaticMarkup(createElement(WorkBotRoutingStatus, { message: copied, botId: "bot", threadId: "thread", dispatch: vi.fn() }))).toBe("");
 });
+
+it("shows a localized handoff status only for complete markers on copied rows", async () => {
+  const { workBotCopyText } = await import("./WorkBotRoutingStatus");
+  const { workBotMarkers } = await import("../../shared/work-bot-markers");
+  const copy = { workBotCopy: { sourceThreadId: "source", sourceMessageId: "old", requestMessageId: "request" } };
+  for (const [kind, text] of Object.entries(workBotMarkers)) {
+    const expected = new Map([
+      ["assigned", "assignedCopy"], ["held", "heldCopy"], ["heldCopy", "heldCopy"],
+      ["cancelled", "stoppedCopy"], ["interrupted", "interrupted"], ["uncertain", "interrupted"],
+    ]).get(kind);
+    expect(workBotCopyText(copy, text)).toBe("workBotRouting." + expected);
+    expect(workBotCopyText({}, text)).toBe(text);
+    expect(workBotCopyText(copy, "Quoted " + text)).toBe("Quoted " + text);
+  }
+});

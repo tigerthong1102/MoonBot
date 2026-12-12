@@ -111,6 +111,8 @@ case "$*" in
   compose*" ps -a -q omb") printf '%s' "\${FAKE_CONTAINER-c1}" ;;
   "image inspect -f {{json .Config.Env}} "*) echo "$FAKE_IMAGE_ENV" ;;
   "image inspect -f {{index .Config.Labels "*) echo "\${FAKE_IMAGE_VERSION-v0.1.151}" ;;
+  "compose exec -T omb sh -c if command -v startupbot "*)
+    case "\${FAKE_CONTAINER_CLI-startupbot}" in startupbot | openmausbot) printf '%s' "\${FAKE_CONTAINER_CLI-startupbot}" ;; *) exit 127 ;; esac ;;
   "compose exec -T omb node dist-server/bot-box/box-check.js --public=none") echo "$FAKE_BOX_CHECK"; case "$FAKE_BOX_CHECK" in *'"failed":[]'*) ;; *) exit 1 ;; esac ;;
   "inspect --format {{.State.Health.Status}} c1") echo "$FAKE_HEALTH" ;;
   "inspect -f {{.Config.Image}} c1") printf '%s' "\${FAKE_RUNNING_IMAGE:-}" ;;
@@ -344,6 +346,7 @@ describe.skipIf(!posix)("deploy/install.sh", () => {
       'docker image inspect -f {{index .Config.Labels "org.opencontainers.image.version"}} ghcr.io/tigerthong1102/moonbot:v0.1.151',
       "docker compose up -d --remove-orphans",
       "docker compose exec -T omb node dist-server/bot-box/box-check.js --public=none",
+      "docker compose exec -T omb sh -c if command -v startupbot >/dev/null 2>&1; then printf startupbot; elif command -v openmausbot >/dev/null 2>&1; then printf openmausbot; else exit 127; fi",
     ]);
     expect(result.stdout).toContain(`  cd ${result.install} && sudo docker compose exec omb startupbot pair --label "First admin"`);
     // Not a terminal, as here: the admin's sign-in link is not made, so no log holds it, and the output says why.
@@ -351,6 +354,25 @@ describe.skipIf(!posix)("deploy/install.sh", () => {
     expect(result.docker.some((call) => call.includes("openmausbot pair"))).toBe(false);
     expect(result.stdout).toContain("Or open https://maus.example.com/pair and sign in with an emailed code as: owner@example.com");
     expect(result.stdout).toContain(`Your data: ${result.install}/data`);
+  });
+
+  it("selects the installed CLI for the first-admin fallback on current and older images", () => {
+    const runFixture = (cli: string, extraEnv: Record<string, string> = {}) => run(["--domain", "maus.example.com"], {
+      env: { FAKE_CONTAINER_CLI: cli, ...extraEnv },
+    });
+    for (const [cli, extraEnv] of [
+      ["startupbot", {}],
+      ["openmausbot", { OMB_INSTALL_IMAGE: "ghcr.io/tigerthong1102/moonbot:v0.1.150", FAKE_IMAGE_ENV: '["PATH=/usr/bin","HOME=/data"]' }],
+    ] as [string, Record<string, string>][]) {
+      const result = runFixture(cli, extraEnv);
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+      const cliProbes = result.docker.filter((call) => call.includes("compose exec -T omb sh -c if command -v startupbot"));
+      expect(cliProbes).toHaveLength(1);
+      expect(result.docker.some((call) => call.includes(" pair --label First admin"))).toBe(false);
+      expect(result.stdout).toContain("sudo docker compose exec omb " + cli + " pair --label");
+    }
+    const pairing = script.slice(script.indexOf("first_admin_link() {"), script.indexOf("\n\nfinish() {"));
+    expect(pairing.match(/compose exec -T omb/g)).toHaveLength(1);
   });
 
   it("says, before anything is downloaded, when the version it would install has no bots' sandbox", () => {

@@ -167,7 +167,6 @@ parse() {
   case "$INSTALL_DIR" in
     *[!A-Za-z0-9/._-]*) fail "--dir may hold only letters, digits, / . _ and -." ;;
   esac
-  # Keep a pre-rebrand install in place only when its compose marker and configured image identify this fork.
   if [ "$INSTALL_DIR_EXPLICIT" != yes ] && [ "$INSTALL_DIR" = /opt/startupbot ] && known_fork_install /opt/openmausbot; then
     INSTALL_DIR=/opt/openmausbot
   fi
@@ -1228,10 +1227,14 @@ connect_server() {
   [ "$status" = 0 ] || fail "StartupBot is installed and running here, but connecting it did not finish (the reason is above). Nothing needs reinstalling: fix that and run this again with a new code."
 }
 
-# The first admin's one-time sign-in link, as `openmausbot pair` prints it: its code line (until when it works) and the
-# link. Nothing when the server would not make one.
+# The first admin's one-time sign-in link: its code line and the link.
+first_admin_cli() {
+  cli=$(compose exec -T omb sh -c 'if command -v startupbot >/dev/null 2>&1; then printf startupbot; elif command -v openmausbot >/dev/null 2>&1; then printf openmausbot; else exit 127; fi' 2>/dev/null) || return 1
+  case "$cli" in startupbot | openmausbot) printf '%s\n' "$cli" ;; *) return 1 ;; esac
+}
+
 first_admin_link() {
-  made=$(compose exec -T omb startupbot pair --label "First admin" 2>/dev/null) || return 1
+  made=$(compose exec -T omb "$1" pair --label "First admin" 2>/dev/null) || return 1
   lines=$(printf '%s\n' "$made" | grep -E '^(Pairing code|Link) ' || true)
   case "$lines" in *"Link "*"https://$DOMAIN/pair#code="*) printf '%s\n' "$lines" | sed 's/^/  /' ;; *) return 1 ;; esac
 }
@@ -1240,9 +1243,19 @@ finish() {
   say ""
   say "StartupBot is running at https://$DOMAIN"
   say ""
-  pair_command="cd $INSTALL_DIR && sudo docker compose exec omb startupbot pair --label \"First admin\""
+  pair_cli=$(first_admin_cli 2>/dev/null || true)
+  case "$pair_cli" in startupbot | openmausbot)
+    pair_command="cd $INSTALL_DIR && sudo docker compose exec omb $pair_cli pair --label \"First admin\""
+    pair_cli_known=yes
+    ;;
+    *)
+      pair_command="cd $INSTALL_DIR && sudo docker compose exec omb sh -c 'if command -v startupbot >/dev/null 2>&1; then exec startupbot pair --label \"First admin\"; elif command -v openmausbot >/dev/null 2>&1; then exec openmausbot pair --label \"First admin\"; else echo \"No supported StartupBot CLI is installed\" >&2; exit 127; fi'"
+      pair_cli=startupbot
+      pair_cli_known=no
+      ;;
+  esac
   # Only to a terminal: in a log, the link would let whoever reads it sign in as the admin until it is used or expires.
-  if [ -t 1 ] && link=$(first_admin_link); then
+  if [ -t 1 ] && [ "$pair_cli_known" = yes ] && link=$(first_admin_link "$pair_cli"); then
     say "To sign in as the first admin, open this one-time link in your browser. Anyone who has it can use it, once:"
     say "$link"
     say "To make another: $pair_command"

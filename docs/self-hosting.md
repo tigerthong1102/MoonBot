@@ -2,7 +2,7 @@
 
 To keep StartupBot and its agents on your current computer and use a VPS only as a
 bot’s remote desktop, see [Bring Your Own VPS](byo-vps.md) and the
-[published setup guide](https://docs.openmausbot.com/docs/computers/byo-vps).
+[published setup guide](../apps/docs/content/docs/computers/byo-vps.mdx).
 
 Run the server on a machine you control (a VPS, a home server, a Mac mini in a
 closet). Then connect the desktop app, browsers and phones to it. Every path
@@ -178,7 +178,7 @@ server, installs StartupBot under `/opt/openmausbot` and ends with HTTPS on your
 domain:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/milind-soni/OpenMausBot/main/deploy/install.sh | sudo sh -s -- --domain maus.example.com
+curl -fsSL https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/deploy/install.sh | sudo sh -s -- --domain maus.example.com
 cd /opt/openmausbot && sudo docker compose exec omb startupbot pair   # Link https://<DOMAIN>/pair#code=…
 ```
 
@@ -193,7 +193,7 @@ kept in `/opt/openmausbot/.env`). Save the licence in a file first, so it does
 not end up in your shell history; the installer says whether it was accepted:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/milind-soni/OpenMausBot/main/deploy/install.sh | sudo OMB_LICENSE_KEY="$(cat licence.txt)" sh -s -- --domain maus.example.com
+curl -fsSL https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/deploy/install.sh | sudo OMB_LICENSE_KEY="$(cat licence.txt)" sh -s -- --domain maus.example.com
 ```
 
 Or put it in later, with no restart: the server also reads `license.key` in

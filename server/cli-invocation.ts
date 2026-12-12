@@ -1,12 +1,12 @@
 import { join } from "node:path";
 import { installedExecSource } from "./installed-server-release.ts";
+
 /** Quote one argument for POSIX shells and PowerShell. */
 export function quoteCliArgument(value: string): string {
   const quoted = process.platform === "win32" ? value.replaceAll("'", "''") : value.replaceAll("'", "'\\''");
   return `'${quoted}'`;
 }
 
-/** Form a node command for a script path that may contain spaces. */
 export function localCliPrefix(script: string): string {
   return `node ${quoteCliArgument(script)}`;
 }

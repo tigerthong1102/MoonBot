@@ -1,5 +1,4 @@
 #!/bin/sh
-# Exercise real historical and candidate archives in a disposable POSIX npm prefix.
 # Runtime dependencies must already be present in npm's cache for an offline run.
 set -eu
 legacy=$(realpath "${1:?Pass the historical openmausbot tarball}")

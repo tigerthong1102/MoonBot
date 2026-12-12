@@ -1,7 +1,7 @@
 #!/bin/sh
 # The Update server button's host side, for a Docker Compose install (the installer's /opt/startupbot, or the deploy/
 # folder of a git checkout). A server in a container cannot replace its own image, so it only leaves a file in a folder
-# it was given; systemd sees the file (openmausbot-update.path) and runs this, as root, outside every container. This
+# it was given; systemd sees the file (startupbot-update.path) and runs this, as root, outside every container. This
 # runs root's own copy of update.sh on the install, and writes how that ended where the server reads it.
 #
 #   sudo ./update-runner.sh --install     adds the button to this install, or refreshes it (run it again after git pull)
@@ -28,23 +28,15 @@ umask 022
 
 SBIN_DIR=${OMB_SBIN_DIR:-/usr/local/sbin}
 SYSTEMD_DIR=${OMB_SYSTEMD_DIR:-/etc/systemd/system}
-STATE=${OMB_UPDATE_STATE_DIR:-/var/lib/openmausbot-update}
 POLICY=${OMB_UPDATE_POLICY:-/etc/mausbot/policy.json}
 GAP_S=${OMB_RUNNER_GAP_S:-240}
 QUIET_S=${OMB_RUNNER_QUIET_S:-30}
 IDLE_S=${OMB_RUNNER_IDLE_S:-300}
-UNIT=openmausbot-update
-RUNNER=openmausbot-update-runner
-INSTALLER_MARK="# Written by MausBot's installer (deploy/install.sh)"
+INSTALLER_MARK="# Written by StartupBot's installer (deploy/install.sh)"
+LEGACY_MARK="# Written by MausBot's installer (deploy/install.sh)"
 OVERRIDE_MARK="# Written by update-runner.sh --install"
 # Where the server's container finds the two folders (SERVER_UPDATE_DIR in server/server-update.ts).
 IN_CONTAINER=/run/omb-update
-REQUESTS="$STATE/request"
-STATUS="$STATE/status"
-UPDATER="$STATE/update.sh"
-BLOCKED="$STATE/blocked"
-IDLE="$STATE/idle"
-TRUST="$STATE/trust"
 VERSION_LABEL=org.opencontainers.image.version
 
 say() { printf '%s\n' "$*"; }
@@ -75,7 +67,7 @@ if [ -z "$DIR" ]; then
   DIR=$(cd "$(dirname "$0")" && pwd)
   if [ ! -f "$DIR/compose.yaml" ] && [ ! -f "$DIR/docker-compose.yml" ]; then
     if [ -f /opt/startupbot/compose.yaml ]; then DIR=/opt/startupbot
-    elif [ -f /opt/openmausbot/compose.yaml ]; then DIR=/opt/openmausbot
+    elif [ -f /opt/openmausbot/compose.yaml ] && grep -Eq '^OMB_IMAGE=ghcr\.io/tigerthong1102/moonbot[:@]' /opt/openmausbot/.env; then DIR=/opt/openmausbot
     fi
   fi
 fi
@@ -86,6 +78,22 @@ esac
 case "$DIR" in
   *[!A-Za-z0-9/._-]*) fail "The install's folder may hold only letters, digits, / . _ and -." ;;
 esac
+
+UNIT=startupbot-update
+legacy=/var/lib/openmausbot-update
+if [ -f "$legacy/status/runner" ] && grep -qxF "dir=$DIR" "$legacy/status/runner" &&
+   grep -Eq '^OMB_IMAGE=ghcr\.io/tigerthong1102/moonbot[:@]' "$DIR/.env" &&
+   { grep -qxF "OMB_UPDATE_STATE_DIR=$legacy" "$DIR/.env" || grep -qF "$legacy/request:/run/omb-update/request" "$DIR/compose.yaml"; }; then
+  UNIT=openmausbot-update
+fi
+RUNNER=$UNIT-runner
+STATE=${OMB_UPDATE_STATE_DIR:-/var/lib/$UNIT}
+REQUESTS="$STATE/request"
+STATUS="$STATE/status"
+UPDATER="$STATE/update.sh"
+BLOCKED="$STATE/blocked"
+IDLE="$STATE/idle"
+TRUST="$STATE/trust"
 
 # Writes stdin to `target` through a temporary file in STATE, root's folder, never through a path in the install's
 # folder; a target that is a link is refused, never written through.
@@ -260,7 +268,7 @@ need_root() {
 }
 
 layout_of() {
-  if [ -f "$DIR/compose.yaml" ] && grep -qF "$INSTALLER_MARK" "$DIR/compose.yaml"; then echo installer
+  if [ -f "$DIR/compose.yaml" ] && grep -qF -e "$INSTALLER_MARK" -e "$LEGACY_MARK" "$DIR/compose.yaml"; then echo installer
   elif [ -f "$DIR/compose.yaml" ] || [ -f "$DIR/docker-compose.yml" ]; then echo compose
   fi
 }
@@ -349,7 +357,7 @@ install_button() {
   done
   place "$SYSTEMD_DIR/$UNIT.path" 644 <<UNIT
 [Unit]
-Description=Runs MausBot's update.sh when the server asks (Settings, Update server)
+Description=Runs StartupBot's update.sh when the server asks (Settings, Update server)
 
 [Path]
 PathExists=$REQUESTS/request
@@ -361,7 +369,7 @@ WantedBy=multi-user.target
 UNIT
   place "$SYSTEMD_DIR/$UNIT.service" 644 <<UNIT
 [Unit]
-Description=MausBot's update.sh for $DIR, asked for from the app
+Description=StartupBot's update.sh for $DIR, asked for from the app
 
 [Service]
 Type=oneshot

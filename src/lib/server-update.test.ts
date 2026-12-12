@@ -191,7 +191,7 @@ describe("the Update server row", () => {
       "The server wasn't changed. The server needs free disk space for a copy of its data first. To see the copies earlier updates kept, on the server run: docker volume ls --filter label=com.mausbot.role=update-backup. To remove one: docker volume rm <name>",
     );
     expect(view({ status: button({ run: { outcome: "not-started", from: "0.1.150", at: 1 } }) }).note).toBe(
-      "The server didn't start the update. On the server, run: systemctl status openmausbot-update.path",
+      "The server didn't start the update. On the server, run: systemctl list-units --all '*-update.path'",
     );
   });
 

@@ -62,6 +62,24 @@ const standingPermission = {
   "fa": "همیشه اجازهٔ استفاده از این ابزار را بده"
 };
 
+const twinActions = {
+  "twin_import_approve": "Approve selected excerpts",
+  "twin_profile_export": "Export approved lessons",
+  "twin_profile_write": "Save approved lessons to selected file",
+  "twin_import_withdraw": "Withdraw imported source",
+  "phone_twin_approve": "Approve lesson",
+  "phone_twin_withdraw": "Withdraw lesson",
+  "twin_profile_pause": "Pause learning and recall",
+  "twin_profile_resume": "Resume learning and recall",
+  "twin_profile_paused": "Learning and recall are paused.",
+  "twin_profile_title": "Twin profile and permissions",
+  "phone_twin_title": "On-device AI Twin",
+  "twin_import_title": "Import excerpts",
+  "twin_import_add": "Add excerpt",
+  "twin_profile_review": "Save for review",
+  "twin_profile_edit": "Edit answer"
+};
+
 const discardLabels = {
   "en": ["Discard import draft", "Discard copies"],
   "de": ["Importentwurf verwerfen", "Kopien verwerfen"],
@@ -127,6 +145,10 @@ test("Android exposes every desktop language and preserves translated format arg
         const localized = strings(bundle, androidFolder(tag));
         assert.deepEqual([...localized.keys()].sort(), [...english.keys()].sort(), tag);
         if (bundle === "main") {
+          for (const [name, source] of Object.entries(twinActions)) {
+            assert.equal(english.get(name), source);
+            assert.equal(localized.get(name).replaceAll("\\'", "'"), twin[source].localizations[iosTag(tag)].stringUnit.value, tag + " " + name);
+          }
           const [draft, copies] = discardLabels[tag];
           assert.equal(twin[discardLabels.en[0]].localizations[iosTag(tag)].stringUnit.value, draft, tag + " iOS discard draft");
           assert.equal(localized.get("twin_import_discard"), draft, tag + " Android discard draft");

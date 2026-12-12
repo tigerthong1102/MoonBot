@@ -32,6 +32,8 @@ settings() {
   UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/containers/systemd"
   NAME=startupbot
   LEGACY_NAME=openmausbot
+  CANONICAL_UNIT_OWNED=no
+  LEGACY_UNIT_OWNED=no
   HEALTH_WAIT_S="${OMB_INSTALL_HEALTH_WAIT_S:-240}"
   MODE=install
   DIR_GIVEN=no
@@ -110,15 +112,35 @@ parse() {
   LEGACY_UNIT="$UNIT_DIR/$LEGACY_NAME.container"
 }
 
-# The folder the service's unit already names, from an earlier run: its settings file, else its data volume.
-installed_dir() {
-  from_unit=$UNIT
-  if [ ! -f "$from_unit" ] && [ -f "$LEGACY_UNIT" ]; then from_unit=$LEGACY_UNIT; fi
-  [ -f "$from_unit" ] || return 1
-  from=$(sed -n 's|^EnvironmentFile=\(.*\)/server\.env$|\1|p' "$from_unit" | head -n 1)
-  [ -n "$from" ] || from=$(sed -n 's|^Volume=\([^:]*\)/data:/data.*$|\1|p' "$from_unit" | head -n 1)
-  [ -n "$from" ] || return 1
+unit_data_dir() { # unit file: path named by both of the install's workspace bindings
+  from=$(sed -n 's|^EnvironmentFile=\(.*\)/server\.env$|\1|p' "$1" | head -n 1)
+  volume=$(sed -n 's|^Volume=\([^:]*\)/data:/data\(:Z\)\{0,1\}$|\1|p' "$1" | head -n 1)
+  [ -n "$from" ] && [ "$from" = "$volume" ] || return 1
   printf '%s' "$from"
+}
+
+canonical_unit_owned() {
+  [ -f "$UNIT" ] && [ ! -L "$UNIT" ] || return 1
+  grep -Fqx "# Written by StartupBot's Podman installer (deploy/podman/install.sh), and written again each time it runs. The server's" "$UNIT" || return 1
+  grep -Fqx "ContainerName=$NAME" "$UNIT" || return 1
+  unit_data_dir "$UNIT" >/dev/null
+}
+
+legacy_unit_owned() {
+  [ -f "$LEGACY_UNIT" ] && [ ! -L "$LEGACY_UNIT" ] || return 1
+  grep -Fqx "# Written by MausBot's Podman installer (deploy/podman/install.sh), and written again each time it runs. The server's" "$LEGACY_UNIT" || return 1
+  grep -Fqx "ContainerName=$LEGACY_NAME" "$LEGACY_UNIT" || return 1
+  grep -Eq '^Image=ghcr\.io/tigerthong1102/moonbot@sha256:[0-9a-f]{64}$' "$LEGACY_UNIT" || return 1
+  unit_data_dir "$LEGACY_UNIT" >/dev/null
+}
+
+# A matching container name or old Quadlet filename alone is not ownership proof. Only follow this fork's pinned image
+# when the old unit also binds its settings and data to the same install folder.
+installed_dir() {
+  if canonical_unit_owned; then unit_data_dir "$UNIT"
+  elif legacy_unit_owned; then unit_data_dir "$LEGACY_UNIT"
+  else return 1
+  fi
 }
 
 # One service per user, with one folder. A run without --dir keeps the folder the service already uses (it never moves
@@ -130,6 +152,23 @@ choose_dir() {
     *) fail "--dir takes an absolute path of a folder, like /srv/startupbot." ;;
   esac
   existing=$(installed_dir || true)
+  if [ -L "$UNIT" ]; then fail "The StartupBot unit at $UNIT is a symlink. It was left untouched."; fi
+  if [ -f "$UNIT" ]; then
+    canonical_unit_owned || fail "The existing StartupBot unit at $UNIT does not match this install's marker and workspace. It was left untouched."
+    CANONICAL_UNIT_OWNED=yes
+  fi
+  if [ -L "$LEGACY_UNIT" ]; then
+    note "The existing legacy unit at $LEGACY_UNIT is a symlink; it will be left untouched."
+  elif [ -f "$LEGACY_UNIT" ]; then
+    if legacy_unit_owned; then
+      legacy_dir=$(unit_data_dir "$LEGACY_UNIT")
+      selected_dir=${existing:-$INSTALL_DIR}
+      if [ "$legacy_dir" = "$selected_dir" ]; then LEGACY_UNIT_OWNED=yes
+      else note "The existing legacy unit at $LEGACY_UNIT uses $legacy_dir, not $selected_dir; it will be left untouched."
+      fi
+    else note "The existing legacy unit at $LEGACY_UNIT does not prove it belongs to this fork; it will be left untouched."
+    fi
+  fi
   if [ -n "$existing" ] && [ "$existing" != "$INSTALL_DIR" ]; then
     if [ "$DIR_GIVEN" = yes ]; then
       fail "This user's StartupBot service already uses $existing, and --dir names $INSTALL_DIR. Nothing was changed. Run this again with --dir $existing, or without --dir. To move it: --uninstall first, move the folder, then install with --dir and the new place."
@@ -143,7 +182,7 @@ choose_dir() {
   CLIENT="$INSTALL_DIR/bin/podman-remote"
   LOCAL_VM_BEFORE=0
   active_unit=$UNIT
-  if [ ! -f "$active_unit" ] && [ -f "$LEGACY_UNIT" ]; then active_unit=$LEGACY_UNIT; fi
+  if [ "$CANONICAL_UNIT_OWNED" != yes ] && [ "$LEGACY_UNIT_OWNED" = yes ]; then active_unit=$LEGACY_UNIT; fi
   if [ -f "$active_unit" ] && grep -q '^Environment=CONTAINER_HOST=' "$active_unit"; then LOCAL_VM_BEFORE=1; fi
   # Without --local-vm or --no-local-vm, a run keeps what the unit already does.
   LOCAL_VM="${LOCAL_VM:-$LOCAL_VM_BEFORE}"
@@ -539,7 +578,7 @@ write_unit() {
   if [ ! -f "$UNIT" ] || [ "$(unit_text)" != "$(cat "$UNIT")" ] || [ "$SETTINGS_BEFORE" != "$(cat "$INSTALL_DIR/server.env")" ] || [ "$CLIENT_CHANGED" = yes ]; then CHANGED=yes; fi
   unit_text | write_file "$UNIT"
   systemctl --user daemon-reload
-  if [ -f "$LEGACY_UNIT" ]; then
+  if [ "$LEGACY_UNIT_OWNED" = yes ]; then
     systemctl --user stop "$LEGACY_NAME" 2>/dev/null || true
     systemctl --user daemon-reload
   fi
@@ -586,7 +625,7 @@ start_service() {
       fail "StartupBot could not be started. Its log: journalctl --user -u $NAME -n 50"
   fi
   wait_healthy || fail "StartupBot started but did not answer within $HEALTH_WAIT_S seconds. Its log: journalctl --user -u $NAME -n 50"
-  if [ -f "$LEGACY_UNIT" ]; then
+  if [ "$LEGACY_UNIT_OWNED" = yes ]; then
     rm -f "$LEGACY_UNIT"
     systemctl --user daemon-reload
   fi
@@ -644,9 +683,9 @@ run_uninstall() {
   update_busy
   user_systemd || fail "systemd for your user is not reachable (systemctl --user). Log in to this machine directly or over SSH, then run this again."
   systemctl --user stop "$NAME" 2>/dev/null || true
-  systemctl --user stop "$LEGACY_NAME" 2>/dev/null || true
+  if [ "$LEGACY_UNIT_OWNED" = yes ]; then systemctl --user stop "$LEGACY_NAME" 2>/dev/null || true; fi
   rm -f "$UNIT"
-  rm -f "$LEGACY_UNIT"
+  if [ "$LEGACY_UNIT_OWNED" = yes ]; then rm -f "$LEGACY_UNIT"; fi
   systemctl --user daemon-reload 2>/dev/null || true
   rm -f "$INSTALL_DIR/podman.unit"
   say "StartupBot's service is stopped and removed. Your data stays in $DATA_DIR."

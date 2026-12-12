@@ -52,8 +52,8 @@ POLL_S=${OMB_UPDATE_POLL_S:-5}
 BY_RUNNER=${OMB_UPDATE_BY_RUNNER:-}
 RUNNER_COPY="com.mausbot.by=runner"
 # The runner's own folder: a person's run here lets the button try again a version it gave up on (update-runner.sh).
-RUNNER_STATE=${OMB_UPDATE_STATE_DIR:-/var/lib/openmausbot-update}
-KEEP_TAG="openmausbot-before-update:local"
+RUNNER_STATE=${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}
+KEEP_TAG="startupbot-before-update:local"
 BACKUP_ROLE="com.mausbot.role=update-backup"
 
 # The install: --dir, else the folder this script is in when that holds a Compose file, else where the installer
@@ -77,6 +77,29 @@ LAST="$STATE/last"
 LOCK="$STATE/lock"
 LOG="$STATE/update.log"
 cd "$DIR" 2>/dev/null || { printf '%s\n' "There is no folder $DIR."; exit 4; }
+if [ -z "${OMB_UPDATE_STATE_DIR:-}" ]; then
+  OMB_UPDATE_STATE_DIR=$(sed -n 's/^OMB_UPDATE_STATE_DIR=//p' .env 2>/dev/null | tail -n 1)
+  if [ -z "$OMB_UPDATE_STATE_DIR" ] && [ -f compose.yaml ] && grep -qF '# Written by MausBot' compose.yaml &&
+    grep -qF '/var/lib/openmausbot-update/request:/run/omb-update/request' compose.yaml; then
+    image=$(sed -n 's/^OMB_IMAGE=//p' .env 2>/dev/null | tail -n 1)
+    case "$image" in
+      ghcr.io/tigerthong1102/moonbot:* | ghcr.io/tigerthong1102/moonbot@sha256:*) OMB_UPDATE_STATE_DIR=/var/lib/openmausbot-update ;;
+    esac
+  fi
+fi
+case "${OMB_UPDATE_STATE_DIR:-}" in
+  "") ;;
+  /var/lib/startupbot-update | /var/lib/openmausbot-update) ;;
+  *) refuse "The saved OMB_UPDATE_STATE_DIR is not a safe absolute path." ;;
+esac
+RUNNER_STATE=${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}
+project=$(sed -n 's/^OMB_COMPOSE_PROJECT=//p' .env 2>/dev/null | tail -n 1)
+if [ -z "$project" ] && [ -f compose.yaml ]; then project=$(sed -n 's/^name:[[:space:]]*//p' compose.yaml | head -n 1); fi
+case "$project" in
+  "") project=startupbot ;;
+  *[!A-Za-z0-9_-]*) project=startupbot ;;
+esac
+KEEP_TAG="$project-before-update:local"
 # The pin is read from .env, never from the shell that happens to run this.
 unset OMB_IMAGE
 # A rootless Podman install (deploy/podman/install.sh) runs the server as its user's own systemd service, from the Quadlet
@@ -455,7 +478,7 @@ installer_compose() {
 # two Unix sockets in the `edge` volume, which Caddy, in its own container, reaches it through. A request on a socket is
 # always a remote one to the server. Caddy does not share the server's network: a server that restarted on its own came
 # back in a new one, and left Caddy refusing HTTPS in the old one.
-name: openmausbot
+name: ${OMB_COMPOSE_PROJECT:-openmausbot}
 services:
   omb:
     image: ${OMB_IMAGE:?run the installer again}
@@ -467,8 +490,8 @@ services:
       - edge:/run/openmausbot
       # The Update server button (update-runner.sh, root's folder): the server leaves a request in the first, reads the
       # outcome in the second.
-      - /var/lib/openmausbot-update/request:/run/omb-update/request
-      - /var/lib/openmausbot-update/status:/run/omb-update/status:ro
+      - ${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}/request:/run/omb-update/request
+      - ${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}/status:/run/omb-update/status:ro
     environment:
       OMB_PORT: "8799"
       OMB_WEBHOOK_PORT: "8800"

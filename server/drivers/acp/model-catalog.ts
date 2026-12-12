@@ -19,6 +19,8 @@ export function acpModelCatalog(input: {
   instanceId: string;
   fixed: ModelCatalog;
   startFromSaved: boolean;
+  /** Some providers can authoritatively report that an account has no available models. */
+  authoritativeEmpty?: boolean;
   resolve?: (fresh: boolean) => ModelCatalog | Promise<ModelCatalog>;
   /** Names why a read failed; without it a failure is "failed". */
   explain?: (error: unknown) => ModelListProblem;
@@ -36,7 +38,7 @@ export function acpModelCatalog(input: {
     if (!resolve) return;
     try {
       const resolved = await resolve(fresh);
-      if (resolved.options.length) {
+      if (resolved.options.length || input.authoritativeEmpty) {
         // A read whose effort lookups stopped early keeps the efforts an earlier read found, and is read again at the
         // next start instead of standing for hours.
         const cut = discoveryCutShort(resolved);

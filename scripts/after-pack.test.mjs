@@ -39,7 +39,7 @@ it("rejects an external runtime under an alias inside the actual ASAR before sig
   const alias = path.join(source, "vendor", "renamed");
   fs.mkdirSync(alias, { recursive: true });
   fs.writeFileSync(path.join(source, "package.json"), JSON.stringify({ name: "startupbot" }));
-  fs.writeFileSync(path.join(alias, "package.json"), JSON.stringify({ name: "@cursor/sdk", version: "1.5.3" }));
+  fs.writeFileSync(path.join(alias, "package.json"), JSON.stringify({ name: "@cursor/sdk", version: "1.5.4" }));
   await createPackage(source, path.join(resources, "app.asar"));
   const context = { electronPlatformName: "linux", appOutDir, packager: { getResourcesDir: () => resources } };
   await expect(afterPack(context)).rejects.toThrow(/External engine package.*renamed/);

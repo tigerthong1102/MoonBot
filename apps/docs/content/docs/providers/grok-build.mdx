@@ -8,25 +8,21 @@ Grok Build connects StartupBot to your Grok Build plan through the Cursor SDK. T
 
 ## Before you start
 
-- On the machine running StartupBot, use a dedicated directory for an authorized installation of `@cursor/sdk@1.5.3` and its dependencies. Set the server environment variable `STARTUPBOT_GROK_BUILD_SDK_DIR` to the absolute path of its `node_modules/@cursor/sdk` directory and restart StartupBot. For a hosted server, ask its administrator to configure the SDK.
+- Grok Build sign-in is available only to an approved operator in StartupBot on their own desktop. The desktop must use an authorized installation of `@cursor/sdk@1.5.4` with its dependencies, configured through `STARTUPBOT_GROK_BUILD_SDK_DIR`. Shared, remote, paired-device, hosted and cloud execution is refused. This operator setup is not offered as a general customer installation.
 - **A paid Grok Build plan.** Grok Build's servers don't run apps like MausBot on a Free account, including the Free account a SuperGrok subscription comes with. See the plans at [grok.com/pricing](https://grok.com/pricing).
 
-On a Free account, Grok Build says **Grok Build needs a paid plan** instead of connected, and a bot's backup AI answers in its place. Upgrade the account, or sign out and sign in with another one. For a key set on the server, upgrade the account that owns `CURSOR_API_KEY` or use a key from a paid account.
+On a Free account, Grok Build says **Grok Build needs a paid plan** instead of connected, and a bot's backup AI answers in its place. Upgrade the account, or sign out and sign in with another one. A status that cannot be verified is shown as unverified and does not authorize a turn.
 
 ## Set up
 
 1. Open **Settings → AI** and find **Grok Build**, or pick a Grok Build model in a bot's model picker.
-2. Select **Sign in to Grok Build**, then **Open Grok Build sign-in**. Finish signing in in your browser, on this computer or any other device.
+2. In the approved operator environment, select **Sign in to Grok Build**, then **Open Grok Build sign-in**. Finish signing in through Cursor's official page in the operator's browser.
 3. MausBot shows **Grok Build connected** and loads the models your plan includes.
 4. Pick Grok Build for your bots.
 
 The sign-in creates a key for MausBot that belongs to this engine only. MausBot keeps it in a private file in its own data folder and never copies a sign-in from another app. **Sign out** removes it from MausBot; the key itself stays valid until it expires unless you also delete it in your account's dashboard.
 
-If you already have an API key, set `CURSOR_API_KEY` (or `GROK_BUILD_API_KEY`) for the server instead of signing in. A key set this way takes the place of a sign-in.
-
-### On a Cloud or another server
-
-Sign-in works the same from a Team Cloud, My Cloud or a self-hosted server: the server shows the link, you open it wherever your browser is, and the server finishes the sign-in by itself. On a Team Cloud, an Admin signs Grok Build in once for the team.
+An API key must be configured explicitly for the Grok Build instance. A host-level `CURSOR_API_KEY` is not used for browser sign-in.
 
 ## Coming from Grok or Cursor
 

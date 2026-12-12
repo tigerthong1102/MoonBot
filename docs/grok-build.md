@@ -45,16 +45,18 @@ to Pro."), and a run ends with `plan_required`, `PRO_USER_ONLY` or
 
 ## Sign-in and keys
 
-- **Sign in** runs `bridge.js login`. The SDK prints one link; the app shows
-  it, and the server finishes when the person signs in on any device. The
-  SDK mints an API key named "OpenMausBot" for this sign-in.
+- **Sign in** runs `bridge.js login` only from an approved operator's local
+  desktop session. The app shows the official Cursor sign-in link and the
+  operator completes it in their browser. Shared, remote, paired-device, hosted
+  and cloud execution is refused. The SDK mints an API key named "OpenMausBot".
 - The key is written to `DATA_DIR/providers/grok-build/<sha256 of the
   instance id>/credentials.json`: a 0700 folder and a 0600 file in
   OpenMausBot's own data folder. It goes to `pending.json` first and is moved
   into place only once the login command has finished. It is never in the
   engine's HOME, so the bot box never sees it.
-- `GROK_BUILD_API_KEY` or `CURSOR_API_KEY` in the instance's or the server's
-  environment takes the place of a sign-in.
+- Only an API key explicitly configured for this Grok Build instance can take
+  the place of browser sign-in. An inherited server `CURSOR_API_KEY` is never
+  used to impersonate the person signing in.
 - The key reaches the engine process only in the `_meta` of ACP
   `authenticate`. The driver removes `GROK_BUILD_API_KEY`, `CURSOR_API_KEY` and
   `CURSOR_AUTH_TOKEN` from the engine's environment.
@@ -77,12 +79,12 @@ list do not cover its built-in shell.
 
 ## Packaging
 
-The runtime reads `STARTUPBOT_GROK_BUILD_SDK_DIR` from the server process
-environment. Set it to the absolute `node_modules/@cursor/sdk` directory of
-a separately authorized installation of version 1.5.4 with its dependencies.
-Restart StartupBot after changing it. A missing or incompatible installation
-leaves Grok Build unavailable. The development dependency supplies types and
-test fixtures. The desktop, npm and server distributions exclude the SDK.
+The operator environment may point `STARTUPBOT_GROK_BUILD_SDK_DIR` at the
+absolute `node_modules/@cursor/sdk` directory of an authorized `@cursor/sdk`
+1.5.4 installation with its dependencies. Restart StartupBot after changing
+it. A missing or incompatible installation leaves Grok Build unavailable.
+There is no end-user Settings installation flow. The desktop, npm and server
+distributions exclude the SDK.
 
 ## Usage
 

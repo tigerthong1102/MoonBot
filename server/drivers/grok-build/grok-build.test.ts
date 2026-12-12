@@ -18,6 +18,8 @@ let scratch: string;
 let instance: ProviderInstance | undefined;
 let recorder: EventRecorder | undefined;
 const modelRequests: string[] = [];
+let accountUnavailable = false;
+let modelListEmpty = false;
 /** Keys whose account is on the Free plan: api.cursor.com refuses them as Grok Build's servers do. */
 const freeKeys = new Set<string>();
 const PLAN_REFUSAL = "[plan_required] Cloud Agent is not available for free users. Please upgrade to Pro.";
@@ -27,14 +29,17 @@ beforeEach(() => {
   scratch = mkdtempSync(join(tmpdir(), "omb-grok-build-"));
   process.env.OMB_GROK_BUILD_TEST_SDK = FAKE_SDK;
   modelRequests.length = 0;
+  accountUnavailable = false;
+  modelListEmpty = false;
   freeKeys.clear();
   vi.stubGlobal("fetch", async (url: string, init: { headers: Record<string, string> }) => {
     modelRequests.push(`${url} ${init.headers.Authorization?.slice(-4)}`);
+    if (accountUnavailable) return new Response("unavailable", { status: 503 });
     if (freeKeys.has(init.headers.Authorization?.replace(/^Bearer /, "") ?? "")) {
       return new Response(JSON.stringify({ error: { code: "plan_required", message: PLAN_REFUSAL } }), { status: 403 });
     }
     if (String(url).endsWith("/v1/me")) return new Response(JSON.stringify({ apiKeyName: "StartupBot", createdAt: "2026-12-01", userEmail: "paid@example.com" }), { status: 200 });
-    return new Response(JSON.stringify({ items: [{ id: "auto", displayName: "Auto" }, { id: "composer-2.5", displayName: "Composer 2.5" }] }), { status: 200 });
+    return new Response(JSON.stringify({ items: modelListEmpty ? [] : [{ id: "auto", displayName: "Auto" }, { id: "composer-2.5", displayName: "Composer 2.5" }] }), { status: 200 });
   });
 });
 
@@ -44,6 +49,7 @@ afterEach(async () => {
   instance = undefined;
   recorder = undefined;
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   delete process.env.OMB_GROK_BUILD_TEST_SDK;
   await removeTempDir(scratch);
 });
@@ -236,10 +242,18 @@ describe("Grok Build engine", () => {
     expect(instance!.models.options.map((option) => option.id)).toEqual(["auto", "composer-2.5"]);
     expect(modelRequests.at(-1)).toBe("https://api.cursor.com/v1/models ab12");
   });
+
+  it("keeps an explicitly empty account model catalog empty", async () => {
+    modelListEmpty = true;
+    await start({ CURSOR_API_KEY: "key_from_settings_ab12" });
+    await instance!.refreshModels?.();
+    expect(instance!.models).toEqual({ default: "auto", options: [] });
+  });
 });
 
 describe("Grok Build sign-in", () => {
   it("signs in with the SDK's login, keeps the key in this instance's private folder, and signs out", async () => {
+    vi.stubEnv("OMB_DESKTOP_PARENT", "1");
     const instanceId = "grok-build-sign-in";
     await start({}, instanceId);
     expect(instance!.authenticationMethod).toBeUndefined();
@@ -273,6 +287,7 @@ describe("Grok Build sign-in", () => {
   });
 
   it("binds each browser login flow and private credential file to its own provider instance", async () => {
+    vi.stubEnv("OMB_DESKTOP_PARENT", "1");
     const firstId = "grok-build-user-host-first";
     const first = await start({}, firstId);
     const secondId = "grok-build-user-host-second";
@@ -315,7 +330,23 @@ describe("Grok Build sign-in", () => {
     }
   });
 
+  it("does not let the host process key replace the account signing in for this instance", async () => {
+    vi.stubEnv("OMB_DESKTOP_PARENT", "1");
+    vi.stubEnv("CURSOR_API_KEY", "host_operator_key_1234");
+    await start();
+    const started = await instance!.startAuthentication!();
+    let status = await instance!.getAuthentication!(started.flowId!);
+    for (let tries = 0; status.phase === "waiting" && tries < 400; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      status = await instance!.getAuthentication!(started.flowId!);
+    }
+    expect(status.phase).toBe("succeeded");
+    expect(await instance!.snapshot()).toMatchObject({ authenticated: true, account: { method: "login", email: "person@example.com" } });
+    expect(modelRequests.at(-1)).toContain("9z9z");
+  });
+
   it("keeps nothing from a sign-in cancelled before it finished", async () => {
+    vi.stubEnv("OMB_DESKTOP_PARENT", "1");
     const instanceId = "grok-build-cancel";
     await start({ FAKE_GROK_BUILD_LOGIN_MS: "60000" }, instanceId);
     const started = await instance!.startAuthentication!();
@@ -357,6 +388,7 @@ describe("Grok Build on an account without a paid plan", () => {
   });
 
   it("ends a sign-in to a Free account saying it needs a paid plan, not connected, and keeps the sign-in to sign out of", async () => {
+    vi.stubEnv("OMB_DESKTOP_PARENT", "1");
     freeKeys.add("key_fake_minted_9z9z");
     const instanceId = "grok-build-free-sign-in";
     await start({}, instanceId);
@@ -390,5 +422,16 @@ describe("Grok Build on an account without a paid plan", () => {
     const { turnId, done } = await turn("Try.");
     expect(done).toMatchObject({ ok: false, stopReason: "auth_required" });
     expect(recorder!.events.find((event) => event.turnId === turnId && event.type === "runtime.error")).toMatchObject({ text: { key: "chat.notice.grokBuildPaidPlan" } });
+  });
+});
+
+describe("Grok Build unknown account state", () => {
+  it("does not call an unknown provider account authenticated or start a turn", async () => {
+    accountUnavailable = true;
+    await start({ CURSOR_API_KEY: "key_unknown_state_0000" });
+    expect(await instance!.snapshot()).toMatchObject({ state: "available", authenticated: false, account: { method: "api-key" } });
+    const { turnId } = await instance!.adapter.sendTurn({ threadId: "thread-1", text: "Do not start.", cwd: scratch, approvalMode: "full" });
+    await recorder!.until((event) => event.turnId === turnId && event.type === "turn.completed");
+    expect(log()).toEqual([]);
   });
 });

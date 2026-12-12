@@ -403,7 +403,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
     // Each phone has its own sign-in, so it never resumes or reads the computer's, or another phone's.
     const signInOwner = () => auth.kind === "session" ? auth.session.id
       : fromPairedDevice(req, auth) ? `companion:${String(req.headers["x-openmausbot-companion-device"] ?? "")}` : "loopback";
-    const grokBuildOperatorViewer = () => auth.kind === "loopback" && auth.desktopOwner === true && auth.desktopViewer === true
+    const localProviderOperatorViewer = () => auth.kind === "loopback" && auth.desktopOwner === true && auth.desktopViewer === true
       && auth.trust !== "service" && !fromPairedDevice(req, auth) && !isProxied(req) && isLoopbackHost(req.socket.remoteAddress)
       && !hostedModels && !cloudHomeConfigured(deps.env ?? process.env)
       && !(deps.env ?? process.env).OMB_CLOUD_ROLE
@@ -413,7 +413,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
     const authStatus = /^\/api\/instances\/([\w.-]+)\/auth\/status$/.exec(path);
     if (method === "GET" && authStatus) {
       res.setHeader("cache-control", "no-store");
-      if (registry.get(authStatus[1])?.driverKind === "grokBuild" && !grokBuildOperatorViewer()) return json(res, 403, grokBuildAuthRefusal);
+      if (registry.get(authStatus[1])?.driverKind === "grokBuild" && !localProviderOperatorViewer()) return json(res, 403, grokBuildAuthRefusal);
       const state = await providerAuthSessions.status(authStatus[1], signInOwner(), url.searchParams.get("flowId") ?? "");
       // A finished device sign-in changed what the engine reports; the page reads the engines next.
       if (state.phase !== "waiting") registry.forgetSnapshots();
@@ -421,10 +421,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
     }
     const sdkInstall = /^\/api\/instances\/([\w.-]+)\/install-sdk(\/cancel)?$/.exec(path);
     if (method === "POST" && sdkInstall) {
-      const env = deps.env ?? process.env;
-      if (auth.kind !== "loopback" || auth.desktopOwner !== true || auth.desktopViewer !== true || auth.trust === "service"
-        || fromPairedDevice(req, auth) || isProxied(req) || hostedModels || cloudHomeConfigured(env)
-        || env.OMB_CLOUD_ROLE === "home" || env.OMB_CLOUD_ROLE === "team" || env.OMB_SHARED_WORKSPACE_FULL_ACCESS === "1" || (deps.teamHomes ?? (() => engineHomes.active()))()) {
+      if (!localProviderOperatorViewer()) {
         return json(res, 403, { error: "Open AI settings on the computer running StartupBot to install this SDK." });
       }
       if (req.headers["content-type"]?.split(";")[0]?.trim().toLowerCase() !== "application/json") return json(res, 415, { error: "content-type must be application/json" });
@@ -466,7 +463,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       const owner = signInOwner();
       if (action.startsWith("auth/")) res.setHeader("cache-control", "no-store");
       try {
-        if (action.startsWith("auth/") && registry.get(instanceId)?.driverKind === "grokBuild" && !grokBuildOperatorViewer()) {
+        if (action.startsWith("auth/") && registry.get(instanceId)?.driverKind === "grokBuild" && !localProviderOperatorViewer()) {
           return json(res, 403, grokBuildAuthRefusal);
         }
         if (action === "check") {

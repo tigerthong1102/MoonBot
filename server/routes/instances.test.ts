@@ -174,6 +174,46 @@ describe("whose sign-in it is", () => {
   });
 });
 
+describe("Grok Build operator sign-in", () => {
+  const owner: RequestAuth = { kind: "loopback", desktopOwner: true, desktopViewer: true, scopes: ["admin"] };
+  const authPaths = [
+    ["POST", "/api/instances/a/auth/start", {}],
+    ["GET", "/api/instances/a/auth/status?flowId=flow-1"],
+    ["POST", "/api/instances/a/auth/complete", { flowId: "flow-1", code: "code" }],
+    ["POST", "/api/instances/a/auth/cancel", { flowId: "flow-1" }],
+    ["POST", "/api/instances/a/auth/sign-out", {}],
+  ] as const;
+  it("refuses every auth operation from a paired viewer and allows the local desktop owner", async () => {
+    const phoneAuth: RequestAuth = { kind: "loopback", scopes: ["admin", "client"], companionDevice: "phone-1" };
+    for (const [method, path, body] of authPaths) {
+      const phone = await serve({}, phoneAuth);
+      (phone.registry.get("a") as { driverKind: string }).driverKind = "grokBuild";
+      const response = await fetch(`${phone.base}${path}`, {
+        method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      expect(response.status, `${method} ${path} from paired viewer`).toBe(403);
+    }
+    for (const [method, path, body] of authPaths) {
+      const desktop = await serve({}, owner);
+      (desktop.registry.get("a") as { driverKind: string }).driverKind = "grokBuild";
+      if (method !== "POST" || path.endsWith("/auth/complete") || path.endsWith("/auth/cancel")) {
+        await fetch(`${desktop.base}/api/instances/a/auth/start`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      }
+      const response = await fetch(`${desktop.base}${path}`, {
+        method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      expect(response.status, `${method} ${path} from desktop owner`).toBe(200);
+    }
+  });
+  it("refuses a desktop owner token when the host is shared or has a cloud role", async () => {
+    for (const extra of [{ hostedModels: true }, { env: { OMB_CLOUD_ROLE: "worker" } }, { env: { OMB_SHARED_WORKSPACE_FULL_ACCESS: "1" } }, { teamHomes: () => true }]) {
+      const served = await serve(extra, owner);
+      (served.registry.get("a") as { driverKind: string }).driverKind = "grokBuild";
+      expect((await fetch(`${served.base}/api/instances/a/auth/start`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).status).toBe(403);
+    }
+  });
+});
+
 describe("the engine list", () => {
   it("answers again from the last status read, and reads every engine again when asked for fresh", async () => {
     const { call, probesAfterList, fake } = await serve();

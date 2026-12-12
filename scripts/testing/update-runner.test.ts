@@ -482,6 +482,26 @@ describe.skipIf(!posix)("deploy/update-runner.sh", { timeout: hostTimeout(60_000
     expect(box.last()).toMatchObject({ run: 1, result: "no-updater" });
   });
 
+  it.each(["StartupBot", "MausBot"])("recognizes a %s installer layout without a checkout override", (product) => {
+    const box = install();
+    const tools = rootTools(box.root);
+    const systemd = join(box.root, "systemd");
+    mkdirSync(systemd);
+    writeFileSync(join(box.deploy, "compose.yaml"), "# Written by " + product + "'s installer (deploy/install.sh)\n");
+    writeFileSync(join(box.deploy, ".env"), "COMPOSE_FILE=compose.yaml\n");
+    const result = spawnSync("sh", [RUNNER, "--install", "--dir", box.deploy, "--no-restart", "--user", "1000:1000"], {
+      encoding: "utf8", timeout: 30_000,
+      env: {
+        PATH: tools.fakes + ":" + join(box.root, "bin") + ":/usr/bin:/bin:/usr/sbin:/sbin",
+        FAKE_DOCKER_DIR: box.fake, FAKE_GROUPS: "staff docker",
+        OMB_SBIN_DIR: join(box.root, "sbin"), OMB_SYSTEMD_DIR: systemd, OMB_UPDATE_STATE_DIR: box.state,
+      },
+    });
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    expect(box.runnerInfo().layout).toBe("installer");
+    expect(existsSync(join(box.deploy, "compose.override.yaml"))).toBe(false);
+  });
+
   it("--install makes root's folder with the right owners and modes, copies update.sh into it, and --remove takes it all away", () => {
     const box = install();
     rmSync(box.state, { recursive: true });

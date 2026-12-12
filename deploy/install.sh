@@ -171,6 +171,15 @@ parse() {
   if [ "$INSTALL_DIR_EXPLICIT" != yes ] && [ "$INSTALL_DIR" = /opt/startupbot ] && known_fork_install /opt/openmausbot; then
     INSTALL_DIR=/opt/openmausbot
   fi
+  if [ -e "$INSTALL_DIR" ] || [ -L "$INSTALL_DIR" ]; then
+    if [ ! -d "$INSTALL_DIR" ] || [ -L "$INSTALL_DIR" ]; then
+      fail "The existing install path $INSTALL_DIR is not a plain folder. Nothing was changed."
+    fi
+    check_managed_paths
+    first_entry=$(find "$INSTALL_DIR" -mindepth 1 -maxdepth 1 -print -quit) || fail "Cannot inspect $INSTALL_DIR."
+    [ -z "$first_entry" ] || known_fork_install "$INSTALL_DIR" ||
+      fail "The existing folder $INSTALL_DIR does not prove it belongs to this fork. Nothing was changed. Choose another path with --dir."
+  fi
   if known_fork_install "$INSTALL_DIR"; then
     existing_project=$(sed -n 's/^name: *//p' "$INSTALL_DIR/compose.yaml" 2>/dev/null | head -n 1)
     if [ "$existing_project" = "\${OMB_COMPOSE_PROJECT:-openmausbot}" ]; then
@@ -196,14 +205,24 @@ parse() {
       UPDATE_STATE_DIR=/var/lib/openmausbot-update
     fi
   fi
-  if [ -e "$INSTALL_DIR" ] || [ -L "$INSTALL_DIR" ]; then
-    if [ ! -d "$INSTALL_DIR" ] || [ -L "$INSTALL_DIR" ]; then
-      fail "The existing install path $INSTALL_DIR is not a plain folder. Nothing was changed."
+}
+
+# The receipt identifies this installation directory. Each managed descendant must still be a plain file or directory.
+# Check parents first so a replaced directory cannot redirect subsequent reads, permission changes or helper scripts.
+check_managed_paths() {
+  for relative in data caddy caddy/data caddy/config box box/profiles; do
+    target="$INSTALL_DIR/$relative"
+    if [ -L "$target" ] || { [ -e "$target" ] && [ ! -d "$target" ]; }; then
+      fail "The managed path $target must be a plain directory. Nothing was changed."
     fi
-    first_entry=$(find "$INSTALL_DIR" -mindepth 1 -maxdepth 1 -print -quit) || fail "Cannot inspect $INSTALL_DIR."
-    [ -z "$first_entry" ] || known_fork_install "$INSTALL_DIR" ||
-      fail "The existing folder $INSTALL_DIR does not prove it belongs to this fork. Nothing was changed. Choose another path with --dir."
-  fi
+  done
+  for relative in .startupbot-install .env compose.yaml Caddyfile compose.box.yaml compose.nobox.yaml update.sh update-runner.sh \
+    box/prepare-host.sh "box/profiles/$SECCOMP" "box/profiles/$APPARMOR_PROFILE.apparmor"; do
+    target="$INSTALL_DIR/$relative"
+    if [ -L "$target" ] || { [ -e "$target" ] && [ ! -f "$target" ]; }; then
+      fail "The managed path $target must be a regular file. Nothing was changed."
+    fi
+  done
 }
 
 installation_identity() {
@@ -1135,8 +1154,9 @@ wait_https() {
 
 # An install's folder, or its data, that others may write to (made by hand, or by an installer before this one) is closed
 # to them: root runs what is in it.
-close_to_others() { # folder, judged where a link to it leads
-  if [ -n "$(find -H "$1" -prune \( -perm -020 -o -perm -002 \) 2>/dev/null)" ]; then
+close_to_others() { # called on installer-managed directories only
+  if [ -L "$1" ] || [ ! -d "$1" ]; then fail "The managed path $1 must be a plain directory."; fi
+  if [ -n "$(find "$1" -prune \( -perm -020 -o -perm -002 \) 2>/dev/null)" ]; then
     chmod go-w "$1"
     note "$1 could be changed by others on this server; now only its owner can change it."
   fi
@@ -1153,8 +1173,10 @@ make_folders() { # folder...
 install_server() {
   say ""
   say "Installing StartupBot in $INSTALL_DIR..."
+  make_folders "$INSTALL_DIR"
+  check_managed_paths
   if [ -d "$INSTALL_DIR/data" ]; then close_to_others "$INSTALL_DIR/data"; fi
-  make_folders "$INSTALL_DIR" "$INSTALL_DIR/caddy" "$INSTALL_DIR/caddy/data" "$INSTALL_DIR/caddy/config"
+  make_folders "$INSTALL_DIR/caddy" "$INSTALL_DIR/caddy/data" "$INSTALL_DIR/caddy/config"
   installation_identity "$INSTALL_DIR" | write_file "$INSTALL_DIR/.startupbot-install" 600
   PREVIOUS_IMAGE=$(env_value OMB_IMAGE)
   write_compose

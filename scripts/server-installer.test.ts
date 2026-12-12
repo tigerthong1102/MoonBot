@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -510,6 +510,35 @@ describe.skipIf(!posix)("deploy/install.sh", () => {
     const refused = run([], { env }, { dir: first.dir });
     expect(refused.status).not.toBe(0);
     expect(refused.all).toContain("does not prove it belongs to this fork");
+  });
+
+  it("keeps unrelated targets untouched when a managed directory or helper is replaced with a link", () => {
+    const first = run(["--domain", "maus.example.com"]);
+    expect(first.status, first.all).toBe(0);
+    const outside = join(first.dir, "unrelated");
+    const document = join(outside, "document.txt");
+    mkdirSync(outside);
+    chmodSync(outside, 0o777);
+    writeFileSync(document, "customer data", { mode: 0o600 });
+    const saved = join(first.dir, "original-managed-entry");
+    for (const entry of ["data", "caddy", "caddy/data", "caddy/config", "box", "box/profiles", "box/prepare-host.sh", "Caddyfile"]) {
+      const path = join(first.install, entry);
+      renameSync(path, saved);
+      const isFile = statSync(saved).isFile();
+      symlinkSync(isFile ? document : outside, path);
+      const result = run(entry === "box/prepare-host.sh" ? ["--uninstall"] : [], {}, { dir: first.dir });
+      expect(result.status, entry).toBe(1);
+      expect(result.stderr).toContain(`The managed path ${path} must be a ${isFile ? "regular file" : "plain directory"}`);
+      expect(result.docker, entry).toEqual([]);
+      expect(statSync(outside).mode & 0o777).toBe(0o777);
+      expect(statSync(document).mode & 0o777).toBe(0o600);
+      expect(readdirSync(outside)).toEqual(["document.txt"]);
+      expect(readFileSync(document, "utf8")).toBe("customer data");
+      unlinkSync(path);
+      renameSync(saved, path);
+      // Exercise both current receipts and historical installs whose marker and fork image establish ownership.
+      if (entry === "box") unlinkSync(join(first.install, ".startupbot-install"));
+    }
   });
 
   it("run again, it repairs its own files and keeps the person's settings and data", () => {

@@ -204,7 +204,7 @@ try {
     throw error;
   }
   const helperText = await evaluate("document.body.innerText");
-  assert.match(helperText, /StartupBot/);
+  assert.match(helperText, baseline ? /\bStartupBot\b/ : /\bKen\b/);
   assert.doesNotMatch(helperText, /\b(?:OpenMausBot|MausBot)\b/);
   const helperScreenshot = await cdp("Page.captureScreenshot", { format: "png" });
   writeFileSync(path.join(evidence, "startupbot-helper.png"), Buffer.from(helperScreenshot.data, "base64"));

@@ -48,10 +48,10 @@ to Pro."), and a run ends with `plan_required`, `PRO_USER_ONLY` or
 - **Sign in** runs `bridge.js login` only from an approved operator's local
   desktop session. The app shows the official Cursor sign-in link and the
   operator completes it in their browser. Shared, remote, paired-device, hosted
-  and cloud execution is refused. The SDK mints an API key named "OpenMausBot".
+  and cloud execution is refused. The SDK requests a user API key named "StartupBot".
 - The key is written to `DATA_DIR/providers/grok-build/<sha256 of the
   instance id>/credentials.json`: a 0700 folder and a 0600 file in
-  OpenMausBot's own data folder. It goes to `pending.json` first and is moved
+  StartupBot's own data folder. It goes to `pending.json` first and is moved
   into place only once the login command has finished. It is never in the
   engine's HOME, so the bot box never sees it.
 - Only an API key explicitly configured for this Grok Build instance can take

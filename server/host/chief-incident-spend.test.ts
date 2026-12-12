@@ -94,6 +94,14 @@ function world(botCount: number, failure: (at: number) => string, refuseStart = 
   };
 }
 
+it("reports a restricted bot failure to the person without an unrestricted Chief turn", () => {
+  const w = world(1, deadTool);
+  const bot = Object.assign(w.bot("bot-0")!, { toolScope: { allow: [] } });
+  w.report({ kind: "failed", bot: bot as never, threadId: bot.threadId, detail: "Could not verify model" });
+  expect(w.chiefTurns).toEqual([]);
+  expect(w.notified).toEqual([bot.threadId]);
+});
+
 describe("a failure's words, without what changes from run to run", () => {
   it("read the same for two runs that fail for one reason, and differently for another reason", () => {
     expect(failureShape(deadTool(START))).toBe(failureShape(deadTool(START + 5 * MINUTE)));

@@ -1,5 +1,4 @@
-// What `startupbot serve` and `startupbot pair` print for a pairing code. A browser on this computer is no longer the
-// owner just by being here, so it signs in once with the link printed for it.
+// A browser on loopback still needs its own authenticated session.
 import qrcode from "qrcode-terminal";
 
 import { phoneAppAcceptsLink } from "../packages/phone-protocol/src/pairing-code.ts";

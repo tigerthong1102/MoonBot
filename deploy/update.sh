@@ -8,11 +8,7 @@
 #   ./update.sh --allow-older    go ahead when the version asked for is older than, or no newer than, the one running
 #   ./update.sh --dir PATH       the install's folder, when it is not this one (the installer's: /opt/startupbot)
 #
-# It runs on the server itself, beside docker-compose.yml, because a server cannot replace its own container. The steps
-# are the ones the StartupBot connector runs for a connected server (connector/src/home.ts `update`): download the new
-# image by digest, stop the server and check that it stopped, copy its data into a new Docker volume and check the copy
-# file by file, start the new image, and wait until it answers and can still start bots. When it does not, the old image
-# and the copy are put back. The copy from the update before is removed only once the new copy has been checked.
+# A running container cannot replace its own image. Rollback requires the previous image and a verified data backup.
 #
 # Each step is written to .update/journal before it starts. A closed terminal does not stop an update: it carries on,
 # and says how it ended in .update/update.log. An update this run interrupts (Ctrl-C) is undone at once. One an earlier

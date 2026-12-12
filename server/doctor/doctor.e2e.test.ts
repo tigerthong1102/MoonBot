@@ -1,5 +1,3 @@
-// Real server: a data folder damaged in every way the doctor repairs, then repaired by `startupbot doctor --data --fix`
-// or by the server's own first start of a new version, after which the server starts with its bots back.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";

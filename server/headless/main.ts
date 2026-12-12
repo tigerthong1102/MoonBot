@@ -27,7 +27,6 @@ import { tokenVerb } from "./token.ts";
 
 const T = "TARGET is a bot or room by name or id, or --bot ID, --channel ID, --thread ID; --task ID picks one of its conversations.";
 
-/** Each verb's help, in plain words. `startupbot help VERB` or `VERB --help`. */
 export const VERB_HELP: Record<string, string> = {
   doctor: `startupbot doctor [--wait DURATION]
   Check the server answers, is new enough, says who you are to it, and has an engine ready.

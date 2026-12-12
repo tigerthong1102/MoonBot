@@ -1,6 +1,3 @@
-// `startupbot doctor --data [--fix] [--data-dir DIR] [--json]`: the doctor on this computer's data folder, without the
-// server. It reports; with --fix it applies the safe repairs, only while no server uses the folder. `--recover <choice>`
-// applies one recovery choice a person names for a folder whose start stopped (checks/registry-stop.ts), and nothing else.
 import { resolve } from "node:path";
 
 import { defaultDataDir } from "../data-dir.ts";

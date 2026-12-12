@@ -1,7 +1,4 @@
-// A flipped folder whose start stopped (registry-stop.ts; docs/design/threads-in-sqlite.md, section 4 (c2)). The check
-// says why, and which recovery choices can work here. A choice is never one of the doctor's safe fixes: a start's own
-// run and a plain `--fix` change nothing. It runs only when a person names it
-// (`startupbot doctor --data --recover registry-keep-rows`), under the folder's lease, so never on a running server.
+// Registry recovery requires an explicit --recover choice and the data directory lease; --fix cannot authorize it.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 

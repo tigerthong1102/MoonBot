@@ -1,6 +1,5 @@
-// The servers `startupbot login` signed in to, like kubectl's contexts: servers.json names each server and which one is
-// current; the session itself is in the macOS Keychain, or in a file only this user can read elsewhere. Nothing here is
-// ever printed. Paths come from the environment the command runs with, never from the process's own home.
+// Session secrets belong in the macOS Keychain or a private file, outside servers.json.
+// Session paths must respect the command's supplied home directory.
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -100,7 +100,6 @@ it("without a code: the command where it works, the app's Settings where the app
     ({ environmentId: "e", label: "MacBook", platform: "darwin", version: "1", capabilities: { remoteSessions: true as const, selfUpdate, ...capabilities } }) as EnvironmentDescriptor;
   expect(noCodeHint(null, false), "before the server describes itself, as before").toBe("command");
   expect(noCodeHint(descriptor("operator"), false)).toBe("command");
-  // `startupbot pair` is refused on a server the desktop app runs (cli-pairing.ts desktopOwnedRefusal).
   expect(noCodeHint(descriptor("desktop-managed"), false)).toBe("app");
   expect(noCodeHint(descriptor("desktop-managed"), true), "the app's own window: its Settings is the page that won't open").toBe("reopen");
   expect(noCodeHint(descriptor("operator", { cloudHome: true }), false)).toBeNull();

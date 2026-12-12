@@ -1195,8 +1195,7 @@ install_server() {
   wait_https || fail "StartupBot is running, but https://$DOMAIN did not answer within $HTTPS_WAIT_S seconds, usually because the certificate could not be issued. Check that $DOMAIN points at this server and that ports 80 and 443 are open in your provider's firewall, then run this again. Caddy's reason: cd $INSTALL_DIR && sudo docker compose logs caddy --tail 30"
 }
 
-# The connector has its own installer, which StartupBot serves with its address and the connector's image filled in.
-# It is run as it is, with the code.
+# The connector installer is supplied by the admin server for its own address and image.
 connect_server() {
   say ""
   say "Connecting this server to StartupBot..."

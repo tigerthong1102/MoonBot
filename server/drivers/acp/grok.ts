@@ -46,8 +46,6 @@ export function grokAuthenticated(cli: string, env: Record<string, string | unde
   return grokLogin(cli, env, join(grokHome(env), "auth.json"));
 }
 
-/** Fresh CLI evidence for sign-in completion and sign-out. Only grok models decides; missing or unreadable evidence stays
- * unknown rather than claiming an account is connected or signed out. */
 export async function grokSignInState(env: Record<string, string | undefined>, cli?: string): Promise<DeviceSignInState> {
   if (!cli) return "unknown";
   const state = await grokLogin(cli, env, join(grokHome(env), "auth.json"), true);

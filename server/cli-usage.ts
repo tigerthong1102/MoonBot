@@ -43,7 +43,6 @@ export const HEADLESS_USAGE = `Drive a running workspace (scripts, CI, other age
   progress goes to stderr (--quiet drops it). Exit: 0 done, 1 failed, 2 usage, 4 needs login, 5 not allowed,
   6 busy, 7 not found. startupbot help VERB for the details.`;
 
-/** The usage text, its commands written the way this CLI was started (`npx startupbot …`). */
 export function usage(prefix = "startupbot"): string {
   return USAGE.split("\n").map((line) => line.replace(/^(\s+)startupbot(?= )/, `$1${prefix}`)).join("\n");
 }

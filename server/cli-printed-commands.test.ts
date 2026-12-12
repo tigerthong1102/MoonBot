@@ -11,7 +11,6 @@ const PLACEHOLDERS: Record<string, string> = {
   HOST: "maus.example.com", DIR: "/tmp/omb", N: "8800", CODE: "ABCD-EFGH-JKLM", BOT: "Chief", URL: "https://maus.example.com", "…": "",
 };
 
-/** Each `startupbot …` a line prints, up to the end of the command (two spaces, a quote, a comma or the line's end). */
 function printedCommands(text: string): string[][] {
   const found: string[][] = [];
   for (const line of text.split("\n")) {

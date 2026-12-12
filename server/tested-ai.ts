@@ -1,12 +1,5 @@
 // Test before trusting: a new bot's default is an AI that answered one tiny test message whenever any AI did.
 //
-// Nothing waits for a test. The default is chosen by ranking at once (shared/ai-ranking.ts); with OMB_AI_CHECKS=1, the person's own AIs are
-// tested in the background in the order the default takes them, one at a time, stopping at the first that answers. One
-// miss demotes nothing: that AI is tried again in two minutes, and only two misses in a row count as "didn't answer"
-// (selectDefaultModelSelection's `answered`), when the default moves to the best AI that did; a failed AI is tried once
-// more ten minutes later. Results are kept for a day per instance and sign-in, so a start or a settings save doesn't send
-// another test message.
-//
 // The first bot the app made follows the default (the `follower`, kept with the results) until the person writes to it
 // or chooses a model for it or one of its conversations. It moves only after a test result, only to an AI that answered,
 // and only away from one that didn't answer or up to a better one: a status read alone never moves it. A saved default

@@ -199,9 +199,6 @@ export function signInFollows(instance: SignInStep & { driverKind: string }): bo
   return plainSignIn(instance) && instance.driverKind !== "opencodeGo";
 }
 
-/** The AI the welcome's Connect an AI step stands on: the best ready AI (the same ranking) that isn't OpenCode's free
- * backup unless the person `chose` it on the welcome, passing over one whose test message got no answer. An AI not
- * tested yet is connected; none ready is null. */
 export function welcomeAi<Instance extends RankableAi>(
   instances: readonly Instance[],
   ready: (instance: Instance) => boolean,

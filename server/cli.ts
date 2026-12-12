@@ -1,16 +1,3 @@
-// `openmausbot` on the command line: run the server anywhere and pair devices to it.
-//
-//   startupbot setup [--data-dir ~/.startupbot]
-//   startupbot start [serve options]
-//   startupbot serve [--port 8799] [--data-dir ~/.startupbot] [--label "cab mini"]
-//                     [--public-url https://host] [--tailscale | --tunnel | --domain HOST] [--relay] [--no-pair]
-//   startupbot pair  [--label "My MacBook"] [--client] [--public-url https://host]
-//   startupbot sessions [revoke <id>]
-//   startupbot account status
-//   startupbot account login [--email you@example.com] [--relay]
-//   startupbot account logout
-//   startupbot run | send | wait | doctor | team apply | export | …
-//
 // This module only exports: openmausbot.ts runs main(), so bundling this file into other entries never runs it twice.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";

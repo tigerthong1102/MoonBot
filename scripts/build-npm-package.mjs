@@ -1,6 +1,4 @@
-// Assemble the `startupbot` npm package: the self-contained server bundle,
-// the built UI, the bundled skills and the CLI, with a package.json of its
-// own. `npx startupbot serve` then needs Node 24+ and nothing else.
+// The standalone package requires Node 24 or newer.
 //
 //   pnpm build:server && pnpm exec vite build && node scripts/build-npm-package.mjs
 //   cd release/npm && npm pack

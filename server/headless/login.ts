@@ -68,7 +68,6 @@ export function defaultServerName(origin: string): string {
   return url.hostname.replace(/[^\w.-]/g, "-").slice(0, 80);
 }
 
-/** A server run by `startupbot serve` with owner trust makes a code for a program on its own computer, as `connect` does. */
 async function signInDirectly(origin: string, label: string, scopes: string[], signal: AbortSignal): Promise<Rec | null> {
   const minted = await call(origin, "/api/auth/pairing", { method: "POST", body: JSON.stringify({ label, scopes }) }, signal);
   if (minted.status !== 200 || typeof minted.body.code !== "string") return null;

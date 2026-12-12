@@ -608,15 +608,73 @@ export function startScript({ keep, layout, port, waitSeconds = 120 }) {
   return lines.join("\n") + "\n";
 }
 
+// Deletion is authorized by the desktop's saved receipt and this fork's installed package.
+// Read a bounded manifest as data; never run an executable found in the directory being verified.
+function removalPaths(folder) {
+  return [
+    rootLine(folder),
+    'if [ ! -e "$ROOT" ] && [ ! -L "$ROOT" ]; then fact absent yes; say done; exit 0; fi',
+    `REAL=$(cd -P "$ROOT" && pwd -P) && BASE=$(cd -P "$HOME" && pwd -P) && [ "$REAL" = "$BASE"/${shellQuote(folder)} ] || fail folder "The workspace path changed"`,
+    'V=$(readlink "$ROOT/current") || fail folder "Missing installed release"',
+    'case "$V" in app/*) V=${V#app/};; *) fail folder "Unrecognized installed release";; esac',
+    'case "$V" in ""|.|..|*[!a-zA-Z0-9.-]*) fail folder "Unrecognized installed release";; esac',
+    'PKG=$(cd -P "$ROOT/current/node_modules/openmausbot" && pwd -P) || fail folder "Missing installed package"',
+    'case "$PKG" in "$REAL/app/$V/node_modules/openmausbot"|"$REAL/app/$V/node_modules/startupbot") ;; *) fail folder "Package path changed";; esac',
+    'M="$PKG/package.json"; [ -f "$M" ] && [ ! -L "$M" ] && [ "$(wc -c <"$M")" -le 16384 ] || fail folder "Unrecognized package manifest"',
+    'mark() { [ -f "$1" ] && [ ! -L "$1" ] && [ "$(wc -c <"$1")" -le 160 ] && cat "$1"; }',
+    'ID=$(mark "$ROOT/install-id") || ID=; ENV_ID=',
+    '[ ! -L "$ROOT/data" ] || fail folder "Workspace data path changed"',
+    'ENV_ID=$(mark "$ROOT/data/environment-id") || ENV_ID=',
+    'case "$ID" in *[!0-9a-f]*) ID=;; esac; [ "${#ID}" = 32 ] || ID=',
+    'case "$ENV_ID" in *[!A-Za-z0-9._-]*) ENV_ID=;; esac; [ "${#ENV_ID}" -le 128 ] || ENV_ID=',
+
+    'U=$(id -un) || fail folder "Cannot identify the SSH user"',
+  ];
+}
+
+export function inspectUninstallScript({ folder = DEFAULT_INSTALL_FOLDER } = {}) {
+  return [...SCRIPT_HEAD, ...removalPaths(folder), 'fact user "$U"; fact version "$V"; fact install_id "$ID"; fact environment_id "$ENV_ID"',
+    `fact manifest "$(od -An -v -tx1 "$M" | tr -d '[:space:]')"`, 'say done'].join("\n") + "\n";
+}
+
+export function uninstallReceipt(facts, saved) {
+  if (!USER.test(facts.user ?? "") || !validVersion(facts.version) || !/^(?:[a-f0-9]{2}){1,16384}$/.test(facts.manifest ?? "")) return null;
+  if (!saved?.install && !saved?.environmentId) return null;
+  if (saved.install && installKey(facts) !== saved.install) return null;
+  if (saved.environmentId && (!/^[a-zA-Z0-9_.-]{1,128}$/.test(saved.environmentId) || saved.environmentId !== facts.environment_id)) return null;
+  try {
+    const data = Buffer.from(facts.manifest, "hex");
+    const manifest = JSON.parse(data.toString("utf8"));
+    const name = manifest.name;
+    if ((name !== "startupbot" && name !== "openmausbot") || manifest.bin?.[name] !== "cli.js" || manifest.version !== facts.version ||
+      manifest.repository?.url !== "https://github.com/tigerthong1102/MoonBot.git") return null;
+    return { user: facts.user, installId: saved.install ? facts.install_id : "", environmentId: saved.environmentId ?? "",
+      hash: createHash("sha256").update(data).digest("hex") };
+  } catch { return null; }
+}
+
 /** Stops and removes the service. The data stays unless `removeData`. Waits for a setup running there, like another
  * setup does (`busy`). */
-export function uninstallScript({ folder = DEFAULT_INSTALL_FOLDER, removeData = false, lockWaitSeconds = 30 }) {
+export function uninstallScript({ folder = DEFAULT_INSTALL_FOLDER, removeData = false, receipt, lockWaitSeconds = 30 }) {
+  if (receipt && (!USER.test(receipt.user) || !/^[0-9a-f]{64}$/.test(receipt.hash) ||
+    !(receipt.installId || receipt.environmentId) || (receipt.installId && !/^[0-9a-f]{32}$/.test(receipt.installId)) ||
+    (receipt.environmentId && !/^[a-zA-Z0-9_.-]{1,128}$/.test(receipt.environmentId)))) throw new Error("invalid uninstall receipt");
   const lockTries = Math.max(1, Math.ceil(Number(lockWaitSeconds) / 2) || 1);
   return [
     ...SCRIPT_HEAD,
     rootLine(folder),
     ...LOCK_FUNCTIONS,
-    `if [ -d "$ROOT" ]; then takelock ${lockTries}; fi`,
+    'if [ ! -e "$ROOT" ] && [ ! -L "$ROOT" ]; then say done; exit 0; fi',
+    `BASE=$(cd -P "$HOME" && pwd -P) && [ "$(cd -P "$ROOT" && pwd -P)" = "$BASE"/${shellQuote(folder)} ] || fail folder "The workspace path changed"`,
+    `takelock ${lockTries}`,
+    ...removalPaths(folder),
+    ...(receipt ? [
+      `[ "$U" = ${shellQuote(receipt.user)} ] || fail folder "SSH account changed"`,
+      ...(receipt.installId ? [`[ "$ID" = ${shellQuote(receipt.installId)} ] || fail folder "Installation identity changed"`] : []),
+      ...(receipt.environmentId ? [`[ "$ENV_ID" = ${shellQuote(receipt.environmentId)} ] || fail folder "Workspace identity changed"`] : []),
+      'if have sha256sum; then HASH=$(sha256sum <"$M"); else HASH=$(shasum -a 256 <"$M"); fi',
+      `[ "\${HASH%% *}" = ${shellQuote(receipt.hash)} ] || fail folder "Installed package changed"`,
+    ] : ['fail folder "Reconnect this workspace to verify its installation before removal"']),
     "if [ \"$(uname -s)\" = Darwin ]; then",
     "  U=$(id -u)",
     ...serviceBinding("launchd"),

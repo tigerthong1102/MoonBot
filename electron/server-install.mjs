@@ -6,7 +6,7 @@ import { endSshSession } from "./remote-sessions.mjs";
 // Each step is safe to run again, so running the whole thing again repairs or updates what is there.
 import {
   compareVersions, DEFAULT_INSTALL_FOLDER, LEGACY_INSTALL_FOLDER, DEFAULT_REMOTE_PORT, installKey, installScript, parseLine, preflightScript, preflightVerdict, redact,
-  serviceLayout, sshProblem, sshTarget, startScript, uninstallScript, validFolder, validPort, validVersion,
+  inspectUninstallScript, uninstallReceipt, serviceLayout, sshProblem, sshTarget, startScript, uninstallScript, validFolder, validPort, validVersion,
 } from "./server-install-plan.mjs";
 
 export const STEPS = ["connect", "check", "install", "start", "pair"];
@@ -182,20 +182,35 @@ export function createServerInstall({ client, tunnels, environments, save, fetch
   async function remove(id, removeData) {
     const entry = environments().find((candidate) => candidate.id === id && candidate.ssh);
     if (!entry) return { ok: false, problem: "gone" };
+    const folder = entry.ssh.folder ?? LEGACY_INSTALL_FOLDER;
+    let receipt;
+    let absent = false;
+    try {
+      const facts = await script(entry.ssh.target, inspectUninstallScript({ folder }), { sshPort: entry.ssh.sshPort, step: "check", connected: true });
+      absent = facts.absent === "yes";
+      if (!absent) {
+        receipt = uninstallReceipt(facts, entry.ssh);
+        if (!receipt) return { ok: false, problem: "ownership" };
+      }
+    } catch (error) { return { ok: false, problem: error instanceof Stop && error.code !== "folder" ? error.code : "ownership" }; }
     let signedOut;
     try { signedOut = await endSshSession(entry, { cookies, tunnels, fetch: fetchImpl, ownEnvironmentId }); }
     catch { return { ok: false, problem: "sign-out" }; }
-    let busy = false;
+    if (absent) { tunnels.stop(id); return { ok: true }; }
+    let removalFailure;
     let result;
     try {
-      result = await client.run(entry.ssh.target, uninstallScript({ folder: entry.ssh.folder ?? LEGACY_INSTALL_FOLDER, removeData: removeData === true }), {
+      result = await client.run(entry.ssh.target, uninstallScript({ folder, receipt, removeData: removeData === true }), {
         sshPort: entry.ssh.sshPort,
-        onLine: (line) => { if (parseLine(line)?.code === "busy") busy = true; },
+        onLine: (line) => {
+          const code = parseLine(line)?.code;
+          if (code === "busy" || code === "folder") removalFailure = code === "folder" ? "ownership" : "busy";
+        },
       });
     } catch { result = { code: 1, stderr: "" }; }
     const { code, stderr } = result;
     // `busy`: a setup is still running there; the uninstall waited for it, then left everything as it was.
-    if (code !== 0) return { ok: false, ...(signedOut ? { signedOut } : {}), problem: busy ? "busy" : code === 255 ? sshProblem(stderr) : "other" };
+    if (code !== 0) return { ok: false, ...(signedOut ? { signedOut } : {}), problem: removalFailure ?? (code === 255 ? sshProblem(stderr) : "other") };
     tunnels.stop(id);
     return { ok: true };
   }

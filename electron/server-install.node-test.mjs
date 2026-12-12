@@ -410,3 +410,18 @@ test("repair of a saved legacy service installs service trust and private forwar
   assert.equal(saved[0].ssh.socket, "/home/maus/.startupbot-ssh-8799.sock");
   assert.equal(client.runs.some(run => run.script.includes("SSH_PAIR_END")), true);
 });
+
+test("a saved SSH connection cannot remove a replacement workspace when its local cookie is gone", async () => {
+  const pkg = Buffer.from(JSON.stringify({ name: "startupbot", version: "1.0.0", bin: { startupbot: "cli.js" }, repository: { url: "https://github.com/tigerthong1102/MoonBot.git" } })).toString("hex");
+  const scripts = [];
+  const client = { async run(_target, script, { onLine }) {
+    scripts.push(script);
+    for (const line of ["@@fact user=ada", "@@fact version=1.0.0", "@@fact install_id=" + "3".repeat(32), "@@fact environment_id=env-replacement", "@@fact manifest=" + pkg, "@@done"]) onLine?.(line);
+    return { code: 0, stderr: "" };
+  } };
+  const entry = { id: "old", origin: "http://127.0.0.1:47555", ssh: { target: "server", localPort: 47555, remotePort: 8799, environmentId: "env-original" } };
+  const { install } = setup({ environments: [entry], client });
+  assert.deepEqual(await install.uninstall("old", true), { ok: false, problem: "ownership" });
+  assert.equal(scripts.length, 1);
+  assert.doesNotMatch(scripts[0], /rm -rf/);
+});

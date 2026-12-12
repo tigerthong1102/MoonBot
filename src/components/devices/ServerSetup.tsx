@@ -44,7 +44,7 @@ const FAILURES: Record<string, readonly [LocaleKey, LocaleKey]> = {
   "machine-tools": ["serverSetup.fail.tools", "serverSetup.next.tools"],
   download: ["serverSetup.fail.download", "serverSetup.next.download"],
   checksum: ["serverSetup.fail.download", "serverSetup.next.download"],
-  package: ["serverSetup.fail.package", "serverSetup.next.package"],
+  package: ["serverSetup.fail.package", "serverSetup.next.packageArchive"],
   folder: ["serverSetup.fail.folder", "serverSetup.next.folder"],
   unpack: ["serverSetup.fail.folder", "serverSetup.next.folder"],
   port: ["serverSetup.fail.port", "serverSetup.next.port"],
@@ -59,7 +59,7 @@ const FAILURES: Record<string, readonly [LocaleKey, LocaleKey]> = {
 };
 const GENERIC: readonly [LocaleKey, LocaleKey] = ["serverSetup.fail.generic", "serverSetup.next.retry"];
 /** Failures only the by-hand path gets past: the page offers it beside Try again. */
-const BY_HAND = new Set(["machine-os", "machine-arch", "machine-musl", "machine-systemd", "protected"]);
+const BY_HAND = new Set(["machine-os", "machine-arch", "machine-musl", "machine-systemd", "protected", "package", "download"]);
 
 const hostOf = (target: string | undefined) => (target ?? "").replace(/^[^@]*@/, "");
 

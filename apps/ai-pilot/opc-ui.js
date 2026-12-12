@@ -53,7 +53,7 @@ export function installCompany({el,api,owner,locale}) {
     return request("list",{},({companies,version}) => {
       content.replaceChildren();
       for (const company of companies) {
-        const item = button("edit",()=>request("read",{id:company.id}));
+        const item = button("edit",()=>request(access === "pilot" ? "visit" : "read",{id:company.id}));
         item.textContent = company.name;
         content.append(item);
       }
@@ -151,6 +151,21 @@ export function installCompany({el,api,owner,locale}) {
         }
       }
     } else content.append(node("p",t("limited")));
+    if (data.schedule) {
+      content.append(node("p",t("next")+" · "+new Date(data.schedule.nextAt).toLocaleString(locale)+" · "+data.schedule.time+" "+data.schedule.timeZone),
+        button("unschedule",()=>request("unschedule",scope)));
+    } else if (!paused && access === "pilot") {
+      const schedule = node("details");
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const label = node("label",t("daily")+" · "+zone);
+      const time = node("input");
+      time.type = "time";
+      time.value = "08:00";
+      label.append(time);
+      schedule.append(node("summary",t("daily")),node("p",t("schedulePolicy")),label,
+        button("schedule",()=>request("schedule",{...scope,confirm:id,time:time.value,timeZone:zone})));
+      content.append(schedule);
+    }
     for (const task of tasks) {
       const item = node("details");
       item.open = task === tasks[0];

@@ -441,7 +441,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (body.account !== owner) throw new Fault(409,"account_changed");
       return json(200,withSession(() => {
         ledger.requireOpen(owner);
-        if (!canUseCompany(owner) && !["list","read","delete","revoke","pause"].includes(body.action))
+        if (!canUseCompany(owner) && !["list","read","delete","revoke","pause","unschedule"].includes(body.action))
           throw new Fault(403,"opc_disabled");
         return company(owner,body);
       }));

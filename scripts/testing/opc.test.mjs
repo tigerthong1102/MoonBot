@@ -136,3 +136,44 @@ it("requires explicit re-verification after a day and replaces only pending prev
     expect(f.ledger.tx(()=>store("alice",{action:"accept",id,revision:5,task:result.tasks[0].id})).tasks[0].status).toBe("accepted");
   } finally { clock.mockRestore(); }
 });
+
+it("checks a daily brief on the next authorized visit only and coalesces missed days",async () => {
+  const {id} = await (await create()).json();
+  const input = {id,revision:1,time:"08:00",timeZone:"Asia/Ho_Chi_Minh",confirm:id};
+  expect((await call("schedule",{...input,time:"24:00"})).status).toBe(400);
+  expect((await call("schedule",{...input,timeZone:"Invalid/zone"})).status).toBe(400);
+  const enabled = await (await call("schedule",input)).json();
+  expect(new Date(enabled.schedule.nextAt).toISOString().slice(11,16)).toBe("01:00");
+  await f.reopen();
+  alice = await f.login("alice");
+  const due = ()=>f.ledger.db.prepare("UPDATE opc_companies SET state=json_set(state,'$.schedule.nextAt',1) WHERE id=?").run(id);
+  due();
+  expect((await (await call("read",{id})).json()).tasks).toHaveLength(0);
+  await call("pause",{id,revision:2});
+  expect((await (await call("visit",{id})).json()).tasks).toHaveLength(0);
+  await call("resume",{id,revision:3});
+  const visits = await Promise.all([1,2].map(async()=> (await call("visit",{id})).json()));
+  expect(visits[0]).toEqual(visits[1]);
+  expect(visits[0].tasks).toHaveLength(1);
+  due();
+  const unchanged = await (await call("visit",{id})).json();
+  expect(unchanged.tasks).toEqual(visits[0].tasks);
+  const replaced = await (await call("replace",{id,revision:unchanged.revision,clearTasks:true,
+    profile:{...profile,priority:"Hẹn khách"}})).json();
+  expect(replaced.tasks).toEqual([]);
+  due();
+  const fresh = await (await call("visit",{id})).json();
+  expect(fresh.tasks[0].output).toContain("Hẹn khách");
+  f.settings.opcOwners = [];
+  expect((await call("visit",{id})).status).toBe(403);
+  const cancel = await (await call("unschedule",{id,revision:fresh.revision})).json();
+  expect(cancel.schedule).toBeUndefined();
+  expect(cancel.tasks).toEqual(fresh.tasks);
+  f.settings.opcOwners = ["alice"];
+  const again = await (await call("schedule",{...input,revision:cancel.revision})).json();
+  await call("revoke",{id,revision:again.revision,confirm:id});
+  const revoked = await (await call("visit",{id})).json();
+  expect(revoked.schedule).toBeUndefined();
+  expect(revoked.tasks).toEqual([]);
+  expect(f.generations).toEqual([]);
+});

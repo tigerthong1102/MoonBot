@@ -11,8 +11,8 @@ const labels = {
   more:["Optional details for reports and drafts","Bổ sung thông tin cho báo cáo và bản nháp"],
   intro:["Only enter data you may store on this pilot server. No personal chat is imported.","Chỉ nhập dữ liệu được phép lưu trên máy chủ thử nghiệm. Trò chuyện cá nhân được giữ riêng."],
   preview:["Review setup","Xem lại thiết lập"],save:["Approve and save","Duyệt và lưu"],edit:["Edit","Chỉnh sửa"],
-  policy:["Template v1 · Planning, sales and marketing drafts on demand. No app access, schedules, sending or publishing. No AI calls or paid tools.",
-    "Mẫu v1 · Lập kế hoạch, soạn bản nháp bán hàng và tiếp thị khi bạn yêu cầu. Không kết nối ứng dụng, lên lịch, gửi, đăng bài hay gọi AI và công cụ trả phí."],
+  policy:["Template v1 · Planning, sales and marketing drafts on demand. No app access, sending or publishing. Daily checks are optional. No AI calls or paid tools.",
+    "Mẫu v1 · Lập kế hoạch, soạn bản nháp bán hàng và tiếp thị khi bạn yêu cầu. Không kết nối ứng dụng, gửi, đăng bài hay gọi AI và công cụ trả phí. Bạn có thể bật lịch kiểm tra."],
   replace:["Saving clears current work and keeps up to four earlier records. Revoke to erase the source and history.",
     "Lưu sẽ xóa kết quả hiện tại và giữ tối đa bốn bản trước. Thu hồi để xóa nguồn và lịch sử."],
   brief:["Daily brief","Bản tin hôm nay"],sales:["Sales reply","Phản hồi khách hàng"],marketing:["Campaign","Chiến dịch"],week:["First week","Tuần đầu tiên"],
@@ -31,6 +31,10 @@ const labels = {
   previous:["Previous versions","Các phiên bản trước"], yes:["Yes","Có"],no:["No","Không"],
   verify:["I rechecked these facts and consent","Tôi đã kiểm tra lại thông tin và sự đồng ý"],
   opc_stale:["Recheck the source and consent before accepting.","Kiểm tra lại nguồn và sự đồng ý trước khi duyệt."],
+  daily:["Daily brief time","Giờ lập bản tin"],schedule:["Enable daily check","Bật kiểm tra hằng ngày"],
+  next:["Next check on opening, shown in your time zone","Lần kiểm tra tiếp theo khi mở, theo giờ thiết bị"],unschedule:["Cancel daily check","Hủy lịch kiểm tra"],
+  schedulePolicy:["On the first company visit after this time, prepare a brief if the saved inputs changed. No background calls, notifications or charges.",
+    "Lần đầu mở công ty sau giờ này, ứng dụng sẽ lập bản tin nếu dữ liệu đã lưu thay đổi. Không chạy ngầm, gửi thông báo hay tính phí."],
   updated:["Source updated","Cập nhật nguồn"], stale:["Older than 24 hours. Check the source before use.","Đã quá 24 giờ. Kiểm tra lại nguồn trước khi dùng."],
 };
 export const companyText = locale => key => labels[key]?.[locale === "vi" ? 1 : 0];

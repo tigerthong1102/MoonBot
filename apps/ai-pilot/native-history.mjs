@@ -1,3 +1,4 @@
+import { MOBILE_ASSISTANT, mobileBotName } from "./mobile-identity.mjs";
 import { createHash } from "node:crypto";
 import { Fault } from "./ledger.mjs";
 
@@ -65,7 +66,7 @@ export function nativeHistory(db) {
     const pattern = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"iu");
     const threads = new Map();
     for (const [botId,tasks] of groups) {
-      const name = (tasks.find(t => t.id === botId) ?? tasks[0]).title;
+      const name = mobileBotName((tasks.find(t => t.id === botId) ?? tasks[0]).title);
       for (const task of tasks) threads.set(task.id,{botId,name,task:task.title});
     }
     const hits = [];
@@ -107,7 +108,7 @@ export function nativeHistory(db) {
     res.writeHead(200,{"cache-control":"no-store", "content-type":json ? "application/json" : "text/markdown; charset=utf-8",
       "content-disposition":'attachment; filename="'+filename+(json ? '.json"' : '.md"')});
     const content = json ? JSON.stringify({name:thread.title,threadId:thread.id,messages})
-      : ["# "+thread.title,...messages.map(m => "**"+(m.role === "user" ? "User" : "StartupBot")+":**\n\n"+m.text)].join("\n\n");
+      : ["# "+thread.title,...messages.map(m => "**"+(m.role === "user" ? "User" : MOBILE_ASSISTANT)+":**\n\n"+m.text)].join("\n\n");
     res.end(content);
   }
   return { threadPage, search, exportTranscript };

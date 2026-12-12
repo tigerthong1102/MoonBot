@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { emailGateDone } from "@/lib/analytics";
 import { useAdvancedMode } from "@/lib/interface-mode";
+import { MEMBER_BOT_NAME } from "../../shared/default-bot";
 import { DEFAULT_BOT_NAME, myDefaultBot, setWelcomingBot, useViewerEmail } from "@/lib/default-bot";
 import { landInSidebar } from "@/lib/mausbot-landing";
 import { firstReplyPending } from "@/lib/corner-popup";
@@ -25,7 +26,7 @@ export type WelcomeDraft = Pick<Bot, (typeof LOOK)[number]>;
 const RECEDE_MS = 240;
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
-export const welcomeName = (name: string): string => name.trim().slice(0, BOT_PROFILE_LIMITS.name) || DEFAULT_BOT_NAME;
+export const welcomeName = (name: string, bot?: Bot): string => name.trim().slice(0, BOT_PROFILE_LIMITS.name) || (bot?.defaultBot?.person ? MEMBER_BOT_NAME : DEFAULT_BOT_NAME);
 
 export function draftOf(bot: Bot): WelcomeDraft {
   return { name: bot.name, color: bot.color, mascotBody: bot.mascotBody ?? "cursor", avatarUrl: bot.avatarUrl ?? null,
@@ -36,7 +37,7 @@ export function draftOf(bot: Bot): WelcomeDraft {
  * MausBot at the top of the sidebar; Not now turns "Show MausBot in the sidebar" off. */
 export function welcomePatch(bot: Bot, draft: WelcomeDraft, add: boolean): Partial<Bot> {
   const was = draftOf(bot);
-  const now: WelcomeDraft = { ...draft, name: welcomeName(draft.name) };
+  const now: WelcomeDraft = { ...draft, name: welcomeName(draft.name, bot) };
   const changed = Object.fromEntries(LOOK.filter((key) => now[key] !== was[key]).map((key) => [key, now[key]]));
   return { ...changed, welcomed: true, sidebarHidden: !add, ...(add ? { pinned: true } : {}) };
 }
@@ -118,7 +119,7 @@ export function MausBotWelcomeCard({ bot, onClose }: { bot: Bot; onClose: () => 
   const pictureRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
-  const name = welcomeName(draft.name);
+  const name = welcomeName(draft.name, bot);
   const preview: Bot = { ...bot, ...draft, name };
   const edit = (patch: Partial<WelcomeDraft>) => setDraft((current) => ({ ...current, ...patch }));
   const image = useAvatarImage(preview, edit);

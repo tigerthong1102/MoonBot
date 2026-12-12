@@ -171,7 +171,7 @@ describe("bot draft dialog", () => {
     fixture.effects[0]();
     expect(fixture.api).toHaveBeenCalledExactlyOnceWith("/api/bot-defaults?checker=1");
     await vi.waitFor(() => expect(fixture.setDraft).toHaveBeenCalledOnce());
-    expect(fixture.setDraft.mock.calls[0]![0].bot).toMatchObject({ name: "Vera", title: "Checker", modelSelection: other });
+    expect(fixture.setDraft.mock.calls[0]![0].bot).toMatchObject({ name: "Claire", title: "Checker", modelSelection: other });
 
     fixture.effects = []; fixture.api.mockReset(); fixture.setDraft.mockReset();
     fixture.api.mockResolvedValue({ ...answer, checkerModelSelection: null });
@@ -186,15 +186,15 @@ describe("bot draft dialog", () => {
     fixture.effects[0]();
     expect(fixture.api).toHaveBeenCalledExactlyOnceWith("/api/bot-defaults");
     await vi.waitFor(() => expect(fixture.setDraft).toHaveBeenCalledOnce());
-    expect(fixture.setDraft.mock.calls[0]![0].bot).toMatchObject({ name: "Nib", modelSelection: answer.modelSelection });
+    expect(fixture.setDraft.mock.calls[0]![0].bot).toMatchObject({ name: "Ed", modelSelection: answer.modelSelection });
   });
 
   it("says which AI the Checker checks on only while the review is on the model it started on", () => {
     const start = { instanceId: "codex", model: "codex-default" };
     const line = (other: typeof start | null, modelSelection: typeof start) => renderToStaticMarkup(createElement(CheckerModelLine,
-      { bot: { name: "Vera", modelSelection } as never, other, start, instances: [] }));
-    expect(line(start, start)).toContain("Vera checks on codex-default, a different AI from your other bots");
-    expect(line(null, start)).toContain("No other AI is ready, so Vera checks on the same AI as your other bots.");
+      { bot: { name: "Claire", modelSelection } as never, other, start, instances: [] }));
+    expect(line(start, start)).toContain("Claire checks on codex-default, a different AI from your other bots");
+    expect(line(null, start)).toContain("No other AI is ready, so Claire checks on the same AI as your other bots.");
     for (const other of [start, null]) expect(line(other, { instanceId: "claude", model: "opus" })).toBe("");
   });
 

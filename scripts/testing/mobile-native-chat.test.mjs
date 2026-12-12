@@ -632,9 +632,10 @@ it("exports a whole private mobile conversation in the formats the original shar
   const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
   const insert = fixture.ledger.db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'complete',?)");
   for (let i=0; i<54; i++) insert.run("alice",bot.threadId,randomUUID(),"Hỏi "+i,"Trả lời "+i,i);
+  expect(bot).toMatchObject({name:"Ken",title:"CEO"});
   const route = "/api/threads/"+bot.threadId+"/export";
   const json = await request(alice,route+"?format=json");
-  expect(json.headers.get("content-disposition")).toBe('attachment; filename="StartupBot.json"');
+  expect(json.headers.get("content-disposition")).toBe('attachment; filename="Ken.json"');
   const exported = await json.json();
   expect(exported.threadId).toBe(bot.threadId);
   expect(exported.messages).toHaveLength(108);
@@ -642,7 +643,7 @@ it("exports a whole private mobile conversation in the formats the original shar
   expect(exported.messages.at(-1).text).toBe("Trả lời 53");
   const markdown = await request(alice,route+"?format=markdown");
   expect(markdown.headers.get("content-type")).toContain("text/markdown");
-  expect(await markdown.text()).toContain("**StartupBot:**\n\nTrả lời 53");
+  expect(await markdown.text()).toContain("**Ken:**\n\nTrả lời 53");
   expect((await request(alice,route+"?format=zip")).status).toBe(400);
   expect((await request(await signIn("bob"),route)).status).toBe(404);
 });

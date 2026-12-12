@@ -548,7 +548,9 @@ describe("harness HTTP API", () => {
     expect((await api("PUT", "/api/config", { features: { smartSetupChoices: true } })).status).toBe(200);
     try {
       rmSync(setupAnswersFile, { force: true });
-      const created = await api("POST", "/api/bots", { name: "Pepper", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, requireAvailableModel: true });
+      const { suggestedName } = (await api("GET", "/api/bot-defaults")).body;
+      expect(suggestedName).toMatch(/\S/);
+      const created = await api("POST", "/api/bots", { name: suggestedName, modelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, requireAvailableModel: true });
       expect(created.status).toBe(201);
       id = created.body.bot.id;
       const { threadId } = created.body.bot;
@@ -562,7 +564,7 @@ describe("harness HTTP API", () => {
       expect((await readJsonFileWhenReady<{ prompt: string }>(setupAnswersDump)).prompt).toContain("Bot name: Recruiter");
 
       answer(everyday);
-      expect((await api("PATCH", `/api/bots/${id}`, { name: "Pesto" })).status).toBe(200);
+      expect((await api("PATCH", `/api/bots/${id}`, { name: suggestedName })).status).toBe(200);
       const unnamed = await settled(threadId);
       const rewritten = existsSync(setupAnswersDump) ? await readJsonFileWhenReady<{ prompt: string }>(setupAnswersDump) : null;
       expect(unnamed.setupChoices).toEqual(rewritten ? everyday : fixed);

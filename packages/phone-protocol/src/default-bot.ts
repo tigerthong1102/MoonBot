@@ -3,7 +3,13 @@ import type { MausColor } from "./wire.ts";
 
 /** MausBot: every person's built-in helper. A new install's first bot (its Chief of Staff too); an existing place or
  * person without one is given one once. It can be renamed and recoloured, hidden from the sidebar, never deleted. */
-export const DEFAULT_BOT_NAME = "StartupBot";
+export const DEFAULT_BOT_NAME = "Ken";
+export const MEMBER_BOT_NAME = "Amy";
+export const CEO_TITLE = "CEO";
+
+export function isDefaultCeo(bot?: DefaultBotFields & { chiefOfStaff?: boolean; section?: string; title?: string }): boolean {
+  return Boolean(bot?.defaultBot && !bot.defaultBot.person && bot.chiefOfStaff && !bot.section?.trim() && (!bot.title?.trim() || bot.title.trim() === CEO_TITLE));
+}
 export const DEFAULT_BOT_COLOR: MausColor = "chrome";
 
 export interface DefaultBotMark {

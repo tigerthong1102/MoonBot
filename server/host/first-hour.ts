@@ -13,6 +13,7 @@ import type { DraftReply } from "../read-and-draft.ts";
 import { localDate, validZone } from "./check-plan.ts";
 import { BOT_HELD_CODE, BOT_PAUSED_CODE } from "../../shared/bot-limit.ts";
 import { PERSON_STOPPED_TURN_NAME } from "../../shared/client-cancel.ts";
+import { isDefaultCeo } from "../../shared/default-bot.ts";
 import { FIRST_HOUR_OFFER_KEY } from "../../shared/person-wait.ts";
 import { firstHourWords, type FirstHourWords } from "./first-hour-words.ts";
 import { anyValue, minutesSaved, type ValueLedger, type ValueTally } from "./value-ledger.ts";
@@ -131,9 +132,10 @@ export function firstName(person: { name?: string; email?: string }): string | u
   return first[0]!.toUpperCase() + first.slice(1);
 }
 
-export function greetingMessage(bot: Pick<BotRecord, "name">, person: { name?: string; email?: string }, language: string | undefined, arrived: readonly string[] = []): Omit<Message, "id" | "at"> {
+export function greetingMessage(bot: Pick<BotRecord, "name"> & Partial<Pick<BotRecord, "title" | "defaultBot" | "chiefOfStaff" | "section">>, person: { name?: string; email?: string }, language: string | undefined, arrived: readonly string[] = []): Omit<Message, "id" | "at"> {
   const words = firstHourWords(language);
-  return { role: "bot", kind: "text", text: arrived.length ? words.arrivedGreeting(firstName(person), bot.name, arrived) : words.greeting(firstName(person), bot.name) };
+  const ceo = isDefaultCeo(bot);
+  return { role: "bot", kind: "text", text: arrived.length ? words.arrivedGreeting(firstName(person), bot.name, arrived, ceo) : words.greeting(firstName(person), bot.name, ceo) };
 }
 
 const languageName = (language: string | undefined): string => {

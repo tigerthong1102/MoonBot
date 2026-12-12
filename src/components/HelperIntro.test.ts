@@ -54,10 +54,10 @@ const { SIMPLE_BOT_BUBBLE } = await import("./chat-bubble");
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const claude = (ready: boolean): InstanceInfo => ({ instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude",
   snapshot: { state: ready ? "available" : "unavailable", authenticated: ready }, models: { default: "m", options: [] } });
-const maus = (extra: Partial<Bot> = {}): Bot => ({ id: "maus", threadId: "t", name: "StartupBot", title: "", description: "", notifications: true,
+const maus = (extra: Partial<Bot> = {}): Bot => ({ id: "maus", threadId: "t", name: "Ken", title: "", description: "", notifications: true,
   color: "chrome", unread: false, modelSelection: { instanceId: "claude", model: "m" }, messages: [], defaultBot: {}, chiefOfStaff: true, ...extra });
-const intro: Message = { id: "intro", role: "bot", kind: "options", at: 1, helperIntro: true, text: "Hey! I'm StartupBot. I'm new here.",
-  card: { title: "Hey! I'm StartupBot. I'm new here.", subtitle: "", options: ["What are my bots up to?"] } };
+const intro: Message = { id: "intro", role: "bot", kind: "options", at: 1, helperIntro: true, text: "Hey! I'm Ken. I'm new here.",
+  card: { title: "Hey! I'm Ken. I'm new here.", subtitle: "", options: ["What are my bots up to?"] } };
 const saved = (facts: HelperFollowupFacts): Message => ({ id: "f", role: "bot", kind: "text", at: 2, text: "English", helperFollowup: facts });
 
 let host: HTMLDivElement, root: Root;
@@ -101,22 +101,23 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-describe("what StartupBot says first", () => {
+describe("what Ken says first", () => {
   it("as the Chief: who it is, what it does here, and that it is looking around, never by the person's name", () => {
     const said = [
-      "Hey! I'm StartupBot. I'm new here.",
+      "Hey! I'm Ken. I'm new here.",
       "I'm here to be your Chief of Staff. I can manage your other bots. Task me with anything. I'll make sure it gets to the right bot.",
       "I'm taking a look around to see if there's anything I can pick up for you. I'll follow up in a moment.",
     ];
-    expect(introLines({ name: "StartupBot", chief: true })).toEqual(said);
-    expect(introLines({ name: "StartupBot", chief: true, person: "Ada" })).toEqual(said);
-    expect(introLines({ name: "StartupBot", chief: true, team: "Acme" })[1]).toBe(`${said[1]} On Acme, I'm here for you and look after your own bots.`);
+    expect(introLines({ name: "Ken", chief: true, ceo: true })[1]).toBe(t("helperIntro.ceo"));
+    expect(introLines({ name: "Ken", chief: true })).toEqual(said);
+    expect(introLines({ name: "Ken", chief: true, person: "Ada" })).toEqual(said);
+    expect(introLines({ name: "Ken", chief: true, team: "Acme" })[1]).toBe(`${said[1]} On Acme, I'm here for you and look after your own bots.`);
   });
 
-  it("keeps a helper's lines for a StartupBot that is not the Chief", () => {
-    expect(introLines({ name: "StartupBot", chief: false })[0]).toBe("Hi! I'm StartupBot, your helper for everything here.");
-    expect(introLines({ name: "StartupBot", chief: false, person: "Ada" })[0]).toBe("Hi Ada! I'm StartupBot, your helper for everything here.");
-    const member = introLines({ name: "StartupBot", chief: false, team: "Acme" });
+  it("keeps a helper's lines for a Ken that is not the Chief", () => {
+    expect(introLines({ name: "Ken", chief: false })[0]).toBe("Hi! I'm Ken, your helper for everything here.");
+    expect(introLines({ name: "Ken", chief: false, person: "Ada" })[0]).toBe("Hi Ada! I'm Ken, your helper for everything here.");
+    const member = introLines({ name: "Ken", chief: false, team: "Acme" });
     expect(member[1]).toBe("Ask me how to do anything here. I can set up bots, apps and routines with you. On Acme, I'm here for you and look after your own bots.");
   });
 
@@ -221,7 +222,7 @@ describe("in the chat (Simple mode)", () => {
     expect(chipAction("cloud")).toEqual({ type: "openCloudAdd", source: "app_onboarding" });
   });
 
-  it("says nothing while the Chief step still introduces StartupBot", async () => {
+  it("says nothing while the Chief step still introduces Ken", async () => {
     setWelcomingBot("maus");
     await show();
     expect(host.querySelector("[data-helper-intro]")).toBeNull();
@@ -311,8 +312,8 @@ describe("in Advanced mode", () => {
 
   it("is the one bubble it always was: who it is, the setup still to do, and asks", async () => {
     await show();
-    expect(host.textContent).toContain(t("helperIntro.title", { name: "StartupBot" }));
-    expect(host.textContent).toContain(t("helperIntro.chief"));
+    expect(host.textContent).toContain(t("helperIntro.title", { name: "Ken" }));
+    expect(host.textContent).toContain(t("helperIntro.ceo"));
     expect(host.querySelector('[data-helper-ask="helperIntro.ask.overview"]')).not.toBeNull();
     expect(chips()).toEqual(["bots", "apps", "phone", "cloud"]);
     expect(host.querySelector("[data-helper-line]"), "no Simple bubbles").toBeNull();

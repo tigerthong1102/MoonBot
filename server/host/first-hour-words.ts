@@ -5,9 +5,9 @@ import { byLanguage } from "../language.ts";
 type Count = (n: number) => string;
 
 export interface FirstHourWords {
-  greeting(name: string | undefined, bot: string): string;
+  greeting(name: string | undefined, bot: string, ceo?: boolean): string;
   /** The greeting for someone whose own bots (`arrived`, by name) are already here: moved from their computer, or made. */
-  arrivedGreeting(name: string | undefined, bot: string, arrived: readonly string[]): string;
+  arrivedGreeting(name: string | undefined, bot: string, arrived: readonly string[], ceo?: boolean): string;
   /** The connect offer, with why: the cards for Gmail and Google Calendar follow it. */
   connect: string;
   /** The apps came in but the first look failed twice: which are in, and how to get the look. */
@@ -45,11 +45,11 @@ const plural = (language: string) => {
 };
 
 const en: FirstHourWords = {
-  greeting: (name, bot) => `Hi${name ? ` ${name}` : ""}! I'm ${bot}, your Chief of Staff. I live on the Cloud, so I keep working while your computer is off. What do you want off your plate?`,
-  arrivedGreeting: (name, bot, arrived) => {
+  greeting: (name, bot, ceo) => `Hi${name ? ` ${name}` : ""}! I'm ${bot}, your ${ceo ? "AI CEO" : "Chief of Staff"}. I live on the Cloud, so I keep working while your computer is off. What do you want off your plate?`,
+  arrivedGreeting: (name, bot, arrived, ceo) => {
     const one = arrived.length === 1;
     const who = one ? arrived[0] : arrived.length === 2 ? `${arrived[0]} and ${arrived[1]}` : `Your ${arrived.length} bots`;
-    return `Hi${name ? ` ${name}` : ""}! ${who} ${one ? "is" : "are"} here now and ${one ? "keeps" : "keep"} working while your computer is off. I'm ${bot}, your Chief of Staff on this Cloud: carry on with ${one ? arrived[0] : "them"} as before, or tell me what else you want off your plate.`;
+    return `Hi${name ? ` ${name}` : ""}! ${who} ${one ? "is" : "are"} here now and ${one ? "keeps" : "keep"} working while your computer is off. I'm ${bot}, your ${ceo ? "AI CEO" : "Chief of Staff"} on this Cloud: carry on with ${one ? arrived[0] : "them"} as before, or tell me what else you want off your plate.`;
   },
   connect: "So I can see what needs you today, connect Gmail and Google Calendar. It's one sign-in each. I only read and write drafts: nothing is sent, accepted or deleted without you.",
   lookLater: (apps, count) => `${apps} ${count === 1 ? "is" : "are"} connected, but I couldn't take my first look just now. Ask me "what needs me today?" whenever you like and I'll look then.`,
@@ -71,11 +71,11 @@ const en: FirstHourWords = {
 };
 
 const de: FirstHourWords = {
-  greeting: (name, bot) => `Hallo${name ? ` ${name}` : ""}! Ich bin ${bot}, dein Chief of Staff. Ich lebe in deiner Cloud und arbeite weiter, auch wenn dein Computer aus ist. Was soll ich dir abnehmen?`,
-  arrivedGreeting: (name, bot, arrived) => {
+  greeting: (name, bot, ceo) => `Hallo${name ? ` ${name}` : ""}! Ich bin ${bot}, dein ${ceo ? "CEO" : "Chief of Staff"}. Ich lebe in deiner Cloud und arbeite weiter, auch wenn dein Computer aus ist. Was soll ich dir abnehmen?`,
+  arrivedGreeting: (name, bot, arrived, ceo) => {
     const one = arrived.length === 1;
     const who = one ? arrived[0] : arrived.length === 2 ? `${arrived[0]} und ${arrived[1]}` : `Deine ${arrived.length} Bots`;
-    return `Hallo${name ? ` ${name}` : ""}! ${who} ${one ? "ist" : "sind"} jetzt hier und ${one ? "arbeitet" : "arbeiten"} weiter, auch wenn dein Computer aus ist. Ich bin ${bot}, dein Chief of Staff in dieser Cloud: Mach mit ${one ? arrived[0] : "ihnen"} weiter wie bisher, oder sag mir, was ich dir sonst abnehmen soll.`;
+    return `Hallo${name ? ` ${name}` : ""}! ${who} ${one ? "ist" : "sind"} jetzt hier und ${one ? "arbeitet" : "arbeiten"} weiter, auch wenn dein Computer aus ist. Ich bin ${bot}, dein ${ceo ? "CEO" : "Chief of Staff"} in dieser Cloud: Mach mit ${one ? arrived[0] : "ihnen"} weiter wie bisher, oder sag mir, was ich dir sonst abnehmen soll.`;
   },
   connect: "Damit ich sehe, was heute auf dich wartet, verbinde Gmail und Google Kalender. Das ist je eine Anmeldung. Ich lese nur und schreibe Entwürfe: Ohne dich wird nichts gesendet, zugesagt oder gelöscht.",
   lookLater: (apps) => `${apps}: verbunden. Einen ersten Überblick konnte ich gerade nicht machen. Frag mich jederzeit „Was wartet heute auf mich?“, dann schaue ich nach.`,
@@ -97,11 +97,11 @@ const de: FirstHourWords = {
 };
 
 const es: FirstHourWords = {
-  greeting: (name, bot) => `¡Hola${name ? `, ${name}` : ""}! Soy ${bot}, tu jefe de gabinete. Vivo en tu Cloud, así que sigo trabajando aunque tu ordenador esté apagado. ¿Qué quieres quitarte de encima?`,
-  arrivedGreeting: (name, bot, arrived) => {
+  greeting: (name, bot, ceo) => `¡Hola${name ? `, ${name}` : ""}! Soy ${bot}, tu ${ceo ? "CEO" : "jefe de gabinete"}. Vivo en tu Cloud, así que sigo trabajando aunque tu ordenador esté apagado. ¿Qué quieres quitarte de encima?`,
+  arrivedGreeting: (name, bot, arrived, ceo) => {
     const one = arrived.length === 1;
     const who = one ? arrived[0] : arrived.length === 2 ? `${arrived[0]} y ${arrived[1]}` : `Tus ${arrived.length} bots`;
-    return `¡Hola${name ? `, ${name}` : ""}! ${who} ya ${one ? "está" : "están"} aquí y ${one ? "sigue" : "siguen"} trabajando aunque tu ordenador esté apagado. Soy ${bot}, tu jefe de gabinete en esta Cloud: sigue con ${one ? arrived[0] : "ellos"} como antes, o dime qué más quieres quitarte de encima.`;
+    return `¡Hola${name ? `, ${name}` : ""}! ${who} ya ${one ? "está" : "están"} aquí y ${one ? "sigue" : "siguen"} trabajando aunque tu ordenador esté apagado. Soy ${bot}, tu ${ceo ? "CEO" : "jefe de gabinete"} en esta Cloud: sigue con ${one ? arrived[0] : "ellos"} como antes, o dime qué más quieres quitarte de encima.`;
   },
   connect: "Para ver qué te necesita hoy, conecta Gmail y Google Calendar. Es un inicio de sesión para cada uno. Solo leo y escribo borradores: nada se envía, acepta ni borra sin ti.",
   lookLater: (apps) => `${apps}: conectado. Ahora no he podido echar un primer vistazo. Pregúntame «¿qué me necesita hoy?» cuando quieras y lo miro entonces.`,
@@ -123,11 +123,11 @@ const es: FirstHourWords = {
 };
 
 const fr: FirstHourWords = {
-  greeting: (name, bot) => `Bonjour${name ? ` ${name}` : ""} ! Je suis ${bot}, votre chef de cabinet. Je vis sur votre Cloud, alors je continue à travailler même quand votre ordinateur est éteint. Qu’aimeriez-vous que je vous enlève des mains ?`,
-  arrivedGreeting: (name, bot, arrived) => {
+  greeting: (name, bot, ceo) => `Bonjour${name ? ` ${name}` : ""} ! Je suis ${bot}, votre ${ceo ? "CEO" : "chef de cabinet"}. Je vis sur votre Cloud, alors je continue à travailler même quand votre ordinateur est éteint. Qu’aimeriez-vous que je vous enlève des mains ?`,
+  arrivedGreeting: (name, bot, arrived, ceo) => {
     const one = arrived.length === 1;
     const who = one ? arrived[0] : arrived.length === 2 ? `${arrived[0]} et ${arrived[1]}` : `Vos ${arrived.length} bots`;
-    return `Bonjour${name ? ` ${name}` : ""} ! ${who} ${one ? "est" : "sont"} maintenant ici et ${one ? "continue" : "continuent"} à travailler même quand votre ordinateur est éteint. Je suis ${bot}, votre chef de cabinet sur ce Cloud : continuez avec ${one ? arrived[0] : "eux"} comme avant, ou dites-moi ce que je peux encore vous enlever des mains.`;
+    return `Bonjour${name ? ` ${name}` : ""} ! ${who} ${one ? "est" : "sont"} maintenant ici et ${one ? "continue" : "continuent"} à travailler même quand votre ordinateur est éteint. Je suis ${bot}, votre ${ceo ? "CEO" : "chef de cabinet"} sur ce Cloud : continuez avec ${one ? arrived[0] : "eux"} comme avant, ou dites-moi ce que je peux encore vous enlever des mains.`;
   },
   connect: "Pour voir ce qui demande votre attention aujourd’hui, connectez Gmail et Google Agenda. Une connexion pour chacun. Je ne fais que lire et rédiger des brouillons : rien n’est envoyé, accepté ni supprimé sans vous.",
   lookLater: (apps) => `${apps} : connecté. Je n’ai pas pu faire un premier tour d’horizon pour l’instant. Demandez-moi « qu’est-ce qui m’attend aujourd’hui ? » quand vous voulez, et je regarderai à ce moment-là.`,
@@ -149,11 +149,11 @@ const fr: FirstHourWords = {
 };
 
 const it: FirstHourWords = {
-  greeting: (name, bot) => `Ciao${name ? ` ${name}` : ""}! Sono ${bot}, il tuo capo di gabinetto. Vivo nel tuo Cloud, quindi continuo a lavorare anche quando il computer è spento. Che cosa vuoi toglierti di dosso?`,
-  arrivedGreeting: (name, bot, arrived) => {
+  greeting: (name, bot, ceo) => `Ciao${name ? ` ${name}` : ""}! Sono ${bot}, il tuo ${ceo ? "CEO" : "capo di gabinetto"}. Vivo nel tuo Cloud, quindi continuo a lavorare anche quando il computer è spento. Che cosa vuoi toglierti di dosso?`,
+  arrivedGreeting: (name, bot, arrived, ceo) => {
     const one = arrived.length === 1;
     const who = one ? arrived[0] : arrived.length === 2 ? `${arrived[0]} e ${arrived[1]}` : `I tuoi ${arrived.length} bot`;
-    return `Ciao${name ? ` ${name}` : ""}! ${who} ${one ? "è" : "sono"} qui adesso e ${one ? "continua" : "continuano"} a lavorare anche quando il computer è spento. Sono ${bot}, il tuo capo di gabinetto in questo Cloud: continua con ${one ? arrived[0] : "loro"} come prima, oppure dimmi cos'altro vuoi toglierti di dosso.`;
+    return `Ciao${name ? ` ${name}` : ""}! ${who} ${one ? "è" : "sono"} qui adesso e ${one ? "continua" : "continuano"} a lavorare anche quando il computer è spento. Sono ${bot}, il tuo ${ceo ? "CEO" : "capo di gabinetto"} in questo Cloud: continua con ${one ? arrived[0] : "loro"} come prima, oppure dimmi cos'altro vuoi toglierti di dosso.`;
   },
   connect: "Per vedere cosa ti aspetta oggi, collega Gmail e Google Calendar. Basta un accesso per ciascuno. Leggo e scrivo solo bozze: niente viene inviato, accettato o eliminato senza di te.",
   lookLater: (apps) => `${apps}: collegato. Per ora non sono riuscito a dare un primo sguardo. Chiedimi «cosa mi aspetta oggi?» quando vuoi e ci guardo allora.`,
@@ -175,11 +175,11 @@ const it: FirstHourWords = {
 };
 
 const ptBr: FirstHourWords = {
-  greeting: (name, bot) => `Oi${name ? `, ${name}` : ""}! Eu sou o ${bot}, seu chefe de gabinete. Eu moro na sua Cloud, então continuo trabalhando mesmo com seu computador desligado. O que você quer tirar das suas costas?`,
-  arrivedGreeting: (name, bot, arrived) => {
+  greeting: (name, bot, ceo) => `Oi${name ? `, ${name}` : ""}! Eu sou o ${bot}, seu ${ceo ? "CEO" : "chefe de gabinete"}. Eu moro na sua Cloud, então continuo trabalhando mesmo com seu computador desligado. O que você quer tirar das suas costas?`,
+  arrivedGreeting: (name, bot, arrived, ceo) => {
     const one = arrived.length === 1;
     const who = one ? arrived[0] : arrived.length === 2 ? `${arrived[0]} e ${arrived[1]}` : `Seus ${arrived.length} bots`;
-    return `Oi${name ? `, ${name}` : ""}! ${who} ${one ? "já está" : "já estão"} aqui e ${one ? "continua" : "continuam"} trabalhando mesmo com seu computador desligado. Eu sou o ${bot}, seu chefe de gabinete nesta Cloud: continue com ${one ? arrived[0] : "eles"} como antes, ou me diga o que mais você quer tirar das suas costas.`;
+    return `Oi${name ? `, ${name}` : ""}! ${who} ${one ? "já está" : "já estão"} aqui e ${one ? "continua" : "continuam"} trabalhando mesmo com seu computador desligado. Eu sou o ${bot}, seu ${ceo ? "CEO" : "chefe de gabinete"} nesta Cloud: continue com ${one ? arrived[0] : "eles"} como antes, ou me diga o que mais você quer tirar das suas costas.`;
   },
   connect: "Para eu ver o que precisa de você hoje, conecte o Gmail e o Google Agenda. É um login para cada um. Eu só leio e escrevo rascunhos: nada é enviado, aceito ou apagado sem você.",
   lookLater: (apps) => `${apps}: conectado. Não consegui dar uma primeira olhada agora. Me pergunte "o que precisa de mim hoje?" quando quiser, e eu olho na hora.`,
@@ -201,10 +201,10 @@ const ptBr: FirstHourWords = {
 };
 
 const ja: FirstHourWords = {
-  greeting: (name, bot) => `${name ? `${name}さん、` : ""}こんにちは！${bot}です。あなたのチーフ・オブ・スタッフです。Cloud上にいるので、パソコンの電源が切れていても働き続けます。何を任せたいですか？`,
-  arrivedGreeting: (name, bot, arrived) => {
+  greeting: (name, bot, ceo) => `${name ? `${name}さん、` : ""}こんにちは！${bot}です。あなたの${ceo ? "CEO" : "チーフ・オブ・スタッフ"}です。Cloud上にいるので、パソコンの電源が切れていても働き続けます。何を任せたいですか？`,
+  arrivedGreeting: (name, bot, arrived, ceo) => {
     const who = arrived.length <= 2 ? arrived.join("と") : `あなたのボット${arrived.length}体`;
-    return `${name ? `${name}さん、` : ""}こんにちは！${who}はもうここにいて、パソコンの電源が切れていても働き続けます。私は${bot}、このCloudでのあなたのチーフ・オブ・スタッフです。これまで通り${arrived.length === 1 ? arrived[0] : "それぞれのボット"}と続けるか、ほかに任せたいことを教えてください。`;
+    return `${name ? `${name}さん、` : ""}こんにちは！${who}はもうここにいて、パソコンの電源が切れていても働き続けます。私は${bot}、このCloudでのあなたの${ceo ? "CEO" : "チーフ・オブ・スタッフ"}です。これまで通り${arrived.length === 1 ? arrived[0] : "それぞれのボット"}と続けるか、ほかに任せたいことを教えてください。`;
   },
   connect: "今日あなたの対応が必要なことを確認できるよう、GmailとGoogleカレンダーを接続してください。それぞれ1回サインインするだけです。読むことと下書きを書くことしかしません。あなたなしで送信・承諾・削除することはありません。",
   lookLater: (apps) => `${apps}：接続済みです。今は最初のまとめを作れませんでした。いつでも「今日対応が必要なことは？」と聞いてください。そのときに確認します。`,
@@ -226,10 +226,10 @@ const ja: FirstHourWords = {
 };
 
 const ko: FirstHourWords = {
-  greeting: (name, bot) => `안녕하세요${name ? `, ${name}님` : ""}! 저는 비서실장 ${bot}입니다. 클라우드에 있어서 컴퓨터가 꺼져 있어도 계속 일해요. 어떤 일을 덜어 드릴까요?`,
-  arrivedGreeting: (name, bot, arrived) => {
+  greeting: (name, bot, ceo) => `안녕하세요${name ? `, ${name}님` : ""}! 저는 ${ceo ? "CEO" : "비서실장"} ${bot}입니다. 클라우드에 있어서 컴퓨터가 꺼져 있어도 계속 일해요. 어떤 일을 덜어 드릴까요?`,
+  arrivedGreeting: (name, bot, arrived, ceo) => {
     const who = arrived.length <= 2 ? arrived.join(", ") : `봇 ${arrived.length}개`;
-    return `안녕하세요${name ? `, ${name}님` : ""}! 이제 여기서 일해요: ${who}. 컴퓨터가 꺼져 있어도 계속 일해요. 저는 이 클라우드의 비서실장 ${bot}입니다. 하던 대로 계속하시거나, 다른 일을 덜어 드릴 게 있으면 말씀해 주세요.`;
+    return `안녕하세요${name ? `, ${name}님` : ""}! 이제 여기서 일해요: ${who}. 컴퓨터가 꺼져 있어도 계속 일해요. 저는 이 클라우드의 ${ceo ? "CEO" : "비서실장"} ${bot}입니다. 하던 대로 계속하시거나, 다른 일을 덜어 드릴 게 있으면 말씀해 주세요.`;
   },
   connect: "오늘 확인할 일을 살펴볼 수 있게 Gmail과 Google 캘린더를 연결해 주세요. 각각 한 번만 로그인하면 돼요. 저는 읽고 초안만 써요. 허락 없이 보내거나, 수락하거나, 삭제하지 않아요.",
   lookLater: (apps) => `${apps}: 연결됐어요. 지금은 첫 살펴보기를 하지 못했어요. 언제든 "오늘 내가 할 일은?"이라고 물어보시면 그때 살펴볼게요.`,
@@ -251,10 +251,10 @@ const ko: FirstHourWords = {
 };
 
 const zh: FirstHourWords = {
-  greeting: (name, bot) => `你好${name ? `，${name}` : ""}！我是 ${bot}，你的幕僚长。我在你的 Cloud 上，所以电脑关机时我也在工作。你想让我帮你分担什么？`,
-  arrivedGreeting: (name, bot, arrived) => {
+  greeting: (name, bot, ceo) => `你好${name ? `，${name}` : ""}！我是 ${bot}，你的${ceo ? "CEO" : "幕僚长"}。我在你的 Cloud 上，所以电脑关机时我也在工作。你想让我帮你分担什么？`,
+  arrivedGreeting: (name, bot, arrived, ceo) => {
     const who = arrived.length <= 2 ? arrived.join(" 和 ") : `你的 ${arrived.length} 个机器人`;
-    return `你好${name ? `，${name}` : ""}！${who}已经在这里了，电脑关机时也会继续工作。我是 ${bot}，你在这个 Cloud 上的幕僚长：像以前一样继续和${arrived.length === 1 ? ` ${arrived[0]} ` : "它们"}合作，或者告诉我还想让我帮你分担什么。`;
+    return `你好${name ? `，${name}` : ""}！${who}已经在这里了，电脑关机时也会继续工作。我是 ${bot}，你在这个 Cloud 上的${ceo ? "CEO" : "幕僚长"}：像以前一样继续和${arrived.length === 1 ? ` ${arrived[0]} ` : "它们"}合作，或者告诉我还想让我帮你分担什么。`;
   },
   connect: "为了看清今天有哪些事需要你，请连接 Gmail 和 Google 日历。各登录一次即可。我只读取内容并写草稿：没有你的同意，不会发送、接受或删除任何东西。",
   lookLater: (apps) => `${apps}：已连接。我刚才没能完成第一份概览。随时问我“今天有什么需要我处理？”，我到时再看。`,
@@ -276,10 +276,10 @@ const zh: FirstHourWords = {
 };
 
 const zhTw: FirstHourWords = {
-  greeting: (name, bot) => `你好${name ? `，${name}` : ""}！我是 ${bot}，你的幕僚長。我在你的 Cloud 上，所以電腦關機時我也在工作。你想讓我幫你分擔什麼？`,
-  arrivedGreeting: (name, bot, arrived) => {
+  greeting: (name, bot, ceo) => `你好${name ? `，${name}` : ""}！我是 ${bot}，你的${ceo ? "CEO" : "幕僚長"}。我在你的 Cloud 上，所以電腦關機時我也在工作。你想讓我幫你分擔什麼？`,
+  arrivedGreeting: (name, bot, arrived, ceo) => {
     const who = arrived.length <= 2 ? arrived.join(" 和 ") : `你的 ${arrived.length} 個機器人`;
-    return `你好${name ? `，${name}` : ""}！${who}已經在這裡了，電腦關機時也會繼續工作。我是 ${bot}，你在這個 Cloud 上的幕僚長：像以前一樣繼續和${arrived.length === 1 ? ` ${arrived[0]} ` : "它們"}合作，或者告訴我還想讓我幫你分擔什麼。`;
+    return `你好${name ? `，${name}` : ""}！${who}已經在這裡了，電腦關機時也會繼續工作。我是 ${bot}，你在這個 Cloud 上的${ceo ? "CEO" : "幕僚長"}：像以前一樣繼續和${arrived.length === 1 ? ` ${arrived[0]} ` : "它們"}合作，或者告訴我還想讓我幫你分擔什麼。`;
   },
   connect: "為了看清今天有哪些事需要你，請連接 Gmail 和 Google 日曆。各登入一次即可。我只讀取內容並寫草稿：沒有你的同意，不會傳送、接受或刪除任何東西。",
   lookLater: (apps) => `${apps}：已連接。我剛才沒能完成第一份概覽。隨時問我「今天有什麼需要我處理？」，我到時再看。`,
@@ -301,11 +301,11 @@ const zhTw: FirstHourWords = {
 };
 
 const hi: FirstHourWords = {
-  greeting: (name, bot) => `नमस्ते${name ? ` ${name}` : ""}! मैं ${bot} हूँ, आपका चीफ़ ऑफ़ स्टाफ़। मैं आपके Cloud पर रहता हूँ, इसलिए आपका कंप्यूटर बंद होने पर भी काम करता रहता हूँ। आप कौन सा काम मुझे सौंपना चाहेंगे?`,
-  arrivedGreeting: (name, bot, arrived) => {
+  greeting: (name, bot, ceo) => `नमस्ते${name ? ` ${name}` : ""}! मैं ${bot} हूँ, आपका ${ceo ? "CEO" : "चीफ़ ऑफ़ स्टाफ़"}। मैं आपके Cloud पर रहता हूँ, इसलिए आपका कंप्यूटर बंद होने पर भी काम करता रहता हूँ। आप कौन सा काम मुझे सौंपना चाहेंगे?`,
+  arrivedGreeting: (name, bot, arrived, ceo) => {
     const one = arrived.length === 1;
     const who = one ? arrived[0] : arrived.length === 2 ? `${arrived[0]} और ${arrived[1]}` : `आपके ${arrived.length} बॉट`;
-    return `नमस्ते${name ? ` ${name}` : ""}! ${who} अब यहाँ ${one ? "है" : "हैं"} और आपका कंप्यूटर बंद होने पर भी ${one ? "काम करता रहता है" : "काम करते रहते हैं"}। मैं ${bot} हूँ, इस Cloud पर आपका चीफ़ ऑफ़ स्टाफ़: ${one ? arrived[0] : "उन"} के साथ पहले की तरह काम जारी रखें, या बताएँ कि और कौन सा काम मुझे सौंपना चाहेंगे।`;
+    return `नमस्ते${name ? ` ${name}` : ""}! ${who} अब यहाँ ${one ? "है" : "हैं"} और आपका कंप्यूटर बंद होने पर भी ${one ? "काम करता रहता है" : "काम करते रहते हैं"}। मैं ${bot} हूँ, इस Cloud पर आपका ${ceo ? "CEO" : "चीफ़ ऑफ़ स्टाफ़"}: ${one ? arrived[0] : "उन"} के साथ पहले की तरह काम जारी रखें, या बताएँ कि और कौन सा काम मुझे सौंपना चाहेंगे।`;
   },
   connect: "आज किन बातों में आपकी ज़रूरत है, यह देखने के लिए Gmail और Google Calendar जोड़ें। हर एक के लिए एक बार साइन इन करना है। मैं सिर्फ़ पढ़ता हूँ और ड्राफ़्ट लिखता हूँ: आपके बिना कुछ भी भेजा, स्वीकार या मिटाया नहीं जाता।",
   lookLater: (apps) => `${apps}: जुड़ गया। अभी मैं पहला जायज़ा नहीं ले पाया। जब चाहें मुझसे पूछें "आज किन बातों में मेरी ज़रूरत है?", मैं तब देख लूँगा।`,
@@ -328,11 +328,11 @@ const hi: FirstHourWords = {
 
 const ruCount = plural("ru");
 const ru: FirstHourWords = {
-  greeting: (name, bot) => `Здравствуйте${name ? `, ${name}` : ""}! Я ${bot}, ваш начальник штаба. Я живу в вашем Cloud и продолжаю работать, даже когда компьютер выключен. Что вы хотите переложить на меня?`,
-  arrivedGreeting: (name, bot, arrived) => {
+  greeting: (name, bot, ceo) => `Здравствуйте${name ? `, ${name}` : ""}! Я ${bot}, ваш ${ceo ? "CEO" : "начальник штаба"}. Я живу в вашем Cloud и продолжаю работать, даже когда компьютер выключен. Что вы хотите переложить на меня?`,
+  arrivedGreeting: (name, bot, arrived, ceo) => {
     const one = arrived.length === 1;
     const who = one ? arrived[0] : arrived.length === 2 ? `${arrived[0]} и ${arrived[1]}` : `Ваши боты (${arrived.length})`;
-    return `Здравствуйте${name ? `, ${name}` : ""}! ${who} теперь ${one ? "здесь и продолжает" : "здесь и продолжают"} работать, даже когда компьютер выключен. Я ${bot}, ваш начальник штаба в этом Cloud: продолжайте, как раньше, или скажите, что ещё вы хотите переложить на меня.`;
+    return `Здравствуйте${name ? `, ${name}` : ""}! ${who} теперь ${one ? "здесь и продолжает" : "здесь и продолжают"} работать, даже когда компьютер выключен. Я ${bot}, ваш ${ceo ? "CEO" : "начальник штаба"} в этом Cloud: продолжайте, как раньше, или скажите, что ещё вы хотите переложить на меня.`;
   },
   connect: "Чтобы видеть, что сегодня требует вашего внимания, подключите Gmail и Google Календарь. По одному входу для каждого. Я только читаю и пишу черновики: без вас ничего не отправляется, не принимается и не удаляется.",
   lookLater: (apps) => `${apps}: подключено. Сделать первый обзор сейчас не получилось. Спросите меня «что сегодня требует моего внимания?», когда захотите, и я посмотрю.`,
@@ -355,11 +355,11 @@ const ru: FirstHourWords = {
 
 const ukCount = plural("uk");
 const uk: FirstHourWords = {
-  greeting: (name, bot) => `Вітаю${name ? `, ${name}` : ""}! Я ${bot}, ваш керівник апарату. Я живу у вашому Cloud і працюю далі, навіть коли комп'ютер вимкнено. Що ви хочете перекласти на мене?`,
-  arrivedGreeting: (name, bot, arrived) => {
+  greeting: (name, bot, ceo) => `Вітаю${name ? `, ${name}` : ""}! Я ${bot}, ваш ${ceo ? "CEO" : "керівник апарату"}. Я живу у вашому Cloud і працюю далі, навіть коли комп'ютер вимкнено. Що ви хочете перекласти на мене?`,
+  arrivedGreeting: (name, bot, arrived, ceo) => {
     const one = arrived.length === 1;
     const who = one ? arrived[0] : arrived.length === 2 ? `${arrived[0]} і ${arrived[1]}` : `Ваші боти (${arrived.length})`;
-    return `Вітаю${name ? `, ${name}` : ""}! ${who} тепер ${one ? "тут і працює" : "тут і працюють"} далі, навіть коли комп'ютер вимкнено. Я ${bot}, ваш керівник апарату в цьому Cloud: продовжуйте, як раніше, або скажіть, що ще ви хочете перекласти на мене.`;
+    return `Вітаю${name ? `, ${name}` : ""}! ${who} тепер ${one ? "тут і працює" : "тут і працюють"} далі, навіть коли комп'ютер вимкнено. Я ${bot}, ваш ${ceo ? "CEO" : "керівник апарату"} в цьому Cloud: продовжуйте, як раніше, або скажіть, що ще ви хочете перекласти на мене.`;
   },
   connect: "Щоб бачити, що сьогодні потребує вашої уваги, підключіть Gmail і Google Календар. По одному входу для кожного. Я лише читаю і пишу чернетки: без вас нічого не надсилається, не приймається і не видаляється.",
   lookLater: (apps) => `${apps}: підключено. Зробити перший огляд зараз не вдалося. Запитайте мене «що сьогодні потребує моєї уваги?», коли захочете, і я подивлюся.`,
@@ -382,11 +382,11 @@ const uk: FirstHourWords = {
 
 const plCount = plural("pl");
 const pl: FirstHourWords = {
-  greeting: (name, bot) => `Cześć${name ? `, ${name}` : ""}! Jestem ${bot}, twój szef sztabu. Mieszkam w twoim Cloud, więc pracuję dalej, nawet gdy komputer jest wyłączony. Co chcesz zrzucić ze swojej głowy?`,
-  arrivedGreeting: (name, bot, arrived) => {
+  greeting: (name, bot, ceo) => `Cześć${name ? `, ${name}` : ""}! Jestem ${bot}, twój ${ceo ? "CEO" : "szef sztabu"}. Mieszkam w twoim Cloud, więc pracuję dalej, nawet gdy komputer jest wyłączony. Co chcesz zrzucić ze swojej głowy?`,
+  arrivedGreeting: (name, bot, arrived, ceo) => {
     const one = arrived.length === 1;
     const who = one ? arrived[0] : arrived.length === 2 ? `${arrived[0]} i ${arrived[1]}` : `Twoje boty (${arrived.length})`;
-    return `Cześć${name ? `, ${name}` : ""}! ${who} ${one ? "jest już tutaj i pracuje" : "są już tutaj i pracują"} dalej, nawet gdy komputer jest wyłączony. Jestem ${bot}, twój szef sztabu w tym Cloud: pracuj dalej jak dotąd albo powiedz, co jeszcze chcesz zrzucić ze swojej głowy.`;
+    return `Cześć${name ? `, ${name}` : ""}! ${who} ${one ? "jest już tutaj i pracuje" : "są już tutaj i pracują"} dalej, nawet gdy komputer jest wyłączony. Jestem ${bot}, twój ${ceo ? "CEO" : "szef sztabu"} w tym Cloud: pracuj dalej jak dotąd albo powiedz, co jeszcze chcesz zrzucić ze swojej głowy.`;
   },
   connect: "Żebym widział, co dziś czeka na ciebie, połącz Gmaila i Kalendarz Google. Wystarczy jedno logowanie do każdego. Tylko czytam i piszę szkice: bez ciebie nic nie zostanie wysłane, przyjęte ani usunięte.",
   lookLater: (apps) => `${apps}: połączono. Na razie nie udało się zrobić pierwszego przeglądu. Zapytaj mnie „co dziś na mnie czeka?”, kiedy zechcesz, a wtedy zajrzę.`,
@@ -408,10 +408,10 @@ const pl: FirstHourWords = {
 };
 
 const vi: FirstHourWords = {
-  greeting: (name, bot) => `Chào${name ? ` ${name}` : " bạn"}! Tôi là ${bot}, Chief of Staff của bạn. Tôi sống trên Cloud của bạn, nên vẫn làm việc khi máy tính của bạn tắt. Bạn muốn tôi gánh bớt việc gì?`,
-  arrivedGreeting: (name, bot, arrived) => {
+  greeting: (name, bot, ceo) => `Chào${name ? ` ${name}` : " bạn"}! Tôi là ${bot}, ${ceo ? "CEO AI" : "Chief of Staff"} của bạn. Tôi sống trên Cloud của bạn, nên vẫn làm việc khi máy tính của bạn tắt. Bạn muốn tôi gánh bớt việc gì?`,
+  arrivedGreeting: (name, bot, arrived, ceo) => {
     const who = arrived.length === 1 ? arrived[0] : arrived.length === 2 ? `${arrived[0]} và ${arrived[1]}` : `${arrived.length} bot của bạn`;
-    return `Chào${name ? ` ${name}` : " bạn"}! ${who} đã ở đây và vẫn làm việc khi máy tính của bạn tắt. Tôi là ${bot}, Chief of Staff của bạn trên Cloud này: cứ tiếp tục với ${arrived.length === 1 ? arrived[0] : "các bot đó"} như trước, hoặc cho tôi biết bạn muốn tôi gánh bớt việc gì khác.`;
+    return `Chào${name ? ` ${name}` : " bạn"}! ${who} đã ở đây và vẫn làm việc khi máy tính của bạn tắt. Tôi là ${bot}, ${ceo ? "CEO AI" : "Chief of Staff"} của bạn trên Cloud này: cứ tiếp tục với ${arrived.length === 1 ? arrived[0] : "các bot đó"} như trước, hoặc cho tôi biết bạn muốn tôi gánh bớt việc gì khác.`;
   },
   connect: "Để biết hôm nay việc gì cần bạn, hãy kết nối Gmail và Google Lịch. Mỗi cái chỉ cần đăng nhập một lần. Tôi chỉ đọc và viết bản nháp: không có gì được gửi, chấp nhận hay xóa mà không có bạn.",
   lookLater: (apps) => `${apps}: đã kết nối. Lúc này tôi chưa xem tổng quan được. Cứ hỏi tôi "hôm nay việc gì cần tôi?" bất cứ lúc nào, tôi sẽ xem khi đó.`,
@@ -433,10 +433,10 @@ const vi: FirstHourWords = {
 };
 
 const tr: FirstHourWords = {
-  greeting: (name, bot) => `Merhaba${name ? ` ${name}` : ""}! Ben ${bot}, kurmay başkanın. Cloud'unda yaşıyorum, bu yüzden bilgisayarın kapalıyken de çalışmaya devam ederim. Hangi işi senin yerine üstleneyim?`,
-  arrivedGreeting: (name, bot, arrived) => {
+  greeting: (name, bot, ceo) => `Merhaba${name ? ` ${name}` : ""}! Ben ${bot}, ${ceo ? "CEO'n" : "kurmay başkanın"}. Cloud'unda yaşıyorum, bu yüzden bilgisayarın kapalıyken de çalışmaya devam ederim. Hangi işi senin yerine üstleneyim?`,
+  arrivedGreeting: (name, bot, arrived, ceo) => {
     const who = arrived.length === 1 ? arrived[0] : arrived.length === 2 ? `${arrived[0]} ve ${arrived[1]}` : `${arrived.length} botun`;
-    return `Merhaba${name ? ` ${name}` : ""}! ${who} artık burada ve bilgisayarın kapalıyken de çalışmaya devam ediyor. Ben ${bot}, bu Cloud'daki kurmay başkanın: önceki gibi devam et ya da senin yerine başka hangi işi üstleneyim, söyle.`;
+    return `Merhaba${name ? ` ${name}` : ""}! ${who} artık burada ve bilgisayarın kapalıyken de çalışmaya devam ediyor. Ben ${bot}, bu Cloud'daki ${ceo ? "CEO'n" : "kurmay başkanın"}: önceki gibi devam et ya da senin yerine başka hangi işi üstleneyim, söyle.`;
   },
   connect: "Bugün seni neyin beklediğini görebilmem için Gmail ve Google Takvim'i bağla. Her biri için bir kez giriş yapman yeter. Sadece okurum ve taslak yazarım: sen olmadan hiçbir şey gönderilmez, kabul edilmez ya da silinmez.",
   lookLater: (apps) => `${apps}: bağlandı. Şu an ilk genel bakışı yapamadım. İstediğin zaman bana "bugün beni ne bekliyor?" diye sor, o zaman bakarım.`,

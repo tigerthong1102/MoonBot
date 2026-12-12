@@ -1,3 +1,4 @@
+import { MOBILE_ASSISTANT, MOBILE_TITLE, mobileBotName } from "./mobile-identity.mjs";
 import { randomUUID } from "node:crypto";
 import { nativeLive } from "./native-live.mjs";
 import { choiceRequestId, nativeHistory } from "./native-history.mjs";
@@ -132,7 +133,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
         membership.get(owner,scope.threadId)?.bot !== scope.bot) throw new Fault(409,"thread_changed");
   }
   const { threadPage, search, exportTranscript } = nativeHistory(db);
-  function create(owner, title = "StartupBot") {
+  function create(owner, title = MOBILE_ASSISTANT) {
     if (lists.all(owner).length >= 50) throw new Fault(409, "history_full");
     const thread = { id:randomUUID(), title, updated:Date.now(), provider:"managed" };
     db.prepare("INSERT INTO mobile_threads VALUES (?,?,?,?)").run(owner,thread.id,thread.title,thread.updated);
@@ -166,7 +167,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
     const thread = threads.find(t => t.id === selected?.thread) ?? threads[0];
     const root = threads.find(t => t.id === id) ?? thread;
     const config = models.readCatalog();
-    return { id, threadId:thread.id, name:root.title, title:"", description:"",
+    return { id, threadId:thread.id, name:mobileBotName(root.title), title:MOBILE_TITLE, description:"",
       notifications:false, unread:false, color:"cyan", createdAt:root.updated, busy:Boolean(visibleTurn(owner,thread.id)),
       tasks:threads.map(t => {
         const turn = visibleTurn(owner,t.id);
@@ -307,7 +308,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
         if (!threads.some(t => t.id === taskId)) throw new Fault(404,"not_found");
         select.run(owner,id,taskId);
       } else {
-        const title = typeof body.title === "string" && body.title.trim() ? body.title.trim().slice(0,100) : "StartupBot";
+        const title = typeof body.title === "string" && body.title.trim() ? body.title.trim().slice(0,100) : MOBILE_ASSISTANT;
         addTask(owner,id,threads,title);
       }
       changed(owner);

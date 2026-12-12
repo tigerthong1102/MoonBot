@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
-import { DEFAULT_BOT_COLOR, DEFAULT_BOT_NAME, defaultBotPerson } from "../shared/default-bot.ts";
+import { DEFAULT_BOT_COLOR, DEFAULT_BOT_NAME, MEMBER_BOT_NAME, defaultBotPerson, isDefaultCeo } from "../shared/default-bot.ts";
 import { takeImportName } from "../shared/import-name.ts";
 import { LEGACY_FACTORY_HELPER_NAMES } from "../packages/phone-protocol/src/startupbot-brand.ts";
 import type { BotRecord, Message, Store } from "./store.ts";
@@ -26,7 +26,7 @@ export function defaultBotRefusal(name: string): string {
  * allowed on a default bot; any other `defaultBot` value is refused — the flag is set at creation, never by PATCH. */
 export function defaultBotPatchRefusal(bot: BotRecord | null, body: Record<string, unknown>): string | null {
   for (const key of ["sidebarHidden", "welcomed"]) if (body[key] !== undefined && typeof body[key] !== "boolean") return `${key} must be true or false`;
-  if ((body.sidebarHidden !== undefined || body.welcomed !== undefined) && !bot?.defaultBot) return "Only StartupBot is hidden this way; archive or delete other bots.";
+  if ((body.sidebarHidden !== undefined || body.welcomed !== undefined) && !bot?.defaultBot) return "Only the built-in helper can be hidden this way. Archive or delete other bots.";
   if (body.defaultBot !== undefined && body.defaultBot !== null) return "defaultBot can only be cleared (null), never set by a patch";
   return body.hidden === true && bot?.defaultBot ? defaultBotRefusal(bot.name) : null;
 }
@@ -37,10 +37,12 @@ export function ownsDefaultBot(bot: BotRecord | null | undefined, email: string 
 
 /** The English intro: who MausBot is, what it does here, and that it is looking around (its follow-up comes after, from
  * helper-followup.ts). Clients that know `helperIntro` say it in the viewer's own language. */
-export function helperIntroMessage(bot: Pick<BotRecord, "name" | "chiefOfStaff">, team?: string | null): Omit<Message, "id" | "at"> {
+export function helperIntroMessage(bot: Pick<BotRecord, "name" | "chiefOfStaff" | "defaultBot" | "section" | "title">, team?: string | null): Omit<Message, "id" | "at"> {
   const title = bot.chiefOfStaff ? `Hey! I'm ${bot.name}. I'm new here.` : `Hi! I'm ${bot.name}, your helper for everything here.`;
   const subtitle = [
-    bot.chiefOfStaff
+    isDefaultCeo(bot)
+      ? "I'm your AI CEO. Tell me what you need and I'll coordinate the right bots for the job."
+      : bot.chiefOfStaff
       ? "I'm here to be your Chief of Staff. I can manage your other bots. Task me with anything. I'll make sure it gets to the right bot."
       : team
         ? "Ask me how to do anything here. I can set up bots, apps and routines with you."
@@ -81,7 +83,7 @@ export function forgetDefaultBot(dataDir: string, person: string): void {
 export function seededMausBot(bots: readonly BotRecord[]): BotRecord | undefined {
   const oldest = bots.reduce<BotRecord | undefined>((first, bot) => !first || bot.createdAt < first.createdAt ? bot : first, undefined);
   if (!oldest || oldest.hidden || oldest.movedTo || oldest.section?.trim() || oldest.installedPackage) return undefined;
-  return oldest.name === DEFAULT_BOT_NAME || LEGACY_FACTORY_HELPER_NAMES.has(oldest.name) || oldest.color === STARTER_COLOR ? oldest : undefined;
+  return LEGACY_FACTORY_HELPER_NAMES.has(oldest.name) || oldest.color === STARTER_COLOR ? oldest : undefined;
 }
 
 /** Puts the intro where its person sees it next: in its open conversation while nobody has written there, else at the
@@ -100,7 +102,7 @@ export function createDefaultBot(store: DefaultBotStore, options: { person?: str
   const person = options.person?.trim().toLowerCase() ?? "";
   const taken = new Set(person ? [] : store.bots.map((bot) => bot.name.trim().toLowerCase()));
   const created = store.createBot({
-    name: takeImportName(DEFAULT_BOT_NAME, taken),
+    name: takeImportName(person ? MEMBER_BOT_NAME : DEFAULT_BOT_NAME, taken),
     color: DEFAULT_BOT_COLOR,
     ...(person ? { visibility: { people: [person] } } : {}),
   }, { seedMessages: false, beforeShown: (made) => options.opened?.({ ...made, defaultBot: person ? { person } : {} }) });
@@ -124,7 +126,7 @@ export function ensureDefaultBot(store: DefaultBotStore, options: { dataDir: str
     let kept = marked[0];
     if (LEGACY_FACTORY_HELPER_NAMES.has(kept.name)) {
       const taken = new Set(person ? [] : store.bots.filter(bot => bot.id !== kept.id).map(bot => bot.name.trim().toLowerCase()));
-      kept = store.patchBot(kept.id, { name: takeImportName(DEFAULT_BOT_NAME, taken), ...(kept.sidebarHidden ? { sidebarHidden: true } : {}) }) ?? kept;
+      kept = store.patchBot(kept.id, { name: takeImportName(person ? MEMBER_BOT_NAME : DEFAULT_BOT_NAME, taken), ...(kept.sidebarHidden ? { sidebarHidden: true } : {}) }) ?? kept;
     }
     remember(options.dataDir, person, kept.id);
     return kept;
@@ -137,6 +139,7 @@ export function ensureDefaultBot(store: DefaultBotStore, options: { dataDir: str
     const taken = new Set(store.bots.filter(candidate => candidate.id !== adoptable.id).map(candidate => candidate.name.trim().toLowerCase()));
     bot = store.patchBot(adoptable.id, { defaultBot: {}, ...(adoptable.sidebarHidden ? { sidebarHidden: true } : {}), ...(LEGACY_FACTORY_HELPER_NAMES.has(adoptable.name) ? { name: takeImportName(DEFAULT_BOT_NAME, taken) } : {}), ...(adoptable.color === STARTER_COLOR ? { color: DEFAULT_BOT_COLOR } : {}) }) ?? adoptable;
     chief?.(bot.id);
+    bot = store.bot(bot.id) ?? bot;
     introduce(store, bot, options.team);
   } else {
     bot = createDefaultBot(store, { person, team: options.team, chief, opened: options.opened });

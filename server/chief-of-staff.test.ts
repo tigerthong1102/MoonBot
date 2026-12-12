@@ -55,6 +55,14 @@ describe("chiefOfStaffSystemPrompt roster caps", () => {
 });
 
 describe("chiefOfStaffSystemPrompt", () => {
+  it("introduces only the personal default chief as the AI CEO", () => {
+    const bot = { id: "starter", name: "Ken", defaultBot: {}, chiefOfStaff: true };
+    expect(chiefOfStaffSystemPrompt(bot.id, [bot], true)).toContain("AI CEO");
+    for (const other of [{ chiefOfStaff: false }, { section: "Sales" }, { title: "Analyst" }, { defaultBot: undefined }]) {
+      expect(chiefOfStaffSystemPrompt(bot.id, [{ ...bot, ...other }], true)).not.toContain("AI CEO");
+    }
+  });
+
   const bots = [
     { id: "chief", name: "Atlas", title: "Operations", section: "Work" },
     { id: "writer", name: "Quill", title: "Writer", description: "Drafts concise copy", section: "Work" },

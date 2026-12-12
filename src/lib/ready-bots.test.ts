@@ -19,6 +19,10 @@ const defaults = (): NewBotDefaults => ({
 
 describe("ready-made bots", () => {
   it("have unique ids and keep the six classic roles", () => {
+    const names = READY_BOTS.map((bot) => bot.name);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).not.toContain("Ken");
+    expect(readyBot("travel")?.name).toBe("Tony");
     const ids = READY_BOTS.map((bot) => bot.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of CLASSIC_ROLE_IDS) expect(readyBot(id)).toBeDefined();
@@ -54,7 +58,7 @@ describe("readyBotTemplate", () => {
 
   it("sets who the bot is and how it looks", () => {
     const { profile } = readyBotTemplate(defaults(), plant);
-    expect(profile).toMatchObject({ name: "Fern", title: "Plant care log", soul: plant.soul, color: "green", mascotBody: "drop" });
+    expect(profile).toMatchObject({ name: "Lily", title: "Plant care log", soul: plant.soul, color: "green", mascotBody: "drop" });
   });
 
   it("never changes the person's model, approval level, computer, folder or apps", () => {
@@ -82,7 +86,7 @@ describe("readyBotTemplate", () => {
 describe("matchesReadyBot", () => {
   it("finds a bot by name, title, description or category, ignoring case", () => {
     const echo = readyBot("humanizer")!;
-    expect(["echo", "HUMANIZER", "read like you", "writing", ""].every((query) => matchesReadyBot(echo, query))).toBe(true);
+    expect(["hannah", "HUMANIZER", "read like you", "writing", ""].every((query) => matchesReadyBot(echo, query))).toBe(true);
     expect(matchesReadyBot(echo, "spreadsheet")).toBe(false);
   });
 });
@@ -167,7 +171,7 @@ describe("the checked-work pair", () => {
   it("starts the checker on another provider's AI only when the server found one, and keeps everything else", () => {
     const template = readyBotTemplate(defaults(), checker);
     const other = { instanceId: "codex", model: "codex-default" };
-    expect(checkerTemplate(template, other).profile).toMatchObject({ name: "Vera", modelSelection: other, approvalMode: "ask", cwd: "/work/site" });
+    expect(checkerTemplate(template, other).profile).toMatchObject({ name: "Claire", modelSelection: other, approvalMode: "ask", cwd: "/work/site" });
     for (const none of [null, undefined]) expect(checkerTemplate(template, none)).toBe(template);
     expect(template.profile.modelSelection).toEqual({ instanceId: "claude", model: "opus" });
   });

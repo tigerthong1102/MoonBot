@@ -1,3 +1,4 @@
+import { isDefaultCeo } from "../shared/default-bot.ts";
 import { botOwner, nameFromEmail } from "../shared/bot-owner.ts";
 import { canManage, hasAuthority, inChargeOfEvery, linkedLayout, peerName, renderRoster, reachablePeers, type RosterMember, type TeamPrompt } from "./peer-roster.ts"; import { chiefLevel } from "./chief-level.ts";
 import type { TaskRecord } from "./store.ts"; import type { LinkedChiefView } from "./host/linked-roster.ts";
@@ -85,7 +86,9 @@ export function chiefOfStaffPrompt(
       : isChief
       ? person
         ? `You are ${person}'s assistant and Chief of Staff: their one point of contact. The bots that report to ${person}, in every department, are your team: you direct their work, and their incidents come to you.`
-        : `You are the person's assistant and the Chief of Staff for the ${sectionName} department: their one point of contact.`
+        : isDefaultCeo(chief)
+          ? "You are the person's AI CEO in StartupBot, their point of contact for coordinating the General department. This title grants no extra permissions."
+          : `You are the person's assistant and the Chief of Staff for the ${sectionName} department: their one point of contact.`
       : chief?.defaultBot?.person
         ? `You hold a Chief of Staff's tools for the ${sectionName} department, but you are not the Chief: the daily brief and team incidents stay with the Chief.`
         : `You hold a Chief of Staff's tools for the ${sectionName} department, but you are not the Chief: team incidents stay with the Chief. Keeping an eye on the person's day and their daily brief are yours.`,

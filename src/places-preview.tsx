@@ -38,12 +38,12 @@ const bot = (id: string, name: string, color: string, title: string, line: strin
   id, name, color, threadId: `${id}-main`, mainThreadId: `${id}-main`, busy: false, activity: "idle",
   tasks: [{ threadId: `${id}-main`, title, createdAt: AT, updatedAt: AT + 5 * 60_000 }], messages: [said(`${id}-1`, 5, line)], ...over,
 }) as Bot;
-const chief = (line: string) => bot("mausbot", "StartupBot", "yellow", "", line, { chiefOfStaff: true } as Partial<Bot>);
-const computerBots = [chief("Your week is planned; three things need you."), bot("scout", "Scout", "blue", "Researcher", "Found four flats under budget near the park."),
-  bot("writer", "Writer", "purple", "Newsletter", "Draft 2 of the newsletter is ready for you.", { unread: true }), bot("ledger", "Ledger", "orange", "Bookkeeper", "The March invoices are filed in your Drive.", { section: "Finance" })];
-const cloudBots = [chief("Two routines ran overnight; both fine."), bot("atlas", "Atlas", "green", "Travel", "Checking Friday's trains to Leeds…", { busy: true, activity: "working" } as Partial<Bot>),
-  bot("courier", "Courier", "teal", "Inbox", "Three replies drafted; nothing urgent.")];
-const miniBots = [chief("Builds are green; disk is 61% full."), bot("forge", "Forge", "red", "Builds", "Last night's build passed: 412 tests.", { section: "Studio", busy: true, activity: "working" } as Partial<Bot>),
+const chief = (line: string) => bot("mausbot", "Ken", "yellow", "", line, { defaultBot: {}, chiefOfStaff: true, title: "CEO" } as Partial<Bot>);
+const computerBots = [chief("Your week is planned; three things need you."), bot("scout", "Ray", "blue", "Researcher", "Found four flats under budget near the park."),
+  bot("writer", "Writer", "purple", "Newsletter", "Draft 2 of the newsletter is ready for you.", { unread: true }), bot("ledger", "Dan", "orange", "Bookkeeper", "The March invoices are filed in your Drive.", { section: "Finance" })];
+const cloudBots = [chief("Two routines ran overnight; both fine."), bot("atlas", "Tony", "green", "Travel", "Checking Friday's trains to Leeds…", { busy: true, activity: "working" } as Partial<Bot>),
+  bot("courier", "Emma", "teal", "Inbox", "Three replies drafted; nothing urgent.")];
+const miniBots = [chief("Builds are green; disk is 61% full."), bot("forge", "Cody", "red", "Builds", "Last night's build passed: 412 tests.", { section: "Studio", busy: true, activity: "working" } as Partial<Bot>),
   bot("render", "Render", "pink", "Thumbnails", "Rendered 24 thumbnails for the shop.", { section: "Studio" })];
 const rowOf = <K extends string>(home: K, entry: Bot, kept = false) => ({ home, id: entry.id, threadId: entry.threadId, name: entry.name, color: entry.color, ...(entry.section ? { section: entry.section } : {}),
   ...(kept ? {} : { title: entry.title, lastAt: AT + 20 * 60_000, preview: (entry.messages[0] as { text: string }).text, chat: entry.tasks?.[0]?.title,
@@ -76,11 +76,11 @@ const rail: RailState = { places: circles, add: { cloud: true, link: true, addre
 const log = (what: string, ...values: unknown[]) => { console.info(`[places-preview] ${what}`, ...values); (window as unknown as { asked?: string[] }).asked = [...((window as unknown as { asked?: string[] }).asked ?? []), [what, ...values].join(" ")]; };
 
 const making = params.get("open") === "make";
-const nova = bot(`${MINI}:nova`, "Nova", "teal", "", "", { threadId: `${MINI}:nova-main`, mainThreadId: `${MINI}:nova-main`, messages: [], tasks: [{ threadId: `${MINI}:nova-main`, title: "Chat", createdAt: NOW }] });
+const nova = bot(`${MINI}:nova`, "Zoe", "teal", "", "", { threadId: `${MINI}:nova-main`, mainThreadId: `${MINI}:nova-main`, messages: [], tasks: [{ threadId: `${MINI}:nova-main`, title: "Chat", createdAt: NOW }] });
 const heard = new Set<() => void>();
-/** The Mac mini made Nova: main's next read of it lists the bot. */
+/** The Mac mini made Zoe: main's next read of it lists the bot. */
 function madeOnMini() {
-  together = { ...together, places: together.places?.map((place) => (place.key === MINI ? { ...place, bots: [...place.bots, { home: MINI, id: "nova", threadId: "nova-main", name: "Nova", color: "teal" } as OwnPlaceRow] } : place)) };
+  together = { ...together, places: together.places?.map((place) => (place.key === MINI ? { ...place, bots: [...place.bots, { home: MINI, id: "nova", threadId: "nova-main", name: "Zoe", color: "teal" } as OwnPlaceRow] } : place)) };
   for (const tell of heard) tell();
 }
 

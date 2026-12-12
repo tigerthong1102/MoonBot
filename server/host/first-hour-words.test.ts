@@ -12,6 +12,8 @@ describe("the first hour's words", () => {
   it("say every line in each language, with the name, the counts and the time in it", () => {
     for (const language of FIRST_HOUR_LANGUAGES) {
       const w = firstHourWords(language);
+      expect(w.greeting("Sam", "Ken", true), language).toContain("CEO");
+      expect(w.arrivedGreeting("Sam", "Ken", ["Ray"], true), language).toContain("CEO");
       const english = language !== "en" ? firstHourWords("en") : null;
       const lines = (words: typeof w) => [words.connect, words.lookLater("Gmail", 1), words.arrivedGreeting("Sam", "MausBot", ["Coder"]), words.briefOn, words.phoneTitle, words.phoneBody, words.phoneButton, words.firstLookReady, words.firstBriefReady];
       for (const line of lines(w)) {

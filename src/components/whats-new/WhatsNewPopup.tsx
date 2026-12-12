@@ -58,7 +58,7 @@ function CloudPicture() {
 }
 
 /** Bots of both places in one list, as the sidebar now shows them: drawn, not a clip, so it is the same in every language. */
-const TOGETHER_ROWS = [["Ledger", "orange", "computer"], ["Scout", "blue", "cloud"], ["Git Tasks", "teal", "computer"], ["Atlas", "green", "cloud"]] as const;
+const TOGETHER_ROWS = [["Dan", "orange", "computer"], ["Ray", "blue", "cloud"], ["Cody", "teal", "computer"], ["Tony", "green", "cloud"]] as const;
 function TogetherPicture() {
   return <div data-whats-new-picture="together" aria-hidden="true" className={DRAWN}>
     <div className={cn(DRAWN_CARD, "flex w-[64%] min-w-[220px] flex-col gap-0.5 p-1.5")}>

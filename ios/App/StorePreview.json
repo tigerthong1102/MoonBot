@@ -3,8 +3,8 @@
     {
       "id": "preview-scout",
       "threadId": "preview-thread-scout",
-      "name": "Scout",
-      "title": "Researcher",
+      "name": "Ken",
+      "title": "CEO",
       "description": "Finds the facts and brings back sources.",
       "notifications": true,
       "color": "cyan",
@@ -40,7 +40,7 @@
     {
       "id": "preview-pixel",
       "threadId": "preview-thread-pixel",
-      "name": "Pixel",
+      "name": "Daisy",
       "title": "Designer",
       "description": "Shapes polished product experiences.",
       "notifications": true,
@@ -60,7 +60,7 @@
     {
       "id": "preview-forge",
       "threadId": "preview-thread-forge",
-      "name": "Forge",
+      "name": "Cody",
       "title": "Engineer",
       "description": "Builds and verifies releases.",
       "notifications": true,

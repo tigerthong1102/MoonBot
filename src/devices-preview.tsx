@@ -235,8 +235,8 @@ const shareAddresses = {
 };
 const openLinks: Array<Record<string, unknown>> = params.get("shareLink") === "1" ? [{ id: "p-link", createdAt: now, expiresAt: now + 10 * MIN, scopes: ["admin", "client"], audience: "own", reach: "lan" }] : [];
 const BOTS = [
-  { id: "b1", name: "Scout", color: "green" }, { id: "b2", name: "Writer", color: "purple" }, { id: "b3", name: "Builder", color: "orange" },
-  { id: "b4", name: "Ledger", color: "blue" }, { id: "b5", name: "Helper", color: "pink" },
+  { id: "b1", name: "Ray", color: "green" }, { id: "b2", name: "Will", color: "purple" }, { id: "b3", name: "Cody", color: "orange" },
+  { id: "b4", name: "Dan", color: "blue" }, { id: "b5", name: "Mia", color: "pink" },
 ];
 const row = (botId: string, kind: string, computerId: string | null, state: string, extra: object = {}) => ({ botId, kind, computerId, name: null, state, stateAt: state === "unknown" ? null : now - MIN, ...extra });
 const botMode = params.get("bots") ?? "full";

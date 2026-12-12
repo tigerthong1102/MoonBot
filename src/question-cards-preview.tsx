@@ -59,7 +59,7 @@ const others = (): Message[] => [
 function ledgerMessages(state: string): Message[] {
   if (state === "others") return others();
   const rows: Message[] = [
-    message("brief", 0, { role: "bot", from: { botId: "scout", name: "Scout", color: "orange" }, roomRequest: { id: "job-1", phase: "request" },
+    message("brief", 0, { role: "bot", from: { botId: "scout", name: "Ken", color: "orange" }, roomRequest: { id: "job-1", phase: "request" },
       text: "@Ledger Please apply the fix to the pricing page: on branch fix/pricing-page-footer, with a PR into main." }),
     message("reply", 2, { text: state === "open"
       ? "I checked the pricing page: the footer text still uses the old template."
@@ -76,9 +76,9 @@ function inboxRows(state: string): InboxRow[] {
   const rows: InboxRow[] = [];
   if (card) {
     rows.push({ id: "copy", kind: "ask", tab: state === "answered" ? "done" : "needs-you", unread: state !== "answered", at: AT + 3 * 60_000,
-      from: { name: "Ledger", botId: "ledger" }, origin: { botId: "ledger", threadId: WORK, title: "Pricing page: fix" }, text: card.subtitle, card });
+      from: { name: "Cody", botId: "ledger" }, origin: { botId: "ledger", threadId: WORK, title: "Pricing page: fix" }, text: card.subtitle, card });
   }
-  rows.push({ id: "report", kind: "result", tab: "info", unread: false, at: AT - 90 * 60_000, from: { name: "Scout", botId: "scout" },
+  rows.push({ id: "report", kind: "result", tab: "info", unread: false, at: AT - 90 * 60_000, from: { name: "Ken", botId: "scout" },
     origin: { botId: "scout", threadId: "scout-daily", title: "Daily summary" }, text: "Daily summary: 3 new leads, 1 reply open." });
   return rows;
 }
@@ -92,7 +92,7 @@ function inboxMessages(state: string): Message[] {
   const card = cardFor(state);
   if (card) {
     rows.push(message("copy", 3, { kind: "options", text: card.subtitle, card,
-      inbox: { kind: "ask", from: { name: "Ledger", botId: "ledger" }, origin: { botId: "ledger", threadId: WORK, title: "Pricing page: fix" } } }));
+      inbox: { kind: "ask", from: { name: "Cody", botId: "ledger" }, origin: { botId: "ledger", threadId: WORK, title: "Pricing page: fix" } } }));
   }
   return rows;
 }
@@ -102,11 +102,11 @@ const BASE = {
 } as const;
 
 function bots(state: string): Bot[] {
-  const ledger: Bot = { ...BASE, id: "ledger", name: "Ledger", title: "Developer", color: "teal", createdBy: CLEO.email, threadId: WORK, mainThreadId: "ledger-main",
+  const ledger: Bot = { ...BASE, id: "ledger", name: "Cody", title: "Developer", color: "teal", createdBy: CLEO.email, threadId: WORK, mainThreadId: "ledger-main",
     busy: state === "question" || state === "approval", activity: state === "question" || state === "approval" ? "waiting-on-you" : "idle",
-    tasks: [{ threadId: "ledger-main", title: "Ledger", createdAt: AT - 86_400_000 }, { threadId: WORK, title: "Pricing page: fix", createdAt: AT, private: true,
-      openedBy: { botId: "scout", name: "Scout", at: AT } }], messages: ledgerMessages(state) };
-  const scout: Bot = { ...BASE, id: "scout", name: "Scout", title: "Cleo's Chief", color: "orange", chiefOfStaff: true, reportsTo: CLEO.email, threadId: INBOX,
+    tasks: [{ threadId: "ledger-main", title: "Cody", createdAt: AT - 86_400_000 }, { threadId: WORK, title: "Pricing page: fix", createdAt: AT, private: true,
+      openedBy: { botId: "scout", name: "Ken", at: AT } }], messages: ledgerMessages(state) };
+  const scout: Bot = { ...BASE, id: "scout", name: "Ken", title: "CEO", color: "orange", chiefOfStaff: true, reportsTo: CLEO.email, threadId: INBOX,
     tasks: [{ threadId: INBOX, title: "Inbox", createdAt: AT - 86_400_000, inbox: true, ...(cardFor(state) && state !== "answered" ? { openAsks: 1 } : {}) }],
     messages: inboxMessages(state) };
   return [ledger, scout];

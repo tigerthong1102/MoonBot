@@ -208,3 +208,20 @@ it("rechecks the sandbox subscription at the gateway and keeps export after refu
   expect((await call("read",{id})).status).toBe(200);
   expect((await call("delete",{id,revision:1,confirm:id})).status).toBe(200);
 });
+
+it("requires an owner acknowledgement for the new contact and drops the old draft",async()=>{
+  const first = {...profile,customer:"Mai",question:"Private question",consent:true};
+  const {id} = await (await create({profile:first})).json();
+  await call("draft",{id,revision:1,kind:"sales"});
+  const update = {id,revision:2,clearTasks:true,profile:{...first,customer:"An",question:"Support?"}};
+  expect((await call("replace",update)).status).toBe(400);
+  expect((await call("replace",{...update,consentFor:"Mai"})).status).toBe(400);
+  const carried = {...update,profile:{...first,customer:"An"},consentFor:"An"};
+  expect((await call("replace",carried)).status).toBe(400);
+  expect((await call("replace",{...carried,reviewedFor:{question:"Mai"}})).status).toBe(400);
+  const next = await (await call("replace",{...update,consentFor:"An"})).json();
+  expect(next.tasks).toEqual([]);
+  const result = await (await call("draft",{id,revision:next.revision,kind:"sales"})).json();
+  expect(result.tasks[0].output).toContain("An");
+  expect(result.tasks[0].output).not.toContain("Private question");
+});

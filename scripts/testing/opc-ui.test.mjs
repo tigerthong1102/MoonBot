@@ -47,6 +47,18 @@ it.each(["vi","en"])("creates a reviewed company, accepts a draft and revokes it
   el("opc").open = true;
   el("opc").ontoggle();
   expect(el("opc").querySelector("input").value).toBe(values[0]);
+  const optional = el("opc").querySelectorAll("form details input");
+  const [customer,question,quote,consent] = ["customer","question","quote","consent"].map(key =>
+    Array.from(optional).find(input=>input.parentElement.textContent===t(key)));
+  customer.value = "Mai";
+  customer.dispatchEvent(new document.defaultView.Event("input"));
+  question.value = "Offer for Mai";
+  quote.value = "Private quote";
+  consent.checked = true;
+  customer.value = "An";
+  customer.dispatchEvent(new document.defaultView.Event("input"));
+  expect([question.value,quote.value,consent.checked]).toEqual(["","",false]);
+  question.value = "Trial?";
   await click("preview");
   expect(el("opc").querySelector("b")).toBeNull();
   expect(f.ledger.db.prepare("SELECT count(*) AS n FROM opc_companies").get().n).toBe(0);
@@ -56,6 +68,18 @@ it.each(["vi","en"])("creates a reviewed company, accepts a draft and revokes it
   await vi.waitFor(()=>expect(el("opc").textContent).toContain(t("accepted")));
   expect(el("opc").querySelector("pre").textContent).toContain("<b>App</b>");
   expect(el("opc").querySelector("b")).toBeNull();
+  await click("edit");
+  const details = Array.from(el("opc").querySelectorAll("form details input"));
+  const field = key => details.find(input=>input.parentElement.textContent===t(key));
+  field("customer").value = "Linh";
+  field("customer").dispatchEvent(new document.defaultView.Event("input"));
+  field("question").value = "Trial?";
+  await click("preview");
+  const save = Array.from(el("opc").querySelectorAll("button")).find(b=>b.textContent===t("save"));
+  expect(save.disabled).toBe(true);
+  el("opc").querySelector('input[type="checkbox"]').click();
+  expect(save.disabled).toBe(false);
+  await click("save");
   await click("revoke");
   await click("confirm");
   await vi.waitFor(()=>expect(el("opc").textContent).toContain(t("revoked")));

@@ -1,0 +1,154 @@
+{
+  "en": {
+    "ui_pause": "Pause",
+    "ui_resume": "Resume",
+    "ui_delete_14": "Delete %1$s",
+    "ui_retry_prompt": "Please retry the last turn",
+    "ui_diff_prompt": "Show git diff and list modified files",
+    "ui_steer_prompt": "Pause and explain your current plan"
+  },
+  "de": {
+    "ui_pause": "Pausieren",
+    "ui_resume": "Fortsetzen",
+    "ui_delete_14": "%1$s löschen",
+    "ui_retry_prompt": "Bitte versuche den letzten Schritt erneut.",
+    "ui_diff_prompt": "Zeige git diff und liste die geänderten Dateien auf.",
+    "ui_steer_prompt": "Pausiere und erkläre deinen aktuellen Plan."
+  },
+  "es": {
+    "ui_pause": "Pausar",
+    "ui_resume": "Reanudar",
+    "ui_delete_14": "Eliminar %1$s",
+    "ui_retry_prompt": "Vuelve a intentar el último turno, por favor.",
+    "ui_diff_prompt": "Muestra git diff y enumera los archivos modificados.",
+    "ui_steer_prompt": "Haz una pausa y explica tu plan actual."
+  },
+  "fr": {
+    "ui_pause": "Mettre en pause",
+    "ui_resume": "Reprendre",
+    "ui_delete_14": "Supprimer %1$s",
+    "ui_retry_prompt": "Réessaie le dernier tour, s’il te plaît.",
+    "ui_diff_prompt": "Affiche git diff et liste les fichiers modifiés.",
+    "ui_steer_prompt": "Fais une pause et explique ton plan actuel."
+  },
+  "hi": {
+    "ui_pause": "रोकें",
+    "ui_resume": "फिर से शुरू करें",
+    "ui_delete_14": "%1$s हटाएँ",
+    "ui_retry_prompt": "कृपया पिछले चरण को फिर से आज़माएँ।",
+    "ui_diff_prompt": "git diff दिखाएँ और बदली गई फ़ाइलों की सूची दें।",
+    "ui_steer_prompt": "थोड़ी देर रुकें और अपनी मौजूदा योजना समझाएँ।"
+  },
+  "ja": {
+    "ui_pause": "一時停止",
+    "ui_resume": "再開",
+    "ui_delete_14": "%1$s を削除",
+    "ui_retry_prompt": "直前のターンをもう一度試してください。",
+    "ui_diff_prompt": "git diff を表示し、変更されたファイルを一覧にしてください。",
+    "ui_steer_prompt": "一時停止して現在の計画を説明してください。"
+  },
+  "pt-br": {
+    "ui_pause": "Pausar",
+    "ui_resume": "Retomar",
+    "ui_delete_14": "Excluir %1$s",
+    "ui_retry_prompt": "Tente novamente o último turno, por favor.",
+    "ui_diff_prompt": "Mostre git diff e liste os arquivos modificados.",
+    "ui_steer_prompt": "Faça uma pausa e explique seu plano atual."
+  },
+  "zh": {
+    "ui_pause": "暂停",
+    "ui_resume": "继续",
+    "ui_delete_14": "删除 %1$s",
+    "ui_retry_prompt": "请重试上一轮。",
+    "ui_diff_prompt": "显示 git diff 并列出已修改的文件。",
+    "ui_steer_prompt": "暂停并说明你当前的计划。"
+  },
+  "zh-tw": {
+    "ui_pause": "暫停",
+    "ui_resume": "繼續",
+    "ui_delete_14": "刪除 %1$s",
+    "ui_retry_prompt": "請重試上一輪。",
+    "ui_diff_prompt": "顯示 git diff 並列出已修改的檔案。",
+    "ui_steer_prompt": "暫停並說明你目前的計畫。"
+  },
+  "uk": {
+    "ui_pause": "Призупинити",
+    "ui_resume": "Відновити",
+    "ui_delete_14": "Видалити %1$s",
+    "ui_retry_prompt": "Будь ласка, повтори останній крок.",
+    "ui_diff_prompt": "Покажи git diff і переліч змінені файли.",
+    "ui_steer_prompt": "Призупини роботу й поясни свій поточний план."
+  },
+  "vi": {
+    "ui_pause": "Tạm dừng",
+    "ui_resume": "Tiếp tục",
+    "ui_delete_14": "Xóa %1$s",
+    "ui_retry_prompt": "Hãy thử lại lượt vừa rồi",
+    "ui_diff_prompt": "Hiển thị thay đổi bằng git diff và liệt kê các tệp đã sửa",
+    "ui_steer_prompt": "Hãy tạm dừng và giải thích kế hoạch hiện tại"
+  },
+  "tr": {
+    "ui_pause": "Duraklat",
+    "ui_resume": "Devam ettir",
+    "ui_delete_14": "%1$s görevini sil",
+    "ui_retry_prompt": "Lütfen son adımı yeniden dene.",
+    "ui_diff_prompt": "git diff çıktısını göster ve değiştirilen dosyaları listele.",
+    "ui_steer_prompt": "Durakla ve mevcut planını açıkla."
+  },
+  "pl": {
+    "ui_pause": "Wstrzymaj",
+    "ui_resume": "Wznów",
+    "ui_delete_14": "Usuń %1$s",
+    "ui_retry_prompt": "Spróbuj ponownie wykonać ostatni krok.",
+    "ui_diff_prompt": "Pokaż git diff i wymień zmodyfikowane pliki.",
+    "ui_steer_prompt": "Wstrzymaj pracę i wyjaśnij swój obecny plan."
+  },
+  "ru": {
+    "ui_pause": "Приостановить",
+    "ui_resume": "Возобновить",
+    "ui_delete_14": "Удалить %1$s",
+    "ui_retry_prompt": "Пожалуйста, повтори последнюю попытку.",
+    "ui_diff_prompt": "Покажи git diff и перечисли изменённые файлы.",
+    "ui_steer_prompt": "Приостанови работу и объясни свой текущий план."
+  },
+  "it": {
+    "ui_pause": "Metti in pausa",
+    "ui_resume": "Riprendi",
+    "ui_delete_14": "Elimina %1$s",
+    "ui_retry_prompt": "Riprova l’ultimo turno, per favore.",
+    "ui_diff_prompt": "Mostra git diff ed elenca i file modificati.",
+    "ui_steer_prompt": "Fai una pausa e spiega il tuo piano attuale."
+  },
+  "ko": {
+    "ui_pause": "일시 중지",
+    "ui_resume": "재개",
+    "ui_delete_14": "%1$s 삭제",
+    "ui_retry_prompt": "직전 턴을 다시 시도해 주세요.",
+    "ui_diff_prompt": "git diff를 표시하고 수정된 파일을 나열해 주세요.",
+    "ui_steer_prompt": "잠시 멈추고 현재 계획을 설명해 주세요."
+  },
+  "id": {
+    "ui_pause": "Jeda",
+    "ui_resume": "Lanjutkan",
+    "ui_delete_14": "Hapus %1$s",
+    "ui_retry_prompt": "Tolong coba lagi giliran terakhir.",
+    "ui_diff_prompt": "Tampilkan git diff dan cantumkan file yang diubah.",
+    "ui_steer_prompt": "Jeda dan jelaskan rencanamu saat ini."
+  },
+  "th": {
+    "ui_pause": "หยุดชั่วคราว",
+    "ui_resume": "ดำเนินการต่อ",
+    "ui_delete_14": "ลบ %1$s",
+    "ui_retry_prompt": "โปรดลองทำรอบล่าสุดอีกครั้ง",
+    "ui_diff_prompt": "แสดง git diff และแสดงรายชื่อไฟล์ที่แก้ไข",
+    "ui_steer_prompt": "หยุดชั่วคราวและอธิบายแผนปัจจุบันของคุณ"
+  },
+  "fa": {
+    "ui_pause": "توقف موقت",
+    "ui_resume": "ادامه دادن",
+    "ui_delete_14": "حذف %1$s",
+    "ui_retry_prompt": "لطفاً آخرین نوبت را دوباره امتحان کن.",
+    "ui_diff_prompt": "خروجی git diff را نشان بده و فایل‌های تغییریافته را فهرست کن.",
+    "ui_steer_prompt": "موقتاً توقف کن و برنامهٔ فعلی‌ات را توضیح بده."
+  }
+}

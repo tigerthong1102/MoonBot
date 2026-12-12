@@ -127,6 +127,8 @@ test("Android exposes every desktop language and preserves translated format arg
     }
     const formats = value => (value.match(/%(?:\d+\$)?[sdf]/g) ?? []).sort();
     const ios = load("ios/App/Localizable.xcstrings").strings;
+    const actions = load("scripts/mobile-action-labels.test.json");
+    assert.deepEqual(Object.keys(actions).sort(), [...desktopLanguages].sort());
     const twin = load("ios/App/PhoneTwin.xcstrings").strings;
     const mobile = load("ios/App/StartupBotMobile.xcstrings").strings;
     assert.equal(strings("main", "values").get("twin_import_discard"), discardLabels.en[0]);
@@ -145,6 +147,14 @@ test("Android exposes every desktop language and preserves translated format arg
         const localized = strings(bundle, androidFolder(tag));
         assert.deepEqual([...localized.keys()].sort(), [...english.keys()].sort(), tag);
         if (bundle === "main") {
+          for (const [name, source] of Object.entries(actions.en)) {
+            assert.equal(english.get(name), source, name);
+            const expected = actions[tag][name];
+            assert.equal(localized.get(name), expected, tag + " Android " + name);
+            if (name !== "ui_delete_14") {
+              assert.equal(ios[source].localizations[iosTag(tag)].stringUnit.value, expected, tag + " iOS " + name);
+            }
+          }
           for (const [name, source] of Object.entries(twinActions)) {
             assert.equal(english.get(name), source);
             assert.equal(localized.get(name).replaceAll("\\'", "'"), twin[source].localizations[iosTag(tag)].stringUnit.value, tag + " " + name);

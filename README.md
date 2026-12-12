@@ -382,7 +382,7 @@ From this repository’s checkout with Node 24 or newer:
 ```sh
 pnpm install --frozen-lockfile
 pnpm build
-pnpm omb
+pnpm startupbot
 ```
 
 First launch guides you through AI access and optional phone pairing. The next
@@ -402,10 +402,10 @@ The web UI can also be installed from Safari or Chrome as a standalone phone
 app. See [Install the phone web app](docs/phone-web-app.md) for Home Screen
 installation and pairing.
 
-Run `pnpm omb setup` to reconfigure without resetting bots or conversations;
+Run `pnpm startupbot setup` to reconfigure without resetting bots or conversations;
 the saved model default applies only to new bots. Native setup confirms provider
 sign-in; API setup asks before a potentially billable test message. API keys
-from `pnpm omb setup` and the server are saved as plaintext, not encrypted,
+from `pnpm startupbot setup` and the server are saved as plaintext, not encrypted,
 in private `config.json` (`0600` on Unix). The packaged desktop app keeps your
 AI provider and service keys encrypted through the operating system instead;
 its `config.json` still holds OpenCode provider keys, keys given to one engine,
@@ -414,7 +414,7 @@ in the Vault, and `config.json` holds only a pointer to it).
 See the [short setup guide](docs/cli-onboarding.md) for account differences,
 phone choices, credential storage, and cancellation.
 
-For a server on a VPS or an always-on computer, run the StartupBot checkout’s CLI with `pnpm omb serve`
+For a server on a VPS or an always-on computer, run the StartupBot checkout’s CLI with `pnpm startupbot serve`
 with one way in: `--public-url` behind your own cloudflared, Caddy or nginx,
 `--domain` for a certificate on your own domain, `--tailscale` for your
 tailnet, or `--lan` for this network only. It prints one

@@ -172,7 +172,8 @@ test("only an app's own window may bring up the main window, and only on a chat"
   assert.equal(await call("local-apps:open-chat", own, `openmausbot://app/${ID}`), false);
   assert.equal(await call("local-apps:open-chat", own, "https://example.com"), false);
   assert.equal(await call("local-apps:open-chat", { sender: new FakeContents() }, "openmausbot://thread/t1?bot=b1"), false);
-  assert.deepEqual(chats, ["openmausbot://thread/t1?bot=b1"]);
+  assert.equal(await call("local-apps:open-chat", own, "startupbot://thread/t2?bot=b1"), true);
+  assert.deepEqual(chats, ["openmausbot://thread/t1?bot=b1", "openmausbot://thread/t2?bot=b1"]);
 });
 
 test("a launcher's app opens in its own window on this computer's server once it is up, never in the main window", async () => {

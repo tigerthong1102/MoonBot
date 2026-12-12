@@ -6,10 +6,10 @@
 #   ./update.sh --check          say what would change, and change nothing
 #   ./update.sh --rollback       put back the version and the data from before the last update (asks first; --yes)
 #   ./update.sh --allow-older    go ahead when the version asked for is older than, or no newer than, the one running
-#   ./update.sh --dir PATH       the install's folder, when it is not this one (the installer's: /opt/openmausbot)
+#   ./update.sh --dir PATH       the install's folder, when it is not this one (the installer's: /opt/startupbot)
 #
 # It runs on the server itself, beside docker-compose.yml, because a server cannot replace its own container. The steps
-# are the ones the MausBot connector runs for a connected server (connector/src/home.ts `update`): download the new
+# are the ones the StartupBot connector runs for a connected server (connector/src/home.ts `update`): download the new
 # image by digest, stop the server and check that it stopped, copy its data into a new Docker volume and check the copy
 # file by file, start the new image, and wait until it answers and can still start bots. When it does not, the old image
 # and the copy are put back. The copy from the update before is removed only once the new copy has been checked.
@@ -65,7 +65,11 @@ for arg in "$@"; do
 done
 if [ -z "$DIR" ]; then
   DIR=$(cd "$(dirname "$0")" && pwd)
-  if [ ! -f "$DIR/docker-compose.yml" ] && [ ! -f "$DIR/compose.yaml" ] && [ ! -f "$DIR/podman.unit" ] && [ -f /opt/openmausbot/compose.yaml ]; then DIR=/opt/openmausbot; fi
+  if [ ! -f "$DIR/docker-compose.yml" ] && [ ! -f "$DIR/compose.yaml" ] && [ ! -f "$DIR/podman.unit" ]; then
+    if [ -f /opt/startupbot/compose.yaml ]; then DIR=/opt/startupbot
+    elif [ -f /opt/openmausbot/compose.yaml ]; then DIR=/opt/openmausbot
+    fi
+  fi
 fi
 STATE="$DIR/.update"
 JOURNAL="$STATE/journal"
@@ -131,7 +135,7 @@ install_has_sandbox() {
 }
 image_version() { docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$1" 2>/dev/null | sed -n 's/^v\{0,1\}\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$/\1/p'; }
 if [ -n "$UNIT" ]; then
-  # The unit's name is its container's: openmausbot.container runs openmausbot.service, container openmausbot.
+  # Historical Podman installs use openmausbot.container; fresh installs use startupbot.container.
   SERVER_UNIT=$(basename "$UNIT" .container)
   STOP_HINT="systemctl --user stop $SERVER_UNIT" START_HINT="systemctl --user start $SERVER_UNIT" LOGS_HINT="journalctl --user -u $SERVER_UNIT"
   # Podman takes the same commands as Docker here. The helpers mount the data folder, which SELinux labels for the
@@ -473,7 +477,7 @@ services:
       OMB_SIGNIN_MEMBER_EMAILS:
       OMB_SIGNIN_SMTP_URL:
       OMB_SIGNIN_SMTP_FROM:
-      # "1": phones pair by QR through MausBot Relay. Sign in once: docker compose exec omb openmausbot login --relay
+      # "1": phones pair by QR through StartupBot Relay. Sign in once: docker compose exec omb startupbot login --relay
       OMB_PHONE_RELAY:
       # The licence, when .env sets it. A license.key in the data folder is read first, and again while the server runs.
       OMB_LICENSE_KEY:

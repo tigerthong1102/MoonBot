@@ -20,10 +20,13 @@ describe("customer-facing StartupBot command examples", () => {
       "native.connect.tailnetSilentDevices",
       "cliLogin.bodyHere",
       "cliLogin.bodyElsewhere",
+      "organization.licenseExpired",
+      "vm.perBot.deleteHint",
+      "grokMove.connector.where",
     ];
 
     for (const key of commandKeys) {
-      expect(english[key], key).toContain("startupbot");
+      expect(english[key].toLowerCase(), key).toContain("startupbot");
       const expectedHash = createHash("sha256").update(english[key]).digest("hex");
       for (const locale of Object.keys(hashes.locales)) {
         if (hashes.locales[locale][key]) expect(hashes.locales[locale][key], `${locale}:${key}`).toBe(expectedHash);
@@ -33,6 +36,7 @@ describe("customer-facing StartupBot command examples", () => {
     for (const filename of readdirSync(directory).filter((file) => file.endsWith(".json") && file !== "source-hashes.json")) {
       const catalog = read(filename);
       for (const [key, value] of Object.entries(catalog)) {
+        expect(value, `${filename}:${key}`).not.toMatch(/\b(?:open\s*maus(?:bot)?|maus\s*bot)\b/i);
         expect(value.toLowerCase(), `${filename}:${key}`).not.toMatch(/\bopenmausbot\s+(?:pair|serve|login|browser|account|server)\b/);
       }
     }

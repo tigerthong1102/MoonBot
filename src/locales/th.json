@@ -1956,7 +1956,7 @@
   "policy.remoteBlocked": "จัดการโดย {organization}: ปิดการเข้าถึงคอมพิวเตอร์เครื่องนี้จากระยะไกล",
   "policy.teamModelBlocked": "{organization} ไม่อนุญาตให้บอทใช้ AI นี้ เลือก AI อื่นหรือสอบถามผู้ดูแลทีม",
   "policy.teamRemoteBlocked": "จัดการโดย {organization}: ปิดการเปิดคลาวด์นี้บนโทรศัพท์ สอบถามผู้ดูแลทีม",
-  "organization.licenseExpired": "ใบอนุญาต OpenMaus Admin ขององค์กรหมดอายุแล้ว ติดต่อผู้ดูแลระบบ",
+  "organization.licenseExpired": "ใบอนุญาต StartupBot Admin ขององค์กรหมดอายุแล้ว ติดต่อผู้ดูแลระบบ",
   "organization.companyModelsUnavailable": "ใช้ไม่ได้จนกว่าจะต่ออายุใบอนุญาต",
   "organization.reopen": "เปิดหน้าลงชื่อเข้าใช้อีกครั้ง",
   "organization.engineReady": "พร้อมใช้งานบนคอมพิวเตอร์เครื่องนี้",

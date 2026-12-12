@@ -1,3 +1,4 @@
+import { reconcileCash } from "./opc-cash.js";
 import { companyText } from "./opc-copy.js";
 
 export function installCompany({el,api,owner,locale}) {
@@ -81,7 +82,7 @@ export function installCompany({el,api,owner,locale}) {
       } else if (key === "deadline") input.type = "date";
       else input.maxLength = max;
       if (key !== "consent" && profile[key]) input.value = profile[key];
-      input.required = Boolean(max || choices) && !["priority","customer","question","blocker","quote","brand","performance"].includes(key);
+      input.required = Boolean(max || choices) && !["priority","customer","question","blocker","quote","brand","performance","cashSource"].includes(key);
       inputs[key] = input;
       label.append(input);
       (input.required ? form : optional).append(label);
@@ -95,6 +96,15 @@ export function installCompany({el,api,owner,locale}) {
     field("source",200);
     for (const [key,max] of Object.entries({priority:300,deadline:0,blocker:300,customer:120,question:500,
       consent:0,quote:200,brand:200,performance:300})) field(key,max);
+    const cash = inputs.cash = node("textarea");
+    field("cashSource",200);
+    cash.rows = 5;
+    cash.value = profile.cash ?? "";
+    const sheet = node("label",t("sheet"));
+    const cashError = node("span");
+    cashError.setAttribute("role","alert");
+    sheet.append(cash,cashError);
+    optional.append(node("p",t("cashHelp")),node("pre","2026-01,VND,100000,130000\n2026-01-02,A1,in,50000\n2026-01-03,A2,ai,20000"),sheet);
     const resetConsent = () => { inputs.consent.checked = false; };
     let priorCustomer = inputs.customer.value.trim();
     inputs.customer.oninput = () => {
@@ -114,10 +124,28 @@ export function installCompany({el,api,owner,locale}) {
     form.append(optional,submit);
     form.onsubmit = event => {
       event.preventDefault();
+      if (Boolean(cash.value)!==Boolean(inputs.cashSource.value.trim())) {
+        optional.open = true;
+        cashError.textContent = t("cashPair");
+        cash.focus();
+        return;
+      }
       const proposed = {locale:profile.locale ?? (locale === "vi" ? "vi" : "en"),version:1,approved:true};
       const preview = node("div");
       for (const [key,input] of Object.entries(inputs)) {
-        const value = key === "consent" ? input.checked : input.value.trim();
+        const value = key === "consent" ? input.checked : key === "cash" ? input.value : input.value.trim();
+        if (key === "cash" && value) {
+          const report = reconcileCash(value,locale);
+          if (report.error) {
+            cashError.textContent = t(report.error)+" · "+(report.line ?? report.delta);
+            optional.open = true;
+            cash.focus();
+            return;
+          }
+          preview.append(node("pre",report.text),node("pre",value));
+          proposed.cash = value;
+          continue;
+        }
         proposed[key] = value;
         const display = key === "consent" ? t(value ? "yes":"no") : input.tagName === "SELECT" ? t(value) : value;
         if (display) preview.append(node("p",t(key)+" · "+display));
@@ -210,6 +238,7 @@ export function installCompany({el,api,owner,locale}) {
       for (const key of ["product","audience","brand","performance","priority","deadline","blocker","customer","question","quote"]) {
         if (profile[key]) confirmation.append(node("p",t(key)+" · "+profile[key]));
       }
+      if (profile.cash) confirmation.append(node("p",profile.cashSource),node("pre",profile.cash));
       confirmation.append(node("p",t("consent")+" · "+t(profile.consent ? "yes":"no")),
         button("verify",()=>request("verify",{...scope,confirm:id})));
       content.append(confirmation);
@@ -224,7 +253,7 @@ export function installCompany({el,api,owner,locale}) {
       }
       if (!paused) {
         content.append(node("p",t("policy")));
-        for (const kind of ["week","brief","sales","marketing"]) {
+        for (const kind of ["week","brief","sales","marketing",...(profile.cash ? ["cash"] : [])]) {
           if (!tasks.some(task=>task.kind===kind))
             content.append(button(kind,()=>request("draft",{...scope,kind})));
         }

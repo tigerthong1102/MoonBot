@@ -1,3 +1,4 @@
+import { reconcileCash } from "./opc-cash.js";
 import { nextDaily } from "./mobile-reminders.mjs";
 import { draft } from "./opc-drafts.mjs";
 import { randomUUID } from "node:crypto";
@@ -25,6 +26,14 @@ function approved(input, now) {
     profile[key] = value.trim();
   }
   if (!profile.name || !profile.source || !profile.goal || !profile.product || !profile.audience) invalid();
+  if (input.cash !== undefined && input.cash !== "") {
+    const report = reconcileCash(input.cash,input.locale);
+    if (report.error) throw new Fault(400,report.error);
+    if (typeof input.cashSource !== "string" || !input.cashSource.trim() || input.cashSource.length > 200 ||
+        /[\p{Cc}\p{Cf}]/u.test(input.cashSource)) invalid();
+    profile.cashSource = input.cashSource.trim();
+    profile.cash = input.cash;
+  } else if (input.cashSource !== undefined && input.cashSource !== "") invalid();
   const date = profile.deadline;
   if (date && (!/^\d{4}-\d\d-\d\d$/.test(date) || !Number.isFinite(Date.parse(date)) ||
       new Date(date).toISOString().slice(0,10) !== date)) invalid();
@@ -94,6 +103,7 @@ export function companyStore(db) {
     }
     if (action === "replace") {
       const profile = approved(body.profile,now);
+      if (state.profile.cash && body.profile.cash === undefined) invalid();
       if (profile.customer !== state.profile.customer && state.profile.customer) {
         for (const key of ["question","quote"]) {
           if (profile[key] && profile[key] === state.profile[key] && body.reviewedFor?.[key] !== profile.customer)
@@ -103,7 +113,7 @@ export function companyStore(db) {
       const changedContact = ["customer","question","source"].some(key => profile[key] !== state.profile[key]);
       if (profile.consent && (changedContact || !state.profile.consent) &&
           (!profile.customer || body.consentFor !== profile.customer)) invalid();
-      if (Object.entries(profile).every(([key,value]) => key === "updatedAt" || value === state.profile[key]))
+      if (profile.cash === state.profile.cash && Object.entries(profile).every(([key,value]) => key === "updatedAt" || value === state.profile[key]))
         return view(revision);
       if (state.tasks.length && body.clearTasks !== true) invalid();
       state.history = [state.profile,...state.history].slice(0,4);
@@ -142,7 +152,7 @@ export function companyStore(db) {
       delete state.schedule;
     } else if (action === "draft") {
       if (state.paused || state.profile.revoked) throw new Fault(409,"opc_paused");
-      if (!["brief","sales","marketing","week"].includes(body.kind)) invalid();
+      if (!["brief","sales","marketing","week","cash"].includes(body.kind)) invalid();
       if (state.tasks.some(task => task.kind === body.kind)) return view(revision);
       prepare(state,body.kind,now);
     } else if (action === "measure") {

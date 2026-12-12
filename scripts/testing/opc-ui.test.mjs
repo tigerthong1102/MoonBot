@@ -59,7 +59,16 @@ it.each(["vi","en"])("creates a reviewed company, accepts a draft and revokes it
   customer.dispatchEvent(new document.defaultView.Event("input"));
   expect([question.value,quote.value,consent.checked]).toEqual(["","",false]);
   question.value = "Trial?";
+  const sheet = el("opc").querySelector("textarea");
+  expect(sheet.hasAttribute("maxlength")).toBe(false);
+  Array.from(optional).find(input=>input.parentElement.textContent===t("cashSource")).value = "Statement";
+  sheet.value = "2026-01,VND,100000,130001\n2026-01-02,A1,in,50000\n2026-01-03,A2,ai,20000";
   await click("preview");
+  expect(el("opc").textContent).toContain(t("opc_cash_difference"));
+  expect(el("opc").querySelector("[data-preview]")).toBeNull();
+  sheet.value = sheet.value.replace("130001","130000");
+  await click("preview");
+  expect(el("opc").textContent).toContain(locale === "vi" ? "Cuối kỳ · 130.000 VND" : "Closing · 130,000 VND");
   expect(el("opc").querySelector("b")).toBeNull();
   expect(f.ledger.db.prepare("SELECT count(*) AS n FROM opc_companies").get().n).toBe(0);
   await click("save");

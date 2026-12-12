@@ -1,3 +1,4 @@
+import { reconcileCash } from "./opc-cash.js";
 import { Fault } from "./ledger.mjs";
 
 const dayMs = 24 * 60 * 60 * 1000;
@@ -154,6 +155,12 @@ export function draft(kind, company, now) {
   const source = field(text.source, company.source);
 
   switch (kind) {
+    case "cash": {
+      const report = reconcileCash(company.cash,company.locale);
+      if (report.error) throw new Fault(409,report.error);
+      return [heading(company.locale === "vi" ? "Đối chiếu dòng tiền" : "Cash reconciliation"),
+        field(text.source,company.cashSource),new Date(company.updatedAt).toISOString(),report.text].join("\n");
+    }
     case "brief": {
       const brief = text.brief;
       const age = now - company.updatedAt;

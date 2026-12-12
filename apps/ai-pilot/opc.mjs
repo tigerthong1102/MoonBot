@@ -145,6 +145,14 @@ export function companyStore(db) {
       if (!["brief","sales","marketing","week"].includes(body.kind)) invalid();
       if (state.tasks.some(task => task.kind === body.kind)) return view(revision);
       prepare(state,body.kind,now);
+    } else if (action === "measure") {
+      const task = state.tasks.find(item => item.id === body.task);
+      if (!task || task.status === "review") throw new Fault(409,"opc_changed");
+      const {manualMinutes,spentMinutes,corrected} = body;
+      const minutes = value => Number.isSafeInteger(value) && value >= 0 && value <= 1440;
+      if (!minutes(spentMinutes) || typeof corrected !== "boolean") invalid();
+      if (task.status === "accepted" ? !minutes(manualMinutes) : manualMinutes !== null) invalid();
+      task.measurement = {manualMinutes,spentMinutes,corrected,updatedAt:now};
     } else if (action === "accept" || action === "reject") {
       const task = state.tasks.find(item => item.id === body.task);
       if (!task || task.status !== "review") throw new Fault(409,"opc_changed");

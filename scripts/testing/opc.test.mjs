@@ -227,3 +227,33 @@ it("requires an owner acknowledgement for the new contact and drops the old draf
   expect(result.tasks[0].output).toContain("An");
   expect(result.tasks[0].output).not.toContain("Private question");
 });
+
+it("only records bounded owner estimates for decided work and clears them on revocation",async () => {
+  const {id} = await (await create()).json();
+  const {tasks:[{id:task}]} = await (await call("draft",{id,revision:1,kind:"brief"})).json();
+  const measure = overrides => call("measure",{id,revision:3,task,manualMinutes:null,spentMinutes:2,corrected:false,...overrides});
+  expect((await measure({revision:2})).status).toBe(409);
+  expect((await call("reject",{id,revision:2,task})).status).toBe(200);
+  for (const bad of [{spentMinutes:null},{spentMinutes:-1},{spentMinutes:0.1},{spentMinutes:1441},
+    {manualMinutes:10},{corrected:1}]) expect((await measure(bad)).status).toBe(400);
+  f.settings.opcOwners = [];
+  expect((await measure()).status).toBe(403);
+  f.settings.opcOwners = ["alice"];
+  expect((await measure()).status).toBe(200);
+  expect((await measure()).status).toBe(409);
+  await f.reopen();
+  alice = await f.login("alice");
+  const read = await (await call("read",{id})).json();
+  expect(read.tasks[0]).toMatchObject({status:"rejected",measurement:{manualMinutes:null,spentMinutes:2,corrected:false}});
+  const revoked = await (await call("revoke",{id,revision:4,confirm:id})).json();
+  expect(JSON.stringify(revoked)).not.toContain("measurement");
+  expect(revoked.tasks).toEqual([]);
+});
+
+it("never assigns a default baseline to accepted work",async () => {
+  const {id} = await (await create()).json();
+  const {tasks:[{id:task}]} = await (await call("draft",{id,revision:1,kind:"brief"})).json();
+  expect((await call("accept",{id,revision:2,task})).status).toBe(200);
+  for (const manualMinutes of [undefined,null,-1,"30",1441])
+    expect((await call("measure",{id,task,revision:3,manualMinutes,spentMinutes:0,corrected:false})).status).toBe(400);
+});

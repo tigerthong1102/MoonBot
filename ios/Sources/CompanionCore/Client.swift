@@ -687,7 +687,16 @@ public struct CompanionClient: Sendable {
         return try await send(request, as: MobileLogin.self, mobileAuth: .verifyCode)
     }
 
+    public func companies(account: String) async throws -> CompanyIndex {
+        try await send(makeRequest("POST", "/api/opc", body: ["action": "list", "account": account]), as: CompanyIndex.self)
+    }
+
+    public func company(account: String, action: CompanyAction) async throws -> CompanyRecord {
+        try await send(makeRequest("POST", "/api/opc", body: action.body(account: account)), as: CompanyRecord.self)
+    }
+
     public struct TodayActivity: Decodable, Sendable {
+        public let opcAccount: String?
         public struct Reply: Decodable, Sendable { public let id, title: String; public let at: Int64 }
         public struct Receipt: Decodable, Sendable { public let id, title: String; public let scheduledFor, recordedAt: Int64 }
         public let lines: [Reply]

@@ -1,6 +1,7 @@
 import { MOBILE_ASSISTANT, MOBILE_TITLE } from "./mobile-identity.mjs";
 import {workAdmission} from "./opc-work.mjs";
 import { opcEntitled } from "./opc-commercial.mjs";
+import {nativeCompany} from "./opc-native.mjs";
 import { companyStore } from "./opc.mjs";
 import { phoneClock } from "./mobile-clock.mjs";
 import { boundedRequest } from "./router.mjs";
@@ -261,7 +262,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     const personal = method === "POST" && /^\/api\/bots\/([\da-fA-F-]{36})\/personal-(quote|messages)$/.exec(path);
     const scopedSend = method === "POST" && /^\/api\/bots\/([\da-fA-F-]{36})\/scoped-messages$/.exec(path);
     if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
-    const hasBody = method === "PATCH" || (method === "POST" && (preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
+    const hasBody = method === "PATCH" || (method === "POST" && (path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
     const scope = (personal || scopedSend) ? {account:body?.account,historyGeneration:body?.historyGeneration,
       threadId:body?.threadId,threadInstance:body?.threadInstance,bot:(personal || scopedSend)[1]} : null;
@@ -450,6 +451,14 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         return routines.edit(owner,aiRoutineRoute[1],body,issuerProof);
       }));
     }
+    if (method === "POST" && path === "/api/opc") {
+      if (body.account !== owner) throw new Fault(409,"account_changed");
+      return json(200,withSession(()=>{
+        ledger.requireOpen(owner);
+        if (!canUseCompany(owner)) throw new Fault(403,"opc_disabled");
+        return nativeCompany(company,owner,body);
+      }));
+    }
     if (method === "POST" && path === "/mobile/opc") {
       if (body.account !== owner) throw new Fault(409,"account_changed");
       return json(200,withSession(() => {
@@ -466,6 +475,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (activity.runs.length) result.aiRoutineRuns=activity.runs;
       result.routines.ok=activity.ok;
       result.routineCount=activity.count;
+      if (path==="/api/today" && canUseCompany(owner)) result.opcAccount=owner;
       return result;
     });
     if (method === "GET" && path === "/api/today")

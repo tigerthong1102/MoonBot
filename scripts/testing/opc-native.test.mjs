@@ -1,0 +1,66 @@
+import {afterEach,beforeEach,expect,it} from "vitest";
+import {startMobileFixture} from "./mobile-chat-fixture.mjs";
+
+const profile={version:1,approved:true,locale:"vi",stage:"existing",template:"agency",name:"Studio",
+  goal:"Ký hợp đồng",product:"Thiết kế",audience:"Quán cà phê",source:"Bảng giá",consent:false};
+let f,web,phone;
+beforeEach(async()=>{
+  f=await startMobileFixture();
+  f.settings.opcOwners=["alice"];
+  web=await f.login("alice");
+  const email="alice@example.test";
+  await f.call("/code",null,{email});
+  const {token}=await (await f.call("/login",null,{client:"companion",email,otp:"12345678"})).json();
+  phone=(body)=>fetch(f.url+(body?"/api/opc":"/api/today?since=0"),{
+    method:body?"POST":"GET",headers:{authorization:"Bearer "+token,"content-type":"application/json"},
+    body:body && JSON.stringify({account:"alice",...body}),
+  });
+});
+afterEach(async()=>f.close());
+
+it("keeps native company decisions in sync with the web record",async()=>{
+  expect((await (await phone()).json()).opcAccount).toBe("alice");
+  const index=await (await phone({action:"list"})).json();
+  expect(index).toEqual({version:0,companies:[]});
+  const create={action:"create",version:index.version,profile};
+  const company=await (await phone(create)).json();
+  expect(company.available).toEqual(["brief","marketing","week"]);
+  expect((await phone(create)).status).toBe(409);
+  const {id}=company;
+  const brief=await (await phone({id,action:"draft",kind:"brief",revision:1})).json();
+  expect(brief.tasks).toMatchObject([{status:"review",providerCostMicros:0,modelCalls:0}]);
+  const task=brief.tasks[0].id;
+  const paused=await (await phone({id,action:"pause",revision:2})).json();
+  expect(paused.available).toEqual([]);
+  expect((await phone({id,action:"accept",revision:2,task})).status).toBe(409);
+  const resumed=await (await phone({id,action:"resume",revision:3})).json();
+  const decision={action:"accept",id,revision:resumed.revision,task};
+  expect((await phone(decision)).status).toBe(200);
+  expect((await phone(decision)).status).toBe(409);
+  const saved=await (await f.call("/opc",web,{action:"read",id,account:"alice"})).json();
+  expect(saved.tasks).toMatchObject([{id:task,status:"accepted"}]);
+  expect(f.generations).toHaveLength(0);
+});
+
+it("limits current company fields and rechecks pilot access on each native operation",async()=>{
+  const {id}=await (await f.call("/opc",web,{account:"alice",action:"create",profile:{...profile,quote:"private quote"},version:0})).json();
+  expect((await phone({id,action:"visit",account:"bob"})).status).toBe(409);
+  const visit=await (await phone({id,action:"visit"})).json();
+  expect(visit.name).toBe("Studio");
+  expect(visit).not.toHaveProperty("history");
+  expect(JSON.stringify(visit)).not.toContain("private quote");
+  expect((await phone({id,action:"delete",revision:1,confirm:id})).status).toBe(400);
+  f.settings.opcOwners=[];
+  expect(await (await phone()).json()).not.toHaveProperty("opcAccount");
+  expect((await phone({action:"list"})).status).toBe(403);
+  expect((await phone({id,action:"draft",revision:1,kind:"brief"})).status).toBe(403);
+  expect(f.generations).toHaveLength(0);
+});
+
+it("rechecks source age if the phone stays open across the freshness boundary",async()=>{
+  const {id,revision}=await (await phone({action:"create",version:0,profile})).json();
+  f.ledger.db.prepare("UPDATE opc_companies SET state=json_set(state,'$.profile.updatedAt',?) WHERE id=?")
+    .run(Date.now()-86400001,id);
+  expect((await phone({id,revision,action:"draft",kind:"brief"})).status).toBe(409);
+  expect(await (await phone({id,action:"read"})).json()).toMatchObject({revision,stale:true,tasks:[],available:[]});
+});

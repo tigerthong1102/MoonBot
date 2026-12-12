@@ -4,6 +4,7 @@ import XCTest
 @testable import CompanionCore
 
 private final class ApprovalRequestStub: URLProtocol {
+    static var environmentBody: Data?
     static var capturedRequest: URLRequest?
     static var capturedBody: Data?
     static var responseBody = Data()
@@ -24,7 +25,8 @@ private final class ApprovalRequestStub: URLProtocol {
             headerFields: ["Content-Type": "application/json"]
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Self.responseBody)
+        let environment = request.url?.path == "/.well-known/openmausbot/environment"
+        client?.urlProtocol(self, didLoad: environment ? Self.environmentBody ?? Self.responseBody : Self.responseBody)
         client?.urlProtocolDidFinishLoading(self)
     }
 
@@ -53,6 +55,7 @@ final class ApprovalClientTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
+        ApprovalRequestStub.environmentBody = nil
         ApprovalRequestStub.status = 200
         ApprovalRequestStub.paths = []
         ApprovalRequestStub.capturedRequest = nil
@@ -66,6 +69,54 @@ final class ApprovalClientTests: XCTestCase {
             token: "paired-token",
             session: session
         )
+    }
+
+    func testNativeTodayCompanyReviewBindsTheDisplayedRecord() async throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let mobile = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: session)
+        ApprovalRequestStub.environmentBody = Data("""
+        {"environmentId":"startupbot-mobile:\(origin)","label":"Studio"}
+        """.utf8)
+        ApprovalRequestStub.responseBody = Data(#"{"version":7,"companies":[{"id":"studio","name":"Studio"}]}"#.utf8)
+        let index = try await mobile.companies(account: "alice")
+        XCTAssertEqual(index.version, 7)
+        XCTAssertEqual(index.companies.first?.name, "Studio")
+        ApprovalRequestStub.responseBody = Data("""
+        {"id":"studio","revision":3,"name":"Studio","paused":false,"revoked":false,"stale":false,
+         "available":[],"tasks":[{"id":"task","kind":"brief","output":"Draft","status":"review"}]}
+        """.utf8)
+        let record = try await mobile.company(account: "alice", action: .visit("studio"))
+        let draft = try XCTUnwrap(record.tasks.first)
+        _ = try await mobile.company(account: "alice", action: .decide(record, task: draft.id, accept: false))
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/opc")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(ApprovalRequestStub.capturedBody)) as? [String: Any])
+        XCTAssertEqual(body["account"] as? String, "alice")
+        XCTAssertEqual(body["action"] as? String, "reject")
+        XCTAssertEqual(body["revision"] as? Int, 3)
+        XCTAssertEqual(body["task"] as? String, "task")
+        XCTAssertEqual(body["id"] as? String, "studio")
+    }
+
+    func testNativeTodaySetupRequiresAnExplicitBusinessTypeAndStage() throws {
+        var setup = CompanySetup()
+        setup.name = "Studio"
+        setup.goal = "Sell"
+        setup.product = "Design"
+        setup.audience = "Cafes"
+        setup.source = "Menu"
+        XCTAssertFalse(setup.complete)
+        setup.stage = "existing"
+        setup.template = "agency"
+        XCTAssertTrue(setup.complete)
+        let request = try CompanyAction.create(setup, version: 4, language: "vi").body(account: "alice")
+        let profile = try XCTUnwrap(request["profile"] as? [String: Any])
+        XCTAssertEqual(profile["consent"] as? Bool, false)
+        XCTAssertEqual(profile["locale"] as? String, "vi")
+        XCTAssertEqual(request["version"] as? Int, 4)
+        setup.name = String(repeating: "🟢", count: 51)
+        XCTAssertFalse(setup.complete)
     }
 
     func testScopedMobileSendKeepsTheChatDeadline() async throws {

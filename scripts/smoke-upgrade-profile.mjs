@@ -1,3 +1,4 @@
+import { desktopSmokeClaudeSdk } from "./smoke-desktop-provider.mjs";
 import assert from "node:assert/strict";
 import { cpSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -48,7 +49,7 @@ try {
   writeFileSync(config.instances.claude.environment.FAKE_CLAUDE_ROOM_PLAN, JSON.stringify({ [expected.botId]: { script: [...(expected.routedOffer ? [{ key: "resume-offer", match: [expected.routedOffer.text], reply: "Synthetic resumed work result." }] : []), { key: "followup", match: [followupText], reply: followupReply }] } }));
   const env = { PATH: process.env.PATH, HOME: process.platform === "darwin" ? process.env.HOME : home, USERPROFILE: home,
     APPDATA: path.join(home, "AppData", "Roaming"), LOCALAPPDATA: path.join(home, "AppData", "Local"), XDG_CONFIG_HOME: path.join(home, ".config"), XDG_CACHE_HOME: path.join(home, ".cache"),
-    STARTUPBOT_CLAUDE_AGENT_SDK_DIR: fileURLToPath(new URL("../node_modules/@anthropic-ai/claude-agent-sdk", import.meta.url)),
+    STARTUPBOT_CLAUDE_AGENT_SDK_DIR: desktopSmokeClaudeSdk(fileURLToPath(new URL("..", import.meta.url))),
     OMB_COMPANION_DIR: path.join(fixture, "phones"), OMB_COMPANION_BONJOUR: "0", OMB_DATA_DIR: data, OMB_SMOKE_HOME: home, OMB_SMOKE_TEST: "1", OMB_SMOKE_KEEP_OPEN: "1", OMB_SMOKE_CUA: "0",
     ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot, WINDIR: process.env.SystemRoot } : {}), ...(process.env.TEMP ? { TEMP: process.env.TEMP, TMP: process.env.TEMP } : {}) };
   if (process.platform === "win32") for (const folder of [env.APPDATA, env.LOCALAPPDATA]) mkdirSync(folder, { recursive: true });

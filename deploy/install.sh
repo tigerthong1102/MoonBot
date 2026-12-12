@@ -1227,7 +1227,6 @@ connect_server() {
   [ "$status" = 0 ] || fail "StartupBot is installed and running here, but connecting it did not finish (the reason is above). Nothing needs reinstalling: fix that and run this again with a new code."
 }
 
-# The first admin's one-time sign-in link: its code line and the link.
 first_admin_cli() {
   cli=$(compose exec -T omb sh -c 'if command -v startupbot >/dev/null 2>&1; then printf startupbot; elif command -v openmausbot >/dev/null 2>&1; then printf openmausbot; else exit 127; fi' 2>/dev/null) || return 1
   case "$cli" in startupbot | openmausbot) printf '%s\n' "$cli" ;; *) return 1 ;; esac

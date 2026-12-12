@@ -284,6 +284,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Verify the private desktop SDK fixture
+        run: node --input-type=module -e "import { desktopSmokeClaudeSdk } from './scripts/smoke-desktop-provider.mjs'; desktopSmokeClaudeSdk(process.cwd())"
       - name: Verify local SDK ownership and private held-event archive on Windows
         run: pnpm exec vitest run server/provider-runtime/ownership.test.ts scripts/archive-held-app-events.test.ts
       - name: Verify StartupBot branding and native icon assets

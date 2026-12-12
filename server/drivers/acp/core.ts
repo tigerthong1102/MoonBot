@@ -1263,10 +1263,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             }
             const promptOutcome = await support.promptOutcome?.(instanceId, sessionId);
             const promptTokens = await support.promptTokens?.(session.env, sessionId);
-            if (turn.strictVariant && (!requestedWireModel || !modelControls.confirms(requestedWireModel) || cliTurn.model !== requestedWireModel ||
-              !turn.variant || variant !== turn.variant || requestedVariantOption().currentValue !== turn.variant)) {
-              throw new Error(`${support.displayName} could not confirm the requested model and variant`);
-            }
+            modelControls.assertRequested(support.displayName, turn, requestedWireModel, cliTurn, variant);
             if (state.settled || state.stopped || session.closing) throw new Error("turn stopped");
             if (expectedModeId !== undefined && readSessionModes(session.sessionConfigResult)?.currentModeId !== expectedModeId) throw new Error(`${support.displayName} changed mode before the prompt`);
             state.promptSent = true; clock.promptSent(Date.now());

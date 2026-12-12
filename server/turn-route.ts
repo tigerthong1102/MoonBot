@@ -1,3 +1,4 @@
+import { sameModelSelection } from "../shared/thread-model.ts";
 import type { ModelCatalog, ModelSelection } from "./contracts.ts";
 import { isConversational, type ReplyStyle } from "../shared/reply-style.ts";
 import { offeredEffortLevels, type EffortLevel } from "../shared/wire.ts";
@@ -101,6 +102,16 @@ export function routeTurn(input: RouteInput): RouteResult {
   if (option?.contextWindow && (input.contextTokens ?? 0) > option.contextWindow * QUICK_CONTEXT_SHARE) return { ...keep, tier };
   // Effort and variant belong to the configured model; the quick model runs on its engine's defaults.
   return { tier, model: fast, quickModel: option?.label ?? fast };
+}
+
+export function automaticEconomyRoute(
+  bot: { modelSelection: ModelSelection; automaticModel?: ModelSelection },
+  task: { modelSelection?: ModelSelection },
+  driverKind: string,
+): boolean {
+  const { modelSelection: selection } = bot;
+  return !task.modelSelection && sameModelSelection(selection, bot.automaticModel) &&
+    (driverKind === "codex" || driverKind === "claudeAgent") && !selection.model.includes("::");
 }
 
 /** Routines, webhooks, peer turns, card continuations and unattended runs pass `automated`. */

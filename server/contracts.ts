@@ -175,6 +175,8 @@ export interface SendTurnInput {
   /** Hold the startup ACK until prompt dispatch (Claude: first model activity); a retired transient setup failure or sign-in refusal may reject with TurnNotStartedError. */
   startupRecovery?: boolean;
   strictVariant?: boolean;
+  /** Refuse an implicit model substitution, without requiring a named variant. */
+  preserveModel?: boolean;
   /** Given to a driver with `capabilities.engineAdmission`: awaited right before it starts an engine process ("process") or
    * adds this thread's session to the running one whose pid is `joining` ("session"); rejects with TurnNotStartedError when
    * the turn is stopped first. */

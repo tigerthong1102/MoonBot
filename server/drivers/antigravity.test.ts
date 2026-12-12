@@ -1021,7 +1021,7 @@ describe("Antigravity driver over shared ACP", () => {
       config: { cli: fake.executable, fullAuto: false },
     });
     recorder = recordEvents(instance.adapter);
-    const { turnId } = await instance.adapter.sendTurn({ threadId: "thread-legacy-pick", text: "hello", approvalMode: "ask", model, cwd: fake.directory });
+    const { turnId } = await instance.adapter.sendTurn({ threadId: "thread-legacy-pick", preserveModel: true, text: "hello", approvalMode: "ask", model, cwd: fake.directory });
     const done = await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
     const events = recorder.events.filter((event) => event.turnId === turnId);
     expect(events.filter((event) => event.type === "runtime.error")).toEqual([]);

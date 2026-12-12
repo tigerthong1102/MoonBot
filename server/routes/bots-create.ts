@@ -218,6 +218,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
         if (email !== creator?.toLowerCase() && !deps.team.people.has(email)) return json(res, 400, userError("serverError.owner.choose", { team: deps.team.name }));
         reportsTo = email;
       }
+      const automatic = body.modelSelection === undefined && !cfg.defaultModelSelection && !hostedModels && !kept.id;
       let selection: ModelSelection;
       if (body.modelSelection === undefined) {
         selection = await defaultSelection();
@@ -247,6 +248,7 @@ export function createBotCreateRoutes(deps: BotCreateRouteDeps): RouteHandler {
         store.patchBot(made.id, {
           // Store creation completed the workspace defaults (effort included): the rest of the template must not undo them.
           ...ordinary, name: made.name, section, modelSelection: made.modelSelection,
+          ...(automatic && !cfg.defaultModelSelection ? { automaticModel: structuredClone(made.modelSelection) } : {}),
           mascotExpression: ordinary.mascotExpression ?? undefined,
           avatarUrl: ordinary.avatarUrl || undefined,
           computer: ordinary.computer ?? (ordinary.computer === undefined && ordinary.approvalMode !== "auto" ? deps.newBotComputer?.(selection) : undefined), cwd: checkedCwd.cwd ?? undefined,

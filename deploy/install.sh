@@ -22,6 +22,8 @@ settings() {
   INSTALL_DIR="${OMB_INSTALL_DIR:-/opt/startupbot}"
   if [ "${OMB_INSTALL_DIR+x}" = x ]; then INSTALL_DIR_EXPLICIT=yes; else INSTALL_DIR_EXPLICIT=no; fi
   IMAGE_REPO=tigerthong1102/moonbot
+  PROJECT=startupbot
+  UPDATE_STATE_DIR=/var/lib/startupbot-update
   RELEASES_URL=https://api.github.com/repos/tigerthong1102/MoonBot/releases/latest
   ADMIN_URL="${MAUSBOT_ADMIN_URL:-}"
   SCRIPT_URL=https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/deploy/install.sh
@@ -37,7 +39,6 @@ settings() {
   SANDBOX_WARN_ONLY="keyring-denied hostname-private cpu-list-readable fly-api-hidden egress-public-allowed nested-userns-blocked"
   SECCOMP=seccomp-omb-home.json
   APPARMOR_PROFILE=omb-home-narrow
-  PROJECT=openmausbot
   MIN_DOCKER=24
   MIN_CPUS=2
   MIN_MEMORY_MB=3500
@@ -166,10 +167,50 @@ parse() {
   case "$INSTALL_DIR" in
     *[!A-Za-z0-9/._-]*) fail "--dir may hold only letters, digits, / . _ and -." ;;
   esac
-  # Keep updating a proven pre-rebrand install in place when the operator did not choose a path.
-  if [ "$INSTALL_DIR_EXPLICIT" != yes ] && [ "$INSTALL_DIR" = /opt/startupbot ] && [ -f /opt/openmausbot/compose.yaml ] && [ -f /opt/openmausbot/.env ]; then
+  # Keep a pre-rebrand install in place only when its compose marker and configured image identify this fork.
+  if [ "$INSTALL_DIR_EXPLICIT" != yes ] && [ "$INSTALL_DIR" = /opt/startupbot ] && legacy_fork_install /opt/openmausbot; then
     INSTALL_DIR=/opt/openmausbot
   fi
+  if legacy_fork_install "$INSTALL_DIR"; then
+    existing_project=$(sed -n 's/^name: *//p' "$INSTALL_DIR/compose.yaml" | head -n 1)
+    if [ "$existing_project" = "\${OMB_COMPOSE_PROJECT:-openmausbot}" ]; then
+      saved_project=$(sed -n 's/^OMB_COMPOSE_PROJECT=//p' "$INSTALL_DIR/.env" | tail -n 1)
+      case "$saved_project" in
+        "") existing_project=openmausbot ;;
+        *[!A-Za-z0-9_-]*) fail "The saved Compose project name in $INSTALL_DIR/.env cannot be preserved safely. Nothing was changed." ;;
+        *) existing_project=$saved_project ;;
+      esac
+    fi
+    case "$existing_project" in
+      "") ;;
+      *[!A-Za-z0-9_-]*) fail "The existing Compose project name in $INSTALL_DIR/compose.yaml cannot be preserved safely. Nothing was changed." ;;
+      *) PROJECT=$existing_project ;;
+    esac
+    existing_state=$(sed -n 's/^OMB_UPDATE_STATE_DIR=//p' "$INSTALL_DIR/.env" | tail -n 1)
+    if [ -n "$existing_state" ]; then
+      case "$existing_state" in
+        /var/lib/startupbot-update | /var/lib/openmausbot-update) UPDATE_STATE_DIR=$existing_state ;;
+        *) fail "The existing OMB_UPDATE_STATE_DIR is not one of the supported updater folders; nothing was changed." ;;
+      esac
+    elif grep -qF '/var/lib/openmausbot-update/request:/run/omb-update/request' "$INSTALL_DIR/compose.yaml"; then
+      UPDATE_STATE_DIR=/var/lib/openmausbot-update
+    fi
+  fi
+  if [ -e "$INSTALL_DIR" ] || [ -L "$INSTALL_DIR" ]; then
+    [ -d "$INSTALL_DIR" ] && [ ! -L "$INSTALL_DIR" ] || fail "The existing install path $INSTALL_DIR is not a plain folder. Nothing was changed."
+    [ -z "$(ls -A "$INSTALL_DIR" 2>/dev/null)" ] || legacy_fork_install "$INSTALL_DIR" ||
+      fail "The existing folder $INSTALL_DIR does not prove it belongs to this fork. Nothing was changed. Choose another path with --dir."
+  fi
+}
+
+legacy_fork_install() { # folder: marker plus a configured image from this repository identify the workspace
+  [ -f "$1/compose.yaml" ] && [ ! -L "$1/compose.yaml" ] && [ -f "$1/.env" ] && [ ! -L "$1/.env" ] || return 1
+  grep -Eq "^# Written by (MausBot|StartupBot)'s installer \\(deploy/install\\.sh\\)" "$1/compose.yaml" || return 1
+  image=$(sed -n 's/^OMB_IMAGE=//p' "$1/.env" | tail -n 1)
+  case "$image" in
+    "ghcr.io/$IMAGE_REPO":* | "ghcr.io/$IMAGE_REPO"@sha256:*) return 0 ;;
+    *) return 1 ;;
+  esac
 }
 
 is_root() { [ "$(id -u)" = 0 ]; }
@@ -707,7 +748,7 @@ write_compose() {
 # two Unix sockets in the `edge` volume, which Caddy, in its own container, reaches it through. A request on a socket is
 # always a remote one to the server. Caddy does not share the server's network: a server that restarted on its own came
 # back in a new one, and left Caddy refusing HTTPS in the old one.
-name: openmausbot
+name: ${OMB_COMPOSE_PROJECT:-openmausbot}
 services:
   omb:
     image: ${OMB_IMAGE:?run the installer again}
@@ -719,8 +760,8 @@ services:
       - edge:/run/openmausbot
       # The Update server button (update-runner.sh, root's folder): the server leaves a request in the first, reads the
       # outcome in the second.
-      - /var/lib/openmausbot-update/request:/run/omb-update/request
-      - /var/lib/openmausbot-update/status:/run/omb-update/status:ro
+      - ${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}/request:/run/omb-update/request
+      - ${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}/status:/run/omb-update/status:ro
     environment:
       OMB_PORT: "8799"
       OMB_WEBHOOK_PORT: "8800"
@@ -825,6 +866,8 @@ write_settings() {
 # Who may sign in with an emailed code: OMB_SIGNIN_EMAILS (admins) and OMB_SIGNIN_MEMBER_EMAILS, comma-separated.
 ENV
   fi
+  set_env OMB_UPDATE_STATE_DIR "$UPDATE_STATE_DIR"
+  set_env OMB_COMPOSE_PROJECT "$PROJECT"
   set_env DOMAIN "$DOMAIN"
   set_env OMB_IMAGE "$IMAGE"
   if [ -n "$LICENSE_KEY" ]; then set_env OMB_LICENSE_KEY "$LICENSE_KEY"; fi

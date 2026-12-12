@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -103,7 +103,7 @@ case "$*" in
   "info --format {{json .SecurityOptions}}") echo "$FAKE_SECURITY" ;;
   "info --format {{.DockerRootDir}}") echo /nonexistent/docker ;;
   "compose version") exit "$FAKE_COMPOSE" ;;
-  "ps -q --filter label=com.docker.compose.project=openmausbot --filter publish="*) printf '%s' "\${FAKE_OURS:-}" ;;
+  "ps -q --filter label=com.docker.compose.project=startupbot --filter publish="*) printf '%s' "\${FAKE_OURS:-}" ;;
   "ps -aq --filter name=mausbot-connector") printf '%s' "\${FAKE_CONNECTOR:-}" ;;
   "run --rm --network none --entrypoint id "*" -u") /usr/bin/id -u ;;
   "run --rm --network none --entrypoint id "*" -g") /usr/bin/id -g ;;
@@ -512,9 +512,10 @@ describe.skipIf(!posix)("deploy/install.sh", () => {
     expect(second.all).toContain("StartupBot is running at https://maus.example.com");
     expect(second.status).toBe(0);
     expect(readFileSync(env, "utf8").split("\n").filter((line) => /^[A-Z_]+=/.test(line))).toEqual([
-      "OMB_SIGNIN_SMTP_URL=smtps://mail.example.com", "DOMAIN=maus.example.com", "OMB_IMAGE=ghcr.io/tigerthong1102/moonbot:v0.1.152", "COMPOSE_FILE=compose.yaml:compose.box.yaml",
+      "OMB_SIGNIN_SMTP_URL=smtps://mail.example.com", "OMB_UPDATE_STATE_DIR=/var/lib/startupbot-update", "OMB_COMPOSE_PROJECT=startupbot",
+      "DOMAIN=maus.example.com", "OMB_IMAGE=ghcr.io/tigerthong1102/moonbot:v0.1.152", "COMPOSE_FILE=compose.yaml:compose.box.yaml",
     ]);
-    expect(readFileSync(join(first.install, "compose.yaml"), "utf8")).toContain("name: openmausbot");
+    expect(readFileSync(join(first.install, "compose.yaml"), "utf8")).toContain("name: ${OMB_COMPOSE_PROJECT:-openmausbot}");
     expect(readFileSync(join(first.install, "data", "messages.db"), "utf8")).toBe("chats");
     const after = statSync(join(first.install, "data"));
     expect([after.mode, after.uid, after.gid]).toEqual([before.mode, before.uid, before.gid]);
@@ -558,8 +559,9 @@ describe.skipIf(!posix)("deploy/install.sh", () => {
     renameSync(first.install, real);
     symlinkSync(real, first.install);
     const linked = run([], { umask: "000" }, { dir: first.dir });
-    expect(linked.status, linked.all).toBe(0);
-    expect(linked.stdout).not.toContain("could be changed by others");
+    expect(linked.status, linked.all).toBe(1);
+    expect(linked.stderr).toContain("is not a plain folder. Nothing was changed.");
+    expect(readlinkSync(first.install)).toBe(real);
     expect(mode(real)).toBe(0o755);
   });
 
@@ -805,7 +807,7 @@ describe.skipIf(!posix)("deploy/install.sh", () => {
     expect(button).toBeLessThan(first.calls.indexOf("docker compose up -d --remove-orphans"));
     expect(first.stdout).toContain("  note  The app can update this server: Settings, Updates, Update server.");
     const compose = readFileSync(join(first.install, "compose.yaml"), "utf8");
-    expect(compose).toContain("      - /var/lib/openmausbot-update/request:/run/omb-update/request\n      - /var/lib/openmausbot-update/status:/run/omb-update/status:ro\n");
+    expect(compose).toContain("      - ${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}/request:/run/omb-update/request\n      - ${OMB_UPDATE_STATE_DIR:-/var/lib/startupbot-update}/status:/run/omb-update/status:ro\n");
     const refused = run(["--domain", "maus.example.com"], { env: { FAKE_RUNNER: "1" } });
     expect(refused.status).toBe(0);
     expect(refused.stdout).toContain(`Update it with: sudo ${refused.install}/update.sh`);

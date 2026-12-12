@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { launchdPlist, sentinelServicePlan, sentinelSystemdService, sentinelSystemdTimer, servicePlan, systemdUnit } from "./service-unit.ts";
+import { launchdPlist, sentinelLaunchdPlist, sentinelServicePlan, sentinelSystemdService, sentinelSystemdTimer, servicePlan, systemdUnit } from "./service-unit.ts";
 
 describe.skipIf(process.platform === "win32")("installed legacy service ownership", () => {
   let root: string, home: string, dataDir: string, out: string, tools: string, script: string;
@@ -28,9 +28,15 @@ describe.skipIf(process.platform === "win32")("installed legacy service ownershi
     const unrelated = servicePlan("darwin", dataDir, home)!;
     expect(unrelated.deactivate.join("\n")).toContain("could not be verified");
     expect(unrelated.deactivate.some(line => line.includes("com.openmausbot.serve"))).toBe(false);
-    writeFileSync(join(dataDir, "ai.startupbot.serve.plist"), launchdPlist(spec));
-    execute(unrelated.activate[0]!);
-    expect(readFileSync(unrelated.installed, "utf8")).toBe(launchdPlist(spec));
+    expect(unrelated.activate).toEqual([]);
+    expect(unrelated.blocked).toContain("activation paused");
+    expect(existsSync(unrelated.installed)).toBe(false);
+    const other = join(home, "Separate Workspace");
+    mkdirSync(other);
+    writeFileSync(join(other, "ai.startupbot.serve.plist"), launchdPlist({ ...spec, dataDir: other, serveArgs: ["--data-dir", other] }));
+    writeFileSync(join(tools, "launchctl"), "#!/bin/sh\n[ \"$1\" = print ] && exit 113\nexit 0\n", { mode: 0o700 });
+    execute(servicePlan("darwin", other, home)!.activate.join("\n"));
+    expect(readFileSync(unrelated.installed, "utf8")).toContain(other);
     expect(readFileSync(installed, "utf8")).toBe(old);
     manifest(repository);
     const verified = servicePlan("darwin", dataDir, home)!.deactivate.find(line => line.startsWith("if "))!;
@@ -39,15 +45,30 @@ describe.skipIf(process.platform === "win32")("installed legacy service ownershi
     writeFileSync(installed, old); execute(verified); expect(existsSync(installed)).toBe(false);
   });
 
+  it("pauses the new Sentinel when the same workspace still has a historical Electron agent", () => {
+    const dir = join(home, "Library/LaunchAgents"), name = "com.openmausbot.sentinel.plist";
+    const app = "/Applications/StartupBot.app/Contents";
+    const old = sentinelLaunchdPlist({ home, dataDir, out, node: app + "/MacOS/StartupBot", script: app + "/Resources/server/openmausbot.js", electronRunAsNode: true }).replace("ai.startupbot.sentinel", "com.openmausbot.sentinel");
+    mkdirSync(dir, { recursive: true });
+    const before = sentinelServicePlan("darwin", out, home, dataDir)!;
+    writeFileSync(join(dir, name), old); writeFileSync(join(out, name), old);
+    const after = sentinelServicePlan("darwin", out, home, dataDir)!;
+    expect(after.blocked).toContain(join(dir, name));
+    expect(after.activate).toEqual([]);
+    expect(() => execute(before.activate.join("\n"))).toThrow();
+    expect(existsSync(after.files[0]!.installed)).toBe(false);
+    expect(readFileSync(join(dir, name), "utf8")).toBe(old);
+  });
+
   it("binds the legacy Sentinel service and timer to the fork, selected data and reports before stopping both", () => {
     const dir = join(home, ".config/systemd/user"); mkdirSync(dir, { recursive: true });
     const service = "openmausbot-sentinel.service", timer = "openmausbot-sentinel.timer";
     const unit = sentinelSystemdService({ node: "/usr/bin/node", script, home, dataDir, out }).replace("startupbot service install", "openmausbot service install");
     const schedule = sentinelSystemdTimer().replace("startupbot service install", "openmausbot service install");
     for (const base of [dir, out]) { writeFileSync(join(base, service), unit); writeFileSync(join(base, timer), schedule); }
-    const plan = (data: string) => sentinelServicePlan("linux", out, home, data)!.activate;
-    expect(plan(join(home, "Other Data")).join("\n")).toContain("could not be verified");
-    const verified = plan(dataDir).find(line => line.startsWith("if "))!;
+    const plan = (data: string) => sentinelServicePlan("linux", out, home, data)!;
+    expect(plan(join(home, "Other Data")).blocked).toContain("activation paused");
+    const verified = plan(dataDir).deactivate.find(line => line.startsWith("if "))!;
     expect(verified).toContain("disable --now openmausbot-sentinel.timer && systemctl --user stop openmausbot-sentinel.service");
     const manager = join(tools, "systemctl");
     writeFileSync(manager, "#!/bin/sh\ncase $4 in FragmentPath) echo /unrelated/unit ;; esac\n", { mode: 0o700 });
@@ -62,7 +83,7 @@ describe.skipIf(process.platform === "win32")("installed legacy service ownershi
     expect(readFileSync(join(dir, "calls"), "utf8")).toContain("--user disable --now openmausbot-sentinel.timer\n--user stop openmausbot-sentinel.service");
     writeFileSync(join(dir, service), unit);
     writeFileSync(join(dir, timer), schedule + "Unit=some-other.service\n");
-    expect(plan(dataDir).join("\n")).toContain("could not be verified");
+    expect(plan(dataDir).blocked).toContain("activation paused");
     expect(readFileSync(join(dir, service), "utf8")).toBe(unit);
     expect(systemdUnit({ home, dataDir, script, node: "/usr/bin/node", user: "fixture", bindsLowPorts: false, serveArgs: ["--data-dir", dataDir] })).toContain(`Environment="OMB_DATA_DIR=${dataDir}"`);
   });

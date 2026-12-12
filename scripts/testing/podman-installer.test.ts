@@ -113,7 +113,7 @@ describe.skipIf(!posix)("deploy/podman/install.sh", () => {
     const legacyUnit = join(box.home, ".config", "containers", "systemd", "openmausbot.container");
     mkdirSync(legacyDir, { recursive: true });
     mkdirSync(join(box.home, ".config", "containers", "systemd"), { recursive: true });
-    writeFileSync(legacyUnit, `ContainerName=openmausbot\nVolume=${legacyDir}/data:/data\nEnvironmentFile=${legacyDir}/server.env\n`);
+    writeFileSync(legacyUnit, `# Written by MausBot's Podman installer (deploy/podman/install.sh), and written again each time it runs. The server's\nContainerName=openmausbot\nImage=${DIGEST}\nVolume=${legacyDir}/data:/data\nEnvironmentFile=${legacyDir}/server.env\n`);
     writeFileSync(join(legacyDir, "server.env"), "OMB_PORT=8799\n");
 
     const moved = box.run();
@@ -123,6 +123,40 @@ describe.skipIf(!posix)("deploy/podman/install.sh", () => {
     expect(existsSync(legacyUnit)).toBe(false);
     expect(box.log("systemctl")).toContain("--user stop openmausbot");
     expect(existsSync(join(legacyDir, "data"))).toBe(true);
+  });
+
+  it("leaves an unrelated legacy Quadlet and folder untouched", () => {
+    const box = machine();
+    const legacyDir = join(box.home, ".local", "share", "openmausbot");
+    const legacyUnit = join(box.home, ".config", "containers", "systemd", "openmausbot.container");
+    mkdirSync(legacyDir, { recursive: true });
+    mkdirSync(join(box.home, ".config", "containers", "systemd"), { recursive: true });
+    const unrelated = `# Written by MausBot's Podman installer (deploy/podman/install.sh), and written again each time it runs. The server's\nContainerName=openmausbot\nImage=ghcr.io/another-owner/moonbot@sha256:${"a".repeat(64)}\nVolume=${legacyDir}/data:/data\nEnvironmentFile=${legacyDir}/server.env\n`;
+    writeFileSync(legacyUnit, unrelated);
+
+    const installed = box.run();
+    expect(installed.status, installed.out).toBe(0);
+    expect(box.read(legacyUnit)).toBe(unrelated);
+    expect(box.log("systemctl")).not.toContain("--user stop openmausbot");
+    expect(box.unit()).toContain("ContainerName=startupbot\n");
+    expect(installed.stdout).toContain("does not prove it belongs to this fork; it will be left untouched.");
+  });
+
+  it("does not retire a proven legacy unit bound to another workspace", () => {
+    const box = machine();
+    const installed = box.run();
+    expect(installed.status, installed.out).toBe(0);
+    const otherDir = join(box.home, ".local", "share", "openmausbot");
+    const legacyUnit = join(box.home, ".config", "containers", "systemd", "openmausbot.container");
+    mkdirSync(otherDir, { recursive: true });
+    const legacy = `# Written by MausBot's Podman installer (deploy/podman/install.sh), and written again each time it runs. The server's\nContainerName=openmausbot\nImage=${DIGEST}\nVolume=${otherDir}/data:/data\nEnvironmentFile=${otherDir}/server.env\n`;
+    writeFileSync(legacyUnit, legacy);
+
+    const rerun = box.run();
+    expect(rerun.status, rerun.out).toBe(0);
+    expect(box.read(legacyUnit)).toBe(legacy);
+    expect(box.log("systemctl")).not.toContain("--user stop openmausbot");
+    expect(rerun.stdout).toContain(`uses ${otherDir}, not ${box.dir}; it will be left untouched.`);
   });
 
   it("installs the newest release while nothing is stable, pinned by digest, with a health check that reads the port when it runs", () => {

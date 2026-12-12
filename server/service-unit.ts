@@ -1,4 +1,4 @@
-import { legacyCleanup, legacyUnitManifest, shellArg, unitArguments } from "./service-legacy.ts";
+import { activateWithLegacy, legacyCleanup, legacyUnitManifest, shellArg, unitArguments } from "./service-legacy.ts";
 import { homedir, userInfo } from "node:os";
 import { posix } from "node:path";
 
@@ -121,24 +121,24 @@ export function unstableInstallWarning(script: string): string | null {
   return null;
 }
 
-export function servicePlan(platform: NodeJS.Platform, dataDir: string, home = homedir()): { file: string; installed: string; activate: string[]; deactivate: string[] } | null {
+export function servicePlan(platform: NodeJS.Platform, dataDir: string, home = homedir()): { file: string; installed: string; blocked?: string; activate: string[]; deactivate: string[] } | null {
   if (platform === "linux") {
     const installed = `/etc/systemd/system/${SYSTEMD_UNIT_NAME}`;
     const legacy = legacyCleanup("linux", [`/etc/systemd/system/${LEGACY_SYSTEMD_UNIT_NAME}`], dataDir);
     return {
       file: join(dataDir, SYSTEMD_UNIT_NAME),
       installed,
-      activate: [
+      ...(legacy.blocked && { blocked: legacy.blocked }),
+      activate: activateWithLegacy(legacy, [
         `sudo install -m 644 ${shellArg(join(dataDir, SYSTEMD_UNIT_NAME))} ${shellArg(installed)}`,
         "sudo systemctl daemon-reload",
-        ...legacy,
         "sudo systemctl daemon-reload",
         `sudo systemctl enable --now ${basename(SYSTEMD_UNIT_NAME, ".service")}`,
-      ],
+      ]),
       deactivate: [
         `sudo systemctl disable --now ${basename(SYSTEMD_UNIT_NAME, ".service")} 2>/dev/null || true`,
         `sudo rm -f ${shellArg(installed)}`,
-        ...legacy,
+        ...legacy.cleanup,
         "sudo systemctl daemon-reload",
       ],
     };
@@ -149,16 +149,16 @@ export function servicePlan(platform: NodeJS.Platform, dataDir: string, home = h
     return {
       file: join(dataDir, `${LAUNCHD_LABEL}.plist`),
       installed,
-      activate: [
+      ...(legacy.blocked && { blocked: legacy.blocked }),
+      activate: activateWithLegacy(legacy, [
         `mkdir -p ${shellArg(dirname(installed))} && cp ${shellArg(join(dataDir, `${LAUNCHD_LABEL}.plist`))} ${shellArg(installed)}`,
         `launchctl bootout gui/$(id -u)/${LAUNCHD_LABEL} 2>/dev/null || true`,
-        ...legacy,
         `launchctl bootstrap gui/$(id -u) ${shellArg(installed)}`,
-      ],
+      ]),
       deactivate: [
         `launchctl bootout gui/$(id -u)/${LAUNCHD_LABEL} 2>/dev/null || true`,
         `rm -f ${shellArg(installed)}`,
-        ...legacy,
+        ...legacy.cleanup,
       ],
     };
   }
@@ -279,7 +279,7 @@ export function sentinelSystemdTimer(): string {
   ].join("\n");
 }
 
-export function sentinelServicePlan(platform: NodeJS.Platform, out: string, home = homedir(), dataDir?: string): { files: Array<{ name: string; installed: string }>; activate: string[]; deactivate: string[] } | null {
+export function sentinelServicePlan(platform: NodeJS.Platform, out: string, home = homedir(), dataDir?: string): { files: Array<{ name: string; installed: string }>; blocked?: string; activate: string[]; deactivate: string[] } | null {
   if (platform === "linux") {
     const dir = join(home, ".config", "systemd", "user");
     const files = [`${SENTINEL_SYSTEMD_NAME}.service`, `${SENTINEL_SYSTEMD_NAME}.timer`].map((name) => ({ name, installed: join(dir, name) }));
@@ -287,20 +287,20 @@ export function sentinelServicePlan(platform: NodeJS.Platform, out: string, home
     const legacy = legacyCleanup("linux", legacyFiles, dataDir, out, sentinelSystemdTimer().replace("startupbot service install", "openmausbot service install"));
     return {
       files,
-      activate: [
+      ...(legacy.blocked && { blocked: legacy.blocked }),
+      activate: activateWithLegacy(legacy, [
         `systemctl --user disable --now ${SENTINEL_SYSTEMD_NAME}.timer 2>/dev/null || true`,
         `systemctl --user stop ${SENTINEL_SYSTEMD_NAME}.service 2>/dev/null || true`,
-        ...legacy,
         "systemctl --user daemon-reload",
         `mkdir -p ${shellArg(dir)} && cp ${files.map((file) => shellArg(join(out, file.name))).join(" ")} ${shellArg(dir)}/`,
         "systemctl --user daemon-reload",
         `systemctl --user enable --now ${SENTINEL_SYSTEMD_NAME}.timer`,
-      ],
+      ]),
       deactivate: [
         `systemctl --user disable --now ${SENTINEL_SYSTEMD_NAME}.timer 2>/dev/null || true`,
         `systemctl --user stop ${SENTINEL_SYSTEMD_NAME}.service 2>/dev/null || true`,
         `rm -f ${files.map((file) => shellArg(file.installed)).join(" ")}`,
-        ...legacy,
+        ...legacy.cleanup,
         "systemctl --user daemon-reload",
       ],
     };
@@ -312,16 +312,16 @@ export function sentinelServicePlan(platform: NodeJS.Platform, out: string, home
     const legacy = legacyCleanup("darwin", [join(home, "Library", "LaunchAgents", legacyName)], dataDir, out);
     return {
       files: [{ name, installed }],
-      activate: [
+      ...(legacy.blocked && { blocked: legacy.blocked }),
+      activate: activateWithLegacy(legacy, [
         `mkdir -p ${shellArg(dirname(installed))} && cp ${shellArg(join(out, name))} ${shellArg(installed)}`,
         `launchctl bootout gui/$(id -u)/${SENTINEL_LAUNCHD_LABEL} 2>/dev/null || true`,
-        ...legacy,
         `launchctl bootstrap gui/$(id -u) ${shellArg(installed)}`,
-      ],
+      ]),
       deactivate: [
         `launchctl bootout gui/$(id -u)/${SENTINEL_LAUNCHD_LABEL} 2>/dev/null || true`,
         `rm -f ${shellArg(installed)}`,
-        ...legacy,
+        ...legacy.cleanup,
       ],
     };
   }

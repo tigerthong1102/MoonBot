@@ -19,7 +19,7 @@ import { createAndroidDeviceController } from "./android-device.mjs";
 import { finishSpeech, speechBusy, startSpeech, stopSpeech } from "./speech.mjs";
 import { installTalk, isTalkPanel } from "./talk-main.mjs";
 import { registerLocalDeveloperPanes } from "./local-terminal-pane.mjs";
-import { openClaudeTerminal } from "./claude-native-terminal.mjs";
+import { registerClaudeTerminal } from "./claude-native-terminal.mjs";
 import { openBlankTerminal } from "./terminal-launch.mjs";
 import { disableWaylandColorManager, linuxDisablesGpu, SOFTWARE_RENDERING_ARG } from "./linux-gpu.mjs";
 import { contextMenuTemplate, createMediaDownloads } from "./context-menu.mjs";
@@ -2152,11 +2152,10 @@ ipcMain.handle("screen:frame", localOnly("screen:frame", async () => {
   return sources[0]?.thumbnail.toDataURL() ?? null;
 }));
 
-ipcMain.handle("engine:claude-native-terminal", localOnly("engine:claude-native-terminal", (event, action) => {
+registerClaudeTerminal(ipcMain, localOnly, (event) => {
   fromAppWindow(event, mainWindow);
-  if (desktopRemoteAccess || activeEnvironment(environmentsState)) return false;
-  return openClaudeTerminal(action);
-}));
+  return !desktopRemoteAccess && !activeEnvironment(environmentsState);
+});
 
 // Renderer-controlled text must never become a process argument: the user reviews and pastes it.
 ipcMain.handle("engine:open-terminal", localOnly("engine:open-terminal", async (_event, command) => {

@@ -17,7 +17,7 @@ const SETTING_SOURCES: readonly SettingSource[] = ["project", "user", "team", "m
 export const LOGIN_LINK_PREFIX = "Open a browser and navigate to this link: ";
 
 interface SdkModule extends GrokBuildSdk {
-  Cursor: { auth: { login(options: Record<string, unknown>): Promise<{ apiKey: string; email?: string; apiKeyExpiresAtMs: number }> } };
+  Cursor: NonNullable<GrokBuildSdk["Cursor"]> & { auth: { login(options: Record<string, unknown>): Promise<{ apiKey: string; email?: string; apiKeyExpiresAtMs: number }> } };
 }
 
 function loadSdk(sdkDir: string | undefined, fake: string | undefined): SdkModule {

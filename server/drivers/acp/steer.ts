@@ -149,7 +149,7 @@ export function acpPromptSteering(running: () => boolean, send: (text: string) =
     swallow: () => false,
     async steer(text) {
       const guidance = text.trim();
-      if (!guidance || answered || !running()) return "refused";
+      if (!guidance || !running() || (answered && pending.size === 0)) return "refused";
       const sent = send(guidance).then(
         (reply) => { steering.replies!.push(reply); },
         (error) => { steering.failure ??= error; },
@@ -159,7 +159,10 @@ export function acpPromptSteering(running: () => boolean, send: (text: string) =
     },
     promptAnswered() {
       answered = true;
-      return pending.size ? Promise.all(pending).then(() => undefined) : null;
+      if (!pending.size) return null;
+      return (async () => {
+        while (pending.size) await Promise.all(pending);
+      })();
     },
   };
   return steering;

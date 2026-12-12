@@ -481,6 +481,7 @@ const bridge = {
     read: (pane) => ipcRenderer.invoke("terminal:pane", "read", pane),
     send: (pane, text) => ipcRenderer.invoke("terminal:pane", "send", pane, text),
   },
+  readClaudeTerminalAccount: () => ipcRenderer.invoke("engine:claude-native-account"),
   openClaudeTerminal: (action) => ipcRenderer.invoke("engine:claude-native-terminal", action),
   openInstallTerminal: (command) => ipcRenderer.invoke("engine:open-terminal", command),
   ...(isLocalPage && !desktopRemoteClient && process.argv.includes("--startupbot-mobile-handoff") ? {

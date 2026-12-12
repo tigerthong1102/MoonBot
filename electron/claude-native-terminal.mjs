@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { nvmBinDirs, terminalLaunch } from "../shared/provider-terminal.mjs";
@@ -48,14 +48,47 @@ export function linuxClaudeTerminalPath(home) {
   } catch { return system.join(":"); }
 }
 
-// Terminal owns the session. Renderer input selects a fixed command and never becomes shell text.
-export async function openClaudeTerminal(action, platform = process.platform, start = spawn, source = process.env) {
-  const command = commands.get(action);
-  if (!command) return false;
+function terminalEnvironment(source) {
   const env = {};
   for (const key of ["HOME", "USER", "LOGNAME", "USERPROFILE", "SystemRoot", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "LANG"]) {
     if (source[key]) env[key] = source[key];
   }
+  return env;
+}
+
+export function readClaudeTerminalAccount(run = execFile, platform = process.platform, home = homedir(), source = process.env) {
+  const env = terminalEnvironment(source);
+  const windows = platform === "win32";
+  const path = windows ? win32 : posix;
+  const dirs = windows ? [path.join(home, ".local", "bin")]
+    : platform === "linux" ? linuxClaudeTerminalPath(home).split(":")
+    : [path.join(home, ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
+  const cli = dirs.map(dir => path.join(dir, windows ? "claude.exe" : "claude")).find(existsSync);
+  if (!cli) return Promise.resolve(null);
+  env.PATH = windows ? source.Path ?? source.PATH : dirs.join(":");
+  return new Promise(resolve => {
+    run(cli, ["auth", "status", "--json"], { cwd: home, env, windowsHide: true, timeout: 8000, maxBuffer: 65536 }, (error, stdout) => {
+      if (error?.killed || error?.signal) return resolve(null);
+      try {
+        const status = JSON.parse(stdout);
+        if (status?.loggedIn === false) return resolve({ authenticated: false });
+        if (error || status?.loggedIn !== true) return resolve(null);
+        if (status.authMethod === "api_key") return resolve({ authenticated: true, method: "api-key" });
+        const email = typeof status.email === "string" && status.email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(status.email)
+          && !/[\p{Cc}\p{Cf}]/u.test(status.email) ? status.email : undefined;
+        const plan = typeof status.subscriptionType === "string" && /^(free|pro|max|ultra|team|enterprise)$/i.test(status.subscriptionType)
+          ? status.subscriptionType : undefined;
+        resolve({ authenticated: true, ...(email && { email }), ...(plan && { plan }) });
+      } catch { resolve(null); }
+    });
+  });
+}
+
+// Terminal owns the session. Renderer input selects a fixed command and never becomes shell text.
+export async function openClaudeTerminal(action, platform = process.platform, start = spawn, source = process.env) {
+  const command = commands.get(action);
+  if (!command) return false;
+  const env = terminalEnvironment(source);
   const cwd = homedir();
   if (!["win32", "darwin", "linux"].includes(platform)) return false;
   const windows = platform === "win32";
@@ -77,4 +110,14 @@ export async function openClaudeTerminal(action, platform = process.platform, st
       else child.once("exit", (code) => resolve(code === 0));
     } catch { resolve(false); }
   });
+}
+
+export function registerClaudeTerminal(ipcMain, localOnly, allowed) {
+  ipcMain.handle("engine:claude-native-account", localOnly("engine:claude-native-account", async event => {
+    if (!allowed(event)) return null;
+    const account = await readClaudeTerminalAccount();
+    return allowed(event) ? account : null;
+  }));
+  ipcMain.handle("engine:claude-native-terminal", localOnly("engine:claude-native-terminal", (event, action) =>
+    allowed(event) && openClaudeTerminal(action)));
 }

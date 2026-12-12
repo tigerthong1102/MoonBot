@@ -1,10 +1,11 @@
 {
   "id": "openmausbot-docs",
-  "name": "OpenMausBot Docs",
+  "name": "StartupBot Docs",
   "version": "0.1.0",
-  "description": "Answer how OpenMausBot itself is configured, from this install's files and the app's own docs.",
+  "description": "Answer how StartupBot itself is configured, from this install's files and the app's own docs.",
   "defaultEnabled": true,
   "triggerTerms": [
+    "startupbot",
     "openmausbot",
     "open mausbot",
     "mausbot settings",

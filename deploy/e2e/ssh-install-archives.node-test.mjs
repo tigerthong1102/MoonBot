@@ -7,7 +7,7 @@ test("the disposable SSH transport substitutes an archive only after checking th
   const calls = [];
   const capture = withLocalArchives({ run: (_target, script) => calls.push(script) });
   const source = installScript({ version: "2.1.0", platform: "linux-x64" });
-  const original = "https://github.com/tigerthong1102/MoonBot/releases/download/v2.1.0/openmausbot-2.1.0.tgz";
+  const original = "https://github.com/tigerthong1102/MoonBot/releases/download/v2.1.0/startupbot-2.1.0.tgz";
   assert.ok(source.includes(original));
   assert.ok(!source.includes(ARCHIVES_DIR));
   for (const changed of [
@@ -17,5 +17,5 @@ test("the disposable SSH transport substitutes an archive only after checking th
   ]) assert.throws(() => capture.run("fixture", changed));
   assert.equal(calls.length, 0);
   capture.run("fixture", source);
-  assert.equal(calls[0], source.replace(original, ARCHIVES_DIR + "/openmausbot-2.1.0.tgz"));
+  assert.equal(calls[0], source.replace(original, ARCHIVES_DIR + "/startupbot-2.1.0.tgz"));
 });

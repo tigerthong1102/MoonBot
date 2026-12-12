@@ -7,9 +7,9 @@ official `@cursor/sdk` agent. The person-facing page is
 ## Design
 
 The SDK runs in an engine process of its own, `server/drivers/grok-build/bridge.ts`.
-That process speaks ACP on stdio, so OpenMausBot's ACP runtime
+That process speaks ACP on stdio, so StartupBot's ACP runtime
 (`server/drivers/acp/core.ts`) starts and drives it like any other ACP engine:
-the bot box, engine homes, and the mounting of OpenMausBot's own and the
+the bot box, engine homes, and the mounting of StartupBot's own and the
 person's MCP servers all apply. The server starts it with its own executable
 (`process.execPath` with `ELECTRON_RUN_AS_NODE=1`) and loads the SDK from the administrator-selected installation.
 
@@ -88,7 +88,7 @@ distributions exclude the SDK.
 
 ## Usage
 
-MausBot does not read Grok Build's usage: nothing trades the key for a
+StartupBot does not read Grok Build's usage: nothing trades the key for a
 dashboard token. `server/plan-usage.ts` lists no Grok Build account, the
 limit tools call it `unsupported` with a pointer to Cursor's dashboard
 (`server/engine-limits.ts`), and Settings → Usage shows a signed-in Grok Build
@@ -110,7 +110,7 @@ second Grok engine next to Grok Build. It runs xAI's official `grok` CLI over
 ACP on the person's own grok.com (SuperGrok) sign-in, which the app starts only
 with `grok login --device-auth`. It exists because a SuperGrok subscriber's
 linked Grok Build account is Free, and Grok Build's backend refuses Free
-accounts. MausBot never opens the CLI's sign-in file (`~/.grok/auth.json`): it
+accounts. StartupBot never opens the CLI's sign-in file (`~/.grok/auth.json`): it
 only checks that the file is there and asks `grok models` whether the login
 still works, and it reads no usage for this engine. Saved `grok` instances and
 their bots work again as they were, with their sessions. Grok Build stays the

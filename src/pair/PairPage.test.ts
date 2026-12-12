@@ -100,13 +100,13 @@ it("without a code: the command where it works, the app's Settings where the app
     ({ environmentId: "e", label: "MacBook", platform: "darwin", version: "1", capabilities: { remoteSessions: true as const, selfUpdate, ...capabilities } }) as EnvironmentDescriptor;
   expect(noCodeHint(null, false), "before the server describes itself, as before").toBe("command");
   expect(noCodeHint(descriptor("operator"), false)).toBe("command");
-  // `openmausbot pair` is refused on a server the desktop app runs (cli-pairing.ts desktopOwnedRefusal).
+  // `startupbot pair` is refused on a server the desktop app runs (cli-pairing.ts desktopOwnedRefusal).
   expect(noCodeHint(descriptor("desktop-managed"), false)).toBe("app");
   expect(noCodeHint(descriptor("desktop-managed"), true), "the app's own window: its Settings is the page that won't open").toBe("reopen");
   expect(noCodeHint(descriptor("operator", { cloudHome: true }), false)).toBeNull();
   expect(noCodeHint(descriptor("operator", { cloudHome: true, cloudTeam: true }), false)).toBeNull();
   expect(en["pair.noCode.app"]).toContain("Settings → Devices");
-  expect(en["pair.noCode.app"]).not.toContain("openmausbot pair");
+  expect(en["pair.noCode.app"]).not.toContain("startupbot pair");
   expect(en["pair.noCode.reopen"]).toContain("{app}");
 });
 
@@ -149,7 +149,7 @@ it("asks for the code first, with email sign-in as a link below, and says how to
   expect(html).toContain(en["pair.notEncrypted"].replace("'", "&#x27;"));
   expect(html).toContain(en["pair.fromLink"]);
   expect(html).toContain("startupbot://pair?address=http%3A%2F%2F203.0.113.9%3A8799&amp;code=ABCD-EFGH-JK23");
-  expect(html).toContain("openmausbot pair");
+  expect(html).toContain("startupbot pair");
   expect(html.indexOf("<form")).toBeLessThan(html.indexOf(en["pair.code"]));
 });
 

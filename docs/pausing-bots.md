@@ -50,4 +50,4 @@ resumed for each in its own place.
   pauses nothing; it answers `{ botIds, stopped }`.
 
 All of these are admin requests. From a terminal: `openmausbot bots pause | resume (BOT… | --team NAME | --all)` and
-`openmausbot stop (BOT… | --team NAME | --all)` ([the command line](headless-cli.md)).
+`startupbot stop (BOT… | --team NAME | --all)` ([the command line](headless-cli.md)).

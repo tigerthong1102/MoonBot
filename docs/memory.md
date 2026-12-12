@@ -1,7 +1,7 @@
 # Bot memory
 
 By default, bots keep notes between tasks. The notes are plain markdown files in a
-folder on the computer running OpenMausBot — nothing is stored anywhere else,
+folder on the computer running StartupBot — nothing is stored anywhere else,
 and you can open, edit, or delete any of it in any editor. **Bot Settings →
 Memory** shows the same files with a gauge of how much of them actually loads,
 an editor that never overwrites something the bot wrote while you were typing,
@@ -30,7 +30,7 @@ The folder is the bot's private workspace: the directory its file tools work in
 when it has no project folder set. It is created the first time the bot runs a
 turn. **Open in Obsidian** and **Show in Finder** (Explorer, or your file
 manager) in the Memory panel open this folder; because it is on the server's
-disk, those buttons only work from the computer running OpenMausBot — a
+disk, those buttons only work from the computer running StartupBot — a
 paired phone or a remote browser is shown the path instead.
 
 Files are written with owner-only permissions (`0600`), atomically (a crash
@@ -105,7 +105,7 @@ still reaches it: the new value goes into `MEMORY.md` and only then is the
 archived entry struck through, found again by its whole text wherever it now
 sits. When another program changed that entry in between, or held the archive
 locked, the new value stays saved once and the bot is told the old one is
-still live. Writes from OpenMausBot itself never interleave with this; an
+still live. Writes from StartupBot itself never interleave with this; an
 editor or a shell saving `memory/archive.md` in the same instant can still
 win, so the archive is read again just before the write. `replace` and
 `remove` change `MEMORY.md` only. Lines you wrote by hand (no date), health

@@ -5,7 +5,7 @@ import { endSshSession } from "./remote-sessions.mjs";
 // server in their home folder, keep it running as their user, open a tunnel to it and pair this app through that tunnel.
 // Each step is safe to run again, so running the whole thing again repairs or updates what is there.
 import {
-  compareVersions, DEFAULT_INSTALL_FOLDER, DEFAULT_REMOTE_PORT, installKey, installScript, parseLine, preflightScript, preflightVerdict, redact,
+  compareVersions, DEFAULT_INSTALL_FOLDER, LEGACY_INSTALL_FOLDER, DEFAULT_REMOTE_PORT, installKey, installScript, parseLine, preflightScript, preflightVerdict, redact,
   serviceLayout, sshProblem, sshTarget, startScript, uninstallScript, validFolder, validPort, validVersion,
 } from "./server-install-plan.mjs";
 
@@ -101,7 +101,7 @@ export function createServerInstall({ client, tunnels, environments, save, fetch
    * whatever its id (the same place, its install replaced, as after a wipe and Set up again). Two installs reached by
    * different targets (machines cloned from one template) stay two. */
   async function pair({ id, target, sshPort, remotePort, folder, name, install, socket, mint }) {
-    const here = environments().filter((entry) => entry.ssh && (entry.ssh.folder ?? DEFAULT_INSTALL_FOLDER) === folder);
+    const here = environments().filter((entry) => entry.ssh && (entry.ssh.folder ?? LEGACY_INSTALL_FOLDER) === folder);
     const existing = (install ? here.find((entry) => entry.ssh.install === install) : undefined) ?? here.find((entry) => entry.ssh.target === target);
     const localPort = existing?.ssh?.localPort ?? await freePort();
     const ssh = { target, socket, ...(sshPort ? { sshPort } : {}), remotePort, localPort, folder, ...(install ? { install } : {}) };
@@ -135,11 +135,13 @@ export function createServerInstall({ client, tunnels, environments, save, fetch
   }
 
   async function run(input, signal) {
-    const { target, sshPort, folder, port, name } = input;
+    const { target, sshPort, port, name } = input;
+    let { folder } = input;
     emit({ type: "begin", target, name });
     await script(target, "printf '@@done\\n'\n", { sshPort, step: "connect", signal });
     emit({ type: "step", step: "check" });
     const facts = await script(target, preflightScript({ folder, port, version: validVersion(version) ? version : null }), { sshPort, step: "check", signal, connected: true });
+    if (folder === DEFAULT_INSTALL_FOLDER && facts.legacy_folder === "yes") folder = LEGACY_INSTALL_FOLDER;
     emit({ type: "facts", machine: { user: /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}$/.test(facts.user ?? "") ? facts.user : null, os: facts.os, arch: facts.arch, diskMb: Number(facts.disk_mb) || null, node: facts.node, docker: facts.docker === "yes", installed: facts.installed === "none" ? null : facts.installed } });
     const verdict = preflightVerdict(facts);
     if (!verdict.ok) throw new Stop(`machine-${verdict.blocker}`);
@@ -156,7 +158,7 @@ export function createServerInstall({ client, tunnels, environments, save, fetch
     if (!validPort(remotePort)) throw new Stop("port");
     emit({ type: "step", step: "start" });
     const proof = randomBytes(32).toString("base64url");
-    const layout = serviceLayout({ home: facts.home, folder, port: remotePort, pairingDigest: createHash("sha256").update(proof).digest("hex") });
+    const layout = serviceLayout({ home: facts.home, folder, port: remotePort, legacyEntry: facts.legacy_entry === "yes", pairingDigest: createHash("sha256").update(proof).digest("hex") });
     let prepared = false;
     const prepare = async () => {
       if (prepared) return;
@@ -186,7 +188,7 @@ export function createServerInstall({ client, tunnels, environments, save, fetch
     let busy = false;
     let result;
     try {
-      result = await client.run(entry.ssh.target, uninstallScript({ folder: entry.ssh.folder ?? DEFAULT_INSTALL_FOLDER, removeData: removeData === true }), {
+      result = await client.run(entry.ssh.target, uninstallScript({ folder: entry.ssh.folder ?? LEGACY_INSTALL_FOLDER, removeData: removeData === true }), {
         sshPort: entry.ssh.sshPort,
         onLine: (line) => { if (parseLine(line)?.code === "busy") busy = true; },
       });

@@ -18,7 +18,7 @@ import { EncryptedNoCode, PhoneCodeCard, TypedCode, Waiting } from "./CodeCard";
 
 /** One copyable line to run on a new server: the sign-in a tunnel needs, then the server, in one go. */
 const release = startupbotRelease(appVersion());
-const cli = release && `npx --package=${release.archiveUrl} openmausbot`;
+const cli = release && `npx --package=${release.archiveUrl} startupbot`;
 export const SERVER_COMMANDS = cli ? {
   anywhere: `${cli} account login && ${cli} serve --tunnel`,
   tailscale: `${cli} serve --tailscale`,

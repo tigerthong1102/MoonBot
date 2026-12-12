@@ -549,3 +549,26 @@ it("keeps an expired allowance tied to a renewable subscription until Stripe ver
   expect((await summary()).canCancel).toBe(false);
   expect((await Promise.all([replace(),replace()])).map(r=>r.status).sort()).toEqual([200,409]);
 });
+
+it("binds optional referral attribution to the verified wallet and mapped test catalog before checkout",async()=>{
+  const input = {account:"account-a",version:config.version};
+  const path = "/wallet/opc/code";
+  expect((await call(path,a,input)).status).toBe(404);
+  settings.opcSandboxCatalogVersion = config.version;
+  expect((await summary()).opc).toEqual({version:1,enabled:false});
+  writeFileSync(settings.catalog, JSON.stringify({...config,version:"other"}));
+  expect((await summary()).opc).toBeUndefined();
+  expect((await call(path,a,input)).status).toBe(404);
+  writeFileSync(settings.catalog, JSON.stringify(config));
+  expect((await call(path,b,input)).status).toBe(409);
+  const {code} = await (await call(path,a,input)).json();
+  expect(code).toBeTruthy();
+  const assign = "/wallet/opc/attribute";
+  expect((await call(assign,a,{...input,code,confirm:true})).status).toBe(409);
+  const buyer = {...input,account:"account-b",code};
+  expect((await call(assign,b,buyer)).status).toBe(400);
+  expect((await call(assign,b,{...buyer,confirm:true})).status).toBe(200);
+  expect((await call(assign,b,{...buyer,confirm:true})).status).toBe(409);
+  expect(ledger.db.prepare("SELECT buyer,basisPoints FROM opc_referrals").all()).toEqual([{buyer:"account-b",basisPoints:1000}]);
+  expect(ledger.db.prepare("SELECT * FROM orders").all()).toEqual([]);
+});

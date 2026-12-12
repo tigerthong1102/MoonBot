@@ -467,7 +467,6 @@ choose_cli_prefix() {
     "" | "podman exec -it openmausbot openmausbot" | "podman exec -it startupbot openmausbot" | "podman exec -it startupbot startupbot") ;;
     *) CLI_PREFIX=$saved_prefix; return 0 ;;
   esac
-  # The running service may use a different image until restart. Inspect the chosen image without starting the server.
   cli=$(podman run --rm --network none --entrypoint sh "$IMAGE" -c 'if command -v startupbot >/dev/null 2>&1; then printf startupbot; elif command -v openmausbot >/dev/null 2>&1; then printf openmausbot; fi') ||
     fail "Podman could not check the CLI in $IMAGE. The service and its settings were left alone."
   case "$cli" in

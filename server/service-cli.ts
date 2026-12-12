@@ -90,7 +90,9 @@ export function runServiceCommand(input: ServiceInstallInput, io: ServiceIo): nu
     ...(input.label ? { label: input.label } : {}),
     ...(cliPrefix && { cliPrefix }),
   };
-  const rendered = platform === "darwin" ? launchdPlist(spec) : systemdUnit(spec);
+  let rendered: string;
+  try { rendered = platform === "darwin" ? launchdPlist(spec) : systemdUnit(spec); }
+  catch (error) { io.error(error instanceof Error ? error.message : String(error)); return 1; }
   mkdirSync(input.dataDir, { recursive: true, mode: 0o700 });
   writeFileSync(plan.file, rendered, { mode: 0o644 });
   io.log(`wrote ${plan.file}`);
@@ -142,7 +144,7 @@ export function bundleHasSentinel(script: string): boolean {
 
 function runSentinelService(input: ServiceInstallInput, platform: NodeJS.Platform, home: string, io: ServiceIo): number {
   const out = input.sentinelOut ?? defaultSentinelOut(input.dataDir, platform, home, input.env ?? process.env);
-  const plan = sentinelServicePlan(platform, out, home);
+  const plan = sentinelServicePlan(platform, out, home, input.dataDir);
   if (!plan) {
     // printed for the person to run, never executed: /TR takes the whole
     // command line as one argument, with its own quotes escaped

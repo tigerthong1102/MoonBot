@@ -91,7 +91,7 @@ describe("StartupBot service", () => {
     out.length = 0;
     expect(runServiceCommand({ action: "uninstall", dataDir: dir, port: 8799, script: "/x", node: "/n", platform: "linux" }, io)).toBe(0);
     expect(out.join("\n")).toContain("sudo systemctl disable --now startupbot 2>/dev/null || true");
-    expect(out.join("\n")).toContain("sudo systemctl disable --now openmausbot 2>/dev/null || true");
+    expect(out.join("\n")).not.toContain("sudo systemctl disable --now openmausbot");
     expect(runServiceCommand({ action: "install", dataDir: dir, port: 8799, script: "/x", node: "/n", platform: "win32" }, io)).toBe(1);
   });
 

@@ -30,4 +30,13 @@
     <string name="ai_twin_missing">No matching lesson.</string>
     <string name="ai_twin_private_draft">Private draft</string>
     <string name="ai_twin_paused">AI Twin is paused.</string>
+    <string name="ui_language">Language</string>
+    <string name="settings_only_open">Only while open</string>
+    <string name="settings_background_on">StartupBot keeps a permanent notification while this is on, so scheduled reminders and routine results reach you even with the app fully closed.</string>
+    <string name="settings_background_off">Notifications only arrive while the app is open or was recently backgrounded. Turn this on if you rely on scheduled routines to notify you later — it adds a permanent low-priority notification and uses a little more battery.</string>
+    <string name="settings_connected">This computer is connected and responding normally.</string>
+    <string name="settings_connecting">StartupBot is trying the saved connection automatically.</string>
+    <string name="settings_removed">This phone was removed from the computer. Pair it again to reconnect.</string>
+    <string name="settings_unpaired">This phone is not paired with a computer.</string>
+    <string name="settings_always_on">Always on</string>
 </resources>

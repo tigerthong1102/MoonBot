@@ -30,4 +30,13 @@
     <string name="ai_twin_missing">Không tìm thấy bài học phù hợp.</string>
     <string name="ai_twin_private_draft">Bản nháp riêng tư</string>
     <string name="ai_twin_paused">AI Twin đang tạm dừng.</string>
+    <string name="ui_language">Ngôn ngữ</string>
+    <string name="settings_only_open">Chỉ khi mở ứng dụng</string>
+    <string name="settings_background_on">Khi bật, StartupBot duy trì một thông báo thường trực để bạn nhận được lời nhắc và kết quả tác vụ định kỳ ngay cả khi đã đóng hẳn ứng dụng.</string>
+    <string name="settings_background_off">Bạn chỉ nhận được thông báo khi ứng dụng đang mở hoặc vừa chuyển sang chạy nền. Bật tùy chọn này để nhận thông báo từ tác vụ định kỳ sau đó. Một thông báo thường trực có mức ưu tiên thấp sẽ xuất hiện và điện thoại sẽ tốn thêm một chút pin.</string>
+    <string name="settings_connected">Máy tính này đã kết nối và phản hồi bình thường.</string>
+    <string name="settings_connecting">StartupBot đang tự động thử kết nối đã lưu.</string>
+    <string name="settings_removed">Điện thoại này đã bị xóa khỏi máy tính. Hãy ghép đôi lại để kết nối.</string>
+    <string name="settings_unpaired">Điện thoại này chưa ghép đôi với máy tính nào.</string>
+    <string name="settings_always_on">Luôn bật</string>
 </resources>

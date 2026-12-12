@@ -1,6 +1,9 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import android.content.Intent
+import android.content.res.Configuration
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -11,10 +14,12 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.Frame
 import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.core.StreamFrame
+import java.util.Locale
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
@@ -24,6 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -35,6 +41,49 @@ class SettingsReconnectWiringTest {
 
     private val reconnect = "Try reconnecting"
     private val mac = Connection(id = "c1", name = "Mac", host = "127.0.0.1", port = 8810)
+
+    @Test
+    @Config(qualifiers = "de")
+    fun `language opens settings for this app on Android 13 and above`() {
+        val intent = openLanguage("Sprache")
+        assertEquals(Settings.ACTION_APP_LOCALE_SETTINGS, intent.action)
+        assertEquals("package:" + compose.activity.packageName, intent.dataString)
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun `Android 11 follows the system language`() {
+        assertEquals(Settings.ACTION_LOCALE_SETTINGS, openLanguage("Language").action)
+    }
+
+    @Test
+    fun `Android resolves regional packs legacy Indonesian and English fallback`() {
+        val activity = compose.activity
+        val languages = mapOf(
+            "zh-CN" to "语言",
+            "zh-TW" to "語言",
+            "pt-BR" to "Idioma",
+            "id-ID" to "Bahasa",
+            "fa-IR" to "زبان",
+            "sv-SE" to "Language",
+        )
+        for ((tag, expected) in languages) {
+            val config = Configuration().apply { setLocale(Locale.forLanguageTag(tag)) }
+            val context = activity.createConfigurationContext(config)
+            assertEquals(expected, context.getString(R.string.ui_language), tag)
+        }
+    }
+
+    private fun openLanguage(label: String): Intent {
+        val scene = WiringScene(connection = mac)
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) { SettingsScreen(onBack = {}) }
+            }
+        }
+        compose.onNodeWithText(label).performScrollTo().performClick()
+        return shadowOf(compose.activity).nextStartedActivity
+    }
 
     @Test
     fun `the reconnect button opens one stream and stays dead until it settles`() {
@@ -94,23 +143,23 @@ class SettingsReconnectWiringTest {
     fun `the troubleshooting line says what the connection is doing`() {
         assertEquals(
             "This computer is connected and responding normally.",
-            troubleshootingText(Session.Status.Live),
+            troubleshootingText(compose.activity.resources, Session.Status.Live),
         )
         assertEquals(
             "StartupBot is trying the saved connection automatically.",
-            troubleshootingText(Session.Status.Connecting),
+            troubleshootingText(compose.activity.resources, Session.Status.Connecting),
         )
         assertEquals(
             "This phone was removed from the computer. Pair it again to reconnect.",
-            troubleshootingText(Session.Status.Unauthorized),
+            troubleshootingText(compose.activity.resources, Session.Status.Unauthorized),
         )
         assertEquals(
             "This phone is not paired with a computer.",
-            troubleshootingText(Session.Status.Unpaired),
+            troubleshootingText(compose.activity.resources, Session.Status.Unpaired),
         )
         assertEquals(
             "Could not reach the computer.",
-            troubleshootingText(Session.Status.Offline("Could not reach the computer.")),
+            troubleshootingText(compose.activity.resources, Session.Status.Offline("Could not reach the computer.")),
         )
     }
 

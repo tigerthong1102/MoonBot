@@ -82,3 +82,53 @@ The [before](./brief-before.png) and [after](./brief-after.png) captures use Saf
 iPhone 17e simulator on iOS 27.2. A synthetic signed-in shell and temporary pilot fixture drove
 the Vietnamese company view. Both reported a 390 CSS pixel panel with no horizontal overflow.
 This does not qualify sign-in, the native app or any physical phone.
+
+## Recovery and release decision · 12 December 2026
+
+Use an isolated checkout on a POSIX host with Node 24. Run the following from the repository root.
+
+```sh
+pnpm exec vitest run scripts/testing/opc*.test.mjs scripts/testing/mobile-restore-*.test.mjs scripts/testing/ai-pilot.test.mjs --maxWorkers 2
+```
+
+The recovery scenario creates a private temporary ledger and uses the actual loopback gateway,
+SQLite authority and recovery CLI. It supplies a test identity issuer and inserts synthetic
+subscription, grant and refund records. It never requires operator credentials or a funded account.
+
+1. Start a monthly plan with an attributed partner, create an approved company, queue two drafts
+   at a zero provider budget and approve the first.
+2. Stop the child with SIGKILL during an uncommitted deletion. Ordinary recovery must refuse.
+   Run interrupted recovery to a new export. The stale export must fail the rewind check.
+3. Sign in again. Verify the approval and remaining work, retry the completed step, and finish
+   only the missing step. The first retry must leave the revision unchanged.
+4. Check the pending 10% projection. A partial refund must invalidate the previous tax evidence,
+   block new drafts, and retain the owner's ability to read and revoke. New evidence must yield
+   the revised projection. No payout takes place.
+5. Stop cleanly and check for outstanding wallet reservations. Create another export from the
+   intact authority. Read it independently and verify that the revoked source, drafts and plan
+   are absent and the account remains ineligible.
+
+This exercises process loss on a machine with intact storage. It does not qualify recovery after
+loss of the authority volume. Stop service and reconcile independently in that case. Never promote
+an export to the authority or replay a charge based on a missing response. Follow the
+[operator steps](../../../apps/ai-pilot/README.md) before reopening access.
+
+### Coverage since the initial pilot
+
+|Change|Verified behavior|Remaining limit|
+|---|---|---|
+|#386–387|Consent tied to reviewed contact and source, brief for sparse input|No live outreach or measured customer acceptance|
+|#388–389|Test isolation and self-reported time per decision|Self-reported savings require validation|
+|#390|Balanced monthly cash sheet using minor units|No bank import or reconciliation against an external account|
+|#391–392|Up to five predefined tasks with restricted role inputs and independent approval|Only the deterministic gateway path is qualified for internal use|
+
+At main revision `614a935d66`, Safari on a physical iPhone 13 Pro Max completed the five-draft
+scenario through the isolated test harness. At 428 CSS pixels the panel had no horizontal overflow.
+One acceptance, one rejection and a sample time estimate survived reopening. The test revoked
+the source and deleted the company. The login and surrounding chat were simulated.
+
+The same iOS sources passed ten XCUITests on iOS 27.2.1 using a separate development app ID.
+The QA build excluded shared app groups and extensions. It exercised Vietnamese onboarding through
+opening and canceling the email form, navigation, draft retention and structured questions.
+OPC itself was exercised in Safari. Native OPC, live login, signed distribution, production billing,
+provider acceptance, and recovery on other platforms remain unqualified. Keep external access off.

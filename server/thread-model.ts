@@ -9,6 +9,7 @@ export type ThreadEngine = SelectableInstance & { enabled: boolean };
 export type ThreadModelFallback = "unavailable" | "signed-out";
 
 export interface ThreadModelContext extends DefaultSelectionContext {
+  recoverSignedOut?: boolean;
   allows?: (selection: ModelSelection) => boolean;
 }
 
@@ -34,7 +35,7 @@ export function threadModelFallback(
   if (sameModelSelection(own, botModel)) return null;
   const mine = engine(own.instanceId);
   if (!canRunOn(mine, own, context)) return "unavailable";
-  if (!signedOut(mine)) return null;
+  if (!signedOut(mine) || context.recoverSignedOut) return null;
   // On the same engine the bot's model is signed out too, so it never stands in.
   const theirs = engine(botModel.instanceId);
   return canRunOn(theirs, botModel, context) && readyToRun(theirs, context) ? "signed-out" : null;

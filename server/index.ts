@@ -2748,7 +2748,7 @@ function threadEngine(instanceId: string): ThreadEngine | undefined {
 }
 
 /** Availability for the chosen engine when it differs from the bot default. */
-function modelGivesWay(own: ModelSelection, botModel: ModelSelection) { return threadModelFallback(own, botModel, threadEngine, { refusal: policyModelRefusal, ...(hostedModels ? { allows: (selection: ModelSelection) => hostedModels!.allows(selection) } : {}) }); }
+function modelGivesWay(own: ModelSelection, botModel: ModelSelection, recoverSignedOut = false) { return threadModelFallback(own, botModel, threadEngine, { recoverSignedOut, refusal: policyModelRefusal, ...(hostedModels ? { allows: (selection: ModelSelection) => hostedModels!.allows(selection) } : {}) }); }
 
 function skipAuxiliaryModel(botId: string, threadId: string): boolean {
   return Boolean(store.taskByThread(botId, threadId)?.hasStrictTurns || strictTurnSelection(store, botId, threadId));
@@ -7390,8 +7390,8 @@ async function beginTurn(
   if (strictSelection && !store.taskByThread(botId, threadId)?.hasStrictTurns) store.patchTask(botId, threadId, { hasStrictTurns: true });
   if (!strictSelection) {
     limitFailovers.restore(botId, threadId);
-    const own = store.taskByThread(botId, threadId)?.modelSelection, defaults = store.bot(botId)?.modelSelection;
-    if (own && defaults && modelGivesWay(own, defaults)) {
+    const own = store.taskByThread(botId, threadId)?.modelSelection, profile = store.bot(botId);
+    if (own && profile && modelGivesWay(own, profile.modelSelection, startupBackups(profile, cfg.automaticRecovery).length > 0)) {
       throw Object.assign(new Error("The selected model is unavailable. Reconnect its provider or choose another model."), { status: 409, code: "model_unavailable" });
     }
   }

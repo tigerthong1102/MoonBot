@@ -309,6 +309,15 @@ describe("threadModelFallback", () => {
     expect(threadModelFallback({ ...spare, variant: "low" }, sonnet, engines({}))).toBeNull();
   });
 
+  it("lets configured recovery handle sign-out while keeping availability and policy checks", () => {
+    const signedOut = engine("spare", { snapshot: snapshot({ authenticated: false }) });
+    const available = engines({ spare: signedOut });
+    expect(threadModelFallback(spare, sonnet, available, { recoverSignedOut: true })).toBeNull();
+    expect(threadModelFallback(spare, sonnet, available, { recoverSignedOut: false })).toBe("signed-out");
+    expect(threadModelFallback(spare, sonnet, available, { recoverSignedOut: true, allows: () => false })).toBe("unavailable");
+    expect(threadModelFallback(spare, sonnet, engines({ spare: undefined }), { recoverSignedOut: true })).toBe("unavailable");
+  });
+
   it("gives way to a signed-out engine only when the bot's model is on another engine that can run", () => {
     const signedOut = engine("spare", { snapshot: snapshot({ authenticated: false }) });
     expect(threadModelFallback(spare, sonnet, engines({ spare: signedOut }))).toBe("signed-out");

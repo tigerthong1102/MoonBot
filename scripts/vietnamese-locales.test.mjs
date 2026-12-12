@@ -12,23 +12,35 @@ test("every English desktop message has Vietnamese text and the same arguments",
   for (const [key, value] of Object.entries(translations)) assert.doesNotMatch(value, /<unk>|ZX[A-Z]QZ/, key);
 });
 
-test("Vietnamese iOS app and share catalogs preserve every localized format argument", () => {
+const desktopLanguages = Object.keys(load("shared/app-language-names.json"));
+const translations = desktopLanguages.filter(tag => tag !== "en");
+const iosTag = tag => ({ zh: "zh-Hans", "zh-tw": "zh-Hant", "pt-br": "pt-BR" })[tag] ?? tag;
+const androidFolder = tag => "values-" + ({ "zh-tw": "zh-rTW", "pt-br": "pt-rBR", id: "in" }[tag] ?? tag);
+
+test("iOS app and share catalogs cover every desktop language and preserve format arguments", () => {
   const formats = (value) => (value.match(/%(?:\d+\$)?(?:lld|ld|@|d|f|s)/g) ?? []).sort();
   for (const file of ["App/Localizable", "ShareExtension/Localizable", "App/PhoneTwin", "App/StartupBotMobile"]) {
     const catalog = load("ios/" + file + ".xcstrings").strings;
     for (const [english, entry] of Object.entries(catalog)) {
       if (entry.shouldTranslate === false) continue;
-      const vi = entry.localizations?.vi?.stringUnit;
-      assert.ok(vi, english);
-      assert.equal(vi.state, "translated", english);
-      assert.ok(vi.value.trim(), english);
-      assert.doesNotMatch(vi.value, /<unk>|ZX[A-Z]QZ/, english);
-      assert.deepEqual(formats(vi.value), formats(english), english);
+      for (const tag of translations) {
+        const value = entry.localizations?.[iosTag(tag)];
+        const label = [file, tag, english].join(" / ");
+        const plural = value?.variations?.plural;
+        if (plural) assert.ok(plural.other, label);
+        for (const variant of plural ? Object.values(plural) : [value]) {
+          const unit = variant?.stringUnit;
+          assert.equal(unit?.state, "translated", label);
+          assert.ok(unit.value.trim(), label);
+          assert.doesNotMatch(unit.value, /<unk>|ZX[A-Z]QZ/, label);
+          assert.deepEqual(formats(unit.value), formats(english), label);
+        }
+      }
     }
   }
 });
 
-test("Vietnamese Android resources cover all translatable strings and preserve format arguments", async () => {
+test("Android exposes every desktop language and preserves translated format arguments", async () => {
   const window = new Window();
   try {
     const parser = new window.DOMParser();
@@ -44,13 +56,22 @@ test("Vietnamese Android resources cover all translatable strings and preserve f
       return entries;
     }
     const formats = value => (value.match(/%(?:\d+\$)?[sdf]/g) ?? []).sort();
+    const config = readFileSync(new URL("../android/app/src/main/res/xml/locales_config.xml", import.meta.url), "utf8");
+    const locales = parser.parseFromString(config, "application/xml").querySelectorAll("locale");
+    const tags = [...locales].map(item => item.getAttribute("android:name").toLowerCase());
+    assert.equal(tags[0], "en");
+    assert.deepEqual(tags.sort(), [...desktopLanguages].sort());
     for (const bundle of ["main", "preview"]) {
-      const english = strings(bundle, "values"), vi = strings(bundle, "values-vi");
+      const english = strings(bundle, "values");
       assert.ok(english.size > 0);
-      assert.deepEqual([...vi.keys()].sort(), [...english.keys()].sort());
-      for (const [name, text] of vi) {
-        assert.ok(text.trim(), name);
-        assert.deepEqual(formats(text), formats(english.get(name)), name);
+      for (const tag of translations) {
+        const localized = strings(bundle, androidFolder(tag));
+        assert.deepEqual([...localized.keys()].sort(), [...english.keys()].sort(), tag);
+        for (const [name, text] of localized) {
+          assert.ok(text.trim(), tag + " " + name);
+          assert.doesNotMatch(text, /<unk>|ZX[A-Z]QZ/, tag + " " + name);
+          assert.deepEqual(formats(text), formats(english.get(name)), tag + " " + name);
+        }
       }
     }
   } finally {

@@ -328,6 +328,11 @@ export function installCompany({el,api,owner,locale,localOnly=false}) {
       item.append(node("summary",draftTitle(task,tasks,t)+" · "+t(task.status)),node("pre",task.output));
       if (task.ken) {
         if (task.question) item.querySelector("summary").after(node("p",task.question));
+        if (task.outcomeFrom) {
+          const prior=tasks.find(t=>t.ken && t.id===task.outcomeFrom && t.status==="accepted");
+          if (prior?.outcome) item.querySelector("pre").before(node("strong",t("usedReport")),node("p",prior.outcome));
+        }
+        if (task.outcome) item.append(node("strong",t("ownerReport")),node("p",task.outcome));
         item.append(node("p","Ken · "+task.model+" · "+t("checkPriority")));
         const cost=task.providerCostMicros;
         if (task.modelCalls===1 && Number.isSafeInteger(cost) && cost>=0) {

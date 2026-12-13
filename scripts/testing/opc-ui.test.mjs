@@ -220,12 +220,18 @@ it.each(["vi","en"])("shows the company limit before collecting new input in %s"
   expect(await open("pilot","add")).toEqual([...names.slice(0,7),t("add")]);
 });
 
-it.each([["en","."],["vi",","]])("shows each Ken fee independently of the total in %s",async(locale,separator)=>{
+it.each([["en","."],["vi",","],["en",".",true],["vi",",",true]])(
+  "shows each Ken fee independently of the total in %s (%s, result %s)",async(locale,separator,reported)=>{
   vi.stubGlobal("document",new Window().document);
   document.body.innerHTML='<details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details>';
   const t=companyText(locale);
   const tasks=[4,6].map((cost,i)=>({id:String(i),kind:"ken",ken:true,model:"chosen",question:"Question "+i,
     output:"Answer "+i,status:"review",modelCalls:1,providerCostMicros:cost}));
+  if (reported) {
+    tasks[0].outcomeFrom=tasks[1].id;
+    tasks[1].status="accepted";
+    tasks[1].outcome="Phone layout unreadable.";
+  }
   const data={id:"one",revision:5,profile:{name:"Studio",goal:"Test",source:"File"},history:[],tasks};
   const api=async (_path,body)=>Response.json(body.action==="list"?{companies:[{id:"one",name:"Studio"}]}:data);
   installCompany({el,api,locale,owner:()=>"alice"})("pilot");
@@ -242,8 +248,14 @@ it.each([["en","."],["vi",","]])("shows each Ken fee independently of the total 
     const draft=Array.from(el("opcContent").querySelectorAll("pre")).find(n=>n.textContent==="Answer "+i).parentElement;
     const title=t("ken")+" · #"+(2-i);
     expect(draft.querySelector("summary").textContent).toContain(title);
-    expect(el("opcContent").querySelector("[data-today]").textContent).toContain(t("viewDraft")+" · "+title);
+    if (i===0 || !reported) expect(el("opcContent").querySelector("[data-today]").textContent).toContain(t("viewDraft")+" · "+title);
     expect(draft.textContent).toContain("Question "+i);
     expect(draft.textContent).toContain(t("draftFee")+" · USD 0"+separator+"00000"+cost);
   }
+  if (!reported) return;
+  const [current,prior]=Array.from(el("opcContent").querySelectorAll("pre"),p=>p.parentElement);
+  expect(prior.textContent).toContain(t("ownerReport"));
+  expect(prior.textContent).toContain(tasks[1].outcome);
+  expect(current.textContent).toContain(t("usedReport"));
+  expect(current.textContent).toContain(tasks[1].outcome);
 });

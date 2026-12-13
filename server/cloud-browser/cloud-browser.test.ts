@@ -48,10 +48,11 @@ afterEach(async () => {
 function browser(overrides: Partial<CloudBrowserDeps> & { budget?: number; awakeMinutes?: number } = {}) {
   const now = () => clock;
   const { budget, awakeMinutes, ...rest } = overrides;
+  const usage = used;
   const created = createCloudBrowser({
     dataDir: dir,
     ops: () => providerOps(() => ({}) as AppConfig),
-    used: (owner, windowMs) => { used.push([owner, windowMs]); },
+    used: (owner, windowMs) => { usage.push([owner, windowMs]); },
     closeEngine: async (closed) => { engineClosed.push(closed); },
     held: () => held,
     now,
@@ -329,15 +330,26 @@ describe("a personal Cloud's bot browsers in the Cloud's browser sandbox", () =>
   it("never keeps a call waiting past the open deadline: a sandbox stuck coming up opens the home's browser, and is ready for the next call", async () => {
     expect(OPEN_DEADLINE_MS).toBe(12_000);
     fake.state = "archived";
-    fake.stall.set("/browser", 600);
-    const cloud = browser({ openDeadlineMs: 150 });
-    const started = Date.now();
-    expect(await cloud.open(request())).toEqual({ home: "slow" });
-    expect(Date.now() - started, "answered at the deadline, not when the sandbox was").toBeLessThan(550);
-    expect(cloud.report().fallbacks).toMatchObject({ slow: 1 });
-    // It went on coming up meanwhile, timed by the idle path from its start: the next call finds it awake.
-    await vi.waitFor(() => expect(fake.launches()).toBe(1));
-    await vi.waitFor(() => expect(cloud.busy(BROWSER_SANDBOX_OWNER)).toBe(false));
+    fake.stall.set("/browser", OPEN_DEADLINE_MS + 600);
+    const cloud = browser();
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    try {
+      const started = Date.now();
+      const answered = vi.fn();
+      void cloud.open(request()).then(answered);
+      await vi.waitFor(() => expect(fake.stall.has("/browser")).toBe(false), { timeout: 3000 });
+      await vi.advanceTimersByTimeAsync(OPEN_DEADLINE_MS - (Date.now() - started) - 1);
+      expect(answered).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(answered).toHaveBeenCalledExactlyOnceWith({ home: "slow" });
+      expect(cloud.report().fallbacks).toMatchObject({ slow: 1 });
+      expect(fake.launches()).toBe(0);
+      await vi.advanceTimersByTimeAsync(OPEN_DEADLINE_MS + 600);
+      await vi.waitFor(() => expect(fake.launches()).toBe(1));
+      await vi.waitFor(() => expect(cloud.busy(BROWSER_SANDBOX_OWNER)).toBe(false));
+    } finally {
+      vi.useRealTimers();
+    }
     // Given up during the launch: nothing more was spent on the abandoned call: no connection, no carry, its Chrome quit.
     expect(fake.upgrades).toEqual([]);
     expect(fake.commands, "no cookie carried").toEqual([]);

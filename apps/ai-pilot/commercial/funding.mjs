@@ -68,7 +68,6 @@ function validDeclaration(declaration, now) {
 
 export function sandboxFunding(s, read) {
   if (s.environment !== "sandbox") throw new Fault(409, "sandbox_only");
-  // Keep the latest observation even when the status does not change between polls.
   s.db.exec("CREATE TABLE IF NOT EXISTS ai_funding_low(singleton INTEGER PRIMARY KEY CHECK(singleton=1), at INTEGER NOT NULL)");
   let sample, running, previous;
   function snapshot(now = Date.now()) {

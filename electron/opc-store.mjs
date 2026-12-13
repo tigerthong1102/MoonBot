@@ -1,3 +1,4 @@
+import { localObjectives } from "./opc-objective.mjs";
 import { unlockProfile } from "./opc-profile.mjs";
 import { localDrafts } from "./opc-ollama.mjs";
 import { DatabaseSync } from "node:sqlite";
@@ -41,22 +42,32 @@ function workspace(file,http,owner,save,load,current) {
     db.close();
     throw error;
   }
+  let inferring=false;
+  const goals=save && localObjectives(http,execute);
   const drafts=localDrafts(http,id=>execute({action:"read",id}).data,execute);
   return {
-    close() { drafts.close(); db.close(); },
+    close() { goals?.close(); drafts.close(); db.close(); },
     run(body) {
       if (!body || typeof body !== "object" || Array.isArray(body) ||
           Object.hasOwn(body,"account") || Object.hasOwn(body,"owner")) return { error: "opc_invalid" };
-      if (body.action==="localDraft") return drafts.generate(body);
+      if (!goals && body.action==="localDraft") return drafts.generate(body);
+      if (body.action==="localDraft" || (goals && ["kenPlan","kenApprove","kenCorrect"].includes(body.action))) {
+        if (inferring) return {error:"opc_busy"};
+        inferring=true;
+        const task=body.action==="localDraft" ? drafts.generate(body) : goals.handle(body);
+        return task.finally(()=>{inferring=false;});
+      }
+      if (goals && typeof body.action==="string" && body.action.startsWith("ken") && body.action!=="kenCommit")
+        return goals.handle(body);
       return execute(body);
     },
   };
-  function execute(body,generated) {
+  function execute(body,generated,objective) {
     try {
       current?.();
       db.exec("BEGIN IMMEDIATE");
       const before=db.prepare("SELECT total_changes() n").get().n;
-      const data = company(owner, body, { freshDraft: true, generated });
+      const data = company(owner, body, { freshDraft: true, generated,objective });
       if (save && db.prepare("SELECT total_changes() n").get().n!==before) save(db);
       db.exec("COMMIT");
       return { data };

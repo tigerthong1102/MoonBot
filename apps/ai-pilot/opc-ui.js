@@ -4,7 +4,7 @@ import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
 import { companyText } from "./opc-copy.js";
 
-export function installCompany({el,api,owner,locale,localOnly=false,privateProfile=false}) {
+export function installCompany({el,api,owner,locale,localOnly=false,privateProfile=false,goalView}) {
   const panel = el("opc"), content = el("opcContent"), notice = el("opcStatus");
   const label = companyText(locale);
   const t = key => (privateProfile && label(key+"Private")) || (localOnly && label(key+"Local")) || label(key);
@@ -144,6 +144,32 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
     cashError.setAttribute("role","alert");
     sheet.append(cash,cashError);
     optional.append(node("p",t("cashHelp")),node("pre","2026-01,VND,100000,130000\n2026-01-02,A1,in,50000\n2026-01-03,A2,ai,20000"),sheet);
+    if (privateProfile) {
+      const file=node("input");
+      file.type="file";
+      file.accept=".csv,.tsv";
+      const label=node("label",locale==="vi"?"Nhập bảng CSV hoặc TSV trên máy":"Import a local CSV or TSV");
+      label.append(file);
+      optional.append(label);
+      file.onchange=async()=>{
+        const item=file.files[0];
+        if (!item) return;
+        const old=cash.value;
+        try {
+          if (item.size>72000 || !/\.(csv|tsv)$/i.test(item.name)) throw Error();
+          const text=await item.text();
+          if (file.files[0]!==item || old!==cash.value) return;
+          const report=reconcileCash(text,locale);
+          if (!report.text) {
+            cashError.textContent=t(report.error)+" · "+(report.delta??report.line);
+            return;
+          }
+          cash.value=text;
+          inputs.cashSource.value=item.name;
+          cashError.textContent=report.text;
+        } catch {cashError.textContent=t("opc_cash_invalid");}
+      };
+    }
     const resetConsent = () => { inputs.consent.checked = false; };
     let priorCustomer = inputs.customer.value.trim();
     inputs.customer.oninput = () => {
@@ -269,6 +295,7 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
     const items=new Map();
     if (profile.revoked) content.append(node("p",t("revoked")));
     else content.append(founderToday(data,{node,button,t,locale,access,items}));
+    if (privateProfile && goalView && !profile.revoked) content.append(goalView(data,{node,t,request,locale,api,notice}));
     const confirmation = node("details");
     if (!profile.revoked && !paused && access === "pilot" && data.stale) {
       confirmation.append(node("summary",t("opc_stale")));

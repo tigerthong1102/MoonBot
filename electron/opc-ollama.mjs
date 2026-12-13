@@ -3,7 +3,7 @@ import {requireFresh} from "../apps/ai-pilot/opc-work.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
 
 function fail() { throw new Fault(409,"opc_local_failed"); }
-async function query(http,route,signal,body) {
+export async function query(http,route,signal,body) {
   const response=await http("http://127.0.0.1:11434/api/"+route,{
     signal,redirect:"error",method:body?"POST":"GET",
     ...(body?{headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{}),
@@ -38,14 +38,8 @@ export function localDrafts(http,read,save) {
     }
     try {
       inputs();
-      const tags=await query(http,"tags",signal);
-      const installed=tags.models.find(m=>m.name===model && m.model===model);
-      if (!installed || installed.details?.format!=="gguf" || installed.remote_host || installed.remote_model ||
-          !/^[a-f0-9]{64}$/.test(installed.digest) || !(installed.size>0)) fail();
+      const installed=await installedModel(http,model,signal);
       if (closed || signal.aborted) fail();
-      const info=await query(http,"show",signal,{model});
-      if (closed || signal.aborted || info.remote_host || info.remote_model ||
-          info.details?.format!=="gguf" || !info.model_info?.["general.architecture"]) fail();
       const fields=inputs();
       const sales=kind==="sales";
       const prompt=sales
@@ -92,4 +86,18 @@ function compose(f,sales,next) {
     (vi?"Dành cho ":"For ")+f.audience+" · "+f.name;
   const terms=sales && f.quote ? (vi?"Báo giá · ":"Quote · ")+f.quote : "";
   return [opening,f.product,terms,ask].filter(Boolean).join("\n\n");
+}
+
+
+export async function installedModel(http,model,signal) {
+  if (typeof model!=="string" || !/^[a-zA-Z0-9._-]{1,80}:[a-zA-Z0-9._-]{1,80}$/.test(model) || /cloud/i.test(model)) fail();
+  const tags=await query(http,"tags",signal);
+  const installed=tags.models.find(m=>m.name===model && m.model===model);
+  if (!installed || !["gguf","safetensors"].includes(installed.details?.format) || installed.remote_host || installed.remote_model ||
+      !/^[a-f0-9]{64}$/.test(installed.digest) || !(installed.size>0)) fail();
+  if (signal.aborted) fail();
+  const info=await query(http,"show",signal,{model});
+  if (signal.aborted || info.remote_host || info.remote_model ||
+      info.details?.format!==installed.details.format || !info.model_info?.["general.architecture"]) fail();
+  return installed;
 }

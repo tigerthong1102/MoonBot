@@ -52,6 +52,15 @@ function following({time,timeZone,weekday},now) {
   } catch { invalid(); }
 }
 
+function retireObjective(state) {
+  const job=state.objective;
+  if (!job) return;
+  const calls=job.calls.map(c=>c.status==="running"?{...c,status:"unknown"}:c);
+  const archived={...job,calls,archivedAt:Date.now()};
+  state.previousGoals=[archived,...state.previousGoals??[]].slice(0,5);
+  delete state.objective;
+}
+
 function prepare(state,kind,now,origin="manual") {
   const output = draft(kind,state.profile,now);
   const {role,version:roleVersion} = roleFor(kind);
@@ -78,7 +87,7 @@ export function companyStore(db, {localOnly = false} = {}) {
   const read = db.prepare("SELECT revision,state FROM opc_companies WHERE owner=? AND id=?");
   const version = db.prepare("SELECT version FROM opc_versions WHERE owner=?");
   const bump = db.prepare("INSERT INTO opc_versions VALUES(?,1) ON CONFLICT(owner) DO UPDATE SET version=version+1");
-  return function company(owner, body, {freshDraft=false,hosted=false,occurrence,generated}={}) {
+  return function company(owner, body, {freshDraft=false,hosted=false,occurrence,generated,objective}={}) {
     if (generated && (!localOnly || body.action!=="draft")) invalid();
     if (localOnly && (hosted || occurrence)) invalid();
     if (!db.isTransaction) throw new Error("Company operation requires a transaction");
@@ -150,7 +159,11 @@ export function companyStore(db, {localOnly = false} = {}) {
       bump.run(owner);
       return index();
     }
-    if (action === "plan") {
+    if (action==="kenCommit") {
+      if (!localOnly || objective===undefined) invalid();
+      if (objective===null) retireObjective(state);
+      else state.objective=objective;
+    } else if (action === "plan") {
       state.plan = planWork(state,body,now);
     } else if (action === "replace") {
       const profile = approved(body.profile,now);
@@ -170,6 +183,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       history.archive(owner,id,state.tasks,now);
       state.history = [state.profile,...state.history].slice(0,4);
       state.profile = profile;
+      retireObjective(state);
       delete state.plan;
       state.tasks = [];
     } else if (action === "revoke") {
@@ -179,6 +193,8 @@ export function companyStore(db, {localOnly = false} = {}) {
       delete state.plan;
       state.tasks = [];
       delete state.checks;
+      delete state.objective;
+      delete state.previousGoals;
       history.clear(owner,id);
       state.history = [];
       delete state.schedule;
@@ -192,6 +208,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       if (now - state.profile.updatedAt < 86400000) throw new Fault(409,"opc_changed");
       delete state.plan;
       state.profile.updatedAt = now;
+      retireObjective(state);
       for (const task of state.tasks) {
         if (task.status !== "review" || !workKinds.includes(task.kind)) continue;
         if (task.local) {

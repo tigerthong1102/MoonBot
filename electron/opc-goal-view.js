@@ -112,7 +112,7 @@ export function goalView(data,{node,t,request,locale,api,notice}) {
     line(text("Next step","Bước tiếp theo"),a.next,item);
     if (a.warnings?.length) {
       item.open=true;
-      item.append(node("p",text("Correction required. Check recipient and unsupported numbers or terms.","Cần sửa. Kiểm tra tên khách, số liệu và điều khoản chưa có căn cứ.")));
+      item.append(node("p",text("Correction required. Check recipient, figures, attachments and claims.","Cần sửa. Kiểm tra tên khách, số liệu, tệp đính kèm và thông tin chưa có căn cứ.")));
     }
     if (o.status==="review" && o.limit<o.roles.length+6 && !data.paused && !data.stale) {
       const feedback=node("textarea");

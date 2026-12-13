@@ -4,7 +4,7 @@ export async function stagingBudget(api, management, workspace) {
   const { data } = await api("workspaces/" + workspace + "/budgets/lifetime", management);
   check(
     data?.workspace_id === workspace &&
-      data.reset_interval === "lifetime" &&
+      data.reset_interval === null &&
       Number.isFinite(data.limit_usd) &&
       data.limit_usd > 0 &&
       data.limit_usd <= 1,

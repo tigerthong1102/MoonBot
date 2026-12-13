@@ -91,6 +91,7 @@ test("managed modules add no unreviewed provider transports or external SDK impo
       "inference.mjs fetch",
       ...Array(4).fill("inference.mjs chat/completions"),
       ...Array(3).fill("inference.mjs openRouter"),
+      "live-runtime.mjs OPENROUTER_MANAGEMENT_KEY",
       "paddle.mjs fetch",
       "payos-api.mjs fetch",
       "payos-check.mjs fetch",

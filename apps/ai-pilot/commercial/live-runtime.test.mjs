@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { randomUUID } from "node:crypto";
+import { liveSettings, openLive } from "./live-runtime.mjs";
+import { startWorkers } from "./runtime.mjs";
+
+function fixture(t) {
+  const root = mkdtempSync(join(tmpdir(), "startupbot-config-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const workspace = randomUUID();
+  const config = {
+    origin: "https://billing.example.org",
+    accounts: "https://accounts.example.org",
+    environment: "live",
+    workspace, liveFunding: { workspace, ceilingMicros: 50000000, reserveMicros: 1000000 },
+    clientToken: "live_fixture",
+  };
+  const env = {
+    AI_AUTHORITY: join(root, "authority"), AI_EXPORT: join(root, "export.sqlite"),
+    AI_RECOVERY_DIR: join(root, "backup"), AI_CONFIG: join(root, "config.json"),
+    STARTUPBOT_LIVE_ORIGIN: config.origin, PADDLE_ENVIRONMENT: "live",
+    OPENROUTER_MANAGEMENT_KEY: "fixture", STARTUPBOT_AI_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+    PADDLE_API_KEY: "pdl_live_apikey_fixture", PADDLE_WEBHOOK_SECRET: "pdl_ntfset_fixture",
+  };
+  writeFileSync(env.AI_CONFIG, JSON.stringify(config));
+  return { config, env };
+}
+
+test("Live will not borrow staging credentials, one-dollar acceptance or a missing recovery domain", async (t) => {
+  const { env, config } = fixture(t);
+  assert.equal(liveSettings(env).port, 8719);
+  for (const overrides of [
+    { STARTUPBOT_LIVE_ORIGIN: "https://other.example.org" }, { PADDLE_ENVIRONMENT: "sandbox" },
+    { STARTUPBOT_COMMERCIAL_SANDBOX: "1" }, { AI_RECOVERY_DIR: "" }, { PAYOS_MODE: "verify-only" },
+    { STARTUPBOT_AI_ENCRYPTION_KEY: "" }, { PADDLE_API_KEY: "pdl_sdbx_apikey_fixture" },
+    { AI_COMMERCIAL_PORT: "-1" }, { OPENROUTER_MANAGEMENT_KEY: "" },
+  ]) await assert.rejects(openLive({ ...env, ...overrides }, "serve-live"), /live_(configuration|credentials|port)/);
+  for (const overrides of [
+    { invitedEmails: ["legacy@example.org"] }, { sandboxPrepaid: {} }, { acceptance: {} },
+    { liveFunding: { workspace: randomUUID() } }, { clientToken: "test_fixture" },
+    { accounts: config.origin }, { accounts: "http://accounts.example.org" },
+  ]) {
+    writeFileSync(env.AI_CONFIG, JSON.stringify({ ...config, ...overrides }));
+    await assert.rejects(openLive(env, "check-live"), /live_(configuration|credentials|origin)/);
+  }
+  await assert.rejects(openLive(env, "serve"), /live_command/);
+  assert.equal(existsSync(env.AI_RECOVERY_DIR), false);
+  assert.equal(existsSync(env.AI_AUTHORITY), false);
+  assert.equal(existsSync(env.AI_EXPORT), false);
+});
+
+test("shutdown waits for both queued payment processing and usage settlement", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const settle = Promise.withResolvers();
+  const grant = Promise.withResolvers();
+  const calls = [];
+  const ai = {
+    drain() { calls.push("settle"); return settle.promise; },
+    recurring: { async tick() { calls.push("routine"); } },
+    work: { prune() { calls.push("prune"); } },
+  };
+  const stop = startWorkers(ai, { drain() { calls.push("grant"); return grant.promise; } }, () => calls.push("routes"));
+  t.mock.timers.tick(15000);
+  assert.deepEqual(calls, ["routes", "settle", "grant", "prune", "routine"]);
+  let done = false;
+  const closed = stop().then(() => { done = true; });
+  settle.resolve();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(done, false);
+  grant.resolve();
+  await closed;
+  t.mock.timers.tick(60000);
+  assert.equal(calls.length, 5);
+});

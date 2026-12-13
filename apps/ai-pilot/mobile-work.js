@@ -54,6 +54,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   remember.onchange = () => {
     if (mounted() && !w.job && !w.pending) w.remember = remember.checked;
   };
+  const back = add("button", t("commercialBack"));
   const recent = add("button", t("commercialSaved"));
   const saved = add("div");
   saved.setAttribute("aria-live", "polite");
@@ -77,7 +78,8 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     if (!mounted()) return;
     log.textContent = w.log;
     cap.textContent = t("commercialScope") + " " + usd(w.job?.budget ?? 50000);
-    recent.disabled = !!w.pending;
+    back.hidden = !w.previous;
+    back.disabled = recent.disabled = !!w.pending;
     remember.disabled = !!w.job || !!w.pending;
     remember.checked = !!w.remember;
     rememberLabel.hidden = !model;
@@ -91,7 +93,8 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     reset.disabled = !!w.pending;
     download.hidden = !w.log;
     if (!model) {
-      mode.hidden = column.hidden = file.hidden = text.hidden = step.hidden = reset.hidden = true;
+      mode.hidden = column.hidden = file.hidden = step.hidden = reset.hidden = true;
+      text.remove();
     }
     validate();
   };
@@ -108,6 +111,21 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     });
     file.value = "";
   };
+  function capture() {
+    const { job, kind, text, log, notice, remember, done, check } = w;
+    if (!job && !text && !log) return;
+    return { job, kind, text, log, notice, remember, done, check, letter: column.value };
+  }
+  back.onclick = () => {
+    if (!mounted() || w.pending || !w.previous) return;
+    const previous = w.previous;
+    w.previous = capture();
+    file.value = "";
+    column.value = previous.letter;
+    Object.assign(w, previous);
+    saved.replaceChildren();
+    paint();
+  };
   async function load(operation, info = {}) {
     const data = await (await api("commercial-work", { ...info, operation, period })).json();
     if (data.commercial?.period !== period || data.task !== info.task) throw Error(t("error"));
@@ -122,20 +140,22 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     b.onclick = async () => {
       if (!mounted() || w.pending) return;
       if (op === "forget" && !window.confirm(t("commercialConfirmRemove"))) return;
-      if (op === "restore" && (w.job || w.text) && !window.confirm(t("commercialReplace"))) return;
       w.pending = true;
       paint();
       try {
         const r = await load(op, info);
         if (!valid()) return;
         if (op === "forget") {
+          if (w.previous?.job?.task === info.task) w.previous = undefined;
           if (w.job?.task === info.task) discard();
           row.remove();
         } else if (op === "stop") {
+          if (w.previous?.job?.task === info.task) w.previous.done = true;
           if (w.job?.task === info.task) w.done = true;
           b.remove();
           w.notice = t("commercialEnded");
         } else {
+          w.previous = capture() ?? w.previous;
           discard();
           w.kind = info.kind;
           w.job = { ...info, period, step: r.steps, continuation: r.continuation, saveProgress: true };

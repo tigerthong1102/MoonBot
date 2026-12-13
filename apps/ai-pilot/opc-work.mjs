@@ -44,16 +44,16 @@ export function hostCapacity() {
 export function workAdmission(readLimit=hostCapacity) {
   const active = new Map();
   let total=0;
-  return async (owner,verify)=>{
+  return async (owner,verify,weight=1)=>{
     const limit = readLimit();
     const count = active.get(owner) ?? 0;
-    if (count>=limit || total>=Math.min(16,limit*4)) throw new Fault(429,"opc_busy");
-    active.set(owner,count+1);
-    total++;
+    if (!Number.isSafeInteger(weight) || weight<1 || count+weight>limit || total+weight>Math.min(16,limit*4)) throw new Fault(429,"opc_busy");
+    active.set(owner,count+weight);
+    total+=weight;
     try { return await verify(); }
     finally {
-      total--;
-      const next = active.get(owner)-1;
+      total-=weight;
+      const next = active.get(owner)-weight;
       if (next) active.set(owner,next);
       else active.delete(owner);
     }

@@ -1,3 +1,4 @@
+import { parallelReviews } from "./parallel-team.mjs";
 import { workRecovery } from "./work-recovery.mjs";
 import { randomUUID } from "node:crypto";
 import { roleFor, workKinds } from "../opc-roles.js";
@@ -96,12 +97,13 @@ function turn(kind, step, text, history) {
     ),
   };
 }
-export function workEngine(s, master, generate) {
+export function workEngine(s, master, generate, readCapacity) {
   s.db
     .exec(`CREATE TABLE IF NOT EXISTS ai_work(owner TEXT,task TEXT,grantId TEXT NOT NULL REFERENCES grants(id),kind TEXT NOT NULL,budget INTEGER NOT NULL,stopped INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(owner,task));
+ CREATE TABLE IF NOT EXISTS ai_parallel_work(owner TEXT,task TEXT,PRIMARY KEY(owner,task),FOREIGN KEY(owner,task) REFERENCES ai_work(owner,task));
  CREATE TABLE IF NOT EXISTS ai_rejected_steps(owner TEXT,task TEXT,step INTEGER,request TEXT,role TEXT NOT NULL,PRIMARY KEY(owner,request),FOREIGN KEY(owner,task) REFERENCES ai_work(owner,task),FOREIGN KEY(owner,request) REFERENCES requests(owner,id));
  CREATE TABLE IF NOT EXISTS ai_steps(owner TEXT,task TEXT,step INTEGER,request TEXT,role TEXT NOT NULL,PRIMARY KEY(owner,task,step),UNIQUE(owner,request),FOREIGN KEY(owner,task) REFERENCES ai_work(owner,task),FOREIGN KEY(owner,request) REFERENCES requests(owner,id));`);
-  const admit = workAdmission();
+  const admit = workAdmission(readCapacity);
   const row = (owner, task) => s.get("SELECT * FROM ai_work WHERE owner=? AND task=?", owner, task);
   const usage = (owner, task) =>
     s.get(
@@ -151,6 +153,8 @@ export function workEngine(s, master, generate) {
               parent.budget === budget,
         "work_changed",
       );
+      if (parent && step < workKinds.length)
+        check(!s.get("SELECT 1 FROM ai_parallel_work WHERE owner=? AND task=?", owner, task), "work_changed");
       const billed = usage(owner, task);
       check(billed.steps === step, "work_changed");
       check(!billed.pending, "pending_reconciliation");
@@ -178,6 +182,37 @@ export function workEngine(s, master, generate) {
     if (kind === "team" && !step) {
       const placeholder = workKinds.map((k) => ({ role: roleFor(k).role, analysis: "x".repeat(600) }));
       check(bodySize(turn(kind, workKinds.length, text, placeholder).body) <= maxBodyBytes, "invalid_work");
+    }
+    if (input.parallel === true && !step) {
+      check(kind === "team" && !old && !input.saveProgress, "invalid_work");
+      const prompts = workKinds.map((_, i) => turn("team", i, text, []));
+      check(
+        prompts.every((p) => bodySize(p.body) <= maxBodyBytes),
+        "invalid_work",
+      );
+      const { reviews, stopped } = await parallelReviews(s, {
+        owner,
+        task,
+        budget,
+        model,
+        period,
+        admit,
+        authorize,
+        generate,
+        usage,
+        prompts,
+      });
+      if (stopped) return { ...usage(owner, task), reviews, done: true, stopped: true };
+      for (const { role: reviewer, reply } of reviews) {
+        let analysis = "";
+        for (const char of reply) {
+          if (bodySize(analysis + char) > 600) break;
+          analysis += char;
+        }
+        state.history.push({ role: reviewer, analysis });
+      }
+      const continuation = seal(master, scope(workKinds.length), JSON.stringify(state)).toString("base64url");
+      return { ...usage(owner, task), reviews, continuation, done: false };
     }
     const request = randomUUID();
     const result = await admit(owner, () =>

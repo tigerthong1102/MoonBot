@@ -4,10 +4,11 @@ import { randomUUID, randomBytes } from "node:crypto";
 import { Ledger, digest } from "../ledger.mjs";
 import { periods } from "./periods.mjs";
 import { inference, models, openRouter } from "./inference.mjs";
-export function inferenceFixture(store, master = randomBytes(32), roster) {
+export function inferenceFixture(store, master = randomBytes(32), roster, readCapacity) {
   const s = store ?? periods(new Ledger(":memory:"), "sandbox");
   const config = {
     environment: "sandbox",
+    readCapacity,
     workspace: randomUUID(),
     guardrail: randomUUID(),
     management: "fixture",

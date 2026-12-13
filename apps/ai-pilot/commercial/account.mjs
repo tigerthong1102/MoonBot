@@ -64,6 +64,7 @@ function account(s, owner) {
     period: g && {
       id: g.id,
       plan: g.plan,
+      concurrency: visible.find((p) => p.id === g.plan).concurrency,
       start: g.start,
       end: g.end,
       used: g.spent - g.pending,

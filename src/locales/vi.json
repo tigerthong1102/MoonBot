@@ -15031,7 +15031,7 @@
   "mobileChat.commercialStop": "Dừng các bước tiếp theo",
   "mobileChat.commercialRemove": "Xóa bản lưu",
   "mobileChat.commercialConfirmRemove": "Dừng việc và xóa bản lưu trên máy chủ? Lịch sử chi phí vẫn được giữ.",
-  "mobileChat.commercialReplace": "Thay việc đang mở bằng bản đã lưu?",
+  "mobileChat.commercialBack": "Quay lại việc trước",
   "mobileChat.commercialMissing": "Thiếu kết quả của một bước. Kiểm tra mức dùng trước khi tạo việc mới.",
   "mobileChat.commercialEnded": "Đã kết thúc",
   "mobileChat.commercialNext": "Chạy bước tiếp theo",

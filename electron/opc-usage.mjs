@@ -1,13 +1,13 @@
 export function compactInput(data) {
   const {fields,evidence,reference,found,locality,...rest}=data;
   if (fields) {
-    const {locale,source,...approved}=fields;
+    const {locale:_locale,source:_source,...approved}=fields;
     rest.fields=approved;
     if (approved.goal===rest.goal) delete rest.goal;
   }
   if (found?.length) rest.found=found.map(({key,text})=>({key,text}));
   if (locality) {
-    const {sources,check,...place}=locality;
+    const {sources,check:_check,...place}=locality;
     rest.locality={...place,sources:sources.map(item=>item.excerpt??item.title)};
   }
   if (evidence) rest.evidence={url:evidence.url,excerpt:evidence.excerpt};

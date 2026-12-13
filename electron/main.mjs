@@ -279,7 +279,7 @@ let serverProc = null;
 let serverReady = !app.isPackaged;
 let secureCredentials = {};
 let secureCredentialState = null;
-const syncAccountChat = createMobileAccountChatWindow(process.env);
+const accountChat = createMobileAccountChatWindow(process.env, () => void dialog.showMessageBox({ message: nativeT("native.dialog.connectFailed.title") }));
 let desktopDataDirLease = null;
 // The folder this process leases; environmentsState.activeId can name a remote server instead.
 let runningDataDir = null;
@@ -529,7 +529,7 @@ export async function updateSecureCredentialDocument(derive, afterPersist) {
   try {
     return await secureCredentialState.update(derive, afterPersist);
   } finally {
-    secureCredentials = secureCredentialState.read(); phonePushAccess.sync(); syncAccountChat(secureCredentials);
+    secureCredentials = secureCredentialState.read(); phonePushAccess.sync(); accountChat.sync(secureCredentials);
   }
 }
 
@@ -1502,6 +1502,7 @@ function refreshApplicationMenu() {
       onConnect: () => void workspaceMenuAction(openWorkspaceSettings),
       onOrganizationSignIn: () => queueOrganizationEntry("openmausbot://organization"),
       onForget: (id) => void workspaceMenuAction(() => forgetEnvironment(id)), settingsFile: { enabled: settingsFile.available(), onOpen: () => void settingsFile.open(), onReload: () => void settingsFile.reload() },
+      onAccountChat: accountChat.open ? () => accountChat.open(secureCredentialState?.read() ?? {}) : null,
       onPersonalInbox: inbox.origin() ? () => void workspaceMenuAction(() => inbox.open()) : null,
       onOpenSettings: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("app:open-settings"); },
       openAtLogin: loginItem.available() ? { checked: loginItem.chosen(), onToggle: on => { loginItem.choose(on); refreshApplicationMenu(); } } : null,
@@ -2851,7 +2852,6 @@ app.whenReady().then(async () => { launchRecord.mark("ready");
     writable: !credentialStoreUnavailable,
   });
   secureCredentials = secureCredentialState.read();
-  syncAccountChat(secureCredentials);
   phoneSecretIdentity = readPhoneSecretIdentity(secureCredentials);
   companionE2E = createDesktopCompanionE2E({ isPackaged: app.isPackaged, appVersion: app.getVersion(), readCredentials: () => secureCredentialState?.read() ?? secureCredentials, updateCredentials: updateSecureCredentialDocument, powerMonitor, log: slog, onState: phoneLinkFact.observe });
   void companionE2E.start();
@@ -3027,7 +3027,6 @@ app.whenReady().then(async () => { launchRecord.mark("ready");
     void showHome();
   };
   app.on("activate", () => {
-    syncAccountChat(secureCredentialState?.read() ?? {});
     if (desktopTray?.show()) return;
     if (appWindows().length === 0) openWindowForLink();
   });

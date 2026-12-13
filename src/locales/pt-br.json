@@ -139,6 +139,7 @@
   "kenGoal.checkFirst": "Verificar primeiro",
   "kenGoal.execution": "Cada especialista trabalha uma vez. Ken revisa os rascunhos. Máximo de chamadas locais adicionais",
   "kenGoal.approve": "Aprovar e executar",
+  "kenGoal.syntheticExamples": "Dados fictícios para teste interno",
   "kenGoal.draft": "Rascunho",
   "kenGoal.verified": "Dados verificados",
   "kenGoal.basis": "Fundamento",

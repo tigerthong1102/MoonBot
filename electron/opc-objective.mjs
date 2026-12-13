@@ -4,7 +4,7 @@ import {approvedPolicyCheck,filmInvitation,campaignForTest,audienceTest,buyerQue
 import {openTurn,checkTask,continueAdvice,discuss,finishTurn} from "./opc-room.mjs";
 import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
 import {canRevise} from "./opc-revisions.js";
-import {adjust,intervention,assemble,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
+import {adjust,intervention,assemble,assignmentParts,matchAssignments,rehearse,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
 import {buyerReview,exceedsPreview,previewSeconds,produceShort} from "./opc-film.mjs";
 import {usableFilmCopy,campaignReview,campaignSchema,salesActionsFor,operationsSchema,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
 import {calendarDate,financeReview,reviewAdvice,reviewInput,reviewSummary} from "./opc-results.mjs";
@@ -20,14 +20,16 @@ import {installedModel,query} from "./opc-ollama.mjs";
 const vietnameseText=nativeText.createNativeText({saved:"vi"});
 const check=(ok,code="opc_changed")=>{if(!ok)throw new Fault(409,code);};
 const plain=(s,n)=>typeof s==="string" && s.trim().length>0 && s.length<=n && !/[\p{Cc}]/u.test(s.replace(/[\t\n]/g,""));
-function mentionsOffer(value,product) {
+function mentionsOffer(value,product,synthetic=false) {
   const name=product?.normalize("NFC").toLowerCase();
   let text=value.normalize("NFC").toLowerCase();
   if (name) {
     const literal=name.replace(/(\p{L})[-‐‑]free\b/gu,"$1");
     if (literal!==name) text=text.replaceAll(name,()=>literal);
   }
-  return /miễn phí|giảm giá|chiết khấu|tặng kèm|\b(free|discount|complimentary|guaranteed)\b/iu.test(text);
+  if (/giảm giá|chiết khấu|tặng kèm|\b(discount|complimentary|guaranteed)\b/iu.test(text)) return true;
+  if (synthetic) return /cam kết|bảo đảm|đảm bảo|\b(?:guarantee|promise|usd|eur|vnd)\b|\p{Sc}|\p{Nd}\s*(?:%|đ|đồng|usd|eur|vnd)/iu.test(text);
+  return /miễn phí|\bfree\b/iu.test(text);
 }
 const chief={id:"ken",name:"Ken",chiefOfStaff:true};
 
@@ -269,7 +271,9 @@ export function localObjectives(http,execute) {
         const covered=delegate?
           roles.filter(role=>!assignments.includes(role)).map(role=>({role,task:assignmentFor(role)})):[];
         const buyerOnly=questions && !assignments.length;
-        const plan=buyerOnly?await ask("ken",
+        const parts=delegate && !change && !objective.reuse?assignmentParts(goal,roles):undefined;
+        const matched=parts?await matchAssignments(ask,parts,objective,record.profile):undefined;
+        const plan=matched?matched.plan:buyerOnly?await ask("ken",
           "Choose one buyer test for the unchanged film. Select pitch to change the invitation or audience to change who sees it. Ask about budget authority or quote scope. Only ask for reach if unknown. Owner reports are unverified.",
           {goal,audience,business:objective.baseline.business,outcome:objective.outcome},
           ["variable","questions"],undefined,{variable:change,questions}):await ask("ken","As CEO recommend the highest-value next step and why. Keep the product, scope and timeframe. A target is not an existing customer, order or result. Name missing information. Write a testable assignment only for each listed scope. Sales and finance have fixed instructions. Internal drafts only. No sending, discounts, commitments or invented facts. A research source is reference material only."+
@@ -294,6 +298,7 @@ export function localObjectives(http,execute) {
         const constrained=[];
         const {t}=record.profile.locale==="vi"?vietnameseText:nativeText.englishText;
         if (policy) plan.research=t("kenGoal.policy");
+        if (matched && preview) plan.film+=" · "+previewSeconds+(record.profile.locale==="vi"?" giây, không lời thoại":" seconds, silent");
         for (const key of Object.keys(plan)) {
           if (key==="finance") continue;
           const formation=objective.locality && /(?:khởi tạo|đăng ký|thành lập|mở) (?:một )?(?:công ty|doanh nghiệp)|\b(?:incorporate|register a company|form an? (?:llc|company))\b/iu.test(plan[key]);
@@ -316,7 +321,8 @@ export function localObjectives(http,execute) {
           ?"Đối chiếu dòng tiền đã ghi sổ và chọn khoản cần kiểm tra chứng từ."
           :"Reconcile the entered cash flows and select an entry for verification.";
         if (roles.includes("sales")) plan.sales=t("kenGoal.proposalSales");
-        return save({...objective,plan,constrained,status:"proposed"});
+        const trialContext=constrained.includes("operations")?undefined:matched?.context;
+        return save({...objective,plan,constrained,trialContext,status:"proposed"});
       }
       const order=correction?[correction.role]:roles;
       const workers=order.map(k=>({id:k,name:k==="film"?"film":objectiveContract(k,record.profile).role}));
@@ -407,7 +413,9 @@ export function localObjectives(http,execute) {
             policyCheck?"Using the YouTube excerpt, suggest one specific originality check for the owner before publication. No claims of eligibility or revenue.":
             finance||sales||key==="operations"||(campaign && !linked)?directions[key]:assignment+" "+directions[key]+
             " In basis cite the actual evidence and its limits. Do not introduce amounts or commitments."+(campaign?"":" In next give one specific follow-up.");
-          const answer=await ask(key,prompt,
+          const scoped=rehearsal && objective.trialContext;
+          const answer=scoped?
+            await rehearse(ask,fields,objective.trialContext,correction?.feedback??objective.plan[key]):await ask(key,prompt,
             policyCheck?{goal,product:fields.product,evidence,correction:correction?.feedback}:
             invitation?{film:short.film.captions,audience:fields.audience,previous,correction:correction?.feedback}:
             {...(sales||finance?{}:key==="operations"?{assignment:refocused?correction.feedback:objective.plan[key],preview:preview && {...preview,silent:true}}:{goal,assignment:objective.plan[key]}),fields:finance?{entries:fields.entries,direction:fields.direction}:fields,evidence,experiment:objective.variable && (campaign || key==="operations")?objective.plan.strategy:undefined,film:short?.warnings.length?undefined:short?.film?.captions,
@@ -427,7 +435,9 @@ export function localObjectives(http,execute) {
           if (linked && !(policy && short) && !(policy?/youtube/i:/n8n/i).test(answer.basis)) warnings.push("missing_citation");
           if ([answer.deliverable,answer.sample,answer.expected].some(value=>value && /\b(attached|enclosed|attachment|already signed up|already registered)\b|đính kèm|đã đăng ký|đã xác nhận tham gia/iu.test(value)))
             warnings.push("unverified_reference");
-          if (Object.values(answer).some(offer)) warnings.push("offer");
+          const sample=scoped?answer.sample:undefined;
+          if (Object.entries(answer).some(([k,text])=>k==="sample" && scoped?
+            mentionsOffer(text,record.profile.product,true):offer(text))) warnings.push("offer");
           if (!finance && !sales && answer.deliverable.trim().length<20) warnings.push("incomplete");
           if (["sales","marketing"].includes(key)) {
             let copy=answer.deliverable.toLowerCase();
@@ -440,7 +450,8 @@ export function localObjectives(http,execute) {
             if (rehearsal && [answer.sample,answer.deliverable,answer.expected].some(value=>
               /xác nhận tuân thủ|đảm bảo tuân thủ|confirm(?:s|ed)? compliance|guarantee(?:s|d)? compliance/iu.test(value))) warnings.push("unverified_reference");
             if (preview && [answer.sample,answer.deliverable,answer.expected].some(value=>value && exceedsPreview(value))) warnings.push("unverified_reference");
-            operationsReview(fields,answer,warnings);
+            operationsReview(fields,answer,warnings,!!scoped);
+            if (sample && !warnings.length) answer.syntheticExamples=sample;
           }
           if (campaign) {
             if (!linked) answer.basis=fields.product;
@@ -469,6 +480,7 @@ export function localObjectives(http,execute) {
       const buyer=!actions && film && !objective.answers.some(a=>a.warnings.length) && !roles.includes("finance")?
         buyerReview(record.profile.locale==="vi"):null;
       const proposedSummary=await ask("ken",buyer?
+        (objective.trialContext?"The experiment uses fictional examples. Check what real evidence the owner still needs. Do not presume staff, approvals, legal requirements, certificates or patents. ":"")+
         "As CEO decide what to do with these drafts for this goal and why. Give one internal next check with a success criterion. Respect exclusions. Select the main risk: rights for permissions, fit for demand, cost for margin. No claims of sales, income, rights, outreach or publication.":actions?
         "Choose the most useful owner review actions from the allowed options. Use the specialist findings, sales topic, pending and any otherChecks. A verifiedQuote is authoritative for its stated scope only. It proves no sale or payment. Customer requests do not set prices. Review cash separately.":
         film?"Identify the drafts needing review before any external use. Internal feedback cannot establish buyer demand. No commitments or revenue claims.":

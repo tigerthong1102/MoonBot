@@ -193,7 +193,7 @@ function proposesOutreach(text) {
 
 // A generated action and measurement sit between owner approval and a check of
 // actual results. Neither the plan nor a draft authorizes external execution.
-export function operationsReview(fields,answer,warnings) {
+export function operationsReview(fields,answer,warnings,separateSample=false) {
   const vi=fields.locale==="vi";
   const {sample,expected}=answer;
   delete answer.sample;
@@ -212,7 +212,7 @@ export function operationsReview(fields,answer,warnings) {
   }
   if (!metric || /^\d+[.)]/u.test(action) ||
       /\b(?:already|at least|minimum|call them)\b|ít nhất|tối thiểu|đã liên hệ|đã hoàn thành/iu.test(action)) warnings.push("incomplete");
-  const trial=sample && expected?(vi?
+  const trial=separateSample?action+(vi?" · Dấu hiệu đạt · ":" · Pass condition · ")+expected:sample && expected?(vi?
     "Mẫu giả · "+sample+" · "+action+" · Dấu hiệu đạt · "+expected:
     "Fictional sample · "+sample+" · "+action+" · Pass condition · "+expected):action;
   answer.deliverable=(vi?[

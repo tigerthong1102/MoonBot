@@ -139,6 +139,7 @@
   "kenGoal.checkFirst": "Check first",
   "kenGoal.execution": "Each specialist runs once. Ken reviews their drafts. Maximum additional local calls",
   "kenGoal.approve": "Approve and run",
+  "kenGoal.syntheticExamples": "Fictional data for internal testing",
   "kenGoal.draft": "Draft",
   "kenGoal.verified": "Verified input",
   "kenGoal.basis": "Basis",

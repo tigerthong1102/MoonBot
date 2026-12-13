@@ -342,3 +342,16 @@ it.each(["vi","en"])("offers private follow-ups without a team selector in %s",l
   expect(unverified.textContent).not.toContain("Unsafe draft");
   expect(unverified.textContent).not.toContain(goalText(locale,"kenGoal.noReply"));
 });
+
+it.each(["en","vi"])("labels private test inputs separately from actual work in %s",locale=>{
+  const syntheticExamples="Example <item>";
+  const draw=(key,warnings=[])=>goalView({profile:{},objective:{
+    status:"review",calls:[],limit:4,roles:[key],answers:[{key,warnings,syntheticExamples,deliverable:"Task"}],
+  }},{node,locale,t:key=>key});
+  const view=draw("operations");
+  expect(view.textContent).toContain(goalText(locale,"kenGoal.syntheticExamples"));
+  expect(view.textContent).toContain(syntheticExamples);
+  expect(view.querySelector("item")).toBeNull();
+  expect(draw("operations",["outreach"]).textContent).not.toContain(syntheticExamples);
+  expect(draw("marketing").textContent).not.toContain(syntheticExamples);
+});

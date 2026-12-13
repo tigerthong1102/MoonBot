@@ -139,6 +139,7 @@
   "kenGoal.checkFirst": "Cần xác nhận",
   "kenGoal.execution": "Mỗi chuyên viên chạy một lần, sau đó Ken rà soát. Số lượt gọi cục bộ tối đa còn lại",
   "kenGoal.approve": "Duyệt và thực hiện",
+  "kenGoal.syntheticExamples": "Dữ liệu giả để thử nội bộ",
   "kenGoal.draft": "Bản nháp",
   "kenGoal.verified": "Dữ liệu gốc",
   "kenGoal.basis": "Căn cứ",

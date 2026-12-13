@@ -42,6 +42,54 @@ export async function assemble(ask,goal,profile,outcome) {
   return {roles:ordered,lead:ordered.includes(lead)?lead:ordered[0],missing,found,source:ordered.includes("research")?source:null};
 }
 
+export function assignmentParts(goal,roles) {
+  if (roles.length<2 || /["“”‘’]/u.test(goal)) return;
+  const pieces=goal.split(/(?<=[.!?;,])\s+|\s+(?:and|và)\s+/iu).map(t=>t.trim()).filter(Boolean);
+  if (pieces.length<roles.length || pieces.length>12 || pieces.some(s=>!/\p{L}/u.test(s))) return;
+  return Object.fromEntries(pieces.map((s,i)=>["p"+i,s]));
+}
+
+export async function matchAssignments(ask,parts,job,profile) {
+  const {roles,found,sourceUrl,locality}=job;
+  const tasks={
+    research:sourceUrl===videoSource?"Research checks YouTube policy.":"Research checks n8n prices.",
+    film:"Film creates an animation.",marketing:"Marketing drafts promotional material.",
+    operations:"Operations designs an internal experiment.",finance:"Finance checks ledger entries.",
+    sales:"Sales replies to a buyer inquiry.",
+  };
+  const options=Object.keys(parts);
+  const fields=Object.fromEntries(roles.map(role=>[role,{enum:options}]));
+  const plan=await ask("ken","As CEO match each team member to a distinct requested part ID. "+
+    roles.map(k=>tasks[k]).join(" ")+" Omit background and prohibitions. Then recommend a low-cost strategy under the founder's constraints. Ask only about missing facts. No promises or actions."+
+    (locality?" Use location and business form only to frame a question for the owner. Never assert a law, fee, deadline, permission or compliance or recommend filing or forming a company.":""),
+    {parts,product:profile.product,audience:profile.audience,roles,found,locality},
+    [...roles,"strategy","questions"],undefined,fields);
+  const assigned=new Set();
+  for (const role of roles) {
+    const id=plan[role];
+    if (!options.includes(id) || assigned.has(parts[id]) ||
+        /^(?:không|chưa|đừng|cấm|do not|don['’]t|never|no|without|avoid)(?:\s|$)/iu.test(parts[id])) throw new Fault(409,"opc_input_required");
+    assigned.add(parts[id]);
+    plan[role]=parts[id].replace(/[,;]$/u,"");
+  }
+  return {plan,context:Object.values(parts).filter(part=>!assigned.has(part))};
+}
+
+export async function rehearse(ask,fields,context,assignment) {
+  const {product,audience}=fields;
+  const prompt=fields.locale==="vi"?
+    "Chỉ kiểm thử assignment. Trong sample đưa ra hai tình huống giả cụ thể, một đạt và một không đạt. Dùng ví dụ của chủ nếu có. Trong deliverable hướng dẫn chủ tự phân biệt chúng. Trong expected chỉ ra kết quả cho từng tình huống. Không giả định có nhân viên, hệ thống, chi phí hay doanh thu. Không liên hệ ai hoặc đăng bài.":
+    "Only test assignment. In sample provide contrasting fictional examples, one passing and one failing. Use the owner's examples if supplied. In deliverable explain how the founder can tell them apart unaided. In expected classify each example. Do not assume staff, systems, costs or revenue. No publishing or outreach.";
+  const keys=["sample","deliverable","expected"];
+  const result=await ask("operations",prompt,{product,audience,context,assignment},keys,undefined,
+    Object.fromEntries(keys.map(k=>[k,{maxLength:200}])));
+  for (const key of keys) {
+    const length=[...result[key]].length;
+    if (length>200 || (length===200 && !/[.!?。？！]$/u.test(result[key].trim()))) throw new Fault(409,"opc_local_failed");
+  }
+  return {...result,metric:"passed"};
+}
+
 export async function roster(http,signal,roles,model,digest) {
   const tags=await query(http,"tags",signal);
   const inventory=localInventory(tags);

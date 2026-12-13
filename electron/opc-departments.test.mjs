@@ -17,7 +17,7 @@ const profile={version:1,stage:"new",template:"agency",approved:true,name:"Studi
 const cleanup=[];
 afterEach(()=>{for (const task of cleanup.splice(0)) task();});
 
-async function setup(lead="film",request=goal,post) {
+async function setup(lead="film",request=goal,post,matches) {
   const calls=[],sources=[],page={text:"Be your original creation. Make meaningful changes if you borrow material."};
   const dir=mkdtempSync(join(tmpdir(),"ken-"));
   const row=(name,digit,size)=>({name,model:name,size,digest:digit.repeat(64),details:{format:"gguf"}});
@@ -36,6 +36,9 @@ async function setup(lead="film",request=goal,post) {
     calls.push({model:input.model,data,keys:Object.keys(input.format.properties)});
     const answer=Object.fromEntries(Object.entries(input.format.properties).map(([key,field])=>
       [key,field.enum?.[0]??"Original work for the audience"]));
+    if (data.parts && matches) Object.assign(answer,matches);
+    if (answer.sample && page.sample) answer.sample=page.sample;
+    if (answer.sample && page.instruction) answer.deliverable=page.instruction;
     if (answer.metric) {
       calls.at(-1).instructions=input.messages[0].content;
       if (page.expected) answer.expected=page.expected;
@@ -67,6 +70,69 @@ async function setup(lead="film",request=goal,post) {
     limit:job.limit,publicResearch:true,departmentModels:Object.fromEntries(job.roles.map(k=>[k,k==="marketing"?small:model]))};
   return {store,calls,sources,tags,plan,execute,job,page};
 }
+
+it("binds assignments to distinct owner requests and keeps unrelated work out of an internal test",async()=>{
+  const request="Check policy, write a promo and test whether buyers requested a quote. Do not publish.";
+  const matches={research:"p0",marketing:"p1",operations:"p2"};
+  const {job,store,calls,execute,page}=await setup(["marketing","operations"],request,undefined,matches);
+  page.sample="A visitor views the free listing and leaves.";
+  expect(job.plan).toMatchObject({operations:"test whether buyers requested a quote.",marketing:"write a promo"});
+  expect(job.trialContext).toEqual(["Do not publish."]);
+  expect(calls).toHaveLength(2);
+  const result=(await store.run(execute)).data;
+  const trial=calls.find(c=>c.keys.includes("sample"));
+  expect(trial.data).toEqual({assignment:job.plan.operations,context:job.trialContext,
+    product:profile.product,audience:profile.audience});
+  const draft=result.objective.answers.find(a=>a.key==="operations");
+  expect(draft.deliverable).toContain("expected result");
+  expect(draft.syntheticExamples).toBe(page.sample);
+  expect(draft.deliverable).not.toContain(page.sample);
+  expect(JSON.stringify(calls)).not.toContain(page.sample);
+  page.sample="Send an offer to all viewers.";
+  const feedback="Classify the owner's anonymous examples.";
+  const before=calls.length;
+  const retry=await store.run({...execute,action:"kenCorrect",role:"operations",feedback,revision:result.revision,
+    limit:result.objective.limit+2});
+  expect(calls).toHaveLength(before+2);
+  expect(calls[before].data).toEqual({...trial.data,assignment:feedback});
+  const corrected=retry.data.objective.answers.find(a=>a.key==="operations");
+  expect(corrected.warnings).toContain("outreach");
+  expect(corrected.syntheticExamples).toBeUndefined();
+});
+
+it.each([
+  {sample:"A discounted rate of $42."},
+  {sample:"Giảm giá cho khách đặt sớm."},
+  {instruction:"Give every prospective buyer a free trial."},
+])("keeps business terms out of an experiment and its instructions %j",async change=>{
+  const {store,page,execute}=await setup(["operations"],"Review policy and test demand.",undefined,
+    {research:"p0",operations:"p1"});
+  Object.assign(page,change);
+  const result=(await store.run(execute)).data;
+  const draft=result.objective.answers.find(a=>a.key==="operations");
+  expect(draft.warnings).toContain("offer");
+  expect(draft.syntheticExamples).toBeUndefined();
+  expect((await store.run({...execute,revision:result.revision,action:"kenAccept",checkedFacts:true})).error).toBe("opc_invalid");
+});
+
+it("keeps quoted examples and indivisible goals together",async()=>{
+  const {assignmentParts}=await import("./opc-departments.mjs");
+  const roles=["marketing","operations"];
+  expect(assignmentParts("Compare “slow and steady” with “fast and light”.",roles)).toBeUndefined();
+  expect(assignmentParts("Design a workflow",roles)).toBeUndefined();
+  expect(assignmentParts("Write a brief and test it.",["operations"])).toBeUndefined();
+  expect(assignmentParts("Viết nội dung và thử nhu cầu. Không đăng.",roles)).toEqual({
+    p0:"Viết nội dung",p1:"thử nhu cầu.",p2:"Không đăng.",
+  });
+});
+
+it.each(["p0","p2","unknown"])("blocks a duplicate, forbidden or unknown assignment %s before execution",async id=>{
+  const {job,calls,sources}=await setup(["operations"],"Review policy and test interest. Do not publish.",
+    undefined,{research:"p0",operations:id});
+  expect(job).toMatchObject({status:"blocked",reason:"opc_input_required"});
+  expect(calls).toHaveLength(2);
+  expect(sources).toEqual([]);
+});
 
 it("keeps the same owner-directed operations brief when a project also has a preview",async()=>{
   const {duration}=await import("./opc-animation.js");

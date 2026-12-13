@@ -227,6 +227,8 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
       item.open=true;
       item.append(filmPlayer(a.film,t("kenGoal.play")));
     }
+    if (a.key==="operations" && a.syntheticExamples && !a.warnings?.length)
+      line(t("kenGoal.syntheticExamples"),a.syntheticExamples,item);
     line(t("kenGoal.draft"),a.deliverable,item);
     line(t("kenGoal.verified"),a.exact,item);
     if (a.evidence) line(a.evidence.url,a.evidence.excerpt,item);

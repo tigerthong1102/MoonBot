@@ -131,15 +131,16 @@ export function localObjectives(http,execute) {
       else if (planning) {
         const {roles,goal,model}=body;
         if (auto) {
-          check((!objective || (body.followUp && body.followUp===objective.id && objective.model===model)) && roles===undefined && plain(goal,400) && plain(model,161),"opc_invalid");
-          let outcome,priorVariable,baseline,reuse,campaignBaseline,heldFilm;
+          check((!objective || (body.followUp && body.followUp===objective.id && objective.model===model)) && roles===undefined && plain(goal,400) && plain(model,512),"opc_invalid");
+          let outcome,priorVariable,baseline,reuse,campaignBaseline,heldFilm,digest;
           if (body.followUp!==undefined) {
             const last=objective??record.previousGoals?.[0];
             check(last?.status==="accepted" && last.id===body.followUp && last.measurements?.length &&
               last.source===record.profile.updatedAt && last.goal===goal,"opc_changed");
             const {metric,actual,target,gap}=last.measurements.at(-1);
             check(gap>0 && actual<target,"opc_invalid");
-            check(last.model===model,"opc_invalid");
+            check(last.model===model && last.digest,"opc_invalid");
+            digest=last.digest;
             outcome={metric,actual,target,gap,reported:true};
             priorVariable=last.variable;
             reuse=reusableTeam(last);
@@ -149,12 +150,17 @@ export function localObjectives(http,execute) {
             baseline=film?.film;
             if (baseline && reuse && campaignBaseline) heldFilm={task:film.task,objective:last.id};
           }
-          objective={id:randomUUID(),goal,roles:[],model,locality:localBrief(record.location,record.profile.locale==="vi"),source:record.profile.updatedAt,createdAt:Date.now(),
+          if (digest) {
+            const activeModel=await installedModel(http,model,signal);
+            check(digest===activeModel.digest,"opc_local_failed");
+            check(!closed && !signal.aborted);
+          }
+          objective={id:randomUUID(),goal,roles:[],model,digest,locality:localBrief(record.location,record.profile.locale==="vi"),source:record.profile.updatedAt,createdAt:Date.now(),
             autoTeam:true,outcome,priorVariable,baseline,reuse,campaignBaseline,heldFilm,replaces:body.followUp,status:"planning",calls:[],limit:reuse?1:2,answers:[],providerCostMicros:0};
         } else {
           check(!objective && plain(goal,400) && Array.isArray(roles) && roles.length>0 && roles.length<=5 &&
             new Set(roles).size===roles.length && roles.every(k=>specialistIds.includes(k) && objectiveContract(k,record.profile).ready) &&
-            (!roles.includes("research") || body.publicResearch===true) && plain(model,161),"opc_invalid");
+            (!roles.includes("research") || body.publicResearch===true) && plain(model,512),"opc_invalid");
           objective={id:randomUUID(),goal,roles:dependencyOrder(roles),model,source:record.profile.updatedAt,createdAt:Date.now(),
             status:"planning",calls:[],limit:roles.length+2,answers:[],providerCostMicros:0};
         }

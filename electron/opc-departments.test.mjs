@@ -231,3 +231,39 @@ it("requires review of an unsupported claim of uniqueness in a film post",async(
   const result=await store.run({...execute,action:"kenAccept",revision:record.revision,checkedFacts:true});
   expect(result.error).toBe("opc_invalid");
 });
+
+it("offers namespaced models across roles and keeps unavailable names out of approval",async()=>{
+  const {roster,approveTeam}=await import("./opc-departments.mjs");
+  const {tags}=await setup();
+  const name="org/studio/film:2026";
+  tags.push({...tags[1],name,model:name});
+  tags.push({...tags[1],name:"embed:1",model:"embed:1",capabilities:["embedding"]});
+  const models=await roster(async()=>Response.json({models:tags}),new AbortController().signal,["film"],model,tags[0].digest);
+  expect(models.choices.map(c=>c.name)).toEqual([model,small,name]);
+  expect(models.unavailable).toEqual(["remote:cloud","embed:1"]);
+  const job={roles:["film"],roster:models};
+  expect(approveTeam(job,{departmentModels:{film:name}}).film.name).toBe(name);
+  for (const id of models.unavailable) expect(()=>approveTeam(job,{departmentModels:{film:id}})).toThrow();
+});
+
+it("does not spend a planning call or replace the accepted run after a coordinator tag moves",async()=>{
+  const {store,execute,plan,calls,tags}=await setup();
+  const first=(await store.run(execute)).data;
+  const approved=(await store.run({...execute,revision:first.revision,action:"kenAccept",checkedFacts:true})).data;
+  const measured=(await store.run({...execute,revision:approved.revision,action:"kenMeasure",metric:"leads",
+    target:3,actual:1,source:"QA",confirmMeasurement:true})).data;
+  const follow={...plan,revision:measured.revision,followUp:execute.objective};
+  const digest=tags[0].digest,count=calls.length;
+  tags[0].digest="c".repeat(64);
+  expect((await store.run(follow)).error).toBe("opc_local_failed");
+  expect(calls).toHaveLength(count);
+  tags[0].digest=digest;
+  tags[1].digest="d".repeat(64);
+  const next=(await store.run(follow)).data;
+  const rerun={...execute,revision:next.revision,objective:next.objective.id,limit:next.objective.limit};
+  expect((await store.run(rerun)).error).toBe("opc_invalid");
+  expect(calls).toHaveLength(count+1);
+  const chosen=await store.run({...rerun,confirmedModels:{marketing:tags[1].digest}});
+  expect(chosen.data.objective.status).toBe("review");
+  expect(chosen.data.objective.team.marketing.digest).toBe(tags[1].digest);
+});

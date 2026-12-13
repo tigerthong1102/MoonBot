@@ -178,7 +178,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   if (o.outcome) line(t("kenGoal.reported"),t("kenGoal."+o.outcome.metric)+" · "+o.outcome.actual+"/"+o.outcome.target);
   if (o.missing?.length) line(t("kenGoal.missing"),o.missing.map(k=>names[k]).join(", "));
   if (o.found?.length) line(t("kenGoal.found"),o.found.map(x=>x.text).join("\n"));
-  const modelFields=new Map();
+  const modelFields=new Map(),changedModels=new Map();
   if (o.plan) {
     if (o.constrained?.length) box.append(node("p",t("kenGoal.unsupportedPlan")+" · "+o.constrained.map(k=>names[k]||k).join(", ")));
     line(t("kenGoal.approach"),o.plan.strategy);
@@ -189,17 +189,28 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
       else if (o.roster && o.status==="proposed") {
         const label=node("label",names[k]+" · "+t("kenGoal.recommend")+" "+o.roster.recommended[k]);
         const select=node("select");
-        for (const model of o.roster.choices) {
+        const pinned=o.reuse?.models?.[k]??o.model;
+        const expected=o.reuse?.digests?.[k];
+        const choices=o.roster.choices;
+        const unavailable=o.roster.unavailable??[];
+        const changed=expected && !choices.some(c=>c.name===pinned && c.digest===expected);
+        if (changed) changedModels.set(k,pinned);
+        for (const model of choices) {
           const option=node("option",model.name);
           option.value=model.name;
           select.append(option);
         }
-        const pinned=o.reuse?.models?.[k]??o.model;
-        if (!o.roster.choices.some(c=>c.name===pinned)) {
-          const missing=node("option",pinned+" · "+t("kenGoal.notChecked"));
+        for (const name of unavailable) {
+          const option=node("option",name+" · "+t("localUnavailable"));
+          option.value=name;
+          option.disabled=true;
+          select.append(option);
+        }
+        if (changed || !choices.some(c=>c.name===pinned)) {
+          const missing=node("option",pinned+" · "+t("kenGoal.reselect"));
           missing.value="";
           missing.disabled=true;
-          select.append(missing);
+          select.prepend(missing);
           select.value="";
         } else select.value=pinned;
         label.append(select);
@@ -216,7 +227,11 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
       else box.append(node("p","https://n8n.io/pricing/"));
       if (!o.autoTeam && o.roles.includes("marketing")) box.append(node("p",t("kenGoal.sameSnapshot")));
     }
+    const confirmations=()=>Object.fromEntries([...changedModels]
+      .filter(([k,pinned])=>modelFields.get(k).value===pinned)
+      .map(([k,pinned])=>[k,o.roster.choices.find(c=>c.name===pinned)?.digest]));
     const approve=button(t("kenGoal.approve"),()=>launch("kenApprove",{model:o.model,limit:o.limit,
+      ...(changedModels.size?{confirmedModels:confirmations()}:{}),
       ...(o.autoTeam?{publicResearch:!!allow?.checked,departmentModels:Object.fromEntries([...modelFields].map(([k,field])=>[k,field.value]))}:{})}));
     const updateApproval=()=>{approve.disabled=!!(allow && !allow.checked) || [...modelFields.values()].some(x=>!x.value);};
     if (allow) allow.onchange=updateApproval;

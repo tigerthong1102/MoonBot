@@ -5,6 +5,7 @@
   "kenGoal.film": "Sản xuất phim",
   "kenGoal.read": "Cho phép đọc trang công khai này",
   "kenGoal.missing": "Thiếu dữ liệu hoặc quyền",
+  "kenGoal.reselect": "Model đã thay đổi hoặc không có sẵn. Hãy chọn lại.",
   "kenGoal.recommend": "Đề xuất",
   "kenGoal.found": "Dữ liệu liên quan trong hồ sơ",
   "kenGoal.runTeam": "Duyệt phòng ban và model ở trên. Số lượt cục bộ tối đa còn lại",

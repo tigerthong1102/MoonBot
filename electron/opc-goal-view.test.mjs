@@ -201,3 +201,21 @@ it("labels the measurement selector",()=>{
   const view=goalView({objective},{node,locale:"en",t:k=>k});
   expect(view.querySelector("select").closest("label").textContent).toContain("Metric to track");
 });
+
+it("requires an explicit new selection when a worker tag has changed",()=>{
+  const request=vi.fn();
+  const objective={id:"run",status:"proposed",roles:["marketing"],autoTeam:true,plan:{marketing:"Review"},
+    calls:[{}],limit:3,model:"director:9b",answers:[],reuse:{models:{marketing:"org/worker:3b"},digests:{marketing:"old"}},
+    roster:{choices:[{name:"director:9b"},{name:"org/worker:3b",digest:"new"}],unavailable:["embed:1b"],
+      recommended:{marketing:"director:9b"}}};
+  const view=goalView({id:"co",revision:1,objective},{node,locale:"vi",request,t:k=>k});
+  const select=view.querySelector("select"),approve=view.querySelector("button");
+  expect(select.value).toBe("");
+  expect(approve.disabled).toBe(true);
+  expect(select.textContent).toContain("chọn lại");
+  expect(select.querySelector('[value="embed:1b"]').disabled).toBe(true);
+  select.value="org/worker:3b";
+  select.dispatchEvent(new Event("change"));
+  approve.click();
+  expect(request).toHaveBeenCalledWith("kenApprove",expect.objectContaining({confirmedModels:{marketing:"new"}}));
+});

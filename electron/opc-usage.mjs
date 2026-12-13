@@ -28,7 +28,8 @@ export function reusableTeam(previous) {
   if (!previous.autoTeam || !previous.team || previous.missing?.length) return;
   const {roles,lead,found,sourceUrl}=previous;
   return {roles,lead,missing:[],found,source:sourceUrl,
-    models:Object.fromEntries(roles.map(key=>[key,previous.team[key].name]))};
+    models:Object.fromEntries(roles.map(key=>[key,previous.team[key].name])),
+    digests:Object.fromEntries(roles.map(key=>[key,previous.team[key].digest]))};
 }
 
 export async function audienceTest(ask,previous,audience,vi,dependencies,feedback) {

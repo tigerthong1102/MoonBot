@@ -6,18 +6,22 @@ import { afterEach, expect, it, vi } from "vitest";
 const el = id => document.getElementById(id);
 const idle = () => vi.waitFor(() => expect(el("send").disabled).toBe(false));
 
-async function open(path, connected, usage, failRefresh = false, waitForDraft) {
-  vi.resetModules();
-  history.replaceState(null, "", path);
-  document.documentElement.lang = "en";
-  document.body.innerHTML = renderMobilePage(html, mobileCatalog("en")).split("<body>")[1].split('<script type="module"')[0];
-  vi.stubGlobal("BroadcastChannel", undefined);
+function installOption() {
   vi.stubGlobal("Option", function Option(text, value) {
     const node = document.createElement("option");
     node.textContent = text;
     node.value = value;
     return node;
   });
+}
+
+async function open(path, connected, usage, failRefresh = false, waitForDraft) {
+  vi.resetModules();
+  history.replaceState(null, "", path);
+  document.documentElement.lang = "en";
+  document.body.innerHTML = renderMobilePage(html, mobileCatalog("en")).split("<body>")[1].split('<script type="module"')[0];
+  vi.stubGlobal("BroadcastChannel", undefined);
+  installOption();
   const requests = [];
   vi.stubGlobal("fetch", async (url, init) => {
     if (url === "/mobile/account-usage" && usage) {
@@ -331,4 +335,43 @@ it("refreshes overlapping usage snapshots even if the second request finishes la
   draft({ models: ["openai/gpt-6-luna"], spendable: 100 });
   expect(session.completed.spendable).toBe(0);
   expect(session.refresh).toHaveBeenCalledOnce();
+});
+
+it.each([
+  [5001, undefined, 49, ""], [5000, undefined, 50, "50%"], [2000, null, 80, "80%"],
+  [500, undefined, 95, "95%"], [0, 0, 100, "entire allowance"],
+  [4000, 25, 60, "25%"], [500, 0, 95, ""], [500, 97, 95, "95%"],
+  [1, undefined, 99, "95%"],
+])("shows the period warning with remaining %s and threshold %s even while temporarily limited", async (remaining, noticeAt, percent, warning) => {
+  const commercial = { period:"p", name:"Plus", active:true, models:["fixture/text"], end:Date.now()+60000,
+    allowance:10000, pending:100, remaining, spendable:0, noticeAt };
+  const requests = await open("/mobile",true,{ available:0, byokTodayUTC:{settled:0,pending:0}, commercial });
+  el("usage").open = true;
+  const root = el("usageReview");
+  await vi.waitFor(() => expect(root.textContent).toContain("Used or reserved " + percent + "%"));
+  if (warning === "") expect(root.textContent).not.toContain("Usage alert");
+  else if (remaining === 0) expect(root.textContent).toContain(warning);
+  else expect(root.textContent).toContain("Usage alert · " + warning);
+  expect(root.querySelector("textarea")).toBeNull();
+  expect(requests).toHaveLength(0);
+});
+
+it("replaces a custom warning in place when a new usage snapshot arrives", async () => {
+  installOption();
+  const { commercialUsage } = await import("../../apps/ai-pilot/mobile-commercial-ui.js");
+  const root = document.createElement("div");
+  const session = {};
+  const messages = mobileCatalog("vi").messages;
+  const usage = { period:"p", name:"Plus", active:true, models:["fixture/text"], end:Date.now()+60000,
+    allowance:10000, pending:100, remaining:2000, noticeAt:25 };
+  const api = vi.fn();
+  commercialUsage(root, usage, { t: key=>messages[key], usd:String, current:()=>true,
+    authorized:()=>true, api, locale:"vi", session });
+  expect(root.textContent).toContain("Cảnh báo hạn mức · 25%");
+  session.render({...usage,noticeAt:70});
+  expect(root.textContent).not.toContain("25%");
+  expect(root.textContent).toContain("Cảnh báo hạn mức · 70%");
+  session.render({...usage,noticeAt:0});
+  expect(root.textContent).not.toContain("Cảnh báo hạn mức");
+  expect(api).not.toHaveBeenCalled();
 });

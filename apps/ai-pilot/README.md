@@ -456,7 +456,12 @@ Mở bản nháp từ mục này để tới đúng nội dung. Thao tác mở k
 Nếu nguồn đã cũ, kiểm tra lại trước khi duyệt. Việc xác nhận lại nguồn sẽ xóa kế hoạch chưa hoàn tất,
 cần chọn lại các bản còn thiếu. Các số đo phí chỉ áp dụng cho bản nháp hiện có và không bao gồm máy chủ.
 Mỗi công ty giữ hồ sơ hiện tại và tối đa bốn bản cũ trong SQLite. Sửa hồ sơ thay thế kết quả hiện tại
-sau bước xem lại. Lịch kiểm tra chỉ chạy khi mở công ty sau giờ đã chọn. Lịch vẫn còn khi sửa hồ sơ.
+sau bước xem lại và giữ thống kê duyệt, thời gian và phí theo công việc, không giữ nội dung bản nháp cũ.
+Lịch mặc định và lịch trên máy tính chỉ kiểm tra khi mở công ty. Trên gateway thử nghiệm, chủ tài khoản
+có thể bật riêng lịch máy chủ hằng ngày hoặc hằng tuần. Cần máy chủ hoạt động và phiên được đơn vị
+cấp tài khoản xác nhận. Khi bị gián đoạn chỉ kiểm tra bù một lần. Hệ thống bỏ qua nguồn quá 24 giờ
+và nguồn chưa đổi, giữ 32 lần kiểm tra gần nhất. Không phát thông báo, không gọi AI. Đăng xuất hủy
+lịch máy chủ. Khi hạ phiên bản, hủy lịch máy chủ trước khi quay về bản chỉ hỗ trợ lịch khi mở app.
 Tạm dừng để chặn việc mới. Hủy lịch để chấm dứt các lần kiểm tra. Thu hồi để xóa dữ liệu nguồn,
 lịch và kết quả trong cơ sở dữ liệu hoạt động. Bản xuất và bản sao lưu cần xóa riêng.
 Duyệt bản nháp chỉ ghi nhận đánh giá nội bộ. Không có lệnh gửi, đăng, gọi AI hoặc chi tiền.

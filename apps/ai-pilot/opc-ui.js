@@ -310,6 +310,12 @@ export function installCompany({el,api,owner,locale,localOnly=false}) {
       const controls = workControls(data,{node,button,t,request,start});
       if (controls) content.append(controls);
     }
+    if (data.checks?.length) {
+      const log=node("details");
+      log.append(node("summary",t("nextHosted")+" · "+data.checks.length));
+      for (const check of data.checks) log.append(node("p",new Date(check.due).toLocaleString(locale)+" · "+t(check.status==="prepared"?"briefPrepared":check.status)));
+      content.append(log);
+    }
     if (data.schedule) {
       content.append(button("unschedule",()=>request("unschedule",scope)));
     } else if (!paused && access === "pilot") {
@@ -322,6 +328,21 @@ export function installCompany({el,api,owner,locale,localOnly=false}) {
       label.append(time);
       schedule.append(node("summary",t("daily")),node("p",t("schedulePolicy")),label,
         button("schedule",()=>request("schedule",{...scope,confirm:id,time:time.value,timeZone:zone})));
+      if (!localOnly) {
+        const frequency=node("select");
+        frequency.setAttribute("aria-label",t("hosted"));
+        const every=node("option",t("daily"));
+        every.value="";
+        frequency.append(every);
+        for (let day=0;day<7;day++) {
+          const option=node("option",new Date(Date.UTC(2023,0,1+day)).toLocaleDateString(locale,{weekday:"long",timeZone:"UTC"}));
+          option.value=String(day);
+          frequency.append(option);
+        }
+        schedule.append(node("h4",t("hosted")),node("p",t("hostPolicy")),frequency,
+          button("enableHosted",()=>request("schedule",{...scope,confirm:id,time:time.value,timeZone:zone,
+            hosted:true,...(frequency.value ? {weekday:Number(frequency.value)} : {})})));
+      }
       content.append(schedule);
     }
     for (const task of tasks) {

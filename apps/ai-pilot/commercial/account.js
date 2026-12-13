@@ -12,6 +12,7 @@ const node = (parent, tag, text) => {
   return e;
 };
 const errors = {
+  router_429: "Nhà cung cấp đang giới hạn tốc độ. Lần này chưa tính phí. Hãy chờ rồi thử lại.",
   identity_unavailable: "Dịch vụ tài khoản đang bận. Hãy cập nhật lại sau.",
   service_paused: "Tạm dừng dịch vụ.",
   pending_reconciliation: "Đang đối soát yêu cầu trước. Hãy kiểm tra lại sau.",
@@ -146,11 +147,7 @@ async function refresh() {
   const summary = el("summary"),
     g = a.period;
   summary.replaceChildren();
-  node(
-    summary,
-    "h2",
-    g ? "StartupBot " + a.plans.find((p) => p.id === g.plan).name.split(" ")[1] : "Chưa có hạn mức trong kỳ này",
-  );
+  node(summary, "h2", g ? a.plans.find((p) => p.id === g.plan).name : "Chưa có hạn mức trong kỳ này");
   node(
     summary,
     "p",
@@ -182,6 +179,13 @@ async function refresh() {
       summary,
       "p",
       "Đã dùng " + pct + "% · " + usd(g.used) + " / " + usd(g.allowance) + " · Còn " + usd(g.remaining),
+    );
+    const available = Math.max(0, Math.min(g.allowance, g.ceiling ?? g.allowance, 200000) - g.used - g.pending);
+    node(
+      summary,
+      "p",
+      "Có thể dùng trong bản thử sau các giới hạn cá nhân và thử nghiệm · " +
+        usd(g.frozen || a.state !== "active" ? 0 : available),
     );
     if (g.pending) node(summary, "p", "Đang đối soát " + usd(g.pending) + ". Chưa thể gửi yêu cầu mới.");
     if (pct >= 50)

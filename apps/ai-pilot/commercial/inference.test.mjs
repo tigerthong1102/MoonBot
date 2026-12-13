@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { models, micros } from "./inference.mjs";
 import { inferenceFixture as fixture } from "./inference-fixture.mjs";
+
 test("decimal evidence rounds up", () => {
   assert.equal(micros("1e-7"), 1);
   assert.equal(micros("0.0000033"), 4);
@@ -70,4 +71,14 @@ test("missing completion cost preserves generation for later provider evidence",
   options.pending = false;
   assert.equal(await ai.reconcile("a", row.request), 4);
   assert.equal(s.current("a").spent, 4);
+});
+test("explicit non-billable rejection releases the hold without repeating dispatch", async () => {
+  const { draft, s, calls, options } = fixture();
+  options.reject = true;
+  await assert.rejects(draft("a"), /router_429/);
+  assert.equal(calls.length, 1);
+  assert.equal(s.current("a").spent, 0);
+  assert.equal(s.current("a").pending, 0);
+  options.reject = false;
+  assert.equal((await draft("a")).cost, 4);
 });

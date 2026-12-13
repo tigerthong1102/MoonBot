@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID, randomBytes } from "node:crypto";
 import { Ledger, digest } from "../ledger.mjs";
 import { periods } from "./periods.mjs";
-import { inference, models } from "./inference.mjs";
+import { inference, models, openRouter } from "./inference.mjs";
 export function inferenceFixture(store) {
   const s = store ?? periods(new Ledger(":memory:"), "sandbox");
   const config = {
@@ -81,6 +81,8 @@ export function inferenceFixture(store) {
     if (path === "chat/completions") {
       const id = "gen-" + randomUUID();
       calls.push({ id, key, body });
+      if (options.reject)
+        return openRouter(async () => Response.json({ error: { code: 429 } }, { status: 429 }))(path, key, body);
       if (options.interrupt) throw new Error("timeout");
       return {
         id,

@@ -90,7 +90,17 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     validatePrice(price, p, p.product);
     return p;
   }
+  const running = new Set();
   async function checkout(owner, email, name, authorize) {
+    check(!running.has(owner), "checkout_in_review");
+    running.add(owner);
+    try {
+      return await startCheckout(owner, email, name, authorize);
+    } finally {
+      running.delete(owner);
+    }
+  }
+  async function startCheckout(owner, email, name, authorize) {
     const p = await offer(name);
     await authorize();
     const c = s.order(owner, p.id);
@@ -104,6 +114,11 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     }
     await authorize();
     s.enabled("checkout", owner);
+    check(
+      s.run("UPDATE orders SET state='dispatching' WHERE id=? AND state='pending' AND session IS NULL", c.orderId)
+        .changes,
+      "checkout_in_review",
+    );
     const txn = await api("/transactions", {
       items: item(p),
       customer_id: customer,
@@ -163,6 +178,32 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       c.subscription,
       updated,
     );
+    return sub;
+  }
+  async function resolveChange(c) {
+    const sub = await refresh(c);
+    const remote = catalog.find((p) => p.price === sub.items?.[0]?.price?.id);
+    const previous = s.get(
+      "SELECT plan FROM ai_periods JOIN grants ON grants.id=grantId WHERE orderId=? ORDER BY end DESC LIMIT 1",
+      c.orderId,
+    );
+    check(
+      sub.items?.length === 1 &&
+        remote &&
+        sub.items[0].quantity === 1 &&
+        [previous?.plan, c.nextPlan].includes(remote.id),
+      "change_review",
+    );
+    if (remote.id === previous.plan) {
+      s.run(
+        "UPDATE ai_contracts SET nextPlan=NULL WHERE orderId=? AND nextPlan=? AND updated=?",
+        c.orderId,
+        c.nextPlan,
+        Date.parse(sub.updated_at),
+      );
+      return false;
+    }
+    return true;
   }
   async function reconcile(payment) {
     const t = await api("/transactions/" + id(payment, "txn") + "?include=adjustments");
@@ -198,6 +239,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     check(start <= Date.now() + 300000 && Array.isArray(t.adjustments ?? []));
     if (t.adjustments?.length)
       s.run("INSERT OR IGNORE INTO ai_adjustment_holds VALUES(?,?)", payment, "readback:" + payment);
+    if (!first && c.nextPlan && c.nextPlan !== p.id) await resolveChange(c);
     s.grant(c, {
       payment,
       subscription: sub,
@@ -263,7 +305,15 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       check(
         s.run("UPDATE ai_contracts SET nextPlan=? WHERE orderId=? AND nextPlan IS NULL", p.id, c.orderId).changes,
       );
-      await api(path, { items: item(p), proration_billing_mode: "do_not_bill" }, "PATCH");
+      try {
+        await api(path, { items: item(p), proration_billing_mode: "do_not_bill" }, "PATCH");
+      } catch (error) {
+        if (/^paddle_4(00|01|03|04|22)$/.test(error.message)) {
+          s.run("UPDATE ai_contracts SET nextPlan=NULL WHERE orderId=? AND nextPlan=?", c.orderId, p.id);
+          throw error;
+        }
+        if (!(await resolveChange({ ...c, nextPlan: p.id }))) throw error;
+      }
     }
     await refresh(c);
   }

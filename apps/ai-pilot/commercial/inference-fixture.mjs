@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+
+import { randomUUID, randomBytes } from "node:crypto";
+import { Ledger, digest } from "../ledger.mjs";
+import { periods } from "./periods.mjs";
+import { inference, models, openRouter } from "./inference.mjs";
+export function inferenceFixture(store) {
+  const s = store ?? periods(new Ledger(":memory:"), "sandbox");
+  const config = {
+    environment: "sandbox",
+    workspace: randomUUID(),
+    guardrail: randomUUID(),
+    management: "fixture",
+    master: randomBytes(32),
+    owners: store ? ["buyer", "other", "third"] : ["a", "b", "c"],
+  };
+  s.run("UPDATE ai_controls SET paused=0");
+  const keys = [],
+    calls = [];
+  const options = {};
+  if (!store)
+    for (const owner of config.owners) {
+      s.ledger.issue(owner);
+      s.order(owner, "plus");
+      s.run("UPDATE ai_customers SET customer=? WHERE owner=?", owner, owner);
+      s.run("UPDATE orders SET session=? WHERE owner=?", owner, owner);
+      const start = Date.now() - 60000;
+      s.grant(s.contract(owner), {
+        payment: owner,
+        subscription: owner,
+        start,
+        end: start + 30 * 86400000,
+        plan: "plus",
+        tax: 0,
+        fee: null,
+        invoice: null,
+      });
+      s.run("UPDATE ai_contracts SET state='active'");
+    }
+  const api = async (path, key, body, method) => {
+    if (path === "models")
+      return {
+        data: models.map((id) => ({
+          id,
+          canonical_slug: id + "-2025-04-14",
+          context_length: 32000,
+          pricing: { prompt: "0.0000001", completion: "0.0000004" },
+        })),
+      };
+    if (path === "keys") {
+      const data = { ...body, hash: digest(body.name), usage: 0, disabled: false };
+      keys.push(data);
+      if (options.lost) throw new Error("lost");
+      return { data, key: "fixture-secret-" + data.hash };
+    }
+    if (path.startsWith("keys?")) return { data: path.endsWith("offset=0") ? keys : [] };
+    if (path.startsWith("keys/")) {
+      const data = keys.find((k) => path.endsWith(k.hash));
+      if (method === "PATCH") Object.assign(data, body);
+      return { data };
+    }
+    if (path.startsWith("guardrails/policies/assignments/api-keys/")) {
+      const k = keys.find((k) => path.includes(k.hash));
+      if (body) {
+        assert.equal(method, "PUT");
+        assert.deepEqual(body.expected_assignment.policy_ids, []);
+        k.policy = body.policy_id;
+      }
+      return {
+        data: { policy_ids: k.policy ? [k.policy] : [], workspace_default_policy_ids: [], opted_out: false },
+      };
+    }
+    if (path.startsWith("guardrails/policies/model-availability/"))
+      return {
+        data: {
+          id: config.guardrail,
+          policy_type: "model_availability",
+          config: { allowed_models: models.map((m) => m + "-2025-04-14"), allowed_providers: ["openai"] },
+        },
+      };
+    if (path === "chat/completions") {
+      const id = "gen-" + randomUUID();
+      calls.push({ id, key, body });
+      if (options.reject)
+        return openRouter(async () => Response.json({ error: { code: 429 } }, { status: 429 }))(path, key, body);
+      if (options.interrupt) throw new Error("timeout");
+      return {
+        id,
+        model: body.model,
+        usage: { cost: options.noCost ? undefined : 0.0000033, is_byok: false },
+        choices: [{ message: { content: "Draft" } }],
+      };
+    }
+    if (path.startsWith("generation?")) {
+      const call = calls.find((c) => path.endsWith(c.id));
+      assert.equal(call.key, key);
+      return {
+        data: {
+          id: call.id,
+          external_user: call.body.user,
+          model: call.body.model,
+          is_byok: false,
+          provider_name: "OpenAI",
+          total_cost: options.pending ? null : 0.0000033,
+        },
+      };
+    }
+    throw new Error(path);
+  };
+  const ai = inference(s, config, api);
+  const draft = (owner, model = models[0], authorize = async () => {}) =>
+    ai.draft(owner, { id: randomUUID(), model, text: "Reply" }, authorize);
+  return { ai, s, keys, calls, draft, options };
+}

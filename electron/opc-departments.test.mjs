@@ -112,8 +112,23 @@ it("recovers an uncovered private assignment without a new planning call or wide
   const corrected=(await store.run({...execute,action:"kenCorrect",role:"draft",feedback:"Check the tone",
     limit:7,revision:review.revision})).data;
   expect(corrected.objective.answers[0].warnings).toContain("unverified_reference");
+  expect(calls.at(-1).data.results[0]).not.toHaveProperty("ownerRevision");
   expect(corrected.objective.answers[1]).toEqual(review.objective.answers[1]);
   expect((await store.run({...execute,action:"kenAccept",checkedFacts:true,revision:corrected.revision})).error).toBe("opc_invalid");
+});
+
+it("briefs Ken on the owner's revision without changing the original plan or sending it to other workers",async()=>{
+  const {store,execute,calls,page}=await setup(["operations"],"Write a note and test a form.",undefined,
+    {private:{p0:"draft",p1:"operations"}});
+  const first=(await store.run(execute)).data;
+  const feedback="Welcome the readers in their own language.";
+  page.privateDraft="Welcome to our first session together.";
+  const changed=(await store.run({...execute,action:"kenCorrect",role:"draft",revision:first.revision,feedback,limit:7})).data;
+  expect(changed.objective.plan).toEqual(first.objective.plan);
+  expect(calls.at(-1).data.results[0]).toEqual({key:"draft",deliverable:page.privateDraft,ownerRevision:feedback});
+  await store.run({...execute,action:"kenCorrect",role:"operations",revision:changed.revision,feedback:"Compare fictional inputs",limit:9});
+  expect(JSON.stringify(calls.at(-2).data)).not.toContain(feedback);
+  expect(calls.at(-1).data.results[0].ownerRevision).toBe(feedback);
 });
 
 it.each([

@@ -73,8 +73,9 @@ export function reviewNarrative(summary,vi,offer,goal,{product,customer,name}) {
   return replaced.length?{...summary,replaced}:summary;
 }
 
-export function reviewInput({key,exact,deliverable,basis,warnings,topic,pending,otherChecks},separateCash) {
+export function reviewInput({key,exact,deliverable,basis,warnings,topic,pending,otherChecks,ownerRevision},separateCash) {
   const notice=warnings?.length?{needsRevision:warnings}:{};
+  if (key==="draft" && ownerRevision && !warnings?.length) return {key,deliverable,ownerRevision};
   if (key==="sales") return {key,...notice,...(!warnings?.length && topic && pending?{topic,pending,...(otherChecks?.length?{otherChecks}:{})}:{}),...(exact?{verifiedQuote:exact}:{})};
   if (key==="finance" && separateCash) return {key,...notice,separateReview:true};
   if (key==="finance") return {key,...notice,ledger:exact?.split("\n").filter(row=>

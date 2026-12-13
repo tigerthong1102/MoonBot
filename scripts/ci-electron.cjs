@@ -1,9 +1,6 @@
 const { spawnSync } = require("node:child_process");
 const { setTimeout: wait } = require("node:timers/promises");
 
-// Electron installs lazily. A broken download can fail the lane before its first
-// test. Start a fresh Node process each time, keeping the pinned installer and
-// its checksum validation. Never retry a test or a failed verification.
 const probe = `require("node:fs").accessSync(require("electron"))`;
 const resolveRuntime = () => spawnSync(process.execPath, ["--input-type=commonjs", "-e", probe], {
   encoding: "utf8", timeout: 180_000,

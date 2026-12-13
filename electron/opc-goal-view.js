@@ -1,4 +1,5 @@
 import {costPanel,showEstimate} from "./opc-cost-view.js";
+import {companySelect} from "./opc-select.js";
 import {marginPanel} from "./opc-margin.js";
 import {roomPanel} from "./opc-room-view.js";
 import {placeEditor,displayPlace} from "./opc-place.js";
@@ -20,37 +21,26 @@ export function goalText(locale,code) {
 
 // Read only the local inventory. Selection never calls a model or changes the app default.
 export function localModelPicker({node,t,api}) {
-  const select=node("select");
+  const select=companySelect(t("installedModel"));
   const refresh=node("button",t("refreshLocal")),status=node("p");
   status.setAttribute("role","status");
   refresh.className="ui-button";
   refresh.type="button";
   const changed=()=>select.dispatchEvent(new Event("input",{bubbles:true}));
   async function load() {
-    refresh.disabled=select.disabled=true;
+    refresh.disabled=true;
+    select.lock();
     status.textContent=t("loading");
     const previous=select.value;
     changed();
     try {
       const rows=await (await api("opc",{action:"localModels"})).json();
-      const placeholder=node("option",t("chooseLocal"));
-      placeholder.value="";
-      const options=rows.map(({id,available})=>{
-        const option=node("option",available?id:id+" · "+t("localUnavailable"));
-        option.value=id;
-        option.disabled=!available;
-        return option;
-      });
-      const missing=previous && !rows.some(row=>row.id===previous);
-      if (missing) {
-        const option=node("option",previous+" · "+t("localUnavailable"));
-        option.value=previous;
-        option.disabled=true;
-        options.push(option);
-      }
-      select.replaceChildren(placeholder,...options);
-      select.value=previous;
-      select.disabled=false;
+      const options=[{label:t("chooseLocal"),value:""},...rows.map(({id,available})=>({
+        label:available?id:id+" · "+t("localUnavailable"),value:id,disabled:!available,
+      }))];
+      if (previous && !rows.some(row=>row.id===previous))
+        options.push({label:previous+" · "+t("localUnavailable"),value:previous,disabled:true});
+      select.update(options,previous);
       status.textContent=!rows.length?t("localEmpty"):previous && !selected()?t("localUnavailable"):"";
     } catch {
       status.textContent=t("localOffline");
@@ -191,31 +181,18 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
       if (o.team?.[k]) box.append(node("p",o.team[k].name));
       else if (o.roster && o.status==="proposed") {
         const label=node("label",names[k]+" · "+t("kenGoal.recommend")+" "+o.roster.recommended[k]);
-        const select=node("select");
         const pinned=o.reuse?.models?.[k]??o.model;
         const expected=o.reuse?.digests?.[k];
         const choices=o.roster.choices;
         const unavailable=o.roster.unavailable??[];
         const changed=expected && !choices.some(c=>c.name===pinned && c.digest===expected);
         if (changed) changedModels.set(k,pinned);
-        for (const model of choices) {
-          const option=node("option",model.name);
-          option.value=model.name;
-          select.append(option);
-        }
-        for (const name of unavailable) {
-          const option=node("option",name+" · "+t("localUnavailable"));
-          option.value=name;
-          option.disabled=true;
-          select.append(option);
-        }
-        if (changed || !choices.some(c=>c.name===pinned)) {
-          const missing=node("option",pinned+" · "+t("kenGoal.reselect"));
-          missing.value="";
-          missing.disabled=true;
-          select.prepend(missing);
-          select.value="";
-        } else select.value=pinned;
+        const options=choices.map(({name})=>({label:name,value:name}));
+        for (const name of unavailable)
+          options.push({label:name+" · "+t("localUnavailable"),value:name,disabled:true});
+        const missing=changed || !choices.some(c=>c.name===pinned);
+        if (missing) options.unshift({label:pinned+" · "+t("kenGoal.reselect"),value:"",disabled:true});
+        const select=companySelect(names[k],options,missing?"":pinned);
         label.append(select);
         box.append(label);
         modelFields.set(k,select);
@@ -308,12 +285,8 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     for (const m of o.measurements??[]) {
       line(t("kenGoal.reported"),t("kenGoal."+m.metric)+" · "+m.actual+"/"+m.target+" · "+t("kenGoal.gap")+" "+m.gap+" · "+m.source,panel);
     }
-    const metric=node("select");
-    for (const key of ["views","leads","orders","tests"]) {
-      const option=node("option",t("kenGoal."+key));
-      option.value=key;
-      metric.append(option);
-    }
+    const metric=companySelect(t("kenGoal.metric"),["views","leads","orders","tests"].map(value=>
+      ({label:t("kenGoal."+value),value})),last?.metric??"views",!!last);
     const metricLabel=node("label",t("kenGoal.metric"));
     metricLabel.append(metric);
     panel.append(metricLabel);
@@ -329,9 +302,8 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     target.min=1;
     actual.min=0;
     if (last) {
-      metric.value=last.metric;
       target.value=last.target;
-      target.disabled=metric.disabled=true;
+      target.disabled=true;
     }
     const save=button(t("kenGoal.measure"),()=>request("kenMeasure",{...scope,metric:metric.value,target:target.valueAsNumber,
       actual:actual.valueAsNumber,source:source.value,confirmMeasurement:true}),panel);

@@ -1,3 +1,4 @@
+import {companySelect} from "./opc-select.js";
 export function showEstimate(panel,review,{node,t,locale}) {
   const {inputs,estimate}=review;
   const f=new Intl.NumberFormat(locale==="vi"?"vi-VN":"en-US");
@@ -38,13 +39,9 @@ export function costPanel(data,opts) {
   if (data.stale || data.paused) return panel;
   const form=node("details");
   form.append(node("summary",t("kenGoal.enterCosts")),node("p",t("kenGoal.costScope")));
-  const currency=node("label",t("kenGoal.moneyUnit")),unit=node("select");
-  for (const id of ["VND","USD-cent"]) {
-    const option=node("option",id);
-    option.value=id;
-    unit.append(option);
-  }
-  unit.value=inputsBefore?.unit??(locale==="vi"?"VND":"USD-cent");
+  const currency=node("label",t("kenGoal.moneyUnit"));
+  const unit=companySelect(t("kenGoal.moneyUnit"),["VND","USD-cent"].map(value=>({value,label:value})),
+    inputsBefore?.unit??(locale==="vi"?"VND":"USD-cent"));
   currency.append(unit);
   form.append(currency);
   const inputs=new Map();

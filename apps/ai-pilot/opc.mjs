@@ -78,7 +78,8 @@ export function companyStore(db, {localOnly = false} = {}) {
   const read = db.prepare("SELECT revision,state FROM opc_companies WHERE owner=? AND id=?");
   const version = db.prepare("SELECT version FROM opc_versions WHERE owner=?");
   const bump = db.prepare("INSERT INTO opc_versions VALUES(?,1) ON CONFLICT(owner) DO UPDATE SET version=version+1");
-  return function company(owner, body, {freshDraft=false,hosted=false,occurrence}={}) {
+  return function company(owner, body, {freshDraft=false,hosted=false,occurrence,generated}={}) {
+    if (generated && (!localOnly || body.action!=="draft")) invalid();
     if (localOnly && (hosted || occurrence)) invalid();
     if (!db.isTransaction) throw new Error("Company operation requires a transaction");
     const {action,id,revision} = body;
@@ -193,6 +194,10 @@ export function companyStore(db, {localOnly = false} = {}) {
       state.profile.updatedAt = now;
       for (const task of state.tasks) {
         if (task.status !== "review" || !workKinds.includes(task.kind)) continue;
+        if (task.local) {
+          task.verifiedAt=now;
+          continue;
+        }
         history.archive(owner,id,[task],now);
         delete task.plan;
         delete task.occurrence;
@@ -222,6 +227,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       if (!workKinds.includes(body.kind)) invalid();
       if (state.tasks.some(task => task.kind === body.kind)) return view(revision);
       prepare(state,body.kind,now);
+      if (generated) Object.assign(state.tasks[0],generated);
     } else if (action === "measure") {
       const task = state.tasks.find(item => item.id === body.task);
       if (!task || task.status === "review") throw new Fault(409,"opc_changed");
@@ -233,7 +239,9 @@ export function companyStore(db, {localOnly = false} = {}) {
     } else if (action === "accept" || action === "reject") {
       const task = state.tasks.find(item => item.id === body.task);
       if (!task || !workKinds.includes(task.kind) || task.status !== "review") throw new Fault(409,"opc_changed");
-      if (action === "accept" && (now < task.sourceUpdatedAt || now-task.sourceUpdatedAt >= 86400000))
+      if (action==="accept" && task.local && body.checkedFacts!==true) invalid();
+      const verified=task.verifiedAt ?? task.sourceUpdatedAt;
+      if (action === "accept" && (now < verified || now-verified >= 86400000))
         throw new Fault(409,"opc_stale");
       task.status = action === "accept" ? "accepted" : "rejected";
       task.reviewedAt = now;

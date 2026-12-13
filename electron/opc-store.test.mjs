@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { openLocalCompany } from "./opc-store.mjs";
 
 const folders = [], stores = new Set();
@@ -16,6 +16,7 @@ function directory() {
   return dir;
 }
 afterEach(() => {
+  vi.useRealTimers();
   for (const store of stores) store.close();
   stores.clear();
   for (const dir of folders.splice(0)) rmSync(dir,{ recursive:true, force:true });
@@ -49,4 +50,94 @@ it("rolls back invalid input, isolates desktop profiles and supports daily remin
   expect(open(directory()).run({action:"read",id})).toEqual({error:"opc_missing"});
   const plan=db.run({id,revision,action:"schedule",time:"08:00",timeZone:"Asia/Ho_Chi_Minh",confirm:id});
   expect(plan.data.schedule.nextAt).toBeGreaterThan(Date.now());
+});
+
+function localFixture(chat,change={},show={}) {
+  const model="example:3b",requests=[];
+  const store=openLocalCompany(directory(),async(url,options)=>{
+    expect(options.redirect).toBe("error");
+    requests.push(url);
+    if (url==="http://127.0.0.1:11434/api/tags")
+      return Response.json({models:[{model,name:model,digest:"a".repeat(64),details:{format:"gguf"},size:10,...change}]});
+    if (url==="http://127.0.0.1:11434/api/show") {
+      expect(JSON.parse(options.body)).toEqual({model});
+      return Response.json({details:{format:"gguf"},model_info:{"general.architecture":"llama"},...show});
+    }
+    expect(url).toBe("http://127.0.0.1:11434/api/chat");
+    const payload=JSON.parse(options.body);
+    await chat(payload);
+    const next=payload.format.properties.next.enum[0];
+    return Response.json({model,done:true,done_reason:"stop",prompt_eval_count:70,eval_count:8,message:{content:JSON.stringify({next})}});
+  });
+  stores.add(store);
+  const {id,revision}=store.run(create).data;
+  return {store,requests,body:{id,revision,confirm:id,kind:"marketing",model,action:"localDraft"}};
+}
+
+it("uses one explicit installed model and only marketing fields, then saves a reviewable draft",async()=>{
+  let payload;
+  const {store,requests,body}=localFixture(data=>{payload=data;});
+  const result=await store.run(body);
+  expect(result.data.tasks[0]).toMatchObject({status:"review",modelCalls:1,providerCostMicros:0,
+    local:{input:70,output:8,model:body.model},output:expect.stringContaining(profile.product)});
+  expect(payload.model).toBe(body.model);
+  expect(JSON.parse(payload.messages[1].content)).not.toHaveProperty("customer");
+  expect(payload.messages[1].content).not.toContain(profile.quote);
+  expect((await store.run(body)).error).toBe("opc_changed");
+  expect(requests).toHaveLength(3);
+});
+it("ignores model results after revocation and blocks concurrent dispatch",async()=>{
+  const wait=Promise.withResolvers(),entered=Promise.withResolvers();
+  const {store,body}=localFixture(()=>{entered.resolve();return wait.promise;});
+  const first=store.run(body);
+  await entered.promise;
+  expect((await store.run(body)).error).toBe("opc_local_failed");
+  store.run({...body,action:"revoke"});
+  wait.resolve();
+  expect(await first).toEqual({error:"opc_changed"});
+  expect(store.run({...body,action:"read"}).data.tasks).toEqual([]);
+});
+it("rejects remote models, unsupported roles, missing confirmation and forged usage",async()=>{
+  const {store,body,requests}=localFixture(()=>{}, {remote_host:"remote"});
+  for (const change of [{kind:"cash"},{confirm:"other"},{model:"example:cloud"}])
+    expect((await store.run({...body,...change})).error).toBe("opc_local_failed");
+  expect(requests).toHaveLength(0);
+  expect((await store.run(body)).error).toBe("opc_local_failed");
+  expect(requests).toHaveLength(1);
+  const task=store.run({...body,action:"draft",generated:{output:"forged",modelCalls:1}}).data.tasks[0];
+  expect(task.modelCalls).toBe(0);
+  expect(task.output).not.toBe("forged");
+});
+
+it("checks remote metadata before sending any company data",async()=>{
+  const {store,body,requests}=localFixture(()=>{}, {}, {remote_model:"remote"});
+  expect((await store.run(body)).error).toBe("opc_local_failed");
+  expect(requests).toHaveLength(2);
+});
+it("preserves a stale local draft through verification and requires explicit fact checking",async()=>{
+  const {store,body,requests}=localFixture(()=>{});
+  const {data}=await store.run({...body,kind:"sales"});
+  const task=data.tasks[0];
+  expect(task.output).toContain(profile.quote);
+  expect(task.output).toContain(profile.customer);
+  vi.useFakeTimers({toFake:["Date"]});
+  vi.setSystemTime(task.createdAt+86400001);
+  const accept={action:"accept",id:data.id,task:task.id,revision:data.revision,checkedFacts:true};
+  expect(store.run(accept).error).toBe("opc_stale");
+  const verified=store.run({...body,action:"verify",revision:data.revision}).data;
+  expect(verified.tasks[0]).toMatchObject(task);
+  accept.revision=verified.revision;
+  expect(store.run({...accept,checkedFacts:false}).error).toBe("opc_invalid");
+  expect(store.run(accept).data.tasks[0].status).toBe("accepted");
+  expect(requests).toHaveLength(3);
+});
+it("archives local usage without draft text and clears totals when revoked",async()=>{
+  const {store,body}=localFixture(()=>{});
+  const {data}=await store.run(body);
+  const changed=store.run({...body,action:"replace",revision:data.revision,
+    profile:{...profile,goal:"New"},clearTasks:true}).data;
+  expect(changed.pastOutcomes.local).toMatchObject({calls:1,input:70,output:8});
+  expect(JSON.stringify(changed)).not.toContain(data.tasks[0].output);
+  const revoked=store.run({...body,action:"revoke",revision:changed.revision}).data;
+  expect(revoked.pastOutcomes).toBeUndefined();
 });

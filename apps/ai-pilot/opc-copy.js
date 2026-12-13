@@ -1,4 +1,13 @@
 const labels = {
+  checkedFacts:["I checked the draft against the source, including claims, amounts and dates.","Tôi đã đối chiếu nội dung, cam kết, số tiền và ngày giờ với nguồn."],
+  useLocal:["Draft with Ollama","Soạn bằng Ollama"],
+  installedModel:["Exact installed model including tag","Tên đầy đủ của model đã cài, gồm cả thẻ"],
+  localConsent:["Sample data only. Ollama chooses a follow-up from approved context. The app inserts your offer and any sales quote verbatim. No sending or publishing. App model settings stay unchanged.","Chỉ dùng dữ liệu mẫu. Ollama chọn câu hỏi dựa trên ngữ cảnh đã duyệt. Ứng dụng chèn nguyên văn sản phẩm và báo giá nếu có trong thư trả lời. Không gửi tin hoặc đăng bài. Giữ nguyên model trong cài đặt."],
+  marketingAI:["Draft a post with this model","Soạn bài bằng model này"],
+  salesAI:["Draft a reply with this model","Soạn thư trả lời bằng model này"],
+  localGenerated:["AI draft · Check facts and terms · Input / output","Nháp AI · Kiểm tra dữ kiện và điều khoản · Đầu vào / đầu ra"],
+  opc_local_failed:["No draft saved. Check Ollama and the exact local model tag. No fallback was used.","Chưa lưu bản nháp. Kiểm tra Ollama và tên model cục bộ. Không tự chuyển model."],
+  policyLocal:["Templates below run without AI. Review before use.","Các mẫu bên dưới chạy không cần AI. Hãy duyệt trước khi dùng."],
   introLocal:["Use sample data only. Companies are shared across all StartupBot accounts and workspaces under this computer login.","Chỉ dùng dữ liệu mẫu. Mọi tài khoản và không gian StartupBot trong cùng hồ sơ hệ điều hành đều đọc được công ty đã lưu."],
   workCostLocal:["Drafts stay on this computer. Review each one. No paid AI or sending.","Bản nháp lưu trên máy này. Hãy duyệt từng bản. Không gọi AI trả phí hoặc gửi đi."],
   costsLocal:["No paid AI calls. Device costs are unmeasured.","Không gọi AI trả phí. Chưa đo chi phí thiết bị."],

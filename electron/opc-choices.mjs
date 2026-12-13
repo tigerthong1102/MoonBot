@@ -45,7 +45,7 @@ export function salesSchema(fields) {
   const q=fields.question.normalize("NFC").toLowerCase();
   const context=q+" "+fields.product.normalize("NFC").toLowerCase();
   const setup=/cài đặt|thiết lập|\b(?:set[ -]?up|installation|install)\b/u.test(q);
-  const access=/cùng lúc|đồng thời|nhiều người|nhóm|quyền truy cập|\b(?:team|users|simultaneous\w*|access|collaborat\w*)\b/u.test(q);
+  const access=/(?:dùng|sử dụng|truy cập|đăng nhập|dùng cho).{0,64}(?:cùng lúc|đồng thời)|cùng sử dụng|dùng chung|người dùng|quyền truy cập|\b(?:multi[- ]user|simultaneous access|user limit|shared access|use it together|access rights|concurrent users)\b/u.test(q);
   const time=/thời hạn|bao lâu|giao hàng|giao trong|\d+\s*(?:ngày|giờ|tuần)|\b(?:delivery|deadline|hours?|days?|by tomorrow)\b/u.test(q);
   const price=/giảm giá|chiết khấu|báo giá|mức giá|giá này|\b(?:discount|price|pricing|quote)\b/u.test(q);
   const file=/tệp|định dạng|thiết kế|in ấn|\b(?:files?|format|design|pdf|printing)\b/u.test(context);
@@ -93,4 +93,26 @@ export function salesReview(fields,answer,warnings) {
   answer.deliverable=[hello,fields.product,...(warnings.length?[]:[scope,question])].join("\n");
   answer.basis=fields.question;
   answer.next=vi?"Đối chiếu từng yêu cầu của khách với phạm vi và điều khoản đã duyệt.":"Check each customer request against the approved scope and terms.";
+}
+
+// A generated action and measurement sit between owner approval and a check of
+// actual results. Neither the plan nor a draft authorizes external execution.
+export function operationsReview(fields,answer,warnings) {
+  const vi=fields.locale==="vi";
+  const action=answer.deliverable.trim();
+  const metric=answer.metric.trim();
+  if (metric.length<5 || metric===action || /^\d+[.)]/u.test(action) ||
+      /\b(?:already|at least|call them)\b|ít nhất|đã liên hệ|đã hoàn thành/iu.test(action)) warnings.push("incomplete");
+  answer.deliverable=(vi?[
+    "1. Trước khi bắt đầu, chủ doanh nghiệp duyệt phạm vi, nguồn lực và lịch thực hiện.",
+    "2. Sau khi duyệt, chủ doanh nghiệp thực hiện bước sau · "+action,
+    "3. Cuối kỳ thử nghiệm, chủ doanh nghiệp ghi kết quả thực tế, kể cả số 0 · "+metric,
+  ]:[
+    "1. Before starting, the owner approves the scope, resources and schedule.",
+    "2. After approval, the owner carries out this step · "+action,
+    "3. At the end of the trial, the owner records actual results, including zero · "+metric,
+  ]).join("\n");
+  answer.basis=fields.goal;
+  answer.next=vi?"Kiểm tra danh sách và quyền liên hệ trước mọi trao đổi bên ngoài.":"Verify the contact list and permissions before any external outreach.";
+  delete answer.metric;
 }

@@ -1,4 +1,4 @@
-import {campaignReview,campaignSchema,mixedSchema,salesReview,salesSchema} from "./opc-choices.mjs";
+import {campaignReview,campaignSchema,mixedSchema,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
 import {calendarDate,financeReview,reviewInput,reviewSummary} from "./opc-results.mjs";
 import {randomUUID,createHash} from "node:crypto";
 import {totalmem} from "node:os";
@@ -201,7 +201,7 @@ export function localObjectives(http,execute) {
           const evidence=key==="research" ? reference?.evidence ?? await research(http,signal)
             : linked ? reference.evidence : undefined;
           const directions={
-            operations:"deliverable must be an ordered checklist of at least three actions with a relative deadline and proposed owner for each. Record actual responses including zero. Preserve exact targets without adding minimums or expanding the approved scope of outreach. Never assume existing signups. First get owner approval. Use the stated goal, not a generic ordering workflow.",
+            operations:"In deliverable write ONE concrete action to test the stated goal within its stated scope and time frame. Start with a verb. No numbering, no minimums, no contacting people without consent. In metric name the observable outcome to count. Do not claim results or request approval. The application adds approval and recording steps.",
             marketing:"deliverable must start with actual ready-to-review post text without a call to action. Choose one reply invitation in cta. Write only customer-facing copy. Exclude internal targets, counts, signup status and ad budget. Use no digits. Choose a channel and select timing in next relative to owner approval. Never offer a demo, link or file. Do not propose phone calls. Do not describe a strategy instead."+(linked?" In basis discuss the n8n excerpt and its relevance or lack thereof. Do not imply market demand or mention competitor terms in the post.":""),
             sales:"Choose a practical follow-up from the allowed topics in deliverable. In pending select the request that needs verification. Use only this inquiry and product. Do not assume a commitment.",
             finance:fields.direction==="in"?
@@ -211,12 +211,12 @@ export function localObjectives(http,execute) {
           };
           const previous=correction?objective.answers.find(a=>a.key===key)?.deliverable:undefined;
           const finance=key==="finance",sales=key==="sales",campaign=key==="marketing";
-          const prompt=finance||sales?directions[key]:assignment+" "+directions[key]+
+          const prompt=finance||sales||key==="operations"?directions[key]:assignment+" "+directions[key]+
             " In basis cite the actual evidence and its limits. Do not introduce amounts or commitments."+(campaign?"":" In next give one specific follow-up.");
           const answer=await ask(key,prompt,
             {...(sales||finance?{}:{goal,assignment:objective.plan[key]}),fields:finance?{entries:fields.entries,direction:fields.direction}:fields,evidence,
               previous:sales||finance?undefined:previous,correction:correction?.feedback},
-            sales?["deliverable","pending"]:finance?["basis","deliverable"]:campaign?["deliverable","basis","cta","channel","next"]:["deliverable","basis","next"],
+            key==="operations"?["deliverable","metric"]:sales?["deliverable","pending"]:finance?["basis","deliverable"]:campaign?["deliverable","basis","cta","channel","next"]:["deliverable","basis","next"],
             linked?reference.task:undefined,finance?{basis:{enum:fields.entries.map(entry=>entry.category)},
               deliverable:{enum:fields.direction==="in"?["payment"]:["invoice","receipt"]}}:
               sales?salesSchema(fields):campaign?campaignSchema:undefined);
@@ -230,6 +230,7 @@ export function localObjectives(http,execute) {
           for (const literal of [fields.customer,fields.product,fields.seller,fields.audience]) if (literal) copy=copy.replaceAll(literal,"");
           if (["sales","marketing"].includes(key) && /[0-9$€₫%]/.test(copy)) warnings.push("terms");
           if (Object.values(answer).some(calendarDate)) warnings.push("calendar_date");
+          if (key==="operations") operationsReview(fields,answer,warnings);
           if (campaign) {
             if (!linked) answer.basis=fields.product;
             campaignReview(fields,answer,warnings);

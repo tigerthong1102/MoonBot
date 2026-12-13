@@ -362,3 +362,18 @@ it("distinguishes setup, design delivery, and unknown requests",async()=>{
   });
   expect(salesSchema({product:"Landscaping",question:"Could we discuss?"}).pending.enum).toEqual(["scope"]);
 });
+
+it.each(["Can your team design our menu?","Nhóm tôi cần thiết kế thực đơn"])("does not infer access limits from a team mention in %s",async question=>{
+  const {salesSchema}=await import("./opc-choices.mjs");
+  const schema=salesSchema({question,product:"Menu design"});
+  expect(schema.deliverable.enum).toContain("format");
+  expect(schema.pending.enum).toEqual(["scope"]);
+});
+
+it("keeps an ordered approval, action and measured outcome even for a single generated operation",async()=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Test reservation slots with consenting galleries.",metric:"Number of confirmed slots"}:{});
+  const proposal=(await store.run({...plan,roles:["operations"]})).data;
+  const [a]=(await store.run(next(proposal))).data.objective.answers;
+  expect(a.warnings).toEqual([]);
+  expect(a.deliverable.split("\n")).toEqual([expect.stringMatching(/^1.*owner approves/),expect.stringMatching(/^2.*Test reservation/),expect.stringMatching(/^3.*including zero.*confirmed slots/)]);
+});

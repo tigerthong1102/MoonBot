@@ -68,3 +68,21 @@ export async function pitchTest(ask,previous,audience,vi,dependencies,feedback,b
     basis:vi?"Chỉ đổi câu mời nhận báo giá. Đếm yêu cầu cụ thể.":"Change only the invitation. Count specific requests for a quote.",
     warnings:valid?[]:["unverified_reference"]};
 }
+
+const buyerQuestions={
+  budget:["Who can approve a budget for the film?","Ai có quyền duyệt ngân sách cho phim?"],
+  exposure:["How many prospective buyers saw each version?","Mỗi phiên bản đã tiếp cận bao nhiêu người có khả năng mua?"],
+  commission:["Which format and duration does the buyer need quoted?","Khách cần báo giá phim có định dạng và thời lượng nào?"],
+  licensing:["Which territory and usage term does the distributor need quoted?","Bên phân phối muốn báo giá cho khu vực và thời hạn sử dụng nào?"],
+  sponsorship:["Which deliverables would the sponsor pay for?","Nhãn hàng sẵn sàng trả tiền cho hạng mục tài trợ nào?"],
+};
+
+export function buyerQuestionsFor(business) {
+  const options=["budget","exposure"];
+  if (["commission","licensing","sponsorship"].includes(business)) options.push(business);
+  return {enum:options};
+}
+
+export function buyerQuestion(key,vi) {
+  return buyerQuestions[key][Number(vi)];
+}

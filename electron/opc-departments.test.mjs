@@ -1,10 +1,13 @@
-import {it,expect,afterEach} from "vitest";
+import {it,expect,afterEach,vi} from "vitest";
+import {hostCapacity} from "../apps/ai-pilot/opc-work.mjs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {randomUUID} from "node:crypto";
 import {mkdtempSync,rmSync} from "node:fs";
 import {openLocalCompany} from "./opc-store.mjs";
 import {videoSource,observe,companySearch} from "./opc-departments.mjs";
+
+vi.mock("../apps/ai-pilot/opc-work.mjs",async load=>({...await load(),hostCapacity:vi.fn(()=>1)}));
 
 const goal="Produce an animated short for YouTube. Check policy and prepare marketing.";
 const model="director:9b",small="compact:3b";
@@ -107,6 +110,7 @@ it("replans from an observed gap, archives the accepted run and requires a new a
   expect(next.objective.plan.strategy).not.toBe(review.objective.plan.strategy);
   expect(next.objective.plan.strategy).toContain("demand remains unknown");
   expect(next.objective.variable).toBe("pitch");
+  expect(next.objective.plan.questions).toBe("Who can approve a budget for the film?");
   expect(next.objective.calls).toHaveLength(1);
   expect(next.objective.reuse.models.marketing).toBe(small);
   expect(next.objective.limit).toBe(next.objective.roles.length+1);
@@ -266,4 +270,13 @@ it("does not spend a planning call or replace the accepted run after a coordinat
   const chosen=await store.run({...rerun,confirmedModels:{marketing:tags[1].digest}});
   expect(chosen.data.objective.status).toBe("review");
   expect(chosen.data.objective.team.marketing.digest).toBe(tags[1].digest);
+});
+
+it("stops without an inference or public lookup when local capacity is exhausted",async()=>{
+  hostCapacity.mockReturnValueOnce(0);
+  const {job,calls,sources}=await setup();
+  expect(job.status).toBe("blocked");
+  expect(job.reason).toBe("opc_busy");
+  expect(calls).toEqual([]);
+  expect(sources).toEqual([]);
 });

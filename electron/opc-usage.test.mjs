@@ -59,3 +59,16 @@ it("holds copy, channel and timing fixed for an audience test",async()=>{
   expect(answer).toMatchObject({...previous,warnings:[]});
   expect(answer.basis).toContain("budget owners");
 });
+
+it("keeps each follow-up question short and relevant to the chosen source of income",async()=>{
+  const {buyerQuestionsFor,buyerQuestion}=await import("./opc-usage.mjs");
+  for (const business of ["commission","sponsorship","licensing"]) {
+    const keys=buyerQuestionsFor(business).enum;
+    expect(keys).toEqual(["budget","exposure",business]);
+    for (const key of keys) for (const vi of [true,false]) {
+      const text=buyerQuestion(key,vi);
+      expect(text.split(" ").length).toBeLessThanOrEqual(28);
+      expect(text.match(/\?/g)).toHaveLength(1);
+    }
+  }
+});

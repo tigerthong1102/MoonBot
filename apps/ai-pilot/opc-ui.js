@@ -1,5 +1,5 @@
 import {founderToday,revealDraftSection} from "./opc-today.js";
-import {roleFor,workKinds} from "./opc-roles.js";
+import {isCompanyDraft,roleFor,workKinds} from "./opc-roles.js";
 import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
 import { companyText } from "./opc-copy.js";
@@ -320,15 +320,18 @@ export function installCompany({el,api,owner,locale,localOnly=false}) {
       const item = node("details");
       items.set(task,item);
       item.open = task === tasks[0];
-      if (!workKinds.includes(task.kind)) {
+      if (!isCompanyDraft(task)) {
         item.append(node("summary",t("unsupportedWork")));
         content.append(item);
         continue;
       }
       item.append(node("summary",t(task.kind)+" · "+t(task.status)),node("pre",task.output));
-      const contract=roleFor(task.kind);
-      if (task.roleVersion===contract.version && task.role===contract.role)
-        item.append(node("p",t(task.role)+" · "+t(contract.approvalCheck)));
+      if (task.ken) item.append(node("p","Ken · "+task.model+" · "+t("checkPriority")));
+      else {
+        const contract=roleFor(task.kind);
+        if (task.roleVersion===contract.version && task.role===contract.role)
+          item.append(node("p",t(task.role)+" · "+t(contract.approvalCheck)));
+      }
       if (task.status === "review" && access === "pilot") {
         if (!data.stale) item.append(button("accept",()=>request("accept",{...scope,task:task.id})));
         else if (paused) item.append(node("p",t("resumeFirst")));

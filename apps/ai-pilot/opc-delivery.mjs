@@ -39,7 +39,7 @@ export function planDelivery(db,company) {
     const {id,revision}=record;
     const row=pending(owner,id);
     if (!row || row.session!==session.hash || record.paused || record.stale || record.profile.revoked ||
-        record.plan || record.tasks.some(t=>t.kind==="brief")) return;
+        record.plan || record.tasks.some(t=>t.ken)) return;
     const receipt=ken.receipt(owner,id,row.task,row.request);
     if (!receipt) return;
     let output;

@@ -145,7 +145,7 @@ struct CompanyWorkspaceView: View {
             }
         }
         if !value.revoked {
-            if let offer = value.ken, value.available.contains("brief"), !value.stale, !value.paused {
+            if let offer = value.ken, !value.tasks.contains(where: { $0.ken == true }), !value.stale, !value.paused {
                 KenPlanSection(offer: offer) { run(.kenPlan(value, model: $0)) }
                     .id([value.id, offer.period, String(value.revision)])
             }

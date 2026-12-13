@@ -274,3 +274,60 @@ test("company access alone cannot restore a frozen grant, and expired handoffs a
   assert.equal(refreshed.ken,undefined);
   assert.equal(db.prepare("SELECT count(*) n FROM opc_deliveries").get().n,0);
 });
+for (const order of ["brief-first","ken-first","during-reconciliation"]) {
+  test("a free daily brief and a metered plan are independent: "+order,async t=>{
+    const {body,post,s,calls,options,ai,f}=await setup(t);
+    const {id}=body;
+    const visit=async()=> (await post({action:"visit",id})).json();
+    const schedule=async()=>{
+      const db=f.ledger.db;
+      db.prepare(`UPDATE opc_companies SET state=json_set(state,'$.schedule',json(?)) WHERE id=?`)
+        .run(JSON.stringify({time:"08:00",timeZone:"UTC",nextAt:1}),id);
+      return visit();
+    };
+    if(order==="brief-first"){
+      const record=await schedule();
+      assert.equal(record.tasks[0].kind,"brief");
+      assert.ok(record.ken);
+      body.revision=record.revision;
+    }
+    options.pending=order==="during-reconciliation";
+    const r=await post(body);
+    if(options.pending){
+      assert.notEqual(r.status,200);
+      assert.equal((await schedule()).tasks[0].kind,"brief");
+      options.pending=false;
+      await ai.reconcile("a",s.get("SELECT request FROM ai_ken_plans WHERE owner='a'").request);
+    } else assert.equal(r.status,200);
+    if(order==="ken-first") await schedule();
+    const record=await visit();
+    assert.deepEqual(record.tasks.map(t=>t.kind).sort(),["brief","ken"]);
+    const ken=record.tasks.find(t=>t.ken);
+    const brief=record.tasks.find(t=>t.kind==="brief");
+    assert.equal(ken.providerCostMicros,4);
+    assert.equal(brief.providerCostMicros,0);
+    assert.equal(record.ken,undefined);
+    const result=await post({action:"accept",id,revision:record.revision,task:ken.id});
+    assert.equal(result.status,200);
+    const next=await result.json();
+    assert.equal(next.tasks.find(t=>t.id===brief.id).status,"review");
+    assert.equal(next.tasks.find(t=>t.id===ken.id).status,"accepted");
+    assert.equal((await post({action:"draft",id,revision:next.revision,kind:"ken"})).status,400);
+    assert.equal(calls.length,1);
+    assert.equal(s.active("a").spent,4);
+  });
+}
+test("legacy pilot Ken briefs retain their receipts and no longer displace a daily draft",async t=>{
+  const {body,post,f,calls}=await setup(t);
+  const {id}=body;
+  const original=await (await post(body)).json();
+  f.ledger.db.prepare(`UPDATE opc_companies SET state=json_set(state,'$.tasks[0].kind','brief') WHERE id=?`).run(id);
+  const record=await (await post({action:"read",id})).json();
+  assert.ok(record.available.includes("brief"));
+  assert.equal(record.ken,undefined);
+  assert.deepEqual(record.tasks,original.tasks);
+  const draft=await (await post({action:"draft",id,revision:record.revision,kind:"brief"})).json();
+  assert.deepEqual(draft.tasks.map(t=>t.kind),["brief","ken"]);
+  assert.equal(draft.tasks[1].providerCostMicros,4);
+  assert.equal(calls.length,1);
+});

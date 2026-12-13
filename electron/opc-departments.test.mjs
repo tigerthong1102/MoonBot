@@ -17,7 +17,7 @@ const profile={version:1,stage:"new",template:"agency",approved:true,name:"Studi
 const cleanup=[];
 afterEach(()=>{for (const task of cleanup.splice(0)) task();});
 
-async function setup(lead="film",request=goal,post,matches,extra) {
+async function setup(lead="film",request=goal,post,matches,extra,company=profile) {
   const calls=[],sources=[],page={text:"Be your original creation. Make meaningful changes if you borrow material."};
   const dir=mkdtempSync(join(tmpdir(),"ken-"));
   const row=(name,digit,size)=>({name,model:name,size,digest:digit.repeat(64),details:{format:"gguf"}});
@@ -64,7 +64,7 @@ async function setup(lead="film",request=goal,post,matches,extra) {
   });
   cleanup.push(()=>{store.close();rmSync(dir,{recursive:true,force:true});});
   await store.run({action:"unlock",create:true,passphrase:randomUUID(),name:"QA"});
-  const {id,revision}=(await store.run({action:"create",version:0,profile})).data;
+  const {id,revision}=(await store.run({action:"create",version:0,profile:company})).data;
   const plan={id,confirm:id,goal:request,model,revision,action:"kenPlan",autoTeam:true,...extra};
   const proposal=(await store.run(plan)).data;
   const job=proposal.objective;
@@ -1007,4 +1007,37 @@ it("validates continued edits against owner facts without resending the full con
   expect(data.objective.room.at(-1).status).toBe("unverified");
   data=await edit(data,"Now make it warmer.","We are glad to see you in Room 8.");
   expect(data.objective.room.at(-1).status).toBe("unverified");
+});
+
+it.each([30,47])("allows matched attendance facts but not an unrelated count of %i",async count=>{
+  const company={...profile,performance:"Workshop attendance was 30 last week.",blocker:"Packaging requires 47 labels."};
+  const reply="Attendance was "+count+".";
+  const {calls,job,store,execute}=await setup("ken","What does workshop attendance imply for planning?",reply,undefined,undefined,company);
+  expect(calls.at(-1).data.found).toEqual([{key:"performance",text:company.performance}]);
+  expect(job.summary.decision===reply).toBe(count===30);
+  if (count===30) {
+    const row=(await store.run({...execute,action:"kenMeet",target:"ken",question:"Make that shorter.",limit:job.limit+1})).data;
+    expect(row.objective.room.at(-1)).toMatchObject({status:"answered",answer:reply});
+    expect(calls.at(-1).data.previous).toEqual({answer:reply});
+  }
+});
+
+it.each([3,4])("carries only approved draft edits into a measured follow-up for Room %i",async room=>{
+  const {store,execute,page,calls,plan}=await setup(["operations"],"Write a welcome note and test a form.",undefined,
+    {private:{p0:"draft",p1:"operations"}});
+  const first=(await store.run(execute)).data;
+  const feedback="The workshop is in Room 3.";
+  page.privateDraft="Welcome to Room 3.";
+  const revised=(await store.run({...execute,action:"kenCorrect",role:"draft",revision:first.revision,feedback,limit:7})).data;
+  const accepted=(await store.run({...execute,action:"kenAccept",revision:revised.revision,checkedFacts:true})).data;
+  const row=(await store.run({...execute,revision:accepted.revision,action:"kenMeasure",metric:"tests",
+    target:2,actual:1,source:"Private measurement",confirmMeasurement:true})).data;
+  const next=(await store.run({...plan,revision:row.revision,followUp:execute.objective})).data;
+  const request=first.objective.plan.draft+"\n"+feedback;
+  expect(next.objective.plan.draft).toBe(request);
+  page.privateDraft="Welcome to Room "+room+".";
+  const final=(await store.run({...execute,objective:next.objective.id,revision:next.revision,limit:next.objective.limit})).data;
+  expect(calls.at(-3).data.goal).toBe(request);
+  expect(JSON.stringify(calls.at(-2).data)).not.toContain(feedback);
+  expect(final.objective.answers.find(a=>a.key==="draft").warnings).toEqual(room===3?[]:["unverified_reference"]);
 });

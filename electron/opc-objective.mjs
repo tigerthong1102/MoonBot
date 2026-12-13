@@ -231,8 +231,8 @@ export function localObjectives(http,execute) {
         check(Object.keys(answer).length===keys.length && keys.every(k=>constraints?.[k]?.type==="array"?Array.isArray(answer[k]):plain(answer[k],1200)),"opc_local_failed");
         return answer;
       }
-      const assess=(response,goal)=>reviewAdvice(response,record.profile.locale==="vi",
-        value=>mentionsOffer(value,record.profile.product),goal,record.profile);
+      const assess=(response,goal,found=objective.found??[])=>reviewAdvice(response,record.profile.locale==="vi",
+        value=>mentionsOffer(value,record.profile.product),[goal,...found.map(note=>note.text)].join("\n"),record.profile);
       if (meeting) {
         const answer=objective.advisory?await continueAdvice(objective,ask,assess,record.profile):await discuss(objective,ask,record.profile.locale);
         current();
@@ -253,7 +253,7 @@ export function localObjectives(http,execute) {
           const guidance=chiefBrief(record.profile.locale);
           const proposal=await ask("ken",guidance,
             {goal:objective.goal,product,audience,stage,found,outcome:objective.outcome,locality:objective.locality},["answer"]);
-          const summary=assess(proposal,objective.goal);
+          const summary=assess(proposal,objective.goal,found);
           return save({...objective,roles,lead,found,missing,direct,advisory:true,summary,status:"review",finishedAt:Date.now()});
         }
         split=await privatePlan(ask,{...objective,roles,missing,found,sourceUrl:source},record.profile);

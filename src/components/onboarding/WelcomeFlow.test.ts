@@ -5,7 +5,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { introStaged, stageIntro } from "@/lib/default-bot";
-import { setLocale } from "@/lib/i18n";
+import { loadLocale, setLocale } from "@/lib/i18n";
 import { WHATS_NEW_COVERS, WHATS_NEW_NOTICE } from "@/lib/notices";
 import { EMPTY_ONBOARDING, MET_CHIEF_HINT, WELCOME_VERSION } from "@/lib/onboarding";
 import type { InstanceInfo } from "@/state/store";
@@ -302,4 +302,27 @@ describe("a hosted place's admin", () => {
     expect(f.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "updateBot" }));
     expect(f.checks).toEqual([]);
   });
+});
+
+it("lets a newcomer pick Vietnamese without completing setup or changing server settings", async () => {
+  f.state = { ...f.state, instances: [claude(false)] };
+  const set = vi.fn(async () => {});
+  vi.stubGlobal("ogb", { desktopLanguage: { choice: () => null, set, onChange: () => () => {} } });
+  await show();
+  const picker = host.querySelector("select")!;
+  expect(picker.value).toBe("");
+  expect(picker.textContent).toContain("Tiếng Việt");
+  await act(async () => {
+    picker.value = "vi";
+    picker.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(set).toHaveBeenCalledWith("vi");
+  // App loads the pack outside the welcome subtree. Its children must react without remounting.
+  await act(async () => { await loadLocale("vi"); });
+  expect(host.querySelector("#welcome-title")?.textContent).toContain("Chào mừng");
+  expect(host.querySelector("[data-welcome-later]")?.textContent).toBe("Thiết lập sau");
+  expect(host.querySelector("select")).toBe(picker);
+  expect(localStorage.getItem("omb-language")).toBe("vi");
+  expect(f.onDone).not.toHaveBeenCalled();
+  expect(saved()).toEqual([]);
 });

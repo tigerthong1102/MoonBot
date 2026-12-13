@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -80,6 +81,10 @@ fun WelcomeScreen(onConnect: () -> Unit, onSkip: () -> Unit) {
             }
         },
     ) {
+        val context = LocalContext.current
+        TextButton(onClick = { openLanguageSettings(context) }) {
+            Text(stringResource(R.string.ui_language))
+        }
         androidx.compose.foundation.Image(
             painter = androidx.compose.ui.res.painterResource(com.openmausbot.companion.R.drawable.startupbot_logo),
             contentDescription = stringResource(R.string.ui_startupbot),

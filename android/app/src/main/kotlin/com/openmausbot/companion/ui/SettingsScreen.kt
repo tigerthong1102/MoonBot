@@ -63,7 +63,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // Android recreates the activity after a language change and reloads localized resources.
-private fun openLanguageSettings(context: Context) {
+internal fun openLanguageSettings(context: Context) {
     val targets = buildList {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             add(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", context.packageName, null)))

@@ -3,6 +3,18 @@ import XCTest
 
 final class VietnameseOnboardingTests: XCTestCase {
     @MainActor
+    func testSystemVietnameseWelcome() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN",
+            "-companion.prefs.language", "system", "--startupbot-test-fresh-welcome"
+        ]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Chào mừng bạn đến với StartupBot"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["welcome-language"].exists)
+    }
+
+    @MainActor
     func testVietnameseWelcomeAndUnpairedHome() {
         let app = XCUIApplication()
         app.launchArguments = [

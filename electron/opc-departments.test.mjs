@@ -970,3 +970,21 @@ it("passes only the approved local context and never continues an answer blocked
   expect(ask.mock.calls[0][2]).toEqual({goal:job.goal,question,product:profile.product,audience:profile.audience,
     location:place,previous:{answer:"Initial answer."}});
 });
+
+it("validates continued edits against owner facts without resending the full conversation",async()=>{
+  const {store,execute,job,calls,page}=await setup("ken","Write a welcome.");
+  async function edit(data,question,reply) {
+    page.reply=reply;
+    const turn={...execute,action:"kenMeet",target:"ken",limit:data.objective.limit+1,question,revision:data.revision};
+    return (await store.run(turn)).data;
+  }
+  let data=await edit({objective:job,revision:execute.revision},"The venue is Room 3. Include it.","Welcome to Room 3.");
+  data=await edit(data,"Make it friendlier.","Glad you are here in Room 3.");
+  data=await edit(data,"Make it shorter.","Welcome to Room 3.");
+  expect(data.objective.room.map(turn=>turn.status)).toEqual(["answered","answered","answered"]);
+  expect(JSON.stringify(calls.at(-1).data)).not.toContain("The venue");
+  data=await edit(data,"A more formal tone.","Welcome to Room 8.");
+  expect(data.objective.room.at(-1).status).toBe("unverified");
+  data=await edit(data,"Now make it warmer.","We are glad to see you in Room 8.");
+  expect(data.objective.room.at(-1).status).toBe("unverified");
+});

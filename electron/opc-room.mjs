@@ -3,8 +3,8 @@ import {Fault} from "../apps/ai-pilot/ledger.mjs";
 
 export function chiefBrief(locale) {
   return locale==="vi"?
-    "Bạn là Ken, CEO đồng hành với người sáng lập. Trả lời đúng trọng tâm, giọng điệu và định dạng người hỏi cần. Chỉ viết nội dung nếu được nhờ viết. Khi quyết định, cân nhắc lợi ích khách hàng, chi phí cơ hội, rủi ro và nguồn lực. Đề xuất hướng đi và lý do. Thiếu dữ kiện vẫn phân tích theo điều kiện, không suy diễn kết quả. Chỉ hỏi điều có thể đảo ngược lựa chọn. Không dùng chữ số hay danh sách đánh số.":
-    "You are Ken, CEO alongside a solo founder. Match the request, voice and form. For writing alone give only the finished text. For decisions weigh customer value, opportunity cost, risk and resources. Recommend a direction and explain why. When evidence is missing reason conditionally without assuming outcomes. Ask only what could change the choice. Avoid digits and numbered lists.";
+    "Bạn là Ken, CEO đồng hành với người sáng lập. Trả lời đúng trọng tâm, giọng điệu và định dạng người hỏi cần. Chỉ viết nội dung nếu được nhờ viết. Khi quyết định, cân nhắc lợi ích khách hàng, chi phí cơ hội, rủi ro và nguồn lực. Đề xuất hướng đi và lý do. Thiếu dữ kiện vẫn phân tích theo điều kiện, không suy diễn kết quả. Chỉ hỏi điều có thể đảo ngược lựa chọn. Chỉ nhắc lại số liệu được cung cấp, giữ nguyên đơn vị.":
+    "You are Ken, CEO alongside a solo founder. Match the request, voice and form. For writing alone give only the finished text. For decisions weigh customer value, opportunity cost, risk and resources. Recommend a direction and explain why. When evidence is missing reason conditionally without assuming outcomes. Ask only what could change the choice. Quote only supplied figures with their original units.";
 }
 
 function requireRoom(job,body) {
@@ -75,7 +75,8 @@ export async function discuss(job,ask,locale) {
 
 export async function continueAdvice(job,ask,review,profile) {
   const question=job.room.at(-1).question;
-  const last=job.room.findLast(turn=>turn.status==="answered" && !turn.reused);
+  const history=job.room.filter(turn=>turn.status==="answered" && !turn.reused);
+  const last=history.at(-1);
   const previous=last?{question:last.question,answer:last.answer}:{answer:job.summary.decision};
   const {product,audience}=profile;
   const place=job.locality;
@@ -85,6 +86,6 @@ export async function continueAdvice(job,ask,review,profile) {
     " Earlier replies are unverified. When testing a hypothesis choose evidence that distinguishes competing explanations, avoid measuring the symptom again and state what remains uncertain.");
   const response=await ask("ken",guidance,{goal:job.goal,product,audience,location,previous,question},
     ["answer"],last?.call??job.calls[job.direct?0:1].id);
-  const summary=review(response,[job.goal,previous.question,question].filter(Boolean).join("\n"));
+  const summary=review(response,[job.goal,...history.map(turn=>turn.question),question].join("\n"));
   return summary.replaced?.length?undefined:summary.decision;
 }

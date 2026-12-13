@@ -10,10 +10,12 @@ export function workPanel({ api, usd, refresh, bind }) {
   const recent = byId("savedJobs"),
     list = byId("savedRefresh");
   const stop = byId("stopWork"),
+    back = byId("backWork"),
     reset = byId("newWork"),
     save = byId("saveWork"),
     send = byId("runWork");
-  let period,
+  let previous,
+    period,
     job,
     epoch = 0,
     busy = false,
@@ -38,7 +40,8 @@ export function workPanel({ api, usd, refresh, bind }) {
     saveProgress.disabled = !!job || busy || parallel.checked;
     budget.min = parallel.checked ? "0.1" : "0.001";
     kind.disabled = budget.disabled = !!job || busy;
-    list.disabled = busy;
+    back.hidden = !previous;
+    back.disabled = list.disabled = busy;
     text.readOnly = busy || (!!job && kind.value !== "chat");
     stop.hidden = !job || job.done;
     send.disabled = busy || !!job?.done;
@@ -61,6 +64,38 @@ export function workPanel({ api, usd, refresh, bind }) {
     display();
   }
   const names = { chat: "Trò chuyện", team: "Nhóm phân tích", sheet: "Báo cáo bảng tính" };
+  function capture() {
+    if (!job && !text.value && !output.textContent) return;
+    return {
+      job,
+      kind: kind.value,
+      model: model.value,
+      budget: budget.value,
+      text: text.value,
+      column: column.value,
+      remember: saveProgress.checked,
+      parallel: parallel.checked,
+      log: output.textContent,
+      progress: progress.textContent,
+    };
+  }
+  bind(back, () => {
+    if (busy || !previous) return;
+    const target = previous;
+    previous = capture();
+    clear();
+    job = target.job;
+    kind.value = target.kind;
+    if (Array.from(model.options).some((o) => o.value === target.model)) model.value = target.model;
+    budget.value = target.budget;
+    text.value = target.text;
+    column.value = target.column;
+    saveProgress.checked = target.remember;
+    parallel.checked = !!target.parallel;
+    output.textContent = target.log;
+    progress.textContent = target.progress;
+    display();
+  });
   function savedRow(item, ticket) {
     const info = { task: item.task, period, kind: item.kind, budget: item.budget };
     const row = document.createElement("article");
@@ -92,28 +127,25 @@ export function workPanel({ api, usd, refresh, bind }) {
           !window.confirm("Dừng việc này và xóa bản lưu trên máy chủ? Lịch sử chi phí vẫn được giữ.")
         )
           return;
-        if (
-          operation === "restore" &&
-          (job || text.value) &&
-          !window.confirm("Thay nội dung đang mở bằng bản đã lưu?")
-        )
-          return;
         busy = true;
         display();
         try {
           const state = await api("work", { ...info, operation });
           if (ticket !== epoch) return;
           if (operation === "forget") {
+            if (previous?.job?.task === item.task) previous = undefined;
             if (job?.task === item.task) clear();
             row.remove();
             return;
           }
           if (operation === "stop") {
+            if (previous?.job?.task === item.task) previous.job.done = true;
             if (job?.task === item.task) job.done = true;
             item.stopped = true;
             row.replaceWith(savedRow(item, ticket));
             return;
           }
+          previous = capture() ?? previous;
           clear();
           kind.value = item.kind;
           budget.value = String(item.budget / 1000000);
@@ -313,7 +345,10 @@ export function workPanel({ api, usd, refresh, bind }) {
   return (account) => {
     const g = account?.period;
     canParallel = g?.concurrency === 5;
-    if (period !== g?.id || !account) clear();
+    if (period !== g?.id || !account) {
+      previous = undefined;
+      clear();
+    }
     period = g?.id;
     byId("workspace").hidden = !g || g.frozen || account.state !== "active" || !account.models.length;
     const chosen = model.value;

@@ -15125,7 +15125,7 @@
   "mobileChat.commercialStop": "Parar etapas futuras",
   "mobileChat.commercialRemove": "Excluir cópia salva",
   "mobileChat.commercialConfirmRemove": "Parar e excluir a cópia salva? Os registros de uso serão mantidos.",
-  "mobileChat.commercialReplace": "Substituir a tarefa atual pela cópia salva?",
+  "mobileChat.commercialBack": "Voltar à tarefa anterior",
   "mobileChat.commercialMissing": "Uma etapa não tem resultado. Confira o uso antes de iniciar outra tarefa.",
   "mobileChat.commercialEnded": "Concluído",
   "mobileChat.commercialNext": "Executar próxima etapa",

@@ -15109,6 +15109,8 @@
   "mobileChat.commercialAvailable": "Disponível agora",
   "mobileChat.commercialRemaining": "Saldo restante",
   "mobileChat.commercialPending": "Pendente",
+  "mobileChat.commercialChooseModel": "Escolha um modelo de IA",
+  "mobileChat.commercialWindowNext": "Próxima reposição parcial",
   "mobileChat.commercialModel": "Modelo de IA",
   "mobileChat.commercialText": "Mensagem do cliente sem dados confidenciais",
   "mobileChat.commercialWork": "Usar o plano para tarefas",

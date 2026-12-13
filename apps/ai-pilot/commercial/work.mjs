@@ -40,6 +40,21 @@ function column(text) {
 }
 const maxBodyBytes = 13000;
 const bodySize = (value) => Buffer.byteLength(JSON.stringify(value));
+function fitCoordinatorReviews(text, reviews) {
+  const fits = (history) => bodySize(turn("team", workKinds.length, text, history).body) <= maxBodyBytes;
+  if (fits(reviews)) return reviews;
+  const summaries = reviews.map(({ role, analysis }) => ({ role, chars: [...analysis] }));
+  const bounded = (limit) =>
+    summaries.map(({ role, chars }) => ({ role, analysis: chars.slice(0, limit).join("") }));
+  let low = 0;
+  let high = Math.max(0, ...summaries.map(({ chars }) => chars.length));
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (fits(bounded(mid))) low = mid;
+    else high = mid - 1;
+  }
+  return bounded(low);
+}
 function coordinatorInput(text, history) {
   return JSON.stringify({ brief: text, reviews: history });
 }
@@ -174,6 +189,8 @@ export function workEngine(s, master, generate, readCapacity) {
     }
     const text = kind === "chat" ? input.text : state.text;
     check(typeof text === "string" && text.trim() && Buffer.byteLength(text) <= 6000, "invalid_work");
+    if (kind === "team" && step === workKinds.length)
+      state.history = fitCoordinatorReviews(text, state.history);
     if (kind === "chat") {
       while (state.history.length > 2 && bodySize(turn(kind, step, text, state.history).body) > maxBodyBytes)
         state.history.splice(0, 2);

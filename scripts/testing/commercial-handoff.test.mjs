@@ -73,6 +73,8 @@ it("resumes web work on a phone and returns to web without a second charge for r
   try {
     const form = el("work");
     expect(form.elements.saveProgress.checked).toBe(false);
+    expect(form.elements.model.value).toBe("");
+    form.elements.model.value = s.catalog.read().plans[0].models[0];
     form.elements.saveProgress.checked = true;
     form.elements.text.value = "test task";
     form.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -226,6 +228,9 @@ it("parallel mode requires an explicit selection and waits for five reviews befo
   expect(form.elements.budget.min).toBe("0.1");
   form.elements.budget.value = "0.1";
   form.elements.text.value = "Review the launch";
+  expect(form.elements.model.value).toBe("");
+  form.dispatchEvent(new Event("submit", { cancelable: true }));
+  expect(calls).toHaveLength(0);
   form.elements.model.value = "demo";
   form.dispatchEvent(new Event("submit", { cancelable: true }));
   await vi.waitFor(() => expect(el("workLog").textContent).toContain("Final report"));

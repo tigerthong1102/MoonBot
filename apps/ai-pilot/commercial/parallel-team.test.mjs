@@ -9,7 +9,7 @@ import { plans } from "./catalog.mjs";
 async function setup(t, limit = 5, capacity = 5) {
   const { s, b, t: txn } = fixture(plans[2]);
   t.after(() => s.db.close());
-  const f = inferenceFixture(s, undefined, undefined, () => capacity);
+  const f = inferenceFixture(s, undefined, false, undefined, () => capacity);
   const items = s.catalog.read().plans;
   assert.equal(items[2].concurrency, 1);
   items[2].concurrency = limit;
@@ -172,4 +172,34 @@ test("one thousand competing starts cannot duplicate dispatch or reserve the las
   assert.equal(calls.length, 5);
   assert.equal(s.active("buyer").spent, 20);
   assert.equal(s.active("buyer").pending, 0);
+});
+
+test("five paid reviews with nested JSON escapes still fit one final coordinator request", async (t) => {
+  for (const token of ['"', "\\", "💼\n\""]) {
+    const { s, calls, options, run } = await setup(t);
+    const text = '"'.repeat(2000);
+    options.reply = token.repeat(500);
+    const group = await run({ text });
+    assert.equal(group.cost, 20);
+    assert.equal(group.reviews.length, 5);
+    assert.equal(calls.length, 5);
+    const finish = { step: 5, continuation: group.continuation };
+    options.reply = "Combined report";
+    const result = await run(finish);
+    assert.equal(result.done, true);
+    assert.equal(result.reply, "Combined report");
+    const { messages } = calls[5].body;
+    assert.ok(Buffer.byteLength(JSON.stringify({ messages })) <= 13000);
+    const input = JSON.parse(messages.at(-1).content);
+    assert.equal(input.brief, text);
+    assert.deepEqual(input.reviews.map(r => r.role), group.reviews.map(r => r.role));
+    for (const review of input.reviews) {
+      assert.ok(review.analysis.length > 0 && review.analysis.isWellFormed());
+      assert.ok(token.repeat(500).startsWith(review.analysis));
+    }
+    await assert.rejects(run(finish), /work_changed/);
+    assert.equal(calls.length, 6);
+    assert.equal(s.active("buyer").spent, 24);
+    assert.equal(s.active("buyer").pending, 0);
+  }
 });

@@ -62,12 +62,12 @@ function workspace(file,http,owner,save,load,current) {
       return execute(body);
     },
   };
-  function execute(body,generated,objective) {
+  function execute(body,generated,objective,location) {
     try {
       current?.();
       db.exec("BEGIN IMMEDIATE");
       const before=db.prepare("SELECT total_changes() n").get().n;
-      const data = company(owner, body, { freshDraft: true, generated,objective });
+      const data = company(owner, body, { freshDraft: true, generated,objective,location });
       if (save && db.prepare("SELECT total_changes() n").get().n!==before) save(db);
       db.exec("COMMIT");
       return { data };

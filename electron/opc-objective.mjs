@@ -1,3 +1,4 @@
+import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
 import {adjust,intervention,assemble,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
 import {produceShort} from "./opc-film.mjs";
 import {campaignReview,campaignSchema,salesActionsFor,operationsSchema,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
@@ -90,6 +91,12 @@ export function localObjectives(http,execute) {
         return save(null);
       }
       requireFresh(record,Date.now());
+      if (action==="kenPlace") {
+        check(!objective && !record.profile.revoked,"opc_invalid");
+        const location=await companyLocation(body,http,signal);
+        check(!closed && !signal.aborted);
+        return execute({action:"kenLocationCommit",id,revision:record.revision},undefined,undefined,location);
+      }
       if (action==="kenAccept" || action==="kenReject") {
         check(objective && body.objective===objective.id && objective.status==="review");
         check(action==="kenReject" || (body.checkedFacts===true && !objective.answers.some(a=>a.warnings?.length)),"opc_invalid");
@@ -119,7 +126,7 @@ export function localObjectives(http,execute) {
             outcome={metric,actual,target,gap,reported:true};
             priorVariable=last.variable;
           }
-          objective={id:randomUUID(),goal,roles:[],model,source:record.profile.updatedAt,createdAt:Date.now(),
+          objective={id:randomUUID(),goal,roles:[],model,locality:localBrief(record.location,record.profile.locale==="vi"),source:record.profile.updatedAt,createdAt:Date.now(),
             autoTeam:true,outcome,priorVariable,replaces:body.followUp,status:"planning",calls:[],limit:2,answers:[],providerCostMicros:0};
         } else {
           check(!objective && plain(goal,400) && Array.isArray(roles) && roles.length>0 && roles.length<=5 &&
@@ -193,15 +200,17 @@ export function localObjectives(http,execute) {
         const assignments=roles.filter(role=>role!=="sales" && role!=="finance");
         const change=objective.outcome?.gap>0?intervention(objective.outcome.metric,objective.priorVariable):null;
         const plan=await ask("ken","Plan the founder's goal as Ken. Keep the product, scope and timeframe. A target is not an existing customer, order or result. Name missing information. Write a testable assignment only for each listed scope. Sales and finance have fixed instructions. Internal drafts only. No sending, discounts, commitments or invented facts. A research source is reference material only."+
+          (objective.locality?" Use location and business form only to frame a question for the owner. Do not recommend forming, filing or changing a company. Only suggest a check, never assert a law, fee, deadline, permission or compliance. Avoid staffing beyond the selected tasks.":"")+
           (change?" Select one allowed variable for the shortfall and adapt assignments to it. Owner reports are unverified. No evidence of exposure means demand is unknown.":
             objective.outcome?" The reported target is met. Propose an evidence check before scaling.":""),
-          {goal,product,audience,stage,roles,found:objective.found,outcome:objective.outcome,scope:assignments.map(role=>({role,task:assignmentFor(role)}))},[change?"variable":"strategy","questions",...assignments],undefined,change?{variable:change}:undefined);
+          {goal,product,audience,stage,roles,locality:objective.locality,found:objective.found,outcome:objective.outcome,scope:assignments.map(role=>({role,task:assignmentFor(role)}))},[change?"variable":"strategy","questions",...assignments],undefined,change?{variable:change}:undefined);
         if (change) objective={...objective,variable:adjust(plan,objective.outcome,objective.priorVariable,record.profile.locale==="vi")};
         const constrained=[];
         const t=key=>(record.profile.locale==="vi"?vietnamese[key]:undefined)??english[key];
         for (const key of Object.keys(plan)) {
           if (key==="finance") continue;
-          if (!offer(plan[key]) && !calendarDate(plan[key]) &&
+          const formation=objective.locality && /(?:khởi tạo|đăng ký|thành lập|mở) (?:một )?(?:công ty|doanh nghiệp)|\b(?:incorporate|register a company|form an? (?:llc|company))\b/iu.test(plan[key]);
+          if (!formation && !offer(plan[key]) && !calendarDate(plan[key]) &&
               !(key!=="research" && /n8n/i.test(plan[key]) && !/n8n/i.test(goal+" "+product))) continue;
           constrained.push(key);
           plan[key]=({

@@ -1,0 +1,34 @@
+import {it,expect,vi} from "vitest";
+import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
+import {forms,references} from "./opc-place.js";
+
+const place={country:"Việt Nam",state:"Hà Nội",city:"Hà Nội",form:"Công ty TNHH một thành viên",operates:"Remote studio"};
+const signal=new AbortController().signal;
+it("does not infer a jurisdiction, invent entity types, or look up a city in the wrong state",async()=>{
+  const http=vi.fn();
+  expect(forms("Việt Nam")).toContain(place.form);
+  expect(forms("US")).toContain("LLC");
+  expect(forms("unknown")).toEqual([]);
+  expect(references({...place,country:"US",state:"NY",city:"San Francisco"}).map(r=>r.id)).toEqual(["us"]);
+  expect(references({...place,country:"US",state:"California",city:"San Francisco"}).map(r=>r.id)).toEqual(["us","ca","sf"]);
+  await companyLocation({place},http,signal);
+  await companyLocation({place:{...place,country:"unknown"},lookup:true},http,signal);
+  await expect(companyLocation({place:{...place,city:""},lookup:true},http,signal)).rejects.toThrow("opc_invalid");
+  expect(http).not.toHaveBeenCalled();
+});
+
+it("keeps the local record out of public requests and separates failed and stale sources",async()=>{
+  const http=vi.fn(async(url,options)=>{
+    expect(url).not.toContain("Remote");
+    expect(options).toMatchObject({redirect:"error",credentials:"omit"});
+    expect(options.body).toBeUndefined();
+    if (url.includes("hanoi")) return new Response("",{status:202});
+    return new Response("<title>Nghị định 168/2025/NĐ-CP</title>",{headers:{"Content-Type":"text/html"}});
+  });
+  const location=await companyLocation({place,lookup:true},http,signal);
+  expect(http).toHaveBeenCalledTimes(2);
+  expect(location.evidence[1].title).toBeUndefined();
+  expect(localBrief(location,true).sources).toHaveLength(1);
+  location.evidence[0].at-=86400001;
+  expect(localBrief(location,true).sources).toEqual([]);
+});

@@ -1,3 +1,4 @@
+import {placeEditor,displayPlace} from "./opc-place.js";
 import {filmPlayer} from "./opc-animation.js";
 import {objectiveContract,specialistIds} from "../apps/ai-pilot/opc-objective.js";
 
@@ -81,8 +82,10 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     history.append(node("p",previous.model+" · "+previous.calls.length+" "+t("kenGoal.calls")));
     box.append(history);
   }
+  if (data.location) displayPlace(data.location,{line,t,box,node});
   if (!o) {
     if (data.paused || data.stale) return node("p",t("kenGoal.resume"));
+    placeEditor({box,location:data.location,t,node,button,request,scope});
     const goal=node("textarea"),model=node("input");
     goal.value=profile.goal;
     goal.maxLength=400;
@@ -115,6 +118,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     return box;
   }
   line(t("goalField"),o.goal);
+  if (o.autoTeam) line(t("kenGoal.locationStep"),o.locality?.check??t("kenGoal.noArea"));
   const tokens=o.calls.reduce((n,c)=>n+(c.input??0)+(c.output??0),0);
   box.append(node("p",o.model+" · "+o.calls.length+"/"+o.limit+" · "+tokens+" "+t("kenGoal.tokens")+" · "+t("costs")));
   if (o.outcome) line(t("kenGoal.reported"),t("kenGoal."+o.outcome.metric)+" · "+o.outcome.actual+"/"+o.outcome.target);

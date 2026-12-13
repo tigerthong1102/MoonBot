@@ -17,11 +17,11 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
     owners: ["a", "b", "c"],
     clientToken: "test_fixture",
   };
-  let allowed = true;
+  let failure;
   const client = {
     verifyOTP: async (email) => ({ accountToken: email }),
     me: async (token) => {
-      if (!allowed) throw new Error();
+      if (failure) throw Object.assign(new Error(), { status: failure });
       return { id: token.split("@")[0], email: token };
     },
   };
@@ -41,6 +41,10 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
     });
   assert.match(await (await fetch(url)).text(), /Gói AI/);
   assert.match(await (await fetch(url + "/checkout.js")).text(), /test_fixture/);
+  const txn = "txn_" + "a".repeat(26);
+  const checkout = await fetch(url + "/?_ptxn=" + txn);
+  assert.equal(checkout.url, url + "/checkout?_ptxn=" + txn);
+  assert.match(await checkout.text(), /cdn.paddle.com/);
   const login = async (name) =>
     (await post("/login", "", { email: name + "@example.org" })).headers.get("set-cookie").split(";")[0];
   const a = await login("a"),
@@ -53,7 +57,11 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
   assert.equal((await post("/logout", a)).status, 200);
   assert.equal((await post("/account", a)).status, 401);
   assert.equal((await post("/account", b)).status, 200);
-  allowed = false;
+  failure = 503;
+  assert.equal((await post("/account", b)).status, 503);
+  failure = 0;
+  assert.equal((await post("/account", b)).status, 200);
+  failure = 401;
   assert.equal((await post("/account", b)).status, 401);
 });
 test(

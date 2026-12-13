@@ -101,7 +101,14 @@ export function accountServer(
       "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'",
     );
     try {
-      const path = new URL(req.url, config.origin).pathname;
+      const requestUrl = new URL(req.url, config.origin);
+      const path = requestUrl.pathname;
+      if (req.method === "GET" && requestUrl.searchParams.has("_ptxn") && path !== "/checkout") {
+        const transaction = requestUrl.searchParams.get("_ptxn");
+        if (!/^txn_[a-z0-9]{26}$/.test(transaction)) throw new Fault(400, "invalid_transaction");
+        res.writeHead(303, { Location: "/checkout?_ptxn=" + transaction });
+        return res.end();
+      }
       if (req.method === "GET" && files.has(path)) {
         const file = files.get(path);
         if (path.startsWith("/checkout")) {
@@ -134,7 +141,8 @@ export function accountServer(
       const identify = async (token) => {
         try {
           return await client.me(token, { requireVerifiedEmail: true });
-        } catch {
+        } catch (error) {
+          if (error.status !== 401 && error.status !== 403) throw new Fault(503, "identity_unavailable");
           throw new Fault(401, "signed_out");
         }
       };

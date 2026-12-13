@@ -12,6 +12,7 @@ const node = (parent, tag, text) => {
   return e;
 };
 const errors = {
+  identity_unavailable: "Dịch vụ tài khoản đang bận. Hãy cập nhật lại sau.",
   service_paused: "Tạm dừng dịch vụ.",
   pending_reconciliation: "Đang đối soát yêu cầu trước. Hãy kiểm tra lại sau.",
   allowance_exhausted: "Hạn mức khả dụng không đủ.",

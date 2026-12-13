@@ -47,6 +47,19 @@ async function setup(onCall=()=>{},fields={}) {
   return {prompts,store,session,plan,read,next};
 }
 it.each([
+  ["Hello studio 54, please confirm your requirements for APP 8.",false],
+  ["Hello studio 54, APP 8 costs $90 per seat.",true],
+  ["Hello studio 54, please confirm your requirements for App 82.",true],
+])("checks extra terms after matching approved names in %s",async(deliverable,unexpected)=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable}:{},{customer:"Studio 54",product:"App 8"});
+  const proposed=(await store.run({...plan,roles:["sales"]})).data;
+  const review=(await store.run(next(proposed))).data;
+  const {warnings}=review.objective.answers[0];
+  expect(warnings).not.toContain("recipient");
+  expect(warnings.includes("terms")).toBe(unexpected);
+});
+
+it.each([
   ["en","Prepare drafts using approved facts.","Answer the inquiry using verified product facts."],
   ["vi","Chuẩn bị bản nháp theo dữ liệu đã duyệt.","Trả lời đúng câu hỏi của khách theo sản phẩm đã xác minh."],
 ])("uses the profile language for fixed proposal text in %s",async(locale,strategy,sales)=>{

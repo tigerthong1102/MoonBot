@@ -197,9 +197,12 @@ export function localObjectives(http,execute) {
           if (Object.values(answer).some(offer)) warnings.push("offer");
           if (answer.deliverable.trim().length<20) warnings.push("incomplete");
           if (key==="sales" && !answer.deliverable.toLowerCase().includes(fields.customer.toLowerCase())) warnings.push("recipient");
-          let copy=answer.deliverable;
-          for (const literal of [fields.customer,fields.product,fields.seller,fields.audience]) if (literal) copy=copy.replaceAll(literal,"");
-          if (["sales","marketing"].includes(key) && /[0-9$€₫%]/.test(copy)) warnings.push("terms");
+          if (["sales","marketing"].includes(key)) {
+            let copy=answer.deliverable.toLowerCase();
+            const names=[fields.customer,fields.product,fields.seller,fields.audience].filter(Boolean);
+            for (const name of names.sort((a,b)=>b.length-a.length)) copy=copy.replaceAll(name.toLowerCase()," ");
+            if (/[0-9$€₫%]/.test(copy)) warnings.push("terms");
+          }
           if (key==="finance" && [...answer.deliverable.matchAll(/\d[\d,.]*\d|\d/g)].some(m=>!fields.report.includes(m[0]))) warnings.push("amount");
           const source=key==="finance"?fields.cashSource:fields.source;
           const exact=key==="finance"?fields.report:key==="sales"?record.profile.quote:undefined;

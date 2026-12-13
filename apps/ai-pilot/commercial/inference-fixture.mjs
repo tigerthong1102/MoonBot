@@ -40,7 +40,7 @@ export function inferenceFixture(store) {
   const api = async (path, key, body, method) => {
     if (path === "workspaces/" + config.workspace + "/budgets/lifetime")
       return {
-        data: { workspace_id: config.workspace, reset_interval: "lifetime", limit_usd: options.limit ?? 1 },
+        data: { workspace_id: config.workspace, reset_interval: null, limit_usd: options.limit ?? 1 },
       };
     if (path === "credits" && options.credits) return { data: options.credits };
     if (path.endsWith("/endpoints"))

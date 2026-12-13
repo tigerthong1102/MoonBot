@@ -1,4 +1,10 @@
-export function commercialUsage(root, usage, { t, usd, current, api, locale }) {
+export function commercialUsage(root, usage, { t, usd, current, api, locale, session, authorized }) {
+  if (!usage && !session.pending && !session.reply) return;
+  const output = node("p", session.reply ?? "");
+  output.setAttribute("role", "status");
+  session.render = () => {
+    if (current()) output.textContent = session.reply ?? "";
+  };
   if (!usage) return;
   function node(tag, text) {
     const element = document.createElement(tag);
@@ -28,23 +34,44 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale }) {
   const button = node("button", t("commercialDraft") + " · " + usage.name);
   button.className = "ui-button";
   button.type = "button";
-  const output = node("p", "");
-  output.setAttribute("role", "status");
+  text.value = session.text ?? "";
+  text.oninput = () => {
+    if (current()) session.text = text.value;
+  };
+  if (usage.models.includes(session.model)) model.value = session.model;
+  const paintReply = session.render;
+  session.render = (snapshot) => {
+    if (!current()) return;
+    paintReply();
+    const g = snapshot?.period === usage.period ? snapshot : usage;
+    update(g);
+    button.disabled = session.pending || session.uncertain || !g.active || !g.remaining;
+  };
+  session.render();
   button.onclick = async () => {
-    if (!current() || button.disabled || !text.value.trim()) return;
-    button.disabled = true;
-    output.textContent = "";
+    if (!current() || session.pending || button.disabled || !text.value.trim()) return;
+    const id = crypto.randomUUID();
+    session.pending = true;
+    session.model = model.value;
+    session.text = text.value;
+    session.render();
     try {
-      const id = crypto.randomUUID();
       const result = await (
         await api("commercial-draft", { period: usage.period, id, model: model.value, text: text.value })
       ).json();
-      if (!current() || result.id !== id || result.commercial?.period !== usage.period) return;
-      update(result.commercial);
-      output.textContent = result.reply;
-      button.disabled = !result.commercial.active || !result.commercial.remaining;
+      if (!authorized()) return;
+      if (result.id !== id || result.commercial?.period !== usage.period || typeof result.reply !== "string")
+        throw new Error(t("error"));
+      session.completed = result.commercial;
+      session.reply = result.reply;
+      session.pending = false;
+      session.render(result.commercial);
     } catch (error) {
-      if (current()) output.textContent = error.message + " " + t("commercialCheck");
+      if (!authorized()) return;
+      session.pending = false;
+      session.uncertain = true;
+      session.reply = [session.reply, error.message + " " + t("commercialCheck")].filter(Boolean).join("\n");
+      session.render();
     }
   };
 }

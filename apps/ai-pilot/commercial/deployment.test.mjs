@@ -68,7 +68,7 @@ function setup(environment) {
           },
         });
       if (url.pathname.endsWith("/budgets/lifetime"))
-        return Response.json({ data: { workspace_id: c.workspace, limit_usd: 1, reset_interval: "lifetime" } });
+        return Response.json({ data: { workspace_id: c.workspace, limit_usd: 1, reset_interval: null } });
       if (url.pathname.endsWith("/keys")) return Response.json({ data: [] });
     }
     assert.equal(url.host, environment === "sandbox" ? "sandbox-api.paddle.com" : "api.paddle.com");

@@ -142,7 +142,9 @@ Máy chủ lưu nội dung và kết quả dưới dạng mã hóa trong bảng 
 
 Paddle có thể báo [đã thu tiền](https://developer.paddle.com/webhooks/transactions/transaction-paid/) trước khi [hoàn tất xử lý](https://developer.paddle.com/webhooks/transactions/transaction-completed/). Khi đã lưu bằng chứng thu tiền hoặc hoàn tất từ thông báo có chữ ký hoặc lần đọc API, trang tài khoản ẩn thao tác tiếp tục và hủy đơn. Hệ thống chỉ cấp hạn mức sau khi đọc lại giao dịch đã hoàn tất và kiểm tra đúng khách, gói, giá và kỳ sử dụng.
 
-Nếu số liệu chưa khớp sau 16 lần đọc, mở **Thông báo Paddle cần xử lý** trong quản trị. Tìm sự kiện theo mã trong Paddle, kiểm tra giao dịch, thuê bao và mọi điều chỉnh. Khi đã giải quyết nguyên nhân, dùng **Đối soát lại với Paddle** và xác nhận đúng mã sự kiện. Thao tác chỉ xếp hàng cho một lần đọc tiếp theo, giữ số lần đã thử và ghi nhật ký. Cập nhật lại trang để xem kết quả. Nếu còn lỗi, đối chiếu thủ công trước khi thử tiếp. Gửi lại cùng mã sự kiện không tự mở lại một hồ sơ đã chuyển sang kiểm tra. Không yêu cầu khách trả tiền lần nữa.
+Khi nâng cấp, hệ thống chuyển các thông báo thu tiền hoặc hoàn tất đã đánh dấu xử lý xong sang kiểm tra nếu đơn USD tương ứng vẫn đang chờ và chưa được cấp hạn mức. Không tự cấp hạn mức cho đơn cũ.
+
+Với những đơn này hoặc nếu số liệu chưa khớp sau 16 lần đọc, mở **Thông báo Paddle cần xử lý** trong quản trị. Tìm sự kiện theo mã trong Paddle, kiểm tra giao dịch, thuê bao và mọi điều chỉnh. Khi đã giải quyết nguyên nhân, dùng **Đối soát lại với Paddle** và xác nhận đúng mã sự kiện. Thao tác chỉ xếp hàng cho một lần đọc tiếp theo, giữ số lần đã thử và ghi nhật ký. Cập nhật lại trang để xem kết quả. Nếu còn lỗi, đối chiếu thủ công trước khi thử tiếp. Gửi lại cùng mã sự kiện không tự mở lại một hồ sơ đã chuyển sang kiểm tra. Không yêu cầu khách trả tiền lần nữa.
 
 ## Hủy đơn Paddle chưa thanh toán
 

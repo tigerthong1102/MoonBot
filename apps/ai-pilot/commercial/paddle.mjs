@@ -204,6 +204,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
         e.occurred_at,
         digest(raw),
       );
+      if (inserted.changes && e.event_type.startsWith("transaction.")) observePayment(s, e.data);
       if (inserted.changes && e.event_type.startsWith("adjustment.")) {
         const payment = id(e.data.transaction_id, "txn");
         s.run("INSERT OR IGNORE INTO ai_adjustment_holds VALUES(?,?)", payment, e.event_id);
@@ -341,7 +342,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
   async function drain() {
     if (busy) return;
     const e = s.get(
-      "SELECT * FROM ai_events WHERE state='queued' AND nextAt<=? ORDER BY rowid LIMIT 1",
+      "SELECT * FROM ai_events WHERE state IN ('queued','retry') AND nextAt<=? ORDER BY rowid LIMIT 1",
       Date.now(),
     );
     if (!e) return;
@@ -361,7 +362,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       s.run(
         "UPDATE ai_events SET attempts=attempts+1,nextAt=?,state=? WHERE id=?",
         Date.now() + Math.min(3600000, 1000 * 2 ** e.attempts),
-        e.attempts >= 15 ? "review" : "queued",
+        e.state === "retry" || e.attempts >= 15 ? "review" : "queued",
         e.id,
       );
     } finally {

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { periods } from "./periods.mjs";
 import { billing } from "./paddle.mjs";
 import { config, fixture, id } from "./paddle-fixture.mjs";
 import { checkoutView } from "./unpaid-checkout.mjs";
@@ -211,4 +212,35 @@ test("a captured readback survives a stale draft and canceled response on the ne
   await b.drain();
   assert.equal(s.get("SELECT attempts FROM ai_events").attempts, 2);
   assert.equal(s.contract("buyer").orderId, order.orderId);
+});
+
+for (const status of ["paid", "completed"])
+  test("a signed transaction update holds " + status + " before the first read", async (ctx) => {
+    const { s, b, row, event, cancel, checkout, order } = await pending(ctx);
+    b.accept(...event("transaction.updated", 1, status));
+    await assert.rejects(checkout(), /checkout_in_review/);
+    await b.drain();
+    assert.equal(s.get("SELECT attempts FROM ai_events").attempts, 1);
+    row.status = "canceled";
+    await assert.rejects(cancel(), /checkout_in_review/);
+    assert.equal(s.contract("buyer").orderId, order.orderId);
+    assert.equal(s.get("SELECT count(*) n FROM grants").n, 0);
+  });
+
+test("upgrade surfaces a previously processed payment for a still pending order exactly once", async (ctx) => {
+  const { s, b, event, order } = await pending(ctx);
+  b.accept(...event("transaction.completed"));
+  b.accept(...event("transaction.updated", 2));
+  s.run("UPDATE ai_events SET state='processed'");
+  s.run("DROP TABLE ai_payment_observations");
+  const upgraded = periods(s.ledger, "sandbox");
+  assert.equal(upgraded.get("SELECT state FROM ai_events WHERE id=?", id("evt")).state, "review");
+  assert.equal(upgraded.get("SELECT state FROM ai_events WHERE id=?", id("evt", 2)).state, "processed");
+  assert.equal(upgraded.contract("buyer").orderId, order.orderId);
+  assert.equal(upgraded.get("SELECT count(*) n FROM grants").n, 0);
+  upgraded.run("UPDATE ai_events SET state='retry' WHERE id=?", id("evt"));
+  periods(s.ledger, "sandbox");
+  await b.drain();
+  assert.equal(s.get("SELECT state FROM ai_events WHERE id=?", id("evt")).state, "review");
+  assert.equal(s.get("SELECT attempts FROM ai_events WHERE id=?", id("evt")).attempts, 1);
 });

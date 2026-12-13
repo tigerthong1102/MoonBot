@@ -390,7 +390,7 @@ export function accountServer(
             check(typeof subject === "string" && Number.isSafeInteger(body.attempts), "payment_review");
             s.ledger.tx(() => {
               const queued = s.run(
-                `UPDATE ai_events SET state='queued',nextAt=0 WHERE id=? AND attempts=? AND ${retryablePayment}`,
+                `UPDATE ai_events SET state='retry',nextAt=0 WHERE id=? AND attempts=? AND ${retryablePayment}`,
                 subject,
                 body.attempts,
               );

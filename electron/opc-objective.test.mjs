@@ -418,3 +418,14 @@ it("distinguishes 24/7 service from scheduled dates in the summary and acceptanc
   expect(review.objective.summary.decision).toContain("24/7");
   expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).data.objective.status).toBe("accepted");
 });
+
+it.each(["Sổ Hẹn mới ra mắt giúp quản lý lịch chụp.","Hãy thử dùng ngay để tối ưu quy trình làm việc.","Scheduling is now available."])("requires revision for unsupported launch copy %s",async deliverable=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable}:{});
+  const proposal=(await store.run({...plan,roles:["marketing"]})).data;
+  const review=(await store.run(next(proposal))).data;
+  expect(review.objective.answers[0].warnings).toContain("availability");
+  expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
+  const fixed=(await store.run({...next(review,"kenCorrect"),role:"marketing",feedback:"Remove launch claims.",limit:5})).data;
+  expect(fixed.objective.answers[0].warnings).toEqual([]);
+  expect(fixed.objective.calls).toHaveLength(5);
+});

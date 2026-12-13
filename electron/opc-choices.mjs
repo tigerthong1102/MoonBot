@@ -69,6 +69,9 @@ export function mixedReview(summary,vi) {
 
 export function campaignReview(fields,answer,warnings) {
   const vi=fields.locale==="vi";
+  const extra=answer.deliverable.normalize("NFC").replaceAll(fields.product.normalize("NFC"),"");
+  if (/(?:mới|đã|vừa)\s+(?:chính thức\s+)?(?:ra mắt|phát hành|có mặt)|(?:thử|sử dụng|dùng|đăng ký|tải) ngay|\b(?:just launched|now available|available now|already released|try (?:it )?now|sign up today)\b/iu.test(extra))
+    warnings.push("availability");
   const cta=pick(invitations,answer.cta,vi);
   const channel=pick(channels,answer.channel,vi);
   const when=pick(timing,answer.next,vi);

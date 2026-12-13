@@ -117,6 +117,7 @@ export function goalView(data,{node,t,request,locale,api,notice}) {
     line(text("Next step","Bước tiếp theo"),a.next,item);
     if (a.warnings?.length) {
       item.open=true;
+      if (a.warnings.includes("availability")) item.append(node("p",text("Remove unconfirmed launch claims and invitations to start immediately.","Bỏ thông tin phát hành chưa xác nhận và lời mời sử dụng ngay.")));
       if (a.warnings.includes("calendar_date")) item.append(node("p",text("Use timing relative to approval instead of an unverified date.","Đổi ngày chưa xác minh thành mốc tính từ lúc duyệt.")));
       if (a.warnings.includes("amount")) item.append(node("p",text("Replaced unsupported commentary with the reconciled figures. Request a review question without figures.","Đã thay diễn giải thiếu căn cứ bằng số liệu đối soát. Hãy yêu cầu câu hỏi kiểm tra không kèm số.")));
       if (a.warnings.includes("missing_citation")) item.append(node("p",text("Ask Marketing to explain the relevance of the n8n source.","Yêu cầu Tiếp thị giải thích mức độ liên quan của nguồn n8n.")));

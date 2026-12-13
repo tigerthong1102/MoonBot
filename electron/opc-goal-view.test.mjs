@@ -65,6 +65,32 @@ it("keeps Stop focused, sends the latest revision and ignores polls after comple
   }
 });
 
+it.each(["en","vi"])("opens Ken for any question before optional company setup or manual roles in %s",async locale=>{
+  const {companyText}=await import("../apps/ai-pilot/opc-copy.js");
+  const api=vi.fn(async()=>({json:async()=>[]}));
+  const profile={locale,goal:"Translate a sentence",audience:"Students",product:"Class",consent:true};
+  const view=goalView({id:"company",profile,revision:2},{node,t:companyText(locale),request:vi.fn(),locale,api});
+  const panels=Array.from(view.querySelectorAll(":scope > details"));
+  const [place,manual]=panels;
+  expect(panels.map(p=>p.querySelector("summary").textContent)).toEqual(
+    ["kenGoal.where","kenGoal.chooseRoles"].map(key=>goalText(locale,key)));
+  expect(panels.every(p=>!p.open)).toBe(true);
+  expect(place.querySelector("#companyForms")).toBeTruthy();
+  const finance=Array.from(manual.querySelectorAll("label")).find(label=>label.textContent.trimStart().startsWith(goalText(locale,"kenGoal.finance")));
+  expect(finance.querySelector("input").disabled).toBe(true);
+  expect(finance.textContent).toContain(goalText(locale,"kenGoal.needCash"));
+  expect(finance.textContent).not.toContain(companyText(locale)("opc_input_required"));
+  expect(manual.textContent).toContain(goalText(locale,"kenGoal.quoteDisclosure"));
+  expect(manual.querySelector("button").textContent).toBe(goalText(locale,"kenGoal.ask"));
+  expect(view.querySelector('textarea').closest("details")).toBeNull();
+  for (const key of ["kenGoal.direct","kenGoal.auto"]) {
+    const action=Array.from(view.querySelectorAll(":scope > button")).find(b=>b.textContent===goalText(locale,key));
+    expect(Array.from(view.children).indexOf(action)).toBeGreaterThanOrEqual(0);
+    expect(Array.from(view.children).indexOf(action)).toBeLessThan(Array.from(view.children).indexOf(place));
+  }
+  expect(api).toHaveBeenCalledExactlyOnceWith("opc",{action:"localModels"});
+});
+
 it.each(["en","vi"])("lists the full local inventory, retains the explicit pick and never auto-switches in %s",async locale=>{
   const {companyText}=await import("../apps/ai-pilot/opc-copy.js");
   const t=companyText(locale),request=vi.fn();

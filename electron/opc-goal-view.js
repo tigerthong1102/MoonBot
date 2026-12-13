@@ -139,7 +139,6 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   if (data.location) displayPlace(data.location,{line,t,box,node});
   if (!o) {
     if (data.paused || data.stale) return node("p",t("kenGoal.resume"));
-    placeEditor({box,location:data.location,t,node,button,request,scope});
     const goal=node("textarea");
     goal.value=profile.goal;
     goal.maxLength=400;
@@ -148,24 +147,29 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     const {select:model,refresh,status,selected}=localModelPicker({node,t,api});
     const field=node("label",t("installedModel"));
     field.append(model);
-    box.append(description,field,node("p",t("kenGoal.quoteDisclosure")));
+    box.append(description,field,node("p",t("kenGoal.context")));
     box.append(node("p",t("kenGoal.scope")));
     const direct=button(t("kenGoal.direct"),()=>launch("kenPlan",{autoTeam:true,direct:true,goal:goal.value.trim(),model:selected()}));
     const auto=button(t("kenGoal.auto"),()=>launch("kenPlan",{autoTeam:true,goal:goal.value.trim(),model:selected()}));
+    placeEditor({box,location:data.location,t,node,button,request,scope});
+    const manual=node("details");
+    manual.append(node("summary",t("kenGoal.chooseRoles")),node("p",t("kenGoal.quoteDisclosure")));
+    box.append(manual);
     const checks=new Map();
     field.after(refresh,status);
     for (const key of specialistIds) {
       const contract=objectiveContract(key,profile);
       const title=names[key]+" · "+(key==="research"?t("kenGoal.n8n"):contract.fields.filter(k=>profile[k] && !["updatedAt","locale"].includes(k)).map(k=>t(k==="goal"?"goalField":k)||k).join(", "));
-      const check=checkbox(box,title+(contract.ready?"":" · "+t("opc_input_required")));
+      const missing=key==="finance"?"kenGoal.needCash":"opc_input_required";
+      const check=checkbox(manual,title+(contract.ready?"":" · "+t(missing)));
       check.disabled=!contract.ready;
       checks.set(key,check);
     }
-    box.append(node("p",t("kenGoal.local")));
+    manual.append(node("p",t("kenGoal.local")));
     const plan=button(t("kenGoal.ask"),()=>{
       const roles=specialistIds.filter(k=>checks.get(k).checked);
       void launch("kenPlan",{roles,model:selected(),goal:goal.value.trim(),publicResearch:roles.includes("research")});
-    });
+    },manual);
     const update=()=>{
       direct.disabled=auto.disabled=!selected() || !goal.value.trim();
       plan.disabled=!selected() || !goal.value.trim() || ![...checks.values()].some(c=>c.checked);};
@@ -211,6 +215,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     }
   }
   if (o.status==="proposed" && !data.paused && !data.stale) {
+    if (o.roles.includes("sales")) box.append(node("p",t("kenGoal.quoteDisclosure")));
     box.append(node("p",t(o.autoTeam?"kenGoal.runTeam":"kenGoal.execution")+" · "+(o.limit-o.calls.length)));
     let allow;
     if (o.roles.includes("research")) {

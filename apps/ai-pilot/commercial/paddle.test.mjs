@@ -155,3 +155,40 @@ for (const failure of ["paddle_400", "timeout"])
     );
     assert.equal(s.contract("buyer").nextPlan, null);
   });
+test("portal validates the session before requesting a link", async () => {
+  const { s, b, t, checkout } = fixture();
+  await checkout();
+  await b.reconcile(t.id);
+  let calls = 0;
+  const adapter = billing(s, config, async () => {
+    calls++;
+    throw new Error("unexpected");
+  });
+  await assert.rejects(
+    adapter.manage("buyer", "portal", null, async () => {
+      throw new Error("revoked");
+    }),
+    /revoked/,
+  );
+  assert.equal(calls, 0);
+});
+test("late original-price renewal retains the following plan change", async () => {
+  const { s, b, t, checkout } = fixture();
+  const start = Date.now() - 30 * 86400000 - 10000;
+  t.billing_period = {
+    starts_at: new Date(start).toISOString(),
+    ends_at: new Date(start + 30 * 86400000).toISOString(),
+  };
+  await checkout();
+  await b.reconcile(t.id);
+  s.run("UPDATE ai_contracts SET nextPlan='super'");
+  t.id = id("txn", 2);
+  t.origin = "subscription_recurring";
+  t.billing_period = {
+    starts_at: t.billing_period.ends_at,
+    ends_at: new Date(start + 60 * 86400000).toISOString(),
+  };
+  await b.reconcile(t.id);
+  assert.equal(s.current("buyer").credits, 10000000);
+  assert.equal(s.contract("buyer").nextPlan, "super");
+});

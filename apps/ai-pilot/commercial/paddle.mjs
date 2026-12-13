@@ -239,7 +239,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     check(start <= Date.now() + 300000 && Array.isArray(t.adjustments ?? []));
     if (t.adjustments?.length)
       s.run("INSERT OR IGNORE INTO ai_adjustment_holds VALUES(?,?)", payment, "readback:" + payment);
-    if (!first && c.nextPlan && c.nextPlan !== p.id) await resolveChange(c);
+
     s.grant(c, {
       payment,
       subscription: sub,
@@ -288,11 +288,13 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     check(c?.subscription);
     const path = "/subscriptions/" + id(c.subscription, "sub");
     if (action === "portal") {
+      await authorize();
       const session = await api("/customers/" + id(c.customer, "ctm") + "/portal-sessions", {
         subscription_ids: [c.subscription],
       });
       const url = new URL(session.urls.general.overview);
       check(url.protocol === "https:" && url.hostname.endsWith(".paddle.com"));
+      await authorize();
       return url.href;
     }
     if (action === "cancel") {

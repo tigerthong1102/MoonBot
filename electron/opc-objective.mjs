@@ -7,8 +7,7 @@ import {buyerReview,produceShort} from "./opc-film.mjs";
 import {campaignReview,campaignSchema,salesActionsFor,operationsSchema,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
 import {calendarDate,financeReview,reviewInput,reviewSummary} from "./opc-results.mjs";
 import {randomUUID,createHash} from "node:crypto";
-import english from "../src/locales/en.json" with {type:"json"};
-import vietnamese from "../src/locales/vi.json" with {type:"json"};
+import nativeText from "./native-text.cjs";
 import {totalmem} from "node:os";
 import {runGoalRun,GROUP_GOAL_CONTROL_OPEN,GROUP_GOAL_CONTROL_CLOSE} from "../shared/goal-runner.ts";
 import {objectiveContract,objectiveFields,specialistIds} from "../apps/ai-pilot/opc-objective.js";
@@ -16,6 +15,7 @@ import {requireFresh,hostCapacity} from "../apps/ai-pilot/opc-work.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
 import {installedModel,query} from "./opc-ollama.mjs";
 
+const vietnameseText=nativeText.createNativeText({saved:"vi"});
 const check=(ok,code="opc_changed")=>{if(!ok)throw new Fault(409,code);};
 const plain=(s,n)=>typeof s==="string" && s.trim().length>0 && s.length<=n && !/[\p{Cc}]/u.test(s.replace(/[\t\n]/g,""));
 function mentionsOffer(value,product) {
@@ -226,7 +226,7 @@ export function localObjectives(http,execute) {
           {goal,product,audience,stage,roles,locality:objective.locality,found:objective.found,outcome:objective.outcome,scope:assignments.map(role=>({role,task:assignmentFor(role)}))},[change?"variable":"strategy","questions",...assignments],undefined,change?{variable:change}:undefined);
         if (change) objective={...objective,variable:adjust(plan,objective.outcome,objective.priorVariable,record.profile.locale==="vi")};
         const constrained=[];
-        const t=key=>(record.profile.locale==="vi"?vietnamese[key]:undefined)??english[key];
+        const {t}=record.profile.locale==="vi"?vietnameseText:nativeText.englishText;
         for (const key of Object.keys(plan)) {
           if (key==="finance") continue;
           const formation=objective.locality && /(?:khởi tạo|đăng ký|thành lập|mở) (?:một )?(?:công ty|doanh nghiệp)|\b(?:incorporate|register a company|form an? (?:llc|company))\b/iu.test(plan[key]);

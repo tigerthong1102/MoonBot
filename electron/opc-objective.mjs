@@ -188,6 +188,7 @@ export function localObjectives(http,execute) {
           check(key===order[run.turnCount/2-1]);
           const {assignment}=objectiveContract(key,record.profile);
           const fields=objectiveFields(key,record.profile);
+          if (Object.hasOwn(fields,"goal")) fields.goal=goal;
           fields.seller=fields.name;
           delete fields.name;
           const source=key==="finance"?fields.cashSource:fields.source;
@@ -201,7 +202,7 @@ export function localObjectives(http,execute) {
           const evidence=key==="research" ? reference?.evidence ?? await research(http,signal)
             : linked ? reference.evidence : undefined;
           const directions={
-            operations:"In deliverable write ONE concrete action to test the stated goal within its stated scope and time frame. Start with a verb. No numbering, no minimums, no contacting people without consent. In metric name the observable outcome to count. Do not claim results or request approval. The application adds approval and recording steps.",
+            operations:"In deliverable write ONE concrete action to test the stated goal within its stated scope and time frame. Start with a verb. No numbering, no minimums, no contacting people without consent. In metric name only a customer or business outcome to count, without figures or thresholds. Never write an SOP or count the steps of a process. For a launch measure actual responses, never the size of the plan. Do not claim results or request approval. The application adds approval and recording steps.",
             marketing:"deliverable must start with actual ready-to-review post text without a call to action. Choose one reply invitation in cta. Write only customer-facing copy. Exclude internal targets, counts, signup status and ad budget. Use no digits. Choose a channel and select timing in next relative to owner approval. Never offer a demo, link or file. Do not propose phone calls. Do not describe a strategy instead."+(linked?" In basis discuss the n8n excerpt and its relevance or lack thereof. Do not imply market demand or mention competitor terms in the post.":""),
             sales:"Choose a practical follow-up from the allowed topics in deliverable. In pending select the request that needs verification. Use only this inquiry and product. Do not assume a commitment.",
             finance:fields.direction==="in"?
@@ -211,12 +212,12 @@ export function localObjectives(http,execute) {
           };
           const previous=correction?objective.answers.find(a=>a.key===key)?.deliverable:undefined;
           const finance=key==="finance",sales=key==="sales",campaign=key==="marketing";
-          const prompt=finance||sales||key==="operations"?directions[key]:assignment+" "+directions[key]+
+          const prompt=finance||sales||key==="operations"||(campaign && !linked)?directions[key]:assignment+" "+directions[key]+
             " In basis cite the actual evidence and its limits. Do not introduce amounts or commitments."+(campaign?"":" In next give one specific follow-up.");
           const answer=await ask(key,prompt,
             {...(sales||finance?{}:{goal,assignment:objective.plan[key]}),fields:finance?{entries:fields.entries,direction:fields.direction}:fields,evidence,
               previous:sales||finance?undefined:previous,correction:correction?.feedback},
-            key==="operations"?["deliverable","metric"]:sales?["deliverable","pending"]:finance?["basis","deliverable"]:campaign?["deliverable","basis","cta","channel","next"]:["deliverable","basis","next"],
+            key==="operations"?["deliverable","metric"]:sales?["deliverable","pending"]:finance?["basis","deliverable"]:campaign?["deliverable",...(linked?["basis"]:[]),"cta","channel","next"]:["deliverable","basis","next"],
             linked?reference.task:undefined,finance?{basis:{enum:fields.entries.map(entry=>entry.category)},
               deliverable:{enum:fields.direction==="in"?["payment"]:["invoice","receipt"]}}:
               sales?salesSchema(fields):campaign?campaignSchema:undefined);

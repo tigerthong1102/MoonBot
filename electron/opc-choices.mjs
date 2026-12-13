@@ -101,8 +101,8 @@ export function operationsReview(fields,answer,warnings) {
   const vi=fields.locale==="vi";
   const action=answer.deliverable.trim();
   const metric=answer.metric.trim();
-  if (metric.length<5 || metric===action || /^\d+[.)]/u.test(action) ||
-      /\b(?:already|at least|call them)\b|ít nhất|đã liên hệ|đã hoàn thành/iu.test(action)) warnings.push("incomplete");
+  if (metric.length<5 || /\bSOP\b|số (?:lượng )?bước|number of steps/iu.test(metric) || /[\p{N}%≥>]/u.test(metric) || metric===action || /^\d+[.)]/u.test(action) ||
+      /\b(?:already|at least|minimum|call them)\b|ít nhất|tối thiểu|đã liên hệ|đã hoàn thành/iu.test(action+" "+metric)) warnings.push("incomplete");
   answer.deliverable=(vi?[
     "1. Trước khi bắt đầu, chủ doanh nghiệp duyệt phạm vi, nguồn lực và lịch thực hiện.",
     "2. Sau khi duyệt, chủ doanh nghiệp thực hiện bước sau · "+action,

@@ -34,7 +34,7 @@ async function setup(onCall=()=>{},fields={}) {
     expect(payload.model).toBe(model);
     expect(payload.tools).toBeUndefined();
     prompts.push(JSON.parse(payload.messages[1].content));
-    const override=await onCall(prompts.length,opts.signal);
+    const override=await onCall(prompts.length,opts.signal,payload.format.required);
     const value=Object.fromEntries(payload.format.required.map(k=>[k,(prompts.at(-1).fields?.customer??"")+" Review evidence for "+k]));
     for (const [key,schema] of Object.entries(payload.format.properties)) {
       if (schema.enum) value[key]=schema.enum[0];
@@ -376,4 +376,32 @@ it("keeps an ordered approval, action and measured outcome even for a single gen
   const [a]=(await store.run(next(proposal))).data.objective.answers;
   expect(a.warnings).toEqual([]);
   expect(a.deliverable.split("\n")).toEqual([expect.stringMatching(/^1.*owner approves/),expect.stringMatching(/^2.*Test reservation/),expect.stringMatching(/^3.*including zero.*confirmed slots/)]);
+});
+
+it("uses the approved goal throughout and requires revision for an invented success threshold",async()=>{
+  const {store,plan,next,prompts}=await setup(n=>n===2?{deliverable:"Test reservation slots with consenting galleries.",metric:"At least 10 confirmed slots"}:{});
+  const goal="Test a single reservation with the owner";
+  const proposal=(await store.run({...plan,goal,roles:["operations","marketing"]})).data;
+  const review=(await store.run(next(proposal))).data;
+  for (const row of prompts.slice(1,3)) expect(row.fields.goal).toBe(goal);
+  expect(review.objective.answers[0].basis).toBe(goal);
+  expect(review.objective.answers[0].warnings).toContain("incomplete");
+  expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
+});
+
+it("never generates hidden marketing citations from a dated price sheet without research",async()=>{
+  let keys;
+  const {store,plan,next}=await setup((n,signal,required)=>{if(n===2) keys=required;},{source:"Bảng giá 13/12"});
+  const proposal=(await store.run({...plan,roles:["marketing"]})).data;
+  const [answer]=(await store.run(next(proposal))).data.objective.answers;
+  expect(keys).not.toContain("basis");
+  expect(answer.basis).toBe(profile.product);
+  expect(answer.warnings).toEqual([]);
+});
+
+it("does not treat writing the plan as the business result",async()=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Write a plan for the launch.",metric:"Number of steps in SOP"}:{});
+  const proposal=(await store.run({...plan,roles:["operations"]})).data;
+  const [answer]=(await store.run(next(proposal))).data.objective.answers;
+  expect(answer.warnings).toContain("incomplete");
 });

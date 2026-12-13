@@ -73,13 +73,12 @@ export function reviewNarrative(summary,vi,offer,goal,{product,customer,name}) {
   return replaced.length?{...summary,replaced}:summary;
 }
 
-export function reviewInput({key,exact,deliverable,basis,warnings,topic,pending,otherChecks,ownerRevision,proposedTest},separateCash) {
+export function reviewInput({key,exact,deliverable,basis,warnings,topic,pending,otherChecks,ownerRevision,proposedTest}) {
   const notice=warnings?.length?{needsRevision:warnings}:{};
   if (key==="operations" && proposedTest && !warnings?.length) return {key,proposedTest};
   if (key==="draft" && ownerRevision && !warnings?.length) return {key,deliverable,ownerRevision};
   if (key==="sales") return {key,...notice,...(!warnings?.length && topic && pending?{topic,pending,...(otherChecks?.length?{otherChecks}:{})}:{}),...(exact?{verifiedQuote:exact}:{})};
-  if (key==="finance" && separateCash) return {key,...notice,separateReview:true};
-  if (key==="finance") return {key,...notice,ledger:exact?.split("\n").filter(row=>
-    /^(Dòng tiền ròng|Net cash flow|Cash in|Cash out|Thu|Chi) · /.test(row))};
+  // Never include reconciled amounts or locally rendered finance prose in the CEO prompt.
+  if (key==="finance") return {key,...notice,separateReview:true};
   return warnings?.length?{key,...notice}:{key,deliverable,basis};
 }

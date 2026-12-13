@@ -88,12 +88,22 @@ Trong từng tuyến, hiển thị riêng `provider`, `payer`, `auth`, `credenti
 `capabilities`, `defaultModel` và `models` cùng giới hạn. Hai engine có thể
 trùng tên model. Không ghép model của tuyến này với nguồn tiền của tuyến khác.
 
-Danh mục v2 có tối đa 64 instance, 64 tuyến mỗi instance và 128 model mỗi
-tuyến. Nhãn dài tối đa 256 đơn vị UTF-16. Máy chủ từ chối mã trùng nhau
+Danh mục v2 có tối đa 64 instance và 64 tuyến mỗi instance. Mỗi tuyến có tối đa
+128 model, riêng tuyến OpenRouter OAuth cá nhân nhận tối đa 8.192 model.
+Tuyến cá nhân chưa kết nối trả về danh sách rỗng và `defaultModel` bằng null.
+Web đọc `GET /mobile/provider/models` để tìm theo mã, xem giá và chọn model.
+Các mục chỉ chạy theo lô hoặc thiếu giá dùng được vẫn hiện và bị khóa trong chat.
+Danh mục riêng được lấy từ `/models/user` và lưu trong bộ nhớ tối đa 60 giây.
+Khi gửi, web đính kèm `model` và `modelQuote`. Máy chủ đối chiếu phiên, kết nối,
+mã model, trần giá và giới hạn đầu ra. Thiếu xác nhận hợp lệ sẽ chặn lựa chọn
+mở rộng. Client cũ vẫn dùng được danh mục tĩnh với các trần giá đã có.
+Chuyển về ví yêu cầu model hiện tại có trong gói và người dùng xác nhận.
+
+Nhãn dài tối đa 256 đơn vị UTF-16. Máy chủ từ chối mã trùng nhau
 sau chuẩn hóa NFC để tránh nhập nhằng trên iOS, nhưng giữ nguyên mã gốc
 khi trả về và khi đối chiếu lựa chọn.
 
-Hai trần giá phải là số JSON dương, hữu hạn. Để iOS đọc đúng bằng
+Hai trần giá là số JSON dương, hữu hạn. Tuyến cá nhân chấp nhận cả giá bằng 0. Để iOS đọc đúng bằng
 `Decimal`, số mũ cơ số 10 sau khi chuyển phần định trị thành số nguyên
 phải nằm trong khoảng từ −128 đến 127. Ví dụ `1e-128` đọc được,
 `1.1e-128` bị từ chối vì cần biểu diễn thành `11e-129`. Máy chủ không

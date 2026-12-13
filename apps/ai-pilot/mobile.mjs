@@ -45,6 +45,7 @@ const assets = new Map([
   ["/mobile/opc-ui.js", ["./opc-ui.js", "application/javascript"]],
   ["/mobile/opc-copy.js", ["./opc-copy.js", "application/javascript"]],
   ["/mobile/mobile-reminder-ui.js", ["./mobile-reminder-ui.js", "application/javascript"]],
+  ["/mobile/mobile-model-picker.js", ["./mobile-model-picker.js", "application/javascript"]],
   ["/mobile/app.js", ["./mobile-ui.js", "application/javascript"]],
   ["/mobile/inbox-select.js", [inboxPublic + "inbox-select.js", "application/javascript"]],
   ["/mobile/inbox-select-template.js", [inboxPublic + "inbox-select-template.js", "application/javascript"]],
@@ -446,12 +447,19 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (error.status >= 500 || ["network_unavailable", "control_plane_unavailable", "invalid_response"].includes(error.code)) throw new Fault(503, "account_unavailable");
       throw new Fault(401, "signed_out");
     }
+    if (method === "GET" && path === "/mobile/provider/models") {
+      const rows = await personalAI.listModels(session,models.readCatalog().maxOutput);
+      return json(200,withSession(() => ({account:owner,provider:"openrouter",payer:"personal",models:rows})));
+    }
     const providers = companion ? "/api/mobile-providers" : "/mobile/providers";
     if (method === "GET" && (path === providers || path === providers + "/v2")) {
+      const connected = !companion && path === providers + "/v2" && settings.openRouterOAuth === true && personalAI.info(session).connected;
+      const personalRows = connected ? await personalAI.listModels(session,models.readCatalog().maxOutput) : [];
       return json(200,withSession(() => {
         const config = models.readCatalog();
         const engine = models.openRouterEngine(config,gateway.configured(),companion ? null : personalAI.info(session));
         if (path === providers) return {version:1,account:owner,engines:[engine]};
+        engine.personalModels = personalRows.filter(row => !row.unavailable);
         const chatPaused = config.disabledMobileSkills?.includes("chat");
         return providerRegistry(owner,engine,chatPaused);
       }));
@@ -575,7 +583,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       return {account:owner,historyGeneration:historyGeneration(owner),desktopHandoff,
         ...(canUseCompany(owner,current) ? {opc:"pilot"} : db.prepare("SELECT 1 FROM opc_companies WHERE owner=?").get(owner) ? {opc:"export"} : {}),...(settings.accountDeletionReview===true?{accountDeletionReview:true}:{}),
         transferFromHistory:settings.mobileAccountChat === true && desktopHandoff,
-        provider:personalAI.info(session),threads:lists.all(owner),disabledSkills};
+        provider:personalAI.info(session),threads:lists.all(owner).map(row => row.provider === "openrouter"
+          ? {...row,model:models.selected(owner,row.id,current)} : row),disabledSkills};
     };
     if (method === "GET" && path === "/mobile/threads") return json(200, threadList());
     if (method !== "POST") throw new Fault(404, "not_found");
@@ -645,7 +654,11 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     }
     if (path !== "/mobile/send" && !lookup.get(owner, thread)) throw new Fault(404, "not_found");
     if (path === "/mobile/provider/use-wallet") {
-      admitHistory(() => useWallet(owner,thread));
+      admitHistory(() => {
+        const config = models.readCatalog();
+        models.resolve(config,models.selected(owner,thread,config));
+        useWallet(owner,thread);
+      });
       native.changed(owner);
       return json(200,{ok:true});
     }
@@ -676,6 +689,15 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     const skill = body.skill ?? "chat";
     const config = catalog(settings.catalog);
     if (!["desktop","text"].includes(body.runtime ?? "text")) throw new Fault(409,"runtime_unavailable");
+    let quoted;
+    if (body.modelQuote !== undefined) {
+      if (body.provider !== "openrouter" || typeof body.modelQuote !== "string" || typeof body.model !== "string")
+        throw new Fault(409,"provider_conflict");
+      const rows = await personalAI.listModels(session,config.maxOutput);
+      requireCurrentSession();
+      quoted = rows.find(row => row.model === body.model && row.quote === body.modelQuote);
+      if (!quoted) throw new Fault(409,"model_unavailable");
+    }
     if (needsDesktop(body.prompt, body.runtime)) {
       if (settings.mobileAccountChat === true) {
         if (config.disabledMobileSkills?.includes("desktop")) throw new Fault(409, "skill_paused");
@@ -700,7 +722,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           if (db.prepare("SELECT count(*) n FROM mobile_turns WHERE owner=? AND thread=?").get(owner,thread).n >= 80) throw new Fault(409,"thread_full");
           db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'computer_needed',?)").run(owner,thread,body.id,body.prompt,notice,now);
           if (body.model !== undefined) {
-            const policy = models.resolve(config,body.model);
+            const policy = quoted ?? models.resolve(config,body.model);
             models.record.run(owner,body.id,policy.model,models.signature(policy));
           }
           db.prepare("UPDATE mobile_threads SET updated=? WHERE owner=? AND id=?").run(now,owner,thread);
@@ -808,7 +830,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       }
       if (db.prepare("SELECT 1 FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('running','stopping')").get(owner, thread))
         throw unadmitted("turn_in_progress");
-      const policy = models.resolve(config,body.model === undefined ? models.selected(owner,thread,config) : body.model);
+      if (quoted && config.maxOutput < quoted.maxOutput) throw new Fault(409,"model_unavailable");
+      const policy = quoted ?? models.resolve(config,body.model === undefined ? models.selected(owner,thread,config) : body.model);
       const count = db.prepare("SELECT count(*) n FROM mobile_turns WHERE owner=? AND thread=?").get(owner, thread).n;
       if (count >= 80) throw unadmitted("thread_full");
       const previous = db.prepare("SELECT prompt,answer FROM mobile_turns WHERE owner=? AND thread=? AND state IN ('complete','limited') ORDER BY created DESC,rowid DESC LIMIT 8").all(owner, thread);

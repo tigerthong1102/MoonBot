@@ -295,3 +295,28 @@ it("stops without an inference or public lookup when local capacity is exhausted
   expect(calls).toEqual([]);
   expect(sources).toEqual([]);
 });
+
+it("keeps the approved segment visible and in the next pitch brief without an extra call",async()=>{
+  const {store,execute,plan,calls}=await setup();
+  let request=execute;
+  let run=(await store.run(request)).data;
+  const drafts=[];
+  for (const variable of ["pitch","audience","pitch"]) {
+    const accepted=(await store.run({...request,revision:run.revision,action:"kenAccept",checkedFacts:true})).data;
+    const measured=(await store.run({...request,revision:accepted.revision,action:"kenMeasure",
+      metric:"leads",target:3,actual:1,source:"QA",confirmMeasurement:true})).data;
+    const next=(await store.run({...plan,revision:measured.revision,followUp:request.objective})).data;
+    expect(next.objective.variable).toBe(variable);
+    request={...execute,revision:next.revision,objective:next.objective.id,limit:next.objective.limit};
+    run=(await store.run(request)).data;
+    expect(run.objective.calls).toHaveLength(4);
+    drafts.push(run.objective.answers.find(a=>a.key==="marketing"));
+  }
+  const [first,audience,pitch]=drafts;
+  expect(audience.deliverable).toBe(first.deliverable);
+  expect(audience.split).toBe("role");
+  expect(pitch.basis).toContain(audience.basis);
+  expect(pitch.deliverable).not.toBe(audience.deliverable);
+  expect(pitch.next).toBe(first.next);
+  expect(calls.findLast(c=>c.model===small).data.segment).toBe(audience.basis);
+});

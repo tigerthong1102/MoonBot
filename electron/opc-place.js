@@ -1,3 +1,4 @@
+import {companySelect} from "./opc-select.js";
 const fold=s=>s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[.]/g,"").trim();
 const region=s=>fold(s).replace(/^(tp|thanh pho|city of) +/,"");
 export function nation(country) {
@@ -43,13 +44,9 @@ export function placeEditor({box,location,t,node,button,request,scope}) {
   const panel=node("details");
   panel.open=!location;
   panel.append(node("summary",t("kenGoal.where")));
-  const status=node("label",t("kenGoal.formation")),formation=node("select");
-  for (const key of ["unknown","registered","planned"]) {
-    const choice=node("option",t("kenGoal."+key));
-    choice.value=key;
-    formation.append(choice);
-  }
-  formation.value=location?.formation??"unknown";
+  const status=node("label",t("kenGoal.formation"));
+  const formation=companySelect(t("kenGoal.formation"),["unknown","registered","planned"].map(value=>
+    ({value,label:t("kenGoal."+value)})),location?.formation??"unknown");
   status.append(formation);
   panel.append(status);
   const fields={formation};

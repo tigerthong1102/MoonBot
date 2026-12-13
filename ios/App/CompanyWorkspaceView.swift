@@ -145,6 +145,10 @@ struct CompanyWorkspaceView: View {
             }
         }
         if !value.revoked {
+            if let offer = value.ken, value.available.contains("brief"), !value.stale, !value.paused {
+                KenPlanSection(offer: offer) { run(.kenPlan(value, model: $0)) }
+                    .id([value.id, offer.period, String(value.revision)])
+            }
             Section {
                 Text("Internal drafts only. No paid AI or sending.")
                 ForEach(value.available, id: \.self) { kind in
@@ -161,7 +165,10 @@ struct CompanyWorkspaceView: View {
                         Button("Reject draft", role: .destructive) { run(.decide(value, task: draft.id, accept: false)) }
                     } else if draft.status == "accepted" { Text("Accepted") }
                     else if draft.status == "rejected" { Text("Rejected") }
-                } header: { Text(title(draft.kind)) }
+                } header: {
+                    if draft.ken == true { Text(verbatim: "Ken · " + (draft.model ?? "")) }
+                    else { Text(title(draft.kind)) }
+                }
             }
         }
     }
@@ -194,6 +201,7 @@ struct CompanyWorkspaceView: View {
                     guard ticket == request, current else { return }
                     if case .create = action { setup = CompanySetup() }
                     record = next
+                    if case .kenPlan = action { preparedID = next.tasks.first(where: { $0.ken == true })?.id }
                     if case let .draft(_, kind) = action {
                         preparedID = next.tasks.first(where: { $0.kind == kind })?.id
                     }
@@ -215,5 +223,51 @@ struct CompanyWorkspaceView: View {
             editing = false
             preview = false
         }
+    }
+}
+
+private struct KenPlanSection: View {
+    @Environment(\.locale) private var locale
+    let offer: CompanyRecord.KenOffer
+    let approve: (String) -> Void
+    @State private var selected = ""
+    @State private var confirming = false
+
+    var body: some View {
+        Section {
+            Text("Ken sends only the displayed goal for one Managed AI plan. Review it before use.")
+            LabeledContent {
+                Text(verbatim: usageAmount(offer.available, locale: locale))
+            } label: { Text("Available for AI", tableName: "StartupBotMobile") }
+            ForEach(offer.windows, id: \.hours) { window in
+                VStack(alignment: .leading) {
+                    Text(verbatim: "\(window.hours) h · " + usageAmount(window.remaining, locale: locale)
+                         + " / " + usageAmount(window.limit, locale: locale))
+                    if let next = window.nextAt {
+                        LabeledContent("Next partial reset") {
+                            Text(Date(timeIntervalSince1970: Double(next) / 1000), format: .dateTime)
+                        }
+                    }
+                }.font(.footnote)
+            }
+            Picker("Model", selection: $selected) {
+                Text(verbatim: "—").tag("")
+                ForEach(offer.models, id: \.self) { Text(verbatim: $0).tag($0) }
+            }.accessibilityIdentifier("ken-model")
+            Button { confirming = true } label: {
+                HStack {
+                    Text("Ask Ken for a plan")
+                    Text(verbatim: "≤ " + usageAmount(offer.limit, locale: locale))
+                }
+            }
+            .accessibilityIdentifier("ken-plan")
+            .disabled(!offer.models.contains(selected) || selected.isEmpty || offer.limit != 10_000 || offer.available < offer.limit)
+            .confirmationDialog("Use plan allowance?", isPresented: $confirming, titleVisibility: .visible) {
+                Button("Approve one call") { approve(selected) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(verbatim: selected + " · ≤ " + usageAmount(offer.limit, locale: locale))
+            }
+        } header: { Text(verbatim: "Ken · Managed AI") }
     }
 }

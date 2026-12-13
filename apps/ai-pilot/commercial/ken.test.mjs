@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {startMobileFixture} from "../../../scripts/testing/mobile-chat-fixture.mjs";
+import {inferenceFixture} from "./inference-fixture.mjs";
+import {consumption,bindIssuer} from "./consumption.mjs";
+
+async function setup(t) {
+  const f=await startMobileFixture();
+  const {s,ai,calls,options}=inferenceFixture();
+  t.after(async()=>{await f.close();s.db.close();});
+  bindIssuer(s,f.settings.accountOrigin);
+  f.settings.commercial=consumption(s,ai,["a","b","c"]);
+  const email="a@example.test";
+  await f.call("/code",null,{email});
+  const {token}=await (await f.call("/login",null,{email,otp:"12345678",client:"companion"})).json();
+  const post=body=>fetch(f.url+"/api/opc",{method:"POST",headers:{authorization:"Bearer "+token,
+    "content-type":"application/json"},body:JSON.stringify({account:"a",...body})});
+  const profile={version:1,approved:true,name:"Private company",stage:"new",template:"saas",goal:"Validate calendars",
+    product:"Private product",audience:"Private audience",source:"Internal",locale:"en",consent:false};
+  const result=await post({action:"create",version:0,profile});
+  const record=await result.json();
+  assert.equal(result.status,200,JSON.stringify(record));
+  const {id,revision,ken}=record;
+  const body={action:"kenPlan",id,revision,confirm:id,model:ken.models[0],period:ken.period,limit:ken.limit};
+  return {body,post,s,calls,options,f};
+}
+test("native Ken bills only a confirmed goal and saves one receipt through review",async t=>{
+  const {body,post,s,calls}=await setup(t);
+  for(const patch of [{account:"b"},{confirm:"other"},{limit:0},{period:"other"},{model:"unknown"},{revision:0}]){
+    assert.notEqual((await post({...body,...patch})).status,200);
+  }
+  assert.equal(calls.length,0);
+  const r=await post(body),record=await r.json();
+  assert.equal(r.status,200,JSON.stringify(record));
+  assert.equal(record.ken,undefined);
+  assert.equal(record.tasks[0].providerCostMicros,4);
+  assert.equal(record.tasks[0].modelCalls,1);
+  assert.equal(s.active("a").spent,4);
+  assert.equal(s.active("b").spent,0);
+  assert.equal(s.get("SELECT company FROM ai_ken_plans WHERE owner='a'").company,body.id);
+  const prompt=JSON.stringify(calls[0].body.messages);
+  assert.match(prompt,/Validate calendars/);
+  assert.doesNotMatch(prompt,/Private|Internal/);
+  assert.notEqual((await post(body)).status,200);
+  const accepted=await (await post({action:"accept",id:body.id,revision:record.revision,task:record.tasks[0].id})).json();
+  assert.equal(accepted.tasks[0].status,"accepted");
+  assert.equal(calls.length,1);
+});
+test("pending provider evidence does not permit duplicate charges after a lost response",async t=>{
+  const {body,post,calls,options,s}=await setup(t);
+  options.pending=true;
+  assert.notEqual((await post(body)).status,200);
+  assert.notEqual((await post(body)).status,200);
+  assert.equal(calls.length,1);
+  assert.ok(s.active("a").pending>0);
+  const read=await (await post({action:"read",id:body.id})).json();
+  assert.equal(read.ken,undefined);
+  assert.deepEqual(read.tasks,[]);
+});

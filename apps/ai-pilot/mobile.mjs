@@ -1,8 +1,8 @@
 import { MOBILE_ASSISTANT, MOBILE_TITLE } from "./mobile-identity.mjs";
-import {workAdmission} from "./opc-work.mjs";
+import {workAdmission,requireFresh as requireCompanySource} from "./opc-work.mjs";
 import { opcEntitled } from "./opc-commercial.mjs";
 import {nativeCompany} from "./opc-native.mjs";
-import { companyStore } from "./opc.mjs";
+import { companyStore, managedPlan } from "./opc.mjs";
 import { phoneClock } from "./mobile-clock.mjs";
 import { boundedRequest } from "./router.mjs";
 import { accountDeletion, deletionPreflight } from "./account-deletion.mjs";
@@ -72,6 +72,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   const company = companyStore(db);
   const admitWork = workAdmission();
   const canUseCompany = (owner,current) => {
+    if (settings.commercial?.usage?.(owner)?.active) return true;
     if (settings.opcSandboxCatalogVersion && settings.opcSandboxCatalogVersion !== (current ?? catalog(settings.catalog)).version)
       return opcEntitled(db,owner,{opcOwners:settings.opcOwners});
     return opcEntitled(db,owner,settings);
@@ -475,10 +476,33 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     }
     if (method === "POST" && path === "/api/opc") {
       if (body.account !== owner) throw new Fault(409,"account_changed");
+      const ken=settings.commercial?.ken;
+      if (body.action==="kenPlan") {
+        if (!ken) throw new Fault(403,"opc_disabled");
+        const {id,revision}=body;
+        const source=()=>withSession(()=>{
+          ledger.requireOpen(owner);
+          const record=company(owner,{action:"read",id});
+          if (record.revision!==revision || record.plan || record.tasks.some(t=>t.kind==="brief") ||
+              initialGeneration!==historyGeneration(owner)) throw new Fault(409,"opc_changed");
+          requireCompanySource(record,Date.now());
+          return record.profile;
+        });
+        const result=await ken.plan(owner,body,verifyIssuer,source);
+        return json(200,withSession(()=>{
+          ledger.requireOpen(owner);
+          if (initialGeneration!==historyGeneration(owner)) throw new Fault(409,"opc_changed");
+          company(owner,{action:managedPlan,id,revision,result});
+          return nativeCompany(company,owner,{action:"read",id});
+        }));
+      }
       return json(200,withSession(()=>{
         ledger.requireOpen(owner);
         if (!canUseCompany(owner)) throw new Fault(403,"opc_disabled");
-        return nativeCompany(company,owner,body);
+        const view=nativeCompany(company,owner,body);
+        if (ken && view.available?.includes("brief") && !company(owner,{action:"read",id:view.id}).plan)
+          view.ken=ken.offer(owner,view.id,view.revision);
+        return view;
       }));
     }
     if (method === "POST" && path === "/mobile/opc") {

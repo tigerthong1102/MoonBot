@@ -50,6 +50,8 @@ function prepare(state,kind,now,origin="manual") {
     sourceUpdatedAt:state.profile.updatedAt,output,modelCalls:0,providerCostMicros:0});
 }
 
+export const managedPlan=Symbol("approved Ken plan");
+
 export function companyStore(db, {localOnly = false} = {}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS opc_companies(
@@ -121,6 +123,11 @@ export function companyStore(db, {localOnly = false} = {}) {
     }
     if (action === "plan") {
       state.plan = planWork(state,body,now);
+    } else if (action===managedPlan) {
+      requireFresh(state,now);
+      if (localOnly || state.plan || state.tasks.some(t=>t.kind==="brief")) invalid();
+      prepare(state,"brief",now);
+      Object.assign(state.tasks[0],body.result);
     } else if (action === "replace") {
       const profile = approved(body.profile,now);
       if (state.profile.cash && body.profile.cash === undefined) invalid();
@@ -159,6 +166,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       delete state.plan;
       state.profile.updatedAt = now;
       for (const task of state.tasks) {
+        if (task.ken) continue;
         if (task.status !== "review" || !workKinds.includes(task.kind)) continue;
         task.id = randomUUID();
         task.createdAt = task.sourceUpdatedAt = now;

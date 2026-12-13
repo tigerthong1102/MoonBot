@@ -692,7 +692,17 @@ public struct CompanionClient: Sendable {
     }
 
     public func company(account: String, action: CompanyAction) async throws -> CompanyRecord {
-        try await send(makeRequest("POST", "/api/opc", body: action.body(account: account)), as: CompanyRecord.self)
+        var request = try makeRequest("POST", "/api/opc", body: action.body(account: account))
+        if case .kenPlan = action { request.timeoutInterval = 180 }
+        let result = try await send(request, as: CompanyRecord.self)
+        if case let .kenPlan(source, model) = action {
+            guard result.id == source.id, result.revision > source.revision,
+                  let task = result.tasks.first(where: { $0.ken == true }),
+                  task.model == model, task.modelCalls == 1, task.status == "review",
+                  let cost = task.providerCostMicros, cost >= 0, !task.output.isEmpty
+            else { throw URLError(.cannotParseResponse) }
+        }
+        return result
     }
 
     public struct TodayActivity: Decodable, Sendable {

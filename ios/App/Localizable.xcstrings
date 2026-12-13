@@ -5000,6 +5000,11 @@
         "th": {"stringUnit": {"state": "translated", "value": "ไม่สามารถสร้างส่วน"}},
         "fa": {"stringUnit": {"state": "translated", "value": "نمی توان بخش را ایجاد کرد"}}
       }},
+    "Ken sends only the displayed goal for one Managed AI plan. Review it before use.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Ken sends only the displayed goal for one Managed AI plan. Review it before use."}}, "vi": {"stringUnit": {"state": "translated", "value": "Ken chỉ gửi mục tiêu đang hiển thị để lập một kế hoạch bằng Managed AI. Hãy kiểm tra trước khi sử dụng."}}}},
+    "Next partial reset": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Next partial reset"}}, "vi": {"stringUnit": {"state": "translated", "value": "Bắt đầu phục hồi"}}}},
+    "Ask Ken for a plan": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Ask Ken for a plan"}}, "vi": {"stringUnit": {"state": "translated", "value": "Nhờ Ken lập kế hoạch"}}}},
+    "Use plan allowance?": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Use plan allowance?"}}, "vi": {"stringUnit": {"state": "translated", "value": "Dùng hạn mức của gói?"}}}},
+    "Approve one call": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Approve one call"}}, "vi": {"stringUnit": {"state": "translated", "value": "Duyệt một lượt gọi"}}}},
     "Create": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Create"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Criar"}},

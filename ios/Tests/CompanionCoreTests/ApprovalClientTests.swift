@@ -71,6 +71,23 @@ final class ApprovalClientTests: XCTestCase {
         )
     }
 
+    func testKenUsesOnlyApprovedModelAndDisplayedQuote() throws {
+        let record = try JSONDecoder().decode(CompanyRecord.self, from: Data("""
+        {"id":"studio","revision":5,"name":"Studio","paused":false,"revoked":false,"stale":false,
+         "available":["brief"],"tasks":[],"goal":"Private goal","source":"Private source",
+         "ken":{"period":"p","models":["chosen"],"limit":10000,"available":10000,
+         "windows":[{"hours":5,"limit":500000,"remaining":10000,"nextAt":123456}]}}
+        """.utf8))
+        XCTAssertEqual(record.ken?.windows.first?.hours, 5)
+        XCTAssertThrowsError(try CompanyAction.kenPlan(record, model: "other").body(account: "alice"))
+        let body = try CompanyAction.kenPlan(record, model: "chosen").body(account: "alice")
+        XCTAssertEqual(Set(body.keys), ["account", "action", "id", "confirm", "model", "limit", "revision", "period"])
+        XCTAssertEqual(body["confirm"] as? String, record.id)
+        XCTAssertEqual(body["limit"] as? Int64, 10000)
+        XCTAssertEqual(body["period"] as? String, "p")
+        XCTAssertEqual(body["model"] as? String, "chosen")
+    }
+
     func testNativeTodayCompanyReviewBindsTheDisplayedRecord() async throws {
         let origin = "https://mobile.example.invalid"
         var connection = try XCTUnwrap(Connection.parse(origin))

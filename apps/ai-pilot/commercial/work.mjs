@@ -111,7 +111,7 @@ export function workEngine(s, master, generate) {
       task,
     );
   const recovery = workRecovery(s, master, usage);
-  async function work(owner, input, authorize, onDelta) {
+  async function work(owner, input, authorize, onDelta, onReserve) {
     const { task, kind, period, step, model, budget, operation } = input;
     await authorize();
     if (operation === "recent") return recovery.recent(owner, period);
@@ -190,6 +190,7 @@ export function workEngine(s, master, generate) {
         },
         (amount) => {
           validate(amount);
+          onReserve?.(request,amount);
           if (!step && !row(owner, task)) {
             s.run(
               "INSERT INTO ai_work(owner,task,grantId,kind,budget) VALUES(?,?,?,?,?)",

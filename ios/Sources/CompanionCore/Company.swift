@@ -9,8 +9,22 @@ public struct CompanyIndex: Decodable, Sendable {
 }
 
 public struct CompanyRecord: Decodable, Sendable, Identifiable {
+    public struct KenOffer: Decodable, Sendable {
+        public struct Window: Decodable, Sendable {
+            public let hours: Int
+            public let limit, remaining: Int64
+            public let nextAt: Int64?
+        }
+        public let period: String
+        public let limit, available: Int64
+        public let models: [String]
+        public let windows: [Window]
+    }
+    public let ken: KenOffer?
     public struct Draft: Decodable, Identifiable, Sendable {
         public let id, kind, output, status: String
+        public let ken: Bool?
+        public let model: String?
         public let modelCalls, providerCostMicros: Int?
     }
     public let id, name: String
@@ -36,6 +50,7 @@ public struct CompanySetup: Sendable {
 }
 
 public enum CompanyAction: Sendable {
+    case kenPlan(CompanyRecord, model: String)
     case visit(String)
     case create(CompanySetup, version: Int, language: String)
     case draft(CompanyRecord, kind: String)
@@ -45,6 +60,18 @@ public enum CompanyAction: Sendable {
     func body(account: String) throws -> [String: Any] {
         var body: [String: Any] = ["account": account]
         switch self {
+        case let .kenPlan(record, model):
+            guard let offer = record.ken, !record.paused, !record.revoked, !record.stale,
+                  record.available.contains("brief"), offer.models.contains(model), !model.isEmpty,
+                  !offer.period.isEmpty, offer.limit == 10_000, offer.available >= offer.limit
+            else { throw CocoaError(.coderInvalidValue) }
+            body["action"] = "kenPlan"
+            body["id"] = record.id
+            body["confirm"] = record.id
+            body["revision"] = record.revision
+            body["period"] = offer.period
+            body["limit"] = offer.limit
+            body["model"] = model
         case let .visit(id):
             body["action"] = "visit"
             body["id"] = id

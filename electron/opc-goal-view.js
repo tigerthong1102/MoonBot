@@ -1,3 +1,4 @@
+import {measurementSummary,needsReach,validReach} from "./opc-measurement.js";
 import {costPanel,showEstimate} from "./opc-cost-view.js";
 import {companySelect} from "./opc-select.js";
 import {marginPanel} from "./opc-margin.js";
@@ -122,7 +123,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     history.append(node("summary",t("kenGoal.archived")+" · "+previous.goal));
     for (const answer of previous.answers) line(names[answer.key],answer.deliverable,history);
     line(t("kenGoal.previous"),previous.summary?.decision,history);
-    for (const m of previous.measurements??[]) line(t("kenGoal.reported"),t("kenGoal."+m.metric)+" · "+m.actual+"/"+m.target+" · "+m.source,history);
+    for (const m of previous.measurements??[]) line(t("kenGoal.reported"),measurementSummary(m,t,locale)+" · "+m.source,history);
     history.append(node("p",previous.model+" · "+previous.calls.length+" "+t("kenGoal.calls")));
     if (previous.costReview) showEstimate(history,previous.costReview,{node,t,locale});
     box.append(history);
@@ -168,7 +169,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   const tokens=o.calls.reduce((n,c)=>n+[c.input,c.output].filter(x=>Number.isSafeInteger(x) && x>0).reduce((a,b)=>a+b,0),0);
   box.append(node("p",o.model+" · "+o.calls.length+"/"+o.limit+" · "+tokens+" "+t("kenGoal.tokens")+" · "+t("kenGoal.localFee")));
   if (data.goalUsage) box.append(costPanel(data,{node,t,locale,button,scope,request}));
-  if (o.outcome) line(t("kenGoal.reported"),t("kenGoal."+o.outcome.metric)+" · "+o.outcome.actual+"/"+o.outcome.target);
+  if (o.outcome) line(t("kenGoal.reported"),measurementSummary(o.outcome,t,locale));
   if (o.missing?.length) line(t("kenGoal.missing"),o.missing.map(k=>names[k]).join(", "));
   if (o.found?.length) line(t("kenGoal.found"),o.found.map(x=>x.text).join("\n"));
   const modelFields=new Map(),changedModels=new Map();
@@ -283,7 +284,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     const panel=node("details"),last=o.measurements?.at(-1);
     panel.append(node("summary",t("kenGoal.measure")));
     for (const m of o.measurements??[]) {
-      line(t("kenGoal.reported"),t("kenGoal."+m.metric)+" · "+m.actual+"/"+m.target+" · "+t("kenGoal.gap")+" "+m.gap+" · "+m.source,panel);
+      line(t("kenGoal.reported"),measurementSummary(m,t,locale)+" · "+t("kenGoal.gap")+" "+m.gap+" · "+m.source,panel);
     }
     const metric=companySelect(t("kenGoal.metric"),["views","leads","orders","tests"].map(value=>
       ({label:t("kenGoal."+value),value})),last?.metric??"views",!!last);
@@ -297,7 +298,12 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
       panel.append(label);
       return input;
     };
-    const target=field("target","number"),actual=field("actual","number"),source=field("evidence","text");
+    const target=field("target","number"),actual=field("actual","number");
+    const reach=field("reach","number"),hint=node("p",t("kenGoal.reachHint"));
+    reach.min=0;
+    panel.append(hint);
+    const source=field("evidence","text");
+    const exposure=()=>metric.value==="leads" && reach.value!==""?reach.valueAsNumber:undefined;
     source.maxLength=160;
     target.min=1;
     actual.min=0;
@@ -306,13 +312,24 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
       target.disabled=true;
     }
     const save=button(t("kenGoal.measure"),()=>request("kenMeasure",{...scope,metric:metric.value,target:target.valueAsNumber,
-      actual:actual.valueAsNumber,source:source.value,confirmMeasurement:true}),panel);
-    save.disabled=true;
-    panel.oninput=()=>{save.disabled=!target.value || !actual.value || !source.value.trim() || !target.checkValidity() || !actual.checkValidity();};
+      actual:actual.valueAsNumber,source:source.value,confirmMeasurement:true,...(exposure()===undefined?{}:{reach:exposure()})}),panel);
+    const validate=()=>{
+      const leads=metric.value==="leads";
+      reach.parentElement.hidden=hint.hidden=!leads;
+      const conflict=leads && (reach.validity.badInput || !reach.checkValidity() ||
+        (actual.value!=="" && !validReach(metric.value,actual.valueAsNumber,exposure())));
+      hint.textContent=t(conflict?"kenGoal.reachConflict":"kenGoal.reachHint");
+      save.disabled=conflict || !target.value || !actual.value || !source.value.trim() ||
+        !target.checkValidity() || !actual.checkValidity() ||
+        ![target.valueAsNumber,actual.valueAsNumber].every(Number.isSafeInteger);
+    };
+    panel.oninput=metric.onchange=validate;
+    validate();
     box.append(panel);
     if (last) panel.open=true;
     if (last && !last.gap) box.append(node("p",t("kenGoal.targetMet")));
-    if (last?.gap>0) {
+    if (needsReach(last)) box.append(node("p",t("kenGoal.holdForReach")));
+    else if (last?.gap>0) {
       if (o.costReview?.estimate.estimatedSavingsPerOutcome<0) box.append(node("p",t("kenGoal.simplify")));
       box.append(node("p",t(o.autoTeam && o.team && !o.missing?.length?"kenGoal.reuse":"kenGoal.scope")));
       button(t("kenGoal.adapt"),()=>launch("kenPlan",{autoTeam:true,goal:o.goal,followUp:o.id,model:o.model}));

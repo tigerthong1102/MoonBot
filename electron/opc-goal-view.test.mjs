@@ -251,3 +251,40 @@ it("does not assume blanks are zero or carry money across currencies",()=>{
   expect(subscription.value).toBe("");
   expect(manual.value).toBe("15");
 });
+
+it.each(["en","vi"])("shows qualified lead rates only when measured and gates unseen drafts in %s",locale=>{
+  const request=vi.fn(),t=k=>goalText(locale,"kenGoal."+k);
+  const draw=(measurements=[])=>goalView({id:"co",revision:2,objective:{id:"run",status:"accepted",roles:[],calls:[],answers:[],measurements}},
+    {node,locale,request,t:k=>k});
+  const initial=draw(),select=initial.querySelector("select");
+  const panel=select.closest("details");
+  const [target,actual,reach,source]=panel.querySelectorAll("input");
+  const save=panel.querySelector("button.ui-button");
+  expect(reach.parentElement.hidden).toBe(true);
+  select.value="leads";
+  select.dispatchEvent(new Event("change",{bubbles:true}));
+  expect(reach.parentElement.hidden).toBe(false);
+  target.value="4";
+  actual.value="2";
+  source.value="QA";
+  reach.value="1";
+  const validate=()=>reach.dispatchEvent(new Event("input",{bubbles:true}));
+  validate();
+  expect(save.disabled).toBe(true);
+  expect(panel.textContent).toContain(t("reachConflict"));
+  reach.value="8";
+  validate();
+  expect(save.disabled).toBe(false);
+  save.click();
+  expect(request).toHaveBeenCalledWith("kenMeasure",expect.objectContaining({actual:2,target:4,reach:8,metric:"leads"}));
+  const row={metric:"leads",target:4,actual:0,gap:4,source:"QA"};
+  for(const value of [0,undefined]) {
+    const waiting=draw([{...row,reach:value}]);
+    expect(waiting.textContent).toContain(t("holdForReach"));
+    expect(waiting.textContent).not.toContain(t("adapt"));
+    expect(waiting.textContent).not.toContain(t("leadRate"));
+  }
+  const exposed=draw([{...row,actual:2,reach:8,gap:2}]);
+  expect(exposed.textContent).toContain(t("leadRate")+" 25%");
+  expect(exposed.textContent).toContain(t("adapt"));
+});

@@ -106,7 +106,7 @@ it("replans from an observed gap, archives the accepted run and requires a new a
   const {store,execute,plan,calls,sources}=await setup();
   const review=(await store.run(execute)).data;
   const accepted=(await store.run({...execute,revision:review.revision,action:"kenAccept",checkedFacts:true})).data;
-  const entry={...execute,revision:accepted.revision,action:"kenMeasure",metric:"leads",target:3,actual:0,source:"private source",confirmMeasurement:true};
+  const entry={...execute,revision:accepted.revision,action:"kenMeasure",metric:"leads",target:3,actual:0,reach:24,source:"private source",confirmMeasurement:true};
   const measured=(await store.run(entry)).data;
   expect(measured.objective.measurements[0].gap).toBe(3);
   expect((await store.run({...entry,revision:measured.revision,target:1})).error).toBe("opc_invalid");
@@ -120,7 +120,8 @@ it("replans from an observed gap, archives the accepted run and requires a new a
   expect(next.objective.calls).toHaveLength(1);
   expect(next.objective.reuse.models.marketing).toBe(small);
   expect(next.objective.limit).toBe(next.objective.roles.length+1);
-  expect(calls.at(-1).data.outcome).toEqual({actual:0,target:3,metric:"leads",gap:3,reported:true});
+  expect(Object.keys(calls.at(-1).data).sort()).toEqual(["audience","business","goal","outcome"]);
+  expect(calls.at(-1).data.outcome).toEqual({actual:0,target:3,metric:"leads",gap:3,reported:true,reach:24});
   expect(JSON.stringify(calls)).not.toContain("private source");
   expect(sources).toHaveLength(1);
 });
@@ -342,4 +343,37 @@ it.each([
   const before=calls.length;
   expect((await store.run({...execute,action:"kenAccept",revision:review.revision,checkedFacts:true})).error).toBe("opc_invalid");
   expect(calls).toHaveLength(before);
+});
+
+it("waits for actual exposure instead of spending another call on an unseen draft",async()=>{
+  const {store,calls,sources,execute,plan}=await setup();
+  const review=(await store.run(execute)).data;
+  let row=(await store.run({...execute,revision:review.revision,action:"kenAccept",checkedFacts:true})).data;
+  const before=calls.length;
+  const entry={...execute,action:"kenMeasure",metric:"leads",target:3,actual:0,source:"private log",confirmMeasurement:true};
+  for (const reach of [undefined,0]) {
+    row=(await store.run({...entry,revision:row.revision,reach})).data;
+    expect(row.objective.measurements.at(-1).reach).toBe(reach);
+    const retry=await store.run({...plan,revision:row.revision,followUp:row.objective.id});
+    expect(retry.error).toBe("opc_invalid");
+    expect(calls).toHaveLength(before);
+    expect(sources).toHaveLength(1);
+  }
+  expect((await store.run({...entry,revision:row.revision,reach:1,actual:2})).error).toBe("opc_invalid");
+  row=(await store.run({...entry,revision:row.revision,reach:20})).data;
+  const next=(await store.run({...plan,revision:row.revision,followUp:row.objective.id})).data;
+  expect(next.objective.status).toBe("proposed");
+  expect(next.objective.outcome).toMatchObject({reach:20,actual:0,reported:true});
+  expect(calls).toHaveLength(before+1);
+  expect(JSON.stringify(calls)).not.toContain("private log");
+  expect(next.previousGoals[0].measurements).toHaveLength(3);
+});
+
+it("accepts exposure only as a safe unique person count for leads",()=>{
+  const job={id:"job",status:"accepted"};
+  const item={objective:"job",source:"sample",metric:"leads",target:10,actual:2,confirmMeasurement:true};
+  for (const reach of [null,-1,1,1.1,NaN,Infinity,Number.MAX_SAFE_INTEGER+1,"20",true,{}])
+    expect(()=>observe(job,{...item,reach})).toThrow();
+  expect(()=>observe(job,{...item,reach:20,metric:"orders"})).toThrow();
+  expect(observe(job,item)[0]).not.toHaveProperty("reach");
 });

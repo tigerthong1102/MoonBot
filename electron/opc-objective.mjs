@@ -1,3 +1,4 @@
+import {needsReach} from "./opc-measurement.js";
 import {reviewCost} from "../apps/ai-pilot/opc-ken-history.mjs";
 import {filmInvitation,campaignForTest,audienceTest,buyerQuestion,buyerQuestionsFor,pitchTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
 import {buyerStep,openTurn,checkTask,discuss,finishTurn} from "./opc-room.mjs";
@@ -139,11 +140,13 @@ export function localObjectives(http,execute) {
             const last=objective??record.previousGoals?.[0];
             check(last?.status==="accepted" && last.id===body.followUp && last.measurements?.length &&
               last.source===record.profile.updatedAt && last.goal===goal,"opc_changed");
-            const {metric,actual,target,gap}=last.measurements.at(-1);
+            const measurement=last.measurements.at(-1);
+            const {metric,actual,target,gap,reach}=measurement;
+            check(!needsReach(measurement),"opc_invalid");
             check(gap>0 && actual<target,"opc_invalid");
             check(last.model===model && last.digest,"opc_invalid");
             digest=last.digest;
-            outcome={metric,actual,target,gap,reported:true};
+            outcome={metric,actual,target,gap,reported:true,...(reach===undefined?{}:{reach})};
             priorVariable=last.variable;
             reuse=reusableTeam(last);
             const campaign=last.answers.find(a=>a.key==="marketing" && !a.warnings.length);
@@ -241,8 +244,12 @@ export function localObjectives(http,execute) {
         const {product,audience,stage}=record.profile;
         const assignments=roles.filter(role=>role!=="sales" && role!=="finance" && !(policy && role==="research") && !(objective.heldFilm && ["film","marketing"].includes(role)));
         const change=objective.outcome?intervention(objective.outcome.metric,objective.priorVariable):null;
-        const questions=objective.heldFilm?buyerQuestionsFor(objective.baseline.business):undefined;
-        const plan=await ask("ken","Plan the founder's goal as Ken. Keep the product, scope and timeframe. A target is not an existing customer, order or result. Name missing information. Write a testable assignment only for each listed scope. Sales and finance have fixed instructions. Internal drafts only. No sending, discounts, commitments or invented facts. A research source is reference material only."+
+        const questions=objective.heldFilm?buyerQuestionsFor(objective.baseline.business,objective.outcome.reach):undefined;
+        const buyerOnly=questions && !assignments.length;
+        const plan=buyerOnly?await ask("ken",
+          "Choose one buyer test for the unchanged film. Select pitch to change the invitation or audience to change who sees it. Ask about budget authority or quote scope. Only ask for reach if unknown. Owner reports are unverified.",
+          {goal,audience,business:objective.baseline.business,outcome:objective.outcome},
+          ["variable","questions"],undefined,{variable:change,questions}):await ask("ken","Plan the founder's goal as Ken. Keep the product, scope and timeframe. A target is not an existing customer, order or result. Name missing information. Write a testable assignment only for each listed scope. Sales and finance have fixed instructions. Internal drafts only. No sending, discounts, commitments or invented facts. A research source is reference material only."+
           (questions?" Select the most useful buyer question. Use exposure for unknown reach, budget for purchase authority or the business type for quote scope.":"")+
           (objective.locality?" Use location and business form only to frame a question for the owner. Do not recommend forming, filing or changing a company. Only suggest a check, never assert a law, fee, deadline, permission or compliance. Avoid staffing beyond the selected tasks.":"")+
           (change?" Select one allowed variable for the shortfall and adapt assignments to it. Owner reports are unverified. No evidence of exposure means demand is unknown.":""),

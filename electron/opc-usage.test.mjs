@@ -65,6 +65,7 @@ it("keeps each follow-up question short and relevant to the chosen source of inc
   for (const business of ["commission","sponsorship","licensing"]) {
     const keys=buyerQuestionsFor(business).enum;
     expect(keys).toEqual(["budget","exposure",business]);
+    expect(buyerQuestionsFor(business,35).enum).toEqual(["budget",business]);
     for (const key of keys) for (const vi of [true,false]) {
       const text=buyerQuestion(key,vi);
       expect(text.split(" ").length).toBeLessThanOrEqual(28);

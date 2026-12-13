@@ -1,3 +1,4 @@
+import {validReach} from "./opc-measurement.js";
 import {objectiveContract,specialistIds} from "../apps/ai-pilot/opc-objective.js";
 import {localInventory,query} from "./opc-ollama.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
@@ -87,14 +88,14 @@ export function approveTeam(job,body) {
 }
 
 export function observe(job,body) {
-  const {metric,actual,target,source}=body;
+  const {metric,actual,target,source,reach}=body;
   if (!job || job.id!==body.objective || job.status!=="accepted" || body.confirmMeasurement!==true ||
       !["views","leads","orders","tests"].includes(metric) ||
-      ![actual,target].every(n=>Number.isSafeInteger(n) && n>=0) || !target ||
+      ![actual,target].every(n=>Number.isSafeInteger(n) && n>=0) || !target || !validReach(metric,actual,reach) ||
       typeof source!=="string" || !source.trim() || source.length>160 || /\p{Cc}/u.test(source)) invalid();
   const prior=job.measurements??[];
   if (prior.length>=30 || prior.some(row=>row.metric!==metric || row.target!==target)) invalid();
-  return [...prior,{metric,actual,target,gap:Math.max(0,target-actual),source,at:Date.now()}];
+  return [...prior,{metric,actual,target,gap:Math.max(0,target-actual),source,...(reach===undefined?{}:{reach}),at:Date.now()}];
 }
 
 const experiments={

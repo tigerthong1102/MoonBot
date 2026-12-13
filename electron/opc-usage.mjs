@@ -95,8 +95,8 @@ const buyerQuestions={
   sponsorship:["Which deliverables would the sponsor pay for?","Nhãn hàng sẵn sàng trả tiền cho hạng mục tài trợ nào?"],
 };
 
-export function buyerQuestionsFor(business) {
-  const options=["budget","exposure"];
+export function buyerQuestionsFor(business,reach) {
+  const options=reach>0?["budget"]:["budget","exposure"];
   if (["commission","licensing","sponsorship"].includes(business)) options.push(business);
   return {enum:options};
 }

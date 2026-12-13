@@ -87,7 +87,9 @@ export function localObjectives(http,execute) {
         check(!objective && plain(goal,400) && Array.isArray(roles) && roles.length>0 && roles.length<=5 &&
           new Set(roles).size===roles.length && roles.every(k=>specialistIds.includes(k) && objectiveContract(k,record.profile).ready) &&
           (!roles.includes("research") || body.publicResearch===true) && plain(model,161),"opc_invalid");
-        objective={id:randomUUID(),goal,roles,model,source:record.profile.updatedAt,createdAt:Date.now(),
+        const ordered=roles.includes("research") && roles.includes("marketing")
+          ? ["research",...roles.filter(role=>role!=="research")] : roles;
+        objective={id:randomUUID(),goal,roles:ordered,model,source:record.profile.updatedAt,createdAt:Date.now(),
           status:"planning",calls:[],limit:roles.length+2,answers:[],providerCostMicros:0};
       } else {
         check(action==="kenApprove" && objective?.status==="proposed" && objective.id===body.objective &&
@@ -104,7 +106,7 @@ export function localObjectives(http,execute) {
         requireFresh(latest,Date.now());
         check(hostCapacity()>0,"opc_busy");
       }
-      async function ask(role,system,data,keys) {
+      async function ask(role,system,data,keys,dependency) {
         current();
         check(objective.calls.length<objective.limit,"opc_limit");
         const {model}=objective;
@@ -117,6 +119,7 @@ export function localObjectives(http,execute) {
         check(Buffer.byteLength(JSON.stringify(messages))<11000,"opc_limit");
         current();
         const call={id:randomUUID(),parent:objective.id,role,dependsOn:role==="ken"?objective.answers.map(a=>a.task):[objective.calls[0].id],startedAt:Date.now(),status:"running"};
+        if (dependency) call.dependsOn.push(dependency);
         save({...objective,digest:installed.digest,calls:[...objective.calls,call]});
         const result=await query(http,"chat",signal,{model,format:format(keys),stream:false,think:false,
           options:{num_ctx:4096,num_predict:768,temperature:0},messages});
@@ -178,20 +181,31 @@ export function localObjectives(http,execute) {
           const fields=objectiveFields(key,record.profile);
           fields.seller=fields.name;
           delete fields.name;
-          if (key==="sales") delete fields.quote;
-          const evidence=key==="research"?await research(http,signal):undefined;
+          const source=key==="finance"?fields.cashSource:fields.source;
+          if (key==="sales") {
+            delete fields.quote;
+            delete fields.source;
+          }
+          const reference=objective.answers.find(a=>a.key==="research");
+          const linked=key==="marketing" && roles.includes("research");
+          if (linked) check(reference?.evidence);
+          // Revise the interpretation against the same captured page. A new
+          // source requires a new plan, never silently change the campaign.
+          const evidence=key==="research" ? reference?.evidence ?? await research(http,signal)
+            : linked ? reference.evidence : undefined;
           const directions={
             operations:"deliverable must be an ordered checklist of at least three actions with a deadline and owner for each.",
-            marketing:"deliverable must start with actual ready-to-review post text with a call to action. Put the channel and proposed date in next. Do not describe a strategy instead.",
-            sales:"deliverable must be the body of a direct reply to the customer (not the seller). Start with the customer's name. Never infer capacity, features or terms from the question. Unless explicitly documented in product, say the requested capability needs confirmation. Quote is attached by app.",
+            marketing:"deliverable must start with actual ready-to-review post text with a call to action. Put the channel and proposed date in next. Do not describe a strategy instead."+(linked?" In basis discuss the n8n excerpt and its relevance or lack thereof. Do not imply market demand or mention competitor terms in the post.":""),
+            sales:"deliverable must be the body of a direct reply to the customer (not the seller). Start with the customer's name. Never infer capacity, features or terms from the question. Unless explicitly documented in product, say the requested capability needs confirmation. Do not mention quotes, files, internal rules or instructions. The app displays price separately.",
             finance:"deliverable must distinguish cash from profit and give an actionable review question based on report. Amounts are shown separately. No new calculations.",
             research:"deliverable must discuss the actual n8n pricing excerpt. Explicitly distinguish evidence about this competitor from assumptions about market demand.",
           };
           const previous=correction?objective.answers.find(a=>a.key===key)?.deliverable:undefined;
           const answer=await ask(key,assignment+" "+directions[key]+" In basis cite the actual evidence and its limits. In next give one specific follow-up. Do not introduce amounts or commitments.",
             {...(key==="sales"?{}:{goal,assignment:objective.plan[key]}),fields,evidence,
-              previous:key==="sales"?undefined:previous,correction:correction?.feedback},["deliverable","basis","next"]);
+              previous:key==="sales"?undefined:previous,correction:correction?.feedback},["deliverable","basis","next"],linked?reference.task:undefined);
           const warnings=[];
+          if (linked && !/n8n/i.test(answer.basis)) warnings.push("missing_citation");
           if (/\b(attached|enclosed|attachment|already signed up|already registered)\b|đính kèm|đã đăng ký|đã xác nhận tham gia/iu.test(answer.deliverable))
             warnings.push("unverified_reference");
           if (Object.values(answer).some(offer)) warnings.push("offer");
@@ -201,7 +215,6 @@ export function localObjectives(http,execute) {
           for (const literal of [fields.customer,fields.product,fields.seller,fields.audience]) if (literal) copy=copy.replaceAll(literal,"");
           if (["sales","marketing"].includes(key) && /[0-9$€₫%]/.test(copy)) warnings.push("terms");
           if (key==="finance" && [...answer.deliverable.matchAll(/\d[\d,.]*\d|\d/g)].some(m=>!fields.report.includes(m[0]))) warnings.push("amount");
-          const source=key==="finance"?fields.cashSource:fields.source;
           const exact=key==="finance"?fields.report:key==="sales"?record.profile.quote:undefined;
           const result={key,source,exact,evidence,warnings,...answer,task:objective.calls.at(-1).id};
           save({...objective,answers:correction ? objective.answers.map(a=>a.key===key?result:a) : [...objective.answers,result]});

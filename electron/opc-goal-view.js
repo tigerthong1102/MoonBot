@@ -99,7 +99,12 @@ export function goalView(data,{node,t,request,locale,api,notice}) {
   }
   if (o.status==="proposed" && !data.paused && !data.stale) {
     box.append(node("p",text("Each specialist runs once. Ken reviews their drafts. Maximum additional local calls","Mỗi chuyên viên chạy một lần, sau đó Ken rà soát. Số lượt gọi cục bộ tối đa còn lại")+" · "+(o.limit-1)));
-    if (o.roles.includes("research")) box.append(node("p","https://n8n.io/pricing/"));
+    if (o.roles.includes("research")) {
+      box.append(node("p","https://n8n.io/pricing/"));
+      if (o.roles.includes("marketing")) box.append(node("p",text(
+        "Marketing uses the same public pricing excerpt as Research. Revisions keep this snapshot.",
+        "Tiếp thị dùng cùng trích đoạn bảng giá công khai với Nghiên cứu. Khi sửa vẫn giữ nguyên nguồn này.")));
+    }
     button(text("Approve and run","Duyệt và thực hiện"),()=>launch("kenApprove",{model:o.model,limit:o.limit}));
   }
   for (const a of o.answers) {
@@ -112,6 +117,7 @@ export function goalView(data,{node,t,request,locale,api,notice}) {
     line(text("Next step","Bước tiếp theo"),a.next,item);
     if (a.warnings?.length) {
       item.open=true;
+      if (a.warnings.includes("missing_citation")) item.append(node("p",text("Ask Marketing to explain the relevance of the n8n source.","Yêu cầu Tiếp thị giải thích mức độ liên quan của nguồn n8n.")));
       item.append(node("p",text("Correction required. Check recipient, figures, attachments and claims.","Cần sửa. Kiểm tra tên khách, số liệu, tệp đính kèm và thông tin chưa có căn cứ.")));
     }
     if (o.status==="review" && o.limit<o.roles.length+6 && !data.paused && !data.stale) {

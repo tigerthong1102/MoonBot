@@ -154,6 +154,12 @@ struct CompanyWorkspaceView: View {
             ForEach(value.tasks) { draft in
                 Section {
                     Text(verbatim: draft.output).textSelection(.enabled).id(draft.id)
+                    if let calls = draft.modelCalls, calls >= 0, let micros = draft.providerCostMicros, micros >= 0 {
+                        let amount = (Decimal(micros) / 1_000_000).formatted(.number.locale(locale).precision(.fractionLength(2...6)))
+                        Text("AI calls \(calls) · Provider cost USD \(amount)")
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("company-draft-usage")
+                    }
                     if draft.status == "review" {
                         if !value.stale {
                             Button("Accept draft") { run(.decide(value, task: draft.id, accept: true)) }

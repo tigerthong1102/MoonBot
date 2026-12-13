@@ -85,10 +85,12 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(index.companies.first?.name, "Studio")
         ApprovalRequestStub.responseBody = Data("""
         {"id":"studio","revision":3,"name":"Studio","paused":false,"revoked":false,"stale":false,
-         "available":[],"tasks":[{"id":"task","kind":"brief","output":"Draft","status":"review"}]}
+         "available":[],"tasks":[{"id":"task","kind":"brief","output":"Draft","status":"review","modelCalls":0,"providerCostMicros":0}]}
         """.utf8)
         let record = try await mobile.company(account: "alice", action: .visit("studio"))
         let draft = try XCTUnwrap(record.tasks.first)
+        XCTAssertEqual(draft.modelCalls, 0)
+        XCTAssertEqual(draft.providerCostMicros, 0)
         _ = try await mobile.company(account: "alice", action: .decide(record, task: draft.id, accept: false))
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/opc")
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(ApprovalRequestStub.capturedBody)) as? [String: Any])

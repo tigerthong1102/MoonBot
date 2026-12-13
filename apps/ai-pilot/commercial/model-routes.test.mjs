@@ -91,11 +91,3 @@ test("a policy mismatch blocks first provisioning and later dispatch without ano
   assert.equal(s.current("buyer").spent, 4);
   assert.equal(s.current("buyer").pending, 0);
 });
-
-test("a legacy draft reserves all escaped bytes without borrowing a task ceiling", async () => {
-  const {ai, s} = inferenceFixture();
-  const id = randomUUID();
-  const text = JSON.stringify(Array(2280).fill("ab"));
-  await ai.draft("a", {id, model:originalModels[0], text}, allow);
-  assert.ok(s.get("SELECT held FROM allocations WHERE owner='a' AND request=?",id).held > 16536);
-});

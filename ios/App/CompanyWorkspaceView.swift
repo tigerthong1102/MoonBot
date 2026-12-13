@@ -137,6 +137,19 @@ struct CompanyWorkspaceView: View {
             if let updated = value.updatedAt {
                 Text(Date(timeIntervalSince1970: Double(updated)/1000), format: .dateTime).foregroundStyle(.secondary)
             }
+            if !value.revoked, let usage = value.earlierUsage {
+                Group {
+                    if let measured = usage.measured {
+                        let amount = measured.dollars.formatted(.number.locale(locale).precision(.fractionLength(2...6)))
+                        Text("Earlier drafts · AI calls \(measured.calls) · Provider cost USD \(amount)")
+                    } else {
+                        Text("Usage for earlier drafts is unavailable.")
+                    }
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("company-earlier-usage")
+            }
             if value.revoked || value.stale { Text("Check the source in the web app before continuing.") }
             if !value.revoked {
                 if !value.paused && value.hasRemaining == true { Text("Pausing cancels the remaining plan.").foregroundStyle(.secondary) }

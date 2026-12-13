@@ -68,6 +68,8 @@ const labels = {
   noDrafts:["No drafts yet.","Chưa có bản nháp."],unknownValue:["Unknown","Chưa rõ"],
   unknownCosts:["AI fees and total costs are unavailable.","Chưa có số liệu đầy đủ về phí AI và tổng chi phí."],
   outcomes:["Current drafts","Bản nháp hiện tại"],
+  earlierCalls:["AI calls","Lượt gọi AI"],
+  earlierFees:["AI provider fee","Phí nhà cung cấp AI"],
   archived:["Earlier work · no draft content","Công việc trước đây · không lưu nội dung bản nháp"],
   abandoned:["Closed before review","Đã đóng trước khi duyệt"],
   measured:["Reviewed drafts with time recorded","Bản đã duyệt hoặc từ chối có ghi thời gian"],

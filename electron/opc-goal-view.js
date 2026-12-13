@@ -1,10 +1,19 @@
-import en from "../src/locales/en.json" with { type: "json" };
-import vi from "../src/locales/vi.json" with { type: "json" };
 import {objectiveContract,specialistIds} from "../apps/ai-pilot/opc-objective.js";
 
+let en,vi;
+export function setGoalLabels(labels) {
+  if (!labels?.en?.["kenGoal.plan"] || !labels.vi?.["kenGoal.plan"]) throw Error("Missing Ken labels");
+  ({en,vi}=labels);
+}
+
+export function goalText(locale,code) {
+  const key=code==="opc_research_failed"?"kenGoal.researchFailed":code;
+  if (!key?.startsWith("kenGoal.")) return;
+  return (locale==="vi"?vi[key]:undefined)??en[key];
+}
+
 export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
-  const catalog=locale==="vi"?vi:en;
-  const t=key=>key?.startsWith("kenGoal.")?(catalog[key]??en[key]):companyLabel(key);
+  const t=key=>goalText(locale,key)??companyLabel(key);
   const {id,revision,profile,objective:o}=data;
   const scope={id,revision,confirm:id,objective:o?.id,attempt:o?.attempt};
   const box=node("section");
@@ -34,7 +43,9 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     if (value) parent.append(node("strong",label),node("pre",String(value)));
   }
   async function launch(action,extra) {
-    let busy=false;
+    let busy=false,active=true,latest;
+    const progress=node("p");
+    progress.setAttribute("role","status");
     const pending=request(action,{...scope,...extra});
     const timer=setInterval(async()=>{
       if (busy || !box.isConnected) return;
@@ -42,15 +53,22 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
       try {
         const current=await (await api("opc",{action:"read",id})).json();
         const job=current.objective;
-        if (!box.isConnected || !job || !["planning","running"].includes(job.status)) return;
-        notice.replaceChildren(node("p",states[job.status]+" · "+job.calls.length+"/"+job.limit+" · "+names[job.calls.at(-1)?.role??"ken"]));
-        button(t("kenGoal.stop"),async()=>{
-          await api("opc",{action:"kenStop",id,confirm:id,revision:current.revision,objective:job.id,attempt:job.attempt}).catch(()=>{notice.textContent=t("opc_changed");});
-        },notice);
+        if (!active || !box.isConnected || !job || !["planning","running"].includes(job.status)) return;
+        latest={action:"kenStop",id,confirm:id,revision:current.revision,objective:job.id,attempt:job.attempt};
+        const text=states[job.status]+" · "+job.calls.length+"/"+job.limit+" · "+names[job.calls.at(-1)?.role??"ken"];
+        if (progress.textContent!==text) progress.textContent=text;
+        if (progress.parentNode!==notice) {
+          notice.replaceChildren(progress);
+          button(t("kenGoal.stop"),async()=>{
+            if (!active || !box.isConnected) return;
+            try { await api("opc",latest); }
+            catch { if (active && box.isConnected) progress.textContent=t("opc_changed"); }
+          },notice);
+        }
       } catch { return; }
       finally {busy=false;}
     },1000);
-    try { await pending; } finally { clearInterval(timer); }
+    try { await pending; } finally { active=false; clearInterval(timer); }
   }
   box.append(node("h3","Ken · "+(o?states[o.status]:t("kenGoal.plan"))));
   for (const previous of data.previousGoals??[]) {

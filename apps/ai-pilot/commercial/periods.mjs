@@ -8,6 +8,9 @@ export function requireState(ok, code = "review_required") {
   if (!ok) throw new Fault(409, code);
 }
 
+const contractsSchema = `CREATE TABLE IF NOT EXISTS ai_contracts(orderId TEXT PRIMARY KEY REFERENCES orders(id), owner TEXT NOT NULL, retired INTEGER NOT NULL DEFAULT 0,
+        subscription TEXT UNIQUE, updated INTEGER DEFAULT 0, state TEXT NOT NULL, nextPlan TEXT, renew INTEGER, nextAt INTEGER,revision INTEGER NOT NULL DEFAULT 1);`;
+
 export function periods(ledger, environment) {
   const { db } = ledger;
   const get = (sql, ...args) => db.prepare(sql).get(...args);
@@ -21,8 +24,7 @@ export function periods(ledger, environment) {
       CREATE TABLE IF NOT EXISTS ai_controls(scope TEXT PRIMARY KEY, paused INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS ai_history(id INTEGER PRIMARY KEY, at INTEGER, action TEXT, subject TEXT, detail TEXT);
       CREATE TABLE IF NOT EXISTS ai_customers(owner TEXT PRIMARY KEY REFERENCES users(id), customer TEXT UNIQUE);
-      CREATE TABLE IF NOT EXISTS ai_contracts(orderId TEXT PRIMARY KEY REFERENCES orders(id), owner TEXT UNIQUE,
-        subscription TEXT UNIQUE, updated INTEGER DEFAULT 0, state TEXT NOT NULL, nextPlan TEXT, renew INTEGER, nextAt INTEGER);
+      ${contractsSchema}
       CREATE TABLE IF NOT EXISTS ai_periods(grantId TEXT PRIMARY KEY REFERENCES grants(id), plan TEXT NOT NULL,
         ceiling INTEGER, frozen INTEGER DEFAULT 0, fee INTEGER, tax INTEGER, invoice TEXT);
       CREATE TABLE IF NOT EXISTS ai_commissions(payment TEXT PRIMARY KEY, affiliate TEXT, policy INTEGER,
@@ -41,6 +43,18 @@ export function periods(ledger, environment) {
     `);
     if (!all("PRAGMA table_info(ai_contracts)").some((column) => column.name === "updated"))
       db.exec("ALTER TABLE ai_contracts ADD COLUMN updated INTEGER DEFAULT 0");
+    const columns = all("PRAGMA table_info(ai_contracts)");
+    if (!columns.some((col) => col.name === "retired")) {
+      if (!columns.some((col) => col.name === "revision"))
+        db.exec("ALTER TABLE ai_contracts ADD COLUMN revision INTEGER NOT NULL DEFAULT 1");
+      db.exec(`ALTER TABLE ai_contracts RENAME TO ai_contracts_previous;
+      ${contractsSchema}
+
+      INSERT INTO ai_contracts(orderId,owner,subscription,updated,state,nextPlan,renew,nextAt,revision)
+      SELECT orderId,owner,subscription,updated,state,nextPlan,renew,nextAt,revision FROM ai_contracts_previous;
+      DROP TABLE ai_contracts_previous;`);
+    }
+    db.exec("CREATE UNIQUE INDEX IF NOT EXISTS current_contract ON ai_contracts(owner) WHERE retired=0");
     if (!get("SELECT 1 FROM ai_authority")) {
       requireState(
         !get("SELECT 1 FROM users LIMIT 1") && !get("SELECT 1 FROM orders LIMIT 1"),
@@ -63,10 +77,12 @@ export function periods(ledger, environment) {
     );
   const catalog = offers({ ledger, get, run, audit });
   const referrals = commissions({ ledger, get, run, audit });
-  const contract = (owner) =>
+  const contract = (owner, orderId = null) =>
     get(
-      "SELECT c.*,o.state AS phase,o.sku,o.session,o.url,u.customer FROM ai_contracts c JOIN orders o ON o.id=c.orderId JOIN ai_customers u ON u.owner=c.owner WHERE c.owner=?",
+      "SELECT c.*,o.state AS phase,o.sku,o.session,o.url,u.customer FROM ai_contracts c JOIN orders o ON o.id=c.orderId JOIN ai_customers u ON u.owner=c.owner WHERE c.owner=? AND ((? IS NULL AND c.retired=0) OR c.orderId=?)",
       owner,
+      orderId,
+      orderId,
     );
   function enabled(scope, owner) {
     ledger.requireOpen(owner);
@@ -76,13 +92,26 @@ export function periods(ledger, environment) {
       "service_paused",
     );
   }
-  function order(owner, planId, expected = 1) {
+  function restartable(c) {
+    return !!(
+      c?.subscription &&
+      !c.retired &&
+      c.state === "canceled" &&
+      !c.renew &&
+      !get("SELECT 1 FROM grants WHERE owner=? AND end>?", c.owner, Date.now())
+    );
+  }
+  function order(owner, planId, expected = 1, restart = null) {
     const p = planFor(planId);
     return ledger.tx(() => {
       enabled("checkout", owner);
       const revision = catalog.sale(planId, expected);
       const current = contract(owner);
-      if (current) {
+      if (restart) {
+        requireState(current?.orderId === restart && restartable(current), "subscription_changed");
+        run("UPDATE ai_contracts SET retired=1 WHERE orderId=?", restart);
+        audit("retire", restart, { owner });
+      } else if (current) {
         requireState(
           current.sku === p.id && current.state === "pending" && (current.url || current.phase === "pending"),
           "checkout_in_review",
@@ -111,7 +140,7 @@ export function periods(ledger, environment) {
     const p = planFor(plan);
     return ledger.tx(() => {
       ledger.requireOpen(c.owner);
-      const current = contract(c.owner);
+      const current = contract(c.owner, c.orderId);
       requireState(
         current?.orderId === c.orderId && current.customer === c.customer && c.customer && subscription && payment,
       );
@@ -135,10 +164,12 @@ export function periods(ledger, environment) {
         );
         return existing.id;
       }
-      const last = get("SELECT max(end) AS boundary FROM grants WHERE owner=?", c.owner).boundary;
-      if (last === null)
+      requireState(!current.retired, "historical_payment_review");
+      const last = get("SELECT max(end) AS boundary FROM grants WHERE orderId=?", c.orderId).boundary;
+      if (last === null) {
         requireState(current.session === payment && current.sku === p.id && !current.subscription);
-      else
+        requireState(!get("SELECT 1 FROM grants WHERE owner=? AND end>?", c.owner, start), "overlapping_payment");
+      } else
         requireState(
           last === start &&
             current.subscription === subscription &&
@@ -191,7 +222,7 @@ export function periods(ledger, environment) {
       COALESCE((SELECT sum(a.held) FROM allocations a JOIN requests r ON r.owner=a.owner AND r.id=a.request
        WHERE a.grantId=g.id AND r.state='held'),0) pending
       FROM grants g JOIN ai_periods p ON p.grantId=g.id JOIN ai_contracts c ON c.orderId=g.orderId
-      WHERE g.owner=? AND g.start<=? AND g.end>?`,
+      WHERE c.retired=0 AND g.owner=? AND g.start<=? AND g.end>?`,
       owner,
       now,
       now,
@@ -243,6 +274,7 @@ export function periods(ledger, environment) {
     catalog,
     referrals,
     contract,
+    restartable,
     enabled,
     order,
     grant,

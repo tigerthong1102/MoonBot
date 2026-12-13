@@ -84,3 +84,9 @@ Chỉ dùng trên máy chủ thử tách biệt. Chuẩn bị riêng hai cặp �
 Trong Quản lý thử nghiệm, bấm Kiểm tra ngân sách thử. Đọc trần toàn thời gian của đúng workspace và tình trạng số dư nếu có quyền. Trần này không phải số tiền còn lại. Giá trị toàn tài khoản có thể thay đổi do các sản phẩm khác. Không cấp thêm quyền chỉ để hiển thị số dư. Khi kết quả không xác định, kiểm tra trực tiếp Activity và Credits. Máy chủ yêu cầu xác nhận trần dương không quá 1 USD trước mỗi lượt suy luận thử. Không tự nạp tiền. Xem [OpenRouter OpenAPI](https://openrouter.ai/openapi.json).
 
 Sau một phút, mỗi khoản giữ có mã generation được kiểm tra lại tối đa tám lần, giãn dần tới một giờ giữa các lần. Tác vụ chỉ đọc bằng chứng chi phí, không gửi lại nội dung. Khi không có mã, hết lần thử hoặc chi phí không khớp, kiểm tra theo mã yêu cầu, tài khoản và thời gian trong Chờ đối soát. Không tự giải phóng phần giữ hay cấp thêm hạn mức.
+
+## Hết kỳ và đăng ký lại
+
+Khi đã hủy tự gia hạn, khách vẫn dùng đến cuối kỳ đã trả nếu đăng ký còn hoạt động. Không cấp thêm ngày dùng AI khi thanh toán quá hạn. Khách có thể kiểm tra Portal, hóa đơn, dữ liệu và các kết nối riêng. Chỉ cho đăng ký lại khi Paddle xác nhận đã hủy và không còn kỳ đã trả hiện tại hoặc tương lai. Đơn mới áp dụng danh mục hiện hành và giữ lịch sử các kỳ trước. Khoản điều chỉnh đến muộn gắn với đúng thanh toán cũ. Không tính lại ưu đãi giới thiệu kỳ đầu.
+
+Trước nâng cấp, dừng dịch vụ, kiểm tra và lưu bản xuất cùng sổ gốc. Khi chạy lần đầu, máy chủ chuyển bảng hợp đồng sang lưu cả hợp đồng cũ trong một giao dịch. Không chạy phiên bản cũ trên sổ đã có nhiều hợp đồng. Khi cần dừng tính năng, dừng checkout và giữ máy chủ xử lý thông báo trên phiên bản hiểu dữ liệu mới.

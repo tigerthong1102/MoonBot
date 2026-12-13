@@ -104,8 +104,15 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
   }
   async function startCheckout(owner, email, name, authorize, revision) {
     const p = await offer(name);
+    const prior = s.contract(owner);
+    let restart = null;
+    if (s.restartable(prior)) {
+      const sub = await refresh(prior);
+      check(sub.status === "canceled", "subscription_changed");
+      restart = prior.orderId;
+    }
     await authorize();
-    const c = s.order(owner, p.id, revision);
+    const c = s.order(owner, p.id, revision, restart);
     if (c.url) return c.url;
     let customer = c.customer;
     if (!customer) {
@@ -168,9 +175,9 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     });
   }
   function lookup(field, value) {
-    const row = s.get("SELECT owner FROM ai_contracts WHERE " + field + "=?", value);
+    const row = s.get("SELECT owner,orderId FROM ai_contracts WHERE " + field + "=?", value);
     check(row, "awaiting_order");
-    return s.contract(row.owner);
+    return s.contract(row.owner, row.orderId);
   }
   async function refresh(c) {
     const sub = await api("/subscriptions/" + id(c.subscription, "sub"));
@@ -222,8 +229,8 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       return false;
     }
     const sub = id(t.subscription_id, "sub");
-    const first = s.get("SELECT owner FROM orders WHERE session=?", payment);
-    const c = first ? s.contract(first.owner) : lookup("subscription", sub);
+    const first = s.get("SELECT id,owner FROM orders WHERE session=?", payment);
+    const c = first ? s.contract(first.owner, first.id) : lookup("subscription", sub);
     const one = t.items?.[0],
       totals = t.details?.totals;
     const p = catalog.find((x) => x.price === one?.price?.id);
@@ -275,7 +282,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       s.freeze(payment, "adjustment_review");
       check(!expected, "adjustment_incomplete");
     }
-    await refresh(s.contract(c.owner));
+    await refresh(s.contract(c.owner, c.orderId));
     return !!t.adjustments?.length;
   }
   async function release(payment, evidence, operator, authorize) {
@@ -315,7 +322,14 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     }
   }
   async function manage(owner, action, name, authorize, revision = 1) {
-    const c = s.contract(owner);
+    let c = s.contract(owner);
+    if (action === "portal" && !c?.subscription) {
+      const prior = s.get(
+        "SELECT orderId FROM ai_contracts WHERE owner=? AND retired=1 ORDER BY rowid DESC LIMIT 1",
+        owner,
+      );
+      if (prior) c = s.contract(owner, prior.orderId);
+    }
     check(c?.subscription);
     const path = "/subscriptions/" + id(c.subscription, "sub");
     if (action === "portal") {
@@ -338,7 +352,11 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       s.enabled("checkout", owner);
       s.catalog.sale(p.id, revision);
       check(
-        s.run("UPDATE ai_contracts SET nextPlan=? WHERE orderId=? AND nextPlan IS NULL", p.id, c.orderId).changes,
+        s.run(
+          "UPDATE ai_contracts SET nextPlan=? WHERE orderId=? AND retired=0 AND state='active' AND renew=1 AND nextPlan IS NULL",
+          p.id,
+          c.orderId,
+        ).changes,
       );
       try {
         await api(path, { items: item(p), proration_billing_mode: "do_not_bill" }, "PATCH");

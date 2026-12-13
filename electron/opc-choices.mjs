@@ -217,6 +217,7 @@ export function operationsReview(fields,answer,warnings,separateSample=false) {
   }
   if (!metric || /^\d+[.)]/u.test(action) ||
       /\b(?:already|at least|minimum|call them)\b|ít nhất|tối thiểu|đã liên hệ|đã hoàn thành/iu.test(action)) warnings.push("incomplete");
+  if (separateSample && !warnings.length) answer.proposedTest={action,passCondition:expected,metric:answer.metric};
   const trial=separateSample?action+(vi?" · Dấu hiệu đạt · ":" · Pass condition · ")+expected:sample && expected?(vi?
     "Mẫu giả · "+sample+" · "+action+" · Dấu hiệu đạt · "+expected:
     "Fictional sample · "+sample+" · "+action+" · Pass condition · "+expected):action;

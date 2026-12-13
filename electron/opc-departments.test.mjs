@@ -168,6 +168,10 @@ it("briefs Ken on the owner's revision without changing the original plan or sen
   const changed=(await store.run({...execute,action:"kenCorrect",role:"draft",revision:first.revision,feedback,limit:7})).data;
   expect(changed.objective.plan).toEqual(first.objective.plan);
   expect(calls.at(-1).data.results[0]).toEqual({key:"draft",deliverable:page.privateDraft,ownerRevision:feedback});
+  const trial=calls.at(-1).data.results[1];
+  expect(trial.proposedTest).toBeDefined();
+  expect(trial).not.toHaveProperty("deliverable");
+  expect(trial).not.toHaveProperty("basis");
   await store.run({...execute,action:"kenCorrect",role:"operations",revision:changed.revision,feedback:"Compare fictional inputs",limit:9});
   expect(JSON.stringify(calls.at(-2).data)).not.toContain(feedback);
   expect(calls.at(-1).data.results[0].ownerRevision).toBe(feedback);
@@ -227,6 +231,10 @@ it("binds assignments to distinct owner requests and keeps unrelated work out of
   const draft=result.objective.answers.find(a=>a.key==="operations");
   expect(draft.deliverable).toContain("expected result");
   expect(draft.syntheticExamples).toBe(page.sample);
+  expect(calls.at(-1).data.results.find(a=>a.key==="operations")).toEqual({
+    key:"operations",proposedTest:{action:"Original work for the audience",
+      passCondition:"Original work for the audience",metric:"passed"},
+  });
   expect(draft.deliverable).not.toContain(page.sample);
   expect(JSON.stringify(calls)).not.toContain(page.sample);
   page.sample="Send an offer to all viewers.";
@@ -239,6 +247,9 @@ it("binds assignments to distinct owner requests and keeps unrelated work out of
   const corrected=retry.data.objective.answers.find(a=>a.key==="operations");
   expect(corrected.warnings).toContain("outreach");
   expect(corrected.syntheticExamples).toBeUndefined();
+  expect(calls.at(-1).data.results.find(a=>a.key==="operations")).toEqual({
+    key:"operations",needsRevision:corrected.warnings,
+  });
 });
 
 it.each([

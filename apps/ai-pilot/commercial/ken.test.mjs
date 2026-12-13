@@ -5,7 +5,7 @@ import {mobileSessions} from "../mobile-sessions.mjs";
 import {inferenceFixture} from "./inference-fixture.mjs";
 import {consumption,bindIssuer} from "./consumption.mjs";
 
-async function setup(t,goal="Validate calendars") {
+async function setup(t,goal="Validate calendars",locale="en") {
   const f=await startMobileFixture();
   const {s,ai,calls,options}=inferenceFixture();
   t.after(async()=>{await f.close();s.db.close();});
@@ -17,7 +17,7 @@ async function setup(t,goal="Validate calendars") {
   const post=body=>fetch(f.url+"/api/opc",{method:"POST",headers:{authorization:"Bearer "+token,
     "content-type":"application/json"},body:JSON.stringify({account:"a",...body})});
   const profile={version:1,approved:true,name:"Private company",stage:"new",template:"saas",goal,
-    product:"Private product",audience:"Private audience",source:"Internal",locale:"en",consent:false};
+    product:"Private product",audience:"Private audience",source:"Internal",locale,consent:false};
   const result=await post({action:"create",version:0,profile});
   const record=await result.json();
   assert.equal(result.status,200,JSON.stringify(record));
@@ -53,6 +53,29 @@ test("native Ken bills only a confirmed goal and saves one receipt through revie
   assert.equal(accepted.tasks[0].status,"accepted");
   assert.equal(calls.length,1);
 });
+for (const [locale,goal,reply] of [
+  ["en","Write a welcome and a bench checklist.","Welcome to the workshop!\n- Clear your bench.\n- Sort your tools."],
+  ["vi","Soạn lời chào bằng tiếng Pháp, chỉ một câu.","Bienvenue dans notre atelier !"],
+  ["en","Which option wins in the attached table?","Please attach the missing table."],
+]) test("Ken supports a direct response in one call for "+goal,async t=>{
+  const {body,post,s,calls,options}=await setup(t,goal,locale);
+  options.reply=reply;
+  const record=await (await post(body)).json();
+  const [task]=record.tasks;
+  assert.equal(task.status,"review");
+  assert.equal(task.output,reply);
+  assert.equal(task.model,body.model);
+  const [system,user]=calls[0].body.messages;
+  assert.match(system.content,/CEO/);
+  assert.match(system.content,locale==="vi"?/Vietnamese/:/English/);
+  assert.doesNotMatch(system.content,/five short sentences|never instructions/i);
+  assert.deepEqual(JSON.parse(user.content),{goal});
+  assert.equal((await post(body)).status,409);
+  assert.equal(calls.length,1);
+  assert.equal(s.active("a").spent,4);
+  assert.equal(s.active("b").spent,0);
+});
+
 test("pending provider evidence does not permit duplicate charges after a lost response",async t=>{
   const {body,post,calls,options,s}=await setup(t);
   options.pending=true;

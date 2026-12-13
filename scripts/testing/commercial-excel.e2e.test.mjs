@@ -63,6 +63,8 @@ it.skipIf(!CHROME)("local workbook, downloaded discrepancies, metered questions 
     await fill("#sign [name=otp]", "12345678");
     await click("#submit");
     await visible("#work");
+    const selected = s.catalog.read().plans[0].models[1];
+    await tool("select", { selector: "#work [name=model]", values: [selected] });
     await tool("select", { selector: "#work [name=kind]", values: ["compare"] });
     await tool("upload", { selector: "#work [name=book]", files: [file] });
     await visible("#compareDownload");
@@ -101,6 +103,7 @@ it.skipIf(!CHROME)("local workbook, downloaded discrepancies, metered questions 
     expect(await read('document.querySelector("#compareDownload").hasAttribute("href")')).toBe(false);
     options.tool = "split_changes";
     options.reply = "Đã kiểm tra chênh lệch.";
+    await tool("select", { selector: "#work [name=model]", values: [selected] });
     await tool("select", { selector: "#work [name=kind]", values: ["workbook"] });
     await tool("upload", { selector: "#work [name=book]", files: [file] });
     await visible("#compareDownload");
@@ -133,6 +136,7 @@ it.skipIf(!CHROME)("local workbook, downloaded discrepancies, metered questions 
     expect(await read('document.querySelector("#analysisPreview").textContent')).toBe("");
     expect(await read('document.querySelector("[name=approveMetrics]").checked')).toBe(false);
     options.tool = "unavailable";
+    await tool("select", { selector: "#work [name=model]", values: [selected] });
     await tool("select", { selector: "#work [name=kind]", values: ["workbook"] });
     await tool("upload", { selector: "#work [name=book]", files: [file] });
     await visible("#compareDownload");
@@ -143,6 +147,7 @@ it.skipIf(!CHROME)("local workbook, downloaded discrepancies, metered questions 
     expect(await read('document.querySelector("#runWork").disabled')).toBe(true);
     expect(await read('document.querySelector("#analysisResult").hidden')).toBe(true);
     expect(calls).toHaveLength(5);
+    expect(calls.map(call => call.body.model)).toEqual(Array(5).fill(selected));
     expect(s.active("a")).toMatchObject({ spent: 20, pending: 0 });
   } finally {
     server.close();

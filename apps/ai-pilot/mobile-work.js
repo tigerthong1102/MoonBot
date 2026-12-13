@@ -18,7 +18,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   }
   add("summary", t("commercialWork"));
   box.open = !!w.job;
-  add("p", t("commercialScope") + " " + usd(50000));
+  const cap = add("p", "");
   const mode = add("select");
   mode.setAttribute("aria-label", t("commercialWork"));
   for (const [kind, label] of [
@@ -46,6 +46,18 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   const step = add("button"),
     reset = add("button", t("new")),
     download = add("button", t("commercialSave"));
+  const rememberLabel = add("label", t("commercialRemember"));
+  const remember = document.createElement("input");
+  remember.type = "checkbox";
+  remember.checked = !!w.remember;
+  rememberLabel.prepend(remember);
+  remember.onchange = () => {
+    if (mounted() && !w.job && !w.pending) w.remember = remember.checked;
+  };
+  const back = add("button", t("commercialBack"));
+  const recent = add("button", t("commercialSaved"));
+  const saved = add("div");
+  saved.setAttribute("aria-live", "polite");
   const status = add("p"),
     log = add("pre");
   status.setAttribute("role", "status");
@@ -65,6 +77,13 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   const paint = () => {
     if (!mounted()) return;
     log.textContent = w.log;
+    cap.textContent = t("commercialScope") + " " + usd(w.job?.budget ?? 50000);
+    back.hidden = !w.previous;
+    back.disabled = recent.disabled = !!w.pending;
+    remember.disabled = !!w.job || !!w.pending;
+    remember.checked = !!w.remember;
+    rememberLabel.hidden = !model;
+    mode.value = w.kind;
 
     text.value = w.text;
     step.textContent = t(w.job && w.kind !== "chat" ? "commercialNext" : "send");
@@ -74,11 +93,129 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     reset.disabled = !!w.pending;
     download.hidden = !w.log;
     if (!model) {
-      mode.hidden = column.hidden = file.hidden = text.hidden = step.hidden = reset.hidden = true;
+      mode.hidden = column.hidden = file.hidden = step.hidden = reset.hidden = true;
+      text.remove();
     }
     validate();
   };
   w.paint = paint;
+  const discard = () => {
+    Object.assign(w, {
+      job: undefined,
+      check: false,
+      done: false,
+      log: "",
+      text: "",
+      notice: "",
+      remember: false,
+    });
+    file.value = "";
+  };
+  function capture() {
+    const { job, kind, text, log, notice, remember, done, check } = w;
+    if (!job && !text && !log) return;
+    return { job, kind, text, log, notice, remember, done, check, letter: column.value };
+  }
+  back.onclick = () => {
+    if (!mounted() || w.pending || !w.previous) return;
+    const previous = w.previous;
+    w.previous = capture();
+    file.value = "";
+    column.value = previous.letter;
+    Object.assign(w, previous);
+    saved.replaceChildren();
+    paint();
+  };
+  async function load(operation, info = {}) {
+    const data = await (await api("commercial-work", { ...info, operation, period })).json();
+    if (data.commercial?.period !== period || data.task !== info.task) throw Error(t("error"));
+    return data;
+  }
+  function savedAction(row, info, op, key) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "ui-button";
+    b.textContent = t(key);
+    row.append(b);
+    b.onclick = async () => {
+      if (!mounted() || w.pending) return;
+      if (op === "forget" && !window.confirm(t("commercialConfirmRemove"))) return;
+      w.pending = true;
+      paint();
+      try {
+        const r = await load(op, info);
+        if (!valid()) return;
+        if (op === "forget") {
+          if (w.previous?.job?.task === info.task) w.previous = undefined;
+          if (w.job?.task === info.task) discard();
+          row.remove();
+        } else if (op === "stop") {
+          if (w.previous?.job?.task === info.task) w.previous.done = true;
+          if (w.job?.task === info.task) w.done = true;
+          b.remove();
+          w.notice = t("commercialEnded");
+        } else {
+          w.previous = capture() ?? w.previous;
+          discard();
+          w.kind = info.kind;
+          w.job = { ...info, period, step: r.steps, continuation: r.continuation, saveProgress: true };
+          w.remember = true;
+          w.done = r.done;
+          w.text = w.kind === "chat" ? "" : (r.log[0]?.question ?? "");
+          w.log = r.log
+            .map(
+              (p) => (p.question ? p.question + "\n\n" : "") + p.role + " · " + p.model + "\n" + p.reply + "\n\n",
+            )
+            .join("");
+          w.notice = r.incomplete
+            ? t("commercialMissing")
+            : [r.done ? t("commercialEnded") : "", usd(r.cost), t("commercialPending") + " " + usd(r.pending)]
+                .filter(Boolean)
+                .join(" · ");
+          saved.replaceChildren();
+        }
+        session.completed = r.commercial;
+        session.render(r.commercial);
+      } catch (e) {
+        if (valid()) w.notice = e.message;
+      } finally {
+        w.pending = false;
+        w.paint();
+      }
+    };
+  }
+  recent.onclick = async () => {
+    if (!mounted() || w.pending) return;
+    w.pending = true;
+    paint();
+    saved.replaceChildren();
+    try {
+      const { jobs } = await load("recent");
+      if (!mounted()) return;
+      if (!jobs.length) saved.textContent = t("commercialSavedEmpty");
+      for (const { kind, task, budget, cost, expires, stopped, steps, pending } of jobs) {
+        const row = document.createElement("section");
+        const info = { kind, task, budget };
+        row.textContent = [
+          t({ team: "commercialTeam", sheet: "commercialSheet", chat: "transcript" }[kind]),
+          task.slice(0, 8),
+          steps,
+          usd(cost),
+          t("commercialPending") + " " + usd(pending),
+          t("expires") + " " + new Date(expires).toLocaleString(),
+        ].join(" · ");
+        saved.append(row);
+        savedAction(row, info, "restore", "commercialOpen");
+        if (!stopped) savedAction(row, info, "stop", "commercialStop");
+        savedAction(row, info, "forget", "commercialRemove");
+      }
+    } catch (e) {
+      if (valid()) w.notice = e.message;
+    } finally {
+      w.pending = false;
+      w.paint();
+    }
+  };
   text.oninput = () => {
     if (!mounted()) return;
     w.text = text.value;
@@ -142,9 +279,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   };
   reset.onclick = () => {
     if (!mounted() || w.pending) return;
-    // Steps run only on explicit clicks. Forgetting the sealed continuation ends local work.
-    Object.assign(w, { job: undefined, check: false, done: false, log: "", text: "", notice: "" });
-    file.value = "";
+    discard();
     paint();
   };
   download.onclick = () => {
@@ -168,7 +303,14 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
       w.check
     )
       return;
-    w.job ??= { task: crypto.randomUUID(), step: 0, kind: w.kind, budget: 50000, period };
+    w.job ??= {
+      task: crypto.randomUUID(),
+      step: 0,
+      kind: w.kind,
+      budget: 50000,
+      saveProgress: !!w.remember,
+      period,
+    };
     w.pending = true;
     w.notice = "…";
     paint();
@@ -210,6 +352,5 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
       }
     }
   };
-  w.check = false;
   paint();
 }

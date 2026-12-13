@@ -50,3 +50,26 @@ export async function produceShort(ask,brief,reference,baseline,variable) {
     basis:(vi?"Giả thuyết doanh thu · ":"Revenue hypothesis · ")+businesses[business][Number(vi)],
     next:response.review??tests[business][Number(vi)],evidence:reference?.evidence};
 }
+
+export function buyerReview(film,vi) {
+  const risks={
+    rights:["Clear the rights to the visuals and music before sharing.","Cần kiểm tra quyền sử dụng hình ảnh và nhạc trước khi chia sẻ."],
+    fit:["A positive internal review does not establish buyer demand.","Phản hồi nội bộ chưa chứng minh có khách muốn mua."],
+    cost:["Include production time, AI, revisions and distribution when checking the margin.","Khi tính phần còn lại, hãy trừ chi phí thời gian sản xuất, AI, chỉnh sửa và phân phối."],
+  };
+  const follow={
+    commission:["Ask which brief they want priced.","Hỏi khách muốn nhận báo giá cho yêu cầu sản xuất nào."],
+    licensing:["Ask which territory and term they want quoted.","Hỏi bên phân phối muốn nhận báo giá cho khu vực và thời hạn sử dụng nào."],
+    sponsorship:["Ask which audience and deliverables the sponsor would pay for.","Hỏi nhãn hàng muốn tiếp cận nhóm nào và sẵn sàng trả tiền cho hạng mục nào."],
+  };
+  const index=Number(vi);
+  return {
+    schema:{risks:{enum:Object.keys(risks)}},
+    resolve({risks:key}) {
+      if (!Object.hasOwn(risks,key)) throw new Fault(409,"opc_local_failed");
+      return {decision:film.next,risks:risks[key][index],next:follow[film.film.business][index]+
+        (vi?" Chờ yêu cầu báo giá trước khi làm thêm. Chỉ ghi nhận tiền thu sau khi đối chiếu thanh toán.":
+          " Wait for a quote request before producing more. Record cash received only after verifying payment.")};
+    },
+  };
+}

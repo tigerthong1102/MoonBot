@@ -105,6 +105,9 @@ it("replans from an observed gap, archives the accepted run and requires a new a
   expect(next.objective.plan.strategy).not.toBe(review.objective.plan.strategy);
   expect(next.objective.plan.strategy).toContain("demand remains unknown");
   expect(next.objective.variable).toBe("pitch");
+  expect(next.objective.calls).toHaveLength(1);
+  expect(next.objective.reuse.models.marketing).toBe(small);
+  expect(next.objective.limit).toBe(next.objective.roles.length+2);
   expect(calls.at(-1).data.outcome).toEqual({actual:0,target:3,metric:"leads",gap:3,reported:true});
   expect(JSON.stringify(calls)).not.toContain("private source");
   expect(sources).toHaveLength(1);

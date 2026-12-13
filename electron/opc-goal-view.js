@@ -142,7 +142,14 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
           option.value=model.name;
           select.append(option);
         }
-        select.value=o.model;
+        const pinned=o.reuse?.models?.[k]??o.model;
+        if (!o.roster.choices.some(c=>c.name===pinned)) {
+          const missing=node("option",pinned+" · "+t("kenGoal.notChecked"));
+          missing.value="";
+          missing.disabled=true;
+          select.append(missing);
+          select.value="";
+        } else select.value=pinned;
         label.append(select);
         box.append(label);
         modelFields.set(k,select);
@@ -159,10 +166,10 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     }
     const approve=button(t("kenGoal.approve"),()=>launch("kenApprove",{model:o.model,limit:o.limit,
       ...(o.autoTeam?{publicResearch:!!allow?.checked,departmentModels:Object.fromEntries([...modelFields].map(([k,field])=>[k,field.value]))}:{})}));
-    if (allow) {
-      approve.disabled=true;
-      allow.onchange=()=>{approve.disabled=!allow.checked;};
-    }
+    const updateApproval=()=>{approve.disabled=!!(allow && !allow.checked) || [...modelFields.values()].some(x=>!x.value);};
+    if (allow) allow.onchange=updateApproval;
+    for (const field of modelFields.values()) field.onchange=updateApproval;
+    updateApproval();
   }
   for (const a of o.answers) {
     const item=node("details");
@@ -261,7 +268,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     box.append(panel);
     if (last) {
       panel.open=true;
-      box.append(node("p",t("kenGoal.scope")));
+      box.append(node("p",t(o.autoTeam && o.team && !o.missing?.length?"kenGoal.reuse":"kenGoal.scope")));
       button(t("kenGoal.adapt"),()=>launch("kenPlan",{autoTeam:true,goal:o.goal,followUp:o.id,model:o.model}));
     }
   }

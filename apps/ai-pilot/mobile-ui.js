@@ -27,6 +27,7 @@ let transferFromHistory = false;
 let historyGeneration, account, thread, busy = false, active, pending, connection;
 let conversations = [], before, newThread, syncRevision, syncTimer, syncing = false, viewVersion = 0, explicitNew = false;
 let usageVersion = 0;
+let paidDraft = {};
 const drafts = new Map();
 const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("startupbot-account") : null;
 channel?.addEventListener("message", () => location.reload());
@@ -71,6 +72,7 @@ function signedOut() {
   el("loginButton").textContent = t("code");
   el("transcript").replaceChildren();
   usageVersion++;
+  paidDraft = {};
   el("usage").open = false;
   el("usageReceipt").textContent = "";
   el("usageText").textContent = "";
@@ -416,6 +418,9 @@ async function showUsage() {
   el("usageReview").replaceChildren();
   if (!el("usage").open) return;
   const initiatingAccount = account;
+  const session = paidDraft;
+  const completed = session.completed;
+  const review = session.uncertain;
   try {
     const usage = await (await api("account-usage", {})).json();
     if (version !== usageVersion || !account || account !== initiatingAccount || !el("usage").open) return;
@@ -424,7 +429,11 @@ async function showUsage() {
       usage.expires && t("expires") + " · " + new Date(usage.expires).toLocaleDateString(locale),
       t("byokUsage") + " · " + usd(usage.byokTodayUTC.settled) + " / " + usd(usage.byokTodayUTC.pending),
       usage.byokPendingBeforeTodayUTC > 0 && t("byokCarried") + " · " + usd(usage.byokPendingBeforeTodayUTC)].filter(Boolean).join("\n");
-    commercialUsage(el("usageReview"),usage.commercial,{t,usd,locale,api,
+    if (review && !session.pending) session.uncertain = false;
+    const latest = completed !== session.completed && session.completed?.period === usage.commercial?.period
+      ? session.completed : usage.commercial;
+    commercialUsage(el("usageReview"),latest,{t,usd,locale,api,session,
+      authorized:()=>session===paidDraft && account===initiatingAccount,
       current:()=>version===usageVersion && account===initiatingAccount && el("usage").open});
     for (const item of usage.byokReview ?? []) {
       const button = document.createElement("button");

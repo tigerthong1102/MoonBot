@@ -3,7 +3,12 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {mkdtempSync,rmSync} from "node:fs";
 import {openLocalCompany} from "./opc-store.mjs";
-import {afterEach,expect,it} from "vitest";
+import {afterEach,beforeEach,expect,it,vi} from "vitest";
+
+beforeEach(()=>{
+  const memory=vi.spyOn(process,"availableMemory").mockReturnValue(1024**3);
+  return ()=>memory.mockRestore();
+});
 
 const dirs=[],stores=[];
 afterEach(()=>{

@@ -1,10 +1,15 @@
-import {it,expect,afterEach} from "vitest";
+import {it,expect,afterEach,beforeEach,vi} from "vitest";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {randomUUID} from "node:crypto";
 import {mkdtempSync,rmSync} from "node:fs";
 import {openLocalCompany} from "./opc-store.mjs";
 import {videoSource,observe,companySearch} from "./opc-departments.mjs";
+
+beforeEach(()=>{
+  const memory=vi.spyOn(process,"availableMemory").mockReturnValue(1024**3);
+  return ()=>memory.mockRestore();
+});
 
 const goal="Produce an animated short for YouTube. Check policy and prepare marketing.";
 const model="director:9b",small="compact:3b";
@@ -49,6 +54,25 @@ async function setup(lead="film",request=goal,post) {
     limit:job.limit,publicResearch:true,departmentModels:Object.fromEntries(job.roles.map(k=>[k,k==="marketing"?small:model]))};
   return {store,calls,sources,tags,plan,execute,job};
 }
+
+it("stops before dispatch when the host cannot fit a local plan",async()=>{
+  vi.mocked(process.availableMemory).mockReturnValue(128*1024**2);
+  const {job,calls,sources}=await setup();
+  expect(job).toMatchObject({status:"blocked",reason:"opc_busy",calls:[],roles:[]});
+  expect(calls).toEqual([]);
+  expect(sources).toEqual([]);
+});
+
+it("checks memory again between team approval and the first specialist",async()=>{
+  const {job,calls,sources,store,execute}=await setup();
+  expect(job.status).toBe("proposed");
+  const planned=structuredClone(calls);
+  vi.mocked(process.availableMemory).mockReturnValue(128*1024**2);
+  const {objective}=(await store.run(execute)).data;
+  expect(objective).toMatchObject({status:"blocked",reason:"opc_busy",calls:job.calls});
+  expect(calls).toEqual(planned);
+  expect(sources).toEqual([]);
+});
 
 it("executes only approved departments, snapshots a public source and keeps the selected director",async()=>{
   const {store,calls,sources,execute,job}=await setup();

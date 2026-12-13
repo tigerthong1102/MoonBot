@@ -146,3 +146,17 @@ Mặc định vẫn chỉ một lượt. Trong danh mục thử riêng, quản t
 Máy chủ phải đủ năm chỗ xử lý đồng thời. Dịch vụ dành trước chỗ xử lý cho cả nhóm rồi kiểm tra quyền và giữ ngân sách riêng từng lượt. Khi có kết quả, đợi xác nhận chi phí trước bước tổng hợp. Dừng hoặc gián đoạn có thể phát sinh chi phí cho các lượt đã gửi. Hãy kiểm tra lịch sử tác vụ trước khi tạo việc mới. Nhóm song song không lưu nội dung để chuyển thiết bị. Nếu cần mở lại công việc, chọn nhóm tuần tự và bật lưu từ đầu.
 
 Giữ cấu hình một lượt cho khách thử hiện có. Nếu cần ngừng thử, tạm dừng suy luận cho tài khoản, chờ đối soát và đưa cấu hình gói mới về một lượt. Không xóa bảng tác vụ hoặc hạ phiên bản khi còn hợp đồng cần năm lượt.
+
+## Đối chiếu Excel trên trang tài khoản
+
+Trong **Làm việc với AI**, chọn **Đối chiếu hai cột Excel**. Dùng bảng .xlsx tối đa 2 MB. Trên trang tính đầu, chọn hai cột cùng đơn vị, tiêu đề bằng chữ và tối đa 500 dòng số nguyên hiển thị. Kiểm tra thứ tự trước khi chọn tệp. Công cụ so sánh theo dòng, không ghép mã hoặc tự đổi đơn vị. Dùng giá trị nguyên lưu trong ô. Không dùng công thức, ô ngày hoặc số thập phân.
+
+Tải bảng tổng hợp và các dòng lệch trước khi đổi việc. Bảng chi tiết có số dòng gốc, hai giá trị và hiệu cột sau trừ cột trước. Hai sai lệch ngược dấu có thể bù nhau nên cần xem cả tổng độ lệch tuyệt đối. Tạo và tải báo cáo chạy ở trình duyệt, không gọi mô hình.
+
+Nếu muốn hỏi AI, đọc phần tổng hợp và đánh dấu đồng ý trước khi gửi câu hỏi. Mỗi lượt gửi dùng ngân sách của cùng cuộc trò chuyện. Khi chọn lưu tiến độ, phần tổng hợp gửi đi, câu hỏi và câu trả lời thuộc nội dung trò chuyện. Mở lại trên thiết bị khác sẽ không có tệp gốc hoặc liên kết tải. Muốn kiểm tra chi tiết, dùng bản đã tải hoặc chọn lại tệp trong việc mới.
+
+Kiểm tra bằng Chrome từ thư mục gốc của kho mã. Lệnh sau dùng hồ sơ tạm, dịch vụ tài khoản cục bộ, dữ liệu mẫu và mô hình giả lập.
+
+```sh
+OMB_CDP_E2E=1 pnpm exec vitest run scripts/testing/commercial-excel.e2e.test.mjs
+```

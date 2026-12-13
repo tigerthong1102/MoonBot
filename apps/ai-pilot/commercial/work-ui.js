@@ -1,10 +1,11 @@
+import { sheetPanel } from "./sheet-ui.js";
 const byId = (id) => document.getElementById(id);
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export function workPanel({ api, usd, refresh, bind }) {
   const form = byId("work"),
     output = byId("workLog"),
     progress = byId("workStatus");
-  const { kind, model, text, budget, book, column, saveProgress } = form.elements;
+  const { kind, model, text, budget, column, against, saveProgress } = form.elements;
   const parallel = form.elements.parallel;
   let canParallel = false;
   const recent = byId("savedJobs"),
@@ -18,8 +19,8 @@ export function workPanel({ api, usd, refresh, bind }) {
     period,
     job,
     epoch = 0,
-    busy = false,
-    worker;
+    busy = false;
+  const sheet = sheetPanel(form, progress, display);
   const labels = {
     assistant: "Trợ lý",
     chief: "Điều hành",
@@ -32,7 +33,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     report: "Báo cáo",
   };
   function display() {
-    byId("workSheet").hidden = kind.value !== "sheet";
+    sheet.show(busy, job?.step);
     const eligible = canParallel && kind.value === "team";
     byId("parallelOption").hidden = !eligible;
     if (!eligible) parallel.checked = false;
@@ -42,19 +43,18 @@ export function workPanel({ api, usd, refresh, bind }) {
     kind.disabled = budget.disabled = !!job || busy;
     back.hidden = !previous;
     back.disabled = list.disabled = busy;
-    text.readOnly = busy || (!!job && kind.value !== "chat");
+    text.readOnly = busy || (!!job && job.kind !== "chat");
     stop.hidden = !job || job.done;
-    send.disabled = busy || !!job?.done;
+    send.disabled = busy || !!job?.done || !sheet.ready(job?.step);
     model.disabled = busy;
-    reset.hidden = !job && !busy && !text.value;
+    reset.hidden = !job && !busy && !text.value && !sheet.hasFile();
     reset.disabled = busy;
-    send.textContent = job && kind.value !== "chat" ? "Tiếp tục" : "Gửi cho AI";
+    send.textContent = job && job.kind !== "chat" ? "Tiếp tục" : "Gửi cho AI";
     save.hidden = !output.textContent;
-    book.disabled = column.disabled = busy || !!job;
   }
   function clear() {
     epoch++;
-    worker?.terminate();
+    sheet.clear();
     form.reset();
     recent.replaceChildren();
     byId("savedPanel").open = false;
@@ -65,14 +65,15 @@ export function workPanel({ api, usd, refresh, bind }) {
   }
   const names = { chat: "Trò chuyện", team: "Nhóm phân tích", sheet: "Báo cáo bảng tính" };
   function capture() {
-    if (!job && !text.value && !output.textContent) return;
+    if (!job && !text.value && !output.textContent && !sheet.hasFile()) return;
     return {
       job,
-      kind: kind.value,
+      kind: job?.step ? job.kind : kind.value,
       model: model.value,
       budget: budget.value,
       text: text.value,
       column: column.value,
+      against: against.value,
       remember: saveProgress.checked,
       parallel: parallel.checked,
       log: output.textContent,
@@ -90,10 +91,13 @@ export function workPanel({ api, usd, refresh, bind }) {
     budget.value = target.budget;
     text.value = target.text;
     column.value = target.column;
+    against.value = target.against;
     saveProgress.checked = target.remember;
     parallel.checked = !!target.parallel;
     output.textContent = target.log;
-    progress.textContent = target.progress;
+    progress.textContent = target.kind === "compare"
+      ? "Chọn lại tệp và kiểm tra phần tổng hợp trước khi gửi."
+      : target.progress;
     display();
   });
   function savedRow(item, ticket) {
@@ -203,47 +207,13 @@ export function workPanel({ api, usd, refresh, bind }) {
     for (const item of jobs) recent.append(savedRow(item, ticket));
   });
   bind(reset, clear);
-  text.oninput = () => {
-    worker?.terminate();
-    display();
-  };
   parallel.onchange = saveProgress.onchange = display;
   kind.onchange = () => {
-    clearSelection();
-    display();
-  };
-  function clearSelection() {
-    text.value = book.value = "";
-    progress.textContent = "";
-    worker?.terminate();
+    sheet.clear();
+    text.value = "";
     epoch++;
     recent.replaceChildren();
-  }
-  column.onchange = clearSelection;
-  book.onchange = async () => {
-    const file = book.files[0],
-      ticket = ++epoch;
-    recent.replaceChildren();
-    worker?.terminate();
-    text.value = "";
-    progress.textContent =
-      "Không đọc được cột. Chọn tệp .xlsx dưới 2 MB, dòng đầu là tiêu đề, sau đó tối đa 500 số nguyên, không có công thức.";
-    if (!file || file.size > 2000000 || !file.name.toLowerCase().endsWith(".xlsx") || !column.checkValidity())
-      return;
-    const bytes = await file.arrayBuffer();
-    if (epoch !== ticket) return;
-    const reader = (worker = new Worker("/sheet-worker.js"));
-    const timer = setTimeout(() => reader.terminate(), 5000);
-    reader.onmessage = ({ data }) => {
-      clearTimeout(timer);
-      reader.terminate();
-      if (epoch !== ticket || !data || job) return;
-      text.value = data;
-      progress.textContent =
-        "Đã đọc " + data.split("\n").length + " dòng. Kiểm tra toàn bộ số liệu trước khi gửi.";
-      display();
-    };
-    reader.postMessage({ bytes, column: column.value.toUpperCase() }, [bytes]);
+    display();
   };
   bind(stop, async () => {
     if (!job) return;
@@ -264,12 +234,16 @@ export function workPanel({ api, usd, refresh, bind }) {
   bind(
     form,
     async () => {
-      if (busy || job?.done || !text.value.trim() || !period) return;
+      if (busy || job?.done || !text.value.trim() || !period || !sheet.ready(job?.step)) return;
+      if (new TextEncoder().encode(sheet.question(job?.step)).byteLength > 6000) {
+        progress.textContent = "Rút ngắn nội dung gửi cho AI. Mỗi lượt tối đa 6.000 byte, kể cả phần tổng hợp.";
+        return;
+      }
       const ticket = epoch;
       job ??= {
         period,
         task: crypto.randomUUID(),
-        kind: kind.value,
+        kind: kind.value === "compare" ? "chat" : kind.value,
         budget: Math.round(budget.valueAsNumber * 1e6),
         saveProgress: saveProgress.checked,
         parallel: canParallel && kind.value === "team" && parallel.checked,
@@ -284,7 +258,7 @@ export function workPanel({ api, usd, refresh, bind }) {
             active.parallel && !active.step
               ? "Đang chờ 5 vai trò phân tích…"
               : "Đang xử lý bước " + (active.step + 1) + "…";
-          const question = text.value;
+          const question = sheet.question(active.step);
           const stream = active.kind === "chat";
           let draft = "";
           const result = await api(

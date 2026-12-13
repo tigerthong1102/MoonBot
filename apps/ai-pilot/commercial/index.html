@@ -62,6 +62,7 @@
               >Cách làm việc<select name="kind">
                 <option value="chat">Trò chuyện · nhớ tối đa 4 lượt gần nhất</option>
                 <option value="team">5 vai trò cùng phân tích và tổng hợp · 6 bước</option>
+                <option value="compare">Đối chiếu hai cột Excel · hỏi AI nếu cần</option>
                 <option value="sheet">Tính và báo cáo một cột số nguyên · 2 bước</option>
               </select></label
             >
@@ -77,12 +78,21 @@
                 required
             /></label>
             <div id="workSheet" hidden>
-              <p>
-                Chọn cột ở trang tính đầu tiên. Bỏ dòng tiêu đề. Tệp được đọc tại máy. Chỉ nội dung ô xem trước
-                được gửi sau khi bạn bấm gửi.
-              </p>
-              <label>Cột Excel<input name="column" value="A" pattern="[a-zA-Z]{1,3}" maxlength="3" /></label>
-              <label>Chọn bảng tính hoặc dán số bên dưới<input name="book" type="file" accept=".xlsx" /></label>
+              <p id="singleHint">Chọn một cột hoặc dán số bên dưới. Chỉ các số xem trước được gửi cho AI.</p>
+              <p id="compareHint" hidden>So sánh từng dòng theo thứ tự có sẵn. Báo cáo lấy cột thứ hai trừ cột đầu. Hãy kiểm tra hai cột cùng đơn vị và đã khớp dòng.</p>
+              <p>Chọn tệp .xlsx tối đa 2 MB. Trang tính đầu cần một dòng tiêu đề bằng chữ và tối đa 500 dòng số nguyên, không có công thức hay dòng ẩn.</p>
+              <div class="row">
+                <label>Cột Excel<input name="column" value="A" pattern="[a-zA-Z]{1,3}" maxlength="3" /></label>
+                <label id="compareSecond" hidden>Cột thứ hai<input name="against" value="B" pattern="[a-zA-Z]{1,3}" maxlength="3" required /></label>
+              </div>
+              <label>Bảng tính trên thiết bị<input name="book" type="file" accept=".xlsx" /></label>
+              <div id="compareResult" hidden>
+                <strong>Tổng hợp tại máy</strong>
+                <pre id="comparePreview" aria-live="polite"></pre>
+                <a id="compareDownload" download="StartupBot-doi-chieu.xlsx">Tải tổng hợp và các dòng lệch (.xlsx)</a>
+                <p>Tệp chi tiết chỉ có ở đây đến khi bạn đổi việc hoặc rời trang. Số tổng hợp có thể tiết lộ giá trị riêng lẻ nếu bảng ít dòng.</p>
+                <label class="workRemember" id="compareConsent"><input type="checkbox" name="shareSummary"/> Gửi phần tổng hợp trên cùng câu hỏi cho AI. Tệp và chi tiết từng dòng ở lại thiết bị.</label>
+              </div>
             </div>
             <label>Nội dung gửi cho AI<textarea name="text" rows="4" required maxlength="6000"></textarea></label>
             <div id="parallelOption" hidden>

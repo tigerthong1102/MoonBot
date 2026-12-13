@@ -172,6 +172,7 @@ export function accountServer(
     ["/usage-ui.js", "usage-ui.js"],
     ["/work-ui.js", "work-ui.js"],
     ["/recurring-ui.js", "recurring-ui.js"],
+    ["/sheet-ui.js", "sheet-ui.js"],
     ["/sheet-worker.js", "sheet-worker.js"],
     ["/account.css", "account.css"],
     ["/checkout", "checkout.html"],

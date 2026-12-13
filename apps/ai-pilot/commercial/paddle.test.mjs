@@ -114,3 +114,44 @@ test("inconsistent totals get no grant and API environments cannot mix", async (
   assert.equal(s.current("buyer"), undefined);
   assert.throws(() => paddleApi("live", "pdl_sdbx_apikey_fixture"));
 });
+test("checkout can resume after reauthorization failure but never repeats uncertain dispatch", async () => {
+  const { s, t } = fixture();
+  let n = 0,
+    transactions = 0;
+  const b = billing(s, config, async (path) => {
+    if (path === "/customers") return { id: t.customer_id, email: "buyer@example.org" };
+    if (path.startsWith("/prices")) return t.items[0].price;
+    transactions++;
+    throw new Error("lost");
+  });
+  const attempt = () =>
+    b.checkout("buyer", "buyer@example.org", "plus", async () => {
+      if (++n === 2) throw new Error("revoked");
+    });
+  await assert.rejects(attempt(), /revoked/);
+  await assert.rejects(attempt(), /lost/);
+  await assert.rejects(attempt(), /checkout_in_review/);
+  assert.equal(transactions, 1);
+});
+for (const failure of ["paddle_400", "timeout"])
+  test("recover rejected change " + failure, async () => {
+    const { s, t, checkout, b, sub } = fixture();
+    await checkout();
+    await b.reconcile(t.id);
+    const adapter = billing(s, config, async (path, body, method) => {
+      if (path.startsWith("/prices"))
+        return {
+          ...t.items[0].price,
+          id: config.super.price,
+          product_id: config.super.product,
+          unit_price: { amount: "9900", currency_code: "USD" },
+        };
+      if (method === "PATCH") throw new Error(failure);
+      return { ...sub, items: t.items };
+    });
+    await assert.rejects(
+      adapter.manage("buyer", "change", "super", async () => {}),
+      new RegExp(failure),
+    );
+    assert.equal(s.contract("buyer").nextPlan, null);
+  });

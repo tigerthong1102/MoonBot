@@ -54,7 +54,7 @@ export function periods(ledger, environment) {
     );
   const contract = (owner) =>
     get(
-      "SELECT c.*,o.sku,o.session,o.url,u.customer FROM ai_contracts c JOIN orders o ON o.id=c.orderId JOIN ai_customers u ON u.owner=c.owner WHERE c.owner=?",
+      "SELECT c.*,o.state AS phase,o.sku,o.session,o.url,u.customer FROM ai_contracts c JOIN orders o ON o.id=c.orderId JOIN ai_customers u ON u.owner=c.owner WHERE c.owner=?",
       owner,
     );
   function enabled(scope, owner) {
@@ -71,7 +71,10 @@ export function periods(ledger, environment) {
       enabled("checkout", owner);
       const current = contract(owner);
       if (current) {
-        requireState(current.sku === p.id && current.state === "pending" && current.url, "checkout_in_review");
+        requireState(
+          current.sku === p.id && current.state === "pending" && (current.url || current.phase === "pending"),
+          "checkout_in_review",
+        );
         return current;
       }
       const id = randomUUID();

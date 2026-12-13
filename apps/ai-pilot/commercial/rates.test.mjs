@@ -75,7 +75,7 @@ test("pending checkout reopens its verified original price after a rate change",
   const original = structuredClone(t);
   update(t);
   await b.reprice("founder", 1, rate, allow);
-  Object.assign(t, original);
+  Object.assign(t.items[0].price, original.items[0].price);
   assert.equal(await b.checkout("buyer", "b@example.org", "plus", allow, 2), url);
   assert.equal(s.contract("buyer").revision, 1);
   const items = s.catalog.read().plans;

@@ -314,6 +314,60 @@ it("only lets a pending customer resume their own existing checkout outside the 
   await vi.waitFor(() => expect(document.querySelector("#summary button")).toBeNull());
 });
 
+it("confirms an unpaid cancellation against the current order even when its checkout URL is unavailable", async () => {
+  let profile = { ...pendingProfile(), checkoutView: "pending-v1" };
+  profile.paddlePending.canResume = false;
+  const confirmations = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+  vi.stubGlobal("confirm", confirmations);
+  const writes = [];
+  await start(async (path, init) => {
+    if (path === "/account") return Response.json(profile);
+    writes.push([path, JSON.parse(init.body)]);
+    profile = { ...profile, state: "none", paddlePending: undefined, checkoutView: undefined };
+    return Response.json({ ok: true });
+  });
+  const button = () => document.querySelector("#summary button");
+  await vi.waitFor(() => expect(button()?.textContent).toBe("Hủy đơn chưa thanh toán"));
+  button().click();
+  await vi.waitFor(() => expect(button().disabled).toBe(false));
+  expect(writes).toEqual([]);
+  expect(confirmations.mock.calls[0][0]).toContain("StartupBot Plus");
+  button().click();
+  await vi.waitFor(() => expect(document.querySelector("#plans button")).not.toBeNull());
+  expect(writes).toEqual([["/cancel-checkout", { checkoutView: "pending-v1", view: "pending-buyer" }]]);
+  expect(button()).toBeNull();
+});
+
+it("refreshes a rejected payment link without offering another checkout", async () => {
+  const pending = { ...pendingProfile(), checkoutView: "current" };
+  pending.paddlePending.canResume = false;
+  const requests = [];
+  await start(async (path) => {
+    requests.push(path);
+    if (path === "/checkout") return Response.json({ error: "checkout_domain" }, { status: 409 });
+    return Response.json(requests.length === 1 ? { ...pending, state: "none", paddlePending: undefined } : pending);
+  });
+  await vi.waitFor(() => expect(document.querySelector("#plans button")).not.toBeNull());
+  document.querySelector("#plans button").click();
+  await vi.waitFor(() => expect(document.querySelector("#summary button")?.textContent).toBe("Hủy đơn chưa thanh toán"));
+  expect(document.querySelector("#plans button")).toBeNull();
+  expect(requests).toEqual(["/account", "/checkout", "/account"]);
+});
+
+it("reloads the account after a lost checkout response to find any reservation", async () => {
+  const pending = { ...pendingProfile(), checkoutView: "escrow" };
+  let reads = 0;
+  await start(async (path) => {
+    if (path === "/checkout") throw new TypeError("offline");
+    return Response.json(++reads === 1 ? { ...pending, state: "none", paddlePending: undefined } : pending);
+  });
+  await vi.waitFor(() => expect(document.querySelector("#plans button")).not.toBeNull());
+  document.querySelector("#plans button").click();
+  await vi.waitFor(() => expect(document.querySelector("#summary button")?.textContent).toMatch(/Tiếp tục đơn Paddle/));
+  expect(document.querySelector("#plans button")).toBeNull();
+  expect(reads).toBe(2);
+});
+
 it("keeps the requested email pinned until the customer chooses another and handles code retries", async () => {
   const sent = [];
   await start(async (path, init) => {
@@ -436,44 +490,4 @@ it("does not present an unresolved adjustment as a final balance", async () => {
   await vi.waitFor(() => expect(document.querySelector(".receipt")?.textContent).toContain("Đang kiểm tra"));
   expect(document.querySelector(".receipt").textContent).not.toContain("Còn lại");
   expect(document.querySelector(".receipt dd").textContent).toBe("$22.95");
-});
-
-it("confirms an unpaid cancellation against the current order even when its checkout URL is unavailable", async () => {
-  let profile = { ...pendingProfile(), checkoutView: "pending-v1" };
-  profile.paddlePending.canResume = false;
-  const confirmations = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
-  vi.stubGlobal("confirm", confirmations);
-  const writes = [];
-  await start(async (path, init) => {
-    if (path === "/account") return Response.json(profile);
-    writes.push([path, JSON.parse(init.body)]);
-    profile = { ...profile, state: "none", paddlePending: undefined, checkoutView: undefined };
-    return Response.json({ ok: true });
-  });
-  const button = () => document.querySelector("#summary button");
-  await vi.waitFor(() => expect(button()?.textContent).toBe("Hủy đơn chưa thanh toán"));
-  button().click();
-  await vi.waitFor(() => expect(button().disabled).toBe(false));
-  expect(writes).toEqual([]);
-  expect(confirmations.mock.calls[0][0]).toContain("StartupBot Plus");
-  button().click();
-  await vi.waitFor(() => expect(document.querySelector("#plans button")).not.toBeNull());
-  expect(writes).toEqual([["/cancel-checkout", { checkoutView: "pending-v1", view: "pending-buyer" }]]);
-  expect(button()).toBeNull();
-});
-
-it("refreshes a rejected payment link without offering another checkout", async () => {
-  const pending = { ...pendingProfile(), checkoutView: "current" };
-  pending.paddlePending.canResume = false;
-  const requests = [];
-  await start(async (path) => {
-    requests.push(path);
-    if (path === "/checkout") return Response.json({ error: "checkout_domain" }, { status: 409 });
-    return Response.json(requests.length === 1 ? { ...pending, state: "none", paddlePending: undefined } : pending);
-  });
-  await vi.waitFor(() => expect(document.querySelector("#plans button")).not.toBeNull());
-  document.querySelector("#plans button").click();
-  await vi.waitFor(() => expect(document.querySelector("#summary button")?.textContent).toBe("Hủy đơn chưa thanh toán"));
-  expect(document.querySelector("#plans button")).toBeNull();
-  expect(requests).toEqual(["/account", "/checkout", "/account"]);
 });

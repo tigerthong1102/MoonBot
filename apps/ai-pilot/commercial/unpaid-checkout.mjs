@@ -66,7 +66,9 @@ export function unpaidCheckouts(s, api, pinned) {
     const read = () => api(path + "?include=adjustments");
     const row = await read();
     await authorize();
-    const current = s.contract(owner);
+    const current = s.contract(owner, c.orderId);
+    if (current?.retired && current.phase === "canceled" && !current.subscription && current.session === c.session)
+      return;
     check(view === checkoutView(current), "subscription_changed");
     eligible(current, row);
     if (row.status === "canceled") return retire(c, row);

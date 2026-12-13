@@ -105,13 +105,13 @@ test("a payment completing during cancellation keeps its allowance and subscript
 
 test("serialize buyer cancellation with resume, recheck the selection after authorization", async (t) => {
   const { cancel, b, row, event, calls, s } = await pending(t);
-  await assert.rejects(cancel(async () => {
+  await cancel(async () => {
     await assert.rejects(cancel(), /checkout_in_review/);
     await assert.rejects(b.checkout("buyer", "buyer@example.org", "plus", async () => {}), /checkout_in_review/);
     row.status = "canceled";
     b.accept(...event("transaction.updated"));
     await b.drain();
-  }), /subscription_changed/);
+  });
   assert.ok(calls.every(([method]) => method === "GET"));
   assert.equal(s.contract("buyer"), undefined);
 });

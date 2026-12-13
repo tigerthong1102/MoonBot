@@ -1,10 +1,10 @@
-import { checkoutView } from "./unpaid-checkout.mjs";
 import { SandboxInvitations } from "./enrollment.mjs";
 import { payosBilling } from "./payos.mjs";
 import { exposure } from "./exposure.mjs";
 import { spendable, enabledModels } from "./allowance.mjs";
 import { streamWork } from "./streaming.mjs";
 import { createRequire } from "node:module";
+import { checkoutView } from "./unpaid-checkout.mjs";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { ControlPlaneError, createControlPlaneClient } from "../../../electron/control-plane-client.mjs";

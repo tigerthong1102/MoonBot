@@ -144,7 +144,7 @@ Máy chủ lưu nội dung và kết quả dưới dạng mã hóa trong bảng 
 
 Từ trang tài khoản, khách chọn **Hủy đơn chưa thanh toán** rồi xác nhận đúng gói. Đơn chưa gửi được đóng tại máy chủ. Với đơn đã gửi, chỉ yêu cầu [Paddle hủy](https://developer.paddle.com/api-reference/transactions/update-transaction/) giao dịch tự động ở trạng thái draft hoặc ready nếu chưa thu tiền. Đọc lại trạng thái trước khi giải phóng tiền dự phòng. Khách có thể chọn lại theo giá hiện hành sau khi máy chủ xác nhận đã hủy.
 
-Mất phản hồi, chưa biết mã giao dịch sau khi gửi, thanh toán đang xử lý hoặc số liệu không khớp thì giữ khoản dự phòng. Đối chiếu với Paddle, kiểm tra nhật ký thông báo và gửi lại sự kiện đã xác minh nếu cần. Không xóa bản ghi hay tạo giao dịch thay thế để thử. Đóng cửa sổ thanh toán không hủy đơn. Đơn đã thu tiền dùng quy trình quản lý thuê bao và hoàn tiền riêng.
+Mất phản hồi, chưa biết mã giao dịch sau khi gửi, thanh toán đang xử lý hoặc số liệu không khớp thì giữ khoản dự phòng. Đối chiếu với Paddle, kiểm tra nhật ký thông báo và gửi lại sự kiện đã xác minh nếu cần. Không xóa bản ghi hay tạo giao dịch thay thế để thử. Đóng cửa sổ thanh toán không hủy đơn. Nếu miền thanh toán không khớp, máy chủ giữ mã giao dịch để đối chiếu và chặn liên kết. Nếu Paddle đã thu tiền trên đơn bị chặn, giữ nguyên bằng chứng, kiểm tra hóa đơn và thuê bao trong Paddle, dừng yêu cầu trả lại lần hai và xử lý thủ công trước khi mở đơn khác. Đơn đã thu tiền dùng quy trình quản lý thuê bao và hoàn tiền riêng.
 
 ## Lần đăng ký đầu trong Sandbox
 

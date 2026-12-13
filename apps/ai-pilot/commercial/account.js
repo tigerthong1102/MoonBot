@@ -93,6 +93,15 @@ window.addEventListener("pageshow", (event) => {
     location.reload();
   }
 });
+async function checkoutRequest(path, data) {
+  const ticket = epoch;
+  try {
+    return await api(path, data);
+  } catch (error) {
+    if (ticket === epoch && view) await refresh();
+    throw error;
+  }
+}
 async function api(path, data = {}, onDelta) {
   const ticket = epoch;
   const response = await fetch("/" + path, {
@@ -139,7 +148,6 @@ async function api(path, data = {}, onDelta) {
     clearView();
     throw new Error("Vui lòng đăng nhập.");
   }
-  if (path === "checkout" && !response.ok && result.error === "checkout_domain") await refresh();
   if (!response.ok)
     throw new Error(errors[result.error] ?? "Chưa hoàn tất. Kiểm tra trạng thái trước khi thử lại.");
   if (path === "account") view = result.view;
@@ -755,13 +763,13 @@ async function refresh() {
       status.textContent = title + "Chưa xác nhận kích hoạt. " + advice;
       if (!checkingCheckout && waiting.canResume && selected?.available)
         action(summary, "Tiếp tục đơn Paddle nếu chưa trả tiền", async () => {
-          const result = await api("checkout", { plan: selected.id, revision: a.revision, checkoutView: a.checkoutView });
+          const result = await checkoutRequest("checkout", { plan: selected.id, revision: a.revision, checkoutView: a.checkoutView });
           location.assign(result.url);
         });
       if (!checkingCheckout && a.checkoutView)
         action(summary, "Hủy đơn chưa thanh toán", async () => {
           if (!window.confirm(title + "Hủy đơn này để chọn lại gói? Nếu đã trả tiền, hãy quay lại và cập nhật trạng thái.")) return;
-          await api("cancel-checkout", { checkoutView: a.checkoutView });
+          await checkoutRequest("cancel-checkout", { checkoutView: a.checkoutView });
           await refresh();
         });
     }
@@ -807,7 +815,7 @@ async function refresh() {
     const canBuy = !a.subscribed || a.restart;
     if (canBuy && !payosPrepaid)
       action(card, a.restart ? "Đăng ký lại qua Paddle" : "Chọn gói qua Paddle", async () =>
-        location.assign((await api("checkout", { plan: p.id, revision: a.revision })).url),
+        location.assign((await checkoutRequest("checkout", { plan: p.id, revision: a.revision })).url),
       );
     const payosPrice = a.payos?.prices?.[p.id];
     if (canBuy && !payosPrepaid && Number.isSafeInteger(payosPrice) && payosPrice > 0) {

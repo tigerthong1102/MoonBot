@@ -264,7 +264,8 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                         val modelChoices = ModelRules.modelChoices(selectedInstance, selectedModelId)
                         val modelEnabled = selectedInstance?.snapshot?.isAvailable == true
                         val defaultId = if (modelOnly) null else selectedInstance?.models?.defaultModel
-                        val available = if (defaultId.isNullOrEmpty()) offered else offered + defaultId
+                        val available = (if (defaultId.isNullOrEmpty()) offered else offered + defaultId) -
+                            selectedInstance?.models?.otherModels.orEmpty().map { it.id }.toSet()
                         if (modelChoices.size > 12) {
                             SearchableModelPicker(
                                 choices = modelChoices,

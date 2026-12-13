@@ -286,9 +286,15 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
       if (!ollama || Date.now() - ollama.at > OLLAMA_STATUS_MS) ollama = { at: Date.now(), status: probeOllama(config.url, { key: apiKey, timeoutMs: 3_000 }) };
       return ollama.status;
     };
+    const localCatalog = (options: ModelCatalog["options"], inventory: Set<string>): ModelCatalog => {
+      for (const item of options) inventory.delete(item.id);
+      const otherModels = [...inventory].map((id) => ({ id, label: id, custom: true }));
+      return { default: config.model ?? options[0]?.id ?? "", options, ...(otherModels.length ? { otherModels } : {}) };
+    };
     const listOllama = async (): Promise<boolean> => {
       if (!await answersAsOllama()) return false;
-      const status = await probeOllama(config.url, { key: apiKey, timeoutMs: 8_000, capabilities: true });
+      const inventory = new Set<string>();
+      const status = await probeOllama(config.url, { key: apiKey, timeoutMs: 8_000, capabilities: true, inventory });
       ollama = { at: Date.now(), status: Promise.resolve(status) };
       if (!isOllamaServer(config) || (status.state !== "ready" && status.state !== "no-models")) return false;
       facts.clear();
@@ -299,7 +305,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
         ...(model.thinking ? { variants: model.thinking.choices.map((id) => ({ id, label: titleCaseModelId(id, /[-_ ]+/) })) } : {}),
       }));
       if (config.model && !options.some((model) => model.id === config.model)) options.unshift({ id: config.model, label: config.model, custom: true });
-      catalog = { default: config.model ?? options[0]?.id ?? "", options };
+      catalog = localCatalog(options, inventory);
       return true;
     };
 
@@ -336,13 +342,14 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
               signal: AbortSignal.timeout(8_000),
             });
             if (native.ok) {
+              const inventory = new Set<string>();
               let parsed: ReturnType<typeof lmStudioV1Catalog> = null;
               try {
-                parsed = lmStudioV1Catalog(await native.json());
+                parsed = lmStudioV1Catalog(await native.json(), inventory);
               } catch {
                 parsed = null;
               }
-              if (parsed?.ids.length) {
+              if (parsed && inventory.size) {
                 const options: ModelCatalog["options"] = parsed.ids.map((id) => {
                   const contextWindow = positiveTokens(parsed.windows.get(id));
                   return { id, label: id, custom: true, ...(contextWindow ? { contextWindow } : {}) };
@@ -350,10 +357,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
                 if (config.model && !options.some((model) => model.id === config.model)) {
                   options.unshift({ id: config.model, label: config.model, custom: true });
                 }
-                catalog = {
-                  default: config.model ?? options[0]!.id,
-                  options,
-                };
+                catalog = localCatalog(options, inventory);
                 return;
               }
             }
@@ -371,19 +375,27 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
         const json = await response.json() as { data?: Row[] } | Row[];
         let rows = Array.isArray(json) ? json : Array.isArray(json.data) ? json.data : [];
         rememberReasoning(reasoningMetadata, rows, (id) => gemini ? geminiChatModelId(id) : id);
+        const otherModels = new Map<string, { id: string; label: string; custom?: boolean }>();
+        const markOther = (row: Row, id: string) => {
+          const label = typeof row.name === "string" && row.name.trim() ? row.name : id;
+          otherModels.set(id, { id, label, ...(config.catalog === "openai" ? {} : { custom: true }) });
+        };
         // OpenAI lists its catalog unordered and mixed with non-chat models.
         if (config.catalog === "openai") {
-          rows = rows
-            .filter((row) => typeof row.id === "string" && isOpenAIChatModel(row.id))
-            .sort((a, b) => (typeof b.created === "number" ? b.created : 0) - (typeof a.created === "number" ? a.created : 0));
+          rows = rows.slice().sort((a, b) => (typeof b.created === "number" ? b.created : 0) - (typeof a.created === "number" ? a.created : 0));
         }
         const seen = new Set<string>();
         const options: ModelCatalog["options"] = [];
         for (const row of rows) {
-          const rawId = typeof row.id === "string" ? row.id : "";
-          const id = gemini ? geminiChatModelId(rawId) ?? "" : rawId;
+          const rawId = typeof row?.id === "string" ? row.id : "";
+          const id = gemini ? rawId.replace(/^models\//, "") : rawId;
           if (!id || seen.has(id) || isContextName(id)) continue;
           seen.add(id);
+          if ((config.catalog === "openai" && !isOpenAIChatModel(id)) || (gemini && !geminiChatModelId(id)) ||
+              (openRouter && id.endsWith(":batch"))) {
+            markOther(row, id);
+            continue;
+          }
           const label = typeof row.name === "string" && row.name.trim() ? row.name : id;
           const contextWindow = advertisedContextWindow(row);
           options.push({
@@ -394,7 +406,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
             ...(config.catalog === "openai" || glm ? {} : { custom: true }),
           });
         }
-        if (!options.length) return clearAccountCatalog();
+        if (!options.length && !otherModels.size) return clearAccountCatalog();
         if (openRouter) textOnly = new Set(textOnlyModels(rows));
         // llama.cpp serves its configured slot size, which can be below the model's training window; never autoload.
         const servingWindows = new Map<string, number>();
@@ -415,14 +427,17 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
             }
           } catch {}
         }
-        const freeTools = await freeTier() ? freeToolModels(rows) : [];
+        const freeTools = await freeTier() ? freeToolModels(rows).filter((id) => !otherModels.has(id)) : [];
         const ordered = freeToolsFirst(options, freeTools);
-        if (config.model && !ordered.some((model) => model.id === config.model)) {
+        if (config.model && !otherModels.has(config.model) && !ordered.some((model) => model.id === config.model)) {
           // A single-model llama.cpp server answers any model name with the one model it serves.
           const contextWindow = rows.length === 1 && rows[0].owned_by === "llamacpp" ? servingWindows.get(String(rows[0].id)) : undefined;
           ordered.unshift({ id: config.model, label: config.model, ...(contextWindow ? { contextWindow } : {}), custom: true });
         }
-        catalog = { default: config.model ?? freeDefault(freeTools) ?? ordered[0].id, options: ordered };
+        catalog = {
+          default: config.model ?? freeDefault(freeTools) ?? ordered[0]?.id ?? "", options: ordered,
+          ...(otherModels.size ? { otherModels: [...otherModels.values()] } : {}),
+        };
       } catch { clearAccountCatalog(); }
     };
     const loading = apiKey ? Promise.all([

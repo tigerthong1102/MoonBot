@@ -402,6 +402,16 @@ describe("the model picker in Simple mode", () => {
     }));
   });
 
+  it("shows non-chat inventory but never dispatches it as a chat model", () => {
+    const instance = { ...openaiKey, models: { ...openaiKey.models, otherModels: [{ id: "speech", label: "Speech" }] } };
+    fixture.instances = [instance];
+    const opened = open(bot(undefined, "openai", "gpt-5.6"));
+    expect(labels(opened, "openai")).toContain("Speech");
+    expect(menu(opened.html)).toContain("Unavailable");
+    pane(opened)!.props.onPick(instance, "speech");
+    expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "setModel" }));
+  });
+
   it("folds an opened list back from the same row", () => {
     fixture.instances = [claude(true, many(8))];
     const forBot = bot(undefined, "claude", "model-1");

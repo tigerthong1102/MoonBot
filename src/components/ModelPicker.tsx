@@ -460,7 +460,7 @@ export function ModelPicker({
   };
 
   const pick = (instance: InstanceInfo, model: string, variant?: string) => {
-    if (bot.busy || instance.policy) return;
+    if (bot.busy || instance.policy || instance.models.otherModels?.some((item) => item.id === model)) return;
     const nextSelection = modelSelectionForPick(selection, instance, model);
     if (variant !== undefined) nextSelection.variant = variant;
     const updateBotDefault = !threadId;

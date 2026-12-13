@@ -260,6 +260,17 @@ describe("the chat engine on Ollama", () => {
     instanceId: randomUUID(), displayName: undefined, enabled: true, config: OpenAICompatDriver.decodeConfig(config), environment,
   });
 
+  it("shows installed aliases and embeddings separately without selecting them", async () => {
+    const names = ["llama3.2:latest-omb-64k", "nomic-embed-text:latest"];
+    const { url } = await fakeOllama({ models: [...names.map((name) => ({ name })), LLAMA] });
+    const instance = await create({ url: `${url}/v1`, catalog: "ollama" });
+    try {
+      expect(instance.models.default).toBe(LLAMA.name);
+      expect(instance.models.options.map(({ id }) => id)).toEqual([LLAMA.name]);
+      expect(instance.models.otherModels?.map(({ id }) => id)).toEqual(names);
+    } finally { await instance.dispose(); }
+  });
+
   it("needs no key, lists the pulled models with their facts, and is available", async () => {
     const { url } = await fakeOllama({ models: [LLAMA, GEMMA] });
     const instance = await create({ url: `${url}/v1`, catalog: "ollama" });

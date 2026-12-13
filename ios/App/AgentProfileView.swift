@@ -74,7 +74,7 @@ struct AgentProfileView: View {
                 label: defaultOption?.label ?? instance.models.default
             ))
         }
-        for option in instance.models.options where seen.insert(option.id).inserted {
+        for option in instance.models.options + (instance.models.otherModels ?? []) where seen.insert(option.id).inserted {
             choices.append(ModelChoice(id: option.id, label: option.label))
         }
         if !selectedModelID.isEmpty, seen.insert(selectedModelID).inserted {
@@ -95,6 +95,7 @@ struct AgentProfileView: View {
         guard modelsLoaded, current.busy != true,
               let selectedInstance, selectedInstance.snapshot.isAvailable
         else { return false }
+        guard selectedInstance.models.otherModels?.contains(where: { $0.id == selectedModelID }) != true else { return false }
         let modelIsOffered = selectedModelID == selectedInstance.models.default
             || selectedInstance.models.options.contains { $0.id == selectedModelID }
         let effortIsOffered = selectedEffort.map(effortLevels.contains) ?? true
@@ -138,7 +139,7 @@ struct AgentProfileView: View {
                             let choices = selectedModelChoices
                             let offered = Set(selectedInstance?.models.options.map(\.id) ?? []).union(
                                 session.isMobileAccount ? [] : [selectedInstance?.models.default ?? ""]
-                            )
+                            ).subtracting(selectedInstance?.models.otherModels?.map(\.id) ?? [])
                             Group {
                                 if choices.count > 12 {
                                     NavigationLink {

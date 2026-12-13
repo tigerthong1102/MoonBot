@@ -157,6 +157,7 @@ describe("OpenAICompatDriver", () => {
     });
     await vi.waitFor(() => expect(inst.models.options.map((option) => option.id)).toEqual(["gpt-5", "o3", "gpt-4.1"]));
     expect(inst.models.options.every((option) => !option.custom)).toBe(true);
+    expect(inst.models.otherModels?.map(({ id }) => id)).toEqual(["text-embedding-3-large", "gpt-4o-realtime-preview", "dall-e-3", "gpt-5-codex"]);
     await inst.dispose();
   });
 
@@ -219,6 +220,9 @@ describe("OpenAICompatDriver", () => {
       environment: {},
     });
     await vi.waitFor(() => expect(inst.models.options.map((option) => option.id)).toEqual(["gemini-2.5-pro", "gemini-2.5-flash"]));
+    expect(inst.models.otherModels?.map(({ id }) => id)).toEqual([
+      "gemini-embedding-001", "gemini-2.5-flash-preview-tts", "imagen-4.0-generate-001", "gemini-2.5-flash-image", "gemini-live-2.5-flash-preview",
+    ]);
     expect(fetchMock).toHaveBeenCalledWith("https://generativelanguage.googleapis.com/v1beta/openai/models", expect.anything());
     await inst.dispose();
   });
@@ -468,6 +472,7 @@ describe("OpenAICompatDriver", () => {
     });
     await inst.refreshModels?.();
     expect(inst.models.options.map((option) => option.id)).toEqual(["google/gemma-4-26b-a4b"]);
+    expect(inst.models.otherModels?.map(({ id }) => id)).toEqual(["acme/vector-model", "acme/router"]);
     expect(fetchMock.mock.calls.some((call) => {
       const url = String(call[0]);
       return url.endsWith("/v1/models") && !url.includes("/api/v1/");

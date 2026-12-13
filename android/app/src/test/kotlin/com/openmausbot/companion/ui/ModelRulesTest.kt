@@ -20,6 +20,13 @@ class ModelRulesTest {
     private val saved = ModelSelection("codex", "gpt-5", effort = "medium")
 
     @Test
+    fun `inventory outside the chat transport is visible but unavailable`() {
+        val provider = codex.copy(models = codex.models.copy(otherModels = listOf(ModelOption("speech", "Speech"))))
+        assertEquals("speech", ModelRules.modelChoices(provider, saved.model).last().id)
+        assertFalse(ModelRules.canApply(true, false, provider, saved.copy(model = "speech"), saved))
+    }
+
+    @Test
     fun `large catalogs keep the last route searchable by id or name`() {
         val rows = (1..512).map { "provider/route-$it" to "Model $it" }
         val engine = instance("provider", default = rows.first().first, options = rows)

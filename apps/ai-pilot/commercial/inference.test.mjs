@@ -41,6 +41,7 @@ function fixture() {
       return {
         data: models.map((id) => ({
           id,
+          canonical_slug: id + "-2025-04-14",
           context_length: 32000,
           pricing: { prompt: "0.0000001", completion: "0.0000004" },
         })),
@@ -57,12 +58,25 @@ function fixture() {
       if (method === "PATCH") Object.assign(data, body);
       return { data };
     }
-    if (path.endsWith("/assignments/keys"))
-      return body
-        ? { assigned_count: 1 }
-        : { data: keys.map((k) => ({ key_hash: k.hash, guardrail_id: config.guardrail })) };
-    if (path.startsWith("guardrails/"))
-      return { data: { allowed_models: models, workspace_id: config.workspace } };
+    if (path.startsWith("guardrails/policies/assignments/api-keys/")) {
+      const k = keys.find((k) => path.includes(k.hash));
+      if (body) {
+        assert.equal(method, "PUT");
+        assert.deepEqual(body.expected_assignment.policy_ids, []);
+        k.policy = body.policy_id;
+      }
+      return {
+        data: { policy_ids: k.policy ? [k.policy] : [], workspace_default_policy_ids: [], opted_out: false },
+      };
+    }
+    if (path.startsWith("guardrails/policies/model-availability/"))
+      return {
+        data: {
+          id: config.guardrail,
+          policy_type: "model_availability",
+          config: { allowed_models: models.map((m) => m + "-2025-04-14"), allowed_providers: ["openai"] },
+        },
+      };
     if (path === "chat/completions") {
       const id = "gen-" + randomUUID();
       calls.push({ id, key, body });

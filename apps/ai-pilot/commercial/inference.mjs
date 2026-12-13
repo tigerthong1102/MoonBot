@@ -56,7 +56,11 @@ export function inference(s, config, api = openRouter()) {
     check(k.workspace === workspace && /^[a-f0-9]{64}$/.test(k.hash), "key_identity");
     return "keys/" + k.hash;
   };
-  const guard = "guardrails/" + guardrail;
+  const guard = "guardrails/policies/model-availability/" + guardrail + "?workspace_id=" + workspace;
+  const assignment = (k) => "guardrails/policies/assignments/api-keys/" + k.hash;
+  const readAssignment = (k) =>
+    api(assignment(k) + "?workspace_id=" + workspace + "&policy_type=model_availability", management);
+  const canonical = (model) => model + "-2025-04-14";
   async function metadata(k) {
     const { data } = await api(route(k), management);
     check(data.hash === k.hash && data.workspace_id === workspace && data.name === k.name, "key_identity");
@@ -131,8 +135,20 @@ export function inference(s, config, api = openRouter()) {
       ).changes,
     );
     try {
-      const result = await api(guard + "/assignments/keys", management, { key_hashes: [k.hash] });
-      check(result.assigned_count === 1);
+      const { data: expected } = await readAssignment(k);
+      check(expected.policy_ids.length === 0, "policy_conflict");
+      await api(
+        assignment(k),
+        management,
+        {
+          assigned: true,
+          expected_assignment: expected,
+          policy_id: guardrail,
+          policy_type: "model_availability",
+          workspace_id: workspace,
+        },
+        "PUT",
+      );
       s.enabled("provision", g.owner);
       check(s.active(g.owner).id === g.id);
       check(s.run("UPDATE ai_keys SET state='ready' WHERE grantId=? AND state='assigning'", g.id).changes);
@@ -147,7 +163,7 @@ export function inference(s, config, api = openRouter()) {
     const [detail, policy, assignments] = await Promise.all([
       metadata(k),
       api(guard, management),
-      api(guard + "/assignments/keys", management),
+      readAssignment(k),
     ]);
     check(
       detail.disabled === false &&
@@ -159,10 +175,14 @@ export function inference(s, config, api = openRouter()) {
       "key_review",
     );
     check(
-      policy.data.workspace_id === workspace &&
-        policy.data.allowed_models?.includes(model) &&
-        policy.data.allowed_models.every((x) => models.includes(x)) &&
-        assignments.data.some((x) => x.key_hash === k.hash && x.guardrail_id === guardrail),
+      policy.data.id === guardrail &&
+        policy.data.policy_type === "model_availability" &&
+        policy.data.config.allowed_providers?.length === 1 &&
+        policy.data.config.allowed_providers[0] === "openai" &&
+        policy.data.config.allowed_models?.includes(canonical(model)) &&
+        policy.data.config.allowed_models.every((x) => models.map(canonical).includes(x)) &&
+        assignments.data.policy_ids.length === 1 &&
+        assignments.data.policy_ids[0] === guardrail,
       "guardrail_review",
     );
     return open(master, scope(g, k), k.sealed);
@@ -181,7 +201,7 @@ export function inference(s, config, api = openRouter()) {
     check(
       data.id === r.generation &&
         data.external_user === digest(owner) &&
-        data.model === r.model &&
+        [r.model, canonical(r.model)].includes(data.model) &&
         data.is_byok === false &&
         data.provider_name &&
         micros(data.total_cost) === r.reported,
@@ -221,7 +241,8 @@ export function inference(s, config, api = openRouter()) {
     const info = (await api("models")).data.find((r) => r.id === model);
     const prices = info?.pricing;
     check(
-      info?.context_length >= 16384 &&
+      info?.canonical_slug === canonical(model) &&
+        info.context_length >= 16384 &&
         prices &&
         micros(prices.prompt) > 0 &&
         micros(prices.completion) > 0 &&
@@ -258,7 +279,9 @@ export function inference(s, config, api = openRouter()) {
     s.reserve(owner, g.id, id, model, amount, k.cap);
     const response = await api("chat/completions", key, body);
     check(
-      /^gen-[A-Za-z0-9_-]+$/.test(response.id) && response.model === model && response.usage?.is_byok === false,
+      /^gen-[A-Za-z0-9_-]+$/.test(response.id) &&
+        [model, canonical(model)].includes(response.model) &&
+        response.usage?.is_byok === false,
       "pending_reconciliation",
     );
     s.run(

@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
 import { expect, it, vi } from "vitest";
-import { goalView, goalText } from "./opc-goal-view.js";
+import { goalView, goalText, setGoalLabels } from "./opc-goal-view.js";
+import en from "../src/locales/en.json" with {type:"json"};
+import viLabels from "../src/locales/vi.json" with {type:"json"};
+
+setGoalLabels({en,vi:viLabels});
 
 it("explains a blocked pricing lookup in the selected language", () => {
   for (const [locale, message] of [["en", "approved pricing source"], ["vi", "trang giá đã chọn"]]) {

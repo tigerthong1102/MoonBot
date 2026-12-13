@@ -232,6 +232,9 @@ private struct KenPlanSection: View {
     let approve: (String) -> Void
     @State private var selected = ""
     @State private var confirming = false
+    @State private var confirmedLimit: Int64 = 0
+    @State private var confirmedModel = ""
+    private var ceiling: Int64 { offer.ceiling(for: selected) }
 
     var body: some View {
         if offer.isConsistent {
@@ -256,19 +259,27 @@ private struct KenPlanSection: View {
                 Text(verbatim: "—").tag("")
                 ForEach(offer.models, id: \.self) { Text(verbatim: $0).tag($0) }
             }.accessibilityIdentifier("ken-model")
-            Button { confirming = true } label: {
+            Button {
+                confirmedLimit = ceiling
+                confirmedModel = selected
+                confirming = true
+            } label: {
                 HStack {
                     Text("Ask Ken for a plan")
-                    Text(verbatim: "≤ " + usageAmount(offer.limit, locale: locale))
+                    if !selected.isEmpty { Text(verbatim: "≤ " + usageAmount(ceiling, locale: locale)) }
                 }
             }
             .accessibilityIdentifier("ken-plan")
-            .disabled(!offer.models.contains(selected) || selected.isEmpty || offer.available < offer.limit)
+            .disabled(ceiling <= 0 || offer.available < ceiling)
             .confirmationDialog("Use plan allowance?", isPresented: $confirming, titleVisibility: .visible) {
-                Button("Approve one call") { approve(selected) }
+                Button("Approve one call") {
+                    if confirmedModel == selected && confirmedLimit == ceiling && ceiling > 0 {
+                        approve(confirmedModel)
+                    }
+                }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text(verbatim: selected + " · ≤ " + usageAmount(offer.limit, locale: locale))
+                Text(verbatim: confirmedModel + " · ≤ " + usageAmount(confirmedLimit, locale: locale))
             }
         } header: { Text(verbatim: "Ken · Managed AI") }
     }

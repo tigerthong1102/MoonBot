@@ -1,3 +1,4 @@
+import { prepareLiveAccount } from "./live-account.mjs";
 import { SandboxInvitations } from "./enrollment.mjs";
 import { payosBilling } from "./payos.mjs";
 import { exposure } from "./exposure.mjs";
@@ -149,7 +150,17 @@ function dashboard(s, admin) {
     history: s.all("SELECT * FROM ai_history ORDER BY id DESC LIMIT 50"),
   };
 }
-export function accountServer(
+export async function liveAccountServer(s, raw, env, ai, { client, http } = {}) {
+  const { config, payments } = await prepareLiveAccount(s, raw, env, ai, http);
+  return { server: createAccount(s, config, payments, ai, client), payments, owners: config.owners };
+}
+
+export function accountServer(s, config, billing, ai, client) {
+  check(s.environment === "sandbox", "staging_only");
+  return createAccount(s, config, billing, ai, client);
+}
+
+function createAccount(
   s,
   config,
   billing,
@@ -157,13 +168,16 @@ export function accountServer(
   client = createControlPlaneClient({ baseURL: config.accounts }),
 ) {
   check(
-    s.environment === "sandbox" &&
-      new URL(config.origin).protocol === "https:" &&
+    new URL(config.origin).protocol === "https:" &&
       new URL(config.origin).origin === config.origin,
     "staging_only",
   );
-  const vn = payosBilling(s, { ...billing.payos, origin: config.origin });
+  const live = s.environment === "live";
+  const vn = live ? null : payosBilling(s, { ...billing.payos, origin: config.origin });
   const sessions = mobileSessions(s.db);
+  const accepting = () => !live || s.get(
+    "SELECT count(*) n FROM ai_controls WHERE paused=0 AND scope IN ('checkout','inference','provision')",
+  ).n === 3;
   const files = new Map([
     ["/", "index.html"],
     ["/account.js", "account.js"],
@@ -193,7 +207,8 @@ export function accountServer(
       const path = requestUrl.pathname;
       if (req.method === "GET" && requestUrl.searchParams.has("_ptxn") && path !== "/checkout") {
         const transaction = requestUrl.searchParams.get("_ptxn");
-        if (!/^txn_[a-z0-9]{26}$/.test(transaction)) throw new Fault(400, "invalid_transaction");
+        if (requestUrl.searchParams.getAll("_ptxn").length !== 1 || !/^txn_[a-z0-9]{26}$/.test(transaction))
+          throw new Fault(400, "invalid_transaction");
         res.writeHead(303, { Location: "/checkout?_ptxn=" + transaction });
         return res.end();
       }
@@ -205,7 +220,12 @@ export function accountServer(
       if (req.method === "GET" && files.has(path)) {
         const file = files.get(path);
         if (path.startsWith("/checkout")) {
-          check(/^test_[a-zA-Z0-9]+$/.test(config.clientToken), "sandbox_token");
+          if (live) {
+            check(/^live_[a-zA-Z0-9]+$/.test(config.clientToken), "client_token");
+            const ids = requestUrl.searchParams.getAll("_ptxn");
+            if (path === "/checkout" && ids.length && (ids.length !== 1 || !/^txn_[a-z0-9]{26}$/.test(ids[0])))
+              throw new Fault(400, "invalid_transaction");
+          } else check(/^test_[a-zA-Z0-9]+$/.test(config.clientToken), "sandbox_token");
           res.setHeader(
             "Content-Security-Policy",
             "default-src 'self'; script-src 'self' https://cdn.paddle.com; frame-src https://*.paddle.com; style-src 'self' 'unsafe-inline'; connect-src https://*.paddle.com; frame-ancestors 'none'; base-uri 'none'",
@@ -217,11 +237,23 @@ export function accountServer(
           { html: "text/html", js: "text/javascript", css: "text/css" }[file.split(".")[1]] +
             "; charset=utf-8",
         );
-        return res.end(file === "checkout.js" ? data.replace("TEST_CLIENT_TOKEN", config.clientToken) : data);
+        if (file === "checkout.js") return res.end(data.replace("PADDLE_CLIENT_TOKEN", config.clientToken));
+        if (live && file === "checkout.html") return res.end(data
+          .replace("Paddle Sandbox", "Paddle")
+          .replace("Thanh toán thử nghiệm. Chỉ dùng phương thức thử của Paddle.",
+            "Thanh toán thật qua Paddle. Kiểm tra tổng tiền, thuế và kỳ gia hạn trước khi xác nhận."));
+        if (live && file === "index.html") return res.end(data
+          .replace(/<!--sandbox-->[\s\S]*?<!--end-sandbox-->/g, "")
+          .replace("AI · Thử nghiệm riêng", "AI · Thanh toán thật")
+          .replace("Quản lý thử nghiệm", "Quản lý gói AI")
+          .replace("Nhập email được mời.", config.liveAccess === "verified" ? "Nhập email của bạn." : "Nhập email được mời."));
+        return res.end(data);
       }
       if (req.method === "GET" && path === "/plans") {
         const catalog = s.catalog.read();
-        return json({ ...catalog, plans: catalog.plans.map((p) => visiblePlan(s, p)) });
+        const open = accepting() && (!live || config.liveAccess === "verified");
+        return json({ ...catalog, plans: catalog.plans.map((p) =>
+          visiblePlan(s, { ...p, available: open && p.available })) });
       }
       if (req.method === "GET" && path === "/health") return json({ ok: true, environment: s.environment });
       if (req.method !== "POST") return json({ error: "not_found" }, 404);
@@ -298,14 +330,16 @@ export function accountServer(
       const user = await authorize();
       if (path === "/account")
         return json({
-          payos: vn.view(owner),
+          environment: s.environment,
+          accepting: accepting(),
+          payos: vn?.view(owner),
           ...account(s, owner),
           view,
           email: user.email,
           admin: owner === config.admin,
           scheduling: !!ai.recurring && owner !== config.admin,
 
-          code: s.referrals.code(owner),
+          code: live ? undefined : s.referrals.code(owner),
         });
       if (path === "/admin") {
         if (owner !== config.admin) throw new Fault(403, "admin_only");
@@ -317,6 +351,8 @@ export function accountServer(
         if (body.action) {
           check(body.confirm === body.action + ":" + body.subject, "confirmation");
           const { subject, action } = body;
+          if (live && ["payosRates", "policy", "approve", "paid"].includes(action))
+            throw new Fault(403, "not_available");
           if (["pause", "resume"].includes(action)) {
             check(
               [
@@ -379,11 +415,13 @@ export function accountServer(
           } else throw new Fault(400, "unknown_control");
         }
         const data = dashboard(s, owner);
+        if (live) return json({ ...data, policy: undefined, environment: "live" });
         const payosSummary = vn.summary();
         if (payosSummary.some((row) => row.status === "paid")) data.totals.estimate = null;
         return json({ ...data, payosRates: vn.rates(), payosSummary });
       }
       check(config.owners.includes(owner), "staging_only");
+      if (live && (path === "/payos" || path === "/referral")) throw new Fault(403, "not_available");
       if (path === "/payos") return json(await vn.checkout(owner, body, authorize));
       if (path === "/checkout" || path === "/manage")
         check(s.contract(owner)?.currency !== "VND", "checkout_in_review");

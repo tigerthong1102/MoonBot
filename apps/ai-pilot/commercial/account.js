@@ -267,6 +267,7 @@ async function manage(action, plan, revision) {
   else await refresh();
 }
 function referralSettings(root, terms, control) {
+  if (!terms) return;
   const section = node(root, "details", "");
   node(section, "summary", "Chính sách giới thiệu · phiên bản " + terms.version);
   node(
@@ -461,7 +462,7 @@ function renderAdmin(data) {
   node(
     root,
     "p",
-    "Doanh thu thử trước thuế " +
+    (data.environment === "live" ? "Doanh thu trước thuế " : "Doanh thu thử trước thuế ") +
       cents(f.gross) +
       " · Sau điều chỉnh " +
       cents(f.retained) +
@@ -652,7 +653,7 @@ async function refresh() {
     node(
       summary,
       "p",
-      "Có thể dùng trong bản thử sau các giới hạn cá nhân và thử nghiệm · " +
+      (a.environment === "live" ? "Hạn mức còn dùng được · " : "Có thể dùng trong bản thử sau các giới hạn cá nhân và thử nghiệm · ") +
         usd(g.frozen || a.state !== "active" ? 0 : available),
     );
     if (g.pending)
@@ -737,9 +738,10 @@ async function refresh() {
   for (const model of a.models) node(select, "option", model);
   if (a.models.includes(chosen)) select.value = chosen;
   el("plans").replaceChildren();
+  if (a.accepting === false) node(el("plans"), "p", "Tạm dừng nhận đơn và đổi gói. Bạn vẫn có thể quản lý thuê bao hiện tại.");
   for (const p of a.plans) {
     const card = offerCard(el("plans"), p);
-    if (!p.available || payosPending || waiting) continue;
+    if (a.accepting === false || !p.available || payosPending || waiting) continue;
     const canBuy = !a.subscribed || a.restart;
     if (canBuy && !payosPrepaid)
       action(card, a.restart ? "Đăng ký lại qua Paddle" : "Chọn gói qua Paddle", async () =>
@@ -769,7 +771,8 @@ async function refresh() {
   }
   const ref = el("referral");
   ref.replaceChildren();
-  node(ref, "p", location.origin + "/?ref=" + a.code);
+  ref.parentElement.hidden = a.environment === "live";
+  if (a.code) node(ref, "p", location.origin + "/?ref=" + a.code);
   const terms = a.referralTerms;
   node(
     ref,
@@ -798,7 +801,7 @@ async function refresh() {
         (r.recorded == null ? "" : " · Đã ghi nhận chi $" + r.recorded / 100),
     );
   const code = new URLSearchParams(location.search).get("ref");
-  if (code && !a.attributed && a.state === "none")
+  if (a.environment !== "live" && code && !a.attributed && a.state === "none")
     action(ref, "Xác nhận người giới thiệu", async () => {
       await api("referral", { code, version: terms.version });
       await refresh();

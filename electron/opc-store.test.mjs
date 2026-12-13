@@ -64,8 +64,10 @@ function localFixture(chat,change={},show={}) {
       return Response.json({details:{format:"gguf"},model_info:{"general.architecture":"llama"},...show});
     }
     expect(url).toBe("http://127.0.0.1:11434/api/chat");
-    await chat(JSON.parse(options.body));
-    return Response.json({model,done:true,done_reason:"stop",prompt_eval_count:70,eval_count:8,message:{content:"Nháp thử"}});
+    const payload=JSON.parse(options.body);
+    await chat(payload);
+    const next=payload.format.properties.next.enum[0];
+    return Response.json({model,done:true,done_reason:"stop",prompt_eval_count:70,eval_count:8,message:{content:JSON.stringify({next})}});
   });
   stores.add(store);
   const {id,revision}=store.run(create).data;
@@ -77,7 +79,7 @@ it("uses one explicit installed model and only marketing fields, then saves a re
   const {store,requests,body}=localFixture(data=>{payload=data;});
   const result=await store.run(body);
   expect(result.data.tasks[0]).toMatchObject({status:"review",modelCalls:1,providerCostMicros:0,
-    local:{input:70,output:8,model:body.model},output:"Nháp thử"});
+    local:{input:70,output:8,model:body.model},output:expect.stringContaining(profile.product)});
   expect(payload.model).toBe(body.model);
   expect(JSON.parse(payload.messages[1].content)).not.toHaveProperty("customer");
   expect(payload.messages[1].content).not.toContain(profile.quote);
@@ -116,6 +118,8 @@ it("preserves a stale local draft through verification and requires explicit fac
   const {store,body,requests}=localFixture(()=>{});
   const {data}=await store.run({...body,kind:"sales"});
   const task=data.tasks[0];
+  expect(task.output).toContain(profile.quote);
+  expect(task.output).toContain(profile.customer);
   vi.useFakeTimers({toFake:["Date"]});
   vi.setSystemTime(task.createdAt+86400001);
   const accept={action:"accept",id:data.id,task:task.id,revision:data.revision,checkedFacts:true};
@@ -133,7 +137,7 @@ it("archives local usage without draft text and clears totals when revoked",asyn
   const changed=store.run({...body,action:"replace",revision:data.revision,
     profile:{...profile,goal:"New"},clearTasks:true}).data;
   expect(changed.pastOutcomes.local).toMatchObject({calls:1,input:70,output:8});
-  expect(JSON.stringify(changed)).not.toContain("Nháp thử");
+  expect(JSON.stringify(changed)).not.toContain(data.tasks[0].output);
   const revoked=store.run({...body,action:"revoke",revision:changed.revision}).data;
   expect(revoked.pastOutcomes).toBeUndefined();
 });

@@ -13,8 +13,7 @@ export async function stagingBudget(api, management, workspace) {
   return data.limit_usd;
 }
 
-// Generation details can lag the completion by minutes. Keep a bounded eight
-// read attempts, with more frequent checks during the first three minutes.
+// Generation details can lag the completion by minutes.
 const retrySeconds = [15, 30, 30, 30, 60, 240, 1440, 3600];
 
 export function providerOperations(s, api, management, workspace, reconcile) {

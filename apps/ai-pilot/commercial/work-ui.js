@@ -193,7 +193,6 @@ export function workPanel({ api, usd, refresh, bind }) {
   };
 }
 
-// Only read server accounting while waiting. A partial result never grants another step.
 export async function waitForSettlement({ result, active, current, status, show, usd, wait = pause }) {
   let totals = result;
   if (active.kind === "chat") return totals;

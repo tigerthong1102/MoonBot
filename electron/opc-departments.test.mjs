@@ -43,6 +43,7 @@ async function setup(lead="film",request=goal,post) {
     }
     if (lead==="ken" && answer.answer) answer.answer=page.reply??post??"The choice depends on when the work gets paid.";
     if (answer.focus) {
+      if (page.reply) answer.answer=page.reply;
       calls.at(-1).format=input.format.properties;
       if (page.truncated) return Response.json({model:input.model,done:true,done_reason:"length",
         message:{content:'{"answer":"unfinished'},prompt_eval_count:286,eval_count:316});
@@ -514,6 +515,41 @@ it("returns just the requested wording even if the router suggests unnecessary t
   expect(calls.map(c=>c.model)).toEqual([model,model]);
   expect(calls[1].keys).toEqual(["answer"]);
   expect((await store.run({...execute,action:"kenAccept",checkedFacts:true})).data.objective.status).toBe("accepted");
+});
+
+it("withholds invented figures from a team reply without hiding the call or caching the answer",async()=>{
+  const {store,calls,execute,page}=await setup();
+  const review=(await store.run(execute)).data;
+  const turn={...execute,revision:review.revision,action:"kenMeet",limit:execute.limit+1,
+    target:"ken",question:"What should I test on my own?"};
+  page.reply="Start with １０ viewers.";
+  const count=calls.length;
+  const result=(await store.run(turn)).data;
+  expect(result.objective.room[0]).toMatchObject({status:"unverified",call:result.objective.calls.at(-1).id});
+  expect(result.objective.room[0].answer).toBeUndefined();
+  expect(calls).toHaveLength(count+1);
+  page.reply="Compare each opening on your own.";
+  const retried=(await store.run({...turn,revision:result.revision,limit:result.objective.limit+1})).data;
+  expect(retried.objective.room[1]).toMatchObject({status:"answered",answer:page.reply});
+  expect(calls).toHaveLength(count+2);
+});
+
+it("shares only the usable preview title and the next check with Ken",async()=>{
+  const {discuss}=await import("./opc-room.mjs");
+  const film={captions:["A lantern 42","Private draft"]};
+  for (const target of ["ken","operations"]) for (const warnings of [[],["unverified_reference"]]) {
+    const job={room:[{target,question:"What is the title?"}],answers:[{key:"film",warnings,film}],
+      summary:{decision:"Review the draft.",next:"Check rights."}};
+    const reply=await discuss(job,async(_,prompt,data)=>{
+      if (target==="ken") {
+        expect(data.context.next).toBe(job.summary.next);
+        expect(data.context.existingFilm).toEqual(warnings.length?undefined:{title:"A lantern 42"});
+      } else expect(data.context).toBeUndefined();
+      expect(JSON.stringify(data)).not.toContain("Private draft");
+      return {answer:"A lantern 42"};
+    });
+    if (target==="ken") expect(reply).toBe(warnings.length?undefined:"A lantern 42");
+  }
 });
 
 it("keeps ordinary replies when the next question only shares a word prefix",async()=>{

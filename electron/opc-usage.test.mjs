@@ -133,8 +133,12 @@ it.each([
 it("checks preview timings against the renderer in both languages",async()=>{
   const {duration}=await import("./opc-animation.js");
   expect(previewSeconds).toBe(duration);
-  for (const text of ["Phim dài 1 phút","Quay 30 giây","a 45-second cut","clip of 1.5 minutes","đoạn 0,5 phút","preview 60s"])
+  for (const text of ["Phim dài 1 phút","Quay 30 giây","a 45-second cut","clip of 1.5 minutes","đoạn 0,5 phút","preview 60s",
+    "Spend 30 minutes watching a 40-second film","Thời lượng phim là 90 giây","45 seconds of footage","The movie runs for 60 seconds",
+    "The preview should be 60 seconds","Xem lại 45 giây phim"])
     expect(exceedsPreview(text)).toBe(true);
-  for (const text of [duration+" seconds of footage","Phim "+duration+" giây","10s clip","30 submissions","45 scenes","Review notes for 30 minutes"])
+  for (const text of [duration+" seconds of footage","Phim "+duration+" giây","10s clip","30 submissions","45 scenes","Review notes for 30 minutes",
+    "Spend 30 minutes checking the film captions","Review the film for 30 minutes","30-minute film review",
+    "Dành 30 phút kiểm tra phụ đề phim","Xem lại phim trong 30 phút","Review the 10s clip for 30 minutes"])
     expect(exceedsPreview(text)).toBe(false);
 });

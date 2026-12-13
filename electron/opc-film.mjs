@@ -8,11 +8,14 @@ export function exceedsPreview(text) {
   const intervals=normalized.matchAll(/(\d+(?:[.,]\d+)?)\s*[-‐‑]?\s*(giây|phút|seconds?|secs?|s|minutes?|mins?)(?!\p{L})/giu);
   for (const interval of intervals) {
     const [,value,unit]=interval;
-    const before=normalized.slice(Math.max(0,interval.index-55),interval.index);
-    const after=normalized.slice(interval.index+interval[0].length,interval.index+interval[0].length+40);
-    if (!/(?:phim|hoạt hình|kịch bản|quay|cảnh|đoạn|bản (?:dựng|xem)|thời lượng|\b(?:films?|animations?|shorts?|videos?|clips?|runtime|footage|preview|cut|shots?|scene|trailer|movie|script)\b)/iu.test(before+" "+after)) continue;
     const seconds=Number(value.replace(",","."))*(/^(?:phút|m)/iu.test(unit)?60:1);
-    if (seconds>duration) return true;
+    if (seconds<=duration) continue;
+    const before=normalized.slice(Math.max(0,interval.index-70),interval.index).trimEnd();
+    const after=normalized.slice(interval.index+interval[0].length,interval.index+interval[0].length+60).trimStart();
+    if (/(?:phim|hoạt hình|kịch bản|quay|cảnh|đoạn|bản (?:dựng|xem(?: trước)?)|thời lượng)(?: (?:kéo dài|dài|có thời lượng|là|khoảng|tới)){0,3}[\s(:–-]*$/iu.test(before)) return true;
+    if (/\b(?:films?|animations?|shorts?|videos?|clips?|runtime|footage|preview|cut|shots?|scene|trailer|movie|script)(?: (?:is|of|lasts?(?: for)?|runs?(?: for)?|running|for a duration of|has a runtime of|should be|about|up to|long)){0,3}[\s(:–-]*$/iu.test(before)) return true;
+    if (/^(?:phim|hoạt hình|cảnh quay|đoạn phim|bản dựng)(?![\p{L}\p{M}])/iu.test(after)) return true;
+    if (/^(?:of |long |animated |original |silent |short ){0,3}(?:films?|animation|shorts?|videos?|clips?|runtime|footage|preview|cut|shots?|scene|trailer|movie|script)\b(?!\s+(?:review|check|meeting|discussion|session|edit)\b)/iu.test(after)) return true;
   }
   return false;
 }

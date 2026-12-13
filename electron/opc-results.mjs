@@ -29,10 +29,14 @@ export function financeReview(fields,answer,warnings) {
     vi?"Đối chiếu chứng từ với dòng đã nhập và kiểm tra phân loại.":"Match the entry against its receipt and check the category.";
 }
 
-export function reviewAdvice({answer},vi,offer,goal,profile) {
+export function unsupportedFigure(value,sources) {
   const figures=text=>text.normalize("NFKC").match(/[-+−]?\p{Nd}+(?:[.,]\p{Nd}+)*(?:\s*[%‰])?/gu)??[];
-  const supplied=new Set(figures([goal,profile.product,profile.audience].join(" ")));
-  const unsupported=value=>offer(value) || figures(value).some(n=>!supplied.has(n)) || /(?:…|\.{3})\s*$/u.test(value);
+  const supplied=new Set(figures(sources.join(" ")));
+  return figures(value).some(n=>!supplied.has(n));
+}
+
+export function reviewAdvice({answer},vi,offer,goal,profile) {
+  const unsupported=value=>offer(value) || unsupportedFigure(value,[goal,profile.product,profile.audience]) || /(?:…|\.{3})\s*$/u.test(value);
   return reviewNarrative({decision:answer},vi,unsupported,goal,profile);
 }
 

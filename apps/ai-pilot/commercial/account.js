@@ -386,6 +386,7 @@ function offerCard(parent, p) {
   );
   if (p.daily) node(card, "p", "24 giờ trong kỳ · " + usd(p.daily));
   if (p.weekly) node(card, "p", "7 ngày trong kỳ · " + usd(p.weekly));
+  if (!p.models.length) node(card, "p", "Chưa có mô hình khả dụng.");
   if (!p.available) node(card, "p", "Tạm dừng bán mới");
   return card;
 }
@@ -475,6 +476,8 @@ async function refresh() {
       });
   }
   const select = el("draft").elements.model;
+  el("draft").hidden = !a.models.length;
+  if (!a.models.length) node(summary, "p", "Tạm dừng trợ lý. Chưa có mô hình khả dụng.");
   const chosen = select.value;
   select.replaceChildren();
   for (const model of a.models) node(select, "option", model);

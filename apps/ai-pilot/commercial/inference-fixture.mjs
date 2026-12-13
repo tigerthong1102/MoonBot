@@ -43,6 +43,8 @@ export function inferenceFixture(store) {
         data: { workspace_id: config.workspace, reset_interval: null, limit_usd: options.limit ?? 1 },
       };
     if (path === "credits" && options.credits) return { data: options.credits };
+    if (path.endsWith("/endpoints"))
+      return { data: routeFixture(path.split("/").slice(1, -1).join("/"), options.provider) };
     if (path === "models")
       return {
         data: models.map((id) => ({
@@ -116,4 +118,21 @@ export function inferenceFixture(store) {
   const draft = (owner, model = models[0], authorize = async () => {}) =>
     ai.draft(owner, { id: randomUUID(), model, text: "Reply" }, authorize);
   return { ai, s, keys, calls, draft, options };
+}
+
+export function routeFixture(id, provider = "OpenAI") {
+  return {
+    id,
+    endpoints: [
+      {
+        model_id: id,
+        provider_name: provider,
+        tag: provider.toLowerCase(),
+        status: 0,
+        context_length: 32000,
+        supported_parameters: ["max_tokens"],
+        pricing: { prompt: "0.0000001", completion: "0.0000004" },
+      },
+    ],
+  };
 }

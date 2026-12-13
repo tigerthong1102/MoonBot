@@ -166,3 +166,11 @@ test("scoped work turns are individually metered and accept only bounded text", 
   assert.match(body.messages[0].content, /small business/);
   assert.deepEqual(JSON.parse(body.messages[1].content), { previousOutput: first.reply, instruction: "Next" });
 });
+test("listed model without the approved provider never provisions or reserves", async () => {
+  const { options, draft, keys, calls, s } = fixture();
+  options.provider = "Azure";
+  await assert.rejects(draft("a"), /model_unavailable/);
+  assert.equal(s.current("a").spent, 0);
+  assert.equal(keys.length, 0);
+  assert.equal(calls.length, 0);
+});

@@ -18,18 +18,23 @@ async function bytes(req) {
   return Buffer.concat(chunks);
 }
 
+function visiblePlan(s, p) {
+  const allowed = s.availableModels?.() ?? models;
+  const selected = p.models.filter((m) => allowed.includes(m));
+  return { ...p, models: selected, available: p.available && selected.length > 0 };
+}
 function account(s, owner) {
   const g = s.current(owner);
   const c = s.contract(owner);
   const latest = s.catalog.read();
   const restart = s.restartable(c);
   const pinned = restart ? latest : s.catalog.read(c?.revision);
-  const visible = pinned.plans.map((p, i) => ({ ...p, available: latest.plans[i].available }));
+  const visible = pinned.plans.map((p, i) => visiblePlan(s, { ...p, available: latest.plans[i].available }));
   return {
     revision: latest.revision,
     contractRevision: pinned.revision,
     plans: visible,
-    models: g ? visible.find((p) => p.id === g.plan).models : models,
+    models: g ? visible.find((p) => p.id === g.plan).models : (s.availableModels?.() ?? models),
     state: c?.state ?? "none",
     renew: c?.renew,
     nextAt: c?.nextAt,
@@ -167,7 +172,10 @@ export function accountServer(
         );
         return res.end(file === "checkout.js" ? data.replace("TEST_CLIENT_TOKEN", config.clientToken) : data);
       }
-      if (req.method === "GET" && path === "/plans") return json(s.catalog.read());
+      if (req.method === "GET" && path === "/plans") {
+        const catalog = s.catalog.read();
+        return json({ ...catalog, plans: catalog.plans.map((p) => visiblePlan(s, p)) });
+      }
       if (req.method === "GET" && path === "/health") return json({ ok: true, environment: s.environment });
       if (req.method !== "POST") return json({ error: "not_found" }, 404);
       if (path === "/webhooks/paddle") {

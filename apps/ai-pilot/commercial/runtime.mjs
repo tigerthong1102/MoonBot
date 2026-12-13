@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { acquireLedger } from "../restore-guard.mjs";
 import { periods, requireState } from "./periods.mjs";
 import { billing } from "./paddle.mjs";
-import { inference } from "./inference.mjs";
+import { inference, availableRoutes } from "./inference.mjs";
 import { accountServer } from "./account.mjs";
 
 import { consumption, bindIssuer } from "./consumption.mjs";
@@ -31,16 +31,50 @@ export function serveCommercial(env, mobile) {
       management: env.OPENROUTER_MANAGEMENT_KEY,
       master: Buffer.from(env.STARTUPBOT_AI_ENCRYPTION_KEY ?? "", "base64"),
     });
-    const verify = () => preflight(config, env);
+    let routes = [],
+      expires = 0;
+    s.availableModels = () => (Date.now() < expires ? routes : []);
+    const remember = (list) => {
+      routes = list;
+      expires = Date.now() + 90000;
+    };
+    let checking;
+    const update = () => {
+      checking ??= availableRoutes()
+        .then(remember, () => remember([]))
+        .finally(() => {
+          checking = undefined;
+        });
+    };
+    const verify = async (plan, owner) => {
+      const result = await preflight(config, env);
+      remember(result.routes);
+      if (plan) {
+        const contract = s.contract(owner);
+        const pinned = contract && !s.restartable(contract) ? contract.revision : undefined;
+        requireState(
+          s.catalog
+            .read(pinned)
+            .plans.find((p) => p.id === plan)
+            ?.models.some((m) => result.routes.includes(m)),
+          "model_unavailable",
+        );
+      }
+      return result;
+    };
     const server = accountServer(
       s,
       config,
       {
         ...payments,
         preflight: verify,
+        async manage(owner, action, plan, authorize, revision) {
+          if (action === "change") await verify(plan, owner);
+          return payments.manage(owner, action, plan, authorize, revision);
+        },
         async checkout(owner, email, plan, authorize, revision) {
           s.enabled("checkout", owner);
-          await verify();
+          await verify(plan, owner);
           return payments.checkout(owner, email, plan, authorize, revision);
         },
       },
@@ -55,6 +89,8 @@ export function serveCommercial(env, mobile) {
       );
       mobile.commercial = consumption(s, ai, config.owners);
     }
+    update();
+    const refreshRoutes = setInterval(update, 60000);
     let pending, settlement;
     const timer = setInterval(() => {
       settlement ??= ai
@@ -78,6 +114,7 @@ export function serveCommercial(env, mobile) {
     });
     return () => {
       clearInterval(timer);
+      clearInterval(refreshRoutes);
       server.close(async (error) => {
         await Promise.all([pending, settlement]);
         drained = !error;

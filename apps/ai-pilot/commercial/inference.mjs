@@ -38,6 +38,42 @@ export function openRouter(http = fetch) {
     return response.json();
   };
 }
+const canonical = (model) => model + "-2025-04-14";
+async function confirmRoute(api, model, catalog) {
+  const info = catalog.find((r) => r.id === model);
+  const { data } = await api("models/" + model + "/endpoints");
+  const endpoint = data?.endpoints?.find(
+    (e) =>
+      e.provider_name === "OpenAI" &&
+      e.tag === "openai" &&
+      e.model_id === model &&
+      e.status === 0 &&
+      e.context_length >= 16384 &&
+      e.supported_parameters?.includes("max_tokens") &&
+      (e.max_completion_tokens == null || e.max_completion_tokens >= 768) &&
+      (e.max_prompt_tokens == null || e.max_prompt_tokens >= 15000),
+  );
+  check(data?.id === model && endpoint, "model_unavailable");
+  for (const prices of [info?.pricing, endpoint.pricing])
+    check(
+      info?.canonical_slug === canonical(model) &&
+        info.context_length >= 16384 &&
+        prices &&
+        micros(prices.prompt) > 0 &&
+        micros(prices.completion) > 0 &&
+        micros(prices.prompt) <= 1 &&
+        micros(prices.completion) <= 2 &&
+        micros(prices.request ?? 0) === 0 &&
+        micros(prices.input_cache_read ?? 0) <= 1 &&
+        micros(prices.input_cache_write ?? 0) <= 1,
+      "model_unavailable",
+    );
+}
+export async function availableRoutes(api = openRouter()) {
+  const { data } = await api("models");
+  const results = await Promise.allSettled(models.map((model) => confirmRoute(api, model, data)));
+  return models.filter((_, i) => results[i].status === "fulfilled");
+}
 export function inference(s, config, api = openRouter()) {
   const { workspace, guardrail, management, master, owners } = config;
   const sandbox = s.environment === "sandbox";
@@ -68,7 +104,7 @@ export function inference(s, config, api = openRouter()) {
   const assignment = (k) => "guardrails/policies/assignments/api-keys/" + k.hash;
   const readAssignment = (k) =>
     api(assignment(k) + "?workspace_id=" + workspace + "&policy_type=model_availability", management);
-  const canonical = (model) => model + "-2025-04-14";
+
   async function metadata(k) {
     const { data } = await api(route(k), management);
     check(data.hash === k.hash && data.workspace_id === workspace && data.name === k.name, "key_identity");
@@ -212,7 +248,7 @@ export function inference(s, config, api = openRouter()) {
         data.external_user === digest(owner) &&
         [r.model, canonical(r.model)].includes(data.model) &&
         data.is_byok === false &&
-        data.provider_name &&
+        data.provider_name === "OpenAI" &&
         (r.reported === null || actual === r.reported),
       "pending_reconciliation",
     );
@@ -260,21 +296,7 @@ export function inference(s, config, api = openRouter()) {
     check(!sandbox || owners.includes(owner), "staging_only");
     const g = s.active(owner);
     s.catalog.permitted(g, model);
-    const info = (await api("models")).data.find((r) => r.id === model);
-    const prices = info?.pricing;
-    check(
-      info?.canonical_slug === canonical(model) &&
-        info.context_length >= 16384 &&
-        prices &&
-        micros(prices.prompt) > 0 &&
-        micros(prices.completion) > 0 &&
-        micros(prices.prompt) <= 1 &&
-        micros(prices.completion) <= 2 &&
-        micros(prices.request ?? 0) === 0 &&
-        micros(prices.input_cache_read ?? 0) <= 1 &&
-        micros(prices.input_cache_write ?? 0) <= 1,
-      "model_unavailable",
-    );
+    await confirmRoute(api, model, (await api("models")).data);
     const limits = { model, maxOutput: 768, maxPromptUsdPerMillion: 1, maxOutputUsdPerMillion: 2 };
     const body = boundedRequest(
       {

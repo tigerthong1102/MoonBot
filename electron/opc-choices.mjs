@@ -133,8 +133,12 @@ export const operationsSchema={metric:choices(trialMetrics)};
 
 function proposesOutreach(text) {
   const value=text.normalize("NFC").toLowerCase().replace(/\s+/gu," ")
-    .replace(/\b(?:do not|never|without) (?:send(?:ing)?|contact(?:ing)?|publish(?:ing)?|email(?:ing)?)\b/gu,"")
-    .replace(/(?:không|chưa) (?:gửi|nhắn tin|liên hệ|gọi điện|đăng bài)(?=\s|$|[.!?,;])/gu,"");
+    .replace(/\b(?:do not|don't|never|without) (?:call(?:ing)?|messag(?:e|ing)|phon(?:e|ing)|text(?:ing)?|send(?:ing)?|contact(?:ing)?|publish(?:ing)?|email(?:ing)?)\b/gu,"")
+    .replace(/(?:không|chưa) (?:gửi|nhắn tin|liên hệ|gọi điện|gọi cho|đăng bài)(?=\s|$|[.!?,;])/gu,"")
+    // Exempt only the action with an explicit test destination. Keep any
+    // following instructions in the text so a second recipient is checked.
+    .replace(/\b(?:send (?:(?!(?:to|and|then|email|contact|call) )[\p{L}\d-]+ ){0,12}to |call )(?:the |a )?(?:local |mock |sandbox |test )+(?:api|endpoint|server|inbox)\b(?! (?:and|or) (?:the |all |our )?(?:clients?|customers?|studios?)\b)/gu," ")
+    .replace(/(?:^|(?<=\s))gửi (?:(?!(?:đến|cho|tới|và|rồi|gọi|gửi) )[\p{L}\d-]+ ){0,12}(?:đến|tới|cho) (?:máy chủ|api|endpoint|hộp thư) (?:thử nghiệm|giả lập|cục bộ)(?! và (?:các )?khách)(?=\s|$|[.!?,;])/gu," ");
   return /(?:^|[^\p{L}])(?:gửi|nhắn tin|gọi điện|gọi cho|liên hệ (?:với|từng|các|khách)|đăng (?:bài|lên))(?=\s|$)/u.test(value) ||
     /\b(?:send|reach out to|publish|contact(?! (?:permissions?|lists?|details?|information|records?)\b)|call (?:each|the|every|all|customers?|clients?))\b/u.test(value) ||
     /(?:^|[.!?,;] |\b(?:then|and|to|please) )(?:e-?mail|message|text|phone|call|dm) (?!response|draft|template|volume|count|rate)/u.test(value);

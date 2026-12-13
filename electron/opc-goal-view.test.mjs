@@ -1,6 +1,12 @@
 // @vitest-environment happy-dom
 import { expect, it } from "vitest";
-import { goalView } from "./opc-goal-view.js";
+import { goalView, goalText } from "./opc-goal-view.js";
+
+it("uses desktop catalog labels for local cash imports and defers shared copy", () => {
+  expect(goalText("vi", "kenGoal.importCash")).toBe("Nhập bảng CSV hoặc TSV trên máy");
+  expect(goalText("en", "kenGoal.importCash")).toBe("Import a local CSV or TSV");
+  expect(goalText("vi", "goalField")).toBeUndefined();
+});
 
 function node(tag, text = "") {
   const element = document.createElement(tag);

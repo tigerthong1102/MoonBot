@@ -2,9 +2,13 @@ import en from "../src/locales/en.json" with { type: "json" };
 import vi from "../src/locales/vi.json" with { type: "json" };
 import {objectiveContract,specialistIds} from "../apps/ai-pilot/opc-objective.js";
 
+export function goalText(locale,key) {
+  if (!key?.startsWith("kenGoal.")) return;
+  return (locale==="vi"?vi[key]:undefined)??en[key];
+}
+
 export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
-  const catalog=locale==="vi"?vi:en;
-  const t=key=>key?.startsWith("kenGoal.")?(catalog[key]??en[key]):companyLabel(key);
+  const t=key=>goalText(locale,key)??companyLabel(key);
   const {id,revision,profile,objective:o}=data;
   const scope={id,revision,confirm:id,objective:o?.id,attempt:o?.attempt};
   const box=node("section");

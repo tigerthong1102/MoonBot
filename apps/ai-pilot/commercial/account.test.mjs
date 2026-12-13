@@ -41,7 +41,8 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
       throw new Error("unexpected");
     },
   );
-  const server = accountServer(s, config, {}, ai, client);
+  const billing = {};
+  const server = accountServer(s, config, billing, ai, client);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => {
@@ -75,6 +76,15 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
     200,
   );
   assert.equal(s.get("SELECT paused FROM ai_controls WHERE scope='inference'").paused, 0);
+  const openCheckout = { action: "resume", subject: "checkout", confirm: "resume:checkout" };
+  assert.equal((await post("/admin", admin, openCheckout)).status, 409);
+  billing.preflight = async () => {
+    await post("/admin", admin, { action: "pause", subject: "checkout", confirm: "pause:checkout" });
+  };
+  assert.equal((await post("/admin", admin, openCheckout)).status, 409);
+  assert.equal(s.get("SELECT paused FROM ai_controls WHERE scope='checkout'").paused, 1);
+  billing.preflight = async () => {};
+  assert.equal((await post("/admin", admin, openCheckout)).status, 200);
   const profile = await (await post("/account", a)).json();
   assert.equal(profile.email, "a@example.org");
   assert.equal((await post("/admin", a)).status, 403);

@@ -1,8 +1,7 @@
 import { stagingBudget } from "./provider-operations.mjs";
 import { readFileSync } from "node:fs";
 import { models, openRouter } from "./inference.mjs";
-import { billing, paddleApi } from "./paddle.mjs";
-import { sandboxCatalog } from "./sandbox-catalog.mjs";
+import { verifyPayments } from "./deployment.mjs";
 import { requireState as check } from "./periods.mjs";
 
 export async function preflight(config, env, http = fetch) {
@@ -15,8 +14,10 @@ export async function preflight(config, env, http = fetch) {
     "origins",
   );
   check(
-    config.admin &&
+    typeof config.admin === "string" &&
+      config.admin &&
       Array.isArray(config.owners) &&
+      !config.owners.includes(config.admin) &&
       config.owners.length === 3 &&
       new Set(config.owners).size === 3 &&
       config.owners.every((x) => typeof x === "string" && x.length > 0),
@@ -33,14 +34,7 @@ export async function preflight(config, env, http = fetch) {
     [config.workspace, config.guardrail].every((v) => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v)),
     "workspace_or_policy",
   );
-  const paddle = paddleApi("sandbox", env.PADDLE_API_KEY, http);
-  billing({ environment: "sandbox" }, config, paddle);
-  const catalog = await sandboxCatalog(paddle);
-  for (const name of ["plus", "super", "ultra"])
-    check(
-      catalog[name].product === config[name].product && catalog[name].price === config[name].price,
-      "paddle_mapping",
-    );
+  await verifyPayments(config, env, http);
   const router = openRouter(http);
   const key = env.OPENROUTER_MANAGEMENT_KEY;
   const { data } = await router(

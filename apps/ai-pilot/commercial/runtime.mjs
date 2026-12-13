@@ -1,3 +1,4 @@
+import { preflight } from "./check-staging.mjs";
 import { readFileSync } from "node:fs";
 import { acquireLedger } from "../restore-guard.mjs";
 import { periods, requireState } from "./periods.mjs";
@@ -18,6 +19,7 @@ export function serveCommercial(env, mobile) {
         config.owners.every((x) => typeof x === "string" && x) &&
         env.PADDLE_WEBHOOK_SECRET?.startsWith("pdl_ntfset_"),
     );
+    requireState(typeof config.admin === "string" && !config.owners.includes(config.admin), "admin_identity");
     bindIssuer(s, config.accounts);
     const payments = billing(s, {
       ...config,
@@ -29,7 +31,21 @@ export function serveCommercial(env, mobile) {
       management: env.OPENROUTER_MANAGEMENT_KEY,
       master: Buffer.from(env.STARTUPBOT_AI_ENCRYPTION_KEY ?? "", "base64"),
     });
-    const server = accountServer(s, config, payments, ai);
+    const verify = () => preflight(config, env);
+    const server = accountServer(
+      s,
+      config,
+      {
+        ...payments,
+        preflight: verify,
+        async checkout(owner, email, plan, authorize, revision) {
+          s.enabled("checkout", owner);
+          await verify();
+          return payments.checkout(owner, email, plan, authorize, revision);
+        },
+      },
+      ai,
+    );
     if (mobile) {
       requireState(
         config.accounts === mobile.accountOrigin &&

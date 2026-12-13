@@ -6,7 +6,7 @@ Chưa cho phép bán thật. Máy chủ từ chối cấu hình live. Không dù
 
 1. Trong [OpenRouter Workspaces](https://openrouter.ai/workspaces), chọn StartupBot AI V1 Staging. Kiểm tra Lifetime 1 USD, không tự nạp, ghi UUID workspace trong Settings. Trong Guardrails chọn StartupBot AI V1 staging drafts. Kiểm tra Only allow, OpenAI, GPT-4.1 Nano và Mini bản 2025-04-14. Lấy UUID cuối đường dẫn. Không thay chính sách workspace mặc định.
 2. Vào [Management keys](https://openrouter.ai/settings/management-keys), tạo khóa giới hạn ở workspace thử cho máy chủ, chỉ cấp quyền quản lý khóa, xem chính sách và gán chính sách cần thiết. Nếu giao diện chỉ cấp quyền toàn tổ chức, dừng để chủ tài khoản cân nhắc. Dùng kho bí mật của máy chủ. Không chụp màn hình, không gửi khóa qua chat. Nếu mất phản hồi tạo khóa, đối chiếu danh sách trước khi làm tiếp.
-3. Đăng nhập [Paddle Sandbox](https://sandbox-vendors.paddle.com/). Trong Developer tools, Authentication tạo API key sandbox cho sản phẩm, giá, khách hàng, giao dịch, đăng ký, đọc điều chỉnh và tạo phiên portal. Tạo client-side token thử riêng. Đặt default payment link ở đường dẫn /checkout trên tên miền HTTPS thử đã được chấp nhận. Tạo notification destination tại /webhooks/paddle. Chọn các sự kiện giao dịch, đăng ký, khách hàng và điều chỉnh trong danh sách hiện hành. Chọn sự kiện thực của sandbox, tách riêng simulator. Lưu endpoint secret, giữ nguyên byte gốc qua proxy.
+3. Đăng nhập [Paddle Sandbox](https://sandbox-vendors.paddle.com/). Trong Developer tools, Authentication tạo API key sandbox cho sản phẩm, giá, khách hàng, giao dịch, đăng ký, đọc điều chỉnh, đọc cấu hình thông báo và tạo phiên portal. Tạo client-side token thử riêng. Đặt default payment link ở đường dẫn /checkout trên tên miền HTTPS thử đã được chấp nhận. Tạo notification destination tại /webhooks/paddle. Chọn các sự kiện giao dịch, đăng ký, khách hàng và điều chỉnh trong danh sách hiện hành. Chọn nguồn platform, phiên bản API 1, tắt dữ liệu nhạy cảm. Tách riêng simulator. Ghi lại ID ntfset của đích thông báo. Lưu endpoint secret, giữ nguyên byte gốc qua proxy.
 4. Cài Node 24.2+ trên máy POSIX. Dùng một tiến trình, ổ cục bộ bền vững, quyền thư mục 0700, bản sao lưu mã hóa ở nơi riêng. Chỉ chuyển tiếp HTTPS tới 127.0.0.1:8719. Hạn chế truy cập staging, giới hạn tần suất gửi OTP, cho phép Paddle gửi webhook đã ký. Không ghi header, cookie, request body hay URL portal vào log.
 5. Tạo riêng ba tài khoản thử bằng dịch vụ tài khoản StartupBot và xác nhận email. Lấy ID bất biến từ quản trị tài khoản. Cấu hình người quản trị riêng. Không thêm email thay ID.
 
@@ -34,7 +34,7 @@ node sandbox-catalog.mjs
   "accounts":"https://accounts.example.org",
   "workspace":"UUID", "guardrail":"UUID",
   "admin":"ID-quan-tri", "owners":["ID-1","ID-2","ID-3"],
-  "clientToken":"test_PUBLIC",
+  "clientToken":"test_PUBLIC", "notification":"ntfset_...",
   "plus":{"product":"pro_...","price":"pri_..."},
   "super":{"product":"pro_...","price":"pri_..."},
   "ultra":{"product":"pro_...","price":"pri_..."}
@@ -90,3 +90,17 @@ Sau một phút, mỗi khoản giữ có mã generation được kiểm tra lạ
 Khi đã hủy tự gia hạn, khách vẫn dùng đến cuối kỳ đã trả nếu đăng ký còn hoạt động. Không cấp thêm ngày dùng AI khi thanh toán quá hạn. Khách có thể kiểm tra Portal, hóa đơn, dữ liệu và các kết nối riêng. Chỉ cho đăng ký lại khi Paddle xác nhận đã hủy và không còn kỳ đã trả hiện tại hoặc tương lai. Đơn mới áp dụng danh mục hiện hành và giữ lịch sử các kỳ trước. Khoản điều chỉnh đến muộn gắn với đúng thanh toán cũ. Không tính lại ưu đãi giới thiệu kỳ đầu.
 
 Trước nâng cấp, dừng dịch vụ, kiểm tra và lưu bản xuất cùng sổ gốc. Khi chạy lần đầu, máy chủ chuyển bảng hợp đồng sang lưu cả hợp đồng cũ trong một giao dịch. Không chạy phiên bản cũ trên sổ đã có nhiều hợp đồng. Khi cần dừng tính năng, dừng checkout và giữ máy chủ xử lý thông báo trên phiên bản hiểu dữ liệu mới.
+
+## Kiểm tra triển khai
+
+Chạy `node deployment.mjs check-only` để đọc Paddle. Lệnh chỉ gửi GET, đối chiếu ba sản phẩm, giá và đích nhận thông báo. Xem [cấu hình thông báo Paddle](https://developer.paddle.com/api-reference/notification-settings/get-notification-setting/). Trong sandbox, chạy thêm `node check-staging.mjs`. Khi bật checkout và trước mỗi lần tạo đơn thử, hệ thống kiểm tra lại cấu hình. Lệnh tạm dừng luôn có hiệu lực nếu bấm trong lúc kiểm tra.
+
+Đích phải đăng ký ít nhất các sự kiện sau.
+
+- transaction.completed, transaction.payment_failed, transaction.past_due, transaction.updated
+- subscription.created, subscription.updated, subscription.past_due, subscription.activated, subscription.paused, subscription.resumed, subscription.canceled
+- adjustment.created, adjustment.updated
+
+**Môi trường thật luôn đóng.** Chỉ sau khi có phê duyệt và ID sản phẩm thật, tạo cấu hình riêng theo mẫu trên ở kho production, với environment và PADDLE_ENVIRONMENT là live. Đặt clientToken là token công khai live, origin là miền HTTPS được duyệt, accounts là dịch vụ tài khoản thật, notification là ID đích live. Tách hoàn toàn khóa API chỉ đọc, bí mật webhook, tài khoản quản trị, workspace, chính sách, khóa mã hóa, thư mục authority và bản xuất khỏi sandbox. Chạy lệnh check-only trong môi trường riêng. Không chạy service.mjs với live. Không sử dụng danh sách khách thử trên production.
+
+Kiểm tra này không xác nhận merchant, phê duyệt miền, liên kết token phía trình duyệt, khả năng giao webhook, quyền phân phối sản phẩm, chính sách thuế hay giao dịch thật. Cần kiểm tra từng mục trong dashboard và bằng thử nghiệm giao dịch có giới hạn được duyệt riêng. Không mở checkout công khai dựa trên kết quả lệnh.

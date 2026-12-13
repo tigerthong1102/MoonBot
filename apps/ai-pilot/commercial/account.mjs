@@ -247,6 +247,18 @@ export function accountServer(
                 ...models.map((m) => "model:" + m),
               ].includes(subject),
             );
+            if (action === "resume" && subject === "checkout") {
+              check(typeof billing.preflight === "function", "preflight_required");
+              const lastControl = () =>
+                s.get(
+                  "SELECT max(id) id FROM ai_history WHERE subject=? AND action IN ('pause','resume')",
+                  subject,
+                ).id;
+              const revision = lastControl();
+              await billing.preflight();
+              await authorize();
+              check(lastControl() === revision, "control_changed");
+            }
             s.ledger.tx(() => {
               s.run(
                 "INSERT INTO ai_controls VALUES(?,?) ON CONFLICT(scope) DO UPDATE SET paused=excluded.paused",

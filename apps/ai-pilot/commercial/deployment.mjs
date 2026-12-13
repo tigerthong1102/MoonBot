@@ -1,0 +1,101 @@
+import { readFileSync } from "node:fs";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { plans } from "./catalog.mjs";
+import { paddleApi, validatePrice } from "./paddle.mjs";
+import { requireState as check } from "./periods.mjs";
+
+const required = [
+  "transaction.completed",
+  "transaction.payment_failed",
+  "transaction.past_due",
+  "transaction.updated",
+  "subscription.created",
+  "subscription.updated",
+  "subscription.past_due",
+  "subscription.activated",
+  "subscription.paused",
+  "subscription.resumed",
+  "subscription.canceled",
+  "adjustment.created",
+  "adjustment.updated",
+];
+const hash = (value) => createHash("sha256").update(value).digest();
+
+export async function checkDestination(api, config, secret) {
+  check(
+    /^ntfset_[a-z0-9]{26}$/.test(config.notification) &&
+      typeof secret === "string" &&
+      /^pdl_ntfset_[a-zA-Z0-9]{26}_[a-zA-Z0-9]{32}$/.test(secret),
+    "notification_configuration",
+  );
+  const notification = await api("/notification-settings/" + config.notification);
+  check(
+    notification.id === config.notification &&
+      notification.active === true &&
+      notification.type === "url" &&
+      notification.api_version === 1 &&
+      notification.traffic_source === "platform" &&
+      notification.include_sensitive_fields === false &&
+      notification.destination === config.origin + "/webhooks/paddle" &&
+      required.every((name) => notification.subscribed_events?.some((e) => e.name === name)) &&
+      typeof notification.endpoint_secret_key === "string" &&
+      timingSafeEqual(hash(secret), hash(notification.endpoint_secret_key)),
+    "notification_review",
+  );
+}
+
+export async function verifyPayments(config, env, http = fetch) {
+  const environment = env.PADDLE_ENVIRONMENT;
+  check(config.environment === environment && ["sandbox", "live"].includes(environment), "environment");
+  for (const origin of [config.origin, config.accounts]) {
+    check(
+      typeof origin === "string" && origin.startsWith("https://") && new URL(origin).origin === origin,
+      "origin",
+    );
+  }
+  check(
+    typeof config.clientToken === "string" &&
+      (environment === "sandbox" ? /^test_[a-zA-Z0-9]+$/ : /^live_[a-zA-Z0-9]+$/).test(config.clientToken),
+    "client_token",
+  );
+  const api = paddleApi(environment, env.PADDLE_API_KEY, http);
+  await checkDestination(api, config, env.PADDLE_WEBHOOK_SECRET);
+  const products = new Set(),
+    prices = new Set();
+  for (const p of plans) {
+    const entry = config[p.id];
+    check(
+      /^pro_[a-z0-9]{26}$/.test(entry?.product) &&
+        /^pri_[a-z0-9]{26}$/.test(entry.price) &&
+        !products.has(entry.product) &&
+        !prices.has(entry.price),
+      "paddle_mapping",
+    );
+    const product = await api("/products/" + entry.product);
+    check(
+      product.id === entry.product &&
+        product.status === "active" &&
+        product.name === p.name &&
+        product.custom_data?.startupbot === p.id &&
+        product.tax_category === "saas",
+      "product_review",
+    );
+    const price = await api("/prices/" + entry.price);
+    check(price.id === entry.price, "price_review");
+    validatePrice(price, p, entry.product);
+    products.add(entry.product);
+    prices.add(entry.price);
+  }
+  return { environment, prices: prices.size, notification: "matched", commercialGo: false };
+}
+
+if (import.meta.main) {
+  try {
+    check(process.argv[2] === "check-only", "check_only");
+    const config = JSON.parse(readFileSync(process.env.AI_CONFIG, "utf8"));
+    console.log(await verifyPayments(config, process.env));
+  } catch {
+    console.error("Payment configuration unverified. Check environment, credentials, notification and catalog.");
+    process.exitCode = 1;
+  }
+}

@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 const el = id => document.getElementById(id);
 const idle = () => vi.waitFor(() => expect(el("send").disabled).toBe(false));
 
-async function open(path, connected, usage, failRefresh = false) {
+async function open(path, connected, usage, failRefresh = false, waitForDraft) {
   vi.resetModules();
   history.replaceState(null, "", path);
   document.documentElement.lang = "en";
@@ -27,6 +27,7 @@ async function open(path, connected, usage, failRefresh = false) {
     if (url === "/mobile/commercial-draft" && usage?.commercial) {
       const data=JSON.parse(init.body);
       requests.push(data);
+      await waitForDraft;
       return Response.json({id:data.id,reply:"example reply",commercial:{...usage.commercial,remaining:900000}});
     }
     if (url === "/mobile/provider/reconcile" && usage) {
@@ -118,4 +119,32 @@ it("uses a paid reply explicitly without redirecting personal or pilot chat",asy
   await vi.waitFor(()=>expect(root.textContent).toContain("example reply"));
   expect(root.textContent).toContain("$0.90");
   expect(requests).toMatchObject([{period:"p",text:"Thanks",model:"fixture/text",account:"fixture"}]);
+});
+
+it.each([true,false])("preserves paid replies across panel toggles, reopen before response %s",async(early)=>{
+  let release;
+  const wait=new Promise(resolve=>{release=resolve});
+  const requests=await open("/mobile",true,{available:0,byokTodayUTC:{settled:0,pending:0},
+    commercial:{active:true,name:"Plus",models:["fixture/text"],remaining:1000000,
+      period:"p",end:Date.now()+10000,pending:0,allowance:10000000}},false,wait);
+  const root=el("usageReview");
+  const show=async()=>{
+    el("usage").open=true;
+    await vi.waitFor(()=>expect(root.querySelector("textarea")).toBeTruthy());
+  };
+  await show();
+  root.querySelector("textarea").value="Thanks";
+  root.querySelector("button").click();
+  el("usage").open=false;
+  await vi.waitFor(()=>expect(root.children).toHaveLength(0));
+  if(early){
+    await show();
+    expect(root.querySelector("button").disabled).toBe(true);
+    root.querySelector("button").click();
+  }
+  release();
+  if(!early)await show();
+  await vi.waitFor(()=>expect(root.textContent).toContain("example reply"));
+  expect(requests).toHaveLength(1);
+  expect(root.querySelector("textarea").value).toBe("Thanks");
 });

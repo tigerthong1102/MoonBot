@@ -104,7 +104,7 @@ async function purchasedAccount(t) {
     invitedEmails: [email, "second@example.org", "third@example.org"],
   };
   const owners = new SandboxInvitations(s, policy);
-  const { ai, calls } = inferenceFixture(s, undefined, owners);
+  const { ai, calls } = inferenceFixture(s, undefined, false, owners);
   const server = accountServer(s, { origin: config.origin, admin: policy.admin, owners }, b, ai, client);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");

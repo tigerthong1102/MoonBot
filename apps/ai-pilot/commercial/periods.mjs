@@ -11,7 +11,7 @@ export function requireState(ok, code = "review_required") {
 const contractsSchema = `CREATE TABLE IF NOT EXISTS ai_contracts(orderId TEXT PRIMARY KEY REFERENCES orders(id), owner TEXT NOT NULL, retired INTEGER NOT NULL DEFAULT 0,
         subscription TEXT UNIQUE, updated INTEGER DEFAULT 0, state TEXT NOT NULL, nextPlan TEXT, renew INTEGER, nextAt INTEGER,revision INTEGER NOT NULL DEFAULT 1);`;
 
-export function periods(ledger, environment) {
+export function periods(ledger, environment, { followWorkspace = false } = {}) {
   const { db } = ledger;
   const get = (sql, ...args) => db.prepare(sql).get(...args);
   const run = (sql, ...args) => db.prepare(sql).run(...args);
@@ -75,7 +75,7 @@ export function periods(ledger, environment) {
       subject,
       JSON.stringify(detail),
     );
-  const catalog = offers({ ledger, get, run, audit });
+  const catalog = offers({ ledger, get, run, audit, followWorkspace });
   const referrals = commissions({ ledger, get, run, audit });
   const contract = (owner, orderId = null) =>
     get(

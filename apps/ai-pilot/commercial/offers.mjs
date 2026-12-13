@@ -1,8 +1,11 @@
 import { Fault } from "../ledger.mjs";
 import { plans, planFor } from "./catalog.mjs";
-
-export const models = Object.freeze(["openai/gpt-4.1-nano", "openai/gpt-4.1-mini"]);
-const initial = plans.map((p) => ({ ...p, available: true, models, daily: null, weekly: null, concurrency: 1 }));
+import { models, originalModels } from "./model-routes.mjs";
+import { routeId } from "./live-routes.mjs";
+export { models };
+const initial = (followWorkspace) => plans.map((p) => ({
+  ...p, available: true, models: followWorkspace ? ["*"] : originalModels, daily: null, weekly: null, concurrency: 1,
+}));
 function check(ok, code = "invalid_catalog") {
   if (!ok) throw new Fault(409, code);
 }
@@ -18,7 +21,7 @@ function validate(p, base) {
       typeof available === "boolean" &&
       Array.isArray(approved) &&
       approved.length > 0 &&
-      approved.every((m) => models.includes(m)) &&
+      ((approved.length === 1 && approved[0] === "*") || approved.every(routeId)) &&
       new Set(approved).size === approved.length &&
       limit(daily) &&
       limit(weekly) &&
@@ -27,15 +30,24 @@ function validate(p, base) {
       concurrency >= 1 &&
       concurrency <= 3,
   );
-  return { ...base, name, available, models: approved, daily, weekly, concurrency };
+  return { ...base, name, available, models: approved, daily, weekly, concurrency, windows:planWindows({...base,daily,weekly}) };
 }
 
-export function offers({ ledger, get, run, audit }) {
+export function planWindows(p) {
+  const weekly = Math.max(1, Math.floor(p.allowance / 4));
+  return [
+    ...(p.daily ? [{hours:24,limit:p.daily,code:"daily_limit"}] : []),
+    ...(p.id==="plus" ? [{hours:5,limit:Math.max(1,Math.floor(p.allowance/20)),code:"five_hour_limit"}] : []),
+    {hours:168,limit:Math.min(weekly,p.weekly ?? weekly),code:"weekly_limit"},
+  ];
+}
+
+export function offers({ ledger, get, run, audit, followWorkspace }) {
   ledger.tx(() => {
     ledger.db.exec(`CREATE TABLE IF NOT EXISTS ai_catalog(revision INTEGER PRIMARY KEY,terms TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS ai_rates(revision INTEGER PRIMARY KEY,plan TEXT NOT NULL,price TEXT UNIQUE NOT NULL,amount INTEGER NOT NULL,allowance INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS ai_usage_window ON requests(owner,created);`);
-    run("INSERT OR IGNORE INTO ai_catalog VALUES(1,?)", JSON.stringify(initial));
+    run("INSERT OR IGNORE INTO ai_catalog VALUES(1,?)", JSON.stringify(initial(followWorkspace)));
   });
   function rates(revision) {
     return plans.map((p) => {
@@ -106,7 +118,7 @@ export function offers({ ledger, get, run, audit }) {
   }
   function permitted(g, model) {
     const p = read(g.revision).plans.find((x) => x.id === g.plan);
-    check(p?.models.includes(model), "model_unavailable");
+    check(routeId(model) && (p?.models[0] === "*" || p?.models.includes(model)), "model_unavailable");
     return p;
   }
   function admit(g, model, amount) {
@@ -115,27 +127,29 @@ export function offers({ ledger, get, run, audit }) {
       get("SELECT count(*) n FROM requests WHERE owner=? AND state='held'", g.owner).n < p.concurrency,
       "pending_reconciliation",
     );
-    for (const { days, remaining } of windowBalances(g, p))
-      check(amount <= remaining, days === 1 ? "daily_limit" : "weekly_limit");
+    for (const {code,remaining} of windowBalances(g,p)) check(amount<=remaining,code);
   }
-  function windowBalances(g, p) {
-    const balances = [];
-    for (const [days, limit] of [
-      [1, p.daily],
-      [7, p.weekly],
-    ]) {
-      if (limit === null) continue;
-      const used = get(
-        `SELECT coalesce(sum(CASE WHEN r.state='held' THEN a.held ELSE r.cost END),0) n
- FROM requests r JOIN allocations a ON a.request=r.id AND a.owner=r.owner
- WHERE r.owner=? AND a.grantId=? AND r.created>? AND r.state IN ('held','settled')`,
-        g.owner,
-        g.id,
-        Date.now() - days * 86400000,
-      ).n;
-      balances.push({ days, remaining: limit - used });
-    }
-    return balances;
+  function windowBalances(g,p) {
+    const now=Date.now();
+    return planWindows(p).map(({hours,limit,code})=>{
+      const span=hours*3600000;
+      const {used,first}=get(
+        `WITH charges AS (
+           SELECT r.created, CASE WHEN r.state='held' THEN a.held ELSE r.cost END AS amount,
+             CASE WHEN r.state='settled' THEN r.cost ELSE 0 END AS released
+           FROM requests r JOIN allocations a ON a.request=r.id AND a.owner=r.owner
+           WHERE r.owner=? AND a.grantId=?
+           AND (r.state='held' OR (r.created>? AND r.state='settled'))
+         ), balances AS (
+           SELECT created,released,sum(amount) OVER () AS total,
+             sum(released) OVER (ORDER BY created) AS expired FROM charges
+         )
+         SELECT coalesce(max(total),0) used,
+           min(CASE WHEN released>0 AND total-expired<? THEN created END) first FROM balances`,
+        g.owner,g.id,now-span,limit,
+      );
+      return {hours,limit,code,remaining:Math.max(0,limit-used),nextAt:first===null || first+span>=g.end ? null : first+span};
+    });
   }
   return { read, publish, sale, permitted, admit, recordRate, windowBalances };
 }

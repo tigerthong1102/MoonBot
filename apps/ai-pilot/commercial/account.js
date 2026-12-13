@@ -1,7 +1,7 @@
 import { vnd, payos, payosRateSettings } from "./payos-ui.js";
 import { allowanceProgress, renderAllowanceNotice, renderSandboxExposure, renderUsage } from "./usage-ui.js";
 import { routinePanel } from "./recurring-ui.js";
-import { workPanel } from "./work-ui.js";
+import { workPanel, populateModels } from "./work-ui.js";
 const el = (id) => document.getElementById(id);
 const usd = (n) =>
   n == null ? "đang đối soát" : "$" + (n / 1000000).toLocaleString("en-US", { maximumFractionDigits: 6 });
@@ -32,6 +32,7 @@ const errors = {
   price_review: "Kiểm tra giá tháng USD, mã sản phẩm và trạng thái giá trên Paddle.",
   paddle_id: "Kiểm tra mã giá Paddle bắt đầu bằng pri_.",
   invalid_catalog: "Kiểm tra tên, mô hình đã chọn và giới hạn từng gói.",
+  five_hour_limit: "Đã chạm giới hạn 5 giờ của Plus. Kiểm tra lúc hạn mức bắt đầu phục hồi.",
   daily_limit: "Đã chạm giới hạn trong 24 giờ gần nhất của kỳ này.",
   weekly_limit: "Đã chạm giới hạn trong 7 ngày gần nhất của kỳ này.",
   stale_referral_policy: "Chính sách đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi xác nhận.",
@@ -232,7 +233,7 @@ bind(
     const { text, model } = fields("draft");
     const form = el("draft").elements;
     const task = form.task.value;
-    if (!text.trim() || new TextEncoder().encode(text + previous).length > 12000)
+    if (!model || !text.trim() || new TextEncoder().encode(text + previous).length > 12000)
       throw new Error(errors.invalid_draft);
     el("resetTask").disabled = form.task.disabled = form.model.disabled = form.text.readOnly = true;
     try {
@@ -370,7 +371,11 @@ function catalogSettings(root, data, control) {
     });
     const name = field("Tên gói", p.name, "text");
     const available = field("Mở bán", p.available, "checkbox");
+    const follow = field("Tất cả mô hình tương thích của workspace, kể cả mô hình mới", p.models.includes("*"), "checkbox");
     const choices = data.models.map((m) => [m, field(m, p.models.includes(m), "checkbox")]);
+    const toggle = () => { for (const [, input] of choices) input.disabled = follow.checked; };
+    follow.onchange = toggle;
+    toggle();
     const parallel = field("Số yêu cầu đồng thời (1–3)", p.concurrency, "number");
     function budget(label, micros) {
       const input = field(label, micros === null ? "" : micros / 1e6, "number");
@@ -388,7 +393,7 @@ function catalogSettings(root, data, control) {
       ...p,
       name: name.value.trim(),
       available: available.checked,
-      models: choices.filter(([, input]) => input.checked).map(([m]) => m),
+      models: follow.checked ? ["*"] : choices.filter(([, input]) => input.checked).map(([m]) => m),
       concurrency: parallel.valueAsNumber,
       daily: daily(),
       weekly: weekly(),
@@ -577,13 +582,18 @@ function offerCard(parent, p) {
     card,
     "p",
     "Mô hình · " +
-      p.models.map((m) => m.replace("openai/gpt-4.1-", "GPT-4.1 ")).join(", ") +
+      (p.models.length > 5 ? String(p.models.length) : p.models.join(", ")) +
       " · Tối đa " +
       p.concurrency +
       " yêu cầu đồng thời",
   );
-  if (p.daily) node(card, "p", "24 giờ trong kỳ · " + usd(p.daily));
-  if (p.weekly) node(card, "p", "7 ngày trong kỳ · " + usd(p.weekly));
+  for (const w of p.windows ?? [])
+    node(card, "p", (w.hours===168?"7 ngày":w.hours+" giờ")+" gần nhất trong kỳ · "+usd(w.limit));
+  if (p.models.length > 5) {
+    const list = node(card, "details", "");
+    node(list, "summary", "Xem tất cả mô hình");
+    node(list, "p", p.models.join(", "));
+  }
   if (!p.models.length) node(card, "p", "Chưa có mô hình khả dụng.");
   if (!p.available) node(card, "p", "Tạm dừng bán mới");
   return card;
@@ -648,6 +658,11 @@ async function refresh() {
         " · Còn " +
         usd(g.remaining),
     );
+    for (const w of g.windows ?? []) {
+      const label=w.hours===168?"7 ngày":w.hours+" giờ";
+      node(summary,"p",label+" gần nhất · Còn "+usd(w.remaining)+" / "+usd(w.limit)+
+        (w.nextAt?" · Bắt đầu phục hồi "+new Date(w.nextAt).toLocaleString("vi-VN"):""));
+    }
     const available = g.spendable ?? g.remaining;
     node(
       summary,
@@ -732,10 +747,7 @@ async function refresh() {
   const select = el("draft").elements.model;
   el("draft").hidden = !!waiting || !a.models.length;
   if (!a.models.length) node(summary, "p", "Tạm dừng trợ lý. Chưa có mô hình khả dụng.");
-  const chosen = select.value;
-  select.replaceChildren();
-  for (const model of a.models) node(select, "option", model);
-  if (a.models.includes(chosen)) select.value = chosen;
+  populateModels(select, a);
   el("plans").replaceChildren();
   for (const p of a.plans) {
     const card = offerCard(el("plans"), p);

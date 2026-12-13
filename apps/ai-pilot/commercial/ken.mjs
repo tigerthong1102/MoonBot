@@ -21,7 +21,6 @@ function hasNewFigure(goal,reply) {
   return figures(prose).some(value=>!allowed.has(value));
 }
 
-// Review gate for explicit no-contact instructions. Never picks the job, model or team.
 function conflictsWithNoContact(goal,reply) {
   const normalize=text=>text.normalize("NFKC").toLowerCase().replace(/[’]/g,"'").replace(/\s+/gu," ");
   const denied=/(?:^|[^\p{L}])(?:(?:(?:không|đừng)(?: được(?: phép)?)?|chưa được(?: phép)?) (?:liên hệ|liên lạc|nhắn tin|gọi điện|gửi (?:email|thư|tin nhắn))(?! được)|(?:do not|don't|never) (?:contact|reach out|call|email|message)|no (?:contact(?! (?:information|details|data|info))|outreach))(?!\p{L})/u;

@@ -64,3 +64,31 @@ it("rechecks source age if the phone stays open across the freshness boundary",a
   expect((await phone({id,revision,action:"draft",kind:"brief"})).status).toBe(409);
   expect(await (await phone({id,action:"read"})).json()).toMatchObject({revision,stale:true,tasks:[],available:[]});
 });
+
+it("keeps earlier usage separate from current drafts and drops it on revocation",async()=>{
+  const {id}=await (await phone({action:"create",version:0,profile})).json();
+  const call=(action,input)=>f.call("/opc",web,{account:"alice",action,id,...input});
+  const read=async company=>(await phone({action:"read",id:company})).json();
+  await phone({action:"draft",kind:"brief",revision:1,id});
+  const changed=await call("replace",{revision:2,clearTasks:true,profile:{...profile,goal:"Mục tiêu tiếp theo"}});
+  expect(changed.status).toBe(200);
+  expect((await read(id)).earlierUsage).toEqual({modelCalls:0,providerCostMicros:0});
+  const db=f.ledger.db;
+  const update=db.prepare("UPDATE opc_outcomes SET calls=?,providerMicros=? WHERE owner=? AND company=?");
+  update.run(1,4,"alice",id);
+  const expected={modelCalls:1,providerCostMicros:4};
+  const next=await (await phone({id,action:"draft",revision:3,kind:"brief"})).json();
+  expect(next.earlierUsage).toEqual(expected);
+  expect(next.tasks[0].providerCostMicros).toBe(0);
+  const other=await (await phone({action:"create",version:1,profile})).json();
+  expect(other.id).toBeTruthy();
+  expect(await read(other.id)).not.toHaveProperty("earlierUsage");
+  await f.reopen();
+  expect((await read(id)).earlierUsage).toEqual(expected);
+  f.ledger.db.prepare("UPDATE opc_outcomes SET providerMicros=NULL WHERE owner=? AND company=?").run("alice",id);
+  expect((await read(id)).earlierUsage).toEqual({modelCalls:1,providerCostMicros:null});
+  web=await f.login("alice");
+  expect((await call("revoke",{revision:next.revision,confirm:id})).status).toBe(200);
+  expect(await read(id)).not.toHaveProperty("earlierUsage");
+  expect(f.generations).toHaveLength(0);
+});

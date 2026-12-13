@@ -3580,6 +3580,8 @@
   "serverError.emailDraft.sendUnreadable": "Gmail n'a pas indiqué ce que contient ce brouillon maintenant, donc rien n'a été envoyé. Réessayez dans quelques minutes.",
   "serverError.emailDraft.sendUnknown": "Gmail n'a pas répondu à l'envoi, il est donc peut-être parti. Vérifiez Gmail avant de réessayer.",
   "serverError.emailDraft.htmlUnsendable": "Ce brouillon a un corps HTML, que la carte ne peut pas comparer à la copie de Gmail. Ouvrez-le dans Gmail pour l'envoyer.",
+  "native.company.previewLanguage": "Choisissez la langue de l’aperçu local de votre entreprise. La langue de l’application restera inchangée.",
+  "native.menu.localCompany": "Mon entreprise sur cet ordinateur",
   "native.menu.newLocal": "Nouvel espace de travail sur cet ordinateur…",
   "native.recovery.windowTitle": "StartupBot a besoin de votre aide pour démarrer",
   "native.recovery.title": "Choisissez comment StartupBot doit continuer",

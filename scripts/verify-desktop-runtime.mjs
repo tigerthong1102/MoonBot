@@ -3,7 +3,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export function verifyDesktopRuntime(archive, sourceRoot) {
-  for (const module of ["shared/provider-terminal.mjs", "shared/service-hosts.mjs", "shared/startupbot-release.mjs"]) {
+  for (const module of [
+    "shared/provider-terminal.mjs", "shared/service-hosts.mjs", "shared/startupbot-release.mjs",
+    "electron/opc.html", "electron/opc.css", "electron/opc-preload.cjs", "electron/opc-renderer.js",
+    "electron/opc-window.mjs", "dist-electron/opc-store.mjs",
+    ...["ui","today","roles","plan","cash","copy"].map(name => "apps/ai-pilot/opc-" + name + ".js"),
+  ]) {
     if (!extractFile(archive, module).equals(readFileSync(join(sourceRoot, module)))) {
       throw new Error(`Packaged runtime module differs from source: ${module}`);
     }

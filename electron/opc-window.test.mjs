@@ -1,0 +1,79 @@
+import { EventEmitter } from "node:events";
+import { beforeEach, expect, it, vi } from "vitest";
+import { localCompanyWindow, isCompanyWindow } from "./opc-window.mjs";
+
+const state = vi.hoisted(() => ({windows:[], close:vi.fn(), run:vi.fn()}));
+vi.mock("./opc-store.mjs",()=>({openLocalCompany:()=>state}));
+vi.mock("electron",()=>({
+  app:{getPath:()=>"/tmp",getAppPath:()=>"/preview",isPackaged:false},
+  ipcMain:{handle(_name,handler){state.request=handler;}},
+  BrowserWindow:class extends EventEmitter {
+    constructor(options) {
+      super();
+      this.options=options;
+      this.webContents=Object.assign(new EventEmitter(),{mainFrame:{},setWindowOpenHandler(){},session:{
+        setPermissionRequestHandler(){},setPermissionCheckHandler(){},webRequest:{onBeforeRequest(){}},
+      }});
+      state.windows.push(this);
+    }
+    show=vi.fn();
+    focus=vi.fn();
+    destroy(){this.emit("closed");}
+    isDestroyed(){return false;}
+    async loadURL(url){this.webContents.mainFrame.url=url;await state.loading;}
+  },
+}));
+beforeEach(()=>{state.windows.length=0;state.loading=undefined;vi.clearAllMocks();});
+
+it("opens once, ignores other windows and recovers after renderer failure",async()=>{
+  const unavailable=vi.fn();
+  const open=localCompanyWindow({language:()=>"vi",unavailable});
+  expect(state.windows).toHaveLength(0);
+  await Promise.all([open(),open()]);
+  expect(state.windows).toHaveLength(1);
+  const win=state.windows[0];
+  expect(isCompanyWindow(win)).toBe(true);
+  expect(win.options.webPreferences).toMatchObject({nodeIntegration:false,sandbox:true,contextIsolation:true});
+  const sender=win.webContents, senderFrame=sender.mainFrame;
+  const action={action:"list"};
+  state.request({sender,senderFrame:{...senderFrame}},action);
+  state.request({sender:{},senderFrame},action);
+  expect(state.run).not.toHaveBeenCalled();
+  state.request({sender,senderFrame},action);
+  expect(state.run).toHaveBeenCalledOnce();
+  win.webContents.emit("render-process-gone");
+  expect(unavailable).toHaveBeenCalledOnce();
+  expect(state.close).toHaveBeenCalledOnce();
+  await open();
+  expect(state.windows).toHaveLength(2);
+  state.request({sender,senderFrame},action);
+  expect(state.run).toHaveBeenCalledOnce();
+  state.windows[1].destroy();
+});
+
+it("never brings back a window closed during startup",async()=>{
+  const unavailable=vi.fn();
+  const open=localCompanyWindow({language:()=>"en",unavailable});
+  const load=Promise.withResolvers();
+  state.loading=load.promise;
+  const work=open();
+  const win=state.windows[0];
+  await vi.waitFor(()=>expect(win.webContents.mainFrame.url).toContain("lang=en"));
+  win.destroy();
+  load.resolve();
+  await work;
+  expect(win.show).not.toHaveBeenCalled();
+  expect(unavailable).not.toHaveBeenCalled();
+  expect(state.close).toHaveBeenCalledOnce();
+});
+
+it("keeps the app locale and skin for the preview language choice",async()=>{
+  const open=localCompanyWindow({language:()=>"pt-br",skin:()=>"atelier",unavailable:vi.fn(),t:key=>key});
+  await open();
+  const win=state.windows[0];
+  const params=new URL(win.webContents.mainFrame.url).searchParams;
+  expect(params.get("lang")).toBe("pt-br");
+  expect(params.get("skin")).toBe("atelier");
+  expect(params.get("prompt")).toBe("native.company.previewLanguage");
+  win.destroy();
+});

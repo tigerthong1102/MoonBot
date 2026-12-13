@@ -6,7 +6,9 @@ export function packageInboxOrigin() {
   return value;
 }
 
-export default function beforePack({ packager }) {
+export default async function beforePack({ packager }) {
   const origin = packageInboxOrigin();
+  const { build } = await import("esbuild");
+  await build({ entryPoints: ["electron/opc-store.mjs"], outfile: "dist-electron/opc-store.mjs", platform: "node", format: "esm", bundle: true });
   if (origin) packager.config.extraMetadata = { ...packager.config.extraMetadata, startupbotInboxOrigin: origin };
 }

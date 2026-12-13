@@ -10048,6 +10048,8 @@
   "native.menu.forgetServer": "ลืมเซิร์ฟเวอร์",
   "native.menu.addCloud": "เพิ่มคลาวด์…",
   "native.menu.orgSignIn": "ลงชื่อเข้าใช้ด้วยบัญชีองค์กร…",
+  "native.company.previewLanguage": "เลือกภาษาสำหรับตัวอย่างบริษัทในเครื่อง ภาษาของแอปจะไม่เปลี่ยน",
+  "native.menu.localCompany": "บริษัทของฉันในคอมพิวเตอร์เครื่องนี้",
   "native.menu.newLocal": "สร้างเวิร์กสเปซบนคอมพิวเตอร์เครื่องนี้…",
   "native.role.about": "เกี่ยวกับ {app}",
   "native.role.hide": "ซ่อน {app}",

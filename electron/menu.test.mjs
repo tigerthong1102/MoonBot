@@ -34,6 +34,14 @@ describe("buildApplicationMenu", () => {
       }),
     );
 
+  it.each(["darwin", "linux", "win32"])("opens the local company only on request on %s", platform => {
+    const onLocalCompany = vi.fn();
+    const item = build(platform,{onLocalCompany}).flatMap(m=>m.submenu ?? []).find(i=>i.id==="local-company");
+    expect(onLocalCompany).not.toHaveBeenCalled();
+    item.click();
+    expect(onLocalCompany).toHaveBeenCalledOnce();
+  });
+
   it.each(["darwin", "linux", "win32"])("opens the mobile account only from its menu on %s", platform => {
     const onAccountChat = vi.fn();
     const find = options => build(platform,options).flatMap(m=>m.submenu ?? []).find(i=>i.id==="account-chat");

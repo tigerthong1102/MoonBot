@@ -1,3 +1,4 @@
+import { isCompanyWindow, localCompanyWindow } from "./opc-window.mjs";
 import { clearForgottenEnvironment } from "./remote-sessions.mjs";
 import { phonePairingReadiness } from "./phone-pairing-readiness.mjs";
 import { createMacKeychainQuit, installQuitSignals } from "./mac-keychain-quit.mjs";
@@ -159,7 +160,7 @@ let desktopWorkspaceManager = null;
 let desktopWorkspaceOwner = null;
 let pendingOrganizationEntry = takeOrganizationDeepLink(process.argv);
 function appWindows() {
-  return BrowserWindow.getAllWindows().filter((win) => !isTalkPanel(win) && !isLocalAppWindow(win));
+  return BrowserWindow.getAllWindows().filter((win) => !isTalkPanel(win) && !isLocalAppWindow(win) && !isCompanyWindow(win));
 }
 const cloudEntry = createCloudEntry({
   reveal: () => { if (!desktopTray?.show()) activateExistingWindow(appWindows()); },
@@ -1492,6 +1493,7 @@ const inbox = createPersonalInbox({ safeStorage,
 });
 inbox.install(ipcMain, localOnly, requireMainWindowSender);
 
+const openLocalCompany = localCompanyWindow({ language: nativeText.language, skin: () => inbox.skin(mainWindow), t: nativeT, unavailable: () => void dialog.showMessageBox({ message: nativeT("native.menu.companyError") }) });
 function refreshApplicationMenu() {
   Menu.setApplicationMenu(
     buildApplicationMenu({
@@ -1502,6 +1504,7 @@ function refreshApplicationMenu() {
       onConnect: () => void workspaceMenuAction(openWorkspaceSettings),
       onOrganizationSignIn: () => queueOrganizationEntry("openmausbot://organization"),
       onForget: (id) => void workspaceMenuAction(() => forgetEnvironment(id)), settingsFile: { enabled: settingsFile.available(), onOpen: () => void settingsFile.open(), onReload: () => void settingsFile.reload() },
+      onLocalCompany: openLocalCompany,
       onAccountChat: accountChat.open ? () => accountChat.open(secureCredentialState?.read() ?? {}) : null,
       onPersonalInbox: inbox.origin() ? () => void workspaceMenuAction(() => inbox.open()) : null,
       onOpenSettings: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("app:open-settings"); },

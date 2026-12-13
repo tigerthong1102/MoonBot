@@ -76,6 +76,7 @@ const whereItLives = (environment) => (environment.kind === "local" ? environmen
  * @param {() => void} input.onAddFromClipboard
  * @param {() => void} input.onConnect
  * @param {(id: string) => void} input.onForget
+ * @param {() => void} [input.onLocalCompany]
  * @param {(() => void) | null} [input.onAccountChat]
  * @param {(() => void) | null} [input.onPersonalInbox]
  * @param {() => void} input.onOpenSettings
@@ -88,7 +89,7 @@ const whereItLives = (environment) => (environment.kind === "local" ? environmen
  * @param {{ enabled: boolean, onOpen: () => void, onReload: () => void } | null} [input.settingsFile] Open Settings File and
  *   Reload Settings, beside Settings… on macOS and in the File menu elsewhere; off unless This computer is on screen.
  */
-export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFromClipboard, onConnect, onForget, onOpenSettings, onPersonalInbox, onAccountChat, onOrganizationSignIn, onAddCloud, sublabels = {}, home = null, localPlace = true, openAtLogin = null, settingsFile = null, t = nativeText.englishText.t }) {
+export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFromClipboard, onConnect, onForget, onOpenSettings, onPersonalInbox, onAccountChat, onLocalCompany, onOrganizationSignIn, onAddCloud, sublabels = {}, home = null, localPlace = true, openAtLogin = null, settingsFile = null, t = nativeText.englishText.t }) {
   const isMac = process.platform === "darwin";
   const active = environments.find((e) => e.id === activeId) ?? null;
   const others = home ? environments.filter((e) => e.origin !== home.origin && e.kind !== "local") : [];
@@ -129,6 +130,7 @@ export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFr
   const atLogin = openAtLogin ? [{ id: "open-at-login", label: t("native.menu.openAtLogin"), type: "checkbox", checked: openAtLogin.checked, click: () => openAtLogin.onToggle(!openAtLogin.checked) }] : [];
   const roles = roleMenus(t, isMac);
   const inbox = onPersonalInbox ? [{ id: "personal-inbox", label: t("native.menu.personalInbox"), click: onPersonalInbox }] : [];
+  if (onLocalCompany) inbox.push({ id: "local-company", label: t("native.menu.localCompany"), click: onLocalCompany });
   if (onAccountChat) inbox.push({ id: "account-chat", label: t("native.menu.accountChat"), click: onAccountChat });
   const settings = { label: t("native.menu.settings"), accelerator: "CmdOrCtrl+,", click: () => onOpenSettings() };
   const fileItems = settingsFile ? [

@@ -84,7 +84,7 @@ function fixture() {
       return {
         id,
         model: body.model,
-        usage: { cost: 0.0000033, is_byok: false },
+        usage: { cost: options.noCost ? undefined : 0.0000033, is_byok: false },
         choices: [{ message: { content: "Draft" } }],
       };
     }
@@ -163,4 +163,17 @@ test("revoked authorization before dispatch", async () => {
     /signed_out/,
   );
   assert.equal(calls.length, 0);
+});
+test("missing completion cost preserves generation for later provider evidence", async () => {
+  const { draft, s, ai, options, calls } = fixture();
+  options.noCost = true;
+  options.pending = true;
+  assert.equal((await draft("a")).pending, true);
+  const row = s.get("SELECT * FROM ai_evidence");
+  assert.equal(row.generation, calls[0].id);
+  assert.equal(row.reported, null);
+  assert.ok(s.current("a").pending > 0);
+  options.pending = false;
+  assert.equal(await ai.reconcile("a", row.request), 4);
+  assert.equal(s.current("a").spent, 4);
 });

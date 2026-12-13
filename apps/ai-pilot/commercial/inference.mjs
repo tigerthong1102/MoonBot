@@ -198,13 +198,14 @@ export function inference(s, config, api = openRouter()) {
     const k = keyRow(r.id);
     const key = open(master, scope(r, k), k.sealed);
     const { data } = await api("generation?id=" + encodeURIComponent(r.generation), key);
+    const actual = micros(data.total_cost);
     check(
       data.id === r.generation &&
         data.external_user === digest(owner) &&
         [r.model, canonical(r.model)].includes(data.model) &&
         data.is_byok === false &&
         data.provider_name &&
-        micros(data.total_cost) === r.reported,
+        (r.reported === null || actual === r.reported),
       "pending_reconciliation",
     );
     s.ledger.tx(() => {
@@ -212,7 +213,7 @@ export function inference(s, config, api = openRouter()) {
         owner,
         request,
         data.id,
-        r.reported,
+        actual,
         { input: data.native_tokens_prompt, output: data.native_tokens_completion },
         false,
       );
@@ -223,9 +224,9 @@ export function inference(s, config, api = openRouter()) {
         owner,
         request,
       );
-      if (r.reported > r.held) s.run("UPDATE ai_controls SET paused=1 WHERE scope='inference'");
+      if (actual > r.held) s.run("UPDATE ai_controls SET paused=1 WHERE scope='inference'");
     });
-    return r.reported;
+    return actual;
   }
   async function draft(owner, { id, model, text }, authorize) {
     check(
@@ -279,18 +280,22 @@ export function inference(s, config, api = openRouter()) {
     s.reserve(owner, g.id, id, model, amount, k.cap);
     const response = await api("chat/completions", key, body);
     check(
-      /^gen-[A-Za-z0-9_-]+$/.test(response.id) &&
-        [model, canonical(model)].includes(response.model) &&
-        response.usage?.is_byok === false,
+      typeof response.id === "string" && /^gen-[A-Za-z0-9_-]{1,200}$/.test(response.id),
       "pending_reconciliation",
     );
-    s.run(
-      "INSERT INTO ai_evidence VALUES(?,?,?,NULL,NULL,?)",
-      owner,
-      id,
-      response.id,
-      micros(response.usage.cost),
+    s.run("INSERT INTO ai_evidence VALUES(?,?,?,NULL,NULL,NULL)", owner, id, response.id);
+    check(
+      [model, canonical(model)].includes(response.model) && response.usage?.is_byok !== true,
+      "pending_reconciliation",
     );
+    if (response.usage?.cost != null) {
+      s.run(
+        "UPDATE ai_evidence SET reported=? WHERE owner=? AND request=?",
+        micros(response.usage.cost),
+        owner,
+        id,
+      );
+    }
     const reply = response.choices?.[0]?.message?.content;
     check(typeof reply === "string" && reply.length, "pending_reconciliation");
     try {

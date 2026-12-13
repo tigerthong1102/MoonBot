@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createControlPlaneClient } from "../../../electron/control-plane-client.mjs";
 import { mobileSessions } from "../mobile-sessions.mjs";
 import { Fault } from "../ledger.mjs";
-import { plans } from "./catalog.mjs";
+import { plans, planFor } from "./catalog.mjs";
 import { models } from "./inference.mjs";
 import { requireState as check } from "./periods.mjs";
 
@@ -56,7 +56,24 @@ function account(s, owner) {
   };
 }
 function dashboard(s) {
+  const rows = s.all(
+    `SELECT p.plan,p.fee,p.frozen,c.amount,c.state FROM ai_periods p JOIN grants g ON g.id=p.grantId LEFT JOIN ai_commissions c ON c.payment=g.payment`,
+  );
+  const total = s.get("SELECT coalesce(sum(cost),0) AS amount FROM requests WHERE state='settled'").amount;
+  const holds = s.all(
+    `SELECT r.owner,r.id,r.created,e.generation,a.held FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id WHERE r.state='held'`,
+  );
+  const gross = rows.reduce((n, r) => n + planFor(r.plan).amount, 0);
+  const processing = rows.some((r) => r.fee === null) ? null : rows.reduce((n, r) => n + r.fee, 0);
+  const referral = rows.reduce((n, r) => n + (r.amount ?? 0), 0);
+  const estimate =
+    processing === null || holds.length || rows.some((r) => r.frozen)
+      ? null
+      : gross - processing - referral - Math.ceil((total * 1055) / 10000000);
   return {
+    totals: { gross, processing, referral, estimate, total, pending: holds.reduce((n, r) => n + r.held, 0) },
+    holds,
+
     controls: s.all("SELECT * FROM ai_controls"),
     accounts:
       s.all(`SELECT c.owner,c.state,g.payment,g.start,g.end,p.plan,p.frozen,g.credits,g.spent,p.fee,p.tax,k.state provisioning,k.hash,
@@ -251,8 +268,11 @@ export function accountServer(
             body.micros <= g.credits,
         );
         s.run("UPDATE ai_periods SET ceiling=? WHERE grantId=?", body.micros, g.id);
-      } else if (path === "/draft") return json(await ai.draft(owner, body, authorize));
-      else if (path === "/checkout")
+      } else if (path === "/draft") {
+        const result = await ai.draft(owner, body, authorize);
+        await authorize();
+        return json(result);
+      } else if (path === "/checkout")
         return json({ url: await billing.checkout(owner, user.email, body.plan, authorize) });
       else if (path === "/manage")
         return json({ url: await billing.manage(owner, body.action, body.plan, authorize) });

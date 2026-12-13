@@ -1,11 +1,11 @@
 import {reviewCost} from "../apps/ai-pilot/opc-ken-history.mjs";
-import {campaignForTest,audienceTest,buyerQuestion,buyerQuestionsFor,pitchTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
+import {filmInvitation,campaignForTest,audienceTest,buyerQuestion,buyerQuestionsFor,pitchTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
 import {buyerStep,openTurn,checkTask,discuss,finishTurn} from "./opc-room.mjs";
 import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
 import {canRevise} from "./opc-revisions.js";
 import {adjust,intervention,assemble,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
 import {buyerReview,produceShort} from "./opc-film.mjs";
-import {campaignReview,campaignSchema,salesActionsFor,operationsSchema,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
+import {usableFilmCopy,campaignReview,campaignSchema,salesActionsFor,operationsSchema,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
 import {calendarDate,financeReview,reviewInput,reviewSummary} from "./opc-results.mjs";
 import {randomUUID,createHash} from "node:crypto";
 import nativeText from "./native-text.cjs";
@@ -147,6 +147,8 @@ export function localObjectives(http,execute) {
             priorVariable=last.variable;
             reuse=reusableTeam(last);
             const campaign=last.answers.find(a=>a.key==="marketing" && !a.warnings.length);
+            const title=last.answers.find(a=>a.key==="film")?.film?.captions?.[0];
+            if (campaign && title && metric==="leads") check(usableFilmCopy(campaign.deliverable.split("\n").slice(0,-1).join(" "),title),"opc_invalid");
             if (campaign && metric==="leads") campaignBaseline=campaignForTest(campaign);
             const film=last.answers.find(a=>a.key==="film" && !a.warnings?.length);
             baseline=film?.film;
@@ -336,7 +338,6 @@ export function localObjectives(http,execute) {
             research:"deliverable must discuss the actual n8n pricing excerpt. Explicitly distinguish evidence about this competitor from assumptions about market demand.",
           };
           if (policy) {
-            directions.research="Explain the YouTube original creation requirement. In basis cite YouTube and distinguish policy from eligibility or actual revenue.";
             directions.marketing=directions.marketing.replace("n8n excerpt","YouTube policy excerpt");
           }
           const short=key==="marketing"?objective.answers.find(a=>a.key==="film"):undefined;
@@ -351,18 +352,28 @@ export function localObjectives(http,execute) {
           if (short && !short.warnings.length) directions.marketing+=" Introduce the supplied film title and story only. No exclusivity, rights or compliance claims. No references to platform eligibility.";
           const previous=correction?objective.answers.find(a=>a.key===key)?.deliverable:undefined;
           const finance=key==="finance",sales=key==="sales",campaign=key==="marketing";
+          const policyCheck=policy && key==="research";
+          const invitation=policy && short && !short.warnings.length?filmInvitation(short.film.business,fields.locale==="vi"):undefined;
           const prompt=policy && campaign && short?
-            "Introduce the supplied film by title and story only. No claims of uniqueness, exclusivity, rights, earnings, availability or compliance. No invitations, digits, prices, links or calls to action in deliverable. Choose cta, channel and timing after approval.":
-            policy && key==="research"?directions.research+" Suggest one specific check in next.":
+            "Write one enticing sentence about the film. Include the exact title from film[0] and a story detail from the other captions. No claims of uniqueness, exclusivity, rights, earnings, availability or compliance. No invitations, digits, prices, links or calls to action in deliverable. Choose channel and timing after approval."+(invitation?"":" Choose cta."):
+            policyCheck?"Using the YouTube excerpt, suggest one specific originality check for the owner before publication. No claims of eligibility or revenue.":
             finance||sales||key==="operations"||(campaign && !linked)?directions[key]:assignment+" "+directions[key]+
             " In basis cite the actual evidence and its limits. Do not introduce amounts or commitments."+(campaign?"":" In next give one specific follow-up.");
           const answer=await ask(key,prompt,
+            policyCheck?{goal,product:fields.product,evidence,correction:correction?.feedback}:
+            invitation?{film:short.film.captions,audience:fields.audience,previous,correction:correction?.feedback}:
             {...(sales||finance?{}:key==="operations"?{assignment:objective.plan[key]}:{goal,assignment:objective.plan[key]}),fields:finance?{entries:fields.entries,direction:fields.direction}:fields,evidence,experiment:objective.variable && (campaign || key==="operations")?objective.plan.strategy:undefined,film:short?.warnings.length?undefined:short?.film?.captions,
               previous:sales||finance?undefined:previous,correction:correction?.feedback},
-            key==="operations"?["deliverable","metric"]:sales?["deliverable","pending"]:finance?["basis","deliverable"]:campaign?["deliverable",...(linked && !(policy && short)?["basis"]:[]),"cta","channel","next"]:["deliverable","basis","next"],
+            policyCheck?["next"]:key==="operations"?["deliverable","metric"]:sales?["deliverable","pending"]:finance?["basis","deliverable"]:campaign?["deliverable",...(linked && !(policy && short)?["basis"]:[]),...(invitation?[]:["cta"]),"channel","next"]:["deliverable","basis","next"],
             short?[...(linked?[reference.task]:[]),short.task]:linked?reference.task:undefined,finance?{basis:{enum:fields.entries.map(entry=>entry.category)},
               deliverable:{enum:fields.direction==="in"?["payment"]:["invoice","receipt"]}}:
               sales?salesSchema(fields):campaign?campaignSchema:key==="operations"?operationsSchema:undefined);
+          if (policyCheck) {
+            answer.deliverable=fields.locale==="vi"?
+              "YouTube yêu cầu nội dung nguyên bản. Nếu dùng tư liệu của người khác, cần biến đổi đáng kể.":
+              "YouTube calls for original work and substantial changes to any borrowed material.";
+            answer.basis=fields.locale==="vi"?"Trích đoạn này chưa chứng minh kênh được phép kiếm tiền.":"This excerpt does not establish channel eligibility.";
+          }
           const warnings=[];
           if (short?.warnings.length) warnings.push("stale_film");
           if (linked && !(policy && short) && !(policy?/youtube/i:/n8n/i).test(answer.basis)) warnings.push("missing_citation");
@@ -377,12 +388,6 @@ export function localObjectives(http,execute) {
             if (/[0-9$€₫%]/.test(copy)) warnings.push("terms");
           }
           if (Object.values(answer).some(calendarDate)) warnings.push("calendar_date");
-          if (key==="research" && policy && evidence) {
-            answer.deliverable=fields.locale==="vi"?
-              "YouTube yêu cầu nội dung nguyên bản. Nếu dùng tư liệu của người khác, cần biến đổi đáng kể.":
-              "YouTube calls for original work and substantial changes to any borrowed material.";
-            answer.basis=fields.locale==="vi"?"Trích đoạn này chưa chứng minh kênh được phép kiếm tiền.":"This excerpt does not establish channel eligibility.";
-          }
           if (key==="operations") operationsReview(fields,answer,warnings);
           if (campaign) {
             if (!linked) answer.basis=fields.product;
@@ -392,7 +397,9 @@ export function localObjectives(http,execute) {
               if (/độc (?:quyền|bản|nhất)|đủ điều kiện|đáp ứng|tuân thủ|exclusive|unique|one.of.a.kind|eligible|compli(?:ant|es)/iu.test(answer.deliverable))
                 warnings.push("unverified_reference");
             }
-            campaignReview(fields,answer,warnings);
+            if (short && !short.warnings.length && !usableFilmCopy(answer.deliverable,short.film.captions[0]))
+              warnings.push("incomplete");
+            campaignReview(fields,answer,warnings,invitation);
           }
           if (finance) financeReview(fields,answer,warnings);
           if (sales) salesReview(fields,answer,warnings);

@@ -85,3 +85,29 @@ it("recognizes only approved audience descriptions from older drafts in either l
     expect(campaignForTest({...before,basis:basis+" extra",split:"unknown"}).split).toBeUndefined();
   }
 });
+
+it.each(["commission","licensing","sponsorship"])("asks for a specific %s quote from the first draft",async business=>{
+  const {filmInvitation,pitchTest}=await import("./opc-usage.mjs");
+  for (const vi of [true,false]) {
+    const invitation=filmInvitation(business,vi);
+    expect(invitation).toMatch(vi?/báo giá|đề xuất tài trợ/:/quote|sponsorship proposal/);
+    const previous={deliverable:"Story\n"+invitation,next:"Hold"};
+    const result=await pitchTest(async(_role,_prompt,data)=>{
+      expect(data.choices).toHaveLength(2);
+      expect(data.choices).not.toContain(invitation);
+      return {invitation:"0"};
+    },previous,"Studio",vi,[],undefined,business);
+    expect(result.warnings).toEqual([]);
+    expect(result.deliverable).not.toBe(previous.deliverable);
+  }
+});
+
+it("excludes the current segment and blocks an unchanged audience experiment",async()=>{
+  const {audienceTest}=await import("./opc-usage.mjs");
+  const previous={split:"market",deliverable:"Copy",next:"After approval"};
+  const draft=await audienceTest(async(_role,_prompt,_data,_keys,_deps,schema)=>{
+    expect(schema.split.enum).toEqual(["role","history"]);
+    return {split:"market"};
+  },previous,"Studios",false,[]);
+  expect(draft.warnings).toContain("unverified_reference");
+});

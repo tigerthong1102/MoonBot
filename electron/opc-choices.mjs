@@ -111,16 +111,23 @@ export function salesActionsFor(roles,quote) {
   };
 }
 
-export function campaignReview(fields,answer,warnings) {
+export function usableFilmCopy(text,title) {
+  const normalize=value=>value.normalize("NFC").toLowerCase().replace(/\s+/gu," ").trim();
+  const copy=normalize(text),name=normalize(title);
+  return !!name && copy.includes(name) && copy.replace(name,"").length>=10 &&
+    !/(?:không thể (?:thực hiện|đáp ứng|hỗ trợ|giúp|cung cấp|viết|tạo)|vi phạm chính sách|xin lỗi|dữ liệu đầu vào|\b(?:cannot|can['’]t|unable to|i refuse|as an ai|sorry|content policy)\b)/iu.test(copy);
+}
+
+export function campaignReview(fields,answer,warnings,invitation) {
   const vi=fields.locale==="vi";
   const extra=answer.deliverable.normalize("NFC").replaceAll(fields.product.normalize("NFC"),"");
   if (/(?:mới|đã|vừa)\s+(?:chính thức\s+)?(?:ra mắt|phát hành|có mặt)|(?:thử|sử dụng|dùng|đăng ký|tải) ngay|\b(?:just launched|now available|available now|already released|try (?:it )?now|sign up today)\b/iu.test(extra))
     warnings.push("availability");
-  const cta=pick(invitations,answer.cta,vi);
+  const cta=invitation??pick(invitations,answer.cta,vi);
   const channel=pick(channels,answer.channel,vi);
   const when=pick(timing,answer.next,vi);
   if (!cta || !channel || !when) warnings.push("incomplete");
-  if (cta) answer.deliverable=answer.deliverable.trim()+"\n"+cta;
+  if (cta && !warnings.length) answer.deliverable=answer.deliverable.trim()+"\n"+cta;
   answer.next=channel && when?(vi?"Đề xuất dùng ":"Suggested channel is ")+channel+", "+when+".":"";
   delete answer.channel;
   delete answer.cta;

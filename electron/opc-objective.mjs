@@ -206,7 +206,8 @@ export function localObjectives(http,execute) {
             delete fields.source;
           }
           const reference=objective.answers.find(a=>a.key==="research");
-          const linked=key==="marketing" && roles.includes("research");
+          const linked=key==="marketing" && roles.includes("research") &&
+            (!correction || objective.answers.some(a=>a.key===key && a.evidence));
           if (linked) check(reference?.evidence);
           const evidence=key==="research" ? reference?.evidence ?? await research(http,signal)
             : linked ? reference.evidence : undefined;

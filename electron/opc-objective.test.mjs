@@ -52,7 +52,7 @@ async function setup(onCall=()=>{},fields={}) {
   const plan={action:"kenPlan",id,confirm:id,revision,roles:["marketing","sales"],model,goal:profile.goal};
   const read=async()=>(await store.run({action:"read",id})).data;
   const next=(data,action="kenApprove")=>({action,id,confirm:id,objective:data.objective.id,attempt:data.objective.attempt,revision:data.revision,limit:data.objective.limit,model});
-  return {prompts,store,session,plan,read,next};
+  return {prompts,store,session,plan,read,next,http};
 }
 it.each([
   ["Contact Bakery for details.",false],
@@ -470,4 +470,29 @@ it.each(["Sổ Hẹn mới ra mắt giúp quản lý lịch chụp.","Hãy thử
   const fixed=(await store.run({...next(review,"kenCorrect"),role:"marketing",feedback:"Remove launch claims.",limit:5})).data;
   expect(fixed.objective.answers[0].warnings).toEqual([]);
   expect(fixed.objective.calls).toHaveLength(5);
+});
+
+it.each([false,true])("keeps the approved research sharing scope during a saved campaign revision · shared=%s",async shared=>{
+  const {localObjectives}=await import("./opc-objective.mjs");
+  const {store,plan,prompts,next,http}=await setup();
+  const proposal=(await store.run({...plan,roles:["marketing","research"],publicResearch:true})).data;
+  let data=structuredClone((await store.run(next(proposal))).data);
+  const [research,marketing]=data.objective.answers;
+  if (!shared) {
+    delete marketing.evidence;
+    marketing.warnings=[];
+    data.objective.calls[2].dependsOn=[data.objective.calls[0].id];
+  }
+  const runner=localObjectives(http,(body,_,objective)=>{
+    if (body.action==="kenCommit") data={...data,revision:data.revision+1,objective};
+    return {data};
+  });
+  const updated=await runner.handle({...next(data,"kenCorrect"),role:"marketing",limit:6,feedback:"Shorten the post."});
+  const {answers,calls,status}=updated.data.objective;
+  expect(status).toBe("review");
+  expect(calls).toHaveLength(6);
+  expect(calls[4].dependsOn).toEqual(shared?[calls[0].id,research.task]:[calls[0].id]);
+  expect(prompts[4].evidence).toEqual(shared?research.evidence:undefined);
+  expect(answers[1].evidence).toEqual(prompts[4].evidence);
+  expect(answers[1].warnings.includes("missing_citation")).toBe(shared);
 });

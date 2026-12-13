@@ -201,6 +201,7 @@ export function companyStore(db, {localOnly = false} = {}) {
         history.archive(owner,id,[task],now);
         delete task.plan;
         delete task.occurrence;
+        delete task.verifiedAt;
         delete task.origin;
         task.id = randomUUID();
         task.createdAt = task.sourceUpdatedAt = now;

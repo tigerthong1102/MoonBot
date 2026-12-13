@@ -118,7 +118,8 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     try { await pending; } finally { active=false; clearInterval(timer); }
   }
   const conversation=o?.direct && o.advisory && o.status==="review" && !o.summary?.replaced?.length;
-  box.append(node("h3",conversation?t("kenGoal.direct"):"Ken · "+(o?states[o.status]:t("kenGoal.plan"))));
+  const tracking=o?.direct && o.advisory && o.status==="accepted";
+  box.append(node("h3",tracking?t("kenGoal.tracking"):conversation?t("kenGoal.direct"):"Ken · "+(o?states[o.status]:t("kenGoal.plan"))));
   for (const previous of data.previousGoals??[]) {
     const history=node("details");
     history.append(node("summary",t("kenGoal.archived")+" · "+previous.goal));
@@ -289,6 +290,13 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   if (o.autoTeam && (o.team || (o.advisory && !o.summary?.replaced?.length)) &&
       ["review","accepted"].includes(o.status) && !data.paused && !data.stale)
     box.append(roomPanel(o,{node,t,names,scope,button,request,launch}));
+  if (conversation && !data.paused && !data.stale) {
+    const track=node("details");
+    track.append(node("summary",t("kenGoal.trackDecision")),node("p",t("kenGoal.trackScope")));
+    line(t("kenGoal.answer"),o.summary.decision,track);
+    button(t("kenGoal.confirmTracking"),()=>request("kenAccept",{...scope,checkedFacts:true}),track);
+    box.append(track);
+  }
   if (!conversation && o.status==="review" && !data.paused && !data.stale) {
     const check=checkbox(box,t("checkedFacts"));
     check.disabled=!!(o.advisory && o.summary?.replaced?.length);
@@ -343,12 +351,12 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     panel.oninput=metric.onchange=validate;
     validate();
     box.append(panel);
-    if (last) panel.open=true;
+    if (tracking || last) panel.open=true;
     if (last && !last.gap) box.append(node("p",t("kenGoal.targetMet")));
     if (needsReach(last)) box.append(node("p",t("kenGoal.holdForReach")));
     else if (last?.gap>0) {
       if (o.costReview?.estimate.estimatedSavingsPerOutcome<0) box.append(node("p",t("kenGoal.simplify")));
-      box.append(node("p",t(o.autoTeam && o.team && !o.missing?.length?"kenGoal.reuse":"kenGoal.scope")));
+      box.append(node("p",t(tracking?"kenGoal.adaptDirect":o.autoTeam && o.team && !o.missing?.length?"kenGoal.reuse":"kenGoal.scope")));
       button(t("kenGoal.adapt"),()=>launch("kenPlan",{autoTeam:true,goal:o.goal,followUp:o.id,model:o.model}));
     }
   }

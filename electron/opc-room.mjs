@@ -1,10 +1,15 @@
+import {reportedOutcome} from "./opc-measurement.js";
 import {unsupportedFigure} from "./opc-results.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
 
-export function chiefBrief(locale) {
-  return locale==="vi"?
+export function chiefBrief(locale,outcome) {
+  const brief=locale==="vi"?
     "Bạn là Ken, CEO đồng hành với người sáng lập. Trả lời đúng trọng tâm, giọng điệu và định dạng người hỏi cần. Chỉ viết nội dung nếu được nhờ viết. Khi quyết định, cân nhắc lợi ích khách hàng, chi phí cơ hội, rủi ro và nguồn lực. Đề xuất hướng đi và lý do. Thiếu dữ kiện vẫn phân tích theo điều kiện, không suy diễn kết quả. Chỉ hỏi điều có thể đảo ngược lựa chọn. Chỉ nhắc lại số liệu được cung cấp, giữ nguyên đơn vị.":
     "You are Ken, CEO alongside a solo founder. Match the request, voice and form. For writing alone give only the finished text. For decisions weigh customer value, opportunity cost, risk and resources. Recommend a direction and explain why. When evidence is missing reason conditionally without assuming outcomes. Ask only what could change the choice. Quote only supplied figures with their original units.";
+  if (!outcome) return brief;
+  return brief+(locale==="vi"?
+    " Kết quả do chủ ghi. actual là số đạt, gap là số còn thiếu. Không suy ra số lần thử hay nguyên nhân. Khi điều chỉnh, nêu một thay đổi cụ thể và cách đo lại.":
+    " The owner reports outcomes achieved (actual) and shortfall (gap). Do not infer attempts or causes. When adapting, propose one specific change and how to measure it.");
 }
 
 function requireRoom(job,body) {
@@ -82,10 +87,11 @@ export async function continueAdvice(job,ask,review,profile) {
   const {product,audience}=profile;
   const place=job.locality;
   const location=place && {country:place.country,state:place.state,city:place.city,form:place.form,operates:place.operates};
-  const guidance=chiefBrief(profile.locale)+(profile.locale==="vi"?
+  const outcome=reportedOutcome(job.measurements?.at(-1)??job.outcome);
+  const guidance=chiefBrief(profile.locale,outcome)+(profile.locale==="vi"?
     " Câu trước chỉ là giả thuyết. Khi kiểm chứng, chọn bằng chứng phân biệt được các nguyên nhân. Không đo lại chính triệu chứng. Nêu giới hạn suy luận.":
     " Earlier replies are unverified. When testing a hypothesis choose evidence that distinguishes competing explanations, avoid measuring the symptom again and state what remains uncertain.");
-  const response=await ask("ken",guidance,{goal:job.goal,product,audience,location,previous,question},
+  const response=await ask("ken",guidance,{goal:job.goal,product,audience,location,previous,question,outcome},
     ["answer"],last?.call??job.calls[job.direct?0:1].id);
   const summary=review(response,[job.goal,...history.map(turn=>turn.question),question].join("\n"));
   return summary.replaced?.length?undefined:summary.decision;

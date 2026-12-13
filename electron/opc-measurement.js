@@ -1,3 +1,9 @@
+export function reportedOutcome(row) {
+  if (!row) return;
+  const {metric,actual,target,gap,reach}=row;
+  return {metric,actual,target,gap,reported:true,...(reach===undefined?{}:{reach})};
+}
+
 export function validReach(metric,actual,reach) {
   return reach===undefined || (metric==="leads" && Number.isSafeInteger(reach) && reach>=0 && reach>=actual);
 }

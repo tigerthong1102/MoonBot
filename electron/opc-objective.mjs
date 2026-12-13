@@ -1,4 +1,4 @@
-import {needsReach} from "./opc-measurement.js";
+import {needsReach,reportedOutcome} from "./opc-measurement.js";
 import {reviewCost} from "../apps/ai-pilot/opc-ken-history.mjs";
 import {approvedPolicyCheck,filmInvitation,campaignForTest,audienceTest,buyerQuestion,buyerQuestionsFor,pitchTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
 import {chiefBrief,openTurn,checkTask,continueAdvice,discuss,finishTurn} from "./opc-room.mjs";
@@ -117,7 +117,7 @@ export function localObjectives(http,execute) {
       if (action==="kenMeasure") return save({...objective,measurements:observe(objective,body)});
       const planning=action==="kenPlan",correcting=action==="kenCorrect";
       const auto=planning && body.autoTeam===true;
-      const direct=body.direct===true;
+      let direct=body.direct===true;
       if (body.direct!==undefined) check(direct && auto && body.followUp===undefined && body.publicResearch===undefined && body.departmentModels===undefined,"opc_invalid");
       let correction;
       const meeting=action==="kenMeet";
@@ -147,12 +147,13 @@ export function localObjectives(http,execute) {
             check(last?.status==="accepted" && last.id===body.followUp && last.measurements?.length &&
               last.source===record.profile.updatedAt && last.goal===goal,"opc_changed");
             const measurement=last.measurements.at(-1);
-            const {metric,actual,target,gap,reach}=measurement;
+            const {metric,actual,target,gap}=measurement;
             check(!needsReach(measurement),"opc_invalid");
             check(gap>0 && actual<target,"opc_invalid");
             check(last.model===model && last.digest,"opc_invalid");
             digest=last.digest;
-            outcome={metric,actual,target,gap,reported:true,...(reach===undefined?{}:{reach})};
+            outcome=reportedOutcome(measurement);
+            direct=last.direct===true && last.advisory===true;
             priorVariable=last.variable;
             reuse=reusableTeam(last);
             const campaign=last.answers.find(a=>a.key==="marketing" && !a.warnings.length);
@@ -232,7 +233,8 @@ export function localObjectives(http,execute) {
         return answer;
       }
       const assess=(response,goal,found=objective.found??[])=>reviewAdvice(response,record.profile.locale==="vi",
-        value=>mentionsOffer(value,record.profile.product),[goal,...found.map(note=>note.text)].join("\n"),record.profile);
+        value=>mentionsOffer(value,record.profile.product),[goal,...found.map(note=>note.text)].join("\n"),
+        record.profile,reportedOutcome(objective.measurements?.at(-1)??objective.outcome));
       if (meeting) {
         const answer=objective.advisory?await continueAdvice(objective,ask,assess,record.profile):await discuss(objective,ask,record.profile.locale);
         current();
@@ -250,7 +252,7 @@ export function localObjectives(http,execute) {
         if (objective.baseline && !roles.includes("film")) roles.splice(Number(roles.includes("research")),0,"film");
         if (!roles.length && !missing.length && lead==="ken") {
           const {product,audience,stage}=record.profile;
-          const guidance=chiefBrief(record.profile.locale);
+          const guidance=chiefBrief(record.profile.locale,objective.outcome);
           const proposal=await ask("ken",guidance,
             {goal:objective.goal,product,audience,stage,found,outcome:objective.outcome,locality:objective.locality},["answer"]);
           const summary=assess(proposal,objective.goal,found);

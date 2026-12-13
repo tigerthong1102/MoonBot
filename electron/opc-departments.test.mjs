@@ -1078,3 +1078,51 @@ it.each([[3,"3",true],[0,"0",true],[3,"4",false],[3,"3%",false],[3,"8",false],[u
     });
     expect(reply).toBe(ok?answer:undefined);
   });
+
+it.each([
+  ["The measured shortfall is 2 tests.",true],
+  ["We recorded 3 tests against a target of 5.",true],
+  ["The shortfall is 2%.",false],
+  ["We recorded 4 tests.",false],
+  ["The supporting record says 812.",false],
+])("checks the adapted recommendation against exactly the reported counts: %s",async(reply,valid)=>{
+  const {store,execute,plan,page,calls}=await setup("ken","How should I test demand?");
+  const accepted=(await store.run({...execute,action:"kenAccept",checkedFacts:true})).data;
+  const measured=(await store.run({...execute,revision:accepted.revision,action:"kenMeasure",
+    metric:"tests",target:5,actual:3,source:"Private entry 812",confirmMeasurement:true})).data;
+  page.reply=reply;
+  const next=(await store.run({...plan,revision:measured.revision,followUp:execute.objective})).data;
+  expect(calls.at(-1).data.outcome).toEqual({metric:"tests",target:5,actual:3,gap:2,reported:true});
+  expect(JSON.stringify(calls)).not.toContain("Private entry");
+  expect(next.objective.summary.decision===reply).toBe(valid);
+  const approval=await store.run({...execute,action:"kenAccept",checkedFacts:true,revision:next.revision,objective:next.objective.id});
+  expect(approval.data?.objective?.status==="accepted").toBe(valid);
+});
+
+it("adapts direct advice in one call and keeps only the current counts in follow-up questions",async()=>{
+  const {store,execute,plan,calls,page,sources}=await setup("ken","How should I check demand?",undefined,undefined,{direct:true});
+  const accepted=(await store.run({...execute,action:"kenAccept",checkedFacts:true})).data;
+  const sample={...execute,action:"kenMeasure",metric:"leads",target:9,source:"Private entry 812",confirmMeasurement:true};
+  const measured=(await store.run({...sample,revision:accepted.revision,actual:0,reach:27})).data;
+  page.reply="No leads from 27 views. The gap is 9.";
+  const next=(await store.run({...plan,direct:undefined,revision:measured.revision,followUp:execute.objective})).data;
+  expect(next.objective).toMatchObject({advisory:true,direct:true,limit:1,roles:[],summary:{decision:page.reply}});
+  expect(calls).toHaveLength(2);
+  expect(calls.at(-1).data).not.toHaveProperty("tools");
+  const objective=next.objective.id;
+  const turn={...execute,action:"kenMeet",target:"ken",question:"Summarize the result.",objective,limit:2,revision:next.revision};
+  page.reply="0 of 9 leads after 27 views.";
+  const discussed=(await store.run(turn)).data;
+  expect(discussed.objective.room.at(-1)).toMatchObject({status:"answered",answer:page.reply});
+  expect(calls.at(-1).data.outcome).toEqual({metric:"leads",target:9,actual:0,reach:27,gap:9,reported:true});
+  const ok=(await store.run({...execute,action:"kenAccept",checkedFacts:true,objective,revision:discussed.revision})).data;
+  const later=(await store.run({...sample,objective,revision:ok.revision,actual:4,reach:31})).data;
+  const stale=(await store.run({...turn,revision:later.revision,limit:3})).data;
+  expect(stale.objective.room.at(-1).status).toBe("unverified");
+  expect(calls.at(-1).data.outcome).toEqual({metric:"leads",target:9,actual:4,reach:31,gap:5,reported:true});
+  page.reply="4 leads, gap of 5.";
+  const fresh=(await store.run({...turn,revision:stale.revision,limit:4})).data;
+  expect(fresh.objective.room.at(-1)).toMatchObject({status:"answered",answer:page.reply});
+  expect(JSON.stringify(calls)).not.toContain("Private entry");
+  expect(sources).toEqual([]);
+});

@@ -46,8 +46,9 @@ export function unsupportedFigure(value,sources) {
   return figures(value).some(n=>!supplied.has(n));
 }
 
-export function reviewAdvice({answer},vi,offer,goal,profile) {
-  const unsupported=value=>offer(value) || unsupportedFigure(value,[goal,profile.product,profile.audience]) || /(?:…|\.{3})\s*$/u.test(value);
+export function reviewAdvice({answer},vi,offer,goal,profile,outcome) {
+  const counts=[outcome?.target,outcome?.actual,outcome?.gap,outcome?.reach].filter(Number.isSafeInteger).map(String);
+  const unsupported=value=>offer(value) || unsupportedFigure(value,[goal,profile.product,profile.audience,...counts]) || /(?:…|\.{3})\s*$/u.test(value);
   return reviewNarrative({decision:answer},vi,unsupported,goal,profile,{checkedPercentages:true});
 }
 

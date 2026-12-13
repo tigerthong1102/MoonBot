@@ -24,7 +24,7 @@ public struct CompanyRecord: Decodable, Sendable, Identifiable {
     public let ken: KenOffer?
     public struct Draft: Decodable, Identifiable, Sendable {
         public let id, kind, output, status: String
-        public let ken: Bool?
+        public let ken, incomplete: Bool?
         public let model: String?
         public let modelCalls, providerCostMicros: Int?
     }

@@ -359,6 +359,7 @@ for (const delayed of [false,true])
     assert.equal(record.tasks.length,1);
     const [task]=record.tasks;
     assert.equal(task.status,"rejected");
+    assert.equal(task.incomplete,true);
     assert.match(task.output,/incomplete/i);
     assert.doesNotMatch(task.output,/discount/);
     assert.equal(task.modelCalls,1);

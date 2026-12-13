@@ -1,6 +1,7 @@
 import { MOBILE_ASSISTANT, MOBILE_TITLE } from "./mobile-identity.mjs";
 import {workAdmission,requireFresh as requireCompanySource} from "./opc-work.mjs";
 import { opcEntitled } from "./opc-commercial.mjs";
+import {planDelivery} from "./opc-delivery.mjs";
 import {nativeCompany} from "./opc-native.mjs";
 import { companyStore, managedPlan } from "./opc.mjs";
 import { phoneClock } from "./mobile-clock.mjs";
@@ -124,6 +125,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   db.prepare("INSERT OR IGNORE INTO mobile_identity_authority VALUES (1,?)").run(accounts.origin);
   if (db.prepare("SELECT origin FROM mobile_identity_authority WHERE singleton=1").get().origin !== accounts.origin)
     throw new Error("Mobile account issuer differs from the existing database");
+  const deliveries=planDelivery(db,company);
   const handoff = mobileHandoff(db,accounts);
   const personalAI = mobileOpenRouter(ledger, settings, http);
   const reconciliation = personalReconciliation(db,settings,http);
@@ -480,28 +482,41 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (body.action==="kenPlan") {
         if (!ken) throw new Fault(403,"opc_disabled");
         const {id,revision}=body;
-        const source=()=>withSession(()=>{
+        const source=task=>withSession(()=>{
           ledger.requireOpen(owner);
           const record=company(owner,{action:"read",id});
-          if (record.revision!==revision || record.plan || record.tasks.some(t=>t.kind==="brief") ||
+          const waiting=deliveries.pending(owner,id);
+          if ((waiting && waiting.task!==task) || record.revision!==revision || record.plan || record.tasks.some(t=>t.ken) ||
               initialGeneration!==historyGeneration(owner)) throw new Fault(409,"opc_changed");
           requireCompanySource(record,Date.now());
           return record.profile;
         });
-        const result=await ken.plan(owner,body,verifyIssuer,source);
+        if (typeof id!=="string") throw new Fault(409,"opc_changed");
+        const result=await ken.plan(owner,body,verifyIssuer,source,(profile,answer)=>withSession(()=>{
+          ledger.requireOpen(owner);
+          if (initialGeneration!==historyGeneration(owner)) throw new Fault(409,"history_changed");
+          deliveries.stage(session,id,profile,answer);
+        }));
         return json(200,withSession(()=>{
           ledger.requireOpen(owner);
           if (initialGeneration!==historyGeneration(owner)) throw new Fault(409,"opc_changed");
           company(owner,{action:managedPlan,id,revision,result});
+          deliveries.delivered(owner,id,result.id);
           return nativeCompany(company,owner,{action:"read",id});
         }));
       }
       return json(200,withSession(()=>{
         ledger.requireOpen(owner);
         if (!canUseCompany(owner)) throw new Fault(403,"opc_disabled");
+        if (ken && body.action==="visit")
+          deliveries.restore(session,company(owner,{action:"read",id:body.id}),ken);
         const view=nativeCompany(company,owner,body);
-        if (ken && view.available?.includes("brief") && !company(owner,{action:"read",id:view.id}).plan)
-          view.ken=ken.offer(owner,view.id,view.revision);
+        if (ken && view.tasks && !view.tasks.some(t=>t.ken) && !view.stale && !view.revoked && !view.paused) {
+          const record=company(owner,{action:"read",id:view.id});
+          if (body.action==="resume" && deliveries.restore(session,record,ken))
+            return nativeCompany(company,owner,{action:"read",id:view.id});
+          if (!record.plan && !deliveries.pending(owner,view.id)) view.ken=ken.offer(owner,view.id,view.revision);
+        }
         return view;
       }));
     }

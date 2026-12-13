@@ -73,7 +73,7 @@ public enum CompanyAction: Sendable {
         switch self {
         case let .kenPlan(record, model):
             guard let offer = record.ken, !record.paused, !record.revoked, !record.stale,
-                  record.available.contains("brief"), offer.models.contains(model), !model.isEmpty,
+                  !record.tasks.contains(where: { $0.ken == true }), offer.models.contains(model), !model.isEmpty,
                   offer.ceiling(for: model) > 0, offer.available >= offer.ceiling(for: model)
             else { throw CocoaError(.coderInvalidValue) }
             guard offer.isConsistent else { throw CocoaError(.coderInvalidValue) }

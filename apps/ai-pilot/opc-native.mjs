@@ -1,5 +1,5 @@
 import {Fault} from "./ledger.mjs";
-import {readyFor,workKinds} from "./opc-roles.js";
+import {isCompanyDraft,readyFor,workKinds} from "./opc-roles.js";
 
 export function nativeCompany(company,owner,body) {
   const {action}=body;
@@ -12,6 +12,6 @@ export function nativeCompany(company,owner,body) {
   const available=paused || revoked || stale ? [] :
     workKinds.filter(kind=>readyFor(kind,profile) && !tasks.some(task=>task.kind===kind));
   return {hasRemaining:Boolean(result.remaining?.length),id,revision,name,goal,priority,deadline,blocker,source,updatedAt,paused,stale,revoked,available,
-    tasks:tasks.filter(task=>workKinds.includes(task.kind)).map(({id,kind,output,status,modelCalls,providerCostMicros,ken,model})=>
+    tasks:tasks.filter(isCompanyDraft).map(({id,kind,output,status,modelCalls,providerCostMicros,ken,model})=>
       ({id,kind,output,status,modelCalls,providerCostMicros,...(ken?{ken,model}:{})}))};
 }

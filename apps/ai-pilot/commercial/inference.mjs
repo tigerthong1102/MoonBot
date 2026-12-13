@@ -371,7 +371,8 @@ export function inference(s, config, api = openRouter()) {
     await funds.refresh();
     await authorize();
     check(keyRow(g.id)?.state === "ready");
-    s.reserve(owner, g.id, id, model, amount, k.cap, record, funds);
+    const reservation = typeof record === "function" ? record : record?.reserve;
+    s.reserve(owner, g.id, id, model, amount, k.cap, reservation, funds);
     let response;
     try {
       reserved.set(body, { key, payload: JSON.stringify(body) });
@@ -428,11 +429,14 @@ export function inference(s, config, api = openRouter()) {
       ...(calls ? { calls } : {}),
       ...(scheduled ? { finish: response.choices[0].finish_reason } : {}),
     };
+    let cost;
     try {
-      return { ...answer, cost: await reconcile(owner, id) };
-    } catch {
-      return { ...answer, pending: true };
+      record?.stage?.(id, reply);
+    } finally {
+      // A failed delivery write must never prevent reconciliation.
+      cost = await reconcile(owner, id).catch(() => undefined);
     }
+    return cost === undefined ? { ...answer, pending: true } : { ...answer, cost };
   }
   return {
     async scheduled(owner, id, model, prompt, authorize, record) {

@@ -111,7 +111,7 @@ export function workEngine(s, master, generate) {
       task,
     );
   const recovery = workRecovery(s, master, usage);
-  async function work(owner, input, authorize, onDelta, onReserve) {
+  async function work(owner, input, authorize, onDelta, hooks) {
     const { task, kind, period, step, model, budget, operation } = input;
     await authorize();
     if (operation === "recent") return recovery.recent(owner, period);
@@ -188,21 +188,24 @@ export function workEngine(s, master, generate) {
           await authorize();
           validate();
         },
-        (amount) => {
-          validate(amount);
-          onReserve?.(request,amount);
-          if (!step && !row(owner, task)) {
-            s.run(
-              "INSERT INTO ai_work(owner,task,grantId,kind,budget) VALUES(?,?,?,?,?)",
-              owner,
-              task,
-              period,
-              kind,
-              budget,
-            );
-            if (input.saveProgress === true) recovery.enroll(owner, task, period);
-          }
-          s.run("INSERT INTO ai_steps VALUES(?,?,?,?,?)", owner, task, step, request, role);
+        {
+          stage: hooks?.stage,
+          reserve(amount) {
+            validate(amount);
+            hooks?.reserve(request,amount);
+            if (!step && !row(owner, task)) {
+              s.run(
+                "INSERT INTO ai_work(owner,task,grantId,kind,budget) VALUES(?,?,?,?,?)",
+                owner,
+                task,
+                period,
+                kind,
+                budget,
+              );
+              if (input.saveProgress === true) recovery.enroll(owner, task, period);
+            }
+            s.run("INSERT INTO ai_steps VALUES(?,?,?,?,?)", owner, task, step, request, role);
+          },
         },
         kind === "chat" ? onDelta : undefined,
       ),

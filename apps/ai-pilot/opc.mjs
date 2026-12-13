@@ -1,4 +1,4 @@
-import {roleFor,workKinds} from "./opc-roles.js";
+import {isCompanyDraft,roleFor,workKinds} from "./opc-roles.js";
 import {hostCapacity,planWork,remaining,requireFresh} from "./opc-work.mjs";
 import { reconcileCash } from "./opc-cash.js";
 import { nextDaily } from "./mobile-reminders.mjs";
@@ -91,6 +91,9 @@ export function companyStore(db, {localOnly = false} = {}) {
     const row = read.get(owner,id);
     if (!row) throw new Fault(404,"opc_missing");
     const state = JSON.parse(row.state);
+    for (const task of state.tasks) {
+      if (task.kind==="brief" && task.ken===true) task.kind="ken";
+    }
     const view = current => ({id,revision:current,...state,...(state.plan ? {workLimit:hostCapacity(),remaining:remaining(state)} : {}),stale:now-state.profile.updatedAt >= 86400000});
     if (action === "read") return view(row.revision);
     if (action === "visit") {
@@ -125,9 +128,9 @@ export function companyStore(db, {localOnly = false} = {}) {
       state.plan = planWork(state,body,now);
     } else if (action===managedPlan) {
       requireFresh(state,now);
-      if (localOnly || state.plan || state.tasks.some(t=>t.kind==="brief")) invalid();
-      prepare(state,"brief",now);
-      Object.assign(state.tasks[0],body.result);
+      if (localOnly || state.plan || state.tasks.some(t=>t.ken)) invalid();
+      state.tasks.unshift({...body.result,kind:"ken",role:"chief",roleVersion:1,
+        status:"review",createdAt:now,sourceUpdatedAt:state.profile.updatedAt});
     } else if (action === "replace") {
       const profile = approved(body.profile,now);
       if (state.profile.cash && body.profile.cash === undefined) invalid();
@@ -203,7 +206,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       task.measurement = {manualMinutes,spentMinutes,corrected,updatedAt:now};
     } else if (action === "accept" || action === "reject") {
       const task = state.tasks.find(item => item.id === body.task);
-      if (!task || !workKinds.includes(task.kind) || task.status !== "review") throw new Fault(409,"opc_changed");
+      if (!task || !isCompanyDraft(task) || task.status !== "review") throw new Fault(409,"opc_changed");
       if (action === "accept" && (now < task.sourceUpdatedAt || now-task.sourceUpdatedAt >= 86400000))
         throw new Fault(409,"opc_stale");
       task.status = action === "accept" ? "accepted" : "rejected";

@@ -57,6 +57,8 @@ const labels = {
   resetPlan:["Checking again clears the remaining plan. Select unfinished drafts again afterwards.","Kiểm tra lại sẽ xóa phần kế hoạch chưa chạy. Sau đó hãy chọn lại những bản chưa soạn."],
   viewDraft:["Open","Mở"],viewDrafts:["Drafts to view","Bản nháp có thể xem"],
   noDrafts:["No drafts yet.","Chưa có bản nháp."],unknownValue:["Unknown","Chưa rõ"],
+  ken:["Ken plan","Kế hoạch của Ken"],
+  providerFee:["AI provider fee for these drafts","Phí nhà cung cấp AI cho các bản nháp này"],
   unknownCosts:["AI fees and total costs are unavailable.","Chưa có số liệu đầy đủ về phí AI và tổng chi phí."],
   outcomes:["Current drafts","Bản nháp hiện tại"],
   measured:["Reviewed drafts with time recorded","Bản đã duyệt hoặc từ chối có ghi thời gian"],

@@ -1,4 +1,4 @@
-import {readyFor,workKinds} from "./opc-roles.js";
+import {isCompanyDraft,readyFor,workKinds} from "./opc-roles.js";
 
 export function revealDraftSection(item) {
   item.open=true;
@@ -34,7 +34,7 @@ export function founderToday(data,{node,button,t,locale,access,items,now=new Dat
     box.append(inquiry);
     if (access==="pilot" && !readyFor("sales",profile)) box.append(node("p",t("opc_input_required")));
   }
-  const pending=tasks.filter(task=>task.status==="review" && workKinds.includes(task.kind));
+  const pending=tasks.filter(task=>task.status==="review" && isCompanyDraft(task));
   if (pending.length) {
     line(access==="pilot" ? "openReview" : "viewDrafts",String(pending.length));
     const links=node("div");
@@ -55,7 +55,12 @@ export function founderToday(data,{node,button,t,locale,access,items,now=new Dat
   line("updated",profile.source+" · "+(Number.isFinite(profile.updatedAt) ? new Date(profile.updatedAt).toLocaleString(locale) : t("unknownValue")));
   if (tasks.length) {
     const free=tasks.every(task=>workKinds.includes(task.kind) && task.modelCalls===0 && task.providerCostMicros===0);
-    box.append(node("p",t(free ? "costs" : "unknownCosts")));
+    const known=tasks.every(task=>isCompanyDraft(task) && Number.isSafeInteger(task.providerCostMicros) &&
+      task.providerCostMicros>=0 && (task.ken ? task.modelCalls===1 : task.modelCalls===0 && task.providerCostMicros===0));
+    if (known && tasks.some(task=>task.ken)) {
+      const total=tasks.reduce((sum,task)=>sum+task.providerCostMicros,0);
+      line("providerFee","USD "+(total/1000000).toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:6}));
+    } else box.append(node("p",t(free ? "costs" : "unknownCosts")));
   }
   return box;
 }

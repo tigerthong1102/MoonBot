@@ -38,9 +38,6 @@ function column(text) {
 }
 const maxBodyBytes = 13000;
 const bodySize = (value) => Buffer.byteLength(JSON.stringify(value));
-function coordinatorInput(text, history) {
-  return JSON.stringify({ brief: text, reviews: history });
-}
 function fitCoordinatorReviews(text, reviews) {
   const fits = (history) => bodySize(turn("team", workKinds.length, text, history).body) <= maxBodyBytes;
   if (fits(reviews)) return reviews;
@@ -55,6 +52,9 @@ function fitCoordinatorReviews(text, reviews) {
     else high = mid - 1;
   }
   return bounded(low);
+}
+function coordinatorInput(text, history) {
+  return JSON.stringify({ brief: text, reviews: history });
 }
 function turn(kind, step, text, history) {
   const base =
@@ -187,13 +187,13 @@ export function workEngine(s, master, generate, readCapacity) {
     }
     const text = kind === "chat" ? input.text : state.text;
     check(typeof text === "string" && text.trim() && Buffer.byteLength(text) <= 6000, "invalid_work");
+    if (kind === "team" && step === workKinds.length)
+      state.history = fitCoordinatorReviews(text, state.history);
     if (kind === "chat") {
       while (state.history.length > 2 && bodySize(turn(kind, step, text, state.history).body) > maxBodyBytes)
         state.history.splice(0, 2);
       check(!step || state.history.length >= 2, "invalid_work");
     }
-    if (kind === "team" && step === workKinds.length)
-      state.history = fitCoordinatorReviews(text, state.history);
     const { role, body } = turn(kind, step, text, state.history);
     check(bodySize(body) <= maxBodyBytes, "invalid_work");
     if (kind === "team" && !step) {

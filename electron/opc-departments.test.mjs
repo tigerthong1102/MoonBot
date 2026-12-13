@@ -17,7 +17,7 @@ const profile={version:1,stage:"new",template:"agency",approved:true,name:"Studi
 const cleanup=[];
 afterEach(()=>{for (const task of cleanup.splice(0)) task();});
 
-async function setup(lead="film",request=goal,post,matches) {
+async function setup(lead="film",request=goal,post,matches,extra) {
   const calls=[],sources=[],page={text:"Be your original creation. Make meaningful changes if you borrow material."};
   const dir=mkdtempSync(join(tmpdir(),"ken-"));
   const row=(name,digit,size)=>({name,model:name,size,digest:digit.repeat(64),details:{format:"gguf"}});
@@ -63,7 +63,7 @@ async function setup(lead="film",request=goal,post,matches) {
   cleanup.push(()=>{store.close();rmSync(dir,{recursive:true,force:true});});
   await store.run({action:"unlock",create:true,passphrase:randomUUID(),name:"QA"});
   const {id,revision}=(await store.run({action:"create",version:0,profile})).data;
-  const plan={id,confirm:id,goal:request,model,revision,action:"kenPlan",autoTeam:true};
+  const plan={id,confirm:id,goal:request,model,revision,action:"kenPlan",autoTeam:true,...extra};
   const proposal=(await store.run(plan)).data;
   const job=proposal.objective;
   const execute={id,confirm:id,action:"kenApprove",objective:job.id,revision:proposal.revision,model,
@@ -124,6 +124,30 @@ it("keeps quoted examples and indivisible goals together",async()=>{
   expect(assignmentParts("Viết nội dung và thử nhu cầu. Không đăng.",roles)).toEqual({
     p0:"Viết nội dung",p1:"thử nhu cầu.",p2:"Không đăng.",
   });
+});
+
+it("passes the proposed business model to the trial and invalidates dependent drafts on correction",async()=>{
+  const request="Review policy, make a film, promote it and test demand. No publishing.";
+  const {store,calls,execute,job}=await setup(["film","marketing","operations"],request,undefined,
+    {research:"p0",film:"p1",marketing:"p2",operations:"p3"});
+  expect(job.plan.operations).toBe("test demand.");
+  let review=(await store.run(execute)).data;
+  const film=review.objective.answers.find(a=>a.key==="film");
+  const worker=calls.find(c=>c.keys.includes("sample"));
+  expect(worker.data.hypothesis).toEqual({basis:film.basis,signal:film.next});
+  expect(JSON.stringify(worker.data)).not.toContain(film.film.captions[0]);
+  expect(review.objective.calls.find(c=>c.role==="operations").dependsOn).toContain(film.task);
+  for (const role of ["operations","film","marketing","operations"]) {
+    review=(await store.run({...execute,action:"kenCorrect",role,revision:review.revision,
+      feedback:"Review the new proposal",limit:review.objective.limit+2})).data;
+    if(role==="film"){
+      for(const a of review.objective.answers.filter(a=>["marketing","operations"].includes(a.key)))
+        expect(a.warnings).toContain("stale_film");
+    }
+  }
+  expect(review.objective.answers.some(a=>a.warnings.includes("stale_film"))).toBe(false);
+  expect((await store.run({...execute,action:"kenCorrect",role:"operations",revision:review.revision,
+    feedback:"Again",limit:review.objective.limit+2})).error).toBe("opc_invalid");
 });
 
 it.each(["p0","p2","unknown"])("blocks a duplicate, forbidden or unknown assignment %s before execution",async id=>{
@@ -595,6 +619,24 @@ it.each(["same","different excerpt","different worker","offline","moved tag"])("
     expect(row.objective.calls[1].role).toBe("research");
     expect(research.task).not.toBe(first.objective.answers[0].task);
   }
+});
+
+it("answers any subject directly without routing, specialist data or a lookup and preserves follow-up context",async()=>{
+  const question="Why might my waiting list grow even if fewer people arrive?";
+  const reply="People might be waiting longer because capacity fell.";
+  const {job,calls,sources,store,execute,page}=await setup("ken",question,reply,undefined,{direct:true});
+  expect(job).toMatchObject({direct:true,advisory:true,status:"review",limit:1,roles:[],summary:{decision:reply}});
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toMatchObject({model,keys:["answer"],data:{goal:question}});
+  expect(calls[0].data).not.toHaveProperty("tools");
+  page.reply="Compare time per request and arrivals.";
+  const turn={...execute,revision:execute.revision,action:"kenMeet",limit:2,target:"ken",question:"What should I check?"};
+  const result=(await store.run(turn)).data.objective;
+  expect(result.calls[1].dependsOn).toEqual([job.calls[0].id]);
+  expect(result.room[0].answer).toBe(page.reply);
+  expect(calls[1].data.previous.answer).toBe(reply);
+  expect(JSON.stringify(calls)).not.toContain("Private");
+  expect(sources).toEqual([]);
 });
 
 it("lets Ken advise without a department or public lookup despite keywords in the goal",async()=>{

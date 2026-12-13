@@ -88,12 +88,18 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
     expect(plan.disabled).toBe(true);
     const chosen=rows.at(-1).id;
     const trigger=view.querySelector(":scope > label [data-select-trigger]");
+    const direct=control(goalText(locale,"kenGoal.direct"));
+    expect(direct.disabled).toBe(true);
     expect(trigger.getAttribute("aria-label")).toBe(t("installedModel"));
     trigger.dispatchEvent(new KeyboardEvent("keydown",{key:"End",bubbles:true}));
     await vi.waitFor(()=>expect(document.querySelector('[role="listbox"]')).toBeTruthy());
     document.querySelector('[role="listbox"]').dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
     await vi.waitFor(()=>expect(trigger.textContent).toContain(chosen));
     expect(plan.disabled).toBe(false);
+    expect(direct.disabled).toBe(false);
+    direct.click();
+    expect(request).toHaveBeenCalledExactlyOnceWith("kenPlan",expect.objectContaining({autoTeam:true,direct:true,goal:profile.goal,model:chosen}));
+    request.mockClear();
     rows.reverse();
     refresh.click();
     expect(plan.disabled).toBe(true);
@@ -300,6 +306,20 @@ it.each([["en","Answer"],["vi","Câu trả lời"]])("shows only the response fo
   expect(local.textContent).toContain("Local question");
   const legacy=goalView({objective:{...objective,advisory:undefined}},{node,locale,t:key=>key});
   expect(legacy.textContent).toContain(goalText(locale,"kenGoal.recommendation")+"A");
+});
+
+it("keeps direct questions out of draft approval and shows only answered follow-ups in history",()=>{
+  const objective={direct:true,advisory:true,autoTeam:true,status:"review",model:"chosen",
+    calls:[],roles:[],answers:[],summary:{decision:"Current response"}};
+  const previous={...objective,goal:"Earlier question",summary:{decision:"Earlier response"},
+    room:[{status:"answered",question:"Why?",answer:"This is why."},{status:"unverified",answer:"Unverified text"}]};
+  const view=goalView({objective,previousGoals:[previous]},{node,locale:"en",t:k=>k});
+  expect(view.textContent).toContain("This is why.");
+  expect(view.textContent).not.toContain("Unverified text");
+  expect(view.querySelector("h3").textContent).toBe(goalText("en","kenGoal.direct"));
+  expect(view.querySelector('input[type="checkbox"]')).toBeNull();
+  expect(view.textContent).toContain(goalText("en","kenGoal.archiveChat"));
+  expect(view.querySelector("textarea")).not.toBeNull();
 });
 
 it("keeps a rejected advisory field out of acceptance even if the checkbox changes",()=>{

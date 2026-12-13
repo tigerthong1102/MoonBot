@@ -75,13 +75,17 @@ export async function matchAssignments(ask,parts,job,profile) {
   return {plan,context:Object.values(parts).filter(part=>!assigned.has(part))};
 }
 
-export async function rehearse(ask,fields,context,assignment) {
+export async function rehearse(ask,fields,context,assignment,source) {
   const {product,audience}=fields;
   const prompt=fields.locale==="vi"?
     "Chỉ kiểm thử assignment. Trong sample đưa ra hai tình huống giả cụ thể, một đạt và một không đạt. Dùng ví dụ của chủ nếu có. Trong deliverable hướng dẫn chủ tự phân biệt chúng. Trong expected chỉ ra kết quả cho từng tình huống. Không giả định có nhân viên, hệ thống, chi phí hay doanh thu. Không liên hệ ai hoặc đăng bài.":
     "Only test assignment. In sample provide contrasting fictional examples, one passing and one failing. Use the owner's examples if supplied. In deliverable explain how the founder can tell them apart unaided. In expected classify each example. Do not assume staff, systems, costs or revenue. No publishing or outreach.";
   const keys=["sample","deliverable","expected"];
-  const result=await ask("operations",prompt,{product,audience,context,assignment},keys,undefined,
+  const hypothesis=source && !source.warnings.length?source.hypothesis:undefined;
+  const alignment=hypothesis?(fields.locale==="vi"?
+    " Bám sát giả thuyết và tín hiệu trong hypothesis nếu liên quan. Đây là giả thuyết, chưa có khách hay giao dịch thật.":
+    " Where relevant test the proposed hypothesis and its signal. Neither customers nor transactions are established."):"";
+  const result=await ask("operations",prompt+alignment,{product,audience,context,hypothesis,assignment},keys,hypothesis?source.task:undefined,
     Object.fromEntries(keys.map(k=>[k,{maxLength:200}])));
   for (const key of keys) {
     const length=[...result[key]].length;

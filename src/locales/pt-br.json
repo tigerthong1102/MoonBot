@@ -1,6 +1,8 @@
 {
-  "kenGoal.auto": "Perguntar ao Ken ou atribuir uma tarefa",
-  "kenGoal.scope": "Ken consulta prioridades, obstáculos e resultados. Em até duas chamadas locais, Ken responde ou propõe uma equipe. Você aprova os modelos e as permissões antes da execução.",
+  "kenGoal.archiveChat": "Salvar conversa e iniciar nova pergunta (mantém os 5 itens mais recentes)",
+  "kenGoal.direct": "Perguntar ao Ken",
+  "kenGoal.auto": "Delegar ao Ken",
+  "kenGoal.scope": "Pergunte diretamente em uma chamada de IA local. Ao delegar, Ken usa até duas chamadas para responder ou sugerir uma equipe. Você aprova os modelos e as permissões antes da execução.",
   "kenGoal.policyReused": "Ken verificou a fonte novamente. Como o trecho permaneceu igual, reutilizou a análise aprovada sem outra chamada de IA.",
   "kenGoal.policy": "Consultar regras de monetização do YouTube",
   "kenGoal.film": "Produção de filmes",

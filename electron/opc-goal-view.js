@@ -117,12 +117,19 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     },1000);
     try { await pending; } finally { active=false; clearInterval(timer); }
   }
-  box.append(node("h3","Ken · "+(o?states[o.status]:t("kenGoal.plan"))));
+  const conversation=o?.direct && o.advisory && o.status==="review" && !o.summary?.replaced?.length;
+  box.append(node("h3",conversation?t("kenGoal.direct"):"Ken · "+(o?states[o.status]:t("kenGoal.plan"))));
   for (const previous of data.previousGoals??[]) {
     const history=node("details");
     history.append(node("summary",t("kenGoal.archived")+" · "+previous.goal));
     for (const answer of previous.answers) line(names[answer.key],answer.deliverable,history);
-    line(t("kenGoal.previous"),previous.summary?.decision,history);
+    if (previous.advisory && previous.summary?.replaced?.length) history.append(node("p",t("kenGoal.invalidAnswer")));
+    else line(t("kenGoal.previous"),previous.summary?.decision,history);
+    if (previous.direct) for (const turn of previous.room??[]) {
+      if (turn.status!=="answered") continue;
+      line(t("kenGoal.owner"),turn.question,history);
+      line("Ken",turn.answer,history);
+    }
     for (const m of previous.measurements??[]) line(t("kenGoal.reported"),measurementSummary(m,t,locale)+" · "+m.source,history);
     history.append(node("p",previous.model+" · "+previous.calls.length+" "+t("kenGoal.calls")));
     if (previous.costReview) showEstimate(history,previous.costReview,{node,t,locale});
@@ -142,6 +149,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     field.append(model);
     box.append(description,field,node("p",t("kenGoal.quoteDisclosure")));
     box.append(node("p",t("kenGoal.scope")));
+    const direct=button(t("kenGoal.direct"),()=>launch("kenPlan",{autoTeam:true,direct:true,goal:goal.value.trim(),model:selected()}));
     const auto=button(t("kenGoal.auto"),()=>launch("kenPlan",{autoTeam:true,goal:goal.value.trim(),model:selected()}));
     const checks=new Map();
     field.after(refresh,status);
@@ -158,13 +166,13 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
       void launch("kenPlan",{roles,model:selected(),goal:goal.value.trim(),publicResearch:roles.includes("research")});
     });
     const update=()=>{
-      auto.disabled=!selected() || !goal.value.trim();
+      direct.disabled=auto.disabled=!selected() || !goal.value.trim();
       plan.disabled=!selected() || !goal.value.trim() || ![...checks.values()].some(c=>c.checked);};
     box.oninput=update;
     update();
     return box;
   }
-  line(t("goalField"),o.goal);
+  line(t(o.direct?"kenGoal.owner":"goalField"),o.goal);
   if (o.autoTeam && (!o.advisory || o.locality)) line(t("kenGoal.locationStep"),o.locality?.check??t("kenGoal.noArea"));
   const tokens=o.calls.reduce((n,c)=>n+[c.input,c.output].filter(x=>Number.isSafeInteger(x) && x>0).reduce((a,b)=>a+b,0),0);
   box.append(node("p",o.model+" · "+o.calls.length+"/"+o.limit+" · "+tokens+" "+t("kenGoal.tokens")+" · "+t("kenGoal.localFee")));
@@ -280,7 +288,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   if (o.autoTeam && (o.team || (o.advisory && !o.summary?.replaced?.length)) &&
       ["review","accepted"].includes(o.status) && !data.paused && !data.stale)
     box.append(roomPanel(o,{node,t,names,scope,button,request,launch}));
-  if (o.status==="review" && !data.paused && !data.stale) {
+  if (!conversation && o.status==="review" && !data.paused && !data.stale) {
     const check=checkbox(box,t("checkedFacts"));
     check.disabled=!!(o.advisory && o.summary?.replaced?.length);
     const accept=button(t("accept"),()=>request("kenAccept",{...scope,checkedFacts:check.checked}));
@@ -350,7 +358,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     button(t("kenGoal.stop"),()=>request("kenStop",scope));
   } else {
     const discard=node("details");
-    discard.append(node("summary",t("kenGoal.archive")));
+    discard.append(node("summary",t(o.direct?"kenGoal.archiveChat":"kenGoal.archive")));
     button(t("confirm"),()=>request("kenDiscard",scope),discard);
     box.append(discard);
   }

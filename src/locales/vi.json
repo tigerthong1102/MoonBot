@@ -1,6 +1,8 @@
 {
-  "kenGoal.auto": "Hỏi Ken hoặc giao việc",
-  "kenGoal.scope": "Ken xem ưu tiên, vướng mắc và kết quả trong hồ sơ. Với tối đa hai lượt gọi cục bộ, Ken trả lời trực tiếp hoặc đề xuất nhóm. Bạn duyệt model và quyền trước khi nhóm làm việc.",
+  "kenGoal.archiveChat": "Lưu cuộc trò chuyện và bắt đầu câu hỏi mới (giữ 5 mục gần nhất)",
+  "kenGoal.direct": "Hỏi Ken",
+  "kenGoal.auto": "Giao việc cho Ken",
+  "kenGoal.scope": "Hỏi trực tiếp dùng một lượt AI cục bộ. Khi giao việc, Ken dùng tối đa hai lượt để trả lời hoặc đề xuất nhóm. Bạn duyệt model và quyền trước khi nhóm thực hiện.",
   "kenGoal.policyReused": "Đã tải lại nguồn. Trích đoạn không đổi nên Ken dùng lại nhận xét đã duyệt, không gọi AI cho bước này.",
   "kenGoal.policy": "Đối chiếu chính sách kiếm tiền của YouTube",
   "kenGoal.film": "Sản xuất phim",

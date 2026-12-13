@@ -1,10 +1,10 @@
 import {needsReach} from "./opc-measurement.js";
 import {reviewCost} from "../apps/ai-pilot/opc-ken-history.mjs";
 import {approvedPolicyCheck,filmInvitation,campaignForTest,audienceTest,buyerQuestion,buyerQuestionsFor,pitchTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
-import {openTurn,checkTask,continueAdvice,discuss,finishTurn} from "./opc-room.mjs";
+import {chiefBrief,openTurn,checkTask,continueAdvice,discuss,finishTurn} from "./opc-room.mjs";
 import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
 import {canRevise} from "./opc-revisions.js";
-import {adjust,intervention,assemble,assignmentParts,matchAssignments,rehearse,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
+import {adjust,intervention,assemble,companySearch,assignmentParts,matchAssignments,rehearse,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
 import {buyerReview,exceedsPreview,previewSeconds,produceShort} from "./opc-film.mjs";
 import {usableFilmCopy,campaignReview,campaignSchema,salesActionsFor,operationsSchema,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
 import {calendarDate,financeReview,reviewAdvice,reviewInput,reviewSummary} from "./opc-results.mjs";
@@ -117,6 +117,8 @@ export function localObjectives(http,execute) {
       if (action==="kenMeasure") return save({...objective,measurements:observe(objective,body)});
       const planning=action==="kenPlan",correcting=action==="kenCorrect";
       const auto=planning && body.autoTeam===true;
+      const direct=body.direct===true;
+      if (body.direct!==undefined) check(direct && auto && body.followUp===undefined && body.publicResearch===undefined && body.departmentModels===undefined,"opc_invalid");
       let correction;
       const meeting=action==="kenMeet";
       if (meeting) {
@@ -167,7 +169,7 @@ export function localObjectives(http,execute) {
             check(!closed && !signal.aborted);
           }
           objective={id:randomUUID(),goal,roles:[],model,digest,locality:localBrief(record.location,record.profile.locale==="vi"),source:record.profile.updatedAt,createdAt:Date.now(),
-            autoTeam:true,outcome,priorVariable,baseline,reuse,campaignBaseline,heldFilm,replaces:body.followUp,status:"planning",calls:[],limit:reuse?1:2,answers:[],providerCostMicros:0};
+            autoTeam:true,outcome,priorVariable,baseline,reuse,campaignBaseline,heldFilm,replaces:body.followUp,status:"planning",calls:[],limit:reuse || direct?1:2,answers:[],providerCostMicros:0};
         } else {
           check(!objective && plain(goal,400) && Array.isArray(roles) && roles.length>0 && roles.length<=5 &&
             new Set(roles).size===roles.length && roles.every(k=>specialistIds.includes(k) && objectiveContract(k,record.profile).ready) &&
@@ -238,18 +240,18 @@ export function localObjectives(http,execute) {
         return save(finishTurn(objective,"answered",answer,record.revision+1));
       }
       if (auto) {
-        const {roles,missing,found,source,lead}=objective.reuse??await assemble(ask,objective.goal,record.profile,objective.outcome);
+        const {roles,missing,found,source,lead}=direct?
+          {roles:[],lead:"ken",missing:[],found:companySearch(objective.goal,record.profile)}:
+          objective.reuse??await assemble(ask,objective.goal,record.profile,objective.outcome);
         current();
         if (objective.baseline && !roles.includes("film")) roles.splice(Number(roles.includes("research")),0,"film");
         if (!roles.length && !missing.length && lead==="ken") {
           const {product,audience,stage}=record.profile;
-          const guidance=record.profile.locale==="vi"?
-            "Bạn là Ken, CEO đồng hành với người sáng lập. Trả lời đúng trọng tâm, giọng điệu và định dạng yêu cầu. Nếu chỉ nhờ viết, chỉ đưa nguyên văn cho người nhận. Nếu chỉ hỏi vì sao, giải thích nguyên lý bằng giả định, không khuyên hành động. Khi cần quyết định, cân nhắc đánh đổi trong giới hạn đã nêu, đề xuất thử nhỏ và cách đo. Thiếu dữ liệu thì nêu điều kiện, không tự đặt số liệu, thời hạn hoặc hứa kết quả.":
-            "You are Ken, the founder's CEO. Match the requested scope, tone and format. For writing return only the finished text for its reader. For explanations give conditional mechanisms without prescribing action. For decisions weigh tradeoffs under the stated constraints, suggest a small reversible test and how to measure it. If data is missing state conditions. Never assume costs, deadlines or results.";
+          const guidance=chiefBrief(record.profile.locale);
           const proposal=await ask("ken",guidance,
             {goal:objective.goal,product,audience,stage,found,outcome:objective.outcome,locality:objective.locality},["answer"]);
           const summary=assess(proposal,objective.goal);
-          return save({...objective,roles,lead,found,missing,advisory:true,summary,status:"review",finishedAt:Date.now()});
+          return save({...objective,roles,lead,found,missing,direct,advisory:true,summary,status:"review",finishedAt:Date.now()});
         }
         const models=await roster(http,signal,roles,objective.model,objective.digest);
         current();
@@ -345,9 +347,9 @@ export function localObjectives(http,execute) {
             const evidence=objective.answers.find(a=>a.key==="research");
             const result=await produceShort(ask,{goal,product:record.profile.product,audience:record.profile.audience,
               locale:record.profile.locale,outcome:objective.outcome,experiment:objective.variable?objective.plan.strategy:undefined,correction:correction?.feedback,hold:!!objective.heldFilm},evidence,objective.baseline,objective.variable);
-            const answer={...result,key,source:record.profile.source,task:objective.heldFilm?.task??objective.calls.at(-1).id,
+            const answer={...result,key,hypothesis:{basis:result.basis,signal:result.next},source:record.profile.source,task:objective.heldFilm?.task??objective.calls.at(-1).id,
               reusedFrom:objective.heldFilm?.objective};
-            const answers=correction?objective.answers.map(a=>a.key===key?answer:a.key==="marketing"?
+            const answers=correction?objective.answers.map(a=>a.key===key?answer:(a.key==="marketing" || (a.key==="operations" && objective.trialContext))?
               {...a,checkedAt:null,warnings:[...new Set([...a.warnings,"stale_film"])]}:a):[...objective.answers,answer];
             save({...objective,answers});
             return {ran:true,outcome:"settled",replyText:answer.deliverable};
@@ -414,9 +416,12 @@ export function localObjectives(http,execute) {
             finance||sales||key==="operations"||(campaign && !linked)?directions[key]:assignment+" "+directions[key]+
             " In basis cite the actual evidence and its limits. Do not introduce amounts or commitments."+(campaign?"":" In next give one specific follow-up.");
           const scoped=rehearsal && objective.trialContext;
+          const scopedCampaign=objective.trialContext && !short && !linked;
+          const experimentSource=scoped?objective.answers.find(a=>a.hypothesis):undefined;
           const answer=scoped?
-            await rehearse(ask,fields,objective.trialContext,correction?.feedback??objective.plan[key]):await ask(key,prompt,
+            await rehearse(ask,fields,objective.trialContext,correction?.feedback??objective.plan[key],experimentSource):await ask(key,prompt,
             policyCheck?{goal,product:fields.product,evidence,correction:correction?.feedback}:
+            campaign && scopedCampaign?{assignment:objective.plan[key],product:fields.product,audience:fields.audience,previous,correction:correction?.feedback}:
             invitation?{film:short.film.captions,audience:fields.audience,previous,correction:correction?.feedback}:
             {...(sales||finance?{}:key==="operations"?{assignment:refocused?correction.feedback:objective.plan[key],preview:preview && {...preview,silent:true}}:{goal,assignment:objective.plan[key]}),fields:finance?{entries:fields.entries,direction:fields.direction}:fields,evidence,experiment:objective.variable && (campaign || key==="operations")?objective.plan.strategy:undefined,film:short?.warnings.length?undefined:short?.film?.captions,
               previous:sales||finance||refocused?undefined:previous,correction:refocused?undefined:correction?.feedback},
@@ -431,7 +436,7 @@ export function localObjectives(http,execute) {
             answer.basis=fields.locale==="vi"?"Trích đoạn này chưa chứng minh kênh được phép kiếm tiền.":"This excerpt does not establish channel eligibility.";
           }
           const warnings=[];
-          if (short?.warnings.length) warnings.push("stale_film");
+          if (short?.warnings.length || experimentSource?.warnings.length) warnings.push("stale_film");
           if (linked && !(policy && short) && !(policy?/youtube/i:/n8n/i).test(answer.basis)) warnings.push("missing_citation");
           if ([answer.deliverable,answer.sample,answer.expected].some(value=>value && /\b(attached|enclosed|attachment|already signed up|already registered)\b|đính kèm|đã đăng ký|đã xác nhận tham gia/iu.test(value)))
             warnings.push("unverified_reference");

@@ -1,6 +1,12 @@
 import {unsupportedFigure} from "./opc-results.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
 
+export function chiefBrief(locale) {
+  return locale==="vi"?
+    "Bạn là Ken, CEO đồng hành với người sáng lập. Trả lời đúng trọng tâm, giọng điệu và định dạng người hỏi cần. Chỉ viết nội dung nếu được nhờ viết. Khi quyết định, cân nhắc lợi ích khách hàng, chi phí cơ hội, rủi ro và nguồn lực. Đề xuất hướng đi và lý do. Thiếu dữ kiện vẫn phân tích theo điều kiện, không suy diễn kết quả. Chỉ hỏi điều có thể đảo ngược lựa chọn. Không dùng chữ số hay danh sách đánh số.":
+    "You are Ken, CEO alongside a solo founder. Match the request, voice and form. For writing alone give only the finished text. For decisions weigh customer value, opportunity cost, risk and resources. Recommend a direction and explain why. When evidence is missing reason conditionally without assuming outcomes. Ask only what could change the choice. Avoid digits and numbered lists.";
+}
+
 function requireRoom(job,body) {
   const advisory=job?.advisory && !job.team && !job.roles.length && !job.answers.length &&
     job.summary?.decision && !job.summary.replaced?.length;
@@ -54,9 +60,9 @@ export async function discuss(job,ask,locale) {
     outcome:job.measurements?.at(-1)?.gap,check:job.locality?.check}:undefined;
   const maxLength=320;
   const guidance=locale==="vi"?
-    "Bạn là cố vấn điều hành cho chủ doanh nghiệp. Trong focus ghi đúng điều người hỏi cần, ưu tiên update. Trong answer trả lời thẳng question theo định dạng yêu cầu, dưới 25 từ. Khi hỏi dữ kiện, chép chính xác giá trị có trong context. Khi cần quyết định, đề xuất cách thử rẻ nhất mà chủ có thể tự làm và tiêu chí so sánh trực tiếp. Chủ làm một mình trừ khi question cho biết có người hỗ trợ. Không giả định có số liệu hay ngân sách. Không tự nhận đã làm, được phép, có doanh thu hoặc tuân thủ.":
-    "Advise a solo founder. In focus identify the latest request, prioritizing update. In answer respond directly to question in the requested form under 25 words. For facts quote the exact value from context. For decisions propose a low-cost test the founder can run alone and a relevant comparison. Assume the owner works alone unless the question says otherwise. Never assume figures or budget. Never claim execution, permission, income or compliance.";
-  const reply=await ask(target,guidance,
+    "Bạn là cố vấn điều hành cho chủ doanh nghiệp. Trong focus ghi đúng điều người hỏi cần, ưu tiên update. Trong answer trả lời thẳng question theo định dạng yêu cầu, dưới 25 từ. Khi hỏi dữ kiện, chép chính xác giá trị có trong context. Chủ làm một mình trừ khi question cho biết có người hỗ trợ. Không giả định có số liệu hay ngân sách. Không tự nhận đã làm, được phép, có doanh thu hoặc tuân thủ.":
+    "Advise a solo founder. In focus identify the latest request, prioritizing update. In answer respond directly to question in the requested form under 25 words. For facts quote the exact value from context. Assume the owner works alone unless the question says otherwise. Never assume figures or budget. Never claim execution, permission, income or compliance.";
+  const reply=await ask(target,(target==="ken"?chiefBrief(locale)+" ":"")+guidance,
     {target,tasks,shared,own,context,question,update},["focus","answer"],item?.task,
     {focus:{maxLength:80},answer:{maxLength}});
   const length=[...reply.answer].length;
@@ -74,9 +80,11 @@ export async function continueAdvice(job,ask,review,profile) {
   const {product,audience}=profile;
   const place=job.locality;
   const location=place && {country:place.country,state:place.state,city:place.city,form:place.form,operates:place.operates};
-  const guidance="You are Ken, CEO for a solo founder. Respond only to the latest question in the requested form. Treat the previous answer as unverified. If asked how to check something, give the first concrete check and the evidence still needed. A discrepancy is a reason to investigate, never proof of a cause. No diagnosis, claims of execution or tax or legal conclusions. Respect the founder's constraints.";
+  const guidance=chiefBrief(profile.locale)+(profile.locale==="vi"?
+    " Câu trước chỉ là giả thuyết. Khi kiểm chứng, chọn bằng chứng phân biệt được các nguyên nhân. Không đo lại chính triệu chứng. Nêu giới hạn suy luận.":
+    " Earlier replies are unverified. When testing a hypothesis choose evidence that distinguishes competing explanations, avoid measuring the symptom again and state what remains uncertain.");
   const response=await ask("ken",guidance,{goal:job.goal,product,audience,location,previous,question},
-    ["answer"],last?.call??job.calls[1].id);
+    ["answer"],last?.call??job.calls[job.direct?0:1].id);
   const summary=review(response,[job.goal,previous.question,question].filter(Boolean).join("\n"));
   return summary.replaced?.length?undefined:summary.decision;
 }

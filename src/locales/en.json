@@ -1,6 +1,8 @@
 {
-  "kenGoal.auto": "Ask Ken or assign work",
-  "kenGoal.scope": "Ken checks your priorities, blockers and results. In up to two local calls, Ken answers directly or proposes a team. You approve models and permissions before the team runs.",
+  "kenGoal.archiveChat": "Save conversation and start a new question (keeps the last 5 items)",
+  "kenGoal.direct": "Ask Ken",
+  "kenGoal.auto": "Delegate to Ken",
+  "kenGoal.scope": "Ask directly in one local AI call. When you delegate, Ken uses up to two calls to answer or suggest a team. You approve models and permissions before the team starts.",
   "kenGoal.policyReused": "Ken checked the source again. The excerpt matched, so Ken reused the approved review without another AI call.",
   "kenGoal.policy": "Check YouTube monetization rules",
   "kenGoal.film": "Film production",

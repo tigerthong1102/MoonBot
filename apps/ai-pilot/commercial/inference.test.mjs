@@ -82,3 +82,54 @@ test("explicit non-billable rejection releases the hold without repeating dispat
   options.reject = false;
   assert.equal((await draft("a")).cost, 4);
 });
+
+test("lifetime budget drift blocks new keys and later dispatch, account credit visibility is optional", async () => {
+  const { draft, keys, calls, options, ai } = fixture();
+  options.limit = 2;
+  await assert.rejects(draft("a"), /workspace_budget/);
+  assert.equal(keys.length, 0);
+  options.limit = 1;
+  await draft("a");
+  assert.equal((await ai.funding()).status, "unknown");
+  options.credits = { total_credits: 10, total_usage: 9.5 };
+  assert.equal((await ai.funding()).status, "low");
+  options.credits.total_usage = 9;
+  assert.equal((await ai.funding()).status, "funded");
+  options.limit = 100;
+  await assert.rejects(draft("a"), /workspace_budget/);
+  assert.equal(calls.length, 1);
+});
+test("retry queue only reads known generation evidence, persists delays and cannot dispatch twice", async () => {
+  const { draft, ai, s, options, calls } = fixture();
+  options.pending = true;
+  await draft("a");
+  await ai.drain();
+  assert.equal(s.get("SELECT * FROM ai_retries"), undefined);
+  s.run("UPDATE requests SET created=created-61000");
+  await Promise.all([ai.drain(), ai.drain()]);
+  assert.equal(s.get("SELECT attempts FROM ai_retries").attempts, 1);
+  options.pending = false;
+  await ai.drain();
+  assert.ok(s.current("a").pending > 0);
+  s.run("UPDATE ai_retries SET nextAt=0");
+  await ai.drain();
+  assert.equal(s.current("a").spent, 4);
+  assert.equal(s.current("a").pending, 0);
+  assert.equal(calls.length, 1);
+});
+test("workspace lifetime route accepts only an explicit null interval", async () => {
+  const { stagingBudget } = await import("./provider-operations.mjs");
+  const verify = (fields) =>
+    stagingBudget(
+      async (path) => {
+        assert.equal(path, "workspaces/sandbox/budgets/lifetime");
+        return { data: { workspace_id: "sandbox", limit_usd: 1, ...fields } };
+      },
+      "fixture",
+      "sandbox",
+    );
+  assert.equal(await verify({ reset_interval: null }), 1);
+  await assert.rejects(verify({}), /workspace_budget/);
+  for (const reset_interval of ["lifetime", "daily", "weekly", "monthly", false])
+    await assert.rejects(verify({ reset_interval }), /workspace_budget/);
+});

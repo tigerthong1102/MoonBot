@@ -222,6 +222,28 @@ function renderAdmin(data) {
   );
   node(root, "p", "AI đã đối soát " + usd(f.total) + " · Đang giữ " + usd(f.pending));
   node(root, "p", "Ước tính còn lại với phí nạp 5,5%, chưa trừ vận hành và hỗ trợ · " + cents(f.estimate));
+  const funding = node(root, "p", "Chưa kiểm tra ngân sách OpenRouter.");
+  action(root, "Kiểm tra ngân sách thử", async () => {
+    funding.textContent = "Đang kiểm tra…";
+    try {
+      const result = await api("admin", { action: "funding" });
+      funding.textContent =
+        "Trần toàn thời gian $" +
+        result.limit +
+        " · " +
+        {
+          funded: "Số dư tài khoản đủ cho trần thử",
+          low: "Số dư dưới trần thử",
+          unknown: "Không xác minh được số dư tài khoản",
+        }[result.status] +
+        " · " +
+        new Date(result.at).toLocaleString("vi-VN") +
+        ". Chi phí đang chờ có thể chưa cập nhật.";
+    } catch (error) {
+      funding.textContent = "Không xác minh được trần chi. Tạm dừng suy luận để kiểm tra.";
+      throw error;
+    }
+  });
   for (const item of data.controls) {
     const actionName = item.paused ? "resume" : "pause";
     action(root, (item.paused ? "Bật " : "Tạm dừng ") + item.scope, () => control(actionName, item.scope));

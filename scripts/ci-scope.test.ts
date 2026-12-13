@@ -270,6 +270,7 @@ describe("CI outputs", () => {
     expect(out.jobs).toEqual(["build", "vitest"]);
     expect(VITEST_SUBSETS["locale-tests"].files).toEqual([
       "src/",
+      "electron/opc-",
       "electron/cua-launch.test.mjs",
       "electron/cua-watch-restart.test.mjs",
       "electron/cua-windows-isolation.test.mjs",

@@ -1,5 +1,4 @@
 const labels = {
-  opc_research_failed:["The approved pricing source could not be verified. Check it before starting another plan.","Không xác minh được trang giá đã chọn. Hãy kiểm tra nguồn trước khi lập kế hoạch mới."],
   checkedFacts:["I checked the draft against the source, including claims, amounts and dates.","Tôi đã đối chiếu nội dung, cam kết, số tiền và ngày giờ với nguồn."],
   useLocal:["Draft with Ollama","Soạn bằng Ollama"],
   installedModel:["Exact installed model including tag","Tên đầy đủ của model đã cài, gồm cả thẻ"],

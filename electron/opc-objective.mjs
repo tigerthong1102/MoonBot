@@ -1,4 +1,6 @@
 import {randomUUID,createHash} from "node:crypto";
+import english from "../src/locales/en.json" with {type:"json"};
+import vietnamese from "../src/locales/vi.json" with {type:"json"};
 import {totalmem} from "node:os";
 import {runGoalRun,GROUP_GOAL_CONTROL_OPEN,GROUP_GOAL_CONTROL_CLOSE} from "../shared/goal-runner.ts";
 import {objectiveContract,objectiveFields,specialistIds} from "../apps/ai-pilot/opc-objective.js";
@@ -9,7 +11,15 @@ import {installedModel,query} from "./opc-ollama.mjs";
 const check=(ok,code="opc_changed")=>{if(!ok)throw new Fault(409,code);};
 const plain=(s,n)=>typeof s==="string" && s.trim().length>0 && s.length<=n && !/[\p{Cc}]/u.test(s.replace(/[\t\n]/g,""));
 const rolesLimit=roles=>roles.length+6;
-const offer=value=>/miễn phí|giảm giá|chiết khấu|tặng kèm|\b(free|discount|complimentary|guaranteed)\b/iu.test(value.normalize("NFC"));
+function mentionsOffer(value,product) {
+  const name=product?.normalize("NFC").toLowerCase();
+  let text=value.normalize("NFC").toLowerCase();
+  if (name) {
+    const literal=name.replace(/(\p{L})[-‐‑]free\b/gu,"$1");
+    if (literal!==name) text=text.replaceAll(name,()=>literal);
+  }
+  return /miễn phí|giảm giá|chiết khấu|tặng kèm|\b(free|discount|complimentary|guaranteed)\b/iu.test(text);
+}
 const chief={id:"ken",name:"Ken",chiefOfStaff:true};
 
 function dependencyOrder(roles) {
@@ -138,28 +148,29 @@ export function localObjectives(http,execute) {
         return answer;
       }
       const {goal,roles}=objective;
+      const offer=value=>mentionsOffer(value,record.profile.product);
       if (planning) {
         const {product,audience,stage}=record.profile;
         const plan=await ask("ken","You are Ken, the chief of staff. You are planning future work, not reporting results. Define a practical plan. Write a testable assignment for each selected role. Each role prepares written drafts for future work only. This is a pre-launch plan, no execution has happened. State missing information or uncertainties. Internal drafts only. No sending, free offers, discounts or commitments. Research is limited to public n8n pricing. Do not include any new roles.",
           {goal,product,audience,stage,roles,scope:roles.map(role=>objectiveContract(role,record.profile).assignment)},["strategy","questions",...roles]);
         const constrained=[];
-        const vi=record.profile.locale==="vi";
+        const t=key=>(record.profile.locale==="vi"?vietnamese[key]:undefined)??english[key];
         for (const key of Object.keys(plan)) {
           if (!offer(plan[key])) continue;
           constrained.push(key);
           plan[key]=({
-            strategy:vi?"Chuẩn bị bản nháp theo dữ liệu đã duyệt.":"Prepare drafts using approved facts.",
-            questions:vi?"Điều khoản nào đã được xác nhận?":"Which terms are confirmed?",
-            sales:vi?"Trả lời câu hỏi của khách theo thông tin đã duyệt.":"Reply using verified product information.",
-            marketing:vi?"Viết nội dung giới thiệu sản phẩm cho nhóm khách đã chọn.":"Write a product introduction for the selected audience.",
-            research:vi?"Kiểm tra bảng giá công khai của n8n.":"Check the published n8n pricing.",
-            operations:vi?"Liệt kê các bước triển khai và người phụ trách.":"List launch steps and owners.",
-            finance:vi?"Giải thích dòng tiền đã đối chiếu.":"Explain the reconciled cash flow.",
+            strategy:t("kenGoal.proposalStrategy"),
+            questions:t("kenGoal.proposalQuestions"),
+            sales:t("kenGoal.proposalSales"),
+            marketing:t("kenGoal.proposalMarketing"),
+            research:t("kenGoal.proposalResearch"),
+            operations:t("kenGoal.proposalOperations"),
+            finance:t("kenGoal.proposalFinance"),
           })[key];
         }
-        if (roles.includes("sales")) plan.sales=vi
-          ?"Trả lời đúng câu hỏi của khách theo sản phẩm đã xác minh. Nêu phần cần hỏi lại."
-          :"Answer the inquiry using verified product facts. Identify what needs confirmation.";
+        // A generated assignment can echo internal targets. Sales gets only
+        // the customer question and approved product facts, even on revision.
+        if (roles.includes("sales")) plan.sales=t("kenGoal.proposalSales");
         return save({...objective,plan,constrained,status:"proposed"});
       }
       const order=correction?[correction.role]:roles;
@@ -210,9 +221,12 @@ export function localObjectives(http,execute) {
           if (Object.values(answer).some(offer)) warnings.push("offer");
           if (answer.deliverable.trim().length<20) warnings.push("incomplete");
           if (key==="sales" && !answer.deliverable.toLowerCase().includes(fields.customer.toLowerCase())) warnings.push("recipient");
-          let copy=answer.deliverable;
-          for (const literal of [fields.customer,fields.product,fields.seller,fields.audience]) if (literal) copy=copy.replaceAll(literal,"");
-          if (["sales","marketing"].includes(key) && /[0-9$€₫%]/.test(copy)) warnings.push("terms");
+          if (["sales","marketing"].includes(key)) {
+            let copy=answer.deliverable.toLowerCase();
+            const names=[fields.customer,fields.product,fields.seller,fields.audience].filter(Boolean);
+            for (const name of names.sort((a,b)=>b.length-a.length)) copy=copy.replaceAll(name.toLowerCase()," ");
+            if (/[0-9$€₫%]/.test(copy)) warnings.push("terms");
+          }
           if (key==="finance" && [...answer.deliverable.matchAll(/\d[\d,.]*\d|\d/g)].some(m=>!fields.report.includes(m[0]))) warnings.push("amount");
           const exact=key==="finance"?fields.report:key==="sales"?record.profile.quote:undefined;
           const result={key,source,exact,evidence,warnings,...answer,task:objective.calls.at(-1).id};

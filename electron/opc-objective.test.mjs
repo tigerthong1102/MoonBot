@@ -36,8 +36,9 @@ async function setup(onCall=()=>{},fields={}) {
     prompts.push(JSON.parse(payload.messages[1].content));
     const override=await onCall(prompts.length,opts.signal);
     const value=Object.fromEntries(payload.format.required.map(k=>[k,(prompts.at(-1).fields?.customer??"")+" Review evidence for "+k]));
-    if (payload.format.required.length===1 && payload.format.required[0]==="deliverable")
-      value.deliverable="What do you need to do while offline?";
+    for (const [key,schema] of Object.entries(payload.format.properties)) {
+      if (schema.enum) value[key]=schema.enum[0];
+    }
     return Response.json({model,done:true,done_reason:"stop",message:{content:JSON.stringify({...value,...override})},prompt_eval_count:10,eval_count:5});
   };
   async function session(create=false) {
@@ -63,6 +64,8 @@ it("runs only approved group members in order, persists review separately and ex
   const reviewed=(await b.run(next(data))).data;
   expect(reviewed.objective.status).toBe("review");
   expect(reviewed.objective.calls.map(c=>c.role)).toEqual(["ken","marketing","sales","ken"]);
+  expect(reviewed.objective.answers[0].deliverable).toContain("Reply with");
+  expect(reviewed.objective.answers[0].next).toMatch(/email.*after the owner approves/);
   expect(reviewed.objective.answers[1].exact).toBe(profile.quote);
   expect(JSON.stringify(prompts[1])).not.toContain(profile.customer);
   expect(JSON.stringify(prompts[2])).toContain(profile.customer);
@@ -254,12 +257,12 @@ it("does not pass a fabricated user limit and missing installation fee as produc
 });
 
 it("keeps the numeric scope and exclusions supplied by the owner without accepting a requested discount",async()=>{
-  const {store,plan,next}=await setup(n=>n===2?{deliverable:"What print format do you need?"}:{},
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"format",pending:"pricing"}:{},
     {product:"10 menu pages. Printing is excluded.",question:"Could you give me a 50% discount?"});
   const proposed=(await store.run({...plan,roles:["sales"]})).data;
   const [reply]=(await store.run(next(proposed))).data.objective.answers;
   expect(reply.deliverable).toContain("10 menu pages. Printing is excluded.");
-  expect(reply.deliverable).toContain("What print format do you need?");
+  expect(reply.deliverable).toContain("What file format would you like to receive?");
   expect(reply.deliverable).not.toContain("50%");
   expect(reply.warnings).toEqual([]);
 });
@@ -276,8 +279,8 @@ it("offers finance only recorded costs and blocks a fabricated subscription cate
 });
 
 it("does not put customer names, private questions or draft assumptions into the owner's ledger review",async()=>{
-  const {store,plan,next,prompts}=await setup(n=>n===2?{deliverable:"Which features do you need offline?"}:
-    n===3?{basis:"AI",deliverable:"Which receipt confirms the inference charge?"}:
+  const {store,plan,next,prompts}=await setup(n=>n===2?{deliverable:"workflow",pending:"scope"}:
+    n===3?{basis:"AI",deliverable:"receipt"}:
     n===4?{next:"Buyer Grey should review internal costs."}:{},
     {cashSource:"Private",cash:"2026-12,USD,5.00,4.70\n2026-12-02,t1,ai,0.30"});
   const proposal=(await store.run({...plan,roles:["sales","finance"]})).data;
@@ -286,16 +289,17 @@ it("does not put customer names, private questions or draft assumptions into the
   expect(prompts[3].results[1]).toEqual({key:"finance",separateReview:true});
   expect(JSON.stringify(prompts[3])).not.toContain("0.30 USD");
   expect(JSON.stringify(prompts[3])).not.toMatch(/Buyer Grey|offline|inference charge/);
+  expect(prompts[3].results[0]).toMatchObject({topic:"workflow",pending:"scope"});
   expect(result.summary.replaced).toEqual(["next"]);
   expect(result.summary.next).not.toContain("Buyer Grey");
 });
 
-it("keeps the company name when a buyer shares one word and never treats a quote as cash",async()=>{
+it("keeps the company name when a buyer shares one word in a sales review",async()=>{
   const {reviewSummary}=await import("./opc-results.mjs");
-  const summary=reviewSummary({decision:"Sao Mai rà soát phạm vi.",risks:"Đã thu tiền cho hợp đồng.",next:"Mai phải xác minh chi phí."},
-    true,()=>false,"Goal",{name:"Sao Mai",customer:"Mai",product:"Menu"},["sales","finance"]);
+  const summary=reviewSummary({decision:"Sao Mai rà soát phạm vi.",risks:"Kiểm tra điều khoản.",next:"Mai phải xác minh chi phí."},
+    true,()=>false,"Goal",{name:"Sao Mai",customer:"Mai",product:"Menu"},["sales"]);
   expect(summary.decision).toBe("Sao Mai rà soát phạm vi.");
-  expect(summary.replaced).toEqual(["risks","next"]);
+  expect(summary.replaced).toEqual(["next"]);
   expect(summary.risks).not.toContain("Đã thu");
 });
 
@@ -304,4 +308,57 @@ it("does not treat English word fragments as the customer An",async()=>{
   const fields={decision:"Plan a small launch after approval",risks:"Confirm the channel",next:"Review scope and terms"};
   const summary=reviewSummary({...fields},false,()=>false,"Goal",{name:"Studio",customer:"An",product:"Calendar"},["operations"]);
   expect(summary).toEqual(fields);
+});
+
+it("does not let a sales question offer free printing tomorrow",async()=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Bạn muốn nhận bản in miễn phụ phí vào sáng mai chứ?"}:{},
+    {locale:"vi",product:"Thiết kế thực đơn. Chưa gồm in ấn."});
+  const proposed=(await store.run({...plan,roles:["sales"]})).data;
+  const [answer]=(await store.run(next(proposed))).data.objective.answers;
+  expect(answer.deliverable).not.toMatch(/miễn phụ phí|sáng mai/);
+  expect(answer.warnings).toContain("unverified_reference");
+});
+
+it("cannot turn a quote into profit or payment through a mixed review",async()=>{
+  const {reviewSummary}=await import("./opc-results.mjs");
+  const summary=reviewSummary({decision:"The customer has paid.",risks:"We made a profit this month.",next:"Ship now."},
+    false,()=>false,"Goal",profile,["sales","finance"]);
+  expect(JSON.stringify(summary)).not.toMatch(/has paid|profit|Ship now/);
+});
+
+it("asks for incoming payment evidence on an income-only ledger",async()=>{
+  const {store,plan,next,prompts}=await setup(n=>n===2?{basis:"Cash in",deliverable:"Which receipt supports this cost?"}:{},
+    {cashSource:"Bank",cash:"2026-12,USD,1.00,1.25\n2026-12-01,t1,in,0.25"});
+  const proposal=(await store.run({...plan,roles:["finance"]})).data;
+  const [a]=(await store.run(next(proposal))).data.objective.answers;
+  expect(a.deliverable).not.toContain("cost");
+  expect(a.next).toContain("incoming payment");
+  expect(proposal.objective.plan.finance).not.toContain("cost");
+  expect(prompts[1].fields.direction).toBe("in");
+});
+
+it("requires a reply invitation, a written channel and a schedule after approval",async()=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Sổ Hẹn giúp studio ảnh ghi lịch chụp.",next:"Viết bài giới thiệu.",cta:"absent"}:{});
+  const proposed=(await store.run({...plan,roles:["marketing"]})).data;
+  const review=(await store.run(next(proposed))).data;
+  expect(review.objective.answers[0].warnings).toContain("incomplete");
+  expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
+});
+
+it("excludes software setup and team access from a design inquiry, even when a model selects them",async()=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"collaboration",pending:"setup"}:{},
+    {locale:"vi",product:"Thiết kế thực đơn. Chưa gồm in ấn.",question:"Giao trong 24 giờ và giảm giá được không?"});
+  const proposed=(await store.run({...plan,roles:["sales"]})).data;
+  const [answer]=(await store.run(next(proposed))).data.objective.answers;
+  expect(answer.deliverable).not.toMatch(/cài đặt|phối hợp/);
+  expect(answer.warnings).toContain("unverified_reference");
+});
+
+it("distinguishes setup, design delivery, and unknown requests",async()=>{
+  const {salesSchema}=await import("./opc-choices.mjs");
+  expect(salesSchema({product:"Lịch",question:"Dùng cùng lúc được không, phí cài đặt thế nào?"}).pending.enum).toEqual(["setupAccess"]);
+  expect(salesSchema({product:"Logo design",question:"Is there a discount and delivery within two days?"})).toEqual({
+    deliverable:{enum:["format","inputs"]},pending:{enum:["timingPrice"]},
+  });
+  expect(salesSchema({product:"Landscaping",question:"Could we discuss?"}).pending.enum).toEqual(["scope"]);
 });

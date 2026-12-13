@@ -41,6 +41,7 @@ async function setup(lead="film",request=goal,post) {
       answer.reference=lead==="sales"?"none":"youtube";
       answer.tools=lead==="ken"?["film"]:lead==="film"?["film","marketing"]:[lead];
     }
+    if (lead==="ken" && answer.answer) answer.answer=post??"The choice depends on when the work gets paid.";
     if (answer.focus) {
       calls.at(-1).format=input.format.properties;
       if (page.truncated) return Response.json({model:input.model,done:true,done_reason:"length",
@@ -448,7 +449,9 @@ it("lets Ken advise without a department or public lookup despite keywords in th
   const {calls,sources,job,store,execute}=await setup("ken","Compare our options. Do not produce a film, research YouTube, or prepare marketing.");
   expect(job.status).toBe("review");
   expect(job.roles).toEqual([]);
-  expect(job.summary.decision).toBeTruthy();
+  expect(job.advisory).toBe(true);
+  expect(calls[1].keys).toEqual(["answer"]);
+  expect(job.summary).toEqual({decision:"The choice depends on when the work gets paid."});
   expect(calls.map(c=>c.model)).toEqual([model,model]);
   expect(sources).toEqual([]);
   expect(JSON.stringify(calls)).not.toContain("Private");
@@ -486,4 +489,25 @@ it("rejects a response cut at the schema limit even when the model reports a nor
   const text="x".repeat(319);
   await expect(discuss(job,async()=>({answer:text+","}))).rejects.toBeTruthy();
   expect(await discuss(job,async()=>({answer:text+"."}))).toBe(text+".");
+});
+
+it.each(["We made １２ million.","If customers wait 48 hours.","Confirm the missing value…","The quote rose by 3%.","The balance is -3."])(
+  "blocks approval without another call for an unsupported or incomplete answer %s",async bad=>{
+    const {job,calls,store,execute}=await setup("ken","Explain the 3 options.",bad);
+    expect(job.summary.replaced).toEqual(["decision"]);
+    expect(JSON.stringify(job.summary)).not.toContain(bad);
+    expect((await store.run({...execute,action:"kenAccept",checkedFacts:true})).error).toBe("opc_invalid");
+    expect((await store.run({...execute,action:"kenReject"})).data.objective.status).toBe("rejected");
+    expect(calls).toHaveLength(2);
+  });
+
+it("returns just the requested wording even if the router suggests unnecessary tools",async()=>{
+  const text="Keep your first piece and see how much you grow over 3 classes.";
+  const {calls,sources,job,store,execute}=await setup("ken","Write a sentence about 3 classes.",text);
+  expect(job.summary).toEqual({decision:text});
+  expect(job.roles).toEqual([]);
+  expect(sources).toEqual([]);
+  expect(calls.map(c=>c.model)).toEqual([model,model]);
+  expect(calls[1].keys).toEqual(["answer"]);
+  expect((await store.run({...execute,action:"kenAccept",checkedFacts:true})).data.objective.status).toBe("accepted");
 });

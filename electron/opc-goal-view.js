@@ -165,7 +165,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     return box;
   }
   line(t("goalField"),o.goal);
-  if (o.autoTeam) line(t("kenGoal.locationStep"),o.locality?.check??t("kenGoal.noArea"));
+  if (o.autoTeam && (!o.advisory || o.locality)) line(t("kenGoal.locationStep"),o.locality?.check??t("kenGoal.noArea"));
   const tokens=o.calls.reduce((n,c)=>n+[c.input,c.output].filter(x=>Number.isSafeInteger(x) && x>0).reduce((a,b)=>a+b,0),0);
   box.append(node("p",o.model+" · "+o.calls.length+"/"+o.limit+" · "+tokens+" "+t("kenGoal.tokens")+" · "+t("kenGoal.localFee")));
   if (data.goalUsage) box.append(costPanel(data,{node,t,locale,button,scope,request}));
@@ -265,8 +265,11 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
         box.append(node("p",t("kenGoal.noQuote")));
       }
     }
-    if (o.summary.replaced?.length) box.append(node("p",t("kenGoal.unverifiedSummary")));
-    line(t("kenGoal.recommendation"),o.summary.decision);
+    if (o.advisory && o.summary.replaced?.length) box.append(node("p",t("kenGoal.invalidAnswer")));
+    else {
+      if (o.summary.replaced?.length) box.append(node("p",t("kenGoal.unverifiedSummary")));
+      line(t(o.advisory?"kenGoal.answer":"kenGoal.recommendation"),o.summary.decision);
+    }
     line(t("kenGoal.check"),o.summary.risks);
     line(t("kenGoal.next"),o.summary.next);
   }
@@ -276,9 +279,10 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     box.append(roomPanel(o,{node,t,names,scope,button,request,launch}));
   if (o.status==="review" && !data.paused && !data.stale) {
     const check=checkbox(box,t("checkedFacts"));
+    check.disabled=!!(o.advisory && o.summary?.replaced?.length);
     const accept=button(t("accept"),()=>request("kenAccept",{...scope,checkedFacts:check.checked}));
     accept.disabled=true;
-    check.onchange=()=>{accept.disabled=!check.checked || o.answers.some(a=>a.warnings?.length);};
+    check.onchange=()=>{accept.disabled=check.disabled || !check.checked || o.answers.some(a=>a.warnings?.length);};
     button(t("reject"),()=>request("kenReject",scope));
   }
   if (o.status==="accepted" && !data.paused && !data.stale) {

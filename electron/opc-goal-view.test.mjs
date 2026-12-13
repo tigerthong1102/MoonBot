@@ -288,3 +288,31 @@ it.each(["en","vi"])("shows qualified lead rates only when measured and gates un
   expect(exposed.textContent).toContain(t("leadRate")+" 25%");
   expect(exposed.textContent).toContain(t("adapt"));
 });
+
+it.each([["en","Answer"],["vi","Câu trả lời"]])("shows only the response for standalone advice in %s",(locale,answer)=>{
+  const objective={status:"review",autoTeam:true,advisory:true,calls:[],roles:[],answers:[],summary:{decision:"A"}};
+  const view=goalView({objective},{node,locale,t:key=>key});
+  expect(view.textContent).toContain(answer+"A");
+  expect(view.textContent).not.toContain(goalText(locale,"kenGoal.check"));
+  expect(view.textContent).not.toContain(goalText(locale,"kenGoal.next"));
+  expect(view.textContent).not.toContain(goalText(locale,"kenGoal.noArea"));
+  const local=goalView({objective:{...objective,locality:{check:"Local question"}}},{node,locale,t:key=>key});
+  expect(local.textContent).toContain("Local question");
+  const legacy=goalView({objective:{...objective,advisory:undefined}},{node,locale,t:key=>key});
+  expect(legacy.textContent).toContain(goalText(locale,"kenGoal.recommendation")+"A");
+});
+
+it("keeps a rejected advisory field out of acceptance even if the checkbox changes",()=>{
+  const objective={status:"review",advisory:true,calls:[],roles:[],answers:[],
+    summary:{decision:"Review the source",risks:"B",next:"C",replaced:["decision"]}};
+  const view=goalView({objective},{node,locale:"en",t:key=>key});
+  const checkbox=view.querySelector('input[type="checkbox"]');
+  expect(view.textContent).toContain(goalText("en","kenGoal.invalidAnswer"));
+  expect(view.textContent).not.toContain("Review the source");
+  expect(checkbox.disabled).toBe(true);
+  checkbox.checked=true;
+  checkbox.dispatchEvent(new Event("change"));
+  const action=name=>[...view.querySelectorAll("button")].find(b=>b.textContent===name);
+  expect(action("accept").disabled).toBe(true);
+  expect(action("reject").disabled).toBe(false);
+});

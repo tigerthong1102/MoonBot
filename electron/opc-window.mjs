@@ -1,7 +1,7 @@
 import nativeText from "./native-text.cjs";
 import {companionAccountCleanupPending,storedAccount} from "./companion-account-documents.mjs";
 import { app, BrowserWindow, ipcMain } from "electron";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { isKnownSkin } from "./skin-overlay.cjs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -43,13 +43,11 @@ export function localCompanyWindow({ powerMonitor, language, unavailable, skin =
       url.searchParams.set("heading",t("native.menu.localCompany"));
       url.searchParams.set("prompt",t("native.company.previewLanguage"));
       url.searchParams.set("error",t("native.menu.companyError"));
-      // The app's Vite entry owns the shared tokens, typography and controls.
       const ui = app.isPackaged ? join(process.resourcesPath,"ui") : join(root,"dist");
+      const stylesheet=join(ui,"assets","opc-offline.css");
+      if (app.isPackaged && !existsSync(stylesheet)) throw new Error("Missing desktop styles");
       if (app.isPackaged || existsSync(join(ui,"index.html"))) {
-        const html = readFileSync(join(ui,"index.html"),"utf8");
-        const css = html.match(/<link[^>]+rel="stylesheet"[^>]+href="\/assets\/([\w.-]+\.css)"/);
-        if (!css) throw new Error("Missing desktop styles");
-        url.searchParams.set("css",pathToFileURL(join(ui,"assets",css[1])).href);
+        url.searchParams.set("css",pathToFileURL(stylesheet).href);
       }
       entry.url = url.href;
       const window = new BrowserWindow({

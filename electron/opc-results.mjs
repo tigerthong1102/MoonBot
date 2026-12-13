@@ -29,6 +29,13 @@ export function financeReview(fields,answer,warnings) {
     vi?"Đối chiếu chứng từ với dòng đã nhập và kiểm tra phân loại.":"Match the entry against its receipt and check the category.";
 }
 
+export function reviewAdvice({answer},vi,offer,goal,profile) {
+  const figures=text=>text.normalize("NFKC").match(/[-+−]?\p{Nd}+(?:[.,]\p{Nd}+)*(?:\s*[%‰])?/gu)??[];
+  const supplied=new Set(figures([goal,profile.product,profile.audience].join(" ")));
+  const unsupported=value=>offer(value) || figures(value).some(n=>!supplied.has(n)) || /(?:…|\.{3})\s*$/u.test(value);
+  return reviewNarrative({decision:answer},vi,unsupported,goal,profile);
+}
+
 export function reviewSummary(summary,vi,offer,goal,profile,roles) {
   const actions=salesActionsFor(roles,profile.quote);
   if (actions) return actions.resolve(summary,vi);

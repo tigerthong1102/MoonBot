@@ -146,7 +146,7 @@ Android 6 and below, which `minSdk 26` already excludes.
 There is one line to edit per release, in `app/build.gradle.kts`:
 
 ```kotlin
-private val appVersionName = "1.0.0"
+private val appVersionName = "1.0.1"
 ```
 
 `versionCode` is derived from it as `MAJOR * 10000 + MINOR * 100 + PATCH`, so

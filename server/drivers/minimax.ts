@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { titleCaseModelId, type ModelCatalog, type ProviderDriver } from "../contracts.ts";
+import { withInventory } from "./account-catalog.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
 
 const DRIVER_KIND = "minimax";
@@ -112,6 +113,35 @@ export function decodeMinimaxConfig(raw: unknown): MinimaxConfig {
   };
 }
 
+const listedModel = z.object({
+  id: z.string().trim().min(1).max(256), name: z.string().nullish(),
+  output_modalities: z.array(z.string()).nullish(), active: z.boolean().nullish(),
+});
+async function listModels(apiUrl: string, apiKey: string, selected: string): Promise<ModelCatalog> {
+  const response = await fetch(apiUrl + "/models", {
+    headers: { authorization: "Bearer " + apiKey }, redirect: "error", signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.ok) throw new Error("MiniMax catalog unavailable");
+  const { data } = z.object({ data: z.array(z.unknown()) }).parse(await response.json());
+  const inventory = new Set<string>();
+  const options: ModelCatalog["options"] = [];
+  for (const row of data) {
+    const model = listedModel.safeParse(row);
+    if (!model.success || inventory.has(model.data.id)) continue;
+    const { id, name } = model.data;
+    inventory.add(id);
+    const text = model.data.output_modalities?.includes("text") ?? /^(?:MiniMax-(?:M\d|Text)|abab)/i.test(id);
+    if (!text || model.data.active === false) continue;
+    options.push(MODELS.options.find(entry => entry.id === id) ?? { id, label: name?.trim() || id, custom: true });
+  }
+  if (data.length && !inventory.size) throw new Error("Invalid MiniMax catalog");
+  const preferred = selected || MODELS.default;
+  const defaultId = options.some(row => row.id === preferred) ? preferred : selected ? "" : options[0]?.id ?? "";
+  const catalog = withInventory({ default: defaultId, options }, inventory);
+  if (catalog.otherModels) catalog.otherModels = catalog.otherModels.map(row => ({ ...row, custom: true }));
+  return catalog;
+}
+
 export const MinimaxDriver: ProviderDriver<MinimaxConfig> = {
   driverKind: DRIVER_KIND,
   metadata: { displayName: "MiniMax (API)", supportsMultipleInstances: true, access: "custom" },
@@ -126,22 +156,25 @@ export const MinimaxDriver: ProviderDriver<MinimaxConfig> = {
 
   async create(input) {
     const local = loadLocalMiniMaxConfig();
-    const apiKey =
-      input.environment[API_KEY_ENV]?.trim() ||
-      process.env[API_KEY_ENV]?.trim() ||
-      local.apiKey;
+    const directKey = input.environment[API_KEY_ENV]?.trim() || process.env[API_KEY_ENV]?.trim();
+    const apiKey = directKey || local.apiKey;
     const apiUrl = input.config.url ?? local.url;
-    const models = local.defaultModel && MODELS.options.some((model) => model.id === local.defaultModel)
-      ? { ...MODELS, default: local.defaultModel }
+    let models = local.defaultModel
+      ? { ...MODELS, default: MODELS.options.find(model => model.id === local.defaultModel)?.id ?? "" }
       : MODELS;
 
-    return createOpenAIChatRuntime({
+    const discover = Boolean(apiKey) && (apiUrl === DEFAULT_URL || apiUrl === CN_URL);
+    let pending: Promise<void> | undefined;
+    const refreshModels = () => pending ??= listModels(apiUrl, apiKey, local.defaultModel)
+      .then(next => { models = next; }).catch(() => {}).finally(() => { pending = undefined; });
+    const instance = createOpenAIChatRuntime({
       input,
       driverKind: DRIVER_KIND,
       apiKey,
       apiUrl,
       tools: input.config.tools,
       models: () => models,
+      ...(discover ? { refreshModels } : {}),
       modelVariants: true,
       requestBody: (model, messages, stream, variant) => ({
         model,
@@ -168,5 +201,6 @@ export const MinimaxDriver: ProviderDriver<MinimaxConfig> = {
         incoming: ({ text, usage }) => ({ textLength: text.length, usage }),
       },
     });
+    return discover && directKey ? Object.assign(instance, { startupModelRefresh: refreshModels() }) : instance;
   },
 };

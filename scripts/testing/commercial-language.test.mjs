@@ -311,3 +311,17 @@ it("restores a saved task without resubmitting and keeps its protected cost hist
   expect(get("work").elements.budget.value).toBe("0.04");
   expect(operations).toEqual(["recent", "restore"]);
 });
+
+it.each(["en", "vi"])("keeps %s for both the first sign-in email and a resend", async (language) => {
+  await start({ query: "?lang=" + language });
+  const messages = [];
+  vi.stubGlobal("fetch", (path, init) => {
+    messages.push([path, JSON.parse(init.body).language]);
+    return Response.json({});
+  });
+  get("sign").elements.email.value = "buyer@example.org";
+  get("submit").click();
+  await vi.waitFor(() => expect(get("resend").hidden).toBe(false));
+  get("resend").click();
+  await vi.waitFor(() => expect(messages).toEqual([["/otp", language], ["/otp", language]]));
+});

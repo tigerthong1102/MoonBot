@@ -182,7 +182,7 @@ const sendCode = async (verify) => {
       location.reload();
       return;
     }
-    await api("otp", { email: email.value });
+    await api("otp", { email: email.value, language: t("vi", "en") });
     for (const id of ["code", "resend", "editEmail"]) el(id).hidden = false;
     otp.required = true;
     otp.value = "";

@@ -48,7 +48,9 @@ function liveFixture(t) {
     }
     return result;
   };
+  const mailLanguages = [];
   const client = {
+    requestOTP: async (_email, language) => { mailLanguages.push(language); },
     verifyOTP: async (email) => ({ accountToken: email }),
     me: async (token, options) => {
       assert.equal(options.requireVerifiedEmail, true);
@@ -71,7 +73,7 @@ function liveFixture(t) {
     const login = (id) => post("/login", "", { email: id + "@example.org", otp: "00000000" });
     return { origin, post, login, payments, owners };
   };
-  return { c, env, s, ai, funds, live, notification, start, serve, writes, upstream, drift };
+  return { mailLanguages, c, env, s, ai, funds, live, notification, start, serve, writes, upstream, drift };
 }
 
 test("Live requires a reviewed origin, published prices, provider funding and separate buyer identities", async (t) => {
@@ -327,4 +329,15 @@ test("a pause during a provider read wins and a buyer cannot use stale capacity"
   assert.ok((await read()).plans.every(p => !p.available));
   assert.equal((await post("/checkout",cookie,{plan:"plus",view:old.view,revision:old.revision})).status,409);
   assert.deepEqual(writes,[]);
+});
+
+test("the Live gateway limits the sign-in email preference to supported account languages", async (t) => {
+  const { serve, mailLanguages } = liveFixture(t);
+  const { post } = await serve();
+  for (const language of ["en", "vi", undefined, "unsupported"]) {
+    const response = await post("/otp", "", { email: "buyer@example.org", language });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true });
+  }
+  assert.deepEqual(mailLanguages, ["en", "vi", undefined, undefined]);
 });

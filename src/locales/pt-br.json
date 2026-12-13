@@ -1,4 +1,11 @@
 {
+  "kenGoal.proposalStrategy": "Preparar rascunhos com base nas informações aprovadas.",
+  "kenGoal.proposalQuestions": "Quais condições foram confirmadas?",
+  "kenGoal.proposalSales": "Responder à pergunta com base em informações verificadas sobre o produto. Identificar o que precisa de confirmação.",
+  "kenGoal.proposalMarketing": "Escrever uma apresentação do produto para o público selecionado.",
+  "kenGoal.proposalResearch": "Verificar os preços publicados pelo n8n.",
+  "kenGoal.proposalOperations": "Listar as etapas do lançamento e seus responsáveis.",
+  "kenGoal.proposalFinance": "Explicar o fluxo de caixa conciliado.",
   "kenGoal.researchFailed": "Não foi possível verificar a fonte de preços aprovada. Confira a fonte antes de iniciar outro plano.",
   "kenGoal.importCash": "Importar um arquivo CSV ou TSV local",
   "kenGoal.sales": "Vendas",

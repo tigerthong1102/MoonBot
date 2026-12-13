@@ -1,4 +1,6 @@
 import {randomUUID,createHash} from "node:crypto";
+import english from "../src/locales/en.json" with {type:"json"};
+import vietnamese from "../src/locales/vi.json" with {type:"json"};
 import {totalmem} from "node:os";
 import {runGoalRun,GROUP_GOAL_CONTROL_OPEN,GROUP_GOAL_CONTROL_CLOSE} from "../shared/goal-runner.ts";
 import {objectiveContract,objectiveFields,specialistIds} from "../apps/ai-pilot/opc-objective.js";
@@ -137,25 +139,23 @@ export function localObjectives(http,execute) {
         const plan=await ask("ken","You are Ken, the chief of staff. You are planning future work, not reporting results. Define a practical plan. Write a testable assignment for each selected role. Each role prepares written drafts for future work only. This is a pre-launch plan, no execution has happened. State missing information or uncertainties. Internal drafts only. No sending, free offers, discounts or commitments. Research is limited to public n8n pricing. Do not include any new roles.",
           {goal,product,audience,stage,roles,scope:roles.map(role=>objectiveContract(role,record.profile).assignment)},["strategy","questions",...roles]);
         const constrained=[];
-        const vi=record.profile.locale==="vi";
+        const t=key=>(record.profile.locale==="vi"?vietnamese[key]:undefined)??english[key];
         for (const key of Object.keys(plan)) {
           if (!offer(plan[key])) continue;
           constrained.push(key);
           plan[key]=({
-            strategy:vi?"Chuẩn bị bản nháp theo dữ liệu đã duyệt.":"Prepare drafts using approved facts.",
-            questions:vi?"Điều khoản nào đã được xác nhận?":"Which terms are confirmed?",
-            sales:vi?"Trả lời câu hỏi của khách theo thông tin đã duyệt.":"Reply using verified product information.",
-            marketing:vi?"Viết nội dung giới thiệu sản phẩm cho nhóm khách đã chọn.":"Write a product introduction for the selected audience.",
-            research:vi?"Kiểm tra bảng giá công khai của n8n.":"Check the published n8n pricing.",
-            operations:vi?"Liệt kê các bước triển khai và người phụ trách.":"List launch steps and owners.",
-            finance:vi?"Giải thích dòng tiền đã đối chiếu.":"Explain the reconciled cash flow.",
+            strategy:t("kenGoal.proposalStrategy"),
+            questions:t("kenGoal.proposalQuestions"),
+            sales:t("kenGoal.proposalSales"),
+            marketing:t("kenGoal.proposalMarketing"),
+            research:t("kenGoal.proposalResearch"),
+            operations:t("kenGoal.proposalOperations"),
+            finance:t("kenGoal.proposalFinance"),
           })[key];
         }
         // A generated assignment can echo internal targets. Sales gets only
         // the customer question and approved product facts, even on revision.
-        if (roles.includes("sales")) plan.sales=vi
-          ?"Trả lời đúng câu hỏi của khách theo sản phẩm đã xác minh. Nêu phần cần hỏi lại."
-          :"Answer the inquiry using verified product facts. Identify what needs confirmation.";
+        if (roles.includes("sales")) plan.sales=t("kenGoal.proposalSales");
         return save({...objective,plan,constrained,status:"proposed"});
       }
       const order=correction?[correction.role]:roles;

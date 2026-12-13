@@ -1,4 +1,11 @@
 {
+  "kenGoal.proposalStrategy": "Chuẩn bị bản nháp theo dữ liệu đã duyệt.",
+  "kenGoal.proposalQuestions": "Điều khoản nào đã được xác nhận?",
+  "kenGoal.proposalSales": "Trả lời đúng câu hỏi của khách theo sản phẩm đã xác minh. Nêu phần cần hỏi lại.",
+  "kenGoal.proposalMarketing": "Viết nội dung giới thiệu sản phẩm cho nhóm khách đã chọn.",
+  "kenGoal.proposalResearch": "Kiểm tra bảng giá công khai của n8n.",
+  "kenGoal.proposalOperations": "Liệt kê các bước triển khai và người phụ trách.",
+  "kenGoal.proposalFinance": "Giải thích dòng tiền đã đối chiếu.",
   "kenGoal.researchFailed": "Không xác minh được trang giá đã chọn. Hãy kiểm tra nguồn trước khi lập kế hoạch mới.",
   "kenGoal.importCash": "Nhập bảng CSV hoặc TSV trên máy",
   "kenGoal.sales": "Bán hàng",

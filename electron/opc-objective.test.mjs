@@ -46,6 +46,17 @@ async function setup(onCall=()=>{},fields={}) {
   const next=(data,action="kenApprove")=>({action,id,confirm:id,objective:data.objective.id,attempt:data.objective.attempt,revision:data.revision,limit:data.objective.limit,model});
   return {prompts,store,session,plan,read,next};
 }
+it.each([
+  ["en","Prepare drafts using approved facts.","Answer the inquiry using verified product facts."],
+  ["vi","Chuẩn bị bản nháp theo dữ liệu đã duyệt.","Trả lời đúng câu hỏi của khách theo sản phẩm đã xác minh."],
+])("uses the profile language for fixed proposal text in %s",async(locale,strategy,sales)=>{
+  const {store,plan}=await setup(()=>({strategy:"Free gift",sales:"Echo a target"}),{locale});
+  const {data}=await store.run(plan);
+  expect(data.objective.plan.strategy).toBe(strategy);
+  expect(data.objective.plan.sales).toContain(sales);
+  expect(data.objective.constrained).toContain("strategy");
+});
+
 it("runs only approved group members in order, persists review separately and excludes customer data from marketing",async()=>{
   const {prompts,store,plan,next,session}=await setup();
   const {data}=await store.run(plan);

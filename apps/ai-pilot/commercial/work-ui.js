@@ -142,17 +142,25 @@ export function workPanel({ api, usd, refresh, bind }) {
           active.continuation = result.continuation;
           active.done ||= result.done;
           if (active.kind === "chat") text.value = "";
-          let totals = result;
-          for (let n = 0; totals.pending && !active.done && active.kind !== "chat" && n < 20; n++) {
-            progress.textContent = "Đang đối soát bước " + active.step + ". Tạm giữ " + usd(totals.pending);
-            await pause(4000);
-            if (ticket !== epoch || active.done) return;
-            totals = await api("work", { ...active, continuation: undefined, operation: "status" });
-            if (ticket !== epoch) return;
-            active.done ||= totals.stopped;
-          }
+          const totals = await waitForSettlement({
+            result,
+            active,
+            usd,
+            current: () => ticket === epoch && !active.done,
+            status: () => api("work", { ...active, continuation: undefined, operation: "status" }),
+            show: (line) => {
+              progress.textContent = line;
+            },
+          });
+          if (ticket !== epoch || (!result.done && active.done)) return;
+          active.done ||= totals.stopped;
           progress.textContent =
-            active.step + " bước · Đã dùng " + usd(totals.cost) + " · Tạm giữ " + usd(totals.pending);
+            active.step +
+            " bước · Đã dùng " +
+            usd(totals.cost) +
+            " · Tạm giữ " +
+            usd(totals.pending) +
+            (totals.pending ? " · Đang đối soát. Kiểm tra mức dùng trước khi tiếp tục." : "");
           if (totals.pending || active.kind === "chat") break;
         } while (!active.done && ticket === epoch);
         if (ticket === epoch) await refresh();
@@ -183,4 +191,23 @@ export function workPanel({ api, usd, refresh, bind }) {
     if (account?.models.includes(chosen)) model.value = chosen;
     display();
   };
+}
+
+// Only read server accounting while waiting. A partial result never grants another step.
+export async function waitForSettlement({ result, active, current, status, show, usd, wait = pause }) {
+  let totals = result;
+  if (active.kind === "chat") return totals;
+  for (let n = 0; n < 32 && totals.pending && !totals.stopped && current(); n++) {
+    show(
+      "Đang đối soát bước " +
+        active.step +
+        " · Tạm giữ " +
+        usd(totals.pending) +
+        ". Có thể mất vài phút. Bạn có thể lưu kết quả hoặc dừng bước tiếp theo.",
+    );
+    await wait(6000);
+    if (!current()) return totals;
+    totals = await status();
+  }
+  return totals;
 }

@@ -52,6 +52,12 @@ for (const plan of plans)
       post("/draft", buyer, { model: models[0], id: randomUUID(), text: "Please draft a reply" });
     const checkout = await post("/checkout", buyer, { plan: plan.id });
     assert.equal(checkout.status, 200);
+    const waiting = await profile(buyer);
+    assert.deepEqual(waiting.paddlePending, { plan: plan.id, canResume: true });
+    assert.equal(waiting.period, undefined);
+    assert.equal((await profile(other)).paddlePending, undefined);
+    assert.equal((await post("/checkout", buyer, { plan: plan.id })).status, 200);
+    assert.equal(s.get("SELECT count(*) n FROM orders").n, 1);
     assert.equal((await draft()).status, 409);
     assert.equal(keys.length, 0);
     const webhook = async (...args) => {
@@ -70,6 +76,7 @@ for (const plan of plans)
     await b.drain();
     const g = (await profile(buyer)).period;
     assert.equal(g.allowance, plan.allowance);
+    assert.equal((await profile(buyer)).paddlePending, undefined);
     assert.equal((await post("/budget", buyer, { period: g.id, micros: 0 })).status, 200);
     assert.equal((await draft()).status, 409);
     assert.equal(calls.length, 0);

@@ -1,10 +1,5 @@
 import { vnd, payos, payosRateSettings } from "./payos-ui.js";
-import {
-  allowanceProgress,
-  renderAllowanceNotice,
-  renderSandboxExposure,
-  renderUsage,
-} from "./usage-ui.js";
+import { allowanceProgress, renderAllowanceNotice, renderSandboxExposure, renderUsage } from "./usage-ui.js";
 import { routinePanel } from "./recurring-ui.js";
 import { workPanel } from "./work-ui.js";
 const el = (id) => document.getElementById(id);
@@ -44,8 +39,10 @@ const errors = {
   service_paused: "Tạm dừng dịch vụ.",
   pending_reconciliation: "Đang đối soát yêu cầu trước. Hãy kiểm tra lại sau.",
   allowance_exhausted: "Hạn mức khả dụng không đủ.",
-  funding_unknown: "Chưa xác minh được ngân sách workspace thử. Cập nhật trạng thái trước khi gửi lượt Managed mới.",
-  funding_low: "Ngân sách đã kiểm tra chưa đủ để trang trải các cam kết hiện tại. Hãy chờ hoặc dùng BYOK hay mô hình cục bộ.",
+  funding_unknown:
+    "Chưa xác minh được ngân sách workspace thử. Cập nhật trạng thái trước khi gửi lượt Managed mới.",
+  funding_low:
+    "Ngân sách đã kiểm tra chưa đủ để trang trải các cam kết hiện tại. Hãy chờ hoặc dùng BYOK hay mô hình cục bộ.",
   staging_limit: "Đã đạt giới hạn cấp phát của môi trường thử. Không thể mở thêm lượt Managed lúc này.",
   workspace_budget: "Đã chạm giới hạn chi của workspace thử. Hãy chờ hoặc dùng BYOK hay mô hình cục bộ.",
   no_active_period: "Chưa có kỳ sử dụng hoạt động.",
@@ -57,10 +54,17 @@ const errors = {
   invalid_vnd: "Giá VND không hợp lệ. Hãy cập nhật bảng giá.",
   checkout_in_review: "Đơn đang chờ kiểm tra. Không thanh toán lại.",
 };
+let checkingCheckout = new URLSearchParams(location.search).get("checkout") === "returned";
+let checkoutTimer,
+  polls = 0,
+  latestRefresh = 0;
 let view,
   epoch = 0;
 const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("startupbot-commercial") : null;
 function clearView() {
+  clearTimeout(checkoutTimer);
+  checkingCheckout = false;
+  latestRefresh++;
   epoch++;
   view = undefined;
   el("member").hidden = true;
@@ -553,7 +557,11 @@ function offerCard(parent, p) {
   return card;
 }
 async function refresh() {
+  clearTimeout(checkoutTimer);
+  const request = ++latestRefresh;
   const a = await api("account");
+  if (request !== latestRefresh) return;
+  if (!a.paddlePending) checkingCheckout = false;
   panel(a);
   schedules(a);
   el("preview").hidden = true;
@@ -632,6 +640,35 @@ async function refresh() {
       }
     });
   }
+  const waiting = a.paddlePending;
+  if (waiting) {
+    const selected = a.plans.find((p) => p.id === waiting.plan);
+    const status = node(summary, "p", "");
+    status.setAttribute("role", "status");
+    const title = (selected?.name ?? "Gói AI") + " · Paddle. ";
+    const advice =
+      "Nếu đã trả tiền, đừng thanh toán lần nữa. Chọn Cập nhật để kiểm tra hoặc liên hệ hỗ trợ kèm mã giao dịch.";
+    if (checkingCheckout && polls < 6) {
+      status.textContent =
+        title + "Đang chờ máy chủ xác nhận thanh toán. Trang sẽ tự cập nhật. Không thanh toán lại.";
+      const wait = [1500, 2500, 4000, 6000, 10000, 15000][polls++];
+      checkoutTimer = setTimeout(async () => {
+        if (request !== latestRefresh || !checkingCheckout) return;
+        try {
+          await refresh();
+        } catch {
+          if (status.isConnected && checkingCheckout) status.textContent = title + "Không thể cập nhật. " + advice;
+        }
+      }, wait);
+    } else {
+      status.textContent = title + "Chưa xác nhận kích hoạt. " + advice;
+      if (!checkingCheckout && waiting.canResume && selected?.available)
+        action(summary, "Tiếp tục đơn Paddle nếu chưa trả tiền", async () => {
+          const result = await api("checkout", { plan: selected.id, revision: a.revision });
+          location.assign(result.url);
+        });
+    }
+  }
   const payosPending = a.payos?.pending;
   const payosPrepaid = a.payos?.prepaid === true;
   const paddlePayments = a.payments.some((payment) => payment.currency !== "VND");
@@ -660,7 +697,7 @@ async function refresh() {
     });
   }
   const select = el("draft").elements.model;
-  el("draft").hidden = !a.models.length;
+  el("draft").hidden = !!waiting || !a.models.length;
   if (!a.models.length) node(summary, "p", "Tạm dừng trợ lý. Chưa có mô hình khả dụng.");
   const chosen = select.value;
   select.replaceChildren();
@@ -669,7 +706,7 @@ async function refresh() {
   el("plans").replaceChildren();
   for (const p of a.plans) {
     const card = offerCard(el("plans"), p);
-    if (!p.available || payosPending) continue;
+    if (!p.available || payosPending || waiting) continue;
     const canBuy = !a.subscribed || a.restart;
     if (canBuy && !payosPrepaid)
       action(card, a.restart ? "Đăng ký lại qua Paddle" : "Chọn gói qua Paddle", async () =>

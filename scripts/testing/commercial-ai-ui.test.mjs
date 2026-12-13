@@ -209,3 +209,107 @@ it("keeps paid routine history readable without a new period and identifies inco
   await vi.waitFor(() => expect(panel.textContent).toContain("paid result"));
   expect(panel.textContent).toContain("không đầy đủ");
 });
+
+function pendingProfile() {
+  return {
+    view: "pending-buyer",
+    email: "buyer@example.test",
+    state: "pending",
+    revision: 1,
+    plans: items,
+    paddlePending: { plan: "plus", canResume: true },
+    models: items[0].models,
+    payments: [],
+    usage: [],
+    referrals: [],
+    referralTerms: { version: 1, periods: 1, eligiblePlans: ["plus"], holdDays: 30, minimumCents: 0 },
+    payos: { version: 2, prices: { plus: 50000 } },
+  };
+}
+
+async function returnedCheckout(read, run) {
+  const before = window.location.href;
+  window.history.replaceState(null, "", "/?checkout=returned");
+  const requests = [];
+  vi.useFakeTimers();
+  try {
+    await start(async (path, init) => {
+      requests.push([path, JSON.parse(init.body)]);
+      return read(requests.length);
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    await run(requests);
+    expect(requests.every(([path]) => path === "/account")).toBe(true);
+  } finally {
+    vi.useRealTimers();
+    window.history.replaceState(null, "", before);
+  }
+}
+it("treats a checkout return as a bounded read-only wait and displays the verified grant", async () => {
+  const pending = pendingProfile();
+  await returnedCheckout(
+    (n) =>
+      Response.json(
+        n === 1
+          ? pending
+          : {
+              ...pending,
+              paddlePending: undefined,
+              state: "active",
+              subscribed: true,
+              period: { plan: "plus", id: "period", start: 1, end: 2, used: 0, allowance: 1e7, remaining: 1e7 },
+            },
+      ),
+    async (requests) => {
+      expect(document.querySelector("#summary").textContent).toContain("Đang chờ máy chủ");
+      expect(document.querySelector("#plans button")).toBeNull();
+      expect(document.querySelector("#summary button")).toBeNull();
+      expect(document.querySelector("#draft").hidden).toBe(true);
+      await vi.advanceTimersByTimeAsync(90000);
+      expect(requests).toEqual([
+        ["/account", {}],
+        ["/account", { view: "pending-buyer" }],
+      ]);
+      expect(document.querySelector("#summary").textContent).toContain("Đang hoạt động");
+      expect(document.querySelector("#workspace").hidden).toBe(false);
+    },
+  );
+});
+
+it("stops waiting without selling a second plan when the provider result is still unknown", async () => {
+  await returnedCheckout(
+    () => Response.json(pendingProfile()),
+    async (requests) => {
+      await vi.advanceTimersByTimeAsync(100000);
+      expect(requests).toHaveLength(7);
+      expect(document.querySelector("#summary").textContent).toContain("Chưa xác nhận kích hoạt");
+      expect(document.querySelector("#summary button")).toBeNull();
+      expect(document.querySelector("#plans button")).toBeNull();
+      expect(document.querySelector("#workspace").hidden).toBe(true);
+    },
+  );
+});
+
+it("stops account polling on session revocation", async () => {
+  await returnedCheckout(
+    (n) => (n === 1 ? Response.json(pendingProfile()) : Response.json({ error: "signed_out" }, { status: 401 })),
+    async (requests) => {
+      await vi.advanceTimersByTimeAsync(90000);
+      expect(requests).toHaveLength(2);
+      expect(document.querySelector("#member").hidden).toBe(true);
+      expect(document.querySelector("#summary").textContent).toBe("");
+    },
+  );
+});
+
+it("only lets a pending customer resume their own existing checkout outside the return flow", async () => {
+  const profile = pendingProfile();
+  await start(async () => Response.json(profile));
+  await vi.waitFor(() =>
+    expect(document.querySelector("#summary button")?.textContent).toMatch(/Tiếp tục đơn Paddle/),
+  );
+  expect(document.querySelector("#plans button")).toBeNull();
+  profile.paddlePending.canResume = false;
+  document.querySelector("#refresh").click();
+  await vi.waitFor(() => expect(document.querySelector("#summary button")).toBeNull());
+});

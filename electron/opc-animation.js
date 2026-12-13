@@ -14,7 +14,7 @@ export function sunrise(caption,time) {
   if (time<=19) return 0;
   const text=caption.normalize("NFC").toLowerCase();
   const morning=/(?:ban ngày|bình minh|hừng đông|mặt trời mọc|trời sáng|\b(?:daylight|dawn|sunrise|sun rises|day breaks)\b)/u;
-  if (!morning.test(text) || /(?:chưa|không|chẳng|\b(?:never|no|without|not)\b)/u.test(text)) return 0;
+  if (!morning.test(text) || /(?:chưa|không|chẳng|\b(?:never|no|without|not|cannot|neither|nor)\b|n['’]t\b)/u.test(text)) return 0;
   return ease((time-19)/3.6);
 }
 

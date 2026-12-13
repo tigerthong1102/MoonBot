@@ -9,6 +9,7 @@ it.each(["Nó thắp sao, ban ngày trở về.","Bình minh lên.".normalize("N
   expect(sunrise(line,23)).toBe(1);
 });
 
-it.each(["Ánh sao dẫn đường.","Bình minh chưa tới.","The stars shine.","Dawn never came."])("keeps a night ending in %s",line=>{
+it.each(["Ánh sao dẫn đường.","Bình minh chưa tới.","The stars shine.","Dawn never came.",
+  "Dawn didn’t come.","Daylight hasn't returned.","Sunrise won't come.","Dawn cannot break."])("keeps a night ending in %s",line=>{
   expect(sunrise(line,23)).toBe(0);
 });

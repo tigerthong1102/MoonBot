@@ -5,13 +5,13 @@ import { randomUUID, randomBytes } from "node:crypto";
 import { Ledger, digest } from "../ledger.mjs";
 import { periods } from "./periods.mjs";
 import { inference, models, openRouter } from "./inference.mjs";
-export function inferenceFixture(store, master = randomBytes(32)) {
-  const s = store ?? periods(new Ledger(":memory:"), "sandbox");
+export function inferenceFixture(store, master = randomBytes(32), live = false) {
+  const s = store ?? periods(new Ledger(":memory:"), "sandbox", { followWorkspace: live });
   const config = {
     environment: "sandbox",
     workspace: randomUUID(),
     guardrail: randomUUID(),
-    managedModels: models,
+    ...(live ? {} : { managedModels: models }),
     management: "fixture",
     master,
     owners: store ? ["buyer", "other", "third"] : ["a", "b", "c"],
@@ -46,10 +46,10 @@ export function inferenceFixture(store, master = randomBytes(32)) {
       };
     if (path === "credits" && options.credits) return { data: options.credits };
     if (path.endsWith("/endpoints"))
-      return { data: routeFixture(path.split("/").slice(1, -1).join("/"), options.provider) };
+      return { data: options.endpoint ?? routeFixture(path.split("/").slice(1, -1).join("/"), options.provider) };
     if (path === "models")
       return {
-        data: models.map((id) => ({
+        data: options.rows ?? models.map((id) => ({
           id,
           canonical_slug: canonical(id),
           context_length: 32000,
@@ -84,7 +84,7 @@ export function inferenceFixture(store, master = randomBytes(32)) {
         data: {
           id: config.guardrail,
           policy_type: "model_availability",
-          config: { allowed_models: options.policyModels ?? models.map(canonical), allowed_providers: ["openai"] },
+          config: { allowed_models: options.policyModels ?? (live ? [] : models.map(canonical)), allowed_providers: options.providers ?? (live ? [] : ["openai"]) },
         },
       };
     if (path === "chat/completions") {
@@ -139,7 +139,7 @@ export function inferenceFixture(store, master = randomBytes(32)) {
           external_user: call.body.user,
           model: options.receiptModel ?? call.body.model,
           is_byok: false,
-          provider_name: "OpenAI",
+          provider_name: options.receiptProvider ?? "OpenAI",
           total_cost: options.pending ? null : 0.0000033,
         },
       };

@@ -30,7 +30,7 @@ export function recurring(s, ai, config, master, issuer = mobileScheduleIssuer(c
     return s.active(owner).id === grant && (await issuer.check(receipt, owner));
   };
   const gateway = {
-    routineQuote: () => 16536,
+    routineQuote: ai.routineQuote ?? (() => 16536),
     commercialPeriod: true,
     routinePrompt: (r) => decode(r.owner, r.id, "text", r.prompt),
     reconcile: ai.reconcile,

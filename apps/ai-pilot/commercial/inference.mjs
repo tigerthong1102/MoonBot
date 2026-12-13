@@ -9,6 +9,7 @@ import { boundedRequest, maximumCost } from "../router.mjs";
 import { requireState as check } from "./periods.mjs";
 
 import { canonical, matchesPolicy, models, workspaceModels } from "./model-routes.mjs";
+import { liveCatalog, liveRoute, policyFor, routeId } from "./live-routes.mjs";
 export { models };
 export function micros(value) {
   const m = /^(\d{1,8})(?:\.(\d{1,30}))?(?:e-(\d{1,2}))?$/.exec(String(value));
@@ -34,7 +35,9 @@ function permittedOperation(path, method, key, body) {
   if (method === "GET" && body === undefined)
     return (
       ["models", "generation", "keys", "credits"].includes(endpoint) ||
-      models.some((model) => endpoint === "models/" + model + "/endpoints") ||
+      (endpoint.startsWith("models/") &&
+        endpoint.endsWith("/endpoints") &&
+        routeId(endpoint.slice(7, -10))) ||
       /^(?:keys|guardrails\/policies\/assignments\/api-keys)\/[a-f0-9]{64}$/.test(endpoint) ||
       /^workspaces\/[a-f0-9-]{36}\/budgets\/lifetime$/i.test(endpoint) ||
       /^guardrails\/policies\/model-availability\/[a-f0-9-]{36}$/i.test(endpoint)
@@ -102,15 +105,37 @@ async function confirmRoute(api, model, catalog) {
 export async function availableRoutes(api = openRouter(), config = {}) {
   const candidates = workspaceModels(config);
   const { data } = await api("models");
+  if (!candidates) return [...liveCatalog(data, { version: () => true }).keys()];
   const results = await Promise.allSettled(candidates.map((model) => confirmRoute(api, model, data)));
   return candidates.filter((_, i) => results[i].status === "fulfilled");
 }
-export async function workspaceRoutes(api, config, key) {
+export async function workspaceRoutes(api, config, key, remember, verifyCandidate) {
   const approved = workspaceModels(config);
   const { data } = await api(
     "guardrails/policies/model-availability/" + config.guardrail + "?workspace_id=" + config.workspace,
     key,
   );
+  if (!approved) {
+    const policy = policyFor(data, config.guardrail);
+    const { data: rows } = await api("models");
+    const catalog = liveCatalog(rows, policy);
+    if (verifyCandidate) {
+      // Checkout needs a working endpoint in the offered plan, not just a public listing.
+      let verified = false;
+      for (const id of verifyCandidate([...catalog.keys()]).slice(0, 5)) {
+        try {
+          await liveRoute(api, catalog.get(id), policy);
+          verified = true;
+          break;
+        } catch (error) {
+          if (!(error instanceof Fault) || error.message !== "model_unavailable") throw error;
+        }
+      }
+      check(verified, "model_unavailable");
+    }
+    remember?.(catalog, [...new Set(rows.map((r) => r?.id).filter(routeId))]);
+    return [...catalog.keys()];
+  }
   check(matchesPolicy(data, config.guardrail, approved), "policy_review");
   return availableRoutes(api, config);
 }
@@ -118,6 +143,14 @@ export async function workspaceRoutes(api, config, key) {
 export function inference(s, config, api = openRouter()) {
   const { workspace, guardrail, management, master, owners } = config;
   const approved = workspaceModels(config);
+  let prices = new Map(),
+    inventory = [];
+  s.modelInventory = () => inventory;
+  s.modelRates = (ids) =>
+    ids.flatMap((id) => {
+      const rate = prices.get(id);
+      return rate ? [{ id, prompt: rate.prompt, completion: rate.completion }] : [];
+    });
   const sandbox = s.environment === "sandbox";
   const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
   check(
@@ -133,6 +166,8 @@ export function inference(s, config, api = openRouter()) {
   s.db.exec(`
     CREATE TABLE IF NOT EXISTS ai_keys(grantId TEXT PRIMARY KEY REFERENCES grants(id),name TEXT UNIQUE,workspace TEXT,
       cap INTEGER,state TEXT,hash TEXT UNIQUE,sealed BLOB);
+    CREATE TABLE IF NOT EXISTS ai_route_receipts(owner TEXT,request TEXT,pin TEXT NOT NULL,provider TEXT NOT NULL,
+      PRIMARY KEY(owner,request),FOREIGN KEY(owner,request) REFERENCES requests(owner,id));
     CREATE TABLE IF NOT EXISTS ai_evidence(owner TEXT,request TEXT,generation TEXT UNIQUE,provider TEXT,cache INTEGER,
       reported INTEGER,PRIMARY KEY(owner,request),FOREIGN KEY(owner,request) REFERENCES requests(owner,id));
   `);
@@ -195,7 +230,10 @@ export function inference(s, config, api = openRouter()) {
       check(s.active(g.owner).id === g.id);
       funds.requireCoverage("provision");
       if (sandbox)
-        check(s.get("SELECT coalesce(sum(cap),0) n FROM ai_keys").n + cap <= sandboxTotalLimit, "staging_limit");
+        check(
+          s.get("SELECT coalesce(sum(cap),0) n FROM ai_keys").n + cap <= sandboxTotalLimit,
+          "staging_limit",
+        );
       s.run("INSERT INTO ai_keys VALUES(?,?,?,?,'creating',NULL,NULL)", g.id, name, workspace, cap);
     });
     const created = await api("keys", management, {
@@ -247,7 +285,7 @@ export function inference(s, config, api = openRouter()) {
     }
     return keyRow(g.id);
   }
-  async function verified(g, k, model) {
+  async function verified(g, k, model, selected) {
     check(k.state === "ready", "key_review");
     const [detail, policy, assignments] = await Promise.all([
       metadata(k),
@@ -263,11 +301,14 @@ export function inference(s, config, api = openRouter()) {
         micros(detail.usage) <= g.spent,
       "key_review",
     );
+    if (approved)
+      check(approved.includes(model) && matchesPolicy(policy.data, guardrail, approved), "guardrail_review");
+    else {
+      const active = policyFor(policy.data, guardrail);
+      check(active.version(selected.pin) && active.provider(selected.tag), "guardrail_review");
+    }
     check(
-      approved.includes(model) &&
-        matchesPolicy(policy.data, guardrail, approved) &&
-        assignments.data.policy_ids.length === 1 &&
-        assignments.data.policy_ids[0] === guardrail,
+      assignments.data.policy_ids.length === 1 && assignments.data.policy_ids[0] === guardrail,
       "guardrail_review",
     );
     return open(master, scope(g, k), k.sealed);
@@ -284,12 +325,17 @@ export function inference(s, config, api = openRouter()) {
     const key = open(master, scope(r, k), k.sealed);
     const { data } = await api("generation?id=" + encodeURIComponent(r.generation), key);
     const actual = micros(data.total_cost);
+    const evidence = s.get(
+      "SELECT pin,provider FROM ai_route_receipts WHERE owner=? AND request=?",
+      owner,
+      request,
+    );
     check(
       data.id === r.generation &&
         data.external_user === digest(owner) &&
-        [r.model, canonical(r.model)].includes(data.model) &&
+        [r.model, evidence?.pin ?? canonical(r.model)].includes(data.model) &&
         data.is_byok === false &&
-        data.provider_name === "OpenAI" &&
+        data.provider_name === (evidence?.provider ?? "OpenAI") &&
         (r.reported === null || actual === r.reported),
       "pending_reconciliation",
     );
@@ -315,7 +361,10 @@ export function inference(s, config, api = openRouter()) {
   }
   async function draft(owner, { id, model, text, task = "reply", previous = "" }, authorize) {
     const prompts = new Map([
-      ["reply", "Draft or revise a concise customer reply. Do not send it. Do not invent prices or promises."],
+      [
+        "reply",
+        "Draft or revise a concise customer reply. Do not send it. Do not invent prices or promises.",
+      ],
       [
         "summary",
         "Summarize the supplied work notes. Separate decisions, unresolved questions and next steps. Never invent facts.",
@@ -331,7 +380,7 @@ export function inference(s, config, api = openRouter()) {
         typeof text === "string" &&
         text.trim() &&
         Buffer.byteLength(text) + Buffer.byteLength(previous) <= 12000 &&
-        models.includes(model),
+        routeId(model),
       "invalid_draft",
     );
     return generate(
@@ -356,22 +405,67 @@ export function inference(s, config, api = openRouter()) {
     );
   }
   async function generate(owner, { id, model, ...content }, authorize, record, onDelta, scheduled = false) {
-    check(approved.includes(model), "model_unavailable");
+    check(routeId(model) && (!approved || approved.includes(model)), "model_unavailable");
     check(!sandbox || owners.includes(owner), "staging_only");
     const g = s.active(owner);
     s.catalog.permitted(g, model);
-    await Promise.all([
-      api("models").then(({ data }) => confirmRoute(api, model, data)),
-      keyRow(g.id) ? undefined : api(guard, management).then(({ data }) => {
-        check(matchesPolicy(data, guardrail, approved), "guardrail_review");
-      }),
-    ]);
-    const limits = { model, maxOutput: 768, maxPromptUsdPerMillion: 1, maxOutputUsdPerMillion: 2 };
+    if (!scheduled && !approved && s.availableModels)
+      check(s.availableModels().includes(model) && prices.has(model), "model_unavailable");
+    const [{ data: rows }, { data: policy }] = await Promise.all([api("models"), api(guard, management)]);
+    let selected;
+    if (approved) {
+      check(matchesPolicy(policy, guardrail, approved), "guardrail_review");
+      await confirmRoute(api, model, rows);
+      selected = {
+        pin: canonical(model),
+        provider: "OpenAI",
+        tag: "OpenAI",
+        prompt: 1,
+        completion: 2,
+        input: 1,
+        output: 2,
+      };
+    } else {
+      const allowed = policyFor(policy, guardrail);
+      const item = liveCatalog(rows, allowed).get(model);
+      const previous = prices.get(model);
+      check(
+        item &&
+          (!previous ||
+            (item.pin === previous.pin &&
+              item.prompt <= previous.prompt &&
+              item.completion <= previous.completion &&
+              item.input <= previous.input &&
+              item.output <= previous.output)),
+        "model_unavailable",
+      );
+      selected = await liveRoute(api, item, allowed);
+    }
+    const limits = {
+      model,
+      maxOutput: 768,
+      maxPromptUsdPerMillion: selected.prompt,
+      maxOutputUsdPerMillion: selected.completion,
+    };
     const body = boundedRequest({ model, ...content }, limits, owner);
-    Object.assign(body.provider, { only: ["OpenAI"], allow_fallbacks: false, data_collection: "deny" });
+    Object.assign(body.provider, { only: [selected.tag], allow_fallbacks: false, data_collection: "deny" });
     if (onDelta) Object.assign(body, { stream: true, stream_options: { include_usage: true } });
-    const amount = maximumCost(body, limits);
-    check(amount <= 16536, "invalid_work");
+    // Free endpoints still need an atomic reservation to enforce concurrency and rate limits.
+    const amount = Math.max(
+      1,
+      maximumCost(body, {
+        ...limits,
+        maxPromptUsdPerMillion: selected.input,
+        maxOutputUsdPerMillion: selected.output,
+      }),
+    );
+    const input = Buffer.byteLength(JSON.stringify(body)) + 32 * body.messages.length + 256;
+    check(
+      input <= (selected.maxInput ?? 15000) && Number.isSafeInteger(amount) && amount > 0,
+      "invalid_work",
+    );
+    // A scheduled run is additionally checked against its consented per-run cap by hooks.reserve.
+    check(!scheduled || typeof record === "function", "routine_budget");
     await authorize();
     let k = keyRow(g.id);
     const funds = s.funding ?? funding;
@@ -379,11 +473,23 @@ export function inference(s, config, api = openRouter()) {
       await funds.refresh();
       k = await provision(g, funds);
     }
-    const key = await verified(g, k, model);
+    const key = await verified(g, k, model, selected);
     await funds.refresh();
     await authorize();
     check(keyRow(g.id)?.state === "ready");
-    s.reserve(owner, g.id, id, model, amount, k.cap, record, funds);
+    s.reserve(
+      owner,
+      g.id,
+      id,
+      model,
+      amount,
+      k.cap,
+      (held) => {
+        s.run("INSERT INTO ai_route_receipts VALUES(?,?,?,?)", owner, id, selected.pin, selected.provider);
+        record?.(held);
+      },
+      funds,
+    );
     let response;
     try {
       reserved.set(body, { key, payload: JSON.stringify(body) });
@@ -393,14 +499,20 @@ export function inference(s, config, api = openRouter()) {
         reserved.delete(body);
       }
       if (onDelta) {
-        response = await receiveChat(response, model, onDelta, (generation) => {
-          check(/^gen-[A-Za-z0-9_-]{1,200}$/.test(generation), "pending_reconciliation");
-          s.ledger.tx(() => {
-            s.run("INSERT INTO ai_evidence VALUES(?,?,?,NULL,NULL,NULL)", owner, id, generation);
-            // Keep recovery from racing the final usage frame. The provider timeout is 45 seconds.
-            s.run("INSERT INTO ai_retries VALUES(?,?,0,?)", owner, id, Date.now() + 60000);
-          });
-        });
+        response = await receiveChat(
+          response,
+          model,
+          onDelta,
+          (generation) => {
+            check(/^gen-[A-Za-z0-9_-]{1,200}$/.test(generation), "pending_reconciliation");
+            s.ledger.tx(() => {
+              s.run("INSERT INTO ai_evidence VALUES(?,?,?,NULL,NULL,NULL)", owner, id, generation);
+              // Keep recovery from racing the final usage frame. The provider timeout is 45 seconds.
+              s.run("INSERT INTO ai_retries VALUES(?,?,0,?)", owner, id, Date.now() + 60000);
+            });
+          },
+          selected.pin,
+        );
         s.run("UPDATE ai_retries SET nextAt=? WHERE owner=? AND request=?", Date.now() + 8000, owner, id);
       }
     } catch (error) {
@@ -408,7 +520,11 @@ export function inference(s, config, api = openRouter()) {
         s.ledger.tx(() => {
           s.ledger.settleInTransaction(owner, id, "rejected-" + randomUUID(), 0, {}, false);
           // Keep the failed request linked to the task, but leave the same logical step available.
-          s.run("INSERT INTO ai_rejected_steps SELECT * FROM ai_steps WHERE owner=? AND request=?", owner, id);
+          s.run(
+            "INSERT INTO ai_rejected_steps SELECT * FROM ai_steps WHERE owner=? AND request=?",
+            owner,
+            id,
+          );
           s.run("DELETE FROM ai_steps WHERE owner=? AND request=?", owner, id);
           s.audit("rejected", id, error.message);
         });
@@ -421,7 +537,7 @@ export function inference(s, config, api = openRouter()) {
     );
     if (!onDelta) s.run("INSERT INTO ai_evidence VALUES(?,?,?,NULL,NULL,NULL)", owner, id, response.id);
     check(
-      [model, canonical(model)].includes(response.model) && response.usage?.is_byok !== true,
+      [model, selected.pin].includes(response.model) && response.usage?.is_byok !== true,
       "pending_reconciliation",
     );
     if (response.usage?.cost != null) {
@@ -478,7 +594,18 @@ export function inference(s, config, api = openRouter()) {
     disable,
     recover,
     reconcile,
-    refreshRoutes: () => workspaceRoutes(api, { workspace, guardrail, managedModels: approved }, management),
+    routineQuote({ model, messages }) {
+      if (approved) return 16536;
+      const rate = prices.get(model);
+      check(rate, "model_unavailable");
+      const bytes = Math.min(15000, Buffer.byteLength(JSON.stringify(messages)) + 1536);
+      return Math.max(1, Math.ceil(bytes * rate.input + 512 * rate.output));
+    },
+    refreshRoutes: () =>
+      workspaceRoutes(api, config, management, (catalog, ids) => {
+        prices = catalog;
+        inventory = ids;
+      }),
     fundingGuard: funding,
     funding: () => (s.funding ?? funding).refresh(),
     ...providerOperations(s, reconcile),

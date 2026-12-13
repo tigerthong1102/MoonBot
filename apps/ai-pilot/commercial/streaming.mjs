@@ -1,9 +1,9 @@
 import { consumeMobileStream } from "../mobile-stream.mjs";
 import { requireState as check } from "./periods.mjs";
-import { canonical, models } from "./model-routes.mjs";
+import { canonical } from "./model-routes.mjs";
 import { Fault } from "../ledger.mjs";
 
-export async function receiveChat(response, model, onDelta, remember) {
+export async function receiveChat(response, model, onDelta, remember, pin = canonical(model)) {
   let received = false;
   const result = await consumeMobileStream(response, { delta: onDelta }, undefined, {
     parse(data) {
@@ -17,8 +17,7 @@ export async function receiveChat(response, model, onDelta, remember) {
         received = true;
       }
       check(
-        models.includes(model) &&
-          [model, canonical(model)].includes(event.model) &&
+        [model, pin].includes(event.model) &&
           event.usage?.is_byok !== true,
         "pending_reconciliation",
       );

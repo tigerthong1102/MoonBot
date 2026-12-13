@@ -11,7 +11,7 @@ const pin = "openai/gpt-6-luna-20260922";
 const allow = async () => {};
 
 test("unknown, empty and duplicate model lists fail closed", () => {
-  assert.deepEqual(workspaceModels({}), originalModels);
+  assert.equal(workspaceModels({}), null);
   for (const managedModels of [null, [], [luna, luna], luna, [pin], ["unknown"]])
     assert.throws(() => workspaceModels({ managedModels }), /invalid_managed_models/);
 });

@@ -1,0 +1,4 @@
+<resources>
+    <string name="usage_window">%1$d sa. · %2$s / %3$s</string>
+    <string name="usage_recovery">Sonraki kısmi yenileme · %1$s</string>
+</resources>

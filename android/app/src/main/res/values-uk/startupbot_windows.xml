@@ -1,0 +1,4 @@
+<resources>
+    <string name="usage_window">%1$d год · %2$s / %3$s</string>
+    <string name="usage_recovery">Наступне часткове відновлення · %1$s</string>
+</resources>

@@ -444,14 +444,38 @@ final class ApprovalClientTests: XCTestCase {
         } catch is URLError {}
     }
 
+    func testKenRejectsAmbiguousQuotesAndAllowsAnExhaustedBalanceForDisplay() throws {
+        func decode(available: Int, remaining: Int, models: String = #""chosen""#) throws -> CompanyRecord {
+            try JSONDecoder().decode(CompanyRecord.self, from: Data("""
+            {"id":"studio","revision":5,"name":"Studio","paused":false,"revoked":false,"stale":false,
+             "available":["brief"],"tasks":[],"ken":{"period":"p","models":[\(models)],
+             "limit":10000,"available":\(available),"windows":[{"hours":5,"limit":500000,"remaining":\(remaining)}]}}
+            """.utf8))
+        }
+        for record in try [decode(available: 10000, remaining: 9999),
+                           decode(available: 10000, remaining: 10000, models: #""chosen","chosen""#)] {
+            XCTAssertEqual(record.ken?.isConsistent, false)
+            XCTAssertThrowsError(try CompanyAction.kenPlan(record, model: "chosen").body(account: "alice"))
+        }
+        let empty = try decode(available: 0, remaining: 0)
+        XCTAssertEqual(empty.ken?.isConsistent, true)
+        XCTAssertThrowsError(try CompanyAction.kenPlan(empty, model: "chosen").body(account: "alice"))
+    }
+
     func testCommercialUsageAndDraft() async throws {
-        let plan = #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"spendable":20,"active":true,"models":["small"]}"#
+        let plan = #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"spendable":20,"windows":[{"hours":168,"limit":25,"remaining":20,"nextAt":1200,"code":"weekly_limit"}],"active":true,"models":["small"]}"#
         let body = #"{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":"# + plan + "}"
         ApprovalRequestStub.responseBody = Data(body.utf8)
         let usage = try await client.accountUsage("alice")
         let grant = try XCTUnwrap(usage.commercial)
         XCTAssertEqual(grant.remaining, 65)
         XCTAssertEqual(grant.availableNow, 20)
+        XCTAssertEqual(grant.windows?.first?.nextAt, 1200)
+        let window = try XCTUnwrap(grant.windows?.first)
+        XCTAssertFalse(PlanWindow.valid([window], available: 21))
+        XCTAssertFalse(PlanWindow.valid([window, window], available: 20))
+        XCTAssertFalse(PlanWindow.valid([window], available: 20, end: 1200))
+        XCTAssertFalse(PlanWindow.valid([PlanWindow(hours: 5, limit: 50, remaining: 51, nextAt: nil)], available: 0))
         let reply = #"{"id":"r","account":"alice","reply":"OK","commercial":"# + plan + "}"
         ApprovalRequestStub.responseBody = Data(reply.utf8)
         let result = try await client.planReply(account: "alice", plan: grant, model: "small", text: "Hello", id: "r")

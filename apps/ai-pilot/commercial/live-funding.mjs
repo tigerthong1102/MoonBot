@@ -65,11 +65,11 @@ export function liveFunding(s, api, management, workspace, policy) {
   s.db.exec(`CREATE TABLE IF NOT EXISTS ai_funding_history(
     singleton INTEGER PRIMARY KEY CHECK(singleton=1), workspace TEXT NOT NULL,
     external INTEGER NOT NULL, observed INTEGER NOT NULL)`);
-  function remember(used) {
+  function remember(used, baseline) {
     return s.ledger.tx(() => {
-      // Never forget charges predating the ledger. Ignore amounts that can
-      // already be explained by local settlement or an outstanding hold.
-      const external = Math.max(0, used - settled(s) - commitments(s, Date.now()).held);
+      // Only costs settled before the read can explain historical usage.
+      // Unverified holds and racing settlements cannot lower this floor.
+      const external = Math.max(0, used - baseline);
       const history = s.get(
         `INSERT INTO ai_funding_history VALUES(1,?,?,?)
          ON CONFLICT(singleton) DO UPDATE SET external=max(external,excluded.external),
@@ -113,7 +113,7 @@ export function liveFunding(s, api, management, workspace, policy) {
     const { data } = await api("credits", management);
     const credits = usdMicros(data?.total_credits);
     const used = usdMicros(data?.total_usage, true);
-    sample = { at, baseline, limit, credits, used, ...remember(used) };
+    sample = { at, baseline, limit, credits, used, ...remember(used, baseline) };
     const live = snapshot();
     const condition = live.status === "funded" && live.shortfall ? "renewal_shortfall" : live.status;
     if (condition !== previous) {

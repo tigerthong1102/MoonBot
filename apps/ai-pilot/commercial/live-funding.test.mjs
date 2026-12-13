@@ -288,3 +288,25 @@ test("one-time orders use the full paid allowance without a recurring reserve", 
   assert.equal(funds.snapshot().headroom, 0);
   assert.equal(funds.snapshot().renewals, 0);
 });
+
+test("an outstanding hold is not proof that it explains historical usage on first sample", async (t) => {
+  const { s, data, bind, checkout, b, t: payment, api } = setup(t);
+  bind();
+  await checkout();
+  await b.reconcile(payment.id);
+  const g = s.active("buyer");
+  s.reserve("buyer", g.id, "open", "openai/gpt-4.1-nano", 250000, g.credits);
+  // Simulate a ledger predating the funding history table with an unresolved request.
+  s.db.exec("DROP TABLE ai_funding_history");
+  data.total_credits = 22;
+  data.total_usage = 1;
+  const guard = liveFunding(s, api, "fixture", workspace, policy);
+  assert.equal((await guard.refresh()).live.capacity, 20000000);
+  s.ledger.settle("buyer", "open", "generation", 250000);
+  assert.equal(guard.snapshot().capacity, 19750000);
+  assert.equal((await guard.refresh()).live.capacity, 19750000);
+  const reopened = liveFunding(s, api, "fixture", workspace, policy);
+  assert.equal((await reopened.refresh()).live.capacity, 19750000);
+  data.total_usage = 1.25;
+  assert.equal((await reopened.refresh()).live.capacity, 19750000);
+});

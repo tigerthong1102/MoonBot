@@ -120,16 +120,24 @@ export async function workspaceRoutes(api, config, key, remember, verifyCandidat
     const { data: rows } = await api("models");
     const catalog = liveCatalog(rows, policy);
     if (verifyCandidate) {
-      // Checkout needs a working endpoint in the offered plan, not just a public listing.
+      const candidates = verifyCandidate([...catalog.keys()]);
       let verified = false;
-      for (const id of verifyCandidate([...catalog.keys()]).slice(0, 5)) {
-        try {
-          await liveRoute(api, catalog.get(id), policy);
-          verified = true;
-          break;
-        } catch (error) {
-          if (!(error instanceof Fault) || error.message !== "model_unavailable") throw error;
-        }
+      for (let start = 0; start < candidates.length && !verified; ) {
+        const end = start + (start ? 4 : 1);
+        const probes = await Promise.all(
+          candidates.slice(start, end).map(async (id) => {
+            try {
+              await liveRoute(api, catalog.get(id), policy);
+              return true;
+            } catch (error) {
+              if (!(error instanceof Fault) || !["model_unavailable", "router_404"].includes(error.message))
+                throw error;
+              return false;
+            }
+          }),
+        );
+        verified = probes.some(Boolean);
+        start = end;
       }
       check(verified, "model_unavailable");
     }
@@ -412,6 +420,23 @@ export function inference(s, config, api = openRouter()) {
     if (!scheduled && !approved && s.availableModels)
       check(s.availableModels().includes(model) && prices.has(model), "model_unavailable");
     const [{ data: rows }, { data: policy }] = await Promise.all([api("models"), api(guard, management)]);
+    function requestFor(candidate) {
+      const limits = {
+        model,
+        maxOutput: 768,
+        maxPromptUsdPerMillion: candidate.prompt,
+        maxOutputUsdPerMillion: candidate.completion,
+      };
+      const body = boundedRequest({ model, ...content }, limits, owner);
+      Object.assign(body.provider, {
+        only: [candidate.tag],
+        allow_fallbacks: false,
+        data_collection: "deny",
+      });
+      if (onDelta) Object.assign(body, { stream: true, stream_options: { include_usage: true } });
+      const input = Buffer.byteLength(JSON.stringify(body)) + 32 * body.messages.length + 256;
+      return { body, limits, input };
+    }
     let selected;
     if (approved) {
       check(matchesPolicy(policy, guardrail, approved), "guardrail_review");
@@ -439,17 +464,9 @@ export function inference(s, config, api = openRouter()) {
               item.output <= previous.output)),
         "model_unavailable",
       );
-      selected = await liveRoute(api, item, allowed);
+      selected = await liveRoute(api, item, allowed, requestFor);
     }
-    const limits = {
-      model,
-      maxOutput: 768,
-      maxPromptUsdPerMillion: selected.prompt,
-      maxOutputUsdPerMillion: selected.completion,
-    };
-    const body = boundedRequest({ model, ...content }, limits, owner);
-    Object.assign(body.provider, { only: [selected.tag], allow_fallbacks: false, data_collection: "deny" });
-    if (onDelta) Object.assign(body, { stream: true, stream_options: { include_usage: true } });
+    const { body, limits, input } = requestFor(selected);
     // Free endpoints still need an atomic reservation to enforce concurrency and rate limits.
     const amount = Math.max(
       1,
@@ -459,12 +476,10 @@ export function inference(s, config, api = openRouter()) {
         maxOutputUsdPerMillion: selected.output,
       }),
     );
-    const input = Buffer.byteLength(JSON.stringify(body)) + 32 * body.messages.length + 256;
     check(
       input <= (selected.maxInput ?? 15000) && Number.isSafeInteger(amount) && amount > 0,
       "invalid_work",
     );
-    // A scheduled run is additionally checked against its consented per-run cap by hooks.reserve.
     check(!scheduled || typeof record === "function", "routine_budget");
     await authorize();
     let k = keyRow(g.id);

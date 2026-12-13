@@ -1,4 +1,4 @@
-import { unpaidCheckouts } from "./unpaid-checkout.mjs";
+import { observePayment, paymentReported, unpaidCheckouts } from "./unpaid-checkout.mjs";
 import { adjustments } from "./adjustments.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Fault, digest } from "../ledger.mjs";
@@ -155,6 +155,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     check(s.contract(owner)?.orderId === prior?.orderId, "subscription_changed");
     const c = s.order(owner, p.id, revision, restart);
     check(c.revision === terms, "checkout_in_review");
+    check(!paymentReported(s, c.session), "checkout_in_review");
     if (c.url) return c.url;
     let customer = c.customer;
     if (!customer) {
@@ -188,6 +189,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       s.run("UPDATE orders SET session=?,url=? WHERE id=? AND state='dispatching' AND session IS NULL",
         transaction, usable ? url.href : null, c.orderId).changes === 1,
     );
+    check(!paymentReported(s, transaction), "checkout_in_review");
     check(usable, "checkout_domain");
     return url.href;
   }
@@ -265,9 +267,11 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
   async function reconcile(payment, expected, canceled = false) {
     const t = await api("/transactions/" + id(payment, "txn") + "?include=adjustments");
     check(t.id === payment);
+    observePayment(s, t);
     if (canceled) check(t.status === "canceled", "checkout_in_review");
     if (t.status !== "completed") {
       check(!expected, "adjustment_incomplete");
+      check(!paymentReported(s, payment), "payment_review");
       if (t.status === "canceled") unpaid.reconciled(t);
       return false;
     }

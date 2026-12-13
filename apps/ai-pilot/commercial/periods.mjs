@@ -40,6 +40,9 @@ export function periods(ledger, environment) {
       CREATE TABLE IF NOT EXISTS ai_adjustment_holds(payment TEXT, event TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS ai_events(id TEXT PRIMARY KEY, kind TEXT, resource TEXT, occurred TEXT,
         hash TEXT, state TEXT, attempts INTEGER DEFAULT 0, nextAt INTEGER DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS ai_payment_observations(payment TEXT PRIMARY KEY, status TEXT, observed INTEGER);
+      CREATE INDEX IF NOT EXISTS ai_event_payment ON ai_events(resource)
+        WHERE kind IN ('transaction.paid','transaction.completed');
     `);
     if (!all("PRAGMA table_info(ai_contracts)").some((column) => column.name === "updated"))
       db.exec("ALTER TABLE ai_contracts ADD COLUMN updated INTEGER DEFAULT 0");

@@ -10,6 +10,20 @@ export function checkoutGeneration(s, owner) {
   if (last) return digest("checkout:" + last.orderId);
 }
 
+export function paymentReported(s, payment) {
+  return !!payment && !!s.get(
+    `SELECT 1 FROM ai_events WHERE resource=? AND kind IN ('transaction.paid','transaction.completed')
+     UNION ALL SELECT 1 FROM ai_payment_observations WHERE payment=? LIMIT 1`,
+    payment,
+    payment,
+  );
+}
+
+export function observePayment(s, row) {
+  if (row.status === "paid" || row.status === "completed")
+    s.run("INSERT OR IGNORE INTO ai_payment_observations VALUES(?,?,?)", row.id, row.status, Date.now());
+}
+
 export function checkoutView(c) {
   if (c?.currency !== "USD" || c.retired || c.subscription || c.state !== "pending") return;
   if (c.phase === "pending" ? c.session || c.url : c.phase !== "dispatching" || !c.session) return;
@@ -21,6 +35,7 @@ export function unpaidCheckouts(s, api, pinned) {
   function eligible(c, row) {
     check(checkoutView(c), review);
     if (!c.session) return check(!row, review);
+    check(!paymentReported(s, c.session), review);
     const item = row?.items?.[0];
     const offer = pinned(c.revision).find((p) => p.id === c.sku);
     check(
@@ -72,7 +87,12 @@ export function unpaidCheckouts(s, api, pinned) {
     }
     check(/^txn_[a-z0-9]{26}$/.test(c.session), review);
     const path = "/transactions/" + c.session;
-    const read = () => api(path + "?include=adjustments");
+    const read = async () => {
+      const result = await api(path + "?include=adjustments");
+      check(result?.id === c.session, review);
+      observePayment(s, result);
+      return result;
+    };
     const row = await read();
     await authorize();
     const current = s.contract(owner, c.orderId);

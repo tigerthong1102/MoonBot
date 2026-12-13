@@ -59,7 +59,7 @@ test("readback cannot release a different, paid, adjusted or in-flight transacti
   const { s, cancel, calls, row, order } = await pending(t);
   const good = structuredClone(row);
   for (const patch of [
-    { status: "paid" }, { status: "completed" }, { status: "past_due" }, { status: "billed" },
+    { status: "past_due" }, { status: "billed" },
     { id: id("txn", 2) }, { customer_id: id("ctm", 2) }, { custom_data: { order: "other" } },
     { origin: "subscription_recurring" }, { collection_mode: "manual" }, { currency_code: "EUR" },
     { items: [{ ...good.items[0], quantity: 2 }] }, { items: [{ price: config.super, quantity: 1 }] },
@@ -99,7 +99,7 @@ test("a payment completing during cancellation keeps its allowance and subscript
   assert.equal(s.active("buyer").credits, 10000000);
   row.status = "canceled";
   row.subscription_id = null;
-  await assert.rejects(b.reconcile(row.id), /checkout_in_review/);
+  await assert.rejects(b.reconcile(row.id), /payment_review/);
   assert.equal(s.active("buyer").credits, 10000000);
 });
 
@@ -146,9 +146,69 @@ test("a declined checkout URL is never opened or granted but the known draft can
   assert.equal(c.session, row.id);
   assert.equal(c.url, null);
   await assert.rejects(checkout(), /checkout_in_review/);
-  await assert.rejects(b.reconcile(row.id), /payment_review/);
   assert.equal(s.current("buyer"), undefined);
   Object.assign(row, { status: "canceled", origin: "api", subscription_id: null, payments: [] });
   await b.cancelCheckout("buyer", checkoutView(c), async () => {});
   assert.equal(s.contract("buyer"), undefined);
+});
+
+for (const status of ["paid", "completed"])
+  test("cancellation remembers " + status + " even if a later read appears unpaid", async (ctx) => {
+    const { s, cancel, row, order, calls } = await pending(ctx);
+    row.status = status;
+    await assert.rejects(cancel(), /checkout_in_review/);
+    row.status = "ready";
+    await assert.rejects(cancel(), /checkout_in_review/);
+    assert.ok(calls.every(([method]) => method === "GET"));
+    assert.equal(s.contract("buyer").orderId, order.orderId);
+  });
+
+test("a completed transaction with a declined URL needs manual reconciliation", async (ctx) => {
+  const { s, b, t: row, checkout } = fixture();
+  ctx.after(() => s.db.close());
+  row.checkout.url = "https://old.example.org/checkout?_ptxn=" + row.id;
+  await assert.rejects(checkout(), /checkout_domain/);
+  await assert.rejects(b.reconcile(row.id), /payment_review/);
+  assert.equal(s.current("buyer"), undefined);
+  Object.assign(row, { status: "canceled", origin: "api", subscription_id: null, payments: [] });
+  await assert.rejects(b.cancelCheckout("buyer", checkoutView(s.contract("buyer")), async () => {}), /checkout_in_review/);
+});
+
+test("a canceled readback contradicting completion goes to review without releasing the order", async (ctx) => {
+  const { s, b, row, order, event } = await pending(ctx);
+  row.status = "canceled";
+  b.accept(...event("transaction.completed"));
+  for (let i = 0; i < 16; i++) {
+    s.run("UPDATE ai_events SET nextAt=0");
+    await b.drain();
+  }
+  assert.equal(s.get("SELECT state FROM ai_events").state, "review");
+  assert.equal(s.get("SELECT attempts FROM ai_events").attempts, 16);
+  assert.equal(s.contract("buyer").orderId, order.orderId);
+  assert.equal(s.get("SELECT count(*) n FROM grants").n, 0);
+  assert.equal(s.get("SELECT count(*) n FROM ai_history WHERE action='cancel_checkout'").n, 0);
+});
+
+test("signed payment blocks competing cancellation before and after provider confirmation", async (ctx) => {
+  const { s, b, row, order, event, cancel, calls } = await pending(ctx);
+  await assert.rejects(cancel(async () => b.accept(...event("transaction.paid"))), /checkout_in_review/);
+  assert.ok(calls.every(([method]) => method === "GET"));
+  row.status = "canceled";
+  await assert.rejects(b.reconcile(row.id), /checkout_in_review|payment_review/);
+  assert.equal(s.contract("buyer").orderId, order.orderId);
+});
+
+test("a captured readback survives a stale draft and canceled response on the next attempt", async (ctx) => {
+  const { s, b, row, order, event, cancel, checkout } = await pending(ctx);
+  row.status = "paid";
+  b.accept(...event("transaction.updated"));
+  await b.drain();
+  row.status = "ready";
+  await assert.rejects(checkout(), /checkout_in_review/);
+  await assert.rejects(cancel(), /checkout_in_review/);
+  row.status = "canceled";
+  s.run("UPDATE ai_events SET nextAt=0");
+  await b.drain();
+  assert.equal(s.get("SELECT attempts FROM ai_events").attempts, 2);
+  assert.equal(s.contract("buyer").orderId, order.orderId);
 });

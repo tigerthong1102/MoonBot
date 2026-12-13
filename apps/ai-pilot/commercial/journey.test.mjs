@@ -91,10 +91,45 @@ for (const plan of plans)
       assert.equal(res.status, 200);
     };
     await webhook();
-    assert.equal((await profile(buyer)).period, undefined);
+    const confirming = await profile(buyer);
+    assert.equal(confirming.period, undefined);
+    assert.equal(confirming.paddlePending.canResume, false);
+    assert.equal(confirming.checkoutView, undefined);
+    assert.equal((await post("/checkout", buyer, { plan: plan.id })).status, 409);
+    assert.equal((await post("/checkout", buyer, { plan: plan.id, checkoutView: updated.checkoutView })).status, 409);
+    assert.equal((await post("/cancel-checkout", buyer, { checkoutView: updated.checkoutView })).status, 409);
+    if (plan === plans[0]) {
+      const admin = await login("admin");
+      const subject = paddleId("evt");
+      const retry = { action: "retryPayment", subject, attempts: 16, confirm: "retryPayment:" + subject };
+      const request = (user, patch) => post("/admin", user, { ...retry, ...patch });
+      assert.equal((await request(admin)).status, 409);
+      transaction.status = "paid";
+      for (let i = 0; i < 16; i++) {
+        s.run("UPDATE ai_events SET nextAt=0");
+        await b.drain();
+      }
+      const review = (await (await post("/admin", admin)).json()).events[0];
+      assert.equal(review.id, subject);
+      assert.equal(review.retryable, 1);
+      assert.equal(review.state, "review");
+      assert.equal((await request(buyer)).status, 403);
+      assert.equal((await request(admin, { confirm: "" })).status, 409);
+      assert.equal((await request(admin, { attempts: 15 })).status, 409);
+      assert.equal((await request(admin)).status, 200);
+      assert.equal((await request(admin)).status, 409);
+      await b.drain();
+      assert.equal(s.get("SELECT state FROM ai_events").state, "review");
+      assert.equal((await request(admin)).status, 409);
+      transaction.status = "completed";
+      assert.equal((await request(admin, { attempts: 17 })).status, 200);
+      assert.equal(s.get("SELECT count(*) n FROM ai_history WHERE action='retryPayment' AND subject=?", subject).n, 2);
+      assert.equal((await profile(buyer)).period, undefined);
+    }
     await b.drain();
     await webhook();
     await b.drain();
+    assert.equal(s.get("SELECT count(*) n FROM grants").n, 1);
     const g = (await profile(buyer)).period;
     assert.equal(g.allowance, plan.allowance);
     assert.equal((await profile(buyer)).paddlePending, undefined);

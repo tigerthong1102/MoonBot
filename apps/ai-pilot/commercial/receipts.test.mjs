@@ -227,6 +227,7 @@ test("a changed billing date during authorization requires fresh customer confir
 
 test("discard only the selected unpaid checkout and prevent stale resume at new terms", async (t) => {
   const { t: txn, s, checkout, post, read } = await customer(t);
+  Object.assign(txn, { subscription_id: null, status: "billed", origin: "api", payments: [] });
   await checkout();
   const old = await read();
   assert.ok(old.checkoutView);
@@ -234,7 +235,7 @@ test("discard only the selected unpaid checkout and prevent stale resume at new 
   assert.equal((await post("/cancel-checkout", {})).status, 409);
   assert.equal((await post("/cancel-checkout", { checkoutView: "other" })).status, 409);
   assert.equal((await post("/cancel-checkout", selection)).status, 409);
-  Object.assign(txn, { subscription_id: null, status: "canceled", origin: "api", payments: [] });
+  txn.status = "canceled";
   assert.equal((await post("/cancel-checkout", selection)).status, 200);
   const updated = await read();
   assert.equal(updated.state, "none");
@@ -258,4 +259,19 @@ test("discard only the selected unpaid checkout and prevent stale resume at new 
   assert.equal(s.contract("buyer").session, txn.id);
   assert.equal(s.get("SELECT count(*) n FROM orders").n, 2);
   assert.equal(s.get("SELECT count(*) n FROM grants").n, 0);
+});
+
+test("a paid cancellation check disables stale checkout controls across account refreshes", async (t) => {
+  const { t: txn, s, checkout, post, read } = await customer(t);
+  await checkout();
+  const selection = { checkoutView: (await read()).checkoutView };
+  assert.ok(selection.checkoutView);
+  assert.equal((await post("/cancel-checkout", selection)).status, 409);
+  Object.assign(txn, { subscription_id: null, status: "canceled", origin: "api", payments: [] });
+  assert.equal((await post("/cancel-checkout", selection)).status, 409);
+  const pending = await read();
+  assert.equal(pending.checkoutView, undefined);
+  assert.equal(pending.paddlePending.canResume, false);
+  assert.equal((await post("/checkout", { ...selection, plan: "plus" })).status, 409);
+  assert.equal(s.contract("buyer").session, txn.id);
 });

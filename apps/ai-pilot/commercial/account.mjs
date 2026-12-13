@@ -4,7 +4,7 @@ import { exposure } from "./exposure.mjs";
 import { spendable, enabledModels } from "./allowance.mjs";
 import { streamWork } from "./streaming.mjs";
 import { createRequire } from "node:module";
-import { checkoutGeneration, checkoutView } from "./unpaid-checkout.mjs";
+import { checkoutGeneration, checkoutView, paymentReported } from "./unpaid-checkout.mjs";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { ControlPlaneError, createControlPlaneClient } from "../../../electron/control-plane-client.mjs";
@@ -43,6 +43,8 @@ function account(s, owner) {
   const historical = historicalPlans(s);
   const g = s.current(owner);
   const c = s.contract(owner);
+  const pending = c?.currency === "USD" && c.state === "pending";
+  const confirming = pending && paymentReported(s, c.session);
   const latest = s.catalog.read();
   const restart = s.restartable(c);
   const pinned = restart ? latest : s.catalog.read(c?.revision);
@@ -67,15 +69,14 @@ function account(s, owner) {
     subscriptionView: subscriptionView(c, g),
     nextPlan: c?.renew ? c.nextPlan : null,
     subscribed: !!c?.subscription,
-    checkoutView: checkoutView(c),
+    checkoutView: confirming ? undefined : checkoutView(c),
     checkoutGeneration: checkoutGeneration(s, owner),
-    paddlePending:
-      c?.currency === "USD" && c.state === "pending"
-        ? {
-            plan: c.sku,
-            canResume: !c.subscription && (!!c.url || c.phase === "pending"),
-          }
-        : undefined,
+    paddlePending: pending
+      ? {
+          plan: c.sku,
+          canResume: !confirming && !c.subscription && (!!c.url || c.phase === "pending"),
+        }
+      : undefined,
     restart,
     period: g && {
       id: g.id,
@@ -124,6 +125,7 @@ function account(s, owner) {
     attributed: !!s.get("SELECT 1 FROM opc_referrals WHERE buyer=?", owner),
   };
 }
+const retryablePayment = "state='review' AND kind IN ('transaction.paid','transaction.completed','transaction.updated')";
 function dashboard(s, admin) {
   const rows = s.all(
     `SELECT k.revision,p.plan,p.fee,p.frozen,c.amount,c.state,r.subtotal FROM ai_periods p JOIN grants g ON g.id=p.grantId JOIN ai_contracts k ON k.orderId=g.orderId JOIN orders o ON o.id=g.orderId AND o.currency='USD' LEFT JOIN ai_commissions c ON c.payment=g.payment LEFT JOIN ai_retained r ON r.payment=g.payment`,
@@ -159,7 +161,8 @@ function dashboard(s, admin) {
       s.all(`SELECT c.owner,c.state,c.retired,g.payment,g.start,g.end,p.plan,p.frozen,g.credits,g.spent,p.fee,p.tax,k.state provisioning,k.hash,
      (SELECT sum(a.held) FROM allocations a JOIN requests r ON a.owner=r.owner AND a.request=r.id WHERE a.grantId=g.id AND r.state='held') pending
      FROM ai_contracts c LEFT JOIN grants g ON g.orderId=c.orderId LEFT JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_keys k ON k.grantId=g.id ORDER BY g.spent DESC LIMIT 200`),
-    events: s.all("SELECT id,kind,state,attempts FROM ai_events WHERE state<>'processed' LIMIT 100"),
+    events: s.all(`SELECT id,kind,state,attempts,(${retryablePayment}) retryable FROM ai_events
+      WHERE state<>'processed' ORDER BY retryable DESC,rowid LIMIT 100`),
     catalog: s.catalog.read(),
     models,
     policy: s.referrals.policy(),
@@ -383,6 +386,17 @@ export function accountServer(
             const r = s.get("SELECT owner,request FROM ai_evidence WHERE generation=?", subject);
             check(r);
             await ai.reconcile(r.owner, r.request);
+          } else if (action === "retryPayment") {
+            check(typeof subject === "string" && Number.isSafeInteger(body.attempts), "payment_review");
+            s.ledger.tx(() => {
+              const queued = s.run(
+                `UPDATE ai_events SET state='queued',nextAt=0 WHERE id=? AND attempts=? AND ${retryablePayment}`,
+                subject,
+                body.attempts,
+              );
+              check(queued.changes === 1, "payment_review");
+              s.audit(action, subject, { owner, attempts: body.attempts });
+            });
           } else if (action === "preserve") {
             await billing.release(subject, body.evidence, owner, authorize);
           } else if (action === "rate") {

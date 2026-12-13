@@ -627,7 +627,13 @@ function renderAdmin(data) {
   })) {
     const section = node(root, "details", "");
     node(section, "summary", title + " (" + data[key].length + ")");
-    for (const row of data[key]) node(section, "pre", JSON.stringify(row, null, 2));
+    for (const row of data[key]) {
+      node(section, "pre", JSON.stringify(row, null, 2));
+      if (key === "events" && row.retryable)
+        action(section, "Đối soát lại với Paddle · " + row.id, () =>
+          control("retryPayment", row.id, { attempts: row.attempts }),
+        );
+    }
   }
 }
 function offerCard(parent, p) {

@@ -65,6 +65,54 @@ it("keeps Stop focused, sends the latest revision and ignores polls after comple
   }
 });
 
+it.each(["en","vi"])("lists the full local inventory, retains the explicit pick and never auto-switches in %s",async locale=>{
+  const {companyText}=await import("../apps/ai-pilot/opc-copy.js");
+  const t=companyText(locale),request=vi.fn();
+  const rows=Array.from({length:513},(_,i)=>({id:"org/qwen:"+i,available:i!==0}));
+  const api=vi.fn(async()=>({json:async()=>rows}));
+  const profile={locale,goal:"Plan a launch",audience:"Studios",product:"Calendar",consent:true};
+  const view=goalView({id:"company",profile,revision:2},{node,t,request,locale,api});
+  document.body.append(view);
+  try {
+    const select=view.querySelector(":scope > label select");
+    const control=label=>Array.from(view.querySelectorAll("button")).find(b=>b.textContent===label);
+    const refresh=control(t("refreshLocal")),plan=control(goalText(locale,"kenGoal.ask"));
+    await vi.waitFor(()=>expect(select.options.length).toBe(514));
+    expect(api).toHaveBeenCalledExactlyOnceWith("opc",{action:"localModels"});
+    expect(select.value).toBe("");
+    expect(select.options[1].disabled).toBe(true);
+    expect(select.options[1].textContent).toContain(t("localUnavailable"));
+    const role=view.querySelector('input[type="checkbox"]:not(:disabled)');
+    role.checked=true;
+    role.dispatchEvent(new Event("input",{bubbles:true}));
+    expect(plan.disabled).toBe(true);
+    const chosen=rows.at(-1).id;
+    select.value=chosen;
+    select.dispatchEvent(new Event("input",{bubbles:true}));
+    expect(plan.disabled).toBe(false);
+    rows.reverse();
+    refresh.click();
+    expect(plan.disabled).toBe(true);
+    await vi.waitFor(()=>expect(plan.disabled).toBe(false));
+    expect(select.value).toBe(chosen);
+    expect(request).not.toHaveBeenCalled();
+    plan.click();
+    expect(request).toHaveBeenCalledWith("kenPlan",expect.objectContaining({model:chosen}));
+    api.mockRejectedValueOnce(new Error("offline"));
+    refresh.click();
+    await vi.waitFor(()=>expect(view.textContent).toContain(t("localOffline")));
+    expect(select.value).toBe(chosen);
+    expect(plan.disabled).toBe(true);
+    rows.shift();
+    refresh.click();
+    await vi.waitFor(()=>expect(refresh.disabled).toBe(false));
+    expect(select.value).toBe(chosen);
+    expect(select.selectedOptions[0].disabled).toBe(true);
+    expect(plan.disabled).toBe(true);
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally {view.remove();}
+});
+
 function node(tag, text = "") {
   const element = document.createElement(tag);
   element.textContent = text;

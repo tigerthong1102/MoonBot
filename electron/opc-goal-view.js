@@ -15,7 +15,7 @@ export function goalText(locale,code) {
   return (locale==="vi"?vi[key]:undefined)??en[key];
 }
 
-export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
+export function goalView(data,{node,t:companyLabel,request,locale,api,notice,show,goalDraft}) {
   const t=key=>goalText(locale,key)??companyLabel(key);
   const {id,revision,profile,objective:o}=data;
   const scope={id,revision,confirm:id,objective:o?.id,attempt:o?.attempt};
@@ -86,9 +86,18 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   if (data.location) displayPlace(data.location,{line,t,box,node});
   if (!o) {
     if (data.paused || data.stale) return node("p",t("kenGoal.resume"));
-    placeEditor({box,location:data.location,t,node,button,request,scope});
     const goal=node("textarea"),model=node("input");
-    goal.value=profile.goal;
+    const checks=new Map();
+    function savePlace(action,fields) {
+      const draft={goal:goal.value,model:model.value,roles:specialistIds.filter(k=>checks.get(k).checked)};
+      return request(action,fields,saved=>{
+        const same=saved.id===id && saved.revision===revision+1 && saved.profile.updatedAt===profile.updatedAt;
+        show(saved,same?draft:undefined);
+      });
+    }
+    placeEditor({box,location:data.location,t,node,button,request:savePlace,scope});
+    goal.value=goalDraft?.goal??profile.goal;
+    model.value=goalDraft?.model??"";
     goal.maxLength=400;
     model.placeholder="name:tag";
     const description=node("label",t("kenGoal.goal"));
@@ -98,12 +107,12 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     box.append(description,field,node("p",t("kenGoal.quoteDisclosure")));
     box.append(node("p",t("kenGoal.scope")));
     const auto=button(t("kenGoal.auto"),()=>launch("kenPlan",{autoTeam:true,goal:goal.value.trim(),model:model.value.trim()}));
-    const checks=new Map();
     for (const key of specialistIds) {
       const contract=objectiveContract(key,profile);
       const title=names[key]+" · "+(key==="research"?t("kenGoal.n8n"):contract.fields.filter(k=>profile[k] && !["updatedAt","locale"].includes(k)).map(k=>t(k==="goal"?"goalField":k)||k).join(", "));
       const check=checkbox(box,title+(contract.ready?"":" · "+t("opc_input_required")));
       check.disabled=!contract.ready;
+      if (contract.ready && goalDraft?.roles.includes(key)) check.checked=true;
       checks.set(key,check);
     }
     box.append(node("p",t("kenGoal.local")));

@@ -32,3 +32,16 @@ it("keeps the local record out of public requests and separates failed and stale
   location.evidence[0].at-=86400001;
   expect(localBrief(location,true).sources).toEqual([]);
 });
+
+it("does not infer a US location or contact US sources for the Malaysia country code",async()=>{
+  const http=vi.fn();
+  const malaysia={...place,country:"MY",state:"Selangor",city:"Shah Alam"};
+  const location=await companyLocation({place:malaysia,lookup:true},http,signal);
+  expect(http).not.toHaveBeenCalled();
+  expect(location.evidence).toEqual([]);
+  expect(forms("MY")).toEqual([]);
+  for (const country of ["Mỹ","MỸ","Mỹ".normalize("NFD"),"Hoa Kỳ","U.S."]) {
+    expect(forms(country)).toContain("LLC");
+    expect(references({...malaysia,country}).map(r=>r.id)).toEqual(["us"]);
+  }
+});

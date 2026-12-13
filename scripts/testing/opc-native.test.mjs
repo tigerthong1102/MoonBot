@@ -18,6 +18,27 @@ beforeEach(async()=>{
 });
 afterEach(async()=>f.close());
 
+it.each([false,true])("keeps the quote in a separate sales draft with consent=%s",async consent=>{
+  const details={...profile,priority:"Phản hồi Mai",customer:"Mai",question:"Có bao gồm in ấn không?",
+    quote:"6 triệu đồng, chưa bao gồm in ấn.",consent};
+  const {id,revision}=await (await phone({action:"create",version:0,profile:details})).json();
+  const brief=await (await phone({id,revision,action:"draft",kind:"brief"})).json();
+  expect(brief.tasks[0].output).toContain("Nếu khách đã đồng ý");
+  expect(brief.tasks[0].output).not.toContain(details.quote);
+  expect(brief.available.includes("sales")).toBe(consent);
+  const response=await phone({id,revision:brief.revision,action:"draft",kind:"sales"});
+  expect(response.status).toBe(consent ? 200 : 409);
+  const view=await (await f.call("/opc",web,{id,account:"alice",action:"read"})).json();
+  expect(view.tasks).toHaveLength(consent ? 2 : 1);
+  if (consent) {
+    const reply=view.tasks.find(task=>task.kind==="sales");
+    expect(reply.output).toContain(details.quote);
+    expect(reply.output).toBe((await response.json()).tasks.find(task=>task.kind==="sales").output);
+  }
+  for (const task of view.tasks) expect(task).toMatchObject({status:"review",modelCalls:0,providerCostMicros:0});
+  expect(f.generations).toHaveLength(0);
+});
+
 it("keeps native company decisions in sync with the web record",async()=>{
   expect((await (await phone()).json()).opcAccount).toBe("alice");
   const index=await (await phone({action:"list"})).json();

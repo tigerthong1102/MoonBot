@@ -111,7 +111,21 @@ làm tròn để ép giá vào khoảng này. Đây là giới hạn định d�
 OpenRouter hiện vẫn kiểm tra trần 100 USD trên một triệu token trong
 catalog. Mỗi nhà cung cấp cần chứng cứ giá và chính sách riêng.
 
-Hiện gateway chỉ đăng ký chat văn bản qua OpenRouter. Native chỉ có ví tài khoản.
+Danh mục native v1 và v2 tiếp tục trả danh sách ví để tương thích. Với OAuth
+OpenRouter đã bật, app có thể dùng riêng `POST /api/mobile-openrouter` trong
+phiên hiện tại. Các thao tác `status`, `start`, `complete`, `disconnect` và `models`
+đều yêu cầu đúng tài khoản. Chuyển tiếp cả `GET /mobile/openrouter-return`
+trên cùng tên miền HTTPS. Bỏ chuỗi truy vấn callback khỏi nhật ký proxy.
+Trình duyệt trả mã một lần về `startupbot-openrouter://oauth/complete`.
+Ứng dụng đối chiếu state và chỉ gửi mã cho gateway đã mở phiên. Khóa cá nhân
+không đi qua ứng dụng.
+
+`ask` cần đồng ý lưu hội thoại mới, mã yêu cầu riêng, phiên bản lịch sử hiện
+tại, `provider=openrouter`, `payer=personal`, model và báo giá của phiên đó.
+Mỗi câu hỏi mở một hội thoại mới. Mô hình chỉ nhận câu hỏi hiện tại và chỉ dẫn
+của hệ thống. Không gửi lại tự động nếu kết quả chưa rõ. Chi phí và khoản tạm
+giữ tính bằng phần triệu USD. Khi chi phí là null, khoản tạm giữ chưa đối soát.
+
 Web có thêm OAuth cá nhân khi được bật. `reviewWallet` nhắc kiểm tra nguồn tiền,
 `connect` nhắc kết nối và `reviewConnection` nhắc kiểm tra kết nối hiện tại.
 `selection=reviewRequired` cho phép xem xét lựa chọn trước khi xin xác nhận.

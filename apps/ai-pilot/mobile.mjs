@@ -8,6 +8,7 @@ import {companySchedules} from "./opc-scheduler.mjs";
 import { boundedRequest } from "./router.mjs";
 import { accountDeletion, deletionPreflight } from "./account-deletion.mjs";
 import { mobileModels } from "./mobile-models.mjs";
+import { nativeOpenRouter, nativeReturnPath, returnToCompanion } from "./native-openrouter.mjs";
 import { nativeChat, nativePath } from "./native-chat.mjs";
 import { needsDesktop } from "./mobile-desktop-task.mjs";
 import { sealDraft } from "../../electron/mobile-desktop-envelope.mjs";
@@ -235,6 +236,9 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   async function handle(req, res, path, json, request) {
     const method = req.method;
     const companion = nativePath(path);
+    const personalApp = method === "POST" && path === "/api/mobile-openrouter";
+    if (method === "GET" && path === nativeReturnPath && settings.openRouterOAuth === true)
+      return returnToCompanion(req,res,origin,db);
     if (method === "GET" && path === "/.well-known/openmausbot/environment") return json(200, native.environment);
     if (companion && req.headers.origin && req.headers.origin !== origin.origin) throw new Fault(403, "origin_denied");
     if (!companion && method === "POST" && (req.headers.origin !== origin.origin || !req.headers["content-type"]?.startsWith("application/json")))
@@ -272,7 +276,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
     const commercialDraft = path==="/api/commercial-draft" || path==="/mobile/commercial-draft";
     const hasBody = method === "PATCH" || (method === "POST" && (commercialDraft || path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
-    let body = hasBody ? await readObject(req) : {};
+    let body = (hasBody || personalApp) ? await readObject(req) : {};
     const scope = (personal || scopedSend) ? {account:body?.account,historyGeneration:body?.historyGeneration,
       threadId:body?.threadId,threadInstance:body?.threadInstance,bot:(personal || scopedSend)[1]} : null;
     let owner, session, initialGeneration;
@@ -447,6 +451,12 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (error.status >= 500 || ["network_unavailable", "control_plane_unavailable", "invalid_response"].includes(error.code)) throw new Fault(503, "account_unavailable");
       throw new Fault(401, "signed_out");
     }
+    if (personalApp) {
+      const result = await nativeOpenRouter({session,body,personalAI,withSession,models,generation:initialGeneration});
+      if (!result.send) return json(200,result);
+      body = result.send;
+      path = "/mobile/send";
+    }
     if (method === "GET" && path === "/mobile/provider/models") {
       const rows = await personalAI.listModels(session,models.readCatalog().maxOutput);
       return json(200,withSession(() => ({account:owner,provider:"openrouter",payer:"personal",models:rows})));
@@ -558,7 +568,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         db.prepare("INSERT INTO mobile_history_writers VALUES (?,?,?)").run(request.writer,owner,Date.now()+5*60000);
       });
     }
-    if (companion) {
+    if (companion && !personalApp) {
       // A hello frame contains no account data; a batch of generated text requires a still-valid session.
       const authorizePreview = async () => {
         const current = sessions.read(req,true);
@@ -785,6 +795,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         throw new Fault(409,"request_exists");
     };
     checkPayer();
+    // An ordinary native send has no personal cost confirmation. Even a pinned
+    // thread must not silently start spending a newly connected personal key.
+    if (companion && ownKey && !personalApp && personalAI.info(session).connected)
+      throw new Fault(409,"provider_conflict");
     const expectedKeyHash = ownKey ? personalAI.keyHash(session) : null;
     const isNew = !lookup.get(owner, thread);
     if (!isNew) {
@@ -908,6 +922,15 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       });
       if (ownKey) request.afterCompletion = () => reconciliation.afterCompletion(session,body.id,withSession,verifyIssuer);
       native.changed(owner);
+      if (personalApp) {
+        await verifyIssuer();
+        requireCurrentSession();
+        if (initialGeneration !== historyGeneration(owner)) throw new Fault(409,"history_changed");
+        const receipt = db.prepare("SELECT cost,reserved FROM mobile_byok_usage WHERE owner=? AND id=? AND provider='openrouter'").get(owner,body.id);
+        if (!receipt || personalAI.keyHash(session) !== expectedKeyHash) throw new Fault(409,"provider_conflict");
+        return res.destroyed ? undefined : json(200,{account:owner,provider,payer:"personal",id:body.id,threadId:thread,
+          model:policy.model,answer:choice.message.content,state,cost:receipt.cost,reserved:receipt.reserved});
+      }
       if (companion) return res.destroyed ? undefined : json(200, { ok:true, threadId:thread });
       frame({ state });
       if (!revoked) res.end();

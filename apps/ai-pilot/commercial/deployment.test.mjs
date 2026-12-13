@@ -12,6 +12,7 @@ import { models } from "./inference.mjs";
 function setup(environment, policy = originalModels.map(canonical)) {
   const c = {
     ...config,
+    managedModels: originalModels,
     environment,
     accounts: "https://accounts.example.org",
     owners: ["a", "b", "c"],
@@ -150,4 +151,20 @@ test("Paddle sandbox uses the full Base64 alphabet in the signing secret", async
   await assert.rejects(verifyPayments(c, env, http), /notification_review/);
   env.PADDLE_WEBHOOK_SECRET = prefix + "x".repeat(30) + " /";
   await assert.rejects(verifyPayments(c, env, http), /notification_configuration/);
+});
+
+test("workspace mode checks the selected plan's endpoint before checkout", async () => {
+  const { c, env, http } = setup("sandbox", []);
+  delete c.managedModels;
+  const dynamic = async (raw, init) => {
+    const result = await http(raw, init);
+    if (!raw.endsWith("/models")) return result;
+    const { data } = await result.json();
+    return Response.json({ data: data.map(row => ({
+      ...row, architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+      supported_parameters: ["max_tokens"],
+    })) });
+  };
+  await assert.rejects(preflight(c, env, dynamic, () => [models[0]]), /model_unavailable/);
+  assert.deepEqual((await preflight(c, env, dynamic, () => [models[1]])).routes, models);
 });

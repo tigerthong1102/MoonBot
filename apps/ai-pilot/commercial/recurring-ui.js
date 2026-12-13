@@ -1,3 +1,4 @@
+import { populateModels } from "./work-ui.js";
 export function routinePanel({ api, usd, bind, node }) {
   const section = document.getElementById("recurring");
   const form = document.getElementById("schedule");
@@ -105,9 +106,7 @@ export function routinePanel({ api, usd, bind, node }) {
     period = id;
     section.hidden = !account?.scheduling;
     const models = account?.models ?? [];
-    model.replaceChildren();
-    node(model, "option", "Chọn mô hình").value = "";
-    for (const id of models) node(model, "option", id).value = id;
+    populateModels(model, account);
     model.value = models.includes(selected) ? selected : "";
     form.hidden = !id || account.period.frozen || account.state !== "active" || !models.length;
     info.textContent =

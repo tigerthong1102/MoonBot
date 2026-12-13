@@ -4,7 +4,7 @@ import { openRouter, workspaceRoutes } from "./inference.mjs";
 import { verifyPayments } from "./deployment.mjs";
 import { requireState as check } from "./periods.mjs";
 
-export async function preflight(config, env, http = fetch) {
+export async function preflight(config, env, http = fetch, candidates = ids => ids) {
   check(config.environment === "sandbox" && env.PADDLE_ENVIRONMENT === "sandbox", "sandbox_only");
   check(
     new URL(config.origin).origin === config.origin &&
@@ -37,7 +37,7 @@ export async function preflight(config, env, http = fetch) {
   await verifyPayments(config, env, http);
   const router = openRouter(http);
   const key = env.OPENROUTER_MANAGEMENT_KEY;
-  const routes = await workspaceRoutes(router, config, key);
+  const routes = await workspaceRoutes(router, config, key, undefined, candidates);
   check(routes.length, "model_unavailable");
   const lifetimeLimit = await stagingBudget(router, key, config.workspace);
   const list = await router("keys?workspace_id=" + config.workspace, key);

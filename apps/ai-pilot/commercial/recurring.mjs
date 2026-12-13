@@ -10,7 +10,7 @@ export function recurring(s, ai, config, master, issuer = mobileScheduleIssuer(c
   const approved = workspaceModels(config);
   function checkModel(g, model, routes) {
     s.catalog.permitted(g, model);
-    check(approved.includes(model) && enabledModels(s, [model], routes).length, "model_unavailable");
+    check((!approved || approved.includes(model)) && enabledModels(s, [model], routes).length, "model_unavailable");
   }
   const settings = (model) => ({
     model,
@@ -36,7 +36,7 @@ export function recurring(s, ai, config, master, issuer = mobileScheduleIssuer(c
     return s.active(owner).id === grant && (await issuer.check(receipt, owner));
   };
   const gateway = {
-    routineQuote: () => 16536,
+    routineQuote: ai.routineQuote ?? (() => 16536),
     commercialPeriod: true,
     routinePrompt: (r) => decode(r.owner, r.id, "text", r.prompt),
     reconcile: ai.reconcile,
@@ -81,8 +81,7 @@ export function recurring(s, ai, config, master, issuer = mobileScheduleIssuer(c
     check(["quote", "enable"].includes(op) && body.runs >= 1 && body.runs <= 3, "invalid_routine");
     const g = s.active(owner);
     check(g.id === body.period, "period_changed");
-    const legacyMiniQuote = op === "quote" && body.model === undefined;
-    const model = legacyMiniQuote ? "openai/gpt-4.1-mini" : body.model;
+    const { model } = body;
     checkModel(g, model);
     const issued = await jobs.issueProof(token);
     await authorize();

@@ -16,6 +16,7 @@ async function setup() {
   const jobs = create(),
     edit = (data, owner = "a") => jobs.edit(owner, data, "test", async () => {});
   const request = {
+    model: "openai/gpt-4.1-mini",
     prompt: "QA daily priorities",
     runs: 2,
     period: s.active("a").id,
@@ -141,4 +142,46 @@ test("Luna schedules pin the quote through restart, skip unavailable routes and 
   await create().tick();
   assert.equal(calls.length, 1);
   assert.equal(s.current("buyer").spent, 4);
+});
+
+test("a new workspace quotes Astra, survives a cold cache and refuses a cost above the approved cap", async () => {
+  const { s, ai, calls, options } = inferenceFixture(undefined, undefined, true);
+  const model = "openai/gpt-6.3-astra";
+  const pricing = { prompt: "0.000008", completion: "0.00004" };
+  options.rows = [{ id: model, canonical_slug: model + "-v2", context_length: 32000, pricing,
+    architecture: { input_modalities: ["text"], output_modalities: ["text"] }, supported_parameters: ["max_tokens"] }];
+  const { routeFixture } = await import("./inference-fixture.mjs");
+  options.endpoint = routeFixture(model);
+  options.endpoint.endpoints[0].pricing = pricing;
+  const routes = await ai.refreshRoutes();
+  s.availableModels = () => routes;
+  const key = randomBytes(32);
+  const create = () => recurring(s, ai, { owners: ["a"] }, key, {
+    issue: async () => ({ proof: "qa", expiresAt: Date.now() + 7 * 86400000 }),
+    check: async () => true,
+  });
+  const jobs = create();
+  const edit = data => jobs.edit("a", data, "fixture", async () => {});
+  const request = { operation: "quote", prompt: "Draft a daily recap", runs: 2, period: s.active("a").id,
+    time: "09:00", timeZone: "Asia/Ho_Chi_Minh" };
+  await assert.rejects(edit(request), /model_unavailable/);
+  const quote = await edit({ ...request, model });
+  assert.ok(quote.perRunMicros > 16536);
+  await edit({ ...request, ...quote, operation: "enable", id: randomUUID(), consent: "schedule-commercial-ai" });
+  const due = () => s.run("UPDATE ai_schedules SET nextAt=?", Date.now());
+  s.availableModels = () => [];
+  const active = options.rows;
+  options.rows = [];
+  await ai.refreshRoutes();
+  options.rows = active;
+  due();
+  await create().tick();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].body.model, model);
+  pricing.completion = "0.00015";
+  due();
+  await create().tick();
+  assert.equal(calls.length, 1);
+  assert.equal(s.active("a").spent, 4);
+  assert.equal(s.active("b").spent, 0);
 });

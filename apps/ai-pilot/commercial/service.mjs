@@ -23,7 +23,7 @@ if (command === "serve") {
 } else {
   const authority = acquireLedger(env.AI_EXPORT, env.AI_AUTHORITY, command);
   try {
-    periods(authority.ledger, env.PADDLE_ENVIRONMENT);
+    periods(authority.ledger, env.PADDLE_ENVIRONMENT, { followWorkspace: true });
   } finally {
     authority.finish();
   }

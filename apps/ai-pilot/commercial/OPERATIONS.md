@@ -2,21 +2,19 @@
 
 Chưa cho phép bán thật. Máy chủ từ chối cấu hình live. Không dùng dữ liệu, khóa hay thẻ thật của khách. Chỉ thao tác trong workspace thử và Paddle Sandbox. Không dùng lệnh pilot trên sổ thương mại.
 
-## Thử GPT-6 Luna trên gói mới
+## Danh mục theo workspace
 
-Nếu bỏ qua `managedModels`, workspace vẫn dùng hai model gốc. Để thử Luna trong workspace đã có khách thử, giữ cả hai model cũ và thêm trường sau vào cấu hình máy chủ.
+Khi khởi tạo sổ mới, các gói dùng danh mục động (trường models lưu một phần tử "*"). Bỏ trường managedModels trong cấu hình mới. Máy chủ đọc danh mục OpenRouter và chính sách workspace. Khách tự chọn model. Giá hiển thị theo USD cho một triệu token đầu vào và đầu ra. Các mục không hỗ trợ chat, thiếu giá hoặc ngoài gói được đánh dấu chưa khả dụng. Máy chủ xác minh endpoint cụ thể khi gửi và dừng nếu thiếu đường chạy phù hợp.
 
-```json
-"managedModels": ["openai/gpt-4.1-nano", "openai/gpt-4.1-mini", "openai/gpt-6-luna"]
-```
+Giữ nguyên phiên bản hợp đồng đã lưu. Với sổ cũ, quản trị viên có thể chọn tất cả mô hình tương thích và xuất bản phiên bản gói mới cho đăng ký mới. Cấu hình managedModels tường minh duy trì chế độ thử nghiệm cũ với các phiên bản OpenAI cố định. Chính sách workspace vẫn có hiệu lực. Đối chiếu danh mục, giá, trần khóa, hạn mức 5 giờ và tuần trước khi bật thử.
 
-Cấu hình chính sách OpenRouter của riêng workspace thử trùng khớp ba phiên bản. Hai phiên bản cũ dùng ngày 2025-04-14. Luna dùng `openai/gpt-6-luna-20260922`. Chỉ cho phép OpenAI. Khi đổi cấu hình, tạm dừng đăng ký mới và suy luận, khởi động lại máy chủ rồi kiểm tra preflight và danh sách model khả dụng trước khi mở lại. Nếu sai chính sách, hệ thống dừng cấp quyền. Nếu một tuyến vượt trần giá hoặc đổi phiên bản, hệ thống loại tuyến đó.
+Mỗi yêu cầu giữ trước khoản tối đa theo giá model, bao gồm cả phần ghi cache có giá cao hơn. Model miễn phí vẫn giữ tạm một phần triệu USD để kiểm soát số yêu cầu, hoàn lại khi biên lai xác nhận chi phí bằng 0. Nếu phiên bản hoặc nhà cung cấp trên biên lai khác với lúc gửi, giữ khoản tạm tính để đối soát. Không đổi model tự động.
 
-Xuất bản phiên bản gói mới có Luna, dùng tài khoản thử mới và chọn Luna trong giao diện. Gói đang dùng giữ nguyên danh sách model. Lịch cũ vẫn cần Mini. Với lịch mới, chọn rõ model khi xem mức chi và kiểm tra lại model trong hộp thoại duyệt. Lịch đã duyệt giữ nguyên model khi khởi động lại. Khi cần dừng thử, tạm dừng Luna, ngừng chào bán gói có Luna và xử lý các quyền còn hiệu lực trước khi gỡ Luna khỏi cấu hình và chính sách. Không tự đổi model của khách.
+Với lịch mới, chọn model trước khi xem báo giá. Mỗi lần chạy phải nằm trong trần đã duyệt. Nếu model bị gỡ hoặc mức tạm giữ vượt trần, hệ thống dừng lần chạy. Lịch đã lưu giữ nguyên lựa chọn của người dùng.
 
 ## Chuẩn bị
 
-1. Trong [OpenRouter Workspaces](https://openrouter.ai/workspaces), chọn StartupBot AI V1 Staging. Kiểm tra Lifetime 1 USD, không tự nạp, ghi UUID workspace trong Settings. Trong Guardrails chọn StartupBot AI V1 staging drafts. Kiểm tra Only allow, OpenAI, GPT-4.1 Nano và Mini bản 2025-04-14. Lấy UUID cuối đường dẫn. Không thay chính sách workspace mặc định.
+1. Trong [OpenRouter Workspaces](https://openrouter.ai/workspaces), chọn StartupBot AI V1 Staging. Kiểm tra Lifetime 1 USD, không tự nạp, ghi UUID workspace trong Settings. Trong Guardrails chọn StartupBot AI V1 staging drafts. Kiểm tra chính sách model và nhà cung cấp theo cấu hình thử. Danh sách cho phép rỗng áp dụng cho tất cả mục tương thích. Lấy UUID cuối đường dẫn. Không thay chính sách workspace mặc định.
 2. Vào [Management keys](https://openrouter.ai/settings/management-keys), tạo khóa giới hạn ở workspace thử cho máy chủ, chỉ cấp quyền quản lý khóa, xem chính sách và gán chính sách cần thiết. Nếu giao diện chỉ cấp quyền toàn tổ chức, dừng để chủ tài khoản cân nhắc. Dùng kho bí mật của máy chủ. Không chụp màn hình, không gửi khóa qua chat. Nếu mất phản hồi tạo khóa, đối chiếu danh sách trước khi làm tiếp.
 3. Đăng nhập [Paddle Sandbox](https://sandbox-vendors.paddle.com/). Trong Developer tools, Authentication tạo API key sandbox cho sản phẩm, giá, khách hàng, giao dịch, đăng ký, đọc điều chỉnh, đọc cấu hình thông báo và tạo phiên portal. Tạo client-side token thử riêng. Đặt default payment link ở đường dẫn /checkout trên tên miền HTTPS thử đã được chấp nhận. Tạo notification destination tại /webhooks/paddle. Chọn các sự kiện giao dịch, đăng ký, khách hàng và điều chỉnh trong danh sách hiện hành. Chọn nguồn platform, phiên bản API 1, tắt dữ liệu nhạy cảm. Tách riêng simulator. Ghi lại ID ntfset của đích thông báo. Lưu endpoint secret, giữ nguyên byte gốc qua proxy.
 4. Cài Node 24.2+ trên máy POSIX. Dùng một tiến trình, ổ cục bộ bền vững, quyền thư mục 0700, bản sao lưu mã hóa ở nơi riêng. Chỉ chuyển tiếp HTTPS tới 127.0.0.1:8719. Hạn chế truy cập staging, giới hạn tần suất gửi OTP, cho phép Paddle gửi webhook đã ký. Không ghi header, cookie, request body hay URL portal vào log.
@@ -123,7 +121,7 @@ Chọn soạn phản hồi, tóm tắt ghi chú hoặc lập kế hoạch. Máy 
 
 ## Khi mô hình biến mất
 
-Danh mục toàn cầu có thể liệt kê mô hình chỉ chạy qua nhà cung cấp khác. Máy chủ kiểm tra tuyến OpenAI và mức giá của chính tuyến đó mỗi phút, ẩn lựa chọn sau tối đa 90 giây nếu không cập nhật được. Sẽ kiểm tra lại trước khi tạo checkout, đổi gói hoặc gửi yêu cầu. Khách vẫn có thể mở portal và hủy. Không tự đổi nhà cung cấp. Nếu chưa có tuyến, kiểm tra lại sau một phút, tạm dừng bán và đối chiếu tình trạng dịch vụ với OpenRouter. Không mở rộng quyền Azure để xử lý sự cố. Có tuyến trong danh mục vẫn cần nghiệm thu bằng yêu cầu thật có giới hạn. Kiểm tra trên máy chủ bằng lệnh chỉ đọc sau.
+Máy chủ làm mới danh mục mỗi phút và dừng nhận yêu cầu mới sau 90 giây nếu không thể làm mới. Mỗi lần gửi đều kiểm tra trực tiếp giá, chính sách và endpoint của model đã chọn. Khi model ngừng phục vụ, người dùng cần tự chọn lại. Lệnh dưới đây chỉ đọc danh mục công khai.
 
 ```sh
 node --input-type=module -e 'import {availableRoutes} from "./inference.mjs"; console.log(await availableRoutes())'

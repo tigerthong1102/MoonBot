@@ -14,7 +14,8 @@ export function canonical(model) {
   return versions.get(model);
 }
 
-export function workspaceModels({ managedModels = originalModels }) {
+export function workspaceModels({ managedModels }) {
+  if (managedModels === undefined) return null;
   if (
     !Array.isArray(managedModels) ||
     !managedModels.length ||

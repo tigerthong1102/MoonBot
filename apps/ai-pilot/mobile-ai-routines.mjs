@@ -177,7 +177,9 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
       if (!issuer || !await issuer.check(row.issuerProof,owner)) throw changed();
       const config=settingsFor(row.model);
       const prompt=gateway.routinePrompt ? gateway.routinePrompt(row) : row.prompt;
-      const {request}=input({...row,prompt,runs:1},config,owner,gateway.routineQuote);
+      // Execution uses the stored cap even before the discovery cache warms up.
+      // The gateway computes the live hold, which must pass authorized(amount).
+      const {request}=input({...row,prompt,runs:1},config,owner,gateway.commercialPeriod ? () => row.cap : gateway.routineQuote);
       await gateway.run(owner,run,request,config,undefined,{
         async verifyIssuer() { if (!await issuer.check(row.issuerProof,owner)) throw changed(); issuerVerifiedAt={mono:monotonic(),wall:Date.now()}; },
         reserve(amount) {

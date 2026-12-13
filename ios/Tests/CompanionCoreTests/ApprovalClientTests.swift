@@ -268,6 +268,24 @@ final class ApprovalClientTests: XCTestCase {
         } catch is URLError {}
     }
 
+    func testKenRejectsAmbiguousQuotesAndAllowsAnExhaustedBalanceForDisplay() throws {
+        func decode(available: Int, remaining: Int, models: String = #""chosen""#) throws -> CompanyRecord {
+            try JSONDecoder().decode(CompanyRecord.self, from: Data("""
+            {"id":"studio","revision":5,"name":"Studio","paused":false,"revoked":false,"stale":false,
+             "available":["brief"],"tasks":[],"ken":{"period":"p","models":[\(models)],
+             "limit":10000,"available":\(available),"windows":[{"hours":5,"limit":500000,"remaining":\(remaining)}]}}
+            """.utf8))
+        }
+        for record in try [decode(available: 10000, remaining: 9999),
+                           decode(available: 10000, remaining: 10000, models: #""chosen","chosen""#)] {
+            XCTAssertEqual(record.ken?.isConsistent, false)
+            XCTAssertThrowsError(try CompanyAction.kenPlan(record, model: "chosen").body(account: "alice"))
+        }
+        let empty = try decode(available: 0, remaining: 0)
+        XCTAssertEqual(empty.ken?.isConsistent, true)
+        XCTAssertThrowsError(try CompanyAction.kenPlan(empty, model: "chosen").body(account: "alice"))
+    }
+
     func testCommercialUsageAndDraft() async throws {
         let plan = #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"spendable":20,"windows":[{"hours":168,"limit":25,"remaining":20,"nextAt":1200,"code":"weekly_limit"}],"active":true,"models":["small"]}"#
         let body = #"{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":"# + plan + "}"

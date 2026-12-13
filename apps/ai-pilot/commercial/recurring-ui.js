@@ -29,6 +29,7 @@ export function routinePanel({ api, usd, bind, node }) {
     for (const r of data.runs) {
       const labels = {
         completed: "Xong",
+        incomplete: "Đã kết thúc nhưng câu trả lời không đầy đủ. Kiểm tra chi phí trong lịch sử.",
         skipped: "Bỏ qua",
         unconfirmed: "Chưa xác định",
         received: "Đang đối soát",
@@ -40,6 +41,7 @@ export function routinePanel({ api, usd, bind, node }) {
   bind(
     form,
     async () => {
+      if (!period || form.hidden || section.hidden) return;
       const ticket = ++version;
       const input = {
         period,
@@ -77,7 +79,7 @@ export function routinePanel({ api, usd, bind, node }) {
     "submit",
   );
   async function load() {
-    if (!period || section.hidden || !section.open) return;
+    if (section.hidden || !section.open) return;
     const ticket = ++version;
     try {
       const data = await api("routine", { operation: "list" });
@@ -96,7 +98,7 @@ export function routinePanel({ api, usd, bind, node }) {
       section.open = false;
     }
     period = id;
-    section.hidden = !account?.scheduling || !period;
+    section.hidden = !account?.scheduling;
     form.hidden =
       !id ||
       account.period.frozen ||

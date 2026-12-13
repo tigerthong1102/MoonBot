@@ -45,7 +45,10 @@ export function recurring(s, ai, config, master, issuer = mobileScheduleIssuer(c
         hooks.reserve(amount);
         check(hooks.dispatch(), "routine_changed");
       });
-      const output = encode(owner, job.routine, String(job.due), result.reply);
+      const output =
+        result.reply?.trim() && result.reply.length <= 16000 && result.finish === "stop"
+          ? encode(owner, job.routine, String(job.due), result.reply)
+          : "";
       hooks.received({ choices: [{ finish_reason: result.finish, message: { content: output } }] });
     },
   };

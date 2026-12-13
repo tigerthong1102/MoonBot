@@ -82,3 +82,14 @@ test("truncated routine is charged once and never presented as completed", async
   assert.notEqual(result.runs[0].status, "completed");
   assert.equal(result.runs[0].output, null);
 });
+test("a whitespace-only provider response cannot become completed ciphertext", async () => {
+  const { s, options, edit, jobs, enable, due } = await setup();
+  options.reply = "  \n ";
+  await edit(enable);
+  due();
+  await jobs.tick();
+  const [row] = (await edit({ operation: "list" })).runs;
+  assert.equal(row.status, "incomplete");
+  assert.equal(row.output, null);
+  assert.equal(s.current("a").spent, 4);
+});

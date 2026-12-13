@@ -326,17 +326,6 @@ it.each([false, true])("keeps both replies when a late draft needs a refresh, fa
   expect(root.querySelector("button").disabled).toBe(true);
 });
 
-it("refreshes overlapping usage snapshots even if the second request finishes last", async () => {
-  const { beginUsage } = await import("../../apps/ai-pilot/mobile-work.js");
-  const session = { render: vi.fn(), refresh: vi.fn() };
-  const work = beginUsage(session);
-  const draft = beginUsage(session);
-  work({ models: ["openai/gpt-6-luna"], spendable: 0 });
-  draft({ models: ["openai/gpt-6-luna"], spendable: 100 });
-  expect(session.completed.spendable).toBe(0);
-  expect(session.refresh).toHaveBeenCalledOnce();
-});
-
 it.each([
   [5001, undefined, 49, ""], [5000, undefined, 50, "50%"], [2000, null, 80, "80%"],
   [500, undefined, 95, "95%"], [0, 0, 100, "entire allowance"],
@@ -374,4 +363,15 @@ it("replaces a custom warning in place when a new usage snapshot arrives", async
   session.render({...usage,noticeAt:0});
   expect(root.textContent).not.toContain("Cảnh báo hạn mức");
   expect(api).not.toHaveBeenCalled();
+});
+
+it("refreshes overlapping usage snapshots even if the second request finishes last", async () => {
+  const { beginUsage } = await import("../../apps/ai-pilot/mobile-work.js");
+  const session = { render: vi.fn(), refresh: vi.fn() };
+  const work = beginUsage(session);
+  const draft = beginUsage(session);
+  work({ models: ["openai/gpt-6-luna"], spendable: 0 });
+  draft({ models: ["openai/gpt-6-luna"], spendable: 100 });
+  expect(session.completed.spendable).toBe(0);
+  expect(session.refresh).toHaveBeenCalledOnce();
 });

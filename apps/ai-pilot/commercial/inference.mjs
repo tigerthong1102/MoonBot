@@ -101,6 +101,11 @@ async function confirmRoute(api, model, catalog) {
         micros(prices.input_cache_write ?? 0) <= 1,
       "model_unavailable",
     );
+  return Math.min(
+    info.context_length - 768,
+    endpoint.context_length - 768,
+    endpoint.max_prompt_tokens ?? Number.MAX_SAFE_INTEGER,
+  );
 }
 export async function availableRoutes(api = openRouter(), config = {}) {
   const candidates = workspaceModels(config);
@@ -415,8 +420,9 @@ export function inference(s, config, api = openRouter()) {
     let selected;
     if (approved) {
       check(matchesPolicy(policy, guardrail, approved), "guardrail_review");
-      await confirmRoute(api, model, rows);
+      const capacity = await confirmRoute(api, model, rows);
       selected = {
+        maxInput: record || scheduled ? Math.min(capacity, 15000) : capacity,
         pin: canonical(model),
         provider: "OpenAI",
         tag: "OpenAI",

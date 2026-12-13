@@ -20,7 +20,7 @@ export function goalText(locale,code) {
 }
 
 // Read only the local inventory. Selection never calls a model or changes the app default.
-export function localModelPicker({node,t,api}) {
+export function localModelPicker({node,t,api,initial=""}) {
   const select=companySelect(t("installedModel"));
   const refresh=node("button",t("refreshLocal")),status=node("p");
   status.setAttribute("role","status");
@@ -31,7 +31,7 @@ export function localModelPicker({node,t,api}) {
     refresh.disabled=true;
     select.lock();
     status.textContent=t("loading");
-    const previous=select.value;
+    const previous=select.value || initial;
     changed();
     try {
       const rows=await (await api("opc",{action:"localModels"})).json();
@@ -41,6 +41,7 @@ export function localModelPicker({node,t,api}) {
       if (previous && !rows.some(row=>row.id===previous))
         options.push({label:previous+" · "+t("localUnavailable"),value:previous,disabled:true});
       select.update(options,previous);
+      initial="";
       status.textContent=!rows.length?t("localEmpty"):previous && !selected()?t("localUnavailable"):"";
     } catch {
       status.textContent=t("localOffline");
@@ -55,10 +56,10 @@ export function localModelPicker({node,t,api}) {
   refresh.onclick=load;
   select.onchange=()=>{if (selected()) status.textContent="";};
   void load();
-  return {select,refresh,status,selected};
+  return {select,refresh,status,selected,draftModel:()=>select.value || initial};
 }
 
-export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
+export function goalView(data,{node,t:companyLabel,request,locale,api,notice,show,goalDraft}) {
   const t=key=>goalText(locale,key)??companyLabel(key);
   const {id,revision,profile,objective:o}=data;
   const scope={id,revision,confirm:id,objective:o?.id,attempt:o?.attempt};
@@ -130,25 +131,33 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   if (data.location) displayPlace(data.location,{line,t,box,node});
   if (!o) {
     if (data.paused || data.stale) return node("p",t("kenGoal.resume"));
-    placeEditor({box,location:data.location,t,node,button,request,scope});
     const goal=node("textarea");
-    goal.value=profile.goal;
+    const checks=new Map();
+    function savePlace(action,fields) {
+      const draft={goal:goal.value,model:draftModel(),roles:specialistIds.filter(k=>checks.get(k).checked)};
+      return request(action,fields,saved=>{
+        const same=saved.id===id && saved.revision===revision+1 && saved.profile.updatedAt===profile.updatedAt;
+        show(saved,same?draft:undefined);
+      });
+    }
+    placeEditor({box,location:data.location,t,node,button,request:savePlace,scope});
+    goal.value=goalDraft?.goal??profile.goal;
     goal.maxLength=400;
     const description=node("label",t("kenGoal.goal"));
     description.append(goal);
-    const {select:model,refresh,status,selected}=localModelPicker({node,t,api});
+    const {select:model,refresh,status,selected,draftModel}=localModelPicker({node,t,api,initial:goalDraft?.model});
     const field=node("label",t("installedModel"));
     field.append(model);
     box.append(description,field,node("p",t("kenGoal.quoteDisclosure")));
     box.append(node("p",t("kenGoal.scope")));
     const auto=button(t("kenGoal.auto"),()=>launch("kenPlan",{autoTeam:true,goal:goal.value.trim(),model:selected()}));
-    const checks=new Map();
     field.after(refresh,status);
     for (const key of specialistIds) {
       const contract=objectiveContract(key,profile);
       const title=names[key]+" · "+(key==="research"?t("kenGoal.n8n"):contract.fields.filter(k=>profile[k] && !["updatedAt","locale"].includes(k)).map(k=>t(k==="goal"?"goalField":k)||k).join(", "));
       const check=checkbox(box,title+(contract.ready?"":" · "+t("opc_input_required")));
       check.disabled=!contract.ready;
+      if (contract.ready && goalDraft?.roles.includes(key)) check.checked=true;
       checks.set(key,check);
     }
     box.append(node("p",t("kenGoal.local")));
@@ -235,7 +244,10 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
       if (a.warnings.includes("availability")) item.append(node("p",t("kenGoal.availability")));
       if (a.warnings.includes("calendar_date")) item.append(node("p",t("kenGoal.date")));
       if (a.warnings.includes("amount")) item.append(node("p",t("kenGoal.reconciled")));
-      if (a.warnings.includes("missing_citation")) item.append(node("p",t("kenGoal.citation")));
+      if (a.warnings.includes("missing_citation")) {
+        const source=(a.evidence?.url??o.sourceUrl)?.startsWith("https://support.google.com/youtube/")?"YouTube":"n8n";
+        item.append(node("p",t("kenGoal.citation").replace("{source}",source)));
+      }
       item.append(node("p",t("kenGoal.corrections")));
     }
     if (o.status==="review" && canRevise(o,a.key) && !data.paused && !data.stale) {

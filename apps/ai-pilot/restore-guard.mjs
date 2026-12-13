@@ -7,7 +7,7 @@ import {
 import { dirname, join, resolve, sep } from "node:path";
 import { Ledger } from "./ledger.mjs";
 
-function sync(path) {
+export function sync(path) {
   const fd = openSync(path, "r");
   try { fsyncSync(fd); } finally { closeSync(fd); }
 }
@@ -22,7 +22,7 @@ function identity(path) {
   return s.dev + ":" + s.ino;
 }
 
-function fingerprint(path) {
+export function fingerprint(path) {
   identity(path);
   const hash = createHash("sha256");
   const fd = openSync(path, "r");
@@ -42,7 +42,7 @@ function rejectSidecars(file) {
 
 // One offline owner for the whole process, including timers, CLI and direct SQL.
 // The authority directory must live outside the ledger's backup/restore domain.
-export function acquireLedger(file, directory, command) {
+export function acquireLedger(file, directory, command, checkpoint) {
   if (!directory) throw new Error("STARTUPBOT_PILOT_AUTHORITY required");
   file = resolve(file);
   const root = resolve(directory);
@@ -83,9 +83,13 @@ export function acquireLedger(file, directory, command) {
         if (fingerprint(live) !== expected) throw new Error("checkpoint_corrupt");
         if (!newTarget && fingerprint(file) !== expected) throw new Error("ledger_rewind");
       }
+    }
+    if (stat(join(root, "checkpoint-id")) && !checkpoint) throw new Error("independent_checkpoint_required");
+    if (!interrupted) {
       writeFileSync(active, identity(live), { flag: "wx", mode: 0o600, flush: true });
       sync(root);
     }
+    checkpoint?.begin(fresh || interrupted ? null : readFileSync(seal, "utf8"));
     const original = identity(live);
     const target = newTarget ? null : identity(file);
     // All writes, including migrations, execute on the non-rewound volume.
@@ -124,6 +128,7 @@ export function acquireLedger(file, directory, command) {
           writeFileSync(next, hash, { flag: "wx", mode: 0o600, flush: true });
           renameSync(next, seal);
           sync(root);
+          checkpoint?.publish(live, hash);
           unlinkSync(active);
           sync(root);
         } finally {

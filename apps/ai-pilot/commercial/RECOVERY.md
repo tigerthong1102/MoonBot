@@ -43,3 +43,26 @@ Chương trình chỉ dùng sổ sandbox tự tạo trong thư mục tạm. Nó 
 4. Chỉ mở lại sau khi xác nhận tính liên tục của sổ gốc, kiểm tra các lệnh tạm dừng, xác minh nguồn vốn và có phê duyệt của người vận hành. Nếu mất authority, cần quy trình tái lập sổ được đối chiếu và phê duyệt riêng. Khi còn thiếu bằng chứng, tiếp tục dừng.
 
 Diễn tập kiểm tra một máy và dữ liệu giả lập. Hai thư mục trong cùng ổ tạm không chứng minh khả năng chịu lỗi vật lý. Việc phát hiện bản xuất cũ phụ thuộc vào authority còn nguyên trên vùng lưu trữ độc lập. Cần có bằng chứng ngoài ổ để phát hiện trường hợp cả sổ gốc và bản xuất cùng bị lùi.
+
+## Thử mất máy với kho đối chiếu độc lập
+
+Dùng cho sổ Sandbox **mới** trên POSIX. Tính năng này chỉ chịu được mất máy sau một mốc đóng sạch khi kho đối chiếu gốc còn nguyên. Nếu nghi kho này bị lùi, bị sao chép, mất khóa độc quyền hoặc mất cả hai nơi lưu, dừng và đối soát thủ công. Dấu băm không chứng minh một kho đã bị lùi còn mới. Không chọn bản sao theo ngày sửa tệp.
+
+### Chuẩn bị trước sự cố
+
+- Cấp vùng lưu trữ mã hóa độc lập có khóa SQLite, đổi tên nguyên tử và fsync đáng tin cậy. Chỉ gắn cho một máy ghi tại một thời điểm. Không dùng thư mục đồng bộ, snapshot chung với máy chủ hoặc hai bản sao của kho. Giữ khóa mã hóa dịch vụ ở nơi riêng.
+- Cấu hình AI_RECOVERY_DIR cho mọi lần chạy từ khi khởi tạo sổ. Đặt ngoài AI_AUTHORITY và AI_EXPORT. Các thư mục cha phải tồn tại. Kiểm tra đúng thiết bị đang gắn. Chừa đủ dung lượng cho hai ảnh sổ và tệp tạm. Khi khởi tạo, cả ba đích phải chưa tồn tại. Không đặt lại biến này cho sổ cũ. Nếu bỏ biến trên sổ đã đăng ký, dịch vụ từ chối ghi.
+- Từ thư mục apps/ai-pilot/commercial, chạy `node service.mjs init-empty` với PADDLE_ENVIRONMENT=sandbox theo [cấu hình riêng](OPERATIONS.md). Dùng `serve` và dừng sạch như trước. Không dùng máy chủ pilot. Trong khi ghi, tiến trình giữ khóa kho ngoài và mốc cũ mất hiệu lực trước khi chạy migration.
+- Chỉ khi đã dừng, chạy `node service.mjs recovery-status`. Lưu mã mốc mới nhất và thời gian đóng trong nhật ký vận hành độc lập. Đối chiếu với nhật ký trước khi xử lý sự cố. Kho lưu ảnh đầy đủ của live.sqlite, dấu băm và thế hệ. Tệp khóa tiến trình được tạo mới ở máy thay thế. AI_EXPORT không phải nguồn để tái lập sổ. Khi có cảnh báo `checkpoint_retention_review`, kiểm kê riêng tệp cũ còn sót, kể cả tệp tạm sau ngắt điện.
+
+### Thay máy
+
+1. Cô lập máy cũ, tắt tự khởi động, ngắt lưu lượng, giữ các tác vụ chi tiền, ngăn máy cũ kết nối lại và xác nhận chỉ máy thay thế có quyền ghi vào **kho gốc**. Gắn kho, kiểm tra quyền 0700, mã sổ, nhật ký vận hành và môi trường. Chọn AI_AUTHORITY và AI_EXPORT mới, chưa tồn tại. Không khởi tạo sổ trống.
+2. Xem `node service.mjs recovery-status`. Nếu trạng thái là `active`, bản ghi gần nhất có thể chưa nằm trong ảnh. Chỉ dùng `recover-interrupted` khi còn nguyên sổ gốc đúng thế hệ và WAL. Mất máy lúc này phải dừng. Nếu thấy `review`, tiếp tục đối soát trên máy đã nhận sổ. Không thực hiện lần nhận thứ hai.
+3. Khi trạng thái là `clean` và đã xác nhận cô lập máy cũ, chạy `node service.mjs recover-cold "$GENERATION" old-host-isolated` với mã mốc đã kiểm tra. Đối số cuối là xác nhận của người vận hành. Chương trình không điều khiển hạ tầng. Ghi nhận mã mới ở trạng thái `review`. Lúc này máy cũ mất quyền ghi qua kho gốc, máy thay thế chưa được chạy dịch vụ. Nếu bị gián đoạn trước khi công bố mốc mới, kiểm tra lại trạng thái, cách ly đích dở dang và chỉ thử lại trên đường dẫn mới khi kho vẫn xác nhận mốc sạch cũ.
+4. Dùng bản sao ngoại tuyến để kiểm tra dữ liệu theo mục 3 của quy trình sự cố trên. Kiểm tra riêng các giao dịch phát sinh muộn tại nhà cung cấp, khoản chưa chốt, hoàn tiền, tranh chấp, thu hồi và công việc hẹn giờ. Nếu có chênh lệch chưa được giải thích, giữ trạng thái `review`. Không tự động gọi AI, phát lại giao dịch hoặc chi hoa hồng.
+5. Chỉ sau khi được phê duyệt, chạy `node service.mjs approve-recovery "$REVIEW_ID"` với **mã mới**. Lệnh này chỉ cho phép mở lại sổ. Thanh toán mới, cấp khóa và suy luận vẫn tạm dừng. Giữ tách biệt lưu lượng và chi trả cho đến khi đã xử lý mọi thông báo tồn, nghĩa vụ và lệnh thu hồi. Không mở lại đồng loạt các lệnh tạm dừng của người dùng hoặc model.
+
+### Kiểm tra lại
+
+Chạy `node --test apps/ai-pilot/commercial/checkpoint.test.mjs` từ gốc kho mã. Các tiến trình thử dùng thư mục tạm, cùng ổ đĩa, không dùng tài khoản thật. Bộ thử xóa sổ gốc, kiểm tra hai tiến trình cùng nhận một mốc và ngắt tiến trình giữa các lần ghi. Thử nghiệm này chưa chứng minh phần cứng chịu mất điện, tốc độ sao lưu ở quy mô khách hàng thật hoặc khả năng khôi phục khi mất kho độc lập.

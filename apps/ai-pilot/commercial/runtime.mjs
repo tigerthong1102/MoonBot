@@ -4,7 +4,7 @@ import { recurring } from "./recurring.mjs";
 import { enabledModels } from "./allowance.mjs";
 import { preflight } from "./check-staging.mjs";
 import { readFileSync } from "node:fs";
-import { acquireLedger } from "../restore-guard.mjs";
+import { commercialLedger } from "./checkpoint.mjs";
 import { periods, requireState } from "./periods.mjs";
 import { billing } from "./paddle.mjs";
 import { inference, availableRoutes } from "./inference.mjs";
@@ -24,7 +24,7 @@ export function payosVerifier(env) {
 }
 export function serveCommercial(env, mobile) {
   requireState(env.PADDLE_ENVIRONMENT === "sandbox", "sandbox_only");
-  const authority = acquireLedger(env.AI_EXPORT, env.AI_AUTHORITY, "serve");
+  const authority = commercialLedger(env, "serve");
   try {
     const s = periods(authority.ledger, env.PADDLE_ENVIRONMENT);
     const raw = JSON.parse(readFileSync(env.AI_CONFIG, "utf8"));

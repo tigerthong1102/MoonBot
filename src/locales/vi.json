@@ -118,6 +118,7 @@
   "kenGoal.message": "Câu hỏi cho nhóm",
   "kenGoal.askRoom": "Hỏi · tối đa một lượt cục bộ",
   "kenGoal.reusedAnswer": "Dùng lại câu trả lời, không gọi AI",
+  "kenGoal.unverifiedReply": "Ken đã trả lời nhưng nội dung chưa đầy đủ hoặc thiếu căn cứ nên đã được ẩn. Lượt gọi đã được ghi nhận. Bạn có thể bổ sung dữ kiện rồi hỏi lại.",
   "kenGoal.noReply": "Chưa nhận được phản hồi",
   "kenGoal.where": "Công ty đã hoặc dự định đăng ký ở đâu?",
   "kenGoal.country": "Quốc gia",

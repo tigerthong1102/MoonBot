@@ -118,6 +118,7 @@
   "kenGoal.message": "Question for the team",
   "kenGoal.askRoom": "Ask · up to one local call",
   "kenGoal.reusedAnswer": "Previous reply, no AI call",
+  "kenGoal.unverifiedReply": "Ken replied, but the answer was incomplete or unsupported and has been hidden. The call was recorded. You can add details and ask again.",
   "kenGoal.noReply": "No confirmed reply",
   "kenGoal.where": "Where is the company registered or planned?",
   "kenGoal.country": "Country",

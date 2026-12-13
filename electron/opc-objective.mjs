@@ -232,6 +232,7 @@ export function localObjectives(http,execute) {
       if (meeting) {
         const answer=objective.advisory?await continueAdvice(objective,ask,assess,record.profile):await discuss(objective,ask,record.profile.locale);
         current();
+        if (answer===undefined) return save(finishTurn(objective,"unverified"));
         return save(finishTurn(objective,"answered",answer,record.revision+1));
       }
       if (auto) {

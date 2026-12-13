@@ -14,8 +14,9 @@ export function roomPanel(job,{node,t,names,scope,button,request,launch}) {
     panel.append(row);
   }
   for (const m of room) {
+    const content=m.status==="answered"?m.answer:t(m.status==="unverified"?"kenGoal.unverifiedReply":"kenGoal.noReply");
     panel.append(node("strong",t("kenGoal.owner")),node("pre",m.question),
-      node("strong",names[m.target]+(m.reused?" · "+t("kenGoal.reusedAnswer"):"")),node("pre",m.status==="answered"?m.answer:t("kenGoal.noReply")));
+      node("strong",names[m.target]+(m.reused?" · "+t("kenGoal.reusedAnswer"):"")),node("pre",content));
   }
   if (room.length>=6) return panel;
   const model=k=>k==="ken"?job.model:job.team[k].name;

@@ -73,6 +73,5 @@ export async function continueAdvice(job,ask,review,profile) {
   const response=await ask("ken",guidance,{goal:job.goal,product,audience,location,previous,question},
     ["answer"],last?.call??job.calls[1].id);
   const summary=review(response,[job.goal,previous.question,question].filter(Boolean).join("\n"));
-  if (summary.replaced?.length) throw new Fault(409,"opc_local_failed");
-  return summary.decision;
+  return summary.replaced?.length?undefined:summary.decision;
 }

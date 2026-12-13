@@ -118,6 +118,7 @@
   "kenGoal.message": "Pergunta para a equipe",
   "kenGoal.askRoom": "Perguntar · até uma chamada local",
   "kenGoal.reusedAnswer": "Resposta anterior, sem chamada de IA",
+  "kenGoal.unverifiedReply": "Ken respondeu, mas a resposta estava incompleta ou sem comprovação e foi ocultada. A chamada foi registrada. Você pode adicionar detalhes e perguntar novamente.",
   "kenGoal.noReply": "Sem resposta confirmada",
   "kenGoal.where": "Onde a empresa está ou será registrada?",
   "kenGoal.country": "País",

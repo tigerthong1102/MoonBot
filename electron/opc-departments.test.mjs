@@ -564,7 +564,8 @@ it("keeps unverified follow-ups out of history, reuse and the reviewed draft",as
   page.reply="Expect 567 orders.";
   const turn={...execute,action:"kenMeet",target:"ken",limit:job.limit+1,question:"How would I test this?"};
   const first=(await store.run(turn)).data;
-  expect(first.objective.room[0].status).toBe("failed");
+  expect(first.objective.room[0]).toMatchObject({status:"unverified",call:first.objective.calls[2].id});
+  expect(first.objective.room[0].answer).toBeUndefined();
   expect(JSON.stringify(first.objective)).not.toContain(page.reply);
   expect(first.objective.calls).toHaveLength(3);
   expect(first.objective.summary).toEqual(job.summary);

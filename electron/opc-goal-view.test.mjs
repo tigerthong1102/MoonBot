@@ -337,4 +337,8 @@ it.each(["vi","en"])("offers private follow-ups without a team selector in %s",l
   const previous=draw({room:[{target:"ken",status:"answered",question:"Why?",answer:"Because.",reused:true}]});
   expect(previous.querySelector("textarea").closest("details").open).toBe(true);
   expect(previous.textContent).toContain(goalText(locale,"kenGoal.reusedAnswer"));
+  const unverified=draw({room:[{target:"ken",status:"unverified",question:"Why?",answer:"Unsafe draft"}]});
+  expect(unverified.textContent).toContain(goalText(locale,"kenGoal.unverifiedReply"));
+  expect(unverified.textContent).not.toContain("Unsafe draft");
+  expect(unverified.textContent).not.toContain(goalText(locale,"kenGoal.noReply"));
 });

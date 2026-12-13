@@ -187,6 +187,8 @@ export function accountServer(
     ["/", "index.html"],
     ["/account.js", "account.js"],
     ["/payos-ui.js", "payos-ui.js"],
+    ["/rate-ui.js", "rate-ui.js"],
+    ["/economics.js", "economics.js"],
     ["/usage-ui.js", "usage-ui.js"],
     ["/work-ui.js", "work-ui.js"],
     ["/recurring-ui.js", "recurring-ui.js"],

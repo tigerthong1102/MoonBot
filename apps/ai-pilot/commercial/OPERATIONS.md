@@ -72,6 +72,10 @@ Trong Quản lý thử nghiệm, mở Danh mục gói. Kiểm tra tên, trạng 
 
 Hợp đồng giữ phiên bản tại thời điểm tạo đơn cho cả gia hạn và đổi gói. Tạm dừng bán chặn đơn mới và chuyển vào gói. Lệnh này không hủy đường dẫn Paddle đã phát hành. Dùng nút dừng mô hình khi cần chặn cho mọi phiên bản. Cloud vẫn tắt.
 
+Trong **Đổi giá và hạn mức cho khách mới**, thử giá và hạn mức trước khi tạo mã giá. Mở **Thử chi phí và mức sử dụng** để thay đổi giả định phí nạp, đổi tiền, máy chủ và hỗ trợ. Các giả định chỉ dùng trên trang đang mở. Dù thử chi phí nào, thông tin lưu chỉ gồm gói, mã giá, giá và hạn mức mới.
+
+Mỗi mức sử dụng làm tròn chi phí lên cent. Mô phỏng một kỳ trước thuế với 10% hoa hồng, phí [Paddle](https://www.paddle.com/pricing) 5% + 0,50 USD và phí nạp [OpenRouter](https://openrouter.ai/pricing) 5,5% hoặc 8%. Khoản hoàn toàn bộ giả định không còn hoa hồng phải trả, vẫn mất phí giao dịch và đã dùng hết AI. Đối chiếu phí thực tế, thời điểm nhận tiền và hoa hồng đã chi trước khi mở bán. Bảng tính không thay thế số liệu đối soát.
+
 Để thay đổi giá cho khách mới, tạo một mã giá tháng USD mới trên đúng sản phẩm Paddle. Trong **Danh mục gói**, mở **Đổi giá và hạn mức cho khách mới**, nhập mã giá, giá và hạn mức rồi bấm **Xác nhận riêng giá và hạn mức**. Không ghi đè mã giá gốc trong tệp cấu hình. Giữ giá cũ khi còn đơn, thuê bao hoặc quyền chuyển gói cần đến giá đó. Nếu phải hoàn tác, tạo mã mới với giá trước đó rồi lưu thành phiên bản tiếp theo. Kiểm tra lại cả bảng VND.
 
 Khi mở lại thanh toán, dịch vụ đối chiếu từng giá đã công bố trong sổ với Paddle. Nếu bảng giá thay đổi giữa lúc kiểm tra, tải lại danh mục và xác nhận lại. Khi dịch vụ đã dừng sạch, chạy `node deployment.mjs check-only` hoặc `node check-staging.mjs` với đúng AI_AUTHORITY và AI_EXPORT. Đối chiếu `revision` với phiên bản đã công bố. Hai lệnh giữ khóa độc quyền để đọc sổ gốc đã đối chiếu bản xuất, không thay đổi sổ. Khi dịch vụ đang chạy, dùng kiểm tra trong quản trị. Không dừng dịch vụ đang nhận đơn chỉ để dùng lệnh này.

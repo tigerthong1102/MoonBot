@@ -180,3 +180,42 @@ fieldset {
 .receipt dd:last-of-type {
   font-weight: 600;
 }
+
+.rate-preview {
+  border-left: 3px solid #125940;
+  background: #f6f7f5;
+  padding: 10px 14px;
+  margin-block: 12px;
+}
+.rate-preview strong {
+  display: block;
+  font-size: 1.22rem;
+  font-variant-numeric: tabular-nums;
+}
+.rate-preview .warning {
+  color: #914905;
+}
+.rate-preview summary {
+  cursor: pointer;
+  margin-top: 8px;
+}
+.rate-preview dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: 6px;
+}
+.rate-preview dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 520px) {
+  .rate-preview dl {
+    display: block;
+  }
+  .rate-preview dd {
+    text-align: left;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+}

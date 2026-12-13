@@ -1,4 +1,4 @@
-import {goalView,goalText} from "./opc-goal-view.js";
+import {goalView,goalText,setGoalLabels} from "./opc-goal-view.js";
 import {installCompany} from "../apps/ai-pilot/opc-ui.js";
 import {companyText} from "../apps/ai-pilot/opc-copy.js";
 
@@ -9,6 +9,8 @@ root.lang = params.get("lang");
 root.dir = root.lang === "fa" ? "rtl" : "ltr";
 root.dataset.skin = params.get("skin");
 el("loadError").textContent = params.get("error");
+// JSON module imports in this renderer are blocked by the offline window policy.
+setGoalLabels(await window.company.run({action:"kenLabels"}));
 const styles = document.createElement("link");
 styles.rel = "stylesheet";
 styles.href = params.get("css");

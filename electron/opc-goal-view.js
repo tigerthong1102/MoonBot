@@ -1,6 +1,10 @@
-import en from "../src/locales/en.json" with { type: "json" };
-import vi from "../src/locales/vi.json" with { type: "json" };
 import {objectiveContract,specialistIds} from "../apps/ai-pilot/opc-objective.js";
+
+let en,vi;
+export function setGoalLabels(labels) {
+  if (!labels?.en?.["kenGoal.plan"] || !labels.vi?.["kenGoal.plan"]) throw Error("Missing Ken labels");
+  ({en,vi}=labels);
+}
 
 export function goalText(locale,code) {
   const key=code==="opc_research_failed"?"kenGoal.researchFailed":code;

@@ -800,6 +800,7 @@ public struct CompanionClient: Sendable {
         public let active: Bool
         public let windows: [PlanWindow]?
         public let spendable: Int64?
+        public var noticeAt: Int? = nil
         public var availableNow: Int64 { active ? (spendable ?? remaining) : 0 }
 
         var valid: Bool {

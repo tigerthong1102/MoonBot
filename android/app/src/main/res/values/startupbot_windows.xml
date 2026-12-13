@@ -6,4 +6,5 @@
     <string name="usage_low">Your remaining allowance is low.</string>
     <string name="usage_critical">Your allowance is nearly exhausted.</string>
     <string name="usage_full">Your entire allowance is used or reserved.</string>
+    <string name="usage_alert">Usage alert</string>
 </resources>

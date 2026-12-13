@@ -22,6 +22,23 @@ final class PlanProgressTests: XCTestCase {
         }
     }
 
+    func testRefreshChangesOnlyAlertAndKeepsExhaustion() throws {
+        for (at, expected) in [("null", Plan.Notice.low), ("0", nil), ("25", .custom(25)),
+                               ("80", .custom(80)), ("81", .low), ("-1", .low)] {
+            let json = """
+            {"period":"p","name":"Plus","models":["m"],"allowance":100,"end":10,"used":79,"pending":1,
+             "remaining":20,"active":true,"spendable":0,"noticeAt":\(at)}
+            """
+            let plan = try JSONDecoder().decode(Plan.self, from: Data(json.utf8))
+            XCTAssertTrue(plan.valid)
+            XCTAssertEqual(plan.committedPercent, 80)
+            XCTAssertEqual(plan.notice, expected)
+        }
+        let full = Plan(period: "p", name: "Plus", models: ["m"], end: 10, allowance: 100,
+                        used: 79, pending: 21, remaining: 0, active: true, windows: [], spendable: 0, noticeAt: 0)
+        XCTAssertEqual(full.notice, .full)
+    }
+
     func testLastMicroIsNotExhaustion() {
         let plan = Plan(period: "p", name: "Ultra", models: ["model"], end: 10, allowance: .max,
                         used: Int64.max - 1, pending: 0, remaining: 1, active: true, windows: nil, spendable: 1)

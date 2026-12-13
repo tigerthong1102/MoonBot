@@ -847,6 +847,7 @@ class CompanionClient(
         val used: Long, val pending: Long, val remaining: Long, val active: Boolean, val models: List<String>,
         val spendable: Long? = null,
         val windows: List<PlanWindow> = emptyList(),
+        val noticeAt: Int? = null,
     ) {
         val availableNow: Long get() = if (active) spendable ?: remaining else 0L
         init {

@@ -6,4 +6,5 @@
     <string name="usage_low">Kalan limitiniz düşük.</string>
     <string name="usage_critical">Limitiniz neredeyse tükendi.</string>
     <string name="usage_full">Limitinizin tamamı kullanıldı veya ayrıldı.</string>
+    <string name="usage_alert">Kullanım uyarısı</string>
 </resources>

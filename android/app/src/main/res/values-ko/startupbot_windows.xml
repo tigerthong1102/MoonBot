@@ -6,4 +6,5 @@
     <string name="usage_low">남은 한도가 적습니다.</string>
     <string name="usage_critical">한도를 거의 소진했습니다.</string>
     <string name="usage_full">한도 전체가 사용 또는 예약되었습니다.</string>
+    <string name="usage_alert">사용량 알림</string>
 </resources>

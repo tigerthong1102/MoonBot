@@ -6,4 +6,5 @@
     <string name="usage_low">Pozostało niewiele limitu.</string>
     <string name="usage_critical">Limit jest prawie wyczerpany.</string>
     <string name="usage_full">Cały limit został wykorzystany lub zarezerwowany.</string>
+    <string name="usage_alert">Alert zużycia</string>
 </resources>

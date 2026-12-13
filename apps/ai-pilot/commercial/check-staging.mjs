@@ -1,6 +1,6 @@
 import { stagingBudget } from "./provider-operations.mjs";
 import { readFileSync } from "node:fs";
-import { models, openRouter } from "./inference.mjs";
+import { models, openRouter, availableRoutes } from "./inference.mjs";
 import { verifyPayments } from "./deployment.mjs";
 import { requireState as check } from "./periods.mjs";
 
@@ -50,6 +50,8 @@ export async function preflight(config, env, http = fetch) {
       models.every((m) => data.config.allowed_models.includes(m + "-2025-04-14")),
     "policy_review",
   );
+  const routes = await availableRoutes(router);
+  check(routes.length, "model_unavailable");
   const lifetimeLimit = await stagingBudget(router, key, config.workspace);
   const list = await router("keys?workspace_id=" + config.workspace, key);
   check(
@@ -62,7 +64,8 @@ export async function preflight(config, env, http = fetch) {
     environment: "sandbox",
     lifetimeLimit,
     prices: 3,
-    models: models.length,
+    models: routes.length,
+    routes,
     visibleKeys: list.data.length,
   };
 }

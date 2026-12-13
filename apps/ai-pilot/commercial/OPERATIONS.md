@@ -108,3 +108,11 @@ Kiểm tra này không xác nhận merchant, phê duyệt miền, liên kết to
 ## Trợ lý công việc trên web
 
 Chọn soạn phản hồi, tóm tắt ghi chú hoặc lập kế hoạch. Máy chủ tự đặt hướng dẫn cho từng công việc. Mỗi lượt chỉ nhận yêu cầu mới và tối đa một câu trả lời trước dưới dạng văn bản tham khảo. Tổng cộng tối đa 12.000 byte UTF-8. Không gửi danh sách tin nhắn, vai trò, công cụ hay khóa từ trình duyệt. Từng lượt có mã riêng, tính cả ngữ cảnh vào phần giữ trước khi gọi mô hình. Lịch sử hiển thị tối đa tám lượt trong bộ nhớ của thẻ. Chọn Việc mới để xóa và đổi công việc. Không nhập dữ liệu khách thật vào môi trường thử. Cửa sổ tài khoản trong ứng dụng và thiết bị di động vẫn chỉ soạn phản hồi một lượt.
+
+## Khi mô hình biến mất
+
+Danh mục toàn cầu có thể liệt kê mô hình chỉ chạy qua nhà cung cấp khác. Máy chủ kiểm tra tuyến OpenAI và mức giá của chính tuyến đó mỗi phút, ẩn lựa chọn sau tối đa 90 giây nếu không cập nhật được. Sẽ kiểm tra lại trước khi tạo checkout, đổi gói hoặc gửi yêu cầu. Khách vẫn có thể mở portal và hủy. Không tự đổi nhà cung cấp. Nếu chưa có tuyến, kiểm tra lại sau một phút, tạm dừng bán và đối chiếu tình trạng dịch vụ với OpenRouter. Không mở rộng quyền Azure để xử lý sự cố. Có tuyến trong danh mục vẫn cần nghiệm thu bằng yêu cầu thật có giới hạn. Kiểm tra trên máy chủ bằng lệnh chỉ đọc sau.
+
+```sh
+node --input-type=module -e 'import {availableRoutes} from "./inference.mjs"; console.log(await availableRoutes())'
+```

@@ -19,6 +19,7 @@ export function consumption(s, ai, owners) {
     if (!g) return undefined;
     s.ledger.requireOpen(owner);
     const p = s.catalog.read(g.revision).plans.find((plan) => plan.id === g.plan);
+    const available = p.models.filter((m) => !s.availableModels || s.availableModels().includes(m));
     return {
       period: g.id,
       name: p.name,
@@ -27,8 +28,8 @@ export function consumption(s, ai, owners) {
       used: g.spent - g.pending,
       pending: g.pending,
       remaining: Math.max(0, g.credits - g.spent),
-      models: p.models,
-      active: g.state === "active" && !g.frozen,
+      models: available,
+      active: available.length > 0 && g.state === "active" && !g.frozen,
     };
   }
   async function draft(owner, body, authorize) {

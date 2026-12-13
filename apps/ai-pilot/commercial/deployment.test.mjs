@@ -1,3 +1,4 @@
+import { routeFixture } from "./inference-fixture.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -45,6 +46,19 @@ function setup(environment) {
     const url = new URL(raw);
     if (url.host === "openrouter.ai") {
       assert.equal(environment, "sandbox");
+      if (url.pathname.endsWith("/models"))
+        return Response.json({
+          data: models.map((id) => ({
+            id,
+            canonical_slug: id + "-2025-04-14",
+            context_length: 32000,
+            pricing: routeFixture(id).endpoints[0].pricing,
+          })),
+        });
+      if (url.pathname.endsWith("/endpoints")) {
+        const id = models.find((m) => url.pathname.includes(m));
+        return Response.json({ data: routeFixture(id, id === models[0] ? "Azure" : "OpenAI") });
+      }
       if (url.pathname.includes("/guardrails/"))
         return Response.json({
           data: {
@@ -93,8 +107,11 @@ for (const mode of ["sandbox", "live"])
     const { c, env, notification, http } = setup(mode);
     const result = await verifyPayments(c, env, http);
     assert.deepEqual(result, { environment: mode, prices: 3, notification: "matched", commercialGo: false });
-    if (mode === "sandbox") assert.equal((await preflight(c, env, http)).lifetimeLimit, 1);
-    else await assert.rejects(preflight(c, env, http), /sandbox_only/);
+    if (mode === "sandbox") {
+      const result = await preflight(c, env, http);
+      assert.equal(result.lifetimeLimit, 1);
+      assert.deepEqual(result.routes, [models[1]]);
+    } else await assert.rejects(preflight(c, env, http), /sandbox_only/);
     for (const patch of [
       { destination: "https://other.example.org/webhooks/paddle" },
       { active: false },

@@ -5,7 +5,7 @@ import { join } from "node:path";
 export function verifyDesktopRuntime(archive, sourceRoot) {
   for (const module of [
     "shared/provider-terminal.mjs", "shared/service-hosts.mjs", "shared/startupbot-release.mjs",
-    "electron/opc.html", "electron/opc.css", "electron/opc-preload.cjs", "electron/opc-renderer.js",
+    "electron/native-text.cjs", "electron/opc.html", "electron/opc.css", "electron/opc-preload.cjs", "electron/opc-renderer.js",
     "electron/opc-window.mjs", "electron/opc-goal-view.js", "dist-electron/opc-store.mjs",
     ...["ui","today","roles","plan","cash","copy","objective"].map(name => "apps/ai-pilot/opc-" + name + ".js"),
   ]) {

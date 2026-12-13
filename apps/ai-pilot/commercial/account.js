@@ -352,6 +352,60 @@ function renderAdmin(data) {
   root.replaceChildren();
   const cents = (value) => (value === null ? "chưa xác định" : usd(value * 10000));
   const f = data.totals;
+  if (data.exposure) {
+    const { customers, contracts, plans, usage, funding, failures } = data.exposure;
+    node(root, "h3", "Nghĩa vụ trong kỳ");
+    node(
+      root,
+      "p",
+      customers +
+        " tài khoản khách trong sổ · Hợp đồng hiện tại " +
+        (contracts.map((c) => c.state + " " + c.n).join(" · ") || "0"),
+    );
+    for (const p of plans)
+      node(
+        root,
+        "p",
+        p.plan +
+          " · " +
+          p.customers +
+          " khách · Hoạt động " +
+          p.active +
+          " · Không gia hạn " +
+          p.ending +
+          " · Tạm ngưng " +
+          p.suspended +
+          " · Chưa dùng " +
+          usd(p.outstanding),
+      );
+    node(
+      root,
+      "p",
+      "Dự phòng AI theo hạn mức danh nghĩa " +
+        usd(funding) +
+        " gồm tiền đang giữ và cả kỳ bị tạm ngưng. Chưa gồm phí nạp. Các trạng thái có thể trùng nhau.",
+    );
+    node(root, "p", "Chi phí đã chốt của yêu cầu tạo trong 24 giờ qua " + usd(usage.recent));
+    if (usage.overdue || usage.overruns)
+      node(
+        root,
+        "strong",
+        "Khoản giữ quá 5 phút " +
+          usage.overdue +
+          " · Trong đó thiếu mã đối soát " +
+          usage.missing +
+          " · Lượt vượt dự phòng từ trước đến nay " +
+          usage.overruns,
+      );
+    const failed = node(root, "details", "");
+    node(
+      failed,
+      "summary",
+      "Giao dịch từng thanh toán lỗi, tối đa 50 giao dịch gần nhất (" + failures.length + ")",
+    );
+    for (const item of failures)
+      node(failed, "p", item.resource + " · " + item.lastFailure + " · " + item.events + " thông báo");
+  }
   node(
     root,
     "p",

@@ -97,6 +97,8 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
   assert.equal((await post("/account", b)).status, 200);
   const dashboard = await (await post("/admin", admin)).json();
   assert.equal(dashboard.totals.estimate, 0);
+  assert.equal(dashboard.exposure.customers, 2);
+  assert.equal(dashboard.exposure.funding, 0);
   assert.ok(dashboard.controls.every((c) => c.paused === 1));
   assert.equal((await post("/admin", admin, { action: "resume", subject: "inference" })).status, 409);
   assert.equal(

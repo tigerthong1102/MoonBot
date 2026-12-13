@@ -33,13 +33,14 @@ private struct UsageSnapshot: View {
     @State private var usage: CompanionClient.AccountUsage?
     @State private var loading = true
     @State private var refresh = UUID()
+    @State private var loaded: UUID?
 
     var body: some View {
         List {
             if let usage {
                 if let plan = usage.commercial {
-                    PlanDraft(connectionID: connectionID, revision: revision, account: usage.account, plan: plan)
-                        .id(plan.period)
+                    PlanDraft(connectionID: connectionID, revision: revision, account: usage.account, plan: plan, loaded: loaded)
+                        .id([usage.account, plan.period])
                 }
                 LabeledContent {
                     Text(verbatim: usageAmount(usage.available, locale: locale))
@@ -81,6 +82,7 @@ private struct UsageSnapshot: View {
                 let result = try? await session.accountUsage(connectionID: connectionID, revision: revision)
                 guard !Task.isCancelled, ticket == refresh, revision == session.clientRevision else { return }
                 usage = result
+                if result != nil { loaded = ticket }
                 loading = false
                 try? await Task.sleep(for: .seconds((result?.commercial?.pending ?? 0) > 0 ? 10 : 60))
             }
@@ -95,6 +97,7 @@ private struct PlanDraft: View {
     let revision: UUID
     let account: String
     let plan: CompanionClient.PlanUsage
+    let loaded: UUID?
     @State private var selected: String?
     @State private var message = ""
     @State private var reply = ""
@@ -135,13 +138,14 @@ private struct PlanDraft: View {
                         Text("Draft a reply using plan allowance", tableName: "StartupBotMobile")
                     }.disabled(blocked || message.utf8.count > 12000)
                 } else {
-                    Button("New thread") { prior = nil; reply = ""; message = "" }.disabled(sending)
+                    Button("New thread") { prior = nil; reply = ""; message = ""; failed = false }.disabled(sending)
                 }
             }
             if sending { ProgressView() }
             if failed { Text("Refresh balance and usage", tableName: "StartupBotMobile") }
             if !reply.isEmpty { Text(verbatim: reply).textSelection(.enabled) }
         } header: { Text(verbatim: plan.name) }
+        .onChange(of: loaded) { latest = nil; failed = false }
         .onChange(of: plan.used) { latest = nil }
         .onChange(of: plan.pending) { latest = nil }
         .onChange(of: plan.active) { latest = nil }

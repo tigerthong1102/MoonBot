@@ -265,15 +265,21 @@ export function localObjectives(http,execute) {
         const assignments=roles.filter(role=>role!=="sales" && role!=="finance" && !(policy && role==="research") && !(objective.heldFilm && ["film","marketing"].includes(role)));
         const change=objective.outcome?intervention(objective.outcome.metric,objective.priorVariable):null;
         const questions=objective.heldFilm?buyerQuestionsFor(objective.baseline.business,objective.outcome.reach):undefined;
+        const delegate=objective.autoTeam && assignments.includes("operations");
+        const covered=delegate?
+          roles.filter(role=>!assignments.includes(role)).map(role=>({role,task:assignmentFor(role)})):[];
         const buyerOnly=questions && !assignments.length;
         const plan=buyerOnly?await ask("ken",
           "Choose one buyer test for the unchanged film. Select pitch to change the invitation or audience to change who sees it. Ask about budget authority or quote scope. Only ask for reach if unknown. Owner reports are unverified.",
           {goal,audience,business:objective.baseline.business,outcome:objective.outcome},
           ["variable","questions"],undefined,{variable:change,questions}):await ask("ken","As CEO recommend the highest-value next step and why. Keep the product, scope and timeframe. A target is not an existing customer, order or result. Name missing information. Write a testable assignment only for each listed scope. Sales and finance have fixed instructions. Internal drafts only. No sending, discounts, commitments or invented facts. A research source is reference material only."+
+          (delegate?(record.profile.locale==="vi"?
+            " Trong operations, trích nguyên văn yêu cầu thử nghiệm của chủ từ goal. Không lặp phần việc của các vai trò trong covered hoặc scope.":
+            " In operations quote the founder's requested experiment directly from goal. Exclude work assigned in covered or scope."):"")+
           (questions?" Select the most useful buyer question. Use exposure for unknown reach, budget for purchase authority or the business type for quote scope.":"")+
           (objective.locality?" Use location and business form only to frame a question for the owner. Do not recommend forming, filing or changing a company. Only suggest a check, never assert a law, fee, deadline, permission or compliance. Avoid staffing beyond the selected tasks.":"")+
           (change?" Select one allowed variable for the shortfall and adapt assignments to it. Owner reports are unverified. No evidence of exposure means demand is unknown.":""),
-          {goal,product,audience,stage,roles,locality:objective.locality,found:objective.found,outcome:objective.outcome,scope:assignments.map(role=>({role,task:assignmentFor(role)}))},[change?"variable":"strategy","questions",...assignments],undefined,change?{variable:change,questions}:undefined);
+          {goal,product,audience,stage,roles,locality:objective.locality,found:objective.found,outcome:objective.outcome,covered:covered.length?covered:undefined,scope:assignments.filter(role=>!delegate || role!=="operations").map(role=>({role,task:assignmentFor(role)}))},[change?"variable":"strategy","questions",...assignments],undefined,change?{variable:change,questions}:undefined);
         if (questions) {
           check(questions.enum.includes(plan.questions),"opc_local_failed");
           plan.questions=buyerQuestion(plan.questions,record.profile.locale==="vi");
@@ -363,8 +369,13 @@ export function localObjectives(http,execute) {
               return {ran:true,outcome:"settled",replyText:reused.deliverable};
             }
           }
+          const rehearsal=key==="operations" && objective.autoTeam;
+          const refocused=rehearsal && correction;
           const directions={
-            operations:fields.locale==="vi"?
+            operations:rehearsal?(fields.locale==="vi"?
+              "Thử riêng assignment trong nội bộ. sample là một mẫu giả cụ thể, ẩn danh. deliverable là thao tác thủ công của chủ trên mẫu đó. expected là dấu hiệu phân biệt đạt và không đạt. Chọn metric phù hợp. Không giả định có hệ thống hoặc nhân viên. Không tạo tên hay thông tin liên hệ, không đăng, gửi, chi tiền hoặc suy ra kết quả kinh doanh.":
+              "Rehearse assignment offline. In sample supply a concrete fictional anonymous example. In deliverable state one manual action the owner performs on it. In expected describe an observable pass condition. Choose a matching metric. Never assume staff or software. No names, contact details, publishing, spending, outreach or inferred results."):
+              fields.locale==="vi"?
               "Trong deliverable, nêu một phép thử nội bộ để chủ doanh nghiệp kiểm tra chức năng sản phẩm hoặc chất lượng dịch vụ. Mô tả dữ liệu giả, thao tác và kết quả cần quan sát. Chỉ dùng dữ liệu mẫu, không liên hệ bất kỳ ai. Bắt đầu bằng động từ. Trong metric chọn passed nếu đo số ca đạt, conflicts nếu phát hiện xung đột, missing nếu tìm dữ liệu thiếu, rework nếu cần sửa thủ công.":
               "In deliverable specify one internal test of the product or service. Start with a verb. Describe sample inputs, the action and what the owner should observe. Use fictional records only, with no external contact. Select the most relevant metric for that test.",
             marketing:"deliverable must start with actual ready-to-review post text without a call to action. Choose one reply invitation in cta. Write one short introduction to the product using only approved features. Do not say it is released, available or ready to try. No invitations in deliverable. Exclude internal targets, counts, signup status and ad budget. Use no digits. Choose a channel and select timing in next relative to owner approval. Never offer a demo, link or file. Do not propose phone calls. Do not describe a strategy instead."+(linked?" In basis discuss the n8n excerpt and its relevance or lack thereof. Do not imply market demand or mention competitor terms in the post.":""),
@@ -374,7 +385,6 @@ export function localObjectives(http,execute) {
               "Select a recorded expense category in basis. In deliverable choose the best supporting document to check.",
             research:"deliverable must discuss the actual n8n pricing excerpt. Explicitly distinguish evidence about this competitor from assumptions about market demand.",
           };
-          if (preview && key==="operations") directions.operations+=" Test the existing silent preview within its duration. Do not shoot new footage or assume audio.";
           if (policy) {
             directions.marketing=directions.marketing.replace("n8n excerpt","YouTube policy excerpt");
           }
@@ -400,9 +410,9 @@ export function localObjectives(http,execute) {
           const answer=await ask(key,prompt,
             policyCheck?{goal,product:fields.product,evidence,correction:correction?.feedback}:
             invitation?{film:short.film.captions,audience:fields.audience,previous,correction:correction?.feedback}:
-            {...(sales||finance?{}:key==="operations"?{assignment:objective.plan[key],preview}:{goal,assignment:objective.plan[key]}),fields:finance?{entries:fields.entries,direction:fields.direction}:fields,evidence,experiment:objective.variable && (campaign || key==="operations")?objective.plan.strategy:undefined,film:short?.warnings.length?undefined:short?.film?.captions,
-              previous:sales||finance?undefined:previous,correction:correction?.feedback},
-            policyCheck?["next"]:key==="operations"?["deliverable","metric"]:sales?["deliverable","pending"]:finance?["basis","deliverable"]:campaign?["deliverable",...(linked && !(policy && short)?["basis"]:[]),...(invitation?[]:["cta"]),"channel","next"]:["deliverable","basis","next"],
+            {...(sales||finance?{}:key==="operations"?{assignment:refocused?correction.feedback:objective.plan[key],preview:preview && {...preview,silent:true}}:{goal,assignment:objective.plan[key]}),fields:finance?{entries:fields.entries,direction:fields.direction}:fields,evidence,experiment:objective.variable && (campaign || key==="operations")?objective.plan.strategy:undefined,film:short?.warnings.length?undefined:short?.film?.captions,
+              previous:sales||finance||refocused?undefined:previous,correction:refocused?undefined:correction?.feedback},
+            policyCheck?["next"]:rehearsal?["sample","deliverable","expected","metric"]:key==="operations"?["deliverable","metric"]:sales?["deliverable","pending"]:finance?["basis","deliverable"]:campaign?["deliverable",...(linked && !(policy && short)?["basis"]:[]),...(invitation?[]:["cta"]),"channel","next"]:["deliverable","basis","next"],
             short?[...(linked?[reference.task]:[]),short.task]:linked?reference.task:undefined,finance?{basis:{enum:fields.entries.map(entry=>entry.category)},
               deliverable:{enum:fields.direction==="in"?["payment"]:["invoice","receipt"]}}:
               sales?salesSchema(fields):campaign?campaignSchema:key==="operations"?operationsSchema:undefined);
@@ -415,7 +425,7 @@ export function localObjectives(http,execute) {
           const warnings=[];
           if (short?.warnings.length) warnings.push("stale_film");
           if (linked && !(policy && short) && !(policy?/youtube/i:/n8n/i).test(answer.basis)) warnings.push("missing_citation");
-          if (/\b(attached|enclosed|attachment|already signed up|already registered)\b|đính kèm|đã đăng ký|đã xác nhận tham gia/iu.test(answer.deliverable))
+          if ([answer.deliverable,answer.sample,answer.expected].some(value=>value && /\b(attached|enclosed|attachment|already signed up|already registered)\b|đính kèm|đã đăng ký|đã xác nhận tham gia/iu.test(value)))
             warnings.push("unverified_reference");
           if (Object.values(answer).some(offer)) warnings.push("offer");
           if (!finance && !sales && answer.deliverable.trim().length<20) warnings.push("incomplete");
@@ -427,7 +437,9 @@ export function localObjectives(http,execute) {
           }
           if (Object.values(answer).some(calendarDate)) warnings.push("calendar_date");
           if (key==="operations") {
-            if (preview && exceedsPreview(answer.deliverable)) warnings.push("unverified_reference");
+            if (rehearsal && [answer.sample,answer.deliverable,answer.expected].some(value=>
+              /xác nhận tuân thủ|đảm bảo tuân thủ|confirm(?:s|ed)? compliance|guarantee(?:s|d)? compliance/iu.test(value))) warnings.push("unverified_reference");
+            if (preview && [answer.sample,answer.deliverable,answer.expected].some(value=>value && exceedsPreview(value))) warnings.push("unverified_reference");
             operationsReview(fields,answer,warnings);
           }
           if (campaign) {

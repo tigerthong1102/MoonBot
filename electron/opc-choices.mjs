@@ -181,12 +181,12 @@ export const operationsSchema={metric:choices(trialMetrics)};
 function proposesOutreach(text) {
   const value=text.normalize("NFC").toLowerCase().replace(/\s+/gu," ")
     .replace(/\b(?:do not|don't|never|without) (?:call(?:ing)?|messag(?:e|ing)|phon(?:e|ing)|text(?:ing)?|send(?:ing)?|contact(?:ing)?|publish(?:ing)?|email(?:ing)?)\b/gu,"")
-    .replace(/(?:không|chưa) (?:gửi|nhắn tin|liên hệ|gọi điện|gọi cho|đăng bài)(?=\s|$|[.!?,;])/gu,"")
+    .replace(/(?:không|chưa) (?:gửi|nhắn tin|liên hệ|gọi điện|gọi cho|đăng (?:bài|tải|lên))(?=\s|$|[.!?,;])/gu,"")
     // Exempt only the action with an explicit test destination. Keep any
     // following instructions in the text so a second recipient is checked.
     .replace(/\b(?:send (?:(?!(?:to|and|then|email|contact|call) )[\p{L}\d-]+ ){0,12}to |call )(?:the |a )?(?:local |mock |sandbox |test )+(?:api|endpoint|server|inbox)\b(?! (?:and|or) (?:the |all |our )?(?:clients?|customers?|studios?)\b)/gu," ")
     .replace(/(?:^|(?<=\s))gửi (?:(?!(?:đến|cho|tới|và|rồi|gọi|gửi) )[\p{L}\d-]+ ){0,12}(?:đến|tới|cho) (?:máy chủ|api|endpoint|hộp thư) (?:thử nghiệm|giả lập|cục bộ)(?! và (?:các )?khách)(?=\s|$|[.!?,;])/gu," ");
-  return /(?:^|[^\p{L}])(?:gửi|nhắn tin|gọi điện|gọi cho|liên hệ (?:với|từng|các|khách)|đăng (?:bài|lên))(?=\s|$)/u.test(value) ||
+  return /(?:^|[^\p{L}])(?:gửi|nhắn tin|gọi điện|gọi cho|liên hệ (?:với|từng|các|khách)|đăng (?:bài|tải|lên))(?=\s|$)/u.test(value) ||
     /\b(?:send|reach out to|publish|contact(?! (?:permissions?|lists?|details?|information|records?)\b)|call (?:each|the|every|all|customers?|clients?))\b/u.test(value) ||
     /(?:^|[.!?,;] |\b(?:then|and|to|please) )(?:e-?mail|message|text|phone|call|dm) (?!response|draft|template|volume|count|rate)/u.test(value);
 }
@@ -195,9 +195,12 @@ function proposesOutreach(text) {
 // actual results. Neither the plan nor a draft authorizes external execution.
 export function operationsReview(fields,answer,warnings) {
   const vi=fields.locale==="vi";
+  const {sample,expected}=answer;
+  delete answer.sample;
+  delete answer.expected;
   const action=answer.deliverable.trim();
   const metric=pick(trialMetrics,answer.metric,vi);
-  if (proposesOutreach(action)) {
+  if ([sample,action,expected].some(text=>text && proposesOutreach(text))) {
     warnings.push("outreach");
     answer.deliverable=vi?"Cần sửa bước liên hệ bên ngoài. Chưa gửi nội dung nào.":"Revise the outreach step. Nothing has been sent.";
     answer.basis=fields.goal;
@@ -208,13 +211,16 @@ export function operationsReview(fields,answer,warnings) {
   }
   if (!metric || /^\d+[.)]/u.test(action) ||
       /\b(?:already|at least|minimum|call them)\b|ít nhất|tối thiểu|đã liên hệ|đã hoàn thành/iu.test(action)) warnings.push("incomplete");
+  const trial=sample && expected?(vi?
+    "Mẫu giả · "+sample+" · "+action+" · Dấu hiệu đạt · "+expected:
+    "Fictional sample · "+sample+" · "+action+" · Pass condition · "+expected):action;
   answer.deliverable=(vi?[
     "1. Trước khi bắt đầu, chủ doanh nghiệp duyệt phạm vi, nguồn lực và lịch thực hiện.",
-    "2. Sau khi duyệt, chủ doanh nghiệp thực hiện bước sau · "+action,
+    "2. Sau khi duyệt, chủ doanh nghiệp thực hiện bước sau · "+trial,
     "3. Cuối kỳ thử nghiệm, chủ doanh nghiệp ghi kết quả thực tế, kể cả số 0 · "+(metric??"Cần chọn lại chỉ số."),
   ]:[
     "1. Before starting, the owner approves the scope, resources and schedule.",
-    "2. After approval, the owner carries out this step · "+action,
+    "2. After approval, the owner carries out this step · "+trial,
     "3. At the end of the trial, the owner records actual results, including zero · "+(metric??"Choose a valid measure."),
   ]).join("\n");
   answer.basis=fields.goal;

@@ -36,10 +36,14 @@ async function setup(lead="film",request=goal,post) {
     calls.push({model:input.model,data,keys:Object.keys(input.format.properties)});
     const answer=Object.fromEntries(Object.entries(input.format.properties).map(([key,field])=>
       [key,field.enum?.[0]??"Original work for the audience"]));
+    if (answer.metric) {
+      calls.at(-1).instructions=input.messages[0].content;
+      if (page.expected) answer.expected=page.expected;
+    }
     if (answer.tools) {
       answer.intent=lead==="ken"?"advise":"produce";
       answer.reference=lead==="sales"?"none":"youtube";
-      answer.tools=lead==="ken"?["film"]:lead==="film"?["film","marketing"]:[lead];
+      answer.tools=lead==="ken"?["film"]:lead==="film"?["film","marketing"]:Array.isArray(lead)?lead:[lead];
     }
     if (lead==="ken" && answer.answer) answer.answer=page.reply??post??"The choice depends on when the work gets paid.";
     if (answer.focus) {
@@ -63,6 +67,65 @@ async function setup(lead="film",request=goal,post) {
     limit:job.limit,publicResearch:true,departmentModels:Object.fromEntries(job.roles.map(k=>[k,k==="marketing"?small:model]))};
   return {store,calls,sources,tags,plan,execute,job,page};
 }
+
+it("keeps the same owner-directed operations brief when a project also has a preview",async()=>{
+  const {duration}=await import("./opc-animation.js");
+  const request="Rehearse distinguishing casual interest from a request for a quote.";
+  const prompts=[];
+  for (const withPreview of [false,true]) {
+    const goal=withPreview?"Prepare a preview. "+request:request;
+    const {store,calls,execute,job}=await setup(withPreview?["film","operations"]:["operations"],goal);
+    const {objective}=(await store.run(execute)).data;
+    expect(objective.status).toBe("review");
+    expect(calls[1].data.covered).toEqual([{role:"research",task:expect.stringContaining("YouTube")}]);
+    expect(calls[1].data.scope.map(s=>s.role)).toEqual(withPreview?["film"]:[]);
+    expect(calls[1].keys).toContain("operations");
+    const call=calls.find(c=>c.keys.includes("metric"));
+    expect(call.data.fields.goal).toBe(goal);
+    expect(call.keys).toEqual(["sample","deliverable","expected","metric"]);
+    expect(call.data.assignment).toBe(job.plan.operations);
+    const draft=objective.answers.find(a=>a.key==="operations");
+    expect(draft.deliverable).toContain("Fictional sample");
+    expect(draft.deliverable).toContain("Pass condition");
+    expect(draft.sample).toBeUndefined();
+    expect(draft.expected).toBeUndefined();
+    expect(call.data.preview).toEqual(withPreview?{durationSeconds:duration,silent:true}:undefined);
+    expect(call.instructions).toBeTruthy();
+    prompts.push(call.instructions);
+  }
+  expect(prompts[0]).toEqual(prompts[1]);
+});
+
+it("replaces a mistaken experiment brief with the owner's correction and preserves other drafts",async()=>{
+  const {store,calls,execute,page}=await setup(["operations"],"Test interest with mock responses.");
+  page.expected="Confirm compliance.";
+  const review=(await store.run(execute)).data;
+  const before=review.objective;
+  expect(before.answers.find(a=>a.key==="operations").warnings).toContain("unverified_reference");
+  const count=calls.length;
+  const feedback="Compare anonymized mock feedback against the owner's criteria.";
+  page.expected="A missing criterion is marked unknown.";
+  const result=(await store.run({...execute,action:"kenCorrect",revision:review.revision,
+    role:"operations",feedback,limit:before.limit+2})).data.objective;
+  expect(calls).toHaveLength(count+2);
+  expect(calls[count].data.assignment).toBe(feedback);
+  expect(calls[count].data.previous).toBeUndefined();
+  expect(calls[count].data.correction).toBeUndefined();
+  expect(result.answers.find(a=>a.key==="operations").warnings).toEqual([]);
+  expect(result.answers.find(a=>a.key==="research")).toEqual(before.answers.find(a=>a.key==="research"));
+});
+
+it.each(["sample","deliverable","expected"])("rejects outreach inside the %s of an internal experiment",async key=>{
+  const {operationsReview}=await import("./opc-choices.mjs");
+  const warnings=[];
+  const answer={sample:"Phiếu mẫu",deliverable:"Đối chiếu dữ liệu tại chỗ.",expected:"Phát hiện mục trống.",
+    metric:"missing",[key]:"Đăng tải bản thử trên mạng."};
+  operationsReview({locale:"vi",goal:"Kiểm tra nội bộ"},answer,warnings);
+  expect(warnings).toContain("outreach");
+  expect(JSON.stringify(answer)).not.toContain("Đăng tải");
+  expect(answer.sample).toBeUndefined();
+  expect(answer.expected).toBeUndefined();
+});
 
 it("executes only approved departments, snapshots a public source and keeps the selected director",async()=>{
   const {store,calls,sources,execute,job}=await setup();
@@ -103,7 +166,7 @@ it("executes only approved departments, snapshots a public source and keeps the 
 it("detects model replacement before the specialist runs",async()=>{
   const {store,calls,tags,execute}=await setup();
   tags[1].digest="c".repeat(64);
-  const {objective}= (await store.run(execute)).data;
+  const {objective}=(await store.run(execute)).data;
   expect(objective.status).toBe("blocked");
   expect(calls.some(c=>c.model===small)).toBe(false);
 });

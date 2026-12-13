@@ -252,7 +252,6 @@ struct CompanyWorkspaceView: View {
             } catch {
                 guard ticket == request, current else { return }
                 if case .kenPlan = action, case APIError.status(code: 429, message: _) = error {
-                    // Preserve the editor. Retrying still requires a new explicit confirmation.
                     kenLimited = true
                     return
                 }

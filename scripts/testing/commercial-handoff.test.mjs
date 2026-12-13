@@ -73,6 +73,8 @@ it("resumes web work on a phone and returns to web without a second charge for r
   try {
     const form = el("work");
     expect(form.elements.saveProgress.checked).toBe(false);
+    expect(form.elements.model.value).toBe("");
+    form.elements.model.value = s.catalog.read().plans[0].models[0];
     form.elements.saveProgress.checked = true;
     form.elements.text.value = "test task";
     form.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -118,6 +120,7 @@ it("preserves displaced drafts in both clients and clears navigation on sign out
     const confirm = vi.fn(() => false);
     vi.stubGlobal("confirm", confirm);
     const form = el("work");
+    form.elements.model.value = s.catalog.read().plans[0].models[0];
     form.elements.saveProgress.checked = true;
     form.elements.text.value = "saved question";
     form.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -160,6 +163,7 @@ it("opens saved results on a fresh mobile session after spending stops", async (
   const { s, calls, root, click, mobile, controls } = setup();
   try {
     const form = el("work");
+    form.elements.model.value = s.catalog.read().plans[0].models[0];
     form.elements.saveProgress.checked = true;
     form.elements.text.value = "readable";
     form.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -224,6 +228,10 @@ it("parallel mode requires an explicit selection and waits for five reviews befo
   expect(form.elements.budget.min).toBe("0.1");
   form.elements.budget.value = "0.1";
   form.elements.text.value = "Review the launch";
+  expect(form.elements.model.value).toBe("");
+  form.dispatchEvent(new Event("submit", { cancelable: true }));
+  expect(calls).toHaveLength(0);
+  form.elements.model.value = "demo";
   form.dispatchEvent(new Event("submit", { cancelable: true }));
   await vi.waitFor(() => expect(el("workLog").textContent).toContain("Final report"));
   expect(calls.map((r) => r.step)).toEqual([0, 5]);

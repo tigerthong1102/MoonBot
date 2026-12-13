@@ -9,7 +9,7 @@ import { plans } from "./catalog.mjs";
 async function setup(t, limit = 5, capacity = 5) {
   const { s, b, t: txn } = fixture(plans[2]);
   t.after(() => s.db.close());
-  const f = inferenceFixture(s, undefined, undefined, () => capacity);
+  const f = inferenceFixture(s, undefined, false, undefined, () => capacity);
   const items = s.catalog.read().plans;
   assert.equal(items[2].concurrency, 1);
   items[2].concurrency = limit;

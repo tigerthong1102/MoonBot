@@ -1,3 +1,26 @@
+export function beginUsage(session) {
+  const prior = session.usageVersion;
+  return (snapshot) => {
+    if (prior !== session.usageVersion) {
+      session.render();
+      session.refresh?.();
+      return;
+    }
+    session.usageVersion = Symbol();
+    session.completed = snapshot;
+    if (!snapshot?.models?.includes(session.model)) session.model = "";
+    session.render(snapshot);
+  };
+}
+
+export function saveTranscript(log) {
+  const link = document.createElement("a");
+  link.download = "StartupBot.txt";
+  link.href = URL.createObjectURL(new Blob([log], { type: "text/plain;charset=utf-8" }));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
 export function mobileWork(root, usage, { t, usd, current, api, session, authorized }, model) {
   const period = usage.period;
   if (session.work?.period !== period) session.work = { period, kind: "chat", text: "", log: "" };
@@ -67,7 +90,8 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   const funded = () => {
     const snapshot =
       session.completed !== priorSnapshot && session.completed?.period === period ? session.completed : usage;
-    return snapshot.active && (snapshot.spendable ?? snapshot.remaining) > 0;
+    return snapshot.active && (snapshot.spendable ?? snapshot.remaining) > 0 &&
+      !!model?.value && snapshot.models.includes(model.value);
   };
   const validate = () => {
     const large = oversized();
@@ -143,6 +167,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
       w.pending = true;
       paint();
       try {
+        const applyUsage = beginUsage(session);
         const r = await load(op, info);
         if (!valid()) return;
         if (op === "forget") {
@@ -174,8 +199,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
                 .join(" · ");
           saved.replaceChildren();
         }
-        session.completed = r.commercial;
-        session.render(r.commercial);
+        applyUsage(r.commercial);
       } catch (e) {
         if (valid()) w.notice = e.message;
       } finally {
@@ -284,11 +308,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   };
   download.onclick = () => {
     if (!mounted() || !w.log) return;
-    const link = document.createElement("a");
-    link.download = "StartupBot.txt";
-    link.href = URL.createObjectURL(new Blob([w.log], { type: "text/plain;charset=utf-8" }));
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    saveTranscript(w.log);
   };
   step.onclick = async () => {
     if (
@@ -315,6 +335,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     w.notice = "…";
     paint();
     const job = w.job;
+    const applyUsage = beginUsage(session);
     try {
       const r = await (
         await api("commercial-work", { ...job, operation: "step", text: w.text, model: model.value })
@@ -339,8 +360,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
       w.done = r.done;
       if (job.kind === "chat") w.text = "";
       w.notice = usd(r.cost) + " · " + t("commercialPending") + " " + usd(r.pending);
-      session.completed = r.commercial;
-      session.render(r.commercial);
+      applyUsage(r.commercial);
     } catch (error) {
       if (!valid()) return;
       w.notice = error.message + " " + t("commercialCheck");

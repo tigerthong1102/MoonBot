@@ -12,7 +12,6 @@ import type { Bot, InstanceInfo } from "@/state/store";
 const fixture = vi.hoisted(() => ({
   advanced: false,
   instances: [] as InstanceInfo[],
-  // The picker refreshes on open and whenever the store callback changes.
   refreshInstances: vi.fn(() => Promise.resolve()),
   api: vi.fn(async (..._args: unknown[]) => ({}) as unknown),
 }));

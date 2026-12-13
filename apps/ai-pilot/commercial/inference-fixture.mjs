@@ -88,6 +88,7 @@ export function inferenceFixture(store) {
     if (path === "chat/completions") {
       const id = "gen-" + randomUUID();
       calls.push({ id, key, body });
+      if (options.dispatch) return options.dispatch(path, key, body);
       if (options.reject)
         return openRouter(async () => Response.json({ error: { code: 429 } }, { status: 429 }))(path, key, body);
       if (options.interrupt) throw new Error("timeout");

@@ -19,8 +19,35 @@ export function micros(value) {
   return result;
 }
 class RejectedCompletion extends Fault {}
+// Issued synchronously after the ledger reservation, consumed before the first network await.
+// It cannot be transferred to a cloned body, another key, or a retry.
+const reserved = new WeakMap();
+function permittedOperation(path, method, key, body) {
+  if (path === "chat/completions") {
+    const hold = reserved.get(body);
+    const match = method === "POST" && key && hold?.key === key && hold.payload === JSON.stringify(body);
+    if (match) reserved.delete(body);
+    return match;
+  }
+  if (typeof path !== "string") return false;
+  const endpoint = path.split("?")[0];
+  if (method === "GET" && body === undefined)
+    return (
+      ["models", "generation", "keys", "credits"].includes(endpoint) ||
+      models.some((model) => endpoint === "models/" + model + "/endpoints") ||
+      /^(?:keys|guardrails\/policies\/assignments\/api-keys)\/[a-f0-9]{64}$/.test(endpoint) ||
+      /^workspaces\/[a-f0-9-]{36}\/budgets\/lifetime$/i.test(endpoint) ||
+      /^guardrails\/policies\/model-availability\/[a-f0-9-]{36}$/i.test(endpoint)
+    );
+  return (
+    (method === "POST" && path === "keys") ||
+    (method === "PATCH" && /^keys\/[a-f0-9]{64}$/.test(path) && body?.disabled === true) ||
+    (method === "PUT" && /^guardrails\/policies\/assignments\/api-keys\/[a-f0-9]{64}$/.test(path))
+  );
+}
 export function openRouter(http = fetch) {
   return async (path, key, body, method = body ? "POST" : "GET") => {
+    check(permittedOperation(path, method, key, body), "unmetered_operation");
     const response = await http("https://openrouter.ai/api/v1/" + path, {
       method,
       headers: {
@@ -340,7 +367,12 @@ export function inference(s, config, api = openRouter()) {
     s.reserve(owner, g.id, id, model, amount, k.cap, record);
     let response;
     try {
-      response = await api("chat/completions", key, body);
+      reserved.set(body, { key, payload: JSON.stringify(body) });
+      try {
+        response = await api("chat/completions", key, body);
+      } finally {
+        reserved.delete(body);
+      }
       if (onDelta) {
         response = await receiveChat(response, model, onDelta, (generation) => {
           check(/^gen-[A-Za-z0-9_-]{1,200}$/.test(generation), "pending_reconciliation");

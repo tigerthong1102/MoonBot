@@ -1,7 +1,7 @@
 import {needsReach,reportedOutcome} from "./opc-measurement.js";
 import {reviewCost} from "../apps/ai-pilot/opc-ken-history.mjs";
 import {approvedPolicyCheck,filmInvitation,campaignForTest,audienceTest,buyerQuestion,buyerQuestionsFor,pitchTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
-import {chiefBrief,openTurn,checkTask,continueAdvice,discuss,finishTurn} from "./opc-room.mjs";
+import {adaptationBrief,chiefBrief,openTurn,checkTask,continueAdvice,discuss,finishTurn} from "./opc-room.mjs";
 import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
 import {canRevise} from "./opc-revisions.js";
 import {adjust,intervention,assemble,companySearch,privatePlan,assignmentParts,matchAssignments,rehearse,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
@@ -93,7 +93,7 @@ export function localObjectives(http,execute) {
     active.company=id;
     controller=active;
     const signal=AbortSignal.any([active.signal,AbortSignal.timeout(240000)]);
-    let started=false;
+    let started=false,previousDecision;
     try {
       if (action==="kenDiscard") {
         check(objective && body.objective===objective.id);
@@ -127,7 +127,7 @@ export function localObjectives(http,execute) {
         if (prior?.status==="answered" && prior.replyRevision===record.revision &&
             prior.target===turn.target && prior.question===turn.question) {
           objective.room.at(-1).reused=true;
-          return save(finishTurn({...objective,limit:objective.limit-1},"answered",prior.answer,record.revision+1));
+          return save(finishTurn({...objective,limit:objective.limit-1},"answered",prior,record.revision+1));
         }
       }
       else if (correcting) {
@@ -154,6 +154,7 @@ export function localObjectives(http,execute) {
             digest=last.digest;
             outcome=reportedOutcome(measurement);
             direct=last.direct===true && last.advisory===true;
+            if (last.advisory && !last.summary?.replaced?.length) previousDecision=last.summary?.decision;
             priorVariable=last.variable;
             reuse=reusableTeam(last);
             const campaign=last.answers.find(a=>a.key==="marketing" && !a.warnings.length);
@@ -252,10 +253,13 @@ export function localObjectives(http,execute) {
         if (objective.baseline && !roles.includes("film")) roles.splice(Number(roles.includes("research")),0,"film");
         if (!roles.length && !missing.length && lead==="ken") {
           const {product,audience,stage}=record.profile;
-          const guidance=chiefBrief(record.profile.locale,objective.outcome);
+          const {outcome}=objective;
+          const guidance=outcome?adaptationBrief(record.profile.locale):chiefBrief(record.profile.locale,true);
           const proposal=await ask("ken",guidance,
-            {goal:objective.goal,product,audience,stage,found,outcome:objective.outcome,locality:objective.locality},["answer"]);
-          const summary=assess(proposal,objective.goal,found);
+            {goal:objective.goal,product,audience,stage,found,previousDecision,outcome,locality:objective.locality},
+            outcome?["change","check"]:["answer"]);
+          const answer=outcome?proposal.change+"\n"+proposal.check:proposal.answer;
+          const summary=assess({answer},objective.goal,found);
           return save({...objective,roles,lead,found,missing,direct,advisory:true,summary,status:"review",finishedAt:Date.now()});
         }
         split=await privatePlan(ask,{...objective,roles,missing,found,sourceUrl:source},record.profile);

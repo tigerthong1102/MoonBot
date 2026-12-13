@@ -2,7 +2,7 @@ import {measurementSummary,needsReach,validReach} from "./opc-measurement.js";
 import {costPanel,showEstimate} from "./opc-cost-view.js";
 import {companySelect} from "./opc-select.js";
 import {marginPanel} from "./opc-margin.js";
-import {roomPanel} from "./opc-room-view.js";
+import {roomPanel,speaker} from "./opc-room-view.js";
 import {placeEditor,displayPlace} from "./opc-place.js";
 import {canRevise} from "./opc-revisions.js";
 import {filmPlayer} from "./opc-animation.js";
@@ -129,7 +129,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     if (previous.direct) for (const turn of previous.room??[]) {
       if (turn.status!=="answered") continue;
       line(t("kenGoal.owner"),turn.question,history);
-      line("Ken",turn.answer,history);
+      line(speaker("Ken",turn,t),turn.answer,history);
     }
     for (const m of previous.measurements??[]) line(t("kenGoal.reported"),measurementSummary(m,t,locale)+" · "+m.source,history);
     history.append(node("p",previous.model+" · "+previous.calls.length+" "+t("kenGoal.calls")));
@@ -178,7 +178,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   const tokens=o.calls.reduce((n,c)=>n+[c.input,c.output].filter(x=>Number.isSafeInteger(x) && x>0).reduce((a,b)=>a+b,0),0);
   box.append(node("p",o.model+" · "+o.calls.length+"/"+o.limit+" · "+tokens+" "+t("kenGoal.tokens")+" · "+t("kenGoal.localFee")));
   if (data.goalUsage) box.append(costPanel(data,{node,t,locale,button,scope,request}));
-  if (o.outcome) line(t("kenGoal.reported"),measurementSummary(o.outcome,t,locale));
+  if (o.outcome) line(t("kenGoal.reported"),measurementSummary(o.outcome,t,locale)+" · "+t("kenGoal.gap")+" "+o.outcome.gap);
   if (o.missing?.length) line(t("kenGoal.missing"),o.missing.map(k=>names[k]).join(", "));
   if (o.unassigned?.length) line(t("kenGoal.unassigned"),o.unassigned.join("\n"));
   if (o.found?.length) line(t("kenGoal.found"),o.found.map(x=>x.text).join("\n"));

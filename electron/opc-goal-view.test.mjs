@@ -408,3 +408,13 @@ it.each(["en","vi"])("lets the owner opt into measuring a direct decision withou
   expect(tracking(accepted)).toBeUndefined();
   expect(request).toHaveBeenCalledTimes(1);
 });
+
+it.each(["en","vi"])("labels the selected result in the conversation and its archive in %s",locale=>{
+  const turn={target:"ken",status:"answered",question:"How many?",answer:"2",fact:"gap"};
+  const objective={direct:true,advisory:true,autoTeam:true,status:"review",model:"chosen",goal:"Question",
+    calls:[],roles:[],answers:[],room:[turn],summary:{decision:"Check."}};
+  const view=goalView({objective,previousGoals:[objective]},{node,locale,t:k=>k});
+  const labels=[...view.querySelectorAll("strong")].filter(e=>e.textContent==="Ken · "+goalText(locale,"kenGoal.gap"));
+  expect(labels).toHaveLength(2);
+  for (const label of labels) expect(label.nextElementSibling.textContent).toBe("2");
+});

@@ -1,4 +1,9 @@
 import {companySelect} from "./opc-select.js";
+export function speaker(name,turn,t) {
+  const key=turn.fact==="reach"?"reached":turn.fact;
+  return key?name+" · "+t("kenGoal."+key):name;
+}
+
 export function roomPanel(job,{node,t,names,scope,button,request,launch}) {
   const panel=node("details");
   const room=job.room??[];
@@ -16,7 +21,7 @@ export function roomPanel(job,{node,t,names,scope,button,request,launch}) {
   for (const m of room) {
     const content=m.status==="answered"?m.answer:t(m.status==="unverified"?"kenGoal.unverifiedReply":"kenGoal.noReply");
     panel.append(node("strong",t("kenGoal.owner")),node("pre",m.question),
-      node("strong",names[m.target]+(m.reused?" · "+t("kenGoal.reusedAnswer"):"")),node("pre",content));
+      node("strong",speaker(names[m.target],m,t)+(m.reused?" · "+t("kenGoal.reusedAnswer"):"")),node("pre",content));
   }
   if (room.length>=6) return panel;
   const model=k=>k==="ken"?job.model:job.team[k].name;

@@ -2,14 +2,20 @@ import {reportedOutcome} from "./opc-measurement.js";
 import {unsupportedFigure} from "./opc-results.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
 
-export function chiefBrief(locale,outcome) {
+export function chiefBrief(locale,planning=false) {
   const brief=locale==="vi"?
     "Bạn là Ken, CEO đồng hành với người sáng lập. Trả lời đúng trọng tâm, giọng điệu và định dạng người hỏi cần. Chỉ viết nội dung nếu được nhờ viết. Khi quyết định, cân nhắc lợi ích khách hàng, chi phí cơ hội, rủi ro và nguồn lực. Đề xuất hướng đi và lý do. Thiếu dữ kiện vẫn phân tích theo điều kiện, không suy diễn kết quả. Chỉ hỏi điều có thể đảo ngược lựa chọn. Chỉ nhắc lại số liệu được cung cấp, giữ nguyên đơn vị.":
     "You are Ken, CEO alongside a solo founder. Match the request, voice and form. For writing alone give only the finished text. For decisions weigh customer value, opportunity cost, risk and resources. Recommend a direction and explain why. When evidence is missing reason conditionally without assuming outcomes. Ask only what could change the choice. Quote only supplied figures with their original units.";
-  if (!outcome) return brief;
+  if (!planning) return brief;
   return brief+(locale==="vi"?
-    " Kết quả do chủ ghi. actual là số đạt, gap là số còn thiếu. Không suy ra số lần thử hay nguyên nhân. Khi điều chỉnh, nêu một thay đổi cụ thể và cách đo lại.":
-    " The owner reports outcomes achieved (actual) and shortfall (gap). Do not infer attempts or causes. When adapting, propose one specific change and how to measure it.");
+    " Nếu cần tư vấn, bắt đầu bằng việc chủ có thể tự làm ngay với dữ kiện hiện có. Không đòi kết quả trước khi chỉ cách bắt đầu. Không tự đặt số lượng hoặc thời hạn.":
+    " For advice, start with a step the owner can take with current information. Do not require results before explaining how to start. Invent no quantities or deadlines.");
+}
+
+export function adaptationBrief(locale) {
+  return locale==="vi"?
+    "Bạn là Ken. Chủ vừa báo cáo kết quả chưa đạt mục tiêu. Tìm điểm có thể thay đổi trong previousDecision để đạt kết quả tốt hơn cho goal. Trong change mô tả cụ thể cách làm khác đi trong phạm vi chủ yêu cầu, trong check chỉ cách kiểm chứng. Chỉ nêu hành động trong tầm tay, không nhắc lại số liệu.":
+    "You are Ken. The owner reports falling short. Find a change to previousDecision that could improve the result for goal. In change describe one feasible adjustment within the requested scope. In check explain how the owner can test it. Do not repeat the figures.";
 }
 
 function requireRoom(job,body) {
@@ -39,10 +45,12 @@ export function openTurn(job,body) {
     room:[...room,{target,question:question.trim(),at:Date.now(),status:"running"}]};
 }
 
-export function finishTurn(job,status,answer,replyRevision) {
+export function finishTurn(job,status,reply,replyRevision) {
+  const answer=typeof reply==="string"?reply:reply?.answer;
+  const fact=reply?.fact;
   const {returnTo,room,...rest}=job;
   const call=job.calls.at(-1);
-  return {...rest,status:returnTo,room:[...room.slice(0,-1),{...room.at(-1),status,answer,replyRevision,call:call?.roomTurn===room.length?call.id:undefined}]};
+  return {...rest,status:returnTo,room:[...room.slice(0,-1),{...room.at(-1),status,answer,...(fact?{fact}:{}),replyRevision,call:call?.roomTurn===room.length?call.id:undefined}]};
 }
 
 export async function discuss(job,ask,locale) {
@@ -83,16 +91,33 @@ export async function continueAdvice(job,ask,review,profile) {
   const question=job.room.at(-1).question;
   const history=job.room.filter(turn=>turn.status==="answered" && !turn.reused);
   const last=history.at(-1);
-  const previous=last?{question:last.question,answer:last.answer}:{answer:job.summary.decision};
+  const previous=last?{question:last.question,answer:last.answer,...(last.fact?{fact:last.fact}:{})}:{answer:job.summary.decision};
   const {product,audience}=profile;
   const place=job.locality;
   const location=place && {country:place.country,state:place.state,city:place.city,form:place.form,operates:place.operates};
   const outcome=reportedOutcome(job.measurements?.at(-1)??job.outcome);
-  const guidance=chiefBrief(profile.locale,outcome)+(profile.locale==="vi"?
+  const vi=profile.locale==="vi";
+  const guidance=chiefBrief(profile.locale)+(outcome?(vi?
+    " Câu hỏi về số liệu: chọn status theo đại lượng được hỏi. gap = còn thiếu, actual = đã đạt, target = mục tiêu, reach = đã tiếp cận, summary = tổng hợp. Chỉ chọn advice nếu chủ muốn lời khuyên. Không viết số trong lời khuyên.":
+    " For measurements select the requested field in status. gap = shortfall, actual = achieved, target = goal, reach = exposure, summary = overview. Choose advice only when advice is requested. No numbers in advice."):(vi?
     " Câu trước chỉ là giả thuyết. Khi kiểm chứng, chọn bằng chứng phân biệt được các nguyên nhân. Không đo lại chính triệu chứng. Nêu giới hạn suy luận.":
-    " Earlier replies are unverified. When testing a hypothesis choose evidence that distinguishes competing explanations, avoid measuring the symptom again and state what remains uncertain.");
+    " Earlier replies are unverified. When testing a hypothesis choose evidence that distinguishes competing explanations, avoid measuring the symptom again and state what remains uncertain."));
+  const fields=["actual","gap","target"];
+  if (outcome?.metric==="leads") fields.push("reach");
   const response=await ask("ken",guidance,{goal:job.goal,product,audience,location,previous,question,outcome},
-    ["answer"],last?.call??job.calls[job.direct?0:1].id);
+    outcome?["answer","status"]:["answer"],last?.call??job.calls[job.direct?0:1].id,
+    outcome?{status:{enum:["advice","summary",...fields]}}:undefined);
+  if (outcome && response.status!=="advice") {
+    const unknown=vi?"Chưa ghi nhận số người đã tiếp cận.":"Reach not recorded.";
+    if (fields.includes(response.status)) {
+      const value=outcome[response.status];
+      return {fact:response.status,answer:value===undefined?unknown:String(value)};
+    }
+    if (response.status!=="summary") return;
+    const label=vi?{actual:"Số thực tế",target:"Mục tiêu",gap:"Còn thiếu",reach:"Đã tiếp cận"}:
+      {actual:"Actual",target:"Target",gap:"Shortfall",reach:"Reach"};
+    return fields.map(k=>outcome[k]===undefined?unknown:label[k]+" "+outcome[k]).join(" · ");
+  }
   const summary=review(response,[job.goal,...history.map(turn=>turn.question),question].join("\n"));
   return summary.replaced?.length?undefined:summary.decision;
 }

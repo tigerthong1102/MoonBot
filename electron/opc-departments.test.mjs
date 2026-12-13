@@ -50,6 +50,10 @@ async function setup(lead="film",request=goal,post,matches,extra,company=profile
       answer.reference=lead==="sales" || matches?.private?"none":"youtube";
       answer.tools=lead==="ken"?["film"]:lead==="film"?["film","marketing"]:Array.isArray(lead)?lead:[lead];
     }
+    if (lead==="ken" && answer.change && answer.check) {
+      answer.change=page.reply;
+      answer.check=page.check??"Compare equivalent samples.";
+    }
     if (lead==="ken" && answer.answer) answer.answer=page.reply??post??"The choice depends on when the work gets paid.";
     if (answer.focus) {
       if (page.reply) answer.answer=page.reply;
@@ -1043,6 +1047,9 @@ it.each([3,4])("carries only approved draft edits into a measured follow-up for 
 });
 
 it.each([
+  ["Check back in 3 days.","Try again in 3 days.",true],
+  ["Đo lại sau 3 ngày.","Hãy chờ 3 ngày.",true],
+  ["Repeat after 3 weeks.","Try again after 3 days.",false],
   ["Attendance increased by 20%.","Attendance grew by 20%.",true],
   ["Tỷ lệ tăng 20 %.","Mức tăng là 20%.",true],
   ["Attendance increased by 20%.","Attendance grew by 20.",false],
@@ -1080,9 +1087,13 @@ it.each([[3,"3",true],[0,"0",true],[3,"4",false],[3,"3%",false],[3,"8",false],[u
   });
 
 it.each([
-  ["The measured shortfall is 2 tests.",true],
-  ["We recorded 3 tests against a target of 5.",true],
+  ["Retest the same scenario after simplifying the wording.",true],
+  ["We recorded 5 tests against a target of 3.",false],
+  ["We recorded 3 leads.",false],
   ["The shortfall is 2%.",false],
+  ["Repeat the test after 3 days.",false],
+  ["Đo lại sau 3 ngày.",false],
+  ["Wait 5-hour blocks.",false],
   ["We recorded 4 tests.",false],
   ["The supporting record says 812.",false],
 ])("checks the adapted recommendation against exactly the reported counts: %s",async(reply,valid)=>{
@@ -1094,7 +1105,8 @@ it.each([
   const next=(await store.run({...plan,revision:measured.revision,followUp:execute.objective})).data;
   expect(calls.at(-1).data.outcome).toEqual({metric:"tests",target:5,actual:3,gap:2,reported:true});
   expect(JSON.stringify(calls)).not.toContain("Private entry");
-  expect(next.objective.summary.decision===reply).toBe(valid);
+  expect(calls.at(-1).data.previousDecision).toBe(accepted.objective.summary.decision);
+  expect(next.objective.summary.decision===reply+"\nCompare equivalent samples.").toBe(valid);
   const approval=await store.run({...execute,action:"kenAccept",checkedFacts:true,revision:next.revision,objective:next.objective.id});
   expect(approval.data?.objective?.status==="accepted").toBe(valid);
 });
@@ -1104,25 +1116,62 @@ it("adapts direct advice in one call and keeps only the current counts in follow
   const accepted=(await store.run({...execute,action:"kenAccept",checkedFacts:true})).data;
   const sample={...execute,action:"kenMeasure",metric:"leads",target:9,source:"Private entry 812",confirmMeasurement:true};
   const measured=(await store.run({...sample,revision:accepted.revision,actual:0,reach:27})).data;
-  page.reply="No leads from 27 views. The gap is 9.";
+  page.reply="Try a clearer invitation and compare qualified replies.";
   const next=(await store.run({...plan,direct:undefined,revision:measured.revision,followUp:execute.objective})).data;
-  expect(next.objective).toMatchObject({advisory:true,direct:true,limit:1,roles:[],summary:{decision:page.reply}});
+  expect(next.objective).toMatchObject({advisory:true,direct:true,limit:1,roles:[],summary:{decision:page.reply+"\nCompare equivalent samples."}});
   expect(calls).toHaveLength(2);
   expect(calls.at(-1).data).not.toHaveProperty("tools");
   const objective=next.objective.id;
   const turn={...execute,action:"kenMeet",target:"ken",question:"Summarize the result.",objective,limit:2,revision:next.revision};
-  page.reply="0 of 9 leads after 27 views.";
+  page.draftState="summary";
+  page.reply="Fake numbers 55 and 47.";
   const discussed=(await store.run(turn)).data;
-  expect(discussed.objective.room.at(-1)).toMatchObject({status:"answered",answer:page.reply});
+  expect(discussed.objective.room.at(-1)).toMatchObject({status:"answered",answer:"Actual 0 · Shortfall 9 · Target 9 · Reach 27"});
   expect(calls.at(-1).data.outcome).toEqual({metric:"leads",target:9,actual:0,reach:27,gap:9,reported:true});
   const ok=(await store.run({...execute,action:"kenAccept",checkedFacts:true,objective,revision:discussed.revision})).data;
   const later=(await store.run({...sample,objective,revision:ok.revision,actual:4,reach:31})).data;
+  page.draftState="advice";
+  page.reply="We got 5 leads.";
   const stale=(await store.run({...turn,revision:later.revision,limit:3})).data;
   expect(stale.objective.room.at(-1).status).toBe("unverified");
   expect(calls.at(-1).data.outcome).toEqual({metric:"leads",target:9,actual:4,reach:31,gap:5,reported:true});
-  page.reply="4 leads, gap of 5.";
+  page.draftState="gap";
+  page.reply="The gap is 4.";
   const fresh=(await store.run({...turn,revision:stale.revision,limit:4})).data;
-  expect(fresh.objective.room.at(-1)).toMatchObject({status:"answered",answer:page.reply});
+  expect(fresh.objective.room.at(-1)).toMatchObject({status:"answered",answer:"5",fact:"gap"});
+  const count=calls.length;
+  const again=(await store.run({...turn,revision:fresh.revision,limit:5})).data;
+  expect(again.objective.room.at(-1)).toMatchObject({reused:true,answer:"5",fact:"gap"});
+  expect(calls).toHaveLength(count);
   expect(JSON.stringify(calls)).not.toContain("Private entry");
   expect(sources).toEqual([]);
 });
+
+it.each([["actual","0"],["target","4"],["gap","4"],["reach","15"],["source",undefined]])(
+  "renders only the stored measurement field %s when the model supplies a wrong count",async(status,expected)=>{
+    const {continueAdvice}=await import("./opc-room.mjs");
+    const measurement={metric:"leads",actual:0,target:4,gap:4,reach:15,source:"Private evidence"};
+    const job={direct:true,summary:{decision:"Test the offer."},room:[{question:"What was recorded?"}],
+      calls:[{id:"first"}],measurements:[measurement]};
+    const result=await continueAdvice(job,async(_,prompt,data,keys,dependency,format)=>{
+      expect(dependency).toBe("first");
+      expect(JSON.stringify(data)).not.toContain("Private evidence");
+      expect(format.status.enum).not.toContain("source");
+      return {status,answer:"The value was 507."};
+    },()=>{throw Error("Unexpected prose");},profile);
+    expect(result).toEqual(expected===undefined?undefined:{fact:status,answer:expected});
+  });
+
+it.each([["en","Reach not recorded."],["vi","Chưa ghi nhận số người đã tiếp cận."]])(
+  "keeps missing reach distinct from zero and observed leads in %s",async(locale,missing)=>{
+    const {continueAdvice}=await import("./opc-room.mjs");
+    for (const reach of [undefined,0]) {
+      const job={direct:true,summary:{decision:"Test."},room:[{question:"Reach?"}],calls:[{id:"first"}],
+        measurements:[{metric:"leads",actual:reach===0?0:4,target:6,gap:reach===0?6:2,reach}]};
+      const result=await continueAdvice(job,async(_,prompt,data,keys,dependency,format)=>{
+        expect(format.status.enum).toContain("reach");
+        return {status:"reach",answer:"4"};
+      },null,{locale});
+      expect(result).toEqual({fact:"reach",answer:reach===undefined?missing:"0"});
+    }
+  });

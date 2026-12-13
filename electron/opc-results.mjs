@@ -29,6 +29,8 @@ export function financeReview(fields,answer,warnings) {
     vi?"Đối chiếu chứng từ với dòng đã nhập và kiểm tra phân loại.":"Match the entry against its receipt and check the category.";
 }
 
+const figurePattern=/[-+−]?\p{Nd}+(?:[.,]\p{Nd}+)*(?:[ \t]*[%‰]|[ \t‑–-]*(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|giây|phút|giờ|ngày|tuần|tháng|năm)(?!\p{L}))?/giu;
+
 function figures(text) {
   let next=1;
   const prose=text.normalize("NFKC").replace(/^[ \t]*([1-9]\d?)[.)][ \t]+(?=\S)/gmu,
@@ -37,8 +39,8 @@ function figures(text) {
       next++;
       return "";
     });
-  return (prose.match(/[-+−]?\p{Nd}+(?:[.,]\p{Nd}+)*(?:[ \t]*[%‰])?/gu)??[])
-    .map(n=>n.replace(/[ \t]/gu,"").replace("−","-"));
+  return (prose.match(figurePattern)??[])
+    .map(n=>n.toLowerCase().replace(/[ \t]/gu,"").replace("−","-"));
 }
 
 export function unsupportedFigure(value,sources) {
@@ -47,8 +49,8 @@ export function unsupportedFigure(value,sources) {
 }
 
 export function reviewAdvice({answer},vi,offer,goal,profile,outcome) {
-  const counts=[outcome?.target,outcome?.actual,outcome?.gap,outcome?.reach].filter(Number.isSafeInteger).map(String);
-  const unsupported=value=>offer(value) || unsupportedFigure(value,[goal,profile.product,profile.audience,...counts]) || /(?:…|\.{3})\s*$/u.test(value);
+  const sources=outcome?[]:[goal,profile.product,profile.audience];
+  const unsupported=value=>offer(value) || unsupportedFigure(value,sources) || /(?:…|\.{3})\s*$/u.test(value);
   return reviewNarrative({decision:answer},vi,unsupported,goal,profile,{checkedPercentages:true});
 }
 

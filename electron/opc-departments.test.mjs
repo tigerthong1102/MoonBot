@@ -55,14 +55,6 @@ async function setup(lead="film",request=goal,post) {
   return {store,calls,sources,tags,plan,execute,job};
 }
 
-it("stops before dispatch when the host cannot fit a local plan",async()=>{
-  vi.mocked(process.availableMemory).mockReturnValue(128*1024**2);
-  const {job,calls,sources}=await setup();
-  expect(job).toMatchObject({status:"blocked",reason:"opc_busy",calls:[],roles:[]});
-  expect(calls).toEqual([]);
-  expect(sources).toEqual([]);
-});
-
 it("checks memory again between team approval and the first specialist",async()=>{
   const {job,calls,sources,store,execute}=await setup();
   expect(job.status).toBe("proposed");
@@ -131,6 +123,7 @@ it("replans from an observed gap, archives the accepted run and requires a new a
   expect(next.objective.plan.strategy).not.toBe(review.objective.plan.strategy);
   expect(next.objective.plan.strategy).toContain("demand remains unknown");
   expect(next.objective.variable).toBe("pitch");
+  expect(next.objective.plan.questions).toBe("Who can approve a budget for the film?");
   expect(next.objective.calls).toHaveLength(1);
   expect(next.objective.reuse.models.marketing).toBe(small);
   expect(next.objective.limit).toBe(next.objective.roles.length+1);
@@ -290,4 +283,15 @@ it("does not spend a planning call or replace the accepted run after a coordinat
   const chosen=await store.run({...rerun,confirmedModels:{marketing:tags[1].digest}});
   expect(chosen.data.objective.status).toBe("review");
   expect(chosen.data.objective.team.marketing.digest).toBe(tags[1].digest);
+});
+
+it("stops without an inference or public lookup when local capacity is exhausted",async()=>{
+  vi.mocked(process.availableMemory).mockReturnValue(128*1024**2);
+  const {job,calls,sources}=await setup();
+  expect(job.status).toBe("blocked");
+  expect(job.reason).toBe("opc_busy");
+  expect(job.calls).toEqual([]);
+  expect(job.roles).toEqual([]);
+  expect(calls).toEqual([]);
+  expect(sources).toEqual([]);
 });

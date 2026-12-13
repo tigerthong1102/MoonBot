@@ -1,4 +1,4 @@
-import {audienceTest,pitchTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
+import {audienceTest,buyerQuestion,buyerQuestionsFor,pitchTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
 import {buyerStep,openTurn,checkTask,discuss,finishTurn} from "./opc-room.mjs";
 import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
 import {canRevise} from "./opc-revisions.js";
@@ -236,10 +236,16 @@ export function localObjectives(http,execute) {
         const {product,audience,stage}=record.profile;
         const assignments=roles.filter(role=>role!=="sales" && role!=="finance" && !(policy && role==="research") && !(objective.heldFilm && ["film","marketing"].includes(role)));
         const change=objective.outcome?intervention(objective.outcome.metric,objective.priorVariable):null;
+        const questions=objective.heldFilm?buyerQuestionsFor(objective.baseline.business):undefined;
         const plan=await ask("ken","Plan the founder's goal as Ken. Keep the product, scope and timeframe. A target is not an existing customer, order or result. Name missing information. Write a testable assignment only for each listed scope. Sales and finance have fixed instructions. Internal drafts only. No sending, discounts, commitments or invented facts. A research source is reference material only."+
+          (questions?" Select the most useful buyer question. Use exposure for unknown reach, budget for purchase authority or the business type for quote scope.":"")+
           (objective.locality?" Use location and business form only to frame a question for the owner. Do not recommend forming, filing or changing a company. Only suggest a check, never assert a law, fee, deadline, permission or compliance. Avoid staffing beyond the selected tasks.":"")+
           (change?" Select one allowed variable for the shortfall and adapt assignments to it. Owner reports are unverified. No evidence of exposure means demand is unknown.":""),
-          {goal,product,audience,stage,roles,locality:objective.locality,found:objective.found,outcome:objective.outcome,scope:assignments.map(role=>({role,task:assignmentFor(role)}))},[change?"variable":"strategy","questions",...assignments],undefined,change?{variable:change}:undefined);
+          {goal,product,audience,stage,roles,locality:objective.locality,found:objective.found,outcome:objective.outcome,scope:assignments.map(role=>({role,task:assignmentFor(role)}))},[change?"variable":"strategy","questions",...assignments],undefined,change?{variable:change,questions}:undefined);
+        if (questions) {
+          check(questions.enum.includes(plan.questions),"opc_local_failed");
+          plan.questions=buyerQuestion(plan.questions,record.profile.locale==="vi");
+        }
         if (objective.heldFilm) plan.film=record.profile.locale==="vi"?
           "Giữ nguyên phim đã duyệt để thử nhu cầu. Không gọi lại model sản xuất.":
           "Keep the approved film unchanged for the demand test. No production model call.";

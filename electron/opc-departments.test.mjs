@@ -145,6 +145,26 @@ it.each([["3",true],["4",false]])("checks Room %s against the owner's revision f
   expect(trial).toEqual(first.objective.answers[1]);
 });
 
+it.each([[3,3,true],[3,4,false],[4,3,true],[4,4,false]])("keeps owner facts when revising Room %i into Room %i",async(firstRoom,nextRoom,ok)=>{
+  const {store,execute,page,calls}=await setup(["operations"],"Write a welcome note and test a form.",undefined,
+    {private:{p0:"draft",p1:"operations"}});
+  const first=(await store.run(execute)).data;
+  const edit=(data,feedback)=>store.run({...execute,action:"kenCorrect",role:"draft",revision:data.revision,
+    limit:data.objective.limit+2,feedback});
+  const location="The workshop is in Room 3.";
+  const earlier=page.privateDraft="Welcome to Room "+firstRoom+".";
+  const changed=(await edit(first,location)).data;
+  const tone="Make it friendlier.";
+  page.privateDraft="Glad to see you in Room "+nextRoom+".";
+  const revised=(await edit(changed,tone)).data;
+  const request=calls.at(-2).data;
+  expect(request.goal).toBe([first.objective.plan.draft,location,tone].join("\n"));
+  expect(request.previous).toBe(firstRoom===3?earlier:undefined);
+  expect(revised.objective.answers[0].warnings).toEqual(ok?[]:["unverified_reference"]);
+  expect(revised.objective.answers[1]).toEqual(first.objective.answers[1]);
+  expect(calls.at(-1).data.results[0].ownerRevision).toBe(ok?location+"\n"+tone:undefined);
+});
+
 it("keeps owner exclusions in scoped promotions without the other assignment",async()=>{
   const goal="Write a promotional post and test the signup form. Do not mention travel.";
   const {job,calls,store,execute}=await setup(["marketing","operations"],goal,undefined,

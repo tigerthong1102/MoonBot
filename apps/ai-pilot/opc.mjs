@@ -1,3 +1,4 @@
+import {outcomeHistory} from "./opc-history.mjs";
 import {roleFor,workKinds} from "./opc-roles.js";
 import {hostCapacity,planWork,remaining,requireFresh} from "./opc-work.mjs";
 import { reconcileCash } from "./opc-cash.js";
@@ -63,6 +64,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       DELETE FROM opc_versions WHERE owner=NEW.owner;
     END;
   `);
+  const history = outcomeHistory(db);
   const list = db.prepare("SELECT id,revision,json_extract(state,'$.profile.name') AS name FROM opc_companies WHERE owner=? ORDER BY id");
   const read = db.prepare("SELECT revision,state FROM opc_companies WHERE owner=? AND id=?");
   const version = db.prepare("SELECT version FROM opc_versions WHERE owner=?");
@@ -89,7 +91,7 @@ export function companyStore(db, {localOnly = false} = {}) {
     const row = read.get(owner,id);
     if (!row) throw new Fault(404,"opc_missing");
     const state = JSON.parse(row.state);
-    const view = current => ({id,revision:current,...state,...(state.plan ? {workLimit:hostCapacity(),remaining:remaining(state)} : {}),stale:now-state.profile.updatedAt >= 86400000});
+    const view = current => ({id,revision:current,...state,...history.summary(owner,id),...(state.plan ? {workLimit:hostCapacity(),remaining:remaining(state)} : {}),stale:now-state.profile.updatedAt >= 86400000});
     if (action === "read") return view(row.revision);
     if (action === "visit") {
       const plan = state.schedule;
@@ -136,6 +138,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       if (profile.cash === state.profile.cash && Object.entries(profile).every(([key,value]) => key === "updatedAt" || value === state.profile[key]))
         return view(revision);
       if (state.tasks.length && body.clearTasks !== true) invalid();
+      history.archive(owner,id,state.tasks,now);
       state.history = [state.profile,...state.history].slice(0,4);
       state.profile = profile;
       delete state.plan;
@@ -146,6 +149,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       state.profile = {name,locale,stage,template,version:1,revoked:true};
       delete state.plan;
       state.tasks = [];
+      history.clear(owner,id);
       state.history = [];
       delete state.schedule;
       state.paused = true;
@@ -160,6 +164,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       state.profile.updatedAt = now;
       for (const task of state.tasks) {
         if (task.status !== "review" || !workKinds.includes(task.kind)) continue;
+        history.archive(owner,id,[task],now);
         task.id = randomUUID();
         task.createdAt = task.sourceUpdatedAt = now;
         task.output = draft(task.kind,state.profile,now);

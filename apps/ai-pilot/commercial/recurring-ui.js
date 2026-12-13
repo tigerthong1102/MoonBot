@@ -1,6 +1,7 @@
 export function routinePanel({ api, usd, bind, node }) {
   const section = document.getElementById("recurring");
   const form = document.getElementById("schedule");
+  const model = form.elements.model;
   const list = document.getElementById("schedules");
   const info = document.getElementById("scheduleInfo");
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -11,6 +12,7 @@ export function routinePanel({ api, usd, bind, node }) {
     for (const item of data.schedules) {
       const row = node(list, "section", "");
       node(row, "strong", item.prompt);
+      node(row, "p", item.model);
       const active = item.active && item.remaining > 0 && item.nextAt < item.expires && Date.now() < item.expires;
       node(
         row,
@@ -41,17 +43,19 @@ export function routinePanel({ api, usd, bind, node }) {
   bind(
     form,
     async () => {
-      if (!period || form.hidden || section.hidden) return;
+      if (!period || form.hidden || section.hidden || !model.value) return;
       const ticket = ++version;
       const input = {
         period,
+        model: model.value,
         prompt: form.elements.instruction.value,
         time: form.elements.time.value,
         timeZone: zone,
         runs: form.elements.runs.valueAsNumber,
       };
       const quote = await api("routine", { ...input, operation: "quote" });
-      if (ticket !== version) return;
+      if (ticket !== version || input.model !== model.value) return;
+      if (quote.model !== input.model) throw new Error("Mô hình đã thay đổi. Vui lòng chọn lại.");
       if (
         !window.confirm(
           [
@@ -91,6 +95,7 @@ export function routinePanel({ api, usd, bind, node }) {
   section.ontoggle = load;
   return (account) => {
     const id = account?.period?.id;
+    const selected = period === id ? model.value : "";
     if (period !== id || !account) {
       version++;
       list.replaceChildren();
@@ -99,11 +104,12 @@ export function routinePanel({ api, usd, bind, node }) {
     }
     period = id;
     section.hidden = !account?.scheduling;
-    form.hidden =
-      !id ||
-      account.period.frozen ||
-      account.state !== "active" ||
-      !account.models.includes("openai/gpt-4.1-mini");
+    const models = account?.models ?? [];
+    model.replaceChildren();
+    node(model, "option", "Chọn mô hình").value = "";
+    for (const id of models) node(model, "option", id).value = id;
+    model.value = models.includes(selected) ? selected : "";
+    form.hidden = !id || account.period.frozen || account.state !== "active" || !models.length;
     info.textContent =
       "Múi giờ " +
       zone +

@@ -93,3 +93,50 @@ test("a whitespace-only provider response cannot become completed ciphertext", a
   assert.equal(row.output, null);
   assert.equal(s.current("a").spent, 4);
 });
+
+test("Luna schedules pin the quote through restart, skip unavailable routes and never substitute", async () => {
+  const { fixture } = await import("./paddle-fixture.mjs");
+  const { s, b, t } = fixture();
+  const luna = "openai/gpt-6-luna";
+  const mini = "openai/gpt-4.1-mini";
+  const { plans } = s.catalog.read();
+  plans[0].models = [luna, mini];
+  s.catalog.publish("founder", 1, plans);
+  const allow = async () => {};
+  await b.checkout("buyer", "buyer@example.org", "plus", allow, 2);
+  await b.reconcile(t.id);
+  const { ai, calls } = inferenceFixture(s);
+  const config = { owners: ["buyer"], managedModels: [mini, luna] };
+  const master = randomBytes(32);
+  const create = () => recurring(s, ai, config, master, {
+    issue: async () => ({ proof: "fixture", expiresAt: Date.now() + 7 * 86400000 }),
+    check: async () => true,
+  });
+  const jobs = create();
+  const edit = (data) => jobs.edit("buyer", data, "fixture", allow);
+  const request = {
+    operation: "quote", prompt: "Review the inventory", runs: 2, model: luna,
+    period: s.active("buyer").id, time: "09:00", timeZone: "Asia/Ho_Chi_Minh",
+  };
+  s.availableModels = () => [mini];
+  await assert.rejects(edit(request), /model_unavailable/);
+  s.availableModels = () => [mini, luna];
+  const quote = await edit(request);
+  assert.equal(quote.model, luna);
+  const enable = { ...request, ...quote, operation: "enable", id: randomUUID(), consent: "schedule-commercial-ai" };
+  await assert.rejects(edit({ ...enable, model: mini }), /routine_changed/);
+  await edit(enable);
+  assert.equal((await edit({ operation: "list" })).schedules[0].model, luna);
+  const due = () => s.run("UPDATE ai_schedules SET nextAt=?", Date.now());
+  due();
+  await create().tick();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].body.model, luna);
+  assert.equal(s.current("buyer").spent, 4);
+  config.managedModels = [mini];
+  s.availableModels = () => [mini];
+  due();
+  await create().tick();
+  assert.equal(calls.length, 1);
+  assert.equal(s.current("buyer").spent, 4);
+});

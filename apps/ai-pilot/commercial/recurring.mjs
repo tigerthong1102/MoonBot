@@ -1,3 +1,5 @@
+import { workspaceModels } from "./model-routes.mjs";
+import { enabledModels } from "./allowance.mjs";
 import { mobileAiRoutines } from "../mobile-ai-routines.mjs";
 import { mobileScheduleIssuer } from "../mobile-schedule-issuer.mjs";
 import { seal, open } from "../mobile-sessions.mjs";
@@ -5,8 +7,12 @@ import { requireState as check } from "./periods.mjs";
 
 // Separate commercial DB, shared scheduling logic. Never call the pilot inference gateway.
 export function recurring(s, ai, config, master, issuer = mobileScheduleIssuer(config.accounts, fetch)) {
-  const model = "openai/gpt-4.1-mini";
-  const settings = {
+  const approved = workspaceModels(config);
+  function checkModel(g, model) {
+    s.catalog.permitted(g, model);
+    check(approved.includes(model) && enabledModels(s, [model]).length, "model_unavailable");
+  }
+  const settings = (model) => ({
     model,
     maxOutput: 512,
     maxPromptUsdPerMillion: 1,
@@ -18,7 +24,7 @@ export function recurring(s, ai, config, master, issuer = mobileScheduleIssuer(c
       dailyMicros: 600000,
       monthlyMicros: 600000,
     },
-  };
+  });
   const scope = (owner, id, field) => JSON.stringify(["commercial-routine", s.environment, owner, id, field]);
   const encode = (owner, id, field, value) => seal(master, scope(owner, id, field), value).toString("base64url");
   const decode = (owner, id, field, value) =>
@@ -35,13 +41,16 @@ export function recurring(s, ai, config, master, issuer = mobileScheduleIssuer(c
     routinePrompt: (r) => decode(r.owner, r.id, "text", r.prompt),
     reconcile: ai.reconcile,
     async run(owner, id, request, limits, stream, hooks) {
-      const grant = s.active(owner).id;
+      const current = s.active(owner);
+      checkModel(current, request.model);
+      const grant = current.id;
       const job = s.get("SELECT routine,due FROM ai_schedule_runs WHERE owner=? AND id=?", owner, id);
       const authorize = async () => {
         await hooks.verifyIssuer();
         check(s.active(owner).id === grant, "period_changed");
+        checkModel(current, request.model);
       };
-      const result = await ai.scheduled(owner, id, model, request.messages[0].content, authorize, (amount) => {
+      const result = await ai.scheduled(owner, id, request.model, request.messages[0].content, authorize, (amount) => {
         hooks.reserve(amount);
         check(hooks.dispatch(), "routine_changed");
       });
@@ -52,7 +61,7 @@ export function recurring(s, ai, config, master, issuer = mobileScheduleIssuer(c
       hooks.received({ choices: [{ finish_reason: result.finish, message: { content: output } }] });
     },
   };
-  const jobs = mobileAiRoutines(s.ledger, gateway, () => settings, { issue: proofIssue, check: proofCheck });
+  const jobs = mobileAiRoutines(s.ledger, gateway, settings, { issue: proofIssue, check: proofCheck });
   function listing(owner) {
     const result = jobs.listing(owner);
     for (const row of result.schedules) row.prompt = decode(owner, row.id, "text", row.prompt);
@@ -72,16 +81,19 @@ export function recurring(s, ai, config, master, issuer = mobileScheduleIssuer(c
     check(["quote", "enable"].includes(op) && body.runs >= 1 && body.runs <= 3, "invalid_routine");
     const g = s.active(owner);
     check(g.id === body.period, "period_changed");
-    s.catalog.permitted(g, model);
+    // Older clients request a Mini quote without a model. Enabling still requires the exact quoted ID.
+    const model = op === "quote" && body.model === undefined ? "openai/gpt-4.1-mini" : body.model;
+    checkModel(g, model);
     const issued = await jobs.issueProof(token);
     await authorize();
     check(s.active(owner).id === g.id, "period_changed");
+    checkModel(g, model);
     const proof = {
       proof: encode(owner, "authorization", "proof", JSON.stringify({ receipt: issued.proof, grant: g.id })),
       expiresAt: Math.min(issued.expiresAt, g.end),
     };
     return s.ledger.tx(() => {
-      if (op === "quote") return jobs.edit(owner, op, body, proof);
+      if (op === "quote") return jobs.edit(owner, op, { ...body, model }, proof);
       check(body.consent === "schedule-commercial-ai" && body.expires <= g.end, "routine_changed");
       const prior = s.get("SELECT id FROM ai_schedules WHERE owner=? AND id=?", owner, body.id);
       jobs.edit(owner, op, { ...body, consent: "schedule-managed-ai" }, proof);

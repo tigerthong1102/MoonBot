@@ -25,6 +25,8 @@ function input(body,config,owner,quote) {
 
 export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>performance.now()) {
   const {db}=ledger;
+  // Only the commercial scheduler supports a model pinned to each approved job.
+  const settingsFor = model => gateway.commercialPeriod === true ? readConfig(model) : readConfig();
   db.exec(`CREATE TABLE IF NOT EXISTS ai_schedule_generations(owner TEXT PRIMARY KEY,generation INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS ai_schedule_quotes(owner TEXT NOT NULL,id TEXT NOT NULL,fingerprint TEXT NOT NULL,
     firstAt INTEGER NOT NULL,expires INTEGER NOT NULL,validUntil INTEGER NOT NULL,PRIMARY KEY(owner,id));
@@ -57,7 +59,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
   function edit(owner,op,body,issuerProof) {
     if (op==="list") return listing(owner);
     if (op==="quote") {
-      const {model,perRunMicros,totalMicros,nextAt}=input(body,readConfig(),owner,gateway.routineQuote);
+      const {model,perRunMicros,totalMicros,nextAt}=input(body,settingsFor(body.model),owner,gateway.routineQuote);
       const now=Date.now(),expires=Math.min(now+31*day,issuerProof?.expiresAt ?? 0),quoteId=randomUUID();
       if (!Number.isSafeInteger(expires) || expires<=now || nextAt>=expires) throw new Fault(409,"routine_changed");
       db.prepare("DELETE FROM ai_schedule_quotes WHERE validUntil<=?").run(now);
@@ -75,7 +77,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
       db.prepare("UPDATE ai_schedules SET active=0,version=version+1 WHERE owner=? AND id=?").run(owner,body.id);
       return listing(owner);
     }
-    const {model,perRunMicros,totalMicros,nextAt}=input(body,readConfig(),owner,gateway.routineQuote);
+    const {model,perRunMicros,totalMicros,nextAt}=input(body,settingsFor(body.model),owner,gateway.routineQuote);
     if (op!=="enable" || body.consent!=="schedule-managed-ai" || body.model!==model ||
       body.perRunMicros!==perRunMicros || body.totalMicros!==totalMicros) throw changed();
     const intent=digest(JSON.stringify([body.prompt,body.time,body.timeZone,body.runs]));
@@ -163,7 +165,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
     const {owner,run}=row;
     function authorized(amount) {
       const current=schedule.get(owner,row.id);
-      const config=readConfig(),limits=config.managedLimits;
+      const config=settingsFor(row.model),limits=config.managedLimits;
       return localDay(Date.now(),row.timeZone)===localDay(row.nextAt,row.timeZone) && current?.active && current.version===row.version && current.expires>Date.now() &&
         config.model===row.model && limits?.enabled && !config.disabledMobileSkills?.includes("chat") && amount<=row.cap &&
         !db.prepare("SELECT 1 FROM managed_suspensions WHERE owner=?").get(owner);
@@ -174,7 +176,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
     let hold, issuerVerifiedAt;
     try {
       if (!issuer || !await issuer.check(row.issuerProof,owner)) throw changed();
-      const config=readConfig();
+      const config=settingsFor(row.model);
       const prompt=gateway.routinePrompt ? gateway.routinePrompt(row) : row.prompt;
       const {request}=input({...row,prompt,runs:1},config,owner,gateway.routineQuote);
       await gateway.run(owner,run,request,config,undefined,{
@@ -185,7 +187,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
           hold=amount;
         },
         dispatch() {
-          const limits=readConfig().managedLimits;
+          const limits=settingsFor(row.model).managedLimits;
           const age=monotonic()-issuerVerifiedAt?.mono,wallAge=Date.now()-issuerVerifiedAt?.wall;
           if (!Number.isFinite(age) || age<0 || age>5000 || !Number.isFinite(wallAge) || wallAge<0 || wallAge>5000 || !authorized(hold) || !limits) return false;
           const active=db.prepare("SELECT count(*) n FROM active_requests WHERE owner=? AND expires>?").get(owner,Date.now()).n;

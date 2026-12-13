@@ -12,7 +12,7 @@ Nếu bỏ qua `managedModels`, workspace vẫn dùng hai model gốc. Để th�
 
 Cấu hình chính sách OpenRouter của riêng workspace thử trùng khớp ba phiên bản. Hai phiên bản cũ dùng ngày 2025-04-14. Luna dùng `openai/gpt-6-luna-20260922`. Chỉ cho phép OpenAI. Khi đổi cấu hình, tạm dừng đăng ký mới và suy luận, khởi động lại máy chủ rồi kiểm tra preflight và danh sách model khả dụng trước khi mở lại. Nếu sai chính sách, hệ thống dừng cấp quyền. Nếu một tuyến vượt trần giá hoặc đổi phiên bản, hệ thống loại tuyến đó.
 
-Xuất bản phiên bản gói mới có Luna, dùng tài khoản thử mới và chọn Luna trong giao diện. Gói đang dùng giữ nguyên danh sách model. Tác vụ định kỳ đã duyệt cần Mini, do đó chỉ dùng cấu hình riêng Luna trong workspace trống dành cho thử nghiệm tương tác. Khi cần dừng thử, tạm dừng Luna, ngừng chào bán gói có Luna và xử lý các quyền còn hiệu lực trước khi gỡ Luna khỏi cấu hình và chính sách. Không tự đổi model của khách.
+Xuất bản phiên bản gói mới có Luna, dùng tài khoản thử mới và chọn Luna trong giao diện. Gói đang dùng giữ nguyên danh sách model. Lịch cũ vẫn cần Mini. Với lịch mới, chọn rõ model khi xem mức chi và kiểm tra lại model trong hộp thoại duyệt. Lịch đã duyệt giữ nguyên model khi khởi động lại. Khi cần dừng thử, tạm dừng Luna, ngừng chào bán gói có Luna và xử lý các quyền còn hiệu lực trước khi gỡ Luna khỏi cấu hình và chính sách. Không tự đổi model của khách.
 
 ## Chuẩn bị
 

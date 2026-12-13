@@ -486,7 +486,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           ledger.requireOpen(owner);
           const record=company(owner,{action:"read",id});
           const waiting=deliveries.pending(owner,id);
-          if ((waiting && waiting.task!==task) || record.revision!==revision || record.plan || record.tasks.some(t=>t.kind==="brief") ||
+          if ((waiting && waiting.task!==task) || record.revision!==revision || record.plan || record.tasks.some(t=>t.ken) ||
               initialGeneration!==historyGeneration(owner)) throw new Fault(409,"opc_changed");
           requireCompanySource(record,Date.now());
           return record.profile;
@@ -511,7 +511,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         if (ken && body.action==="visit")
           deliveries.restore(session,company(owner,{action:"read",id:body.id}),ken);
         const view=nativeCompany(company,owner,body);
-        if (ken && view.available?.includes("brief")) {
+        if (ken && view.tasks && !view.tasks.some(t=>t.ken) && !view.stale && !view.revoked && !view.paused) {
           const record=company(owner,{action:"read",id:view.id});
           if (body.action==="resume" && deliveries.restore(session,record,ken))
             return nativeCompany(company,owner,{action:"read",id:view.id});

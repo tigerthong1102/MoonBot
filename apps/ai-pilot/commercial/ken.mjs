@@ -5,8 +5,8 @@ const limit=10000;
 // Check written figures against the approved goal, not the meaning of the prose.
 // Keep decimal prefixes, signs, common scale words and currency or time units.
 const scale="nghìn|ngàn|triệu|tỷ|tỉ|thousand|million|billion|trillion|[kmb]";
-const unit="đồng|vnd|vnđ|usd|eur|dollars?|euros?|giờ|ngày|tuần|tháng|năm|hours?|days?|weeks?|months?|years?|h";
-const number=/[+\-−]?[ \t]?(?:\p{Sc}[ \t]?)?(?:[.,]?\p{Nd}+)(?:[.,]\p{Nd}+)*/u;
+const unit="đồng|vnd|vnđ|usd|eur|gbp|jpy|dollars?|euros?|giờ|ngày|tuần|tháng|năm|hours?|days?|weeks?|months?|years?|h";
+const number=/[+\-−]?[ \t]?(?:(?:\p{Sc}|usd|eur|vnd|vnđ|gbp|jpy)[ \t]?)?[+\-−]?[ \t]?[.,]?\p{Nd}+(?:[.,]\p{Nd}+)*/u;
 const suffix=String.raw`(?:[ \t]?(?:${scale})(?!\p{L}))?(?:[ \t]?(?:[%‰\p{Sc}]|(?:${unit})(?!\p{L})))?`;
 const writtenFigure=new RegExp(number.source+suffix,"giu");
 function figures(text) {
@@ -14,7 +14,12 @@ function figures(text) {
   return (normalized.match(writtenFigure) ?? []).map(value=>value.replaceAll(" ",""));
 }
 function hasNewFigure(goal,reply) {
-  const allowed=new Set(figures(goal));
+  const source=figures(goal);
+  const allowed=new Set(source);
+  // Vietnamese shorthand may omit đồng after the scale. Never drop the scale itself.
+  for (const value of source) {
+    if (/(?:nghìn|ngàn|triệu|tỷ|tỉ)đồng$/u.test(value)) allowed.add(value.slice(0,-4));
+  }
   const prose=reply.replace(/^[ \t]*(?:[1-5][.)]|(?:step|bước)[ \t]+[1-5][.):])[ \t]+/gimu,"");
   return figures(prose).some(value=>!allowed.has(value));
 }

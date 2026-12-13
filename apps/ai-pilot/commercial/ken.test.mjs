@@ -446,6 +446,10 @@ for (const [goal,reply,status] of [
   ["Quỹ 5 triệu","Bước 1: Kiểm tra 5 triệu.","review"],
   ["Review 5 million.","Step 1: Verify 5 billion.","rejected"],
   ["Review 5 USD.","Check 5 EUR.","rejected"],
+  ["Review USD 5 million.","Check EUR 5 million.","rejected"],
+  ["Quỹ 5 triệu đồng","Kiểm tra 5 triệu.","review"],
+  ["Quỹ 5 triệu đồng","Kiểm tra 5 tỷ.","rejected"],
+  ["Quỹ 5 triệu đồng","Kiểm tra 5 triệu USD.","rejected"],
   ["Review -5%.","Step 1: Check −5 %.","review"],
 ]) test("Ken checks scale and sign for "+goal+" / "+reply,async t=>{
   const {body,post,options}=await setup(t,goal);

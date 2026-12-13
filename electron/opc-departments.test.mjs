@@ -1041,3 +1041,27 @@ it.each([3,4])("carries only approved draft edits into a measured follow-up for 
   expect(JSON.stringify(calls.at(-2).data)).not.toContain(feedback);
   expect(final.objective.answers.find(a=>a.key==="draft").warnings).toEqual(room===3?[]:["unverified_reference"]);
 });
+
+it.each([
+  ["Attendance increased by 20%.","Attendance grew by 20%.",true],
+  ["Tỷ lệ tăng 20 %.","Mức tăng là 20%.",true],
+  ["Attendance increased by 20%.","Attendance grew by 20.",false],
+  ["Attendance increased by 20.","Attendance grew by 20%.",false],
+  ["Attendance increased by 20%.","Attendance grew by 21%.",false],
+  ["Attendance increased by 20%.","Attendance grew by -20%.",false],
+  ["List two checks as a numbered list.","1. Check clarity.\n2. Check tone.",true],
+  ["Number the checks."," 1) Read the draft.\n 2) Check claims.",true],
+  ["Number the checks.","1. Read it.\n2. Verify 15 responses.",false],
+  ["Number the checks.","1. Read it.\n2026. Review it.",false],
+  ["Give a checklist.","1.5 days to review it.",false],
+  ["Give a checklist.","1. Make sure to verify 2.",false],
+  ["1. Check clarity.\n2. Check tone.","There are 2 participants.",false],
+  ["The fee rose 12.5%.","1. Confirm the 12.5% change.\n2. Check its cause.",true],
+])("validates owner-supplied figures and list syntax in %s / %s",async(goal,reply,ok)=>{
+  const {job,calls,store,execute}=await setup("ken",goal,reply,undefined,{direct:true});
+  if (ok) expect(job.summary.decision).toBe(reply);
+  else expect(job.summary.replaced).toEqual(["decision"]);
+  const approval=await store.run({...execute,action:"kenAccept",checkedFacts:true});
+  expect(approval.data?.objective?.status==="accepted").toBe(ok);
+  expect(calls).toHaveLength(1);
+});

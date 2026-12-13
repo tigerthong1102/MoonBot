@@ -29,15 +29,28 @@ export function financeReview(fields,answer,warnings) {
     vi?"Đối chiếu chứng từ với dòng đã nhập và kiểm tra phân loại.":"Match the entry against its receipt and check the category.";
 }
 
+function figures(text) {
+  // Only consecutive markers at the start of a line are formatting. Numbers
+  // inside a list item (including decimals) still need an owner source.
+  let next=1;
+  const prose=text.normalize("NFKC").replace(/^[ \t]*([1-9]\d?)[.)][ \t]+(?=\S)/gmu,
+    (marker,n)=>{
+      if (Number(n)!==next) return marker;
+      next++;
+      return "";
+    });
+  return (prose.match(/[-+−]?\p{Nd}+(?:[.,]\p{Nd}+)*(?:[ \t]*[%‰])?/gu)??[])
+    .map(n=>n.replace(/[ \t]/gu,"").replace("−","-"));
+}
+
 export function unsupportedFigure(value,sources) {
-  const figures=text=>text.normalize("NFKC").match(/[-+−]?\p{Nd}+(?:[.,]\p{Nd}+)*(?:\s*[%‰])?/gu)??[];
-  const supplied=new Set(figures(sources.join(" ")));
+  const supplied=new Set(sources.filter(text=>typeof text==="string").flatMap(figures));
   return figures(value).some(n=>!supplied.has(n));
 }
 
 export function reviewAdvice({answer},vi,offer,goal,profile) {
   const unsupported=value=>offer(value) || unsupportedFigure(value,[goal,profile.product,profile.audience]) || /(?:…|\.{3})\s*$/u.test(value);
-  return reviewNarrative({decision:answer},vi,unsupported,goal,profile);
+  return reviewNarrative({decision:answer},vi,unsupported,goal,profile,{checkedPercentages:true});
 }
 
 export function reviewSummary(summary,vi,offer,goal,profile,roles) {
@@ -46,7 +59,7 @@ export function reviewSummary(summary,vi,offer,goal,profile,roles) {
   return reviewNarrative(summary,vi,offer,goal,profile);
 }
 
-export function reviewNarrative(summary,vi,offer,goal,{product,customer,name}) {
+export function reviewNarrative(summary,vi,offer,goal,{product,customer,name},{checkedPercentages=false}={}) {
   const replaced=[];
   const fallback=vi?{
     decision:"Rà lại các bản nháp trước khi quyết định.",
@@ -64,8 +77,9 @@ export function reviewNarrative(summary,vi,offer,goal,{product,customer,name}) {
     const withoutCompany=company && company!==buyer?lower.replaceAll(company," "):lower;
     const words=value=>value.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ");
     const mentionsCustomer=buyer && words(buyer) && (" "+words(withoutCompany)+" ").includes(" "+words(buyer)+" ");
+    const amounts=checkedPercentages?value.normalize("NFKC").replace(/(\p{Nd})[ \t]*%/gu,"$1"):value;
     if (mentionsCustomer || /verifiedQuote|needsRevision/i.test(value) || offer(value) || calendarDate(value) || (/n8n/i.test(value) && !/n8n/i.test(goal+" "+product)) ||
-        /[$€₫%]|\b(?:USD|EUR|VND)\b|\d\s*(?:triệu|đồng)/iu.test(value)) {
+        /[$€₫%]|\b(?:USD|EUR|VND)\b|\d\s*(?:triệu|đồng)/iu.test(amounts)) {
       replaced.push(key);
       summary[key]=fallback[key];
     }

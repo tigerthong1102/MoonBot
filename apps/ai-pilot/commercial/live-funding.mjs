@@ -1,3 +1,4 @@
+import { heldExposure } from "./cost-risk.mjs";
 import { Fault } from "../ledger.mjs";
 import { settled, usdMicros } from "./funding.mjs";
 
@@ -9,7 +10,8 @@ function renewalReserve(s) {
     `SELECT c.revision,c.nextPlan,g.credits,count(*) n FROM ai_contracts c
      JOIN orders o ON o.id=c.orderId JOIN grants g ON g.orderId=c.orderId
      WHERE c.retired=0 AND c.subscription IS NOT NULL AND o.currency='USD'
-       AND (c.renew=1 OR c.state IN ('pending','past_due'))
+       AND c.state<>'canceled'
+       AND NOT (c.state='active' AND c.renew IS 0 AND c.scheduledAction IS 'cancel')
        AND g.start=(SELECT max(start) FROM grants WHERE orderId=c.orderId AND end IS NOT NULL)
      GROUP BY c.revision,c.nextPlan,g.credits`,
   );
@@ -42,10 +44,7 @@ function commitments(s, now) {
      FROM grants g JOIN ai_periods p ON p.grantId=g.id WHERE g.end>?`,
     now,
   ).n;
-  const held = s.get(
-    `SELECT coalesce(sum(a.held),0) n FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id
-     WHERE r.state='held'`,
-  ).n;
+  const held = heldExposure(s);
   const committed = pending + paid + held;
   const renewals = recurring + renewalReserve(s);
   if (![pending, paid, held, committed, renewals, committed + renewals].every(valid)) throw new Fault(503, "funding_unknown");

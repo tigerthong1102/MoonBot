@@ -358,6 +358,10 @@ function renderAdmin(data) {
   root.replaceChildren();
   const cents = (value) => (value === null ? "chưa xác định" : usd(value * 10000));
   const f = data.totals;
+  const excess = data.holds.reduce((sum, row) => sum + Math.max(0, (row.observed ?? 0) - row.held), 0);
+  if (excess)
+    node(root, "strong", "Chi phí đang đối soát vượt khoản giữ " + usd(excess) +
+      ". Kiểm tra biên lai trước khi bật lại AI. Chưa trừ phần vượt vào hạn mức khách.");
   if (data.exposure) {
     const { customers, contracts, plans, usage, funding, failures } = data.exposure;
     node(root, "h3", "Nghĩa vụ trong kỳ");
@@ -387,7 +391,7 @@ function renderAdmin(data) {
     node(
       root,
       "p",
-      "Dự phòng AI theo hạn mức danh nghĩa " +
+      "Dự phòng AI theo hạn mức và rủi ro đối soát " +
         usd(funding) +
         " gồm tiền đang giữ và cả kỳ bị tạm ngưng. Chưa gồm phí nạp. Các trạng thái có thể trùng nhau.",
     );
@@ -576,6 +580,12 @@ async function refresh() {
       none: "Chưa đăng ký",
     }[a.state] ?? a.state,
   );
+  const renewal = a.payos?.prepaid || a.subscribed === false || a.state === "canceled" || (a.state === "active" && a.scheduledAction === "cancel")
+    ? "Không tự gia hạn"
+    : a.scheduledAction === "pause" ? "Đã hẹn tạm dừng. Gói có thể tự hoạt động lại."
+    : a.state === "paused" || a.scheduledAction === "resume" ? "Kiểm tra ngày mở lại và khoản thu tiếp theo trên Paddle."
+    : a.renew ? "Gia hạn " + date(a.nextAt) : "Kiểm tra tình trạng gia hạn trên Paddle.";
+  if (!g && a.subscribed && a.state === "paused") node(summary, "p", renewal);
   if (g) {
     const pct = Math.floor((100 * g.used) / g.allowance);
     node(
@@ -585,7 +595,7 @@ async function refresh() {
         " – " +
         date(g.end) +
         " · " +
-        (g.frozen ? "Tạm giữ để kiểm tra" : a.renew ? "Gia hạn " + date(a.nextAt) : "Không tự gia hạn"),
+        (g.frozen ? "Tạm giữ để kiểm tra" : renewal),
     );
     const bar = node(summary, "progress", "");
     bar.max = g.allowance;

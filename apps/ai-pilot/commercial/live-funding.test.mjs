@@ -310,3 +310,73 @@ test("an outstanding hold is not proof that it explains historical usage on firs
   data.total_usage = 1.25;
   assert.equal((await reopened.refresh()).live.capacity, 19750000);
 });
+
+test("a resumable pause does not free Ultra capital for a second Super subscription", async (t) => {
+  const { s, sub, b, funds, t: payment } = await renewing(t, plans[2]);
+  const contract = s.contract("buyer");
+  const now = Date.parse(sub.updated_at);
+  const resume = new Date(now + 60 * 86400000).toISOString();
+  s.ledger.issue("other");
+  for (const [status, scheduled_change] of [
+    ["active", { action: "pause", effective_at: payment.billing_period.ends_at, resume_at: resume }],
+    ["paused", { action: "resume", effective_at: resume }],
+    ["paused", null],
+    ["active", {}],
+    ["past_due", { action: "cancel" }],
+    ["active", null],
+  ]) {
+    Object.assign(sub, { status, scheduled_change });
+    await b.refresh(contract);
+    assert.equal(funds.snapshot().renewals, 150000000);
+    assert.throws(() => s.order("other", "super"), /renewal_shortfall/);
+    assert.equal(s.contract("other"), undefined);
+  }
+  assert.equal(s.active("buyer").credits, 150000000);
+  sub.scheduled_change = { action: "cancel" };
+  await b.refresh(contract);
+  assert.equal(funds.snapshot().renewals, 0);
+  assert.equal(funds.snapshot().committed, 150000000);
+  sub.scheduled_change = null;
+  sub.updated_at = new Date(now + 1000).toISOString();
+  await b.refresh(contract);
+  sub.scheduled_change = { action: "cancel" };
+  sub.updated_at = new Date(now).toISOString();
+  await b.refresh(contract);
+  assert.equal(funds.snapshot().renewals, 150000000);
+  sub.status = "canceled";
+  sub.updated_at = new Date(now + 2000).toISOString();
+  await b.refresh(contract);
+  assert.equal(funds.snapshot().renewals, 0);
+});
+
+test("old renew=0 is ambiguous until Paddle confirms cancellation, even after migration", async (t) => {
+  const { s, funds, b, sub } = await renewing(t);
+  s.run("UPDATE ai_contracts SET renew=0");
+  if (s.all("PRAGMA table_info(ai_contracts)").some(c => c.name === "scheduledAction"))
+    s.db.exec("ALTER TABLE ai_contracts DROP COLUMN scheduledAction");
+  for (let i = 0; i < 2; i++) {
+    periods(s.ledger, "live");
+    assert.equal(funds.snapshot().renewals, 10000000);
+  }
+  sub.scheduled_change = { action: "cancel" };
+  await b.refresh(s.contract("buyer"));
+  periods(s.ledger, "live");
+  assert.equal(funds.snapshot().renewals, 0);
+});
+
+test("restore preserves a legacy cost warning without charging the customer or reserving it twice", async (t) => {
+  const { s, funds, api } = await renewing(t);
+  const g = s.active("buyer");
+  s.reserve("buyer", g.id, "late", "openai/gpt-4.1-nano", 100, g.credits);
+  s.run("INSERT INTO ai_evidence VALUES('buyer','late','gen-late',NULL,NULL,25000)");
+  s.db.exec("DROP TABLE ai_cost_excess");
+  for (let i = 0; i < 2; i++) {
+    const restored = periods(s.ledger, "live");
+    const risk = liveFunding(restored, api, "fixture", workspace, policy);
+    assert.equal(risk.snapshot(g.end).held, 25000);
+    assert.equal(restored.get("SELECT paused FROM ai_controls WHERE scope='inference'").paused, 1);
+  }
+  assert.equal(funds.snapshot().shortfall, 24900);
+  assert.equal(s.current("buyer").spent, 100);
+  assert.equal(s.get("SELECT count(*) n FROM ai_history WHERE action='cost_overrun'").n, 1);
+});

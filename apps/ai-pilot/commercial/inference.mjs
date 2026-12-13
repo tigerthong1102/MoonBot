@@ -1,3 +1,4 @@
+import { rememberExcess } from "./cost-risk.mjs";
 import { keyLimit, sandboxTotalLimit } from "./allowance.mjs";
 import { receiveChat } from "./streaming.mjs";
 import { workEngine } from "./work.mjs";
@@ -289,10 +290,11 @@ export function inference(s, config, api = openRouter()) {
         data.external_user === digest(owner) &&
         [r.model, canonical(r.model)].includes(data.model) &&
         data.is_byok === false &&
-        data.provider_name === "OpenAI" &&
-        (r.reported === null || actual === r.reported),
+        data.provider_name === "OpenAI",
       "pending_reconciliation",
     );
+    if (actual > r.held) s.ledger.tx(() => rememberExcess(s, owner, request, actual));
+    check(r.reported === null || actual === r.reported, "pending_reconciliation");
     s.ledger.tx(() => {
       s.ledger.settleInTransaction(
         owner,
@@ -420,12 +422,11 @@ export function inference(s, config, api = openRouter()) {
       "pending_reconciliation",
     );
     if (response.usage?.cost != null) {
-      s.run(
-        "UPDATE ai_evidence SET reported=? WHERE owner=? AND request=?",
-        micros(response.usage.cost),
-        owner,
-        id,
-      );
+      const reported = micros(response.usage.cost);
+      s.ledger.tx(() => {
+        s.run("UPDATE ai_evidence SET reported=? WHERE owner=? AND request=?", reported, owner, id);
+        if (reported > amount) rememberExcess(s, owner, id, reported);
+      });
     }
     const reply = response.choices?.[0]?.message?.content;
     const calls = body.tools ? response.choices?.[0]?.message?.tool_calls : undefined;

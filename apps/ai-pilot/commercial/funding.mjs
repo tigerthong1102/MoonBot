@@ -1,3 +1,4 @@
+import { heldExposure } from "./cost-risk.mjs";
 import { sandboxKeyLimit, sandboxTotalLimit } from "./allowance.mjs";
 import { Fault } from "../ledger.mjs";
 
@@ -28,9 +29,7 @@ function commitments(s, now) {
   const pending = s.get(
     "SELECT count(*) n FROM ai_contracts WHERE retired=0 AND subscription IS NULL AND state='pending'",
   ).n;
-  const held = s.get(
-    "SELECT coalesce(sum(a.held),0) n FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id WHERE r.state='held'",
-  ).n;
+  const held = heldExposure(s);
   const allocated = s.get("SELECT coalesce(sum(cap),0) n FROM ai_keys").n;
   const paid = s.get(
     `SELECT count(*)-count(k.grantId) unissued,

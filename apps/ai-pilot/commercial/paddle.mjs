@@ -203,10 +203,13 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     const updated = Date.parse(sub.updated_at);
     check(Number.isSafeInteger(updated));
     const renew = sub.status === "active" && !sub.scheduled_change;
+    const action = sub.scheduled_change?.action;
+    const scheduled = ["cancel", "pause", "resume"].includes(action) ? action : null;
     s.run(
-      "UPDATE ai_contracts SET state=?,renew=?,nextAt=?,updated=? WHERE subscription=? AND updated<=?",
+      "UPDATE ai_contracts SET state=?,renew=?,scheduledAction=?,nextAt=?,updated=? WHERE subscription=? AND updated<=?",
       sub.status,
       +renew,
+      scheduled,
       sub.next_billed_at ? Date.parse(sub.next_billed_at) : null,
       updated,
       c.subscription,

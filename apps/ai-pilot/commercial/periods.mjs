@@ -1,3 +1,4 @@
+import { initializeRisk } from "./cost-risk.mjs";
 import { offers } from "./offers.mjs";
 import { randomUUID } from "node:crypto";
 import { Fault } from "../ledger.mjs";
@@ -18,6 +19,14 @@ export function periods(ledger, environment) {
   const all = (sql, ...args) => db.prepare(sql).all(...args);
   requireState(["sandbox", "live"].includes(environment));
   db.exec("PRAGMA synchronous=FULL");
+  const audit = (action, subject, detail) =>
+    run(
+      "INSERT INTO ai_history(at,action,subject,detail) VALUES(?,?,?,?)",
+      Date.now(),
+      action,
+      subject,
+      JSON.stringify(detail),
+    );
   ledger.tx(() => {
     db.exec(`
       CREATE TABLE IF NOT EXISTS ai_authority(singleton INTEGER PRIMARY KEY CHECK(singleton=1), environment TEXT NOT NULL);
@@ -54,6 +63,9 @@ export function periods(ledger, environment) {
       SELECT orderId,owner,subscription,updated,state,nextPlan,renew,nextAt,revision FROM ai_contracts_previous;
       DROP TABLE ai_contracts_previous;`);
     }
+    if (!all("PRAGMA table_info(ai_contracts)").some((col) => col.name === "scheduledAction"))
+      db.exec("ALTER TABLE ai_contracts ADD COLUMN scheduledAction TEXT");
+    initializeRisk({ db, get, all, run, audit });
     db.exec("CREATE UNIQUE INDEX IF NOT EXISTS current_contract ON ai_contracts(owner) WHERE retired=0");
     if (!get("SELECT 1 FROM ai_authority")) {
       requireState(
@@ -67,14 +79,6 @@ export function periods(ledger, environment) {
     requireState(get("SELECT environment FROM ai_authority").environment === environment, "wrong_environment");
   });
 
-  const audit = (action, subject, detail) =>
-    run(
-      "INSERT INTO ai_history(at,action,subject,detail) VALUES(?,?,?,?)",
-      Date.now(),
-      action,
-      subject,
-      JSON.stringify(detail),
-    );
   const catalog = offers({ ledger, get, run, audit });
   const referrals = commissions({ ledger, get, run, audit });
   const contract = (owner, orderId = null) =>

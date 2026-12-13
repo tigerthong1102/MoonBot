@@ -241,3 +241,13 @@ it("distinguishes funded current periods from a renewal shortfall in the founder
   await vi.waitFor(() => assert.match(admin.textContent, /Chưa xác minh được số dư/));
   assert.doesNotMatch(admin.textContent, /Còn thiếu \$0.5|Trần toàn thời gian|undefined/);
 });
+
+it("alerts the founder about excess exposure separately from the customer's hold", async () => {
+  await mount(profile({ admin: true }), dashboard({
+    holds: [{ held: 2500, observed: 25000 }, { held: 2000, observed: null }, { held: 3000 }],
+  }));
+  const root = document.getElementById("admin");
+  await vi.waitFor(() => assert.match(root.textContent, /vượt khoản giữ \$0\.0225\./));
+  assert.match(root.textContent, /Chưa trừ phần vượt vào hạn mức khách/);
+  assert.doesNotMatch(root.textContent, /NaN/);
+});

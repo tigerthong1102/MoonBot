@@ -138,7 +138,7 @@ export function inferenceFixture(store) {
           model: call.body.model,
           is_byok: false,
           provider_name: "OpenAI",
-          total_cost: options.pending ? null : 0.0000033,
+          total_cost: options.pending ? null : (options.receiptCost ?? 0.0000033),
         },
       };
     }

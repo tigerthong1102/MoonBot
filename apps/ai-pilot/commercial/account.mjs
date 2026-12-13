@@ -52,6 +52,13 @@ function account(s, owner) {
     nextAt: c?.nextAt,
     nextPlan: c?.nextPlan,
     subscribed: !!c?.subscription,
+    paddlePending:
+      c?.currency === "USD" && c.state === "pending"
+        ? {
+            plan: c.sku,
+            canResume: !c.subscription && (!!c.url || c.phase === "pending"),
+          }
+        : undefined,
     restart,
     period: g && {
       id: g.id,

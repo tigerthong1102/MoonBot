@@ -117,6 +117,22 @@ test("retry queue only reads known generation evidence, persists delays and cann
   assert.equal(s.current("a").pending, 0);
   assert.equal(calls.length, 1);
 });
+test("workspace lifetime route accepts only an explicit null interval", async () => {
+  const { stagingBudget } = await import("./provider-operations.mjs");
+  const verify = (fields) =>
+    stagingBudget(
+      async (path) => {
+        assert.equal(path, "workspaces/sandbox/budgets/lifetime");
+        return { data: { workspace_id: "sandbox", limit_usd: 1, ...fields } };
+      },
+      "fixture",
+      "sandbox",
+    );
+  assert.equal(await verify({ reset_interval: null }), 1);
+  await assert.rejects(verify({}), /workspace_budget/);
+  for (const reset_interval of ["lifetime", "daily", "weekly", "monthly", false])
+    await assert.rejects(verify({ reset_interval }), /workspace_budget/);
+});
 test("scoped work turns are individually metered and accept only bounded text", async () => {
   const { ai, s, calls } = fixture();
   const send = (task, previous) =>

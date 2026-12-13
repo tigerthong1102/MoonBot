@@ -54,6 +54,48 @@ async function setup(onCall=()=>{},fields={}) {
   const next=(data,action="kenApprove")=>({action,id,confirm:id,objective:data.objective.id,attempt:data.objective.attempt,revision:data.revision,limit:data.objective.limit,model});
   return {prompts,store,session,plan,read,next};
 }
+it.each([
+  ["Contact Bakery for details.",false],
+  ["Free delivery is included.",true],
+  ["Receive a discount today.",true],
+  ["Tặng kèm đồ uống.",true],
+])("distinguishes approved product compounds from added offers in %s",async(extra,blocked)=>{
+  const strategy="Introduce gluten-free cookies to visitors.";
+  const deliverable="Discover our Gluten-free cookies. "+extra;
+  const {store,plan,next}=await setup(n=>n===1?{strategy}:n===2?{deliverable}:{},{product:"Gluten-free cookies"});
+  const proposed=(await store.run({...plan,roles:["marketing"]})).data;
+  expect(proposed.objective.plan.strategy).toBe(strategy);
+  const review=(await store.run(next(proposed))).data;
+  expect(review.objective.answers[0].warnings.includes("offer")).toBe(blocked);
+  const result=await store.run({...next(review,"kenAccept"),checkedFacts:true});
+  if (blocked) expect(result.error).toBe("opc_invalid");
+  else expect(result.data?.objective.status).toBe("accepted");
+});
+
+it.each([
+  ["Hello studio 54, please confirm your requirements for APP 8.",false],
+  ["Hello studio 54, APP 8 costs $90 per seat.",true],
+  ["Hello studio 54, please confirm your requirements for App 82.",true],
+])("checks extra terms after matching approved names in %s",async(deliverable,unexpected)=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable}:{},{customer:"Studio 54",product:"App 8"});
+  const proposed=(await store.run({...plan,roles:["sales"]})).data;
+  const review=(await store.run(next(proposed))).data;
+  const {warnings}=review.objective.answers[0];
+  expect(warnings).not.toContain("recipient");
+  expect(warnings.includes("terms")).toBe(unexpected);
+});
+
+it.each([
+  ["en","Prepare drafts using approved facts.","Answer the inquiry using verified product facts."],
+  ["vi","Chuẩn bị bản nháp theo dữ liệu đã duyệt.","Trả lời đúng câu hỏi của khách theo sản phẩm đã xác minh."],
+])("uses the profile language for fixed proposal text in %s",async(locale,strategy,sales)=>{
+  const {store,plan}=await setup(()=>({strategy:"Free gift"}),{locale});
+  const {data}=await store.run(plan);
+  expect(data.objective.plan.strategy).toBe(strategy);
+  expect(data.objective.plan.sales).toContain(sales);
+  expect(data.objective.constrained).toContain("strategy");
+});
+
 it("runs only approved group members in order, persists review separately and excludes customer data from marketing",async()=>{
   const {prompts,store,plan,next,session}=await setup();
   const {data}=await store.run(plan);

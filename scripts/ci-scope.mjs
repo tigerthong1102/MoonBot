@@ -75,6 +75,7 @@ export const VITEST_SUBSETS = {
     part: "locale tests",
     files: [
       "src/",
+      "electron/opc-",
       "electron/cua-launch.test.mjs",
       "electron/cua-watch-restart.test.mjs",
       "electron/cua-windows-isolation.test.mjs",

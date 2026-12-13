@@ -1,6 +1,8 @@
 import {campaignReview,campaignSchema,salesActionsFor,operationsSchema,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
 import {calendarDate,financeReview,reviewInput,reviewSummary} from "./opc-results.mjs";
 import {randomUUID,createHash} from "node:crypto";
+import english from "../src/locales/en.json" with {type:"json"};
+import vietnamese from "../src/locales/vi.json" with {type:"json"};
 import {totalmem} from "node:os";
 import {runGoalRun,GROUP_GOAL_CONTROL_OPEN,GROUP_GOAL_CONTROL_CLOSE} from "../shared/goal-runner.ts";
 import {objectiveContract,objectiveFields,specialistIds} from "../apps/ai-pilot/opc-objective.js";
@@ -11,7 +13,15 @@ import {installedModel,query} from "./opc-ollama.mjs";
 const check=(ok,code="opc_changed")=>{if(!ok)throw new Fault(409,code);};
 const plain=(s,n)=>typeof s==="string" && s.trim().length>0 && s.length<=n && !/[\p{Cc}]/u.test(s.replace(/[\t\n]/g,""));
 const rolesLimit=roles=>roles.length+6;
-const offer=value=>/miễn phí|giảm giá|chiết khấu|tặng kèm|\b(free|discount|complimentary|guaranteed)\b/iu.test(value.normalize("NFC"));
+function mentionsOffer(value,product) {
+  const name=product?.normalize("NFC").toLowerCase();
+  let text=value.normalize("NFC").toLowerCase();
+  if (name) {
+    const literal=name.replace(/(\p{L})[-‐‑]free\b/gu,"$1");
+    if (literal!==name) text=text.replaceAll(name,()=>literal);
+  }
+  return /miễn phí|giảm giá|chiết khấu|tặng kèm|\b(free|discount|complimentary|guaranteed)\b/iu.test(text);
+}
 const chief={id:"ken",name:"Ken",chiefOfStaff:true};
 
 function dependencyOrder(roles) {
@@ -141,33 +151,32 @@ export function localObjectives(http,execute) {
         return answer;
       }
       const {goal,roles}=objective;
+      const offer=value=>mentionsOffer(value,record.profile.product);
       if (planning) {
         const {product,audience,stage}=record.profile;
         const plan=await ask("ken","You are Ken, the chief of staff. You are planning future work, not reporting results. Define a practical plan. Write a testable assignment for each selected role. Tailor operations to the actual goal, never assume order processing. Treat constraints stated in the goal as known. Do not ask about a paid budget for an unpaid campaign. Each role prepares written drafts for future work only. This is a pre-launch plan, no execution has happened. State missing information or uncertainties. Internal drafts only. No sending, free offers, discounts or commitments. Stay on the product and goal. A research source is reference material only. Never assume a supplier, expense, competitor, order or balance. Do not include new roles.",
           {goal,product,audience,stage,roles,scope:roles.map(role=>objectiveContract(role,record.profile).assignment)},["strategy","questions",...roles]);
         const constrained=[];
-        const vi=record.profile.locale==="vi";
+        const t=key=>(record.profile.locale==="vi"?vietnamese[key]:undefined)??english[key];
         for (const key of Object.keys(plan)) {
           if (key==="finance") continue;
           if (!offer(plan[key]) && !calendarDate(plan[key]) &&
               !(key!=="research" && /n8n/i.test(plan[key]) && !/n8n/i.test(goal+" "+product))) continue;
           constrained.push(key);
           plan[key]=({
-            strategy:vi?"Chuẩn bị bản nháp theo dữ liệu đã duyệt.":"Prepare drafts using approved facts.",
-            questions:vi?"Điều khoản nào đã được xác nhận?":"Which terms are confirmed?",
-            sales:vi?"Trả lời câu hỏi của khách theo thông tin đã duyệt.":"Reply using verified product information.",
-            marketing:vi?"Viết nội dung giới thiệu sản phẩm cho nhóm khách đã chọn.":"Write a product introduction for the selected audience.",
-            research:vi?"Kiểm tra bảng giá công khai của n8n.":"Check the published n8n pricing.",
-            operations:vi?"Liệt kê các bước triển khai và người phụ trách.":"List launch steps and owners.",
-            finance:vi?"Giải thích dòng tiền đã đối chiếu.":"Explain the reconciled cash flow.",
+            strategy:t("kenGoal.proposalStrategy"),
+            questions:t("kenGoal.proposalQuestions"),
+            sales:t("kenGoal.proposalSales"),
+            marketing:t("kenGoal.proposalMarketing"),
+            research:t("kenGoal.proposalResearch"),
+            operations:t("kenGoal.proposalOperations"),
+            finance:t("kenGoal.proposalFinance"),
           })[key];
         }
-        if (roles.includes("finance")) plan.finance=vi
+        if (roles.includes("finance")) plan.finance=record.profile.locale==="vi"
           ?"Đối chiếu dòng tiền đã ghi sổ và chọn khoản cần kiểm tra chứng từ."
           :"Reconcile the entered cash flows and select an entry for verification.";
-        if (roles.includes("sales")) plan.sales=vi
-          ?"Trả lời đúng câu hỏi của khách theo sản phẩm đã xác minh. Nêu phần cần hỏi lại."
-          :"Answer the inquiry using verified product facts. Identify what needs confirmation.";
+        if (roles.includes("sales")) plan.sales=t("kenGoal.proposalSales");
         return save({...objective,plan,constrained,status:"proposed"});
       }
       const order=correction?[correction.role]:roles;
@@ -229,9 +238,12 @@ export function localObjectives(http,execute) {
             warnings.push("unverified_reference");
           if (Object.values(answer).some(offer)) warnings.push("offer");
           if (!finance && !sales && answer.deliverable.trim().length<20) warnings.push("incomplete");
-          let copy=answer.deliverable;
-          for (const literal of [fields.customer,fields.product,fields.seller,fields.audience]) if (literal) copy=copy.replaceAll(literal,"");
-          if (["sales","marketing"].includes(key) && /[0-9$€₫%]/.test(copy)) warnings.push("terms");
+          if (["sales","marketing"].includes(key)) {
+            let copy=answer.deliverable.toLowerCase();
+            const names=[fields.customer,fields.product,fields.seller,fields.audience].filter(Boolean);
+            for (const name of names.sort((a,b)=>b.length-a.length)) copy=copy.replaceAll(name.toLowerCase()," ");
+            if (/[0-9$€₫%]/.test(copy)) warnings.push("terms");
+          }
           if (Object.values(answer).some(calendarDate)) warnings.push("calendar_date");
           if (key==="operations") operationsReview(fields,answer,warnings);
           if (campaign) {

@@ -1013,6 +1013,21 @@ it("validates continued edits against owner facts without resending the full con
   expect(data.objective.room.at(-1).status).toBe("unverified");
 });
 
+it.each([true,false])("retains matched notes when the first answer omitted the fact (direct: %s)",async direct=>{
+  const company={...profile,performance:"Workshop attendance was 30 last week.",blocker:"Packaging requires 47 labels."};
+  const {job,store,calls,execute,page}=await setup("ken","What does workshop attendance mean for planning?",
+    "Check the capacity.",undefined,direct?{direct}:undefined,company);
+  page.reply="Attendance was 30.";
+  const before=calls.length;
+  const next=await store.run({...execute,action:"kenMeet",target:"ken",limit:job.limit+1,question:"Which count?"});
+  expect(next.data.objective.room.at(-1)).toMatchObject({status:"answered",answer:page.reply});
+  expect(calls).toHaveLength(before+1);
+  const input=calls.at(-1).data;
+  expect(input.found).toEqual([{key:"performance",text:company.performance}]);
+  expect(input.previous).toEqual({answer:"Check the capacity."});
+  expect(JSON.stringify(input)).not.toContain("47");
+});
+
 it.each([30,47])("allows matched attendance facts but not an unrelated count of %i",async count=>{
   const company={...profile,performance:"Workshop attendance was 30 last week.",blocker:"Packaging requires 47 labels."};
   const reply="Attendance was "+count+".";

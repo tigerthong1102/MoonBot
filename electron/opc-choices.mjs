@@ -184,7 +184,13 @@ const trialMetrics={
 export const operationsSchema={metric:choices(trialMetrics)};
 
 export function proposesOutreach(text) {
-  const value=text.normalize("NFC").toLowerCase().replace(/\s+/gu," ")
+  const normalized=text.normalize("NFC").toLowerCase().replace(/\s+/gu," ");
+  const requests=normalized
+    .replace(/\b(?:never|don't|do not|without) (?:ask(?:ing)?|invit(?:e|ing)|request(?:ing)?)\b/gu,"")
+    .replace(/(?:không|chưa|đừng) (?:mời|nhờ|yêu cầu|liên hệ) /gu," ");
+  if (/\b(?:ask|invite|request) (?:(?:all|each|our|your|the|every|a|existing|potential) ){0,3}(?:customers?|clients?|buyers?|partners?|studios?|guests?|users?)\b/u.test(requests) ||
+      /(?:^|[^\p{L}])(?:mời|nhờ|yêu cầu|liên hệ) (?:(?:các|từng|mọi|tất cả) )?(?:khách|đối tác|studio|người dùng|người mua|học viên)(?!\p{L})/u.test(requests)) return true;
+  const value=normalized
     .replace(/\b(?:do not|don't|never|without) (?:call(?:ing)?|messag(?:e|ing)|phon(?:e|ing)|text(?:ing)?|send(?:ing)?|contact(?:ing)?|publish(?:ing)?|email(?:ing)?)\b/gu,"")
     .replace(/(?:không|chưa) (?:gửi|nhắn tin|liên hệ|gọi điện|gọi cho|đăng (?:bài|tải|lên))(?=\s|$|[.!?,;])/gu,"")
     // Exempt only the action with an explicit test destination. Keep any

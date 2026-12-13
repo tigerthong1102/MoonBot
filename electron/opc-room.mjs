@@ -97,14 +97,18 @@ export async function continueAdvice(job,ask,review,profile) {
   const location=place && {country:place.country,state:place.state,city:place.city,form:place.form,operates:place.operates};
   const outcome=reportedOutcome(job.measurements?.at(-1)??job.outcome);
   const vi=profile.locale==="vi";
-  const guidance=chiefBrief(profile.locale)+(outcome?(vi?
+  const current=vi?
+    " Chỉ trả lời question theo định dạng mới nhất. goal và previous là lịch sử. Dùng ghi chú found làm dữ kiện khi phù hợp.":
+    " Answer only question in its requested format. Treat goal and previous as history. Use relevant facts in found.";
+  const guidance=chiefBrief(profile.locale)+current+(outcome?(vi?
     " Câu hỏi về số liệu: chọn status theo đại lượng được hỏi. gap = còn thiếu, actual = đã đạt, target = mục tiêu, reach = đã tiếp cận, summary = tổng hợp. Chỉ chọn advice nếu chủ muốn lời khuyên. Không viết số trong lời khuyên.":
     " For measurements select the requested field in status. gap = shortfall, actual = achieved, target = goal, reach = exposure, summary = overview. Choose advice only when advice is requested. No numbers in advice."):(vi?
     " Câu trước chỉ là giả thuyết. Khi kiểm chứng, chọn bằng chứng phân biệt được các nguyên nhân. Không đo lại chính triệu chứng. Nêu giới hạn suy luận.":
     " Earlier replies are unverified. When testing a hypothesis choose evidence that distinguishes competing explanations, avoid measuring the symptom again and state what remains uncertain."));
   const fields=["actual","gap","target"];
   if (outcome?.metric==="leads") fields.push("reach");
-  const response=await ask("ken",guidance,{goal:job.goal,product,audience,location,previous,question,outcome},
+  const found=job.found?.length?job.found:undefined;
+  const response=await ask("ken",guidance,{goal:job.goal,product,audience,location,found,previous,question,outcome},
     outcome?["answer","status"]:["answer"],last?.call??job.calls[job.direct?0:1].id,
     outcome?{status:{enum:["advice","summary",...fields]}}:undefined);
   if (outcome && response.status!=="advice") {

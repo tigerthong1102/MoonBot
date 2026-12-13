@@ -1,3 +1,4 @@
+import { memoryPanel } from "./memory-ui.js";
 import { sheetPanel } from "./sheet-ui.js";
 const byId = (id) => document.getElementById(id);
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -21,6 +22,18 @@ export function workPanel({ api, usd, refresh, bind }) {
     epoch = 0,
     busy = false;
   const sheet = sheetPanel(form, progress, display);
+  const memory = memoryPanel({ api, usd, refresh, bind,
+    chat: () => !busy && job?.kind === "chat" ? output.textContent : "",
+    insert(note) {
+      if (busy || job?.done || kind.value !== "chat" || byId("workspace").hidden) return false;
+      const draft = [text.value, note].filter(Boolean).join("\n\n");
+      if (new TextEncoder().encode(draft).length > 6000) return false;
+      text.value = draft;
+      text.focus();
+      display();
+      return true;
+    },
+  });
   const labels = {
     assistant: "Trợ lý",
     chief: "Điều hành",
@@ -333,6 +346,7 @@ export function workPanel({ api, usd, refresh, bind }) {
   );
   return (account) => {
     const g = account?.period;
+    memory(account);
     canParallel = g?.concurrency === 5;
     if (period !== g?.id || !account) {
       previous = undefined;

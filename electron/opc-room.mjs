@@ -1,7 +1,9 @@
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
 
 function requireRoom(job,body) {
-  if (!job?.autoTeam || !job.team || job.id!==body.objective || !["accepted","review"].includes(job.status))
+  const advisory=job?.advisory && !job.team && !job.roles.length && !job.answers.length &&
+    job.summary?.decision && !job.summary.replaced?.length;
+  if (!job?.autoTeam || !(job.team || advisory) || job.id!==body.objective || !["accepted","review"].includes(job.status))
     throw new Fault(409,"opc_changed");
 }
 
@@ -58,4 +60,19 @@ export async function discuss(job,ask,locale) {
   if (length>maxLength || (length===maxLength && !/[.!?。？！][”’"')]*$/u.test(reply.answer.trimEnd())))
     throw new Fault(409,"opc_local_failed");
   return reply.answer;
+}
+
+export async function continueAdvice(job,ask,review,profile) {
+  const question=job.room.at(-1).question;
+  const last=job.room.findLast(turn=>turn.status==="answered" && !turn.reused);
+  const previous=last?{question:last.question,answer:last.answer}:{answer:job.summary.decision};
+  const {product,audience}=profile;
+  const place=job.locality;
+  const location=place && {country:place.country,state:place.state,city:place.city,form:place.form,operates:place.operates};
+  const guidance="You are Ken, CEO for a solo founder. Respond only to the latest question in the requested form. Treat the previous answer as unverified. If asked how to check something, give the first concrete check and the evidence still needed. A discrepancy is a reason to investigate, never proof of a cause. No diagnosis, claims of execution or tax or legal conclusions. Respect the founder's constraints.";
+  const response=await ask("ken",guidance,{goal:job.goal,product,audience,location,previous,question},
+    ["answer"],last?.call??job.calls[1].id);
+  const summary=review(response,[job.goal,previous.question,question].filter(Boolean).join("\n"));
+  if (summary.replaced?.length) throw new Fault(409,"opc_local_failed");
+  return summary.decision;
 }

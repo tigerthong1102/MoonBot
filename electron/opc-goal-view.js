@@ -275,7 +275,8 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   }
   if (["review","accepted"].includes(o.status) && !data.paused && !data.stale &&
       o.answers.some(a=>a.film && !a.warnings?.length)) box.append(marginPanel(node,t,locale));
-  if (o.autoTeam && o.team && ["review","accepted"].includes(o.status) && !data.paused && !data.stale)
+  if (o.autoTeam && (o.team || (o.advisory && !o.summary?.replaced?.length)) &&
+      ["review","accepted"].includes(o.status) && !data.paused && !data.stale)
     box.append(roomPanel(o,{node,t,names,scope,button,request,launch}));
   if (o.status==="review" && !data.paused && !data.stale) {
     const check=checkbox(box,t("checkedFacts"));

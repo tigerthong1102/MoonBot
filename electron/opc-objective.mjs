@@ -1,7 +1,7 @@
 import {needsReach} from "./opc-measurement.js";
 import {reviewCost} from "../apps/ai-pilot/opc-ken-history.mjs";
 import {approvedPolicyCheck,filmInvitation,campaignForTest,audienceTest,buyerQuestion,buyerQuestionsFor,pitchTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
-import {openTurn,checkTask,discuss,finishTurn} from "./opc-room.mjs";
+import {openTurn,checkTask,continueAdvice,discuss,finishTurn} from "./opc-room.mjs";
 import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
 import {canRevise} from "./opc-revisions.js";
 import {adjust,intervention,assemble,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
@@ -227,8 +227,10 @@ export function localObjectives(http,execute) {
         check(Object.keys(answer).length===keys.length && keys.every(k=>constraints?.[k]?.type==="array"?Array.isArray(answer[k]):plain(answer[k],1200)),"opc_local_failed");
         return answer;
       }
+      const assess=(response,goal)=>reviewAdvice(response,record.profile.locale==="vi",
+        value=>mentionsOffer(value,record.profile.product),goal,record.profile);
       if (meeting) {
-        const answer=await discuss(objective,ask,record.profile.locale);
+        const answer=objective.advisory?await continueAdvice(objective,ask,assess,record.profile):await discuss(objective,ask,record.profile.locale);
         current();
         return save(finishTurn(objective,"answered",answer,record.revision+1));
       }
@@ -243,7 +245,7 @@ export function localObjectives(http,execute) {
             "You are Ken, the founder's CEO. Match the requested scope, tone and format. For writing return only the finished text for its reader. For explanations give conditional mechanisms without prescribing action. For decisions weigh tradeoffs under the stated constraints, suggest a small reversible test and how to measure it. If data is missing state conditions. Never assume costs, deadlines or results.";
           const proposal=await ask("ken",guidance,
             {goal:objective.goal,product,audience,stage,found,outcome:objective.outcome,locality:objective.locality},["answer"]);
-          const summary=reviewAdvice(proposal,record.profile.locale==="vi",value=>mentionsOffer(value,product),objective.goal,record.profile);
+          const summary=assess(proposal,objective.goal);
           return save({...objective,roles,lead,found,missing,advisory:true,summary,status:"review",finishedAt:Date.now()});
         }
         const models=await roster(http,signal,roles,objective.model,objective.digest);

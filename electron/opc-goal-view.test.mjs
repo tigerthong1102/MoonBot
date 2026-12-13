@@ -316,3 +316,25 @@ it("keeps a rejected advisory field out of acceptance even if the checkbox chang
   expect(action("accept").disabled).toBe(true);
   expect(action("reject").disabled).toBe(false);
 });
+
+it.each(["vi","en"])("offers private follow-ups without a team selector in %s",locale=>{
+  const request=vi.fn(),objective={id:"goal",autoTeam:true,advisory:true,status:"review",model:"mine",
+    summary:{decision:"Suggested approach."},limit:2,calls:[],roles:[],answers:[]};
+  const draw=(overrides={})=>goalView({id:"company",revision:8,objective:{...objective,...overrides}},
+    {node,locale,request,t:k=>k});
+  const view=draw(),question=view.querySelector("textarea"),panel=question.closest("details");
+  expect(panel.textContent).toContain(goalText(locale,"kenGoal.followUp"));
+  expect(panel.textContent).not.toContain(goalText(locale,"kenGoal.replyBy"));
+  const ask=panel.querySelector("button");
+  expect(ask.disabled).toBe(true);
+  question.value="  Why?  ";
+  question.dispatchEvent(new Event("input",{bubbles:true}));
+  ask.click();
+  expect(request).toHaveBeenCalledWith("kenMeet",expect.objectContaining({
+    objective:"goal",target:"ken",model:"mine",question:"Why?",limit:3,revision:8,
+  }));
+  expect(draw({summary:{decision:"Blocked",replaced:["decision"]}}).querySelector("textarea")).toBeNull();
+  const previous=draw({room:[{target:"ken",status:"answered",question:"Why?",answer:"Because.",reused:true}]});
+  expect(previous.querySelector("textarea").closest("details").open).toBe(true);
+  expect(previous.textContent).toContain(goalText(locale,"kenGoal.reusedAnswer"));
+});

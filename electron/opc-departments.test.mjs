@@ -41,7 +41,7 @@ async function setup(lead="film",request=goal,post) {
       answer.reference=lead==="sales"?"none":"youtube";
       answer.tools=lead==="ken"?["film"]:lead==="film"?["film","marketing"]:[lead];
     }
-    if (lead==="ken" && answer.answer) answer.answer=post??"The choice depends on when the work gets paid.";
+    if (lead==="ken" && answer.answer) answer.answer=page.reply??post??"The choice depends on when the work gets paid.";
     if (answer.focus) {
       calls.at(-1).format=input.format.properties;
       if (page.truncated) return Response.json({model:input.model,done:true,done_reason:"length",
@@ -525,4 +525,66 @@ it("keeps ordinary replies when the next question only shares a word prefix",asy
     expect(data.update).toBeUndefined();
     return {answer:"Check assumptions first."};
   });
+});
+
+it("continues a direct answer privately with a bounded context, stable choice and separate approval",async()=>{
+  const {store,calls,sources,execute,job}=await setup("ken","Explain the difference.");
+  const turn={...execute,action:"kenMeet",model,target:"ken",limit:job.limit+1,question:"What if demand changes?"};
+  for (const change of [{target:"film"},{model:small},{limit:turn.limit+1},{question:"  "},{question:"x".repeat(401)}])
+    expect((await store.run({...turn,...change})).error).toBe("opc_invalid");
+  expect(calls).toHaveLength(2);
+  const first=(await store.run(turn)).data;
+  expect(first.objective.status).toBe("review");
+  expect(first.objective.summary).toEqual(job.summary);
+  expect(first.objective.calls[2].dependsOn).toEqual([job.calls[1].id]);
+  expect(first.objective.room[0].status).toBe("answered");
+  expect(calls[2].data.previous).toEqual({answer:job.summary.decision});
+  const next=(data,question=turn.question)=>store.run({...turn,question,revision:data.revision,limit:data.objective.limit+1});
+  let data=(await next(first)).data;
+  expect(data.objective.room[1].reused).toBe(true);
+  expect(data.objective.calls).toHaveLength(3);
+  data=(await next(data,"No additional staff.")).data;
+  expect(calls[3].data.previous).toEqual({question:turn.question,answer:first.objective.room[0].answer});
+  expect(data.objective.calls.at(-1).dependsOn).toEqual([first.objective.calls[2].id]);
+  data=(await store.run({...execute,action:"kenAccept",revision:data.revision,checkedFacts:true})).data;
+  for (let i=0;i<3;i++) data=(await next(data,"What about option "+i+"?")).data;
+  expect(data.objective.status).toBe("accepted");
+  expect(data.objective.summary).toEqual(job.summary);
+  expect((await next(data,"One more")).error).toBe("opc_invalid");
+  expect(calls).toHaveLength(7);
+  expect(calls.every(call=>call.model===model)).toBe(true);
+  expect(JSON.stringify(calls)).not.toContain("Private");
+  expect(calls.at(-1).data.previous.question).toBe("What about option 1?");
+  expect(JSON.stringify(calls.at(-1).data)).not.toContain("No additional staff.");
+  expect(sources).toEqual([]);
+});
+
+it("keeps unverified follow-ups out of history, reuse and the reviewed draft",async()=>{
+  const {store,execute,job,calls,page}=await setup("ken","Explain planning.");
+  page.reply="Expect 567 orders.";
+  const turn={...execute,action:"kenMeet",target:"ken",limit:job.limit+1,question:"How would I test this?"};
+  const first=(await store.run(turn)).data;
+  expect(first.objective.room[0].status).toBe("failed");
+  expect(JSON.stringify(first.objective)).not.toContain(page.reply);
+  expect(first.objective.calls).toHaveLength(3);
+  expect(first.objective.summary).toEqual(job.summary);
+  page.reply="Try a small test first.";
+  const second=(await store.run({...turn,revision:first.revision,limit:first.objective.limit+1})).data;
+  expect(second.objective.room[1]).toMatchObject({status:"answered",answer:page.reply});
+  expect(calls.at(-1).data.previous.answer).toBe(job.summary.decision);
+  expect(calls).toHaveLength(4);
+});
+
+it("passes only the approved local context and never continues an answer blocked from review",async()=>{
+  const {continueAdvice}=await import("./opc-room.mjs");
+  const question="What would change in another city?";
+  const {store,execute,job,calls}=await setup("ken","Explain the prerequisites.","Sales increased by 38%.");
+  expect((await store.run({...execute,action:"kenMeet",target:"ken",limit:job.limit+1,question})).error).toBe("opc_changed");
+  expect(calls).toHaveLength(2);
+  const place={country:"Canada",state:"Ontario",city:"Toronto",form:"Cooperative"};
+  const ask=vi.fn(async()=>({answer:"Verify the location first."}));
+  await continueAdvice({...job,summary:{decision:"Initial answer."},locality:{...place,sources:[{excerpt:"Old source"}]},
+    room:[{target:"ken",question,status:"running"}]},ask,result=>({decision:result.answer}),profile);
+  expect(ask.mock.calls[0][2]).toEqual({goal:job.goal,question,product:profile.product,audience:profile.audience,
+    location:place,previous:{answer:"Initial answer."}});
 });

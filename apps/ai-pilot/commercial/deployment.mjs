@@ -44,7 +44,7 @@ export async function checkDestination(api, config, secret) {
   );
 }
 
-export async function verifyPayments(config, env, http = fetch) {
+export async function verifyPayments(config, env, http = fetch, published = plans) {
   const environment = env.PADDLE_ENVIRONMENT;
   check(config.environment === environment && ["sandbox", "live"].includes(environment), "environment");
   for (const origin of [config.origin, config.accounts]) {
@@ -63,7 +63,9 @@ export async function verifyPayments(config, env, http = fetch) {
   const products = new Set(),
     prices = new Set();
   for (const p of plans) {
-    const entry = config[p.id];
+    const rate = published.find((item) => item.id === p.id);
+    check(rate && Number.isSafeInteger(rate.amount) && rate.amount > 0, "paddle_mapping");
+    const entry = { ...config[p.id], price: rate.price ?? config[p.id]?.price };
     check(
       /^pro_[a-z0-9]{26}$/.test(entry?.product) &&
         /^pri_[a-z0-9]{26}$/.test(entry.price) &&
@@ -82,7 +84,7 @@ export async function verifyPayments(config, env, http = fetch) {
     );
     const price = await api("/prices/" + entry.price);
     check(price.id === entry.price, "price_review");
-    validatePrice(price, p, entry.product);
+    validatePrice(price, rate, entry.product);
     products.add(entry.product);
     prices.add(entry.price);
   }

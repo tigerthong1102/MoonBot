@@ -61,7 +61,7 @@ export function serveCommercial(env, mobile) {
         });
     };
     const verify = async (plan, owner) => {
-      const result = await preflight(raw, env);
+      const result = await preflight(raw, env, undefined, s.catalog);
       remember(result.routes);
       if (plan) {
         const contract = s.contract(owner);

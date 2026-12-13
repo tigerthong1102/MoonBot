@@ -5,7 +5,7 @@ import { models, openRouter, availableRoutes } from "./inference.mjs";
 import { verifyPayments } from "./deployment.mjs";
 import { requireState as check } from "./periods.mjs";
 
-export async function preflight(config, env, http = fetch) {
+export async function preflight(config, env, http = fetch, catalog) {
   check(config.environment === "sandbox" && env.PADDLE_ENVIRONMENT === "sandbox", "sandbox_only");
   check(
     new URL(config.origin).origin === config.origin &&
@@ -26,7 +26,8 @@ export async function preflight(config, env, http = fetch) {
     [config.workspace, config.guardrail].every((v) => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v)),
     "workspace_or_policy",
   );
-  await verifyPayments(config, env, http);
+  const snapshot = catalog?.read();
+  await verifyPayments(config, env, http, snapshot?.plans);
   const router = openRouter(http);
   const key = env.OPENROUTER_MANAGEMENT_KEY;
   const { data } = await router(
@@ -52,6 +53,7 @@ export async function preflight(config, env, http = fetch) {
     ),
     "unexpected_staging_key",
   );
+  if (snapshot) check(catalog.read().revision === snapshot.revision, "stale_catalog");
   return {
     environment: "sandbox",
     lifetimeLimit,

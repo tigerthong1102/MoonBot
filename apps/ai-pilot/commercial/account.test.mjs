@@ -164,6 +164,10 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
   const revised = await (await post("/account", b)).json();
   assert.equal(revised.revision, 2);
   assert.equal(revised.plans[0].daily, 100000);
+  await post("/admin", admin, { action: "pause", subject: "checkout", confirm: "pause:checkout" });
+  billing.preflight = async () => s.catalog.publish("admin", 2, s.catalog.read().plans);
+  assert.equal((await (await post("/admin", admin, openCheckout)).json()).error, "stale_catalog");
+  assert.equal(s.get("SELECT paused FROM ai_controls WHERE scope='checkout'").paused, 1);
   assert.equal((await post("/logout", a)).status, 200);
   assert.equal((await post("/account", a)).status, 401);
   assert.equal((await post("/account", b)).status, 200);

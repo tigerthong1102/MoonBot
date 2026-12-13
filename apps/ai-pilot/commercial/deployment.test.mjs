@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { verifyPayments } from "./deployment.mjs";
 import { preflight } from "./check-staging.mjs";
-import { config, id } from "./paddle-fixture.mjs";
+import { config, fixture, id } from "./paddle-fixture.mjs";
 import { plans } from "./catalog.mjs";
 import { models } from "./inference.mjs";
 
@@ -136,4 +136,45 @@ test("Paddle sandbox uses the full Base64 alphabet in the signing secret", async
   await assert.rejects(verifyPayments(c, env, http), /notification_review/);
   env.PADDLE_WEBHOOK_SECRET = prefix + "x".repeat(30) + " /";
   await assert.rejects(verifyPayments(c, env, http), /notification_configuration/);
+});
+
+test("checkout checks the current published USD prices even after retiring the original Plus price", async () => {
+  const { c, env, http } = setup("sandbox");
+  const { s } = fixture();
+  const rate = { plan: "plus", amount: 2300, allowance: 12000000, price: id("pri", 80) };
+  s.catalog.recordRate("founder", 1, rate);
+  const items = s.catalog.read().plans;
+  items[0].name = "My Plus";
+  s.catalog.publish("founder", 2, items);
+  const calls = [];
+  let amount = "2300";
+  const remote = async (raw, init) => {
+    const url = new URL(raw);
+    if (!url.pathname.startsWith("/prices/")) return http(raw, init);
+    calls.push(url.pathname);
+    if (url.pathname === "/prices/" + c.plus.price) throw new Error("retired_price");
+    if (url.pathname !== "/prices/" + rate.price) return http(raw, init);
+    const { data } = await (await http(new URL("/prices/" + c.plus.price, url), init)).json();
+    data.id = rate.price;
+    data.unit_price.amount = amount;
+    return Response.json({ data });
+  };
+  const result = await preflight(c, env, remote, s.catalog);
+  assert.equal(result.prices, 3);
+  assert.deepEqual(calls, [rate.price, c.super.price, c.ultra.price].map((v) => "/prices/" + v));
+  assert.equal(c.plus.price, id("pri", 0));
+  assert.equal(s.catalog.read(1).plans[0].amount, 1900);
+  amount = "2301";
+  await assert.rejects(preflight(c, env, remote, s.catalog), /price_review/);
+  await assert.rejects(preflight(c, env, remote), /retired_price/);
+});
+
+test("a change during remote checks invalidates the preflight result", async () => {
+  const { c, env, http } = setup("sandbox");
+  const { s } = fixture();
+  const change = async (raw, init) => {
+    if (new URL(raw).pathname.endsWith("/keys")) s.catalog.publish("founder", 1, s.catalog.read().plans);
+    return http(raw, init);
+  };
+  await assert.rejects(preflight(c, env, change, s.catalog), /stale_catalog/);
 });

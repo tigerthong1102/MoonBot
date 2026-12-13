@@ -327,6 +327,7 @@ export function accountServer(
                 ...models.map((m) => "model:" + m),
               ].includes(subject),
             );
+            let verifyResume;
             if (action === "resume" && subject === "checkout") {
               check(typeof billing.preflight === "function", "preflight_required");
               const lastControl = () =>
@@ -335,11 +336,16 @@ export function accountServer(
                   subject,
                 ).id;
               const revision = lastControl();
+              const catalogRevision = s.catalog.read().revision;
               await billing.preflight();
               await authorize();
-              check(lastControl() === revision, "control_changed");
+              verifyResume = () => {
+                check(lastControl() === revision, "control_changed");
+                check(s.catalog.read().revision === catalogRevision, "stale_catalog");
+              };
             }
             s.ledger.tx(() => {
+              verifyResume?.();
               s.run(
                 "INSERT INTO ai_controls VALUES(?,?) ON CONFLICT(scope) DO UPDATE SET paused=excluded.paused",
                 subject,

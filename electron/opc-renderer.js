@@ -1,4 +1,4 @@
-import {goalView,goalText} from "./opc-goal-view.js";
+import {goalView,goalText,localModelPicker} from "./opc-goal-view.js";
 import {installCompany} from "../apps/ai-pilot/opc-ui.js";
 import {companyText} from "../apps/ai-pilot/opc-copy.js";
 
@@ -42,7 +42,7 @@ function workspace(locale,sample) {
     if (result.error) throw Object.assign(new Error(), {code:result.error});
     return {json:async () => result.data};
   }
-  const reset = installCompany({el,api,locale,owner:()=>"desktop",localOnly:true,privateProfile:!sample,goalView,goalText});
+  const reset = installCompany({el,api,locale,owner:()=>"desktop",localOnly:true,privateProfile:!sample,goalView,goalText,localModelPicker});
   if (typeof window.company?.run !== "function") throw new Error("Local company preview unavailable");
   reset("pilot");
   el("loadError").hidden = true;

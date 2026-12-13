@@ -13,18 +13,46 @@ export async function query(http,route,signal,body) {
   const chunks=[];
   for await (const chunk of response.body) {
     size+=chunk.length;
-    if (size>512*1024) fail();
+    if (size>(route==="tags"?4*1024*1024:512*1024)) fail();
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString());
 }
 
+function localName(model) {
+  return typeof model==="string" && model.length<=161 && !/cloud/i.test(model) &&
+    /^(?:[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,79}\/){0,2}[a-zA-Z0-9._-]{1,80}:[a-zA-Z0-9._-]{1,80}$/.test(model);
+}
+
+function eligible(row) {
+  return localName(row.name) && row.name===row.model && ["gguf","safetensors"].includes(row.details?.format) &&
+    !row.remote_host && !row.remote_model && /^[a-f0-9]{64}$/.test(row.digest) && row.size>0 &&
+    !/^bert$/i.test(row.details?.family) &&
+    (!Array.isArray(row.capabilities) || row.capabilities.includes("completion"));
+}
+
 export function localDrafts(http,read,save) {
   let active,closed=false;
+  let listing;
+  const lifetime=new AbortController();
+  async function list() {
+    try {
+      const signal=AbortSignal.any([lifetime.signal,AbortSignal.timeout(5000)]);
+      const tags=await query(http,"tags",signal);
+      if (signal.aborted || !Array.isArray(tags.models)) fail();
+      const names=new Map();
+      for (const row of tags.models) {
+        const id=row?.name;
+        if (typeof id!=="string" || !id.trim() || id.length>512 || /\p{Cc}/u.test(id) || names.has(id)) continue;
+        names.set(id,{id,available:eligible(row)});
+      }
+      return {data:[...names.values()]};
+    } catch { return {error:"opc_local_failed"}; }
+    finally { listing=undefined; }
+  }
   async function generate({id,revision,kind,model,confirm}) {
     if (closed || active || confirm!==id || !["marketing","sales"].includes(kind) ||
-        typeof model!=="string" || !/^[a-zA-Z0-9._-]{1,80}:[a-zA-Z0-9._-]{1,80}$/.test(model) ||
-        /cloud/i.test(model)) return {error:"opc_local_failed"};
+        !localName(model)) return {error:"opc_local_failed"};
     const controller=new AbortController();
     active=controller;
     const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(90000)]);
@@ -67,7 +95,7 @@ export function localDrafts(http,read,save) {
       return {error:error instanceof Fault?error.message:"opc_local_failed"};
     } finally { active=undefined; }
   }
-  return {generate,close(){closed=true;active?.abort();}};
+  return {generate,models:()=>listing??=list(),close(){closed=true;lifetime.abort();active?.abort();}};
 }
 
 function compose(f,sales,next) {
@@ -90,14 +118,14 @@ function compose(f,sales,next) {
 
 
 export async function installedModel(http,model,signal) {
-  if (typeof model!=="string" || !/^[a-zA-Z0-9._-]{1,80}:[a-zA-Z0-9._-]{1,80}$/.test(model) || /cloud/i.test(model)) fail();
+  if (!localName(model)) fail();
   const tags=await query(http,"tags",signal);
-  const installed=tags.models.find(m=>m.name===model && m.model===model);
-  if (!installed || !["gguf","safetensors"].includes(installed.details?.format) || installed.remote_host || installed.remote_model ||
-      !/^[a-f0-9]{64}$/.test(installed.digest) || !(installed.size>0)) fail();
+  const installed=tags.models.find(m=>m?.name===model);
+  if (!installed || !eligible(installed)) fail();
   if (signal.aborted) fail();
   const info=await query(http,"show",signal,{model});
   if (signal.aborted || info.remote_host || info.remote_model ||
+      (Array.isArray(info.capabilities) && !info.capabilities.includes("completion")) ||
       info.details?.format!==installed.details.format || !info.model_info?.["general.architecture"]) fail();
   return installed;
 }

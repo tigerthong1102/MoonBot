@@ -138,3 +138,39 @@ it("keeps company discussion bounded, routes to the approved model and preserves
   expect(data.objective.answers).toEqual(checked.objective.answers);
   expect(data.objective.summary).toEqual(checked.objective.summary);
 });
+
+it("keeps a short marketing post unrelated to animation",async()=>{
+  const {assemble}=await import("./opc-departments.mjs");
+  const brief={...profile,product:"Garden service"};
+  const result=await assemble(async(_,__,data,keys)=>{
+    expect(keys).not.toContain("film");
+    return Object.fromEntries(keys.map(k=>[k,k==="lead"?"marketing":"skip"]));
+  },"Create a short marketing post for our gardening service",brief);
+  expect(result.roles).toEqual(["marketing"]);
+});
+
+it("allows the dependent marketing repair after the final film correction",async()=>{
+  const {store,execute}=await setup();
+  let record=(await store.run(execute)).data;
+  for (const role of ["marketing","film","marketing"]) {
+    const body={...execute,action:"kenCorrect",role,feedback:"Review the current film",revision:record.revision,limit:record.objective.limit+2};
+    record=(await store.run(body)).data;
+    expect(record.objective.status).toBe("review");
+  }
+  expect(record.objective.answers[2].warnings).toEqual([]);
+  const result=await store.run({...execute,action:"kenAccept",revision:record.revision,checkedFacts:true});
+  expect(result.data.objective.status).toBe("accepted");
+});
+
+it.each(["opening","title","audience"])("locks every other film field for a %s experiment",async variable=>{
+  const {produceShort}=await import("./opc-film.mjs");
+  const film={hero:"firefly",palette:"jade",ending:"lighthouse",business:"commission",captions:["Home","Start","Storm","Arrive"]};
+  const answer=await produceShort(async(_,__,data,keys)=>{
+    expect(data.baseline).toEqual(film);
+    expect(keys).toHaveLength(1);
+    return {[keys[0]]:"A new path"};
+  },{locale:"en"},undefined,film,variable);
+  const expected=structuredClone(film);
+  if (variable!=="audience") expected.captions[variable==="title"?0:1]="A new path";
+  expect(answer.film).toEqual(expected);
+});

@@ -17,7 +17,7 @@ export function companySearch(goal,profile) {
 
 export async function assemble(ask,goal,profile,outcome) {
   const context=(goal+" "+profile.product).normalize("NFC").toLowerCase();
-  const movie=/phim|hoạt hình|\b(?:films?|movies?|animation|animated|shorts?)\b/u.test(context);
+  const movie=/phim|hoạt hình|\b(?:films?|movies?|animation|animated short|youtube shorts?)\b/u.test(context);
   const youtube=/youtube/u.test(context);
   const source=youtube?videoSource:/\bn8n\b/u.test(context)?"https://n8n.io/pricing/":null;
   const found=companySearch(goal,profile);
@@ -31,7 +31,7 @@ export async function assemble(ask,goal,profile,outcome) {
   if (Object.keys(options).some(k=>!options[k].enum.includes(choice[k]))) invalid();
   const request=goal.normalize("NFC").toLowerCase();
   const explicit={
-    film:/(?:sản xuất|dựng|làm|tạo).{0,30}phim|\b(?:make|produce|create|animate)\b.{0,38}\b(?:movie|film|animation|short)\b/u,
+    film:/(?:sản xuất|dựng|làm|tạo).{0,30}phim|\b(?:make|produce|create|animate)\b.{0,38}\b(?:movie|film|animation|animated short|youtube short)\b/u,
     marketing:/tiếp thị|quảng bá|\b(?:marketing|promote|campaign)\b/u,
     research:/chính sách|nghiên cứu|tra cứu|\b(?:policy|research|pricing)\b/u,
     sales:/trả lời khách|phản hồi khách|\breply to (?:a |the )?(?:buyer|customer)\b/u,

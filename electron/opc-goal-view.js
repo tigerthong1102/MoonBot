@@ -1,5 +1,6 @@
 import {roomPanel} from "./opc-room-view.js";
 import {placeEditor,displayPlace} from "./opc-place.js";
+import {canRevise} from "./opc-revisions.js";
 import {filmPlayer} from "./opc-animation.js";
 import {objectiveContract,specialistIds} from "../apps/ai-pilot/opc-objective.js";
 
@@ -183,7 +184,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
       if (a.warnings.includes("missing_citation")) item.append(node("p",t("kenGoal.citation")));
       item.append(node("p",t("kenGoal.corrections")));
     }
-    if (o.status==="review" && o.limit<o.roles.length+6+Number(!!o.autoTeam)+(o.room?.length??0) && !data.paused && !data.stale) {
+    if (o.status==="review" && canRevise(o,a.key) && !data.paused && !data.stale) {
       const feedback=node("textarea");
       feedback.maxLength=300;
       const label=node("label",t("kenGoal.feedback").replace("{role}",names[a.key]));
@@ -234,7 +235,9 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
       option.value=key;
       metric.append(option);
     }
-    panel.append(metric);
+    const metricLabel=node("label",t("kenGoal.metric"));
+    metricLabel.append(metric);
+    panel.append(metricLabel);
     const field=(key,type)=>{
       const label=node("label",t("kenGoal."+key)),input=node("input");
       input.type=type;

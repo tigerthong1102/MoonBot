@@ -147,3 +147,9 @@ it("requires source permission, honors each explicit model and shows the remaini
   expect(request).toHaveBeenCalledWith("kenApprove",expect.objectContaining({model:"director:9b",publicResearch:true,
     departmentModels:{research:"worker:3b",film:"director:9b"}}));
 });
+
+it("labels the measurement selector",()=>{
+  const objective={status:"accepted",roles:["film"],answers:[],calls:[]};
+  const view=goalView({objective},{node,locale:"en",t:k=>k});
+  expect(view.querySelector("select").closest("label").textContent).toContain("Metric to track");
+});

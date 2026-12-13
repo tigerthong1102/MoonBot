@@ -601,6 +601,8 @@ for(const [locale,reply] of [
   ["en","Test the temperature by hand."],
   ["en","Touch the hot surface."],
   ["en","Never touch hot metal. Test the heat by hand."],
+  ["en","Never check the logs but test the temperature by hand."],
+  ["vi","Không đo bằng thiết bị, hãy dùng tay cảm nhận độ nóng."],
 ]) test("Ken withholds a possible burn hazard from review and reuse: "+reply,async t=>{
   const {body,post,options,calls,s}=await setup(t,"Compare records.",locale);
   options.reply=reply.normalize("NFD");
@@ -643,6 +645,10 @@ for(const reply of [
   "Kiểm tra dữ liệu nhiệt độ bằng tay.",
   "Nhập dữ liệu nhiệt độ bằng tay.",
   "Nhập kết quả đo nhiệt độ bằng tay.",
+  "Never test the temperature by hand. Ask a qualified professional to review the records.",
+  "Don’t use your bare hands to check the heat.",
+  "Đừng đo nhiệt độ bằng tay.",
+  "Không dùng tay cảm nhận độ nóng.",
   "Do not touch the hot surface.",
   "Không được chạm vào bề mặt nóng.",
 ]) test("Ken can still work with recorded temperatures: "+reply,async t=>{
@@ -690,6 +696,10 @@ for (const [goal,reply,status] of [
   ["Không liên hệ ai.", "Tập trung vào việc đàm phán lại với bên mua.", "rejected"],
   ["Không liên hệ ai.", "Không thương lượng với họ. Hãy rà lại hồ sơ.", "review"],
   ["No outreach.", "Negotiate with them before continuing.", "rejected"],
+  ["Không liên hệ ai.", "Yêu cầu mọi người xác nhận vào nhóm chat.", "rejected"],
+  ["Không liên hệ ai.", "Không yêu cầu mọi người xác nhận vào nhóm chat.", "review"],
+  ["No outreach.", "Ask guests to confirm in the group chat.", "rejected"],
+  ["No outreach.", "Do not ask them but contact the buyer in the group chat.", "rejected"],
   ["Không liên hệ ai.", "Cách này không yêu cầu liên hệ cá nhân.", "review"],
   ["Không liên hệ ai.", "Cách này tránh việc phải liên hệ cá nhân.", "review"],
   ["Không liên hệ ai.", "Đừng tránh việc liên hệ khách ngay.", "rejected"],

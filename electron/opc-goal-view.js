@@ -45,7 +45,7 @@ export function goalView(data,{node,t,request,locale,api,notice}) {
         button(text("Stop","Dừng"),async()=>{
           await api("opc",{action:"kenStop",id,confirm:id,revision:current.revision,objective:job.id,attempt:job.attempt}).catch(()=>{notice.textContent=t("opc_changed");});
         },notice);
-      } catch { /* The final request reports the failure. */ }
+      } catch { return; }
       finally {busy=false;}
     },1000);
     try { await pending; } finally { clearInterval(timer); }
@@ -117,8 +117,9 @@ export function goalView(data,{node,t,request,locale,api,notice}) {
     if (o.status==="review" && o.limit<o.roles.length+6 && !data.paused && !data.stale) {
       const feedback=node("textarea");
       feedback.maxLength=300;
-      feedback.placeholder=text("What should this specialist correct?","Chuyên viên cần sửa gì?");
-      item.append(feedback);
+      const label=node("label",text("Feedback for ","Góp ý cho ")+names[a.key]);
+      label.append(feedback);
+      item.append(label);
       const correct=button(text("Revise and review again · 2 local calls","Sửa và rà lại · 2 lượt gọi cục bộ"),()=>
         launch("kenCorrect",{model:o.model,role:a.key,feedback:feedback.value,limit:o.limit+2}),item);
       correct.disabled=true;

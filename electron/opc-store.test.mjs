@@ -81,6 +81,7 @@ it("uses one explicit installed model and only marketing fields, then saves a re
   expect(result.data.tasks[0]).toMatchObject({status:"review",modelCalls:1,providerCostMicros:0,
     local:{input:70,output:8,model:body.model},output:expect.stringContaining(profile.product)});
   expect(payload.model).toBe(body.model);
+  expect(payload).toMatchObject({think:false,options:{num_predict:64}});
   expect(JSON.parse(payload.messages[1].content)).not.toHaveProperty("customer");
   expect(payload.messages[1].content).not.toContain(profile.quote);
   expect((await store.run(body)).error).toBe("opc_changed");

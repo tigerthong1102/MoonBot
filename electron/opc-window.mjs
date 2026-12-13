@@ -16,6 +16,7 @@ export function localCompanyWindow({ powerMonitor, language, unavailable, skin =
     if (!current?.store || current.window.isDestroyed() || event.sender !== current.window.webContents ||
         !frame || frame !== event.sender.mainFrame || frame.url !== current.url)
       return { error: "error" };
+    if (body?.action==="kenLabels") return kenLabels();
     return current.store.run(body);
   });
   async function display() {
@@ -99,4 +100,13 @@ export function localCompanyWindow({ powerMonitor, language, unavailable, skin =
     for (const signal of ["suspend","lock-screen"]) powerMonitor.on(signal,display.lock);
   });
   return display;
+}
+
+async function kenLabels() {
+  const [{default:en},{default:vi}]=await Promise.all([
+    import("../src/locales/en.json",{with:{type:"json"}}),
+    import("../src/locales/vi.json",{with:{type:"json"}}),
+  ]);
+  const pick=catalog=>Object.fromEntries(Object.entries(catalog).filter(([key])=>key.startsWith("kenGoal.")));
+  return {en:pick(en),vi:pick(vi)};
 }

@@ -202,7 +202,9 @@ export function localObjectives(http,execute) {
           const evidence=key==="research" ? reference?.evidence ?? await research(http,signal)
             : linked ? reference.evidence : undefined;
           const directions={
-            operations:"In deliverable write ONE concrete internal trial for the stated goal. Use sample data or draft materials within its scope and time frame. Start with a verb. No outreach, sending, publishing or asking strangers for permission. No numbering or minimums. Perform a specific test, never just write a process. Choose the metric that best measures this trial. Never claim success. The application adds approval and recording steps.",
+            operations:fields.locale==="vi"?
+              "Trong deliverable, nêu một phép thử nội bộ để chủ doanh nghiệp kiểm tra chức năng sản phẩm hoặc chất lượng dịch vụ. Mô tả dữ liệu giả, thao tác và kết quả cần quan sát. Chỉ dùng dữ liệu mẫu, không liên hệ bất kỳ ai. Bắt đầu bằng động từ. Trong metric chọn passed nếu đo số ca đạt, conflicts nếu phát hiện xung đột, missing nếu tìm dữ liệu thiếu, rework nếu cần sửa thủ công.":
+              "In deliverable specify one internal test of the product or service. Start with a verb. Describe sample inputs, the action and what the owner should observe. Use fictional records only, with no external contact. Select the most relevant metric for that test.",
             marketing:"deliverable must start with actual ready-to-review post text without a call to action. Choose one reply invitation in cta. Write one short introduction to the product using only approved features. Do not say it is released, available or ready to try. No invitations in deliverable. Exclude internal targets, counts, signup status and ad budget. Use no digits. Choose a channel and select timing in next relative to owner approval. Never offer a demo, link or file. Do not propose phone calls. Do not describe a strategy instead."+(linked?" In basis discuss the n8n excerpt and its relevance or lack thereof. Do not imply market demand or mention competitor terms in the post.":""),
             sales:"Choose a practical follow-up from the allowed topics in deliverable. In pending select the request that needs verification. Use only this inquiry and product. Do not assume a commitment.",
             finance:fields.direction==="in"?
@@ -215,7 +217,7 @@ export function localObjectives(http,execute) {
           const prompt=finance||sales||key==="operations"||(campaign && !linked)?directions[key]:assignment+" "+directions[key]+
             " In basis cite the actual evidence and its limits. Do not introduce amounts or commitments."+(campaign?"":" In next give one specific follow-up.");
           const answer=await ask(key,prompt,
-            {...(sales||finance?{}:{goal,assignment:objective.plan[key]}),fields:finance?{entries:fields.entries,direction:fields.direction}:fields,evidence,
+            {...(sales||finance?{}:key==="operations"?{assignment:objective.plan[key]}:{goal,assignment:objective.plan[key]}),fields:finance?{entries:fields.entries,direction:fields.direction}:fields,evidence,
               previous:sales||finance?undefined:previous,correction:correction?.feedback},
             key==="operations"?["deliverable","metric"]:sales?["deliverable","pending"]:finance?["basis","deliverable"]:campaign?["deliverable",...(linked?["basis"]:[]),"cta","channel","next"]:["deliverable","basis","next"],
             linked?reference.task:undefined,finance?{basis:{enum:fields.entries.map(entry=>entry.category)},

@@ -22,7 +22,8 @@ function account(s, owner) {
   const g = s.current(owner);
   const c = s.contract(owner);
   const latest = s.catalog.read();
-  const pinned = s.catalog.read(c?.revision);
+  const restart = s.restartable(c);
+  const pinned = restart ? latest : s.catalog.read(c?.revision);
   const visible = pinned.plans.map((p, i) => ({ ...p, available: latest.plans[i].available }));
   return {
     revision: latest.revision,
@@ -34,6 +35,7 @@ function account(s, owner) {
     nextAt: c?.nextAt,
     nextPlan: c?.nextPlan,
     subscribed: !!c?.subscription,
+    restart,
     period: g && {
       id: g.id,
       plan: g.plan,
@@ -92,7 +94,7 @@ function dashboard(s) {
 
     controls: s.all("SELECT * FROM ai_controls"),
     accounts:
-      s.all(`SELECT c.owner,c.state,g.payment,g.start,g.end,p.plan,p.frozen,g.credits,g.spent,p.fee,p.tax,k.state provisioning,k.hash,
+      s.all(`SELECT c.owner,c.state,c.retired,g.payment,g.start,g.end,p.plan,p.frozen,g.credits,g.spent,p.fee,p.tax,k.state provisioning,k.hash,
      (SELECT sum(a.held) FROM allocations a JOIN requests r ON a.owner=r.owner AND a.request=r.id WHERE a.grantId=g.id AND r.state='held') pending
      FROM ai_contracts c LEFT JOIN grants g ON g.orderId=c.orderId LEFT JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_keys k ON k.grantId=g.id ORDER BY g.spent DESC LIMIT 200`),
     events: s.all("SELECT id,kind,state,attempts FROM ai_events WHERE state<>'processed' LIMIT 100"),

@@ -376,7 +376,7 @@ async function refresh() {
       }
     });
   }
-  if (a.subscribed) {
+  if (a.subscribed || a.payments.length) {
     action(summary, "Hóa đơn và hỗ trợ thanh toán", () => manage("portal"));
     if (a.renew)
       action(summary, "Hủy gia hạn", () => {
@@ -398,8 +398,8 @@ async function refresh() {
     if (p.daily) node(card, "p", "24 giờ trong kỳ · " + usd(p.daily));
     if (p.weekly) node(card, "p", "7 ngày trong kỳ · " + usd(p.weekly));
     if (!p.available) node(card, "p", "Tạm dừng bán mới");
-    else if (!a.subscribed)
-      action(card, "Chọn gói", async () =>
+    else if (!a.subscribed || a.restart)
+      action(card, a.restart ? "Đăng ký lại" : "Chọn gói", async () =>
         location.assign((await api("checkout", { plan: p.id, revision: a.revision })).url),
       );
     else if (a.renew && p.id !== g?.plan && !a.nextPlan)

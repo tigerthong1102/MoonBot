@@ -35,13 +35,6 @@ export function offers({ ledger, get, run, audit }) {
   ledger.tx(() => {
     ledger.db.exec(`CREATE TABLE IF NOT EXISTS ai_catalog(revision INTEGER PRIMARY KEY,terms TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS ai_usage_window ON requests(owner,created);`);
-    if (
-      !ledger.db
-        .prepare("PRAGMA table_info(ai_contracts)")
-        .all()
-        .some((col) => col.name === "revision")
-    )
-      ledger.db.exec("ALTER TABLE ai_contracts ADD COLUMN revision INTEGER NOT NULL DEFAULT 1");
     run("INSERT OR IGNORE INTO ai_catalog VALUES(1,?)", JSON.stringify(initial));
   });
   function read(revision) {

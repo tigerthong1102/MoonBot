@@ -127,7 +127,7 @@ export function kenPlanning(s,ai,usage) {
     check(quote && body.account===owner && body.confirm===id && period===quote.period &&
       body.retryOf===quote.retryOf && body.limit===limit && quote.models.includes(model),"work_changed");
     check(quote.available>=limit,"allowance_exhausted");
-    const {profile,previous,outcome}=source();
+    const {profile,previous,outcome,reportQuestion}=source();
     const {goal,locale}=profile;
     const task=randomUUID();
     const verify=async()=>{
@@ -162,7 +162,7 @@ export function kenPlanning(s,ai,usage) {
           delivery={incomplete:true,output:locale==="vi"
             ? "Ken đã chặn nội dung có nguy cơ gây bỏng. Hãy nhờ chuyên gia đánh giá an toàn. Đã ghi nhận phí, không tự gọi lại AI."
             : "Ken blocked a possible burn hazard. Ask a qualified professional for a safety assessment. Cost recorded without retrying."};
-        } else if (privateOnly && suggestsContact(reply)) {
+        } else if ((privateOnly || (reportQuestion && excludesContact(reportQuestion))) && suggestsContact(reply)) {
           delivery={incomplete:true,output:locale==="vi"
             ? "Ken phát hiện đề xuất có thể trái yêu cầu không liên hệ nên đã chặn bản nháp. Chi phí đã ghi nhận. Không gửi tin hoặc tự gọi lại AI."
             : "Ken blocked a draft that may conflict with your no-contact instruction. The cost was recorded. No message was sent or extra AI call made."};

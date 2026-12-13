@@ -808,14 +808,23 @@ test("only an explicitly selected last draft accompanies an edit, even after a r
   assert.equal(calls.length,3);
 });
 
-test("an edit preserves the earlier owner's no-contact instruction and cannot reuse blocked work",async t=>{
+for (const reportOnly of [false,true]) test(`Ken enforces no-contact on edits and cannot reuse blocked work (result only: ${reportOnly})`,async t=>{
   const {body,post,options,calls}=await setup(t);
   options.reply="Review the notes.";
   const a=await (await post({...body,action:"kenAsk",question:"No outreach."})).json();
   const edit=record=>({...body,action:"kenAsk",question:"Improve this.",revision:record.revision,
     after:record.tasks[0].id,contextFrom:record.tasks[0].id});
   options.reply="Contact the customer.";
-  const b=await (await post(edit(a))).json();
+  let request=edit(a);
+  if (reportOnly) {
+    const {after:task,id}=request;
+    const accepted=await (await post({id,task,action:"accept",revision:a.revision})).json();
+    const saved=await (await post({id,task,confirm:task,action:"kenOutcome",outcome:"Slow.",revision:accepted.revision})).json();
+    request={...request,action:"kenAdapt",revision:saved.revision,contextFrom:undefined,outcomeFrom:task};
+  }
+  const b=await (await post(request)).json();
+  if (reportOnly) assert.doesNotMatch(JSON.stringify(calls[1].body.messages),/No outreach|Review the notes|Only private/);
+  assert.equal(b.tasks[0].providerCostMicros,4);
   assert.equal(b.tasks[0].status,"rejected");
   assert.match(b.tasks[0].output,/no-contact/);
   assert.equal(b.kenNext.contextFrom,undefined);
@@ -866,9 +875,9 @@ test("a busy Ken edit uses no call or credit and the same quote can be confirmed
   assert.equal(s.active("b").spent,0);
 });
 
-test("only explicit consent shares the owner's result with Ken, including delayed delivery",async t=>{
+for (const both of [true,false]) test(`Ken shares only approved attachments through delayed delivery (draft: ${both})`,async t=>{
   const {body,post,calls,s,options,f,ai}=await setup(t,"Improve class attendance.");
-  options.reply="Test a self-service timetable.";
+  options.reply=both?"Test a self-service timetable.":"Private".repeat(450);
   const question="What can we try? No outreach.";
   const first=await (await post({...body,action:"kenAsk",question})).json();
   const task=first.tasks[0].id;
@@ -877,19 +886,23 @@ test("only explicit consent shares the owner's result with Ken, including delaye
   assert.notEqual((await post(report)).status,200);
   const accepted=await (await post({...report,action:"accept"})).json();
   assert.equal(accepted.kenReportFor,task);
+  assert.equal(accepted.kenNext.outcomeFrom,undefined);
   report.revision=accepted.revision;
   for(const patch of [{task:"wrong"},{account:"b"},{confirm:"other"},{revision:0},{outcome:null},
     {outcome:" "},{outcome:"a\u0000"},{outcome:"x".repeat(601)}])
     assert.notEqual((await post({...report,...patch})).status,200);
-  const turn={...body,action:"kenAdapt",revision:accepted.revision,after:task,contextFrom:task,question:"What now? Allow 7 days."};
+  const turn={...body,action:"kenAdapt",revision:accepted.revision,after:task,...(both?{contextFrom:task}:{outcomeFrom:task}),question:"What now? Allow 7 days."};
   assert.notEqual((await post(turn)).status,200);
   const saved=await (await post(report)).json();
   assert.equal(saved.tasks[0].outcome,outcome);
   assert.equal(saved.kenReportFor,undefined);
+  assert.equal(saved.kenNext.outcomeFrom,task);
+  assert.equal(saved.kenNext.contextFrom,both?task:undefined);
   assert.notEqual((await post({...report,revision:saved.revision,outcome:"replacement"})).status,200);
   assert.notEqual((await post(turn)).status,200);
   turn.revision=saved.revision;
-  for(const patch of [{account:"b"},{contextFrom:undefined},{contextFrom:"other"},{question:""},{after:undefined},{limit:0}])
+  for(const patch of [{account:"b"},{contextFrom:undefined,outcomeFrom:undefined},{contextFrom:"other"},
+    {outcomeFrom:"other"},{contextFrom:task,outcomeFrom:task},{action:"kenAsk",outcomeFrom:task},{question:""},{after:undefined},{limit:0}])
     assert.notEqual((await post({...turn,...patch})).status,200);
   assert.equal(calls.length,1);
   assert.equal(s.active("a").spent,4);
@@ -897,7 +910,7 @@ test("only explicit consent shares the owner's result with Ken, including delaye
   options.reply="Try a mobile-friendly view for 7 days and compare attendance.";
   assert.notEqual((await post({...turn,outcome:"Forged result"})).status,200);
   assert.deepEqual(JSON.parse(calls[1].body.messages[1].content),{goal:first.goal,question:turn.question,
-    previous:{draft:first.tasks[0].output,question},outcome});
+    ...(both?{previous:{draft:first.tasks[0].output,question}}:{}),outcome});
   assert.doesNotMatch(JSON.stringify(calls[1].body.messages),/Private|Internal|Forged/);
   assert.doesNotMatch(calls[1].body.messages[0].content,/Attendance fell/);
   const held=s.get("SELECT request FROM ai_ken_plans WHERE owner='a' AND revision=?",turn.revision);
@@ -907,6 +920,7 @@ test("only explicit consent shares the owner's result with Ken, including delaye
   const view=await (await post({action:"visit",id:body.id})).json();
   assert.equal(view.tasks[0].output,options.reply);
   assert.equal(view.tasks[0].outcomeFrom,task);
+  assert.equal(view.tasks[0].contextFrom,both?task:undefined);
   assert.equal(view.tasks[1].outcome,outcome);
   assert.equal(view.tasks[0].status,"review");
   assert.notEqual((await post(turn)).status,200);

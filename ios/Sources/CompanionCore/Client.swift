@@ -708,7 +708,7 @@ public struct CompanionClient: Sendable {
                   let task = turns.first, task.kind == "ken", !task.id.isEmpty,
                   turns.dropFirst().map(\.id) == previous, !source.tasks.contains(where: { $0.id == task.id }),
                   task.after == previous.first, task.contextFrom == contextFrom,
-                  task.outcomeFrom == (includeOutcome ? contextFrom : nil),
+                  task.outcomeFrom == (includeOutcome ? previous.first : nil),
                   !includeOutcome || turns.dropFirst().first?.outcome == source.tasks.first(where: { $0.ken == true })?.outcome,
                   task.question == question?.trimmingCharacters(in: .whitespacesAndNewlines),
                   task.model == model, task.modelCalls == 1,

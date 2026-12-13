@@ -121,13 +121,13 @@ final class ApprovalClientTests: XCTestCase {
     }
 
     func testKenResultsStaySeparateFromOrdinaryEditsAndCharges() throws {
-        func source(_ status: String = "accepted", result: String = "null") throws -> CompanyRecord {
+        func source(_ status: String = "accepted", result: String = "null", reportID: String = "null") throws -> CompanyRecord {
             try JSONDecoder().decode(CompanyRecord.self, from: Data("""
             {"id":"studio","revision":5,"name":"Studio","goal":"Improve","paused":false,"revoked":false,"stale":false,
              "available":[],"kenReportFor":"a","tasks":[{"id":"a","kind":"ken","ken":true,"model":"chosen",
               "question":"Private question","output":"Private copy","status":"\(status)","outcome":\(result)}],
              "kenNext":{"period":"p","models":["chosen"],"limit":10000,
-             "available":10000,"windows":[],"after":"a","slots":5,"contextFrom":"a"}}
+             "available":10000,"windows":[],"after":"a","slots":5,"contextFrom":"a","outcomeFrom":\(reportID)}}
             """.utf8))
         }
         func report(_ record: CompanyRecord, _ text: String = "  Private change  ") throws -> [String: Any] {
@@ -156,6 +156,17 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertThrowsError(try report(record, " "))
         XCTAssertThrowsError(try ask(record, true))
         XCTAssertThrowsError(try ask(saved, true, context: nil))
+        XCTAssertTrue(CompanyAction.fitsContext(goal: goal, question: long, draft: nil, outcome: long))
+        let offered = try source(result: #""Private change""#, reportID: #""a""#)
+        let resultOnly = try ask(offered, true, context: nil)
+        XCTAssertEqual(resultOnly["action"] as? String, "kenAdapt")
+        XCTAssertNil(resultOnly["contextFrom"])
+        XCTAssertEqual(resultOnly["outcomeFrom"] as? String, "a")
+        XCTAssertFalse(String(describing: resultOnly).contains("Private"))
+        XCTAssertNil(try ask(offered, false, context: nil)["outcomeFrom"])
+        XCTAssertNil(try ask(offered, true)["outcomeFrom"])
+        XCTAssertThrowsError(try ask(source(result: #""Ok""#, reportID: #""b""#), true, context: nil))
+        XCTAssertThrowsError(try ask(source("review", result: #""Ok""#, reportID: #""a""#), true, context: nil))
         XCTAssertEqual(try ask(saved, false)["action"] as? String, "kenAsk")
         let adapted = try ask(saved, true)
         XCTAssertEqual(adapted["action"] as? String, "kenAdapt")

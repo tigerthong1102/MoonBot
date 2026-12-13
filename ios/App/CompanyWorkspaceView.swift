@@ -318,10 +318,11 @@ private struct KenPlanSection: View {
     let approve: (String, String?, String?, Bool) -> Void
     @State private var includeOutcome = false
     @State private var confirmedOutcome: String?
-    private var sharedOutcome: String? {
-        guard contextFrom != nil, includeOutcome, previous?.status == "accepted" else { return nil }
-        return previous?.outcome
+    private var canShareResult: Bool {
+        guard let previous, previous.status == "accepted", previous.outcome != nil else { return false }
+        return contextFrom != nil || previous.canShareResult(in: offer)
     }
+    private var sharedOutcome: String? { includeOutcome && canShareResult ? previous?.outcome : nil }
     @State private var includePrevious = false
     @State private var confirmedContext: String?
     private var contextFrom: String? {
@@ -345,8 +346,9 @@ private struct KenPlanSection: View {
     @State private var confirmedQuestion: String?
     private var request: String? { question.isEmpty ? nil : question }
     private var fits: Bool {
-        guard contextFrom != nil, let goal, let previous else { return true }
-        return CompanyAction.fitsContext(goal: goal, question: question, draft: previous, outcome: sharedOutcome)
+        guard let goal else { return true }
+        return CompanyAction.fitsContext(goal: goal, question: question,
+                                         draft: contextFrom == nil ? nil : previous, outcome: sharedOutcome)
     }
     private var ready: Bool {
         guard fits else { return false }
@@ -372,7 +374,7 @@ private struct KenPlanSection: View {
                     .accessibilityIdentifier("ken-question")
                 if let previous, previous.canInclude(in: offer) {
                     Button {
-                        includeOutcome = false
+                        if !previous.canShareResult(in: offer) { includeOutcome = false }
                         includePrevious.toggle()
                     } label: {
                         Label("Include the previous draft and its question",
@@ -384,7 +386,7 @@ private struct KenPlanSection: View {
                 if !fits {
                     Text("Shorten your question or remove an attachment.").foregroundStyle(.red)
                 }
-                if contextFrom != nil, previous?.status == "accepted", previous?.outcome != nil {
+                if canShareResult {
                     Button { includeOutcome.toggle() } label: {
                         Label("Also send my reported result to AI", systemImage: includeOutcome ? "checkmark.circle.fill" : "circle")
                     }
@@ -393,6 +395,9 @@ private struct KenPlanSection: View {
                 }
                 if contextFrom != nil {
                     Text("AI receives the goal, your new question and the previous draft with its question, if any. Your new question is saved with the draft.")
+                        .font(.footnote)
+                } else if sharedOutcome != nil {
+                    Text("AI receives only your goal, new question and reported result. The new question is saved with the draft.")
                         .font(.footnote)
                 } else if offer.after != nil || request != nil {
                     Text("Only the goal and this question are sent to AI. Include any details Ken needs again. The question is saved with the draft.")

@@ -25,13 +25,18 @@ export function recordOutcome(record,{task,confirm,outcome}) {
   record.tasks.find(t=>t.id===task).outcome=outcome.trim();
 }
 
+function savedOutcome(task) {
+  if (task?.ken && task.kind==="ken" && task.status==="accepted" && !task.incomplete && validText(task.outcome))
+    return task.outcome;
+}
+
 export function kenSource(record,{contextFrom,outcomeFrom}) {
   const task=record.tasks.find(t=>t.ken);
   const previous=contextFrom && task?.id===contextFrom && previousDraft(task);
   if (contextFrom && !previous) throw new Fault(409,"opc_changed");
-  const outcome=outcomeFrom && task?.id===outcomeFrom && task.status==="accepted" && task.outcome;
-  if (outcomeFrom && (!previous || !outcome)) throw new Fault(409,"opc_changed");
-  return {profile:record.profile,previous,outcome};
+  const outcome=outcomeFrom && task?.id===outcomeFrom && savedOutcome(task);
+  if (outcomeFrom && !outcome) throw new Fault(409,"opc_changed");
+  return {profile:record.profile,previous,outcome,reportQuestion:outcome?task.question:undefined};
 }
 
 export function kenSlot(record) {
@@ -44,16 +49,18 @@ export function matchesKenTurn(record,{after,question}) {
   return slot.slots>0 && slot.after===after && (after===undefined || !!question);
 }
 
-export function kenTurn({action,after,question,contextFrom}) {
+export function kenTurn({action,after,question,contextFrom,outcomeFrom}) {
   const adapt=action==="kenAdapt";
-  if (adapt && !contextFrom) throw new Fault(400,"opc_invalid");
+  if (outcomeFrom!==undefined && (!adapt || contextFrom!==undefined || !outcomeFrom || outcomeFrom!==after))
+    throw new Fault(400,"opc_invalid");
+  if (adapt && !contextFrom && !outcomeFrom) throw new Fault(400,"opc_invalid");
   if (contextFrom!==undefined && ((!adapt && action!=="kenAsk") || !contextFrom || contextFrom!==after))
     throw new Fault(400,"opc_invalid");
   if (action==="kenPlan" && after===undefined && question===undefined) return {};
   if ((!adapt && action!=="kenAsk") || !validText(question) ||
       (after!==undefined && (typeof after!=="string" || !after)))
     throw new Fault(400,"opc_invalid");
-  return {after,question:question.trim(),contextFrom,outcomeFrom:adapt?contextFrom:undefined};
+  return {after,question:question.trim(),contextFrom,outcomeFrom:adapt?after:undefined};
 }
 
 export function includeKenOffer(view,record,ken,owner) {
@@ -67,6 +74,7 @@ export function includeKenOffer(view,record,ken,owner) {
   if (quote) {
     const prior=record.tasks.find(t=>t.ken);
     const contextFrom=previousDraft(prior)?prior.id:undefined;
-    view[slot.after?"kenNext":"ken"]={...quote,...slot,contextFrom};
+    const outcomeFrom=savedOutcome(prior)?prior.id:undefined;
+    view[slot.after?"kenNext":"ken"]={...quote,...slot,contextFrom,outcomeFrom};
   }
 }

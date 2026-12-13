@@ -15,7 +15,7 @@ public struct CompanyRecord: Decodable, Sendable, Identifiable {
             public let limit, remaining: Int64
             public let nextAt: Int64?
         }
-        public let after, contextFrom: String?
+        public let after, contextFrom, outcomeFrom: String?
         public let slots: Int?
         public let retryOf: String?
         public let period: String
@@ -31,6 +31,10 @@ public struct CompanyRecord: Decodable, Sendable, Identifiable {
         public let id, kind, output, status: String
         public let ken, incomplete: Bool?
         public let question, after, contextFrom, outcome, outcomeFrom: String?
+        public func canShareResult(in offer: KenOffer) -> Bool {
+            ken == true && kind == "ken" && !id.isEmpty && id == offer.after && id == offer.outcomeFrom &&
+                status == "accepted" && incomplete != true && outcome.map(CompanyAction.validQuestion) == true
+        }
         public func canInclude(in offer: KenOffer) -> Bool {
             ken == true && kind == "ken" && !id.isEmpty && id == offer.after && id == offer.contextFrom &&
                 incomplete != true && (status == "review" || status == "accepted") &&
@@ -65,11 +69,13 @@ public enum CompanyAction: Sendable {
     case kenPlan(CompanyRecord, model: String, question: String? = nil, contextFrom: String? = nil, includeOutcome: Bool = false)
     case kenOutcome(CompanyRecord, task: String, text: String)
 
-    public static func fitsContext(goal: String, question: String, draft: CompanyRecord.Draft, outcome: String?) -> Bool {
-        var previous = ["draft": draft.output]
-        previous["question"] = draft.question
-        var input: [String: Any] = ["goal": goal, "previous": previous,
-                                    "question": question.trimmingCharacters(in: .whitespacesAndNewlines)]
+    public static func fitsContext(goal: String, question: String, draft: CompanyRecord.Draft?, outcome: String?) -> Bool {
+        var input: [String: Any] = ["goal": goal, "question": question.trimmingCharacters(in: .whitespacesAndNewlines)]
+        if let draft {
+            var previous = ["draft": draft.output]
+            previous["question"] = draft.question
+            input["previous"] = previous
+        }
         if let outcome { input["outcome"] = outcome }
         guard let data = try? JSONSerialization.data(withJSONObject: input, options: .withoutEscapingSlashes)
         else { return false }
@@ -109,9 +115,14 @@ public enum CompanyAction: Sendable {
                   !offer.period.isEmpty, offer.limit == 10_000, offer.available >= offer.limit
             else { throw CocoaError(.coderInvalidValue) }
             if includeOutcome {
-                guard contextFrom != nil, prior.first?.status == "accepted",
-                      let outcome = prior.first?.outcome, Self.validQuestion(outcome)
-                else { throw CocoaError(.coderInvalidValue) }
+                guard let draft = prior.first, draft.status == "accepted", let outcome = draft.outcome,
+                      Self.validQuestion(outcome) else { throw CocoaError(.coderInvalidValue) }
+                if contextFrom == nil {
+                    guard draft.canShareResult(in: offer), let question, let goal = record.goal,
+                          Self.fitsContext(goal: goal, question: question, draft: nil, outcome: outcome)
+                    else { throw CocoaError(.coderInvalidValue) }
+                    body["outcomeFrom"] = draft.id
+                }
             }
             if let contextFrom {
                 guard let question, let goal = record.goal, let draft = prior.first, draft.id == contextFrom,

@@ -5336,6 +5336,27 @@
         "th": {"stringUnit": {"state": "translated", "value": "ย่อคำถามหรือนำสิ่งที่แนบออก"}},
         "fa": {"stringUnit": {"state": "translated", "value": "پرسش را کوتاه کنید یا یک پیوست را بردارید."}}
       }},
+    "AI receives only your goal, new question and reported result. The new question is saved with the draft.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "AI receives only your goal, new question and reported result. The new question is saved with the draft."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "AI chỉ nhận mục tiêu, câu hỏi mới và kết quả bạn ghi nhận. Câu hỏi mới được lưu cùng bản nháp."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "A IA recebe apenas sua meta, a nova pergunta e o resultado informado. A nova pergunta fica salva com o rascunho."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Die KI erhält nur dein Ziel, deine neue Frage und das gemeldete Ergebnis. Die neue Frage wird mit dem Entwurf gespeichert."}},
+        "es": {"stringUnit": {"state": "translated", "value": "La IA solo recibe tu objetivo, tu nueva pregunta y el resultado que indicaste. La nueva pregunta se guarda con el borrador."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "L’IA reçoit uniquement votre objectif, votre nouvelle question et le résultat signalé. La nouvelle question est enregistrée avec le brouillon."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "AI को केवल आपका लक्ष्य, नया सवाल और आपका बताया हुआ नतीजा मिलता है। नया सवाल ड्राफ़्ट के साथ सहेजा जाता है।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "AI に送るのは目標、新しい質問、報告した結果のみです。新しい質問は下書きと一緒に保存されます。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "仅向 AI 发送目标、新问题和你报告的结果。新问题会随草稿一起保存。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "只會將目標、新問題和你回報的結果傳送給 AI。新問題會與草稿一併儲存。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "ШІ отримує лише вашу мету, нове запитання й повідомлений результат. Нове запитання зберігається разом із чернеткою."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yapay zekâya yalnızca hedefiniz, yeni sorunuz ve bildirdiğiniz sonuç gönderilir. Yeni sorunuz taslakla birlikte kaydedilir."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "AI otrzymuje tylko cel, nowe pytanie i zgłoszony wynik. Nowe pytanie jest zapisywane razem ze szkicem."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "ИИ получает только вашу цель, новый вопрос и указанный результат. Новый вопрос сохраняется вместе с черновиком."}},
+        "it": {"stringUnit": {"state": "translated", "value": "L’IA riceve solo l’obiettivo, la nuova domanda e il risultato segnalato. La nuova domanda viene salvata con la bozza."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "AI에는 목표, 새 질문, 보고한 결과만 전송됩니다. 새 질문은 초안과 함께 저장됩니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "AI hanya menerima tujuan, pertanyaan baru, dan hasil yang Anda laporkan. Pertanyaan baru disimpan bersama draf."}},
+        "th": {"stringUnit": {"state": "translated", "value": "AI จะได้รับเฉพาะเป้าหมาย คำถามใหม่ และผลที่คุณรายงาน ระบบจะบันทึกคำถามใหม่ไว้กับร่าง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "فقط هدف، پرسش جدید و نتیجه‌ای که گزارش کرده‌اید به هوش مصنوعی فرستاده می‌شود. پرسش جدید همراه پیش‌نویس ذخیره می‌شود."}}
+      }},
     "Ken sends only the displayed goal for one Managed AI plan. Review it before use.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Ken sends only the displayed goal for one Managed AI plan. Review it before use."}},
         "vi": {"stringUnit": {"state": "translated", "value": "Ken chỉ gửi mục tiêu đang hiển thị để lập một kế hoạch bằng Managed AI. Hãy kiểm tra trước khi sử dụng."}},

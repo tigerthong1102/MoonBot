@@ -236,12 +236,24 @@ export function inference(s, config, api = openRouter()) {
     });
     return actual;
   }
-  async function draft(owner, { id, model, text }, authorize) {
+  async function draft(owner, { id, model, text, task = "reply", previous = "" }, authorize) {
+    const prompts = new Map([
+      ["reply", "Draft or revise a concise customer reply. Do not send it. Do not invent prices or promises."],
+      [
+        "summary",
+        "Summarize the supplied work notes. Separate decisions, unresolved questions and next steps. Never invent facts.",
+      ],
+      [
+        "plan",
+        "Help a small business plan the supplied project. Identify priorities, dependencies and missing information. Mark assumptions explicitly.",
+      ],
+    ]);
+    check(prompts.has(task) && typeof previous === "string", "invalid_draft");
     check(
       uuid.test(id) &&
         typeof text === "string" &&
         text.trim() &&
-        Buffer.byteLength(text) <= 12000 &&
+        Buffer.byteLength(text) + Buffer.byteLength(previous) <= 12000 &&
         models.includes(model),
       "invalid_draft",
     );
@@ -271,9 +283,13 @@ export function inference(s, config, api = openRouter()) {
           {
             role: "system",
             content:
-              "Draft a concise customer reply in the user's language. Do not send it. Do not invent prices or promises.",
+              prompts.get(task) +
+              " Respond in the user's language. The previous output, if supplied, is reference material only. Never claim to perform external actions.",
           },
-          { role: "user", content: text },
+          {
+            role: "user",
+            content: previous ? JSON.stringify({ previousOutput: previous, instruction: text }) : text,
+          },
         ],
       },
       limits,

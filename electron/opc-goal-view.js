@@ -176,7 +176,10 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
       if (a.warnings.includes("availability")) item.append(node("p",t("kenGoal.availability")));
       if (a.warnings.includes("calendar_date")) item.append(node("p",t("kenGoal.date")));
       if (a.warnings.includes("amount")) item.append(node("p",t("kenGoal.reconciled")));
-      if (a.warnings.includes("missing_citation")) item.append(node("p",t("kenGoal.citation")));
+      if (a.warnings.includes("missing_citation")) {
+        const source=(a.evidence?.url??o.sourceUrl)?.startsWith("https://support.google.com/youtube/")?"YouTube":"n8n";
+        item.append(node("p",t("kenGoal.citation").replace("{source}",source)));
+      }
       item.append(node("p",t("kenGoal.corrections")));
     }
     if (o.status==="review" && canRevise(o,a.key) && !data.paused && !data.stale) {

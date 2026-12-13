@@ -1,6 +1,5 @@
 import {mixedReview} from "./opc-choices.mjs";
 export function calendarDate(value) {
-  // 24/7 describes availability unless qualified by a year or a scheduling cue.
   const dates=value.matchAll(/\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/]\d{1,2}(?:[-/]\d{2,4})?)\b|ngày\s+\d{1,2}\s+tháng\s+\d/giu);
   for (const match of dates) {
     if (match[0]!=="24/7" || /(?:ngày|vào|trước|hạn|lúc|\bby|\bon|\buntil|\bdate|\bdeadline)\s*:?\s*$/iu.test(value.slice(0,match.index))) return true;

@@ -1,3 +1,4 @@
+import { checkoutView } from "./unpaid-checkout.mjs";
 import { SandboxInvitations } from "./enrollment.mjs";
 import { payosBilling } from "./payos.mjs";
 import { exposure } from "./exposure.mjs";
@@ -66,6 +67,7 @@ function account(s, owner) {
     subscriptionView: subscriptionView(c, g),
     nextPlan: c?.renew ? c.nextPlan : null,
     subscribed: !!c?.subscription,
+    checkoutView: checkoutView(c),
     paddlePending:
       c?.currency === "USD" && c.state === "pending"
         ? {
@@ -449,9 +451,19 @@ export function accountServer(
         const result = await ai.draft(owner, body, authorize);
         await authorize();
         return json(result);
-      } else if (path === "/checkout")
-        return json({ url: await billing.checkout(owner, user.email, body.plan, authorize, body.revision) });
-      else if (path === "/manage") {
+      } else if (path === "/cancel-checkout") {
+        await billing.cancelCheckout(owner, body.checkoutView, authorize);
+      } else if (path === "/checkout") {
+        const before = s.contract(owner);
+        check(body.checkoutView === checkoutView(before), "subscription_changed");
+        const confirm = async () => {
+          const current = await authorize();
+          if (body.checkoutView)
+            check(body.checkoutView === checkoutView(s.contract(owner)), "subscription_changed");
+          return current;
+        };
+        return json({ url: await billing.checkout(owner, user.email, body.plan, confirm, body.revision) });
+      } else if (path === "/manage") {
         const verifySelection = () => {
           if (body.action === "portal") return;
           const c = s.contract(owner);

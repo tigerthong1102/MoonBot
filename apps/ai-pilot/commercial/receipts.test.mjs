@@ -224,3 +224,26 @@ test("a changed billing date during authorization requires fresh customer confir
   assert.equal(result.status, 409);
   assert.equal((await result.json()).error, "subscription_changed");
 });
+
+test("discard only the selected unpaid checkout and prevent stale resume at new terms", async (t) => {
+  const { t: txn, s, checkout, post, read } = await customer(t);
+  await checkout();
+  const old = await read();
+  assert.ok(old.checkoutView);
+  const selection = { checkoutView: old.checkoutView };
+  assert.equal((await post("/cancel-checkout", {})).status, 409);
+  assert.equal((await post("/cancel-checkout", { checkoutView: "other" })).status, 409);
+  assert.equal((await post("/cancel-checkout", selection)).status, 409);
+  Object.assign(txn, { subscription_id: null, status: "canceled", origin: "api", payments: [] });
+  assert.equal((await post("/cancel-checkout", selection)).status, 200);
+  const updated = await read();
+  assert.equal(updated.state, "none");
+  assert.equal(updated.checkoutView, undefined);
+  assert.equal(updated.paddlePending, undefined);
+  assert.equal((await post("/checkout", { ...selection, plan: "plus", revision: updated.revision })).status, 409);
+  assert.equal(s.contract("buyer"), undefined);
+  const next = s.order("buyer", "super");
+  assert.equal((await post("/cancel-checkout", selection)).status, 409);
+  assert.equal(s.contract("buyer").orderId, next.orderId);
+  assert.equal(s.get("SELECT count(*) n FROM grants").n, 0);
+});

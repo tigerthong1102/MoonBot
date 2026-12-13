@@ -278,7 +278,7 @@ it("treats a checkout return as a bounded read-only wait and displays the verifi
 
 it("stops waiting without selling a second plan when the provider result is still unknown", async () => {
   await returnedCheckout(
-    () => Response.json(pendingProfile()),
+    () => Response.json({ ...pendingProfile(), checkoutView: "current" }),
     async (requests) => {
       await vi.advanceTimersByTimeAsync(100000);
       expect(requests).toHaveLength(7);
@@ -436,4 +436,44 @@ it("does not present an unresolved adjustment as a final balance", async () => {
   await vi.waitFor(() => expect(document.querySelector(".receipt")?.textContent).toContain("Đang kiểm tra"));
   expect(document.querySelector(".receipt").textContent).not.toContain("Còn lại");
   expect(document.querySelector(".receipt dd").textContent).toBe("$22.95");
+});
+
+it("confirms an unpaid cancellation against the current order even when its checkout URL is unavailable", async () => {
+  let profile = { ...pendingProfile(), checkoutView: "pending-v1" };
+  profile.paddlePending.canResume = false;
+  const confirmations = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+  vi.stubGlobal("confirm", confirmations);
+  const writes = [];
+  await start(async (path, init) => {
+    if (path === "/account") return Response.json(profile);
+    writes.push([path, JSON.parse(init.body)]);
+    profile = { ...profile, state: "none", paddlePending: undefined, checkoutView: undefined };
+    return Response.json({ ok: true });
+  });
+  const button = () => document.querySelector("#summary button");
+  await vi.waitFor(() => expect(button()?.textContent).toBe("Hủy đơn chưa thanh toán"));
+  button().click();
+  await vi.waitFor(() => expect(button().disabled).toBe(false));
+  expect(writes).toEqual([]);
+  expect(confirmations.mock.calls[0][0]).toContain("StartupBot Plus");
+  button().click();
+  await vi.waitFor(() => expect(document.querySelector("#plans button")).not.toBeNull());
+  expect(writes).toEqual([["/cancel-checkout", { checkoutView: "pending-v1", view: "pending-buyer" }]]);
+  expect(button()).toBeNull();
+});
+
+it("refreshes a rejected payment link without offering another checkout", async () => {
+  const pending = { ...pendingProfile(), checkoutView: "current" };
+  pending.paddlePending.canResume = false;
+  const requests = [];
+  await start(async (path) => {
+    requests.push(path);
+    if (path === "/checkout") return Response.json({ error: "checkout_domain" }, { status: 409 });
+    return Response.json(requests.length === 1 ? { ...pending, state: "none", paddlePending: undefined } : pending);
+  });
+  await vi.waitFor(() => expect(document.querySelector("#plans button")).not.toBeNull());
+  document.querySelector("#plans button").click();
+  await vi.waitFor(() => expect(document.querySelector("#summary button")?.textContent).toBe("Hủy đơn chưa thanh toán"));
+  expect(document.querySelector("#plans button")).toBeNull();
+  expect(requests).toEqual(["/account", "/checkout", "/account"]);
 });

@@ -138,6 +138,14 @@ Trang tài khoản và web di động hỗ trợ lưu tiến độ theo lựa ch
 
 Máy chủ lưu nội dung và kết quả dưới dạng mã hóa trong bảng riêng với ngữ cảnh tài khoản, kỳ và bước. Khi hết hạn, dịch vụ chặn truy cập ngay, dọn các bản ghi khi khởi động và định kỳ lúc đang chạy. Bản sao lưu cũ có thể còn dữ liệu mã hóa cho đến khi hết chu kỳ lưu trữ. Xóa bản lưu cũng chặn các bước tiếp theo nhưng không thu hồi văn bản đã hiện trên thiết bị khác, hủy yêu cầu đã gửi hay thay đổi lịch sử chi phí. Khi thiếu kết quả, kiểm tra khoản chờ trước khi tạo việc khác. Không phát lại bước chỉ vì mất phản hồi.
 
+## Hủy đơn Paddle chưa thanh toán
+
+Đăng ký thêm [transaction.canceled](https://developer.paddle.com/webhooks/transactions/transaction-canceled/) cho đích thuê bao. Đích cũ không có sự kiện này có thể bỏ lỡ việc hủy từ bên ngoài. Để khách tự hủy, khóa máy chủ cần quyền đọc và cập nhật giao dịch. Không cấp quyền này cho trình duyệt. Kiểm tra riêng trong Sandbox trước khi dùng với khách.
+
+Từ trang tài khoản, khách chọn **Hủy đơn chưa thanh toán** rồi xác nhận đúng gói. Đơn chưa gửi được đóng tại máy chủ. Với đơn đã gửi, chỉ yêu cầu [Paddle hủy](https://developer.paddle.com/api-reference/transactions/update-transaction/) giao dịch tự động ở trạng thái draft hoặc ready nếu chưa thu tiền. Đọc lại trạng thái trước khi giải phóng tiền dự phòng. Khách có thể chọn lại theo giá hiện hành sau khi máy chủ xác nhận đã hủy.
+
+Mất phản hồi, chưa biết mã giao dịch sau khi gửi, thanh toán đang xử lý hoặc số liệu không khớp thì giữ khoản dự phòng. Đối chiếu với Paddle, kiểm tra nhật ký thông báo và gửi lại sự kiện đã xác minh nếu cần. Không xóa bản ghi hay tạo giao dịch thay thế để thử. Đóng cửa sổ thanh toán không hủy đơn. Đơn đã thu tiền dùng quy trình quản lý thuê bao và hoàn tiền riêng.
+
 ## Lần đăng ký đầu trong Sandbox
 
 Giữ cấu hình `owners` nếu đã biết ba ID. Trên sổ thử riêng chưa dùng, có thể **thay** trường này bằng `"invitedEmails":["one@example.org","two@example.org","three@example.org"]` trong tệp cấu hình riêng. Dùng đúng ba địa chỉ thử được phép. Giữ nguyên `admin` là ID riêng đã xác minh. Không đưa tệp thật vào Git hoặc gửi qua chat.

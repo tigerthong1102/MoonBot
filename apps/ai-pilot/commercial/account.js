@@ -56,6 +56,7 @@ const errors = {
   payos_review: "Đang đối soát đơn payOS. Không thanh toán lại.",
   payos_unavailable: "Chưa xác nhận được trạng thái từ payOS. Kiểm tra đơn trước khi thử lại.",
   invalid_vnd: "Giá VND không hợp lệ. Hãy cập nhật bảng giá.",
+  checkout_domain: "Chưa mở được trang thanh toán. Kiểm tra đơn trước khi tiếp tục.",
   checkout_in_review: "Đơn đang chờ kiểm tra. Không thanh toán lại.",
 };
 let checkingCheckout = new URLSearchParams(location.search).get("checkout") === "returned";
@@ -138,6 +139,7 @@ async function api(path, data = {}, onDelta) {
     clearView();
     throw new Error("Vui lòng đăng nhập.");
   }
+  if (path === "checkout" && !response.ok && result.error === "checkout_domain") await refresh();
   if (!response.ok)
     throw new Error(errors[result.error] ?? "Chưa hoàn tất. Kiểm tra trạng thái trước khi thử lại.");
   if (path === "account") view = result.view;
@@ -753,8 +755,14 @@ async function refresh() {
       status.textContent = title + "Chưa xác nhận kích hoạt. " + advice;
       if (!checkingCheckout && waiting.canResume && selected?.available)
         action(summary, "Tiếp tục đơn Paddle nếu chưa trả tiền", async () => {
-          const result = await api("checkout", { plan: selected.id, revision: a.revision });
+          const result = await api("checkout", { plan: selected.id, revision: a.revision, checkoutView: a.checkoutView });
           location.assign(result.url);
+        });
+      if (!checkingCheckout && a.checkoutView)
+        action(summary, "Hủy đơn chưa thanh toán", async () => {
+          if (!window.confirm(title + "Hủy đơn này để chọn lại gói? Nếu đã trả tiền, hãy quay lại và cập nhật trạng thái.")) return;
+          await api("cancel-checkout", { checkoutView: a.checkoutView });
+          await refresh();
         });
     }
   }

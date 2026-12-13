@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { it, expect } from "vitest";
@@ -7,7 +7,8 @@ it("commercial AI financial and account fixtures pass without service credential
   const cwd = fileURLToPath(new URL("../../apps/ai-pilot/commercial/", import.meta.url));
   const files = readdirSync(cwd).filter((file) => file.endsWith(".test.mjs"));
   expect(files.length).toBeGreaterThanOrEqual(6);
-  execFileSync(process.execPath, ["--test", ...files], {
+  const result = spawnSync(process.execPath, ["--test", ...files], {
+    encoding: "utf8",
     cwd,
     timeout: 45000,
     env: {
@@ -18,4 +19,6 @@ it("commercial AI financial and account fixtures pass without service credential
       SystemRoot: process.env.SystemRoot,
     },
   });
+  if (result.error) throw result.error;
+  expect(result.status, [result.stdout, result.stderr].join("\n")).toBe(0);
 }, 50000);

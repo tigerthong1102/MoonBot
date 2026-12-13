@@ -437,3 +437,20 @@ for (const [reply,status] of [
   if(status==="review") assert.equal(task.output,reply);
   else assert.match(task.output,/outside your goal/);
 });
+
+for (const [goal,reply,status] of [
+  ["Review -5%.","Check 5% before deciding.","rejected"],
+  ["Review 5%.","Check .5% before deciding.","rejected"],
+  ["Review 5%.","Check ,5% before deciding.","rejected"],
+  ["Quỹ 5 triệu","Kiểm tra 5 tỷ.","rejected"],
+  ["Quỹ 5 triệu","Bước 1: Kiểm tra 5 triệu.","review"],
+  ["Review 5 million.","Step 1: Verify 5 billion.","rejected"],
+  ["Review 5 USD.","Check 5 EUR.","rejected"],
+  ["Review -5%.","Step 1: Check −5 %.","review"],
+]) test("Ken checks scale and sign for "+goal+" / "+reply,async t=>{
+  const {body,post,options}=await setup(t,goal);
+  options.reply=reply;
+  const [task]=(await (await post(body)).json()).tasks;
+  assert.equal(task.status,status);
+  assert.equal(task.providerCostMicros,4);
+});

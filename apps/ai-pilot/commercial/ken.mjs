@@ -2,12 +2,20 @@ import {randomUUID} from "node:crypto";
 import {requireState as check} from "./periods.mjs";
 
 const limit=10000;
-// A plan proposes actions. It cannot introduce figures absent from the approved goal.
-// Ignore short list markers, but retain decimals and percentages as a single value.
+// Check written figures against the approved goal, not the meaning of the prose.
+// Keep decimal prefixes, signs, common scale words and currency or time units.
+const scale="nghìn|ngàn|triệu|tỷ|tỉ|thousand|million|billion|trillion|[kmb]";
+const unit="đồng|vnd|vnđ|usd|eur|dollars?|euros?|giờ|ngày|tuần|tháng|năm|hours?|days?|weeks?|months?|years?|h";
+const number=/[+\-−]?[ \t]?(?:\p{Sc}[ \t]?)?(?:[.,]?\p{Nd}+)(?:[.,]\p{Nd}+)*/u;
+const suffix=String.raw`(?:[ \t]?(?:${scale})(?!\p{L}))?(?:[ \t]?(?:[%‰\p{Sc}]|(?:${unit})(?!\p{L})))?`;
+const writtenFigure=new RegExp(number.source+suffix,"giu");
+function figures(text) {
+  const normalized=text.normalize("NFKC").toLowerCase().replace(/[ \t]+/gu," ").replace(/−/gu,"-");
+  return (normalized.match(writtenFigure) ?? []).map(value=>value.replaceAll(" ",""));
+}
 function hasNewFigure(goal,reply) {
-  const figures=text=>text.normalize("NFKC").replace(/(\p{Nd})\s+%/gu,"$1%").match(/\p{Nd}+(?:[.,]\p{Nd}+)*%?/gu) ?? [];
   const allowed=new Set(figures(goal));
-  const prose=reply.replace(/^[ \t]*[1-5][.)][ \t]+/gmu,"");
+  const prose=reply.replace(/^[ \t]*(?:[1-5][.)]|(?:step|bước)[ \t]+[1-5][.):])[ \t]+/gimu,"");
   return figures(prose).some(value=>!allowed.has(value));
 }
 

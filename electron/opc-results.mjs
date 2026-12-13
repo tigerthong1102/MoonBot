@@ -62,9 +62,9 @@ export function reviewNarrative(summary,vi,offer,goal,{product,customer,name}) {
   return replaced.length?{...summary,replaced}:summary;
 }
 
-export function reviewInput({key,exact,deliverable,basis,warnings,topic,pending},separateCash) {
+export function reviewInput({key,exact,deliverable,basis,warnings,topic,pending,otherChecks},separateCash) {
   const notice=warnings?.length?{needsRevision:warnings}:{};
-  if (key==="sales") return {key,...notice,...(!warnings?.length && topic && pending?{topic,pending}:{}),...(exact?{verifiedQuote:exact}:{})};
+  if (key==="sales") return {key,...notice,...(!warnings?.length && topic && pending?{topic,pending,...(otherChecks?.length?{otherChecks}:{})}:{}),...(exact?{verifiedQuote:exact}:{})};
   if (key==="finance" && separateCash) return {key,...notice,separateReview:true};
   if (key==="finance") return {key,...notice,ledger:exact?.split("\n").filter(row=>
     /^(Dòng tiền ròng|Net cash flow|Cash in|Cash out|Thu|Chi) · /.test(row))};

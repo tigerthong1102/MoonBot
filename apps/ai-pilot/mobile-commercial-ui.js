@@ -6,7 +6,7 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
   session.render = () => {
     if (current()) output.textContent = session.reply ?? "";
   };
-  if (!usage || !usage.active || session.work?.period !== usage.period) session.work = undefined;
+  if (!usage || session.work?.period !== usage.period) session.work = undefined;
   if (!usage) return;
   function node(tag, text) {
     const element = document.createElement(tag);
@@ -24,7 +24,10 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
     ].join(" · ");
   }
   update(usage);
-  if (!usage.active || !usage.remaining) return;
+  if (!usage.active || !usage.remaining) {
+    if (session.work?.log) mobileWork(root, usage, { t, usd, current, api, session, authorized });
+    return;
+  }
   const model = node("select", "");
   model.setAttribute("aria-label", t("commercialModel"));
   for (const m of usage.models) model.append(new Option(m, m));

@@ -89,6 +89,10 @@ async function api(path, data = {}, onDelta) {
         buffer = lines.pop();
         for (const line of lines) {
           const part = JSON.parse(line);
+          if (part.error === "signed_out" || part.error === "view_changed") {
+            clearView();
+            throw new Error("Vui lòng đăng nhập.");
+          }
           if (part.error) throw Error(errors[part.error] ?? errors.pending_reconciliation);
           if (part.text) onDelta(part.text);
           if (part.result) result = part.result;

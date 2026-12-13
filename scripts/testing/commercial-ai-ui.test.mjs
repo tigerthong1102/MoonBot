@@ -144,3 +144,37 @@ it("coordinates six steps with a single task budget and clears plaintext on acco
   await vi.waitFor(() => expect(document.querySelector("#workLog").textContent).toBe(""));
   expect(form.elements.text.value).toBe("");
 });
+
+it("removes the signed-out account and partial text after an in-stream auth failure", async () => {
+  const period = "qa";
+  await start(async (path) => {
+    if (path === "/work") {
+      return new Response(
+        [JSON.stringify({ text: "private" }), JSON.stringify({ error: "signed_out" }), ""].join("\n"),
+        { headers: { "content-type": "application/x-ndjson" } },
+      );
+    }
+    return Response.json({
+      view: "v",
+      email: "qa@example.org",
+      state: "active",
+      period: { id: period, plan: "plus", used: 0, pending: 0, remaining: 1e7, allowance: 1e7, start: 1, end: 2 },
+      plans: items,
+      models: items[0].models,
+      payments: [],
+      usage: [],
+      referrals: [],
+      referralTerms: { version: 1, periods: 1, eligiblePlans: ["plus"], holdDays: 30, minimumCents: 0 },
+    });
+  });
+  const form = document.querySelector("#work");
+  await vi.waitFor(() => expect(document.querySelector("#workspace").hidden).toBe(false));
+  form.elements.kind.value = "chat";
+  form.elements.text.value = "private";
+  form.dispatchEvent(new Event("submit", { cancelable: true }));
+  await vi.waitFor(() => expect(document.querySelector("#member").hidden).toBe(true));
+  expect(document.querySelector("#login").hidden).toBe(false);
+  expect(document.querySelector("#workStatus").textContent).toBe("");
+  expect(document.querySelector("#identity").textContent).toBe("");
+  expect(form.elements.text.value).toBe("");
+});

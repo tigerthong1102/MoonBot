@@ -24,6 +24,8 @@ export function objectiveFields(id,profile) {
     if (!report.text) throw Error("Reconciliation required");
     delete data.cash;
     data.report=report.text;
+    data.net=report.net;
+    data.entries=report.costs.length?report.costs:[{category:profile.locale==="vi"?"Thu":"Cash in",amount:report.income}];
   }
   return data;
 }

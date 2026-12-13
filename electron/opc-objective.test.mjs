@@ -36,6 +36,8 @@ async function setup(onCall=()=>{},fields={}) {
     prompts.push(JSON.parse(payload.messages[1].content));
     const override=await onCall(prompts.length,opts.signal);
     const value=Object.fromEntries(payload.format.required.map(k=>[k,(prompts.at(-1).fields?.customer??"")+" Review evidence for "+k]));
+    if (payload.format.required.length===1 && payload.format.required[0]==="deliverable")
+      value.deliverable="What do you need to do while offline?";
     return Response.json({model,done:true,done_reason:"stop",message:{content:JSON.stringify({...value,...override})},prompt_eval_count:10,eval_count:5});
   };
   async function session(create=false) {
@@ -210,4 +212,78 @@ it("orders an already persisted proposal at approval without adding roles or inc
   expect(result.data.objective.roles).toEqual(["research","marketing"]);
   expect(result.data.objective.limit).toBe(4);
   expect(seen).toEqual(["https://n8n.io/pricing/"]);
+});
+
+it("keeps verified terms in the review and stops stale campaign dates and unsupported summary promises",async()=>{
+  const {store,plan,prompts,next}=await setup(n=>n===2?{next:"Schedule the post for 15/06/2024."}:
+    n===4?{decision:"Promise a discount today.",next:"Email them by 2024-02-01."}:{});
+  const proposed=(await store.run(plan)).data;
+  const review=(await store.run(next(proposed))).data.objective;
+  expect(prompts[3].results.find(a=>a.key==="sales").verifiedQuote).toBe(profile.quote);
+  expect(JSON.stringify(prompts[1])).not.toContain(profile.quote);
+  expect(review.answers[0].warnings).toContain("calendar_date");
+  expect(review.summary.replaced).toEqual(["decision","next"]);
+  expect(JSON.stringify(review.summary)).not.toMatch(/discount|2024/);
+  expect(prompts).toHaveLength(4);
+});
+
+it("bases finance on the ledger, never an invented break-even estimate or a partial match for a number",async()=>{
+  const {store,plan,prompts,next}=await setup(n=>n===1?{finance:"Report that we broke even."}:
+    n===2?{deliverable:"Our profit grew by 3.2 million."}:{},
+    {cashSource:"Ledger",cash:"2026-12,VND,5000000,3200000\n2026-12-01,t1,out,1800000"});
+  const proposed=(await store.run({...plan,roles:["finance"]})).data;
+  expect(proposed.objective.plan.finance).not.toContain("broke even");
+  const review=(await store.run(next(proposed))).data.objective;
+  expect(prompts[1].goal).toBeUndefined();
+  expect(review.answers[0].deliverable).toContain("-1,800,000 VND");
+  expect(review.answers[0].deliverable).not.toContain("profit grew");
+  expect(review.answers[0].warnings).toContain("amount");
+  expect(prompts).toHaveLength(3);
+});
+
+it("does not pass a fabricated user limit and missing installation fee as product facts",async()=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Only one user is supported. Setup is excluded."}:{},
+    {product:"Records appointments.",question:"Can two people use it? Does it include setup?"});
+  const proposed=(await store.run({...plan,roles:["sales"]})).data;
+  const review=(await store.run(next(proposed))).data;
+  const [reply]=review.objective.answers;
+  expect(reply.deliverable).toContain("Records appointments.");
+  expect(reply.deliverable).not.toMatch(/one user|excluded/);
+  expect(reply.warnings).toContain("unverified_reference");
+  expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
+});
+
+it("keeps the numeric scope and exclusions supplied by the owner without accepting a requested discount",async()=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"What print format do you need?"}:{},
+    {product:"10 menu pages. Printing is excluded.",question:"Could you give me a 50% discount?"});
+  const proposed=(await store.run({...plan,roles:["sales"]})).data;
+  const [reply]=(await store.run(next(proposed))).data.objective.answers;
+  expect(reply.deliverable).toContain("10 menu pages. Printing is excluded.");
+  expect(reply.deliverable).toContain("What print format do you need?");
+  expect(reply.deliverable).not.toContain("50%");
+  expect(reply.warnings).toEqual([]);
+});
+
+it("offers finance only recorded costs and blocks a fabricated subscription category",async()=>{
+  const {store,plan,next,prompts}=await setup(n=>n===2?{basis:"Other subscriptions",deliverable:"Which receipt supports this subscription?"}:{},
+    {cashSource:"Private",cash:"2026-12,USD,5.00,4.10\n2026-12-02,t1,ai,0.30\n2026-12-07,t2,cloud,0.60"});
+  const proposed=(await store.run({...plan,roles:["finance"]})).data;
+  const [answer]=(await store.run(next(proposed))).data.objective.answers;
+  expect(prompts[1].fields.entries).toEqual([{category:"AI",amount:"0.30 USD"},{category:"Cloud",amount:"0.60 USD"}]);
+  expect(answer.deliverable).toContain("-0.90 USD");
+  expect(answer.deliverable).not.toContain("subscription");
+  expect(answer.warnings).toContain("unverified_reference");
+});
+
+it("does not put customer names, private questions or draft assumptions into the owner's ledger review",async()=>{
+  const {store,plan,next,prompts}=await setup(n=>n===2?{deliverable:"Which features do you need offline?"}:
+    n===3?{basis:"AI",deliverable:"Which receipt confirms the inference charge?"}:
+    n===4?{next:"Buyer Grey should review internal costs."}:{},
+    {cashSource:"Private",cash:"2026-12,USD,5.00,4.70\n2026-12-02,t1,ai,0.30"});
+  const proposal=(await store.run({...plan,roles:["sales","finance"]})).data;
+  const result=(await store.run(next(proposal))).data.objective;
+  expect(prompts[3].results[1].ledger).toContain("Net cash flow · -0.30 USD");
+  expect(JSON.stringify(prompts[3])).not.toMatch(/Buyer Grey|offline|inference charge/);
+  expect(result.summary.replaced).toEqual(["next"]);
+  expect(result.summary.next).not.toContain("Buyer Grey");
 });

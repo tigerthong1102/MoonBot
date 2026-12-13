@@ -45,5 +45,7 @@ export function reconcileCash(sheet,locale) {
     vi ? "Số dư khớp với các dòng đã nhập. Chưa xác minh tính đầy đủ, doanh thu hoặc lợi nhuận."
        : "Balances match the entered rows. Completeness, revenue and profit are unverified.",
   ].join("\n");
-  return {text};
+  const categories = vi ? ["Chi khác","AI","Hạ tầng đám mây","Thuê bao khác"] : ["Other expenses","AI","Cloud","Other subscriptions"];
+  const costs=[other,ai,cloud,subscription].flatMap((value,i)=>value?[{category:categories[i],amount:money(value)}]:[]);
+  return {text,costs,net:money(net),income:money(income)};
 }

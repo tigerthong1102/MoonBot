@@ -69,7 +69,7 @@ export function goalView(data,{node,t,request,locale,api,notice}) {
     description.append(goal);
     const field=node("label",t("installedModel"));
     field.append(model);
-    box.append(description,field,node("p",text("Ken uses the goal, offer, audience and stage. Sales receives only approved inquiry fields and your corrections. Other roles also see the goal. Only Ken reviews all results.","Ken dùng mục tiêu, sản phẩm, nhóm khách và giai đoạn. Bán hàng chỉ nhận dữ liệu tư vấn đã duyệt và góp ý của bạn. Các vai trò khác nhận thêm mục tiêu. Chỉ Ken tổng hợp mọi kết quả.")));
+    box.append(description,field,node("p",text("Ken uses the goal, offer, audience and stage. Sales receives only approved inquiry fields and your corrections. Other roles also see the goal. Ken reviews results and the approved quote when Sales is selected.","Ken dùng mục tiêu, sản phẩm, nhóm khách và giai đoạn. Bán hàng chỉ nhận dữ liệu tư vấn đã duyệt và góp ý của bạn. Các vai trò khác nhận thêm mục tiêu. Ken tổng hợp kết quả và xem báo giá đã duyệt khi chọn Bán hàng.")));
     const checks=new Map();
     for (const key of specialistIds) {
       const contract=objectiveContract(key,profile);
@@ -92,7 +92,7 @@ export function goalView(data,{node,t,request,locale,api,notice}) {
   const tokens=o.calls.reduce((n,c)=>n+(c.input??0)+(c.output??0),0);
   box.append(node("p",o.model+" · "+o.calls.length+"/"+o.limit+" · "+tokens+" "+text("known tokens","token đã ghi nhận")+" · "+t("costs")));
   if (o.plan) {
-    if (o.constrained?.length) box.append(node("p",text("Standard instructions replaced unverified offers in","Đã thay ưu đãi chưa xác minh bằng hướng dẫn chuẩn ở mục")+" · "+o.constrained.map(k=>names[k]||k).join(", ")));
+    if (o.constrained?.length) box.append(node("p",text("Replaced unsupported planning details in","Đã thay thông tin chưa xác minh ở mục")+" · "+o.constrained.map(k=>names[k]||k).join(", ")));
     line(text("Approach","Cách làm"),o.plan.strategy);
     line(text("Check first","Cần xác nhận"),o.plan.questions);
     for (const k of o.roles) line(names[k],o.plan[k]);
@@ -113,10 +113,12 @@ export function goalView(data,{node,t,request,locale,api,notice}) {
     line(text("Draft","Bản nháp"),a.deliverable,item);
     line(text("Verified input","Dữ liệu gốc"),a.exact,item);
     if (a.evidence) line(a.evidence.url,a.evidence.excerpt,item);
-    line(text("Basis","Căn cứ"),a.basis,item);
+    line(a.key==="sales" && a.basis===profile.question?text("Customer inquiry","Câu hỏi của khách"):text("Basis","Căn cứ"),a.basis,item);
     line(text("Next step","Bước tiếp theo"),a.next,item);
     if (a.warnings?.length) {
       item.open=true;
+      if (a.warnings.includes("calendar_date")) item.append(node("p",text("Use timing relative to approval instead of an unverified date.","Đổi ngày chưa xác minh thành mốc tính từ lúc duyệt.")));
+      if (a.warnings.includes("amount")) item.append(node("p",text("Replaced unsupported commentary with the reconciled figures. Request a review question without figures.","Đã thay diễn giải thiếu căn cứ bằng số liệu đối soát. Hãy yêu cầu câu hỏi kiểm tra không kèm số.")));
       if (a.warnings.includes("missing_citation")) item.append(node("p",text("Ask Marketing to explain the relevance of the n8n source.","Yêu cầu Tiếp thị giải thích mức độ liên quan của nguồn n8n.")));
       item.append(node("p",text("Correction required. Check recipient, figures, attachments and claims.","Cần sửa. Kiểm tra tên khách, số liệu, tệp đính kèm và thông tin chưa có căn cứ.")));
     }
@@ -133,6 +135,7 @@ export function goalView(data,{node,t,request,locale,api,notice}) {
     box.append(item);
   }
   if (o.summary) {
+    if (o.summary.replaced?.length) box.append(node("p",text("Unverified recommendations were replaced with review steps.","Đã thay đề xuất thiếu căn cứ bằng bước đối chiếu.")));
     line(text("Recommendation","Đề xuất"),o.summary.decision);
     line(text("Check","Cần kiểm tra"),o.summary.risks);
     line(text("Next step","Bước tiếp theo"),o.summary.next);

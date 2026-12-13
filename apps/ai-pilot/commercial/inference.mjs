@@ -1,0 +1,280 @@
+import { randomUUID } from "node:crypto";
+import { seal, open } from "../mobile-sessions.mjs";
+import { digest, Fault } from "../ledger.mjs";
+import { boundedRequest, maximumCost } from "../router.mjs";
+import { requireState as check } from "./periods.mjs";
+
+export const models = Object.freeze(["openai/gpt-4.1-nano", "openai/gpt-4.1-mini"]);
+export function micros(value) {
+  const m = /^(\d{1,8})(?:\.(\d{1,30}))?(?:e-(\d{1,2}))?$/.exec(String(value));
+  check(m && (typeof value === "number" || typeof value === "string"), "unknown_cost");
+  const scale = 10n ** BigInt((m[2]?.length ?? 0) + Number(m[3] ?? 0));
+  const result = Number((BigInt(m[1] + (m[2] ?? "")) * 1000000n + scale - 1n) / scale);
+  check(Number.isSafeInteger(result), "unknown_cost");
+  return result;
+}
+export function openRouter(http = fetch) {
+  return async (path, key, body, method = body ? "POST" : "GET") => {
+    const response = await http("https://openrouter.ai/api/v1/" + path, {
+      method,
+      headers: {
+        ...(key ? { Authorization: "Bearer " + key } : {}),
+        "Content-Type": "application/json",
+        "X-Title": "StartupBot",
+      },
+      signal: AbortSignal.timeout(45000),
+      redirect: "error",
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!response.ok) throw new Fault(503, "router_" + response.status);
+    return response.json();
+  };
+}
+export function inference(s, config, api = openRouter()) {
+  const { workspace, guardrail, management, master, owners } = config;
+  const sandbox = s.environment === "sandbox";
+  const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+  check(
+    config.environment === s.environment &&
+      uuid.test(workspace) &&
+      uuid.test(guardrail) &&
+      management &&
+      Buffer.isBuffer(master) &&
+      master.length === 32,
+    "router_config",
+  );
+  check(!sandbox || (owners.length === 3 && new Set(owners).size === 3), "staging_accounts");
+  s.db.exec(`
+    CREATE TABLE IF NOT EXISTS ai_keys(grantId TEXT PRIMARY KEY REFERENCES grants(id),name TEXT UNIQUE,workspace TEXT,
+      cap INTEGER,state TEXT,hash TEXT UNIQUE,sealed BLOB);
+    CREATE TABLE IF NOT EXISTS ai_evidence(owner TEXT,request TEXT,generation TEXT UNIQUE,provider TEXT,cache INTEGER,
+      reported INTEGER,PRIMARY KEY(owner,request),FOREIGN KEY(owner,request) REFERENCES requests(owner,id));
+  `);
+  const keyRow = (grant) => s.get("SELECT * FROM ai_keys WHERE grantId=?", grant);
+  const scope = (g, k) => JSON.stringify([s.environment, workspace, g.owner, g.id, k.hash]);
+  const route = (k) => {
+    check(k.workspace === workspace && /^[a-f0-9]{64}$/.test(k.hash), "key_identity");
+    return "keys/" + k.hash;
+  };
+  const guard = "guardrails/" + guardrail;
+  async function metadata(k) {
+    const { data } = await api(route(k), management);
+    check(data.hash === k.hash && data.workspace_id === workspace && data.name === k.name, "key_identity");
+    return data;
+  }
+  async function disable(grant) {
+    const k = keyRow(grant);
+    const detail = await metadata(k);
+    s.run("UPDATE ai_keys SET state='disabling' WHERE grantId=?", grant);
+    if (!detail.disabled) await api(route(k), management, { disabled: true }, "PATCH");
+    check((await metadata(k)).disabled === true);
+    s.run("UPDATE ai_keys SET state='disabled' WHERE grantId=?", grant);
+    s.audit("disabled", grant, k.hash);
+  }
+  async function recover(grant) {
+    const k = keyRow(grant);
+    check(k?.state === "creating" && k.workspace === workspace);
+    const matches = [];
+    for (let offset = 0; offset <= 10000; ) {
+      const { data } = await api(
+        "keys?workspace_id=" + workspace + "&include_disabled=true&include_expired=true&offset=" + offset,
+        management,
+      );
+      if (!data.length) break;
+      matches.push(...data.filter((r) => r.name === k.name && r.workspace_id === workspace));
+      offset += data.length;
+      check(offset <= 10000);
+    }
+    check(
+      matches.length === 1 &&
+        s.run(
+          "UPDATE ai_keys SET hash=?,state='orphan' WHERE grantId=? AND state='creating'",
+          matches[0].hash,
+          grant,
+        ).changes,
+      "orphan_review",
+    );
+    await disable(grant);
+  }
+  async function provision(g) {
+    s.enabled("provision", g.owner);
+    const cap = sandbox ? 200000 : g.credits;
+    const name = "startupbot-" + s.environment + "-" + randomUUID();
+    s.ledger.tx(() => {
+      check(s.active(g.owner).id === g.id);
+      if (sandbox) check(s.get("SELECT coalesce(sum(cap),0) n FROM ai_keys").n + cap <= 600000, "staging_limit");
+      s.run("INSERT INTO ai_keys VALUES(?,?,?,?,'creating',NULL,NULL)", g.id, name, workspace, cap);
+    });
+    const created = await api("keys", management, {
+      name,
+      workspace_id: workspace,
+      limit: cap / 1000000,
+      limit_reset: null,
+      expires_at: new Date(g.end).toISOString(),
+      include_byok_in_limit: true,
+    });
+    const k = { name, workspace, hash: created.data?.hash };
+    route(k);
+    check(
+      typeof created.key === "string" &&
+        created.key.length > 12 &&
+        created.data.name === name &&
+        created.data.workspace_id === workspace,
+    );
+    const encrypted = seal(master, scope(g, k), created.key);
+    check(
+      s.run(
+        "UPDATE ai_keys SET hash=?,sealed=?,state='assigning' WHERE grantId=? AND state='creating'",
+        k.hash,
+        encrypted,
+        g.id,
+      ).changes,
+    );
+    try {
+      const result = await api(guard + "/assignments/keys", management, { key_hashes: [k.hash] });
+      check(result.assigned_count === 1);
+      s.enabled("provision", g.owner);
+      check(s.active(g.owner).id === g.id);
+      check(s.run("UPDATE ai_keys SET state='ready' WHERE grantId=? AND state='assigning'", g.id).changes);
+    } catch (error) {
+      await disable(g.id);
+      throw error;
+    }
+    return keyRow(g.id);
+  }
+  async function verified(g, k, model) {
+    check(k.state === "ready", "key_review");
+    const [detail, policy, assignments] = await Promise.all([
+      metadata(k),
+      api(guard, management),
+      api(guard + "/assignments/keys", management),
+    ]);
+    check(
+      detail.disabled === false &&
+        detail.limit_reset === null &&
+        detail.include_byok_in_limit === true &&
+        Date.parse(detail.expires_at) === g.end &&
+        micros(detail.limit) === k.cap &&
+        micros(detail.usage) <= g.spent,
+      "key_review",
+    );
+    check(
+      policy.data.workspace_id === workspace &&
+        policy.data.allowed_models?.includes(model) &&
+        policy.data.allowed_models.every((x) => models.includes(x)) &&
+        assignments.data.some((x) => x.key_hash === k.hash && x.guardrail_id === guardrail),
+      "guardrail_review",
+    );
+    return open(master, scope(g, k), k.sealed);
+  }
+  async function reconcile(owner, request) {
+    const r = s.get(
+      `SELECT e.*,d.model,g.id,g.owner,a.held FROM ai_evidence e JOIN usage_details d ON d.owner=e.owner AND d.requestId=e.request
+     JOIN allocations a ON a.owner=e.owner AND a.request=e.request JOIN grants g ON g.id=a.grantId WHERE e.owner=? AND e.request=?`,
+      owner,
+      request,
+    );
+    check(r?.generation, "pending_reconciliation");
+    const k = keyRow(r.id);
+    const key = open(master, scope(r, k), k.sealed);
+    const { data } = await api("generation?id=" + encodeURIComponent(r.generation), key);
+    check(
+      data.id === r.generation &&
+        data.external_user === digest(owner) &&
+        data.model === r.model &&
+        data.is_byok === false &&
+        data.provider_name &&
+        micros(data.total_cost) === r.reported,
+      "pending_reconciliation",
+    );
+    s.ledger.tx(() => {
+      s.ledger.settleInTransaction(
+        owner,
+        request,
+        data.id,
+        r.reported,
+        { input: data.native_tokens_prompt, output: data.native_tokens_completion },
+        false,
+      );
+      s.run(
+        "UPDATE ai_evidence SET provider=?,cache=? WHERE owner=? AND request=?",
+        data.provider_name,
+        data.native_tokens_cached ?? null,
+        owner,
+        request,
+      );
+      if (r.reported > r.held) s.run("UPDATE ai_controls SET paused=1 WHERE scope='inference'");
+    });
+    return r.reported;
+  }
+  async function draft(owner, { id, model, text }, authorize) {
+    check(
+      uuid.test(id) &&
+        typeof text === "string" &&
+        text.trim() &&
+        Buffer.byteLength(text) <= 12000 &&
+        models.includes(model),
+      "invalid_draft",
+    );
+    check(!sandbox || owners.includes(owner), "staging_only");
+    const g = s.active(owner);
+    const info = (await api("models")).data.find((r) => r.id === model);
+    const prices = info?.pricing;
+    check(
+      info?.context_length >= 16384 &&
+        prices &&
+        micros(prices.prompt) > 0 &&
+        micros(prices.completion) > 0 &&
+        micros(prices.prompt) <= 1 &&
+        micros(prices.completion) <= 2 &&
+        micros(prices.request ?? 0) === 0 &&
+        micros(prices.input_cache_read ?? 0) <= 1 &&
+        micros(prices.input_cache_write ?? 0) <= 1,
+      "model_unavailable",
+    );
+    const limits = { model, maxOutput: 768, maxPromptUsdPerMillion: 1, maxOutputUsdPerMillion: 2 };
+    const body = boundedRequest(
+      {
+        model,
+        messages: [
+          {
+            role: "system",
+            content:
+              "Draft a concise customer reply in the user's language. Do not send it. Do not invent prices or promises.",
+          },
+          { role: "user", content: text },
+        ],
+      },
+      limits,
+      owner,
+    );
+    Object.assign(body.provider, { only: ["OpenAI"], allow_fallbacks: false, data_collection: "deny" });
+    const amount = maximumCost(body, limits);
+    await authorize();
+    const k = keyRow(g.id) ?? (await provision(g));
+    const key = await verified(g, k, model);
+    await authorize();
+    check(keyRow(g.id)?.state === "ready");
+    s.reserve(owner, g.id, id, model, amount, k.cap);
+    const response = await api("chat/completions", key, body);
+    check(
+      /^gen-[A-Za-z0-9_-]+$/.test(response.id) && response.model === model && response.usage?.is_byok === false,
+      "pending_reconciliation",
+    );
+    s.run(
+      "INSERT INTO ai_evidence VALUES(?,?,?,NULL,NULL,?)",
+      owner,
+      id,
+      response.id,
+      micros(response.usage.cost),
+    );
+    const reply = response.choices?.[0]?.message?.content;
+    check(typeof reply === "string" && reply.length, "pending_reconciliation");
+    try {
+      return { reply, cost: await reconcile(owner, id) };
+    } catch {
+      return { reply, pending: true };
+    }
+  }
+  return { draft, disable, recover, reconcile };
+}

@@ -14,7 +14,7 @@ export function roomPanel(job,{node,t,names,scope,button,request,launch}) {
   }
   for (const m of room) {
     panel.append(node("strong",t("kenGoal.owner")),node("pre",m.question),
-      node("strong",names[m.target]),node("pre",m.status==="answered"?m.answer:t("kenGoal.noReply")));
+      node("strong",names[m.target]+(m.reused?" · "+t("kenGoal.reusedAnswer"):"")),node("pre",m.status==="answered"?m.answer:t("kenGoal.noReply")));
   }
   if (room.length>=6) return panel;
   const selector=node("label",t("kenGoal.replyBy")),recipient=node("select");

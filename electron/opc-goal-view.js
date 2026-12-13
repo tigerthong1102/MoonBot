@@ -1,3 +1,4 @@
+import {marginPanel} from "./opc-margin.js";
 import {roomPanel} from "./opc-room-view.js";
 import {placeEditor,displayPlace} from "./opc-place.js";
 import {canRevise} from "./opc-revisions.js";
@@ -221,6 +222,8 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     line(t("kenGoal.check"),o.summary.risks);
     line(t("kenGoal.next"),o.summary.next);
   }
+  if (["review","accepted"].includes(o.status) && !data.paused && !data.stale &&
+      o.answers.some(a=>a.film && !a.warnings?.length)) box.append(marginPanel(node,t,locale));
   if (o.autoTeam && o.team && ["review","accepted"].includes(o.status) && !data.paused && !data.stale)
     box.append(roomPanel(o,{node,t,names,scope,button,request,launch}));
   if (o.status==="review" && !data.paused && !data.stale) {
@@ -266,8 +269,9 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     save.disabled=true;
     panel.oninput=()=>{save.disabled=!target.value || !actual.value || !source.value.trim() || !target.checkValidity() || !actual.checkValidity();};
     box.append(panel);
-    if (last) {
-      panel.open=true;
+    if (last) panel.open=true;
+    if (last && !last.gap) box.append(node("p",t("kenGoal.targetMet")));
+    if (last?.gap>0) {
       box.append(node("p",t(o.autoTeam && o.team && !o.missing?.length?"kenGoal.reuse":"kenGoal.scope")));
       button(t("kenGoal.adapt"),()=>launch("kenPlan",{autoTeam:true,goal:o.goal,followUp:o.id,model:o.model}));
     }

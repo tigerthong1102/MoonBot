@@ -43,3 +43,27 @@ export async function audienceTest(ask,previous,audience,vi,dependencies,feedbac
   return {deliverable:previous.deliverable,next:previous.next,
     basis:valid?splits[split][Number(vi)]:"",warnings:valid?[]:["unverified_reference"]};
 }
+
+export async function pitchTest(ask,previous,audience,vi,dependencies,feedback,business) {
+  const offers={
+    licensing:[
+      ["Which territory and term should we quote for licensing?", "Bạn muốn nhận báo giá cấp phép cho khu vực và thời hạn nào?"],
+      ["What use of the film would you like a licensing quote for?", "Bạn muốn nhận báo giá cấp phép cho mục đích sử dụng nào?"]],
+    sponsorship:[
+      ["Which audience should we include in a sponsorship proposal?", "Bạn muốn tiếp cận nhóm khán giả nào trong đề xuất tài trợ?"],
+      ["Which sponsorship deliverables would you like us to quote?", "Bạn muốn nhận báo giá tài trợ cho những hạng mục nào?"]],
+    commission:[
+      ["What custom film brief would you like us to quote?", "Bạn muốn nhận báo giá làm phim theo yêu cầu nào?"],
+      ["Which film format should we prepare a quote for?", "Bạn muốn nhận báo giá sản xuất phim theo định dạng nào?"]],
+  };
+  const index=Number(vi);
+  const lines=previous.deliverable.split("\n"),original=lines.pop();
+  const choices=offers[business].map(pair=>pair[index]).filter(text=>text!==original);
+  const {invitation}=await ask("marketing","Choose one invitation for a qualified buyer. Keep the film, audience, copy, timing and channel fixed.",
+    {audience,choices,feedback},["invitation"],dependencies,{invitation:{enum:choices.map((_,i)=>String(i))}});
+  const chosen=choices.find((_,i)=>String(i)===invitation);
+  const valid=chosen && original && lines.join("").trim();
+  return {deliverable:valid?[...lines,chosen].join("\n"):previous.deliverable,next:previous.next,
+    basis:vi?"Chỉ đổi câu mời nhận báo giá. Đếm yêu cầu cụ thể.":"Change only the invitation. Count specific requests for a quote.",
+    warnings:valid?[]:["unverified_reference"]};
+}

@@ -32,7 +32,7 @@ export async function produceShort(ask,brief,reference,baseline,variable) {
     const [title,opening,turn,endingLine]=baseline.captions;
     response={...baseline,title,opening,turn,endingLine};
     const key=edit?variable:"review";
-    const revision=await ask("film",edit?
+    const revision=brief.hold?{review:variable==="pitch"?"brief":"audience"}:await ask("film",edit?
       "Rewrite only the selected caption for the approved test. Keep the same story, use at most six words and make it different from the baseline.":
       "Keep the film unchanged. Choose the most useful check for this experiment: rights, audience or brief.",
       {...brief,baseline,variable},[key],reference?.task,edit?undefined:{review:{enum:Object.keys(checks)}});

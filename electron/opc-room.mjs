@@ -12,6 +12,26 @@ export function checkTask(job,body) {
   return {...job,answers:job.answers.map(a=>a===item?{...a,checkedAt:body.checked?Date.now():null}:a)};
 }
 
+export function buyerStep(job,vi) {
+  const {target,question}=job.room.at(-1);
+  if (job.measurements?.at(-1)?.gap===0 ||
+      job.answers.some(a=>a.warnings?.length) || job.roles.some(k=>k==="finance" || k==="sales")) return;
+  const film=job.answers.find(a=>a.key==="film")?.film;
+  if (!film) return;
+  const text=question.normalize("NFC");
+  if (target==="film" && /kiểm tra.{0,32}trước khi.{0,38}tài trợ|check.{0,24}before.{0,28}sponsor/iu.test(text)) {
+    return vi?"Phòng phim rà quyền sử dụng hình ảnh, nhạc và quyền chiếu thử. Chuẩn bị bản xem riêng và danh sách hạng mục tài trợ để chủ doanh nghiệp duyệt trước khi liên hệ.":
+      "Production checks visual, music and preview rights. Prepare a private preview and proposed sponsor deliverables for owner approval before contact.";
+  }
+  if (target!=="ken" || !/(?:phép thử|cách thử|thử nghiệm) (?:rẻ|ít tốn kém) nhất|\b(?:cheapest|lowest[ -]cost) (?:test|experiment)\b/iu.test(text)) return;
+  const lead=job.roles.includes("marketing")?
+    (vi?"Tiếp thị chuẩn bị lời mời. Chủ doanh nghiệp kiểm tra quyền và duyệt trước khi chia sẻ.":
+      "Marketing prepares the invitation. The owner checks rights and approves any sharing."):
+    (vi?"Chủ doanh nghiệp chuẩn bị lời mời và kiểm tra quyền trước khi chia sẻ.":
+      "The owner prepares the invitation and checks rights before sharing.");
+  return [lead,job.summary.decision,job.summary.next].join(" ");
+}
+
 export function openTurn(job,body) {
   requireRoom(job,body);
   const {target,question}=body;

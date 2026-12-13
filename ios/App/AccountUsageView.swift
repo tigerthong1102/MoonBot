@@ -42,13 +42,19 @@ private struct UsageSnapshot: View {
                     PlanDraft(connectionID: connectionID, revision: revision, account: usage.account, plan: plan, loaded: loaded)
                         .id([usage.account, plan.period])
                 }
-                LabeledContent {
-                    Text(verbatim: usageAmount(usage.available, locale: locale))
-                } label: { Text("Available for AI", tableName: "StartupBotMobile") }
-                if let expires = usage.expires {
-                    LabeledContent {
-                        Text(Date(timeIntervalSince1970: Double(expires) / 1000), format: .dateTime.year().month().day().hour().minute().timeZone())
-                    } label: { Text("Next credit expires", tableName: "StartupBotMobile") }
+                if usage.commercial == nil || usage.available != 0 || usage.expires != nil {
+                    Section {
+                        LabeledContent {
+                            Text(verbatim: usageAmount(usage.available, locale: locale))
+                        } label: { Text("Available for AI", tableName: "StartupBotMobile") }
+                        if let expires = usage.expires {
+                            LabeledContent {
+                                Text(Date(timeIntervalSince1970: Double(expires) / 1000), format: .dateTime.year().month().day().hour().minute().timeZone())
+                            } label: { Text("Next credit expires", tableName: "StartupBotMobile") }
+                        }
+                    } header: {
+                        if usage.commercial != nil { Text(verbatim: "StartupBot · Pilot") }
+                    }
                 }
                 Section {
                     LabeledContent {
@@ -126,7 +132,7 @@ private struct PlanDraft: View {
                 Picker("Model", selection: Binding(get: { model }, set: { selected = $0 })) {
                     Text(verbatim: "—").tag("")
                     ForEach(current.models, id: \.self) { Text(verbatim: $0).tag($0) }
-                }.disabled(sending)
+                }.accessibilityIdentifier("managed-account-model").disabled(sending)
                 TextField("Message", text: $message, axis: .vertical).lineLimit(2...6).disabled(sending)
                 let blocked = model.isEmpty || sending || failed || current.pending > 0 || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 Button {

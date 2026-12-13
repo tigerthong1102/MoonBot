@@ -256,6 +256,7 @@ class AndroidThreadNavigationTest {
         mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
         compose.onNodeWithText("Balance and usage").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("5 h · USD 0 / USD 0.5").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Available for AI").assertExists()
         compose.onNodeWithText("168 h · USD 2 / USD 2.5").assertExists()
         assertEquals(2, compose.onAllNodesWithText("Next partial reset", substring = true).fetchSemanticsNodes().size)
         compose.onNodeWithText("small").assertDoesNotExist()

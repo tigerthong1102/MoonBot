@@ -31,6 +31,7 @@ import { catalog, digest, Fault } from "./ledger.mjs";
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const inboxPublic = "../../cloudflare/control-plane/inbox/public/";
 const assets = new Map([
+  ["/mobile/mobile-commercial-ui.js", ["./mobile-commercial-ui.js", "application/javascript"]],
   ["/mobile/mobile-account-deletion-ui.js", ["./mobile-account-deletion-ui.js", "application/javascript"]],
   ["/mobile/inbox.css", [inboxPublic + "inbox.css", "text/css"]],
   ["/mobile/callback", ["./mobile.html", "text/html"]],
@@ -213,7 +214,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     const buckets = ledger.balances(owner,now,policy.managedLimits?.trialPaused)
       .filter(b => b.end || extras || b.available < 0);
     const {carried,...byokTodayUTC} = personalUsage(db,owner,"openrouter",now);
-    return {unit:"microUSD",available:buckets.reduce((sum,b) => sum+b.available,0),
+    return {commercial:settings.commercial?.usage(owner),unit:"microUSD",available:buckets.reduce((sum,b) => sum+b.available,0),
       expires:buckets.find(b => b.end && b.available > 0)?.end ?? null,
       byokTodayUTC,byokPendingBeforeTodayUTC:carried};
   }
@@ -262,7 +263,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     const personal = method === "POST" && /^\/api\/bots\/([\da-fA-F-]{36})\/personal-(quote|messages)$/.exec(path);
     const scopedSend = method === "POST" && /^\/api\/bots\/([\da-fA-F-]{36})\/scoped-messages$/.exec(path);
     if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
-    const hasBody = method === "PATCH" || (method === "POST" && (path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
+    const commercialDraft = path==="/api/commercial-draft" || path==="/mobile/commercial-draft";
+    const hasBody = method === "PATCH" || (method === "POST" && (commercialDraft || path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
     const scope = (personal || scopedSend) ? {account:body?.account,historyGeneration:body?.historyGeneration,
       threadId:body?.threadId,threadInstance:body?.threadInstance,bot:(personal || scopedSend)[1]} : null;
@@ -357,6 +359,17 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
+      if (commercialDraft) {
+        if (!settings.commercial || method!=="POST") throw new Fault(404,"not_found");
+        if (body.account!==owner) throw new Fault(409,"account_changed");
+        const authorize = async () => {
+          await verifyIssuer();
+          requireCurrentSession();
+          ledger.requireOpen(owner);
+          if (initialGeneration!==historyGeneration(owner)) throw new Fault(409,"history_changed");
+        };
+        return json(200,await settings.commercial.draft(owner,body,authorize));
+      }
       if (preflight) {
         const result=withSession(()=>{
           if (settings.accountDeletionReview!==true) throw new Fault(404,"not_found");

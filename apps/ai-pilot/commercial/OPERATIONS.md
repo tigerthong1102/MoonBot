@@ -70,3 +70,11 @@ Chỉ dùng dữ liệu thử. Nhập mã giao dịch đã kiểm tra rồi ch�
 Trong Quản lý thử nghiệm, mở Danh mục gói. Kiểm tra tên, trạng thái bán, mô hình và giới hạn trước khi lưu. Giữ một yêu cầu đồng thời trong giai đoạn nghiệm thu. Giới hạn bổ sung là chi phí USD trong 24 giờ hoặc 7 ngày gần nhất thuộc cùng kỳ, gồm cả khoản đang giữ. Để trống nếu chỉ muốn áp dụng trần tháng. Mỗi lần lưu thêm một phiên bản và ghi người thao tác. Muốn quay lại thì nhập lại thông số cũ thành phiên bản mới.
 
 Hợp đồng giữ phiên bản tại thời điểm tạo đơn cho cả gia hạn và đổi gói. Tạm dừng bán chặn đơn mới và chuyển vào gói. Lệnh này không hủy đường dẫn Paddle đã phát hành. Dùng nút dừng mô hình khi cần chặn cho mọi phiên bản. Ba mức giá, tiền tệ, chu kỳ và hạn mức v1 được khóa. Muốn thay đổi phải duyệt bộ giá Paddle mới và cách chuyển đổi quyền lợi trước khi triển khai. Cloud vẫn tắt.
+
+## Sử dụng gói trên thiết bị đã đăng nhập
+
+Chỉ dùng trên máy chủ thử tách biệt. Chuẩn bị riêng hai cặp đường dẫn sổ cho dịch vụ mobile và thương mại. Giữ nguyên quy trình khởi tạo của từng dịch vụ. Dùng cùng địa chỉ xác minh tài khoản HTTPS trong AI_CONFIG.accounts và STARTUPBOT_PILOT_ACCOUNT_ORIGIN. Tách tên miền STARTUPBOT_MOBILE_ORIGIN và AI_CONFIG.origin. Sao lưu cả hai sổ trước khi kết nối. Lần đầu gắn địa chỉ xác minh phải đối chiếu với lịch sử đăng nhập của sổ cũ.
+
+Đặt STARTUPBOT_COMMERCIAL_SANDBOX=1 và AI_COMMERCIAL_PORT=8719 cho tiến trình node apps/ai-pilot/server.mjs serve của mobile, kèm biến thương mại như trên. Tiến trình này mở luôn dịch vụ thương mại ở cổng riêng. Không chạy thêm service.mjs serve cùng sổ. Nếu tắt cờ, giao diện mobile trở về các lựa chọn trước đây. Đặt hai cổng sau HTTPS đúng miền tương ứng. Không đưa biến khóa thương mại vào cấu hình pilot hay trình cài. Dừng bằng SIGTERM và kiểm tra hoàn tất cả hai bản xuất.
+
+Đăng nhập bằng tài khoản đã có gói, mở Số dư và mức sử dụng AI, chọn mô hình, nhập tin đã bỏ dữ liệu nhạy cảm rồi bấm Soạn phản hồi bằng hạn mức gói. Không tự gửi. Kiểm tra số đã dùng trên trang tài khoản. Khi mất kết nối, kiểm tra chi phí trước khi soạn lại. Mục này dùng được trong web mobile và cửa sổ tài khoản desktop dùng cùng trang. Các lựa chọn chat cũ vẫn dùng nguồn chi phí riêng. Không có nút mua gói ở đây. Cần kiểm tra trên bản đóng gói trước khi phát hành.

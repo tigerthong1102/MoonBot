@@ -1,0 +1,68 @@
+import { readFileSync } from "node:fs";
+import { acquireLedger } from "../restore-guard.mjs";
+import { periods, requireState } from "./periods.mjs";
+import { billing } from "./paddle.mjs";
+import { inference } from "./inference.mjs";
+import { accountServer } from "./account.mjs";
+
+import { consumption, bindIssuer } from "./consumption.mjs";
+export function serveCommercial(env, mobile) {
+  requireState(env.PADDLE_ENVIRONMENT === "sandbox", "sandbox_only");
+  const authority = acquireLedger(env.AI_EXPORT, env.AI_AUTHORITY, "serve");
+  try {
+    const s = periods(authority.ledger, env.PADDLE_ENVIRONMENT);
+    const config = JSON.parse(readFileSync(env.AI_CONFIG, "utf8"));
+    requireState(
+      config.environment === "sandbox" &&
+        config.admin &&
+        config.owners.every((x) => typeof x === "string" && x) &&
+        env.PADDLE_WEBHOOK_SECRET?.startsWith("pdl_ntfset_"),
+    );
+    bindIssuer(s, config.accounts);
+    const payments = billing(s, {
+      ...config,
+      apiKey: env.PADDLE_API_KEY,
+      webhookSecret: env.PADDLE_WEBHOOK_SECRET,
+    });
+    const ai = inference(s, {
+      ...config,
+      management: env.OPENROUTER_MANAGEMENT_KEY,
+      master: Buffer.from(env.STARTUPBOT_AI_ENCRYPTION_KEY ?? "", "base64"),
+    });
+    const server = accountServer(s, config, payments, ai);
+    if (mobile) {
+      requireState(
+        config.accounts === mobile.accountOrigin &&
+          mobile.mobileOrigin &&
+          new URL(mobile.mobileOrigin).hostname !== new URL(config.origin).hostname,
+        "mobile_authority",
+      );
+      mobile.commercial = consumption(s, ai, config.owners);
+    }
+    let pending;
+    const timer = setInterval(() => {
+      pending ??= payments
+        .drain()
+        .catch(() => console.error("event_processing_failed"))
+        .finally(() => {
+          pending = null;
+        });
+    }, 1000);
+
+    server.listen(Number(env.AI_COMMERCIAL_PORT ?? (mobile ? 8719 : (env.PORT ?? 8719))), "127.0.0.1");
+    let drained = false;
+    process.once("beforeExit", (code) => {
+      if (code === 0 && drained) authority.finish();
+    });
+    return () => {
+      clearInterval(timer);
+      server.close(async (error) => {
+        await pending;
+        drained = !error;
+      });
+    };
+  } catch (error) {
+    authority.finish();
+    throw error;
+  }
+}

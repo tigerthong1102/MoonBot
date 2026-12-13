@@ -269,8 +269,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   else if (command === "reconcile") {
     await router(ledger, settings).reconcile(owner, id, generation);
   } else if (command === "serve") {
+    const commercial = process.env.STARTUPBOT_COMMERCIAL_SANDBOX === "1"
+      ? (await import("./commercial/runtime.mjs")).serveCommercial(process.env,settings) : null;
     const server = pilotServer(ledger, settings);
-    const stop = () => server.close((error) => { drained = !error; });
+    let stopping = false;
+    const stop = () => {
+      if (stopping) return;
+      stopping = true;
+      commercial?.();
+      server.close((error) => { drained = !error; });
+    };
     process.once("SIGTERM", stop);
     process.once("SIGINT", stop);
     server.listen(port, "127.0.0.1", () => console.log(settings.origin));

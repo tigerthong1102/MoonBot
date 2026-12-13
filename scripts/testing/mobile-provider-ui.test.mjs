@@ -24,6 +24,11 @@ async function open(path, connected, usage, failRefresh = false) {
       if (failRefresh && requests.length) return Response.json({error:{code:"account_unavailable"}},{status:503});
       return Response.json(usage);
     }
+    if (url === "/mobile/commercial-draft" && usage?.commercial) {
+      const data=JSON.parse(init.body);
+      requests.push(data);
+      return Response.json({id:data.id,reply:"example reply",commercial:{...usage.commercial,remaining:900000}});
+    }
     if (url === "/mobile/provider/reconcile" && usage) {
       requests.push(JSON.parse(init.body));
       usage.byokReview = [];
@@ -98,4 +103,19 @@ it("keeps a confirmed receipt and clears stale balances when refresh fails", asy
   expect(el("usageText").textContent).toBe("");
   expect(el("usageReview").children).toHaveLength(0);
   expect(requests).toHaveLength(1);
+});
+
+it("uses a paid reply explicitly without redirecting personal or pilot chat",async()=>{
+  const requests=await open("/mobile",true,{available:0,byokTodayUTC:{settled:0,pending:0},
+    commercial:{active:true,name:"StartupBot Plus",models:["fixture/text"],remaining:1000000,
+      period:"p",end:Date.now()+10000,pending:0,allowance:10000000}});
+  el("usage").open=true;
+  await vi.waitFor(()=>expect(el("usageReview").querySelector("textarea")).toBeTruthy());
+  const root=el("usageReview");
+  expect(root.querySelector("a")).toBeNull();
+  root.querySelector("textarea").value="Thanks";
+  root.querySelector("button").click();
+  await vi.waitFor(()=>expect(root.textContent).toContain("example reply"));
+  expect(root.textContent).toContain("$0.90");
+  expect(requests).toMatchObject([{period:"p",text:"Thanks",model:"fixture/text",account:"fixture"}]);
 });

@@ -1,3 +1,4 @@
+import { commercialUsage } from "./mobile-commercial-ui.js";
 import { installCompany } from "./opc-ui.js";
 import { installDeletion } from "./mobile-account-deletion-ui.js";
 import { installAiRoutines } from "./mobile-ai-routine-ui.js";
@@ -423,6 +424,8 @@ async function showUsage() {
       usage.expires && t("expires") + " · " + new Date(usage.expires).toLocaleDateString(locale),
       t("byokUsage") + " · " + usd(usage.byokTodayUTC.settled) + " / " + usd(usage.byokTodayUTC.pending),
       usage.byokPendingBeforeTodayUTC > 0 && t("byokCarried") + " · " + usd(usage.byokPendingBeforeTodayUTC)].filter(Boolean).join("\n");
+    commercialUsage(el("usageReview"),usage.commercial,{t,usd,locale,api,
+      current:()=>version===usageVersion && account===initiatingAccount && el("usage").open});
     for (const item of usage.byokReview ?? []) {
       const button = document.createElement("button");
       button.type = "button";

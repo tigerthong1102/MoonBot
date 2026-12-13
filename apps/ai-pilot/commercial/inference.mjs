@@ -8,7 +8,7 @@ import { digest, Fault } from "../ledger.mjs";
 import { boundedRequest, maximumCost } from "../router.mjs";
 import { requireState as check } from "./periods.mjs";
 
-import { canonical, models, workspaceModels } from "./model-routes.mjs";
+import { canonical, matchesPolicy, models, workspaceModels } from "./model-routes.mjs";
 export { models };
 export function micros(value) {
   const m = /^(\d{1,8})(?:\.(\d{1,30}))?(?:e-(\d{1,2}))?$/.exec(String(value));
@@ -105,6 +105,16 @@ export async function availableRoutes(api = openRouter(), config = {}) {
   const results = await Promise.allSettled(candidates.map((model) => confirmRoute(api, model, data)));
   return candidates.filter((_, i) => results[i].status === "fulfilled");
 }
+export async function workspaceRoutes(api, config, key) {
+  const approved = workspaceModels(config);
+  const { data } = await api(
+    "guardrails/policies/model-availability/" + config.guardrail + "?workspace_id=" + config.workspace,
+    key,
+  );
+  check(matchesPolicy(data, config.guardrail, approved), "policy_review");
+  return availableRoutes(api, config);
+}
+
 export function inference(s, config, api = openRouter()) {
   const { workspace, guardrail, management, master, owners } = config;
   const approved = workspaceModels(config);
@@ -254,13 +264,8 @@ export function inference(s, config, api = openRouter()) {
       "key_review",
     );
     check(
-      policy.data.id === guardrail &&
-        policy.data.policy_type === "model_availability" &&
-        policy.data.config.allowed_providers?.length === 1 &&
-        policy.data.config.allowed_providers[0] === "openai" &&
-        Array.isArray(policy.data.config.allowed_models) &&
-        policy.data.config.allowed_models.includes(canonical(model)) &&
-        policy.data.config.allowed_models.every((x) => approved.map(canonical).includes(x)) &&
+      approved.includes(model) &&
+        matchesPolicy(policy.data, guardrail, approved) &&
         assignments.data.policy_ids.length === 1 &&
         assignments.data.policy_ids[0] === guardrail,
       "guardrail_review",
@@ -355,7 +360,12 @@ export function inference(s, config, api = openRouter()) {
     check(!sandbox || owners.includes(owner), "staging_only");
     const g = s.active(owner);
     s.catalog.permitted(g, model);
-    await confirmRoute(api, model, (await api("models")).data);
+    await Promise.all([
+      api("models").then(({ data }) => confirmRoute(api, model, data)),
+      keyRow(g.id) ? undefined : api(guard, management).then(({ data }) => {
+        check(matchesPolicy(data, guardrail, approved), "guardrail_review");
+      }),
+    ]);
     const limits = { model, maxOutput: 768, maxPromptUsdPerMillion: 1, maxOutputUsdPerMillion: 2 };
     const body = boundedRequest({ model, ...content }, limits, owner);
     Object.assign(body.provider, { only: ["OpenAI"], allow_fallbacks: false, data_collection: "deny" });
@@ -468,6 +478,7 @@ export function inference(s, config, api = openRouter()) {
     disable,
     recover,
     reconcile,
+    refreshRoutes: () => workspaceRoutes(api, { workspace, guardrail, managedModels: approved }, management),
     fundingGuard: funding,
     funding: () => (s.funding ?? funding).refresh(),
     ...providerOperations(s, reconcile),

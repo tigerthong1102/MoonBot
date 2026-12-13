@@ -77,3 +77,17 @@ test("a different generation version retains the hold without a second dispatch"
   await assert.rejects(draft("buyer", luna), /pending_reconciliation/);
   assert.equal(calls.length, 1);
 });
+
+test("a policy mismatch blocks first provisioning and later dispatch without another charge", async () => {
+  const { draft, options, keys, calls, s } = await subscribed();
+  options.policyModels = [pin];
+  await assert.rejects(draft("buyer", luna), /guardrail_review/);
+  assert.equal(keys.length, 0);
+  delete options.policyModels;
+  assert.equal((await draft("buyer", luna)).cost, 4);
+  options.policyModels = [pin, pin, pin];
+  await assert.rejects(draft("buyer", luna), /guardrail_review/);
+  assert.equal(calls.length, 1);
+  assert.equal(s.current("buyer").spent, 4);
+  assert.equal(s.current("buyer").pending, 0);
+});

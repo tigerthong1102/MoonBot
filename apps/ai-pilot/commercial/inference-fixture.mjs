@@ -84,7 +84,7 @@ export function inferenceFixture(store, master = randomBytes(32)) {
         data: {
           id: config.guardrail,
           policy_type: "model_availability",
-          config: { allowed_models: models.map(canonical), allowed_providers: ["openai"] },
+          config: { allowed_models: options.policyModels ?? models.map(canonical), allowed_providers: ["openai"] },
         },
       };
     if (path === "chat/completions") {

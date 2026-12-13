@@ -1,13 +1,11 @@
 import { stagingBudget } from "./provider-operations.mjs";
 import { readFileSync } from "node:fs";
-import { canonical, workspaceModels } from "./model-routes.mjs";
-import { openRouter, availableRoutes } from "./inference.mjs";
+import { openRouter, workspaceRoutes } from "./inference.mjs";
 import { verifyPayments } from "./deployment.mjs";
 import { requireState as check } from "./periods.mjs";
 
 export async function preflight(config, env, http = fetch) {
   check(config.environment === "sandbox" && env.PADDLE_ENVIRONMENT === "sandbox", "sandbox_only");
-  const approved = workspaceModels(config);
   check(
     new URL(config.origin).origin === config.origin &&
       config.origin.startsWith("https://") &&
@@ -39,21 +37,7 @@ export async function preflight(config, env, http = fetch) {
   await verifyPayments(config, env, http);
   const router = openRouter(http);
   const key = env.OPENROUTER_MANAGEMENT_KEY;
-  const { data } = await router(
-    "guardrails/policies/model-availability/" + config.guardrail + "?workspace_id=" + config.workspace,
-    key,
-  );
-  check(
-    data.id === config.guardrail &&
-      data.policy_type === "model_availability" &&
-      data.config.allowed_providers?.length === 1 &&
-      data.config.allowed_providers[0] === "openai" &&
-      Array.isArray(data.config.allowed_models) &&
-      data.config.allowed_models.length === approved.length &&
-      approved.every((m) => data.config.allowed_models.includes(canonical(m))),
-    "policy_review",
-  );
-  const routes = await availableRoutes(router, config);
+  const routes = await workspaceRoutes(router, config, key);
   check(routes.length, "model_unavailable");
   const lifetimeLimit = await stagingBudget(router, key, config.workspace);
   const list = await router("keys?workspace_id=" + config.workspace, key);

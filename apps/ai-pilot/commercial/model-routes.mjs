@@ -24,3 +24,18 @@ export function workspaceModels({ managedModels = originalModels }) {
     throw new Fault(409, "invalid_managed_models");
   return Object.freeze([...managedModels]);
 }
+
+export function matchesPolicy(data, guardrail, approved) {
+  const providers = data?.config?.allowed_providers;
+  const allowed = data?.config?.allowed_models;
+  return (
+    data?.id === guardrail &&
+    data.policy_type === "model_availability" &&
+    Array.isArray(providers) &&
+    providers.length === 1 &&
+    providers[0] === "openai" &&
+    Array.isArray(allowed) &&
+    allowed.length === approved.length &&
+    approved.every((model) => allowed.includes(canonical(model)))
+  );
+}

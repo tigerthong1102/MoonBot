@@ -2,6 +2,18 @@
 
 Chưa cho phép bán thật. Máy chủ từ chối cấu hình live. Không dùng dữ liệu, khóa hay thẻ thật của khách. Chỉ thao tác trong workspace thử và Paddle Sandbox. Không dùng lệnh pilot trên sổ thương mại.
 
+## Thử GPT-6 Luna trên gói mới
+
+Nếu bỏ qua `managedModels`, workspace vẫn dùng hai model gốc. Để thử Luna trong workspace đã có khách thử, giữ cả hai model cũ và thêm trường sau vào cấu hình máy chủ.
+
+```json
+"managedModels": ["openai/gpt-4.1-nano", "openai/gpt-4.1-mini", "openai/gpt-6-luna"]
+```
+
+Cấu hình chính sách OpenRouter của riêng workspace thử trùng khớp ba phiên bản. Hai phiên bản cũ dùng ngày 2025-04-14. Luna dùng `openai/gpt-6-luna-20260922`. Chỉ cho phép OpenAI. Khi đổi cấu hình, tạm dừng đăng ký mới và suy luận, khởi động lại máy chủ rồi kiểm tra preflight và danh sách model khả dụng trước khi mở lại. Nếu sai chính sách, hệ thống dừng cấp quyền. Nếu một tuyến vượt trần giá hoặc đổi phiên bản, hệ thống loại tuyến đó.
+
+Xuất bản phiên bản gói mới có Luna, dùng tài khoản thử mới và chọn Luna trong giao diện. Gói đang dùng giữ nguyên danh sách model. Tác vụ định kỳ đã duyệt cần Mini, do đó chỉ dùng cấu hình riêng Luna trong workspace trống dành cho thử nghiệm tương tác. Khi cần dừng thử, tạm dừng Luna, ngừng chào bán gói có Luna và xử lý các quyền còn hiệu lực trước khi gỡ Luna khỏi cấu hình và chính sách. Không tự đổi model của khách.
+
 ## Chuẩn bị
 
 1. Trong [OpenRouter Workspaces](https://openrouter.ai/workspaces), chọn StartupBot AI V1 Staging. Kiểm tra Lifetime 1 USD, không tự nạp, ghi UUID workspace trong Settings. Trong Guardrails chọn StartupBot AI V1 staging drafts. Kiểm tra Only allow, OpenAI, GPT-4.1 Nano và Mini bản 2025-04-14. Lấy UUID cuối đường dẫn. Không thay chính sách workspace mặc định.

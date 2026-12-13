@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { acquireLedger } from "../restore-guard.mjs";
 import { periods, requireState } from "./periods.mjs";
 import { billing } from "./paddle.mjs";
-import { inference, availableRoutes } from "./inference.mjs";
+import { inference } from "./inference.mjs";
 import { accountServer } from "./account.mjs";
 
 import { consumption, bindIssuer } from "./consumption.mjs";
@@ -56,7 +56,7 @@ export function serveCommercial(env, mobile) {
     };
     let checking;
     const update = () => {
-      checking ??= availableRoutes(undefined, config)
+      checking ??= ai.refreshRoutes()
         .then(remember, () => remember([]))
         .finally(() => {
           checking = undefined;

@@ -31,26 +31,31 @@ export function finishTurn(job,status,answer,replyRevision) {
   return {...rest,status:returnTo,room:[...room.slice(0,-1),{...room.at(-1),status,answer,replyRevision,call:call?.roomTurn===room.length?call.id:undefined}]};
 }
 
-export async function discuss(job,ask) {
+export async function discuss(job,ask,locale) {
   const {target,question}=job.room.at(-1);
   const tasks=job.answers.map(a=>({role:a.key,checked:!!a.checkedAt && !a.warnings.length,needsChanges:!!a.warnings.length}));
   const item=job.answers.find(a=>a.key===target);
   const shared=job.room.slice(0,-1).filter(m=>m.status==="answered" && !m.reused).slice(-2)
     .map(({target,question,answer})=>({target,question,answer:answer.slice(0,500)}));
   const previous=shared.at(-1);
-  const update=previous?.target===target && question.startsWith(previous.question)?
-    question.slice(previous.question.length).trim():undefined;
+  const suffix=previous?.target===target && question.startsWith(previous.question)?
+    question.slice(previous.question.length):"";
+  const update=/^[\s\p{P}]/u.test(suffix)?suffix.trim():undefined;
+  if (update) delete previous.answer;
   const privateRole=target==="sales" || target==="finance";
   const own=item && !item.warnings.length?{assignment:job.plan[target],next:item.next,
     draft:privateRole?undefined:item.deliverable.slice(0,800)}:undefined;
   const context=target==="ken"?{goal:job.goal,decision:job.summary.decision,risks:job.summary.risks,
     outcome:job.measurements?.at(-1)?.gap,check:job.locality?.check}:undefined;
   const maxLength=320;
-  const reply=await ask(target,
-    "As the requested role, name the requested outcome and binding constraint in focus. In answer respond to that specific question. Adapt to the latest update. Give a concrete method using only available resources and say how to choose or check the result. Never claim execution, permission, income or compliance. Write one concise sentence in answer. No commentary on formatting.",
+  const guidance=locale==="vi"?
+    "Trong focus ghi ràng buộc của câu hỏi, ưu tiên update. Trong answer nêu cách làm và dấu hiệu cụ thể để chọn phương án bằng một câu dưới 25 từ. Không mặc định có nhân sự, tiền hay dữ liệu. Không tự nhận đã làm, được phép, có doanh thu hoặc tuân thủ.":
+    "In focus identify the constraint in the question, prioritizing update. In answer respond in one sentence under 25 words. Give a method and a decision criterion using only available resources. Never claim execution, permission, income or compliance.";
+  const reply=await ask(target,guidance,
     {target,tasks,shared,own,context,question,update},["focus","answer"],item?.task,
     {focus:{maxLength:80},answer:{maxLength}});
-  if ([...reply.answer].length>=maxLength && !/[.!?。？！][”’"')]*$/u.test(reply.answer.trimEnd()))
+  const length=[...reply.answer].length;
+  if (length>maxLength || (length===maxLength && !/[.!?。？！][”’"')]*$/u.test(reply.answer.trimEnd())))
     throw new Fault(409,"opc_local_failed");
   return reply.answer;
 }

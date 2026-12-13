@@ -228,7 +228,7 @@ export function localObjectives(http,execute) {
         return answer;
       }
       if (meeting) {
-        const answer=await discuss(objective,ask);
+        const answer=await discuss(objective,ask,record.profile.locale);
         current();
         return save(finishTurn(objective,"answered",answer,record.revision+1));
       }

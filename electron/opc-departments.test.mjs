@@ -225,6 +225,9 @@ it("answers each new question with its selected model, reuses only exact immedia
     question:turn.question+" Without contacting anyone."})).data;
   expect(calls.at(-1).data.question).toContain("Without contacting");
   expect(calls.at(-1).data.update).toBe("Without contacting anyone.");
+  expect(calls.at(-1).data.shared.at(-1)).toEqual({target:"ken",question:turn.question});
+  expect(calls.at(-1).data.shared[0].answer).toBe(prepared.objective.room[0].answer);
+  expect(changed.objective.room[1].answer).toBe(reply.objective.room[1].answer);
   expect(calls.at(-1).data.shared).toHaveLength(2);
   const accepted=(await store.run({...execute,revision:changed.revision,action:"kenAccept",checkedFacts:true})).data;
   const entry={...execute,revision:accepted.revision,action:"kenMeasure",metric:"leads",target:3,actual:3,source:"QA",confirmMeasurement:true};
@@ -489,6 +492,7 @@ it("rejects a response cut at the schema limit even when the model reports a nor
   const text="x".repeat(319);
   await expect(discuss(job,async()=>({answer:text+","}))).rejects.toBeTruthy();
   expect(await discuss(job,async()=>({answer:text+"."}))).toBe(text+".");
+  await expect(discuss(job,async()=>({answer:text+"a."}))).rejects.toBeTruthy();
 });
 
 it.each(["We made １２ million.","If customers wait 48 hours.","Confirm the missing value…","The quote rose by 3%.","The balance is -3."])(
@@ -510,4 +514,15 @@ it("returns just the requested wording even if the router suggests unnecessary t
   expect(calls.map(c=>c.model)).toEqual([model,model]);
   expect(calls[1].keys).toEqual(["answer"]);
   expect((await store.run({...execute,action:"kenAccept",checkedFacts:true})).data.objective.status).toBe("accepted");
+});
+
+it("keeps ordinary replies when the next question only shares a word prefix",async()=>{
+  const {discuss}=await import("./opc-room.mjs");
+  const job={room:[{target:"ken",question:"Plan",status:"answered",answer:"Prior answer."},
+    {target:"ken",question:"Planning assumptions?"}],answers:[],summary:{}};
+  await discuss(job,async(_,prompt,data)=>{
+    expect(data.shared[0].answer).toBe("Prior answer.");
+    expect(data.update).toBeUndefined();
+    return {answer:"Check assumptions first."};
+  });
 });

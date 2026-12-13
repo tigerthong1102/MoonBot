@@ -122,6 +122,8 @@ Kiểm tra này không xác nhận merchant, phê duyệt miền, liên kết to
 
 Các lệnh chỉ đọc, không tạo giao dịch, không bật bán và luôn trả commercialGo bằng false khi chạy thành công. Chưa xác nhận trang đã phục vụ Paddle.js Live hay webhook đã đến. Không trả tiền nếu tổng cuối khác 1 USD, có gia hạn hoặc không rõ sản phẩm. Không dùng kết quả kiểm tra này để cấp hạn mức. Cần kiểm tra riêng giao dịch, hóa đơn, thông báo đã ký và cấp quyền trên phiên bản được phép chạy thật.
 
+Với đơn 1 USD đã được chuẩn bị và phê duyệt riêng, xem [nghiệm thu thanh toán và khôi phục webhook](PADDLE-ACCEPTANCE.md).
+
 ## Trợ lý công việc trên web
 
 Chọn soạn phản hồi, tóm tắt ghi chú hoặc lập kế hoạch. Máy chủ tự đặt hướng dẫn cho từng công việc. Mỗi lượt chỉ nhận yêu cầu mới và tối đa một câu trả lời trước dưới dạng văn bản tham khảo. Tổng cộng tối đa 12.000 byte UTF-8. Không gửi danh sách tin nhắn, vai trò, công cụ hay khóa từ trình duyệt. Từng lượt có mã riêng, tính cả ngữ cảnh vào phần giữ trước khi gọi mô hình. Lịch sử hiển thị tối đa tám lượt trong bộ nhớ của thẻ. Chọn Việc mới để xóa và đổi công việc. Không nhập dữ liệu khách thật vào môi trường thử. Cửa sổ tài khoản trong ứng dụng và thiết bị di động vẫn chỉ soạn phản hồi một lượt.

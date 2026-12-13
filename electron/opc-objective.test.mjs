@@ -24,6 +24,11 @@ async function setup(onCall=()=>{},fields={}) {
     expect(opts.redirect).toBe("error");
     if (url==="http://127.0.0.1:11434/api/tags") return Response.json({models:[row]});
     if (url==="http://127.0.0.1:11434/api/show") return Response.json({...row,model_info:{"general.architecture":"llama"}});
+    if (url==="https://n8n.io/pricing/") {
+      expect(opts.credentials).toBe("omit");
+      expect(opts.body).toBeUndefined();
+      return new Response("Starter "+randomUUID()+" workflow executions with unlimited steps");
+    }
     expect(url).toBe("http://127.0.0.1:11434/api/chat");
     const payload=JSON.parse(opts.body);
     expect(payload.model).toBe(model);
@@ -212,4 +217,39 @@ it("requires revision for nonexistent attachments and unverified signups",async(
   const review=(await store.run(next(proposed))).data;
   for (const answer of review.objective.answers) expect(answer.warnings).toContain("unverified_reference");
   expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
+});
+it("passes only public evidence into campaign work and preserves the original snapshot across corrections",async()=>{
+  const {store,plan,prompts,next}=await setup(n=>n===2?{deliverable:"Private interpretation of pricing"}:{});
+  const proposed=(await store.run({...plan,roles:["marketing","research"],publicResearch:true})).data;
+  expect(proposed.objective.roles).toEqual(["research","marketing"]);
+  const review=(await store.run(next(proposed))).data;
+  const [proposal,research,marketing]=review.objective.calls;
+  expect(marketing.dependsOn).toEqual([proposal.id,research.id]);
+  expect(prompts[2].evidence).toEqual(prompts[1].evidence);
+  expect(JSON.stringify(prompts[2])).not.toContain("Private interpretation");
+  expect(review.objective.answers[1].warnings).toContain("missing_citation");
+  const updated=(await store.run({...next(review,"kenCorrect"),role:"research",limit:6,feedback:"Clarify the comparison."})).data;
+  expect(updated.objective.answers[0].evidence).toEqual(review.objective.answers[1].evidence);
+});
+it("keeps the internal price sheet name outside the customer response while retaining the review source",async()=>{
+  const {store,plan,prompts,next}=await setup(undefined,{source:"Staff catalog 13/12"});
+  const proposed=(await store.run({...plan,roles:["sales"]})).data;
+  const review=(await store.run(next(proposed))).data;
+  expect(JSON.stringify(prompts[1])).not.toContain("Staff catalog");
+  expect(review.objective.answers[0].source).toBe("Staff catalog 13/12");
+});
+it("orders an already persisted proposal at approval without adding roles or increasing its limit",async()=>{
+  const {localObjectives}=await import("./opc-objective.mjs");
+  const id=randomUUID(),source=Date.now();
+  let data={id,revision:2,profile:{...profile,updatedAt:source},objective:{id:"saved",source,model,limit:4,
+    roles:["marketing","research"],status:"proposed",calls:[{id:"root"}],answers:[],plan:{research:"Compare",marketing:"Draft"}}};
+  const seen=[];
+  const runner=localObjectives(async url=>{seen.push(url);throw Error("offline");},(body,_,objective)=>{
+    if (body.action==="kenCommit") data={...data,revision:data.revision+1,objective};
+    return {data};
+  });
+  const result=await runner.handle({action:"kenApprove",id,confirm:id,revision:2,objective:"saved",model,limit:4});
+  expect(result.data.objective.roles).toEqual(["research","marketing"]);
+  expect(result.data.objective.limit).toBe(4);
+  expect(seen).toEqual(["https://n8n.io/pricing/"]);
 });

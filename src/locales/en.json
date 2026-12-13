@@ -50,6 +50,8 @@
   "kenGoal.verify": "Check model, source and limits.",
   "kenGoal.interrupted": "Interrupted work is never retried automatically.",
   "kenGoal.archive": "Archive this goal (five most recent retained)",
+  "kenGoal.sameSnapshot": "Marketing uses the same public pricing excerpt as Research. Revisions keep this snapshot.",
+  "kenGoal.citation": "Ask Marketing to explain the relevance of the n8n source.",
   "connectedWorkspaces.localTitle": "Environments on this computer",
   "connectedWorkspaces.missing": "missing",
   "connectedWorkspaces.current": "Current",

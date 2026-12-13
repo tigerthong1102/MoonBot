@@ -119,7 +119,10 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   }
   if (o.status==="proposed" && !data.paused && !data.stale) {
     box.append(node("p",t("kenGoal.execution")+" · "+(o.limit-1)));
-    if (o.roles.includes("research")) box.append(node("p","https://n8n.io/pricing/"));
+    if (o.roles.includes("research")) {
+      box.append(node("p","https://n8n.io/pricing/"));
+      if (o.roles.includes("marketing")) box.append(node("p",t("kenGoal.sameSnapshot")));
+    }
     button(t("kenGoal.approve"),()=>launch("kenApprove",{model:o.model,limit:o.limit}));
   }
   for (const a of o.answers) {
@@ -132,6 +135,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     line(t("kenGoal.next"),a.next,item);
     if (a.warnings?.length) {
       item.open=true;
+      if (a.warnings.includes("missing_citation")) item.append(node("p",t("kenGoal.citation")));
       item.append(node("p",t("kenGoal.corrections")));
     }
     if (o.status==="review" && o.limit<o.roles.length+6 && !data.paused && !data.stale) {

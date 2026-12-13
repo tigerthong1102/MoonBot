@@ -50,6 +50,8 @@
   "kenGoal.verify": "Verifique o modelo, a fonte e os limites.",
   "kenGoal.interrupted": "O trabalho interrompido nunca é repetido automaticamente.",
   "kenGoal.archive": "Arquivar esta meta (as cinco mais recentes serão mantidas)",
+  "kenGoal.sameSnapshot": "Marketing usa o mesmo trecho da tabela pública de preços que Pesquisa. As revisões mantêm essa versão.",
+  "kenGoal.citation": "Peça ao Marketing que explique a relevância da fonte do n8n.",
   "connectedWorkspaces.localTitle": "Ambientes neste computador",
   "connectedWorkspaces.missing": "ausente",
   "connectedWorkspaces.current": "Atual",

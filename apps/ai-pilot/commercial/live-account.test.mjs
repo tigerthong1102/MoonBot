@@ -120,7 +120,9 @@ test("listed buyers use the Live page and receive one grant only after verified 
   assert.equal((await profile()).accepting, false);
   s.run("UPDATE ai_controls SET paused=0");
   assert.equal((await profile()).accepting, true);
-  assert.ok((await (await get("/plans")).json()).plans.every((p) => !p.available));
+  const listed = await (await get("/plans")).json();
+  assert.equal(listed.publicCheckout, false);
+  assert.ok(listed.plans.every((p) => !p.available));
   const merchant = live["/verifications?verification_type=onboarding"][0];
   merchant.status = "action_required";
   assert.equal((await buy()).status, 409);
@@ -164,10 +166,20 @@ test("listed buyers use the Live page and receive one grant only after verified 
 });
 
 test("verified registration accepts a new issuer account without making the administrator a buyer", async (t) => {
-  const { c, serve } = liveFixture(t);
+  const { c, s, serve, writes } = liveFixture(t);
   delete c.owners;
   c.liveAccess = "verified";
-  const { login, owners } = await serve();
+  const { login, owners, origin } = await serve();
+  const plans = async () => (await fetch(origin + "/plans")).json();
+  assert.equal((await plans()).publicCheckout, false);
+  s.run("UPDATE ai_controls SET paused=0");
+  const available = await plans();
+  assert.equal(available.publicCheckout, true);
+  assert.ok(available.plans.every((p) => p.available));
+  const hidden = available.plans.map((p) => ({ ...p, available: false }));
+  s.catalog.publish(c.admin, available.revision, hidden);
+  assert.equal((await plans()).publicCheckout, false);
+  assert.deepEqual(writes, []);
   assert.equal((await login("new-buyer")).status, 200);
   assert.equal(owners.includes(c.admin), false);
   assert.deepEqual(owners.map((o) => o), ["new-buyer"]);

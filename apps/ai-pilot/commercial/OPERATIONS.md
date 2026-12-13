@@ -74,6 +74,12 @@ Hợp đồng giữ phiên bản tại thời điểm tạo đơn cho cả gia h
 
 Để thay đổi giá cho khách mới, tạo một mã giá tháng USD mới trên đúng sản phẩm Paddle. Trong **Danh mục gói**, mở **Đổi giá và hạn mức cho khách mới**, nhập mã giá, giá và hạn mức rồi bấm **Xác nhận riêng giá và hạn mức**. Không ghi đè mã giá gốc trong tệp cấu hình. Giữ giá cũ khi còn đơn, thuê bao hoặc quyền chuyển gói cần đến giá đó. Nếu phải hoàn tác, tạo mã mới với giá trước đó rồi lưu thành phiên bản tiếp theo. Kiểm tra lại cả bảng VND.
 
+Khi nâng cấp sổ cũ đã có hợp đồng USD hoặc giá thay thế, mở lần đầu bằng cấu hình có đủ ba mã sản phẩm và ba mã giá gốc đã đối chiếu với hồ sơ triển khai ban đầu. Giá gốc không thể suy ra chỉ từ giá mới nhất. Nếu không còn cấu hình gốc, dừng triển khai và đối chiếu lịch sử Paddle trước khi tiếp tục. Lệnh kiểm tra chỉ đọc không ghi mã vào sổ.
+
+Dịch vụ lưu các mã gốc trong bảng ai_paddle_base của cùng sổ. Với sổ mới, lần đặt đơn hoặc công bố giá đầu tiên thành công sẽ lưu chúng trong cùng giao dịch. Dù cấu hình về sau trỏ tới mã giá đã từng công bố của cùng gói, các hợp đồng cũ vẫn dùng đúng giá của phiên bản đã chốt. Mã sản phẩm khác hoặc mã giá lạ khiến kiểm tra dừng với paddle_mapping. Khôi phục tệp cấu hình đúng từ bản sao đã đối chiếu, giữ nguyên sổ và chạy lại kiểm tra.
+
+Website chỉ được mời đăng nhập mua gói khi dịch vụ trả về publicCheckout bằng true tại /plans. Trạng thái này yêu cầu Live, mở đăng ký cho tài khoản xác minh, cả ba công tắc hoạt động và ít nhất một gói còn bán với mô hình khả dụng. Máy chủ kiểm tra lại khi khách chọn mua. Không tạo đơn từ liên kết website.
+
 Khi mở lại thanh toán, dịch vụ đối chiếu từng giá đã công bố trong sổ với Paddle. Nếu bảng giá thay đổi giữa lúc kiểm tra, tải lại danh mục và xác nhận lại. Khi dịch vụ đã dừng sạch, chạy `node deployment.mjs check-only` hoặc `node check-staging.mjs` với đúng AI_AUTHORITY và AI_EXPORT. Đối chiếu `revision` với phiên bản đã công bố. Hai lệnh giữ khóa độc quyền để đọc sổ gốc đã đối chiếu bản xuất, không thay đổi sổ. Khi dịch vụ đang chạy, dùng kiểm tra trong quản trị. Không dừng dịch vụ đang nhận đơn chỉ để dùng lệnh này.
 
 Chỉ trước khi tạo sổ lần đầu, dùng `node deployment.mjs check-only initial` hoặc `node check-staging.mjs initial` để kiểm tra giá gốc. Kết quả khi đó có `revision: null`. Không dùng chế độ này để thay thế kiểm tra sổ lỗi hoặc thiếu. Phiên bản cũ của hai lệnh chỉ kiểm tra giá gốc, kể cả khi có sổ.

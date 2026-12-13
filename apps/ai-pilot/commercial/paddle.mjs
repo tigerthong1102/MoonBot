@@ -1,7 +1,8 @@
 import { adjustments } from "./adjustments.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Fault, digest } from "../ledger.mjs";
-import { plans, planFor } from "./catalog.mjs";
+import { billingPrices, rememberPrices } from "./paddle-base.mjs";
+import { planFor } from "./catalog.mjs";
 import { requireState as check } from "./periods.mjs";
 
 function id(value, prefix) {
@@ -100,12 +101,13 @@ export function validatePrice(price, p, product) {
 export function billing(s, config, api = paddleApi(s.environment, config.apiKey)) {
   check(config.environment === s.environment);
   const adjustment = adjustments(s);
-  const catalog = plans.map((p) => ({
-    ...p,
-    price: id(config[p.id]?.price, "pri"),
-    product: id(config[p.id]?.product, "pro"),
-  }));
-  check(new Set(catalog.map((p) => p.price)).size === 3 && new Set(catalog.map((p) => p.product)).size === 3);
+  const catalog = billingPrices(s, config);
+  function withOriginals(action) {
+    return s.ledger.tx(() => {
+      rememberPrices(s, catalog);
+      return action();
+    });
+  }
   const pinned = (revision) =>
     s.catalog
       .read(revision)
@@ -117,7 +119,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     check(price.id === rate.price, "price_review");
     validatePrice(price, rate, base.product);
     await authorize();
-    return s.catalog.recordRate(actor, expected, rate);
+    return withOriginals(() => s.catalog.recordRate(actor, expected, rate));
   }
   const item = (p) => [{ price_id: p.price, quantity: 1 }];
   async function offer(name, revision) {
@@ -148,7 +150,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       restart = prior.orderId;
     }
     await authorize();
-    const c = s.order(owner, p.id, revision, restart);
+    const c = withOriginals(() => s.order(owner, p.id, revision, restart));
     check(c.revision === terms, "checkout_in_review");
     if (c.url) return c.url;
     let customer = c.customer;

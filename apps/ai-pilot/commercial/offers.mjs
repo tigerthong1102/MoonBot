@@ -54,7 +54,8 @@ export function offers({ ledger, get, run, audit }) {
   }
   // Called only after Paddle confirms the new price against the existing product.
   function recordRate(actor, expected, { plan, price, amount, allowance }) {
-    return ledger.tx(() => {
+    const atomic = (work) => ledger.db.isTransaction ? work() : ledger.tx(work);
+    return atomic(() => {
       const current = read();
       check(current.revision === expected, "stale_catalog");
       const p = current.plans.find((x) => x.id === plan);

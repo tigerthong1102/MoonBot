@@ -39,9 +39,6 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
     PADDLE_API_KEY: env.PADDLE_API_KEY,
     PADDLE_WEBHOOK_SECRET: env.PADDLE_WEBHOOK_SECRET,
   };
-  const payments = billing(s, { ...config, webhookSecret: credentials.PADDLE_WEBHOOK_SECRET },
-    paddleApi("live", credentials.PADDLE_API_KEY, http));
-
   async function verify() {
     const { revision, plans } = s.catalog.read();
     await verifyPayments(config, credentials, http, plans);
@@ -50,6 +47,8 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
   }
   await verify();
   bindIssuer(s, config.accounts);
+  const payments = billing(s, { ...config, webhookSecret: credentials.PADDLE_WEBHOOK_SECRET },
+    paddleApi("live", credentials.PADDLE_API_KEY, http));
 
   // A startup check is not a permanent authorization to sell. A later payment
   // or provider outage must not prevent cancellation or webhook reconciliation.

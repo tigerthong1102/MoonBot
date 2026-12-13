@@ -252,8 +252,9 @@ function createAccount(
       if (req.method === "GET" && path === "/plans") {
         const catalog = s.catalog.read();
         const open = accepting() && (!live || config.liveAccess === "verified");
-        return json({ ...catalog, plans: catalog.plans.map((p) =>
-          visiblePlan(s, { ...p, available: open && p.available })) });
+        const plans = catalog.plans.map((p) => visiblePlan(s, { ...p, available: open && p.available }));
+        const publicCheckout = live && open && plans.some((p) => p.available);
+        return json({ revision: catalog.revision, publicCheckout, plans });
       }
       if (req.method === "GET" && path === "/health") return json({ ok: true, environment: s.environment });
       if (req.method !== "POST") return json({ error: "not_found" }, 404);

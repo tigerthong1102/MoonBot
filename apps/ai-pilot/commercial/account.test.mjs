@@ -72,7 +72,7 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
     return cookie;
   };
   const offers = await (await fetch(url + "/plans")).json();
-  assert.deepEqual(offers, s.catalog.read());
+  assert.deepEqual(offers, { ...s.catalog.read(), publicCheckout: false });
   s.availableModels = () => ["openai/gpt-4.1-mini"];
   const filtered = await (await fetch(url + "/plans")).json();
   for (const item of filtered.plans) assert.deepEqual(item.models, ["openai/gpt-4.1-mini"]);
@@ -80,7 +80,7 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
   const offline = await (await fetch(url + "/plans")).json();
   assert.ok(offline.plans.every((item) => !item.available && item.models.length === 0));
   delete s.availableModels;
-  assert.deepEqual(offers, s.catalog.read());
+  assert.deepEqual(offers, { ...s.catalog.read(), publicCheckout: false });
   assert.deepEqual(
     offers.plans.map((p) => p.amount),
     [1900, 9900, 19900],

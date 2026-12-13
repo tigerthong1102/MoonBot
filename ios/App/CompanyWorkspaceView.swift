@@ -250,6 +250,14 @@ private struct KenPlanSection: View {
     @State private var confirming = false
 
     var body: some View {
+        if offer.isConsistent {
+            plan
+        } else {
+            Text("Unable to verify the AI allowance. Refresh before asking Ken for a plan.")
+        }
+    }
+
+    private var plan: some View {
         Section {
             if offer.retryOf != nil {
                 Text("The provider declined the last request at no charge. Approve a new call to try again.")
@@ -259,17 +267,7 @@ private struct KenPlanSection: View {
             LabeledContent {
                 Text(verbatim: usageAmount(offer.available, locale: locale))
             } label: { Text("Available for AI", tableName: "StartupBotMobile") }
-            ForEach(offer.windows, id: \.hours) { window in
-                VStack(alignment: .leading) {
-                    Text(verbatim: "\(window.hours) h · " + usageAmount(window.remaining, locale: locale)
-                         + " / " + usageAmount(window.limit, locale: locale))
-                    if let next = window.nextAt {
-                        LabeledContent("Next partial reset") {
-                            Text(Date(timeIntervalSince1970: Double(next) / 1000), format: .dateTime)
-                        }
-                    }
-                }.font(.footnote)
-            }
+            PlanWindowRows(windows: offer.windows)
             Picker("Model", selection: $selected) {
                 Text(verbatim: "—").tag("")
                 ForEach(offer.models, id: \.self) { Text(verbatim: $0).tag($0) }
@@ -281,7 +279,7 @@ private struct KenPlanSection: View {
                 }
             }
             .accessibilityIdentifier("ken-plan")
-            .disabled(!offer.models.contains(selected) || selected.isEmpty || offer.limit != 10_000 || offer.available < offer.limit)
+            .disabled(!offer.models.contains(selected) || selected.isEmpty || offer.available < offer.limit)
             .confirmationDialog("Use plan allowance?", isPresented: $confirming, titleVisibility: .visible) {
                 Button("Approve one call") { approve(selected) }
                 Button("Cancel", role: .cancel) {}

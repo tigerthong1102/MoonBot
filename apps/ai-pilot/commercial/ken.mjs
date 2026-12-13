@@ -75,13 +75,15 @@ export function kenPlanning(s,ai,usage) {
   function receipt(owner,id,task,request) {
     const u=usage(owner);
     if (!u?.active) return;
+    const route=s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_route_receipts'") &&
+      s.get("SELECT provider FROM ai_route_receipts WHERE owner=? AND request=?",owner,request);
     const row=s.get(
       `SELECT r.cost,d.model FROM ai_ken_plans p
        JOIN requests r ON r.owner=p.owner AND r.id=p.request
        JOIN usage_details d ON d.owner=r.owner AND d.requestId=r.id
        JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id AND e.generation=r.generation
        WHERE p.owner=? AND p.company=? AND p.task=? AND p.request=? AND p.period=?
-       AND r.state='settled' AND e.provider='OpenAI'`,owner,id,task,request,u.period);
+       AND r.state='settled' AND e.provider=?`,owner,id,task,request,u.period,route ? route.provider : "OpenAI");
     if (!row || !Number.isSafeInteger(row.cost) || row.cost<0) return;
     return {id:task,model:row.model,modelCalls:1,providerCostMicros:row.cost,ken:true};
   }

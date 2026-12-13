@@ -5042,6 +5042,27 @@
         "th": {"stringUnit": {"state": "translated", "value": "Ken ส่งเฉพาะเป้าหมายที่แสดงให้ Managed AI จัดทำแผน โปรดตรวจสอบก่อนใช้งาน"}},
         "fa": {"stringUnit": {"state": "translated", "value": "Ken فقط هدف نمایش‌داده‌شده را برای تهیهٔ برنامه به Managed AI می‌فرستد. پیش از استفاده آن را بررسی کنید."}}
       }},
+    "Unable to verify the AI allowance. Refresh before asking Ken for a plan.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Unable to verify the AI allowance. Refresh before asking Ken for a plan."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível verificar a cota de IA. Atualize antes de pedir um plano ao Ken."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chưa xác minh được hạn mức AI. Nhấn Làm mới trước khi nhờ Ken lập kế hoạch."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Das KI-Kontingent konnte nicht geprüft werden. Bitte aktualisieren, bevor du Ken um einen Plan bittest."}},
+        "es": {"stringUnit": {"state": "translated", "value": "No se pudo verificar la cuota de IA. Actualiza antes de pedirle un plan a Ken."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Le quota IA n’a pas pu être vérifié. Actualisez avant de demander un plan à Ken."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "एआई कोटा सत्यापित नहीं हो सका। Ken से योजना माँगने से पहले रीफ़्रेश करें।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "AI の利用枠を確認できません。Ken に計画を依頼する前に更新してください。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "无法核实 AI 额度。请先刷新，再让 Ken 制订计划。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "無法確認 AI 額度。請先重新整理，再請 Ken 擬定計畫。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Не вдалося перевірити ліміт ШІ. Оновіть дані, перш ніж просити Ken скласти план."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Yapay zekâ kotası doğrulanamadı. Ken’den bir plan istemeden önce yenileyin."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Nie udało się sprawdzić limitu AI. Odśwież dane, zanim poprosisz Kena o plan."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Не удалось проверить лимит ИИ. Обновите данные перед запросом плана у Ken."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Impossibile verificare la quota IA. Aggiorna prima di chiedere un piano a Ken."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "AI 사용 한도를 확인할 수 없습니다. Ken에게 계획을 요청하기 전에 새로고침하세요."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Kuota AI belum dapat diverifikasi. Muat ulang sebelum meminta Ken membuat rencana."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ตรวจสอบโควตา AI ไม่ได้ โปรดรีเฟรชก่อนขอให้ Ken วางแผน"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "بررسی سهمیه هوش مصنوعی ممکن نیست. پیش از درخواست برنامه از Ken، صفحه را تازه‌سازی کنید."}}
+    }},
     "Next partial reset": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Next partial reset"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Bắt đầu phục hồi"}},

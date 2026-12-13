@@ -245,6 +245,26 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun accountUsageExhaustedWindowShowsRecoveryAndHidesPaidActions() {
+        val plan = """{"period":"p","name":"Plus","end":2100000000000,"allowance":10000000,"used":500000,"pending":0,
+            "remaining":9500000,"active":true,"models":["small"],"spendable":0,
+            "windows":[{"hours":5,"limit":500000,"remaining":0,"nextAt":2000000000000},
+            {"hours":168,"limit":2500000,"remaining":2000000,"nextAt":2000600000000}]}"""
+        answerAction = {
+            json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":$plan}""")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Balance and usage").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("5 h · USD 0 / USD 0.5").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Available for AI").assertExists()
+        compose.onNodeWithText("168 h · USD 2 / USD 2.5").assertExists()
+        assertEquals(2, compose.onAllNodesWithText("Next partial reset", substring = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("small").assertDoesNotExist()
+        compose.onNodeWithText("Draft a reply using plan allowance").assertDoesNotExist()
+        assertEquals(0, requests.count { it.path?.startsWith("/api/commercial-") == true })
+    }
+
+    @Test
     fun accountUsageRefreshHidesOldAmountsWhenOwnerChanges() {
         val reads = AtomicInteger()
         answerAction = {

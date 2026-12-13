@@ -71,6 +71,8 @@ it("resumes web work on a phone and returns to web without a second charge for r
   try {
     const form = el("work");
     expect(form.elements.saveProgress.checked).toBe(false);
+    expect(form.elements.model.value).toBe("");
+    form.elements.model.value = s.catalog.read().plans[0].models[0];
     form.elements.saveProgress.checked = true;
     form.elements.text.value = "test task";
     form.dispatchEvent(new Event("submit", { cancelable: true }));

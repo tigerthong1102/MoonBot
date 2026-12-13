@@ -801,11 +801,13 @@ public struct CompanionClient: Sendable {
         public let models: [String]
         public let end, allowance, used, pending, remaining: Int64
         public let active: Bool
+        public let windows: [PlanWindow]?
         public let spendable: Int64?
         public var availableNow: Int64 { active ? (spendable ?? remaining) : 0 }
 
         var valid: Bool {
-            (spendable.map { $0 >= 0 && $0 <= remaining } ?? true)
+            PlanWindow.valid(windows ?? [], available: availableNow, end: end)
+                && (spendable.map { $0 >= 0 && $0 <= remaining } ?? true)
                 && !period.isEmpty && !name.isEmpty && (!active || !models.isEmpty) && models.allSatisfy { !$0.isEmpty }
                 && end > 0 && allowance > 0 && used >= 0 && pending >= 0
                 && remaining == max(0, max(0, allowance - used) - pending)

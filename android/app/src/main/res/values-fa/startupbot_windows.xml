@@ -1,0 +1,4 @@
+<resources>
+    <string name="usage_window">%1$d ساعت · %2$s / %3$s</string>
+    <string name="usage_recovery">بازیابی جزئی بعدی · %1$s</string>
+</resources>

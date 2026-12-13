@@ -12,7 +12,7 @@ function minor(value) {
   check(typeof value === "string" && /^(0|[1-9][0-9]{0,8})$/.test(value), "invalid_total");
   return Number(value);
 }
-export function verifyEvent(raw, header, secret) {
+function signedEvent(raw, header, secret, prefix) {
   const parts = header?.split(";").map((t) => t.trim()) ?? [];
   const ts = parts.filter((p) => p.startsWith("ts="));
   if (
@@ -29,7 +29,7 @@ export function verifyEvent(raw, header, secret) {
   if (!parts.some((p) => /^h1=[0-9a-f]{64}$/.test(p) && timingSafeEqual(expected, Buffer.from(p.slice(3), "hex"))))
     throw new Fault(401, "invalid_signature");
   const event = JSON.parse(raw.toString("utf8"));
-  id(event.event_id, "evt");
+  id(event.event_id, prefix);
   check(
     Number.isFinite(Date.parse(event.occurred_at)) &&
       /^(transaction|subscription|adjustment|customer)\.[a-z_]+$/.test(event.event_type),
@@ -38,6 +38,28 @@ export function verifyEvent(raw, header, secret) {
   id(event.data?.id, { transaction: "txn", subscription: "sub", adjustment: "adj", customer: "ctm" }[family]);
   return event;
 }
+export function verifyEvent(raw, header, secret) {
+  return signedEvent(raw, header, secret, "evt");
+}
+
+// Paddle uses ntfsimevt_ for simulator deliveries. They must never enter the fulfillment queue.
+// https://developer.paddle.com/api-reference/simulation-run-events/get-simulation-event/
+export function simulationReceiver({ environment, traffic_source, endpoint_secret_key }, record) {
+  check(environment === "sandbox" && traffic_source === "simulation", "simulation_only");
+  check(typeof record === "function" && endpoint_secret_key?.startsWith("pdl_ntfset_"), "simulation_config");
+  const received = new Set();
+  return {
+    accept(raw, header) {
+      const event = signedEvent(raw, header, endpoint_secret_key, "ntfsimevt");
+      const key = digest(event.event_id);
+      if (received.has(key)) return;
+      check(received.size < 512, "simulation_full");
+      record({ id: key, kind: event.event_type, occurred: event.occurred_at });
+      received.add(key);
+    },
+  };
+}
+
 export function paddleApi(environment, key, http = fetch) {
   check(
     ["sandbox", "live"].includes(environment) &&

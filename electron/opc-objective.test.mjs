@@ -405,3 +405,16 @@ it("does not treat writing the plan as the business result",async()=>{
   const [answer]=(await store.run(next(proposal))).data.objective.answers;
   expect(answer.warnings).toContain("incomplete");
 });
+
+it("distinguishes 24/7 service from scheduled dates in the summary and acceptance checks",async()=>{
+  const {calendarDate}=await import("./opc-results.mjs");
+  expect(calendarDate("Monitor the 24/7 scheduling service")).toBe(false);
+  for (const value of ["ngày 24/7","on 24/7","24/7/2026","24/7 support by 15/06/2024","2026-07-24"])
+    expect(calendarDate(value)).toBe(true);
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Monitor the 24/7 scheduling service",metric:"Count of completed reservations"}:
+    n===3?{decision:"Monitor the 24/7 scheduling service"}:{},{product:"24/7 scheduling service"});
+  const proposed=(await store.run({...plan,roles:["operations"]})).data;
+  const review=(await store.run(next(proposed))).data;
+  expect(review.objective.summary.decision).toContain("24/7");
+  expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).data.objective.status).toBe("accepted");
+});

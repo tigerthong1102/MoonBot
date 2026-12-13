@@ -32,6 +32,22 @@ class BotModelClientTest {
     }
 
     @Test
+    fun planDraftRequiresMatchingAccount() = runBlocking {
+        val plan = """{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"active":true,"models":["small"]}"""
+        server.enqueue(json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":$plan}"""))
+        val grant = requireNotNull(client.accountUsage("alice").commercial)
+        assertEquals(65L, grant.remaining)
+        server.takeRequest()
+        val reply = """{"id":"r","account":"alice","reply":"OK","commercial":$plan}"""
+        server.enqueue(json(reply))
+        assertEquals("OK", client.planReply("alice", grant, "small", "Hello", "r").reply)
+        assertEquals("/api/commercial-draft", server.takeRequest().path)
+        server.enqueue(json(reply.replace("alice", "bob")))
+        assertFailsWith<Exception> { client.planReply("alice", grant, "small", "Hello", "r") }
+        Unit
+    }
+
+    @Test
     fun accountUsagePreservesSignedMicrosAndRejectsUnknownValues() = runBlocking {
         val body = """{"account":"alice","unit":"microUSD","available":-1,"expires":null,"byokTodayUTC":{"settled":0,"pending":1234567}}"""
         server.enqueue(json(body))

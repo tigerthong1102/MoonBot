@@ -599,4 +599,5 @@
     <string name="settings_removed">El teléfono se eliminó del ordenador. Vuelve a vincularlo para reconectarlo.</string>
     <string name="settings_unpaired">Este teléfono no está vinculado a ningún ordenador.</string>
     <string name="settings_always_on">Siempre encendido</string>
+    <string name="usage_plan_draft">Redactar una respuesta con el saldo del plan</string>
 </resources>

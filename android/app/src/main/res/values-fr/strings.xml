@@ -599,4 +599,5 @@
     <string name="settings_removed">Ce téléphone a été supprimé de l’ordinateur. Associez-le à nouveau pour vous reconnecter.</string>
     <string name="settings_unpaired">Ce téléphone n’est associé à aucun ordinateur.</string>
     <string name="settings_always_on">Toujours allumé</string>
+    <string name="usage_plan_draft">Rédiger une réponse avec le quota du forfait</string>
 </resources>

@@ -599,4 +599,5 @@
     <string name="settings_removed">このスマートフォンはパソコンから削除されました。もう一度ペアリングしてください。</string>
     <string name="settings_unpaired">このスマートフォンはパソコンとペアリングされていません。</string>
     <string name="settings_always_on">常にオン</string>
+    <string name="usage_plan_draft">プランの利用枠で返信案を作成</string>
 </resources>

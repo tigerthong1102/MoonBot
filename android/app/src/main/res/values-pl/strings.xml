@@ -599,4 +599,5 @@
     <string name="settings_removed">Ten telefon usunięto z komputera. Sparuj ponownie, aby się połączyć.</string>
     <string name="settings_unpaired">Ten telefon nie jest sparowany z komputerem.</string>
     <string name="settings_always_on">Zawsze włączona</string>
+    <string name="usage_plan_draft">Przygotuj odpowiedź w ramach limitu planu</string>
 </resources>

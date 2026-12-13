@@ -26,6 +26,8 @@ import java.text.DateFormat
 import java.text.NumberFormat
 import java.util.Date
 import java.util.Locale
+import java.util.UUID
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -91,6 +93,9 @@ private fun UsageSnapshot(session: Session, connectionId: String, lifecycle: Lif
     val locale = LocalConfiguration.current.locales[0]
     val current = usage
     if (current != null) {
+        current.commercial?.let { plan ->
+            key(plan.period) { PlanDraft(session, connectionId, plan, locale, isOpen) }
+        }
         UsageValue(R.string.usage_available, usageAmount(current.available, locale))
         current.expires?.let {
             val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.LONG, locale)
@@ -111,4 +116,55 @@ private fun UsageValue(label: Int, value: String) {
         Text(stringResource(label))
         Text(value, style = MaterialTheme.typography.titleMedium)
     }
+}
+
+@Composable
+private fun PlanDraft(
+    session: Session, connectionId: String, plan: CompanionClient.PlanUsage, locale: Locale, isOpen: () -> Boolean,
+) {
+    val scope = rememberCoroutineScope()
+    var model by remember { mutableStateOf(plan.models.first()) }
+    var text by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    var reply by remember { mutableStateOf("") }
+    var current by remember(plan) { mutableStateOf(plan) }
+    Text(plan.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    UsageValue(R.string.usage_available, usageAmount(current.remaining, locale) + " / " + usageAmount(current.allowance, locale))
+    UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
+    if (current.active && current.remaining > 0) {
+        Text(stringResource(R.string.ui_model))
+        for (option in plan.models) {
+            FilterChip(selected = model == option, onClick = { model = option }, label = { Text(option) }, enabled = !sending)
+        }
+        OutlinedTextField(value = text, onValueChange = { text = it }, enabled = !sending,
+            label = { Text(stringResource(R.string.ui_message)) }, maxLines = 6, modifier = Modifier.fillMaxWidth())
+        Button(enabled = !sending && !failed && text.isNotBlank() && text.toByteArray().size <= 12000, onClick = {
+            if (sending || !isOpen()) return@Button
+            sending = true
+            reply = ""
+            val id = UUID.randomUUID().toString()
+            scope.launch {
+                try {
+                    val result = session.mobileAccountRequest(connectionId) { client ->
+                        val account = client.mobileHistoryScope().account
+                        currentCoroutineContext().ensureActive()
+                        if (!isOpen()) throw CancellationException()
+                        client.planReply(account, plan, model, text, id)
+                    }
+                    currentCoroutineContext().ensureActive()
+                    if (isOpen() && result != null) {
+                        current = result.commercial
+                        reply = result.reply
+                    } else failed = true
+                } catch (error: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    failed = true
+                } finally { sending = false }
+            }
+        }) { Text(stringResource(R.string.usage_plan_draft)) }
+    }
+    if (sending) CircularProgressIndicator()
+    if (failed) Text(stringResource(R.string.usage_refresh))
+    if (reply.isNotEmpty()) Text(reply)
 }

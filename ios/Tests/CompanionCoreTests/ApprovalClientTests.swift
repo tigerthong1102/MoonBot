@@ -222,6 +222,25 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot/messages")
     }
 
+    func testCommercialUsageAndDraft() async throws {
+        let plan = #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"active":true,"models":["small"]}"#
+        let body = #"{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":"# + plan + "}"
+        ApprovalRequestStub.responseBody = Data(body.utf8)
+        let usage = try await client.accountUsage("alice")
+        let grant = try XCTUnwrap(usage.commercial)
+        XCTAssertEqual(grant.remaining, 65)
+        let reply = #"{"id":"r","account":"alice","reply":"OK","commercial":"# + plan + "}"
+        ApprovalRequestStub.responseBody = Data(reply.utf8)
+        let result = try await client.planReply(account: "alice", plan: grant, model: "small", text: "Hello", id: "r")
+        XCTAssertEqual(result.reply, "OK")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/commercial-draft")
+        ApprovalRequestStub.responseBody = Data(reply.replacingOccurrences(of: "alice", with: "bob").utf8)
+        do {
+            _ = try await client.planReply(account: "alice", plan: grant, model: "small", text: "Hello", id: "r")
+            XCTFail("Mismatched owner")
+        } catch is URLError {}
+    }
+
     func testAccountUsageRequiresOwnerUnitsAndCompleteAmounts() async throws {
         let body = #"{"account":"alice","unit":"microUSD","available":-1,"expires":null,"byokTodayUTC":{"settled":0,"pending":1234567}}"#
         ApprovalRequestStub.responseBody = Data(body.utf8)

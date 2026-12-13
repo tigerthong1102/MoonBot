@@ -599,4 +599,5 @@
     <string name="settings_removed">Dieses Telefon wurde vom Computer entfernt. Kopple es erneut, um die Verbindung wiederherzustellen.</string>
     <string name="settings_unpaired">Dieses Telefon ist mit keinem Computer gekoppelt.</string>
     <string name="settings_always_on">Immer an</string>
+    <string name="usage_plan_draft">Antwort mit dem Tarifkontingent entwerfen</string>
 </resources>

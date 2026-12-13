@@ -24,14 +24,17 @@ export function planDelivery(db,company) {
     prune.run(Date.now());
     return read.get(owner,id);
   }
-  function stage(session,id,profile,{task,request,reply}) {
+  // Bind an incomplete notice to a distinct purpose. An old reader must never offer it for approval.
+  const incompleteScope=r=>[...scope(r),"incomplete"];
+  function stage(session,id,profile,{task,request,output,incomplete}) {
     const owner=session.owner;
     const record=company(owner,{action:"read",id});
     if (record.stale || record.profile.revoked || JSON.stringify(record.profile)!==JSON.stringify(profile))
       throw new Fault(409,"opc_changed");
     const expires=Math.min(profile.updatedAt+86400000,
       db.prepare("SELECT expires FROM mobile_sessions WHERE handle=?").get(session.hash).expires);
-    const sealed=session.seal(scope({company:id,task,request,expires}),reply);
+    const purpose=incomplete ? incompleteScope : scope;
+    const sealed=session.seal(purpose({company:id,task,request,expires}),output);
     db.prepare("INSERT INTO opc_deliveries VALUES(?,?,?,?,?,?,?)").run(owner,id,session.hash,task,request,expires,sealed);
   }
   function restore(session,record,ken) {
@@ -42,10 +45,13 @@ export function planDelivery(db,company) {
         record.plan || record.tasks.some(t=>t.ken)) return;
     const receipt=ken.receipt(owner,id,row.task,row.request);
     if (!receipt) return;
-    let output;
-    try { output=session.open(scope(row),row.sealed); }
-    catch { throw new Fault(409,"opc_changed"); }
-    company(owner,{action:managedPlan,id,revision,result:{...receipt,output}});
+    let delivery;
+    try { delivery={output:session.open(scope(row),row.sealed)}; }
+    catch {
+      try { delivery={output:session.open(incompleteScope(row),row.sealed),incomplete:true}; }
+      catch { throw new Fault(409,"opc_changed"); }
+    }
+    company(owner,{action:managedPlan,id,revision,result:{...receipt,...delivery}});
     remove.run(owner,id,row.task);
     return true;
   }

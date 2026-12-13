@@ -331,3 +331,58 @@ test("legacy pilot Ken briefs retain their receipts and no longer displace a dai
   assert.equal(draft.tasks[1].providerCostMicros,4);
   assert.equal(calls.length,1);
 });
+
+for (const delayed of [false,true])
+  test("a cut-off Ken plan cannot be approved or billed twice, delayed receipt: "+delayed,async t=>{
+    const {body,post,s,calls,options,f,ai}=await setup(t);
+    options.reply="Promise delivery tomorrow and apply a discount of";
+    options.truncated=true;
+    options.pending=delayed;
+    const r=await post(body);
+    const visit=()=>post({action:"visit",id:body.id}).then(r=>r.json());
+    if (delayed) {
+      assert.notEqual(r.status,200);
+      assert.deepEqual((await visit()).tasks,[]);
+      const {request}=s.get("SELECT request FROM ai_ken_plans WHERE owner='a'");
+      await f.reopen();
+      options.pending=false;
+      await ai.reconcile("a",request);
+    } else assert.equal(r.status,200);
+    const record=delayed?await visit():await r.json();
+    assert.equal(record.tasks.length,1);
+    const [task]=record.tasks;
+    assert.equal(task.status,"rejected");
+    assert.match(task.output,/incomplete/i);
+    assert.doesNotMatch(task.output,/discount/);
+    assert.equal(task.modelCalls,1);
+    assert.equal(task.providerCostMicros,4);
+    assert.equal(record.ken,undefined);
+    const accept=await post({action:"accept",id:body.id,revision:record.revision,task:task.id});
+    assert.equal(accept.status,409);
+    assert.notEqual((await post(body)).status,200);
+    assert.deepEqual((await visit()).tasks,[task]);
+    assert.equal(calls.length,1);
+    assert.equal(s.active("a").spent,4);
+    assert.equal(s.active("b").spent,0);
+  });
+
+for (const [reason,choice] of [
+  ["empty", {finish_reason:"stop",message:{content:null}}],
+  ["whitespace", {finish_reason:"stop",message:{content:"  "}}],
+  ["missing finish", {message:{content:"Partial answer"}}],
+  ["filtered", {finish_reason:"content_filter",message:{content:"Partial answer"}}],
+  ["refusal", {finish_reason:"stop",message:{content:"Partial answer",refusal:"Refused"}}],
+]) test("Ken keeps the charge but withholds unusable text: "+reason,async t=>{
+  const {body,post,s,calls,options}=await setup(t);
+  options.dispatch=async()=>({id:calls[0].id,model:body.model,usage:{cost:0.0000033,is_byok:false},choices:[choice]});
+  const response=await post(body);
+  assert.equal(response.status,200);
+  const [task]=(await response.json()).tasks;
+  assert.equal(task.status,"rejected");
+  assert.match(task.output,/incomplete/i);
+  assert.doesNotMatch(task.output,/Partial answer/);
+  assert.equal(task.providerCostMicros,4);
+  assert.equal(s.active("a").spent,4);
+  assert.equal(s.active("a").pending,0);
+  assert.equal(calls.length,1);
+});

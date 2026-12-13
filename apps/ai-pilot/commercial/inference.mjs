@@ -421,17 +421,14 @@ export function inference(s, config, api = openRouter()) {
         id,
       );
     }
-    const reply = response.choices?.[0]?.message?.content;
-    const calls = body.tools ? response.choices?.[0]?.message?.tool_calls : undefined;
-    check((typeof reply === "string" && reply.length) || Array.isArray(calls), "pending_reconciliation");
-    const answer = {
-      reply,
-      ...(calls ? { calls } : {}),
-      ...(scheduled ? { finish: response.choices[0].finish_reason } : {}),
-    };
+    const { message, finish_reason: finish } = response.choices?.[0] ?? {};
+    const reply = record?.stage && typeof message?.content !== "string" ? "" : message?.content;
+    const calls = body.tools ? message?.tool_calls : undefined;
+    check(record?.stage || (typeof reply === "string" && reply.length) || Array.isArray(calls), "pending_reconciliation");
+    const answer = { reply, ...(calls ? { calls } : {}), ...(scheduled ? { finish } : {}) };
     let cost;
     try {
-      record?.stage?.(id, reply);
+      record?.stage?.(id, reply, finish === "stop" && !message?.refusal);
     } finally {
       // A failed delivery write must never prevent reconciliation.
       cost = await reconcile(owner, id).catch(() => undefined);

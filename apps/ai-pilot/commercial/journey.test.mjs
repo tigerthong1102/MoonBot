@@ -4,13 +4,13 @@ import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { plans } from "./catalog.mjs";
 import { models } from "./inference.mjs";
-import { fixture, config } from "./paddle-fixture.mjs";
+import { fixture, config, id as paddleId } from "./paddle-fixture.mjs";
 import { inferenceFixture } from "./inference-fixture.mjs";
 import { accountServer } from "./account.mjs";
 
 for (const plan of plans)
   test(plan.name + " HTTP journey with synthetic upstreams", async (t) => {
-    const { s, b, event } = fixture(plan);
+    const { s, b, event, t: transaction } = fixture(plan);
     const { ai, keys, calls } = inferenceFixture(s);
     const client = {
       verifyOTP: async (email) => ({ accountToken: email }),
@@ -60,6 +60,22 @@ for (const plan of plans)
     assert.equal(s.get("SELECT count(*) n FROM orders").n, 1);
     assert.equal((await draft()).status, 409);
     assert.equal(keys.length, 0);
+    const price = transaction.items[0].price;
+    const old = structuredClone(price);
+    const rate = { plan: plan.id, amount: plan.amount + 100, allowance: plan.allowance, price: paddleId("pri", 90) };
+    price.id = rate.price;
+    price.unit_price.amount = String(rate.amount);
+    await b.reprice("admin", 1, rate, async () => {});
+    Object.assign(price, old);
+    const updated = await profile(buyer);
+    assert.equal(updated.revision, 2);
+    assert.equal(updated.contractRevision, 1);
+    assert.equal(updated.paddlePending.canResume, true);
+    assert.equal(updated.plans.find((p) => p.id === plan.id).amount, plan.amount);
+    const resumed = await post("/checkout", buyer, { plan: plan.id, revision: updated.revision });
+    assert.equal(resumed.status, 200);
+    assert.equal((await resumed.json()).url, (await checkout.json()).url);
+    assert.equal(s.get("SELECT count(*) n FROM orders").n, 1);
     const webhook = async (...args) => {
       const [body, signature] = event(...args);
       const res = await fetch(origin + "/webhooks/paddle", {

@@ -56,7 +56,7 @@ function account(s, owner) {
       c?.currency === "USD" && c.state === "pending"
         ? {
             plan: c.sku,
-            canResume: !c.subscription && (!!c.url || c.phase === "pending") && c.revision === latest.revision,
+            canResume: !c.subscription && (!!c.url || c.phase === "pending"),
           }
         : undefined,
     restart,

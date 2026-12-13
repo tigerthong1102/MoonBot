@@ -1,7 +1,7 @@
 import { keyLimit, sandboxTotalLimit } from "./allowance.mjs";
 import { receiveChat } from "./streaming.mjs";
 import { workEngine } from "./work.mjs";
-import { providerOperations, stagingBudget } from "./provider-operations.mjs";
+import { providerOperations, providerFunding } from "./provider-operations.mjs";
 import { randomUUID } from "node:crypto";
 import { seal, open } from "../mobile-sessions.mjs";
 import { digest, Fault } from "../ledger.mjs";
@@ -125,6 +125,7 @@ export function inference(s, config, api = openRouter()) {
     CREATE TABLE IF NOT EXISTS ai_evidence(owner TEXT,request TEXT,generation TEXT UNIQUE,provider TEXT,cache INTEGER,
       reported INTEGER,PRIMARY KEY(owner,request),FOREIGN KEY(owner,request) REFERENCES requests(owner,id));
   `);
+  const funding = providerFunding(s, api, management, workspace, config.sandboxPrepaid);
   const keyRow = (grant) => s.get("SELECT * FROM ai_keys WHERE grantId=?", grant);
   const scope = (g, k) => JSON.stringify([s.environment, workspace, g.owner, g.id, k.hash]);
   const route = (k) => {
@@ -175,12 +176,13 @@ export function inference(s, config, api = openRouter()) {
     );
     await disable(grant);
   }
-  async function provision(g) {
+  async function provision(g, funds) {
     s.enabled("provision", g.owner);
     const cap = keyLimit(s, g);
     const name = "startupbot-" + s.environment + "-" + randomUUID();
     s.ledger.tx(() => {
       check(s.active(g.owner).id === g.id);
+      funds.requireCoverage("provision");
       if (sandbox)
         check(s.get("SELECT coalesce(sum(cap),0) n FROM ai_keys").n + cap <= sandboxTotalLimit, "staging_limit");
       s.run("INSERT INTO ai_keys VALUES(?,?,?,?,'creating',NULL,NULL)", g.id, name, workspace, cap);
@@ -359,12 +361,17 @@ export function inference(s, config, api = openRouter()) {
     const amount = maximumCost(body, limits);
     check(amount <= 16536, "invalid_work");
     await authorize();
-    if (sandbox) await stagingBudget(api, management, workspace);
-    const k = keyRow(g.id) ?? (await provision(g));
+    let k = keyRow(g.id);
+    const funds = s.funding ?? funding;
+    if (!k) {
+      await funds.refresh();
+      k = await provision(g, funds);
+    }
     const key = await verified(g, k, model);
+    await funds.refresh();
     await authorize();
     check(keyRow(g.id)?.state === "ready");
-    s.reserve(owner, g.id, id, model, amount, k.cap, record);
+    s.reserve(owner, g.id, id, model, amount, k.cap, record, funds);
     let response;
     try {
       reserved.set(body, { key, payload: JSON.stringify(body) });
@@ -459,6 +466,8 @@ export function inference(s, config, api = openRouter()) {
     disable,
     recover,
     reconcile,
-    ...providerOperations(s, api, management, workspace, reconcile),
+    fundingGuard: funding,
+    funding: () => (s.funding ?? funding).refresh(),
+    ...providerOperations(s, reconcile),
   };
 }

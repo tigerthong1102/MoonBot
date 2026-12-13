@@ -121,6 +121,7 @@ export function periods(ledger, environment) {
             (current.url || current.phase === "pending"),
           "checkout_in_review",
         );
+        store.funding?.requireCoverage("checkout");
         return current;
       }
       const id = randomUUID();
@@ -137,6 +138,7 @@ export function periods(ledger, environment) {
         Date.now(),
       );
       run("INSERT INTO ai_contracts(orderId,owner,state,revision) VALUES(?,?,'pending',?)", id, owner, revision);
+      store.funding?.requireCoverage("checkout");
       audit("order", id, p.id);
       return contract(owner);
     });
@@ -254,7 +256,7 @@ export function periods(ledger, environment) {
     requireState(g && !g.frozen && g.state === "active", "no_active_period");
     return g;
   }
-  function reserve(owner, grantId, id, model, amount, ceiling, record) {
+  function reserve(owner, grantId, id, model, amount, ceiling, record, funds = store.funding) {
     return ledger.tx(() => {
       const g = active(owner);
       requireState(
@@ -271,6 +273,7 @@ export function periods(ledger, environment) {
         get("SELECT count(*) n FROM requests WHERE owner=? AND created>?", owner, Date.now() - 60000).n < 10,
         "rate_limit",
       );
+      funds?.requireCoverage("dispatch");
       ledger.assertRequestPayer(owner, id, "managed");
       run(
         "INSERT INTO requests(id,owner,fingerprint,state,created) VALUES(?,?,?,'held',?)",
@@ -285,7 +288,7 @@ export function periods(ledger, environment) {
       run("UPDATE grants SET spent=spent+? WHERE id=?", amount, g.id);
     });
   }
-  return {
+  const store = {
     ledger,
     db,
     get,
@@ -306,4 +309,5 @@ export function periods(ledger, environment) {
     reserve,
     environment,
   };
+  return store;
 }

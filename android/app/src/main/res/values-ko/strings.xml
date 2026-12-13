@@ -599,4 +599,6 @@
     <string name="settings_removed">컴퓨터에서 이 휴대전화가 삭제되었습니다. 다시 연결하려면 페어링하세요.</string>
     <string name="settings_unpaired">이 휴대전화는 컴퓨터와 페어링되지 않았습니다.</string>
     <string name="settings_always_on">항상 켜짐</string>
+    <string name="share_google_analytics">Google Analytics와 사용 데이터 공유</string>
+    <string name="google_analytics_details">Google에 기능 사용 정보와 임의 설치 ID를 보내며 로그인 시 가명 처리된 계정 ID도 보냅니다. 메시지, 파일, 키는 보내지 않습니다.</string>
 </resources>

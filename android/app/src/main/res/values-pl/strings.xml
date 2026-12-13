@@ -599,4 +599,6 @@
     <string name="settings_removed">Ten telefon usunięto z komputera. Sparuj ponownie, aby się połączyć.</string>
     <string name="settings_unpaired">Ten telefon nie jest sparowany z komputerem.</string>
     <string name="settings_always_on">Zawsze włączona</string>
+    <string name="share_google_analytics">Udostępniaj dane o użytkowaniu usłudze Google Analytics</string>
+    <string name="google_analytics_details">Google otrzymuje dane o użyciu funkcji, losowy identyfikator instalacji i po zalogowaniu pseudonimowy identyfikator konta. Bez wiadomości, plików ani kluczy.</string>
 </resources>

@@ -1,6 +1,8 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.ProductAnalytics
+
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -48,6 +50,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun ComputerScreen(botId: String, onBack: () -> Unit) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { ProductAnalytics.log(ProductAnalytics.Event.Computer) }
     val environment = LocalCompanion.current
     val session = environment.session
     val scope = rememberCoroutineScope()

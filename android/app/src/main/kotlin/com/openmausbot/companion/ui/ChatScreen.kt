@@ -1,6 +1,8 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.ProductAnalytics
+
 import android.content.ActivityNotFoundException
 import android.view.KeyCharacterMap
 import androidx.activity.compose.BackHandler
@@ -679,6 +681,7 @@ private fun LoadedChat(
             } finally {
                 sendingMessage = false
             }
+            if (sent) ProductAnalytics.log(ProductAnalytics.Event.Message)
             if (composer.onSendResult(sent, draftAtSend)) publishFrom(composer)
             if (!sent) {
                 attachmentError = session.actionError ?: context.getString(R.string.ui_send_failure)

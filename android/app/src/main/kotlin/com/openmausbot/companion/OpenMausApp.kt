@@ -60,6 +60,7 @@ class OpenMausApp : Application() {
     override fun onCreate() {
         super.onCreate()
         if (isPdfSandboxProcess(this)) return
+        ProductAnalytics.restore(this)
         shareInbox = ShareInbox()
         ShareInbox.cleanStale(cacheDir)
         FilePreviews.startStaleCleanup(this, appScope)

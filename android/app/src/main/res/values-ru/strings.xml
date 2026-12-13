@@ -599,4 +599,6 @@
     <string name="settings_removed">Этот телефон удалён с компьютера. Повторите сопряжение для подключения.</string>
     <string name="settings_unpaired">Этот телефон не сопряжён с компьютером.</string>
     <string name="settings_always_on">Всегда включён</string>
+    <string name="share_google_analytics">Делиться данными об использовании с Google Analytics</string>
+    <string name="google_analytics_details">Google получает сведения об использовании функций, случайный ID установки и после входа псевдонимный ID аккаунта. Без сообщений, файлов и ключей.</string>
 </resources>

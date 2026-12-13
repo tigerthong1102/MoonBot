@@ -599,4 +599,6 @@
     <string name="settings_removed">El teléfono se eliminó del ordenador. Vuelve a vincularlo para reconectarlo.</string>
     <string name="settings_unpaired">Este teléfono no está vinculado a ningún ordenador.</string>
     <string name="settings_always_on">Siempre encendido</string>
+    <string name="share_google_analytics">Compartir datos de uso con Google Analytics</string>
+    <string name="google_analytics_details">Google recibe el uso de funciones, un ID de instalación aleatorio y, al iniciar sesión, un ID de cuenta seudónimo. Sin mensajes, archivos ni claves.</string>
 </resources>

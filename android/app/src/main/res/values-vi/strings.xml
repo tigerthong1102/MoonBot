@@ -39,4 +39,6 @@
     <string name="settings_removed">Điện thoại này đã bị xóa khỏi máy tính. Hãy ghép đôi lại để kết nối.</string>
     <string name="settings_unpaired">Điện thoại này chưa ghép đôi với máy tính nào.</string>
     <string name="settings_always_on">Luôn bật</string>
+    <string name="share_google_analytics">Chia sẻ dữ liệu sử dụng với Google Analytics</string>
+    <string name="google_analytics_details">Google nhận thông tin về tính năng bạn dùng, mã cài đặt ngẫu nhiên và mã tài khoản đã băm khi đăng nhập. Không gửi tin nhắn, tệp hay khóa.</string>
 </resources>

@@ -35,6 +35,10 @@ struct CompanionApp: App {
                     liveActivities.attach(to: session)
                 }
                 .onOpenURL { session.receivePairingURL($0) }
+                .onChange(of: session.connection?.id, initial: true) { _, id in
+                    ProductAnalytics.updateAccount(session.isMobileAccount ? id : nil)
+                    ProductAnalytics.configure(UserDefaults.standard.bool(forKey: ProductAnalytics.preference))
+                }
                 .onChange(of: scenePhase) { _, phase in
                     switch phase {
                     case .active:

@@ -599,4 +599,6 @@
     <string name="settings_removed">Телефон видалено з комп’ютера. Створіть пару ще раз, щоб підключитися.</string>
     <string name="settings_unpaired">Цей телефон не об’єднано в пару з комп’ютером.</string>
     <string name="settings_always_on">Завжди увімкнений</string>
+    <string name="share_google_analytics">Ділитися даними про використання з Google Analytics</string>
+    <string name="google_analytics_details">Google отримує відомості про використання функцій, випадковий ID встановлення та після входу псевдонімізований ID облікового запису. Без повідомлень, файлів і ключів.</string>
 </resources>

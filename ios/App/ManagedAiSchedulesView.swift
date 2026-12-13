@@ -95,6 +95,7 @@ struct ManagedAiSchedulesView: View {
             }
         }
         .disabled(busy)
+        .onAppear { ProductAnalytics.log(.automation) }
         .navigationTitle("Scheduled AI")
         .sheet(item:$review) { item in
             NavigationStack {

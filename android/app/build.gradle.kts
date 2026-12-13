@@ -1,5 +1,6 @@
 // Modified for StartupBot; original copyright and license retained.
 import java.util.Properties
+import groovy.json.JsonSlurper
 
 plugins {
     id("com.android.application")
@@ -108,10 +109,32 @@ android {
         }
         release {
             signingConfig = signingConfigs.findByName("release")
-
             isMinifyEnabled = false
             // Android Gradle Plugin requires code shrinking before resource shrinking.
             isShrinkResources = false
+        }
+    }
+
+    buildTypes.configureEach {
+        val appId = when (name) {
+            "release" -> "1:534033596003:android:00cd3b56b43a839f7fc256"
+            "preview" -> "1:138385562076:android:c6ef60bec044bb5af89719"
+            else -> return@configureEach
+        }
+        val config = file("src/$name/google-services.json")
+        if (config.isFile) {
+            val root = JsonSlurper().parse(config) as Map<*, *>
+            val project = root["project_info"] as Map<*, *>
+            val projectId = if (name == "release") "startupbotai" else "startupbot-qa-isolated-tests"
+            require(project["project_id"] == projectId)
+            val client = (root["client"] as List<*>).filterIsInstance<Map<*, *>>().single {
+                (it["client_info"] as Map<*, *>)["mobilesdk_app_id"] == appId
+            }
+            val key = (client["api_key"] as List<*>).first() as Map<*, *>
+            resValue("string", "google_api_key", key["current_key"] as String)
+            resValue("string", "google_app_id", appId)
+            resValue("string", "project_id", projectId)
+            resValue("string", "gcm_defaultSenderId", project["project_number"] as String)
         }
     }
 
@@ -147,6 +170,7 @@ kotlin {
 }
 
 dependencies {
+    implementation("com.google.firebase:firebase-analytics:23.2.0")
     implementation(project(":core"))
     implementation("io.legere:pdfiumandroid:2.0.3")
 

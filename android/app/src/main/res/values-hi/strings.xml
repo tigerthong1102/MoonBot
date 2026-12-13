@@ -599,4 +599,6 @@
     <string name="settings_removed">यह फ़ोन कंप्यूटर से हटा दिया गया है। कनेक्ट करने के लिए फिर से पेयर करें।</string>
     <string name="settings_unpaired">यह फ़ोन किसी कंप्यूटर से पेयर नहीं है।</string>
     <string name="settings_always_on">हमेशा चालू</string>
+    <string name="share_google_analytics">Google Analytics के साथ उपयोग का डेटा साझा करें</string>
+    <string name="google_analytics_details">Google को सुविधाओं के उपयोग की जानकारी, एक रैंडम इंस्टॉलेशन आईडी और लॉग इन होने पर खाते की छद्म आईडी मिलती है। संदेश, फ़ाइलें या कुंजियाँ नहीं भेजी जातीं।</string>
 </resources>

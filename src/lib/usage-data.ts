@@ -3,7 +3,7 @@
 // it; website icons and Settings read it.
 import type { PrivacyStatus, UsageDataForcedBy } from "../../shared/privacy";
 
-// Read before init(): an opted-out install must never call posthog.init(), so no request leaves the machine.
+// Read before init(): no request leaves an opted-out installation.
 export const OPT_OUT_KEY = "omb-analytics-opt-out";
 // The desktop app's own page is served on whichever of its ports was free, and each port has its own storage.
 export const desktopSwitch = () => globalThis.window?.ogb?.desktopAnalytics;

@@ -599,4 +599,6 @@
     <string name="settings_removed">Questo telefono è stato rimosso dal computer. Associalo di nuovo per riconnetterti.</string>
     <string name="settings_unpaired">Questo telefono non è associato ad alcun computer.</string>
     <string name="settings_always_on">Sempre acceso</string>
+    <string name="share_google_analytics">Condividi i dati di utilizzo con Google Analytics</string>
+    <string name="google_analytics_details">Google riceve dati sulle funzioni usate, un ID di installazione casuale e, dopo l’accesso, un ID account pseudonimizzato. Nessun messaggio, file o chiave.</string>
 </resources>

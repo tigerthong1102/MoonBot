@@ -599,4 +599,6 @@
     <string name="settings_removed">此手機已從電腦移除。請重新配對以連線。</string>
     <string name="settings_unpaired">此手機尚未與電腦配對。</string>
     <string name="settings_always_on">一直在線</string>
+    <string name="share_google_analytics">與 Google Analytics 分享使用資料</string>
+    <string name="google_analytics_details">Google 會收到功能使用情形、隨機安裝 ID 及登入後的假名化帳戶 ID。不會傳送訊息、檔案或金鑰。</string>
 </resources>

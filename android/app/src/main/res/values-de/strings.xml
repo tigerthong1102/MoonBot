@@ -599,4 +599,6 @@
     <string name="settings_removed">Dieses Telefon wurde vom Computer entfernt. Kopple es erneut, um die Verbindung wiederherzustellen.</string>
     <string name="settings_unpaired">Dieses Telefon ist mit keinem Computer gekoppelt.</string>
     <string name="settings_always_on">Immer an</string>
+    <string name="share_google_analytics">Nutzungsdaten mit Google Analytics teilen</string>
+    <string name="google_analytics_details">Google erhält Daten zur Funktionsnutzung, eine zufällige Installations-ID und bei Anmeldung eine pseudonyme Konto-ID. Keine Nachrichten, Dateien oder Schlüssel.</string>
 </resources>

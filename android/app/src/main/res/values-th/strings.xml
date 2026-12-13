@@ -599,4 +599,6 @@
     <string name="settings_removed">โทรศัพท์เครื่องนี้ถูกลบออกจากคอมพิวเตอร์แล้ว จับคู่อีกครั้งเพื่อเชื่อมต่อใหม่</string>
     <string name="settings_unpaired">โทรศัพท์เครื่องนี้ยังไม่ได้จับคู่กับคอมพิวเตอร์</string>
     <string name="settings_always_on">เปิดตลอดเวลา</string>
+    <string name="share_google_analytics">แชร์ข้อมูลการใช้งานกับ Google Analytics</string>
+    <string name="google_analytics_details">Google จะได้รับข้อมูลการใช้ฟีเจอร์ รหัสการติดตั้งแบบสุ่ม และรหัสบัญชีแฝงเมื่อเข้าสู่ระบบ โดยไม่ส่งข้อความ ไฟล์ หรือคีย์</string>
 </resources>

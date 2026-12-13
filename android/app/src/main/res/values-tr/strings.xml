@@ -599,4 +599,6 @@
     <string name="settings_removed">Bu telefon bilgisayardan kaldırıldı. Yeniden bağlanmak için tekrar eşleyin.</string>
     <string name="settings_unpaired">Bu telefon herhangi bir bilgisayarla eşlenmemiş.</string>
     <string name="settings_always_on">Her zaman açık</string>
+    <string name="share_google_analytics">Kullanım verilerini Google Analytics ile paylaş</string>
+    <string name="google_analytics_details">Google, özellik kullanım bilgilerini, rastgele kurulum kimliğini ve giriş yapıldığında takma hesap kimliğini alır. Mesaj, dosya veya anahtar gönderilmez.</string>
 </resources>

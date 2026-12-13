@@ -599,4 +599,6 @@
     <string name="settings_removed">このスマートフォンはパソコンから削除されました。もう一度ペアリングしてください。</string>
     <string name="settings_unpaired">このスマートフォンはパソコンとペアリングされていません。</string>
     <string name="settings_always_on">常にオン</string>
+    <string name="share_google_analytics">使用状況データを Google Analytics と共有</string>
+    <string name="google_analytics_details">Google に機能の使用状況、ランダムなインストール ID、ログイン時には仮名化したアカウント ID を送信します。メッセージ、ファイル、キーは送りません。</string>
 </resources>

@@ -10,10 +10,19 @@ const random=i=>Math.abs(Math.sin(i*396.23+91)*4831)%1;
 const {sin,cos,PI}=Math;
 const constellation=[[145,432],[261,360],[308,224],[416,336],[577,369],[474,468],[486,589],[355,528],[226,606],[250,481],[145,432]];
 
+export function sunrise(caption,time) {
+  if (time<=19) return 0;
+  const text=caption.normalize("NFC").toLowerCase();
+  const morning=/(?:ban ngày|bình minh|hừng đông|mặt trời mọc|trời sáng|\b(?:daylight|dawn|sunrise|sun rises|day breaks)\b)/u;
+  if (!morning.test(text) || /(?:chưa|không|chẳng|\b(?:never|no|without|not)\b)/u.test(text)) return 0;
+  return ease((time-19)/3.6);
+}
+
 export function drawFilm(canvas,film,time) {
   const ctx=canvas.getContext("2d"),t=Math.max(0,Math.min(duration,time));
   const [sky,mist,dusk,water]=palettes[film.palette];
   const storm=ease((t-7)/4)*(1-ease((t-13)/4)),dawn=ease((t-15)/5);
+  const morning=sunrise(film.captions[3],t);
   const stars=film.ending==="constellation";
   ctx.save();
   ctx.scale(canvas.width/720,canvas.height/1280);
@@ -40,7 +49,15 @@ export function drawFilm(canvas,film,time) {
     polygon([[x-r,y],[x-0.15*r,y-r*0.22],[x,y-r*1.65],[x+r*0.15,y-r*0.22],[x+r,y],[x+0.15*r,y+0.22*r],[x,y+r*1.65],[x-0.15*r,y+0.22*r]],"#fffad7");
   };
   shade(0,850,[sky,mist,dusk]);
-  ctx.globalAlpha=1-storm*0.9;
+  if (morning) {
+    ctx.globalAlpha=morning;
+    shade(0,850,["#254a87","#8b92ca","#ffac88","#fff1ab"]);
+    const y=835-210*morning;
+    glow(355,y,340,"#ffba52bf");
+    glow(355,y,163,"#fff3a5dc");
+    dot(355,y,53,"#fffddb");
+  }
+  ctx.globalAlpha=(1-storm*0.9)*(1-morning);
   for(let i=1;i<=260;i++){
     const x=(random(i)*770+0.8*t)%770,y=720*random(2*i+21);
     const size=0.3+random(i*5)*1.6*(1+sin(2*t+i)*0.5);
@@ -51,7 +68,7 @@ export function drawFilm(canvas,film,time) {
   glow(moon,290,225,"#ffedb444");
   dot(moon,290,61,"#fff4d6");
   dot(moon+23,272,58,sky);
-  ctx.globalAlpha=0.28+storm*0.7;
+  ctx.globalAlpha=(0.28+storm*0.7)*(1-0.68*morning);
   for (let layer=0;layer<5;layer++){
     for(let i=0;i<20;i++){
       const x=(random(i+61*layer)*1300+1900-t*(6+layer*7))%1300-290;
@@ -68,6 +85,11 @@ export function drawFilm(canvas,film,time) {
     polygon([...path,[720,850]],["#242849aa","#1a2647","#0c1733"][i]);
   }
   shade(836,1280,[water,"#070f21","#02091c"]);
+  if (morning) {
+    ctx.globalAlpha=morning;
+    shade(836,1280,["#faad7a","#455483","#070f21","#02091c"]);
+    ctx.globalAlpha=1;
+  }
   const cx=530-4*t,cy=617;
   if (!stars) {
     polygon([[cx-116,844],[cx-76,799],[cx+41,785],[cx+120,844]],"#091225");
@@ -83,7 +105,7 @@ export function drawFilm(canvas,film,time) {
     glow(cx,cy,255,"#ffb74bda");sparkle(cx,cy,30);
     ctx.globalAlpha=1;
   }
-  const reflect=stars?355:cx;
+  const reflect=stars?355:cx+(355-cx)*morning;
   for(let i=0;i<490;i++){
     const z=random(i+227)**1.7,x=720*random(i)+12*sin(t*1.4+i),y=837+z*454+sin(t*3+i)*z*9;
     const bright=Math.abs(x-reflect)<(25+z*168)*random(i+7);
@@ -100,6 +122,7 @@ export function drawFilm(canvas,film,time) {
     ctx.globalAlpha=1;
   }
   if(stars && dawn) {
+    ctx.globalAlpha=1-0.47*morning;
     const progress=ease((t-15)/6)*10;
     for(let i=0;i<progress;i++){
       const [x,y]=constellation[i],[u,v]=constellation[i+1];

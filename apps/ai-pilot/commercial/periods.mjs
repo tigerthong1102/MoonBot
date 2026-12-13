@@ -21,14 +21,17 @@ export function periods(ledger, environment) {
       CREATE TABLE IF NOT EXISTS ai_history(id INTEGER PRIMARY KEY, at INTEGER, action TEXT, subject TEXT, detail TEXT);
       CREATE TABLE IF NOT EXISTS ai_customers(owner TEXT PRIMARY KEY REFERENCES users(id), customer TEXT UNIQUE);
       CREATE TABLE IF NOT EXISTS ai_contracts(orderId TEXT PRIMARY KEY REFERENCES orders(id), owner TEXT UNIQUE,
-        subscription TEXT UNIQUE, state TEXT NOT NULL, nextPlan TEXT, renew INTEGER, nextAt INTEGER);
+        subscription TEXT UNIQUE, updated INTEGER DEFAULT 0, state TEXT NOT NULL, nextPlan TEXT, renew INTEGER, nextAt INTEGER);
       CREATE TABLE IF NOT EXISTS ai_periods(grantId TEXT PRIMARY KEY REFERENCES grants(id), plan TEXT NOT NULL,
         ceiling INTEGER, frozen INTEGER DEFAULT 0, fee INTEGER, tax INTEGER, invoice TEXT);
       CREATE TABLE IF NOT EXISTS ai_commissions(payment TEXT PRIMARY KEY, affiliate TEXT, policy INTEGER,
         eligible INTEGER, amount INTEGER, state TEXT, releaseAt INTEGER, payout TEXT UNIQUE);
+      CREATE TABLE IF NOT EXISTS ai_adjustment_holds(payment TEXT, event TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS ai_events(id TEXT PRIMARY KEY, kind TEXT, resource TEXT, occurred TEXT,
         hash TEXT, state TEXT, attempts INTEGER DEFAULT 0, nextAt INTEGER DEFAULT 0);
     `);
+    if (!all("PRAGMA table_info(ai_contracts)").some((column) => column.name === "updated"))
+      db.exec("ALTER TABLE ai_contracts ADD COLUMN updated INTEGER DEFAULT 0");
     if (!get("SELECT 1 FROM ai_authority")) {
       requireState(
         !get("SELECT 1 FROM users LIMIT 1") && !get("SELECT 1 FROM orders LIMIT 1"),
@@ -162,20 +165,21 @@ export function periods(ledger, environment) {
           Date.now() + 30 * 86400000,
         );
       }
+      if (get("SELECT 1 FROM ai_adjustment_holds WHERE payment=?", payment))
+        freezeInTransaction(payment, "prior_adjustment");
       audit("grant", id, { payment, plan, start, end });
       return id;
     });
   }
-  function freeze(payment, reason) {
-    ledger.tx(() => {
-      run("UPDATE ai_periods SET frozen=1 WHERE grantId IN (SELECT id FROM grants WHERE payment=?)", payment);
-      run(
-        "UPDATE ai_commissions SET state=CASE WHEN payout IS NULL THEN 'withheld' ELSE 'recover' END WHERE payment=?",
-        payment,
-      );
-      audit("hold", payment, reason);
-    });
+  function freezeInTransaction(payment, reason) {
+    run("UPDATE ai_periods SET frozen=1 WHERE grantId IN (SELECT id FROM grants WHERE payment=?)", payment);
+    run(
+      "UPDATE ai_commissions SET state=CASE WHEN payout IS NULL THEN 'withheld' ELSE 'recover' END WHERE payment=?",
+      payment,
+    );
+    audit("hold", payment, reason);
   }
+  const freeze = (payment, reason) => ledger.tx(() => freezeInTransaction(payment, reason));
   function current(owner, now = Date.now()) {
     return get(
       `SELECT g.*,p.plan,p.frozen,p.ceiling,c.state,c.renew,c.nextAt,c.nextPlan,
@@ -237,6 +241,7 @@ export function periods(ledger, environment) {
     order,
     grant,
     freeze,
+    freezeInTransaction,
     current,
     active,
     reserve,

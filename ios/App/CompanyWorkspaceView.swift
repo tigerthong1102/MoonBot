@@ -160,9 +160,25 @@ struct CompanyWorkspaceView: View {
                     Text(verbatim: draft.output).textSelection(.enabled).id(draft.id)
                     if draft.status == "review" {
                         if !value.stale {
-                            Button("Accept draft") { run(.decide(value, task: draft.id, accept: true)) }
+                            Button {
+                                run(.decide(value, task: draft.id, accept: true))
+                            } label: {
+                                HStack {
+                                    Text("Accept draft")
+                                    if draft.ken == true { Text(verbatim: "· Ken") }
+                                }
+                            }
+                            .accessibilityIdentifier("company-accept-" + draft.kind)
                         }
-                        Button("Reject draft", role: .destructive) { run(.decide(value, task: draft.id, accept: false)) }
+                        Button(role: .destructive) {
+                            run(.decide(value, task: draft.id, accept: false))
+                        } label: {
+                            HStack {
+                                Text("Reject draft")
+                                if draft.ken == true { Text(verbatim: "· Ken") }
+                            }
+                        }
+                        .accessibilityIdentifier("company-reject-" + draft.kind)
                     } else if draft.status == "accepted" { Text("Accepted") }
                     else if draft.status == "rejected" { Text("Rejected") }
                 } header: {

@@ -98,6 +98,22 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(body["model"] as? String, "chosen")
     }
 
+    func testKenDecisionIsIndependentOfDailyBriefOrder() throws {
+        let ken = #"{"id":"paid","kind":"ken","ken":true,"status":"review","output":"Plan","modelCalls":1,"providerCostMicros":4}"#
+        let brief = #"{"id":"free","kind":"brief","status":"review","output":"Daily","modelCalls":0,"providerCostMicros":0}"#
+        for tasks in [[brief, ken], [ken, brief]] {
+            let record = try JSONDecoder().decode(CompanyRecord.self, from: Data("""
+            {"id":"studio","revision":5,"name":"Studio","paused":false,"revoked":false,"stale":false,
+             "available":[],"tasks":[\(tasks.joined(separator: ","))]}
+            """.utf8))
+            let plan = try XCTUnwrap(record.tasks.first { $0.ken == true })
+            XCTAssertEqual(plan.providerCostMicros, 4)
+            let decision = try CompanyAction.decide(record, task: plan.id, accept: true).body(account: "alice")
+            XCTAssertEqual(decision["task"] as? String, "paid")
+            XCTAssertEqual(decision["action"] as? String, "accept")
+        }
+    }
+
     func testNativeTodayCompanyReviewBindsTheDisplayedRecord() async throws {
         let origin = "https://mobile.example.invalid"
         var connection = try XCTUnwrap(Connection.parse(origin))

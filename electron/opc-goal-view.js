@@ -69,7 +69,7 @@ export function goalView(data,{node,t,request,locale,api,notice}) {
     description.append(goal);
     const field=node("label",t("installedModel"));
     field.append(model);
-    box.append(description,field,node("p",text("Ken uses the goal, offer, audience and stage. Each selected specialist sees the goal and its approved fields. Only Ken reviews all results.","Ken dùng mục tiêu, sản phẩm, nhóm khách và giai đoạn. Mỗi chuyên viên thấy mục tiêu và dữ liệu được duyệt theo vai trò. Chỉ Ken tổng hợp mọi kết quả.")));
+    box.append(description,field,node("p",text("Ken uses the goal, offer, audience and stage. Sales receives only approved inquiry fields and your corrections. Other roles also see the goal. Only Ken reviews all results.","Ken dùng mục tiêu, sản phẩm, nhóm khách và giai đoạn. Bán hàng chỉ nhận dữ liệu tư vấn đã duyệt và góp ý của bạn. Các vai trò khác nhận thêm mục tiêu. Chỉ Ken tổng hợp mọi kết quả.")));
     const checks=new Map();
     for (const key of specialistIds) {
       const contract=objectiveContract(key,profile);

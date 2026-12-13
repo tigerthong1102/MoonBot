@@ -151,6 +151,11 @@ export function localObjectives(http,execute) {
             finance:vi?"Giải thích dòng tiền đã đối chiếu.":"Explain the reconciled cash flow.",
           })[key];
         }
+        // A generated assignment can echo internal targets. Sales gets only
+        // the customer question and approved product facts, even on revision.
+        if (roles.includes("sales")) plan.sales=vi
+          ?"Trả lời đúng câu hỏi của khách theo sản phẩm đã xác minh. Nêu phần cần hỏi lại."
+          :"Answer the inquiry using verified product facts. Identify what needs confirmation.";
         return save({...objective,plan,constrained,status:"proposed"});
       }
       const order=correction?[correction.role]:roles;
@@ -184,7 +189,8 @@ export function localObjectives(http,execute) {
           };
           const previous=correction?objective.answers.find(a=>a.key===key)?.deliverable:undefined;
           const answer=await ask(key,assignment+" "+directions[key]+" In basis cite the actual evidence and its limits. In next give one specific follow-up. Do not introduce amounts or commitments.",
-            {goal,assignment:objective.plan[key],fields,evidence,previous,correction:correction?.feedback},["deliverable","basis","next"]);
+            {...(key==="sales"?{}:{goal,assignment:objective.plan[key]}),fields,evidence,
+              previous:key==="sales"?undefined:previous,correction:correction?.feedback},["deliverable","basis","next"]);
           const warnings=[];
           if (Object.values(answer).some(offer)) warnings.push("offer");
           if (answer.deliverable.trim().length<20) warnings.push("incomplete");

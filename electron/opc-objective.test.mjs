@@ -158,7 +158,9 @@ it("replaces invented promotional instructions and requires correction for a dra
   const proposed=(await store.run(plan)).data;
   expect(proposed.objective.constrained).toEqual(["sales"]);
   const review=(await store.run(next(proposed))).data;
-  expect(prompts[2].assignment).not.toContain("miễn phí");
+  expect(prompts[2].assignment).toBeUndefined();
+  expect(JSON.stringify(prompts[2])).not.toContain(profile.goal);
+  expect(proposed.objective.plan.sales).not.toContain("miễn phí");
   expect(review.objective.answers[1].warnings).toContain("offer");
   expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
 });

@@ -123,22 +123,48 @@ export function salesReview(fields,answer,warnings) {
   answer.next=vi?"Đối chiếu từng yêu cầu của khách với phạm vi và điều khoản đã duyệt.":"Check each customer request against the approved scope and terms.";
 }
 
+const trialMetrics={
+  passed:["Test cases that produced the expected result","Số trường hợp thử cho kết quả đúng dự kiến"],
+  rework:["Test cases that needed manual correction","Số trường hợp thử phải sửa thủ công"],
+  missing:["Sample records with missing information","Số bản ghi mẫu thiếu thông tin"],
+  conflicts:["Conflicts detected in the sample data","Số xung đột phát hiện trong dữ liệu mẫu"],
+};
+export const operationsSchema={metric:choices(trialMetrics)};
+
+function proposesOutreach(text) {
+  const value=text.normalize("NFC").toLowerCase().replace(/\s+/gu," ")
+    .replace(/\b(?:do not|never|without) (?:send(?:ing)?|contact(?:ing)?|publish(?:ing)?|email(?:ing)?)\b/gu,"")
+    .replace(/(?:không|chưa) (?:gửi|nhắn tin|liên hệ|gọi điện|đăng bài)(?=\s|$|[.!?,;])/gu,"");
+  return /(?:^|[^\p{L}])(?:gửi|nhắn tin|gọi điện|gọi cho|liên hệ (?:với|từng|các|khách)|đăng (?:bài|lên))(?=\s|$)/u.test(value) ||
+    /\b(?:send|reach out to|publish|contact(?! (?:permissions?|lists?|details?|information|records?)\b)|call (?:each|the|every|all|customers?|clients?))\b/u.test(value) ||
+    /(?:^|[.!?,;] |\b(?:then|and|to|please) )(?:e-?mail|message|text|phone|call|dm) (?!response|draft|template|volume|count|rate)/u.test(value);
+}
+
 // A generated action and measurement sit between owner approval and a check of
 // actual results. Neither the plan nor a draft authorizes external execution.
 export function operationsReview(fields,answer,warnings) {
   const vi=fields.locale==="vi";
   const action=answer.deliverable.trim();
-  const metric=answer.metric.trim();
-  if (metric.length<5 || /\bSOP\b|số (?:lượng )?bước|number of steps/iu.test(metric) || /[\p{N}%≥>]/u.test(metric) || metric===action || /^\d+[.)]/u.test(action) ||
-      /\b(?:already|at least|minimum|call them)\b|ít nhất|tối thiểu|đã liên hệ|đã hoàn thành/iu.test(action+" "+metric)) warnings.push("incomplete");
+  const metric=pick(trialMetrics,answer.metric,vi);
+  if (proposesOutreach(action)) {
+    warnings.push("outreach");
+    answer.deliverable=vi?"Cần sửa bước liên hệ bên ngoài. Chưa gửi nội dung nào.":"Revise the outreach step. Nothing has been sent.";
+    answer.basis=fields.goal;
+    answer.next=vi?"Đề xuất bước thử nội bộ. Kiểm tra quyền liên hệ của từng người trước khi trao đổi.":
+      "Propose an internal test. Verify permission for each recipient before any outreach.";
+    delete answer.metric;
+    return;
+  }
+  if (!metric || /^\d+[.)]/u.test(action) ||
+      /\b(?:already|at least|minimum|call them)\b|ít nhất|tối thiểu|đã liên hệ|đã hoàn thành/iu.test(action)) warnings.push("incomplete");
   answer.deliverable=(vi?[
     "1. Trước khi bắt đầu, chủ doanh nghiệp duyệt phạm vi, nguồn lực và lịch thực hiện.",
     "2. Sau khi duyệt, chủ doanh nghiệp thực hiện bước sau · "+action,
-    "3. Cuối kỳ thử nghiệm, chủ doanh nghiệp ghi kết quả thực tế, kể cả số 0 · "+metric,
+    "3. Cuối kỳ thử nghiệm, chủ doanh nghiệp ghi kết quả thực tế, kể cả số 0 · "+(metric??"Cần chọn lại chỉ số."),
   ]:[
     "1. Before starting, the owner approves the scope, resources and schedule.",
     "2. After approval, the owner carries out this step · "+action,
-    "3. At the end of the trial, the owner records actual results, including zero · "+metric,
+    "3. At the end of the trial, the owner records actual results, including zero · "+(metric??"Choose a valid measure."),
   ]).join("\n");
   answer.basis=fields.goal;
   answer.next=vi?"Kiểm tra danh sách và quyền liên hệ trước mọi trao đổi bên ngoài.":"Verify the contact list and permissions before any external outreach.";

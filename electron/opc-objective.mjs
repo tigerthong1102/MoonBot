@@ -1,4 +1,4 @@
-import {campaignReview,campaignSchema,salesActionsFor,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
+import {campaignReview,campaignSchema,salesActionsFor,operationsSchema,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
 import {calendarDate,financeReview,reviewInput,reviewSummary} from "./opc-results.mjs";
 import {randomUUID,createHash} from "node:crypto";
 import {totalmem} from "node:os";
@@ -202,7 +202,7 @@ export function localObjectives(http,execute) {
           const evidence=key==="research" ? reference?.evidence ?? await research(http,signal)
             : linked ? reference.evidence : undefined;
           const directions={
-            operations:"In deliverable write ONE concrete action to test the stated goal within its stated scope and time frame. Start with a verb. No numbering, no minimums, no contacting people without consent. In metric name only a customer or business outcome to count, without figures or thresholds. Never write an SOP or count the steps of a process. For a launch measure actual responses, never the size of the plan. Do not claim results or request approval. The application adds approval and recording steps.",
+            operations:"In deliverable write ONE concrete internal trial for the stated goal. Use sample data or draft materials within its scope and time frame. Start with a verb. No outreach, sending, publishing or asking strangers for permission. No numbering or minimums. Perform a specific test, never just write a process. Choose the metric that best measures this trial. Never claim success. The application adds approval and recording steps.",
             marketing:"deliverable must start with actual ready-to-review post text without a call to action. Choose one reply invitation in cta. Write one short introduction to the product using only approved features. Do not say it is released, available or ready to try. No invitations in deliverable. Exclude internal targets, counts, signup status and ad budget. Use no digits. Choose a channel and select timing in next relative to owner approval. Never offer a demo, link or file. Do not propose phone calls. Do not describe a strategy instead."+(linked?" In basis discuss the n8n excerpt and its relevance or lack thereof. Do not imply market demand or mention competitor terms in the post.":""),
             sales:"Choose a practical follow-up from the allowed topics in deliverable. In pending select the request that needs verification. Use only this inquiry and product. Do not assume a commitment.",
             finance:fields.direction==="in"?
@@ -220,7 +220,7 @@ export function localObjectives(http,execute) {
             key==="operations"?["deliverable","metric"]:sales?["deliverable","pending"]:finance?["basis","deliverable"]:campaign?["deliverable",...(linked?["basis"]:[]),"cta","channel","next"]:["deliverable","basis","next"],
             linked?reference.task:undefined,finance?{basis:{enum:fields.entries.map(entry=>entry.category)},
               deliverable:{enum:fields.direction==="in"?["payment"]:["invoice","receipt"]}}:
-              sales?salesSchema(fields):campaign?campaignSchema:undefined);
+              sales?salesSchema(fields):campaign?campaignSchema:key==="operations"?operationsSchema:undefined);
           const warnings=[];
           if (linked && !/n8n/i.test(answer.basis)) warnings.push("missing_citation");
           if (/\b(attached|enclosed|attachment|already signed up|already registered)\b|đính kèm|đã đăng ký|đã xác nhận tham gia/iu.test(answer.deliverable))

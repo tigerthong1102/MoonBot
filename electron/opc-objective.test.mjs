@@ -371,11 +371,11 @@ it.each(["Can your team design our menu?","Nhóm tôi cần thiết kế thực 
 });
 
 it("keeps an ordered approval, action and measured outcome even for a single generated operation",async()=>{
-  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Test reservation slots with consenting galleries.",metric:"Number of confirmed slots"}:{});
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Test reservation slots with consenting galleries.",metric:"passed"}:{});
   const proposal=(await store.run({...plan,roles:["operations"]})).data;
   const [a]=(await store.run(next(proposal))).data.objective.answers;
   expect(a.warnings).toEqual([]);
-  expect(a.deliverable.split("\n")).toEqual([expect.stringMatching(/^1.*owner approves/),expect.stringMatching(/^2.*Test reservation/),expect.stringMatching(/^3.*including zero.*confirmed slots/)]);
+  expect(a.deliverable.split("\n")).toEqual([expect.stringMatching(/^1.*owner approves/),expect.stringMatching(/^2.*Test reservation/),expect.stringMatching(/^3.*including zero.*expected result/)]);
 });
 
 it("uses the approved goal throughout and requires revision for an invented success threshold",async()=>{
@@ -411,7 +411,7 @@ it("distinguishes 24/7 service from scheduled dates in the summary and acceptanc
   expect(calendarDate("Monitor the 24/7 scheduling service")).toBe(false);
   for (const value of ["ngày 24/7","on 24/7","24/7/2026","24/7 support by 15/06/2024","2026-07-24"])
     expect(calendarDate(value)).toBe(true);
-  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Monitor the 24/7 scheduling service",metric:"Count of completed reservations"}:
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Monitor the 24/7 scheduling service",metric:"passed"}:
     n===3?{decision:"Monitor the 24/7 scheduling service"}:{},{product:"24/7 scheduling service"});
   const proposed=(await store.run({...plan,roles:["operations"]})).data;
   const review=(await store.run(next(proposed))).data;
@@ -463,4 +463,44 @@ it("uses only available review actions for a standalone sale with no quote",asyn
   expect(summary.replaced).toEqual(["decision","next"]);
   expect(summary.risks).toContain("chưa có báo giá đã duyệt");
   expect(summary.next).not.toContain("Mai");
+});
+
+it.each([
+  ["vi","Gửi email xin phép từng studio ảnh tại Huế để thử nghiệm đặt lịch chụp trong vòng 7 ngày."],
+  ["en","Compile a list and email every studio for permission."],
+  ["vi","Lập danh sách rồi nhắn tin cho từng studio."],
+  ["en","Call each customer and request permission to send a sample."],
+])("requires an internal alternative before accepting an outreach instruction in %s",async (locale,deliverable)=>{
+  const {store,plan,next,prompts}=await setup(n=>n===2?{deliverable,metric:"passed"}:{},{locale});
+  const proposal=(await store.run({...plan,roles:["operations"]})).data;
+  const review=(await store.run(next(proposal))).data;
+  const [a]=review.objective.answers;
+  expect(a.warnings).toContain("outreach");
+  expect(a.deliverable).not.toContain(deliverable);
+  expect(a.next).toContain(locale==="vi"?"nội bộ":"internal");
+  expect(prompts[2].results).toEqual([{key:"operations",needsRevision:["outreach"]}]);
+  expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
+});
+
+it.each(["Draft an email for the owner's review.","Soạn nội dung email để chủ doanh nghiệp duyệt.","Review contact permissions for the pilot.","Prepare a draft but do not send it.","Soạn thư nội bộ, không gửi cho khách."])("allows internal preparation · %s",async deliverable=>{
+  const {operationsReview}=await import("./opc-choices.mjs");
+  const warnings=[];
+  const answer={deliverable,metric:"passed"};
+  operationsReview({locale:"en",goal:profile.goal},answer,warnings);
+  expect(warnings).toEqual([]);
+  expect(answer.deliverable).toContain(deliverable);
+});
+
+it("offers measurable internal results and keeps a fabricated response count out of the draft",async()=>{
+  const {operationsReview,operationsSchema}=await import("./opc-choices.mjs");
+  expect(operationsSchema.metric.enum).toEqual(["passed","rework","missing","conflicts"]);
+  const answer={deliverable:"Thử nhập lịch trùng giờ với dữ liệu mẫu.",metric:"conflicts"};
+  const warnings=[];
+  operationsReview({locale:"vi",goal:"Kiểm tra lịch"},answer,warnings);
+  expect(warnings).toEqual([]);
+  expect(answer.deliverable).toContain("Số xung đột phát hiện trong dữ liệu mẫu");
+  const invalid={deliverable:"Test imported records for duplicates.",metric:"Replies from 15 studio owners"};
+  operationsReview({locale:"en",goal:"Check bookings"},invalid,warnings);
+  expect(warnings).toContain("incomplete");
+  expect(invalid.deliverable).not.toContain("15 studio owners");
 });

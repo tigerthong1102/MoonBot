@@ -28,13 +28,15 @@ function visiblePlan(s, p) {
   const selected = enabledModels(s, p.models);
   return { ...p, models: selected, available: p.available && selected.length > 0 };
 }
-function account(s, owner) {
+function account(s, owner, billing) {
   const g = s.current(owner);
   const c = s.contract(owner);
   const latest = s.catalog.read();
   const restart = s.restartable(c);
   const pinned = restart ? latest : s.catalog.read(c?.revision);
-  const visible = pinned.plans.map((p, i) => visiblePlan(s, { ...p, available: latest.plans[i].available }));
+  const limit = s.environment === "live" && (!c || restart) ? billing.newOrderLimit() : Infinity;
+  const visible = pinned.plans.map((p, i) =>
+    visiblePlan(s, { ...p, available: latest.plans[i].available && p.allowance <= limit }));
   const routines = !!s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_schedule_runs'");
   const routineJoin = routines ? "LEFT JOIN ai_schedule_runs z ON z.owner=r.owner AND z.id=r.id" : "";
   const kind = routines
@@ -250,9 +252,13 @@ function createAccount(
         return res.end(data);
       }
       if (req.method === "GET" && path === "/plans") {
+        if (live && config.liveAccess === "verified" && accepting()) await billing.refreshOffers();
         const catalog = s.catalog.read();
         const open = accepting() && (!live || config.liveAccess === "verified");
-        const plans = catalog.plans.map((p) => visiblePlan(s, { ...p, available: open && p.available }));
+        const limit = live && open ? billing.newOrderLimit() : Infinity;
+        const plans = catalog.plans.map((p) => visiblePlan(s, {
+          ...p, available: open && p.available && p.allowance <= limit,
+        }));
         const publicCheckout = live && open && plans.some((p) => p.available);
         return json({ revision: catalog.revision, publicCheckout, plans });
       }
@@ -328,13 +334,17 @@ function createAccount(
         check(config.owners.includes(owner) || owner === config.admin, "staging_only");
         return user;
       };
+      if (path === "/account" && live && owner !== config.admin && accepting()) {
+        const prior = s.contract(owner);
+        if (!prior || s.restartable(prior)) await billing.refreshOffers();
+      }
       const user = await authorize();
       if (path === "/account")
         return json({
           environment: s.environment,
           accepting: accepting(),
           payos: vn?.view(owner),
-          ...account(s, owner),
+          ...account(s, owner, billing),
           view,
           email: user.email,
           admin: owner === config.admin,

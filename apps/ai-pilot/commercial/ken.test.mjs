@@ -459,3 +459,26 @@ for (const [goal,reply,status] of [
   assert.equal(task.status,status);
   assert.equal(task.providerCostMicros,4);
 });
+
+test("a recovered plan requires the provider pinned to this exact account and request",async t=>{
+  const {body,post,s,calls,options,f,ai}=await setup(t);
+  options.pending=true;
+  options.reply="Review our customer interviews";
+  assert.notEqual((await post(body)).status,200);
+  const {request,task}=s.get("SELECT request,task FROM ai_ken_plans WHERE owner='a'");
+  options.pending=false;
+  await ai.reconcile("a",request);
+  s.db.exec("CREATE TABLE IF NOT EXISTS ai_route_receipts(owner TEXT,request TEXT,pin TEXT,provider TEXT,PRIMARY KEY(owner,request))");
+  s.run("INSERT OR REPLACE INTO ai_route_receipts VALUES(?,?,?,?)","a",request,"vendor/model-v1","Anthropic");
+  await f.reopen();
+  const visit=()=>post({action:"visit",id:body.id}).then(r=>r.json());
+  assert.deepEqual((await visit()).tasks,[]);
+  s.run("UPDATE ai_evidence SET provider='Anthropic' WHERE owner='a' AND request=?",request);
+  const record=await visit();
+  assert.equal(record.tasks.length,1);
+  assert.equal(record.tasks[0].id,task);
+  assert.equal(record.tasks[0].output,options.reply);
+  assert.equal(record.tasks[0].providerCostMicros,4);
+  assert.equal(calls.length,1);
+  assert.equal(s.active("b").spent,0);
+});

@@ -50,31 +50,27 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
   const payments = billing(s, { ...config, webhookSecret: credentials.PADDLE_WEBHOOK_SECRET },
     paddleApi("live", credentials.PADDLE_API_KEY, http));
 
-  // Keep currency amounts and provider details on the server. The funding
-  // guard recomputes outstanding commitments even when the sample is cached.
-  // New recurring sales require a full first period plus one renewal.
-  function newOrderLimit() {
+  function fundingSnapshot() {
     try {
-      const snapshot = funds.snapshot();
-      if (snapshot.status === "funded" && snapshot.shortfall === 0 &&
-          Number.isSafeInteger(snapshot.headroom) && snapshot.headroom > 0)
-        return Math.floor(snapshot.headroom / 2);
+      return funds.snapshot();
     } catch {
-      // Billing history and cancellation must remain accessible during an outage.
+      return null;
     }
-    return 0;
+  }
+  function newOrderLimit() {
+    const snapshot = fundingSnapshot();
+    if (snapshot?.status !== "funded" || snapshot.shortfall !== 0 ||
+        !Number.isSafeInteger(snapshot.headroom) || snapshot.headroom <= 0) return 0;
+    const periodsIncludingRenewal = 2;
+    return Math.floor(snapshot.headroom / periodsIncludingRenewal);
   }
   let sampling, retryAt = 0;
   async function refreshOffers() {
-    try {
-      if (funds.snapshot().status !== "unknown" || Date.now() < retryAt) return;
-      sampling ??= Promise.resolve().then(() => funds.refresh()).catch(() => {
-        retryAt = Date.now() + 30000;
-      }).finally(() => { sampling = undefined; });
-      await sampling;
-    } catch {
-      // Unknown capacity is handled as zero by newOrderLimit.
-    }
+    if (fundingSnapshot()?.status !== "unknown" || Date.now() < retryAt) return;
+    sampling ??= Promise.resolve().then(() => funds.refresh()).catch(() => {
+      retryAt = Date.now() + 30000;
+    }).finally(() => { sampling = undefined; });
+    await sampling;
   }
 
   // A startup check is not a permanent authorization to sell. A later payment

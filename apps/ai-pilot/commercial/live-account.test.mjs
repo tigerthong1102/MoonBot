@@ -264,6 +264,10 @@ test("unavailable capacity closes new offers, coalesces provider reads and reche
   assert.equal((await plans()).publicCheckout,false);
   current.shortfall = 0;
   assert.equal((await plans()).publicCheckout,true);
+  funds.snapshot = () => { throw Error("balance unavailable"); };
+  assert.equal((await plans()).publicCheckout, false);
+  assert.equal(attempts, 1);
+  funds.snapshot = () => current;
   s.run("UPDATE ai_controls SET paused=1 WHERE scope='checkout'");
   assert.equal((await plans()).publicCheckout,false);
   assert.deepEqual(writes, []);

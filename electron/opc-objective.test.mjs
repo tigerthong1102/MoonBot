@@ -510,6 +510,11 @@ it("uses only available review actions for a standalone sale with no quote",asyn
 it.each([
   ["vi","Gửi email xin phép từng studio ảnh tại Huế để thử nghiệm đặt lịch chụp trong vòng 7 ngày."],
   ["en","Compile a list and email every studio for permission."],
+  ["vi","Liên hệ studio ảnh tại Huế để xin phép thử đặt lịch."],
+  ["vi","Gọi khách hàng để kiểm tra lịch đặt."],
+  ["vi","Gửi yêu cầu đến máy chủ thử nghiệm và cho tất cả khách hàng."],
+  ["en","Send a test request to the local endpoint and to all customers."],
+  ["en","Call the mock API or the customer."],
   ["en","Send a sample to the local test endpoint and then email all customers."],
   ["en","Never call customers. Send a request to each studio."],
   ["en","Send a request to customers and log it in the local test endpoint."],
@@ -535,6 +540,9 @@ it.each([
   "Check for duplicate requests without calling customers.",
   "Gửi yêu cầu đặt lịch đến máy chủ thử nghiệm.",
   "Dùng dữ liệu mẫu, không gọi cho khách.",
+  "Chỉ kiểm tra nội bộ, không liên hệ studio hay gọi khách hàng.",
+  "Kiểm tra thông tin liên hệ trên dữ liệu mẫu.",
+  "Gọi API giả lập và lưu kết quả thử nghiệm.",
   "Draft an email for the owner's review.","Soạn nội dung email để chủ doanh nghiệp duyệt.","Review contact permissions for the pilot.","Prepare a draft but do not send it.","Soạn thư nội bộ, không gửi cho khách."])("allows internal preparation · %s",async deliverable=>{
   const {operationsReview}=await import("./opc-choices.mjs");
   const warnings=[];

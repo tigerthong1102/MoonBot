@@ -38,6 +38,19 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
+it("keeps email sign-in before plan cards that load later", async () => {
+  await start();
+  expect(document.querySelector("#login, #preview")).toBe(get("login"));
+  expect(get("login").hidden).toBe(false);
+  expect(get("offers").children.length).toBeGreaterThan(0);
+  expect(get("notice").textContent).toBe("");
+});
+
+it("still prompts a signed-out customer returning from checkout", async () => {
+  await start({ query: "?lang=en&checkout=returned" });
+  expect(get("notice").textContent).toBe("Please sign in.");
+});
+
 it("explains renewal, tax and email verification before a public purchase", async () => {
   const calls = await start();
   expect(document.documentElement.lang).toBe("en");

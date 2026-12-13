@@ -15,6 +15,9 @@ const errors = {
   invalid_draft: "Nội dung quá dài hoặc chưa hợp lệ. Rút ngắn yêu cầu hoặc bắt đầu việc mới.",
   stale_catalog: "Danh mục đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi chọn gói.",
   sale_paused: "Gói đang tạm dừng bán.",
+  price_reused: "Hãy tạo mã giá mới trên Paddle cho phiên bản này.",
+  price_review: "Kiểm tra giá tháng USD, mã sản phẩm và trạng thái giá trên Paddle.",
+  paddle_id: "Kiểm tra mã giá Paddle bắt đầu bằng pri_.",
   invalid_catalog: "Kiểm tra tên, mô hình đã chọn và giới hạn từng gói.",
   daily_limit: "Đã chạm giới hạn trong 24 giờ gần nhất của kỳ này.",
   weekly_limit: "Đã chạm giới hạn trong 7 ngày gần nhất của kỳ này.",
@@ -231,7 +234,7 @@ function catalogSettings(root, data, control) {
   node(
     section,
     "p",
-    "Điều kiện mới chỉ áp dụng cho hợp đồng mới. Dừng bán cũng chặn chuyển vào gói. Giá và hạn mức AI đã khóa theo Paddle. Không bao gồm cloud.",
+    "Điều kiện mới chỉ áp dụng cho hợp đồng mới. Dừng bán cũng chặn chuyển vào gói. Tạo giá tháng USD mới trên cùng sản phẩm Paddle trước khi đổi giá. Giữ giá cũ cho hợp đồng hiện tại. Không bao gồm cloud.",
   );
   const rows = plans.map((p) => {
     const group = node(section, "fieldset", "");
@@ -243,6 +246,38 @@ function catalogSettings(root, data, control) {
       else input.value = value ?? "";
       return input;
     }
+    const rate = node(group, "details", "");
+    node(rate, "summary", "Đổi giá và hạn mức cho khách mới");
+    const entry = (title, value) => {
+      const input = node(node(rate, "label", title), "input", "");
+      input.value = value;
+      return input;
+    };
+    const price = entry("Mã giá Paddle mới (pri_…)", "");
+    const monthly = entry("Giá tháng USD trước thuế", String(p.amount / 100));
+    const credits = entry("Hạn mức AI mỗi tháng (USD)", String(p.allowance / 1e6));
+    action(rate, "Xác nhận riêng giá và hạn mức", async () => {
+      const dollars = (input, scale) => {
+        const str = input.value.trim().replace(",", ".");
+        if (!/^[0-9]{1,6}([.][0-9]{1,2})?$/.test(str) || Number(str) <= 0)
+          throw Error("Nhập số USD dương với tối đa hai chữ số thập phân.");
+        return Math.round(Number(str) * scale);
+      };
+      const amount = dollars(monthly, 100),
+        allowance = dollars(credits, 1e6);
+      if (
+        !window.confirm(
+          p.name +
+            " · " +
+            usd(amount * 10000) +
+            "/tháng · hạn mức AI " +
+            usd(allowance) +
+            ". Chỉ lưu thay đổi này cho hợp đồng mới. Các chỉnh sửa khác chưa lưu sẽ mất.",
+        )
+      )
+        return;
+      await control("rate", revision, { rate: { plan: p.id, price: price.value.trim(), amount, allowance } });
+    });
     const name = field("Tên gói", p.name, "text");
     const available = field("Mở bán", p.available, "checkbox");
     const choices = data.models.map((m) => [m, field(m, p.models.includes(m), "checkbox")]);

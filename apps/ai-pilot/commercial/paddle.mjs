@@ -84,9 +84,22 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     product: id(config[p.id]?.product, "pro"),
   }));
   check(new Set(catalog.map((p) => p.price)).size === 3 && new Set(catalog.map((p) => p.product)).size === 3);
+  const pinned = (revision) =>
+    s.catalog
+      .read(revision)
+      .plans.map((p, i) => ({ ...p, price: p.price ?? catalog[i].price, product: catalog[i].product }));
+  async function reprice(actor, expected, rate, authorize) {
+    const base = catalog.find((p) => p.id === rate?.plan);
+    check(base && !catalog.some((p) => p.price === rate.price), "price_reused");
+    const price = await api("/prices/" + id(rate.price, "pri"));
+    check(price.id === rate.price, "price_review");
+    validatePrice(price, rate, base.product);
+    await authorize();
+    return s.catalog.recordRate(actor, expected, rate);
+  }
   const item = (p) => [{ price_id: p.price, quantity: 1 }];
-  async function offer(name) {
-    const p = catalog.find((x) => x.id === planFor(name).id);
+  async function offer(name, revision) {
+    const p = pinned(revision).find((x) => x.id === planFor(name).id);
     const price = await api("/prices/" + p.price);
     check(price.id === p.price);
     validatePrice(price, p, p.product);
@@ -103,7 +116,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     }
   }
   async function startCheckout(owner, email, name, authorize, revision) {
-    const p = await offer(name);
+    const p = await offer(name, revision ?? 1);
     const prior = s.contract(owner);
     let restart = null;
     if (s.restartable(prior)) {
@@ -198,7 +211,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
   }
   async function resolveChange(c) {
     const sub = await refresh(c);
-    const remote = catalog.find((p) => p.price === sub.items?.[0]?.price?.id);
+    const remote = pinned(c.revision).find((p) => p.price === sub.items?.[0]?.price?.id);
     const previous = s.get(
       "SELECT plan FROM ai_periods JOIN grants ON grants.id=grantId WHERE orderId=? ORDER BY end DESC LIMIT 1",
       c.orderId,
@@ -233,7 +246,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     const c = first ? s.contract(first.owner, first.id) : lookup("subscription", sub);
     const one = t.items?.[0],
       totals = t.details?.totals;
-    const p = catalog.find((x) => x.price === one?.price?.id);
+    const p = pinned(c.revision).find((x) => x.price === one?.price?.id);
     check(
       p &&
         t.items.length === 1 &&
@@ -347,7 +360,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       await api(path + "/cancel", { effective_from: "next_billing_period" });
     } else {
       check(action === "change" && c.state === "active" && c.renew);
-      const p = await offer(name);
+      const p = await offer(name, c.revision);
       await authorize();
       s.enabled("checkout", owner);
       s.catalog.sale(p.id, revision);
@@ -370,5 +383,5 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     }
     await refresh(c);
   }
-  return { checkout, accept, drain, reconcile, manage, refresh, release };
+  return { reprice, checkout, accept, drain, reconcile, manage, refresh, release };
 }

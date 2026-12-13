@@ -235,7 +235,7 @@ export function localObjectives(http,execute) {
       }
       const assess=(response,goal,found=objective.found??[])=>reviewAdvice(response,record.profile.locale==="vi",
         value=>mentionsOffer(value,record.profile.product),[goal,...found.map(note=>note.text)].join("\n"),
-        record.profile,reportedOutcome(objective.measurements?.at(-1)??objective.outcome));
+        record.profile,reportedOutcome(objective.measurements?.at(-1)??objective.outcome),goal);
       if (meeting) {
         const answer=objective.advisory?await continueAdvice(objective,ask,assess,record.profile):await discuss(objective,ask,record.profile.locale);
         current();
@@ -382,7 +382,7 @@ export function localObjectives(http,execute) {
               constraints:objective.trialContext},["answer","status"],undefined,{status:{enum:["draft","missing"]}});
             const background=objective.trialContext?.filter(text=>objective.unassigned?.includes(text))??[];
             const checked=reviewAdvice({answer},locale==="vi",
-              value=>declinesWork(value) || mentionsOffer(value,product) || proposesOutreach(value),[request,...background].join("\n"),record.profile);
+              value=>declinesWork(value) || mentionsOffer(value,product) || proposesOutreach(value),[request,...background].join("\n"),record.profile,undefined,null);
             const result={key,source,deliverable:checked.decision,ownerRevision,task:objective.calls.at(-1).id,
               warnings:checked.replaced?.length?["unverified_reference"]:status==="draft"?[]:["incomplete"]};
             save({...objective,answers:correction?objective.answers.map(a=>a.key===key?result:a):[...objective.answers,result]});

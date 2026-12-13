@@ -29,7 +29,13 @@ export function financeReview(fields,answer,warnings) {
     vi?"Đối chiếu chứng từ với dòng đã nhập và kiểm tra phân loại.":"Match the entry against its receipt and check the category.";
 }
 
-const figurePattern=/[-+−]?\p{Nd}+(?:[.,]\p{Nd}+)*(?:[ \t]*[%‰]|[ \t‑–-]*(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|giây|phút|giờ|ngày|tuần|tháng|năm)(?!\p{L}))?/giu;
+const currency=String.raw`(?:(?:[a-z]{1,3})?\p{Sc}|\b(?:USD|EUR|VND)(?!\p{L}))`;
+const amount=String.raw`[-+−]?\p{Nd}+(?:[.,]\p{Nd}+)*(?:[ \t‑–-]*(?:thousand|million|billion|nghìn|ngàn|triệu|tỷ|tỉ|[kmb])(?!\p{L}))?`;
+const moneyPattern=new RegExp(String.raw`[-+−]?${currency}[ \t]*${amount}|${amount}[ \t]*(?:\p{Sc}|(?:USD|EUR|VND|đồng|đ)(?!\p{L}))`,"giu");
+const quantityPattern=/[-+−]?\p{Nd}+(?:[.,]\p{Nd}+)*(?:[ \t]*[%‰]|[ \t‑–-]*(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|giây|phút|giờ|ngày|tuần|tháng|năm)(?!\p{L}))?/giu;
+
+const figurePattern=new RegExp(moneyPattern.source+"|"+quantityPattern.source,"giu");
+const normalizeFigure=n=>n.toLowerCase().replace(/[ \t]/gu,"").replace("−","-");
 
 function figures(text) {
   let next=1;
@@ -39,8 +45,7 @@ function figures(text) {
       next++;
       return "";
     });
-  return (prose.match(figurePattern)??[])
-    .map(n=>n.toLowerCase().replace(/[ \t]/gu,"").replace("−","-"));
+  return (prose.match(figurePattern)??[]).map(normalizeFigure);
 }
 
 export function unsupportedFigure(value,sources) {
@@ -48,10 +53,12 @@ export function unsupportedFigure(value,sources) {
   return figures(value).some(n=>!supplied.has(n));
 }
 
-export function reviewAdvice({answer},vi,offer,goal,profile,outcome) {
+export function reviewAdvice({answer},vi,offer,goal,profile,outcome,ownerRequest=goal) {
   const sources=outcome?[]:[goal,profile.product,profile.audience];
   const unsupported=value=>offer(value) || unsupportedFigure(value,sources) || /(?:…|\.{3})\s*$/u.test(value);
-  return reviewNarrative({decision:answer},vi,unsupported,goal,profile,{checkedPercentages:true});
+  const commercialClaim=/(?:^|[^\p{L}])(?:offer(?:ing|ed|s)?|charg(?:e|es|ed|ing)|quot(?:e|es|ed|ing)|sell(?:s|ing)?|sold|pric(?:e|es|ed|ing)|revenue|profit|doanh thu|lợi nhuận|bán|báo giá|chào giá|thu phí|giá bán)(?!\p{L})/iu;
+  const budgets=new Set(!outcome && ownerRequest && !commercialClaim.test(answer)?figures(ownerRequest):[]);
+  return reviewNarrative({decision:answer},vi,unsupported,goal,profile,{checkedPercentages:true,budgets});
 }
 
 export function reviewSummary(summary,vi,offer,goal,profile,roles) {
@@ -60,7 +67,7 @@ export function reviewSummary(summary,vi,offer,goal,profile,roles) {
   return reviewNarrative(summary,vi,offer,goal,profile);
 }
 
-export function reviewNarrative(summary,vi,offer,goal,{product,customer,name},{checkedPercentages=false}={}) {
+export function reviewNarrative(summary,vi,offer,goal,{product,customer,name},{checkedPercentages=false,budgets}={}) {
   const replaced=[];
   const fallback=vi?{
     decision:"Rà lại các bản nháp trước khi quyết định.",
@@ -78,9 +85,11 @@ export function reviewNarrative(summary,vi,offer,goal,{product,customer,name},{c
     const withoutCompany=company && company!==buyer?lower.replaceAll(company," "):lower;
     const words=value=>value.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ");
     const mentionsCustomer=buyer && words(buyer) && (" "+words(withoutCompany)+" ").includes(" "+words(buyer)+" ");
-    const amounts=checkedPercentages?value.normalize("NFKC").replace(/(\p{Nd})[ \t]*%/gu,"$1"):value;
+    const checked=budgets?.size?value.normalize("NFKC").replace(moneyPattern,
+      token=>budgets.has(normalizeFigure(token))?" ":token):value;
+    const amounts=checkedPercentages?checked.normalize("NFKC").replace(/(\p{Nd})[ \t]*%/gu,"$1"):checked;
     if (mentionsCustomer || /verifiedQuote|needsRevision/i.test(value) || offer(value) || calendarDate(value) || (/n8n/i.test(value) && !/n8n/i.test(goal+" "+product)) ||
-        /[$€₫%]|\b(?:USD|EUR|VND)\b|\d\s*(?:triệu|đồng)/iu.test(amounts)) {
+        amounts.search(moneyPattern)>=0 || /[$€₫%]|\b(?:USD|EUR|VND)\b|\d\s*(?:triệu|đồng)/iu.test(amounts)) {
       replaced.push(key);
       summary[key]=fallback[key];
     }

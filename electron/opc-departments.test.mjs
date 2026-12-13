@@ -1047,6 +1047,23 @@ it.each([3,4])("carries only approved draft edits into a measured follow-up for 
 });
 
 it.each([
+  ["My budget is $100.","Keep the check within your $100 budget.",true],
+  ["Tôi có 2 triệu đồng.","Giữ ngân sách ở mức 2 triệu đồng.",true],
+  ["Budget: 100 USD.","Use at most 100 USD.",true],
+  ["My budget is $100.","Keep it to $100 and 10%.",false],
+  ["My budget is $100.","Use €100.",false],
+  ["My budget is $100.","Use $100 million.",false],
+  ["My budget is $100.","Use $101.",false],
+  ["My budget is $100.","Spend CA$100.",false],
+  ["My budget is US$100.","Spend CA$100.",false],
+  ["My budget is $100.","Spend $100-million.",false],
+  ["My budget is $100.","Offer it for $100.",false],
+  ["Ngân sách $100.","Báo giá $100.",false],
+  ["My budget is $100.","Keep $100 and survey 5 people.",false],
+  ["My budget is $100.","Review 100 orders.",false],
+  ["Review 100 orders.","Use $100.",false],
+  ["Budget: 100 USD.","Offer a 100 USD discount.",false],
+  ["Budget: 100 USD and 50 EUR.","Use 50 USD.",false],
   ["Check back in 3 days.","Try again in 3 days.",true],
   ["Đo lại sau 3 ngày.","Hãy chờ 3 ngày.",true],
   ["Repeat after 3 weeks.","Try again after 3 days.",false],
@@ -1175,3 +1192,16 @@ it.each([["en","Reach not recorded."],["vi","Chưa ghi nhận số người đã
       expect(result).toEqual({fact:"reach",answer:reach===undefined?missing:"0"});
     }
   });
+
+it("keeps owner budgets distinct from profile figures, measured outcomes and team summaries",async()=>{
+  const {reviewAdvice,reviewNarrative}=await import("./opc-results.mjs");
+  const answer="Keep this within $100.";
+  const goal="Budget: $100.";
+  const profile={product:"Service for $100"};
+  const offer=()=>false;
+  expect(reviewAdvice({answer},false,offer,goal,{}).decision).toBe(answer);
+  expect(reviewAdvice({answer},false,offer,"Check.",profile).replaced).toEqual(["decision"]);
+  expect(reviewAdvice({answer},false,offer,goal,profile,{actual:100}).replaced).toEqual(["decision"]);
+  expect(reviewAdvice({answer},false,offer,goal,profile,undefined,null).replaced).toEqual(["decision"]);
+  expect(reviewNarrative({decision:answer},false,offer,goal,profile).replaced).toEqual(["decision"]);
+});

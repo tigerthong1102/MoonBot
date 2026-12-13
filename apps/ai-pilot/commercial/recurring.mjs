@@ -8,9 +8,9 @@ import { requireState as check } from "./periods.mjs";
 // Separate commercial DB, shared scheduling logic. Never call the pilot inference gateway.
 export function recurring(s, ai, config, master, issuer = mobileScheduleIssuer(config.accounts, fetch)) {
   const approved = workspaceModels(config);
-  function checkModel(g, model) {
+  function checkModel(g, model, routes) {
     s.catalog.permitted(g, model);
-    check(approved.includes(model) && enabledModels(s, [model]).length, "model_unavailable");
+    check(approved.includes(model) && enabledModels(s, [model], routes).length, "model_unavailable");
   }
   const settings = (model) => ({
     model,
@@ -41,14 +41,16 @@ export function recurring(s, ai, config, master, issuer = mobileScheduleIssuer(c
     routinePrompt: (r) => decode(r.owner, r.id, "text", r.prompt),
     reconcile: ai.reconcile,
     async run(owner, id, request, limits, stream, hooks) {
+      // The discovery cache can still be cold after a restart. The inference gateway
+      // checks the live route and policy for this exact model before every dispatch.
       const current = s.active(owner);
-      checkModel(current, request.model);
+      checkModel(current, request.model, [request.model]);
       const grant = current.id;
       const job = s.get("SELECT routine,due FROM ai_schedule_runs WHERE owner=? AND id=?", owner, id);
       const authorize = async () => {
         await hooks.verifyIssuer();
         check(s.active(owner).id === grant, "period_changed");
-        checkModel(current, request.model);
+        checkModel(current, request.model, [request.model]);
       };
       const result = await ai.scheduled(owner, id, request.model, request.messages[0].content, authorize, (amount) => {
         hooks.reserve(amount);

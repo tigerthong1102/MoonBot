@@ -43,10 +43,13 @@ test("commercial routine uses the consented period after restart and records one
   assert.ok(!stored.issuerProof.includes("qa-proof"));
   assert.equal((await edit({ operation: "list" }, "b")).schedules.length, 0);
   due();
+  // The first public catalog refresh has not completed. The live route is healthy.
+  s.availableModels = () => [];
   const restarted = create();
   await Promise.all([restarted.tick(), restarted.tick()]);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].body.messages[1].content, enable.prompt);
+  assert.equal(calls[0].body.model, "openai/gpt-4.1-mini");
   assert.equal(s.current("a").spent, 4);
   assert.equal(s.current("b").spent, 0);
   const result = await edit({ operation: "list" });

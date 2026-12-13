@@ -1,3 +1,4 @@
+import { workRecovery } from "./work-recovery.mjs";
 import { randomUUID } from "node:crypto";
 import { roleFor, workKinds } from "../opc-roles.js";
 import { workAdmission } from "../opc-work.mjs";
@@ -5,7 +6,7 @@ import { seal, open } from "../mobile-sessions.mjs";
 import { requireState as check } from "./periods.mjs";
 
 // User-triggered work only. No ambient company profile, memory, filesystem or connector access.
-// Persist the accounting tree. The current client holds the encrypted continuation between steps.
+// Cross-device progress requires an explicit opt-in on the first reservation.
 const recipe = new Map([
   ["team", workKinds.length + 1],
   ["sheet", 2],
@@ -109,12 +110,18 @@ export function workEngine(s, master, generate) {
       owner,
       task,
     );
-  return async function work(owner, input, authorize, onDelta) {
+  const recovery = workRecovery(s, master, usage);
+  async function work(owner, input, authorize, onDelta) {
     const { task, kind, period, step, model, budget, operation } = input;
     await authorize();
+    if (operation === "recent") return recovery.recent(owner, period);
     check(typeof task === "string" && uuid.test(task) && recipe.has(kind), "invalid_work");
     const old = row(owner, task);
     if (old) check(old.grantId === period && old.kind === kind && old.budget === budget, "work_changed");
+    if (operation === "restore" || operation === "forget") {
+      check(old, "work_changed");
+      return recovery[operation](owner, task, period);
+    }
     if (operation === "status" || operation === "stop") {
       check(old, "work_changed");
       if (operation === "stop") s.run("UPDATE ai_work SET stopped=1 WHERE owner=? AND task=?", owner, task);
@@ -183,7 +190,7 @@ export function workEngine(s, master, generate) {
         },
         (amount) => {
           validate(amount);
-          if (!step && !row(owner, task))
+          if (!step && !row(owner, task)) {
             s.run(
               "INSERT INTO ai_work(owner,task,grantId,kind,budget) VALUES(?,?,?,?,?)",
               owner,
@@ -192,6 +199,8 @@ export function workEngine(s, master, generate) {
               kind,
               budget,
             );
+            if (input.saveProgress === true) recovery.enroll(owner, task, period);
+          }
           s.run("INSERT INTO ai_steps VALUES(?,?,?,?,?)", owner, task, step, request, role);
         },
         kind === "chat" ? onDelta : undefined,
@@ -244,12 +253,23 @@ export function workEngine(s, master, generate) {
         state.history.splice(0, 2);
     }
     const done = step + 1 === recipe.get(kind) || !!row(owner, task).stopped;
+    const continuation = done
+      ? undefined
+      : seal(master, scope(step + 1), JSON.stringify(state)).toString("base64url");
+    recovery.save(owner, task, step, {
+      question: !step || kind === "chat" ? text : undefined,
+      reply,
+      role,
+      model,
+      continuation,
+    });
     return {
       ...usage(owner, task),
       reply,
       role,
       done,
-      continuation: done ? undefined : seal(master, scope(step + 1), JSON.stringify(state)).toString("base64url"),
+      continuation,
     };
-  };
+  }
+  return Object.assign(work, { prune: recovery.prune });
 }

@@ -15021,6 +15021,7 @@
   "mobileChat.commercialTeam": "Five specialist reviews and synthesis · 6 steps",
   "mobileChat.commercialSheet": "Integer column report · 2 steps",
   "mobileChat.commercialColumn": "Excel column (A, B…). First sheet, one header and up to 500 integers, under 2 MB.",
+  "mobileChat.commercialTooLong": "Shorten the text or column to 6,000 UTF-8 bytes before sending.",
   "mobileChat.commercialPreview": "Only the previewed numbers are sent when you press send.",
   "mobileChat.commercialNext": "Run next step",
   "mobileChat.commercialSave": "Save result",

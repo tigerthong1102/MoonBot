@@ -50,10 +50,16 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     log = add("pre");
   status.setAttribute("role", "status");
   log.style.whiteSpace = "pre-wrap";
+  const oversized = () => new TextEncoder().encode(w.text).length > 6000;
+  const validate = () => {
+    const large = oversized();
+    status.textContent = large ? t("commercialTooLong") : (w.notice ?? "");
+    step.disabled = !model || large || !!w.pending || !!w.done || !w.text.trim() || !!w.check;
+  };
   const paint = () => {
     if (!mounted()) return;
     log.textContent = w.log;
-    status.textContent = w.notice ?? "";
+
     text.value = w.text;
     step.textContent = t(w.job && w.kind !== "chat" ? "commercialNext" : "send");
     text.readOnly = !!w.pending || (!!w.job && w.kind !== "chat");
@@ -61,13 +67,16 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     file.hidden = column.hidden = w.kind !== "sheet";
     reset.disabled = !!w.pending;
     download.hidden = !w.log;
-    step.disabled = !!w.pending || !!w.done || !w.text.trim() || w.check === true;
+    if (!model) {
+      mode.hidden = column.hidden = file.hidden = text.hidden = step.hidden = reset.hidden = true;
+    }
+    validate();
   };
   w.paint = paint;
   text.oninput = () => {
     if (!mounted()) return;
     w.text = text.value;
-    step.disabled = !!w.done || !!w.pending || !w.text.trim() || !!w.check;
+    validate();
   };
   mode.onchange = () => {
     if (!mounted()) return;
@@ -141,7 +150,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
   step.onclick = async () => {
-    if (!mounted() || step.disabled || w.pending || !w.text.trim() || w.done || w.check) return;
+    if (!mounted() || !model || oversized() || step.disabled || w.pending || !w.text.trim() || w.done || w.check) return;
     w.job ??= { task: crypto.randomUUID(), step: 0, kind: w.kind, budget: 50000, period };
     w.pending = true;
     w.notice = "…";

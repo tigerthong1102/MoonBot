@@ -73,6 +73,7 @@ internal fun AccountUsageButton(session: Session, connectionId: String) {
 private fun UsageSnapshot(session: Session, connectionId: String, lifecycle: Lifecycle, isOpen: () -> Boolean) {
     var refresh by remember { mutableIntStateOf(0) }
     var usage by remember { mutableStateOf<CompanionClient.AccountUsage?>(null) }
+    var loaded by remember { mutableIntStateOf(0) }
     var loading by remember(refresh) { mutableStateOf(true) }
     LaunchedEffect(refresh, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -85,6 +86,7 @@ private fun UsageSnapshot(session: Session, connectionId: String, lifecycle: Lif
                 }
                 currentCoroutineContext().ensureActive()
                 usage = result
+                if (result != null) loaded = refresh
                 loading = false
                 delay(if ((result?.commercial?.pending ?: 0L) > 0L) 10_000L else 60_000L)
             }
@@ -94,7 +96,7 @@ private fun UsageSnapshot(session: Session, connectionId: String, lifecycle: Lif
     val current = usage
     if (current != null) {
         current.commercial?.let { plan ->
-            key(plan.period) { PlanDraft(session, connectionId, plan, locale, isOpen) }
+            key(connectionId, plan.period) { PlanDraft(session, connectionId, plan, locale, isOpen, loaded) }
         }
         UsageValue(R.string.usage_available, usageAmount(current.available, locale))
         current.expires?.let {
@@ -120,16 +122,16 @@ private fun UsageValue(label: Int, value: String) {
 
 @Composable
 private fun PlanDraft(
-    session: Session, connectionId: String, plan: CompanionClient.PlanUsage, locale: Locale, isOpen: () -> Boolean,
+    session: Session, connectionId: String, plan: CompanionClient.PlanUsage, locale: Locale, isOpen: () -> Boolean, loaded: Int,
 ) {
     val scope = rememberCoroutineScope()
     var model by remember(plan.models) { mutableStateOf(plan.models.firstOrNull().orEmpty()) }
     var prior by remember { mutableStateOf<CompanionClient.PlanTurn?>(null) }
     var text by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    var failed by remember(loaded) { mutableStateOf(false) }
     var reply by remember { mutableStateOf("") }
-    var current by remember(plan) { mutableStateOf(plan) }
+    var current by remember(plan, loaded) { mutableStateOf(plan) }
     Text(plan.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
     UsageValue(R.string.usage_available, usageAmount(current.remaining, locale) + " / " + usageAmount(current.allowance, locale))
     UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
@@ -168,7 +170,7 @@ private fun PlanDraft(
             }
         }) { Text(stringResource(R.string.ui_chat) + " · " + plan.name + " · ≤ " + usageAmount(50000, locale)) }
         if (prior != null) {
-            TextButton(enabled = !sending, onClick = { prior = null; text = ""; reply = "" }) {
+            TextButton(enabled = !sending, onClick = { prior = null; text = ""; reply = ""; failed = false }) {
                 Text(stringResource(R.string.ui_new_thread))
             }
         } else Button(enabled = ready && text.toByteArray().size <= 12000, onClick = {

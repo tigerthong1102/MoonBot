@@ -1,3 +1,4 @@
+import { recurring } from "./recurring.mjs";
 import { preflight } from "./check-staging.mjs";
 import { readFileSync } from "node:fs";
 import { acquireLedger } from "../restore-guard.mjs";
@@ -31,6 +32,7 @@ export function serveCommercial(env, mobile) {
       management: env.OPENROUTER_MANAGEMENT_KEY,
       master: Buffer.from(env.STARTUPBOT_AI_ENCRYPTION_KEY ?? "", "base64"),
     });
+    ai.recurring = recurring(s, ai, config, Buffer.from(env.STARTUPBOT_AI_ENCRYPTION_KEY, "base64"));
     let routes = [],
       expires = 0;
     s.availableModels = () => (Date.now() < expires ? routes : []);
@@ -91,7 +93,15 @@ export function serveCommercial(env, mobile) {
     }
     update();
     const refreshRoutes = setInterval(update, 60000);
-    let pending, settlement;
+    let pending, settlement, routine;
+    const schedule = setInterval(() => {
+      routine ??= ai.recurring
+        .tick()
+        .catch(() => console.error("routine_paused"))
+        .finally(() => {
+          routine = undefined;
+        });
+    }, 15000);
     const timer = setInterval(() => {
       settlement ??= ai
         .drain()
@@ -114,9 +124,10 @@ export function serveCommercial(env, mobile) {
     });
     return () => {
       clearInterval(timer);
+      clearInterval(schedule);
       clearInterval(refreshRoutes);
       server.close(async (error) => {
-        await Promise.all([pending, settlement]);
+        await Promise.all([pending, settlement, routine]);
         drained = !error;
       });
     };

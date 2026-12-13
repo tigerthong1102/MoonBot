@@ -1,3 +1,4 @@
+import { adjustments } from "./adjustments.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Fault, digest } from "../ledger.mjs";
 import { plans, planFor } from "./catalog.mjs";
@@ -76,6 +77,7 @@ export function validatePrice(price, p, product) {
 }
 export function billing(s, config, api = paddleApi(s.environment, config.apiKey)) {
   check(config.environment === s.environment);
+  const adjustment = adjustments(s);
   const catalog = plans.map((p) => ({
     ...p,
     price: id(config[p.id]?.price, "pri"),
@@ -154,6 +156,12 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       if (inserted.changes && e.event_type.startsWith("adjustment.")) {
         const payment = id(e.data.transaction_id, "txn");
         s.run("INSERT OR IGNORE INTO ai_adjustment_holds VALUES(?,?)", payment, e.event_id);
+        s.run(
+          "INSERT INTO ai_adjustment_notifications VALUES(?,?,?)",
+          e.event_id,
+          e.data.status ?? null,
+          e.data.updated_at ?? null,
+        );
         s.freezeInTransaction(payment, e.event_type);
       }
     });
@@ -205,10 +213,13 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     }
     return true;
   }
-  async function reconcile(payment) {
+  async function reconcile(payment, expected) {
     const t = await api("/transactions/" + id(payment, "txn") + "?include=adjustments");
     check(t.id === payment);
-    if (t.status !== "completed") return;
+    if (t.status !== "completed") {
+      check(!expected, "adjustment_incomplete");
+      return false;
+    }
     const sub = id(t.subscription_id, "sub");
     const first = s.get("SELECT owner FROM orders WHERE session=?", payment);
     const c = first ? s.contract(first.owner) : lookup("subscription", sub);
@@ -238,7 +249,9 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       end = Date.parse(period?.ends_at);
     check(start <= Date.now() + 300000 && Array.isArray(t.adjustments ?? []));
     if (t.adjustments?.length)
-      s.run("INSERT OR IGNORE INTO ai_adjustment_holds VALUES(?,?)", payment, "readback:" + payment);
+      s.ledger.tx(() => {
+        s.run("INSERT OR IGNORE INTO ai_adjustment_holds VALUES(?,?)", payment, "readback:" + payment);
+      });
 
     s.grant(c, {
       payment,
@@ -250,9 +263,24 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       tax: minor(totals.tax),
       invoice: t.invoice_number ?? null,
     });
-    if (t.adjustments?.length || s.get("SELECT 1 FROM ai_adjustment_holds WHERE payment=?", payment))
+    if (t.adjustments?.length) {
+      try {
+        adjustment.apply(t, p, expected);
+      } catch (error) {
+        s.freeze(payment, "adjustment_review");
+        throw error;
+      }
+    } else if (s.get("SELECT 1 FROM ai_adjustment_holds WHERE payment=?", payment)) {
       s.freeze(payment, "adjustment_review");
+      check(!expected, "adjustment_incomplete");
+    }
     await refresh(s.contract(c.owner));
+    return !!t.adjustments?.length;
+  }
+  async function release(payment, evidence, operator, authorize) {
+    check(await reconcile(payment), "adjustment_incomplete");
+    await authorize();
+    adjustment.release(payment, evidence, operator);
   }
   let busy = false;
   async function drain() {
@@ -269,7 +297,9 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       if (e.kind.startsWith("adjustment.")) {
         const a = await api("/adjustments/" + e.resource);
         check(a.id === e.resource);
-        s.freeze(id(a.transaction_id, "txn"), [a.action, a.status, a.totals?.total]);
+        const payment = id(a.transaction_id, "txn");
+        check(s.get("SELECT payment FROM ai_adjustment_holds WHERE event=?", e.id)?.payment === payment);
+        await reconcile(payment, a);
       }
       s.run("UPDATE ai_events SET state='processed' WHERE id=?", e.id);
     } catch {
@@ -319,5 +349,5 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     }
     await refresh(c);
   }
-  return { checkout, accept, drain, reconcile, manage, refresh };
+  return { checkout, accept, drain, reconcile, manage, refresh, release };
 }

@@ -45,11 +45,11 @@ function account(s, owner) {
       owner,
     ),
     payments: s.all(
-      "SELECT p.plan,g.start,g.end,p.invoice,p.tax,p.frozen FROM grants g JOIN ai_periods p ON g.id=p.grantId WHERE g.owner=? ORDER BY g.start DESC",
+      "SELECT p.plan,g.start,g.end,p.invoice,p.tax,p.frozen,r.resolution,r.subtotal FROM grants g JOIN ai_periods p ON g.id=p.grantId LEFT JOIN ai_retained r ON r.payment=g.payment WHERE g.owner=? ORDER BY g.start DESC",
       owner,
     ),
     referrals: s.all(
-      "SELECT state,count(*) n,sum(amount) amount FROM ai_commissions WHERE affiliate=? GROUP BY state",
+      "SELECT state,count(*) n,sum(c.amount) amount,sum(i.amount) recorded FROM ai_commissions c LEFT JOIN ai_payout_items i ON i.payment=c.payment WHERE affiliate=? GROUP BY state",
       owner,
     ),
     referralTerms: s.referrals.policy(),
@@ -58,7 +58,7 @@ function account(s, owner) {
 }
 function dashboard(s) {
   const rows = s.all(
-    `SELECT p.plan,p.fee,p.frozen,c.amount,c.state FROM ai_periods p JOIN grants g ON g.id=p.grantId LEFT JOIN ai_commissions c ON c.payment=g.payment`,
+    `SELECT p.plan,p.fee,p.frozen,c.amount,c.state,r.subtotal FROM ai_periods p JOIN grants g ON g.id=p.grantId LEFT JOIN ai_commissions c ON c.payment=g.payment LEFT JOIN ai_retained r ON r.payment=g.payment`,
   );
   const total = s.get("SELECT coalesce(sum(cost),0) AS amount FROM requests WHERE state='settled'").amount;
   const holds = s.all(
@@ -68,11 +68,19 @@ function dashboard(s) {
   const processing = rows.some((r) => r.fee === null) ? null : rows.reduce((n, r) => n + r.fee, 0);
   const referral = rows.reduce((n, r) => n + (r.amount ?? 0), 0);
   const estimate =
-    processing === null || holds.length || rows.some((r) => r.frozen)
+    processing === null || holds.length || rows.some((r) => r.frozen || r.subtotal != null)
       ? null
       : gross - processing - referral - Math.ceil((total * 1055) / 10000000);
   return {
-    totals: { gross, processing, referral, estimate, total, pending: holds.reduce((n, r) => n + r.held, 0) },
+    totals: {
+      gross,
+      retained: rows.reduce((n, r) => n + (r.subtotal ?? planFor(r.plan).amount), 0),
+      processing,
+      referral,
+      estimate,
+      total,
+      pending: holds.reduce((n, r) => n + r.held, 0),
+    },
     holds,
 
     controls: s.all("SELECT * FROM ai_controls"),
@@ -82,6 +90,9 @@ function dashboard(s) {
      FROM ai_contracts c LEFT JOIN grants g ON g.orderId=c.orderId LEFT JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_keys k ON k.grantId=g.id ORDER BY g.spent DESC LIMIT 200`),
     events: s.all("SELECT id,kind,state,attempts FROM ai_events WHERE state<>'processed' LIMIT 100"),
     policy: s.referrals.policy(),
+    adjustments: s.all(
+      `SELECT r.*,p.frozen,g.spent,c.amount eligibleCommission,i.amount recorded FROM ai_retained r JOIN grants g ON g.payment=r.payment JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_commissions c ON c.payment=r.payment LEFT JOIN ai_payout_items i ON i.payment=r.payment ORDER BY p.frozen DESC,r.rowid DESC LIMIT 100`,
+    ),
     payouts: s.all("SELECT * FROM ai_payouts ORDER BY recorded DESC LIMIT 100"),
     commissions: s.all("SELECT * FROM ai_commissions ORDER BY releaseAt DESC LIMIT 100"),
     history: s.all("SELECT * FROM ai_history ORDER BY id DESC LIMIT 50"),
@@ -237,6 +248,8 @@ export function accountServer(
             const r = s.get("SELECT owner,request FROM ai_evidence WHERE generation=?", subject);
             check(r);
             await ai.reconcile(r.owner, r.request);
+          } else if (action === "preserve") {
+            await billing.release(subject, body.evidence, owner, authorize);
           } else if (action === "policy") {
             s.referrals.publish(owner, subject, body.terms);
           } else if (action === "approve") {

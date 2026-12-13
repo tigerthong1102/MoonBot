@@ -26,6 +26,14 @@ export function periods(ledger, environment) {
         ceiling INTEGER, frozen INTEGER DEFAULT 0, fee INTEGER, tax INTEGER, invoice TEXT);
       CREATE TABLE IF NOT EXISTS ai_commissions(payment TEXT PRIMARY KEY, affiliate TEXT, policy INTEGER,
         eligible INTEGER, amount INTEGER, state TEXT, releaseAt INTEGER, payout TEXT UNIQUE);
+
+  CREATE TABLE IF NOT EXISTS ai_adjustments(id TEXT PRIMARY KEY,payment TEXT NOT NULL,action TEXT NOT NULL,
+    status TEXT NOT NULL,updated TEXT NOT NULL,subtotal INTEGER NOT NULL,tax INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS adjustment_payment ON ai_adjustments(payment);
+  CREATE TABLE IF NOT EXISTS ai_retained(payment TEXT PRIMARY KEY,subtotal INTEGER NOT NULL,tax INTEGER NOT NULL,
+    resolution TEXT NOT NULL,evidence TEXT NOT NULL,reviewedBy TEXT);
+
+      CREATE TABLE IF NOT EXISTS ai_adjustment_notifications(event TEXT PRIMARY KEY,status TEXT,updated TEXT);
       CREATE TABLE IF NOT EXISTS ai_adjustment_holds(payment TEXT, event TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS ai_events(id TEXT PRIMARY KEY, kind TEXT, resource TEXT, occurred TEXT,
         hash TEXT, state TEXT, attempts INTEGER DEFAULT 0, nextAt INTEGER DEFAULT 0);

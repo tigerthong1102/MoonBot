@@ -62,3 +62,24 @@ test("companion and web consume one paid allowance without changing personal or 
   assert.equal((await work({ ...job, operation: "status" })).status, 401);
   assert.equal(calls.length, 2);
 });
+
+test("displayed spending headroom includes the staging key, customer ceiling, holds, windows and suspensions", async () => {
+  const { s, ai } = inferenceFixture();
+  const snapshot = () => consumption(s, ai, ["a"]).usage("a");
+  const g = s.active("a");
+  assert.equal(snapshot().spendable, 200000);
+  assert.equal(snapshot().remaining, 10000000);
+  s.run("UPDATE ai_periods SET ceiling=500 WHERE grantId=?", g.id);
+  assert.equal(snapshot().spendable, 500);
+  const { plans } = s.catalog.read();
+  plans[0].daily = 300;
+  plans[0].weekly = 400;
+  const rev = s.catalog.publish("admin", 1, plans);
+  s.run("UPDATE ai_contracts SET revision=? WHERE owner='a'", rev);
+  s.reserve("a", g.id, randomUUID(), plans[0].models[0], 80, 500);
+  assert.equal(snapshot().spendable, 220);
+  s.run("INSERT INTO ai_controls VALUES('owner:a',1)");
+  assert.equal(snapshot().spendable, 0);
+  assert.equal(snapshot().remaining, 9999920);
+  s.db.close();
+});

@@ -207,3 +207,15 @@ it.each([true,false])("keeps same-period results readable after exhaustion (acti
  expect(root.querySelector("details button:last-of-type").hidden).toBe(false);
  expect(requests).toHaveLength(1);
 });
+it("shows the full grant separately and does not offer a new paid request at the customer limit",async()=>{
+ const requests=await open("/mobile",true,{available:0,byokTodayUTC:{settled:0,pending:0},
+    commercial:{active:true,name:"Plus",models:["fixture/text"],remaining:9900000,spendable:0,
+      period:"p",end:Date.now()+10000,pending:0,allowance:10000000}});
+ el("usage").open=true;
+ const root=el("usageReview");
+ await vi.waitFor(()=>expect(root.textContent).toContain("Available now"));
+ expect(root.textContent).toContain("$9.90");
+ expect(root.textContent).toContain("$0.00");
+ expect(root.querySelector("textarea")).toBeNull();
+ expect(requests).toHaveLength(0);
+});

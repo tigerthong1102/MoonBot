@@ -788,9 +788,12 @@ public struct CompanionClient: Sendable {
         public let models: [String]
         public let end, allowance, used, pending, remaining: Int64
         public let active: Bool
+        public let spendable: Int64?
+        public var availableNow: Int64 { active ? (spendable ?? remaining) : 0 }
 
         var valid: Bool {
-            !period.isEmpty && !name.isEmpty && (!active || !models.isEmpty) && models.allSatisfy { !$0.isEmpty }
+            (spendable.map { $0 >= 0 && $0 <= remaining } ?? true)
+                && !period.isEmpty && !name.isEmpty && (!active || !models.isEmpty) && models.allSatisfy { !$0.isEmpty }
                 && end > 0 && allowance > 0 && used >= 0 && pending >= 0
                 && remaining == max(0, max(0, allowance - used) - pending)
         }
@@ -807,7 +810,7 @@ public struct CompanionClient: Sendable {
 
     public func planChat(account: String, plan: PlanUsage, model: String, text: String, prior: PlanTurn?) async throws -> PlanTurn {
         let step = prior?.steps ?? 0
-        guard plan.active, plan.remaining > 0, plan.models.contains(model), !account.isEmpty,
+        guard plan.active, plan.availableNow > 0, plan.models.contains(model), !account.isEmpty,
               !text.isEmpty, text.utf8.count <= 6000, step < 30,
               prior == nil || (prior?.account == account && prior?.commercial.period == plan.period && prior?.done == false)
         else { throw URLError(.badURL) }
@@ -831,7 +834,7 @@ public struct CompanionClient: Sendable {
     }
 
     public func planReply(account: String, plan: PlanUsage, model: String, text: String, id: String) async throws -> PlanReply {
-        guard plan.active, plan.remaining > 0, plan.models.contains(model), !account.isEmpty,
+        guard plan.active, plan.availableNow > 0, plan.models.contains(model), !account.isEmpty,
               !text.isEmpty, text.utf8.count <= 12000 else { throw URLError(.badURL) }
         let body = ["account": account, "id": id, "period": plan.period, "model": model, "text": text]
         var request = try makeRequest("POST", "/api/commercial-draft", body: body)

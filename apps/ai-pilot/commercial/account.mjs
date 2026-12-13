@@ -1,3 +1,4 @@
+import { spendable } from "./allowance.mjs";
 import { streamWork } from "./streaming.mjs";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -50,6 +51,7 @@ function account(s, owner) {
       used: g.spent - g.pending,
       pending: g.pending,
       remaining: Math.max(0, g.credits - g.spent),
+      spendable: spendable(s, g, visible.find((p) => p.id === g.plan).models),
       allowance: g.credits,
       ceiling: g.ceiling,
       frozen: g.frozen,

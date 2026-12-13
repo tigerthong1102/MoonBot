@@ -19,12 +19,13 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
     summary.textContent = [
       g.name,
       t("commercialRemaining") + " " + usd(g.remaining) + " / " + usd(g.allowance),
+      t("commercialAvailable") + " " + usd(g.spendable ?? g.remaining),
       t("commercialPending") + " " + usd(g.pending),
       t("expires") + " " + new Date(g.end).toLocaleDateString(locale),
     ].join(" · ");
   }
   update(usage);
-  if (!usage.active || !usage.remaining) {
+  if (!usage.active || !(usage.spendable ?? usage.remaining)) {
     if (session.work?.log) mobileWork(root, usage, { t, usd, current, api, session, authorized });
     return;
   }
@@ -50,7 +51,8 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
     paintReply();
     const g = snapshot?.period === usage.period ? snapshot : usage;
     update(g);
-    button.disabled = session.pending || session.uncertain || !g.active || !g.remaining;
+    if (snapshot) session.work?.paint?.();
+    button.disabled = session.pending || session.uncertain || !g.active || !(g.spendable ?? g.remaining);
   };
   mobileWork(root, usage, { t, usd, current, api, session, authorized }, model);
   session.render();

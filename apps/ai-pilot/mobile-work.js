@@ -51,10 +51,16 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   status.setAttribute("role", "status");
   log.style.whiteSpace = "pre-wrap";
   const oversized = () => new TextEncoder().encode(w.text).length > 6000;
+  const priorSnapshot = session.completed;
+  const funded = () => {
+    const snapshot =
+      session.completed !== priorSnapshot && session.completed?.period === period ? session.completed : usage;
+    return snapshot.active && (snapshot.spendable ?? snapshot.remaining) > 0;
+  };
   const validate = () => {
     const large = oversized();
     status.textContent = large ? t("commercialTooLong") : (w.notice ?? "");
-    step.disabled = !model || large || !!w.pending || !!w.done || !w.text.trim() || !!w.check;
+    step.disabled = !model || !funded() || large || !!w.pending || !!w.done || !w.text.trim() || !!w.check;
   };
   const paint = () => {
     if (!mounted()) return;
@@ -150,7 +156,18 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
   step.onclick = async () => {
-    if (!mounted() || !model || oversized() || step.disabled || w.pending || !w.text.trim() || w.done || w.check) return;
+    if (
+      !mounted() ||
+      !model ||
+      !funded() ||
+      oversized() ||
+      step.disabled ||
+      w.pending ||
+      !w.text.trim() ||
+      w.done ||
+      w.check
+    )
+      return;
     w.job ??= { task: crypto.randomUUID(), step: 0, kind: w.kind, budget: 50000, period };
     w.pending = true;
     w.notice = "…";

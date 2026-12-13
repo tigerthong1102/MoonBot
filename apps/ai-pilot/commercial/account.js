@@ -509,7 +509,7 @@ async function refresh() {
       "p",
       "Đã dùng " + pct + "% · " + usd(g.used) + " / " + usd(g.allowance) + " · Còn " + usd(g.remaining),
     );
-    const available = Math.max(0, Math.min(g.allowance, g.ceiling ?? g.allowance, 200000) - g.used - g.pending);
+    const available = g.spendable ?? g.remaining;
     node(
       summary,
       "p",

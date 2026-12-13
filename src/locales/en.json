@@ -15012,6 +15012,7 @@
   "computer.files.turnEvidence": "View the turn that recorded this file change",
   "mobileChat.offline": "You’re offline. Your draft is still here.",
   "mobileChat.currentSession": "Current session",
+  "mobileChat.commercialAvailable": "Available now",
   "mobileChat.commercialRemaining": "Remaining",
   "mobileChat.commercialPending": "Pending",
   "mobileChat.commercialModel": "AI model",

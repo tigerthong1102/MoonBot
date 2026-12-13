@@ -1,3 +1,4 @@
+import { spendable } from "./allowance.mjs";
 import { requireState as check } from "./periods.mjs";
 
 export function bindIssuer(s, origin) {
@@ -28,6 +29,7 @@ export function consumption(s, ai, owners) {
       used: g.spent - g.pending,
       pending: g.pending,
       remaining: Math.max(0, g.credits - g.spent),
+      spendable: spendable(s, g, available),
       models: available,
       active: available.length > 0 && g.state === "active" && !g.frozen,
     };

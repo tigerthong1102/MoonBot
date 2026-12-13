@@ -132,10 +132,10 @@ private fun PlanDraft(
     var failed by remember(loaded) { mutableStateOf(false) }
     var reply by remember { mutableStateOf("") }
     var current by remember(plan, loaded) { mutableStateOf(plan) }
-    Text(plan.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-    UsageValue(R.string.usage_available, usageAmount(current.remaining, locale) + " / " + usageAmount(current.allowance, locale))
+    Text(plan.name + " · " + usageAmount(current.remaining, locale) + " / " + usageAmount(current.allowance, locale), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    UsageValue(R.string.usage_available, usageAmount(current.availableNow, locale))
     UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
-    if (current.active && current.remaining > 0) {
+    if (current.active && current.availableNow > 0) {
         Text(stringResource(R.string.ui_model))
         for (option in plan.models) {
             FilterChip(selected = model == option, onClick = { model = option }, label = { Text(option) }, enabled = !sending)

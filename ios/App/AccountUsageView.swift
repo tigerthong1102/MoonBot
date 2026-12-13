@@ -113,12 +113,15 @@ private struct PlanDraft: View {
         let model = selected.flatMap { plan.models.contains($0) ? $0 : nil } ?? plan.models.first ?? ""
         Section {
             LabeledContent {
-                Text(verbatim: usageAmount(current.remaining, locale: locale) + " / " + usageAmount(current.allowance, locale: locale))
+                Text(verbatim: usageAmount(current.availableNow, locale: locale))
             } label: { Text("Available for AI", tableName: "StartupBotMobile") }
             LabeledContent {
                 Text(verbatim: usageAmount(current.pending, locale: locale))
             } label: { Text("Pending reservation", tableName: "StartupBotMobile") }
-            if current.active && current.remaining > 0 {
+            LabeledContent {
+                Text(verbatim: usageAmount(current.remaining, locale: locale) + " / " + usageAmount(current.allowance, locale: locale))
+            } label: { Text(verbatim: plan.name) }
+            if current.active && current.availableNow > 0 {
                 Picker("Model", selection: Binding(get: { model }, set: { selected = $0 })) {
                     ForEach(plan.models, id: \.self) { Text(verbatim: $0).tag($0) }
                 }.disabled(sending)
@@ -148,6 +151,7 @@ private struct PlanDraft: View {
         .onChange(of: loaded) { latest = nil; failed = false }
         .onChange(of: plan.used) { latest = nil }
         .onChange(of: plan.pending) { latest = nil }
+        .onChange(of: plan.spendable) { latest = nil }
         .onChange(of: plan.active) { latest = nil }
         .task(id: requestID) {
             guard let id = requestID, revision == session.clientRevision else { return }

@@ -45,3 +45,12 @@ it("does not infer a US location or contact US sources for the Malaysia country 
     expect(references({...malaysia,country}).map(r=>r.id)).toEqual(["us"]);
   }
 });
+
+it("keeps local verification questions and ordinary business instructions available",async()=>{
+  const {requiresLocalReview}=await import("./opc-jurisdiction.mjs");
+  for (const text of ["Check which permits apply.","Cần hỏi ai về địa điểm bán hàng?",
+    "Compare two product prices.","Test the file import.","Verify local registration fees."])
+    expect(requiresLocalReview(text)).toBe(false);
+  for (const text of ["California imposes an annual filing fee.","An annual filing fee is due.","You must register.","Nộp lệ phí đăng ký.","Pay the filing fee."])
+    expect(requiresLocalReview(text)).toBe(true);
+});

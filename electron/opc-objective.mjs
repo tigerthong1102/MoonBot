@@ -1,4 +1,4 @@
-import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
+import {companyLocation,localBrief,requiresLocalReview} from "./opc-jurisdiction.mjs";
 import {canRevise} from "./opc-revisions.js";
 import {adjust,intervention,assemble,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
 import {produceShort} from "./opc-film.mjs";
@@ -211,14 +211,14 @@ export function localObjectives(http,execute) {
         const {t}=record.profile.locale==="vi"?vietnameseText:nativeText.englishText;
         for (const key of Object.keys(plan)) {
           if (key==="finance") continue;
-          const formation=objective.locality && /(?:khởi tạo|đăng ký|thành lập|mở) (?:một )?(?:công ty|doanh nghiệp)|\b(?:incorporate|register a company|form an? (?:llc|company))\b/iu.test(plan[key]);
-          if (!formation && !offer(plan[key]) && !calendarDate(plan[key]) &&
+          const localRule=objective.locality && requiresLocalReview(plan[key]);
+          if (!localRule && !offer(plan[key]) && !calendarDate(plan[key]) &&
               !(key!=="research" && /n8n/i.test(plan[key]) && !/n8n/i.test(goal+" "+product))) continue;
           constrained.push(key);
           plan[key]=({
             film:t("kenGoal.film"),
-            strategy:t("kenGoal.proposalStrategy"),
-            questions:t("kenGoal.proposalQuestions"),
+            strategy:localRule?objective.locality.check:t("kenGoal.proposalStrategy"),
+            questions:localRule?objective.locality.check:t("kenGoal.proposalQuestions"),
             sales:t("kenGoal.proposalSales"),
             marketing:t("kenGoal.proposalMarketing"),
             research:policy?t("kenGoal.policy"):t("kenGoal.proposalResearch"),

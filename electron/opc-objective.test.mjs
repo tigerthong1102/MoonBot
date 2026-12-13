@@ -581,3 +581,28 @@ it("rejects unexpected generated assignments instead of treating them as verifie
   expect(outcome.status).toBe("blocked");
   expect(outcome.plan).toBeUndefined();
 });
+
+it.each([
+  ["en","California requires an annual filing fee."],
+  ["vi","Bạn phải nộp lệ phí đăng ký."],
+])("withholds unsupported local rules from both the plan and the assigned worker · %s",async(locale,claim)=>{
+  const {store,plan,prompts}=await setup(n=>n===1?{lead:"operations"}:n===2?
+    {strategy:claim,operations:claim,questions:"What would change the decision?"}:{},{locale});
+  const {id,confirm,revision,model}=plan;
+  const place={country:"US",state:"California",city:"San Francisco",form:"LLC",operates:"Online"};
+  const saved=(await store.run({action:"kenPlace",id,confirm,revision,place})).data;
+  const result=(await store.run({action:"kenPlan",id,confirm,revision:saved.revision,model,autoTeam:true,goal:"Test an internal workflow."})).data;
+  expect(result.objective.status).toBe("proposed");
+  expect(prompts[1].locality.country).toBe("US");
+  expect(result.objective.constrained).toEqual(expect.arrayContaining(["strategy","operations"]));
+  expect(result.objective.plan.strategy).toBe(result.objective.locality.check);
+  expect(result.objective.plan.questions).toBe("What would change the decision?");
+  expect(JSON.stringify(result.objective.plan)).not.toContain(claim);
+  expect(prompts).toHaveLength(2);
+  const approved=await store.run({action:"kenApprove",id,confirm,model,revision:result.revision,
+    objective:result.objective.id,limit:result.objective.limit,departmentModels:{operations:model}});
+  expect(approved.data?.objective.status).toBe("review");
+  expect(prompts[2].assignment).toBe(result.objective.plan.operations);
+  expect(JSON.stringify(prompts.slice(2))).not.toContain(claim);
+  expect(prompts).toHaveLength(4);
+});

@@ -1,4 +1,10 @@
 import { vnd, payos, payosRateSettings } from "./payos-ui.js";
+import {
+  allowanceProgress,
+  renderAllowanceNotice,
+  renderSandboxExposure,
+  renderUsage,
+} from "./usage-ui.js";
 import { routinePanel } from "./recurring-ui.js";
 import { workPanel } from "./work-ui.js";
 const el = (id) => document.getElementById(id);
@@ -38,6 +44,10 @@ const errors = {
   service_paused: "Tạm dừng dịch vụ.",
   pending_reconciliation: "Đang đối soát yêu cầu trước. Hãy kiểm tra lại sau.",
   allowance_exhausted: "Hạn mức khả dụng không đủ.",
+  funding_unknown: "Chưa xác minh được ngân sách workspace thử. Cập nhật trạng thái trước khi gửi lượt Managed mới.",
+  funding_low: "Ngân sách đã kiểm tra chưa đủ để trang trải các cam kết hiện tại. Hãy chờ hoặc dùng BYOK hay mô hình cục bộ.",
+  staging_limit: "Đã đạt giới hạn cấp phát của môi trường thử. Không thể mở thêm lượt Managed lúc này.",
+  workspace_budget: "Đã chạm giới hạn chi của workspace thử. Hãy chờ hoặc dùng BYOK hay mô hình cục bộ.",
   no_active_period: "Chưa có kỳ sử dụng hoạt động.",
   model_unavailable: "Mô hình chưa khả dụng. Bạn có thể chọn mô hình khác.",
   staging_only: "Tài khoản chưa được mời.",
@@ -410,6 +420,7 @@ function renderAdmin(data) {
     );
     for (const item of failures)
       node(failed, "p", item.resource + " · " + item.lastFailure + " · " + item.events + " thông báo");
+    renderSandboxExposure(root, data.exposure, { node, usd, date });
   }
   node(
     root,
@@ -567,7 +578,8 @@ async function refresh() {
     }[a.state] ?? a.state,
   );
   if (g) {
-    const pct = Math.floor((100 * g.used) / g.allowance);
+    const pending = g.pending ?? 0;
+    const { committed, percent: pct } = allowanceProgress(g.used, pending, g.allowance);
     node(
       summary,
       "p",
@@ -579,12 +591,22 @@ async function refresh() {
     );
     const bar = node(summary, "progress", "");
     bar.max = g.allowance;
-    bar.value = g.used;
-    bar.setAttribute("aria-label", "Đã sử dụng");
+    bar.value = committed;
+    bar.setAttribute("aria-label", "Đã sử dụng hoặc đang giữ");
     node(
       summary,
       "p",
-      "Đã dùng " + pct + "% · " + usd(g.used) + " / " + usd(g.allowance) + " · Còn " + usd(g.remaining),
+      "Đã chốt " +
+        usd(g.used) +
+        " · Đang giữ " +
+        usd(pending) +
+        " / " +
+        usd(g.allowance) +
+        " · Đã dùng hoặc đang giữ " +
+        pct +
+        "%" +
+        " · Còn " +
+        usd(g.remaining),
     );
     const available = g.spendable ?? g.remaining;
     node(
@@ -595,18 +617,7 @@ async function refresh() {
     );
     if (g.pending)
       node(summary, "p", "Đang đối soát " + usd(g.pending) + ". Phần này đang tạm giữ trong hạn mức.");
-    if (pct >= 50)
-      node(
-        summary,
-        "strong",
-        pct >= 100
-          ? "Đã hết hạn mức"
-          : pct >= 95
-            ? "Sắp hết hạn mức"
-            : pct >= 80
-              ? "Đã dùng ít nhất 80%"
-              : "Đã dùng ít nhất một nửa",
-      );
+    renderAllowanceNotice(summary, pct, node);
     if (a.nextPlan) node(summary, "p", "Kỳ tiếp theo · " + a.nextPlan);
     const limit = node(node(summary, "label", "Giới hạn cá nhân cho kỳ này (USD)"), "input", "");
     limit.type = "number";
@@ -744,7 +755,7 @@ async function refresh() {
           : "") +
         (p.frozen ? " · Tạm giữ" : ""),
     );
-  for (const u of a.usage) node(history, "p", date(u.created) + " · " + u.model + " · " + usd(u.cost));
+  renderUsage(node(history, "section", ""), a.usage, { node, usd, date });
   el("ops").hidden = !a.admin;
   if (a.admin) renderAdmin(await api("admin"));
 }

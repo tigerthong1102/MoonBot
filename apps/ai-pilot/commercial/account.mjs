@@ -33,6 +33,15 @@ function account(s, owner) {
   const restart = s.restartable(c);
   const pinned = restart ? latest : s.catalog.read(c?.revision);
   const visible = pinned.plans.map((p, i) => visiblePlan(s, { ...p, available: latest.plans[i].available }));
+  const routines = !!s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_schedule_runs'");
+  const routineJoin = routines ? "LEFT JOIN ai_schedule_runs z ON z.owner=r.owner AND z.id=r.id" : "";
+  const kind = routines
+    ? "COALESCE(w.kind,CASE WHEN z.id IS NOT NULL THEN 'routine' ELSE 'other' END)"
+    : "COALESCE(w.kind,'other')";
+  const taskId = routines ? "COALESCE(x.task,y.task,z.routine,r.id)" : "COALESCE(x.task,y.task,r.id)";
+  const role = routines
+    ? "COALESCE(x.role,y.role,CASE WHEN z.id IS NOT NULL THEN 'scheduler' END)"
+    : "COALESCE(x.role,y.role)";
   return {
     revision: latest.revision,
     contractRevision: pinned.revision,
@@ -58,8 +67,16 @@ function account(s, owner) {
       frozen: g.frozen,
     },
     usage: s.all(
-      `SELECT r.created,r.state,r.cost,d.model,d.input,d.output FROM requests r JOIN usage_details d
-      ON r.id=d.requestId AND r.owner=d.owner WHERE r.owner=? ORDER BY r.created DESC LIMIT 25`,
+      `SELECT r.id requestId,r.created,r.state,r.cost,a.held,d.model,d.input,d.output,
+      ${kind} kind,${taskId} taskId,COALESCE(x.step,y.step) step,${role} role
+      FROM requests r
+      JOIN allocations a ON a.owner=r.owner AND a.request=r.id
+      JOIN usage_details d ON d.owner=r.owner AND d.requestId=r.id
+      LEFT JOIN ai_steps x ON x.owner=r.owner AND x.request=r.id
+      LEFT JOIN ai_rejected_steps y ON y.owner=r.owner AND y.request=r.id
+      LEFT JOIN ai_work w ON w.owner=r.owner AND w.task=COALESCE(x.task,y.task)
+      ${routineJoin}
+      WHERE r.owner=? ORDER BY r.created DESC LIMIT 100`,
       owner,
     ),
     payments: s.all(
@@ -143,6 +160,7 @@ export function accountServer(
     ["/", "index.html"],
     ["/account.js", "account.js"],
     ["/payos-ui.js", "payos-ui.js"],
+    ["/usage-ui.js", "usage-ui.js"],
     ["/work-ui.js", "work-ui.js"],
     ["/recurring-ui.js", "recurring-ui.js"],
     ["/sheet-worker.js", "sheet-worker.js"],

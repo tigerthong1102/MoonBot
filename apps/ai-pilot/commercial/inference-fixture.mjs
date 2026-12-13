@@ -121,7 +121,7 @@ export function inferenceFixture(store) {
                     },
                   ],
                 }
-              : { content: "Draft" },
+              : { content: options.reply ?? "Draft" },
           },
         ],
       };

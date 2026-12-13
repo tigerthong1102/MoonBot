@@ -6,7 +6,7 @@ import { openLocalCompany } from "./opc-store.mjs";
 
 const folders = [], stores = new Set();
 function open(dir) {
-  const store = openLocalCompany(dir);
+  const store = openLocalCompany(dir,undefined,false);
   stores.add(store);
   return store;
 }
@@ -68,7 +68,7 @@ function localFixture(chat,change={},show={}) {
     await chat(payload);
     const next=payload.format.properties.next.enum[0];
     return Response.json({model,done:true,done_reason:"stop",prompt_eval_count:70,eval_count:8,message:{content:JSON.stringify({next})}});
-  });
+  },false);
   stores.add(store);
   const {id,revision}=store.run(create).data;
   return {store,requests,body:{id,revision,confirm:id,kind:"marketing",model,action:"localDraft"}};

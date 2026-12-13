@@ -454,7 +454,8 @@ it("shows the original invoice and retained amount, and binds changes and cancel
     const body = JSON.parse(init.body);
     changes.push(body);
     if (body.action === "change") Object.assign(profile, { nextPlan: "super", subscriptionView: "second" });
-    else profile.renew = 0;
+    else if (body.action === "cancel") Object.assign(profile, { renew: 0, scheduledAction: "cancel" });
+    else throw new Error("unexpected subscription operation");
     return Response.json({});
   });
   const summary = () => document.querySelector("#summary").textContent;

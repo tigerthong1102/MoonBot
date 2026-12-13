@@ -1,8 +1,6 @@
 import {Fault} from "./ledger.mjs";
 
 const capacity=6;
-// Leave space in the work engine's 6000-byte envelope for the goal and
-// question. Never truncate a draft or implicitly include earlier turns.
 function previousDraft(task) {
   if (!task?.ken || task.kind!=="ken" || task.incomplete || !["accepted","review"].includes(task.status) ||
       typeof task.output!=="string" || !task.output.trim()) return;

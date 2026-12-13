@@ -818,3 +818,32 @@ test("including an accepted draft alone never discloses a saved result",async t=
   assert.equal(calls.length,2);
   assert.doesNotMatch(JSON.stringify(calls[1].body.messages),/Supplier/);
 });
+
+test("Ken reserves space for a full goal and question and rejects an oversized report before billing",async t=>{
+  const goal="語".repeat(300);
+  const {body,post,options,calls,s}=await setup(t,goal);
+  const draft="日".repeat(996);
+  options.reply=draft;
+  assert.equal(Buffer.byteLength(JSON.stringify({draft})),3000);
+  const first=await (await post(body)).json();
+  const task=first.tasks[0].id;
+  assert.equal(first.kenNext.contextFrom,task);
+  const accepted=await (await post({action:"accept",task,id:body.id,revision:first.revision})).json();
+  const outcome="文".repeat(600);
+  const saved=await (await post({action:"kenOutcome",task,confirm:task,outcome,id:body.id,revision:accepted.revision})).json();
+  const question="問".repeat(600);
+  const input={goal,previous:{draft},question};
+  assert.ok(Buffer.byteLength(JSON.stringify(input))<=6000);
+  assert.ok(Buffer.byteLength(JSON.stringify({...input,outcome}))>6000);
+  const turn={...body,revision:saved.revision,after:task,contextFrom:task,question};
+  const blocked=await post({...turn,action:"kenAdapt"});
+  assert.equal(blocked.status,409);
+  assert.equal((await blocked.json()).error,"invalid_work");
+  assert.equal(calls.length,1);
+  assert.equal(s.active("a").spent,4);
+  options.reply="Done.";
+  const edited=await post({...turn,action:"kenAsk"});
+  assert.equal(edited.status,200);
+  assert.equal(calls.length,2);
+  assert.deepEqual(JSON.parse(calls[1].body.messages[1].content),input);
+});

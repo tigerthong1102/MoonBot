@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createControlPlaneClient } from "../../../electron/control-plane-client.mjs";
 import { mobileSessions } from "../mobile-sessions.mjs";
 import { Fault } from "../ledger.mjs";
-import { plans, planFor } from "./catalog.mjs";
+import { planFor } from "./catalog.mjs";
 import { models } from "./inference.mjs";
 import { requireState as check } from "./periods.mjs";
 
@@ -21,7 +21,14 @@ async function bytes(req) {
 function account(s, owner) {
   const g = s.current(owner);
   const c = s.contract(owner);
+  const latest = s.catalog.read();
+  const pinned = s.catalog.read(c?.revision);
+  const visible = pinned.plans.map((p, i) => ({ ...p, available: latest.plans[i].available }));
   return {
+    revision: latest.revision,
+    contractRevision: pinned.revision,
+    plans: visible,
+    models: g ? visible.find((p) => p.id === g.plan).models : models,
     state: c?.state ?? "none",
     renew: c?.renew,
     nextAt: c?.nextAt,
@@ -89,6 +96,8 @@ function dashboard(s) {
      (SELECT sum(a.held) FROM allocations a JOIN requests r ON a.owner=r.owner AND a.request=r.id WHERE a.grantId=g.id AND r.state='held') pending
      FROM ai_contracts c LEFT JOIN grants g ON g.orderId=c.orderId LEFT JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_keys k ON k.grantId=g.id ORDER BY g.spent DESC LIMIT 200`),
     events: s.all("SELECT id,kind,state,attempts FROM ai_events WHERE state<>'processed' LIMIT 100"),
+    catalog: s.catalog.read(),
+    models,
     policy: s.referrals.policy(),
     adjustments: s.all(
       `SELECT r.*,p.frozen,g.spent,c.amount eligibleCommission,i.amount recorded FROM ai_retained r JOIN grants g ON g.payment=r.payment JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_commissions c ON c.payment=r.payment LEFT JOIN ai_payout_items i ON i.payment=r.payment ORDER BY p.frozen DESC,r.rowid DESC LIMIT 100`,
@@ -213,8 +222,7 @@ export function accountServer(
           ...account(s, owner),
           email: user.email,
           admin: owner === config.admin,
-          plans,
-          models,
+
           code: s.referrals.code(owner),
         });
       if (path === "/admin") {
@@ -250,6 +258,8 @@ export function accountServer(
             await ai.reconcile(r.owner, r.request);
           } else if (action === "preserve") {
             await billing.release(subject, body.evidence, owner, authorize);
+          } else if (action === "catalog") {
+            s.catalog.publish(owner, subject, body.plans);
           } else if (action === "policy") {
             s.referrals.publish(owner, subject, body.terms);
           } else if (action === "approve") {
@@ -280,9 +290,9 @@ export function accountServer(
         await authorize();
         return json(result);
       } else if (path === "/checkout")
-        return json({ url: await billing.checkout(owner, user.email, body.plan, authorize) });
+        return json({ url: await billing.checkout(owner, user.email, body.plan, authorize, body.revision) });
       else if (path === "/manage")
-        return json({ url: await billing.manage(owner, body.action, body.plan, authorize) });
+        return json({ url: await billing.manage(owner, body.action, body.plan, authorize, body.revision) });
       else throw new Fault(404, "not_found");
       return json({ ok: true });
     } catch (error) {

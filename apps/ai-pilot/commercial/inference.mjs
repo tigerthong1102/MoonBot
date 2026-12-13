@@ -4,7 +4,8 @@ import { digest, Fault } from "../ledger.mjs";
 import { boundedRequest, maximumCost } from "../router.mjs";
 import { requireState as check } from "./periods.mjs";
 
-export const models = Object.freeze(["openai/gpt-4.1-nano", "openai/gpt-4.1-mini"]);
+import { models } from "./offers.mjs";
+export { models };
 export function micros(value) {
   const m = /^(\d{1,8})(?:\.(\d{1,30}))?(?:e-(\d{1,2}))?$/.exec(String(value));
   check(m && (typeof value === "number" || typeof value === "string"), "unknown_cost");
@@ -245,6 +246,7 @@ export function inference(s, config, api = openRouter()) {
     );
     check(!sandbox || owners.includes(owner), "staging_only");
     const g = s.active(owner);
+    s.catalog.permitted(g, model);
     const info = (await api("models")).data.find((r) => r.id === model);
     const prices = info?.pricing;
     check(

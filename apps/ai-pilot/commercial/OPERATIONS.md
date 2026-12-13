@@ -64,3 +64,9 @@ Chỉ dùng init-empty đúng một lần cho môi trường chưa có lịch s�
 Vào Quản lý thử nghiệm → Chính sách giới thiệu. Một kỳ là chỉ lần đầu, từ hai kỳ trở lên tính cả gia hạn trong số kỳ đã chọn. Kỳ không đủ điều kiện vẫn tính vào thời hạn. Mặc định 10% trước thuế, kỳ đầu, chờ 30 ngày, duyệt thủ công và chưa cho ghi nhận phương thức chi nào. Điều chỉnh ngày chờ, các gói, yêu cầu rà soát, ngưỡng theo cent USD và phương thức rồi xác nhận lưu. Phiên bản mới áp dụng cho lượt xác nhận mới. Hệ thống chặn phương thức đã tắt kể cả cho đợt cũ.
 
 Chỉ dùng dữ liệu thử. Nhập mã giao dịch đã kiểm tra rồi chọn approve. Để ghi nhận đợt chi mô phỏng, nhập các mã giao dịch cùng người và cùng phiên bản chính sách, cách nhau bằng dấu phẩy, chọn paid, điền phương thức, tổng cent và mã tham chiếu duy nhất. Không ghi số tài khoản ngân hàng vào mã tham chiếu. Lệnh không chuyển tiền. Khi có hoàn tiền hoặc tranh chấp, khoản chưa chi bị giữ, khoản đã ghi chi chuyển sang cần xem xét thu hồi và giữ nguyên lịch sử.
+
+## Phiên bản gói
+
+Trong Quản lý thử nghiệm, mở Danh mục gói. Kiểm tra tên, trạng thái bán, mô hình và giới hạn trước khi lưu. Giữ một yêu cầu đồng thời trong giai đoạn nghiệm thu. Giới hạn bổ sung là chi phí USD trong 24 giờ hoặc 7 ngày gần nhất thuộc cùng kỳ, gồm cả khoản đang giữ. Để trống nếu chỉ muốn áp dụng trần tháng. Mỗi lần lưu thêm một phiên bản và ghi người thao tác. Muốn quay lại thì nhập lại thông số cũ thành phiên bản mới.
+
+Hợp đồng giữ phiên bản tại thời điểm tạo đơn cho cả gia hạn và đổi gói. Tạm dừng bán chặn đơn mới và chuyển vào gói. Lệnh này không hủy đường dẫn Paddle đã phát hành. Dùng nút dừng mô hình khi cần chặn cho mọi phiên bản. Ba mức giá, tiền tệ, chu kỳ và hạn mức v1 được khóa. Muốn thay đổi phải duyệt bộ giá Paddle mới và cách chuyển đổi quyền lợi trước khi triển khai. Cloud vẫn tắt.

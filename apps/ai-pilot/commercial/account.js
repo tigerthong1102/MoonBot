@@ -12,6 +12,11 @@ const node = (parent, tag, text) => {
   return e;
 };
 const errors = {
+  stale_catalog: "Danh mục đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi chọn gói.",
+  sale_paused: "Gói đang tạm dừng bán.",
+  invalid_catalog: "Kiểm tra tên, mô hình đã chọn và giới hạn từng gói.",
+  daily_limit: "Đã chạm giới hạn trong 24 giờ gần nhất của kỳ này.",
+  weekly_limit: "Đã chạm giới hạn trong 7 ngày gần nhất của kỳ này.",
   stale_referral_policy: "Chính sách đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi xác nhận.",
   payout_method: "Phương thức chưa được phê duyệt cho khoản này.",
   payout_amount: "Tổng tiền không khớp hoặc chưa đạt ngưỡng.",
@@ -93,8 +98,8 @@ bind(
   },
   "submit",
 );
-async function manage(action, plan) {
-  const { url } = await api("manage", { action, plan });
+async function manage(action, plan, revision) {
+  const { url } = await api("manage", { action, plan, revision });
   if (url) location.assign(url);
   else await refresh();
 }
@@ -149,6 +154,55 @@ function referralSettings(root, terms, control) {
     }),
   );
 }
+function catalogSettings(root, data, control) {
+  const section = node(root, "details", "");
+  const { revision, plans } = data.catalog;
+  node(section, "summary", "Danh mục gói · phiên bản " + revision);
+  node(
+    section,
+    "p",
+    "Điều kiện mới chỉ áp dụng cho hợp đồng mới. Dừng bán cũng chặn chuyển vào gói. Giá và hạn mức AI đã khóa theo Paddle. Không bao gồm cloud.",
+  );
+  const rows = plans.map((p) => {
+    const group = node(section, "fieldset", "");
+    node(group, "legend", p.id + " · $" + p.amount / 100 + "/tháng · AI " + usd(p.allowance));
+    function field(label, value, type) {
+      const input = node(node(group, "label", label), "input", "");
+      input.type = type;
+      if (type === "checkbox") input.checked = value;
+      else input.value = value ?? "";
+      return input;
+    }
+    const name = field("Tên gói", p.name, "text");
+    const available = field("Mở bán", p.available, "checkbox");
+    const choices = data.models.map((m) => [m, field(m, p.models.includes(m), "checkbox")]);
+    const parallel = field("Số yêu cầu đồng thời (1–3)", p.concurrency, "number");
+    function budget(label, micros) {
+      const input = field(label, micros === null ? "" : micros / 1e6, "number");
+      input.step = "0.000001";
+      input.min = "0.000001";
+      input.max = p.allowance / 1e6;
+      return () => {
+        if (!input.reportValidity()) throw Error("Kiểm tra giới hạn USD.");
+        return input.value ? Math.round(input.valueAsNumber * 1e6) : null;
+      };
+    }
+    const daily = budget("USD trong 24 giờ, để trống nếu không giới hạn thêm", p.daily);
+    const weekly = budget("USD trong 7 ngày, để trống nếu không giới hạn thêm", p.weekly);
+    return () => ({
+      ...p,
+      name: name.value.trim(),
+      available: available.checked,
+      models: choices.filter(([, input]) => input.checked).map(([m]) => m),
+      concurrency: parallel.valueAsNumber,
+      daily: daily(),
+      weekly: weekly(),
+    });
+  });
+  action(section, "Lưu phiên bản danh mục mới", () =>
+    control("catalog", revision, { plans: rows.map((read) => read()) }),
+  );
+}
 function renderAdmin(data) {
   const root = el("admin");
   root.replaceChildren();
@@ -172,6 +226,7 @@ function renderAdmin(data) {
     const actionName = item.paused ? "resume" : "pause";
     action(root, (item.paused ? "Bật " : "Tạm dừng ") + item.scope, () => control(actionName, item.scope));
   }
+  catalogSettings(root, data, control);
   referralSettings(root, data.policy, control);
   const subject = node(root, "input", "");
   subject.placeholder = "owner:ID, model:ID, mã giao dịch hoặc mã lần chạy";
@@ -307,15 +362,24 @@ async function refresh() {
       });
   }
   const select = el("draft").elements.model;
-  if (!select.options.length) for (const model of a.models) node(select, "option", model);
+  const chosen = select.value;
+  select.replaceChildren();
+  for (const model of a.models) node(select, "option", model);
+  if (a.models.includes(chosen)) select.value = chosen;
   el("plans").replaceChildren();
   for (const p of a.plans) {
     const card = node(el("plans"), "section", "");
     node(card, "h2", p.name);
     node(card, "strong", "$" + p.amount / 100 + " / tháng");
     node(card, "p", "Hạn mức AI " + usd(p.allowance));
-    if (!a.subscribed)
-      action(card, "Chọn gói", async () => location.assign((await api("checkout", { plan: p.id })).url));
+    node(card, "p", "Mô hình · " + p.models.join(", ") + " · Tối đa " + p.concurrency + " yêu cầu đồng thời");
+    if (p.daily) node(card, "p", "24 giờ trong kỳ · " + usd(p.daily));
+    if (p.weekly) node(card, "p", "7 ngày trong kỳ · " + usd(p.weekly));
+    if (!p.available) node(card, "p", "Tạm dừng bán mới");
+    else if (!a.subscribed)
+      action(card, "Chọn gói", async () =>
+        location.assign((await api("checkout", { plan: p.id, revision: a.revision })).url),
+      );
     else if (a.renew && p.id !== g?.plan && !a.nextPlan)
       action(card, "Đổi từ kỳ sau", () => {
         if (
@@ -323,7 +387,7 @@ async function refresh() {
             "Gia hạn với " + p.name + " giá $" + p.amount / 100 + "/tháng cộng thuế? Hạn mức hiện tại giữ nguyên.",
           )
         )
-          return manage("change", p.id);
+          return manage("change", p.id, a.revision);
       });
   }
   const ref = el("referral");

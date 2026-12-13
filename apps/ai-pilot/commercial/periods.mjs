@@ -1,3 +1,4 @@
+import { offers } from "./offers.mjs";
 import { randomUUID } from "node:crypto";
 import { Fault } from "../ledger.mjs";
 import { commissions } from "./commissions.mjs";
@@ -60,6 +61,7 @@ export function periods(ledger, environment) {
       subject,
       JSON.stringify(detail),
     );
+  const catalog = offers({ ledger, get, run, audit });
   const referrals = commissions({ ledger, get, run, audit });
   const contract = (owner) =>
     get(
@@ -74,10 +76,11 @@ export function periods(ledger, environment) {
       "service_paused",
     );
   }
-  function order(owner, planId) {
+  function order(owner, planId, expected = 1) {
     const p = planFor(planId);
     return ledger.tx(() => {
       enabled("checkout", owner);
+      const revision = catalog.sale(planId, expected);
       const current = contract(owner);
       if (current) {
         requireState(
@@ -99,7 +102,7 @@ export function periods(ledger, environment) {
         p.allowance,
         Date.now(),
       );
-      run("INSERT INTO ai_contracts(orderId,owner,state) VALUES(?,?,'pending')", id, owner);
+      run("INSERT INTO ai_contracts(orderId,owner,state,revision) VALUES(?,?,'pending',?)", id, owner, revision);
       audit("order", id, p.id);
       return contract(owner);
     });
@@ -184,7 +187,7 @@ export function periods(ledger, environment) {
   const freeze = (payment, reason) => ledger.tx(() => freezeInTransaction(payment, reason));
   function current(owner, now = Date.now()) {
     return get(
-      `SELECT g.*,p.plan,p.frozen,p.ceiling,c.state,c.renew,c.nextAt,c.nextPlan,
+      `SELECT g.*,c.revision,p.plan,p.frozen,p.ceiling,c.state,c.renew,c.nextAt,c.nextPlan,
       COALESCE((SELECT sum(a.held) FROM allocations a JOIN requests r ON r.owner=a.owner AND r.id=a.request
        WHERE a.grantId=g.id AND r.state='held'),0) pending
       FROM grants g JOIN ai_periods p ON p.grantId=g.id JOIN ai_contracts c ON c.orderId=g.orderId
@@ -212,7 +215,7 @@ export function periods(ledger, environment) {
         "allowance_exhausted",
       );
       requireState(!get("SELECT 1 FROM ai_controls WHERE scope=? AND paused=1", "model:" + model), "model_paused");
-      requireState(!get("SELECT 1 FROM requests WHERE owner=? AND state='held'", owner), "pending_reconciliation");
+      catalog.admit(g, model, amount);
       requireState(
         get("SELECT count(*) n FROM requests WHERE owner=? AND created>?", owner, Date.now() - 60000).n < 10,
         "rate_limit",
@@ -237,6 +240,7 @@ export function periods(ledger, environment) {
     run,
     all,
     audit,
+    catalog,
     referrals,
     contract,
     enabled,

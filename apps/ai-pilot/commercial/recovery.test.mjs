@@ -33,7 +33,7 @@ test(
  s.run("UPDATE ai_contracts SET state='active'");
  const start=Date.now()-60000;
  const grant=s.grant(s.contract("owner"),{payment:"payment",subscription:"sub",plan:"plus",start,end:start+30*86400000,fee:null,invoice:null,tax:0});
- s.reserve("owner",grant,"req","test",500,1000);
+ s.reserve("owner",grant,"req","openai/gpt-4.1-nano",500,1000);
  s.db.exec("BEGIN IMMEDIATE; CREATE TABLE partial_migration(id TEXT); UPDATE grants SET spent=0");
  process.kill(process.pid,"SIGKILL");
  `,

@@ -93,6 +93,7 @@ function turn(kind, step, text, history) {
 export function workEngine(s, master, generate) {
   s.db
     .exec(`CREATE TABLE IF NOT EXISTS ai_work(owner TEXT,task TEXT,grantId TEXT NOT NULL REFERENCES grants(id),kind TEXT NOT NULL,budget INTEGER NOT NULL,stopped INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(owner,task));
+ CREATE TABLE IF NOT EXISTS ai_rejected_steps(owner TEXT,task TEXT,step INTEGER,request TEXT,role TEXT NOT NULL,PRIMARY KEY(owner,request),FOREIGN KEY(owner,task) REFERENCES ai_work(owner,task),FOREIGN KEY(owner,request) REFERENCES requests(owner,id));
  CREATE TABLE IF NOT EXISTS ai_steps(owner TEXT,task TEXT,step INTEGER,request TEXT,role TEXT NOT NULL,PRIMARY KEY(owner,task,step),UNIQUE(owner,request),FOREIGN KEY(owner,task) REFERENCES ai_work(owner,task),FOREIGN KEY(owner,request) REFERENCES requests(owner,id));`);
   const admit = workAdmission();
   const row = (owner, task) => s.get("SELECT * FROM ai_work WHERE owner=? AND task=?", owner, task);
@@ -129,8 +130,8 @@ export function workEngine(s, master, generate) {
       current();
       const parent = row(owner, task);
       check(
-        step === 0
-          ? !parent
+        !parent
+          ? step === 0
           : parent &&
               !parent.stopped &&
               parent.grantId === period &&
@@ -168,7 +169,7 @@ export function workEngine(s, master, generate) {
         },
         (amount) => {
           validate(amount);
-          if (!step)
+          if (!step && !row(owner, task))
             s.run(
               "INSERT INTO ai_work(owner,task,grantId,kind,budget) VALUES(?,?,?,?,?)",
               owner,

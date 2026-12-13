@@ -338,8 +338,13 @@ export function inference(s, config, api = openRouter()) {
       response = await api("chat/completions", key, body);
     } catch (error) {
       if (error instanceof RejectedCompletion) {
-        s.ledger.settle(owner, id, "rejected-" + randomUUID(), 0);
-        s.audit("rejected", id, error.message);
+        s.ledger.tx(() => {
+          s.ledger.settleInTransaction(owner, id, "rejected-" + randomUUID(), 0, {}, false);
+          // Keep the failed request linked to the task, but leave the same logical step available.
+          s.run("INSERT INTO ai_rejected_steps SELECT * FROM ai_steps WHERE owner=? AND request=?", owner, id);
+          s.run("DELETE FROM ai_steps WHERE owner=? AND request=?", owner, id);
+          s.audit("rejected", id, error.message);
+        });
       }
       throw error;
     }

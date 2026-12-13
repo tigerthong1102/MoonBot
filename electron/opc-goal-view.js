@@ -1,3 +1,4 @@
+import {costPanel,showEstimate} from "./opc-cost-view.js";
 import {marginPanel} from "./opc-margin.js";
 import {roomPanel} from "./opc-room-view.js";
 import {placeEditor,displayPlace} from "./opc-place.js";
@@ -133,6 +134,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     line(t("kenGoal.previous"),previous.summary?.decision,history);
     for (const m of previous.measurements??[]) line(t("kenGoal.reported"),t("kenGoal."+m.metric)+" · "+m.actual+"/"+m.target+" · "+m.source,history);
     history.append(node("p",previous.model+" · "+previous.calls.length+" "+t("kenGoal.calls")));
+    if (previous.costReview) showEstimate(history,previous.costReview,{node,t,locale});
     box.append(history);
   }
   if (data.location) displayPlace(data.location,{line,t,box,node});
@@ -173,8 +175,9 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   }
   line(t("goalField"),o.goal);
   if (o.autoTeam) line(t("kenGoal.locationStep"),o.locality?.check??t("kenGoal.noArea"));
-  const tokens=o.calls.reduce((n,c)=>n+(c.input??0)+(c.output??0),0);
-  box.append(node("p",o.model+" · "+o.calls.length+"/"+o.limit+" · "+tokens+" "+t("kenGoal.tokens")+" · "+t("costs")));
+  const tokens=o.calls.reduce((n,c)=>n+[c.input,c.output].filter(x=>Number.isSafeInteger(x) && x>0).reduce((a,b)=>a+b,0),0);
+  box.append(node("p",o.model+" · "+o.calls.length+"/"+o.limit+" · "+tokens+" "+t("kenGoal.tokens")+" · "+t("kenGoal.localFee")));
+  if (data.goalUsage) box.append(costPanel(data,{node,t,locale,button,scope,request}));
   if (o.outcome) line(t("kenGoal.reported"),t("kenGoal."+o.outcome.metric)+" · "+o.outcome.actual+"/"+o.outcome.target);
   if (o.missing?.length) line(t("kenGoal.missing"),o.missing.map(k=>names[k]).join(", "));
   if (o.found?.length) line(t("kenGoal.found"),o.found.map(x=>x.text).join("\n"));
@@ -338,6 +341,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     if (last) panel.open=true;
     if (last && !last.gap) box.append(node("p",t("kenGoal.targetMet")));
     if (last?.gap>0) {
+      if (o.costReview?.estimate.estimatedSavingsPerOutcome<0) box.append(node("p",t("kenGoal.simplify")));
       box.append(node("p",t(o.autoTeam && o.team && !o.missing?.length?"kenGoal.reuse":"kenGoal.scope")));
       button(t("kenGoal.adapt"),()=>launch("kenPlan",{autoTeam:true,goal:o.goal,followUp:o.id,model:o.model}));
     }

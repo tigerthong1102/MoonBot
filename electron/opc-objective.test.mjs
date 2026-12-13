@@ -581,3 +581,61 @@ it("rejects unexpected generated assignments instead of treating them as verifie
   expect(outcome.status).toBe("blocked");
   expect(outcome.plan).toBeUndefined();
 });
+
+const ownerCosts={unit:"VND",reviewMinutes:12,correctionMinutes:3,manualMinutesPerOutcome:10,
+  hourlyRate:120000,startupBotAllocation:2000,aiSubscriptionAllocation:0,infrastructure:3000,tools:0};
+
+it("uses all matching attempts, survives encrypted reopen and erases summaries on revocation",async()=>{
+  const {store,plan,next,session,prompts}=await setup();
+  let revision=plan.revision;
+  for (let i=0;i<8;i++) {
+    const proposal=(await store.run({...plan,revision,goal:i===1?"Another project":plan.goal})).data;
+    let done=proposal;
+    if (i!==2) {
+      const review=(await store.run(next(proposal))).data;
+      done=(await store.run({...next(review,i===0 || i===7?"kenAccept":"kenReject"),checkedFacts:true})).data;
+    }
+    if (i===7) {
+      expect(done.goalUsage).toMatchObject({accepted:2,rejected:4,abandoned:1,failed:0,unknown:0,
+        calls:25,input:250,output:125,incomplete:false});
+      expect(done.previousGoals).toHaveLength(5);
+      const command={...next(done,"kenCost"),...ownerCosts,accepted:99,goalUsage:{accepted:99}};
+      for(const invalid of [{reviewMinutes:null},{tools:-1},{hourlyRate:0.01},{unit:"?"},{objective:"other"}])
+        expect((await store.run({...command,...invalid})).error).toBe("opc_invalid");
+      const charged=(await store.run(command)).data;
+      expect(charged.objective.costReview.estimate).toMatchObject({total:35000,perAccepted:17500,
+        manualCost:20000,estimatedMinutesSaved:5,estimatedSavingsPerOutcome:2500});
+      expect((await store.run(command)).error).toBe("opc_changed");
+      expect(prompts).toHaveLength(29);
+      const reopened=await session();
+      const restored=(await reopened.run({action:"read",id:plan.id})).data;
+      expect(restored.objective.costReview).toEqual(charged.objective.costReview);
+      expect(restored.goalUsage).toEqual(charged.goalUsage);
+      const edited=(await reopened.run({action:"replace",id:plan.id,revision:restored.revision,
+        profile:{...profile,product:"New pricing"}})).data;
+      expect(edited.previousGoals[0].costReview.estimate.total).toBe(35000);
+      expect(edited.olderGoalUsage).toBeDefined();
+      expect(JSON.stringify(edited.olderGoalUsage)).not.toContain(plan.goal);
+      const revoked=(await reopened.run({action:"revoke",id:plan.id,confirm:plan.id,revision:edited.revision})).data;
+      expect(revoked.olderGoalUsage).toBeUndefined();
+      expect(revoked.previousGoals).toBeUndefined();
+      expect(revoked.goalUsage).toBeUndefined();
+    } else revision=(await store.run(next(done,"kenDiscard"))).data.revision;
+  }
+});
+
+it("withholds a unit estimate when a prior attempt has no usage receipt",async()=>{
+  const {store,plan,next,prompts}=await setup(n=>{if (n===2) throw Error("No response");});
+  const proposal=(await store.run(plan)).data;
+  const blocked=(await store.run(next(proposal))).data;
+  expect(blocked.goalUsage).toMatchObject({failed:1,calls:2,unknown:1});
+  const empty=(await store.run(next(blocked,"kenDiscard"))).data;
+  const retry=(await store.run({...plan,revision:empty.revision})).data;
+  const review=(await store.run(next(retry))).data;
+  const accepted=(await store.run({...next(review,"kenAccept"),checkedFacts:true})).data;
+  const saved=(await store.run({...next(accepted,"kenCost"),...ownerCosts,tools:null})).data;
+  expect(saved.goalUsage).toMatchObject({accepted:1,failed:1,calls:6,unknown:1});
+  expect(saved.objective.costReview.estimate).toMatchObject({knownSubtotal:35000,total:null,
+    perAccepted:null,estimatedSavingsPerOutcome:null,unknown:["incompleteUsage","tools"]});
+  expect(prompts).toHaveLength(6);
+});

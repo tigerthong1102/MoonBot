@@ -22,6 +22,9 @@ const copy = {
       decide: "Confirm the priority and decide how to address the blocker.",
       next: "Confirm the priority and choose the next action.",
       choose: "Choose a task for today. Set its deadline on the web by editing your company profile.",
+      confirm: "Confirm today's priority.",
+      review: "Review the customer question first.",
+      reply: "If you have permission to follow up, open Sales reply and compare the draft with the approved terms. Flag anything missing before promising a price or a deadline.",
       check: "Review the customer question first. Check the offer and permission to follow up before drafting a reply.",
       resolve: "Decide who can remove the blocker and when to check back.",
       start: "Choose a customer problem to test today. Open First week to plan the first interview.",
@@ -95,6 +98,9 @@ const copy = {
       decide: "Hãy xác nhận việc ưu tiên và quyết định cách tháo gỡ vướng mắc.",
       next: "Hãy xác nhận việc ưu tiên và chọn bước tiếp theo.",
       choose: "Chọn một việc cần làm hôm nay. Mở hồ sơ công ty trên web và chọn Chỉnh sửa để đặt hạn chót.",
+      confirm: "Xác nhận việc ưu tiên hôm nay.",
+      review: "Xem câu hỏi của khách trước.",
+      reply: "Nếu khách đã đồng ý nhận phản hồi, mở Phản hồi khách hàng và đối chiếu bản nháp với các điều khoản đã duyệt. Làm rõ phần còn thiếu trước khi chốt giá hoặc hẹn ngày giao.",
       check: "Xem câu hỏi của khách trước. Kiểm tra nội dung chào bán và sự đồng ý của khách trước khi soạn phản hồi.",
       resolve: "Chọn người có thể tháo gỡ vướng mắc và hẹn thời điểm kiểm tra lại.",
       start: "Chọn một vấn đề của khách để kiểm chứng hôm nay. Mở Tuần đầu tiên để lên kế hoạch phỏng vấn.",
@@ -174,13 +180,15 @@ function render(kind, company, now) {
       const brief = text.brief;
       const age = now - company.updatedAt;
       let freshness = brief.unavailable;
-      if (Number.isFinite(company.updatedAt) && age >= 0) {
-        freshness = age >= dayMs ? brief.stale : brief.fresh;
-      }
+      const dated = Number.isFinite(company.updatedAt) && age >= 0;
+      const fresh = dated && age < dayMs;
+      if (dated) freshness = fresh ? brief.fresh : brief.stale;
       const keys = ["priority","deadline","blocker","customer","question"];
       const missing = keys.filter(key=>!company[key]).map(key=>brief[key]);
       let decision = company.stage === "new" ? brief.start : brief.choose;
-      if (company.priority) decision = company.blocker ? brief.decide : brief.next;
+      if (fresh && company.customer && company.question && !company.blocker) {
+        decision = [company.priority ? brief.confirm : brief.review, brief.reply].join(" ");
+      } else if (company.priority) decision = company.blocker ? brief.decide : brief.next;
       else if (company.blocker) decision = brief.resolve;
       else if (company.question) decision = brief.check;
       return [

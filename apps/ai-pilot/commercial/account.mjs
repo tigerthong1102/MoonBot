@@ -142,6 +142,7 @@ export function accountServer(
   const files = new Map([
     ["/", "index.html"],
     ["/account.js", "account.js"],
+    ["/payos-ui.js", "payos-ui.js"],
     ["/work-ui.js", "work-ui.js"],
     ["/recurring-ui.js", "recurring-ui.js"],
     ["/sheet-worker.js", "sheet-worker.js"],

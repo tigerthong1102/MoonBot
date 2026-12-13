@@ -120,6 +120,7 @@ test("managed modules add no unreviewed provider transports or external SDK impo
       "node:os",
       "node:path",
       "node:perf_hooks",
+      "node:sqlite",
     ].sort(),
   );
 });

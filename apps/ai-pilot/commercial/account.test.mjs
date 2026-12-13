@@ -98,6 +98,14 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
   assert.equal((await post("/referral", a, { code: profile.code, version: 1 })).status, 409);
   assert.equal(s.referrals.policy().holdDays, 7);
   assert.equal(s.referrals.policy(1).holdDays, 30);
+  const update = { action: "catalog", subject: 1, confirm: "catalog:1", plans: dashboard.catalog.plans };
+  update.plans[0].daily = 100000;
+  assert.equal((await post("/admin", a, update)).status, 403);
+  assert.equal((await post("/admin", admin, update)).status, 200);
+  assert.equal((await post("/admin", admin, update)).status, 409);
+  const revised = await (await post("/account", b)).json();
+  assert.equal(revised.revision, 2);
+  assert.equal(revised.plans[0].daily, 100000);
   assert.equal((await post("/logout", a)).status, 200);
   assert.equal((await post("/account", a)).status, 401);
   assert.equal((await post("/account", b)).status, 200);
@@ -134,12 +142,15 @@ test(
       tax: 0,
       invoice: null,
     });
-    s.reserve("a", grant, "r", "m", 1000, 2000);
+    s.reserve("a", grant, "r", "openai/gpt-4.1-nano", 1000, 2000);
     original.finish();
     const next = boot("serve");
     const restored = periods(next.ledger, "sandbox");
     assert.equal(restored.current("a").pending, 1000);
-    assert.throws(() => restored.reserve("a", grant, "r2", "m", 100, 2000), /pending_reconciliation/);
+    assert.throws(
+      () => restored.reserve("a", grant, "r2", "openai/gpt-4.1-nano", 100, 2000),
+      /pending_reconciliation/,
+    );
     next.finish();
   },
 );

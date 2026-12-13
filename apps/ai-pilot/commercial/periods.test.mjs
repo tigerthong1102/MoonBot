@@ -34,13 +34,13 @@ test("deduplication, account, period and referral", () => {
   assert.equal(s.current("a", event.end), undefined);
   assert.equal(s.get("SELECT amount FROM ai_commissions").amount, 190);
   assert.throws(() => s.grant(c, { ...event, payment: "txn_2" }));
-  assert.throws(() => s.reserve("b", id, "r", "m", 1, 100));
-  s.reserve("a", id, "r", "m", 100, 100);
+  assert.throws(() => s.reserve("b", id, "r", "openai/gpt-4.1-nano", 1, 100));
+  s.reserve("a", id, "r", "openai/gpt-4.1-nano", 100, 100);
   assert.equal(s.current("a").pending, 100);
-  assert.throws(() => s.reserve("a", id, "r2", "m", 1, 1000));
+  assert.throws(() => s.reserve("a", id, "r2", "openai/gpt-4.1-nano", 1, 1000));
   s.ledger.settle("a", "r", "gen", 42);
   assert.equal(s.current("a").spent, 42);
-  assert.throws(() => s.reserve("a", id, "r2", "m", 59, 100));
+  assert.throws(() => s.reserve("a", id, "r2", "openai/gpt-4.1-nano", 59, 100));
   s.freeze(event.payment, "refund");
   assert.throws(() => s.active("a"));
   assert.equal(s.get("SELECT state FROM ai_commissions").state, "withheld");

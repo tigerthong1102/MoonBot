@@ -44,12 +44,15 @@ export function loadFixture(count = 300) {
     }
     for (const { owner, grant } of grants) {
       const begin = performance.now();
-      s.reserve(owner, grant, "draft", "fixture", 1000, 1000);
+      s.reserve(owner, grant, "draft", "openai/gpt-4.1-nano", 1000, 1000);
       admission.push(performance.now() - begin);
     }
     assert.equal(s.get("SELECT sum(spent) n FROM grants").n, count * 1000);
     for (const { owner, grant } of grants) {
-      assert.throws(() => s.reserve(owner, grant, "repeat", "fixture", 1, 1000), /allowance_exhausted/);
+      assert.throws(
+        () => s.reserve(owner, grant, "repeat", "openai/gpt-4.1-nano", 1, 1000),
+        /allowance_exhausted/,
+      );
       ledger.settle(owner, "draft", "gen-" + owner, 18);
       assert.equal(s.current(owner).spent, 18);
     }

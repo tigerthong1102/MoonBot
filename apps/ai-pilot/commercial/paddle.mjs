@@ -93,19 +93,19 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     return p;
   }
   const running = new Set();
-  async function checkout(owner, email, name, authorize) {
+  async function checkout(owner, email, name, authorize, revision) {
     check(!running.has(owner), "checkout_in_review");
     running.add(owner);
     try {
-      return await startCheckout(owner, email, name, authorize);
+      return await startCheckout(owner, email, name, authorize, revision);
     } finally {
       running.delete(owner);
     }
   }
-  async function startCheckout(owner, email, name, authorize) {
+  async function startCheckout(owner, email, name, authorize, revision) {
     const p = await offer(name);
     await authorize();
-    const c = s.order(owner, p.id);
+    const c = s.order(owner, p.id, revision);
     if (c.url) return c.url;
     let customer = c.customer;
     if (!customer) {
@@ -116,6 +116,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     }
     await authorize();
     s.enabled("checkout", owner);
+    s.catalog.sale(p.id, revision ?? 1);
     check(
       s.run("UPDATE orders SET state='dispatching' WHERE id=? AND state='pending' AND session IS NULL", c.orderId)
         .changes,
@@ -313,7 +314,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       busy = false;
     }
   }
-  async function manage(owner, action, name, authorize) {
+  async function manage(owner, action, name, authorize, revision = 1) {
     const c = s.contract(owner);
     check(c?.subscription);
     const path = "/subscriptions/" + id(c.subscription, "sub");
@@ -334,6 +335,8 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       check(action === "change" && c.state === "active" && c.renew);
       const p = await offer(name);
       await authorize();
+      s.enabled("checkout", owner);
+      s.catalog.sale(p.id, revision);
       check(
         s.run("UPDATE ai_contracts SET nextPlan=? WHERE orderId=? AND nextPlan IS NULL", p.id, c.orderId).changes,
       );

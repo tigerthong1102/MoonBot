@@ -164,3 +164,10 @@ it("replaces invented promotional instructions and requires correction for a dra
   expect(review.objective.answers[1].warnings).toContain("offer");
   expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
 });
+it("requires revision for nonexistent attachments and unverified signups",async()=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Review the attached schedule."}:n===3?{deliverable:"Buyer Grey, bạn đã đăng ký."}:{});
+  const proposed=(await store.run(plan)).data;
+  const review=(await store.run(next(proposed))).data;
+  for (const answer of review.objective.answers) expect(answer.warnings).toContain("unverified_reference");
+  expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
+});

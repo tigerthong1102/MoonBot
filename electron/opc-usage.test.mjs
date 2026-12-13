@@ -51,3 +51,11 @@ it("keeps a separate operations call only when the film brief needs it",async()=
   expect(basic.lead).toBe("film");
   expect((await assemble(ask,"Produce a film and a quality workflow",profile)).roles).toEqual(["film","operations"]);
 });
+
+it("holds copy, channel and timing fixed for an audience test",async()=>{
+  const {audienceTest}=await import("./opc-usage.mjs");
+  const previous={deliverable:"Approved copy",next:"Email after approval"};
+  const answer=await audienceTest(async()=>({split:"role",deliverable:"New copy"}),previous,"Studios",false,[]);
+  expect(answer).toMatchObject({...previous,warnings:[]});
+  expect(answer.basis).toContain("budget owners");
+});

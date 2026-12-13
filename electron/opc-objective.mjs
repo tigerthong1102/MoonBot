@@ -1,4 +1,4 @@
-import {compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
+import {audienceTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
 import {openTurn,checkTask,discuss,finishTurn} from "./opc-room.mjs";
 import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
 import {canRevise} from "./opc-revisions.js";
@@ -125,7 +125,7 @@ export function localObjectives(http,execute) {
         const {roles,goal,model}=body;
         if (auto) {
           check((!objective || (body.followUp && body.followUp===objective.id && objective.model===model)) && roles===undefined && plain(goal,400) && plain(model,161),"opc_invalid");
-          let outcome,priorVariable,baseline,reuse;
+          let outcome,priorVariable,baseline,reuse,campaignBaseline;
           if (body.followUp!==undefined) {
             const last=objective??record.previousGoals?.[0];
             check(last?.status==="accepted" && last.id===body.followUp && last.measurements?.length &&
@@ -134,10 +134,12 @@ export function localObjectives(http,execute) {
             outcome={metric,actual,target,gap,reported:true};
             priorVariable=last.variable;
             reuse=reusableTeam(last);
+            const campaign=last.answers.find(a=>a.key==="marketing" && !a.warnings.length);
+            if (campaign && gap && metric==="leads") campaignBaseline={deliverable:campaign.deliverable,next:campaign.next};
             if (gap>0) baseline=last.answers.find(a=>a.key==="film")?.film;
           }
           objective={id:randomUUID(),goal,roles:[],model,locality:localBrief(record.location,record.profile.locale==="vi"),source:record.profile.updatedAt,createdAt:Date.now(),
-            autoTeam:true,outcome,priorVariable,baseline,reuse,replaces:body.followUp,status:"planning",calls:[],limit:reuse?1:2,answers:[],providerCostMicros:0};
+            autoTeam:true,outcome,priorVariable,baseline,reuse,campaignBaseline,replaces:body.followUp,status:"planning",calls:[],limit:reuse?1:2,answers:[],providerCostMicros:0};
         } else {
           check(!objective && plain(goal,400) && Array.isArray(roles) && roles.length>0 && roles.length<=5 &&
             new Set(roles).size===roles.length && roles.every(k=>specialistIds.includes(k) && objectiveContract(k,record.profile).ready) &&
@@ -305,6 +307,14 @@ export function localObjectives(http,execute) {
             directions.marketing=directions.marketing.replace("n8n excerpt","YouTube policy excerpt");
           }
           const short=key==="marketing"?objective.answers.find(a=>a.key==="film"):undefined;
+          if (key==="marketing" && objective.variable==="audience" && objective.campaignBaseline) {
+            const test=await audienceTest(ask,objective.campaignBaseline,fields.audience,fields.locale==="vi",
+              [reference?.task,short?.task].filter(Boolean),correction?.feedback);
+            if (short?.warnings.length) test.warnings.push("stale_film");
+            const result={...test,key,source,evidence,task:objective.calls.at(-1).id};
+            save({...objective,answers:correction?objective.answers.map(a=>a.key===key?result:a):[...objective.answers,result]});
+            return {ran:true,outcome:"settled",replyText:test.basis};
+          }
           if (short && !short.warnings.length) directions.marketing+=" Introduce the supplied film title and story only. No exclusivity, rights or compliance claims. No references to platform eligibility.";
           const previous=correction?objective.answers.find(a=>a.key===key)?.deliverable:undefined;
           const finance=key==="finance",sales=key==="sales",campaign=key==="marketing";
@@ -334,6 +344,12 @@ export function localObjectives(http,execute) {
             if (/[0-9$€₫%]/.test(copy)) warnings.push("terms");
           }
           if (Object.values(answer).some(calendarDate)) warnings.push("calendar_date");
+          if (key==="research" && policy && evidence) {
+            answer.deliverable=fields.locale==="vi"?
+              "YouTube yêu cầu nội dung nguyên bản. Nếu dùng tư liệu của người khác, cần biến đổi đáng kể.":
+              "YouTube calls for original work and substantial changes to any borrowed material.";
+            answer.basis=fields.locale==="vi"?"Trích đoạn này chưa chứng minh kênh được phép kiếm tiền.":"This excerpt does not establish channel eligibility.";
+          }
           if (key==="operations") operationsReview(fields,answer,warnings);
           if (campaign) {
             if (!linked) answer.basis=fields.product;

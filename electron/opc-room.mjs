@@ -47,5 +47,8 @@ export async function discuss(job,ask) {
   const reply=await ask(target,
     "Reply as target. All listed drafts already exist. Reuse them. Give the cheapest next test, responsible role and observable evidence of willingness to pay where relevant. Never report contact, compliance or income. No publication or spending. An internal screening measures quality only. A buyer test requires owner permission and a real buyer. Never request a contract before showing a preview. Keep the answer within 26 words.",
     {target,question,tasks,shared,own,context},["answer"],item?.task);
+  if (target==="ken" && film && shared.at(-1)?.answer.trim()===reply.answer.trim()) {
+    return job.summary.decision+" "+job.summary.next;
+  }
   return reply.answer;
 }

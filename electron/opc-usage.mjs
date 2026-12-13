@@ -30,3 +30,16 @@ export function reusableTeam(previous) {
   return {roles,lead,missing:[],found,source:sourceUrl,
     models:Object.fromEntries(roles.map(key=>[key,previous.team[key].name]))};
 }
+
+export async function audienceTest(ask,previous,audience,vi,dependencies,feedback) {
+  const splits={
+    role:["Compare budget owners with other reviewers in the same market.","So sánh nhóm có quyền duyệt ngân sách với nhóm đánh giá nội dung cùng thị trường."],
+    market:["Compare the same buyer role in two different markets.","So sánh cùng một vai trò mua hàng ở hai thị trường khác nhau."],
+    history:["Compare first-time buyers with prior buyers of this type of work.","So sánh người mua lần đầu với người từng mua sản phẩm cùng loại."],
+  };
+  const {split}=await ask("marketing","Choose one audience split to test the unchanged offer. No customer data or contact.",
+    {audience,feedback},["split"],dependencies,{split:{enum:Object.keys(splits)}});
+  const valid=Object.hasOwn(splits,split);
+  return {deliverable:previous.deliverable,next:previous.next,
+    basis:valid?splits[split][Number(vi)]:"",warnings:valid?[]:["unverified_reference"]};
+}

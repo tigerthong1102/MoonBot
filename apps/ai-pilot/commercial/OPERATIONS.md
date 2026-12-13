@@ -42,8 +42,9 @@ node sandbox-catalog.mjs
 ```
 
 ```sh
-node check-staging.mjs
+node check-staging.mjs initial
 node service.mjs init-empty
+node check-staging.mjs
 node service.mjs serve
 ```
 
@@ -73,7 +74,9 @@ Hợp đồng giữ phiên bản tại thời điểm tạo đơn cho cả gia h
 
 Để thay đổi giá cho khách mới, tạo một mã giá tháng USD mới trên đúng sản phẩm Paddle. Trong **Danh mục gói**, mở **Đổi giá và hạn mức cho khách mới**, nhập mã giá, giá và hạn mức rồi bấm **Xác nhận riêng giá và hạn mức**. Không ghi đè mã giá gốc trong tệp cấu hình. Giữ giá cũ khi còn đơn, thuê bao hoặc quyền chuyển gói cần đến giá đó. Nếu phải hoàn tác, tạo mã mới với giá trước đó rồi lưu thành phiên bản tiếp theo. Kiểm tra lại cả bảng VND.
 
-Khi mở lại thanh toán, dịch vụ đối chiếu từng giá đã công bố trong sổ với Paddle. Nếu bảng giá thay đổi giữa lúc kiểm tra, tải lại danh mục và xác nhận lại. Các lệnh độc lập `check-staging.mjs` và `deployment.mjs check-only` chỉ kiểm tra cấu hình ban đầu và không đọc sổ của dịch vụ. Khi đã đổi giá, hai lệnh này có thể báo lỗi nếu mã ban đầu ngừng hoạt động.
+Khi mở lại thanh toán, dịch vụ đối chiếu từng giá đã công bố trong sổ với Paddle. Nếu bảng giá thay đổi giữa lúc kiểm tra, tải lại danh mục và xác nhận lại. Khi dịch vụ đã dừng sạch, chạy `node deployment.mjs check-only` hoặc `node check-staging.mjs` với đúng AI_AUTHORITY và AI_EXPORT. Đối chiếu `revision` với phiên bản đã công bố. Hai lệnh giữ khóa độc quyền để đọc sổ gốc đã đối chiếu bản xuất, không thay đổi sổ. Khi dịch vụ đang chạy, dùng kiểm tra trong quản trị. Không dừng dịch vụ đang nhận đơn chỉ để dùng lệnh này.
+
+Chỉ trước khi tạo sổ lần đầu, dùng `node deployment.mjs check-only initial` hoặc `node check-staging.mjs initial` để kiểm tra giá gốc. Kết quả khi đó có `revision: null`. Không dùng chế độ này để thay thế kiểm tra sổ lỗi hoặc thiếu. Phiên bản cũ của hai lệnh chỉ kiểm tra giá gốc, kể cả khi có sổ.
 
 ## Sử dụng gói trên thiết bị đã đăng nhập
 

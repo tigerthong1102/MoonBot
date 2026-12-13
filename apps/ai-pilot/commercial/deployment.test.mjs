@@ -178,3 +178,86 @@ test("a change during remote checks invalidates the preflight result", async () 
   };
   await assert.rejects(preflight(c, env, change, s.catalog), /stale_catalog/);
 });
+
+test("offline checks use the sealed current catalog without changing a stopped service", { skip: process.platform === "win32" }, async (t) => {
+  const { acquireLedger } = await import("../restore-guard.mjs");
+  const { periods } = await import("./periods.mjs");
+  const { withPublishedCatalog } = await import("./deployment.mjs");
+  const { mkdtempSync, rmSync, readdirSync, readFileSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "commercial prices #"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const { c, env, http } = setup("sandbox");
+  env.AI_EXPORT = join(dir, "checkpoint");
+  env.AI_AUTHORITY = join(dir, "authority");
+  const start = (command) => acquireLedger(env.AI_EXPORT, env.AI_AUTHORITY, command);
+  const rate = { plan: "plus", price: id("pri", 80), amount: 2300, allowance: 12000000 };
+  const authority = start("init-empty");
+  try {
+    const s = periods(authority.ledger, "sandbox");
+    s.catalog.recordRate("founder", 1, rate);
+  } finally {
+    authority.finish();
+  }
+  const read = () => Object.fromEntries(readdirSync(env.AI_AUTHORITY).map((name) => [name, readFileSync(join(env.AI_AUTHORITY, name))]));
+  const original = read();
+  const checkpoint = readFileSync(env.AI_EXPORT);
+  const inspection = start("inspect");
+  try {
+    assert.throws(() => inspection.db.exec("DELETE FROM ai_catalog"), /readonly/);
+    assert.throws(() => start("serve"), /locked/);
+  } finally {
+    inspection.finish();
+  }
+  const calls = [];
+  const remote = async (raw, init) => {
+    const url = new URL(raw);
+    calls.push(url.pathname);
+    if (url.pathname === "/prices/" + c.plus.price) throw new Error("retired_price");
+    if (url.pathname !== "/prices/" + rate.price) return http(raw, init);
+    const { data } = await (await http(new URL("/prices/" + c.plus.price, url), init)).json();
+    data.id = rate.price;
+    data.unit_price.amount = "2300";
+    return Response.json({ data });
+  };
+  const inspect = (action) => withPublishedCatalog(env, [], action);
+  const staging = await inspect((catalog) => preflight(c, env, remote, catalog));
+  const payment = await inspect((catalog) => verifyPayments(c, env, remote, catalog.read().plans));
+  assert.equal(staging.revision, 2);
+  assert.equal(payment.revision, 2);
+  assert.equal(payment.commercialGo, false);
+  assert.equal(calls.filter((url) => url === "/prices/" + rate.price).length, 2);
+  await assert.rejects(inspect(() => { throw Error("provider_offline"); }), /provider_offline/);
+  await assert.rejects(withPublishedCatalog({ ...env, PADDLE_ENVIRONMENT: "live" }, [], assert.fail), /wrong_environment/);
+  await assert.rejects(withPublishedCatalog(env, ["initial"], assert.fail), /existing_ledger/);
+  assert.deepEqual(read(), original);
+  assert.deepEqual(readFileSync(env.AI_EXPORT), checkpoint);
+  const active = join(env.AI_AUTHORITY, "active");
+  writeFileSync(active, "interrupted");
+  await assert.rejects(inspect(assert.fail), /interrupted_owner/);
+  assert.equal(readFileSync(active, "utf8"), "interrupted");
+  rmSync(active);
+  for (const file of [env.AI_EXPORT, join(env.AI_AUTHORITY, "live.sqlite")]) {
+    for (const suffix of ["-shm", "-wal", "-journal"]) {
+      writeFileSync(file + suffix, "incomplete");
+      await assert.rejects(inspect(assert.fail), /ledger_sidecars_present/);
+      assert.equal(readFileSync(file + suffix, "utf8"), "incomplete");
+      rmSync(file + suffix);
+    }
+  }
+  const reopened = start("serve");
+  reopened.finish();
+  writeFileSync(env.AI_EXPORT, "stale");
+  await assert.rejects(inspect(assert.fail), /ledger_rewind/);
+});
+
+test("only an explicit first-install check uses the initial rates", async () => {
+  const { withPublishedCatalog } = await import("./deployment.mjs");
+  const { env, c, http } = setup("sandbox");
+  await assert.rejects(withPublishedCatalog(env, [], assert.fail), /ledger_required/);
+  await assert.rejects(withPublishedCatalog(env, ["initial", "more"], assert.fail), /check_only/);
+  const result = await withPublishedCatalog(env, ["initial"], (catalog) => verifyPayments(c, env, http, catalog?.read().plans));
+  assert.equal(result.revision, null);
+  assert.equal(result.commercialGo, false);
+});

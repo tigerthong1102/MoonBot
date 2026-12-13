@@ -37,27 +37,7 @@ export function offers({ ledger, get, run, audit }) {
  CREATE INDEX IF NOT EXISTS ai_usage_window ON requests(owner,created);`);
     run("INSERT OR IGNORE INTO ai_catalog VALUES(1,?)", JSON.stringify(initial));
   });
-  function rates(revision) {
-    return plans.map((p) => {
-      const row = get(
-        "SELECT price,amount,allowance FROM ai_rates WHERE plan=? AND revision<=? ORDER BY revision DESC LIMIT 1",
-        p.id,
-        revision,
-      );
-      return row ? { ...p, ...row } : p;
-    });
-  }
-  function read(revision) {
-    const row =
-      revision === undefined
-        ? get("SELECT * FROM ai_catalog ORDER BY revision DESC LIMIT 1")
-        : get("SELECT * FROM ai_catalog WHERE revision=?", revision);
-    check(row, "unknown_catalog");
-    const items = JSON.parse(row.terms);
-    check(Array.isArray(items) && items.length === plans.length);
-    const bases = rates(row.revision);
-    return { revision: row.revision, plans: items.map((p, i) => validate(p, bases[i])) };
-  }
+  const { rates, read } = catalogReader(get);
   function publish(actor, expected, items) {
     return ledger.tx(() => publishInside(actor, expected, items));
   }
@@ -138,4 +118,29 @@ export function offers({ ledger, get, run, audit }) {
     return balances;
   }
   return { read, publish, sale, permitted, admit, recordRate, windowBalances };
+}
+
+export function catalogReader(get) {
+  function rates(revision) {
+    return plans.map((p) => {
+      const row = get(
+        "SELECT price,amount,allowance FROM ai_rates WHERE plan=? AND revision<=? ORDER BY revision DESC LIMIT 1",
+        p.id,
+        revision,
+      );
+      return row ? { ...p, ...row } : p;
+    });
+  }
+  function read(revision) {
+    const row =
+      revision === undefined
+        ? get("SELECT * FROM ai_catalog ORDER BY revision DESC LIMIT 1")
+        : get("SELECT * FROM ai_catalog WHERE revision=?", revision);
+    check(row, "unknown_catalog");
+    const items = JSON.parse(row.terms);
+    check(Array.isArray(items) && items.length === plans.length);
+    const bases = rates(row.revision);
+    return { revision: row.revision, plans: items.map((p, i) => validate(p, bases[i])) };
+  }
+  return { read, rates };
 }

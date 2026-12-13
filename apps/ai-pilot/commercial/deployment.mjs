@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { acquireLedger } from "../restore-guard.mjs";
+import { catalogReader } from "./offers.mjs";
+import { existsSync, readFileSync } from "node:fs";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { plans } from "./catalog.mjs";
 import { paddleApi, validatePrice } from "./paddle.mjs";
@@ -91,13 +93,37 @@ export async function verifyPayments(config, env, http = fetch, published = plan
   return { environment, prices: prices.size, notification: "matched", commercialGo: false };
 }
 
+export async function withPublishedCatalog(env, args, inspect) {
+  const initial = args.length === 1 && args[0] === "initial";
+  check(!args.length || initial, "check_only");
+  const { AI_AUTHORITY: directory, AI_EXPORT: file } = env;
+  if (initial) {
+    check(!(directory && existsSync(directory)) && !(file && existsSync(file)), "existing_ledger");
+    return { ...(await inspect()), revision: null, commercialGo: false };
+  }
+  check(directory && file, "ledger_required");
+  const authority = acquireLedger(file, directory, "inspect");
+  try {
+    const get = (sql, ...values) => authority.db.prepare(sql).get(...values);
+    check(get("SELECT environment FROM ai_authority WHERE singleton=1")?.environment === env.PADDLE_ENVIRONMENT, "wrong_environment");
+    const { read } = catalogReader(get);
+    const { revision } = read();
+    return { ...(await inspect({ read }, get)), revision, commercialGo: false };
+  } finally {
+    authority.finish();
+  }
+}
+
 if (import.meta.main) {
   try {
     check(process.argv[2] === "check-only", "check_only");
     const config = JSON.parse(readFileSync(process.env.AI_CONFIG, "utf8"));
-    console.log(await verifyPayments(config, process.env));
+    const result = await withPublishedCatalog(process.env, process.argv.slice(3), (catalog) =>
+      verifyPayments(config, process.env, undefined, catalog?.read().plans),
+    );
+    console.log(result);
   } catch {
-    console.error("Payment configuration unverified. Check environment, credentials, notification and catalog.");
+    console.error("Payment configuration unverified. Check the stopped ledger, environment, credentials, notification and catalog.");
     process.exitCode = 1;
   }
 }

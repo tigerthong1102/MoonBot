@@ -2,7 +2,7 @@ import { stagingAudience } from "./enrollment.mjs";
 import { stagingBudget } from "./provider-operations.mjs";
 import { readFileSync } from "node:fs";
 import { models, openRouter, availableRoutes } from "./inference.mjs";
-import { verifyPayments } from "./deployment.mjs";
+import { verifyPayments, withPublishedCatalog } from "./deployment.mjs";
 import { requireState as check } from "./periods.mjs";
 
 export async function preflight(config, env, http = fetch, catalog) {
@@ -66,7 +66,10 @@ export async function preflight(config, env, http = fetch, catalog) {
 if (import.meta.main) {
   try {
     const config = JSON.parse(readFileSync(process.env.AI_CONFIG, "utf8"));
-    console.log(await preflight(config, process.env));
+    const result = await withPublishedCatalog(process.env, process.argv.slice(2), (catalog) =>
+      preflight(config, process.env, undefined, catalog),
+    );
+    console.log(result);
   } catch (error) {
     console.error(
       "Staging unavailable",

@@ -32,8 +32,9 @@ async function open(path, connected, usage, failRefresh = false, waitForDraft) {
     if (url === "/mobile/commercial-draft" && usage?.commercial) {
       const data=JSON.parse(init.body);
       requests.push(data);
+      const snapshot = { ...usage.commercial, remaining: 900000 };
       await waitForDraft;
-      return Response.json({id:data.id,reply:"example reply",commercial:{...usage.commercial,remaining:900000}});
+      return Response.json({id:data.id,reply:"example reply",commercial:snapshot});
     }
     if (url === "/mobile/provider/reconcile" && usage) {
       requests.push(JSON.parse(init.body));
@@ -270,4 +271,44 @@ it("requires an explicit choice, shows both rolling limits and never falls back 
   expect(step.disabled).toBe(true);
   step.click();
   expect(requests).toHaveLength(1);
+});
+
+it("keeps both replies without restoring Luna or old headroom from a late draft", async () => {
+  let finish;
+  const wait = new Promise((resolve) => { finish = resolve; });
+  const luna = "openai/gpt-6-luna";
+  const commercial = {
+    active: true, name: "Plus", models: [luna], remaining: 1000000,
+    period: "p", end: Date.now() + 100000, pending: 0, allowance: 10000000,
+    windows: [{ hours: 5, limit: 500000, remaining: 500000, nextAt: null }],
+  };
+  const requests = await open("/mobile", true, { available: 0, byokTodayUTC: { settled: 0, pending: 0 }, commercial }, false, wait);
+  el("usage").open = true;
+  const root = el("usageReview");
+  await vi.waitFor(() => expect(root.querySelector("details textarea")).toBeTruthy());
+  choosePaidModel(root, luna);
+  root.querySelector("textarea").value = "Draft";
+  root.querySelector("button").click();
+  await vi.waitFor(() => expect(requests).toHaveLength(1));
+  commercial.models = ["fixture/other"];
+  commercial.windows = [{ hours: 5, limit: 500000, remaining: 10000, nextAt: null }];
+  const text = root.querySelector("details textarea");
+  text.value = "Work";
+  text.dispatchEvent(new Event("input"));
+  root.querySelector("details button").click();
+  await vi.waitFor(() => expect(root.textContent).toContain("turn-0"));
+  expect(root.querySelector("select").value).toBe("");
+  finish();
+  await vi.waitFor(() => expect(root.textContent).toContain("example reply"));
+  expect(root.textContent).toContain("turn-0");
+  expect(root.textContent).toContain("$0.01 / $0.50");
+  expect(root.querySelector("button").disabled).toBe(true);
+  expect(root.querySelector("select").value).toBe("");
+  expect(requests).toHaveLength(2);
+  commercial.models = [luna];
+  el("usage").open = false;
+  await vi.waitFor(() => expect(root.children).toHaveLength(0));
+  el("usage").open = true;
+  await vi.waitFor(() => expect(root.querySelector("select")?.value).toBe(""));
+  expect(root.querySelector("button").disabled).toBe(true);
 });

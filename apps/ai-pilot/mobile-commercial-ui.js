@@ -1,5 +1,7 @@
-import { mobileWork } from "./mobile-work.js";
+import { beginUsage, mobileWork } from "./mobile-work.js";
 export function commercialUsage(root, usage, { t, usd, current, api, locale, session, authorized }) {
+  session.applied = session.sequence = (session.sequence ?? 0) + 1;
+  if (!usage?.models?.includes(session.model)) session.model = "";
   if (!usage && !session.pending && !session.reply) return;
   const output = node("p", session.reply ?? "");
   output.setAttribute("role", "status");
@@ -88,6 +90,7 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
     if (!current() || !authorized() || session.pending || button.disabled ||
         !latest.models.includes(model.value) || !text.value.trim()) return;
     const id = crypto.randomUUID();
+    const applyUsage = beginUsage(session);
     session.pending = true;
     session.model = model.value;
     session.text = text.value;
@@ -99,10 +102,9 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
       if (!authorized()) return;
       if (result.id !== id || result.commercial?.period !== usage.period || typeof result.reply !== "string")
         throw new Error(t("error"));
-      session.completed = result.commercial;
       session.reply = result.reply;
       session.pending = false;
-      session.render(result.commercial);
+      applyUsage(result.commercial);
     } catch (error) {
       if (!authorized()) return;
       session.pending = false;

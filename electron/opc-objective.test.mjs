@@ -524,3 +524,20 @@ it.each([false,true])("keeps the approved research sharing scope during a saved 
   expect(answers[1].evidence).toEqual(prompts[4].evidence);
   expect(answers[1].warnings.includes("missing_citation")).toBe(shared);
 });
+
+it.each([
+  ["en","Please upload the receipts.","Match the receipts against your own ledger."],
+  ["vi","Hãy gửi bản sao chứng từ cho tôi.","Tự đối chiếu chứng từ với sổ gốc."],
+  ["en","Share them with me.","Keep the records on your own device."],
+  ["vi","Chia sẻ bảng thu chi qua email.","Lưu bảng thu chi trên thiết bị của bạn."],
+])("keeps the owner's finance review private in every summary field · %s · %s",async(locale,request,local)=>{
+  const {store,plan,next,prompts}=await setup(n=>n===3?{decision:request,risks:local,next:request}:{},
+    {locale,cashSource:"Private ledger",cash:"2026-12,USD,5.00,4.70\n2026-12-02,t1,ai,0.30"});
+  const proposal=(await store.run({...plan,roles:["finance"]})).data;
+  const result=(await store.run(next(proposal))).data.objective;
+  expect(prompts[2].results).toEqual([{key:"finance",separateReview:true}]);
+  expect(result.summary.replaced).toEqual(["decision","next"]);
+  expect(result.summary.risks).toBe(local);
+  expect(JSON.stringify(result.summary)).not.toContain(request);
+  expect(result.calls).toHaveLength(3);
+});

@@ -29,6 +29,12 @@ export function financeReview(fields,answer,warnings) {
     vi?"Đối chiếu chứng từ với dòng đã nhập và kiểm tra phân loại.":"Match the entry against its receipt and check the category.";
 }
 
+function requestsRecords(value) {
+  const text=value.normalize("NFKC").toLowerCase();
+  return /\b(?:upload|share|send|attach|forward|submit|email|paste|provide)\b|(?:^|[^\p{L}])(?:gửi|đính kèm|tải lên|chia sẻ|cung cấp|chuyển tiếp|dán|nộp)(?!\p{L})/u.test(text) &&
+    /\b(?:records?|receipts?|invoices?|ledgers?|documents?|files?|statements?|copies|copy|screenshots?|figures|it|them|these|those)\b|chứng từ|sổ sách|sổ (?:cái|gốc|quỹ)|hoá đơn|hóa đơn|biên lai|thu chi|bản sao|tài liệu|tệp|sao kê|số liệu|dữ liệu|hồ sơ|ảnh chụp|chúng|cho tôi/u.test(text);
+}
+
 export function reviewSummary(summary,vi,offer,goal,{product,customer,name},roles) {
   if (roles.includes("sales") && roles.includes("finance")) return mixedReview(summary,vi);
   const replaced=[];
@@ -48,7 +54,7 @@ export function reviewSummary(summary,vi,offer,goal,{product,customer,name},role
     const withoutCompany=company && company!==buyer?lower.replaceAll(company," "):lower;
     const words=value=>value.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ");
     const mentionsCustomer=buyer && words(buyer) && (" "+words(withoutCompany)+" ").includes(" "+words(buyer)+" ");
-    if (mentionsCustomer || /verifiedQuote|needsRevision/i.test(value) || offer(value) || calendarDate(value) || (/n8n/i.test(value) && !/n8n/i.test(goal+" "+product)) ||
+    if (roles.includes("finance") && requestsRecords(value) || mentionsCustomer || /verifiedQuote|needsRevision/i.test(value) || offer(value) || calendarDate(value) || (/n8n/i.test(value) && !/n8n/i.test(goal+" "+product)) ||
         /[$€₫%]|\b(?:USD|EUR|VND)\b|\d\s*(?:triệu|đồng)/iu.test(value)) {
       replaced.push(key);
       summary[key]=fallback[key];

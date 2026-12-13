@@ -282,6 +282,14 @@ export function installCompany({el,api,owner,locale,localOnly=false}) {
       content.append(confirmation);
     }
     if (tasks.length) content.append(outcomes(tasks));
+    if (data.pastOutcomes) {
+      const past = data.pastOutcomes;
+      const summary = node("details");
+      summary.append(node("summary",t("archived")+" · "+past.total));
+      for (const key of ["accepted","rejected","abandoned"]) summary.append(node("p",t(key)+" · "+past[key]));
+      summary.append(node("p",past.savedMinutes===null ? t("incomplete") : t("estimated")+" · "+past.savedMinutes));
+      content.append(summary);
+    }
     if (access === "pilot") {
       content.append(button("edit",()=>edit(scope,profile)));
       if (!profile.revoked) {

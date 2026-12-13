@@ -1,5 +1,5 @@
 import { exposure } from "./exposure.mjs";
-import { spendable } from "./allowance.mjs";
+import { spendable, enabledModels } from "./allowance.mjs";
 import { streamWork } from "./streaming.mjs";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -22,8 +22,7 @@ async function bytes(req) {
 }
 
 function visiblePlan(s, p) {
-  const allowed = s.availableModels?.() ?? models;
-  const selected = p.models.filter((m) => allowed.includes(m));
+  const selected = enabledModels(s, p.models);
   return { ...p, models: selected, available: p.available && selected.length > 0 };
 }
 function account(s, owner) {
@@ -37,7 +36,7 @@ function account(s, owner) {
     revision: latest.revision,
     contractRevision: pinned.revision,
     plans: visible,
-    models: g ? visible.find((p) => p.id === g.plan).models : (s.availableModels?.() ?? models),
+    models: g ? visible.find((p) => p.id === g.plan).models : enabledModels(s, models),
     state: c?.state ?? "none",
     renew: c?.renew,
     nextAt: c?.nextAt,

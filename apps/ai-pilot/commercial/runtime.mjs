@@ -1,4 +1,5 @@
 import { recurring } from "./recurring.mjs";
+import { enabledModels } from "./allowance.mjs";
 import { preflight } from "./check-staging.mjs";
 import { readFileSync } from "node:fs";
 import { acquireLedger } from "../restore-guard.mjs";
@@ -58,7 +59,7 @@ export function serveCommercial(env, mobile) {
           s.catalog
             .read(pinned)
             .plans.find((p) => p.id === plan)
-            ?.models.some((m) => result.routes.includes(m)),
+            ?.models.some((m) => enabledModels(s, [m], result.routes).length),
           "model_unavailable",
         );
       }

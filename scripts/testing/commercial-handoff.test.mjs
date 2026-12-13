@@ -118,6 +118,7 @@ it("preserves displaced drafts in both clients and clears navigation on sign out
     const confirm = vi.fn(() => false);
     vi.stubGlobal("confirm", confirm);
     const form = el("work");
+    form.elements.model.value = s.catalog.read().plans[0].models[0];
     form.elements.saveProgress.checked = true;
     form.elements.text.value = "saved question";
     form.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -160,6 +161,7 @@ it("opens saved results on a fresh mobile session after spending stops", async (
   const { s, calls, root, click, mobile, controls } = setup();
   try {
     const form = el("work");
+    form.elements.model.value = s.catalog.read().plans[0].models[0];
     form.elements.saveProgress.checked = true;
     form.elements.text.value = "readable";
     form.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -224,6 +226,7 @@ it("parallel mode requires an explicit selection and waits for five reviews befo
   expect(form.elements.budget.min).toBe("0.1");
   form.elements.budget.value = "0.1";
   form.elements.text.value = "Review the launch";
+  form.elements.model.value = "demo";
   form.dispatchEvent(new Event("submit", { cancelable: true }));
   await vi.waitFor(() => expect(el("workLog").textContent).toContain("Final report"));
   expect(calls.map((r) => r.step)).toEqual([0, 5]);
@@ -245,6 +248,7 @@ function compareForm() {
   vi.spyOn(URL, "revokeObjectURL").mockImplementation(revoke);
   const form = el("work");
   const { kind, book, text, shareSummary, against } = form.elements;
+  form.elements.model.value = Array.from(form.elements.model.options).filter(o => o.value && !o.disabled).at(-1).value;
   kind.value = "compare";
   kind.dispatchEvent(new Event("change"));
   text.value = "Tôi nên kiểm tra gì?";
@@ -345,6 +349,7 @@ it("returns to the selected column pair without keeping a workbook or permission
   const { s, panel, show, jobs } = setup();
   try {
     const form = el("work");
+    form.elements.model.value = s.catalog.read().plans[0].models[0];
     form.elements.text.value = "saved question";
     form.elements.saveProgress.checked = true;
     form.dispatchEvent(new Event("submit", { cancelable: true }));

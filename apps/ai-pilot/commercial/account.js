@@ -571,10 +571,17 @@ function renderAdmin(data) {
     for (const row of data[key]) node(section, "pre", JSON.stringify(row, null, 2));
   }
 }
+function planPrice(cents) {
+  return "$" + (cents / 100).toFixed(cents % 100 ? 2 : 0);
+}
+function monthlyTerms(p) {
+  return p.name + " · " + planPrice(p.amount) +
+    t("/tháng trước thuế · Hạn mức AI ", "/month before tax · AI allowance ") + usd(p.allowance);
+}
 function offerCard(parent, p) {
   const card = node(parent, "section", "");
   node(card, "h2", p.name);
-  node(card, "strong", "$" + p.amount / 100 + t(" / tháng", " / month"));
+  node(card, "strong", planPrice(p.amount) + t(" / tháng", " / month"));
   node(card, "p", t("Hạn mức AI ", "AI allowance ") + usd(p.allowance));
   node(
     card,
@@ -583,10 +590,17 @@ function offerCard(parent, p) {
       p.models.map((m) => m.replace("openai/gpt-4.1-", "GPT-4.1 ")).join(", ") +
       t(" · Tối đa ", " · Up to ") +
       p.concurrency +
-      t(" yêu cầu đồng thời", " concurrent requests"),
+      t(" yêu cầu đồng thời", p.concurrency === 1 ? " request at a time" : " concurrent requests"),
   );
-  if (p.daily) node(card, "p", t("24 giờ trong kỳ · ", "24 hours this period · ") + usd(p.daily));
-  if (p.weekly) node(card, "p", t("7 ngày trong kỳ · ", "7 days this period · ") + usd(p.weekly));
+  const windows = p.windows ?? [
+    { hours: 24, limit: p.daily },
+    { hours: 168, limit: p.weekly },
+  ];
+  for (const w of windows) {
+    if (!w.limit) continue;
+    const span = w.hours === 168 ? t("7 ngày", "7 days") : w.hours + t(" giờ", " hours");
+    node(card, "p", t(span + " gần nhất trong kỳ", "Last " + span + " this period") + " · " + usd(w.limit));
+  }
   if (!p.models.length) node(card, "p", t("Chưa có mô hình khả dụng.", "No models available."));
   if (!p.available) node(card, "p", t("Tạm dừng bán mới", "Unavailable for new orders"));
   return card;
@@ -676,11 +690,12 @@ async function refresh() {
     });
   }
   const waiting = a.paddlePending;
+  el("choose").hidden = !!waiting || (a.subscribed && !a.restart) || a.accepting === false || !a.plans.some(p => p.available);
   if (waiting) {
     const selected = a.plans.find((p) => p.id === waiting.plan);
     const status = node(summary, "p", "");
     status.setAttribute("role", "status");
-    const title = (selected?.name ?? t("Gói AI", "AI plan")) + " · Paddle. ";
+    const title = (selected ? monthlyTerms(selected) : t("Gói AI", "AI plan")) + " · Paddle. ";
     const advice =
       t("Nếu đã trả tiền, đừng thanh toán lần nữa. Chọn Cập nhật để kiểm tra hoặc liên hệ hỗ trợ kèm mã giao dịch.", "If you have paid, do not pay again. Select Refresh or contact support with your transaction ID.");
     if (checkingCheckout && polls < 6) {
@@ -734,6 +749,7 @@ async function refresh() {
   }
   const select = el("draft").elements.model;
   el("draft").hidden = !!waiting || !a.models.length;
+  el("draft").closest("section").hidden = !!waiting;
   if (!a.models.length) node(summary, "p", t("Tạm dừng trợ lý. Chưa có mô hình khả dụng.", "The assistant is paused. No models are available."));
   const chosen = select.value;
   select.replaceChildren();

@@ -3,7 +3,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import html from "../../apps/ai-pilot/commercial/index.html?raw";
 import { plans } from "../../apps/ai-pilot/commercial/catalog.mjs";
 
-const items = plans.map((p, i) => ({ ...p, available: i === 0, models: ["model"], concurrency: 1 }));
+const items = plans.map((p, i) => ({ ...p, available: i === 0, models: ["model"], concurrency: 1,
+  windows: [{ hours: 5, limit: 500000 }, { hours: 168, limit: 2500000 }] }));
 const get = (id) => document.getElementById(id);
 async function start({ access = "verified", query = "?lang=en", profile } = {}) {
   vi.resetModules();
@@ -70,11 +71,16 @@ it("shows a single funded choice and keeps the payment warning across a return",
   expect(get("plans").querySelectorAll("button")).toHaveLength(1);
   expect(get("plans").querySelector("button").textContent).toContain("Paddle");
   expect(get("plans").textContent).toContain("Unavailable");
+  expect(get("plans").textContent).toContain("Last 5 hours");
+  expect(get("plans").textContent).toContain("Last 7 days");
+  expect(get("choose").hidden).toBe(false);
   vi.useFakeTimers();
   const calls = await start({ query: "?checkout=returned", profile: {
     state: "pending", paddlePending: { plan: "plus", canResume: true },
   } });
   expect(get("summary").textContent).toContain("Do not pay again");
+  expect(get("summary").textContent).toContain("$19/month before tax");
+  expect(get("choose").hidden).toBe(true);
   expect(get("summary").querySelector("button")).toBeNull();
   expect(get("plans").querySelector("button")).toBeNull();
   expect(calls).toEqual(["/account"]);

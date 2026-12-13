@@ -7,7 +7,6 @@ export async function receiveChat(response, model, onDelta, remember) {
   const result = await consumeMobileStream(response, { delta: onDelta }, undefined, {
     parse(data) {
       const event = JSON.parse(data);
-      // Persist only the first valid receipt even if the frame itself must be rejected.
       if (!received) {
         check(
           typeof event?.id === "string" && /^gen-[A-Za-z0-9_-]{1,200}$/.test(event.id),
@@ -26,7 +25,6 @@ export async function receiveChat(response, model, onDelta, remember) {
   return { ...result, model };
 }
 
-// Never relay provider frames, metadata or diagnostics to the browser.
 export async function streamWork(res, run) {
   const frame = (value) => {
     if (res.destroyed) return;

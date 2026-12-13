@@ -161,3 +161,65 @@ test("a delayed webhook is recoverable without a second checkout even after reti
   row.adjustments = [{ action: "refund" }];
   await assert.rejects(run("verify"), /dollar_state/);
 });
+
+test("a replay can confirm an interrupted acknowledgment without replacing the first receipt or reopening checkout", async (t) => {
+  const { run, file, row, event, env, paid, live, notice } = await trial(t);
+  paid();
+  const server = await run("receive-only");
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const send = async (payload) => {
+    const body = JSON.stringify(payload);
+    const ts = Math.floor(Date.now() / 1000);
+    const sig = createHmac("sha256", env.PADDLE_WEBHOOK_SECRET).update(ts + ":" + body).digest("hex");
+    const response = await fetch("http://127.0.0.1:" + server.address().port + "/webhooks/paddle", {
+      method: "POST", body, headers: { "Paddle-Signature": "ts=" + ts + ";h1=" + sig },
+    });
+    return response.status;
+  };
+  assert.equal(await send(event), 200);
+  const original = readFileSync(file, "utf8");
+  const replay = (n) => {
+    const next = id("ntf", n);
+    const payload = { ...event, data: { ...event.data }, notification_id: next };
+    const attempt = { ...notice, id: next, origin: "replay", payload };
+    live["/notifications/" + next] = attempt;
+    return attempt;
+  };
+  const interrupted = replay(3), delivered = replay(4);
+  for (const attempt of [notice, interrupted]) {
+    attempt.status = "failed";
+    attempt.delivered_at = null;
+  }
+  const verify = () => run("verify");
+  await assert.rejects(verify(), /dollar_delivery/);
+  assert.equal(await send(interrupted.payload), 200);
+  await assert.rejects(verify(), /dollar_delivery/);
+  assert.deepEqual(await Promise.all([send(delivered.payload), send(delivered.payload)]), [200, 200]);
+  assert.equal(readFileSync(file, "utf8"), original);
+  await assert.rejects(run("serve-1-usd"), /dollar_already_received/);
+  const stored = file + ".replay-" + delivered.id;
+  assert.deepEqual(JSON.parse(readFileSync(stored, "utf8")), { event: event.event_id, notification: delivered.id });
+  notice.status = "needs_retry";
+  await assert.rejects(verify(), /dollar_delivery/);
+  notice.status = "failed";
+  const result = await verify();
+  assert.equal(result.notificationOrigin, "replay");
+  assert.equal(result.capturedCents, 100);
+  assert.equal(result.entitlementGranted, false);
+  assert.equal(result.commercialGo, false);
+  for (const [object, key, bad] of [
+    [notice, "notification_setting_id", id("ntfset", 6)], [notice.payload, "event_id", id("evt", 6)],
+    [delivered, "origin", "event"], [delivered, "status", "needs_retry"], [delivered, "delivered_at", null],
+    [delivered, "notification_setting_id", id("ntfset", 8)], [delivered.payload, "event_id", id("evt", 8)],
+    [delivered.payload, "notification_id", event.notification_id], [delivered.payload.data, "id", id("txn", 8)],
+    [row, "adjustments", [{ action: "refund" }]], [row, "payments", []],
+  ]) {
+    const saved = object[key];
+    object[key] = bad;
+    await assert.rejects(verify(), /dollar_/);
+    object[key] = saved;
+  }
+  assert.deepEqual(await verify(), result);
+});

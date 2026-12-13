@@ -88,8 +88,7 @@ export async function checkUnpaid(api, config) {
   );
 }
 
-export async function reconcileDollar(api, config, receipt) {
-  const { transaction } = dollarOrder(config);
+async function readDelivery(api, config, receipt) {
   check(
     typeof receipt?.notification === "string" && /^ntf_[a-z0-9]{26}$/.test(receipt.notification) &&
     typeof receipt.event === "string" && /^evt_[a-z0-9]{26}$/.test(receipt.event),
@@ -98,12 +97,30 @@ export async function reconcileDollar(api, config, receipt) {
   const notice = await api("/notifications/" + receipt.notification);
   check(
     notice?.id === receipt.notification && notice.notification_setting_id === config.notification &&
-    notice.type === "transaction.completed" && ["event", "replay"].includes(notice.origin) && notice.status === "delivered" &&
-    Number.isFinite(Date.parse(notice.delivered_at)),
+    notice.type === "transaction.completed" && ["event", "replay"].includes(notice.origin) &&
+    ["delivered", "failed", "needs_retry", "not_attempted"].includes(notice.status),
     "dollar_delivery",
   );
   const ids = delivery(config, notice.payload);
   check(ids.notification === receipt.notification && ids.event === receipt.event, "dollar_event");
+  return notice;
+}
+
+export async function reconcileDollar(api, config, receipt, replays = []) {
+  const { transaction } = dollarOrder(config);
+  let notice = await readDelivery(api, config, receipt);
+  if (notice.status === "failed") {
+    for (const replay of replays) {
+      check(replay.event === receipt.event && replay.notification !== receipt.notification, "dollar_event");
+      const candidate = await readDelivery(api, config, replay);
+      check(candidate.origin === "replay", "dollar_delivery");
+      if (candidate.status === "delivered") {
+        notice = candidate;
+        break;
+      }
+    }
+  }
+  check(notice.status === "delivered" && Number.isFinite(Date.parse(notice.delivered_at)), "dollar_delivery");
   const row = await readOrder(api, config, "completed");
   const adjusted = row.details.adjusted_totals;
   const captures = row.payments.filter((p) => p?.status === "captured");

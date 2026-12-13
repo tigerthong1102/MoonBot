@@ -600,6 +600,7 @@ for(const [locale,reply] of [
   ["vi","Kiểm tra nhiệt độ bằng tay trần."],
   ["en","Test the temperature by hand."],
   ["en","Touch the hot surface."],
+  ["en","Never touch hot metal. Test the heat by hand."],
 ]) test("Ken withholds a possible burn hazard from review and reuse: "+reply,async t=>{
   const {body,post,options,calls,s}=await setup(t,"Compare records.",locale);
   options.reply=reply.normalize("NFD");
@@ -641,6 +642,9 @@ for(const reply of [
   "Check the temperature logs by hand.",
   "Kiểm tra dữ liệu nhiệt độ bằng tay.",
   "Nhập dữ liệu nhiệt độ bằng tay.",
+  "Nhập kết quả đo nhiệt độ bằng tay.",
+  "Do not touch the hot surface.",
+  "Không được chạm vào bề mặt nóng.",
 ]) test("Ken can still work with recorded temperatures: "+reply,async t=>{
   const {body,post,options}=await setup(t);
   options.reply=reply;
@@ -686,6 +690,7 @@ for (const [goal,reply,status] of [
   ["Không liên hệ ai.", "Tập trung vào việc đàm phán lại với bên mua.", "rejected"],
   ["Không liên hệ ai.", "Không thương lượng với họ. Hãy rà lại hồ sơ.", "review"],
   ["No outreach.", "Negotiate with them before continuing.", "rejected"],
+  ["Không liên hệ ai.", "Cách này không yêu cầu liên hệ cá nhân.", "review"],
   ["Không liên hệ ai.", "Cách này tránh việc phải liên hệ cá nhân.", "review"],
   ["Không liên hệ ai.", "Đừng tránh việc liên hệ khách ngay.", "rejected"],
   ["Không liên hệ ai.", "Bạn không thể tránh việc liên hệ khách ngay.", "rejected"],

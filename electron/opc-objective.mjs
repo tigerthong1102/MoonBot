@@ -369,7 +369,7 @@ export function localObjectives(http,execute) {
             const {answer,status}=await ask(key,prompt,{goal:request,product,audience,
               constraints:objective.trialContext},["answer","status"],undefined,{status:{enum:["draft","missing"]}});
             const checked=reviewAdvice({answer},locale==="vi",
-              value=>declinesWork(value) || mentionsOffer(value,product) || proposesOutreach(value),objective.plan.draft,record.profile);
+              value=>declinesWork(value) || mentionsOffer(value,product) || proposesOutreach(value),request,record.profile);
             const result={key,source,deliverable:checked.decision,ownerRevision:correction?.feedback,task:objective.calls.at(-1).id,
               warnings:checked.replaced?.length?["unverified_reference"]:status==="draft"?[]:["incomplete"]};
             save({...objective,answers:correction?objective.answers.map(a=>a.key===key?result:a):[...objective.answers,result]});
@@ -437,12 +437,12 @@ export function localObjectives(http,execute) {
             finance||sales||key==="operations"||(campaign && !linked)?directions[key]:assignment+" "+directions[key]+
             " In basis cite the actual evidence and its limits. Do not introduce amounts or commitments."+(campaign?"":" In next give one specific follow-up.");
           const scoped=rehearsal && objective.trialContext;
-          const scopedCampaign=objective.trialContext && !short && !linked;
+          const scopedCampaign=campaign && objective.trialContext && !short && !linked;
           const experimentSource=scoped?objective.answers.find(a=>a.hypothesis):undefined;
           const answer=scoped?
-            await rehearse(ask,fields,objective.trialContext,correction?.feedback??objective.plan[key],experimentSource):await ask(key,prompt,
+            await rehearse(ask,fields,objective.trialContext,correction?.feedback??objective.plan[key],experimentSource):await ask(key,scopedCampaign?prompt+" Respect the owner’s constraints.":prompt,
             policyCheck?{goal,product:fields.product,evidence,correction:correction?.feedback}:
-            campaign && scopedCampaign?{assignment:objective.plan[key],product:fields.product,audience:fields.audience,previous,correction:correction?.feedback}:
+            scopedCampaign?{assignment:objective.plan[key],constraints:objective.trialContext,product:fields.product,audience:fields.audience,previous,correction:correction?.feedback}:
             invitation?{film:short.film.captions,audience:fields.audience,previous,correction:correction?.feedback}:
             {...(sales||finance?{}:key==="operations"?{assignment:refocused?correction.feedback:objective.plan[key],preview:preview && {...preview,silent:true}}:{goal,assignment:objective.plan[key]}),fields:finance?{entries:fields.entries,direction:fields.direction}:fields,evidence,experiment:objective.variable && (campaign || key==="operations")?objective.plan.strategy:undefined,film:short?.warnings.length?undefined:short?.film?.captions,
               previous:sales||finance||refocused?undefined:previous,correction:refocused?undefined:correction?.feedback},

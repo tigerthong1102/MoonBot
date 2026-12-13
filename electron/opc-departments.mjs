@@ -34,8 +34,6 @@ export async function assemble(ask,goal,profile,outcome) {
       !Array.isArray(chosen) || chosen.some(k=>!tools.includes(k)) || new Set(chosen).size!==chosen.length) invalid();
   const source=reference==="none"?null:sources[reference];
   const advice={roles:[],lead:"ken",missing:[],found,source:null};
-  // Some local models return "advise" alongside multiple concrete jobs.
-  // Only propose private work for review when each has an eligible clause.
   const privateJobs=intent==="advise" && !source && !outcome && chosen.length>1 &&
     chosen.every(k=>k==="marketing" || k==="operations") && openParts(goal);
   if (intent==="advise" && !privateJobs) return advice;
@@ -53,7 +51,6 @@ export async function assemble(ask,goal,profile,outcome) {
 
 const exclusion=/^(?:(?:please|vui lòng|xin)\s+)?(?:không|chưa|đừng|cấm|do not|don['’]t|never|no|without|avoid)(?:\s|$)/iu;
 
-// Preserve quoted material and keep each prohibition with its continuations.
 function clauses(goal) {
   if (/["“”‘’]|(?:^|\s)'[^']+'/u.test(goal)) return;
   const pieces=[];
@@ -92,8 +89,6 @@ function openParts(goal) {
   if (n>=2 && n<=8) return {parts,constraints};
 }
 
-// A second pass can split private work into multiple outputs without adding
-// a planning call or granting any research, contact or ledger capability.
 export async function privatePlan(ask,job,profile) {
   if (!job.autoTeam || job.reuse || job.outcome || job.sourceUrl || job.missing?.length ||
       !job.roles.every(k=>["draft","operations","marketing"].includes(k))) return;

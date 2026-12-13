@@ -117,6 +117,34 @@ it("recovers an uncovered private assignment without a new planning call or wide
   expect((await store.run({...execute,action:"kenAccept",checkedFacts:true,revision:corrected.revision})).error).toBe("opc_invalid");
 });
 
+it.each([["3",true],["4",false]])("checks Room %s against the owner's revision for Room 3",async(room,ok)=>{
+  const {store,execute,page,calls}=await setup(["operations"],"Write a welcome note and test a form.",undefined,
+    {private:{p0:"draft",p1:"operations"}});
+  const first=(await store.run(execute)).data;
+  const feedback="Mention Room 3 as the workshop location.";
+  page.privateDraft="Welcome to the workshop in Room "+room+".";
+  const next=(await store.run({...execute,action:"kenCorrect",role:"draft",revision:first.revision,feedback,limit:7})).data;
+  const [draft,trial]=next.objective.answers;
+  expect(calls.at(-2).data.goal).toBe(first.objective.plan.draft+"\n"+feedback);
+  expect(draft.warnings).toEqual(ok?[]:["unverified_reference"]);
+  expect(draft.deliverable===page.privateDraft).toBe(ok);
+  expect(trial).toEqual(first.objective.answers[1]);
+});
+
+it("keeps owner exclusions in scoped promotions without the other assignment",async()=>{
+  const goal="Write a promotional post and test the signup form. Do not mention travel.";
+  const {job,calls,store,execute}=await setup(["marketing","operations"],goal,undefined,
+    {private:{marketing:"p0",operations:"p1"}});
+  expect(job.trialContext).toEqual(["Do not mention travel."]);
+  const review=(await store.run(execute)).data;
+  expect(review.objective.status).toBe("review");
+  const post=calls.find(c=>c.keys.includes("channel"));
+  expect(post.data).toEqual({assignment:"Write a promotional post",constraints:job.trialContext,
+    product:profile.product,audience:profile.audience});
+  expect(JSON.stringify(post.data)).not.toContain("signup");
+  expect(calls).toHaveLength(5);
+});
+
 it("briefs Ken on the owner's revision without changing the original plan or sending it to other workers",async()=>{
   const {store,execute,calls,page}=await setup(["operations"],"Write a note and test a form.",undefined,
     {private:{p0:"draft",p1:"operations"}});

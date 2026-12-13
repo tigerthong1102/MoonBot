@@ -1065,3 +1065,16 @@ it.each([
   expect(approval.data?.objective?.status==="accepted").toBe(ok);
   expect(calls).toHaveLength(1);
 });
+
+it.each([[3,"3",true],[0,"0",true],[3,"4",false],[3,"3%",false],[3,"8",false],[undefined,"0",false]])(
+  "checks a reported shortfall of %s against the latest measured gap when Ken says %s",async(gap,claim,ok)=>{
+    const {discuss}=await import("./opc-room.mjs");
+    const job={room:[{target:"ken",question:"How large is the measured shortfall?"}],answers:[],
+      summary:{decision:"Review progress."},measurements:[{gap:8},{gap}]};
+    const answer="The shortfall is "+claim+".";
+    const reply=await discuss(job,async(_,prompt,data)=>{
+      expect(data.context.outcome).toBe(gap);
+      return {answer};
+    });
+    expect(reply).toBe(ok?answer:undefined);
+  });

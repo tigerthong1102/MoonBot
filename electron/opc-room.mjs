@@ -69,7 +69,8 @@ export async function discuss(job,ask,locale) {
   if (length>maxLength || (length===maxLength && !/[.!?。？！][”’"')]*$/u.test(reply.answer.trimEnd())))
     throw new Fault(409,"opc_local_failed");
   if (context && unsupportedFigure(reply.answer,[question,...shared.map(m=>m.question),context.goal,
-    context.decision,context.next,context.risks,context.existingFilm?.title,context.outcome,context.check])) return;
+    context.decision,context.next,context.risks,context.existingFilm?.title,
+    Number.isFinite(context.outcome)?String(context.outcome):undefined,context.check])) return;
   return reply.answer;
 }
 

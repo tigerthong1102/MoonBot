@@ -30,8 +30,6 @@ export function financeReview(fields,answer,warnings) {
 }
 
 function figures(text) {
-  // Only consecutive markers at the start of a line are formatting. Numbers
-  // inside a list item (including decimals) still need an owner source.
   let next=1;
   const prose=text.normalize("NFKC").replace(/^[ \t]*([1-9]\d?)[.)][ \t]+(?=\S)/gmu,
     (marker,n)=>{

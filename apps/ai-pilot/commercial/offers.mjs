@@ -6,8 +6,7 @@ const initial = plans.map((p) => ({ ...p, available: true, models, daily: null, 
 function check(ok, code = "invalid_catalog") {
   if (!ok) throw new Fault(409, code);
 }
-function validate(p, i) {
-  const base = plans[i];
+function validate(p, base) {
   check(base && p && typeof p === "object" && Object.entries(base).every(([k, v]) => k === "name" || p[k] === v));
   const { name, available, models: approved, daily, weekly, concurrency } = p;
   const limit = (n) => n === null || (Number.isSafeInteger(n) && n > 0 && n <= base.allowance);
@@ -34,9 +33,20 @@ function validate(p, i) {
 export function offers({ ledger, get, run, audit }) {
   ledger.tx(() => {
     ledger.db.exec(`CREATE TABLE IF NOT EXISTS ai_catalog(revision INTEGER PRIMARY KEY,terms TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS ai_rates(revision INTEGER PRIMARY KEY,plan TEXT NOT NULL,price TEXT UNIQUE NOT NULL,amount INTEGER NOT NULL,allowance INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS ai_usage_window ON requests(owner,created);`);
     run("INSERT OR IGNORE INTO ai_catalog VALUES(1,?)", JSON.stringify(initial));
   });
+  function rates(revision) {
+    return plans.map((p) => {
+      const row = get(
+        "SELECT price,amount,allowance FROM ai_rates WHERE plan=? AND revision<=? ORDER BY revision DESC LIMIT 1",
+        p.id,
+        revision,
+      );
+      return row ? { ...p, ...row } : p;
+    });
+  }
   function read(revision) {
     const row =
       revision === undefined
@@ -45,17 +55,46 @@ export function offers({ ledger, get, run, audit }) {
     check(row, "unknown_catalog");
     const items = JSON.parse(row.terms);
     check(Array.isArray(items) && items.length === plans.length);
-    return { revision: row.revision, plans: items.map(validate) };
+    const bases = rates(row.revision);
+    return { revision: row.revision, plans: items.map((p, i) => validate(p, bases[i])) };
   }
   function publish(actor, expected, items) {
+    return ledger.tx(() => publishInside(actor, expected, items));
+  }
+  function publishInside(actor, expected, items) {
+    check(read().revision === expected, "stale_catalog");
+    check(Array.isArray(items) && items.length === plans.length);
+    const bases = rates(expected + 1);
+    const normalized = items.map((p, i) => validate(p, bases[i]));
+    check(new Set(normalized.map((p) => p.name.toLowerCase())).size === plans.length);
+    const revision = expected + 1;
+    run("INSERT INTO ai_catalog VALUES(?,?)", revision, JSON.stringify(normalized));
+    audit("catalog", String(revision), { actor, previous: expected });
+    return revision;
+  }
+  // Called only after Paddle confirms the new price against the existing product.
+  function recordRate(actor, expected, { plan, price, amount, allowance }) {
     return ledger.tx(() => {
-      check(read().revision === expected, "stale_catalog");
-      check(Array.isArray(items) && items.length === plans.length);
-      const normalized = items.map(validate);
-      check(new Set(normalized.map((p) => p.name.toLowerCase())).size === plans.length);
-      const revision = expected + 1;
-      run("INSERT INTO ai_catalog VALUES(?,?)", revision, JSON.stringify(normalized));
-      audit("catalog", String(revision), { actor, previous: expected });
+      const current = read();
+      check(current.revision === expected, "stale_catalog");
+      const p = current.plans.find((x) => x.id === plan);
+      check(
+        p &&
+          typeof price === "string" &&
+          /^pri_[a-z0-9]{26}$/.test(price) &&
+          Number.isSafeInteger(amount) &&
+          amount > 0 &&
+          amount <= 99999999 &&
+          Number.isSafeInteger(allowance) &&
+          allowance > 0 &&
+          allowance <= amount * 10000,
+      );
+      check(!get("SELECT 1 FROM ai_rates WHERE price=?", price), "price_reused");
+      run("INSERT INTO ai_rates VALUES(?,?,?,?,?)", expected + 1, plan, price, amount, allowance);
+      const before = { amount: p.amount, allowance: p.allowance };
+      Object.assign(p, { price, amount, allowance });
+      const revision = publishInside(actor, expected, current.plans);
+      audit("rate", plan, { actor, revision, price, before, amount, allowance });
       return revision;
     });
   }
@@ -92,5 +131,5 @@ export function offers({ ledger, get, run, audit }) {
       check(used + amount <= limit, days === 1 ? "daily_limit" : "weekly_limit");
     }
   }
-  return { read, publish, sale, permitted, admit };
+  return { read, publish, sale, permitted, admit, recordRate };
 }

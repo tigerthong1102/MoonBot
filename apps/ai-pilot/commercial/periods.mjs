@@ -102,10 +102,11 @@ export function periods(ledger, environment) {
     );
   }
   function order(owner, planId, expected = 1, restart = null) {
-    const p = planFor(planId);
+    planFor(planId);
     return ledger.tx(() => {
       enabled("checkout", owner);
       const revision = catalog.sale(planId, expected);
+      const p = catalog.read(revision).plans.find((x) => x.id === planId);
       const current = contract(owner);
       if (restart) {
         requireState(current?.orderId === restart && restartable(current), "subscription_changed");
@@ -137,10 +138,11 @@ export function periods(ledger, environment) {
     });
   }
   function grant(c, { payment, subscription, plan, start, end, fee, tax, invoice }) {
-    const p = planFor(plan);
+    planFor(plan);
     return ledger.tx(() => {
       ledger.requireOpen(c.owner);
       const current = contract(c.owner, c.orderId);
+      const p = catalog.read(current?.revision).plans.find((x) => x.id === plan);
       requireState(
         current?.orderId === c.orderId && current.customer === c.customer && c.customer && subscription && payment,
       );

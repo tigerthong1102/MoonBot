@@ -47,6 +47,24 @@ async function setup(onCall=()=>{},fields={}) {
   return {prompts,store,session,plan,read,next};
 }
 it.each([
+  ["Contact Bakery for details.",false],
+  ["Free delivery is included.",true],
+  ["Receive a discount today.",true],
+  ["Tặng kèm đồ uống.",true],
+])("distinguishes approved product compounds from added offers in %s",async(extra,blocked)=>{
+  const strategy="Introduce gluten-free cookies to visitors.";
+  const deliverable="Discover our Gluten-free cookies. "+extra;
+  const {store,plan,next}=await setup(n=>n===1?{strategy}:n===2?{deliverable}:{},{product:"Gluten-free cookies"});
+  const proposed=(await store.run({...plan,roles:["marketing"]})).data;
+  expect(proposed.objective.plan.strategy).toBe(strategy);
+  const review=(await store.run(next(proposed))).data;
+  expect(review.objective.answers[0].warnings.includes("offer")).toBe(blocked);
+  const result=await store.run({...next(review,"kenAccept"),checkedFacts:true});
+  if (blocked) expect(result.error).toBe("opc_invalid");
+  else expect(result.data?.objective.status).toBe("accepted");
+});
+
+it.each([
   ["Hello studio 54, please confirm your requirements for APP 8.",false],
   ["Hello studio 54, APP 8 costs $90 per seat.",true],
   ["Hello studio 54, please confirm your requirements for App 82.",true],

@@ -11,7 +11,15 @@ import {installedModel,query} from "./opc-ollama.mjs";
 const check=(ok,code="opc_changed")=>{if(!ok)throw new Fault(409,code);};
 const plain=(s,n)=>typeof s==="string" && s.trim().length>0 && s.length<=n && !/[\p{Cc}]/u.test(s.replace(/[\t\n]/g,""));
 const rolesLimit=roles=>roles.length+6;
-const offer=value=>/miễn phí|giảm giá|chiết khấu|tặng kèm|\b(free|discount|complimentary|guaranteed)\b/iu.test(value.normalize("NFC"));
+function mentionsOffer(value,product) {
+  const name=product?.normalize("NFC").toLowerCase();
+  let text=value.normalize("NFC").toLowerCase();
+  if (name) {
+    const literal=name.replace(/(\p{L})[-‐‑]free\b/gu,"$1");
+    if (literal!==name) text=text.replaceAll(name,()=>literal);
+  }
+  return /miễn phí|giảm giá|chiết khấu|tặng kèm|\b(free|discount|complimentary|guaranteed)\b/iu.test(text);
+}
 const chief={id:"ken",name:"Ken",chiefOfStaff:true};
 
 async function research(http,signal) {
@@ -134,6 +142,7 @@ export function localObjectives(http,execute) {
         return answer;
       }
       const {goal,roles}=objective;
+      const offer=value=>mentionsOffer(value,record.profile.product);
       if (planning) {
         const {product,audience,stage}=record.profile;
         const plan=await ask("ken","You are Ken, the chief of staff. You are planning future work, not reporting results. Define a practical plan. Write a testable assignment for each selected role. Each role prepares written drafts for future work only. This is a pre-launch plan, no execution has happened. State missing information or uncertainties. Internal drafts only. No sending, free offers, discounts or commitments. Research is limited to public n8n pricing. Do not include any new roles.",

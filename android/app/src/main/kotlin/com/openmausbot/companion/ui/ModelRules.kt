@@ -48,6 +48,13 @@ object ModelRules {
         return out
     }
 
+    fun filterModels(choices: List<ModelChoice>, query: String): List<ModelChoice> {
+        val term = query.trim()
+        return if (term.isEmpty()) choices else choices.filter {
+            it.id.contains(term, ignoreCase = true) || it.label.contains(term, ignoreCase = true)
+        }
+    }
+
     fun effortLevels(instance: Instance?): List<String> =
         (instance?.capabilities?.effortLevels ?: emptyList()).filter { it.isNotEmpty() }.distinct()
 

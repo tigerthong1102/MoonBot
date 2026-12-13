@@ -316,6 +316,12 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
       return config.catalog === "openai" ? { reasoning_effort: variant } : openRouter ? { reasoning: { effort: variant } } : {};
     };
 
+    const clearAccountCatalog = () => {
+      if (!openRouter) return;
+      catalog = config.model ? { default: config.model, options: [{ id: config.model, label: config.model, custom: true }] } : NO_MODELS;
+      textOnly.clear();
+      reasoningMetadata.clear();
+    };
     const fetchModels = async () => {
       if (!apiKey) return;
       if (ollamaCandidate && await listOllama()) return;
@@ -355,11 +361,12 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
             // Native LM Studio catalog unavailable; try OpenAI-compatible /models below.
           }
         }
-        const response = await fetch(`${config.url}/models`, {
+        const response = await fetch(openRouter ? `${config.url}/models/user` : `${config.url}/models`, {
+          ...(openRouter ? { redirect: "error" as const } : {}),
           headers: { authorization: `Bearer ${apiKey}` },
           signal: AbortSignal.timeout(8_000),
         });
-        if (!response.ok) return;
+        if (!response.ok) return clearAccountCatalog();
         type Row = OpenRouterModelRow & Record<string, unknown> & { name?: unknown; created?: unknown; owned_by?: unknown };
         const json = await response.json() as { data?: Row[] } | Row[];
         let rows = Array.isArray(json) ? json : Array.isArray(json.data) ? json.data : [];
@@ -387,7 +394,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
             ...(config.catalog === "openai" || glm ? {} : { custom: true }),
           });
         }
-        if (!options.length) return;
+        if (!options.length) return clearAccountCatalog();
         if (openRouter) textOnly = new Set(textOnlyModels(rows));
         // llama.cpp serves its configured slot size, which can be below the model's training window; never autoload.
         const servingWindows = new Map<string, number>();
@@ -416,7 +423,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
           ordered.unshift({ id: config.model, label: config.model, ...(contextWindow ? { contextWindow } : {}), custom: true });
         }
         catalog = { default: config.model ?? freeDefault(freeTools) ?? ordered[0].id, options: ordered };
-      } catch {}
+      } catch { clearAccountCatalog(); }
     };
     const loading = apiKey ? Promise.all([
       config.model ? null : freeTier().then((free) => {

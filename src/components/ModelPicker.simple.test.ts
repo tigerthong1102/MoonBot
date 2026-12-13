@@ -221,7 +221,7 @@ describe("the model picker in Simple mode", () => {
     expect(html).not.toContain("data-simple-key");
     expect(html).not.toContain("(API key)");
     expect(labels(opened, "codex")).toEqual(["GPT-5.6"]);
-    expect(labels(opened, "pi")).toEqual(["Llama 4", "Gemma 4", "Qwen 3"]);
+    expect(labels(opened, "pi")).toEqual(["Llama 4", "Gemma 4", "Qwen 3", "Mistral Small", "Phi 4", "DeepSeek R2", "Granite 4"]);
   });
 
   const signedOutGrok = (): InstanceInfo => ({
@@ -345,10 +345,13 @@ describe("the model picker in Simple mode", () => {
     expect(html).toMatch(/title="Sonnet 5\.5( · [^"]+)?"/);
   });
 
-  it("opens a provider's long list in place with Show all, and offers a search once the menu holds more than twelve models", () => {
+  it("opens the complete catalog with optional folding, and offers a search once the menu holds more than twelve models", () => {
     fixture.instances = [claude(true, many(15))];
     const forBot = bot(undefined, "claude", "model-1");
-    const opened = open(forBot);
+    const initial = open(forBot);
+    expect(labels(initial)).toHaveLength(14);
+    toggle(initial);
+    const opened = render(forBot);
     const suggested = labels(opened);
     expect(suggested).toEqual(["Model 2", "Model 3", "Model 4", "Model 5"]);
     expect(group(opened, "claude")!.body).toMatchObject({ toggle: "more", total: 15 });
@@ -381,11 +384,28 @@ describe("the model picker in Simple mode", () => {
     expect(menu(none.html)).toContain("Nothing matches “zzz”");
   });
 
+  it("shows and searches the whole connected catalog without changing the selected model", () => {
+    const options = many(512).map((item) => ({ ...item, custom: true }));
+    const account = engine("personal", "openai-compat", "OpenRouter", "api", options);
+    fixture.instances = [account, local];
+    const forBot = bot(undefined, "personal", "model-1");
+    const opened = open(forBot);
+    expect(labels(opened, "personal")).toHaveLength(511);
+    expect(labels(opened, "personal")).toContain("Model 512");
+    pane(opened)!.props.onQuery("model-512");
+    const searched = render(forBot);
+    expect(labels(searched, "personal")).toEqual(["Model 512"]);
+    expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "setModel" }));
+    pane(searched)!.props.onPick(account, "model-512");
+    expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({
+      type: "setModel", selection: expect.objectContaining({ instanceId: "personal", model: "model-512" }),
+    }));
+  });
+
   it("folds an opened list back from the same row", () => {
     fixture.instances = [claude(true, many(8))];
     const forBot = bot(undefined, "claude", "model-1");
-    toggle(open(forBot));
-    const opened = render(forBot);
+    const opened = open(forBot);
     expect(labels(opened)).toHaveLength(7);
     toggle(opened);
     const folded = render(forBot);
@@ -400,9 +420,7 @@ describe("the model picker in Simple mode", () => {
     fixture.instances = [claude(), local];
     const forBot = bot();
     const opened = open(forBot);
-    expect(labels(opened, "pi")).toEqual(["Llama 4", "Gemma 4", "Qwen 3"]);
-    toggle(opened, "pi");
-    expect(labels(render(forBot), "pi")).toEqual(["Llama 4", "Gemma 4", "Qwen 3", "Mistral Small", "Phi 4", "DeepSeek R2", "Granite 4"]);
+    expect(labels(opened, "pi")).toEqual(["Llama 4", "Gemma 4", "Qwen 3", "Mistral Small", "Phi 4", "DeepSeek R2", "Granite 4"]);
     pane(render(forBot))!.props.onPick(local, "granite");
     expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({
       type: "setModel", selection: expect.objectContaining({ instanceId: "pi", model: "granite" }),
@@ -414,8 +432,7 @@ describe("the model picker in Simple mode", () => {
     const onThisMac: Option[] = [{ id: "ollama::qwen3", label: "qwen3 (Ollama)", custom: true }, { id: "ollama::llama4", label: "llama4 (Ollama)", custom: true, loaded: true }];
     fixture.instances = [claude(true, [...own, ...onThisMac])];
     const forBot = bot(undefined, "claude", "model-1");
-    toggle(open(forBot));
-    const all = render(forBot);
+    const all = open(forBot);
     expect(labels(all)).toEqual(["Model 2", "Model 3", "Model 4", "Model 5", "Model 6", "llama4 (Ollama)", "qwen3 (Ollama)"]);
     expect(group(all, "claude")!.body).toMatchObject({ localFrom: 5 });
     const html = region(menu(all.html), 'data-simple-provider="claude"', "data-simple-effort-band");
@@ -920,6 +937,9 @@ describe("the model picker in Simple mode", () => {
     const opened = open(forBot);
     expect(fixture.refreshModels).not.toHaveBeenCalled();
     toggle(opened, "codex");
+    toggle(render(forBot), "codex");
+    toggle(render(forBot));
+    toggle(render(forBot), "pi");
     expect(fixture.refreshModels).not.toHaveBeenCalled();
     toggle(render(forBot));
     expect(fixture.refreshModels).toHaveBeenCalledExactlyOnceWith("claude");
@@ -1097,7 +1117,7 @@ describe("every capability of the picker stays reachable", () => {
     expect(missingFrom(before)).toEqual([]);
 
     props.onToggle(local);
-    expect(labels(render(forBot), "pi").length).toBeGreaterThan(labels(opened, "pi").length);
+    expect(labels(render(forBot), "pi").length).toBeLessThan(labels(opened, "pi").length);
     props.onSetUp(signedOutWork, false);
     const full = render(forBot);
     const fullHtml = menu(full.html);
@@ -1151,7 +1171,10 @@ describe("every capability of the picker stays reachable", () => {
       .filter((node) => node.type === ModelRow)
       .map((node) => (node.props.option as { id: string }).id);
     const before = open(forBot);
-    expect(idsOf(before)[0]).toBe("model-2");
+    expect(idsOf(before)).toEqual(options.map((option) => option.id));
+    const fold = before.nodes.find((node) => typeof node.props.onClick === "function" && renderToStaticMarkup(node).includes("Show suggested"));
+    (fold!.props.onClick as () => void)();
+    expect(idsOf(render(forBot))[0]).toBe("model-2");
     toggleFavoriteModel("claude", "model-8");
     const opened = render(forBot);
     expect(idsOf(opened)[0]).toBe("model-8");
@@ -1191,7 +1214,7 @@ describe("every capability of the picker stays reachable", () => {
       "engine name, refresh and version": html.includes("data-model-refresh") && html.includes("2.1.300"),
       "the Claude account select": html.includes('aria-label="Account"'),
       "the engine's update notice": html.includes("Update Claude"),
-      "suggested models, the default and the bot's model tagged": html.includes(">Suggested<") && html.includes("(bot&#x27;s model)"),
+      "all models, the default and the bot's model tagged": html.includes(">All models · ") && html.includes("(bot&#x27;s model)"),
       "effort select": html.includes('aria-label="Reasoning effort"'),
       "local models": html.includes("data-model-local-entry") && html.includes("1 available"),
       "providers and accounts, and API keys": html.includes("Model providers and accounts") && html.includes("data-model-add-api-keys"),

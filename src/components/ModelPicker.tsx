@@ -218,11 +218,11 @@ export function ModelPicker({
   const motion = useMenuMotion(open && !locked);
   const [railId, setRailId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useState(true);
   const [loadingInstances, setLoadingInstances] = useState(false);
   const [refreshingId, setRefreshingId] = useState<string | null>(null);
   const [probing, setProbing] = useState<ReadonlySet<string>>(() => new Set());
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const advanced = useAdvancedMode();
   const starred = useFavoriteModels();
   const ownerOrAdmin = useOwnerOrAdmin();
@@ -362,7 +362,7 @@ export function ModelPicker({
 
   const resetList = () => {
     setQuery("");
-    setShowAll(false);
+    setShowAll(true);
   };
 
   const openFor = (instance: InstanceInfo | undefined) => {
@@ -418,7 +418,7 @@ export function ModelPicker({
     const initial = pickerInstances.find((instance) => instance.instanceId === selection.instanceId) ?? pickerInstances[0];
     setRailId(initial?.instanceId ?? null);
     setFullView(false);
-    setExpanded(new Set());
+    setCollapsed(new Set());
     setPlacement(null);
     openFor(initial);
     focusOnPlace.current = "";
@@ -653,13 +653,13 @@ export function ModelPicker({
     </button>
   ) : <SimpleModelTrigger {...triggerProps} active={active} selection={selection} attention={attention} contained={contained} size={size} folded={folded} summary={summary} />;
 
-  const simpleMenu = simpleView ? simpleModelMenu({
+  const simpleMenu = motion.shown && simpleView ? simpleModelMenu({
     instances,
     listed: simpleInstances,
     selection,
     bot: { name: profile.name, selection: profile.modelSelection, follows },
     query,
-    expanded,
+    expanded: new Set(simpleInstances.map(({ instanceId }) => instanceId).filter((id) => !collapsed.has(id))),
     probing,
     loading: loadingInstances,
     refreshing: refreshingId,
@@ -667,7 +667,7 @@ export function ModelPicker({
     hiddenSignInForOwn,
   }) : null;
 
-  const fullPane = (
+  const fullPane = motion.shown && !simpleView && (
     <>
       {fullView && !advanced && (
         <div className="shrink-0 border-b-[0.5px] border-ink/10 p-1.5">
@@ -940,11 +940,11 @@ export function ModelPicker({
           onPickCurrent={() => close(true)}
           onFollowBot={pickBotModel}
           onToggle={(instance) => {
-            const opening = !expanded.has(instance.instanceId);
-            setExpanded((current) => {
+            const opening = collapsed.has(instance.instanceId);
+            setCollapsed((current) => {
               const next = new Set(current);
-              if (opening) next.add(instance.instanceId);
-              else next.delete(instance.instanceId);
+              if (opening) next.delete(instance.instanceId);
+              else next.add(instance.instanceId);
               return next;
             });
             if (opening) lookForLocalIn(instance);

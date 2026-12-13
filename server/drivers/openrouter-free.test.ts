@@ -46,7 +46,7 @@ function stubOpenRouter(options: {
         ? new Response("upstream down", { status: 503 })
         : Response.json({ data: { is_free_tier: options.freeTier, label: "fixture", usage: 0 } });
     }
-    if (url === `${OPENROUTER}/models`) {
+    if (url === `${OPENROUTER}/models/user`) {
       await options.modelsReady;
       return Response.json({ data: options.rows ?? CATALOG });
     }
@@ -260,6 +260,9 @@ describe("free OpenRouter models", () => {
       const label = (id: string) => instance.models.options.find((option) => option.id === id)?.label;
       expect(label("google/lyria-3-pro-preview")).toBe("Google: Lyria 3 Pro Preview (free)");
       expect(label("deepseek/deepseek-v4.1-flash-1017")).toBe("DeepSeek: DeepSeek V4.1 Flash 1017");
+      expect(calls.filter(({ url }) => url.includes("/models"))).toEqual([
+        { url: `${OPENROUTER}/models/user`, authorization: `Bearer ${key}`, redirect: "error" },
+      ]);
       const keyCalls = calls.filter((call) => call.url.endsWith("/key"));
       expect(keyCalls).toEqual([{ url: `${OPENROUTER}/key`, authorization: `Bearer ${key}`, redirect: "manual" }]);
     } finally {
@@ -273,6 +276,39 @@ describe("free OpenRouter models", () => {
     const instance = await openRouterInstance(fixtureKey());
     try {
       expect(instance.models.default).toBe("xingchen-agi/xing4.0-29b-a4b:free");
+    } finally {
+      await instance.dispose();
+    }
+  });
+
+  it("keeps the last model of a large account and clears withdrawn rows on refresh", async () => {
+    const rows: Row[] = Array.from({ length: 512 }, (_, n) => ({ id: `vendor/model-${n}`, name: `Route ${n}` }));
+    rows.push({ id: "openai/gpt-6.3-astra", name: "Astra" });
+    const { calls, bodies } = stubOpenRouter({ freeTier: false, rows });
+    const instance = await openRouterInstance(fixtureKey(), { model: "vendor/model-0" });
+    const recorder = recordEvents(instance.adapter);
+    try {
+      expect(instance.models.options.map(({ id }) => id)).toEqual(rows.map(({ id }) => id));
+      await instance.adapter.sendTurn({ threadId: "large", text: "hello", model: "openai/gpt-6.3-astra" });
+      await recorder.until((event) => event.type === "turn.completed" && event.threadId === "large");
+      expect(bodies.map(({ model }) => model)).toEqual(["openai/gpt-6.3-astra"]);
+      rows.length = 0;
+      await instance.refreshModels?.();
+      expect(instance.models.options.map(({ id }) => id)).toEqual(["vendor/model-0"]);
+      expect(calls.some(({ url }) => url.endsWith("/models"))).toBe(false);
+    } finally {
+      recorder.stop();
+      await instance.dispose();
+    }
+  });
+
+  it("does not extend a managed allowance from the user's provider", async () => {
+    const { calls } = stubOpenRouter({ freeTier: false });
+    const instance = await openRouterInstance(fixtureKey(), { managedModels: ["policy/approved"] });
+    try {
+      await instance.refreshModels?.();
+      expect(instance.models.options.map(({ id }) => id)).toEqual(["policy/approved"]);
+      expect(calls).toEqual([]);
     } finally {
       await instance.dispose();
     }

@@ -646,7 +646,7 @@ describe("starring a model", () => {
     fixture.instances = [claude(numbered(8))];
     render(scout("model-0"));
     await openWith("click");
-    flushSync(() => showAll()!.click());
+    expect(showAll()).toBeUndefined();
     const star = starFor("Model 7")!;
     expect(star.getAttribute("aria-pressed")).toBe("false");
     flushSync(() => star.click());
@@ -682,7 +682,7 @@ describe("starring a model", () => {
     fixture.instances = [claude(numbered(8))];
     render(scout("model-0"));
     await openWith("click");
-    flushSync(() => document.querySelector<HTMLElement>("[data-simple-show-all]")!.click());
+    expect(document.querySelector("[data-simple-show-all]")?.getAttribute("aria-expanded")).toBe("true");
     flushSync(() => starFor("Model 7")!.click());
     const favorites = document.querySelector("[data-model-favorites]")!;
     const provider = document.querySelector("[data-simple-provider]")!;

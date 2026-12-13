@@ -20,6 +20,17 @@ class ModelRulesTest {
     private val saved = ModelSelection("codex", "gpt-5", effort = "medium")
 
     @Test
+    fun `large catalogs keep the last route searchable by id or name`() {
+        val rows = (1..512).map { "provider/route-$it" to "Model $it" }
+        val engine = instance("provider", default = rows.first().first, options = rows)
+        val choices = ModelRules.modelChoices(engine, rows.last().first)
+        assertEquals(512, ModelRules.filterModels(choices, " ").size)
+        assertEquals(listOf(choices.last()), ModelRules.filterModels(choices, " ROUTE-512 "))
+        assertEquals(listOf(choices.last()), ModelRules.filterModels(choices, "model 512"))
+        assertTrue(ModelRules.filterModels(choices, "unlisted").isEmpty())
+    }
+
+    @Test
     fun `available providers are offered, and an unavailable current one leads`() {
         assertEquals(listOf(codex, claude), ModelRules.instanceChoices(listOf(codex, claude, gone), saved))
         assertEquals(

@@ -225,7 +225,7 @@ export function localObjectives(http,execute) {
           const prompt=finance||sales||key==="operations"||(campaign && !linked)?directions[key]:assignment+" "+directions[key]+
             " In basis cite the actual evidence and its limits. Do not introduce amounts or commitments."+(campaign?"":" In next give one specific follow-up.");
           const answer=await ask(key,prompt,
-            {...(sales||finance?{}:{goal,assignment:objective.plan[key]}),fields:finance?{entries:fields.entries,direction:fields.direction}:fields,evidence,
+            {...(sales||finance?{}:{goal,assignment:objective.plan[key]}),fields:finance?{entries:fields.entries.map(({category})=>({category})),direction:fields.direction}:fields,evidence,
               previous:sales||finance?undefined:previous,correction:correction?.feedback},
             key==="operations"?["deliverable","metric"]:sales?["deliverable","pending"]:finance?["basis","deliverable"]:campaign?["deliverable",...(linked?["basis"]:[]),"cta","channel","next"]:["deliverable","basis","next"],
             linked?reference.task:undefined,finance?{basis:{enum:fields.entries.map(entry=>entry.category)},
@@ -262,7 +262,7 @@ export function localObjectives(http,execute) {
       const proposedSummary=await ask("ken",separateCash?
         "Choose the most useful owner review actions from the allowed options using the sales topic and pending check. A quote proves no sale. Finance is reviewed separately.":
         "You are editing a future plan before launch. Preserve the approved product scope. Address the founder in every recommendation. Assign internal work only to the founder. Never delegate to customers. Where cash is reviewed separately, discuss sales scope and leave out all financial analysis. A quote is never evidence of a sale, payment or revenue. No conclusions about profit or expense purpose. The supplied quote is authoritative for its stated scope. Never repeat JSON keys. Customer questions are requests, not facts. Leave amounts in the source panel. Never infer costs or dependencies from external references. Do not repeat draft errors or unconfirmed requests. No launch or outreach has started. In decision write a proposed action starting with a verb. In risks identify a concrete issue within the draft content. In next write the first check for the owner. Never report on actual progress, success, failure or number of existing customers.",
-        {goal,product:record.profile.product,results:objective.answers.map(answer=>reviewInput(answer,separateCash))},["decision","risks","next"],undefined,separateCash?mixedSchema:undefined);
+        {goal,product:record.profile.product,results:objective.answers.map(reviewInput)},["decision","risks","next"],undefined,separateCash?mixedSchema:undefined);
       const summary=reviewSummary(proposedSummary,record.profile.locale==="vi",offer,goal,record.profile,roles);
       return save({...objective,status:"review",summary,finishedAt:Date.now()});
     } catch(error) {

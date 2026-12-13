@@ -39,8 +39,6 @@ const mixed={
 };
 const pick=(set,key,vi)=>Object.hasOwn(set,key)?set[key][Number(vi)]:undefined;
 const choices=values=>({enum:Object.keys(values)});
-// Keep specialized questions available only when the inquiry supports them.
-// Unrecognized language falls back to clarifying the buyer's needs and scope.
 export function salesSchema(fields) {
   const q=fields.question.normalize("NFC").toLowerCase();
   const context=q+" "+fields.product.normalize("NFC").toLowerCase();

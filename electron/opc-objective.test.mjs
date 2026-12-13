@@ -161,6 +161,33 @@ it("charges only two explicitly approved extra turns to correct one role",async(
   expect(prompts[4].correction).toBe(request.feedback);
   expect(prompts[4].fields.customer).toBeUndefined();
 });
+it.each(["Đối chiếu dòng 'Thanh toán ngân hàng' trong báo cáo.","Kiểm tra hóa đơn A với báo cáo.","Match invoice B with the entry.",
+  "Vui lòng cung cấp bản sao chứng từ gốc.","Please upload the receipts."])(
+  "requires revision for an unsupported reference or document request %s",async deliverable=>{
+    const {store,plan,next}=await setup(n=>n===2?{deliverable}:{},
+      {cashSource:"Ledger",cash:"2026-12,USD,5.00,4.70\n2026-12-02,t1,ai,0.30"});
+    const proposal=(await store.run({...plan,roles:["finance"]})).data;
+    const review=(await store.run(next(proposal))).data;
+    expect(review.objective.answers[0].warnings).toContain("unverified_reference");
+    expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
+  });
+it("keeps the reconciled ledger in the owner view through finance review and revision",async()=>{
+  const cashSource="founder-private.csv";
+  const {store,plan,prompts,next}=await setup(()=>({}),{
+    cashSource,cash:"2026-12,USD,9876.54,9800.00\n2026-12-02,private-id,ai,76.54"
+  });
+  const proposed=(await store.run({...plan,roles:["finance"]})).data;
+  const review=(await store.run(next(proposed))).data;
+  const feedback="Ask which record to check.";
+  const revised=(await store.run({...next(review,"kenCorrect"),role:"finance",feedback,limit:5})).data;
+  for (const state of [review,revised]) {
+    expect(state.objective.answers[0].source).toBe(cashSource);
+    expect(state.objective.answers[0].exact).toContain("9,876.54 USD");
+  }
+  expect(prompts).toHaveLength(5);
+  expect(prompts[3].correction).toBe(feedback);
+  expect(JSON.stringify(prompts)).not.toMatch(/founder-private|private-id|876\.54|800\.00|76\.54|Cash out/);
+});
 it("records interrupted work on disk without silently re-running after unlock",async()=>{
   const gate=Promise.withResolvers(),entered=Promise.withResolvers();
   const {store,plan,session,prompts,next}=await setup(()=>{entered.resolve();return gate.promise;});
@@ -314,7 +341,8 @@ it("offers finance only recorded costs and blocks a fabricated subscription cate
     {cashSource:"Private",cash:"2026-12,USD,5.00,4.10\n2026-12-02,t1,ai,0.30\n2026-12-07,t2,cloud,0.60"});
   const proposed=(await store.run({...plan,roles:["finance"]})).data;
   const [answer]=(await store.run(next(proposed))).data.objective.answers;
-  expect(prompts[1].fields.entries).toEqual([{category:"AI",amount:"0.30 USD"},{category:"Cloud",amount:"0.60 USD"}]);
+  expect(prompts[1].fields.entries).toEqual([{category:"AI"},{category:"Cloud"}]);
+  expect(JSON.stringify(prompts)).not.toMatch(/0\.30 USD|0\.60 USD|0\.90 USD/);
   expect(answer.deliverable).toContain("-0.90 USD");
   expect(answer.deliverable).not.toContain("subscription");
   expect(answer.warnings).toContain("unverified_reference");

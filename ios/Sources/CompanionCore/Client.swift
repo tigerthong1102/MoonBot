@@ -806,7 +806,9 @@ public struct CompanionClient: Sendable {
         guard plan.active, plan.remaining > 0, plan.models.contains(model), !account.isEmpty,
               !text.isEmpty, text.utf8.count <= 12000 else { throw URLError(.badURL) }
         let body = ["account": account, "id": id, "period": plan.period, "model": model, "text": text]
-        let result = try await send(makeRequest("POST", "/api/commercial-draft", body: body), as: PlanReply.self)
+        var request = try makeRequest("POST", "/api/commercial-draft", body: body)
+        request.timeoutInterval = 300
+        let result = try await send(request, as: PlanReply.self)
         guard result.account == account, result.id == id, result.commercial.period == plan.period,
               result.commercial.valid, !result.reply.isEmpty else { throw URLError(.cannotParseResponse) }
         return result

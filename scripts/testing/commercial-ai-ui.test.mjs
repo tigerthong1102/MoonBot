@@ -352,3 +352,88 @@ it("keeps the requested email pinned until the customer chooses another and hand
     ["/otp", "two@example.org"],
   ]);
 });
+
+it("shows the quoted price for an unfinished order and the allowance under that contract", async () => {
+  const profile = { ...pendingProfile(), revision: 3, contractRevision: 1 };
+  await start(async () => Response.json(profile));
+  await vi.waitFor(() => expect(document.querySelector("#summary").textContent).toContain("Chưa xác nhận"));
+  expect(document.querySelector("#summary").textContent).toContain(
+    "StartupBot Plus · $19/tháng trước thuế · Hạn mức AI $10",
+  );
+  expect(document.querySelector("#plans button")).toBeNull();
+});
+
+it("shows the original invoice and retained amount, and binds changes and cancellation to the displayed terms", async () => {
+  const profile = {
+    ...pendingProfile(),
+    state: "active",
+    subscribed: true,
+    paddlePending: undefined,
+    renew: 1,
+    revision: 3,
+    contractRevision: 1,
+    subscriptionView: "first",
+    period: { plan: "plus", id: "p1", start: 1, end: 2, used: 0, allowance: 1e7, remaining: 1e7 },
+    payments: [
+      {
+        currency: "USD",
+        name: "Super Classic",
+        plan: "super",
+        amount: 9900,
+        tax: 990,
+        invoice: "INV-B",
+        resolution: "partial",
+        subtotal: 8000,
+        retainedTax: 800,
+        start: 1,
+      },
+    ],
+  };
+  const confirm = vi.fn(() => true);
+  vi.stubGlobal("confirm", confirm);
+  const changes = [];
+  await start(async (path, init) => {
+    if (path !== "/manage") return Response.json(profile);
+    const body = JSON.parse(init.body);
+    changes.push(body);
+    if (body.action === "change") Object.assign(profile, { nextPlan: "super", subscriptionView: "second" });
+    else profile.renew = 0;
+    return Response.json({});
+  });
+  const summary = () => document.querySelector("#summary").textContent;
+  await vi.waitFor(() => expect(document.querySelector("#plans button")).not.toBeNull());
+  const history = document.querySelector("#history").textContent;
+  expect(document.querySelector(".receipt strong").textContent).toBe("Super Classic");
+  expect([...document.querySelectorAll(".receipt dd")].map(e => e.textContent)).toEqual(["$99", "$9.90", "$108.90"]);
+  expect(history).toContain("INV-B");
+  expect(history).toContain("Còn lại $88 (đã gồm thuế)");
+  document.querySelector("#plans button").click();
+  await vi.waitFor(() => expect(summary()).toContain("Đã yêu cầu chuyển sang StartupBot Super"));
+  expect(summary()).toContain("$99/tháng trước thuế · Hạn mức AI $70");
+  expect(confirm.mock.calls[0][0]).toContain("$99/tháng trước thuế · Hạn mức AI $70");
+  expect(changes[0]).toMatchObject({
+    action: "change",
+    plan: "super",
+    revision: 3,
+    subscriptionView: "first",
+    amount: 9900,
+  });
+  const cancel = [...document.querySelectorAll("#summary button")].find(
+    (b) => b.textContent === "Hủy gia hạn",
+  );
+  cancel.click();
+  await vi.waitFor(() => expect(summary()).toContain("Không tự gia hạn"));
+  expect(summary()).not.toContain("Đã yêu cầu chuyển sang");
+  expect(changes[1]).toMatchObject({ action: "cancel", subscriptionView: "second" });
+});
+
+it("does not present an unresolved adjustment as a final balance", async () => {
+  const profile = pendingProfile();
+  profile.payments = [
+    { currency: "USD", name: "Plus", plan: "plus", amount: 2295, tax: 0, resolution: "review", subtotal: 0, retainedTax: 0, start: 1 },
+  ];
+  await start(async () => Response.json(profile));
+  await vi.waitFor(() => expect(document.querySelector(".receipt")?.textContent).toContain("Đang kiểm tra"));
+  expect(document.querySelector(".receipt").textContent).not.toContain("Còn lại");
+  expect(document.querySelector(".receipt dd").textContent).toBe("$22.95");
+});

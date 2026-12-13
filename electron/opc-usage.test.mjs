@@ -44,12 +44,12 @@ it("keeps an unsupported baseline suggestion out of both the draft and Ken decis
 
 it("keeps a separate operations call only when the film brief needs it",async()=>{
   const {assemble}=await import("./opc-departments.mjs");
-  const ask=async(_,__,data,keys)=>Object.fromEntries(keys.map(k=>[k,k==="lead"?"operations":k==="film"?"use":"skip"]));
+  const select=quality=>async()=>({intent:"produce",reference:"none",tools:quality?["film","operations"]:["film"]});
   const profile={product:"Animation"};
-  const basic=await assemble(ask,"Produce a film",profile);
+  const basic=await assemble(select(false),"Produce a film",profile);
   expect(basic.roles).toEqual(["film"]);
   expect(basic.lead).toBe("film");
-  expect((await assemble(ask,"Produce a film and a quality workflow",profile)).roles).toEqual(["film","operations"]);
+  expect((await assemble(select(true),"Produce a film and a quality workflow",profile)).roles).toEqual(["film","operations"]);
 });
 
 it("holds copy, channel and timing fixed for an audience test",async()=>{

@@ -222,7 +222,7 @@ export function localObjectives(http,execute) {
         save({...objective,calls:[...objective.calls.slice(0,-1),receipt]});
         check(valid,"opc_local_failed");
         const answer=JSON.parse(result.message.content);
-        check(Object.keys(answer).length===keys.length && keys.every(k=>plain(answer[k],1200)),"opc_local_failed");
+        check(Object.keys(answer).length===keys.length && keys.every(k=>constraints?.[k]?.type==="array"?Array.isArray(answer[k]):plain(answer[k],1200)),"opc_local_failed");
         return answer;
       }
       if (meeting) {
@@ -234,6 +234,13 @@ export function localObjectives(http,execute) {
         const {roles,missing,found,source,lead}=objective.reuse??await assemble(ask,objective.goal,record.profile,objective.outcome);
         current();
         if (objective.baseline && !roles.includes("film")) roles.splice(Number(roles.includes("research")),0,"film");
+        if (!roles.length && !missing.length && lead==="ken") {
+          const {product,audience,stage}=record.profile;
+          const proposal=await ask("ken","Act as the founder's CEO. Address this exact goal directly. In decision recommend a move and why it beats the alternative. In risks identify the critical uncertainty or cost. In next give the smallest reversible action and how to evaluate it. Respect exclusions. Ask only for decisive missing information. No external commitments or legal conclusions.",
+            {goal:objective.goal,product,audience,stage,found,outcome:objective.outcome},["decision","risks","next"]);
+          const summary=reviewSummary(proposal,record.profile.locale==="vi",value=>mentionsOffer(value,product),objective.goal,record.profile,roles);
+          return save({...objective,roles,lead,found,missing,summary,status:"review",finishedAt:Date.now()});
+        }
         const models=await roster(http,signal,roles,objective.model,objective.digest);
         current();
         objective={...objective,roles,lead,missing,found,sourceUrl:source,roster:models,limit:roles.length+(objective.reuse?2:3)-Number(!!objective.heldFilm)};
@@ -253,7 +260,7 @@ export function localObjectives(http,execute) {
         const plan=buyerOnly?await ask("ken",
           "Choose one buyer test for the unchanged film. Select pitch to change the invitation or audience to change who sees it. Ask about budget authority or quote scope. Only ask for reach if unknown. Owner reports are unverified.",
           {goal,audience,business:objective.baseline.business,outcome:objective.outcome},
-          ["variable","questions"],undefined,{variable:change,questions}):await ask("ken","Plan the founder's goal as Ken. Keep the product, scope and timeframe. A target is not an existing customer, order or result. Name missing information. Write a testable assignment only for each listed scope. Sales and finance have fixed instructions. Internal drafts only. No sending, discounts, commitments or invented facts. A research source is reference material only."+
+          ["variable","questions"],undefined,{variable:change,questions}):await ask("ken","As CEO recommend the highest-value next step and why. Keep the product, scope and timeframe. A target is not an existing customer, order or result. Name missing information. Write a testable assignment only for each listed scope. Sales and finance have fixed instructions. Internal drafts only. No sending, discounts, commitments or invented facts. A research source is reference material only."+
           (questions?" Select the most useful buyer question. Use exposure for unknown reach, budget for purchase authority or the business type for quote scope.":"")+
           (objective.locality?" Use location and business form only to frame a question for the owner. Do not recommend forming, filing or changing a company. Only suggest a check, never assert a law, fee, deadline, permission or compliance. Avoid staffing beyond the selected tasks.":"")+
           (change?" Select one allowed variable for the shortfall and adapt assignments to it. Owner reports are unverified. No evidence of exposure means demand is unknown.":""),

@@ -36,7 +36,11 @@ async function setup(lead="film",request=goal,post) {
     calls.push({model:input.model,data,keys:Object.keys(input.format.properties)});
     const answer=Object.fromEntries(Object.entries(input.format.properties).map(([key,field])=>
       [key,field.enum?.[0]??"Original work for the audience"]));
-    if (answer.lead) answer.lead=lead;
+    if (answer.tools) {
+      answer.intent=lead==="ken"?"advise":"produce";
+      answer.reference=lead==="sales"?"none":"youtube";
+      answer.tools=lead==="ken"?["film"]:lead==="film"?["film","marketing"]:[lead];
+    }
     if (answer.channel && data.film) answer.deliverable=post??"Light follows a firefly across the ocean.";
     if (answer.title) Object.assign(answer,{title:"Light",opening:"A light crosses the ocean",turn:"The wind howls",endingLine:"Home shines again"});
     if (answer.basis) answer.basis="YouTube policy";
@@ -159,8 +163,8 @@ it("keeps a short marketing post unrelated to animation",async()=>{
   const {assemble}=await import("./opc-departments.mjs");
   const brief={...profile,product:"Garden service"};
   const result=await assemble(async(_,__,data,keys)=>{
-    expect(keys).not.toContain("film");
-    return Object.fromEntries(keys.map(k=>[k,k==="lead"?"marketing":"skip"]));
+    expect(keys).toEqual(["deliverables","intent","reference","tools"]);
+    return {intent:"produce",reference:"none",tools:["marketing"]};
   },"Create a short marketing post for our gardening service",brief);
   expect(result.roles).toEqual(["marketing"]);
 });
@@ -421,4 +425,20 @@ it.each(["same","different excerpt","different worker","offline","moved tag"])("
     expect(row.objective.calls[1].role).toBe("research");
     expect(research.task).not.toBe(first.objective.answers[0].task);
   }
+});
+
+it("lets Ken advise without a department or public lookup despite keywords in the goal",async()=>{
+  const {calls,sources,job,store,execute}=await setup("ken","Compare our options. Do not produce a film, research YouTube, or prepare marketing.");
+  expect(job.status).toBe("review");
+  expect(job.roles).toEqual([]);
+  expect(job.summary.decision).toBeTruthy();
+  expect(calls.map(c=>c.model)).toEqual([model,model]);
+  expect(sources).toEqual([]);
+  expect(JSON.stringify(calls)).not.toContain("Private");
+  expect((await store.run({...execute,action:"kenAccept",checkedFacts:true})).data.objective.status).toBe("accepted");
+});
+
+it.each([[["film","film"]],[["youtube","n8n"]],[["unknown"]],["sales"]])("rejects an invalid tool proposal %j",async tools=>{
+  const {assemble}=await import("./opc-departments.mjs");
+  await expect(assemble(async()=>({intent:"produce",reference:"none",tools}),goal,profile)).rejects.toBeTruthy();
 });

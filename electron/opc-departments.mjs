@@ -17,36 +17,29 @@ export function companySearch(goal,profile) {
 }
 
 export async function assemble(ask,goal,profile,outcome) {
-  const context=(goal+" "+profile.product).normalize("NFC").toLowerCase();
-  const movie=/phim|hoạt hình|\b(?:films?|movies?|animation|animated short|youtube shorts?)\b/u.test(context);
-  const youtube=/youtube/u.test(context);
-  const source=youtube?videoSource:/\bn8n\b/u.test(context)?"https://n8n.io/pricing/":null;
   const found=companySearch(goal,profile);
-  const available=[...specialistIds.filter(k=>k!=="research"||source),...(movie?["film"]:[])];
-  const duties={sales:"reply to a specific buyer inquiry",marketing:"draft promotional copy and a channel experiment",
-    finance:"reconcile actual ledger entries only",operations:"prepare an internal trial with a measurable check",
-    research:youtube?"check YouTube monetization policy":"check n8n pricing",film:"produce an original animated short and a monetization experiment"};
-  const options={lead:{enum:available},...Object.fromEntries(available.map(k=>[k,{enum:["skip","use"]}]))};
-  const choice=await ask("ken","First select the most important lead department. Then select the smallest team that can deliver the requested work. Choose use for each needed department and skip otherwise. Select at least one. For a movie production request use film. Include research for YouTube monetization. Marketing handles audience growth. Only select sales for a buyer reply and finance for reconciling real transactions. No assumptions about income.",
-    {goal,product:profile.product,audience:profile.audience,found,outcome,departments:Object.fromEntries(available.map(k=>[k,duties[k]]))},Object.keys(options),undefined,options);
-  if (Object.keys(options).some(k=>!options[k].enum.includes(choice[k]))) invalid();
-  const request=goal.normalize("NFC").toLowerCase();
-  const explicit={
-    film:/(?:sản xuất|dựng|làm|tạo).{0,30}phim|\b(?:make|produce|create|animate)\b.{0,38}\b(?:movie|film|animation|animated short|youtube short)\b/u,
-    marketing:/tiếp thị|quảng bá|\b(?:marketing|promote|campaign)\b/u,
-    research:/chính sách|nghiên cứu|tra cứu|\b(?:policy|research|pricing)\b/u,
-    sales:/trả lời khách|phản hồi khách|\breply to (?:a |the )?(?:buyer|customer)\b/u,
-    finance:/đối chiếu (?:dòng tiền|thu chi|sổ)|\breconcile\b/u,
-    operations:/quy trình|vận hành|\b(?:workflow|sop)\b/u,
+  const tools=[...specialistIds.filter(k=>k!=="research"),"film"];
+  const sources={youtube:videoSource,n8n:"https://n8n.io/pricing/"};
+  const duties={sales:"reply to a specific inquiry",marketing:"write a promotional post",
+    finance:"reconcile entered ledger records",operations:"design an internal process test",
+    film:"produce a short original animation",youtube:"read YouTube monetization policy",n8n:"read n8n prices"};
+  const options={
+    deliverables:{},intent:{enum:["advise","produce"]},
+    reference:{enum:[...Object.keys(sources),"none"]},
+    tools:{type:"array",items:{type:"string",enum:tools},maxItems:tools.length,uniqueItems:true},
   };
-  const requested=available.filter(k=>k===choice.lead || choice[k]==="use" || explicit[k].test(request));
-  const production=requested.includes("film");
-  const separateOps=explicit.operations.test(request) || /kiểm thử|chất lượng|kiểm định|\b(?:qa|operations|quality|test cases)\b/u.test(request);
-  const selected=requested.filter(k=>k!=="operations" || !production || separateOps);
+  const {intent,reference,tools:chosen}=await ask("ken","As CEO list the requested deliverables in a few words. Exclude anything declined. For advice or comparisons choose advise with no tools or reference. For requested work choose produce. Cover every requested output with its matching worker. Select a public reference only for a requested source check. Omit unrelated tools.",
+    {goal,product:profile.product,audience:profile.audience,found,outcome,tools:duties},Object.keys(options),undefined,options);
+  if (!options.intent.enum.includes(intent) || !options.reference.enum.includes(reference) ||
+      !Array.isArray(chosen) || chosen.some(k=>!tools.includes(k)) || new Set(chosen).size!==chosen.length) invalid();
+  const source=reference==="none"?null:sources[reference];
+  if (intent==="advise" || (!source && !chosen.length)) return {roles:[],lead:"ken",missing:[],found,source:null};
+  const selected=source?[...chosen,"research"]:chosen;
+  const lead=selected[0];
   const missing=selected.filter(k=>k!=="film" && !objectiveContract(k,profile).ready);
   const roles=selected.filter(k=>!missing.includes(k));
   const ordered=["research","film",...specialistIds.filter(k=>k!=="research")].filter(k=>roles.includes(k));
-  return {roles:ordered,lead:ordered.includes(choice.lead)?choice.lead:ordered[0],missing,found,source:ordered.includes("research")?source:null};
+  return {roles:ordered,lead:ordered.includes(lead)?lead:ordered[0],missing,found,source:ordered.includes("research")?source:null};
 }
 
 export async function roster(http,signal,roles,model,digest) {

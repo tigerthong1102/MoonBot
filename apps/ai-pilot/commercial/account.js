@@ -159,6 +159,8 @@ function renderAdmin(data) {
     "p",
     "Doanh thu thử trước thuế " +
       cents(f.gross) +
+      " · Sau điều chỉnh " +
+      cents(f.retained) +
       " · Phí giao dịch " +
       cents(f.processing) +
       " · Hoa hồng ghi nhận " +
@@ -192,10 +194,26 @@ function renderAdmin(data) {
 
     renderAdmin(await api("admin", { action: op, subject: target, confirm, ...extra }));
   }
+  for (const row of data.adjustments) {
+    if (row.resolution !== "partial" || row.reviewedBy) continue;
+    node(
+      root,
+      "p",
+      row.payment +
+        " · Còn lại trước thuế " +
+        cents(row.subtotal) +
+        " · AI đã dùng hoặc đang giữ " +
+        usd(row.spent),
+    );
+    action(root, "Giữ nguyên hạn mức kỳ này sau khi hoàn một phần", () =>
+      control("preserve", row.payment, { evidence: row.evidence }),
+    );
+  }
   for (const [key, title] of Object.entries({
     accounts: "Tài khoản và kỳ sử dụng",
     holds: "Chờ đối soát",
     events: "Thông báo Paddle cần xử lý",
+    adjustments: "Hoàn tiền và tranh chấp · số tiền tính bằng cent, chi phí AI tính bằng phần triệu USD",
     commissions: "Hoa hồng",
     payouts: "Đợt chi đã ghi nhận, không tự động chuyển tiền",
     history: "Nhật ký thao tác",
@@ -327,7 +345,17 @@ async function refresh() {
       terms.minimumCents / 100 +
       " mỗi đợt. Không trả tiền tự động.",
   );
-  for (const r of a.referrals) node(ref, "p", r.state + " · " + r.n + " · $" + r.amount / 100);
+  for (const r of a.referrals)
+    node(
+      ref,
+      "p",
+      r.state +
+        " · " +
+        r.n +
+        " · $" +
+        r.amount / 100 +
+        (r.recorded == null ? "" : " · Đã ghi nhận chi $" + r.recorded / 100),
+    );
   const code = new URLSearchParams(location.search).get("ref");
   if (code && !a.attributed && a.state === "none")
     action(ref, "Xác nhận người giới thiệu", async () => {
@@ -337,7 +365,29 @@ async function refresh() {
   const history = el("history");
   history.replaceChildren();
   for (const p of a.payments)
-    node(history, "p", date(p.start) + " · " + p.plan + " · " + (p.invoice ?? "Chờ hóa đơn"));
+    node(
+      history,
+      "p",
+      date(p.start) +
+        " · " +
+        p.plan +
+        " · " +
+        (p.invoice ?? "Chờ hóa đơn") +
+        (p.resolution
+          ? " · " +
+            {
+              partial: "Hoàn một phần",
+              pending: "Đang chờ",
+              review: "Đang kiểm tra",
+              refunded: "Đã hoàn toàn bộ",
+              disputed: "Đang tranh chấp",
+              restored: "Đã khôi phục",
+            }[p.resolution] +
+            " · Còn lại trước thuế $" +
+            p.subtotal / 100
+          : "") +
+        (p.frozen ? " · Tạm giữ" : ""),
+    );
   for (const u of a.usage) node(history, "p", date(u.created) + " · " + u.model + " · " + usd(u.cost));
   el("ops").hidden = !a.admin;
   if (a.admin) renderAdmin(await api("admin"));

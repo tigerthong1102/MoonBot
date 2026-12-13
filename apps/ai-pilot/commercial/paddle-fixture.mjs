@@ -52,13 +52,16 @@ export function fixture(plan = plans[0]) {
     if (path === "/customers") return { id: id("ctm"), email: body.email };
     if (path === "/transactions") t.custom_data = body.custom_data;
     if (path.startsWith("/transactions")) return t;
+    if (path.startsWith("/adjustments/")) return t.adjustments?.find((a) => path === "/adjustments/" + a.id);
     if (path.startsWith("/prices/")) return price;
     if (path.startsWith("/subscriptions/")) return sub;
     throw new Error("unexpected");
   };
   const b = billing(s, config, api);
   function event(type = "transaction.completed", n = 1) {
-    const data = type.startsWith("adjustment.") ? { id: id("adj"), transaction_id: t.id } : { id: t.id };
+    const data = type.startsWith("adjustment.")
+      ? (t.adjustments?.[0] ?? { id: id("adj"), transaction_id: t.id })
+      : { id: t.id };
     const raw = Buffer.from(
       JSON.stringify({ event_id: id("evt", n), event_type: type, occurred_at: new Date().toISOString(), data }),
     );

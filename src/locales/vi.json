@@ -1,6 +1,7 @@
 {
   "kenGoal.auto": "Để Ken lập nhóm thực hiện",
   "kenGoal.scope": "Hai lượt cục bộ để tra cứu ưu tiên, vướng mắc và kết quả trong hồ sơ, chọn phòng ban và lập kế hoạch. Bạn duyệt model và quyền trước khi chạy.",
+  "kenGoal.policyReused": "Đã tải lại nguồn. Trích đoạn không đổi nên Ken dùng lại nhận xét đã duyệt, không gọi AI cho bước này.",
   "kenGoal.policy": "Đối chiếu chính sách kiếm tiền của YouTube",
   "kenGoal.film": "Sản xuất phim",
   "kenGoal.read": "Cho phép đọc trang công khai này",

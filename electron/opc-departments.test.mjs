@@ -18,7 +18,7 @@ const cleanup=[];
 afterEach(()=>{for (const task of cleanup.splice(0)) task();});
 
 async function setup(lead="film",request=goal,post) {
-  const calls=[],sources=[];
+  const calls=[],sources=[],page={text:"Be your original creation. Make meaningful changes if you borrow material."};
   const dir=mkdtempSync(join(tmpdir(),"ken-"));
   const row=(name,digit,size)=>({name,model:name,size,digest:digit.repeat(64),details:{format:"gguf"}});
   const tags=[row(model,"a",9000),row(small,"b",3000),row("remote:cloud","c",1)];
@@ -26,7 +26,7 @@ async function setup(lead="film",request=goal,post) {
     if (url===videoSource) {
       sources.push(url);
       expect(opts.credentials).toBe("omit");
-      return new Response("Be your original creation. Make meaningful changes if you borrow material.");
+      return new Response(page.text);
     }
     expect(url.startsWith("http://127.0.0.1:11434/api/")).toBe(true);
     if (url.endsWith("tags")) return Response.json({models:tags});
@@ -50,7 +50,7 @@ async function setup(lead="film",request=goal,post) {
   const job=proposal.objective;
   const execute={id,confirm:id,action:"kenApprove",objective:job.id,revision:proposal.revision,model,
     limit:job.limit,publicResearch:true,departmentModels:Object.fromEntries(job.roles.map(k=>[k,k==="marketing"?small:model]))};
-  return {store,calls,sources,tags,plan,execute,job};
+  return {store,calls,sources,tags,plan,execute,job,page};
 }
 
 it("executes only approved departments, snapshots a public source and keeps the selected director",async()=>{
@@ -222,7 +222,10 @@ it("reuses approved footage and changes only the invitation when testing the pit
   const next=(await store.run({...plan,revision:measured.revision,followUp:execute.objective})).data;
   const rerun={...execute,revision:next.revision,objective:next.objective.id,limit:next.objective.limit};
   const record=(await store.run(rerun)).data;
-  expect(record.objective.calls.map(c=>c.role)).toEqual(["ken","research","marketing","ken"]);
+  expect(record.objective.calls.map(c=>c.role)).toEqual(["ken","marketing","ken"]);
+  expect(record.objective.answers[0].reusedFrom).toBe(first.objective.id);
+  expect(record.objective.answers[0].task).toBe(first.objective.answers[0].task);
+  expect(record.objective.answers[0].checkedAt).toBeUndefined();
   const [,film,copy]=record.objective.answers;
   const [,original,before]=first.objective.answers;
   expect(film.task).toBe(original.task);
@@ -320,7 +323,8 @@ it("keeps the approved segment visible and in the next pitch brief without an ex
     expect(next.objective.variable).toBe(variable);
     request={...execute,revision:next.revision,objective:next.objective.id,limit:next.objective.limit};
     run=(await store.run(request)).data;
-    expect(run.objective.calls).toHaveLength(4);
+    expect(run.objective.calls).toHaveLength(3);
+    expect(run.objective.answers[0].reusedFrom).toBe(run.objective.replaces);
     drafts.push(run.objective.answers.find(a=>a.key==="marketing"));
   }
   const [first,audience,pitch]=drafts;
@@ -376,4 +380,45 @@ it("accepts exposure only as a safe unique person count for leads",()=>{
     expect(()=>observe(job,{...item,reach})).toThrow();
   expect(()=>observe(job,{...item,reach:20,metric:"orders"})).toThrow();
   expect(observe(job,item)[0]).not.toHaveProperty("reach");
+});
+
+it.each(["same","different excerpt","different worker","offline","moved tag"])("rechecks consent, source and worker before reusing research with %s",async mode=>{
+  const {store,execute,plan,calls,sources,page,tags}=await setup();
+  const first=(await store.run(execute)).data;
+  const approved=(await store.run({...execute,revision:first.revision,action:"kenAccept",checkedFacts:true})).data;
+  const measured=(await store.run({...execute,revision:approved.revision,action:"kenMeasure",metric:"leads",
+    target:3,actual:1,reach:10,source:"QA",confirmMeasurement:true})).data;
+  const next=(await store.run({...plan,revision:measured.revision,followUp:execute.objective})).data;
+  const request={...execute,revision:next.revision,objective:next.objective.id,limit:next.objective.limit};
+  const count=calls.length;
+  expect((await store.run({...request,publicResearch:false})).error).toBeTruthy();
+  expect(sources).toHaveLength(1);
+  if (mode==="different excerpt") page.text="Be your original creation. Check your original scripts.";
+  if (mode==="different worker") request.departmentModels={...request.departmentModels,research:small};
+  if (mode==="offline") page.text="Service unavailable";
+  if (mode==="moved tag") tags[0].digest="e".repeat(64);
+  if (mode==="same") page.text+=" Other page content changed.";
+  const row=(await store.run(request)).data;
+  expect(sources).toHaveLength(2);
+  if (mode==="offline" || mode==="moved tag") {
+    expect(row.objective.status).toBe("blocked");
+    expect(calls).toHaveLength(count);
+    expect(row.objective.answers).toEqual([]);
+    return;
+  }
+  expect(row.objective.status).toBe("review");
+  const research=row.objective.answers[0];
+  if (mode==="same") {
+    expect(research.evidence.hash).not.toBe(first.objective.answers[0].evidence.hash);
+    expect(research.reusedFrom).toBe(first.objective.id);
+    expect(row.objective.calls.some(c=>c.role==="research")).toBe(false);
+    const revised=await store.run({...request,action:"kenCorrect",revision:row.revision,
+      role:"research",feedback:"Check the current script",limit:request.limit+2});
+    expect(revised.data.objective.calls.at(-2).role).toBe("research");
+    expect(revised.data.objective.answers[0].reusedFrom).toBeUndefined();
+  } else {
+    expect(research.reusedFrom).toBeUndefined();
+    expect(row.objective.calls[1].role).toBe("research");
+    expect(research.task).not.toBe(first.objective.answers[0].task);
+  }
 });

@@ -1,6 +1,7 @@
 {
   "kenGoal.auto": "Let Ken build a team",
   "kenGoal.scope": "Two local calls to search your priorities, blockers and performance, choose departments and plan. Review models and permissions before execution.",
+  "kenGoal.policyReused": "Ken checked the source again. The excerpt matched, so Ken reused the approved review without another AI call.",
   "kenGoal.policy": "Check YouTube monetization rules",
   "kenGoal.film": "Film production",
   "kenGoal.read": "Allow one public page lookup",

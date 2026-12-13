@@ -104,3 +104,15 @@ export function buyerQuestionsFor(business,reach) {
 export function buyerQuestion(key,vi) {
   return buyerQuestions[key][Number(vi)];
 }
+
+export function approvedPolicyCheck(prior,job,evidence) {
+  if (!job.heldFilm || !prior || prior.status!=="accepted" || prior.id!==job.replaces ||
+      prior.source!==job.source || prior.goal!==job.goal || prior.sourceUrl!==job.sourceUrl) return;
+  const worker=job.team?.research,before=prior.team?.research;
+  if (!worker?.digest || before?.digest!==worker.digest || before.name!==worker.name) return;
+  const draft=prior.answers.find(answer=>answer.key==="research");
+  if (!draft?.task || draft.warnings?.length || !draft.next || !evidence?.url || !evidence.excerpt ||
+      draft.evidence?.url!==evidence.url || draft.evidence.excerpt!==evidence.excerpt) return;
+  const {task,key,source,deliverable,basis,next}=draft;
+  return {task,key,source,deliverable,basis,next,warnings:[],evidence,reusedFrom:prior.id};
+}

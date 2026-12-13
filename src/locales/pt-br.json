@@ -1,6 +1,7 @@
 {
   "kenGoal.auto": "Deixar Ken formar a equipe",
   "kenGoal.scope": "Duas chamadas locais para consultar prioridades, obstáculos e resultados, escolher departamentos e planejar. Confira modelos e permissões antes da execução.",
+  "kenGoal.policyReused": "Ken verificou a fonte novamente. Como o trecho permaneceu igual, reutilizou a análise aprovada sem outra chamada de IA.",
   "kenGoal.policy": "Consultar regras de monetização do YouTube",
   "kenGoal.film": "Produção de filmes",
   "kenGoal.read": "Permitir consulta à página pública",

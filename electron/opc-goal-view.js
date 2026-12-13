@@ -222,6 +222,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   for (const a of o.answers) {
     const item=node("details");
     item.append(node("summary",names[a.key]+" · "+a.source));
+    if (a.reusedFrom && a.key==="research") item.append(node("p",t("kenGoal.policyReused")));
     if (a.film && !a.warnings?.length) {
       item.open=true;
       item.append(filmPlayer(a.film,t("kenGoal.play")));

@@ -34,15 +34,17 @@ export function workPanel({ api, usd, refresh, bind }) {
   };
   function display() {
     sheet.show(busy, job?.step);
+    const workbook = kind.value === "workbook";
+    if (workbook) saveProgress.checked = false;
     const eligible = canParallel && kind.value === "team";
     byId("parallelOption").hidden = !eligible;
     if (!eligible) parallel.checked = false;
     parallel.disabled = !!job || busy || saveProgress.checked;
-    saveProgress.disabled = !!job || busy || parallel.checked;
+    saveProgress.disabled = workbook || !!job || busy || parallel.checked;
     budget.min = parallel.checked ? "0.1" : "0.001";
     kind.disabled = budget.disabled = !!job || busy;
     back.hidden = !previous;
-    back.disabled = list.disabled = busy;
+    back.disabled = list.disabled = busy || (workbook && !!job && !job.done);
     text.readOnly = busy || (!!job && job.kind !== "chat");
     stop.hidden = !job || job.done;
     send.disabled = busy || !!job?.done || !sheet.ready(job?.step);
@@ -50,6 +52,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     reset.hidden = !job && !busy && !text.value && !sheet.hasFile();
     reset.disabled = busy;
     send.textContent = job && job.kind !== "chat" ? "Tiếp tục" : "Gửi cho AI";
+    if (workbook) send.textContent = job?.step ? "Gửi số liệu và viết báo cáo" : "Gửi câu hỏi để AI chọn cách tính";
     save.hidden = !output.textContent;
   }
   function clear() {
@@ -65,6 +68,7 @@ export function workPanel({ api, usd, refresh, bind }) {
   }
   const names = { chat: "Trò chuyện", team: "Nhóm phân tích", sheet: "Báo cáo bảng tính" };
   function capture() {
+    if (job?.kind === "workbook") return;
     if (!job && !text.value && !output.textContent && !sheet.hasFile()) return;
     return {
       job,
@@ -81,7 +85,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     };
   }
   bind(back, () => {
-    if (busy || !previous) return;
+    if (busy || !previous || (job?.kind === "workbook" && !job.done)) return;
     const target = previous;
     previous = capture();
     clear();
@@ -95,7 +99,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     saveProgress.checked = target.remember;
     parallel.checked = !!target.parallel;
     output.textContent = target.log;
-    progress.textContent = target.kind === "compare"
+    progress.textContent = ["compare", "workbook"].includes(target.kind)
       ? "Chọn lại tệp và kiểm tra phần tổng hợp trước khi gửi."
       : target.progress;
     display();
@@ -125,7 +129,7 @@ export function workPanel({ api, usd, refresh, bind }) {
       b.textContent = label;
       actions.append(b);
       bind(b, async () => {
-        if (ticket !== epoch || busy) return;
+        if (ticket !== epoch || busy || (job?.kind === "workbook" && !job.done)) return;
         if (
           operation === "forget" &&
           !window.confirm("Dừng việc này và xóa bản lưu trên máy chủ? Lịch sử chi phí vẫn được giữ.")
@@ -260,10 +264,12 @@ export function workPanel({ api, usd, refresh, bind }) {
               : "Đang xử lý bước " + (active.step + 1) + "…";
           const question = sheet.question(active.step);
           const stream = active.kind === "chat";
+          const workbook = active.kind === "workbook";
+          const content = workbook && active.step ? sheet.disclosure() : { text: question };
           let draft = "";
           const result = await api(
             "work",
-            { ...active, operation: "step", model: model.value, text: question, stream },
+            { ...active, operation: "step", model: model.value, ...content, stream },
             stream
               ? (delta) => {
                   if (ticket !== epoch || active.done) return;
@@ -280,6 +286,7 @@ export function workPanel({ api, usd, refresh, bind }) {
           active.step = result.steps;
           active.continuation = result.continuation;
           active.done ||= result.done;
+          if (workbook && !active.done && active.step === 1) sheet.analyze(result.analysis);
           if (active.kind === "chat") text.value = "";
           const totals = await waitForSettlement({
             result,
@@ -302,19 +309,27 @@ export function workPanel({ api, usd, refresh, bind }) {
             (totals.pending ? " · Đang đối soát. Kiểm tra mức dùng trước khi tiếp tục." : "");
           if (totals.stopped)
             progress.textContent += " · Đã dừng trước khi tổng hợp. Kiểm tra các bước đã tính phí.";
-          if (totals.pending || active.kind === "chat") break;
+          if (workbook && !active.done && !totals.pending)
+            progress.textContent += " · Đã tính tại máy. Kiểm tra số liệu trước khi gửi.";
+          if (totals.pending || active.kind === "chat" || workbook) break;
         } while (!active.done && ticket === epoch);
         if (ticket === epoch) await refresh();
       } catch (error) {
-        if (ticket === epoch) progress.textContent = error.message + " Kiểm tra mức dùng trước khi tiếp tục.";
+        if (ticket !== epoch) return;
+        progress.textContent = error.message + " Kiểm tra mức dùng trước khi tiếp tục.";
+        if (error.code === "tool_result") {
+          active.done = true;
+          await refresh();
+        }
       } finally {
         if (ticket === epoch) {
           busy = false;
-          queueMicrotask(display);
+          display();
         }
       }
     },
     "submit",
+    display,
   );
   return (account) => {
     const g = account?.period;

@@ -1,9 +1,13 @@
+import { localMetrics, metricText } from "./workbook.js";
+
 export function sheetPanel(form, status, display) {
-  const { kind, book, column, against, text, shareSummary } = form.elements;
+  const { kind, book, column, against, text, shareSummary, approveMetrics } = form.elements;
   const el = (id) => document.getElementById(id);
   const preview = el("comparePreview");
   const download = el("compareDownload");
-  const comparing = () => kind.value === "compare";
+  const analyzing = () => kind.value === "workbook";
+  const comparing = () => kind.value === "compare" || analyzing();
+  let deltas, metrics;
   let reading, summary, url;
 
   function discard() {
@@ -13,7 +17,10 @@ export function sheetPanel(form, status, display) {
     url = summary = undefined;
     download.removeAttribute("href");
     preview.textContent = "";
-    shareSummary.checked = false;
+    shareSummary.checked = approveMetrics.checked = false;
+    deltas = metrics = undefined;
+    el("analysisPreview").textContent = "";
+    el("analysisResult").hidden = true;
     el("compareResult").hidden = true;
   }
   function clear() {
@@ -26,7 +33,7 @@ export function sheetPanel(form, status, display) {
     if (!comparing()) text.value = "";
     display();
   };
-  shareSummary.onchange = display;
+  approveMetrics.onchange = shareSummary.onchange = display;
   text.oninput = () => {
     if (reading && !comparing()) clear();
     display();
@@ -57,6 +64,7 @@ export function sheetPanel(form, status, display) {
         });
         url = URL.createObjectURL(blob);
         download.href = url;
+        deltas = data.deltas;
         summary = data.summary;
         preview.textContent = summary;
         el("compareResult").hidden = false;
@@ -80,15 +88,29 @@ export function sheetPanel(form, status, display) {
       reader = new Worker("/sheet-worker.js");
       reader.onmessage = ({ data }) => finish(data);
       reader.onerror = () => finish(null);
-      reader.postMessage({ bytes, column: first, against: second }, [bytes]);
+      reader.postMessage({ bytes, column: first, against: second, ...(analyzing() ? { analyze: true } : {}) }, [bytes]);
     } catch {
       finish(null);
     }
   };
   return {
     clear,
-    ready: (step) => !reading && (!comparing() || step > 0 || Boolean(summary && shareSummary.checked)),
-    question: (step) => comparing() && !step ? summary + "\n\n" + text.value : text.value,
+    analyze(name) {
+      if (!analyzing() || !deltas) return;
+      metrics = localMetrics(name, deltas);
+      const content = metricText(name, metrics);
+      if (!content) throw new Error("Không xác định được phép phân tích.");
+      approveMetrics.checked = false;
+      el("analysisPreview").textContent = content;
+      el("analysisResult").hidden = false;
+    },
+    ready(step) {
+      if (reading) return false;
+      if (analyzing()) return step ? !!metrics && approveMetrics.checked : !!deltas;
+      return !comparing() || step > 0 || Boolean(summary && shareSummary.checked);
+    },
+    disclosure: () => ({ metrics, approved: approveMetrics.checked }),
+    question: (step) => kind.value === "compare" && !step ? summary + "\n\n" + text.value : text.value,
     hasFile: () => !!(reading || url || book.value),
     show(busy, step) {
       const compare = comparing();
@@ -97,7 +119,9 @@ export function sheetPanel(form, status, display) {
       el("singleHint").hidden = compare;
       el("compareHint").hidden = !compare;
       el("compareSecond").hidden = !compare;
-      el("compareConsent").hidden = !!step;
+      el("analysisHint").hidden = !analyzing();
+      el("compareConsent").hidden = analyzing() || !!step;
+      approveMetrics.disabled = busy || step !== 1;
       book.disabled = column.disabled = busy || !!step || !visible;
       against.disabled = busy || !!step || !compare;
       shareSummary.disabled = busy || !!step;

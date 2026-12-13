@@ -1,3 +1,4 @@
+import { workbookTurn, workbookSelection } from "./workbook-turn.mjs";
 import { parallelReviews } from "./parallel-team.mjs";
 import { workRecovery } from "./work-recovery.mjs";
 import { randomUUID } from "node:crypto";
@@ -11,6 +12,7 @@ import { requireState as check } from "./periods.mjs";
 const recipe = new Map([
   ["team", workKinds.length + 1],
   ["sheet", 2],
+  ["workbook", 2],
   ["chat", 30],
 ]);
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -177,7 +179,9 @@ export function workEngine(s, master, generate, readCapacity) {
         state.history.splice(0, 2);
       check(!step || state.history.length >= 2, "invalid_work");
     }
-    const { role, body } = turn(kind, step, text, state.history);
+    const { role, body } = kind === "workbook"
+      ? workbookTurn(text, state.history, input)
+      : turn(kind, step, text, state.history);
     check(bodySize(body) <= maxBodyBytes, "invalid_work");
     if (kind === "team" && !step) {
       const placeholder = workKinds.map((k) => ({ role: roleFor(k).role, analysis: "x".repeat(600) }));
@@ -244,7 +248,13 @@ export function workEngine(s, master, generate, readCapacity) {
     await authorize();
     current();
     let reply = result.reply;
-    if (kind === "sheet" && !step) {
+    let analysis;
+    if (kind === "workbook" && !step) {
+      const selection = workbookSelection(result.calls);
+      state.history = selection.history;
+      analysis = selection.tool.name;
+      reply = selection.tool.label;
+    } else if (kind === "sheet" && !step) {
       const call = result.calls?.[0];
       check(
         result.calls?.length === 1 &&
@@ -302,6 +312,7 @@ export function workEngine(s, master, generate, readCapacity) {
       ...usage(owner, task),
       reply,
       role,
+      ...(analysis ? { analysis } : {}),
       done,
       continuation,
     };

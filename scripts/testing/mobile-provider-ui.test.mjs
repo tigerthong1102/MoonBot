@@ -36,6 +36,8 @@ async function open(path, connected, usage, failRefresh = false, waitForDraft) {
       usage.byokPendingBeforeTodayUTC = 0;
       return Response.json({costMicros:30000});
     }
+    if (url === "/mobile/provider/models") return Response.json({account:"fixture",payer:"personal",provider:"openrouter",
+      models:[{model:"unpriced",unavailable:true},{model:"openai/gpt-6.3-astra",quote:"bound",maxPromptUsdPerMillion:8,maxOutputUsdPerMillion:40}]});
     if (url === "/mobile/threads") return Response.json({ account:"fixture", threads:[], provider:{ enabled:true, connected } });
     if (url === "/mobile/provider/complete") return Response.json({ error:{ code:"provider_denied" } }, { status:400 });
     if (url === "/mobile/provider/disconnect") { connected = false; return Response.json({ ok:true }); }
@@ -147,4 +149,24 @@ it.each([true,false])("preserves paid replies across panel toggles, reopen befor
   await vi.waitFor(()=>expect(root.textContent).toContain("example reply"));
   expect(requests).toHaveLength(1);
   expect(root.querySelector("textarea").value).toBe("Thanks");
+});
+
+it("requires the selected personal model and sends its quote without changing payer",async()=>{
+  const sends = await open("/mobile",true);
+  el("provider").value = "openrouter";
+  el("provider").dispatchEvent(new Event("change"));
+  await vi.waitFor(() => expect(el("personalModel").options.length).toBe(3));
+  expect(el("personalModel").options[1].disabled).toBe(true);
+  el("prompt").value = "hello";
+  el("compose").dispatchEvent(new Event("submit",{cancelable:true}));
+  await idle();
+  expect(sends).toHaveLength(0);
+  el("findModel").value = "ASTRA";
+  el("findModel").dispatchEvent(new Event("input"));
+  expect(el("personalModel").options.length).toBe(2);
+  el("personalModel").value = "openai/gpt-6.3-astra";
+  el("personalModel").dispatchEvent(new Event("change"));
+  el("compose").dispatchEvent(new Event("submit",{cancelable:true}));
+  await idle();
+  expect(sends[0]).toMatchObject({provider:"openrouter",model:"openai/gpt-6.3-astra",modelQuote:"bound"});
 });

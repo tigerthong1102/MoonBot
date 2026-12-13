@@ -102,6 +102,10 @@ export function periods(ledger, environment) {
     );
   }
   const atomic = (work) => (db.isTransaction ? work() : ledger.tx(work));
+  function coverage(action, funds = store.funding) {
+    if (environment === "live") requireState(funds && funds === store.funding, "funding_unknown");
+    funds?.requireCoverage(action);
+  }
   function order(owner, planId, expected = 1, restart = null) {
     planFor(planId);
     return atomic(() => {
@@ -121,7 +125,7 @@ export function periods(ledger, environment) {
             (current.url || current.phase === "pending"),
           "checkout_in_review",
         );
-        store.funding?.requireCoverage("checkout");
+        coverage("checkout");
         return current;
       }
       const id = randomUUID();
@@ -138,7 +142,7 @@ export function periods(ledger, environment) {
         Date.now(),
       );
       run("INSERT INTO ai_contracts(orderId,owner,state,revision) VALUES(?,?,'pending',?)", id, owner, revision);
-      store.funding?.requireCoverage("checkout");
+      coverage("checkout");
       audit("order", id, p.id);
       return contract(owner);
     });
@@ -273,7 +277,7 @@ export function periods(ledger, environment) {
         get("SELECT count(*) n FROM requests WHERE owner=? AND created>?", owner, Date.now() - 60000).n < 10,
         "rate_limit",
       );
-      funds?.requireCoverage("dispatch");
+      coverage("dispatch", funds);
       ledger.assertRequestPayer(owner, id, "managed");
       run(
         "INSERT INTO requests(id,owner,fingerprint,state,created) VALUES(?,?,?,'held',?)",

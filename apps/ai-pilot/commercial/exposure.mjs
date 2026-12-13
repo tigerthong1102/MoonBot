@@ -31,5 +31,6 @@ export function exposure(s, admin, now = Date.now()) {
   const failures = s.all(
     `SELECT resource, max(occurred) lastFailure,count(*) events FROM ai_events WHERE kind='transaction.payment_failed' GROUP BY resource ORDER BY lastFailure DESC LIMIT 50`,
   );
-  return { customers, contracts, plans, usage, funding, failures, sandbox: s.funding?.snapshot(now) };
+  const coverage = s.funding?.snapshot(now);
+  return { customers, contracts, plans, usage, funding, failures, [s.environment]: coverage };
 }

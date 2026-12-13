@@ -2,7 +2,7 @@ import { sandboxKeyLimit, sandboxTotalLimit } from "./allowance.mjs";
 import { Fault } from "../ledger.mjs";
 
 // Credit is rounded down and usage up before subtraction, including sub-micro costs.
-function usd(value, up = false) {
+export function usdMicros(value, up = false) {
   if (!Number.isFinite(value) || value < 0) throw new Fault(503, "funding_unknown");
   const [mantissa, exponent = "0"] = String(value).split("e");
   const [whole, fraction = ""] = mantissa.split(".");
@@ -15,10 +15,10 @@ function usd(value, up = false) {
 }
 
 export function creditMicros(data) {
-  return Math.max(0, usd(data?.total_credits) - usd(data?.total_usage, true));
+  return Math.max(0, usdMicros(data?.total_credits) - usdMicros(data?.total_usage, true));
 }
 
-function settled(s) {
+export function settled(s) {
   return s.get("SELECT coalesce(sum(cost),0) n FROM requests WHERE state='settled'").n;
 }
 
@@ -118,7 +118,7 @@ export function sandboxFunding(s, read) {
     const baseline = settled(s);
     sample = undefined;
     const { limit, credits, prepaid } = await read();
-    const limitMicros = usd(limit);
+    const limitMicros = usdMicros(limit);
     const status = credits === null ? "unknown" : credits >= limitMicros ? "funded" : "low";
     if (status === "low")
       s.run("INSERT INTO ai_funding_low VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET at=max(at,excluded.at)", Date.now());

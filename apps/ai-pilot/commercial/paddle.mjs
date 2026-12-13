@@ -125,6 +125,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       check(sub.status === "canceled", "subscription_changed");
       restart = prior.orderId;
     }
+    if (s.environment === "live") await s.funding?.refresh();
     await authorize();
     const c = s.order(owner, p.id, revision, restart);
     check(c.revision === terms, "checkout_in_review");
@@ -136,7 +137,9 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       customer = id(result.id, "ctm");
       s.run("UPDATE ai_customers SET customer=? WHERE owner=? AND customer IS NULL", customer, owner);
     }
+    if (s.environment === "live") await s.funding.refresh();
     await authorize();
+    if (s.environment === "live") s.funding.requireCoverage("checkout");
     s.enabled("checkout", owner);
     s.catalog.sale(p.id, revision ?? 1);
     check(

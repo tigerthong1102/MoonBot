@@ -1,6 +1,7 @@
 import { keyLimit, sandboxTotalLimit } from "./allowance.mjs";
 import { receiveChat } from "./streaming.mjs";
 import { workEngine } from "./work.mjs";
+import { liveFunding } from "./live-funding.mjs";
 import { providerOperations, providerFunding } from "./provider-operations.mjs";
 import { randomUUID } from "node:crypto";
 import { seal, open } from "../mobile-sessions.mjs";
@@ -125,7 +126,13 @@ export function inference(s, config, api = openRouter()) {
     CREATE TABLE IF NOT EXISTS ai_evidence(owner TEXT,request TEXT,generation TEXT UNIQUE,provider TEXT,cache INTEGER,
       reported INTEGER,PRIMARY KEY(owner,request),FOREIGN KEY(owner,request) REFERENCES requests(owner,id));
   `);
-  const funding = providerFunding(s, api, management, workspace, config.sandboxPrepaid);
+  const funding = sandbox
+    ? providerFunding(s, api, management, workspace, config.sandboxPrepaid)
+    : liveFunding(s, api, management, workspace, config.liveFunding);
+  if (!sandbox) {
+    check(!s.funding, "funding_already_bound");
+    s.funding = funding;
+  }
   const keyRow = (grant) => s.get("SELECT * FROM ai_keys WHERE grantId=?", grant);
   const scope = (g, k) => JSON.stringify([s.environment, workspace, g.owner, g.id, k.hash]);
   const route = (k) => {

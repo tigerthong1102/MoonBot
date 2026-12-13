@@ -193,12 +193,16 @@ export function localObjectives(http,execute) {
             operations:"deliverable must be an ordered checklist of at least three actions with a deadline and owner for each.",
             marketing:"deliverable must start with actual ready-to-review post text with a call to action. Put the channel and proposed date in next. Do not describe a strategy instead.",
             sales:"deliverable must be the body of a direct reply to the customer (not the seller). Start with the customer's name. Never infer capacity, features or terms from the question. Unless explicitly documented in product, say the requested capability needs confirmation. Quote is attached by app.",
-            finance:"deliverable must distinguish cash from profit and give an actionable review question based on report. Amounts are shown separately. No new calculations.",
+            finance:record.profile.locale==="vi"?
+              "Chủ doanh nghiệp tự xem báo cáo đã đối chiếu. Trong deliverable, hỏi cách kiểm tra chứng từ gốc so với báo cáo theo mục tiêu. Nói chung về cách kiểm tra, tuyệt đối không đặt tên, ký hiệu, trích dẫn hoặc giả định có giao dịch cụ thể. Trong basis giải thích vì sao khớp số dư chưa chứng minh có lãi. Trong next gợi ý cách xử lý chênh lệch nếu có. Chỉ hướng dẫn chủ tự kiểm tra tại chỗ. Không đề nghị cung cấp, gửi hay chia sẻ bất kỳ tài liệu nào.":
+              "Guide a private self-check only. Never request copies or name, label or quote documents or entries. The owner has the reconciled report in front of them. In deliverable ask them a specific verification question they can answer privately by comparing a record with the related document. In basis explain why matching cash does not prove profit. In next propose a check if the documents disagree. Never request private data or infer a transaction type.",
             research:"deliverable must discuss the actual n8n pricing excerpt. Explicitly distinguish evidence about this competitor from assumptions about market demand.",
           };
           const previous=correction?objective.answers.find(a=>a.key===key)?.deliverable:undefined;
-          const answer=await ask(key,assignment+" "+directions[key]+" In basis cite the actual evidence and its limits. In next give one specific follow-up. Do not introduce amounts or commitments.",
-            {...(key==="sales"?{}:{goal,assignment:objective.plan[key]}),fields,evidence,
+          // Only the owner sees the reconciled figures. Do not replay prior finance text on edits.
+          const finance=key==="finance";
+          const answer=await ask(key,finance?directions.finance:assignment+" "+directions[key]+" In basis cite the actual evidence and its limits. In next give one specific follow-up. Do not introduce amounts or commitments.",
+            finance?{goal,correction:correction?.feedback}:{...(key==="sales"?{}:{goal,assignment:objective.plan[key]}),fields,evidence,
               previous:key==="sales"?undefined:previous,correction:correction?.feedback},["deliverable","basis","next"]);
           const warnings=[];
           if (/\b(attached|enclosed|attachment|already signed up|already registered)\b|đính kèm|đã đăng ký|đã xác nhận tham gia/iu.test(answer.deliverable))
@@ -212,7 +216,12 @@ export function localObjectives(http,execute) {
             for (const name of names.sort((a,b)=>b.length-a.length)) copy=copy.replaceAll(name.toLowerCase()," ");
             if (/[0-9$€₫%]/.test(copy)) warnings.push("terms");
           }
-          if (key==="finance" && [...answer.deliverable.matchAll(/\d[\d,.]*\d|\d/g)].some(m=>!fields.report.includes(m[0]))) warnings.push("amount");
+          if (finance && Object.values(answer).some(value=>/[\p{N}$€₫%]/u.test(value))) warnings.push("amount");
+          // No record names or document identifiers were provided to this specialist.
+          if (finance && Object.values(answer).some(value=>
+            /(?:gửi|cung cấp|chia sẻ|tải lên|đính kèm|chuyển cho)|\b(?:send|provide|share|upload|attach|forward)\b/iu.test(value) ||
+            /["“”‘’«»]|(?:^|\s)'[^'\n]+'|(?:invoice|receipt|hóa đơn|hoá đơn|chứng từ)\s+(?:#|[A-Z]{1,8}(?!\p{L}))/u.test(value))
+          ) warnings.push("unverified_reference");
           const source=key==="finance"?fields.cashSource:fields.source;
           const exact=key==="finance"?fields.report:key==="sales"?record.profile.quote:undefined;
           const result={key,source,exact,evidence,warnings,...answer,task:objective.calls.at(-1).id};
@@ -221,8 +230,8 @@ export function localObjectives(http,execute) {
         }});
       current();
       check(end==="completed" && objective.answers.length===roles.length,"opc_local_failed");
-      const summary=await ask("ken","You are editing a future plan before launch. No launch or outreach has started. In decision write a proposed action starting with a verb. In risks identify a concrete issue within the draft content. In next write the first check for the owner. Never report on actual progress, success, failure or number of existing customers.",
-        {goal,results:objective.answers.map(({key,deliverable,basis})=>({key,deliverable,basis}))},["decision","risks","next"]);
+      const summary=await ask("ken","As CEO, advise the solo owner about their actual goal. Do not assume employees, deadlines or business results. A separate review means the owner has the evidence and must verify it privately. Never invent dates or ask the owner to share records. No launch or outreach has started. In decision write a proposed action starting with a verb. In risks identify a concrete issue within the draft content. In next write the first check for the owner. Never report on actual progress, success, failure or number of existing customers.",
+        {goal,results:objective.answers.map(({key,deliverable,basis})=>key==="finance"?{key,separateReview:true}:{key,deliverable,basis})},["decision","risks","next"]);
       return save({...objective,status:"review",summary,finishedAt:Date.now()});
     } catch(error) {
       if (active.signal.aborted && !closed) {

@@ -1,3 +1,5 @@
+import { t } from "./billing-language.js";
+
 export function routinePanel({ api, usd, bind, node }) {
   const section = document.getElementById("recurring");
   const form = document.getElementById("schedule");
@@ -16,11 +18,11 @@ export function routinePanel({ api, usd, bind, node }) {
         row,
         "p",
         active
-          ? new Date(item.nextAt).toLocaleString("vi-VN") + " · " + item.remaining + " lần còn lại"
-          : "Đã dừng",
+          ? new Date(item.nextAt).toLocaleString(t("vi-VN", "en-US")) + " · " + item.remaining + t(" lần còn lại", item.remaining === 1 ? " run left" : " runs left")
+          : t("Đã dừng", "Stopped"),
       );
       if (active)
-        bind(node(row, "button", "Ngừng lịch"), async () => {
+        bind(node(row, "button", t("Ngừng lịch", "Stop schedule")), async () => {
           const ticket = ++version;
           const result = await api("routine", { operation: "revoke", id: item.id, version: item.version });
           if (ticket === version) draw(result);
@@ -28,13 +30,13 @@ export function routinePanel({ api, usd, bind, node }) {
     }
     for (const r of data.runs) {
       const labels = {
-        completed: "Xong",
-        incomplete: "Đã kết thúc nhưng câu trả lời không đầy đủ. Kiểm tra chi phí trong lịch sử.",
-        skipped: "Bỏ qua",
-        unconfirmed: "Chưa xác định",
-        received: "Đang đối soát",
+        completed: t("Xong", "Completed"),
+        incomplete: t("Đã kết thúc nhưng câu trả lời không đầy đủ. Kiểm tra chi phí trong lịch sử.", "The response is incomplete. Check your usage history for charges."),
+        skipped: t("Bỏ qua", "Skipped"),
+        unconfirmed: t("Chưa xác định", "Unconfirmed"),
+        received: t("Đang đối soát", "Checking cost"),
       };
-      node(list, "p", new Date(r.due).toLocaleString("vi-VN") + " · " + (labels[r.status] ?? "Đang xử lý"));
+      node(list, "p", new Date(r.due).toLocaleString(t("vi-VN", "en-US")) + " · " + (labels[r.status] ?? t("Đang xử lý", "In progress")));
       if (r.output) node(list, "pre", r.output);
     }
   }
@@ -57,9 +59,9 @@ export function routinePanel({ api, usd, bind, node }) {
           [
             input.prompt,
             quote.model,
-            new Date(quote.nextAt).toLocaleString("vi-VN") + " · " + zone,
-            input.runs + " lần · tối đa " + usd(quote.totalMicros),
-            "Cho phép chạy khi đã đóng ứng dụng?",
+            new Date(quote.nextAt).toLocaleString(t("vi-VN", "en-US")) + " · " + zone,
+            input.runs + t(" lần · tối đa ", input.runs === 1 ? " run · maximum " : " runs · maximum ") + usd(quote.totalMicros),
+            t("Cho phép chạy khi đã đóng ứng dụng?", "Allow this task to run while the app is closed?"),
           ].join("\n"),
         )
       )
@@ -105,9 +107,9 @@ export function routinePanel({ api, usd, bind, node }) {
       account.state !== "active" ||
       !account.models.includes("openai/gpt-4.1-mini");
     info.textContent =
-      "Múi giờ " +
+      t("Múi giờ ", "Time zone · ") +
       zone +
-      ". Chỉ gửi nội dung đã duyệt cho AI. Không đọc thiết bị hoặc tự gửi kết quả cho người khác.";
+      t(". Chỉ gửi nội dung đã duyệt cho AI. Không đọc thiết bị hoặc tự gửi kết quả cho người khác.", ". Only approved instructions go to AI. Scheduled tasks cannot read your device or send results to others.");
     void load();
   };
 }

@@ -49,28 +49,28 @@
         <p id="identity"></p>
         <section id="summary"></section>
         <a href="#monthly" id="choose" hidden data-en="Compare plans">So sánh các gói</a>
-        <section lang="vi" id="workspace" hidden>
-          <h2>Làm việc với AI</h2>
-          <p>
+        <section id="workspace" hidden>
+          <h2 data-en="Work with AI">Làm việc với AI</h2>
+          <p data-en="Each step may use your shared AI allowance. Only send information you can share. Reloading clears unsaved work.">
             Chi phí trừ vào gói chung. Chỉ gửi thông tin bạn được phép chia sẻ. Mỗi bước có thể phát sinh phí. Mặc định, tải lại trang sẽ mất ngữ cảnh.
           </p>
           <details id="savedPanel">
-            <summary>Mở việc đã lưu trên thiết bị khác</summary>
-            <button id="savedRefresh" type="button">Xem việc đã lưu</button>
+            <summary data-en="Continue work from another device">Mở việc đã lưu trên thiết bị khác</summary>
+            <button id="savedRefresh" type="button" data-en="Show saved tasks">Xem việc đã lưu</button>
             <div id="savedJobs" aria-live="polite"></div>
           </details>
-          <pre id="workLog" role="log" aria-label="Kết quả từng bước"></pre>
+          <pre id="workLog" role="log" aria-label="Kết quả từng bước" data-en-aria="Step results"></pre>
           <form id="work">
             <label
-              >Cách làm việc<select name="kind">
-                <option value="chat">Trò chuyện · nhớ tối đa 4 lượt gần nhất</option>
-                <option value="team">5 vai trò cùng phân tích và tổng hợp · 6 bước</option>
-                <option value="sheet">Tính và báo cáo một cột số nguyên · 2 bước</option>
+              ><span data-en="Task type">Cách làm việc</span><select name="kind">
+                <option value="chat" data-en="Chat · up to 4 recent turns">Trò chuyện · nhớ tối đa 4 lượt gần nhất</option>
+                <option value="team" data-en="Team · 5 reviews + summary">Nhóm · 5 vai trò và tổng hợp</option>
+                <option value="sheet" data-en="Excel · 1 column, 2 steps">Excel · 1 cột số nguyên, 2 bước</option>
               </select></label
             >
-            <label>Mô hình<select name="model"></select></label>
+            <label><span data-en="Model">Mô hình</span><select name="model"></select></label>
             <label
-              >Chi tối đa cho việc này (USD)<input
+              ><span data-en="Spending limit for this task (USD)">Chi tối đa cho việc này (USD)</span><input
                 name="budget"
                 type="number"
                 min="0.001"
@@ -80,63 +80,63 @@
                 required
             /></label>
             <div id="workSheet" hidden>
-              <p>
+              <p data-en="Choose a column of whole numbers on the first sheet. The file stays on this device. We skip the header and send only the numbers you review when you select Send to AI.">
                 Chọn cột ở trang tính đầu tiên. Bỏ dòng tiêu đề. Tệp được đọc tại máy. Chỉ nội dung ô xem trước
                 được gửi sau khi bạn bấm gửi.
               </p>
-              <label>Cột Excel<input name="column" value="A" pattern="[a-zA-Z]{1,3}" maxlength="3" /></label>
-              <label>Chọn bảng tính hoặc dán số bên dưới<input name="book" type="file" accept=".xlsx" /></label>
+              <label><span data-en="Excel column">Cột Excel</span><input name="column" value="A" pattern="[a-zA-Z]{1,3}" maxlength="3" /></label>
+              <label><span data-en="Choose a spreadsheet or paste numbers below">Chọn bảng tính hoặc dán số bên dưới</span><input name="book" type="file" accept=".xlsx" /></label>
             </div>
-            <label>Nội dung gửi cho AI<textarea name="text" rows="4" required maxlength="6000"></textarea></label>
-            <label class="workRemember"><input type="checkbox" name="saveProgress"/> Lưu nội dung và kết quả đã mã hóa trên máy chủ để tiếp tục trên thiết bị khác, tối đa 24 giờ trong kỳ này.</label>
+            <label><span data-en="Message to AI">Nội dung gửi cho AI</span><textarea name="text" rows="4" required maxlength="6000"></textarea></label>
+            <label class="workRemember"><input type="checkbox" name="saveProgress"/> <span data-en="Save encrypted input and results on the server to continue on another device for up to 24 hours within this period.">Lưu nội dung và kết quả đã mã hóa trên máy chủ để tiếp tục trên thiết bị khác, tối đa 24 giờ trong kỳ này.</span></label>
             <p id="workStatus" role="status"></p>
-            <button id="runWork">Gửi cho AI</button>
+            <button id="runWork" data-en="Send to AI">Gửi cho AI</button>
           </form>
-          <button id="stopWork" hidden>Dừng bước tiếp theo</button>
-          <button id="newWork" hidden>Việc mới</button>
-          <button id="saveWork" hidden>Lưu kết quả dạng văn bản</button>
+          <button id="stopWork" hidden data-en="Stop next step">Dừng bước tiếp theo</button>
+          <button id="newWork" hidden data-en="New task">Việc mới</button>
+          <button id="saveWork" hidden data-en="Save as text">Lưu kết quả dạng văn bản</button>
         </section>
-        <section lang="vi">
-          <h2>Trợ lý công việc</h2>
-          <p>
+        <section>
+          <h2 data-en="Draft with AI">Trợ lý công việc</h2>
+          <p data-en="Drafts use your AI allowance. Follow-ups include the last reply even if you change models. Reloading clears this conversation.">
             Chi phí tính vào gói StartupBot. Mỗi lần gửi tiếp sẽ kèm câu trả lời gần nhất. Đổi mô hình vẫn giữ ngữ
             cảnh này. Nội dung chỉ hiển thị trong thẻ hiện tại và mất khi tải lại.
           </p>
-          <div id="answer" role="log" aria-label="Trao đổi với trợ lý"></div>
-          <button id="resetTask" hidden>Việc mới</button>
+          <div id="answer" role="log" aria-label="Trao đổi với trợ lý" data-en-aria="Draft conversation"></div>
+          <button id="resetTask" hidden data-en="New task">Việc mới</button>
           <form id="draft">
             <label
-              >Công việc<select name="task">
-                <option value="reply">Soạn phản hồi cho khách</option>
-                <option value="summary">Tóm tắt ghi chú</option>
-                <option value="plan">Lập kế hoạch</option>
+              ><span data-en="Task">Công việc</span><select name="task">
+                <option value="reply" data-en="Draft a customer reply">Soạn phản hồi cho khách</option>
+                <option value="summary" data-en="Summarize notes">Tóm tắt ghi chú</option>
+                <option value="plan" data-en="Make a plan">Lập kế hoạch</option>
               </select></label
             >
-            <label>Mô hình<select name="model"></select></label>
+            <label><span data-en="Model">Mô hình</span><select name="model"></select></label>
             <label
-              >Nội dung hoặc yêu cầu chỉnh sửa<textarea
+              ><span data-en="Content or revision instructions">Nội dung hoặc yêu cầu chỉnh sửa</span><textarea
                 name="text"
                 required
                 maxlength="3000"
                 rows="5"
-                placeholder="Nhập thông tin cần xử lý…"
+                placeholder="Nhập thông tin cần xử lý…" data-en-placeholder="Enter your content or instructions…"
               ></textarea>
             </label>
-            <button>Gửi cho AI</button> <small>Kiểm tra lại trước khi sử dụng. AI không tự gửi cho khách.</small>
+            <button data-en="Send to AI">Gửi cho AI</button> <small data-en="Review before use. AI does not send messages to customers.">Kiểm tra lại trước khi sử dụng. AI không tự gửi cho khách.</small>
           </form>
         </section>
-        <details lang="vi" id="recurring" hidden>
-          <summary>Lên lịch cho AI</summary>
+        <details id="recurring" hidden>
+          <summary data-en="Schedule an AI task">Lên lịch cho AI</summary>
           <p id="scheduleInfo"></p>
           <form id="schedule">
             <label
-              >Việc cần làm mỗi ngày<textarea name="instruction" required rows="3" maxlength="2000"></textarea>
+              ><span data-en="Daily instructions">Việc cần làm mỗi ngày</span><textarea name="instruction" required rows="3" maxlength="2000"></textarea>
             </label>
-            <label>Giờ chạy<input type="time" name="time" required /></label>
+            <label><span data-en="Run time">Giờ chạy</span><input type="time" name="time" required /></label>
             <label
-              >Số lần trong kỳ này<input type="number" min="1" max="3" name="runs" required value="1"
+              ><span data-en="Runs this billing period">Số lần trong kỳ này</span><input type="number" min="1" max="3" name="runs" required value="1"
             /></label>
-            <button>Xem mức chi tối đa</button>
+            <button data-en="Preview maximum cost">Xem mức chi tối đa</button>
           </form>
           <div id="schedules"></div>
         </details>

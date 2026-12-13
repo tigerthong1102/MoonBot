@@ -250,7 +250,7 @@ bind(
       const log = el("answer");
       if (log.childElementCount >= 8) log.firstElementChild.remove();
       const turn = node(log, "section", "");
-      node(turn, "strong", "Bạn");
+      node(turn, "strong", t("Bạn", "You"));
       node(turn, "p", text);
       node(turn, "strong", model + " · " + usd(pending ? null : cost));
       node(turn, "p", reply);

@@ -602,6 +602,7 @@ for(const [locale,reply] of [
   ["en","Touch the hot surface."],
   ["en","Never touch hot metal. Test the heat by hand."],
   ["en","Never check the logs but test the temperature by hand."],
+  ["en","Never use a thermometer when you can test the temperature by hand."],
   ["vi","Không đo bằng thiết bị, hãy dùng tay cảm nhận độ nóng."],
 ]) test("Ken withholds a possible burn hazard from review and reuse: "+reply,async t=>{
   const {body,post,options,calls,s}=await setup(t,"Compare records.",locale);

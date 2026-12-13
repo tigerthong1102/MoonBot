@@ -52,7 +52,7 @@ function suggestsContact(reply) {
 
 function thermalContactRisk(reply) {
   const text=reply.normalize("NFKC").toLowerCase().replace(/[\p{Cf}*_`]/gu,"").replace(/[’]/gu,"'").replace(/\s+/gu," ");
-  const warning=/(?:^|[^\p{L}])(?:do not|never|don't|đừng|không được|không nên|tuyệt đối không|không) (?:(?:use|touch|feel|test|measure|gauge|check|sense|dùng|đo|kiểm tra|thử|cảm nhận|chạm|sờ)(?: (?!but |then |instead |and |hãy |nhưng |rồi |và )[\p{L}]+){0,8} )?$/u;
+  const warning=/(?:^|[^\p{L}])(?:do not|never|don't|đừng|không được|không nên|tuyệt đối không|không) (?:(?:use(?: your)?|dùng|(?:touch|feel|test|measure|gauge|check|sense)(?: (?:the )?(?:heat|temperature|hot surface))?(?: with your)?|(?:đo|kiểm tra|thử|cảm nhận|chạm|sờ)(?: (?:độ nóng|nhiệt độ|bề mặt nóng))?) )?$/u;
   const contact=/(?<!\p{L})(?:dùng (?:bàn )?tay|bằng (?:bàn )?tay|tay trần|chạm (?:tay|vào)|sờ (?:tay|vào|thử)|(?:your|bare) hands?|touch(?:ing)?|by hand)(?!\p{L})/gu;
   const thermal=/(?:^|[^\p{L}])(?:độ nóng|nóng bỏng|nóng rát|nhiệt độ|nhiệt lượng|bề mặt nóng|heat|temperature|hot (?:surface|metal|equipment))(?!\p{L})/u;
   for (const match of text.matchAll(contact)) {

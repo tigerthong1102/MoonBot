@@ -38,8 +38,7 @@ export async function checkLiveCheckout(api, config) {
   );
 }
 
-// This item is only for the founder's single purchase. It is never a subscription SKU.
-export async function checkDollarPrice(api, config) {
+export function acceptanceMapping(config) {
   check(config.environment === "live", "live_only");
   const { price, product } = config.acceptance ?? {};
   const mappings = [config.plus, config.super, config.ultra, config.acceptance];
@@ -49,6 +48,11 @@ export async function checkDollarPrice(api, config) {
       new Set(mappings.map((row) => row.product)).size === mappings.length,
     "acceptance_mapping",
   );
+  return { price, product };
+}
+
+export async function checkDollarPrice(api, config) {
+  const { price, product } = acceptanceMapping(config);
   const currencies = await api("/currencies");
   const usd = Array.isArray(currencies) ? currencies.filter((row) => row?.code === "USD") : [];
   check(

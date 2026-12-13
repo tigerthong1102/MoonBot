@@ -21,6 +21,10 @@ export function periods(ledger, environment) {
   ledger.tx(() => {
     db.exec(`
       CREATE TABLE IF NOT EXISTS ai_authority(singleton INTEGER PRIMARY KEY CHECK(singleton=1), environment TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS ai_usage_notices(version INTEGER PRIMARY KEY, first INTEGER NOT NULL,
+        second INTEGER NOT NULL, third INTEGER NOT NULL,
+        CHECK(first>0 AND first<second AND second<third AND third<100));
+      INSERT OR IGNORE INTO ai_usage_notices VALUES(1,50,80,95);
       CREATE TABLE IF NOT EXISTS ai_controls(scope TEXT PRIMARY KEY, paused INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS ai_history(id INTEGER PRIMARY KEY, at INTEGER, action TEXT, subject TEXT, detail TEXT);
       CREATE TABLE IF NOT EXISTS ai_customers(owner TEXT PRIMARY KEY REFERENCES users(id), customer TEXT UNIQUE);
@@ -288,7 +292,35 @@ export function periods(ledger, environment) {
       run("UPDATE grants SET spent=spent+? WHERE id=?", amount, g.id);
     });
   }
+  function noticePolicy() {
+    const { version, first, second, third } = get("SELECT * FROM ai_usage_notices ORDER BY version DESC LIMIT 1");
+    return { version, thresholds: [first, second, third] };
+  }
+  function publishNotices(actor, expected, thresholds) {
+    ledger.tx(() => {
+      const previous = noticePolicy();
+      requireState(previous.version === expected, "stale_notices");
+      requireState(
+        Array.isArray(thresholds) && thresholds.length === 3 &&
+          thresholds.every((n, i) => Number.isInteger(n) && n > (i ? thresholds[i - 1] : 0) && n < 100),
+        "invalid_notices",
+      );
+      if (previous.thresholds.every((n, i) => n === thresholds[i])) return;
+      const version = expected + 1;
+      run("INSERT INTO ai_usage_notices VALUES(?,?,?,?)", version, ...thresholds);
+      audit("notices", String(version), { actor, previous: previous.thresholds, thresholds });
+    });
+  }
+  function noticeAt(g) {
+    const { thresholds } = noticePolicy();
+    if (thresholds[0] === 50 && thresholds[1] === 80 && thresholds[2] === 95) return undefined;
+    if (g.spent >= g.credits) return 100;
+    return thresholds.findLast((n) => BigInt(g.spent) * 100n >= BigInt(g.credits) * BigInt(n)) ?? 0;
+  }
   const store = {
+    noticePolicy,
+    publishNotices,
+    noticeAt,
     ledger,
     db,
     get,

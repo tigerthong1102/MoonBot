@@ -7,6 +7,7 @@ const code = "pri_" + "a".repeat(26);
 const models = ["openai/gpt-4.1-mini"];
 const terms = { version: 3, periods: 1, eligiblePlans: ["plus"], holdDays: 30, minimumCents: 0, methods: [] };
 const admin = {
+  notices: { version: 3, thresholds: [30, 70, 90] },
   catalog: { revision: 7, plans: plans.map(p => ({ ...p, available: true, models, concurrency: 1 })) },
   models, policy: terms, controls: [], adjustments: [], accounts: [], holds: [], events: [], payouts: [],
   commissions: [], history: [], totals: {},
@@ -112,4 +113,28 @@ it("clears obsolete amounts while editing and refuses invalid terms before confi
   }
   expect(confirm).not.toHaveBeenCalled();
   expect(mutations).toEqual([]);
+});
+
+it("checks threshold order, allows a cancelled reset and sends only the confirmed version", async () => {
+  const { mutations } = await open();
+  const panel = document.querySelector("#usage-notices");
+  const inputs = [...panel.querySelectorAll("input")];
+  const [restore, save] = panel.querySelectorAll("button");
+  const prompt = vi.fn().mockReturnValueOnce(null).mockReturnValueOnce("notices:3");
+  vi.stubGlobal("prompt", prompt);
+  expect(inputs.map(i => i.valueAsNumber)).toEqual([30, 70, 90]);
+  fill(inputs[1], "30");
+  save.click();
+  await vi.waitFor(() => expect(save.disabled).toBe(false));
+  expect(prompt).not.toHaveBeenCalled();
+  expect(panel.textContent).toContain("tăng dần");
+  restore.click();
+  expect(panel.textContent).toContain("50% · 80% · 95% · 100%");
+  save.click();
+  await vi.waitFor(() => expect(save.disabled).toBe(false));
+  expect(mutations).toEqual([]);
+  fill(inputs[0], "25");
+  save.click();
+  await vi.waitFor(() => expect(mutations).toHaveLength(1));
+  expect(mutations[0]).toEqual({ action: "notices", subject: 3, confirm: "notices:3", thresholds: [25, 80, 95], view: "operator" });
 });

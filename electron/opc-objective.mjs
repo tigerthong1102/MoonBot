@@ -412,7 +412,8 @@ export function localObjectives(http,execute) {
             }
           }
           const rehearsal=key==="operations" && objective.autoTeam;
-          const refocused=rehearsal && correction;
+          const prior=correction && objective.answers.find(a=>a.key===key);
+          const refocused=rehearsal && correction && prior?.warnings.length;
           const directions={
             operations:rehearsal?(fields.locale==="vi"?
               "Thử riêng assignment trong nội bộ. Trong sample giữ đủ các ví dụ giả mà chủ đã nêu, nếu thiếu thì tự tạo mẫu ẩn danh. Trong deliverable nêu cách chủ tự kiểm tra. Trong expected nêu kết quả mong đợi cho từng ví dụ. Chọn metric phù hợp. Không giả định có hệ thống hoặc nhân viên. Không tạo tên hay thông tin liên hệ, không đăng, gửi, chi tiền hoặc suy ra kết quả kinh doanh.":
@@ -440,7 +441,7 @@ export function localObjectives(http,execute) {
             return {ran:true,outcome:"settled",replyText:test.basis};
           }
           if (short && !short.warnings.length) directions.marketing+=" Introduce the supplied film title and story only. No exclusivity, rights or compliance claims. No references to platform eligibility.";
-          const previous=correction?objective.answers.find(a=>a.key===key)?.deliverable:undefined;
+          const previous=prior?.deliverable;
           const finance=key==="finance",sales=key==="sales",campaign=key==="marketing";
           const policyCheck=policy && key==="research";
           const invitation=policy && short && !short.warnings.length?filmInvitation(short.film.business,fields.locale==="vi"):undefined;
@@ -453,7 +454,7 @@ export function localObjectives(http,execute) {
           const scopedCampaign=campaign && objective.trialContext && !short && !linked;
           const experimentSource=scoped?objective.answers.find(a=>a.hypothesis):undefined;
           const answer=scoped?
-            await rehearse(ask,fields,objective.trialContext,correction?.feedback??objective.plan[key],experimentSource):await ask(key,scopedCampaign?prompt+" Respect the owner’s constraints.":prompt,
+            await rehearse(ask,fields,objective.trialContext,objective.plan[key],experimentSource,prior,correction?.feedback):await ask(key,scopedCampaign?prompt+" Respect the owner’s constraints.":prompt,
             policyCheck?{goal,product:fields.product,evidence,correction:correction?.feedback}:
             scopedCampaign?{assignment:objective.plan[key],constraints:objective.trialContext,product:fields.product,audience:fields.audience,previous,correction:correction?.feedback}:
             invitation?{film:short.film.captions,audience:fields.audience,previous,correction:correction?.feedback}:

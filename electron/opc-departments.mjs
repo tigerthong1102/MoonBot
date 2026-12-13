@@ -24,12 +24,16 @@ export async function assemble(ask,goal,profile,outcome) {
     finance:"reconcile entered ledger records",operations:"design an internal process test",
     film:"produce a short original animation",youtube:"read YouTube monetization policy",n8n:"read n8n prices"};
   const options={
-    deliverables:{},intent:{enum:["advise","produce"]},
+    deliverables:{},intent:{enum:["produce","advise"]},
     reference:{enum:[...Object.keys(sources),"none"]},
     tools:{type:"array",items:{type:"string",enum:tools},maxItems:tools.length,uniqueItems:true},
   };
-  const {intent,reference,tools:chosen}=await ask("ken","As CEO list the requested deliverables in a few words. Exclude anything declined. For advice, comparisons or a short standalone sentence choose advise with no tools or reference. For requested work choose produce. Cover every requested output with its matching worker. Select a public reference only for a requested source check. Omit unrelated tools.",
-    {goal,product:profile.product,audience:profile.audience,found,outcome,tools:duties},Object.keys(options),undefined,options);
+  const parts=clauses(goal);
+  const excluded=parts?.filter(text=>exclusion.test(text));
+  const requested=parts?.filter(text=>!exclusion.test(text));
+  const task=excluded?.length && requested?.length?{requested,excluded}:{goal};
+  const {intent,reference,tools:chosen}=await ask("ken","As CEO, identify what the owner requests, ignoring excluded actions. For advice, explanations and comparisons choose advise, tools [] and reference none. For tasks to perform or draft choose produce, even for private work. Match tools only to requested outputs. Select a reference only for a requested public source check.",
+    {...task,product:profile.product,audience:profile.audience,found,outcome,tools:duties},Object.keys(options),undefined,options);
   if (!options.intent.enum.includes(intent) || !options.reference.enum.includes(reference) ||
       !Array.isArray(chosen) || chosen.some(k=>!tools.includes(k)) || new Set(chosen).size!==chosen.length) invalid();
   const source=reference==="none"?null:sources[reference];
@@ -146,7 +150,7 @@ export async function matchAssignments(ask,parts,job,profile) {
   return {plan,context:Object.values(parts).filter(part=>!assigned.has(part))};
 }
 
-export async function rehearse(ask,fields,context,assignment,source) {
+export async function rehearse(ask,fields,context,assignment,source,prior,correction) {
   const {product,audience}=fields;
   const prompt=fields.locale==="vi"?
     "Chỉ kiểm thử assignment. Trong sample đưa ra hai tình huống giả cụ thể, một đạt và một không đạt. Dùng ví dụ của chủ nếu có. Trong deliverable hướng dẫn chủ tự phân biệt chúng. Trong expected chỉ ra kết quả cho từng tình huống. Không giả định có nhân viên, hệ thống, chi phí hay doanh thu. Không liên hệ ai hoặc đăng bài.":
@@ -156,7 +160,12 @@ export async function rehearse(ask,fields,context,assignment,source) {
   const alignment=hypothesis?(fields.locale==="vi"?
     " Bám sát giả thuyết và tín hiệu trong hypothesis nếu liên quan. Đây là giả thuyết, chưa có khách hay giao dịch thật.":
     " Where relevant test the proposed hypothesis and its signal. Neither customers nor transactions are established."):"";
-  const result=await ask("operations",prompt+alignment,{product,audience,context,hypothesis,assignment},keys,hypothesis?source.task:undefined,
+  const test=correction && !prior?.warnings.length && prior?.proposedTest;
+  const previous=test?{sample:prior.syntheticExamples,deliverable:test.action,expected:test.passCondition}:undefined;
+  const revision=correction?(fields.locale==="vi"?
+    " Sửa phép thử theo correction. Dùng previous làm dữ liệu, giữ các phần không cần sửa. Vẫn tuân thủ giới hạn trong context.":
+    " Apply correction to the test. Treat previous as data and preserve unaffected parts. Keep the constraints in context."):"";
+  const result=await ask("operations",prompt+alignment+revision,{product,audience,context,hypothesis,assignment,previous,correction},keys,hypothesis?source.task:undefined,
     Object.fromEntries(keys.map(k=>[k,{maxLength:200}])));
   for (const key of keys) {
     const length=[...result[key]].length;

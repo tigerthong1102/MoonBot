@@ -88,6 +88,19 @@ it("limits contradictory advice routes to multi-part, private proposals only",as
   expect((await assemble(select(["sales","marketing"]),goal,profile)).roles).toEqual([]);
 });
 
+it.each([
+  ["Compare our options. Do not make a film or publish.",["Compare our options."],["Do not make a film or publish."]],
+  ["Viết lời chào và thử biểu mẫu. Đừng đăng bài.",["Viết lời chào","thử biểu mẫu."],["Đừng đăng bài."]],
+])("separates exclusions for the model without selecting departments by topic · %s",async(goal,requested,excluded)=>{
+  const {assemble}=await import("./opc-departments.mjs");
+  const select=vi.fn(async()=>({intent:"advise",reference:"none",tools:[]}));
+  const proposal=await assemble(select,goal,profile);
+  expect(select).toHaveBeenCalledTimes(1);
+  expect(select.mock.calls[0][2]).toMatchObject({requested,excluded});
+  expect(proposal.roles).toEqual([]);
+  expect(proposal.source).toBeNull();
+});
+
 it("recovers an uncovered private assignment without a new planning call or wider permissions",async()=>{
   const request="Write a welcome note and test for missing form data. Do not publish and contact clients.";
   const {job,calls,sources,store,execute,page}=await setup(["operations"],request,undefined,
@@ -197,7 +210,12 @@ it("briefs Ken on the owner's revision without changing the original plan or sen
   expect(trial).not.toHaveProperty("deliverable");
   expect(trial).not.toHaveProperty("basis");
   await store.run({...execute,action:"kenCorrect",role:"operations",revision:changed.revision,feedback:"Compare fictional inputs",limit:9});
-  expect(JSON.stringify(calls.at(-2).data)).not.toContain(feedback);
+  const revision=calls.at(-2).data;
+  const prior=changed.objective.answers.find(a=>a.key==="operations");
+  expect(revision).toEqual({assignment:first.objective.plan.operations,product:profile.product,audience:profile.audience,
+    context:first.objective.trialContext,correction:"Compare fictional inputs",previous:{sample:prior.syntheticExamples,
+      deliverable:prior.proposedTest.action,expected:prior.proposedTest.passCondition}});
+  expect(JSON.stringify(revision)).not.toContain(feedback);
   expect(calls.at(-1).data.results[0].ownerRevision).toBe(feedback);
 });
 
@@ -267,7 +285,9 @@ it("binds assignments to distinct owner requests and keeps unrelated work out of
   const retry=await store.run({...execute,action:"kenCorrect",role:"operations",feedback,revision:result.revision,
     limit:result.objective.limit+2});
   expect(calls).toHaveLength(before+2);
-  expect(calls[before].data).toEqual({...trial.data,assignment:feedback});
+  expect(calls[before].data).toEqual({...trial.data,correction:feedback,previous:{sample:draft.syntheticExamples,
+    deliverable:draft.proposedTest.action,expected:draft.proposedTest.passCondition}});
+  expect(JSON.stringify(calls.at(-1).data)).not.toContain(draft.syntheticExamples);
   const corrected=retry.data.objective.answers.find(a=>a.key==="operations");
   expect(corrected.warnings).toContain("outreach");
   expect(corrected.syntheticExamples).toBeUndefined();
@@ -363,6 +383,24 @@ it("keeps the same owner-directed operations brief when a project also has a pre
     prompts.push(call.instructions);
   }
   expect(prompts[0]).toEqual(prompts[1]);
+});
+
+it("preserves the assignment and only the latest usable test across incremental revisions",async()=>{
+  const {store,calls,execute,page,job}=await setup(["operations"],"Write a note and test for missing form data.",undefined,{private:{p0:"draft",p1:"operations"}});
+  page.instruction="Review each fictional record and mark any blank fields.";
+  let result=(await store.run(execute)).data;
+  for (const [feedback,update] of [["Make the instructions shorter.","Mark the blank fields."],
+    ["Use a checklist.","Check each required field on the list."]]) {
+    const before=result.objective.answers.find(a=>a.key==="operations");
+    page.instruction=update;
+    const count=calls.length;
+    result=(await store.run({...execute,action:"kenCorrect",role:"operations",revision:result.revision,feedback,limit:result.objective.limit+2})).data;
+    expect(calls).toHaveLength(count+2);
+    expect(calls[count].data).toMatchObject({assignment:job.plan.operations,correction:feedback,
+      previous:{deliverable:before.proposedTest.action,expected:before.proposedTest.passCondition,sample:before.syntheticExamples}});
+    expect(result.objective.plan).toEqual(job.plan);
+    expect(result.objective.answers.find(a=>a.key==="operations").proposedTest.action).toBe(update);
+  }
 });
 
 it("replaces a mistaken experiment brief with the owner's correction and preserves other drafts",async()=>{

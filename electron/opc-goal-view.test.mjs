@@ -1,6 +1,34 @@
 // @vitest-environment happy-dom
-import {expect,it} from "vitest";
-import {goalView} from "./opc-goal-view.js";
+import { expect, it } from "vitest";
+import { goalView } from "./opc-goal-view.js";
+
+function node(tag, text = "") {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  return element;
+}
+
+it.each([
+  ["vi", ["Góp ý cho Bán hàng", "Góp ý cho Tiếp thị"]],
+  ["en", ["Feedback for Sales", "Feedback for Marketing"]],
+])("keeps each specialist's label visible while editing in %s", (locale, expected) => {
+  const roles = ["sales", "marketing"];
+  const objective = {
+    status: "review", calls: [], limit: 4, roles,
+    answers: roles.map((key) => ({ key, source: "local" })),
+  };
+  const view = goalView({ objective, profile: { question: "How much does delivery cost?" } }, { node, locale, t: (key) => key });
+  const fields = [...view.querySelectorAll("textarea")];
+  expect(fields).toHaveLength(2);
+  fields.forEach((field, index) => {
+    const submit = field.closest("details").querySelector("button");
+    expect(submit.disabled).toBe(true);
+    field.value = "Check the numbers";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(field.closest("label")?.textContent).toBe(expected[index]);
+    expect(submit.disabled).toBe(false);
+  });
+});
 
 function render({locale="vi",exact="120.000 VND / studio",quote=exact,stale=false,role="sales"}={}) {
   const node=(tag,label="")=>{

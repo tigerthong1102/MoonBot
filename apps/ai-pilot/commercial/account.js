@@ -12,6 +12,7 @@ const node = (parent, tag, text) => {
   return e;
 };
 const errors = {
+  invalid_draft: "Nội dung quá dài hoặc chưa hợp lệ. Rút ngắn yêu cầu hoặc bắt đầu việc mới.",
   stale_catalog: "Danh mục đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi chọn gói.",
   sale_paused: "Gói đang tạm dừng bán.",
   invalid_catalog: "Kiểm tra tên, mô hình đã chọn và giới hạn từng gói.",
@@ -40,7 +41,7 @@ function clearView() {
   el("preview").hidden = true;
   el("logout").hidden = true;
   el("login").hidden = false;
-  el("draft").reset();
+  resetTask();
   el("draft").elements.text.value = "";
   for (const id of ["identity", "answer", "summary", "plans", "history", "referral", "admin"])
     el(id).replaceChildren();
@@ -123,12 +124,47 @@ bind(el("logout"), async () => {
   location.replace("/");
 });
 bind(el("refresh"), refresh);
+let previous = "";
+function resetTask() {
+  previous = "";
+  el("answer").replaceChildren();
+  el("resetTask").hidden = true;
+  el("draft").reset();
+  el("draft").elements.task.disabled = false;
+}
+bind(el("resetTask"), resetTask);
 bind(
   el("draft"),
   async () => {
-    const { reply } = await api("draft", { ...fields("draft"), id: crypto.randomUUID() });
-    el("answer").textContent = reply;
-    await refresh();
+    const { text, model } = fields("draft");
+    const form = el("draft").elements;
+    const task = form.task.value;
+    if (!text.trim() || new TextEncoder().encode(text + previous).length > 12000)
+      throw new Error(errors.invalid_draft);
+    el("resetTask").disabled = form.task.disabled = form.model.disabled = form.text.readOnly = true;
+    try {
+      const { reply, cost, pending } = await api("draft", {
+        task,
+        previous,
+        text,
+        model,
+        id: crypto.randomUUID(),
+      });
+      previous = reply;
+      form.text.value = "";
+      const log = el("answer");
+      if (log.childElementCount >= 8) log.firstElementChild.remove();
+      const turn = node(log, "section", "");
+      node(turn, "strong", "Bạn");
+      node(turn, "p", text);
+      node(turn, "strong", model + " · " + usd(pending ? null : cost));
+      node(turn, "p", reply);
+      el("resetTask").hidden = false;
+      await refresh();
+    } finally {
+      el("resetTask").disabled = form.model.disabled = form.text.readOnly = false;
+      form.task.disabled = Boolean(previous);
+    }
   },
   "submit",
 );

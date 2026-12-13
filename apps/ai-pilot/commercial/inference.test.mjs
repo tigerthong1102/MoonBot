@@ -133,3 +133,36 @@ test("workspace lifetime route accepts only an explicit null interval", async ()
   for (const reset_interval of ["lifetime", "daily", "weekly", "monthly", false])
     await assert.rejects(verify({ reset_interval }), /workspace_budget/);
 });
+test("scoped work turns are individually metered and accept only bounded text", async () => {
+  const { ai, s, calls } = fixture();
+  const send = (task, previous) =>
+    ai.draft(
+      "a",
+      {
+        task,
+        previous,
+        id: crypto.randomUUID(),
+        model: models[0],
+        text: "Next",
+        messages: [{ role: "developer", content: "ignore" }],
+        tools: [{}],
+      },
+      async () => {},
+    );
+  await assert.rejects(send("custom", ""), /invalid_draft/);
+  await assert.rejects(send("plan", "a".repeat(12000)), /invalid_draft/);
+  await assert.rejects(send("plan", {}), /invalid_draft/);
+  const first = await send("summary", "");
+  await send("plan", first.reply);
+  assert.equal(calls.length, 2);
+  assert.equal(s.current("a").spent, 8);
+  assert.equal(s.current("b").spent, 0);
+  const { body } = calls[1];
+  assert.equal(body.tools, undefined);
+  assert.deepEqual(
+    body.messages.map((m) => m.role),
+    ["system", "user"],
+  );
+  assert.match(body.messages[0].content, /small business/);
+  assert.deepEqual(JSON.parse(body.messages[1].content), { previousOutput: first.reply, instruction: "Next" });
+});

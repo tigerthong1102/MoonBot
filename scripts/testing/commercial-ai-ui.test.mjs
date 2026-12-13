@@ -61,3 +61,42 @@ it("clears the former account and ignores a late response when authorization exp
   expect(document.querySelector("#answer").textContent).toBe("");
   expect(document.querySelector("#identity").textContent).toBe("");
 });
+it("uses the last answer only for the same work item and clears it on reset", async () => {
+  const turns = [];
+  await start(async (path, init) => {
+    if (path === "/draft") {
+      turns.push(JSON.parse(init.body));
+      return Response.json({ reply: "output " + turns.length, cost: 4 });
+    }
+    return Response.json({
+      view: "v",
+      email: "test@example.org",
+      state: "none",
+      plans: items,
+      models: items[0].models,
+      payments: [],
+      usage: [],
+      referrals: [],
+      referralTerms: { version: 1, periods: 1, eligiblePlans: ["plus"], holdDays: 30, minimumCents: 0 },
+    });
+  });
+  const form = document.querySelector("#draft");
+  await vi.waitFor(() => expect(document.querySelectorAll("#plans button")).toHaveLength(3));
+  form.elements.task.value = "summary";
+  const send = async (n) => {
+    form.elements.text.value = "notes";
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    await vi.waitFor(() => {
+      expect(turns).toHaveLength(n);
+      expect(form.querySelector("button").disabled).toBe(false);
+    });
+  };
+  await send(1);
+  await send(2);
+  expect(turns[1]).toMatchObject({ previous: "output 1", task: "summary" });
+  expect(turns[1].id).not.toBe(turns[0].id);
+  document.querySelector("#resetTask").click();
+  expect(document.querySelector("#answer").textContent).toBe("");
+  await send(3);
+  expect(turns[2].previous).toBe("");
+});

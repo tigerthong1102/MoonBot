@@ -1,18 +1,26 @@
 // A late reply still belongs in the transcript. Its usage snapshot cannot replace
 // a newer result or an account panel which has since reloaded.
 export function beginUsage(session) {
-  const ticket = session.sequence = (session.sequence ?? 0) + 1;
+  const prior = session.usageVersion;
   return (snapshot) => {
-    if (ticket < session.applied) {
+    if (prior !== session.usageVersion) {
       session.render();
       session.refresh?.();
       return;
     }
-    session.applied = ticket;
+    session.usageVersion = Symbol();
     session.completed = snapshot;
     if (!snapshot?.models?.includes(session.model)) session.model = "";
     session.render(snapshot);
   };
+}
+
+export function saveTranscript(log) {
+  const link = document.createElement("a");
+  link.download = "StartupBot.txt";
+  link.href = URL.createObjectURL(new Blob([log], { type: "text/plain;charset=utf-8" }));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 export function mobileWork(root, usage, { t, usd, current, api, session, authorized }, model) {
@@ -282,11 +290,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   };
   download.onclick = () => {
     if (!mounted() || !w.log) return;
-    const link = document.createElement("a");
-    link.download = "StartupBot.txt";
-    link.href = URL.createObjectURL(new Blob([w.log], { type: "text/plain;charset=utf-8" }));
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    saveTranscript(w.log);
   };
   step.onclick = async () => {
     if (

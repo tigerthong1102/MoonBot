@@ -1,6 +1,34 @@
-import { beginUsage, mobileWork } from "./mobile-work.js";
+import { beginUsage, mobileWork, saveTranscript } from "./mobile-work.js";
+
+export function showConfirmedResults(root, session, current, t) {
+  session.usageVersion = Symbol();
+  session.render = () => {
+    if (!current()) return;
+    root.replaceChildren();
+    if (session.reply) {
+      const reply = document.createElement("p");
+      reply.textContent = session.reply;
+      root.append(reply);
+    }
+    if (session.work?.log) {
+      const log = document.createElement("pre");
+      log.textContent = session.work.log;
+      log.style.whiteSpace = "pre-wrap";
+      const save = document.createElement("button");
+      save.type = "button";
+      save.className = "ui-button";
+      save.textContent = t("commercialSave");
+      save.onclick = () => {
+        if (current()) saveTranscript(log.textContent);
+      };
+      root.append(log, save);
+    }
+  };
+  session.render();
+}
+
 export function commercialUsage(root, usage, { t, usd, current, api, locale, session, authorized }) {
-  session.applied = session.sequence = (session.sequence ?? 0) + 1;
+  session.usageVersion = Symbol();
   if (!usage?.models?.includes(session.model)) session.model = "";
   if (!usage && !session.pending && !session.reply) return;
   const output = node("p", session.reply ?? "");

@@ -214,7 +214,7 @@ it.each([true,false])("keeps same-period results readable after exhaustion (acti
  el("usage").open=false;
  await vi.waitFor(()=>expect(root.children).toHaveLength(0));
  el("usage").open=true;
- await vi.waitFor(()=>expect(root.textContent).toContain("turn-0"));
+ await vi.waitFor(()=>expect(root.querySelector("details")?.textContent).toContain("turn-0"));
  expect(root.querySelector("details button").disabled).toBe(true);
  expect(root.querySelector("details button:last-of-type").hidden).toBe(false);
  expect(requests).toHaveLength(1);
@@ -273,7 +273,7 @@ it("requires an explicit choice, shows both rolling limits and never falls back 
   expect(requests).toHaveLength(1);
 });
 
-it("keeps both replies without restoring Luna or old headroom from a late draft", async () => {
+it.each([false, true])("keeps both replies when a late draft needs a refresh, failure %s", async (failRefresh) => {
   let finish;
   const wait = new Promise((resolve) => { finish = resolve; });
   const luna = "openai/gpt-6-luna";
@@ -282,7 +282,7 @@ it("keeps both replies without restoring Luna or old headroom from a late draft"
     period: "p", end: Date.now() + 100000, pending: 0, allowance: 10000000,
     windows: [{ hours: 5, limit: 500000, remaining: 500000, nextAt: null }],
   };
-  const requests = await open("/mobile", true, { available: 0, byokTodayUTC: { settled: 0, pending: 0 }, commercial }, false, wait);
+  const requests = await open("/mobile", true, { available: 0, byokTodayUTC: { settled: 0, pending: 0 }, commercial }, failRefresh, wait);
   el("usage").open = true;
   const root = el("usageReview");
   await vi.waitFor(() => expect(root.querySelector("details textarea")).toBeTruthy());
@@ -301,7 +301,16 @@ it("keeps both replies without restoring Luna or old headroom from a late draft"
   finish();
   await vi.waitFor(() => expect(root.textContent).toContain("example reply"));
   expect(root.textContent).toContain("turn-0");
-  expect(root.textContent).toContain("$0.01 / $0.50");
+  if (failRefresh) {
+    await vi.waitFor(() => expect(el("status").textContent).not.toBe(""));
+    expect(root.textContent).not.toContain("$0.50");
+    expect(root.querySelector("select")).toBeNull();
+    expect(root.querySelectorAll("button")).toHaveLength(1);
+    expect(root.querySelector("button").textContent).toBe(mobileCatalog("en").messages.commercialSave);
+    expect(requests).toHaveLength(2);
+    return;
+  }
+  await vi.waitFor(() => expect(root.textContent).toContain("$0.01 / $0.50"));
   expect(root.querySelector("button").disabled).toBe(true);
   expect(root.querySelector("select").value).toBe("");
   expect(requests).toHaveLength(2);
@@ -311,4 +320,15 @@ it("keeps both replies without restoring Luna or old headroom from a late draft"
   el("usage").open = true;
   await vi.waitFor(() => expect(root.querySelector("select")?.value).toBe(""));
   expect(root.querySelector("button").disabled).toBe(true);
+});
+
+it("refreshes overlapping usage snapshots even if the second request finishes last", async () => {
+  const { beginUsage } = await import("../../apps/ai-pilot/mobile-work.js");
+  const session = { render: vi.fn(), refresh: vi.fn() };
+  const work = beginUsage(session);
+  const draft = beginUsage(session);
+  work({ models: ["openai/gpt-6-luna"], spendable: 0 });
+  draft({ models: ["openai/gpt-6-luna"], spendable: 100 });
+  expect(session.completed.spendable).toBe(0);
+  expect(session.refresh).toHaveBeenCalledOnce();
 });

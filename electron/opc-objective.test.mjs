@@ -468,6 +468,10 @@ it("uses only available review actions for a standalone sale with no quote",asyn
 it.each([
   ["vi","Gửi email xin phép từng studio ảnh tại Huế để thử nghiệm đặt lịch chụp trong vòng 7 ngày."],
   ["en","Compile a list and email every studio for permission."],
+  ["en","Send a sample to the local test endpoint and then email all customers."],
+  ["en","Never call customers. Send a request to each studio."],
+  ["en","Send a request to customers and log it in the local test endpoint."],
+  ["vi","Gửi yêu cầu đến máy chủ thử nghiệm, rồi gọi cho khách."],
   ["vi","Lập danh sách rồi nhắn tin cho từng studio."],
   ["en","Call each customer and request permission to send a sample."],
 ])("requires an internal alternative before accepting an outreach instruction in %s",async (locale,deliverable)=>{
@@ -482,7 +486,14 @@ it.each([
   expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
 });
 
-it.each(["Draft an email for the owner's review.","Soạn nội dung email để chủ doanh nghiệp duyệt.","Review contact permissions for the pilot.","Prepare a draft but do not send it.","Soạn thư nội bộ, không gửi cho khách."])("allows internal preparation · %s",async deliverable=>{
+it.each([
+  "Send a fictional booking request to the local test endpoint and verify that conflicting slots are rejected.",
+  "Call the mock API with a fictional booking.",
+  "Record the result and do not call customers.",
+  "Check for duplicate requests without calling customers.",
+  "Gửi yêu cầu đặt lịch đến máy chủ thử nghiệm.",
+  "Dùng dữ liệu mẫu, không gọi cho khách.",
+  "Draft an email for the owner's review.","Soạn nội dung email để chủ doanh nghiệp duyệt.","Review contact permissions for the pilot.","Prepare a draft but do not send it.","Soạn thư nội bộ, không gửi cho khách."])("allows internal preparation · %s",async deliverable=>{
   const {operationsReview}=await import("./opc-choices.mjs");
   const warnings=[];
   const answer={deliverable,metric:"passed"};

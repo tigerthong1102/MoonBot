@@ -1,4 +1,4 @@
-import {mixedReview} from "./opc-choices.mjs";
+import {salesActionsFor} from "./opc-choices.mjs";
 export function calendarDate(value) {
   // 24/7 describes availability unless qualified by a year or a scheduling cue.
   const dates=value.matchAll(/\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/]\d{1,2}(?:[-/]\d{2,4})?)\b|ngày\s+\d{1,2}\s+tháng\s+\d/giu);
@@ -29,8 +29,13 @@ export function financeReview(fields,answer,warnings) {
     vi?"Đối chiếu chứng từ với dòng đã nhập và kiểm tra phân loại.":"Match the entry against its receipt and check the category.";
 }
 
-export function reviewSummary(summary,vi,offer,goal,{product,customer,name},roles) {
-  if (roles.includes("sales") && roles.includes("finance")) return mixedReview(summary,vi);
+export function reviewSummary(summary,vi,offer,goal,profile,roles) {
+  const actions=salesActionsFor(roles,profile.quote);
+  if (actions) return actions.resolve(summary,vi);
+  return reviewNarrative(summary,vi,offer,goal,profile);
+}
+
+export function reviewNarrative(summary,vi,offer,goal,{product,customer,name}) {
   const replaced=[];
   const fallback=vi?{
     decision:"Rà lại các bản nháp trước khi quyết định.",

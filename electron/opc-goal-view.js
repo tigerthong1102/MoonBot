@@ -136,6 +136,17 @@ export function goalView(data,{node,t,request,locale,api,notice}) {
     box.append(item);
   }
   if (o.summary) {
+    const sales=o.answers.find(a=>a.key==="sales");
+    if (sales) {
+      if (sales.exact) {
+        const expired=data.stale || o.source!==profile.updatedAt || sales.exact!==profile.quote;
+        line(expired?text("Previous quote · verify before use","Báo giá cũ · cần xác nhận lại"):
+          text("Approved quote","Báo giá đã duyệt"),sales.exact);
+        line(text("Quote source","Nguồn báo giá"),sales.source);
+      } else {
+        box.append(node("p",text("No approved quote in this record.","Hồ sơ này chưa có báo giá đã duyệt.")));
+      }
+    }
     if (o.summary.replaced?.length) box.append(node("p",text("Unverified recommendations were replaced with review steps.","Đã thay đề xuất thiếu căn cứ bằng bước đối chiếu.")));
     line(text("Recommendation","Đề xuất"),o.summary.decision);
     line(text("Check","Cần kiểm tra"),o.summary.risks);

@@ -23,7 +23,7 @@ const invitations={
 const channels={email:["email","email"],post:["a community post","bài đăng trong cộng đồng"],message:["a direct message","tin nhắn trực tiếp"]};
 const timing={sameDay:["on the day of approval, after the owner approves","trong ngày, sau khi chủ doanh nghiệp duyệt"],
   nextDay:["the day after owner approval","vào ngày sau khi chủ doanh nghiệp duyệt"]};
-const mixed={
+const salesActions={
   decision:{
     scope:["Compare the draft with the approved offer.","Đối chiếu bản nháp với phạm vi đã duyệt."],
     terms:["Review the quote before replying.","Rà lại điều khoản báo giá trước khi trả lời."],
@@ -45,7 +45,8 @@ export function salesSchema(fields) {
   const q=fields.question.normalize("NFC").toLowerCase();
   const context=q+" "+fields.product.normalize("NFC").toLowerCase();
   const setup=/cài đặt|thiết lập|\b(?:set[ -]?up|installation|install)\b/u.test(q);
-  const access=/(?:dùng|sử dụng|truy cập|đăng nhập|dùng cho).{0,64}(?:cùng lúc|đồng thời)|cùng sử dụng|dùng chung|người dùng|quyền truy cập|\b(?:multi[- ]user|simultaneous access|user limit|shared access|use it together|access rights|concurrent users)\b/u.test(q);
+  const sharedUse=/(?:dùng|sử dụng|áp dụng) cho (?:[2-9]|[1-9]\d+|hai|ba|bốn|nhiều) (?:người|nhiếp ảnh gia|nhân viên|tài khoản|thành viên)|\b(?:can|could) (?:two|three|multiple|[2-9]|[1-9]\d+) (?:photographers|users|people|staff members|employees) (?:use|share|access|log in)\b/u.test(q);
+  const access=sharedUse || /(?:dùng|sử dụng|truy cập|đăng nhập|dùng cho).{0,64}(?:cùng lúc|đồng thời)|cùng sử dụng|dùng chung|người dùng|quyền truy cập|\b(?:multi[- ]user|simultaneous access|user limit|shared access|use it together|access rights|concurrent users)\b/u.test(q);
   const time=/thời hạn|bao lâu|giao hàng|giao trong|\d+\s*(?:ngày|giờ|tuần)|\b(?:delivery|deadline|hours?|days?|by tomorrow)\b/u.test(q);
   const price=/giảm giá|chiết khấu|báo giá|mức giá|giá này|\b(?:discount|price|pricing|quote)\b/u.test(q);
   const file=/tệp|định dạng|thiết kế|in ấn|\b(?:files?|format|design|pdf|printing)\b/u.test(context);
@@ -55,16 +56,40 @@ export function salesSchema(fields) {
   return {deliverable:{enum:topicsForBuyer},pending:{enum:checks.length?checks:["scope"]}};
 }
 export const campaignSchema={cta:choices(invitations),channel:choices(channels),next:choices(timing)};
-export const mixedSchema=Object.fromEntries(Object.entries(mixed).map(([key,options])=>[key,choices(options)]));
-
-export function mixedReview(summary,vi) {
-  const replaced=[],result={};
-  for (const [key,set] of Object.entries(mixed)) {
-    const text=pick(set,summary[key],vi);
-    if (!text) replaced.push(key);
-    result[key]=text??Object.values(set)[0][Number(vi)];
+export function salesActionsFor(roles,quote) {
+  if (!roles.includes("sales")) return;
+  const {decision,risks,next}=salesActions;
+  const actions={decision:{...decision},risks:{...risks},next:{...next}};
+  if (!quote) {
+    delete actions.decision.terms;
+    delete actions.risks.quote;
+    actions.decision.confirm=["Ask the owner for terms before discussing a price.","Xin xác nhận điều khoản từ chủ doanh nghiệp trước khi trao đổi giá."];
+    actions.risks.missing=["The record has no approved quote.","Hồ sơ chưa có báo giá đã duyệt."];
   }
-  return replaced.length?{...result,replaced}:result;
+  if (roles.includes("operations")) actions.next.operations=[
+    "Confirm who will carry out the proposed steps and record the outcome.",
+    "Xác nhận người thực hiện các bước đề xuất và ghi lại kết quả.",
+  ];
+  if (roles.includes("marketing")) actions.next.marketing=[
+    "Check the campaign copy against the approved product description before publication.",
+    "Đối chiếu nội dung tiếp thị với mô tả sản phẩm đã duyệt trước khi đăng.",
+  ];
+  if (roles.includes("research")) actions.risks.research=[
+    "A competitor's published price does not establish customer demand.",
+    "Giá công khai của đối thủ chưa chứng minh được nhu cầu của khách.",
+  ];
+  return {
+    schema:Object.fromEntries(Object.entries(actions).map(([key,options])=>[key,choices(options)])),
+    resolve(summary,vi) {
+      const replaced=[],result={};
+      for (const [key,set] of Object.entries(actions)) {
+        const text=pick(set,summary[key],vi);
+        if (!text) replaced.push(key);
+        result[key]=text??Object.values(set)[0][Number(vi)];
+      }
+      return replaced.length?{...result,replaced}:result;
+    },
+  };
 }
 
 export function campaignReview(fields,answer,warnings) {

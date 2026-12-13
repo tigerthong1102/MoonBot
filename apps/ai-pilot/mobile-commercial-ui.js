@@ -45,6 +45,22 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
     return element;
   }
   const summary = node("p", "");
+  const alert = node("strong", "");
+  const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 });
+  function updateNotice({ allowance, remaining, noticeAt }) {
+    alert.textContent = "";
+    alert.hidden = true;
+    if (!Number.isSafeInteger(allowance) || allowance <= 0 ||
+        !Number.isSafeInteger(remaining) || remaining < 0 || remaining > allowance) return "";
+    const used = Number((BigInt(allowance - remaining) * 100n) / BigInt(allowance));
+    const threshold = Number.isInteger(noticeAt) && noticeAt >= 0 && noticeAt <= used
+      ? noticeAt : [95, 80, 50].find(n => used >= n);
+    if (used === 100 || threshold) {
+      alert.textContent = used === 100 ? t("commercialFull") : t("commercialAlert") + " · " + percent.format(threshold / 100);
+      alert.hidden = false;
+    }
+    return t("commercialCommitted") + " " + percent.format(used / 100);
+  }
   const windows = node("div", "");
   function update(g) {
     summary.textContent = [
@@ -52,8 +68,9 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
       t("commercialRemaining") + " " + usd(g.remaining) + " / " + usd(g.allowance),
       t("commercialAvailable") + " " + usd(g.spendable ?? g.remaining),
       t("commercialPending") + " " + usd(g.pending),
+      updateNotice(g),
       t("expires") + " " + new Date(g.end).toLocaleDateString(locale),
-    ].join(" · ");
+    ].filter(Boolean).join(" · ");
     windows.replaceChildren();
     for (const row of g.windows ?? []) {
       const week = row.hours === 168;

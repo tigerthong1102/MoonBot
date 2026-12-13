@@ -70,7 +70,6 @@ private struct UsageSnapshot: View {
                 Text("Balance and usage are unavailable. Try refreshing.", tableName: "StartupBotMobile")
             }
             Button {
-                usage = nil
                 loading = true
                 refresh = UUID()
             } label: { Text("Refresh balance and usage", tableName: "StartupBotMobile") }
@@ -83,7 +82,7 @@ private struct UsageSnapshot: View {
                 guard !Task.isCancelled, ticket == refresh, revision == session.clientRevision else { return }
                 usage = result
                 loading = false
-                try? await Task.sleep(for: .seconds(60))
+                try? await Task.sleep(for: .seconds((result?.commercial?.pending ?? 0) > 0 ? 10 : 60))
             }
         }
     }
@@ -99,6 +98,8 @@ private struct PlanDraft: View {
     @State private var selected: String?
     @State private var message = ""
     @State private var reply = ""
+    @State private var chatting = false
+    @State private var prior: CompanionClient.PlanTurn?
     @State private var requestID: String?
     private var sending: Bool { requestID != nil }
     @State private var failed = false
@@ -106,7 +107,7 @@ private struct PlanDraft: View {
 
     var body: some View {
         let current = latest ?? plan
-        let model = selected ?? plan.models[0]
+        let model = selected.flatMap { plan.models.contains($0) ? $0 : nil } ?? plan.models.first ?? ""
         Section {
             LabeledContent {
                 Text(verbatim: usageAmount(current.remaining, locale: locale) + " / " + usageAmount(current.allowance, locale: locale))
@@ -119,9 +120,23 @@ private struct PlanDraft: View {
                     ForEach(plan.models, id: \.self) { Text(verbatim: $0).tag($0) }
                 }.disabled(sending)
                 TextField("Message", text: $message, axis: .vertical).lineLimit(2...6).disabled(sending)
-                Button { requestID = UUID().uuidString } label: {
-                    Text("Draft a reply using plan allowance", tableName: "StartupBotMobile")
-                }.disabled(sending || failed || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || message.utf8.count > 12000)
+                let blocked = sending || failed || current.pending > 0 || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                Button {
+                    chatting = true
+                    requestID = UUID().uuidString
+                } label: {
+                    HStack { Text("Chat"); Text(verbatim: "· " + plan.name + " · ≤ " + usageAmount(50000, locale: locale)) }
+                }.disabled(blocked || prior?.done == true || message.utf8.count > 6000)
+                if prior == nil {
+                    Button {
+                        chatting = false
+                        requestID = UUID().uuidString
+                    } label: {
+                        Text("Draft a reply using plan allowance", tableName: "StartupBotMobile")
+                    }.disabled(blocked || message.utf8.count > 12000)
+                } else {
+                    Button("New thread") { prior = nil; reply = ""; message = "" }.disabled(sending)
+                }
             }
             if sending { ProgressView() }
             if failed { Text("Refresh balance and usage", tableName: "StartupBotMobile") }
@@ -133,9 +148,20 @@ private struct PlanDraft: View {
         .task(id: requestID) {
             guard let id = requestID, revision == session.clientRevision else { return }
             defer { if id == requestID { requestID = nil } }
-            reply = ""
+            if prior == nil { reply = "" }
             do {
                 try Task.checkCancellation()
+                if chatting {
+                    let result = try await session.mobileAccountRequest(connectionID: connectionID) { client in
+                        try await client.planChat(account: account, plan: plan, model: model, text: message, prior: prior)
+                    }
+                    guard revision == session.clientRevision, !Task.isCancelled else { return }
+                    latest = result.commercial
+                    prior = result
+                    reply += message + "\n" + result.reply + "\n\n"
+                    message = ""
+                    return
+                }
                 let result = try await session.mobileAccountRequest(connectionID: connectionID) { client in
                     try await client.planReply(account: account, plan: plan, model: model, text: message, id: id)
                 }

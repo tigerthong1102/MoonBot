@@ -72,7 +72,7 @@ internal fun AccountUsageButton(session: Session, connectionId: String) {
 @Composable
 private fun UsageSnapshot(session: Session, connectionId: String, lifecycle: Lifecycle, isOpen: () -> Boolean) {
     var refresh by remember { mutableIntStateOf(0) }
-    var usage by remember(refresh) { mutableStateOf<CompanionClient.AccountUsage?>(null) }
+    var usage by remember { mutableStateOf<CompanionClient.AccountUsage?>(null) }
     var loading by remember(refresh) { mutableStateOf(true) }
     LaunchedEffect(refresh, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -86,7 +86,7 @@ private fun UsageSnapshot(session: Session, connectionId: String, lifecycle: Lif
                 currentCoroutineContext().ensureActive()
                 usage = result
                 loading = false
-                delay(60_000)
+                delay(if ((result?.commercial?.pending ?: 0L) > 0L) 10_000L else 60_000L)
             }
         }
     }
@@ -123,7 +123,8 @@ private fun PlanDraft(
     session: Session, connectionId: String, plan: CompanionClient.PlanUsage, locale: Locale, isOpen: () -> Boolean,
 ) {
     val scope = rememberCoroutineScope()
-    var model by remember { mutableStateOf(plan.models.first()) }
+    var model by remember(plan.models) { mutableStateOf(plan.models.firstOrNull().orEmpty()) }
+    var prior by remember { mutableStateOf<CompanionClient.PlanTurn?>(null) }
     var text by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -139,7 +140,38 @@ private fun PlanDraft(
         }
         OutlinedTextField(value = text, onValueChange = { text = it }, enabled = !sending,
             label = { Text(stringResource(R.string.ui_message)) }, maxLines = 6, modifier = Modifier.fillMaxWidth())
-        Button(enabled = !sending && !failed && text.isNotBlank() && text.toByteArray().size <= 12000, onClick = {
+        val ready = !sending && !failed && current.pending == 0L && text.isNotBlank()
+        Button(enabled = ready && prior?.done != true && text.toByteArray().size <= 6000, onClick = {
+            if (sending || !isOpen()) return@Button
+            sending = true
+            val question = text
+            val selected = model
+            scope.launch {
+                try {
+                    val result = session.mobileAccountRequest(connectionId) { client ->
+                        val account = client.mobileHistoryScope().account
+                        currentCoroutineContext().ensureActive()
+                        if (!isOpen()) throw CancellationException()
+                        client.planChat(account, plan, selected, question, prior)
+                    }
+                    currentCoroutineContext().ensureActive()
+                    if (isOpen() && result != null) {
+                        current = result.commercial
+                        reply = (if (prior == null) "" else reply) + question + "\n" + result.reply + "\n\n"
+                        prior = result
+                        text = ""
+                    } else failed = true
+                } catch (error: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    failed = true
+                } finally { sending = false }
+            }
+        }) { Text(stringResource(R.string.ui_chat) + " · " + plan.name + " · ≤ " + usageAmount(50000, locale)) }
+        if (prior != null) {
+            TextButton(enabled = !sending, onClick = { prior = null; text = ""; reply = "" }) {
+                Text(stringResource(R.string.ui_new_thread))
+            }
+        } else Button(enabled = ready && text.toByteArray().size <= 12000, onClick = {
             if (sending || !isOpen()) return@Button
             sending = true
             reply = ""

@@ -1,4 +1,4 @@
-const access = document.documentElement.dataset.billing;
+const access = globalThis.document?.documentElement.dataset.billing;
 function language() {
   if (!access) return "vi";
   const choice = new URLSearchParams(location.search).get("lang");

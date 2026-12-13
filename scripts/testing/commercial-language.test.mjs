@@ -86,3 +86,107 @@ it("shows a single funded choice and keeps the payment warning across a return",
   expect(calls).toEqual(["/account"]);
   vi.clearAllTimers();
 });
+
+const paidAccount = {
+  state: "active", subscribed: true, renew: true, nextAt: Date.UTC(2027, 0, 15),
+  plans: items.map(p => ({ ...p, available: true })),
+  period: {
+    id: "cycle", plan: "plus", start: Date.UTC(2026, 11, 15), end: Date.UTC(2027, 0, 15),
+    allowance: 10_000_000, used: 7_999_999, pending: 1, remaining: 2_000_000, spendable: 500_000,
+  },
+  usage: [
+    { kind: "team", step: 2, role: "finance", taskId: "test-team", state: "held", held: 1, cost: null, model: "model" },
+    { kind: "routine", role: "scheduler", taskId: "test-daily", state: "settled", held: 170, cost: 100, model: "model" },
+  ],
+};
+
+it("explains holds, the usable balance and settled task costs in English after returning from Paddle", async () => {
+  const calls = await start({ query: "?lang=en&checkout=returned", profile: paidAccount });
+  const summary = get("summary");
+  expect(summary.textContent).toContain("Available now · $0.5");
+  expect(summary.textContent).toContain("Remaining $2");
+  expect(summary.textContent).toContain("80% of your allowance");
+  expect(summary.querySelector('a[href="#history"]').textContent).toContain("usage");
+  const history = get("history").textContent;
+  expect(history).toContain("AI team · Step 3 · Finance");
+  expect(history).toContain("On hold up to $0.000001");
+  expect(history).toContain("Scheduled task");
+  expect(history).toContain("Final cost · $0.0001");
+  expect(history).toContain("Initially reserved $0.00017");
+  expect(history).not.toMatch(/Đã|đối soát|Mã tác vụ|Bước|Tài chính/);
+  expect(calls).toEqual(["/account"]);
+});
+
+it("explains full usage without reporting a missing cost as zero", async () => {
+  await start({ profile: {
+    ...paidAccount, period: { ...paidAccount.period, used: 9_999_999, remaining: 0, spendable: 0 },
+    usage: [{ ...paidAccount.usage[0], state: "unknown" }],
+  } });
+  expect(get("summary").textContent).toContain("No allowance left");
+  expect(get("history").textContent).toContain("Cost not confirmed");
+  expect(get("history").textContent).not.toContain("$0");
+});
+
+it("confirms both the price and allowance of a future plan and sends nothing if declined", async () => {
+  const calls = await start({ profile: paidAccount });
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal("confirm", confirm);
+  const change = [...get("plans").querySelectorAll("button")].find(button => button.textContent === "Change next period");
+  change.click();
+  const message = confirm.mock.calls[0][0];
+  expect(message).toContain("$99/month before tax");
+  expect(message).toContain("AI allowance $70");
+  expect(message).toContain("after payment");
+  expect(calls).toEqual(["/account"]);
+});
+
+it("keeps the Vietnamese usage statement and allowance warning for paid accounts", async () => {
+  await start({ query: "?lang=vi", profile: paidAccount });
+  expect(get("history").textContent).toContain("Nhóm AI · Bước 3 · Tài chính");
+  expect(get("summary").textContent).toContain("ít nhất 80% hạn mức");
+});
+
+it("shows the scheduled contract price and cap separately from the active allowance", async () => {
+  const plans = items.map(p => p.id === "super" ? { ...p, amount: 9549, allowance: 62_000_000 } : p);
+  await start({ profile: { ...paidAccount, plans, nextPlan: "super" } });
+  expect(get("summary").textContent).toContain("Requested for next period");
+  expect(get("summary").textContent).toContain("$95.49/month before tax · AI allowance $62");
+  expect(get("summary").textContent).toContain("Remaining $2");
+  expect(get("plans").querySelector("button")).toBeNull();
+});
+
+it("shows a configured alert and the shorter rolling window only when supplied by the account", async () => {
+  await start({ profile: { ...paidAccount, period: {
+    ...paidAccount.period, noticeAt: 73, windows: [{ hours: 5, limit: 500000, remaining: 0, nextAt: Date.UTC(2026, 11, 17) }],
+    spendable: 0,
+  } } });
+  const text = get("summary").textContent;
+  expect(text).toContain("73% of your allowance");
+  expect(text).toContain("Last 5 hours · Remaining $0 / $0.5");
+  expect(text).toContain("Starts to recover");
+  expect(text).toContain("Available now · $0");
+  expect(text).not.toContain("Last 7 days");
+});
+
+it("never invents a billing date or refund balance when confirmation is missing", async () => {
+  await start({ profile: {
+    ...paidAccount, nextAt: null, payments: [{ plan: "plus", invoice: "SAMPLE", resolution: "pending", subtotal: null }],
+  } });
+  expect(get("summary").textContent).toContain("Check your next billing date on Paddle");
+  expect(get("summary").textContent).not.toContain("Renews on —");
+  expect(get("history").textContent).toContain("Pending");
+  expect(get("history").textContent).not.toMatch(/Remaining before tax|NaN/);
+});
+
+it("keeps the original invoice separate from the confirmed amount after a partial refund", async () => {
+  await start({ profile: {
+    ...paidAccount, payments: [{
+      currency: "USD", name: "StartupBot Plus", plan: "plus", invoice: "SAMPLE",
+      amount: 1900, tax: 190, resolution: "partial", subtotal: 1000, retainedTax: 100,
+    }],
+  } });
+  const receipt = get("history").textContent;
+  expect(receipt).toContain("Original total$20.90");
+  expect(receipt).toContain("Partially refunded");
+  expect(receipt).toContain("Remaining $11 including tax");
+});

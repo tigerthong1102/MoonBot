@@ -28,7 +28,15 @@ function visiblePlan(s, p) {
   const selected = enabledModels(s, p.models);
   return { ...p, models: selected, available: p.available && selected.length > 0 };
 }
+function historicalPlans(s) {
+  const terms = new Map();
+  return ({ revision, plan }) => {
+    if (!terms.has(revision)) terms.set(revision, s.catalog.read(revision).plans);
+    return terms.get(revision).find((p) => p.id === plan);
+  };
+}
 function account(s, owner, billing) {
+  const historical = historicalPlans(s);
   const g = s.current(owner);
   const c = s.contract(owner);
   const latest = s.catalog.read();
@@ -90,10 +98,19 @@ function account(s, owner, billing) {
       WHERE r.owner=? ORDER BY r.created DESC LIMIT 100`,
       owner,
     ),
-    payments: s.all(
-      "SELECT o.currency,o.amount,p.plan,g.start,g.end,p.invoice,p.tax,p.frozen,r.resolution,r.subtotal FROM grants g JOIN orders o ON o.id=g.orderId JOIN ai_periods p ON g.id=p.grantId LEFT JOIN ai_retained r ON r.payment=g.payment WHERE g.owner=? ORDER BY g.start DESC",
-      owner,
-    ),
+    payments: s
+      .all(
+        `SELECT o.currency,o.amount,k.revision,p.plan,g.start,g.end,p.invoice,p.tax,p.frozen,r.resolution,r.subtotal,r.tax AS retainedTax
+       FROM grants g JOIN orders o ON o.id=g.orderId JOIN ai_contracts k ON k.orderId=g.orderId
+       JOIN ai_periods p ON g.id=p.grantId LEFT JOIN ai_retained r ON r.payment=g.payment
+       WHERE g.owner=? ORDER BY g.start DESC`,
+        owner,
+      )
+      .map((row) => {
+        if (row.currency !== "USD") return row;
+        const { name, amount } = historical(row);
+        return { ...row, name, amount };
+      }),
     referrals: s.all(
       "SELECT state,count(*) n,sum(c.amount) amount,sum(i.amount) recorded FROM ai_commissions c LEFT JOIN ai_payout_items i ON i.payment=c.payment WHERE affiliate=? GROUP BY state",
       owner,

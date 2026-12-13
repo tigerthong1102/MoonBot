@@ -168,6 +168,11 @@ test("listed buyers use the Live page and receive one grant only after verified 
   }
   assert.equal((await profile()).period?.allowance, 10000000);
   assert.equal(s.get("SELECT count(*) n FROM grants").n, 1);
+  const current = s.catalog.read();
+  const renamed = current.plans.map(p => p.id === "plus" ? { ...p, name: "Updated Plus" } : p);
+  s.catalog.publish(c.admin, current.revision, renamed);
+  const { payments: history } = await profile();
+  assert.deepEqual(history.map(p => [p.name, p.amount, p.tax, p.retainedTax]), [["StartupBot Plus", 1900, 0, null]]);
 });
 
 test("verified registration accepts a new issuer account without making the administrator a buyer", async (t) => {

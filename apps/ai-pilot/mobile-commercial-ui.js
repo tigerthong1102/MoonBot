@@ -15,6 +15,7 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
     return element;
   }
   const summary = node("p", "");
+  const windows = node("div", "");
   function update(g) {
     summary.textContent = [
       g.name,
@@ -23,6 +24,18 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
       t("commercialPending") + " " + usd(g.pending),
       t("expires") + " " + new Date(g.end).toLocaleDateString(locale),
     ].join(" · ");
+    windows.replaceChildren();
+    for (const row of g.windows ?? []) {
+      const week = row.hours === 168;
+      const interval = new Intl.NumberFormat(locale, {
+        style: "unit", unit: week ? "day" : "hour", unitDisplay: "long",
+      }).format(week ? 7 : row.hours);
+      const line = document.createElement("p");
+      line.textContent = interval + " · " + t("commercialRemaining") + " " + usd(row.remaining) + " / " + usd(row.limit);
+      if (row.nextAt)
+        line.textContent += " · " + t("commercialWindowNext") + " " + new Date(row.nextAt).toLocaleString(locale);
+      windows.append(line);
+    }
   }
   update(usage);
   if (!usage.active || !(usage.spendable ?? usage.remaining)) {
@@ -31,7 +44,13 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
   }
   const model = node("select", "");
   model.setAttribute("aria-label", t("commercialModel"));
-  for (const m of usage.models) model.append(new Option(m, m));
+  let latest = usage;
+  function choices() {
+    model.replaceChildren(new Option(t("commercialChooseModel"), ""));
+    for (const m of latest.models) model.append(new Option(m, m));
+    model.value = latest.models.includes(session.model) ? session.model : "";
+  }
+  choices();
   const text = node("textarea", "");
   text.placeholder = t("commercialText");
   text.setAttribute("aria-label", text.placeholder);
@@ -44,20 +63,30 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
   text.oninput = () => {
     if (current()) session.text = text.value;
   };
-  if (usage.models.includes(session.model)) model.value = session.model;
+  model.onchange = () => {
+    if (!current() || !authorized()) return;
+    session.model = model.value;
+    session.render();
+    session.work?.paint?.();
+  };
   const paintReply = session.render;
   session.render = (snapshot) => {
     if (!current()) return;
     paintReply();
-    const g = snapshot?.period === usage.period ? snapshot : usage;
-    update(g);
+    if (snapshot?.period === usage.period) {
+      latest = snapshot;
+      choices();
+    }
+    update(latest);
     if (snapshot) session.work?.paint?.();
-    button.disabled = session.pending || session.uncertain || !g.active || !(g.spendable ?? g.remaining);
+    button.disabled = !!session.pending || !!session.uncertain || !latest.active ||
+      !(latest.spendable ?? latest.remaining) || !latest.models.includes(model.value);
   };
   mobileWork(root, usage, { t, usd, current, api, session, authorized }, model);
   session.render();
   button.onclick = async () => {
-    if (!current() || session.pending || button.disabled || !text.value.trim()) return;
+    if (!current() || !authorized() || session.pending || button.disabled ||
+        !latest.models.includes(model.value) || !text.value.trim()) return;
     const id = crypto.randomUUID();
     session.pending = true;
     session.model = model.value;

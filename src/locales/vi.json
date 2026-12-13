@@ -15015,6 +15015,8 @@
   "mobileChat.commercialAvailable": "Có thể dùng ngay",
   "mobileChat.commercialRemaining": "Còn lại",
   "mobileChat.commercialPending": "Đang tạm giữ",
+  "mobileChat.commercialChooseModel": "Chọn mô hình AI",
+  "mobileChat.commercialWindowNext": "Hạn mức được khôi phục một phần từ",
   "mobileChat.commercialModel": "Mô hình AI",
   "mobileChat.commercialText": "Tin nhắn của khách, bỏ thông tin nhạy cảm",
   "mobileChat.commercialWork": "Làm việc bằng hạn mức gói",

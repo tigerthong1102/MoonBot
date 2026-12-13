@@ -111,6 +111,12 @@ it("keeps a confirmed receipt and clears stale balances when refresh fails", asy
   expect(requests).toHaveLength(1);
 });
 
+function choosePaidModel(root, value = "fixture/text") {
+  const select = root.querySelector("select");
+  select.value = value;
+  select.dispatchEvent(new Event("change"));
+}
+
 it("uses a paid reply explicitly without redirecting personal or pilot chat",async()=>{
   const requests=await open("/mobile",true,{available:0,byokTodayUTC:{settled:0,pending:0},
     commercial:{active:true,name:"StartupBot Plus",models:["fixture/text"],remaining:1000000,
@@ -119,6 +125,7 @@ it("uses a paid reply explicitly without redirecting personal or pilot chat",asy
   await vi.waitFor(()=>expect(el("usageReview").querySelector("textarea")).toBeTruthy());
   const root=el("usageReview");
   expect(root.querySelector("a")).toBeNull();
+  choosePaidModel(root);
   root.querySelector("textarea").value="Thanks";
   root.querySelector("button").click();
   await vi.waitFor(()=>expect(root.textContent).toContain("example reply"));
@@ -138,6 +145,7 @@ it.each([true,false])("preserves paid replies across panel toggles, reopen befor
     await vi.waitFor(()=>expect(root.querySelector("textarea")).toBeTruthy());
   };
   await show();
+  choosePaidModel(root);
   root.querySelector("textarea").value="Thanks";
   root.querySelector("button").click();
   el("usage").open=false;
@@ -161,6 +169,8 @@ it("uses the plan for two explicit chat steps across usage panel reopens",async(
  const send=async n=>{
     el("usage").open=true;
     await vi.waitFor(()=>expect(el("usageReview").querySelector("details textarea")).toBeTruthy());
+    if (!n) choosePaidModel(el("usageReview"));
+    else expect(el("usageReview").querySelector("select").value).toBe("fixture/text");
     const box=el("usageReview").querySelector("details");
     box.open=true;
     const text=box.querySelector("textarea");
@@ -184,6 +194,7 @@ it.each([true,false])("keeps same-period results readable after exhaustion (acti
  el("usage").open=true;
  const root=el("usageReview");
  await vi.waitFor(()=>expect(root.querySelector("details textarea")).toBeTruthy());
+ choosePaidModel(root);
  const box=root.querySelector("details");
  const field=box.querySelector("textarea"),send=box.querySelector("button");
  box.open=true;
@@ -218,4 +229,45 @@ it("shows the full grant separately and does not offer a new paid request at the
  expect(root.textContent).toContain("$0.00");
  expect(root.querySelector("textarea")).toBeNull();
  expect(requests).toHaveLength(0);
+});
+
+it("requires an explicit choice, shows both rolling limits and never falls back when Luna is removed", async () => {
+  const luna = "openai/gpt-6-luna";
+  const other = "fixture/other";
+  const commercial = {
+    active: true, name: "Plus", models: [other, luna], remaining: 1000000,
+    period: "p", end: Date.now() + 100000, pending: 0, allowance: 10000000,
+    windows: [
+      { hours: 5, limit: 500000, remaining: 400000, nextAt: Date.now() + 10000 },
+      { hours: 168, limit: 2500000, remaining: 2000000, nextAt: null },
+    ],
+  };
+  const requests = await open("/mobile", true, { available: 0, byokTodayUTC: { settled: 0, pending: 0 }, commercial });
+  el("usage").open = true;
+  const root = el("usageReview");
+  await vi.waitFor(() => expect(root.querySelector("details textarea")).toBeTruthy());
+  expect(root.textContent).toContain("5 hours");
+  expect(root.textContent).toContain("7 days");
+  expect(root.textContent).toContain("Next partial reset");
+  const select = root.querySelector("select");
+  const draft = root.querySelector("button");
+  const step = root.querySelector("details button");
+  const text = root.querySelector("details textarea");
+  text.value = "Prepare a draft";
+  text.dispatchEvent(new Event("input"));
+  root.querySelector("textarea").value = "Summarize";
+  expect(select.value).toBe("");
+  expect(draft.disabled).toBe(true);
+  expect(step.disabled).toBe(true);
+  choosePaidModel(root, luna);
+  expect(step.disabled).toBe(false);
+  commercial.models = [other];
+  draft.click();
+  await vi.waitFor(() => expect(root.textContent).toContain("example reply"));
+  expect(requests[0].model).toBe(luna);
+  expect(select.value).toBe("");
+  expect(draft.disabled).toBe(true);
+  expect(step.disabled).toBe(true);
+  step.click();
+  expect(requests).toHaveLength(1);
 });

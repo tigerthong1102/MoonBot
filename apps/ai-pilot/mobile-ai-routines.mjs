@@ -182,6 +182,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
       await gateway.run(owner,run,request,config,undefined,{
         async verifyIssuer() { if (!await issuer.check(row.issuerProof,owner)) throw changed(); issuerVerifiedAt={mono:monotonic(),wall:Date.now()}; },
         reserve(amount) {
+          if (gateway.commercialPeriod && amount>row.cap && authorized(0)) throw new Fault(409,"routine_cap_exceeded");
           if (!authorized(amount) || !transition("planned","reserved")) throw changed();
           if (gateway.commercialPeriod !== true) ledger.claimMobileTrialInTransaction(owner,readConfig());
           hold=amount;
@@ -213,8 +214,15 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
           else transition("dispatched","incomplete");
         }
       });
-    } catch {
+    } catch (error) {
       ledger.tx(()=>{
+        const pause = error instanceof Fault && gateway.pauseReason?.(error.message);
+        if (pause && transition("planned",pause)) {
+          const paused=db.prepare(`UPDATE ai_schedules SET active=0,version=version+1,remaining=remaining+1
+            WHERE owner=? AND id=? AND version=? AND active=1`).run(owner,row.id,row.version);
+          if (!paused.changes) transition(pause,"skipped");
+          return;
+        }
         transition("planned","skipped");
         transition("reserved","skipped");
         transition("dispatched","unconfirmed");

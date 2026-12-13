@@ -134,7 +134,6 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       customer_id: customer,
       currency_code: "USD",
       collection_mode: "automatic",
-      checkout: { url: config.origin + "/checkout" },
       custom_data: { order: c.orderId },
     });
     check(txn.customer_id === customer && txn.checkout?.url);

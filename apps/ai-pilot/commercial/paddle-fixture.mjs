@@ -1,4 +1,3 @@
-import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { Ledger } from "../ledger.mjs";
 import { periods } from "./periods.mjs";
@@ -51,7 +50,6 @@ export function fixture(plan = plans[0]) {
   const sub = { id: id("sub"), customer_id: id("ctm"), status: "active", updated_at: new Date().toISOString() };
   const api = async (path, body) => {
     if (path === "/customers") return { id: id("ctm"), email: body.email };
-    if (path === "/transactions") assert.deepEqual(body.checkout, { url: config.origin + "/checkout" });
     if (path === "/transactions") t.custom_data = body.custom_data;
     if (path.startsWith("/transactions")) return t;
     if (path.startsWith("/adjustments/")) return t.adjustments?.find((a) => path === "/adjustments/" + a.id);

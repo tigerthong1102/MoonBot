@@ -49,8 +49,6 @@ export function kenPlanning(s,ai,usage) {
   function receipt(owner,id,task,request) {
     const u=usage(owner);
     if (!u?.active) return;
-    // Older ledgers only dispatched OpenAI. New requests pin the endpoint
-    // provider in the same transaction as the reservation.
     const route=s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_route_receipts'") &&
       s.get("SELECT provider FROM ai_route_receipts WHERE owner=? AND request=?",owner,request);
     const row=s.get(

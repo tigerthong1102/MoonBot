@@ -161,7 +161,6 @@ export function workEngine(s, master, generate) {
     let state = { text: input.text, history: [] };
     if (kind === "sheet" && !step && input.reportLanguage !== undefined) {
       check(["vi", "en"].includes(input.reportLanguage), "invalid_work");
-      // The sealed continuation keeps the initial choice across devices. Legacy tasks use Vietnamese.
       state.reportLanguage = input.reportLanguage;
     }
     if (step) {

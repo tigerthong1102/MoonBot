@@ -114,10 +114,7 @@ export function periods(ledger, environment) {
         audit("retire", restart, { owner });
       } else if (current) {
         requireState(
-          current.revision === revision &&
-            current.sku === p.id &&
-            current.state === "pending" &&
-            (current.url || current.phase === "pending"),
+          current.sku === p.id && current.state === "pending" && (current.url || current.phase === "pending"),
           "checkout_in_review",
         );
         return current;

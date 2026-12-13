@@ -116,8 +116,9 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     }
   }
   async function startCheckout(owner, email, name, authorize, revision) {
-    const p = await offer(name, revision ?? 1);
     const prior = s.contract(owner);
+    const terms = prior?.state === "pending" ? prior.revision : (revision ?? 1);
+    const p = await offer(name, terms);
     let restart = null;
     if (s.restartable(prior)) {
       const sub = await refresh(prior);
@@ -126,6 +127,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     }
     await authorize();
     const c = s.order(owner, p.id, revision, restart);
+    check(c.revision === terms, "checkout_in_review");
     if (c.url) return c.url;
     let customer = c.customer;
     if (!customer) {

@@ -69,3 +69,17 @@ test("stale approval, session loss, incorrect product, price drift and invalid a
   );
   assert.equal(s.get("SELECT COUNT(*) n FROM ai_rates").n, 0);
 });
+test("pending checkout reopens its verified original price after a rate change", async () => {
+  const { s, b, t, checkout } = fixture();
+  const url = await checkout();
+  const original = structuredClone(t);
+  update(t);
+  await b.reprice("founder", 1, rate, allow);
+  Object.assign(t, original);
+  assert.equal(await b.checkout("buyer", "b@example.org", "plus", allow, 2), url);
+  assert.equal(s.contract("buyer").revision, 1);
+  const items = s.catalog.read().plans;
+  items[0].available = false;
+  s.catalog.publish("founder", 2, items);
+  await assert.rejects(b.checkout("buyer", "b@example.org", "plus", allow, 3), /sale_paused/);
+});

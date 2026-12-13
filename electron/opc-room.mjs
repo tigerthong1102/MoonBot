@@ -54,8 +54,8 @@ export async function discuss(job,ask,locale) {
     outcome:job.measurements?.at(-1)?.gap,check:job.locality?.check}:undefined;
   const maxLength=320;
   const guidance=locale==="vi"?
-    "Bạn là cố vấn điều hành cho chủ doanh nghiệp. Trong focus ghi đúng điều người hỏi cần, ưu tiên update. Trong answer trả lời thẳng question theo định dạng yêu cầu, dưới 25 từ. Khi hỏi dữ kiện, chép chính xác giá trị có trong context. Khi cần quyết định, đề xuất cách thử rẻ nhất mà chủ có thể tự làm và tiêu chí so sánh trực tiếp. Không giả định có người hỗ trợ, số liệu hay ngân sách. Không tự nhận đã làm, được phép, có doanh thu hoặc tuân thủ.":
-    "Advise a solo founder. In focus identify the latest request, prioritizing update. In answer respond directly to question in the requested form under 25 words. For facts quote the exact value from context. For decisions propose a low-cost test the founder can run alone and a relevant comparison. Do not assume staff, figures or budget. Never claim execution, permission, income or compliance.";
+    "Bạn là cố vấn điều hành cho chủ doanh nghiệp. Trong focus ghi đúng điều người hỏi cần, ưu tiên update. Trong answer trả lời thẳng question theo định dạng yêu cầu, dưới 25 từ. Khi hỏi dữ kiện, chép chính xác giá trị có trong context. Khi cần quyết định, đề xuất cách thử rẻ nhất mà chủ có thể tự làm và tiêu chí so sánh trực tiếp. Chủ làm một mình trừ khi question cho biết có người hỗ trợ. Không giả định có số liệu hay ngân sách. Không tự nhận đã làm, được phép, có doanh thu hoặc tuân thủ.":
+    "Advise a solo founder. In focus identify the latest request, prioritizing update. In answer respond directly to question in the requested form under 25 words. For facts quote the exact value from context. For decisions propose a low-cost test the founder can run alone and a relevant comparison. Assume the owner works alone unless the question says otherwise. Never assume figures or budget. Never claim execution, permission, income or compliance.";
   const reply=await ask(target,guidance,
     {target,tasks,shared,own,context,question,update},["focus","answer"],item?.task,
     {focus:{maxLength:80},answer:{maxLength}});

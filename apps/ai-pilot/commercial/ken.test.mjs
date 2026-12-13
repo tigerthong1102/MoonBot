@@ -57,3 +57,22 @@ test("pending provider evidence does not permit duplicate charges after a lost r
   assert.equal(read.ken,undefined);
   assert.deepEqual(read.tasks,[]);
 });
+test("explicit source recheck restores review without replacing or rebilling a stale Ken plan",async t=>{
+  const {body,post,f,calls,s}=await setup(t);
+  const {revision,tasks:[draft]}=await (await post(body)).json();
+  const {id}=body;
+  f.ledger.db.prepare(`UPDATE opc_companies SET state=json_set(state,
+    '$.profile.updatedAt',1,'$.tasks[0].sourceUpdatedAt',1) WHERE owner=? AND id=?`).run("a",id);
+  const accept={action:"accept",id,revision,task:draft.id};
+  assert.equal((await post(accept)).status,409);
+  const {companyStore}=await import("../opc.mjs");
+  const company=companyStore(f.ledger.db);
+  const next=f.ledger.tx(()=>company("a",{action:"verify",id,revision,confirm:id}));
+  assert.equal(next.tasks[0].output,draft.output);
+  assert.equal(next.tasks[0].providerCostMicros,draft.providerCostMicros);
+  const result=await post({...accept,revision:next.revision});
+  assert.equal(result.status,200);
+  assert.equal((await result.json()).tasks[0].status,"accepted");
+  assert.equal(calls.length,1);
+  assert.equal(s.active("a").spent,4);
+});

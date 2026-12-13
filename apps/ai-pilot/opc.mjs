@@ -166,7 +166,10 @@ export function companyStore(db, {localOnly = false} = {}) {
       delete state.plan;
       state.profile.updatedAt = now;
       for (const task of state.tasks) {
-        if (task.ken) continue;
+        if (task.ken) {
+          if (task.status === "review") task.sourceUpdatedAt = now;
+          continue;
+        }
         if (task.status !== "review" || !workKinds.includes(task.kind)) continue;
         task.id = randomUUID();
         task.createdAt = task.sourceUpdatedAt = now;

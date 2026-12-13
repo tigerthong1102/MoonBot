@@ -183,6 +183,7 @@ function createAccount(
   const files = new Map([
     ["/", "index.html"],
     ["/account.js", "account.js"],
+    ["/billing-language.js", "billing-language.js"],
     ["/payos-ui.js", "payos-ui.js"],
     ["/usage-ui.js", "usage-ui.js"],
     ["/work-ui.js", "work-ui.js"],
@@ -242,9 +243,13 @@ function createAccount(
         if (file === "checkout.js") return res.end(data.replace("PADDLE_CLIENT_TOKEN", config.clientToken));
         if (live && file === "checkout.html") return res.end(data
           .replace("Paddle Sandbox", "Paddle")
+          .replace('href="/"', 'href="/?checkout=returned"')
+          .replace("<!--live-checkout-->", '<div lang="en"><p>Real payment via Paddle. Review the total, taxes and renewal date before paying.</p>' +
+            '<a href="/?checkout=returned">Return to your account to check payment status</a></div>')
           .replace("Thanh toán thử nghiệm. Chỉ dùng phương thức thử của Paddle.",
             "Thanh toán thật qua Paddle. Kiểm tra tổng tiền, thuế và kỳ gia hạn trước khi xác nhận."));
         if (live && file === "index.html") return res.end(data
+          .replace('<html lang="vi">', '<html lang="vi" data-billing="' + (config.liveAccess === "verified" ? "verified" : "listed") + '">')
           .replace(/<!--sandbox-->[\s\S]*?<!--end-sandbox-->/g, "")
           .replace("AI · Thử nghiệm riêng", "AI · Thanh toán thật")
           .replace("Quản lý thử nghiệm", "Quản lý gói AI")

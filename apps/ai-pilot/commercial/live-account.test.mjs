@@ -107,7 +107,10 @@ test("listed buyers use the Live page and receive one grant only after verified 
   assert.equal((await post("/referral", cookie, { view })).status, 403);
   assert.equal((await post("/payos", cookie, { view })).status, 403);
   const get = (path) => fetch(origin + path);
-  assert.doesNotMatch(await (await get("/")).text(), /thử nghiệm|bản thử|payOS/i);
+  const home = await (await get("/")).text();
+  assert.doesNotMatch(home, /thử nghiệm|bản thử|payOS/i);
+  assert.match(home, /data-billing="listed"/);
+  assert.equal((await get("/billing-language.js")).status, 200);
   assert.equal((await get("/checkout")).status, 200);
   assert.equal((await get("/checkout?_ptxn=bad")).status, 400);
   const duplicate = "?_ptxn=" + upstream.t.id + "&_ptxn=" + upstream.t.id;
@@ -134,6 +137,8 @@ test("listed buyers use the Live page and receive one grant only after verified 
   assert.deepEqual(writes, ["/customers", "/transactions"]);
   const page = await (await get(first.url.slice(c.origin.length))).text();
   assert.match(page, /Thanh toán thật/);
+  assert.match(page, /Real payment via Paddle/);
+  assert.equal(page.split('href="/?checkout=returned"').length, 3);
   assert.doesNotMatch(page, /Sandbox/);
   const script = await (await get("/checkout.js")).text();
   assert.match(script, /live_fake/);
@@ -170,6 +175,7 @@ test("verified registration accepts a new issuer account without making the admi
   delete c.owners;
   c.liveAccess = "verified";
   const { login, owners, origin } = await serve();
+  assert.match(await (await fetch(origin + "/")).text(), /data-billing="verified"/);
   const plans = async () => (await fetch(origin + "/plans")).json();
   assert.equal((await plans()).publicCheckout, false);
   s.run("UPDATE ai_controls SET paused=0");

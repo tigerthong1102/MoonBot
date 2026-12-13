@@ -130,16 +130,21 @@ export function periods(ledger, environment) {
         requireState(
           last === start &&
             current.subscription === subscription &&
-            (current.nextPlan ??
+            (current.nextPlan === plan ||
               get(
                 "SELECT plan FROM ai_periods JOIN grants ON grants.id=grantId WHERE owner=? AND end=?",
                 c.owner,
                 start,
-              ).plan) === plan,
+              ).plan === plan),
           "renewal_review",
         );
       const id = randomUUID();
-      run("UPDATE ai_contracts SET subscription=?,nextPlan=NULL WHERE orderId=?", subscription, c.orderId);
+      run(
+        "UPDATE ai_contracts SET subscription=?,nextPlan=CASE WHEN nextPlan=? THEN NULL ELSE nextPlan END WHERE orderId=?",
+        subscription,
+        plan,
+        c.orderId,
+      );
       run("UPDATE orders SET state='paid' WHERE id=?", c.orderId);
       run(
         "INSERT INTO grants(id,payment,owner,orderId,start,end,credits) VALUES(?,?,?,?,?,?,?)",

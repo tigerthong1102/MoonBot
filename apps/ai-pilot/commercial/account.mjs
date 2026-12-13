@@ -27,7 +27,19 @@ function visiblePlan(s, p) {
   const selected = enabledModels(s, p.models);
   return { ...p, models: selected, available: p.available && selected.length > 0 };
 }
+function subscriptionView(c, g) {
+  if (c?.currency !== "USD" || !c.subscription || !c.renew || c.state !== "active") return;
+  return digest(JSON.stringify([c.orderId, c.revision, c.nextPlan, c.nextAt, g?.id]));
+}
+function historicalPlans(s) {
+  const terms = new Map();
+  return ({ revision, plan }) => {
+    if (!terms.has(revision)) terms.set(revision, s.catalog.read(revision).plans);
+    return terms.get(revision).find((p) => p.id === plan);
+  };
+}
 function account(s, owner) {
+  const historical = historicalPlans(s);
   const g = s.current(owner);
   const c = s.contract(owner);
   const latest = s.catalog.read();
@@ -51,7 +63,8 @@ function account(s, owner) {
     state: c?.state ?? "none",
     renew: c?.renew,
     nextAt: c?.nextAt,
-    nextPlan: c?.nextPlan,
+    subscriptionView: subscriptionView(c, g),
+    nextPlan: c?.renew ? c.nextPlan : null,
     subscribed: !!c?.subscription,
     paddlePending:
       c?.currency === "USD" && c.state === "pending"
@@ -87,10 +100,19 @@ function account(s, owner) {
       WHERE r.owner=? ORDER BY r.created DESC LIMIT 100`,
       owner,
     ),
-    payments: s.all(
-      "SELECT o.currency,o.amount,p.plan,g.start,g.end,p.invoice,p.tax,p.frozen,r.resolution,r.subtotal FROM grants g JOIN orders o ON o.id=g.orderId JOIN ai_periods p ON g.id=p.grantId LEFT JOIN ai_retained r ON r.payment=g.payment WHERE g.owner=? ORDER BY g.start DESC",
-      owner,
-    ),
+    payments: s
+      .all(
+        `SELECT o.currency,o.amount,k.revision,p.plan,g.start,g.end,p.invoice,p.tax,p.frozen,r.resolution,r.subtotal
+       FROM grants g JOIN orders o ON o.id=g.orderId JOIN ai_contracts k ON k.orderId=g.orderId
+       JOIN ai_periods p ON g.id=p.grantId LEFT JOIN ai_retained r ON r.payment=g.payment
+       WHERE g.owner=? ORDER BY g.start DESC`,
+        owner,
+      )
+      .map((row) => {
+        if (row.currency !== "USD") return row;
+        const { name, amount } = historical(row);
+        return { ...row, name, amount };
+      }),
     referrals: s.all(
       "SELECT state,count(*) n,sum(c.amount) amount,sum(i.amount) recorded FROM ai_commissions c LEFT JOIN ai_payout_items i ON i.payment=c.payment WHERE affiliate=? GROUP BY state",
       owner,
@@ -107,11 +129,8 @@ function dashboard(s, admin) {
   const holds = s.all(
     `SELECT r.owner,r.id,r.created,e.generation,e.reported,a.held,q.attempts,q.nextAt FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id LEFT JOIN ai_retries q ON q.owner=r.owner AND q.request=r.id WHERE r.state='held'`,
   );
-  const terms = new Map();
-  const amount = ({ revision, plan }) => {
-    if (!terms.has(revision)) terms.set(revision, s.catalog.read(revision).plans);
-    return terms.get(revision).find((p) => p.id === plan).amount;
-  };
+  const historical = historicalPlans(s);
+  const amount = (row) => historical(row).amount;
   const gross = rows.reduce((n, r) => n + amount(r), 0);
   const processing = rows.some((r) => r.fee === null) ? null : rows.reduce((n, r) => n + r.fee, 0);
   const referral = rows.reduce((n, r) => n + (r.amount ?? 0), 0);
@@ -432,9 +451,24 @@ export function accountServer(
         return json(result);
       } else if (path === "/checkout")
         return json({ url: await billing.checkout(owner, user.email, body.plan, authorize, body.revision) });
-      else if (path === "/manage")
-        return json({ url: await billing.manage(owner, body.action, body.plan, authorize, body.revision) });
-      else throw new Fault(404, "not_found");
+      else if (path === "/manage") {
+        const verifySelection = () => {
+          if (body.action === "portal") return;
+          const c = s.contract(owner);
+          const stamp = subscriptionView(c, s.current(owner));
+          check(stamp && body.subscriptionView === stamp, "subscription_changed");
+          if (body.action === "change") {
+            const plan = s.catalog.read(c.revision).plans.find((p) => p.id === body.plan);
+            check(plan && plan.amount === body.amount, "subscription_changed");
+          }
+        };
+        verifySelection();
+        const confirm = async () => {
+          await authorize();
+          verifySelection();
+        };
+        return json({ url: await billing.manage(owner, body.action, body.plan, confirm, body.revision) });
+      } else throw new Fault(404, "not_found");
       return json({ ok: true });
     } catch (error) {
       if (error instanceof ControlPlaneError) {

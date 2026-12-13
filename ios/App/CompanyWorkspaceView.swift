@@ -237,7 +237,7 @@ private struct KenPlanSection: View {
         if offer.isConsistent {
             plan
         } else {
-            Text("Could not confirm the change. Review the current list before trying again.")
+            Text("Unable to verify the AI allowance. Refresh before asking Ken for a plan.")
         }
     }
 

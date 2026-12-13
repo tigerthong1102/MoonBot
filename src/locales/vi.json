@@ -110,7 +110,7 @@
   "kenGoal.interrupted": "Công việc gián đoạn sẽ không tự chạy lại.",
   "kenGoal.archive": "Lưu mục tiêu này (giữ 5 mục gần nhất)",
   "kenGoal.sameSnapshot": "Tiếp thị dùng cùng trích đoạn bảng giá công khai với Nghiên cứu. Khi sửa vẫn giữ nguyên nguồn này.",
-  "kenGoal.citation": "Yêu cầu Tiếp thị giải thích mức độ liên quan của nguồn đã duyệt.",
+  "kenGoal.citation": "Yêu cầu Tiếp thị giải thích mức độ liên quan của nguồn {source}.",
   "kenGoal.quoteDisclosure": "Ken dùng mục tiêu, sản phẩm, nhóm khách và giai đoạn. Bán hàng chỉ nhận dữ liệu tư vấn đã duyệt và góp ý của bạn. Các vai trò khác nhận thêm mục tiêu. Ken tổng hợp kết quả và xem báo giá đã duyệt khi chọn Bán hàng.",
   "kenGoal.unsupportedPlan": "Đã thay thông tin chưa xác minh ở mục",
   "kenGoal.inquiry": "Câu hỏi của khách",

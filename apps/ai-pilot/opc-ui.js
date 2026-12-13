@@ -288,14 +288,14 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
     section.append(form);
     return section;
   }
-  function show(data) {
+  function show(data,goalDraft) {
     const {id,revision,profile,tasks,paused,history} = data;
     const scope = {id,revision};
     content.replaceChildren(button("back",list),node("h3",profile.name));
     const items=new Map();
     if (profile.revoked) content.append(node("p",t("revoked")));
     else content.append(founderToday(data,{node,button,t,locale,access,items}));
-    if (privateProfile && goalView && !profile.revoked) content.append(goalView(data,{node,t,request,locale,api,notice}));
+    if (privateProfile && goalView && !profile.revoked) content.append(goalView(data,{node,t,request,locale,api,notice,show,goalDraft}));
     const confirmation = node("details");
     if (!profile.revoked && !paused && access === "pilot" && data.stale) {
       confirmation.append(node("summary",t("opc_stale")));

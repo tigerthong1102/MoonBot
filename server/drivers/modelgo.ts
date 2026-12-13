@@ -78,7 +78,7 @@ export const ModelgoDriver: ProviderDriver<ModelgoConfig> = {
       if (config.model && !inventory?.has(config.model) && !options.some((option) => option.id === config.model)) {
         options = [{ id: config.model, label: config.model }, ...options];
       }
-      return { default: options.find(option => option.id === config.model)?.id ?? options[0]?.id ?? "", options };
+      return { default: config.model && !options.some(option => option.id === config.model) ? "" : config.model ?? options[0]?.id ?? "", options };
     };
     let catalog = withConfiguredModel(NO_MODELS.options);
     let imageModels = new Set<string>();

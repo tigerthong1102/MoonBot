@@ -60,7 +60,7 @@ export const GroqDriver: ProviderDriver<GroqConfig> = {
       if (config.model && !inventory?.has(config.model) && !options.some(option => option.id === config.model)) {
         options = [{ id: config.model, label: config.model }, ...options];
       }
-      return { default: options.some(option => option.id === preferred) ? preferred : options[0]?.id ?? "", options };
+      return { default: options.some(option => option.id === preferred) ? preferred : config.model ? "" : options[0]?.id ?? "", options };
     };
     let catalog = withConfiguredModel(DEFAULT_MODELS.options);
     const refreshModels = async () => {

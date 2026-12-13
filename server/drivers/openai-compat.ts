@@ -289,7 +289,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
     const localCatalog = (options: ModelCatalog["options"], inventory: Set<string>): ModelCatalog => {
       for (const item of options) inventory.delete(item.id);
       const otherModels = [...inventory].map((id) => ({ id, label: id, custom: true }));
-      return { default: config.model ?? options[0]?.id ?? "", options, ...(otherModels.length ? { otherModels } : {}) };
+      return { default: config.model && inventory.has(config.model) ? "" : config.model ?? options[0]?.id ?? "", options, ...(otherModels.length ? { otherModels } : {}) };
     };
     const listOllama = async (): Promise<boolean> => {
       if (!await answersAsOllama()) return false;
@@ -304,7 +304,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
         id: model.name, label: model.name, custom: true, local: localFacts(model),
         ...(model.thinking ? { variants: model.thinking.choices.map((id) => ({ id, label: titleCaseModelId(id, /[-_ ]+/) })) } : {}),
       }));
-      if (config.model && !options.some((model) => model.id === config.model)) options.unshift({ id: config.model, label: config.model, custom: true });
+      if (config.model && !inventory.has(config.model) && !options.some((model) => model.id === config.model)) options.unshift({ id: config.model, label: config.model, custom: true });
       catalog = localCatalog(options, inventory);
       return true;
     };
@@ -354,7 +354,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
                   const contextWindow = positiveTokens(parsed.windows.get(id));
                   return { id, label: id, custom: true, ...(contextWindow ? { contextWindow } : {}) };
                 });
-                if (config.model && !options.some((model) => model.id === config.model)) {
+                if (config.model && !inventory.has(config.model) && !options.some((model) => model.id === config.model)) {
                   options.unshift({ id: config.model, label: config.model, custom: true });
                 }
                 catalog = localCatalog(options, inventory);
@@ -435,7 +435,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
           ordered.unshift({ id: config.model, label: config.model, ...(contextWindow ? { contextWindow } : {}), custom: true });
         }
         catalog = {
-          default: config.model ?? freeDefault(freeTools) ?? ordered[0]?.id ?? "", options: ordered,
+          default: config.model && otherModels.has(config.model) ? "" : config.model ?? freeDefault(freeTools) ?? ordered[0]?.id ?? "", options: ordered,
           ...(otherModels.size ? { otherModels: [...otherModels.values()] } : {}),
         };
       } catch { clearAccountCatalog(); }

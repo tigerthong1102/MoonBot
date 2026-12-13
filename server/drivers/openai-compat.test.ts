@@ -447,7 +447,7 @@ describe("OpenAICompatDriver", () => {
     await inst.dispose();
   });
 
-  it("lists LM Studio chat keys from the native catalog and skips the OpenAI variant id", async () => {
+  it.each([undefined, "acme/vector-model"])("lists LM Studio chat keys separately from embeddings with pin %s", async (model) => {
     const fetchMock = vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
       if (url.endsWith("/api/v1/models")) {
@@ -467,11 +467,12 @@ describe("OpenAICompatDriver", () => {
       instanceId: "lm-studio",
       displayName: "LM Studio",
       enabled: true,
-      config: { url: "http://127.0.0.1:1234/v1", key: "lm-studio", apiKeyEnv: "OPENAI_COMPAT_API_KEY", catalog: "lmstudio" },
+      config: { url: "http://127.0.0.1:1234/v1", key: "lm-studio", apiKeyEnv: "OPENAI_COMPAT_API_KEY", catalog: "lmstudio", model },
       environment: {},
     });
     await inst.refreshModels?.();
     expect(inst.models.options.map((option) => option.id)).toEqual(["google/gemma-4-26b-a4b"]);
+    expect(inst.models.default).toBe(model ? "" : "google/gemma-4-26b-a4b");
     expect(inst.models.otherModels?.map(({ id }) => id)).toEqual(["acme/vector-model", "acme/router"]);
     expect(fetchMock.mock.calls.some((call) => {
       const url = String(call[0]);

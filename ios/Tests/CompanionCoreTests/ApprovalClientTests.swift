@@ -234,6 +234,7 @@ final class ApprovalClientTests: XCTestCase {
         let result = try await client.planReply(account: "alice", plan: grant, model: "small", text: "Hello", id: "r")
         XCTAssertEqual(result.reply, "OK")
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/commercial-draft")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.timeoutInterval, 300)
         ApprovalRequestStub.responseBody = Data(reply.replacingOccurrences(of: "alice", with: "bob").utf8)
         do {
             _ = try await client.planReply(account: "alice", plan: grant, model: "small", text: "Hello", id: "r")

@@ -20,6 +20,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.CompanionClient
+import com.openmausbot.companion.core.PlanNotice
+import com.openmausbot.companion.core.committedPercent
+import com.openmausbot.companion.core.notice
 import com.openmausbot.companion.core.Session
 import java.math.BigDecimal
 import java.text.DateFormat
@@ -138,6 +141,16 @@ private fun PlanDraft(
     Text(plan.name + " · " + usageAmount(current.remaining, locale) + " / " + usageAmount(current.allowance, locale), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
     UsageValue(R.string.usage_available, usageAmount(current.availableNow, locale))
     UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
+    UsageValue(R.string.usage_committed, NumberFormat.getPercentInstance(locale).format(current.committedPercent / 100.0))
+    current.notice?.let {
+        val message = when (it) {
+            PlanNotice.HALF -> R.string.usage_half
+            PlanNotice.LOW -> R.string.usage_low
+            PlanNotice.CRITICAL -> R.string.usage_critical
+            PlanNotice.FULL -> R.string.usage_full
+        }
+        Text(stringResource(message))
+    }
     for (window in current.windows) {
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Text(stringResource(R.string.usage_window, window.hours, usageAmount(window.remaining, locale), usageAmount(window.limit, locale)))

@@ -1,4 +1,9 @@
 <resources>
     <string name="usage_window">%1$d ساعت · %2$s / %3$s</string>
     <string name="usage_recovery">بازیابی جزئی بعدی · %1$s</string>
+    <string name="usage_committed">مصرف یا رزرو شده</string>
+    <string name="usage_half">حداقل نیمی از سهمیه مصرف یا رزرو شده است.</string>
+    <string name="usage_low">سهمیهٔ باقی‌مانده کم است.</string>
+    <string name="usage_critical">سهمیه تقریباً تمام شده است.</string>
+    <string name="usage_full">تمام سهمیه مصرف یا رزرو شده است.</string>
 </resources>

@@ -1,4 +1,9 @@
 <resources>
     <string name="usage_window">%1$d h · %2$s / %3$s</string>
     <string name="usage_recovery">Prossimo ripristino parziale · %1$s</string>
+    <string name="usage_committed">Utilizzato o riservato</string>
+    <string name="usage_half">Almeno metà del credito è utilizzata o riservata.</string>
+    <string name="usage_low">Il credito residuo è basso.</string>
+    <string name="usage_critical">Il credito è quasi esaurito.</string>
+    <string name="usage_full">Tutto il credito è utilizzato o riservato.</string>
 </resources>

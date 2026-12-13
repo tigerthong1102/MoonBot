@@ -87,8 +87,12 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
     role.dispatchEvent(new Event("input",{bubbles:true}));
     expect(plan.disabled).toBe(true);
     const chosen=rows.at(-1).id;
-    select.value=chosen;
-    select.dispatchEvent(new Event("input",{bubbles:true}));
+    const trigger=view.querySelector(":scope > label [data-select-trigger]");
+    expect(trigger.getAttribute("aria-label")).toBe(t("installedModel"));
+    trigger.dispatchEvent(new KeyboardEvent("keydown",{key:"End",bubbles:true}));
+    await vi.waitFor(()=>expect(document.querySelector('[role="listbox"]')).toBeTruthy());
+    document.querySelector('[role="listbox"]').dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
+    await vi.waitFor(()=>expect(trigger.textContent).toContain(chosen));
     expect(plan.disabled).toBe(false);
     rows.reverse();
     refresh.click();
@@ -185,7 +189,7 @@ it("requires source permission, honors each explicit model and shows the remaini
   expect(first.value).toBe("director:9b");
   expect(second.value).toBe("director:9b");
   first.value="worker:3b";
-  const approve=view.querySelector("button");
+  const approve=view.querySelector("button.ui-button");
   expect(approve.disabled).toBe(true);
   expect(view.textContent).toContain("tối đa còn lại · 3");
   const consent=view.querySelector("input[type=checkbox]");
@@ -209,13 +213,13 @@ it("requires an explicit new selection when a worker tag has changed",()=>{
     roster:{choices:[{name:"director:9b"},{name:"org/worker:3b",digest:"new"}],unavailable:["embed:1b"],
       recommended:{marketing:"director:9b"}}};
   const view=goalView({id:"co",revision:1,objective},{node,locale:"vi",request,t:k=>k});
-  const select=view.querySelector("select"),approve=view.querySelector("button");
+  const select=view.querySelector("select"),approve=view.querySelector("button.ui-button");
   expect(select.value).toBe("");
   expect(approve.disabled).toBe(true);
   expect(select.textContent).toContain("chọn lại");
   expect(select.querySelector('[value="embed:1b"]').disabled).toBe(true);
   select.value="org/worker:3b";
-  select.dispatchEvent(new Event("change"));
+  select.dispatchEvent(new Event("change",{bubbles:true}));
   approve.click();
   expect(request).toHaveBeenCalledWith("kenApprove",expect.objectContaining({confirmedModels:{marketing:"new"}}));
 });

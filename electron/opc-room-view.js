@@ -1,3 +1,4 @@
+import {companySelect} from "./opc-select.js";
 export function roomPanel(job,{node,t,names,scope,button,request,launch}) {
   const panel=node("details");
   const room=job.room??[];
@@ -17,13 +18,10 @@ export function roomPanel(job,{node,t,names,scope,button,request,launch}) {
       node("strong",names[m.target]+(m.reused?" · "+t("kenGoal.reusedAnswer"):"")),node("pre",m.status==="answered"?m.answer:t("kenGoal.noReply")));
   }
   if (room.length>=6) return panel;
-  const selector=node("label",t("kenGoal.replyBy")),recipient=node("select");
+  const selector=node("label",t("kenGoal.replyBy"));
   const model=k=>k==="ken"?job.model:job.team[k].name;
-  for (const k of ["ken",...job.roles]) {
-    const option=node("option",names[k]+" · "+model(k));
-    option.value=k;
-    recipient.append(option);
-  }
+  const recipient=companySelect(t("kenGoal.replyBy"),["ken",...job.roles].map(value=>
+    ({value,label:names[value]+" · "+model(value)})),"ken");
   selector.append(recipient);
   const label=node("label",t("kenGoal.message")),question=node("textarea");
   question.maxLength=400;

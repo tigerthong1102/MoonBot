@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { localCompanyWindow, isCompanyWindow } from "./opc-window.mjs";
 
 const state = vi.hoisted(() => ({windows:[], close:vi.fn(), run:vi.fn()}));
+vi.mock("../scripts/build-opc-renderer.mjs",()=>({buildCompanyRenderer:vi.fn()}));
 vi.mock("./opc-store.mjs",()=>({openLocalCompany:()=>state}));
 vi.mock("electron",()=>({
   app:{getPath:()=>"/tmp",getAppPath:()=>"/preview",isPackaged:false},

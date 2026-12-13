@@ -37,8 +37,20 @@ it("never probes a subscription, custom gateway, cloud deployment or managed Cla
 it("rejects a repeated cursor without publishing a partial catalog", async () => {
   const http = vi.fn(async () => Response.json({ data: [{ id: "claude-partial" }], has_more: true, last_id: "same" }));
   vi.stubGlobal("fetch", http);
-  await expect(anthropicAccount(config, env)!(known)).rejects.toThrow("continuation");
+  await expect(anthropicAccount(config, env)!(known)).resolves.toEqual(known);
   expect(http).toHaveBeenCalledTimes(2);
+});
+
+it("still publishes local choices when Anthropic times out and retains the last complete account on malformed refresh", async () => {
+  const http = vi.fn().mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(Response.json({ data: [{ id: "claude-remote" }] }))
+    .mockResolvedValueOnce(Response.json({ data: [{ id: null }] }));
+  vi.stubGlobal("fetch", http);
+  const refresh = anthropicAccount(config, env)!;
+  expect(await refresh(known)).toEqual(known);
+  expect((await refresh(known)).options.map(o => o.id)).toEqual(["claude-remote", "local"]);
+  const updated = { ...known, options: [{ id: "local-next", label: "Local", custom: true }] };
+  expect((await refresh(updated)).options.map(o => o.id)).toEqual(["claude-remote", "local-next"]);
 });
 
 it("refreshes all xAI rows and lists media outside chat", async () => {
@@ -54,8 +66,14 @@ it("refreshes all xAI rows and lists media outside chat", async () => {
     expect(instance.models.default).toBe("grok-4.7");
     expect(instance.models.options.map(row => row.id)).toEqual(["grok-next", "grok-4.7"]);
     expect(instance.models.otherModels?.map(row => row.id)).toEqual(["grok-imagine-video"]);
-    data.splice(0, 3, { id: "grok-new" });
+    data.splice(0, 3, { id: " " });
+    await instance.refreshModels?.();
+    expect(instance.models.default).toBe("grok-4.7");
+    data.splice(0, 1, { id: "grok-new" });
     await instance.refreshModels?.();
     expect(instance.models.options.map(row => row.id)).toEqual(["grok-new"]);
+    data.length = 0;
+    await instance.refreshModels?.();
+    expect(instance.models).toEqual({ default: "", options: [] });
   } finally { await instance.dispose(); }
 });

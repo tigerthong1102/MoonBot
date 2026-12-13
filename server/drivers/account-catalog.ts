@@ -26,9 +26,12 @@ async function accountModels(provider: "anthropic" | "xai", key: string, known: 
     if (!response.ok) throw new Error("Provider catalog unavailable");
     const page = await response.json() as { data?: Row[]; has_more?: boolean; last_id?: string };
     if (!Array.isArray(page.data)) throw new Error("Invalid provider catalog");
+    let valid = false;
     for (const row of page.data) {
       const id = row?.id;
-      if (typeof id !== "string" || id.length > 256 || !CLAUDE_MODEL_ID.test(id) || inventory.has(id)) continue;
+      if (typeof id !== "string" || id.length > 256 || !CLAUDE_MODEL_ID.test(id)) continue;
+      valid = true;
+      if (inventory.has(id)) continue;
       inventory.add(id);
       if (provider === "xai" && /(?:^|-)(?:imagine|image|video|voice|tts|audio|embed|realtime)(?:-|$)/i.test(id)) continue;
       const previous = existing.get(id);
@@ -36,6 +39,7 @@ async function accountModels(provider: "anthropic" | "xai", key: string, known: 
       const contextWindow = row.max_input_tokens;
       available.set(id, { ...previous, id, label, ...(typeof contextWindow === "number" && Number.isSafeInteger(contextWindow) && contextWindow > 0 ? { contextWindow } : {}) });
     }
+    if (!valid && (page.data.length || page.has_more)) throw new Error("Invalid provider catalog page");
     if (!page.has_more) break;
     const cursor = page.last_id;
     if (typeof cursor !== "string" || !cursor || cursor.length > 256 || cursors.has(cursor) || cursors.size >= 100)
@@ -53,8 +57,12 @@ export function anthropicAccount(config: ClaudeConfig, env: NodeJS.ProcessEnv) {
   if (!config.requireApiKey || !key || config.managed || config.managedModels || config.endpointModels || config.bedrock ||
       env.ANTHROPIC_BASE_URL || env.ANTHROPIC_AUTH_TOKEN || env.CLAUDE_CODE_USE_BEDROCK || env.CLAUDE_CODE_USE_VERTEX ||
       env.CLAUDE_CODE_USE_FOUNDRY) return;
+  let last: ModelCatalog | undefined;
   return async (known: ModelCatalog): Promise<ModelCatalog> => {
-    const account = await accountModels("anthropic", key, known);
+    try { last = await accountModels("anthropic", key, known); } catch {
+      if (!last) return known;
+    }
+    const account = last;
     const listed = new Set(account.options.map(option => option.id));
     return { ...account, options: [...account.options, ...known.options.filter(option => option.custom && !listed.has(option.id))] };
   };

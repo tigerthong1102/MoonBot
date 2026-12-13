@@ -63,6 +63,8 @@ it("executes only approved departments, snapshots a public source and keeps the 
   expect(job.roster.choices.map(c=>c.name)).toEqual([model,small]);
   expect(job.calls).toHaveLength(2);
   expect(job.plan.research).toBe("Check YouTube monetization rules");
+  const {duration}=await import("./opc-animation.js");
+  expect(calls[1].data.scope.find(s=>s.role==="film").task).toContain(duration+"-second");
   for (const change of [{publicResearch:false},{departmentModels:{}},{model:small},
     {departmentModels:{...execute.departmentModels,marketing:"external:cloud"}}]) {
     expect((await store.run({...execute,...change})).error).toBeTruthy();
@@ -77,6 +79,7 @@ it("executes only approved departments, snapshots a public source and keeps the 
   expect(film.dependsOn).toEqual([plan.id,policy.id]);
   expect(marketing.dependsOn).toEqual([plan.id,policy.id,film.id]);
   expect(calls[4].data.film[0]).toBe("Light");
+  expect(calls.at(-1).data.preview).toEqual({durationSeconds:duration});
   expect(Object.keys(calls[4].data).sort()).toEqual(["audience","film"]);
   expect(calls[2].keys).toEqual(["next"]);
   expect(calls[2].data.evidence.excerpt).toContain("original creation");

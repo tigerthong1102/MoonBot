@@ -1,6 +1,6 @@
 import {expect,it} from "vitest";
 import {compactInput,outputBudget,reusableTeam} from "./opc-usage.mjs";
-import {buyerReview} from "./opc-film.mjs";
+import {buyerReview,exceedsPreview,previewSeconds} from "./opc-film.mjs";
 
 it("keeps the task and source while dropping duplicate goal text and fetch metadata",()=>{
   const brief={goal:"Sell a short film",fields:{goal:"Sell a short film",locale:"vi",source:"Owner",
@@ -127,4 +127,13 @@ it.each([
   expect(usableFilmCopy(text,title)).toBe(true);
   expect(usableFilmCopy("I cannot write an introduction for "+title,title)).toBe(false);
   expect(usableFilmCopy("Tôi không thể viết lời giới thiệu cho "+title,title)).toBe(false);
+});
+
+it("checks preview timings against the renderer in both languages",async()=>{
+  const {duration}=await import("./opc-animation.js");
+  expect(previewSeconds).toBe(duration);
+  for (const text of ["Phim dài 1 phút","Quay 30 giây","a 45-second cut","clip of 1.5 minutes","đoạn 0,5 phút","preview 60s"])
+    expect(exceedsPreview(text)).toBe(true);
+  for (const text of [duration+" seconds of footage","Phim "+duration+" giây","10s clip","30 submissions","45 scenes","Review notes for 30 minutes"])
+    expect(exceedsPreview(text)).toBe(false);
 });

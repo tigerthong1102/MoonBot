@@ -5,7 +5,7 @@ import {openTurn,checkTask,discuss,finishTurn} from "./opc-room.mjs";
 import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
 import {canRevise} from "./opc-revisions.js";
 import {adjust,intervention,assemble,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
-import {buyerReview,produceShort} from "./opc-film.mjs";
+import {buyerReview,exceedsPreview,previewSeconds,produceShort} from "./opc-film.mjs";
 import {usableFilmCopy,campaignReview,campaignSchema,salesActionsFor,operationsSchema,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
 import {calendarDate,financeReview,reviewInput,reviewSummary} from "./opc-results.mjs";
 import {randomUUID,createHash} from "node:crypto";
@@ -249,7 +249,8 @@ export function localObjectives(http,execute) {
       }
       const {goal,roles}=objective;
       const policy=objective.sourceUrl===videoSource;
-      const assignmentFor=role=>role==="film"?"Produce a short original animation with a business hypothesis and an internal viewing test.":
+      const preview=roles.includes("film")?{durationSeconds:previewSeconds}:undefined;
+      const assignmentFor=role=>role==="film"?"Produce a silent "+previewSeconds+"-second animation for internal review. Keep the runtime fixed.":
         role==="research" && policy?"Check original creation requirements in the approved YouTube policy.":objectiveContract(role,record.profile).assignment;
       const offer=value=>mentionsOffer(value,record.profile.product);
       if (planning) {
@@ -283,7 +284,8 @@ export function localObjectives(http,execute) {
         for (const key of Object.keys(plan)) {
           if (key==="finance") continue;
           const formation=objective.locality && /(?:khởi tạo|đăng ký|thành lập|mở) (?:một )?(?:công ty|doanh nghiệp)|\b(?:incorporate|register a company|form an? (?:llc|company))\b/iu.test(plan[key]);
-          if (!formation && !offer(plan[key]) && !calendarDate(plan[key]) &&
+          const tooLong=preview && ["film","operations","strategy"].includes(key) && exceedsPreview(plan[key]);
+          if (!tooLong && !formation && !offer(plan[key]) && !calendarDate(plan[key]) &&
               !(key!=="research" && /n8n/i.test(plan[key]) && !/n8n/i.test(goal+" "+product))) continue;
           constrained.push(key);
           plan[key]=({
@@ -365,6 +367,7 @@ export function localObjectives(http,execute) {
               "Select a recorded expense category in basis. In deliverable choose the best supporting document to check.",
             research:"deliverable must discuss the actual n8n pricing excerpt. Explicitly distinguish evidence about this competitor from assumptions about market demand.",
           };
+          if (preview && key==="operations") directions.operations+=" Test the existing silent preview within its duration. Do not shoot new footage or assume audio.";
           if (policy) {
             directions.marketing=directions.marketing.replace("n8n excerpt","YouTube policy excerpt");
           }
@@ -390,7 +393,7 @@ export function localObjectives(http,execute) {
           const answer=await ask(key,prompt,
             policyCheck?{goal,product:fields.product,evidence,correction:correction?.feedback}:
             invitation?{film:short.film.captions,audience:fields.audience,previous,correction:correction?.feedback}:
-            {...(sales||finance?{}:key==="operations"?{assignment:objective.plan[key]}:{goal,assignment:objective.plan[key]}),fields:finance?{entries:fields.entries,direction:fields.direction}:fields,evidence,experiment:objective.variable && (campaign || key==="operations")?objective.plan.strategy:undefined,film:short?.warnings.length?undefined:short?.film?.captions,
+            {...(sales||finance?{}:key==="operations"?{assignment:objective.plan[key],preview}:{goal,assignment:objective.plan[key]}),fields:finance?{entries:fields.entries,direction:fields.direction}:fields,evidence,experiment:objective.variable && (campaign || key==="operations")?objective.plan.strategy:undefined,film:short?.warnings.length?undefined:short?.film?.captions,
               previous:sales||finance?undefined:previous,correction:correction?.feedback},
             policyCheck?["next"]:key==="operations"?["deliverable","metric"]:sales?["deliverable","pending"]:finance?["basis","deliverable"]:campaign?["deliverable",...(linked && !(policy && short)?["basis"]:[]),...(invitation?[]:["cta"]),"channel","next"]:["deliverable","basis","next"],
             short?[...(linked?[reference.task]:[]),short.task]:linked?reference.task:undefined,finance?{basis:{enum:fields.entries.map(entry=>entry.category)},
@@ -416,7 +419,10 @@ export function localObjectives(http,execute) {
             if (/[0-9$€₫%]/.test(copy)) warnings.push("terms");
           }
           if (Object.values(answer).some(calendarDate)) warnings.push("calendar_date");
-          if (key==="operations") operationsReview(fields,answer,warnings);
+          if (key==="operations") {
+            if (preview && exceedsPreview(answer.deliverable)) warnings.push("unverified_reference");
+            operationsReview(fields,answer,warnings);
+          }
           if (campaign) {
             if (!linked) answer.basis=fields.product;
             if (policy) {
@@ -448,8 +454,9 @@ export function localObjectives(http,execute) {
         "Choose the most useful owner review actions from the allowed options. Use the specialist findings, sales topic, pending and any otherChecks. A verifiedQuote is authoritative for its stated scope only. It proves no sale or payment. Customer requests do not set prices. Review cash separately.":
         film?"Identify the drafts needing review before any external use. Internal feedback cannot establish buyer demand. No commitments or revenue claims.":
         "You are editing a future plan before launch. Preserve the approved product scope. Address the founder in every recommendation. Assign internal work only to the founder. Never delegate to customers. Where cash is reviewed separately, discuss sales scope and leave out all financial analysis. A quote is never evidence of a sale, payment or revenue. No conclusions about profit or expense purpose. The supplied quote is authoritative for its stated scope. Never repeat JSON keys. Customer questions are requests, not facts. Leave amounts in the source panel. Never infer costs or dependencies from external references. Do not repeat draft errors or unconfirmed requests. No launch or outreach has started. In decision write a proposed action starting with a verb. In risks identify a concrete issue within the draft content. In next write the first check for the owner. Never report on actual progress, success, failure or number of existing customers.",
-        {goal,product:record.profile.product,experiment:film && !film.warnings.length?film.next:undefined,results:objective.answers.map(answer=>reviewInput(answer,separateCash))},["decision","risks","next"],undefined,buyer?.schema??actions?.schema);
-      const summary=reviewSummary(buyer?buyer.resolve(proposedSummary):proposedSummary,record.profile.locale==="vi",offer,goal,record.profile,roles);
+        {goal,product:record.profile.product,preview,experiment:film && !film.warnings.length?film.next:undefined,results:objective.answers.map(answer=>reviewInput(answer,separateCash))},["decision","risks","next"],undefined,buyer?.schema??actions?.schema);
+      const unsupported=value=>offer(value) || (preview && exceedsPreview(value));
+      const summary=reviewSummary(buyer?buyer.resolve(proposedSummary):proposedSummary,record.profile.locale==="vi",unsupported,goal,record.profile,roles);
       return save({...objective,status:"review",summary,finishedAt:Date.now()});
     } catch(error) {
       if (active.signal.aborted && !closed) {

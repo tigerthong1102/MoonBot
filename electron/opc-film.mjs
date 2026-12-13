@@ -1,4 +1,21 @@
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
+import {duration} from "./opc-animation.js";
+
+export const previewSeconds=duration;
+
+export function exceedsPreview(text) {
+  const normalized=text.normalize("NFKC");
+  const intervals=normalized.matchAll(/(\d+(?:[.,]\d+)?)\s*[-‐‑]?\s*(giây|phút|seconds?|secs?|s|minutes?|mins?)(?!\p{L})/giu);
+  for (const interval of intervals) {
+    const [,value,unit]=interval;
+    const before=normalized.slice(Math.max(0,interval.index-55),interval.index);
+    const after=normalized.slice(interval.index+interval[0].length,interval.index+interval[0].length+40);
+    if (!/(?:phim|hoạt hình|kịch bản|quay|cảnh|đoạn|bản (?:dựng|xem)|thời lượng|\b(?:films?|animations?|shorts?|videos?|clips?|runtime|footage|preview|cut|shots?|scene|trailer|movie|script)\b)/iu.test(before+" "+after)) continue;
+    const seconds=Number(value.replace(",","."))*(/^(?:phút|m)/iu.test(unit)?60:1);
+    if (seconds>duration) return true;
+  }
+  return false;
+}
 
 const options={
   palette:["indigo","jade","plum"],

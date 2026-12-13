@@ -1,5 +1,5 @@
 import {openTurn,checkTask,discuss,finishTurn} from "./opc-room.mjs";
-import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
+import {companyLocation,localBrief,requiresLocalReview} from "./opc-jurisdiction.mjs";
 import {canRevise} from "./opc-revisions.js";
 import {adjust,intervention,assemble,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
 import {produceShort} from "./opc-film.mjs";
@@ -224,14 +224,14 @@ export function localObjectives(http,execute) {
         const {t}=record.profile.locale==="vi"?vietnameseText:nativeText.englishText;
         for (const key of Object.keys(plan)) {
           if (key==="finance") continue;
-          const formation=objective.locality && /(?:khởi tạo|đăng ký|thành lập|mở) (?:một )?(?:công ty|doanh nghiệp)|\b(?:incorporate|register a company|form an? (?:llc|company))\b/iu.test(plan[key]);
-          if (!formation && !offer(plan[key]) && !calendarDate(plan[key]) &&
+          const localRule=objective.locality && requiresLocalReview(plan[key]);
+          if (!localRule && !offer(plan[key]) && !calendarDate(plan[key]) &&
               !(key!=="research" && /n8n/i.test(plan[key]) && !/n8n/i.test(goal+" "+product))) continue;
           constrained.push(key);
           plan[key]=({
             film:t("kenGoal.film"),
-            strategy:t("kenGoal.proposalStrategy"),
-            questions:t("kenGoal.proposalQuestions"),
+            strategy:localRule?objective.locality.check:t("kenGoal.proposalStrategy"),
+            questions:localRule?objective.locality.check:t("kenGoal.proposalQuestions"),
             sales:t("kenGoal.proposalSales"),
             marketing:t("kenGoal.proposalMarketing"),
             research:policy?t("kenGoal.policy"):t("kenGoal.proposalResearch"),
@@ -264,7 +264,7 @@ export function localObjectives(http,execute) {
           const assignment=assignmentFor(key);
           if (key==="film") {
             const evidence=objective.answers.find(a=>a.key==="research");
-            const result=await produceShort(ask,{goal,product:record.profile.product,audience:record.profile.audience,
+            const result=await produceShort(ask,{goal,assignment:objective.plan.film,product:record.profile.product,audience:record.profile.audience,
               locale:record.profile.locale,outcome:objective.outcome,experiment:objective.variable?objective.plan.strategy:undefined,correction:correction?.feedback},evidence,objective.baseline,objective.variable);
             const answer={...result,key,source:record.profile.source,task:objective.calls.at(-1).id};
             const answers=correction?objective.answers.map(a=>a.key===key?answer:a.key==="marketing"?
@@ -282,7 +282,8 @@ export function localObjectives(http,execute) {
             delete fields.source;
           }
           const reference=objective.answers.find(a=>a.key==="research");
-          const linked=key==="marketing" && roles.includes("research");
+          const linked=key==="marketing" && roles.includes("research") &&
+            (!correction || objective.answers.some(a=>a.key===key && a.evidence));
           if (linked) check(reference?.evidence);
           const evidence=key==="research" ? reference?.evidence ?? await research(http,signal,policy)
             : linked ? reference.evidence : undefined;
@@ -308,7 +309,7 @@ export function localObjectives(http,execute) {
           const prompt=finance||sales||key==="operations"||(campaign && !linked)?directions[key]:assignment+" "+directions[key]+
             " In basis cite the actual evidence and its limits. Do not introduce amounts or commitments."+(campaign?"":" In next give one specific follow-up.");
           const answer=await ask(key,prompt,
-            {...(sales||finance?{}:key==="operations"?{assignment:objective.plan[key]}:{goal,assignment:objective.plan[key]}),fields:finance?{entries:fields.entries,direction:fields.direction}:fields,evidence,experiment:objective.variable && (campaign || key==="operations")?objective.plan.strategy:undefined,film:short?.warnings.length?undefined:short?.film?.captions,
+            {...(sales||finance?{}:key==="operations"?{assignment:objective.plan[key]}:{goal,assignment:objective.plan[key]}),fields:finance?{entries:fields.entries.map(({category})=>({category})),direction:fields.direction}:fields,evidence,experiment:objective.variable && (campaign || key==="operations")?objective.plan.strategy:undefined,film:short?.warnings.length?undefined:short?.film?.captions,
               previous:sales||finance?undefined:previous,correction:correction?.feedback},
             key==="operations"?["deliverable","metric"]:sales?["deliverable","pending"]:finance?["basis","deliverable"]:campaign?["deliverable",...(linked?["basis"]:[]),"cta","channel","next"]:["deliverable","basis","next"],
             short?[...(linked?[reference.task]:[]),short.task]:linked?reference.task:undefined,finance?{basis:{enum:fields.entries.map(entry=>entry.category)},
@@ -348,14 +349,13 @@ export function localObjectives(http,execute) {
         }});
       current();
       check(end==="completed" && objective.answers.length===roles.length,"opc_local_failed");
-      const separateCash=roles.includes("sales") && roles.includes("finance");
       const actions=salesActionsFor(roles,record.profile.quote);
       const film=objective.answers.find(a=>a.key==="film");
       const proposedSummary=await ask("ken",actions?
         "Choose the most useful owner review actions from the allowed options. Use the specialist findings, sales topic, pending and any otherChecks. A verifiedQuote is authoritative for its stated scope only. It proves no sale or payment. Customer requests do not set prices. Review cash separately.":
         film?"Review this internal film prototype. Advise the founder how to test the business hypothesis with one potential buyer. No claims about actual distribution, income, rights or policy compliance. The film is a private draft. No customer contact. Give one observable decision criterion. Address the founder as you.":
-        "You are editing a future plan before launch. Preserve the approved product scope. Address the founder in every recommendation. Assign internal work only to the founder. Never delegate to customers. Where cash is reviewed separately, discuss sales scope and leave out all financial analysis. A quote is never evidence of a sale, payment or revenue. No conclusions about profit or expense purpose. The supplied quote is authoritative for its stated scope. Never repeat JSON keys. Customer questions are requests, not facts. Leave amounts in the source panel. Never infer costs or dependencies from external references. Do not repeat draft errors or unconfirmed requests. No launch or outreach has started. In decision write a proposed action starting with a verb. In risks identify a concrete issue within the draft content. In next write the first check for the owner. Never report on actual progress, success, failure or number of existing customers.",
-        {goal,product:record.profile.product,experiment:film && !film.warnings.length?film.next:undefined,results:objective.answers.map(answer=>reviewInput(answer,separateCash))},["decision","risks","next"],undefined,actions?.schema);
+        "As CEO, advise the owner about the actual goal. Do not assume staff, deadlines or business results. Preserve the approved product scope. Address the founder in every recommendation. Assign internal work only to the founder. Never delegate to customers. For separate review, the owner checks records privately. Never request sharing, copying or uploading them. Leave out financial analysis. A quote is never evidence of a sale, payment or revenue. No conclusions about profit or expense purpose. The supplied quote is authoritative for its stated scope. Never repeat JSON keys. Customer questions are requests, not facts. Leave amounts in the source panel. Never infer costs or dependencies from external references. Do not repeat draft errors or unconfirmed requests. No launch or outreach has started. In decision write a proposed action starting with a verb. In risks identify a concrete issue within the draft content. In next write the first check for the owner. Never report on actual progress, success, failure or number of existing customers.",
+        {goal,product:record.profile.product,experiment:film && !film.warnings.length?film.next:undefined,results:objective.answers.map(reviewInput)},["decision","risks","next"],undefined,actions?.schema);
       const summary=reviewSummary(proposedSummary,record.profile.locale==="vi",offer,goal,record.profile,roles);
       return save({...objective,status:"review",summary,finishedAt:Date.now()});
     } catch(error) {

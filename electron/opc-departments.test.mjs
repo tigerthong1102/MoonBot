@@ -65,12 +65,15 @@ it("executes only approved departments, snapshots a public source and keeps the 
   expect(calls.map(c=>c.model)).toEqual([model,model,model,model,small,model]);
   expect(JSON.stringify(calls)).not.toMatch(/Private inquiry|Private contact/);
   const [,plan,policy,film,marketing]=run.objective.calls;
+  expect(job.plan.film).toBeTruthy();
+  expect(calls[3].data.assignment).toBe(job.plan.film);
   expect(film.dependsOn).toEqual([plan.id,policy.id]);
   expect(marketing.dependsOn).toEqual([plan.id,policy.id,film.id]);
   expect(calls[4].data.film[0]).toBe("Light");
   expect(run.objective.answers[1].film.captions).toHaveLength(4);
   const revision=(await store.run({...execute,action:"kenCorrect",role:"film",feedback:"Test a different title",
     limit:job.limit+2,revision:run.revision})).data;
+  expect(calls[6].data).toMatchObject({assignment:job.plan.film,correction:"Test a different title"});
   expect(revision.objective.answers[2].warnings).toContain("stale_film");
   expect((await store.run({...execute,action:"kenAccept",revision:revision.revision,checkedFacts:true})).error).toBe("opc_invalid");
 });

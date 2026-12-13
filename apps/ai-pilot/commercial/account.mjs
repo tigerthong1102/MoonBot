@@ -22,7 +22,8 @@ function account(s, owner) {
   const g = s.current(owner);
   const c = s.contract(owner);
   const latest = s.catalog.read();
-  const pinned = s.catalog.read(c?.revision);
+  const restart = s.restartable(c);
+  const pinned = restart ? latest : s.catalog.read(c?.revision);
   const visible = pinned.plans.map((p, i) => ({ ...p, available: latest.plans[i].available }));
   return {
     revision: latest.revision,
@@ -34,6 +35,7 @@ function account(s, owner) {
     nextAt: c?.nextAt,
     nextPlan: c?.nextPlan,
     subscribed: !!c?.subscription,
+    restart,
     period: g && {
       id: g.id,
       plan: g.plan,
@@ -69,7 +71,7 @@ function dashboard(s) {
   );
   const total = s.get("SELECT coalesce(sum(cost),0) AS amount FROM requests WHERE state='settled'").amount;
   const holds = s.all(
-    `SELECT r.owner,r.id,r.created,e.generation,a.held FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id WHERE r.state='held'`,
+    `SELECT r.owner,r.id,r.created,e.generation,a.held,q.attempts,q.nextAt FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id LEFT JOIN ai_retries q ON q.owner=r.owner AND q.request=r.id WHERE r.state='held'`,
   );
   const gross = rows.reduce((n, r) => n + planFor(r.plan).amount, 0);
   const processing = rows.some((r) => r.fee === null) ? null : rows.reduce((n, r) => n + r.fee, 0);
@@ -92,7 +94,7 @@ function dashboard(s) {
 
     controls: s.all("SELECT * FROM ai_controls"),
     accounts:
-      s.all(`SELECT c.owner,c.state,g.payment,g.start,g.end,p.plan,p.frozen,g.credits,g.spent,p.fee,p.tax,k.state provisioning,k.hash,
+      s.all(`SELECT c.owner,c.state,c.retired,g.payment,g.start,g.end,p.plan,p.frozen,g.credits,g.spent,p.fee,p.tax,k.state provisioning,k.hash,
      (SELECT sum(a.held) FROM allocations a JOIN requests r ON a.owner=r.owner AND a.request=r.id WHERE a.grantId=g.id AND r.state='held') pending
      FROM ai_contracts c LEFT JOIN grants g ON g.orderId=c.orderId LEFT JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_keys k ON k.grantId=g.id ORDER BY g.spent DESC LIMIT 200`),
     events: s.all("SELECT id,kind,state,attempts FROM ai_events WHERE state<>'processed' LIMIT 100"),
@@ -227,6 +229,11 @@ export function accountServer(
         });
       if (path === "/admin") {
         if (owner !== config.admin) throw new Fault(403, "admin_only");
+        if (body.action === "funding") {
+          const result = await ai.funding();
+          await authorize();
+          return json(result);
+        }
         if (body.action) {
           check(body.confirm === body.action + ":" + body.subject, "confirmation");
           const { subject, action } = body;

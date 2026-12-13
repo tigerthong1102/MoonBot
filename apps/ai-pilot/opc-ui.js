@@ -4,10 +4,10 @@ import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
 import { companyText } from "./opc-copy.js";
 
-export function installCompany({el,api,owner,locale,localOnly=false}) {
+export function installCompany({el,api,owner,locale,localOnly=false,privateProfile=false}) {
   const panel = el("opc"), content = el("opcContent"), notice = el("opcStatus");
   const label = companyText(locale);
-  const t = key => (localOnly && label(key+"Local")) || label(key);
+  const t = key => (privateProfile && label(key+"Private")) || (localOnly && label(key+"Local")) || label(key);
   el("opcTitle").textContent = t("title");
   let generation = 0, access, pending = false;
   function reset(mode) {
@@ -282,12 +282,18 @@ export function installCompany({el,api,owner,locale,localOnly=false}) {
       content.append(confirmation);
     }
     if (tasks.length) content.append(outcomes(tasks));
-    if (data.pastOutcomes) {
+    if (!profile.revoked && data.pastOutcomes) {
       const past = data.pastOutcomes;
       const summary = node("details");
       summary.append(node("summary",t("archived")+" · "+past.total));
       for (const key of ["accepted","rejected","abandoned"]) summary.append(node("p",t(key)+" · "+past[key]));
       summary.append(node("p",past.savedMinutes===null ? t("incomplete") : t("estimated")+" · "+past.savedMinutes));
+      const {modelCalls,providerCostMicros}=past;
+      if (Number.isSafeInteger(modelCalls) && modelCalls>=0 && Number.isSafeInteger(providerCostMicros) &&
+          providerCostMicros>=0 && (modelCalls>0 || providerCostMicros===0)) {
+        const amount=(providerCostMicros/1_000_000).toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:6});
+        summary.append(node("p",t("earlierCalls")+" · "+modelCalls+" · "+t("earlierFees")+" · USD "+amount));
+      } else summary.append(node("p",t("unknownCosts")));
       if (past.local) summary.append(node("p","Ollama · "+past.local.calls+" × · "+past.local.input+" / "+past.local.output+" tokens · "+past.local.ms+" ms"));
       content.append(summary);
     }

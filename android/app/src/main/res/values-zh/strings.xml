@@ -599,4 +599,5 @@
     <string name="settings_removed">此手机已从电脑移除。请重新配对以连接。</string>
     <string name="settings_unpaired">此手机尚未与电脑配对。</string>
     <string name="settings_always_on">一直在线</string>
+    <string name="usage_plan_draft">使用套餐额度起草回复</string>
 </resources>

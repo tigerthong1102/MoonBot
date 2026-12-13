@@ -599,4 +599,5 @@
     <string name="settings_removed">Этот телефон удалён с компьютера. Повторите сопряжение для подключения.</string>
     <string name="settings_unpaired">Этот телефон не сопряжён с компьютером.</string>
     <string name="settings_always_on">Всегда включён</string>
+    <string name="usage_plan_draft">Создать черновик ответа в рамках тарифа</string>
 </resources>

@@ -1,3 +1,4 @@
+import { stagingBudget } from "./provider-operations.mjs";
 import { readFileSync } from "node:fs";
 import { models, openRouter } from "./inference.mjs";
 import { billing, paddleApi } from "./paddle.mjs";
@@ -55,6 +56,7 @@ export async function preflight(config, env, http = fetch) {
       models.every((m) => data.config.allowed_models.includes(m + "-2025-04-14")),
     "policy_review",
   );
+  const lifetimeLimit = await stagingBudget(router, key, config.workspace);
   const list = await router("keys?workspace_id=" + config.workspace, key);
   check(
     list.data.every(
@@ -62,7 +64,13 @@ export async function preflight(config, env, http = fetch) {
     ),
     "unexpected_staging_key",
   );
-  return { environment: "sandbox", prices: 3, models: models.length, visibleKeys: list.data.length };
+  return {
+    environment: "sandbox",
+    lifetimeLimit,
+    prices: 3,
+    models: models.length,
+    visibleKeys: list.data.length,
+  };
 }
 if (import.meta.main) {
   try {

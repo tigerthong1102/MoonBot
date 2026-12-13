@@ -599,4 +599,5 @@
     <string name="settings_removed">Телефон видалено з комп’ютера. Створіть пару ще раз, щоб підключитися.</string>
     <string name="settings_unpaired">Цей телефон не об’єднано в пару з комп’ютером.</string>
     <string name="settings_always_on">Завжди увімкнений</string>
+    <string name="usage_plan_draft">Створити чернетку відповіді в межах тарифу</string>
 </resources>

@@ -38,6 +38,11 @@ export function inferenceFixture(store) {
       s.run("UPDATE ai_contracts SET state='active'");
     }
   const api = async (path, key, body, method) => {
+    if (path === "workspaces/" + config.workspace + "/budgets/lifetime")
+      return {
+        data: { workspace_id: config.workspace, reset_interval: null, limit_usd: options.limit ?? 1 },
+      };
+    if (path === "credits" && options.credits) return { data: options.credits };
     if (path === "models")
       return {
         data: models.map((id) => ({

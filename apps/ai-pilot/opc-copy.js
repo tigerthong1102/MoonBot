@@ -11,6 +11,9 @@ const labels = {
   introLocal:["Use sample data only. Companies are shared across all StartupBot accounts and workspaces under this computer login.","Chỉ dùng dữ liệu mẫu. Mọi tài khoản và không gian StartupBot trong cùng hồ sơ hệ điều hành đều đọc được công ty đã lưu."],
   workCostLocal:["Drafts stay on this computer. Review each one. No paid AI or sending.","Bản nháp lưu trên máy này. Hãy duyệt từng bản. Không gọi AI trả phí hoặc gửi đi."],
   costsLocal:["No paid AI calls. Device costs are unmeasured.","Không gọi AI trả phí. Chưa đo chi phí thiết bị."],
+  privateNote:["Encrypted local profile · No sync","Hồ sơ mã hóa trên máy · Không đồng bộ"],
+  introPrivate:["Stored on this computer. JSON exports are unencrypted. Lock before sharing your computer.","Lưu trên máy này. Tệp JSON xuất ra không mã hóa. Hãy khóa trước khi dùng chung máy."],
+  exportPrivate:["Export unencrypted JSON","Xuất JSON không mã hóa"],
   localNote:["Local preview · Shared across accounts on this computer login · No phone sync","Bản thử dùng chung trong hồ sơ máy tính · Không đồng bộ điện thoại"],
 
   title:["My company","Công ty của tôi"], add:["New company","Tạo công ty"], back:["All companies","Danh sách công ty"],
@@ -68,6 +71,8 @@ const labels = {
   noDrafts:["No drafts yet.","Chưa có bản nháp."],unknownValue:["Unknown","Chưa rõ"],
   unknownCosts:["AI fees and total costs are unavailable.","Chưa có số liệu đầy đủ về phí AI và tổng chi phí."],
   outcomes:["Current drafts","Bản nháp hiện tại"],
+  earlierCalls:["AI calls","Lượt gọi AI"],
+  earlierFees:["AI provider fee","Phí nhà cung cấp AI"],
   archived:["Earlier work · no draft content","Công việc trước đây · không lưu nội dung bản nháp"],
   abandoned:["Closed before review","Đã đóng trước khi duyệt"],
   measured:["Reviewed drafts with time recorded","Bản đã duyệt hoặc từ chối có ghi thời gian"],

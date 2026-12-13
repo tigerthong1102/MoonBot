@@ -599,4 +599,5 @@
     <string name="settings_removed">Bu telefon bilgisayardan kaldırıldı. Yeniden bağlanmak için tekrar eşleyin.</string>
     <string name="settings_unpaired">Bu telefon herhangi bir bilgisayarla eşlenmemiş.</string>
     <string name="settings_always_on">Her zaman açık</string>
+    <string name="usage_plan_draft">Plan kotasını kullanarak yanıt taslağı oluştur</string>
 </resources>

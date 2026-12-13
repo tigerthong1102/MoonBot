@@ -1,3 +1,4 @@
+import { personalCatalog } from "./personal-model-catalog.mjs";
 import { withPhoneClock } from "./mobile-clock.mjs";
 import { createHash, randomBytes } from "node:crypto";
 import { migrateMobileProviders, personalUsage } from "./mobile-byok-ledger.mjs";
@@ -32,6 +33,7 @@ export function mobileOpenRouter(ledger, settings, http) {
   `);
   migrateMobileProviders(ledger);
   const personal = db.prepare("SELECT sealed,keyHash FROM mobile_provider_keys WHERE session=? AND provider='openrouter'");
+  const catalog = personalCatalog(http,hash => settings.openRouterOAuth === true && personal.get(hash));
   function info(session) {
     const key = personal.get(session.hash);
     return { enabled:settings.openRouterOAuth === true, connected:Boolean(key), settingsURL:key ? "https://openrouter.ai/keys/" + key.keyHash : null };
@@ -70,9 +72,11 @@ export function mobileOpenRouter(ledger, settings, http) {
         .run(session.hash, session.seal("openrouter-key", key), digest(key));
       if (!saved.changes) throw new Fault(409,"provider_conflict");
     });
+    catalog.forget(session);
     return info(session);
   }
   function disconnect(session) {
+    catalog.forget(session);
     db.prepare("DELETE FROM mobile_pkce WHERE session=?").run(session.hash);
     db.prepare("DELETE FROM mobile_provider_keys WHERE session=? AND provider='openrouter'").run(session.hash);
     return info(session);
@@ -161,5 +165,5 @@ export function mobileOpenRouter(ledger, settings, http) {
       if (!recording) db.prepare(`UPDATE mobile_byok_usage SET streamEvidence=NULL WHERE ${bound} AND streamEvidence='streaming'`).run(binding);
     }
   }
-  return { info, start, complete, disconnect, run, keyHash:session => personal.get(session.hash)?.keyHash };
+  return { info, start, complete, disconnect, run, listModels:catalog.list, keyHash:session => personal.get(session.hash)?.keyHash };
 }

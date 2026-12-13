@@ -222,6 +222,28 @@ function renderAdmin(data) {
   );
   node(root, "p", "AI đã đối soát " + usd(f.total) + " · Đang giữ " + usd(f.pending));
   node(root, "p", "Ước tính còn lại với phí nạp 5,5%, chưa trừ vận hành và hỗ trợ · " + cents(f.estimate));
+  const funding = node(root, "p", "Chưa kiểm tra ngân sách OpenRouter.");
+  action(root, "Kiểm tra ngân sách thử", async () => {
+    funding.textContent = "Đang kiểm tra…";
+    try {
+      const result = await api("admin", { action: "funding" });
+      funding.textContent =
+        "Trần toàn thời gian $" +
+        result.limit +
+        " · " +
+        {
+          funded: "Số dư tài khoản đủ cho trần thử",
+          low: "Số dư dưới trần thử",
+          unknown: "Không xác minh được số dư tài khoản",
+        }[result.status] +
+        " · " +
+        new Date(result.at).toLocaleString("vi-VN") +
+        ". Chi phí đang chờ có thể chưa cập nhật.";
+    } catch (error) {
+      funding.textContent = "Không xác minh được trần chi. Tạm dừng suy luận để kiểm tra.";
+      throw error;
+    }
+  });
   for (const item of data.controls) {
     const actionName = item.paused ? "resume" : "pause";
     action(root, (item.paused ? "Bật " : "Tạm dừng ") + item.scope, () => control(actionName, item.scope));
@@ -354,7 +376,7 @@ async function refresh() {
       }
     });
   }
-  if (a.subscribed) {
+  if (a.subscribed || a.payments.length) {
     action(summary, "Hóa đơn và hỗ trợ thanh toán", () => manage("portal"));
     if (a.renew)
       action(summary, "Hủy gia hạn", () => {
@@ -376,8 +398,8 @@ async function refresh() {
     if (p.daily) node(card, "p", "24 giờ trong kỳ · " + usd(p.daily));
     if (p.weekly) node(card, "p", "7 ngày trong kỳ · " + usd(p.weekly));
     if (!p.available) node(card, "p", "Tạm dừng bán mới");
-    else if (!a.subscribed)
-      action(card, "Chọn gói", async () =>
+    else if (!a.subscribed || a.restart)
+      action(card, a.restart ? "Đăng ký lại" : "Chọn gói", async () =>
         location.assign((await api("checkout", { plan: p.id, revision: a.revision })).url),
       );
     else if (a.renew && p.id !== g?.plan && !a.nextPlan)

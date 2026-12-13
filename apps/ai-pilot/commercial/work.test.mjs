@@ -24,6 +24,20 @@ function setup(kind = "team") {
   };
   return { ...f, step, next, input };
 }
+test("explicit rejections preserve accounting and allow the same first and subsequent steps", async () => {
+  const { options, s, next, step, calls } = setup();
+  for (let n = 0; n < 2; n++) {
+    options.reject = true;
+    await assert.rejects(step(), /router_429/);
+    assert.equal((await step({ operation: "status" })).steps, n);
+    options.reject = false;
+    assert.equal((await next()).steps, n + 1);
+  }
+  assert.equal(s.get("SELECT count(*) n FROM ai_rejected_steps").n, 2);
+  assert.equal(s.get("SELECT count(*) n FROM requests").n, 4);
+  assert.equal(calls.length, 4);
+  assert.equal(s.current("a").spent, 8);
+});
 test("five distinct reviews and synthesis share one account, task, period and cost", async () => {
   const { s, next, input, step, calls } = setup();
   const roles = new Set();

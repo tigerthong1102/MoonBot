@@ -74,7 +74,9 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
   const view=goalView({id:"company",profile,revision:2},{node,t,request,locale,api});
   document.body.append(view);
   try {
-    const select=view.querySelector("select"),[refresh,plan]=view.querySelectorAll("button");
+    const select=view.querySelector(":scope > label select");
+    const control=label=>Array.from(view.querySelectorAll("button")).find(b=>b.textContent===label);
+    const refresh=control(t("refreshLocal")),plan=control(goalText(locale,"kenGoal.ask"));
     await vi.waitFor(()=>expect(select.options.length).toBe(514));
     expect(api).toHaveBeenCalledExactlyOnceWith("opc",{action:"localModels"});
     expect(select.value).toBe("");

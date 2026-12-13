@@ -233,7 +233,6 @@ test("public and signed-in offers reserve the purchased period plus a renewal be
   assert.deepEqual(writes, []);
   assert.equal((await post("/checkout", cookie, { view, plan:"plus", revision:1 })).status, 200);
   headroom = 0;
-  // An already reserved checkout is not a new sale.
   const waiting = await profile();
   assert.equal(waiting.paddlePending.canResume, true);
   assert.equal(waiting.plans.find(p => p.id === "plus").available, true);

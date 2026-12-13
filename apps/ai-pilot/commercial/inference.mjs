@@ -459,9 +459,11 @@ export function inference(s, config, api = openRouter()) {
         maxOutputUsdPerMillion: selected.output,
       }),
     );
+    // A legacy draft has its own raw byte limit. Reserve even escaped bytes in full.
     const input = Buffer.byteLength(JSON.stringify(body)) + 32 * body.messages.length + 256;
     check(
-      input <= (selected.maxInput ?? 15000) && Number.isSafeInteger(amount) && amount > 0,
+      (input <= (selected.maxInput ?? 15000) || (approved && !record)) &&
+        Number.isSafeInteger(amount) && amount > 0,
       "invalid_work",
     );
     // A scheduled run is additionally checked against its consented per-run cap by hooks.reserve.

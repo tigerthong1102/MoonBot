@@ -79,7 +79,7 @@ export function periods(ledger, environment) {
   const referrals = commissions({ ledger, get, run, audit });
   const contract = (owner, orderId = null) =>
     get(
-      "SELECT c.*,o.state AS phase,o.sku,o.session,o.url,u.customer FROM ai_contracts c JOIN orders o ON o.id=c.orderId JOIN ai_customers u ON u.owner=c.owner WHERE c.owner=? AND ((? IS NULL AND c.retired=0) OR c.orderId=?)",
+      "SELECT c.*,o.currency,o.state AS phase,o.sku,o.session,o.url,u.customer FROM ai_contracts c JOIN orders o ON o.id=c.orderId JOIN ai_customers u ON u.owner=c.owner WHERE c.owner=? AND ((? IS NULL AND c.retired=0) OR c.orderId=?)",
       owner,
       orderId,
       orderId,
@@ -101,9 +101,10 @@ export function periods(ledger, environment) {
       !get("SELECT 1 FROM grants WHERE owner=? AND end>?", c.owner, Date.now())
     );
   }
+  const atomic = (work) => (db.isTransaction ? work() : ledger.tx(work));
   function order(owner, planId, expected = 1, restart = null) {
     planFor(planId);
-    return ledger.tx(() => {
+    return atomic(() => {
       enabled("checkout", owner);
       const revision = catalog.sale(planId, expected);
       const p = catalog.read(revision).plans.find((x) => x.id === planId);
@@ -114,7 +115,10 @@ export function periods(ledger, environment) {
         audit("retire", restart, { owner });
       } else if (current) {
         requireState(
-          current.sku === p.id && current.state === "pending" && (current.url || current.phase === "pending"),
+          current.currency === "USD" &&
+            current.sku === p.id &&
+            current.state === "pending" &&
+            (current.url || current.phase === "pending"),
           "checkout_in_review",
         );
         return current;
@@ -137,14 +141,27 @@ export function periods(ledger, environment) {
       return contract(owner);
     });
   }
+  function verifiedVndOrder(order, payment) {
+    return get(
+      "SELECT 1 FROM vn_payments v JOIN orders o ON v.orderId=o.id WHERE v.orderId=? AND v.status='paid' AND v.amount=o.amount AND 'payos:'||v.link=? AND v.verified IS NOT NULL",
+      order,
+      payment,
+    );
+  }
   function grant(c, { payment, subscription, plan, start, end, fee, tax, invoice }) {
     planFor(plan);
-    return ledger.tx(() => {
+    return atomic(() => {
       ledger.requireOpen(c.owner);
       const current = contract(c.owner, c.orderId);
       const p = catalog.read(current?.revision).plans.find((x) => x.id === plan);
+      const domestic = current?.currency === "VND";
       requireState(
-        current?.orderId === c.orderId && current.customer === c.customer && c.customer && subscription && payment,
+        current?.orderId === c.orderId &&
+          subscription &&
+          payment &&
+          (domestic
+            ? subscription === payment && verifiedVndOrder(current.orderId, payment)
+            : current?.currency === "USD" && current.customer === c.customer && c.customer),
       );
       requireState(
         Number.isSafeInteger(start) &&
@@ -173,7 +190,8 @@ export function periods(ledger, environment) {
         requireState(!get("SELECT 1 FROM grants WHERE owner=? AND end>?", c.owner, start), "overlapping_payment");
       } else
         requireState(
-          last === start &&
+          !domestic &&
+            last === start &&
             current.subscription === subscription &&
             (current.nextPlan === plan ||
               get(
@@ -202,7 +220,7 @@ export function periods(ledger, environment) {
         p.allowance,
       );
       run("INSERT INTO ai_periods(grantId,plan,fee,tax,invoice) VALUES(?,?,?,?,?)", id, p.id, fee, tax, invoice);
-      referrals.accrue(c.owner, payment, p);
+      if (!domestic) referrals.accrue(c.owner, payment, p);
       if (get("SELECT 1 FROM ai_adjustment_holds WHERE payment=?", payment))
         freezeInTransaction(payment, "prior_adjustment");
       audit("grant", id, { payment, plan, start, end });

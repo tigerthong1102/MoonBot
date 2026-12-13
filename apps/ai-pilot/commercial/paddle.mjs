@@ -340,7 +340,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     let c = s.contract(owner);
     if (action === "portal" && !c?.subscription) {
       const prior = s.get(
-        "SELECT orderId FROM ai_contracts WHERE owner=? AND retired=1 ORDER BY rowid DESC LIMIT 1",
+        "SELECT c.orderId FROM ai_contracts c JOIN orders o ON o.id=c.orderId WHERE c.owner=? AND c.retired=1 AND o.currency='USD' AND c.subscription IS NOT NULL ORDER BY c.rowid DESC LIMIT 1",
         owner,
       );
       if (prior) c = s.contract(owner, prior.orderId);

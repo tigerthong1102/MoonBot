@@ -1,3 +1,4 @@
+import { payosApi } from "./payos-api.mjs";
 import { recurring } from "./recurring.mjs";
 import { enabledModels } from "./allowance.mjs";
 import { preflight } from "./check-staging.mjs";
@@ -9,6 +10,17 @@ import { inference, availableRoutes } from "./inference.mjs";
 import { accountServer } from "./account.mjs";
 
 import { consumption, bindIssuer } from "./consumption.mjs";
+// The staging process can verify callbacks but may never offer live payOS links.
+export function payosVerifier(env) {
+  if (!env.PAYOS_MODE) return;
+  requireState(env.PAYOS_MODE === "verify-only", "payos_mode");
+  const { get, verifyWebhook } = payosApi({
+    clientId: env.PAYOS_CLIENT_ID,
+    apiKey: env.PAYOS_API_KEY,
+    checksumKey: env.PAYOS_CHECKSUM_KEY,
+  });
+  return { api: { get, verifyWebhook } };
+}
 export function serveCommercial(env, mobile) {
   requireState(env.PADDLE_ENVIRONMENT === "sandbox", "sandbox_only");
   const authority = acquireLedger(env.AI_EXPORT, env.AI_AUTHORITY, "serve");
@@ -70,6 +82,7 @@ export function serveCommercial(env, mobile) {
       config,
       {
         ...payments,
+        payos: payosVerifier(env),
         preflight: verify,
         async manage(owner, action, plan, authorize, revision) {
           if (action === "change") await verify(plan, owner);

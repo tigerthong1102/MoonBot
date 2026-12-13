@@ -45,7 +45,6 @@ export function planDelivery(db,company) {
     let delivery;
     try { delivery=JSON.parse(session.open(scope(row),row.sealed)); }
     catch {
-      // Legacy handoffs stored raw text even on truncation. Verify their scope, never infer completion.
       try { session.open(scope(row,"v1"),row.sealed); }
       catch { throw new Fault(409,"opc_changed"); }
       delivery={incomplete:true,output:record.profile.locale==="vi"

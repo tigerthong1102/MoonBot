@@ -2,8 +2,6 @@ import {randomUUID} from "node:crypto";
 import {requireState as check} from "./periods.mjs";
 
 const limit=10000;
-// Check written figures against the approved goal, not the meaning of the prose.
-// Keep decimal prefixes, signs, common scale words and currency or time units.
 const scale="nghìn|ngàn|triệu|tỷ|tỉ|thousand|million|billion|trillion|[kmb]";
 const unit="đồng|vnd|vnđ|usd|eur|gbp|jpy|dollars?|euros?|giờ|ngày|tuần|tháng|năm|hours?|days?|weeks?|months?|years?|h";
 const number=/[+\-−]?[ \t]?(?:(?:\p{Sc}|usd|eur|vnd|vnđ|gbp|jpy)[ \t]?)?[+\-−]?[ \t]?[.,]?\p{Nd}+(?:[.,]\p{Nd}+)*/u;
@@ -16,7 +14,6 @@ function figures(text) {
 function hasNewFigure(goal,reply) {
   const source=figures(goal);
   const allowed=new Set(source);
-  // Vietnamese shorthand may omit đồng after the scale. Never drop the scale itself.
   for (const value of source) {
     if (/(?:nghìn|ngàn|triệu|tỷ|tỉ)đồng$/u.test(value)) allowed.add(value.slice(0,-4));
   }

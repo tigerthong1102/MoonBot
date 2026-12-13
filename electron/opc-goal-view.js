@@ -1,18 +1,20 @@
+import en from "../src/locales/en.json" with { type: "json" };
+import vi from "../src/locales/vi.json" with { type: "json" };
 import {objectiveContract,specialistIds} from "../apps/ai-pilot/opc-objective.js";
 
-export function goalView(data,{node,t,request,locale,api,notice}) {
-  const vi=locale==="vi";
-  const text=(en,vn)=>vi?vn:en;
+export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
+  const catalog=locale==="vi"?vi:en;
+  const t=key=>key?.startsWith("kenGoal.")?(catalog[key]??en[key]):companyLabel(key);
   const {id,revision,profile,objective:o}=data;
   const scope={id,revision,confirm:id,objective:o?.id,attempt:o?.attempt};
   const box=node("section");
   box.dataset.ken="";
-  const names={ken:"Ken",sales:text("Sales","Bán hàng"),operations:text("Operations","Vận hành"),
-    marketing:text("Marketing","Tiếp thị"),finance:text("Cash flow","Dòng tiền"),research:text("Research","Nghiên cứu")};
-  const states={planning:text("Planning","Đang lập kế hoạch"),proposed:text("Awaiting approval","Chờ duyệt kế hoạch"),
-    running:text("In progress","Đang chạy"),review:text("Needs fact checking","Chờ đối chiếu"),
-    blocked:text("Blocked","Đang bị chặn"),accepted:text("Drafts accepted","Đã duyệt các bản nháp"),
-    rejected:text("Rejected","Đã từ chối"),stopped:text("Stopped","Đã dừng")};
+  const names={ken:"Ken",sales:t("kenGoal.sales"),operations:t("kenGoal.operations"),
+    marketing:t("kenGoal.marketing"),finance:t("kenGoal.finance"),research:t("kenGoal.research")};
+  const states={planning:t("kenGoal.planning"),proposed:t("kenGoal.proposed"),
+    running:t("kenGoal.running"),review:t("kenGoal.review"),
+    blocked:t("kenGoal.blocked"),accepted:t("kenGoal.accepted"),
+    rejected:t("kenGoal.rejected"),stopped:t("kenGoal.stopped")};
   function button(label,action,parent=box) {
     const control=node("button",label);
     control.type="button";
@@ -42,44 +44,44 @@ export function goalView(data,{node,t,request,locale,api,notice}) {
         const job=current.objective;
         if (!box.isConnected || !job || !["planning","running"].includes(job.status)) return;
         notice.replaceChildren(node("p",states[job.status]+" · "+job.calls.length+"/"+job.limit+" · "+names[job.calls.at(-1)?.role??"ken"]));
-        button(text("Stop","Dừng"),async()=>{
+        button(t("kenGoal.stop"),async()=>{
           await api("opc",{action:"kenStop",id,confirm:id,revision:current.revision,objective:job.id,attempt:job.attempt}).catch(()=>{notice.textContent=t("opc_changed");});
         },notice);
-      } catch { /* The final request reports the failure. */ }
+      } catch { return; }
       finally {busy=false;}
     },1000);
     try { await pending; } finally { clearInterval(timer); }
   }
-  box.append(node("h3","Ken · "+(o?states[o.status]:text("Plan a goal","Lập kế hoạch"))));
+  box.append(node("h3","Ken · "+(o?states[o.status]:t("kenGoal.plan"))));
   for (const previous of data.previousGoals??[]) {
     const history=node("details");
-    history.append(node("summary",text("Archived","Đã lưu")+" · "+previous.goal));
+    history.append(node("summary",t("kenGoal.archived")+" · "+previous.goal));
     for (const answer of previous.answers) line(names[answer.key],answer.deliverable,history);
-    line(text("Previous recommendation","Đề xuất trước"),previous.summary?.decision,history);
-    history.append(node("p",previous.model+" · "+previous.calls.length+" "+text("calls","lượt gọi")));
+    line(t("kenGoal.previous"),previous.summary?.decision,history);
+    history.append(node("p",previous.model+" · "+previous.calls.length+" "+t("kenGoal.calls")));
     box.append(history);
   }
   if (!o) {
-    if (data.paused || data.stale) return node("p",text("Resume and verify the record before planning.","Tiếp tục và xác nhận hồ sơ trước khi lập kế hoạch."));
+    if (data.paused || data.stale) return node("p",t("kenGoal.resume"));
     const goal=node("textarea"),model=node("input");
     goal.value=profile.goal;
     goal.maxLength=400;
     model.placeholder="name:tag";
-    const description=node("label",text("What do you want to accomplish?","Bạn muốn đạt kết quả gì?"));
+    const description=node("label",t("kenGoal.goal"));
     description.append(goal);
     const field=node("label",t("installedModel"));
     field.append(model);
-    box.append(description,field,node("p",text("Ken uses the goal, offer, audience and stage. Sales receives only approved inquiry fields and your corrections. Other roles also see the goal. Only Ken reviews all results.","Ken dùng mục tiêu, sản phẩm, nhóm khách và giai đoạn. Bán hàng chỉ nhận dữ liệu tư vấn đã duyệt và góp ý của bạn. Các vai trò khác nhận thêm mục tiêu. Chỉ Ken tổng hợp mọi kết quả.")));
+    box.append(description,field,node("p",t("kenGoal.disclosure")));
     const checks=new Map();
     for (const key of specialistIds) {
       const contract=objectiveContract(key,profile);
-      const title=names[key]+" · "+(key==="research"?text("Read the public n8n pricing page","Đọc trang giá công khai của n8n"):contract.fields.filter(k=>profile[k] && !["updatedAt","locale"].includes(k)).map(k=>t(k==="goal"?"goalField":k)||k).join(", "));
+      const title=names[key]+" · "+(key==="research"?t("kenGoal.n8n"):contract.fields.filter(k=>profile[k] && !["updatedAt","locale"].includes(k)).map(k=>t(k==="goal"?"goalField":k)||k).join(", "));
       const check=checkbox(box,title+(contract.ready?"":" · "+t("opc_input_required")));
       check.disabled=!contract.ready;
       checks.set(key,check);
     }
-    box.append(node("p",text("One local call for the proposal. No paid fallback. No sending or publishing.","Một lượt gọi cục bộ để lập kế hoạch. Không chuyển sang AI trả phí. Không gửi hoặc đăng.")));
-    const plan=button(text("Ask Ken for a plan","Nhờ Ken lập kế hoạch"),()=>{
+    box.append(node("p",t("kenGoal.local")));
+    const plan=button(t("kenGoal.ask"),()=>{
       const roles=specialistIds.filter(k=>checks.get(k).checked);
       void launch("kenPlan",{roles,model:model.value.trim(),goal:goal.value.trim(),publicResearch:roles.includes("research")});
     });
@@ -90,42 +92,41 @@ export function goalView(data,{node,t,request,locale,api,notice}) {
   }
   line(t("goalField"),o.goal);
   const tokens=o.calls.reduce((n,c)=>n+(c.input??0)+(c.output??0),0);
-  box.append(node("p",o.model+" · "+o.calls.length+"/"+o.limit+" · "+tokens+" "+text("known tokens","token đã ghi nhận")+" · "+t("costs")));
+  box.append(node("p",o.model+" · "+o.calls.length+"/"+o.limit+" · "+tokens+" "+t("kenGoal.tokens")+" · "+t("costs")));
   if (o.plan) {
-    if (o.constrained?.length) box.append(node("p",text("Standard instructions replaced unverified offers in","Đã thay ưu đãi chưa xác minh bằng hướng dẫn chuẩn ở mục")+" · "+o.constrained.map(k=>names[k]||k).join(", ")));
-    line(text("Approach","Cách làm"),o.plan.strategy);
-    line(text("Check first","Cần xác nhận"),o.plan.questions);
+    if (o.constrained?.length) box.append(node("p",t("kenGoal.constrained")+" · "+o.constrained.map(k=>names[k]||k).join(", ")));
+    line(t("kenGoal.approach"),o.plan.strategy);
+    line(t("kenGoal.checkFirst"),o.plan.questions);
     for (const k of o.roles) line(names[k],o.plan[k]);
   }
   if (o.status==="proposed" && !data.paused && !data.stale) {
-    box.append(node("p",text("Each specialist runs once. Ken reviews their drafts. Maximum additional local calls","Mỗi chuyên viên chạy một lần, sau đó Ken rà soát. Số lượt gọi cục bộ tối đa còn lại")+" · "+(o.limit-1)));
+    box.append(node("p",t("kenGoal.execution")+" · "+(o.limit-1)));
     if (o.roles.includes("research")) {
       box.append(node("p","https://n8n.io/pricing/"));
-      if (o.roles.includes("marketing")) box.append(node("p",text(
-        "Marketing uses the same public pricing excerpt as Research. Revisions keep this snapshot.",
-        "Tiếp thị dùng cùng trích đoạn bảng giá công khai với Nghiên cứu. Khi sửa vẫn giữ nguyên nguồn này.")));
+      if (o.roles.includes("marketing")) box.append(node("p",t("kenGoal.sameSnapshot")));
     }
-    button(text("Approve and run","Duyệt và thực hiện"),()=>launch("kenApprove",{model:o.model,limit:o.limit}));
+    button(t("kenGoal.approve"),()=>launch("kenApprove",{model:o.model,limit:o.limit}));
   }
   for (const a of o.answers) {
     const item=node("details");
     item.append(node("summary",names[a.key]+" · "+a.source));
-    line(text("Draft","Bản nháp"),a.deliverable,item);
-    line(text("Verified input","Dữ liệu gốc"),a.exact,item);
+    line(t("kenGoal.draft"),a.deliverable,item);
+    line(t("kenGoal.verified"),a.exact,item);
     if (a.evidence) line(a.evidence.url,a.evidence.excerpt,item);
-    line(text("Basis","Căn cứ"),a.basis,item);
-    line(text("Next step","Bước tiếp theo"),a.next,item);
+    line(t("kenGoal.basis"),a.basis,item);
+    line(t("kenGoal.next"),a.next,item);
     if (a.warnings?.length) {
       item.open=true;
-      if (a.warnings.includes("missing_citation")) item.append(node("p",text("Ask Marketing to explain the relevance of the n8n source.","Yêu cầu Tiếp thị giải thích mức độ liên quan của nguồn n8n.")));
-      item.append(node("p",text("Correction required. Check recipient, figures, attachments and claims.","Cần sửa. Kiểm tra tên khách, số liệu, tệp đính kèm và thông tin chưa có căn cứ.")));
+      if (a.warnings.includes("missing_citation")) item.append(node("p",t("kenGoal.citation")));
+      item.append(node("p",t("kenGoal.corrections")));
     }
     if (o.status==="review" && o.limit<o.roles.length+6 && !data.paused && !data.stale) {
       const feedback=node("textarea");
       feedback.maxLength=300;
-      feedback.placeholder=text("What should this specialist correct?","Chuyên viên cần sửa gì?");
-      item.append(feedback);
-      const correct=button(text("Revise and review again · 2 local calls","Sửa và rà lại · 2 lượt gọi cục bộ"),()=>
+      const label=node("label",t("kenGoal.feedback").replace("{role}",names[a.key]));
+      label.append(feedback);
+      item.append(label);
+      const correct=button(t("kenGoal.revise"),()=>
         launch("kenCorrect",{model:o.model,role:a.key,feedback:feedback.value,limit:o.limit+2}),item);
       correct.disabled=true;
       feedback.oninput=()=>{correct.disabled=!feedback.value.trim();};
@@ -133,9 +134,9 @@ export function goalView(data,{node,t,request,locale,api,notice}) {
     box.append(item);
   }
   if (o.summary) {
-    line(text("Recommendation","Đề xuất"),o.summary.decision);
-    line(text("Check","Cần kiểm tra"),o.summary.risks);
-    line(text("Next step","Bước tiếp theo"),o.summary.next);
+    line(t("kenGoal.recommendation"),o.summary.decision);
+    line(t("kenGoal.check"),o.summary.risks);
+    line(t("kenGoal.next"),o.summary.next);
   }
   if (o.status==="review" && !data.paused && !data.stale) {
     const check=checkbox(box,t("checkedFacts"));
@@ -144,13 +145,13 @@ export function goalView(data,{node,t,request,locale,api,notice}) {
     check.onchange=()=>{accept.disabled=!check.checked || o.answers.some(a=>a.warnings?.length);};
     button(t("reject"),()=>request("kenReject",scope));
   }
-  if (o.status==="blocked") box.append(node("p",t(o.reason)||text("Check model, source and limits.","Kiểm tra model, nguồn và giới hạn.")));
+  if (o.status==="blocked") box.append(node("p",t(o.reason)||t("kenGoal.verify")));
   if (["running","planning"].includes(o.status)) {
-    box.append(node("p",text("Interrupted work is never retried automatically.","Công việc gián đoạn sẽ không tự chạy lại.")));
-    button(text("Stop","Dừng"),()=>request("kenStop",scope));
+    box.append(node("p",t("kenGoal.interrupted")));
+    button(t("kenGoal.stop"),()=>request("kenStop",scope));
   } else {
     const discard=node("details");
-    discard.append(node("summary",text("Archive this goal (five most recent retained)","Lưu mục tiêu này (giữ 5 mục gần nhất)")));
+    discard.append(node("summary",t("kenGoal.archive")));
     button(t("confirm"),()=>request("kenDiscard",scope),discard);
     box.append(discard);
   }

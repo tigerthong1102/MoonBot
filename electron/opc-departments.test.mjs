@@ -171,7 +171,7 @@ it.each(["opening","title","audience"])("locks every other film field for a %s e
   const answer=await produceShort(async(_,__,data,keys)=>{
     expect(data.baseline).toEqual(film);
     expect(keys).toHaveLength(1);
-    return {[keys[0]]:"A new path"};
+    return {[keys[0]]:keys[0]==="review"?"audience":"A new path"};
   },{locale:"en"},undefined,film,variable);
   const expected=structuredClone(film);
   if (variable!=="audience") expected.captions[variable==="title"?0:1]="A new path";

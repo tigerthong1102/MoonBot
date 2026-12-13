@@ -31,3 +31,23 @@ it.each(["licensing","sponsorship","commission"])("requires evidence before more
   expect(result.risks).toContain("does not establish buyer demand");
   expect(()=>review.resolve({risks:"guaranteed profit"})).toThrow();
 });
+
+it("keeps an unsupported baseline suggestion out of both the draft and Ken decision",async()=>{
+  const {produceShort}=await import("./opc-film.mjs");
+  const film={hero:"firefly",palette:"jade",ending:"lighthouse",business:"commission",captions:["Home","Start","Storm","Arrive"]};
+  const review="Offer a discount on 2027-01-01 for $100.";
+  const draft=await produceShort(async()=>({review}),{locale:"en"},undefined,film,"pitch");
+  expect(draft.warnings).toContain("unverified_reference");
+  expect(draft.next).not.toContain(review);
+  expect(buyerReview({...draft,next:review},false).resolve({risks:"fit"}).decision).not.toContain(review);
+});
+
+it("keeps a separate operations call only when the film brief needs it",async()=>{
+  const {assemble}=await import("./opc-departments.mjs");
+  const ask=async(_,__,data,keys)=>Object.fromEntries(keys.map(k=>[k,k==="lead"?"operations":k==="film"?"use":"skip"]));
+  const profile={product:"Animation"};
+  const basic=await assemble(ask,"Produce a film",profile);
+  expect(basic.roles).toEqual(["film"]);
+  expect(basic.lead).toBe("film");
+  expect((await assemble(ask,"Produce a film and a quality workflow",profile)).roles).toEqual(["film","operations"]);
+});

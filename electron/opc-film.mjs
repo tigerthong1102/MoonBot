@@ -18,6 +18,12 @@ const businesses={
   sponsorship:["Sponsored episodes","Tìm nhà tài trợ cho từng tập"],
 };
 
+const checks={
+  rights:["Which rights are cleared for a private preview?","Đã xác nhận quyền nào để chiếu thử riêng?"],
+  audience:["Who can authorize a purchase in the test group?","Ai trong nhóm thử có quyền quyết định mua?"],
+  brief:["What would the buyer need in a written quote?","Người mua cần thấy những gì trong báo giá?"],
+};
+
 export async function produceShort(ask,brief,reference,baseline,variable) {
   const warnings=[];
   let response;
@@ -28,12 +34,13 @@ export async function produceShort(ask,brief,reference,baseline,variable) {
     const key=edit?variable:"review";
     const revision=await ask("film",edit?
       "Rewrite only the selected caption for the approved test. Keep the same story, use at most six words and make it different from the baseline.":
-      "The existing film is fixed. Suggest a review question for this experiment. No claims of actual income or results.",
-      {...brief,baseline,variable},[key],reference?.task);
+      "Keep the film unchanged. Choose the most useful check for this experiment: rights, audience or brief.",
+      {...brief,baseline,variable},[key],reference?.task,edit?undefined:{review:{enum:Object.keys(checks)}});
     if (edit) {
       if (response[key]===revision[key].trim().normalize("NFC")) warnings.push("unverified_reference");
       response[key]=revision[key];
-    } else response.review=revision.review;
+    } else if (Object.hasOwn(checks,revision.review)) response.review=checks[revision.review][Number(brief.locale==="vi")];
+    else warnings.push("unverified_reference");
   } else response=await ask("film",
     "Direct a silent original animated fable. A tiny firefly or paper plane carries light across a dark ocean, nearly loses it in a storm, then lights a lighthouse or a constellation. Choose the hero, ending, color palette and one business hypothesis. Invent a distinctive emotional reason for this journey. Write a poetic title (at most four words) and three short connected story captions in opening, turn and endingLine (at most eight words each). Avoid headings, scene descriptions, brands, famous characters and real people. For licensing choose a story that a distributor might license. For sponsorship consider brand fit. For commissions consider client briefs. In Vietnamese use đom đóm for firefly, máy bay giấy for paper plane. No claims of actual income, distribution or rights.",
     {...brief,reference:reference?.evidence},keyList,reference?.task,
@@ -67,7 +74,7 @@ export function buyerReview(film,vi) {
     schema:{risks:{enum:Object.keys(risks)}},
     resolve({risks:key}) {
       if (!Object.hasOwn(risks,key)) throw new Fault(409,"opc_local_failed");
-      return {decision:film.next,risks:risks[key][index],next:follow[film.film.business][index]+
+      return {decision:tests[film.film.business][index],risks:risks[key][index],next:follow[film.film.business][index]+
         (vi?" Chờ yêu cầu báo giá trước khi làm thêm. Chỉ ghi nhận tiền thu sau khi đối chiếu thanh toán.":
           " Wait for a quote request before producing more. Record cash received only after verifying payment.")};
     },

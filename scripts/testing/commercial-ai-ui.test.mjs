@@ -50,6 +50,8 @@ it("clears the former account and ignores a late response when authorization exp
   });
   const form = document.querySelector("#draft");
   await vi.waitFor(() => expect(document.querySelectorAll("#plans button")).toHaveLength(3));
+  expect(form.elements.model.value).toBe("");
+  form.elements.model.value = items[0].models[0];
   form.elements.text.value = "customer";
   form.dispatchEvent(new Event("submit", { cancelable: true }));
   await vi.waitFor(() => expect(requests[1]?.view).toBe("initial"));
@@ -84,6 +86,7 @@ it("uses the last answer only for the same work item and clears it on reset", as
   await vi.waitFor(() => expect(document.querySelectorAll("#plans button")).toHaveLength(3));
   form.elements.task.value = "summary";
   const send = async (n) => {
+    form.elements.model.value = items[0].models[0];
     form.elements.text.value = "notes";
     form.dispatchEvent(new Event("submit", { cancelable: true }));
     await vi.waitFor(() => {
@@ -132,11 +135,14 @@ it("coordinates six steps with a single task budget and clears plaintext on acco
   });
   const form = document.querySelector("#work");
   await vi.waitFor(() => expect(document.querySelector("#workspace").hidden).toBe(false));
+  expect(form.elements.model.value).toBe("");
+  form.elements.model.value = items[0].models[0];
   form.elements.kind.value = "team";
   form.elements.text.value = "brief";
   form.dispatchEvent(new Event("submit", { cancelable: true }));
   await vi.waitFor(() => expect(document.querySelector("#workLog").textContent).toContain("private 5"));
   expect(work).toHaveLength(6);
+  expect(work.every(job => job.model === items[0].models[0])).toBe(true);
   expect(new Set(work.map((w) => w.task)).size).toBe(1);
   expect(work[5]).toMatchObject({ continuation: "next-4", period: "p1", budget: 50000 });
   period = "p2";
@@ -169,6 +175,8 @@ it("removes the signed-out account and partial text after an in-stream auth fail
   });
   const form = document.querySelector("#work");
   await vi.waitFor(() => expect(document.querySelector("#workspace").hidden).toBe(false));
+  expect(form.elements.model.value).toBe("");
+  form.elements.model.value = items[0].models[0];
   form.elements.kind.value = "chat";
   form.elements.text.value = "private";
   form.dispatchEvent(new Event("submit", { cancelable: true }));

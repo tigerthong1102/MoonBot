@@ -34,6 +34,7 @@ function account(s, owner) {
   const restart = s.restartable(c);
   const pinned = restart ? latest : s.catalog.read(c?.revision);
   const visible = pinned.plans.map((p, i) => visiblePlan(s, { ...p, available: latest.plans[i].available }));
+  const choices = g ? visible.find((p) => p.id === g.plan).models : enabledModels(s, s.availableModels?.() ?? models);
   const routines = !!s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_schedule_runs'");
   const routineJoin = routines ? "LEFT JOIN ai_schedule_runs z ON z.owner=r.owner AND z.id=r.id" : "";
   const kind = routines
@@ -47,7 +48,9 @@ function account(s, owner) {
     revision: latest.revision,
     contractRevision: pinned.revision,
     plans: visible,
-    models: g ? visible.find((p) => p.id === g.plan).models : enabledModels(s, models),
+    models: choices,
+    inventory: s.modelInventory?.() ?? [],
+    rates: s.modelRates?.(choices) ?? [],
     state: c?.state ?? "none",
     renew: c?.renew,
     nextAt: c?.nextAt,
@@ -140,7 +143,7 @@ function dashboard(s, admin) {
      FROM ai_contracts c LEFT JOIN grants g ON g.orderId=c.orderId LEFT JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_keys k ON k.grantId=g.id ORDER BY g.spent DESC LIMIT 200`),
     events: s.all("SELECT id,kind,state,attempts FROM ai_events WHERE state<>'processed' LIMIT 100"),
     catalog: s.catalog.read(),
-    models,
+    models: [...new Set([...(s.availableModels?.() ?? models), ...s.catalog.read().plans.flatMap(p => p.models)])].filter(m => m !== "*"),
     policy: s.referrals.policy(),
     adjustments: s.all(
       `SELECT r.*,p.frozen,g.spent,c.amount eligibleCommission,i.amount recorded FROM ai_retained r JOIN grants g ON g.payment=r.payment JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_commissions c ON c.payment=r.payment LEFT JOIN ai_payout_items i ON i.payment=r.payment ORDER BY p.frozen DESC,r.rowid DESC LIMIT 100`,
@@ -310,7 +313,8 @@ export function accountServer(
                 "checkout",
                 "inference",
                 ...config.owners.map((o) => "owner:" + o),
-                ...models.map((m) => "model:" + m),
+                ...(s.availableModels?.() ?? models).map((m) => "model:" + m),
+                ...s.all("SELECT scope FROM ai_controls WHERE scope LIKE 'model:%'").map(r => r.scope),
               ].includes(subject),
             );
             if (action === "resume" && subject === "checkout") {

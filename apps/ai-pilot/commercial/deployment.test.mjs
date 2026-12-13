@@ -1,6 +1,7 @@
 import { routeFixture } from "./inference-fixture.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { canonical, originalModels } from "./model-routes.mjs";
 import { randomUUID } from "node:crypto";
 import { verifyPayments } from "./deployment.mjs";
 import { preflight } from "./check-staging.mjs";
@@ -8,9 +9,10 @@ import { config, id } from "./paddle-fixture.mjs";
 import { plans } from "./catalog.mjs";
 import { models } from "./inference.mjs";
 
-function setup(environment) {
+function setup(environment, policy = originalModels.map(canonical)) {
   const c = {
     ...config,
+    managedModels: originalModels,
     environment,
     accounts: "https://accounts.example.org",
     owners: ["a", "b", "c"],
@@ -50,7 +52,7 @@ function setup(environment) {
         return Response.json({
           data: models.map((id) => ({
             id,
-            canonical_slug: id + "-2025-04-14",
+            canonical_slug: canonical(id),
             context_length: 32000,
             pricing: routeFixture(id).endpoints[0].pricing,
           })),
@@ -64,7 +66,7 @@ function setup(environment) {
           data: {
             id: c.guardrail,
             policy_type: "model_availability",
-            config: { allowed_providers: ["openai"], allowed_models: models.map((m) => m + "-2025-04-14") },
+            config: { allowed_providers: ["openai"], allowed_models: policy },
           },
         });
       if (url.pathname.endsWith("/budgets/lifetime"))
@@ -102,6 +104,19 @@ function setup(environment) {
   };
   return { c, env, notification, http };
 }
+test("staging requires the exact workspace policy before offering GPT-6 Luna", async () => {
+  const luna = "openai/gpt-6-luna";
+  const pin = "openai/gpt-6-luna-20260922";
+  const { c, env, http } = setup("sandbox", [pin]);
+  await assert.rejects(preflight(c, env, http), /policy_review/);
+  c.managedModels = [luna];
+  assert.deepEqual((await preflight(c, env, http)).routes, [luna]);
+  for (const policy of [[luna], [pin, pin], [pin, "other"], [luna + "-2025-04-14"]]) {
+    const f = setup("sandbox", policy);
+    await assert.rejects(preflight({ ...f.c, managedModels: [luna] }, f.env, f.http), /policy_review/);
+  }
+});
+
 for (const mode of ["sandbox", "live"])
   test(mode + " provider preflight is read only and cannot return a release decision", async () => {
     const { c, env, notification, http } = setup(mode);
@@ -136,4 +151,20 @@ test("Paddle sandbox uses the full Base64 alphabet in the signing secret", async
   await assert.rejects(verifyPayments(c, env, http), /notification_review/);
   env.PADDLE_WEBHOOK_SECRET = prefix + "x".repeat(30) + " /";
   await assert.rejects(verifyPayments(c, env, http), /notification_configuration/);
+});
+
+test("workspace mode checks the selected plan's endpoint before checkout", async () => {
+  const { c, env, http } = setup("sandbox", []);
+  delete c.managedModels;
+  const dynamic = async (raw, init) => {
+    const result = await http(raw, init);
+    if (!raw.endsWith("/models")) return result;
+    const { data } = await result.json();
+    return Response.json({ data: data.map(row => ({
+      ...row, architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+      supported_parameters: ["max_tokens"],
+    })) });
+  };
+  await assert.rejects(preflight(c, env, dynamic, () => [models[0]]), /model_unavailable/);
+  assert.deepEqual((await preflight(c, env, dynamic, () => [models[1]])).routes, models);
 });

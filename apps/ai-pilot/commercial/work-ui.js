@@ -111,7 +111,7 @@ export function workPanel({ api, usd, refresh, bind }) {
           budget.value = String(item.budget / 1000000);
           saveProgress.checked = true;
           const last = state.log.at(-1);
-          if (last && Array.from(model.options).some((o) => o.value === last.model)) model.value = last.model;
+          if (last && Array.from(model.options).some((o) => !o.disabled && o.value === last.model)) model.value = last.model;
           job = {
             ...info,
             step: state.steps,
@@ -222,7 +222,8 @@ export function workPanel({ api, usd, refresh, bind }) {
   bind(
     form,
     async () => {
-      if (busy || job?.done || !text.value.trim() || !period) return;
+      if (busy || job?.done || !text.value.trim() || !period || !model.value) return;
+      const selected = model.value;
       const ticket = epoch;
       job ??= {
         period,
@@ -237,13 +238,14 @@ export function workPanel({ api, usd, refresh, bind }) {
       display();
       try {
         do {
+          if (model.value !== selected) throw new Error("Mô hình đã thay đổi. Vui lòng chọn lại.");
           progress.textContent = "Đang xử lý bước " + (active.step + 1) + "…";
           const question = text.value;
           const stream = active.kind === "chat";
           let draft = "";
           const result = await api(
             "work",
-            { ...active, operation: "step", model: model.value, text: question, stream },
+            { ...active, operation: "step", model: selected, text: question, stream },
             stream
               ? (delta) => {
                   if (ticket !== epoch || active.done) return;
@@ -254,7 +256,7 @@ export function workPanel({ api, usd, refresh, bind }) {
           );
           if (ticket !== epoch) return;
           if (!active.step || active.kind === "chat") output.textContent += "Bạn\n" + question + "\n\n";
-          output.textContent += labels[result.role] + " · " + model.value + "\n" + result.reply + "\n\n";
+          output.textContent += labels[result.role] + " · " + selected + "\n" + result.reply + "\n\n";
           output.scrollTop = output.scrollHeight;
           active.step = result.steps;
           active.continuation = result.continuation;
@@ -298,15 +300,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     if (period !== g?.id || !account) clear();
     period = g?.id;
     byId("workspace").hidden = !g || g.frozen || account.state !== "active" || !account.models.length;
-    const chosen = model.value;
-    model.replaceChildren();
-    for (const m of account?.models ?? []) {
-      const option = document.createElement("option");
-      option.textContent = m;
-      option.value = m;
-      model.append(option);
-    }
-    if (account?.models.includes(chosen)) model.value = chosen;
+    populateModels(model, account);
     display();
   };
 }
@@ -327,4 +321,27 @@ export async function waitForSettlement({ result, active, current, status, show,
     totals = await status();
   }
   return totals;
+}
+
+export function populateModels(select, account) {
+  const prior = select.value;
+  const enabled = new Set(account?.models);
+  const prices = new Map(account?.rates?.map(r => [r.id, r]));
+  const all = new Set([...enabled, ...(account?.inventory ?? [])]);
+  select.replaceChildren();
+  const add = (value, text, disabled) => {
+    const option = document.createElement("option");
+    option.textContent = text;
+    option.value = value;
+    option.disabled = disabled;
+    select.append(option);
+  };
+  add("", "Chọn mô hình", false);
+  for (const id of all) {
+    const price = prices.get(id);
+    const suffix = !enabled.has(id) ? " · Chưa khả dụng" :
+      price ? " · USD/1M token ↑ " + price.prompt + " ↓ " + price.completion : "";
+    add(id, id + suffix, !enabled.has(id));
+  }
+  select.value = enabled.has(prior) ? prior : "";
 }

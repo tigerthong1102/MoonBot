@@ -120,6 +120,49 @@ final class ApprovalClientTests: XCTestCase {
         }
     }
 
+    func testKenResultsStaySeparateFromOrdinaryEditsAndCharges() throws {
+        func source(_ status: String = "accepted", result: String = "null") throws -> CompanyRecord {
+            try JSONDecoder().decode(CompanyRecord.self, from: Data("""
+            {"id":"studio","revision":5,"name":"Studio","goal":"Improve","paused":false,"revoked":false,"stale":false,
+             "available":[],"kenReportFor":"a","tasks":[{"id":"a","kind":"ken","ken":true,"model":"chosen",
+              "question":"Private question","output":"Private copy","status":"\(status)","outcome":\(result)}],
+             "kenNext":{"period":"p","models":["chosen"],"limit":10000,
+             "available":10000,"windows":[],"after":"a","slots":5,"contextFrom":"a"}}
+            """.utf8))
+        }
+        func report(_ record: CompanyRecord, _ text: String = "  Private change  ") throws -> [String: Any] {
+            try CompanyAction.kenOutcome(record, task: "a", text: text).body(account: "alice")
+        }
+        func ask(_ record: CompanyRecord, _ send: Bool, context: String? = "a") throws -> [String: Any] {
+            try CompanyAction.kenPlan(record, model: "chosen", question: "Now?", contextFrom: context, includeOutcome: send)
+                .body(account: "alice")
+        }
+        let record = try source()
+        let saved = try source(result: #""Private change""#)
+        let long = String(repeating: "語", count: 600)
+        let draft = try XCTUnwrap(JSONDecoder().decode(CompanyRecord.Draft.self, from: Data("""
+        {"id":"x","kind":"ken","output":"\(long)","status":"accepted","question":"\(String(long.prefix(300)))"}
+        """.utf8)))
+        let goal = String(long.prefix(300))
+        XCTAssertTrue(CompanyAction.fitsContext(goal: goal, question: long, draft: draft, outcome: nil))
+        XCTAssertFalse(CompanyAction.fitsContext(goal: goal, question: long, draft: draft, outcome: long))
+        let body = try report(record)
+        XCTAssertEqual(body["outcome"] as? String, "Private change")
+        XCTAssertEqual(body["confirm"] as? String, "a")
+        XCTAssertNil(body["limit"])
+        XCTAssertNil(body["model"])
+        XCTAssertThrowsError(try report(source("review")))
+        XCTAssertThrowsError(try report(saved))
+        XCTAssertThrowsError(try report(record, " "))
+        XCTAssertThrowsError(try ask(record, true))
+        XCTAssertThrowsError(try ask(saved, true, context: nil))
+        XCTAssertEqual(try ask(saved, false)["action"] as? String, "kenAsk")
+        let adapted = try ask(saved, true)
+        XCTAssertEqual(adapted["action"] as? String, "kenAdapt")
+        XCTAssertEqual(adapted["model"] as? String, "chosen")
+        XCTAssertFalse(String(describing: adapted).contains("Private"))
+    }
+
     func testKenEditsReferenceOnlyTheLastEligibleDraftByID() throws {
         func source(_ status: String = "review", context: String = "a", incomplete: Bool = false) throws -> CompanyRecord {
             try JSONDecoder().decode(CompanyRecord.self, from: Data("""

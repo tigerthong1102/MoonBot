@@ -1,4 +1,4 @@
-import {matchesKenTurn} from "./opc-ken-turn.mjs";
+import {matchesKenTurn,recordOutcome} from "./opc-ken-turn.mjs";
 import {isCompanyDraft,roleFor,workKinds} from "./opc-roles.js";
 import {hostCapacity,planWork,remaining,requireFresh} from "./opc-work.mjs";
 import { reconcileCash } from "./opc-cash.js";
@@ -127,6 +127,10 @@ export function companyStore(db, {localOnly = false} = {}) {
     }
     if (action === "plan") {
       state.plan = planWork(state,body,now);
+    } else if (action==="kenOutcome") {
+      requireFresh(state,now);
+      if (localOnly) invalid();
+      recordOutcome(state,body);
     } else if (action===managedPlan) {
       requireFresh(state,now);
       if (localOnly || state.plan || !matchesKenTurn(state,body.result)) invalid();

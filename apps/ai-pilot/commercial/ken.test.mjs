@@ -744,3 +744,67 @@ test("a busy Ken edit uses no call or credit and the same quote can be confirmed
   assert.equal(s.active("a").spent,8);
   assert.equal(s.active("b").spent,0);
 });
+
+test("only explicit consent shares the owner's result with Ken, including delayed delivery",async t=>{
+  const {body,post,calls,s,options,f,ai}=await setup(t,"Improve class attendance.");
+  options.reply="Test a self-service timetable.";
+  const question="What can we try? No outreach.";
+  const first=await (await post({...body,action:"kenAsk",question})).json();
+  const task=first.tasks[0].id;
+  const outcome="Attendance fell. The timetable could not be read on phones.";
+  const report={action:"kenOutcome",task,confirm:task,id:body.id,revision:first.revision,outcome};
+  assert.notEqual((await post(report)).status,200);
+  const accepted=await (await post({...report,action:"accept"})).json();
+  assert.equal(accepted.kenReportFor,task);
+  report.revision=accepted.revision;
+  for(const patch of [{task:"wrong"},{account:"b"},{confirm:"other"},{revision:0},{outcome:null},
+    {outcome:" "},{outcome:"a\u0000"},{outcome:"x".repeat(601)}])
+    assert.notEqual((await post({...report,...patch})).status,200);
+  const turn={...body,action:"kenAdapt",revision:accepted.revision,after:task,contextFrom:task,question:"What now? Allow 7 days."};
+  assert.notEqual((await post(turn)).status,200);
+  const saved=await (await post(report)).json();
+  assert.equal(saved.tasks[0].outcome,outcome);
+  assert.equal(saved.kenReportFor,undefined);
+  assert.notEqual((await post({...report,revision:saved.revision,outcome:"replacement"})).status,200);
+  assert.notEqual((await post(turn)).status,200);
+  turn.revision=saved.revision;
+  for(const patch of [{account:"b"},{contextFrom:undefined},{contextFrom:"other"},{question:""},{after:undefined},{limit:0}])
+    assert.notEqual((await post({...turn,...patch})).status,200);
+  assert.equal(calls.length,1);
+  assert.equal(s.active("a").spent,4);
+  options.pending=true;
+  options.reply="Try a mobile-friendly view for 7 days and compare attendance.";
+  assert.notEqual((await post({...turn,outcome:"Forged result"})).status,200);
+  assert.deepEqual(JSON.parse(calls[1].body.messages[1].content),{goal:first.goal,question:turn.question,
+    previous:{draft:first.tasks[0].output,question},outcome});
+  assert.doesNotMatch(JSON.stringify(calls[1].body.messages),/Private|Internal|Forged/);
+  assert.doesNotMatch(calls[1].body.messages[0].content,/Attendance fell/);
+  const held=s.get("SELECT request FROM ai_ken_plans WHERE owner='a' AND revision=?",turn.revision);
+  await f.reopen();
+  options.pending=false;
+  await ai.reconcile("a",held.request);
+  const view=await (await post({action:"visit",id:body.id})).json();
+  assert.equal(view.tasks[0].output,options.reply);
+  assert.equal(view.tasks[0].outcomeFrom,task);
+  assert.equal(view.tasks[1].outcome,outcome);
+  assert.equal(view.tasks[0].status,"review");
+  assert.notEqual((await post(turn)).status,200);
+  assert.equal(calls.length,2);
+  assert.equal(s.active("a").spent,8);
+  assert.equal(s.active("b").spent,0);
+});
+
+test("including an accepted draft alone never discloses a saved result",async t=>{
+  const {body,post,calls,options}=await setup(t,"Reduce waste.");
+  const first=await (await post(body)).json();
+  const task=first.tasks[0].id;
+  const accepted=await (await post({action:"accept",id:body.id,task,revision:first.revision})).json();
+  const report={action:"kenOutcome",id:body.id,task,confirm:task,revision:accepted.revision,outcome:"Supplier declined."};
+  const saved=await (await post(report)).json();
+  options.reply="Review remaining stock.";
+  const next=await (await post({...body,action:"kenAsk",question:"Shorten.",after:task,contextFrom:task,revision:saved.revision})).json();
+  assert.equal(next.tasks[0].status,"review");
+  assert.equal(next.tasks[0].outcomeFrom,undefined);
+  assert.equal(calls.length,2);
+  assert.doesNotMatch(JSON.stringify(calls[1].body.messages),/Supplier/);
+});

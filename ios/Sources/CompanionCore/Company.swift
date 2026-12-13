@@ -26,10 +26,11 @@ public struct CompanyRecord: Decodable, Sendable, Identifiable {
     public let ken: KenOffer?
     public let kenNext: KenOffer?
     public let kenFull: Bool?
+    public let kenReportFor: String?
     public struct Draft: Decodable, Identifiable, Sendable {
         public let id, kind, output, status: String
         public let ken, incomplete: Bool?
-        public let question, after, contextFrom: String?
+        public let question, after, contextFrom, outcome, outcomeFrom: String?
         public func canInclude(in offer: KenOffer) -> Bool {
             ken == true && kind == "ken" && !id.isEmpty && id == offer.after && id == offer.contextFrom &&
                 incomplete != true && (status == "review" || status == "accepted") &&
@@ -61,7 +62,19 @@ public struct CompanySetup: Sendable {
 }
 
 public enum CompanyAction: Sendable {
-    case kenPlan(CompanyRecord, model: String, question: String? = nil, contextFrom: String? = nil)
+    case kenPlan(CompanyRecord, model: String, question: String? = nil, contextFrom: String? = nil, includeOutcome: Bool = false)
+    case kenOutcome(CompanyRecord, task: String, text: String)
+
+    public static func fitsContext(goal: String, question: String, draft: CompanyRecord.Draft, outcome: String?) -> Bool {
+        var previous = ["draft": draft.output]
+        previous["question"] = draft.question
+        var input: [String: Any] = ["goal": goal, "previous": previous,
+                                    "question": question.trimmingCharacters(in: .whitespacesAndNewlines)]
+        if let outcome { input["outcome"] = outcome }
+        guard let data = try? JSONSerialization.data(withJSONObject: input, options: .withoutEscapingSlashes)
+        else { return false }
+        return data.count <= 6_000
+    }
 
     public static func validQuestion(_ text: String) -> Bool {
         let excluded = CharacterSet.controlCharacters.subtracting(CharacterSet(charactersIn: "\n"))
@@ -77,15 +90,33 @@ public enum CompanyAction: Sendable {
     func body(account: String) throws -> [String: Any] {
         var body: [String: Any] = ["account": account]
         switch self {
-        case let .kenPlan(record, model, question, contextFrom):
+        case let .kenOutcome(record, task, text):
+            guard record.kenReportFor == task, !task.isEmpty, !record.paused, !record.revoked, !record.stale,
+                  let draft = record.tasks.first(where: { $0.ken == true }), draft.kind == "ken", draft.id == task,
+                  draft.status == "accepted", draft.incomplete != true, draft.outcome == nil, Self.validQuestion(text)
+            else { throw CocoaError(.coderInvalidValue) }
+            body["action"] = "kenOutcome"
+            body["task"] = task
+            body["confirm"] = task
+            body["id"] = record.id
+            body["revision"] = record.revision
+            body["outcome"] = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        case let .kenPlan(record, model, question, contextFrom, includeOutcome):
             let prior = record.tasks.filter { $0.ken == true }
             guard let offer = prior.isEmpty ? record.ken : record.kenNext,
                   !record.paused, !record.revoked, !record.stale, record.kenFull != true,
                   offer.after == prior.first?.id, offer.models.contains(model), !model.isEmpty,
                   !offer.period.isEmpty, offer.limit == 10_000, offer.available >= offer.limit
             else { throw CocoaError(.coderInvalidValue) }
+            if includeOutcome {
+                guard contextFrom != nil, prior.first?.status == "accepted",
+                      let outcome = prior.first?.outcome, Self.validQuestion(outcome)
+                else { throw CocoaError(.coderInvalidValue) }
+            }
             if let contextFrom {
-                guard question != nil, prior.first?.id == contextFrom, prior.first?.canInclude(in: offer) == true
+                guard let question, let goal = record.goal, let draft = prior.first, draft.id == contextFrom,
+                      draft.canInclude(in: offer), Self.fitsContext(goal: goal, question: question, draft: draft,
+                                                                  outcome: includeOutcome ? draft.outcome : nil)
                 else { throw CocoaError(.coderInvalidValue) }
                 body["contextFrom"] = contextFrom
             }
@@ -93,7 +124,7 @@ public enum CompanyAction: Sendable {
                 guard Self.validQuestion(question), let slots = offer.slots, slots > 0,
                       slots == 6 - prior.count, let goal = record.goal, !goal.isEmpty
                 else { throw CocoaError(.coderInvalidValue) }
-                body["action"] = "kenAsk"
+                body["action"] = includeOutcome ? "kenAdapt" : "kenAsk"
                 body["question"] = question.trimmingCharacters(in: .whitespacesAndNewlines)
                 if let after = offer.after { body["after"] = after }
             } else {

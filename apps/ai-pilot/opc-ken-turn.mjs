@@ -10,11 +10,30 @@ function previousDraft(task) {
   if (Buffer.byteLength(JSON.stringify(previous))<=3000) return previous;
 }
 
-export function kenSource(record,{contextFrom}) {
+export function reportFor(record) {
+  const task=record.tasks.find(t=>t.ken);
+  if (!record.plan && task?.kind==="ken" && task.status==="accepted" && !task.incomplete && !task.outcome)
+    return task.id;
+}
+
+function validText(value) {
+  return typeof value==="string" && value.trim() && value.length<=600 &&
+    !/[\p{Cc}\p{Cf}\p{Cs}]/u.test(value.replaceAll("\n",""));
+}
+
+export function recordOutcome(record,{task,confirm,outcome}) {
+  if (!task || task!==reportFor(record) || confirm!==task || !validText(outcome))
+    throw new Fault(400,"opc_invalid");
+  record.tasks.find(t=>t.id===task).outcome=outcome.trim();
+}
+
+export function kenSource(record,{contextFrom,outcomeFrom}) {
   const task=record.tasks.find(t=>t.ken);
   const previous=contextFrom && task?.id===contextFrom && previousDraft(task);
   if (contextFrom && !previous) throw new Fault(409,"opc_changed");
-  return {profile:record.profile,previous};
+  const outcome=outcomeFrom && task?.id===outcomeFrom && task.status==="accepted" && task.outcome;
+  if (outcomeFrom && (!previous || !outcome)) throw new Fault(409,"opc_changed");
+  return {profile:record.profile,previous,outcome};
 }
 
 export function kenSlot(record) {
@@ -28,17 +47,19 @@ export function matchesKenTurn(record,{after,question}) {
 }
 
 export function kenTurn({action,after,question,contextFrom}) {
-  if (contextFrom!==undefined && (action!=="kenAsk" || !contextFrom || contextFrom!==after))
+  const adapt=action==="kenAdapt";
+  if (adapt && !contextFrom) throw new Fault(400,"opc_invalid");
+  if (contextFrom!==undefined && ((!adapt && action!=="kenAsk") || !contextFrom || contextFrom!==after))
     throw new Fault(400,"opc_invalid");
   if (action==="kenPlan" && after===undefined && question===undefined) return {};
-  if (action!=="kenAsk" || typeof question!=="string" || !question.trim() ||
-      question.length>600 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(question.replaceAll("\n","")) ||
+  if ((!adapt && action!=="kenAsk") || !validText(question) ||
       (after!==undefined && (typeof after!=="string" || !after)))
     throw new Fault(400,"opc_invalid");
-  return {after,question:question.trim(),contextFrom};
+  return {after,question:question.trim(),contextFrom,outcomeFrom:adapt?contextFrom:undefined};
 }
 
 export function includeKenOffer(view,record,ken,owner) {
+  view.kenReportFor=reportFor(record);
   const slot=kenSlot(record);
   if (!slot.slots) {
     view.kenFull=true;

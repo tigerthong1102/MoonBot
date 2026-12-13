@@ -480,7 +480,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (method === "POST" && path === "/api/opc") {
       if (body.account !== owner) throw new Fault(409,"account_changed");
       const ken=settings.commercial?.ken;
-      if (body.action==="kenPlan" || body.action==="kenAsk") {
+      if (body.action==="kenPlan" || body.action==="kenAsk" || body.action==="kenAdapt") {
         const turn=kenTurn(body);
         if (!ken) throw new Fault(403,"opc_disabled");
         const {id,revision}=body;

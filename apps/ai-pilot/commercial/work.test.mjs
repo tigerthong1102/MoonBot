@@ -190,3 +190,25 @@ test("stopping during the wait and exhausting the polling window never dispatch 
     assert.equal(totals.pending, 1000);
   }
 });
+
+test("a long chat turn retains the last pair and refuses an oversized follow-up before charging", async () => {
+  const { next, calls, options } = setup("chat");
+  options.reply = "y".repeat(1900);
+  await next({ text: "x".repeat(5600) });
+  await assert.rejects(next({ text: "z".repeat(6000) }), /invalid_work/);
+  assert.equal(calls.length, 1);
+  await next({ text: "Tóm tắt lại" });
+  assert.equal(calls[1].body.messages[1].content, "x".repeat(5600));
+  assert.equal(calls[1].body.messages[2].content, options.reply);
+});
+test("team input must fit synthesis before first charge, including escaped and multibyte reviews", async () => {
+  const { next, calls, options } = setup();
+  await assert.rejects(next({ text: '"A",'.repeat(1500) }), /invalid_work/);
+  assert.equal(calls.length, 0);
+  options.reply = '😀"'.repeat(250);
+  for (let i = 0; i < 6; i++) await next({ text: "x".repeat(6000) });
+  assert.equal(calls.length, 6);
+  const reviews = JSON.parse(calls[5].body.messages[1].content).reviews;
+  assert.equal(reviews.length, 5);
+  assert.ok(reviews.every((r) => r.analysis.length && options.reply.startsWith(r.analysis)));
+});

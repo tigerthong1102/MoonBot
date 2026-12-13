@@ -1,5 +1,3 @@
-// A late reply still belongs in the transcript. Its usage snapshot cannot replace
-// a newer result or an account panel which has since reloaded.
 export function beginUsage(session) {
   const prior = session.usageVersion;
   return (snapshot) => {

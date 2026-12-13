@@ -201,3 +201,17 @@ it.each(["savePlace","lookup"])("keeps an unsent plan through %s only within thi
   await vi.waitFor(()=>expect(form()).toBeTruthy());
   expect([goal().value,model().value,role().checked]).toEqual(["Original","",false]);
 });
+it.each(["vi","en"])("identifies the source actually supplied to Marketing in %s",locale=>{
+  for (const [url,source,other] of [
+    ["https://support.google.com/youtube/answer/1311392?hl=en","YouTube","n8n"],
+    ["https://n8n.io/pricing/","n8n","YouTube"],
+  ]) {
+    const objective={status:"review",roles:["research","marketing"],calls:[],limit:4,answers:[
+      {key:"marketing",evidence:{url,excerpt:"Public reference"},warnings:["missing_citation"]},
+    ]};
+    const view=goalView({objective,profile:{}},{node,locale,t:key=>key});
+    const message=view.querySelector("details[open] p").textContent;
+    expect(message).toContain(source);
+    expect(message).not.toContain(other);
+  }
+});

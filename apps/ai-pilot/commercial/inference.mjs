@@ -1,3 +1,4 @@
+import { SandboxInvitations } from "./enrollment.mjs";
 import { keyLimit, sandboxTotalLimit } from "./allowance.mjs";
 import { receiveChat } from "./streaming.mjs";
 import { workEngine } from "./work.mjs";
@@ -118,7 +119,10 @@ export function inference(s, config, api = openRouter()) {
       master.length === 32,
     "router_config",
   );
-  check(!sandbox || (owners.length === 3 && new Set(owners).size === 3), "staging_accounts");
+  check(
+    !sandbox || owners instanceof SandboxInvitations || (owners.length === 3 && new Set(owners).size === 3),
+    "staging_accounts",
+  );
   s.db.exec(`
     CREATE TABLE IF NOT EXISTS ai_keys(grantId TEXT PRIMARY KEY REFERENCES grants(id),name TEXT UNIQUE,workspace TEXT,
       cap INTEGER,state TEXT,hash TEXT UNIQUE,sealed BLOB);
@@ -184,7 +188,10 @@ export function inference(s, config, api = openRouter()) {
       check(s.active(g.owner).id === g.id);
       funds.requireCoverage("provision");
       if (sandbox)
-        check(s.get("SELECT coalesce(sum(cap),0) n FROM ai_keys").n + cap <= sandboxTotalLimit, "staging_limit");
+        check(
+          s.get("SELECT coalesce(sum(cap),0) n FROM ai_keys").n + cap <= sandboxTotalLimit,
+          "staging_limit",
+        );
       s.run("INSERT INTO ai_keys VALUES(?,?,?,?,'creating',NULL,NULL)", g.id, name, workspace, cap);
     });
     const created = await api("keys", management, {
@@ -308,7 +315,10 @@ export function inference(s, config, api = openRouter()) {
   }
   async function draft(owner, { id, model, text, task = "reply", previous = "" }, authorize) {
     const prompts = new Map([
-      ["reply", "Draft or revise a concise customer reply. Do not send it. Do not invent prices or promises."],
+      [
+        "reply",
+        "Draft or revise a concise customer reply. Do not send it. Do not invent prices or promises.",
+      ],
       [
         "summary",
         "Summarize the supplied work notes. Separate decisions, unresolved questions and next steps. Never invent facts.",
@@ -396,7 +406,11 @@ export function inference(s, config, api = openRouter()) {
         s.ledger.tx(() => {
           s.ledger.settleInTransaction(owner, id, "rejected-" + randomUUID(), 0, {}, false);
           // Keep the failed request linked to the task, but leave the same logical step available.
-          s.run("INSERT INTO ai_rejected_steps SELECT * FROM ai_steps WHERE owner=? AND request=?", owner, id);
+          s.run(
+            "INSERT INTO ai_rejected_steps SELECT * FROM ai_steps WHERE owner=? AND request=?",
+            owner,
+            id,
+          );
           s.run("DELETE FROM ai_steps WHERE owner=? AND request=?", owner, id);
           s.audit("rejected", id, error.message);
         });

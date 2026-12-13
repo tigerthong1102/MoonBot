@@ -1,3 +1,4 @@
+import { SandboxInvitations, stagingAudience } from "./enrollment.mjs";
 import { payosApi } from "./payos-api.mjs";
 import { recurring } from "./recurring.mjs";
 import { enabledModels } from "./allowance.mjs";
@@ -26,15 +27,12 @@ export function serveCommercial(env, mobile) {
   const authority = acquireLedger(env.AI_EXPORT, env.AI_AUTHORITY, "serve");
   try {
     const s = periods(authority.ledger, env.PADDLE_ENVIRONMENT);
-    const config = JSON.parse(readFileSync(env.AI_CONFIG, "utf8"));
-    requireState(
-      config.environment === "sandbox" &&
-        config.admin &&
-        config.owners.every((x) => typeof x === "string" && x) &&
-        env.PADDLE_WEBHOOK_SECRET?.startsWith("pdl_ntfset_"),
-    );
-    requireState(typeof config.admin === "string" && !config.owners.includes(config.admin), "admin_identity");
-    bindIssuer(s, config.accounts);
+    const raw = JSON.parse(readFileSync(env.AI_CONFIG, "utf8"));
+    requireState(raw.environment === "sandbox" && env.PADDLE_WEBHOOK_SECRET?.startsWith("pdl_ntfset_"));
+    stagingAudience(raw);
+    bindIssuer(s, raw.accounts);
+    const { invitedEmails, ...config } = raw;
+    if (invitedEmails) config.owners = new SandboxInvitations(s, raw);
     const payments = billing(s, {
       ...config,
       apiKey: env.PADDLE_API_KEY,
@@ -63,7 +61,7 @@ export function serveCommercial(env, mobile) {
         });
     };
     const verify = async (plan, owner) => {
-      const result = await preflight(config, env);
+      const result = await preflight(raw, env);
       remember(result.routes);
       if (plan) {
         const contract = s.contract(owner);

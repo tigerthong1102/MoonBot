@@ -27,12 +27,16 @@
       </div>
       <section id="login">
         <h1>Đăng nhập StartupBot</h1>
+        <p>Nhập email được mời. Nếu đây là lần đầu, StartupBot sẽ tạo tài khoản khi bạn xác nhận mã.</p>
         <form id="sign">
           <label>Email<input type="email" required name="email" autocomplete="email" /></label>
           <label hidden id="code"
-            >Mã 8 chữ số<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}"
+            >Mã 8 chữ số<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8"
           /></label>
+          <p id="loginStatus" role="status"></p>
           <button id="submit">Nhận mã</button>
+          <button id="resend" type="button" hidden>Gửi lại mã</button>
+          <button id="editEmail" type="button" hidden>Đổi email</button>
         </form>
       </section>
       <article id="member" hidden>

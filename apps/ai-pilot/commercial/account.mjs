@@ -1,3 +1,4 @@
+import { SandboxInvitations } from "./enrollment.mjs";
 import { payosBilling } from "./payos.mjs";
 import { exposure } from "./exposure.mjs";
 import { spendable, enabledModels } from "./allowance.mjs";
@@ -5,7 +6,7 @@ import { streamWork } from "./streaming.mjs";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
-import { createControlPlaneClient } from "../../../electron/control-plane-client.mjs";
+import { ControlPlaneError, createControlPlaneClient } from "../../../electron/control-plane-client.mjs";
 import { mobileSessions } from "../mobile-sessions.mjs";
 import { Fault, digest } from "../ledger.mjs";
 import { models } from "./inference.mjs";
@@ -213,7 +214,8 @@ export function accountServer(
         const data = readFileSync(new URL(file, import.meta.url), "utf8");
         res.setHeader(
           "Content-Type",
-          { html: "text/html", js: "text/javascript", css: "text/css" }[file.split(".")[1]] + "; charset=utf-8",
+          { html: "text/html", js: "text/javascript", css: "text/css" }[file.split(".")[1]] +
+            "; charset=utf-8",
         );
         return res.end(file === "checkout.js" ? data.replace("TEST_CLIENT_TOKEN", config.clientToken) : data);
       }
@@ -248,20 +250,27 @@ export function accountServer(
       };
       if (path === "/login") {
         const { accountToken } = await client.verifyOTP(body.email, body.otp);
-        const user = await identify(accountToken);
-        check(config.owners.includes(user.id) || user.id === config.admin, "staging_only");
-        s.ledger.tx(() => {
-          s.ledger.requireOpen(user.id);
-          if (!s.get("SELECT 1 FROM users WHERE id=?", user.id)) s.ledger.issue(user.id);
-          if (req.headers.cookie?.includes("__Host-startupbot-mobile=")) {
-            let prior;
-            try {
-              prior = sessions.read(req);
-            } catch {}
-            if (prior) sessions.revoke(res, prior.hash);
-          }
-          sessions.issue(res, user.id, accountToken);
-        });
+        try {
+          const user = await identify(accountToken);
+          s.ledger.tx(() => {
+            if (config.owners instanceof SandboxInvitations && user.id !== config.admin)
+              config.owners.accept(user, body.email);
+            check(config.owners.includes(user.id) || user.id === config.admin, "staging_only");
+            s.ledger.requireOpen(user.id);
+            if (!s.get("SELECT 1 FROM users WHERE id=?", user.id)) s.ledger.issue(user.id);
+            if (req.headers.cookie?.includes("__Host-startupbot-mobile=")) {
+              let prior;
+              try {
+                prior = sessions.read(req);
+              } catch {}
+              if (prior) sessions.revoke(res, prior.hash);
+            }
+            sessions.issue(res, user.id, accountToken);
+          });
+        } catch (error) {
+          if (client.signOut) await client.signOut(accountToken).catch(() => {});
+          throw error;
+        }
         return json({ ok: true });
       }
       const { owner, token, hash } = sessions.read(req);
@@ -270,6 +279,13 @@ export function accountServer(
         throw new Fault(409, "view_changed");
       if (path === "/logout") {
         sessions.revoke(res, hash);
+        if (client.signOut) {
+          try {
+            await client.signOut(token);
+          } catch {
+            return json({ ok: true, issuerUnavailable: true });
+          }
+        }
         return json({ ok: true });
       }
       const authorize = async () => {
@@ -415,6 +431,12 @@ export function accountServer(
       else throw new Fault(404, "not_found");
       return json({ ok: true });
     } catch (error) {
+      if (error instanceof ControlPlaneError) {
+        if (error.status === 429 || error.code === "rate_limited") return json({ error: "otp_limited" }, 429);
+        if (error.code === "invalid_email") return json({ error: "invalid_email" }, 400);
+        if (["invalid_otp", "otp_expired"].includes(error.code)) return json({ error: "invalid_otp" }, 400);
+        return json({ error: "identity_unavailable" }, 503);
+      }
       if (error instanceof Fault) return json({ error: error.message }, error.status);
       return json(
         { error: error instanceof SyntaxError ? "invalid_data" : "check_status_before_retry" },

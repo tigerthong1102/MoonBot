@@ -1,3 +1,4 @@
+import { stagingAudience } from "./enrollment.mjs";
 import { stagingBudget } from "./provider-operations.mjs";
 import { readFileSync } from "node:fs";
 import { models, openRouter, availableRoutes } from "./inference.mjs";
@@ -13,16 +14,7 @@ export async function preflight(config, env, http = fetch) {
       config.accounts.startsWith("https://"),
     "origins",
   );
-  check(
-    typeof config.admin === "string" &&
-      config.admin &&
-      Array.isArray(config.owners) &&
-      !config.owners.includes(config.admin) &&
-      config.owners.length === 3 &&
-      new Set(config.owners).size === 3 &&
-      config.owners.every((x) => typeof x === "string" && x.length > 0),
-    "identities",
-  );
+  stagingAudience(config);
   check(
     /^test_[a-zA-Z0-9]+$/.test(config.clientToken) &&
       env.PADDLE_WEBHOOK_SECRET?.startsWith("pdl_ntfset_") &&

@@ -4,7 +4,7 @@ import { randomUUID, randomBytes } from "node:crypto";
 import { Ledger, digest } from "../ledger.mjs";
 import { periods } from "./periods.mjs";
 import { inference, models, openRouter } from "./inference.mjs";
-export function inferenceFixture(store, master = randomBytes(32)) {
+export function inferenceFixture(store, master = randomBytes(32), roster) {
   const s = store ?? periods(new Ledger(":memory:"), "sandbox");
   const config = {
     environment: "sandbox",
@@ -12,7 +12,7 @@ export function inferenceFixture(store, master = randomBytes(32)) {
     guardrail: randomUUID(),
     management: "fixture",
     master,
-    owners: store ? ["buyer", "other", "third"] : ["a", "b", "c"],
+    owners: roster ?? (store ? ["buyer", "other", "third"] : ["a", "b", "c"]),
   };
   s.run("UPDATE ai_controls SET paused=0");
   const keys = [],

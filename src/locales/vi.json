@@ -15021,6 +15021,7 @@
   "mobileChat.commercialTeam": "Năm vai trò và bản tổng hợp · 6 bước",
   "mobileChat.commercialSheet": "Báo cáo cột số nguyên · 2 bước",
   "mobileChat.commercialColumn": "Chọn cột Excel (A, B…). Trang đầu, một dòng tiêu đề và tối đa 500 số nguyên, tệp dưới 2 MB.",
+  "mobileChat.commercialTooLong": "Rút ngắn nội dung hoặc cột số xuống tối đa 6.000 byte UTF-8 trước khi gửi.",
   "mobileChat.commercialPreview": "Chỉ gửi các số đã xem trước khi bạn nhấn gửi.",
   "mobileChat.commercialNext": "Chạy bước tiếp theo",
   "mobileChat.commercialSave": "Lưu kết quả",

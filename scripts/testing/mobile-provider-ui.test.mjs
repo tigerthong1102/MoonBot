@@ -176,3 +176,34 @@ it("uses the plan for two explicit chat steps across usage panel reopens",async(
  expect(requests).toHaveLength(2);
  expect(requests[1]).toMatchObject({task:requests[0].task,step:1,kind:"chat",account:"fixture",period:"p",continuation:"next"});
 });
+
+it.each([true,false])("keeps same-period results readable after exhaustion (active %s) and rejects oversized UTF-8",async active=>{
+ const commercial={active:true,name:"Plus",models:["fixture/text"],remaining:1000000,
+      period:"p",end:Date.now()+10000,pending:0,allowance:10000000};
+ const requests=await open("/mobile",true,{available:0,byokTodayUTC:{settled:0,pending:0},commercial});
+ el("usage").open=true;
+ const root=el("usageReview");
+ await vi.waitFor(()=>expect(root.querySelector("details textarea")).toBeTruthy());
+ const box=root.querySelector("details");
+ const field=box.querySelector("textarea"),send=box.querySelector("button");
+ box.open=true;
+ field.value="ế".repeat(2001);
+ field.dispatchEvent(new Event("input"));
+ expect(send.disabled).toBe(true);
+ expect(box.textContent).toContain("UTF-8");
+ send.click();
+ expect(requests).toHaveLength(0);
+ field.value="ế".repeat(2000);
+ field.dispatchEvent(new Event("input"));
+ send.click();
+ await vi.waitFor(()=>expect(box.textContent).toContain("turn-0"));
+ commercial.remaining=0;
+ commercial.active=active;
+ el("usage").open=false;
+ await vi.waitFor(()=>expect(root.children).toHaveLength(0));
+ el("usage").open=true;
+ await vi.waitFor(()=>expect(root.textContent).toContain("turn-0"));
+ expect(root.querySelector("details button").disabled).toBe(true);
+ expect(root.querySelector("details button:last-of-type").hidden).toBe(false);
+ expect(requests).toHaveLength(1);
+});

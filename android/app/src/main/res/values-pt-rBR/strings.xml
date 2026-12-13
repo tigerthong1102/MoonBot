@@ -554,4 +554,5 @@
     <string name="settings_removed">Este telefone foi removido do computador. Emparelhe novamente para reconectar.</string>
     <string name="settings_unpaired">Este telefone não está emparelhado com nenhum computador.</string>
     <string name="settings_always_on">Sempre ligado</string>
+    <string name="usage_plan_draft">Criar rascunho de resposta usando a franquia do plano</string>
 </resources>

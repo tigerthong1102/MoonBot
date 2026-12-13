@@ -599,4 +599,5 @@
     <string name="settings_removed">यह फ़ोन कंप्यूटर से हटा दिया गया है। कनेक्ट करने के लिए फिर से पेयर करें।</string>
     <string name="settings_unpaired">यह फ़ोन किसी कंप्यूटर से पेयर नहीं है।</string>
     <string name="settings_always_on">हमेशा चालू</string>
+    <string name="usage_plan_draft">प्लान की सीमा में उत्तर का मसौदा बनाएँ</string>
 </resources>

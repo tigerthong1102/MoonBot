@@ -599,4 +599,5 @@
     <string name="settings_removed">此手機已從電腦移除。請重新配對以連線。</string>
     <string name="settings_unpaired">此手機尚未與電腦配對。</string>
     <string name="settings_always_on">一直在線</string>
+    <string name="usage_plan_draft">使用方案額度草擬回覆</string>
 </resources>

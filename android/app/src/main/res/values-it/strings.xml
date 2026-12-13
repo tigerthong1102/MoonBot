@@ -599,4 +599,5 @@
     <string name="settings_removed">Questo telefono è stato rimosso dal computer. Associalo di nuovo per riconnetterti.</string>
     <string name="settings_unpaired">Questo telefono non è associato ad alcun computer.</string>
     <string name="settings_always_on">Sempre acceso</string>
+    <string name="usage_plan_draft">Prepara una risposta usando la quota del piano</string>
 </resources>

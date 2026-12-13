@@ -15,6 +15,7 @@ public struct CompanyRecord: Decodable, Sendable, Identifiable {
             public let limit, remaining: Int64
             public let nextAt: Int64?
         }
+        public let retryOf: String?
         public let period: String
         public let limit, available: Int64
         public let models: [String]
@@ -70,6 +71,7 @@ public enum CompanyAction: Sendable {
             body["confirm"] = record.id
             body["revision"] = record.revision
             body["period"] = offer.period
+            if let retryOf = offer.retryOf { body["retryOf"] = retryOf }
             body["limit"] = offer.limit
             body["model"] = model
         case let .visit(id):

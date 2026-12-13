@@ -56,6 +56,12 @@ test("pending provider evidence does not permit duplicate charges after a lost r
   const read=await (await post({action:"read",id:body.id})).json();
   assert.equal(read.ken,undefined);
   assert.deepEqual(read.tasks,[]);
+  const paused=await (await post({action:"pause",id:body.id,revision:read.revision})).json();
+  const resumed=await (await post({action:"resume",id:body.id,revision:paused.revision})).json();
+  assert.ok(resumed.revision>read.revision);
+  assert.equal(resumed.ken,undefined);
+  assert.notEqual((await post({...body,revision:resumed.revision})).status,200);
+  assert.equal(calls.length,1);
 });
 test("explicit source recheck restores review without replacing or rebilling a stale Ken plan",async t=>{
   const {body,post,f,calls,s}=await setup(t);
@@ -75,4 +81,41 @@ test("explicit source recheck restores review without replacing or rebilling a s
   assert.equal((await result.json()).tasks[0].status,"accepted");
   assert.equal(calls.length,1);
   assert.equal(s.active("a").spent,4);
+});
+test("confirmed refusal requires a fresh approval and allows only one replacement reservation",async t=>{
+  const {body,post,calls,options,s}=await setup(t);
+  const read=async()=> (await (await post({action:"read",id:body.id})).json()).ken;
+  options.reject=true;
+  assert.notEqual((await post(body)).status,200);
+  assert.equal(s.active("a").spent,0);
+  assert.equal(s.active("a").pending,0);
+  options.reject=false;
+  const offer=await read();
+  assert.ok(offer?.retryOf);
+  assert.notEqual((await post(body)).status,200);
+  assert.notEqual((await post({...body,retryOf:"wrong"})).status,200);
+  assert.equal(calls.length,1);
+  const fresh={...body,retryOf:offer.retryOf};
+  const responses=await Promise.all([post(fresh),post(fresh)]);
+  assert.equal(responses.filter(r=>r.status===200).length,1);
+  assert.equal(calls.length,2);
+  assert.equal(s.active("a").spent,4);
+  assert.equal(s.active("b").spent,0);
+  assert.equal(s.get("SELECT count(*) n FROM ai_rejected_steps WHERE owner='a'").n,1);
+  assert.equal(await read(),undefined);
+});
+test("a network timeout without confirmed rejection never unlocks a second paid attempt",async t=>{
+  const {body,post,calls,options,s}=await setup(t);
+  options.interrupt=true;
+  assert.notEqual((await post(body)).status,200);
+  const {request}=s.get("SELECT request FROM ai_ken_plans WHERE owner='a'");
+  assert.ok(s.active("a").pending>0);
+  options.interrupt=false;
+  assert.notEqual((await post({...body,retryOf:request})).status,200);
+  assert.equal(calls.length,1);
+  s.ledger.settle("a",request,"gen-zero",0);
+  const read=await (await post({action:"read",id:body.id})).json();
+  assert.equal(read.ken,undefined);
+  assert.notEqual((await post({...body,retryOf:request})).status,200);
+  assert.equal(calls.length,1);
 });

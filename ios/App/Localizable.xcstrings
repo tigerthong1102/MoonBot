@@ -5000,6 +5000,7 @@
         "th": {"stringUnit": {"state": "translated", "value": "ไม่สามารถสร้างส่วน"}},
         "fa": {"stringUnit": {"state": "translated", "value": "نمی توان بخش را ایجاد کرد"}}
       }},
+    "The provider declined the last request at no charge. Approve a new call to try again.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "The provider declined the last request at no charge. Approve a new call to try again."}}, "vi": {"stringUnit": {"state": "translated", "value": "Nhà cung cấp đã từ chối lượt trước và không tính phí. Hãy duyệt lượt mới nếu bạn muốn thử lại."}}}},
     "Ken sends only the displayed goal for one Managed AI plan. Review it before use.": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Ken sends only the displayed goal for one Managed AI plan. Review it before use."}}, "vi": {"stringUnit": {"state": "translated", "value": "Ken chỉ gửi mục tiêu đang hiển thị để lập một kế hoạch bằng Managed AI. Hãy kiểm tra trước khi sử dụng."}}}},
     "Next partial reset": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Next partial reset"}}, "vi": {"stringUnit": {"state": "translated", "value": "Bắt đầu phục hồi"}}}},
     "Ask Ken for a plan": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Ask Ken for a plan"}}, "vi": {"stringUnit": {"state": "translated", "value": "Nhờ Ken lập kế hoạch"}}}},

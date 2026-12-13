@@ -235,6 +235,10 @@ private struct KenPlanSection: View {
 
     var body: some View {
         Section {
+            if offer.retryOf != nil {
+                Text("The provider declined the last request at no charge. Approve a new call to try again.")
+                    .accessibilityIdentifier("ken-retry")
+            }
             Text("Ken sends only the displayed goal for one Managed AI plan. Review it before use.")
             LabeledContent {
                 Text(verbatim: usageAmount(offer.available, locale: locale))

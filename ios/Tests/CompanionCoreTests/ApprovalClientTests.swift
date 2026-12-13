@@ -71,6 +71,16 @@ final class ApprovalClientTests: XCTestCase {
         )
     }
 
+    func testKenConfirmsTheDisplayedRetryOnly() throws {
+        let record = try JSONDecoder().decode(CompanyRecord.self, from: Data("""
+        {"id":"studio","revision":5,"name":"Studio","paused":false,"revoked":false,"stale":false,
+         "available":["brief"],"tasks":[],"ken":{"period":"p","models":["chosen"],"limit":10000,
+         "available":10000,"windows":[],"retryOf":"refused-request"}}
+        """.utf8))
+        let body = try CompanyAction.kenPlan(record, model: "chosen").body(account: "alice")
+        XCTAssertEqual(body["retryOf"] as? String, "refused-request")
+    }
+
     func testKenUsesOnlyApprovedModelAndDisplayedQuote() throws {
         let record = try JSONDecoder().decode(CompanyRecord.self, from: Data("""
         {"id":"studio","revision":5,"name":"Studio","paused":false,"revoked":false,"stale":false,

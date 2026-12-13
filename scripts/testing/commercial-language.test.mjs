@@ -190,3 +190,15 @@ it("keeps the original invoice separate from the confirmed amount after a partia
   expect(receipt).toContain("Partially refunded");
   expect(receipt).toContain("Remaining $11 including tax");
 });
+
+it.each([
+  ["cancel", "Auto-renewal off"],
+  ["pause", "A pause is scheduled"],
+  ["resume", "Check the restart date"],
+])("distinguishes a scheduled %s without hiding the current allowance", async (scheduledAction, label) => {
+  await start({ profile: { ...paidAccount, renew: 0, scheduledAction, nextAt: null } });
+  const summary = get("summary").textContent;
+  expect(summary).toContain(label);
+  expect(summary).toContain("Remaining $2");
+  expect(summary).not.toMatch(/Renew with|Cancel renewal|Renews on/);
+});

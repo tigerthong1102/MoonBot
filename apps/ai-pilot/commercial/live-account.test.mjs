@@ -173,6 +173,24 @@ test("listed buyers use the Live page and receive one grant only after verified 
   s.catalog.publish(c.admin, current.revision, renamed);
   const { payments: history } = await profile();
   assert.deepEqual(history.map(p => [p.name, p.amount, p.tax, p.retainedTax]), [["StartupBot Plus", 1900, 0, null]]);
+  for (const [index, action] of ["cancel", "pause", null].entries()) {
+    upstream.sub.scheduled_change = action && { action };
+    upstream.sub.updated_at = new Date(Date.parse(upstream.sub.updated_at) + 1000).toISOString();
+    const event = JSON.parse(upstream.event("subscription.updated", index + 2)[0]);
+    event.data.id = upstream.sub.id;
+    const raw = JSON.stringify(event);
+    const sig = createHmac("sha256", env.PADDLE_WEBHOOK_SECRET).update(ts + ":" + raw).digest("hex");
+    const res = await fetch(origin + "/webhooks/paddle", {
+      method: "POST", body: raw, headers: { "Paddle-Signature": "ts=" + ts + ";h1=" + sig },
+    });
+    assert.equal(res.status, 200);
+    await payments.drain();
+    const account = await profile();
+    assert.equal(account.state, "active");
+    assert.equal(account.renew, action ? 0 : 1);
+    assert.equal(account.scheduledAction, action);
+    assert.equal(account.period.allowance, 10000000);
+  }
 });
 
 test("verified registration accepts a new issuer account without making the administrator a buyer", async (t) => {

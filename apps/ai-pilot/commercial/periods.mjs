@@ -54,6 +54,8 @@ export function periods(ledger, environment) {
       SELECT orderId,owner,subscription,updated,state,nextPlan,renew,nextAt,revision FROM ai_contracts_previous;
       DROP TABLE ai_contracts_previous;`);
     }
+    if (!all("PRAGMA table_info(ai_contracts)").some((col) => col.name === "scheduledAction"))
+      db.exec("ALTER TABLE ai_contracts ADD COLUMN scheduledAction TEXT");
     db.exec("CREATE UNIQUE INDEX IF NOT EXISTS current_contract ON ai_contracts(owner) WHERE retired=0");
     if (!get("SELECT 1 FROM ai_authority")) {
       requireState(

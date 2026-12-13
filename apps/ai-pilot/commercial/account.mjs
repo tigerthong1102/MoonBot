@@ -61,6 +61,7 @@ function account(s, owner, billing) {
     models: g ? visible.find((p) => p.id === g.plan).models : enabledModels(s, models),
     state: c?.state ?? "none",
     renew: c?.renew,
+    scheduledAction: c?.scheduledAction,
     nextAt: c?.nextAt,
     nextPlan: c?.nextPlan,
     subscribed: !!c?.subscription,

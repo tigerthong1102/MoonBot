@@ -66,3 +66,14 @@ Dùng cho sổ Sandbox **mới** trên POSIX. Tính năng này chỉ chịu đư
 ### Kiểm tra lại
 
 Chạy `node --test apps/ai-pilot/commercial/checkpoint.test.mjs` từ gốc kho mã. Các tiến trình thử dùng thư mục tạm, cùng ổ đĩa, không dùng tài khoản thật. Bộ thử xóa sổ gốc, kiểm tra hai tiến trình cùng nhận một mốc và ngắt tiến trình giữa các lần ghi. Thử nghiệm này chưa chứng minh phần cứng chịu mất điện, tốc độ sao lưu ở quy mô khách hàng thật hoặc khả năng khôi phục khi mất kho độc lập.
+
+## Bảo trì sổ Live ngoại tuyến
+
+Chạy riêng `node offline-live.mjs` kèm lệnh bên dưới từ thư mục này trên máy POSIX. Công cụ chỉ xử lý tệp cục bộ. Không cần cung cấp khóa nhà cung cấp. Máy chủ `service.mjs` vẫn chỉ chạy Sandbox. Không có lệnh mở bán.
+
+Đặt `PADDLE_ENVIRONMENT=live`, `AI_RECOVERY_DIR`, `AI_AUTHORITY` và `AI_EXPORT` trỏ tới ba vị trí riêng biệt, độc lập với Sandbox. Giữ thư mục lưu bản sao trên ổ bền vững tách khỏi máy chủ, mã hóa và bảo vệ quyền truy cập. Cần hỗ trợ khóa SQLite, đồng bộ ghi và đổi tên nguyên tử. Không quay lui cả máy chủ và kho sao lưu cùng lúc.
+
+- Chỉ dùng `init-empty` cho lần đầu, khi chắc chắn chưa có sổ. Dùng `recovery-status` để đọc trạng thái và mã thế hệ. Trạng thái clean chỉ cho biết sổ đã đóng sạch.
+- Nếu ở trạng thái active, chỉ dùng `recover-interrupted` với thư mục gốc còn nguyên và đường dẫn xuất mới chưa tồn tại. Nếu mất cả máy đang ghi, dừng để đối soát thủ công. Nếu chỉ mất tệp xuất khi sổ đóng sạch, dùng `restore-new` với đường dẫn mới.
+- Khi mất máy đã đóng sạch, cô lập máy cũ trước. Giữ kho độc lập, dùng hai đường dẫn cục bộ mới rồi chạy `recover-cold <id> old-host-isolated`. So sánh thuê bao, hóa đơn, số dư, khoản giữ và chi phí hai nhà cung cấp với sổ mới. Chỉ sau đó dùng `approve-recovery <id-mới>` trên máy thay thế.
+- Các lần khôi phục giữ tạm dừng nhận đơn, cấp khóa và suy luận. Không khởi động dịch vụ thu tiền. Nếu công cụ báo lỗi, giữ nguyên các tệp để điều tra, không tạo sổ trắng thay thế. Trước khi quay lui phần mềm, giữ lại kho và sổ Live, không dùng lệnh Sandbox với chúng.

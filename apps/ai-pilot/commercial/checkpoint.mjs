@@ -4,6 +4,7 @@ import {
   realpathSync, renameSync, unlinkSync, writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { acquireLedger, fingerprint, sync } from "../restore-guard.mjs";
 import { periods, requireState as check } from "./periods.mjs";
@@ -25,7 +26,8 @@ function distinct(a, b) {
 }
 
 function locations(env) {
-  check(env.PADDLE_ENVIRONMENT === "sandbox" && env.AI_RECOVERY_DIR, "checkpoint_configuration");
+  const environment = env.PADDLE_ENVIRONMENT;
+  check(["sandbox", "live"].includes(environment) && env.AI_RECOVERY_DIR, "checkpoint_configuration");
   const canonical = (path) => {
     const full = resolve(path);
     return join(realpathSync(dirname(full)), basename(full));
@@ -34,11 +36,11 @@ function locations(env) {
   const local = canonical(env.AI_AUTHORITY);
   const file = canonical(env.AI_EXPORT);
   check(distinct(backup, local) && distinct(backup, file) && distinct(local, file), "checkpoint_locations");
-  return { backup, local, file, binding: join(local, "checkpoint-id") };
+  return { environment, backup, local, file, binding: join(local, "checkpoint-id") };
 }
 
 function lockBackup(paths, fresh, claiming = false) {
-  const { backup, binding } = paths;
+  const { environment, backup, binding } = paths;
   const registry = join(backup, "state.json");
   const owner = join(backup, "owner.sqlite");
   if (fresh) {
@@ -56,7 +58,7 @@ function lockBackup(paths, fresh, claiming = false) {
     lock.exec("BEGIN EXCLUSIVE");
     const state = fresh ? null : JSON.parse(readFileSync(registry, "utf8"));
     if (!fresh) check(
-      state?.version === 1 && state.environment === "sandbox" &&
+      state?.version === 1 && state.environment === environment &&
       ["clean", "active", "review"].includes(state.phase) &&
       typeof state.id === "string" && /^[0-9a-f-]{36}$/.test(state.id) &&
       (state.phase === "active" || /^[0-9a-f]{64}$/.test(state.hash)),
@@ -64,10 +66,16 @@ function lockBackup(paths, fresh, claiming = false) {
     );
     const image = (id) => join(backup, id + ".sqlite");
     const record = (phase, id, hash, previous) =>
-      replace(registry, JSON.stringify({ version: 1, environment: "sandbox", phase, id, hash, previous }));
+      replace(registry, JSON.stringify({ version: 1, environment, phase, id, hash, previous }));
     const current = () => {
       const source = image(state.id);
       check(fingerprint(source) === state.hash, "checkpoint_image");
+      // Check the sealed DB as well as the registry before creating a replacement.
+      const db = new DatabaseSync(pathToFileURL(source).href + "?immutable=1", { readOnly: true });
+      try {
+        check(db.prepare("SELECT environment FROM ai_authority WHERE singleton=1").get()?.environment === environment,
+          "wrong_environment");
+      } finally { db.close(); }
       return source;
     };
     const matched = () => check(readFileSync(binding, "utf8") === state.id, "checkpoint_generation");
@@ -97,7 +105,8 @@ function lockBackup(paths, fresh, claiming = false) {
 }
 
 export function commercialLedger(env, command) {
-  if (!env.AI_RECOVERY_DIR) return acquireLedger(env.AI_EXPORT, env.AI_AUTHORITY, command);
+  if (!env.AI_RECOVERY_DIR && env.PADDLE_ENVIRONMENT === "sandbox")
+    return acquireLedger(env.AI_EXPORT, env.AI_AUTHORITY, command);
   check(["init-empty", "serve", "restore-new", "recover-interrupted"].includes(command), "checkpoint_command");
   const paths = locations(env);
   const fresh = command === "init-empty";
@@ -130,6 +139,14 @@ export function commercialLedger(env, command) {
     vault.close();
     throw error;
   }
+}
+
+export function pauseForRecovery(s, action, subject, detail) {
+  s.ledger.tx(() => {
+    const result = s.run("UPDATE ai_controls SET paused=1 WHERE scope IN ('checkout','provision','inference')");
+    check(result.changes === 3, "checkpoint_controls");
+    s.audit(action, subject, detail);
+  });
 }
 
 export function recoveryCommand(env, command, ...args) {
@@ -172,12 +189,8 @@ export function recoveryCommand(env, command, ...args) {
       publish: (path, hash) => { pending = hash; },
     });
     try {
-      const s = periods(stage.ledger, "sandbox");
-      s.ledger.tx(() => {
-        const result = s.run("UPDATE ai_controls SET paused=1 WHERE scope IN ('checkout','provision','inference')");
-        check(result.changes === 3, "checkpoint_controls");
-        s.audit("cold_recovery", "sandbox", { previous: state.id, id });
-      });
+      const s = periods(stage.ledger, paths.environment);
+      pauseForRecovery(s, "cold_recovery", paths.environment, { previous: state.id, id });
     } finally {
       stage.finish();
     }

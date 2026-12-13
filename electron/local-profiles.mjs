@@ -140,7 +140,7 @@ export function createProfileRegistry({ dataDir, fs = nodeFs, now = Date.now, ra
  * what This Mac is called here (This Mac or This PC). `remember(place)`: the place the next launch opens:
  * the workspace that opened, or null once This computer's own copy is back.
  */
-export function createLocalProfiles({ registry, clean, dataDir, home, window: shown, showLocal, showServer = () => {}, onLocal, busy, trash, reserved = () => null, allowed = () => true,
+export function createLocalProfiles({ beforeSwitch = () => {}, registry, clean, dataDir, home, window: shown, showLocal, showServer = () => {}, onLocal, busy, trash, reserved = () => null, allowed = () => true,
   remember = () => {}, changed = () => {}, log = () => {}, fs = nodeFs, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now = Date.now }) {
   /** Each switch asked for; a newer one (another tile, My Cloud) ends the wait of the one before. */
   let turn = 0;
@@ -189,6 +189,7 @@ export function createLocalProfiles({ registry, clean, dataDir, home, window: sh
     if (!listed(id)) { log(`local profiles: ${name} not opened (${registry.list().some((entry) => entry.id === id) ? `not offered while home is ${home() ?? "a move under way, or a frozen copy with no home"}` : "no such workspace"})`); return false; }
     const stops = running() !== id && (home() === "local" || running() !== null);
     if (!(again ? hurry() : await settle(mine, id, stops))) return null;
+    beforeSwitch();
     const mode = home();
     let opened;
     if (mode === "cloud") opened = await shown.openProfile(id);
@@ -224,6 +225,7 @@ export function createLocalProfiles({ registry, clean, dataDir, home, window: sh
       const mine = ++turn;
       if (running() === null) { await showLocal(); remember(null); return true; }
       if (!(again ? hurry() : await settle(mine, null, true))) return null;
+      beforeSwitch();
       const left = await clean.leave();
       if (left && mine === turn) remember(null);
       return left;

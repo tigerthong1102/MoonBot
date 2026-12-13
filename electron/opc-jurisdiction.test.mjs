@@ -32,3 +32,25 @@ it("keeps the local record out of public requests and separates failed and stale
   location.evidence[0].at-=86400001;
   expect(localBrief(location,true).sources).toEqual([]);
 });
+
+it("does not infer a US location or contact US sources for the Malaysia country code",async()=>{
+  const http=vi.fn();
+  const malaysia={...place,country:"MY",state:"Selangor",city:"Shah Alam"};
+  const location=await companyLocation({place:malaysia,lookup:true},http,signal);
+  expect(http).not.toHaveBeenCalled();
+  expect(location.evidence).toEqual([]);
+  expect(forms("MY")).toEqual([]);
+  for (const country of ["Mỹ","MỸ","Mỹ".normalize("NFD"),"Hoa Kỳ","U.S."]) {
+    expect(forms(country)).toContain("LLC");
+    expect(references({...malaysia,country}).map(r=>r.id)).toEqual(["us"]);
+  }
+});
+
+it("keeps local verification questions and ordinary business instructions available",async()=>{
+  const {requiresLocalReview}=await import("./opc-jurisdiction.mjs");
+  for (const text of ["Check which permits apply.","Cần hỏi ai về địa điểm bán hàng?",
+    "Compare two product prices.","Test the file import.","Verify local registration fees."])
+    expect(requiresLocalReview(text)).toBe(false);
+  for (const text of ["California imposes an annual filing fee.","An annual filing fee is due.","You must register.","Nộp lệ phí đăng ký.","Pay the filing fee."])
+    expect(requiresLocalReview(text)).toBe(true);
+});

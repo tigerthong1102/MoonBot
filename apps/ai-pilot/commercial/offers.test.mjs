@@ -116,3 +116,20 @@ test("each owner has independent rolling usage and an unshared grant",async()=>{
   assert.equal(s.current("b").spent,1);
   assert.equal(s.current("a").spent,500000);
 });
+test("recovery skips expirations that leave a legacy customer at or above the new cap",async()=>{
+  const {inferenceFixture}=await import("./inference-fixture.mjs");
+  const {s}=inferenceFixture();
+  const g=s.active("a");
+  const window=()=>s.catalog.windowBalances(g,s.catalog.read().plans[0])[0];
+  const now=Date.now();
+  for(const [id,amount] of [["first",100000],["second",100000],["last",500000]]){
+    s.reserve("a",g.id,id,models[0],amount,g.credits);
+    s.ledger.settle("a",id,"gen-"+id,amount);
+    s.run("UPDATE requests SET created=? WHERE id=?",now-20000000,id);
+  }
+  s.run("UPDATE requests SET created=?+CASE id WHEN 'first' THEN 0 WHEN 'second' THEN 1000 ELSE 2000 END",now-3000);
+  assert.equal(window().remaining,0);
+  assert.equal(window().nextAt,now-1000+18000000);
+  s.run("UPDATE requests SET state='held' WHERE id='last'");
+  assert.equal(window().nextAt,null);
+});

@@ -131,14 +131,21 @@ export function offers({ ledger, get, run, audit }) {
     return planWindows(p).map(({hours,limit,code})=>{
       const span=hours*3600000;
       const {used,first}=get(
-        `SELECT coalesce(sum(CASE WHEN r.state='held' THEN a.held ELSE r.cost END),0) used,
-          min(CASE WHEN r.state='settled' AND r.cost>0 THEN r.created END) first
-         FROM requests r JOIN allocations a ON a.request=r.id AND a.owner=r.owner
-         WHERE r.owner=? AND a.grantId=?
-         AND (r.state='held' OR (r.created>? AND r.state='settled'))`,
-        g.owner,g.id,now-span,
+        `WITH charges AS (
+           SELECT r.created, CASE WHEN r.state='held' THEN a.held ELSE r.cost END AS amount,
+             CASE WHEN r.state='settled' THEN r.cost ELSE 0 END AS released
+           FROM requests r JOIN allocations a ON a.request=r.id AND a.owner=r.owner
+           WHERE r.owner=? AND a.grantId=?
+           AND (r.state='held' OR (r.created>? AND r.state='settled'))
+         ), balances AS (
+           SELECT created,released,sum(amount) OVER () AS total,
+             sum(released) OVER (ORDER BY created) AS expired FROM charges
+         )
+         SELECT coalesce(max(total),0) used,
+           min(CASE WHEN released>0 AND total-expired<? THEN created END) first FROM balances`,
+        g.owner,g.id,now-span,limit,
       );
-      return {hours,limit,code,remaining:Math.max(0,limit-used),nextAt:first===null?null:Math.min(first+span,g.end)};
+      return {hours,limit,code,remaining:Math.max(0,limit-used),nextAt:first===null || first+span>=g.end ? null : first+span};
     });
   }
   return { read, publish, sale, permitted, admit, recordRate, windowBalances };

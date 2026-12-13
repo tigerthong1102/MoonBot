@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { createControlPlaneClient } from "../../../electron/control-plane-client.mjs";
 import { mobileSessions } from "../mobile-sessions.mjs";
-import { Fault } from "../ledger.mjs";
+import { Fault, digest } from "../ledger.mjs";
 import { planFor } from "./catalog.mjs";
 import { models } from "./inference.mjs";
 import { requireState as check } from "./periods.mjs";
@@ -167,6 +167,7 @@ export function accountServer(
         );
         return res.end(file === "checkout.js" ? data.replace("TEST_CLIENT_TOKEN", config.clientToken) : data);
       }
+      if (req.method === "GET" && path === "/plans") return json(s.catalog.read());
       if (req.method === "GET" && path === "/health") return json({ ok: true, environment: s.environment });
       if (req.method !== "POST") return json({ error: "not_found" }, 404);
       if (path === "/webhooks/paddle") {
@@ -207,6 +208,9 @@ export function accountServer(
         return json({ ok: true });
       }
       const { owner, token, hash } = sessions.read(req);
+      const view = digest("commercial-view:" + hash);
+      if ((path !== "/account" || body.view !== undefined) && body.view !== view)
+        throw new Fault(409, "view_changed");
       if (path === "/logout") {
         sessions.revoke(res, hash);
         return json({ ok: true });
@@ -222,6 +226,7 @@ export function accountServer(
       if (path === "/account")
         return json({
           ...account(s, owner),
+          view,
           email: user.email,
           admin: owner === config.admin,
 

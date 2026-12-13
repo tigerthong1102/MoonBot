@@ -50,11 +50,12 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
     s.db.close();
   });
   const url = "http://127.0.0.1:" + server.address().port;
+  const views = new Map();
   const post = (path, cookie = "", data = {}) =>
     fetch(url + path, {
       method: "POST",
       headers: { cookie, origin: config.origin, "Content-Type": "application/json" },
-      body: JSON.stringify(data),
+      body: JSON.stringify({ view: views.get(cookie), ...data }),
     });
   assert.match(await (await fetch(url)).text(), /Gói AI/);
   assert.match(await (await fetch(url + "/checkout.js")).text(), /test_fixture/);
@@ -62,11 +63,30 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
   const checkout = await fetch(url + "/?_ptxn=" + txn);
   assert.equal(checkout.url, url + "/checkout?_ptxn=" + txn);
   assert.match(await checkout.text(), /cdn.paddle.com/);
-  const login = async (name) =>
-    (await post("/login", "", { email: name + "@example.org" })).headers.get("set-cookie").split(";")[0];
+  const login = async (who) => {
+    const cookie = (await post("/login", "", { email: who + "@example.org" })).headers
+      .get("set-cookie")
+      .split(";")[0];
+    const initial = await (await post("/account", cookie)).json();
+    views.set(cookie, initial.view);
+    return cookie;
+  };
+  const offers = await (await fetch(url + "/plans")).json();
+  assert.deepEqual(offers, s.catalog.read());
+  assert.deepEqual(
+    offers.plans.map((p) => p.amount),
+    [1900, 9900, 19900],
+  );
   const a = await login("a"),
     b = await login("b");
   const admin = await login("admin");
+  assert.notEqual(views.get(a), views.get(b));
+  for (const path of ["/account", "/admin", "/draft", "/manage", "/checkout", "/budget", "/logout"]) {
+    const response = await post(path, b, { view: views.get(a) });
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).error, "view_changed");
+  }
+  assert.equal((await post("/account", b)).status, 200);
   const dashboard = await (await post("/admin", admin)).json();
   assert.equal(dashboard.totals.estimate, 0);
   assert.ok(dashboard.controls.every((c) => c.paused === 1));

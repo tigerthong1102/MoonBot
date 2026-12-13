@@ -86,12 +86,12 @@ progress {
   width: 100%;
   accent-color: #147955;
 }
-#plans {
+.cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 10px;
 }
-#plans section {
+.cards section {
   margin: 0;
 }
 #answer,
@@ -121,4 +121,18 @@ pre {
 #admin label {
   display: block;
   margin: 0.5rem 0;
+}
+
+fieldset {
+  min-width: 0;
+}
+.cards h2 {
+  font-size: 1.2rem;
+}
+.cards strong {
+  font-size: 1.5rem;
+  color: #125940;
+}
+.cards section {
+  overflow-wrap: anywhere;
 }

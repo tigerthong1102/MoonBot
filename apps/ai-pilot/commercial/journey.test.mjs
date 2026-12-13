@@ -30,14 +30,21 @@ for (const plan of plans)
       s.db.close();
     });
     const origin = "http://127.0.0.1:" + server.address().port;
+    const views = new Map();
     const post = (path, cookie, data = {}) =>
       fetch(origin + path, {
         method: "POST",
         headers: { "Content-Type": "application/json", origin: config.origin, cookie },
-        body: JSON.stringify(data),
+        body: JSON.stringify({ view: views.get(cookie), ...data }),
       });
-    const login = async (who) =>
-      (await post("/login", "", { email: who + "@example.org" })).headers.get("set-cookie").split(";")[0];
+    const login = async (who) => {
+      const cookie = (await post("/login", "", { email: who + "@example.org" })).headers
+        .get("set-cookie")
+        .split(";")[0];
+      const initial = await (await post("/account", cookie)).json();
+      views.set(cookie, initial.view);
+      return cookie;
+    };
     const buyer = await login("buyer"),
       other = await login("other");
     const profile = async (who) => (await post("/account", who)).json();

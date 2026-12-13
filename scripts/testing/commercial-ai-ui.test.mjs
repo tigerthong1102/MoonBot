@@ -1,0 +1,63 @@
+// @vitest-environment happy-dom
+import { afterEach, expect, it, vi } from "vitest";
+import html from "../../apps/ai-pilot/commercial/index.html?raw";
+import { plans } from "../../apps/ai-pilot/commercial/catalog.mjs";
+
+const items = plans.map((p) => ({ ...p, available: true, models: ["openai/gpt-4.1-nano"], concurrency: 1 }));
+async function start(fetch) {
+  vi.resetModules();
+  document.body.innerHTML = html.split("<body>")[1].split("</body>")[0];
+  vi.stubGlobal("BroadcastChannel", undefined);
+  vi.stubGlobal("fetch", fetch);
+  await import("../../apps/ai-pilot/commercial/account.js");
+}
+afterEach(() => vi.unstubAllGlobals());
+it("shows the current plan catalog before sign-in without purchase actions", async () => {
+  await start(async (path) =>
+    path === "/plans" ? Response.json({ plans: items }) : Response.json({ error: "signed_out" }, { status: 401 }),
+  );
+  await vi.waitFor(() => expect(document.querySelectorAll("#offers section")).toHaveLength(3));
+  expect(document.querySelector("#offers").textContent).toContain("$199 / tháng");
+  expect(document.querySelector("#offers button")).toBeNull();
+  expect(document.querySelector("#member").hidden).toBe(true);
+});
+it("clears the former account and ignores a late response when authorization expires", async () => {
+  let calls = 0;
+  let release;
+  const hold = new Promise((resolve) => {
+    release = resolve;
+  });
+  const profile = {
+    view: "initial",
+    email: "first@example.org",
+    state: "none",
+    plans: items,
+    models: items[0].models,
+    payments: [],
+    usage: [],
+    referrals: [],
+    referralTerms: { version: 1, periods: 1, eligiblePlans: ["plus"], holdDays: 30, minimumCents: 0 },
+  };
+  const requests = [];
+  await start(async (path, init) => {
+    requests.push(JSON.parse(init.body));
+    if (path === "/draft") {
+      await hold;
+      return Response.json({ reply: "Previous message" });
+    }
+    if (++calls === 1) return Response.json(profile);
+    return Response.json({ error: "signed_out" }, { status: 401 });
+  });
+  const form = document.querySelector("#draft");
+  await vi.waitFor(() => expect(document.querySelectorAll("#plans button")).toHaveLength(3));
+  form.elements.text.value = "customer";
+  form.dispatchEvent(new Event("submit", { cancelable: true }));
+  await vi.waitFor(() => expect(requests[1]?.view).toBe("initial"));
+  document.querySelector("#refresh").click();
+  await vi.waitFor(() => expect(document.querySelector("#member").hidden).toBe(true));
+  release();
+  await vi.waitFor(() => expect(form.querySelector("button").disabled).toBe(false));
+  expect(form.elements.text.value).toBe("");
+  expect(document.querySelector("#answer").textContent).toBe("");
+  expect(document.querySelector("#identity").textContent).toBe("");
+});

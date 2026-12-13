@@ -30,22 +30,53 @@ const errors = {
   staging_only: "Tài khoản chưa được mời.",
   checkout_in_review: "Đơn đang chờ kiểm tra. Không thanh toán lại.",
 };
+let view,
+  epoch = 0;
+const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("startupbot-commercial") : null;
+function clearView() {
+  epoch++;
+  view = undefined;
+  el("member").hidden = true;
+  el("preview").hidden = true;
+  el("logout").hidden = true;
+  el("login").hidden = false;
+  el("draft").reset();
+  el("draft").elements.text.value = "";
+  for (const id of ["identity", "answer", "summary", "plans", "history", "referral", "admin"])
+    el(id).replaceChildren();
+}
+channel?.addEventListener("message", () => {
+  clearView();
+  location.reload();
+});
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) {
+    clearView();
+    location.reload();
+  }
+});
 async function api(path, data = {}) {
+  const ticket = epoch;
   const response = await fetch("/" + path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
+    body: JSON.stringify({ ...data, view }),
+    redirect: "error",
   });
   const result = await response.json();
+  if (ticket !== epoch) throw new Error("Phiên đã thay đổi.");
+  if (result.error === "view_changed") {
+    clearView();
+    location.reload();
+    throw new Error("Tài khoản đã thay đổi.");
+  }
   if (response.status === 401) {
-    el("member").hidden = true;
-    el("login").hidden = false;
-    el("logout").hidden = true;
-    el("answer").textContent = "";
+    clearView();
     throw new Error("Vui lòng đăng nhập.");
   }
   if (!response.ok)
     throw new Error(errors[result.error] ?? "Chưa hoàn tất. Kiểm tra trạng thái trước khi thử lại.");
+  if (path === "account") view = result.view;
   return result;
 }
 function bind(e, fn, type = "click") {
@@ -80,12 +111,15 @@ bind(
       return;
     }
     await api("login", data);
+    channel?.postMessage("changed");
     location.reload();
   },
   "submit",
 );
 bind(el("logout"), async () => {
   await api("logout");
+  clearView();
+  channel?.postMessage("changed");
   location.replace("/");
 });
 bind(el("refresh"), refresh);
@@ -300,8 +334,28 @@ function renderAdmin(data) {
     for (const row of data[key]) node(section, "pre", JSON.stringify(row, null, 2));
   }
 }
+function offerCard(parent, p) {
+  const card = node(parent, "section", "");
+  node(card, "h2", p.name);
+  node(card, "strong", "$" + p.amount / 100 + " / tháng");
+  node(card, "p", "Hạn mức AI " + usd(p.allowance));
+  node(
+    card,
+    "p",
+    "Mô hình · " +
+      p.models.map((m) => m.replace("openai/gpt-4.1-", "GPT-4.1 ")).join(", ") +
+      " · Tối đa " +
+      p.concurrency +
+      " yêu cầu đồng thời",
+  );
+  if (p.daily) node(card, "p", "24 giờ trong kỳ · " + usd(p.daily));
+  if (p.weekly) node(card, "p", "7 ngày trong kỳ · " + usd(p.weekly));
+  if (!p.available) node(card, "p", "Tạm dừng bán mới");
+  return card;
+}
 async function refresh() {
   const a = await api("account");
+  el("preview").hidden = true;
   el("login").hidden = true;
   el("member").hidden = false;
   el("logout").hidden = false;
@@ -349,7 +403,8 @@ async function refresh() {
       "Có thể dùng trong bản thử sau các giới hạn cá nhân và thử nghiệm · " +
         usd(g.frozen || a.state !== "active" ? 0 : available),
     );
-    if (g.pending) node(summary, "p", "Đang đối soát " + usd(g.pending) + ". Chưa thể gửi yêu cầu mới.");
+    if (g.pending)
+      node(summary, "p", "Đang đối soát " + usd(g.pending) + ". Phần này đang tạm giữ trong hạn mức.");
     if (pct >= 50)
       node(
         summary,
@@ -390,15 +445,9 @@ async function refresh() {
   if (a.models.includes(chosen)) select.value = chosen;
   el("plans").replaceChildren();
   for (const p of a.plans) {
-    const card = node(el("plans"), "section", "");
-    node(card, "h2", p.name);
-    node(card, "strong", "$" + p.amount / 100 + " / tháng");
-    node(card, "p", "Hạn mức AI " + usd(p.allowance));
-    node(card, "p", "Mô hình · " + p.models.join(", ") + " · Tối đa " + p.concurrency + " yêu cầu đồng thời");
-    if (p.daily) node(card, "p", "24 giờ trong kỳ · " + usd(p.daily));
-    if (p.weekly) node(card, "p", "7 ngày trong kỳ · " + usd(p.weekly));
-    if (!p.available) node(card, "p", "Tạm dừng bán mới");
-    else if (!a.subscribed || a.restart)
+    const card = offerCard(el("plans"), p);
+    if (!p.available) continue;
+    if (!a.subscribed || a.restart)
       action(card, a.restart ? "Đăng ký lại" : "Chọn gói", async () =>
         location.assign((await api("checkout", { plan: p.id, revision: a.revision })).url),
       );
@@ -478,4 +527,18 @@ async function refresh() {
   el("ops").hidden = !a.admin;
   if (a.admin) renderAdmin(await api("admin"));
 }
-refresh().catch((error) => msg(error.message));
+refresh().catch(async (error) => {
+  msg(error.message);
+  if (view || !el("member").hidden) return;
+  try {
+    const response = await fetch("/plans", { redirect: "error" });
+    if (!response.ok) return;
+    const data = await response.json();
+    if (view || !el("member").hidden) return;
+    el("offers").replaceChildren();
+    for (const plan of data.plans) offerCard(el("offers"), plan);
+    el("preview").hidden = false;
+  } catch {
+    el("preview").hidden = true;
+  }
+});

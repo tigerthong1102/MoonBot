@@ -62,7 +62,7 @@ export function objectiveAdmission(s) {
         }
         const usage=get(`SELECT coalesce(sum(r.cost),0) total,
           coalesce(sum(CASE WHEN x.objective=? THEN r.cost ELSE 0 END),0) used,
-          count(*) FILTER(WHERE r.state!='settled' OR r.cost IS NULL) pending
+          count(*) FILTER(WHERE r.cost IS NULL OR NOT (r.state='settled' OR (r.state='retryable' AND r.cost=0))) pending
           FROM opc_attribution x JOIN requests r ON r.owner=x.owner AND r.id=x.request
           WHERE x.owner=? AND x.period=? AND x.company=?`,objective,owner,period,company);
         check(!usage.pending,"pending_reconciliation");

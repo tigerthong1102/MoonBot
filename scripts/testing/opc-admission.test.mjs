@@ -62,3 +62,12 @@ it("rechecks the approved task, owner, exact hold and current source inside rese
   expect(()=>reserve(2,hook)).toThrow();
   expect(db.prepare("SELECT count(*) n FROM requests").get().n).toBe(0);
 });
+it("blocks new goals during a hold and releases capacity after a definitive unsent settlement",()=>{
+  const {a,reserve,ledger}=fixture();
+  const first=reserve(80);
+  Object.assign(a,{request:randomUUID(),task:"other",objective:"new"});
+  expect(()=>reserve(80)).toThrow("pending_reconciliation");
+  ledger.settle("a",first,"never-sent",0,{},true);
+  expect(reserve(80)).toBe(a.request);
+  expect(db.prepare("SELECT spent FROM grants").get().spent).toBe(80);
+});

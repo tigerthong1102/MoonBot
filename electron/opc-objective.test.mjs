@@ -282,8 +282,19 @@ it("does not put customer names, private questions or draft assumptions into the
     {cashSource:"Private",cash:"2026-12,USD,5.00,4.70\n2026-12-02,t1,ai,0.30"});
   const proposal=(await store.run({...plan,roles:["sales","finance"]})).data;
   const result=(await store.run(next(proposal))).data.objective;
-  expect(prompts[3].results[1].ledger).toContain("Net cash flow · -0.30 USD");
+  expect(result.answers[1].exact).toContain("Net cash flow · -0.30 USD");
+  expect(prompts[3].results[1]).toEqual({key:"finance",separateReview:true});
+  expect(JSON.stringify(prompts[3])).not.toContain("0.30 USD");
   expect(JSON.stringify(prompts[3])).not.toMatch(/Buyer Grey|offline|inference charge/);
   expect(result.summary.replaced).toEqual(["next"]);
   expect(result.summary.next).not.toContain("Buyer Grey");
+});
+
+it("keeps the company name when a buyer shares one word and never treats a quote as cash",async()=>{
+  const {reviewSummary}=await import("./opc-results.mjs");
+  const summary=reviewSummary({decision:"Sao Mai rà soát phạm vi.",risks:"Đã thu tiền cho hợp đồng.",next:"Mai phải xác minh chi phí."},
+    true,()=>false,"Goal",{name:"Sao Mai",customer:"Mai",product:"Menu"},["sales","finance"]);
+  expect(summary.decision).toBe("Sao Mai rà soát phạm vi.");
+  expect(summary.replaced).toEqual(["risks","next"]);
+  expect(summary.risks).not.toContain("Đã thu");
 });

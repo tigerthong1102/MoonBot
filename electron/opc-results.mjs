@@ -30,7 +30,7 @@ export function salesReview(fields,answer,warnings) {
   answer.next=vi?"Đối chiếu từng yêu cầu của khách với phạm vi và điều khoản đã duyệt.":"Check each customer request against the approved scope and terms.";
 }
 
-export function reviewSummary(summary,vi,offer,goal,{product,customer}) {
+export function reviewSummary(summary,vi,offer,goal,{product,customer,name},roles) {
   const replaced=[];
   const fallback=vi?{
     decision:"Rà lại các bản nháp trước khi quyết định.",
@@ -41,9 +41,16 @@ export function reviewSummary(summary,vi,offer,goal,{product,customer}) {
     risks:"The owner needs to verify missing information.",
     next:"Check terms and scope against the original record.",
   };
+  const buyer=customer?.normalize("NFC").toLowerCase();
+  const company=name?.normalize("NFC").toLowerCase();
+  const mixed=roles.includes("sales") && roles.includes("finance");
   for (const [key,value] of Object.entries(summary)) {
-    const mentionsCustomer=customer && value.normalize("NFC").toLowerCase().includes(customer.normalize("NFC").toLowerCase());
-    if (mentionsCustomer || /verifiedQuote|needsRevision/i.test(value) || offer(value) || calendarDate(value) || (/n8n/i.test(value) && !/n8n/i.test(goal+" "+product)) ||
+    const lower=value.normalize("NFC").toLowerCase();
+    const withoutCompany=company && company!==buyer?lower.replaceAll(company," "):lower;
+    const words=value=>value.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ");
+    const mentionsCustomer=buyer && words(buyer) && (" "+words(withoutCompany)+" ").includes(" "+words(buyer)+" ");
+    const combinesRecords=mixed && /dòng tiền|đã thu|khoản thu|doanh thu|sổ thu chi|cash flow|payment received|revenue|ledger/iu.test(value);
+    if (combinesRecords || mentionsCustomer || /verifiedQuote|needsRevision/i.test(value) || offer(value) || calendarDate(value) || (/n8n/i.test(value) && !/n8n/i.test(goal+" "+product)) ||
         /[$€₫%]|\b(?:USD|EUR|VND)\b|\d\s*(?:triệu|đồng)/iu.test(value)) {
       replaced.push(key);
       summary[key]=fallback[key];
@@ -52,9 +59,10 @@ export function reviewSummary(summary,vi,offer,goal,{product,customer}) {
   return replaced.length?{...summary,replaced}:summary;
 }
 
-export function reviewInput({key,exact,deliverable,basis,warnings}) {
+export function reviewInput({key,exact,deliverable,basis,warnings},separateCash) {
   const notice=warnings?.length?{needsRevision:warnings}:{};
   if (key==="sales") return {key,...notice,...(exact?{verifiedQuote:exact}:{})};
+  if (key==="finance" && separateCash) return {key,...notice,separateReview:true};
   if (key==="finance") return {key,...notice,ledger:exact?.split("\n").filter(row=>
     /^(Dòng tiền ròng|Net cash flow|Cash in|Cash out|Thu|Chi) · /.test(row))};
   return warnings?.length?{key,...notice}:{key,deliverable,basis};

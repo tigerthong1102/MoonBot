@@ -203,7 +203,7 @@ export function localObjectives(http,execute) {
             operations:"deliverable must be an ordered checklist of at least three actions with a relative deadline and proposed owner for each. Record actual responses including zero. Never assume a minimum number of signups. First get owner approval. Use the stated goal, not a generic ordering workflow.",
             marketing:"deliverable must start with actual ready-to-review post text with a call to action. Write only customer-facing copy. Exclude internal targets, counts, signup status and ad budget. Use no digits. Put one proposed written channel and timing relative to approval in next. Invite a reply, never offer a demo, link or file. Do not propose phone calls. Do not describe a strategy instead."+(linked?" In basis discuss the n8n excerpt and its relevance or lack thereof. Do not imply market demand or mention competitor terms in the post.":""),
             sales:fields.locale==="vi"
-              ?"Bạn là nhân viên tư vấn. Hãy hỏi trực tiếp người mua một câu ngắn bắt đầu bằng Bạn và kết thúc bằng dấu hỏi. Hỏi về nhu cầu sử dụng cụ thể còn thiếu, chẳng hạn cách làm việc, định dạng hoặc phạm vi cần dùng. Không trả lời thay người mua, không lặp lại yêu cầu, số lượng, giá, khuyến mãi hay hạn giao. Không chào hỏi."
+              ?"Bạn là nhân viên tư vấn. Hãy hỏi trực tiếp người mua một câu ngắn bắt đầu bằng Bạn và kết thúc bằng dấu hỏi. Hỏi cách người mua muốn thực hiện công việc, chẳng hạn cách phối hợp, định dạng hoặc đầu vào cần dùng. Nếu đã biết số người, hãy hỏi cách họ chia sẻ công việc. Không trả lời thay người mua, không lặp lại yêu cầu, số lượng, giá, khuyến mãi hay hạn giao. Không chào hỏi."
               :"Ask the buyer one short direct question starting with What or How and ending in a question mark. Ask about an unresolved practical need such as workflow or file format. Never repeat their terms, quantity, price or delivery requests. No greeting or claims.",
             finance:"Select one recorded category in basis. In deliverable ask one specific question about which receipt or invoice justifies the selected cost. Use simple words. End with ?. No amounts, figures, vendor names, dates, conclusions or other categories.",
             research:"deliverable must discuss the actual n8n pricing excerpt. Explicitly distinguish evidence about this competitor from assumptions about market demand.",
@@ -228,6 +228,7 @@ export function localObjectives(http,execute) {
           for (const literal of [fields.customer,fields.product,fields.seller,fields.audience]) if (literal) copy=copy.replaceAll(literal,"");
           if (["sales","marketing"].includes(key) && /[0-9$€₫%]/.test(copy)) warnings.push("terms");
           if (Object.values(answer).some(calendarDate)) warnings.push("calendar_date");
+          if (key==="marketing" && !linked) answer.basis=fields.product;
           if (finance) financeReview(fields,answer,warnings);
           if (sales) salesReview(fields,answer,warnings);
           const exact=key==="finance"?fields.report:key==="sales"?record.profile.quote:undefined;
@@ -237,9 +238,10 @@ export function localObjectives(http,execute) {
         }});
       current();
       check(end==="completed" && objective.answers.length===roles.length,"opc_local_failed");
-      const proposedSummary=await ask("ken","You are editing a future plan before launch. Preserve the approved product scope. Address the founder in every recommendation. Assign internal work only to the founder. Never delegate to customers. Use the ledger only for internal review, independently of sales. No conclusions about profit or expense purpose. The supplied quote is authoritative for its stated scope. Never repeat JSON keys. Customer questions are requests, not facts. Leave amounts in the source panel. Never infer costs or dependencies from external references. Do not repeat draft errors or unconfirmed requests. No launch or outreach has started. In decision write a proposed action starting with a verb. In risks identify a concrete issue within the draft content. In next write the first check for the owner. Never report on actual progress, success, failure or number of existing customers.",
-        {goal,product:record.profile.product,results:objective.answers.map(reviewInput)},["decision","risks","next"]);
-      const summary=reviewSummary(proposedSummary,record.profile.locale==="vi",offer,goal,record.profile);
+      const separateCash=roles.includes("sales") && roles.includes("finance");
+      const proposedSummary=await ask("ken","You are editing a future plan before launch. Preserve the approved product scope. Address the founder in every recommendation. Assign internal work only to the founder. Never delegate to customers. Where cash is reviewed separately, discuss sales scope and leave out all financial analysis. A quote is never evidence of a sale, payment or revenue. No conclusions about profit or expense purpose. The supplied quote is authoritative for its stated scope. Never repeat JSON keys. Customer questions are requests, not facts. Leave amounts in the source panel. Never infer costs or dependencies from external references. Do not repeat draft errors or unconfirmed requests. No launch or outreach has started. In decision write a proposed action starting with a verb. In risks identify a concrete issue within the draft content. In next write the first check for the owner. Never report on actual progress, success, failure or number of existing customers.",
+        {goal,product:record.profile.product,results:objective.answers.map(answer=>reviewInput(answer,separateCash))},["decision","risks","next"]);
+      const summary=reviewSummary(proposedSummary,record.profile.locale==="vi",offer,goal,record.profile,roles);
       return save({...objective,status:"review",summary,finishedAt:Date.now()});
     } catch(error) {
       if (active.signal.aborted && !closed) {

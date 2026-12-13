@@ -1,6 +1,6 @@
 import { payosBilling } from "./payos.mjs";
 import { exposure } from "./exposure.mjs";
-import { spendable, enabledModels } from "./allowance.mjs";
+import { spendable, enabledModels, windowsFor } from "./allowance.mjs";
 import { streamWork } from "./streaming.mjs";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -28,6 +28,7 @@ function visiblePlan(s, p) {
 }
 function account(s, owner) {
   const g = s.current(owner);
+  const windows=g && windowsFor(s,g);
   const c = s.contract(owner);
   const latest = s.catalog.read();
   const restart = s.restartable(c);
@@ -68,7 +69,8 @@ function account(s, owner) {
       used: g.spent - g.pending,
       pending: g.pending,
       remaining: Math.max(0, g.credits - g.spent),
-      spendable: spendable(s, g, visible.find((p) => p.id === g.plan).models),
+      windows,
+      spendable: spendable(s, g, visible.find((p) => p.id === g.plan).models,windows),
       allowance: g.credits,
       ceiling: g.ceiling,
       frozen: g.frozen,

@@ -126,3 +126,24 @@ it("distinguishes missing, stale, changed and unrelated terms",()=>{
   }
   expect(render({role:"finance"}).textContent).not.toContain("120.000");
 });
+
+it("requires source permission, honors each explicit model and shows the remaining call count",()=>{
+  const request=vi.fn();
+  const objective={id:"run",status:"proposed",roles:["research","film"],autoTeam:true,plan:{research:"Read",film:"Create"},
+    calls:[{},{}],limit:5,model:"director:9b",answers:[],sourceUrl:"https://support.google.com/youtube/answer/1311392?hl=en",
+    roster:{choices:[{name:"director:9b"},{name:"worker:3b"}],recommended:{film:"director:9b",research:"worker:3b"}}};
+  const view=goalView({id:"co",revision:9,objective},{node,locale:"vi",request,t:k=>k});
+  const [first,second]=view.querySelectorAll("select");
+  expect(first.value).toBe("director:9b");
+  expect(second.value).toBe("director:9b");
+  first.value="worker:3b";
+  const approve=view.querySelector("button");
+  expect(approve.disabled).toBe(true);
+  expect(view.textContent).toContain("tối đa còn lại · 3");
+  const consent=view.querySelector("input[type=checkbox]");
+  consent.checked=true;
+  consent.dispatchEvent(new Event("change"));
+  approve.click();
+  expect(request).toHaveBeenCalledWith("kenApprove",expect.objectContaining({model:"director:9b",publicResearch:true,
+    departmentModels:{research:"worker:3b",film:"director:9b"}}));
+});

@@ -1,3 +1,4 @@
+import {filmPlayer} from "./opc-animation.js";
 import {objectiveContract,specialistIds} from "../apps/ai-pilot/opc-objective.js";
 
 let en,vi;
@@ -18,7 +19,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   const scope={id,revision,confirm:id,objective:o?.id,attempt:o?.attempt};
   const box=node("section");
   box.dataset.ken="";
-  const names={ken:"Ken",sales:t("kenGoal.sales"),operations:t("kenGoal.operations"),
+  const names={ken:"Ken",film:t("kenGoal.film"),sales:t("kenGoal.sales"),operations:t("kenGoal.operations"),
     marketing:t("kenGoal.marketing"),finance:t("kenGoal.finance"),research:t("kenGoal.research")};
   const states={planning:t("kenGoal.planning"),proposed:t("kenGoal.proposed"),
     running:t("kenGoal.running"),review:t("kenGoal.review"),
@@ -76,6 +77,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     history.append(node("summary",t("kenGoal.archived")+" · "+previous.goal));
     for (const answer of previous.answers) line(names[answer.key],answer.deliverable,history);
     line(t("kenGoal.previous"),previous.summary?.decision,history);
+    for (const m of previous.measurements??[]) line(t("kenGoal.reported"),t("kenGoal."+m.metric)+" · "+m.actual+"/"+m.target+" · "+m.source,history);
     history.append(node("p",previous.model+" · "+previous.calls.length+" "+t("kenGoal.calls")));
     box.append(history);
   }
@@ -90,6 +92,8 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     const field=node("label",t("installedModel"));
     field.append(model);
     box.append(description,field,node("p",t("kenGoal.quoteDisclosure")));
+    box.append(node("p",t("kenGoal.scope")));
+    const auto=button(t("kenGoal.auto"),()=>launch("kenPlan",{autoTeam:true,goal:goal.value.trim(),model:model.value.trim()}));
     const checks=new Map();
     for (const key of specialistIds) {
       const contract=objectiveContract(key,profile);
@@ -103,7 +107,9 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
       const roles=specialistIds.filter(k=>checks.get(k).checked);
       void launch("kenPlan",{roles,model:model.value.trim(),goal:goal.value.trim(),publicResearch:roles.includes("research")});
     });
-    const update=()=>{plan.disabled=!model.value.trim() || !goal.value.trim() || ![...checks.values()].some(c=>c.checked);};
+    const update=()=>{
+      auto.disabled=model.disabled || model.selectedOptions?.[0]?.disabled || !model.value.trim() || !goal.value.trim();
+      plan.disabled=!model.value.trim() || !goal.value.trim() || ![...checks.values()].some(c=>c.checked);};
     box.oninput=update;
     update();
     return box;
@@ -111,23 +117,54 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   line(t("goalField"),o.goal);
   const tokens=o.calls.reduce((n,c)=>n+(c.input??0)+(c.output??0),0);
   box.append(node("p",o.model+" · "+o.calls.length+"/"+o.limit+" · "+tokens+" "+t("kenGoal.tokens")+" · "+t("costs")));
+  if (o.outcome) line(t("kenGoal.reported"),t("kenGoal."+o.outcome.metric)+" · "+o.outcome.actual+"/"+o.outcome.target);
+  if (o.missing?.length) line(t("kenGoal.missing"),o.missing.map(k=>names[k]).join(", "));
+  if (o.found?.length) line(t("kenGoal.found"),o.found.map(x=>x.text).join("\n"));
+  const modelFields=new Map();
   if (o.plan) {
     if (o.constrained?.length) box.append(node("p",t("kenGoal.unsupportedPlan")+" · "+o.constrained.map(k=>names[k]||k).join(", ")));
     line(t("kenGoal.approach"),o.plan.strategy);
     line(t("kenGoal.checkFirst"),o.plan.questions);
-    for (const k of o.roles) line(names[k],o.plan[k]);
+    for (const k of o.roles) {
+      line(names[k],o.plan[k]);
+      if (o.team?.[k]) box.append(node("p",o.team[k].name));
+      else if (o.roster && o.status==="proposed") {
+        const label=node("label",names[k]+" · "+t("kenGoal.recommend")+" "+o.roster.recommended[k]);
+        const select=node("select");
+        for (const model of o.roster.choices) {
+          const option=node("option",model.name);
+          option.value=model.name;
+          select.append(option);
+        }
+        select.value=o.model;
+        label.append(select);
+        box.append(label);
+        modelFields.set(k,select);
+      }
+    }
   }
   if (o.status==="proposed" && !data.paused && !data.stale) {
-    box.append(node("p",t("kenGoal.execution")+" · "+(o.limit-1)));
+    box.append(node("p",t(o.autoTeam?"kenGoal.runTeam":"kenGoal.execution")+" · "+(o.limit-o.calls.length)));
+    let allow;
     if (o.roles.includes("research")) {
-      box.append(node("p","https://n8n.io/pricing/"));
-      if (o.roles.includes("marketing")) box.append(node("p",t("kenGoal.sameSnapshot")));
+      if (o.autoTeam) allow=checkbox(box,t("kenGoal.read")+" · "+o.sourceUrl);
+      else box.append(node("p","https://n8n.io/pricing/"));
+      if (!o.autoTeam && o.roles.includes("marketing")) box.append(node("p",t("kenGoal.sameSnapshot")));
     }
-    button(t("kenGoal.approve"),()=>launch("kenApprove",{model:o.model,limit:o.limit}));
+    const approve=button(t("kenGoal.approve"),()=>launch("kenApprove",{model:o.model,limit:o.limit,
+      ...(o.autoTeam?{publicResearch:!!allow?.checked,departmentModels:Object.fromEntries([...modelFields].map(([k,field])=>[k,field.value]))}:{})}));
+    if (allow) {
+      approve.disabled=true;
+      allow.onchange=()=>{approve.disabled=!allow.checked;};
+    }
   }
   for (const a of o.answers) {
     const item=node("details");
     item.append(node("summary",names[a.key]+" · "+a.source));
+    if (a.film && !a.warnings?.length) {
+      item.open=true;
+      item.append(filmPlayer(a.film,t("kenGoal.play")));
+    }
     line(t("kenGoal.draft"),a.deliverable,item);
     line(t("kenGoal.verified"),a.exact,item);
     if (a.evidence) line(a.evidence.url,a.evidence.excerpt,item);
@@ -141,7 +178,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
       if (a.warnings.includes("missing_citation")) item.append(node("p",t("kenGoal.citation")));
       item.append(node("p",t("kenGoal.corrections")));
     }
-    if (o.status==="review" && o.limit<o.roles.length+6 && !data.paused && !data.stale) {
+    if (o.status==="review" && o.limit<o.roles.length+6+Number(!!o.autoTeam) && !data.paused && !data.stale) {
       const feedback=node("textarea");
       feedback.maxLength=300;
       const label=node("label",t("kenGoal.feedback").replace("{role}",names[a.key]));
@@ -178,7 +215,48 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     check.onchange=()=>{accept.disabled=!check.checked || o.answers.some(a=>a.warnings?.length);};
     button(t("reject"),()=>request("kenReject",scope));
   }
-  if (o.status==="blocked") box.append(node("p",t(o.reason)||t("kenGoal.verify")));
+  if (o.status==="accepted" && !data.paused && !data.stale) {
+    const panel=node("details"),last=o.measurements?.at(-1);
+    panel.append(node("summary",t("kenGoal.measure")));
+    for (const m of o.measurements??[]) {
+      line(t("kenGoal.reported"),t("kenGoal."+m.metric)+" · "+m.actual+"/"+m.target+" · "+t("kenGoal.gap")+" "+m.gap+" · "+m.source,panel);
+    }
+    const metric=node("select");
+    for (const key of ["views","leads","orders","tests"]) {
+      const option=node("option",t("kenGoal."+key));
+      option.value=key;
+      metric.append(option);
+    }
+    panel.append(metric);
+    const field=(key,type)=>{
+      const label=node("label",t("kenGoal."+key)),input=node("input");
+      input.type=type;
+      label.append(input);
+      panel.append(label);
+      return input;
+    };
+    const target=field("target","number"),actual=field("actual","number"),source=field("evidence","text");
+    source.maxLength=160;
+    target.min=1;
+    actual.min=0;
+    if (last) {
+      metric.value=last.metric;
+      target.value=last.target;
+      target.disabled=metric.disabled=true;
+    }
+    const save=button(t("kenGoal.measure"),()=>request("kenMeasure",{...scope,metric:metric.value,target:target.valueAsNumber,
+      actual:actual.valueAsNumber,source:source.value,confirmMeasurement:true}),panel);
+    save.disabled=true;
+    panel.oninput=()=>{save.disabled=!target.value || !actual.value || !source.value.trim() || !target.checkValidity() || !actual.checkValidity();};
+    box.append(panel);
+    if (last) {
+      panel.open=true;
+      box.append(node("p",t("kenGoal.scope")));
+      button(t("kenGoal.adapt"),()=>launch("kenPlan",{autoTeam:true,goal:o.goal,followUp:o.id,model:o.model}));
+    }
+  }
+  if (o.status==="blocked") box.append(node("p",o.autoTeam && o.reason==="opc_research_failed"?
+    t("kenGoal.verify")+" · "+o.sourceUrl:t(o.reason)||t("kenGoal.verify")));
   if (["running","planning"].includes(o.status)) {
     box.append(node("p",t("kenGoal.interrupted")));
     button(t("kenGoal.stop"),()=>request("kenStop",scope));

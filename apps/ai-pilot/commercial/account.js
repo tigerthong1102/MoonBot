@@ -97,6 +97,20 @@ async function manage(action, plan) {
 function renderAdmin(data) {
   const root = el("admin");
   root.replaceChildren();
+  const cents = (value) => (value === null ? "chưa xác định" : usd(value * 10000));
+  const f = data.totals;
+  node(
+    root,
+    "p",
+    "Doanh thu thử trước thuế " +
+      cents(f.gross) +
+      " · Phí giao dịch " +
+      cents(f.processing) +
+      " · Hoa hồng ghi nhận " +
+      cents(f.referral),
+  );
+  node(root, "p", "AI đã đối soát " + usd(f.total) + " · Đang giữ " + usd(f.pending));
+  node(root, "p", "Ước tính còn lại với phí nạp 5,5%, chưa trừ vận hành và hỗ trợ · " + cents(f.estimate));
   for (const item of data.controls) {
     const actionName = item.paused ? "resume" : "pause";
     action(root, (item.paused ? "Bật " : "Tạm dừng ") + item.scope, () => control(actionName, item.scope));
@@ -111,7 +125,17 @@ function renderAdmin(data) {
     const reference = op === "paid" ? window.prompt("Mã thanh toán đã thực hiện bên ngoài") : null;
     renderAdmin(await api("admin", { action: op, subject: target, confirm, reference }));
   }
-  node(root, "pre", JSON.stringify(data, null, 2));
+  for (const [key, title] of Object.entries({
+    accounts: "Tài khoản và kỳ sử dụng",
+    holds: "Chờ đối soát",
+    events: "Thông báo Paddle cần xử lý",
+    commissions: "Hoa hồng",
+    history: "Nhật ký thao tác",
+  })) {
+    const section = node(root, "details", "");
+    node(section, "summary", title + " (" + data[key].length + ")");
+    for (const row of data[key]) node(section, "pre", JSON.stringify(row, null, 2));
+  }
 }
 async function refresh() {
   const a = await api("account");

@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import { Ledger } from "../ledger.mjs";
 import { acquireLedger } from "../restore-guard.mjs";
 import { accountServer } from "./account.mjs";
+import { randomBytes, randomUUID } from "node:crypto";
+import { inference } from "./inference.mjs";
 import { periods } from "./periods.mjs";
 
 test("account session, sign out, revoked issuer and administrator boundaries", async (t) => {
@@ -25,7 +27,21 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
       return { id: token.split("@")[0], email: token };
     },
   };
-  const server = accountServer(s, config, {}, {}, client);
+  const ai = inference(
+    s,
+    {
+      ...config,
+      environment: "sandbox",
+      workspace: randomUUID(),
+      guardrail: randomUUID(),
+      management: "fixture",
+      master: randomBytes(32),
+    },
+    async () => {
+      throw new Error("unexpected");
+    },
+  );
+  const server = accountServer(s, config, {}, ai, client);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => {
@@ -49,6 +65,16 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
     (await post("/login", "", { email: name + "@example.org" })).headers.get("set-cookie").split(";")[0];
   const a = await login("a"),
     b = await login("b");
+  const admin = await login("admin");
+  const dashboard = await (await post("/admin", admin)).json();
+  assert.equal(dashboard.totals.estimate, 0);
+  assert.ok(dashboard.controls.every((c) => c.paused === 1));
+  assert.equal((await post("/admin", admin, { action: "resume", subject: "inference" })).status, 409);
+  assert.equal(
+    (await post("/admin", admin, { action: "resume", subject: "inference", confirm: "resume:inference" })).status,
+    200,
+  );
+  assert.equal(s.get("SELECT paused FROM ai_controls WHERE scope='inference'").paused, 0);
   const profile = await (await post("/account", a)).json();
   assert.equal(profile.email, "a@example.org");
   assert.equal((await post("/admin", a)).status, 403);

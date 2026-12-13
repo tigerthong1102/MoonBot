@@ -3,9 +3,19 @@ import { requireState as check } from "./periods.mjs";
 import { Fault } from "../ledger.mjs";
 
 export async function receiveChat(response, model, onDelta, remember) {
-  const result = await consumeMobileStream(response, { delta: onDelta }, remember, {
+  let received = false;
+  const result = await consumeMobileStream(response, { delta: onDelta }, undefined, {
     parse(data) {
       const event = JSON.parse(data);
+      // Persist only the first valid receipt even if the frame itself must be rejected.
+      if (!received) {
+        check(
+          typeof event?.id === "string" && /^gen-[A-Za-z0-9_-]{1,200}$/.test(event.id),
+          "pending_reconciliation",
+        );
+        remember(event.id);
+        received = true;
+      }
       check(
         [model, model + "-2025-04-14"].includes(event.model) && event.usage?.is_byok !== true,
         "pending_reconciliation",

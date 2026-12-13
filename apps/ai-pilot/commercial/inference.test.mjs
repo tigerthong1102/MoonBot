@@ -3,7 +3,7 @@ import test from "node:test";
 import { randomUUID, randomBytes } from "node:crypto";
 import { Ledger, digest } from "../ledger.mjs";
 import { periods } from "./periods.mjs";
-import { inference, models, micros } from "./inference.mjs";
+import { inference, models, micros, openRouter } from "./inference.mjs";
 function fixture() {
   const s = periods(new Ledger(":memory:"), "sandbox");
   const config = {
@@ -80,6 +80,8 @@ function fixture() {
     if (path === "chat/completions") {
       const id = "gen-" + randomUUID();
       calls.push({ id, key, body });
+      if (options.reject)
+        return openRouter(async () => Response.json({ error: { code: 429 } }, { status: 429 }))(path, key, body);
       if (options.interrupt) throw new Error("timeout");
       return {
         id,
@@ -176,4 +178,14 @@ test("missing completion cost preserves generation for later provider evidence",
   options.pending = false;
   assert.equal(await ai.reconcile("a", row.request), 4);
   assert.equal(s.current("a").spent, 4);
+});
+test("explicit non-billable rejection releases the hold without repeating dispatch", async () => {
+  const { draft, s, calls, options } = fixture();
+  options.reject = true;
+  await assert.rejects(draft("a"), /router_429/);
+  assert.equal(calls.length, 1);
+  assert.equal(s.current("a").spent, 0);
+  assert.equal(s.current("a").pending, 0);
+  options.reject = false;
+  assert.equal((await draft("a")).cost, 4);
 });

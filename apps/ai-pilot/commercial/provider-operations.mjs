@@ -1,3 +1,4 @@
+import { sandboxFunding, creditMicros } from "./funding.mjs";
 import { requireState as check } from "./periods.mjs";
 
 export async function stagingBudget(api, management, workspace) {
@@ -13,26 +14,29 @@ export async function stagingBudget(api, management, workspace) {
   return data.limit_usd;
 }
 
+export function providerFunding(s, api, management, workspace, prepaid) {
+  return sandboxFunding(s, async () => {
+    const limit = await stagingBudget(api, management, workspace);
+    let credits = null;
+    try {
+      const { data } = await api("credits", management);
+      credits = creditMicros(data);
+    } catch (error) {
+      // Only a scoped-key denial can use an independent, time-limited prepaid declaration.
+      if (error?.message === "router_403" && prepaid?.workspace === workspace)
+        return { limit, credits, prepaid };
+    }
+    return { limit, credits };
+  });
+}
+
 // Generation details can lag the completion by minutes.
 const retrySeconds = [15, 30, 30, 30, 60, 240, 1440, 3600];
 
-export function providerOperations(s, api, management, workspace, reconcile) {
+export function providerOperations(s, reconcile) {
   s.db
     .exec(`CREATE TABLE IF NOT EXISTS ai_retries(owner TEXT,request TEXT,attempts INTEGER NOT NULL,nextAt INTEGER NOT NULL,
  PRIMARY KEY(owner,request),FOREIGN KEY(owner,request) REFERENCES ai_evidence(owner,request));`);
-  async function funding() {
-    const limit = await stagingBudget(api, management, workspace);
-    let status = "unknown";
-    try {
-      const { data } = await api("credits", management);
-      const { total_credits: total, total_usage: usage } = data;
-      if (Number.isFinite(total) && Number.isFinite(usage) && total >= 0 && usage >= 0)
-        status = total - usage >= limit ? "funded" : "low";
-    } catch {
-      /* A workspace-scoped key may not read aggregate account credits. */
-    }
-    return { limit, status, at: Date.now() };
-  }
   let running = false;
   async function drain() {
     if (running) return;
@@ -68,5 +72,5 @@ export function providerOperations(s, api, management, workspace, reconcile) {
       running = false;
     }
   }
-  return { funding, drain };
+  return { drain };
 }

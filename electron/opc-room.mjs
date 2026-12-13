@@ -40,10 +40,12 @@ export async function discuss(job,ask) {
   const privateRole=target==="sales" || target==="finance";
   const own=item && !item.warnings.length?{assignment:job.plan[target],next:item.next,
     draft:privateRole?undefined:item.deliverable.slice(0,800)}:undefined;
-  const context=target==="ken"?{strategy:job.plan.strategy,decision:job.summary.decision,risks:job.summary.risks,
+  const film=job.answers.find(a=>a.key==="film" && !a.warnings.length);
+  const context=target==="ken"?{decision:job.summary.decision,
+    existingFilm:film?{title:film.film.captions[0],test:film.next}:undefined,
     outcome:job.measurements?.at(-1)?.gap,check:job.locality?.check}:undefined;
   const reply=await ask(target,
-    "Respond to the founder in this private project discussion as the designated team member. Answer the question with a practical proposal and name who should verify it. No external action has occurred. Never assert approval, legal compliance, money or results. A checked draft is not a business outcome. Do not invent details.",
+    "Reply as target. All listed drafts already exist. Reuse them. Give the cheapest next test, responsible role and observable evidence of willingness to pay where relevant. Never report contact, compliance or income. No publication or spending.",
     {target,question,tasks,shared,own,context},["answer"],item?.task);
   return reply.answer;
 }

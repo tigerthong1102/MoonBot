@@ -298,3 +298,10 @@ it("keeps the company name when a buyer shares one word and never treats a quote
   expect(summary.replaced).toEqual(["risks","next"]);
   expect(summary.risks).not.toContain("Đã thu");
 });
+
+it("does not treat English word fragments as the customer An",async()=>{
+  const {reviewSummary}=await import("./opc-results.mjs");
+  const fields={decision:"Plan a small launch after approval",risks:"Confirm the channel",next:"Review scope and terms"};
+  const summary=reviewSummary({...fields},false,()=>false,"Goal",{name:"Studio",customer:"An",product:"Calendar"},["operations"]);
+  expect(summary).toEqual(fields);
+});

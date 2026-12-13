@@ -25,7 +25,6 @@ function input(body,config,owner,quote) {
 
 export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>performance.now()) {
   const {db}=ledger;
-  // Only the commercial scheduler supports a model pinned to each approved job.
   const settingsFor = model => gateway.commercialPeriod === true ? readConfig(model) : readConfig();
   db.exec(`CREATE TABLE IF NOT EXISTS ai_schedule_generations(owner TEXT PRIMARY KEY,generation INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS ai_schedule_quotes(owner TEXT NOT NULL,id TEXT NOT NULL,fingerprint TEXT NOT NULL,

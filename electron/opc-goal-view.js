@@ -1,3 +1,4 @@
+import {roomPanel} from "./opc-room-view.js";
 import {placeEditor,displayPlace} from "./opc-place.js";
 import {filmPlayer} from "./opc-animation.js";
 import {objectiveContract,specialistIds} from "../apps/ai-pilot/opc-objective.js";
@@ -182,7 +183,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
       if (a.warnings.includes("missing_citation")) item.append(node("p",t("kenGoal.citation")));
       item.append(node("p",t("kenGoal.corrections")));
     }
-    if (o.status==="review" && o.limit<o.roles.length+6+Number(!!o.autoTeam) && !data.paused && !data.stale) {
+    if (o.status==="review" && o.limit<o.roles.length+6+Number(!!o.autoTeam)+(o.room?.length??0) && !data.paused && !data.stale) {
       const feedback=node("textarea");
       feedback.maxLength=300;
       const label=node("label",t("kenGoal.feedback").replace("{role}",names[a.key]));
@@ -212,6 +213,8 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     line(t("kenGoal.check"),o.summary.risks);
     line(t("kenGoal.next"),o.summary.next);
   }
+  if (o.autoTeam && o.team && ["review","accepted"].includes(o.status) && !data.paused && !data.stale)
+    box.append(roomPanel(o,{node,t,names,scope,button,request,launch}));
   if (o.status==="review" && !data.paused && !data.stale) {
     const check=checkbox(box,t("checkedFacts"));
     const accept=button(t("accept"),()=>request("kenAccept",{...scope,checkedFacts:check.checked}));

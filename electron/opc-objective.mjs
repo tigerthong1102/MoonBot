@@ -1,3 +1,4 @@
+import {openTurn,checkTask,discuss,finishTurn} from "./opc-room.mjs";
 import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
 import {adjust,intervention,assemble,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
 import {produceShort} from "./opc-film.mjs";
@@ -77,7 +78,10 @@ export function localObjectives(http,execute) {
     if (action==="kenStop") {
       if (!objective || objective.id!==body.objective || objective.attempt!==body.attempt || !["planning","running"].includes(objective.status)) return {error:"opc_changed"};
       if (controller?.company===id) controller.abort();
-      try { return save({...objective,status:"stopped",calls:objective.calls.map(c=>c.status==="running"?{...c,status:"unknown"}:c)}); } catch { return {error:"opc_changed"}; }
+      try {
+        const stopped={...objective,status:"stopped",calls:objective.calls.map(c=>c.status==="running"?{...c,status:"unknown"}:c)};
+        return save(objective.returnTo?finishTurn(stopped,"stopped"):stopped);
+      } catch { return {error:"opc_changed"}; }
     }
     if (controller) return {error:"opc_busy"};
     const active=new AbortController();
@@ -102,14 +106,17 @@ export function localObjectives(http,execute) {
         check(action==="kenReject" || (body.checkedFacts===true && !objective.answers.some(a=>a.warnings?.length)),"opc_invalid");
         return save({...objective,status:action==="kenAccept"?"accepted":"rejected",reviewedAt:Date.now()});
       }
+      if (action==="kenTrack") return save(checkTask(objective,body));
       if (action==="kenMeasure") return save({...objective,measurements:observe(objective,body)});
       const planning=action==="kenPlan",correcting=action==="kenCorrect";
       const auto=planning && body.autoTeam===true;
       let correction;
-      if (correcting) {
+      const meeting=action==="kenMeet";
+      if (meeting) objective=openTurn(objective,body);
+      else if (correcting) {
         check(objective?.status==="review" && objective.id===body.objective && objective.roles.includes(body.role) &&
           objective.source===record.profile.updatedAt && body.model===objective.model && body.limit===objective.limit+2 &&
-          objective.limit<rolesLimit(objective.roles)+Number(!!objective.autoTeam) && plain(body.feedback,300),"opc_invalid");
+          objective.limit<rolesLimit(objective.roles)+Number(!!objective.autoTeam)+(objective.room?.length??0) && plain(body.feedback,300),"opc_invalid");
         correction={role:body.role,feedback:body.feedback,at:Date.now()};
         objective={...objective,limit:body.limit,correction,status:"running",summary:null};
       }
@@ -167,6 +174,7 @@ export function localObjectives(http,execute) {
         current();
         const call={id:randomUUID(),parent:objective.id,role,model,dependsOn:role==="ken"?
           (planning?objective.calls.map(c=>c.id):objective.answers.map(a=>a.task)):[objective.calls[objective.autoTeam?1:0].id],startedAt:Date.now(),status:"running"};
+        if (meeting) call.roomTurn=objective.room.length;
         if (dependency) call.dependsOn.push(...[dependency].flat());
         save({...objective,digest:objective.digest??installed.digest,calls:[...objective.calls,call]});
         const result=await query(http,"chat",signal,{model,format:format(keys,constraints),stream:false,think:false,
@@ -181,6 +189,11 @@ export function localObjectives(http,execute) {
         const answer=JSON.parse(result.message.content);
         check(Object.keys(answer).length===keys.length && keys.every(k=>plain(answer[k],1200)),"opc_local_failed");
         return answer;
+      }
+      if (meeting) {
+        const answer=await discuss(objective,ask);
+        current();
+        return save(finishTurn(objective,"answered",answer));
       }
       if (auto) {
         const {roles,missing,found,source,lead}=await assemble(ask,objective.goal,record.profile,objective.outcome);
@@ -253,7 +266,7 @@ export function localObjectives(http,execute) {
               locale:record.profile.locale,outcome:objective.outcome,experiment:objective.variable?objective.plan.strategy:undefined,correction:correction?.feedback},evidence);
             const answer={...result,key,source:record.profile.source,task:objective.calls.at(-1).id};
             const answers=correction?objective.answers.map(a=>a.key===key?answer:a.key==="marketing"?
-              {...a,warnings:[...new Set([...a.warnings,"stale_film"])]}:a):[...objective.answers,answer];
+              {...a,checkedAt:null,warnings:[...new Set([...a.warnings,"stale_film"])]}:a):[...objective.answers,answer];
             save({...objective,answers});
             return {ran:true,outcome:"settled",replyText:answer.deliverable};
           }
@@ -346,9 +359,13 @@ export function localObjectives(http,execute) {
     } catch(error) {
       if (active.signal.aborted && !closed) {
         const latest=read();
-        if (latest?.objective?.attempt===objective?.attempt && latest?.objective?.status==="stopped") return {data:latest};
+        if (latest?.objective?.attempt===objective?.attempt && (latest?.objective?.status==="stopped" || latest?.objective?.room?.at(-1)?.status==="stopped")) return {data:latest};
       }
       if(started && !closed) {
+        if (objective.returnTo) {
+          const calls=objective.calls.map(c=>c.status==="running"?{...c,status:"unknown"}:c);
+          try { return save(finishTurn({...objective,calls},"failed")); } catch { return {error:"opc_changed"}; }
+        }
         try { return save({...objective,status:"blocked",reason:error instanceof Fault?error.message:"opc_local_failed",
           calls:objective.calls.map(c=>c.status==="running"?{...c,status:"unknown"}:c)}); } catch {}
       }

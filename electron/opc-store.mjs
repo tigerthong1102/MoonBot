@@ -51,7 +51,7 @@ function workspace(file,http,owner,save,load,current) {
       if (!body || typeof body !== "object" || Array.isArray(body) ||
           Object.hasOwn(body,"account") || Object.hasOwn(body,"owner")) return { error: "opc_invalid" };
       if (!goals && body.action==="localDraft") return drafts.generate(body);
-      if (body.action==="localDraft" || (goals && ["kenPlan","kenApprove","kenCorrect"].includes(body.action))) {
+      if (body.action==="localDraft" || (goals && ["kenPlan","kenApprove","kenCorrect","kenMeet"].includes(body.action))) {
         if (inferring) return {error:"opc_busy"};
         inferring=true;
         const task=body.action==="localDraft" ? drafts.generate(body) : goals.handle(body);

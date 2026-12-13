@@ -117,3 +117,24 @@ it("limits local retrieval to matched business notes and validates recorded coun
     expect(()=>observe({status:"accepted",id:"test"},{objective:"test",metric:"views",target:1,actual,source:"s",confirmMeasurement:true})).toThrow();
   }
 });
+
+it("keeps company discussion bounded, routes to the approved model and preserves task review",async()=>{
+  const {store,calls,execute}=await setup();
+  const review=(await store.run(execute)).data;
+  const item=review.objective.answers[2];
+  const checked=(await store.run({...execute,action:"kenTrack",role:item.key,task:item.task,checked:true,revision:review.revision})).data;
+  const turn={...execute,action:"kenMeet",target:"marketing",question:"Who checks the copy?",revision:checked.revision,limit:execute.limit+1};
+  expect((await store.run(turn)).error).toBe("opc_invalid");
+  const first=(await store.run({...turn,model:small})).data;
+  expect(first.objective.room[0].status).toBe("answered");
+  expect(calls.at(-1).model).toBe(small);
+  expect(calls.at(-1).data.tasks[2].checked).toBe(true);
+  expect(first.objective.status).toBe("review");
+  let data=first;
+  for (let i=2;i<=6;i++) data=(await store.run({...turn,revision:data.revision,limit:execute.limit+i,target:"ken"})).data;
+  expect(calls.at(-1).data.shared).toHaveLength(2);
+  expect(data.objective.room).toHaveLength(6);
+  expect((await store.run({...turn,target:"ken",revision:data.revision,limit:execute.limit+7})).error).toBe("opc_invalid");
+  expect(data.objective.answers).toEqual(checked.objective.answers);
+  expect(data.objective.summary).toEqual(checked.objective.summary);
+});

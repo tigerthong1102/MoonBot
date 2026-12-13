@@ -111,3 +111,14 @@ it("excludes the current segment and blocks an unchanged audience experiment",as
   },previous,"Studios",false,[]);
   expect(draft.warnings).toContain("unverified_reference");
 });
+
+it.each([
+  ["Light","Light follows a firefly that cannot cross the dark ocean until a lighthouse guides it home."],
+  ["Sorry","In Sorry a lost sailor apologizes to his family."],
+  ["Xin lỗi","Xin lỗi kể về một đom đóm không thể giúp bạn vượt biển."],
+])("allows story language about apologies and obstacles in %s",async (title,text)=>{
+  const {usableFilmCopy}=await import("./opc-choices.mjs");
+  expect(usableFilmCopy(text,title)).toBe(true);
+  expect(usableFilmCopy("I cannot write an introduction for "+title,title)).toBe(false);
+  expect(usableFilmCopy("Tôi không thể viết lời giới thiệu cho "+title,title)).toBe(false);
+});

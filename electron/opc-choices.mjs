@@ -114,8 +114,10 @@ export function salesActionsFor(roles,quote) {
 export function usableFilmCopy(text,title) {
   const normalize=value=>value.normalize("NFC").toLowerCase().replace(/\s+/gu," ").trim();
   const copy=normalize(text),name=normalize(title);
-  return !!name && copy.includes(name) && copy.replace(name,"").length>=10 &&
-    !/(?:không thể (?:thực hiện|đáp ứng|hỗ trợ|giúp|cung cấp|viết|tạo)|vi phạm chính sách|xin lỗi|dữ liệu đầu vào|\b(?:cannot|can['’]t|unable to|i refuse|as an ai|sorry|content policy)\b)/iu.test(copy);
+  if (!name || !copy.includes(name) || copy.replace(name,"").trim().length<10) return false;
+  const refusal=/\b(?:i|we) (?:cannot|can['’]t|refuse to|(?:am |are )?unable to) (?:write|comply|fulfil[l]?|assist|provide|help|complete|create|generate|respond|process)\b/u;
+  const rejected=/(?:không thể (?:thực hiện|đáp ứng|xử lý) (?:được )?yêu cầu|(?:tôi|chúng tôi|mình) không thể (?:hỗ trợ|giúp|cung cấp|viết|tạo)|dữ liệu đầu vào.{0,80}vi phạm chính sách)/u;
+  return !refusal.test(copy) && !rejected.test(copy);
 }
 
 export function campaignReview(fields,answer,warnings,invitation) {

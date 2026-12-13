@@ -12,7 +12,7 @@ import { needsDesktop } from "./mobile-desktop-task.mjs";
 import { sealDraft } from "../../electron/mobile-desktop-envelope.mjs";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { stripTypeScriptTypes } from "node:module";
+import { createRequire, stripTypeScriptTypes } from "node:module";
 import { createControlPlaneClient, ControlPlaneError } from "../../electron/control-plane-client.mjs";
 import { revokeWalletSessions } from "./accounts.mjs";
 import { inboxSkinCSS } from "../../cloudflare/control-plane/inbox/skin-css.mjs";
@@ -31,6 +31,8 @@ import { catalog, digest, Fault } from "./ledger.mjs";
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const inboxPublic = "../../cloudflare/control-plane/inbox/public/";
 const assets = new Map([
+  ["/mobile/mobile-work.js", ["./mobile-work.js","application/javascript"]],
+  ["/mobile/sheet-worker.js",["./commercial/sheet-worker.js","application/javascript"]],
   ["/mobile/mobile-commercial-ui.js", ["./mobile-commercial-ui.js", "application/javascript"]],
   ["/mobile/mobile-account-deletion-ui.js", ["./mobile-account-deletion-ui.js", "application/javascript"]],
   ["/mobile/inbox.css", [inboxPublic + "inbox.css", "text/css"]],
@@ -232,6 +234,11 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (companion && req.headers.origin && req.headers.origin !== origin.origin) throw new Fault(403, "origin_denied");
     if (!companion && method === "POST" && (req.headers.origin !== origin.origin || !req.headers["content-type"]?.startsWith("application/json")))
       throw new Fault(403, "origin_denied");
+    if (method === "GET" && path === "/mobile/sheet-reader.js") {
+      const bytes=readFileSync(createRequire(import.meta.url).resolve("xlsx/dist/xlsx.full.min.js"));
+      res.writeHead(200, { "content-type": "application/javascript; charset=utf-8" });
+      return res.end(bytes);
+    }
     if (method === "GET" && path === "/mobile/clipboard-write.js") {
       res.writeHead(200, { "content-type": "application/javascript; charset=utf-8" });
       return res.end(clipboard);

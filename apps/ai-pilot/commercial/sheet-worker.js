@@ -1,5 +1,5 @@
 // Read only the selected column in an isolated worker. Never evaluate workbook formulas.
-importScripts("/sheet-reader.js");
+importScripts("./sheet-reader.js");
 self.onmessage = ({ data: { bytes, column } }) => {
   try {
     const book = XLSX.read(bytes, {
@@ -8,10 +8,12 @@ self.onmessage = ({ data: { bytes, column } }) => {
       cellFormula: true,
       cellHTML: false,
       cellDates: true,
+      cellStyles: true,
     });
     const sheet = book.Sheets[book.SheetNames[0]];
     const bounds = XLSX.utils.decode_range(sheet["!ref"]);
     if (bounds.e.r > 500 || bounds.s.r !== 0 || book.Workbook?.Sheets?.[0]?.Hidden) throw Error();
+    if (sheet["!cols"]?.[XLSX.utils.decode_col(column)]?.hidden) throw Error();
     const values = [];
     for (let r = 1; r <= bounds.e.r; r++) {
       const cell = sheet[column + (r + 1)];

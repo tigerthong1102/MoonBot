@@ -24,6 +24,11 @@ async function open(path, connected, usage, failRefresh = false, waitForDraft) {
       if (failRefresh && requests.length) return Response.json({error:{code:"account_unavailable"}},{status:503});
       return Response.json(usage);
     }
+    if(url==="/mobile/commercial-work" && usage?.commercial) {
+      const data=JSON.parse(init.body);
+      requests.push(data);
+      return Response.json({task:data.task,steps:data.step+1,reply:"turn-"+data.step,role:"assistant",continuation:"next",cost:4,pending:0,commercial:usage.commercial});
+    }
     if (url === "/mobile/commercial-draft" && usage?.commercial) {
       const data=JSON.parse(init.body);
       requests.push(data);
@@ -147,4 +152,27 @@ it.each([true,false])("preserves paid replies across panel toggles, reopen befor
   await vi.waitFor(()=>expect(root.textContent).toContain("example reply"));
   expect(requests).toHaveLength(1);
   expect(root.querySelector("textarea").value).toBe("Thanks");
+});
+
+it("uses the plan for two explicit chat steps across usage panel reopens",async()=>{
+ const requests=await open("/mobile",true,{available:0,byokTodayUTC:{settled:0,pending:0},
+    commercial:{active:true,name:"Plus",models:["fixture/text"],remaining:1000000,
+      period:"p",end:Date.now()+10000,pending:0,allowance:10000000}});
+ const send=async n=>{
+    el("usage").open=true;
+    await vi.waitFor(()=>expect(el("usageReview").querySelector("details textarea")).toBeTruthy());
+    const box=el("usageReview").querySelector("details");
+    box.open=true;
+    const text=box.querySelector("textarea");
+    text.value="brief "+n;
+    text.dispatchEvent(new Event("input"));
+    box.querySelector("button").click();
+    await vi.waitFor(()=>expect(box.textContent).toContain("turn-"+n));
+ };
+ await send(0);
+ el("usage").open=false;
+ await vi.waitFor(()=>expect(el("usageReview").children).toHaveLength(0));
+ await send(1);
+ expect(requests).toHaveLength(2);
+ expect(requests[1]).toMatchObject({task:requests[0].task,step:1,kind:"chat",account:"fixture",period:"p",continuation:"next"});
 });

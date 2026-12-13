@@ -854,7 +854,7 @@ class CompanionClient(
         require(text.isNotBlank() && text.toByteArray().size <= 12000)
         val result: PlanReply = send(makeRequest("POST", "/api/commercial-draft", body = jsonBody(
             "account" to account, "id" to id, "period" to plan.period, "model" to model, "text" to text,
-        )))
+        )), twinRequestClient(300).newBuilder().retryOnConnectionFailure(false).build())
         require(result.account == account && result.id == id && result.commercial.period == plan.period && result.reply.isNotBlank())
         return result
     }

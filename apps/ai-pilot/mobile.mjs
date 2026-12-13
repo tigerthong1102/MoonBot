@@ -4,6 +4,7 @@ import { opcEntitled } from "./opc-commercial.mjs";
 import {nativeCompany} from "./opc-native.mjs";
 import { companyStore } from "./opc.mjs";
 import { phoneClock } from "./mobile-clock.mjs";
+import {companySchedules} from "./opc-scheduler.mjs";
 import { boundedRequest } from "./router.mjs";
 import { accountDeletion, deletionPreflight } from "./account-deletion.mjs";
 import { mobileModels } from "./mobile-models.mjs";
@@ -51,7 +52,7 @@ const assets = new Map([
 ]);
 const instructions = `You are ${MOBILE_ASSISTANT}, the AI ${MOBILE_TITLE} in StartupBot on a phone. Answer in the user's language. You can write, translate and explain text. You have no access to a computer, local files, apps, cloud agent or tools. If a request needs them, explain that it needs a connected computer. Never state that an external action was performed.`;
 
-export function mobileService(ledger, settings, gateway, http, readObject, reminders,routines) {
+export function mobileService(ledger, settings, gateway, http, readObject, reminders,routines,scheduleIssuer) {
   if (!settings.mobileOrigin) return null;
   const canEdit = settings.mobileReminderEditing === true;
   const origin = new URL(settings.mobileOrigin);
@@ -74,6 +75,11 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       return opcEntitled(db,owner,{opcOwners:settings.opcOwners});
     return opcEntitled(db,owner,settings);
   };
+  const schedules=companySchedules(ledger,company,scheduleIssuer,canUseCompany,routines.generation);
+  function revokeSchedules(owner) {
+    routines.revokeOwner(owner);
+    schedules.revoke(owner);
+  }
   const deletion=accountDeletion(ledger,accounts);
   const textSkills = mobileTextSkills();
   db.exec(`
@@ -335,7 +341,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         // Block this session and invalidate its scheduled work atomically.
         // A retry of an unconfirmed logout must not cancel newly created work.
         ledger.tx(() => {
-          if (sessions.beginLogout(session.hash)) routines?.revokeOwner(session.owner);
+          if (sessions.beginLogout(session.hash)) revokeSchedules(session.owner);
         });
         try { await accounts.signOut(session.token); } catch (error) {
           if (!(error instanceof ControlPlaneError)) throw error;
@@ -410,10 +416,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         const target = all ? null : body.sessionId;
         if (!all && (typeof target !== "string" || !target || target.length > 256)) throw new Fault(400, "invalid_session");
         let dispatched = false;
-        const retire = () => revokeWalletSessions(ledger, owner, target, () => routines?.revokeOwner(owner));
+        const retire = () => revokeWalletSessions(ledger, owner, target, () => revokeSchedules(owner));
         try {
           await accounts.revokeAccountSessions(session.token, target, () => {
-            revokeWalletSessions(ledger,owner,target,() => { requireCurrentSession(); routines?.revokeOwner(owner); });
+            revokeWalletSessions(ledger,owner,target,() => { requireCurrentSession(); revokeSchedules(owner); });
             dispatched = true;
           });
         } finally {
@@ -474,11 +480,17 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     }
     if (method === "POST" && path === "/mobile/opc") {
       if (body.account !== owner) throw new Fault(409,"account_changed");
+      const hosted=body.action==="schedule" && body.hosted===true;
+      const proof=hosted && canUseCompany(owner) ? await routines.issueProof(session.token) : undefined;
       return json(200,withSession(() => {
         ledger.requireOpen(owner);
         if (!["list","read","delete","revoke","pause","unschedule","cancelPlan"].includes(body.action) && !canUseCompany(owner))
           throw new Fault(403,"opc_disabled");
-        return company(owner,body);
+        if (hosted && session.scheduleGeneration!==routines.generation(owner)) throw new Fault(401,"signed_out");
+        const result=company(owner,body,{hosted});
+        if (hosted) schedules.bind(owner,result,proof);
+        else if (["unschedule","revoke","schedule"].includes(body.action)) schedules.remove(owner,body.id);
+        return result;
       }));
     }
     const today = since => admitHistory(() => {
@@ -917,7 +929,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       nativeTurn?.end();
     }
   }
-  return async (req,res,path,json) => {
+  const serve=async (req,res,path,json) => {
     const request = {};
     try {
       return await handle(req,res,path,json,request);
@@ -930,4 +942,6 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (request.afterCompletion) void request.afterCompletion().catch(() => {});
     }
   };
+  serve.tickCompany=schedules.tick;
+  return serve;
 }

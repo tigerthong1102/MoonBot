@@ -1,5 +1,5 @@
 import {founderToday,revealDraftSection} from "./opc-today.js";
-import {roleFor,workKinds} from "./opc-roles.js";
+import {readyFor,roleFor,workKinds} from "./opc-roles.js";
 import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
 import { companyText } from "./opc-copy.js";
@@ -282,6 +282,15 @@ export function installCompany({el,api,owner,locale,localOnly=false}) {
       content.append(confirmation);
     }
     if (tasks.length) content.append(outcomes(tasks));
+    if (data.pastOutcomes) {
+      const past = data.pastOutcomes;
+      const summary = node("details");
+      summary.append(node("summary",t("archived")+" · "+past.total));
+      for (const key of ["accepted","rejected","abandoned"]) summary.append(node("p",t(key)+" · "+past[key]));
+      summary.append(node("p",past.savedMinutes===null ? t("incomplete") : t("estimated")+" · "+past.savedMinutes));
+      if (past.local) summary.append(node("p","Ollama · "+past.local.calls+" × · "+past.local.input+" / "+past.local.output+" tokens · "+past.local.ms+" ms"));
+      content.append(summary);
+    }
     if (access === "pilot") {
       content.append(button("edit",()=>edit(scope,profile)));
       if (!profile.revoked) {
@@ -289,6 +298,21 @@ export function installCompany({el,api,owner,locale,localOnly=false}) {
         content.append(button(change,()=>request(change,scope)));
       }
       if (!paused) {
+        if (localOnly && !data.stale && !data.remaining?.length) {
+          const kinds=["marketing","sales"].filter(kind=>readyFor(kind,profile) && !tasks.some(task=>task.kind===kind));
+          if (kinds.length) {
+            const ai=node("details"), field=node("label",t("installedModel"));
+            const model=node("input");
+            model.placeholder="name:tag";
+            model.autocomplete="off";
+            model.spellcheck=false;
+            field.append(model);
+            ai.append(node("summary",t("useLocal")),node("p",t("localConsent")),field);
+            for (const kind of kinds) ai.append(button(kind+"AI",()=>request("localDraft",
+              {...scope,confirm:id,model:model.value.trim(),kind})));
+            content.append(ai);
+          }
+        }
         content.append(node("p",t("policy")),roles());
         for (const kind of ["week","brief","sales","marketing",...(profile.cash ? ["cash"] : [])]) {
           if (!tasks.some(task=>task.kind===kind))
@@ -302,6 +326,12 @@ export function installCompany({el,api,owner,locale,localOnly=false}) {
       const controls = workControls(data,{node,button,t,request,start});
       if (controls) content.append(controls);
     }
+    if (data.checks?.length) {
+      const log=node("details");
+      log.append(node("summary",t("nextHosted")+" · "+data.checks.length));
+      for (const check of data.checks) log.append(node("p",new Date(check.due).toLocaleString(locale)+" · "+t(check.status==="prepared"?"briefPrepared":check.status)));
+      content.append(log);
+    }
     if (data.schedule) {
       content.append(button("unschedule",()=>request("unschedule",scope)));
     } else if (!paused && access === "pilot") {
@@ -314,6 +344,21 @@ export function installCompany({el,api,owner,locale,localOnly=false}) {
       label.append(time);
       schedule.append(node("summary",t("daily")),node("p",t("schedulePolicy")),label,
         button("schedule",()=>request("schedule",{...scope,confirm:id,time:time.value,timeZone:zone})));
+      if (!localOnly) {
+        const frequency=node("select");
+        frequency.setAttribute("aria-label",t("hosted"));
+        const every=node("option",t("daily"));
+        every.value="";
+        frequency.append(every);
+        for (let day=0;day<7;day++) {
+          const option=node("option",new Date(Date.UTC(2023,0,1+day)).toLocaleDateString(locale,{weekday:"long",timeZone:"UTC"}));
+          option.value=String(day);
+          frequency.append(option);
+        }
+        schedule.append(node("h4",t("hosted")),node("p",t("hostPolicy")),frequency,
+          button("enableHosted",()=>request("schedule",{...scope,confirm:id,time:time.value,timeZone:zone,
+            hosted:true,...(frequency.value ? {weekday:Number(frequency.value)} : {})})));
+      }
       content.append(schedule);
     }
     for (const task of tasks) {
@@ -326,11 +371,25 @@ export function installCompany({el,api,owner,locale,localOnly=false}) {
         continue;
       }
       item.append(node("summary",t(task.kind)+" · "+t(task.status)),node("pre",task.output));
+      if (task.local) {
+        const {model,input,output,ms}=task.local;
+        item.append(node("p",t("localGenerated")+" · "+model+" · "+input+" / "+output+" tokens · "+ms+" ms"));
+      }
       const contract=roleFor(task.kind);
       if (task.roleVersion===contract.version && task.role===contract.role)
         item.append(node("p",t(task.role)+" · "+t(contract.approvalCheck)));
       if (task.status === "review" && access === "pilot") {
-        if (!data.stale) item.append(button("accept",()=>request("accept",{...scope,task:task.id})));
+        if (!data.stale && task.local) {
+          const facts=task.kind==="marketing" ? ["source","product","audience","brand"] : ["source","customer","question","product","quote"];
+          for (const key of facts) if (profile[key]) item.append(node("p",t(key)+" · "+profile[key]));
+          const check=node("input"), label=node("label");
+          check.type="checkbox";
+          const accept=button("accept",()=>request("accept",{...scope,task:task.id,checkedFacts:check.checked}));
+          accept.disabled=true;
+          check.onchange=()=>{accept.disabled=!check.checked;};
+          label.append(check,document.createTextNode(t("checkedFacts")));
+          item.append(label,accept);
+        } else if (!data.stale) item.append(button("accept",()=>request("accept",{...scope,task:task.id})));
         else if (paused) item.append(node("p",t("resumeFirst")));
         else item.append(button("opc_stale",()=>revealDraftSection(confirmation)));
         item.append(button("reject",()=>request("reject",{...scope,task:task.id})));

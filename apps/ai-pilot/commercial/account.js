@@ -13,6 +13,7 @@ const node = (parent, tag, text) => {
   return e;
 };
 const errors = {
+  opc_busy: "Máy chủ đang bận. Bước này chưa gọi AI. Có thể tiếp tục sau.",
   invalid_column: "Mỗi dòng cần một số nguyên, tối đa 500 dòng.",
   invalid_work: "Kiểm tra độ dài nội dung, số bước và ngân sách.",
   task_budget: "Đã dừng vì ngân sách của việc này không đủ cho bước tiếp theo.",
@@ -66,7 +67,7 @@ window.addEventListener("pageshow", (event) => {
     location.reload();
   }
 });
-async function api(path, data = {}) {
+async function api(path, data = {}, onDelta) {
   const ticket = epoch;
   const response = await fetch("/" + path, {
     method: "POST",
@@ -74,7 +75,34 @@ async function api(path, data = {}) {
     body: JSON.stringify({ ...data, view }),
     redirect: "error",
   });
-  const result = await response.json();
+  let result;
+  if (onDelta && response.headers.get("content-type")?.startsWith("application/x-ndjson")) {
+    let buffer = "";
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (ticket !== epoch) throw Error("Phiên đã thay đổi.");
+        buffer += value;
+        const lines = buffer.split("\n");
+        buffer = lines.pop();
+        for (const line of lines) {
+          const part = JSON.parse(line);
+          if (part.error === "signed_out" || part.error === "view_changed") {
+            clearView();
+            throw new Error("Vui lòng đăng nhập.");
+          }
+          if (part.error) throw Error(errors[part.error] ?? errors.pending_reconciliation);
+          if (part.text) onDelta(part.text);
+          if (part.result) result = part.result;
+        }
+      }
+      if (buffer || !result) throw Error(errors.pending_reconciliation);
+    } finally {
+      await reader.cancel().catch(() => {});
+    }
+  } else result = await response.json();
   if (ticket !== epoch) throw new Error("Phiên đã thay đổi.");
   if (result.error === "view_changed") {
     clearView();

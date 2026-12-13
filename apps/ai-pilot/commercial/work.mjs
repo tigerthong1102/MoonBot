@@ -109,7 +109,7 @@ export function workEngine(s, master, generate) {
       owner,
       task,
     );
-  return async function work(owner, input, authorize) {
+  return async function work(owner, input, authorize, onDelta) {
     const { task, kind, period, step, model, budget, operation } = input;
     await authorize();
     check(typeof task === "string" && uuid.test(task) && recipe.has(kind), "invalid_work");
@@ -194,6 +194,7 @@ export function workEngine(s, master, generate) {
             );
           s.run("INSERT INTO ai_steps VALUES(?,?,?,?,?)", owner, task, step, request, role);
         },
+        kind === "chat" ? onDelta : undefined,
       ),
     );
     await authorize();

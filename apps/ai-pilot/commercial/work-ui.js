@@ -121,7 +121,19 @@ export function workPanel({ api, usd, refresh, bind }) {
         do {
           progress.textContent = "Đang xử lý bước " + (active.step + 1) + "…";
           const question = text.value;
-          const result = await api("work", { ...active, operation: "step", model: model.value, text: question });
+          const stream = active.kind === "chat";
+          let draft = "";
+          const result = await api(
+            "work",
+            { ...active, operation: "step", model: model.value, text: question, stream },
+            stream
+              ? (delta) => {
+                  if (ticket !== epoch || active.done) return;
+                  draft += delta;
+                  progress.textContent = draft;
+                }
+              : undefined,
+          );
           if (ticket !== epoch) return;
           if (!active.step || active.kind === "chat") output.textContent += "Bạn\n" + question + "\n\n";
           output.textContent += labels[result.role] + " · " + model.value + "\n" + result.reply + "\n\n";

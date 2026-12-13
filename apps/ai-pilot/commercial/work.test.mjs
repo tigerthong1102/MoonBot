@@ -116,6 +116,30 @@ test("only the requested integer column can be totaled, no model-selected extern
   await assert.rejects(invalid.step(), /tool_result/);
   assert.equal(invalid.s.current("a").spent, 4);
 });
+test("streaming records one generation and one charge, incomplete stream holds until verified", async () => {
+  const { ai, s, calls, input } = setup("chat");
+  const parts = [];
+  const r = await ai.work("a", input, allow, (t) => parts.push(t));
+  assert.deepEqual(parts, ["Hello", "!"]);
+  assert.equal(r.reply, "Hello!");
+  assert.equal(r.cost, 4);
+  assert.equal(calls.length, 1);
+  assert.equal(s.current("a").pending, 0);
+  const broken = setup("chat");
+  broken.options.truncated = true;
+  await assert.rejects(
+    broken.ai.work("a", broken.input, allow, () => {}),
+    /incomplete_stream/,
+  );
+  assert.ok(broken.s.current("a").pending > 0);
+  const evidence = broken.s.get("SELECT * FROM ai_evidence");
+  assert.equal(evidence.generation, broken.calls[0].id);
+  await broken.ai.reconcile("a", evidence.request);
+  assert.equal(broken.s.current("a").spent, 4);
+  assert.equal(broken.s.current("a").pending, 0);
+  assert.equal(broken.calls.length, 1);
+});
+
 test("a long chat turn retains the last pair and refuses an oversized follow-up before charging", async () => {
   const { next, calls, options } = setup("chat");
   options.reply = "y".repeat(1900);

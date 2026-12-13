@@ -1,3 +1,4 @@
+import { streamWork } from "./streaming.mjs";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
@@ -332,6 +333,28 @@ export function accountServer(
         );
         s.run("UPDATE ai_periods SET ceiling=? WHERE grantId=?", body.micros, g.id);
       } else if (path === "/work") {
+        if (body.kind === "chat" && body.operation === "step" && body.stream === true) {
+          const guard = async () => {
+            await authorize();
+            check(!res.destroyed, "signed_out");
+          };
+          return await streamWork(res, async (delta) => {
+            let pending = "",
+              last = -Infinity;
+            const result = await ai.work(owner, body, guard, async (text) => {
+              if (res.destroyed) return;
+              pending += text;
+              if (performance.now() - last < 250) return;
+              await guard();
+              check(s.active(owner).id === body.period, "signed_out");
+              delta(pending);
+              pending = "";
+              last = performance.now();
+            });
+            if (pending) delta(pending);
+            return result;
+          });
+        }
         return json(await ai.work(owner, body, authorize));
       } else if (path === "/draft") {
         const result = await ai.draft(owner, body, authorize);

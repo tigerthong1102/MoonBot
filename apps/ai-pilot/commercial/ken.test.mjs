@@ -598,6 +598,13 @@ test("Ken uses the same CEO guidance across unrelated goals and keeps each reque
 for (const [goal,reply,status] of [
   ["Không liên hệ ai.", "Ưu tiên liên hệ trực tiếp với bên podcast Sóng trước khi tập phát hành.", "rejected"],
   ["Đừng liên hệ khách.", "Không liên hệ khách, nhưng hãy gửi email tới đối tác.", "rejected"],
+  ["Không đăng hoặc liên hệ ai.", "Gọi điện cho bên mua.", "rejected"],
+  ["Không liên hệ khách.", "Không cần phải gửi báo giá. Hãy kiểm tra hồ sơ nội bộ.", "review"],
+  ["Không đăng hoặc liên hệ ai.", "Thử tiếp cận nhiều đối tượng tương tự.", "rejected"],
+  ["Đừng đăng bài hay liên lạc với khách.", "Gửi lại đề xuất cho khách hàng.", "rejected"],
+  ["Không liên hệ ai.", "Không đăng hoặc liên hệ ai. Kiểm tra hồ sơ.", "review"],
+  ["Do not post or contact anyone.", "Send a message to the buyer.", "rejected"],
+  ["Never contact anyone.", "Do not publish or contact the buyer.", "review"],
   ["No outreach.", "Contact the sponsor before publishing.", "rejected"],
   ["Don’t contact anyone.", "Email the organizer.", "rejected"],
   ["Do not contact customers.", "Do not contact them. Review the existing records.", "review"],

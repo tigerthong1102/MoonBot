@@ -47,6 +47,7 @@ struct CompanyWorkspaceView: View {
                         if busy { ProgressView() }
                     }
                 }
+                .scrollDismissesKeyboard(.immediately)
                 .onChange(of: preparedID) { _, id in
                     if let id { reader.scrollTo(id, anchor: .top) }
                 }

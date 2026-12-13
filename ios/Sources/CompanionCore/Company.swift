@@ -15,7 +15,7 @@ public struct CompanyRecord: Decodable, Sendable, Identifiable {
             public let limit, remaining: Int64
             public let nextAt: Int64?
         }
-        public let after: String?
+        public let after, contextFrom: String?
         public let slots: Int?
         public let retryOf: String?
         public let period: String
@@ -29,7 +29,12 @@ public struct CompanyRecord: Decodable, Sendable, Identifiable {
     public struct Draft: Decodable, Identifiable, Sendable {
         public let id, kind, output, status: String
         public let ken, incomplete: Bool?
-        public let question, after: String?
+        public let question, after, contextFrom: String?
+        public func canInclude(in offer: KenOffer) -> Bool {
+            ken == true && kind == "ken" && !id.isEmpty && id == offer.after && id == offer.contextFrom &&
+                incomplete != true && (status == "review" || status == "accepted") &&
+                !output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
         public let model: String?
         public let modelCalls, providerCostMicros: Int?
     }
@@ -56,7 +61,7 @@ public struct CompanySetup: Sendable {
 }
 
 public enum CompanyAction: Sendable {
-    case kenPlan(CompanyRecord, model: String, question: String? = nil)
+    case kenPlan(CompanyRecord, model: String, question: String? = nil, contextFrom: String? = nil)
 
     public static func validQuestion(_ text: String) -> Bool {
         let excluded = CharacterSet.controlCharacters.subtracting(CharacterSet(charactersIn: "\n"))
@@ -72,13 +77,18 @@ public enum CompanyAction: Sendable {
     func body(account: String) throws -> [String: Any] {
         var body: [String: Any] = ["account": account]
         switch self {
-        case let .kenPlan(record, model, question):
+        case let .kenPlan(record, model, question, contextFrom):
             let prior = record.tasks.filter { $0.ken == true }
             guard let offer = prior.isEmpty ? record.ken : record.kenNext,
                   !record.paused, !record.revoked, !record.stale, record.kenFull != true,
                   offer.after == prior.first?.id, offer.models.contains(model), !model.isEmpty,
                   !offer.period.isEmpty, offer.limit == 10_000, offer.available >= offer.limit
             else { throw CocoaError(.coderInvalidValue) }
+            if let contextFrom {
+                guard question != nil, prior.first?.id == contextFrom, prior.first?.canInclude(in: offer) == true
+                else { throw CocoaError(.coderInvalidValue) }
+                body["contextFrom"] = contextFrom
+            }
             if let question {
                 guard Self.validQuestion(question), let slots = offer.slots, slots > 0,
                       slots == 6 - prior.count, let goal = record.goal, !goal.isEmpty

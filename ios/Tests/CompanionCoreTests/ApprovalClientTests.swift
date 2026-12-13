@@ -120,6 +120,32 @@ final class ApprovalClientTests: XCTestCase {
         }
     }
 
+    func testKenEditsReferenceOnlyTheLastEligibleDraftByID() throws {
+        func source(_ status: String = "review", context: String = "a", incomplete: Bool = false) throws -> CompanyRecord {
+            try JSONDecoder().decode(CompanyRecord.self, from: Data("""
+            {"id":"studio","revision":5,"name":"Studio","goal":"Welcome","paused":false,"revoked":false,"stale":false,
+             "available":[],"tasks":[{"id":"a","kind":"ken","ken":true,"model":"chosen","incomplete":\(incomplete),
+              "question":"Private question","output":"Private copy","status":"\(status)"}],
+             "kenNext":{"period":"p","models":["chosen"],"limit":10000,
+             "available":10000,"windows":[],"after":"a","slots":5,"contextFrom":"\(context)"}}
+            """.utf8))
+        }
+        func edit(_ record: CompanyRecord, _ id: String? = "a") throws -> [String: Any] {
+            try CompanyAction.kenPlan(record, model: "chosen", question: "Shorten it.", contextFrom: id).body(account: "alice")
+        }
+        let record = try source()
+        XCTAssertNil(try edit(record, nil)["contextFrom"])
+        for valid in [record, try source("accepted")] {
+            let body = try edit(valid)
+            XCTAssertEqual(body["contextFrom"] as? String, "a")
+            XCTAssertFalse(String(describing: body).contains("Private"))
+        }
+        XCTAssertThrowsError(try edit(record, "other"))
+        XCTAssertThrowsError(try edit(source("rejected")))
+        XCTAssertThrowsError(try edit(source(context: "other")))
+        XCTAssertThrowsError(try edit(source(incomplete: true)))
+    }
+
     func testKenConfirmsTheDisplayedRetryOnly() throws {
         let record = try JSONDecoder().decode(CompanyRecord.self, from: Data("""
         {"id":"studio","revision":5,"name":"Studio","paused":false,"revoked":false,"stale":false,

@@ -2,7 +2,7 @@ import { MOBILE_ASSISTANT, MOBILE_TITLE } from "./mobile-identity.mjs";
 import {workAdmission,requireFresh as requireCompanySource} from "./opc-work.mjs";
 import { opcEntitled } from "./opc-commercial.mjs";
 import {planDelivery} from "./opc-delivery.mjs";
-import {includeKenOffer,kenTurn,matchesKenTurn} from "./opc-ken-turn.mjs";
+import {includeKenOffer,kenSource,kenTurn,matchesKenTurn} from "./opc-ken-turn.mjs";
 import {nativeCompany} from "./opc-native.mjs";
 import { companyStore, managedPlan } from "./opc.mjs";
 import { phoneClock } from "./mobile-clock.mjs";
@@ -491,7 +491,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           if ((waiting && waiting.task!==task) || record.revision!==revision || record.plan || !matchesKenTurn(record,turn) ||
               initialGeneration!==historyGeneration(owner)) throw new Fault(409,"opc_changed");
           requireCompanySource(record,Date.now());
-          return record.profile;
+          return kenSource(record,turn);
         });
         if (typeof id!=="string") throw new Fault(409,"opc_changed");
         const result=await ken.plan(owner,body,verifyIssuer,source,(profile,answer)=>withSession(()=>{

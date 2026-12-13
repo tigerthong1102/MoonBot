@@ -15,6 +15,7 @@ struct CompanyWorkspaceView: View {
     @State private var editing = false
     @State private var preview = false
     @State private var failed = false
+    @State private var kenLimited = false
     @State private var busy = false
     @State private var ticket = UUID()
     @State private var preparedID: String?
@@ -67,12 +68,16 @@ struct CompanyWorkspaceView: View {
                 }
             }
         }
+        .alert("Ken is temporarily unavailable. Check your allowance or try again later.", isPresented: $kenLimited) {
+            Button("OK", role: .cancel) { }
+        }
         .interactiveDismissDisabled(busy)
         .onChange(of: current, initial: true) { _, valid in if !valid { dismiss() } }
         .onChange(of: phase, initial: true) { _, value in
             if value == .active {
                 if current && !editing && !failed { run(nil) }
             } else {
+                kenLimited = false
                 ticket = UUID()
                 if busy { failed = true; editing = false; preview = false }
                 busy = false
@@ -146,8 +151,8 @@ struct CompanyWorkspaceView: View {
         }
         if !value.revoked {
             if let offer = value.ken, !value.tasks.contains(where: { $0.ken == true }), !value.stale, !value.paused {
-                KenPlanSection(offer: offer, goal: value.goal) { model, question in
-                    run(.kenPlan(value, model: model, question: question))
+                KenPlanSection(offer: offer, goal: value.goal) { model, question, contextFrom in
+                    run(.kenPlan(value, model: model, question: question, contextFrom: contextFrom))
                 }
                     .id([value.id, offer.period, String(value.revision)])
             }
@@ -194,8 +199,8 @@ struct CompanyWorkspaceView: View {
                     else { Text(title(draft.kind)) }
                 }
                 if draft.ken == true, !value.paused, !value.stale, let offer = value.kenNext, offer.after == draft.id {
-                    KenPlanSection(offer: offer, goal: value.goal, previousModel: draft.model) { model, question in
-                        run(.kenPlan(value, model: model, question: question))
+                    KenPlanSection(offer: offer, goal: value.goal, previous: draft) { model, question, contextFrom in
+                        run(.kenPlan(value, model: model, question: question, contextFrom: contextFrom))
                     }
                     .id([value.id, offer.period, draft.id, String(value.revision)])
                 }
@@ -246,6 +251,11 @@ struct CompanyWorkspaceView: View {
                 }
             } catch {
                 guard ticket == request, current else { return }
+                if case .kenPlan = action, case APIError.status(code: 429, message: _) = error {
+                    // Preserve the editor. Retrying still requires a new explicit confirmation.
+                    kenLimited = true
+                    return
+                }
                 record = nil
                 index = nil
                 failed = true
@@ -260,8 +270,23 @@ private struct KenPlanSection: View {
     @Environment(\.locale) private var locale
     let offer: CompanyRecord.KenOffer
     let goal: String?
-    var previousModel: String? = nil
-    let approve: (String, String?) -> Void
+    var previous: CompanyRecord.Draft? = nil
+    let approve: (String, String?, String?) -> Void
+    @State private var includePrevious = false
+    @State private var confirmedContext: String?
+    private var contextFrom: String? {
+        guard includePrevious, let previous, previous.canInclude(in: offer) else { return nil }
+        return previous.id
+    }
+    private var confirmationText: String {
+        var lines = [confirmedModel + " · ≤ " + usageAmount(confirmedLimit, locale: locale)]
+        lines += [confirmedQuestion, goal].compactMap { $0 }
+        if confirmedContext != nil, let previous {
+            lines.append(String(localized: "Include the previous draft and its question"))
+            lines += [previous.question, previous.output].compactMap { $0 }
+        }
+        return lines.joined(separator: "\n\n")
+    }
     @FocusState private var editingQuestion: Bool
     @State private var question = ""
     @State private var confirmedQuestion: String?
@@ -287,7 +312,20 @@ private struct KenPlanSection: View {
                     .lineLimit(1...5)
                     .focused($editingQuestion)
                     .accessibilityIdentifier("ken-question")
-                if offer.after != nil || request != nil {
+                if let previous, previous.canInclude(in: offer) {
+                    Button {
+                        includePrevious.toggle()
+                    } label: {
+                        Label("Include the previous draft and its question",
+                              systemImage: includePrevious ? "checkmark.circle.fill" : "circle")
+                    }
+                    .accessibilityAddTraits(includePrevious ? .isSelected : [])
+                    .accessibilityIdentifier("ken-include-previous")
+                }
+                if contextFrom != nil {
+                    Text("AI receives the goal, your new question and the previous draft with its question, if any. Your new question is saved with the draft.")
+                        .font(.footnote)
+                } else if offer.after != nil || request != nil {
                     Text("Only the goal and this question are sent to AI. Include any details Ken needs again. The question is saved with the draft.")
                         .font(.footnote)
                 } else {
@@ -316,13 +354,17 @@ private struct KenPlanSection: View {
                     }
                 }.font(.footnote)
             }
-            Picker("Model", selection: $selected) {
+            Picker("Model", selection: Binding(get: { selected }, set: { model in
+                if model != selected { includePrevious = false }
+                selected = model
+            })) {
                 Text(verbatim: "—").tag("")
                 ForEach(offer.models, id: \.self) { Text(verbatim: $0).tag($0) }
             }.accessibilityIdentifier("ken-model")
             Button {
                 editingQuestion = false
                 confirmedQuestion = request
+                confirmedContext = contextFrom
                 confirmedLimit = ceiling
                 confirmedModel = selected
                 confirming = true
@@ -337,19 +379,18 @@ private struct KenPlanSection: View {
             .disabled(!ready || selected.isEmpty || ceiling <= 0 || offer.available < ceiling)
             .confirmationDialog("Use plan allowance?", isPresented: $confirming, titleVisibility: .visible) {
                 Button("Approve one call") {
-                    if ready && confirmedQuestion == request && confirmedModel == selected &&
+                    if ready && confirmedQuestion == request && confirmedContext == contextFrom && confirmedModel == selected &&
                         confirmedLimit == ceiling && ceiling > 0 && offer.available >= ceiling {
-                        approve(confirmedModel, confirmedQuestion)
+                        approve(confirmedModel, confirmedQuestion, confirmedContext)
                     }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text(verbatim: ([confirmedModel + " · ≤ " + usageAmount(confirmedLimit, locale: locale)] +
-                    [confirmedQuestion, goal].compactMap { $0 }).joined(separator: "\n\n"))
+                Text(verbatim: confirmationText)
             }
         } header: { Text(verbatim: "Ken · Managed AI") }
         .onAppear {
-            if selected.isEmpty, let previousModel, offer.models.contains(previousModel) {
+            if selected.isEmpty, let previousModel = previous?.model, offer.models.contains(previousModel) {
                 selected = previousModel
             }
         }

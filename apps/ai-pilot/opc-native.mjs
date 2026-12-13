@@ -12,6 +12,6 @@ export function nativeCompany(company,owner,body) {
   const available=paused || revoked || stale ? [] :
     workKinds.filter(kind=>readyFor(kind,profile) && !tasks.some(task=>task.kind===kind));
   return {hasRemaining:Boolean(result.remaining?.length),id,revision,name,goal,priority,deadline,blocker,source,updatedAt,paused,stale,revoked,available,
-    tasks:tasks.filter(isCompanyDraft).map(({id,kind,output,status,modelCalls,providerCostMicros,ken,model,incomplete,after,question})=>
-      ({id,kind,output,status,modelCalls,providerCostMicros,...(ken?{ken,model,incomplete,after,question}:{})}))};
+    tasks:tasks.filter(isCompanyDraft).map(({id,kind,output,status,modelCalls,providerCostMicros,ken,model,incomplete,after,question,contextFrom})=>
+      ({id,kind,output,status,modelCalls,providerCostMicros,...(ken?{ken,model,incomplete,after,question,contextFrom}:{})}))};
 }

@@ -25,14 +25,14 @@ export function planDelivery(db,company) {
     prune.run(Date.now());
     return read.get(owner,id);
   }
-  function stage(session,id,profile,{task,request,output,incomplete,after,question}) {
+  function stage(session,id,profile,{task,request,output,incomplete,after,question,contextFrom}) {
     const owner=session.owner;
     const record=company(owner,{action:"read",id});
     if (record.stale || record.profile.revoked || JSON.stringify(record.profile)!==JSON.stringify(profile))
       throw new Fault(409,"opc_changed");
     const expires=Math.min(profile.updatedAt+86400000,
       db.prepare("SELECT expires FROM mobile_sessions WHERE handle=?").get(session.hash).expires);
-    const sealed=session.seal(scope({company:id,task,request,expires}),JSON.stringify({output,incomplete,after,question}));
+    const sealed=session.seal(scope({company:id,task,request,expires}),JSON.stringify({output,incomplete,after,question,contextFrom}));
     db.prepare("INSERT INTO opc_deliveries VALUES(?,?,?,?,?,?,?)").run(owner,id,session.hash,task,request,expires,sealed);
   }
   function restore(session,record,ken) {

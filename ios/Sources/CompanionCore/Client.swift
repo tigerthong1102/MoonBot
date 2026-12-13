@@ -695,13 +695,13 @@ public struct CompanionClient: Sendable {
         var request = try makeRequest("POST", "/api/opc", body: action.body(account: account))
         if case .kenPlan = action { request.timeoutInterval = 180 }
         let result = try await send(request, as: CompanyRecord.self)
-        if case let .kenPlan(source, model, question) = action {
+        if case let .kenPlan(source, model, question, contextFrom) = action {
             let previous = source.tasks.filter { $0.ken == true }.map(\.id)
             let turns = result.tasks.filter { $0.ken == true }
             guard result.id == source.id, result.revision > source.revision,
                   let task = turns.first, task.kind == "ken", !task.id.isEmpty,
                   turns.dropFirst().map(\.id) == previous, !source.tasks.contains(where: { $0.id == task.id }),
-                  task.after == previous.first,
+                  task.after == previous.first, task.contextFrom == contextFrom,
                   task.question == question?.trimmingCharacters(in: .whitespacesAndNewlines),
                   task.model == model, task.modelCalls == 1,
                   task.status == (task.incomplete == true ? "rejected" : "review"),

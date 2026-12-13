@@ -642,3 +642,105 @@ test("a recovered plan requires the provider pinned to this exact account and re
   assert.equal(calls.length,1);
   assert.equal(s.active("b").spent,0);
 });
+
+test("only an explicitly selected last draft accompanies an edit, even after a restart",async t=>{
+  const {body,post,options,calls,s,f,ai}=await setup(t,"Welcome guests.");
+  const question="Meet in Room 3. No outreach.";
+  options.reply="Welcome to our workshop. Meet in Room 3.";
+  const first=await (await post({...body,action:"kenAsk",question})).json();
+  const [prior]=first.tasks;
+  assert.equal(first.kenNext.contextFrom,prior.id);
+  const edit={...body,action:"kenAsk",revision:first.revision,after:prior.id,contextFrom:prior.id,question:"Shorten it."};
+  for(const patch of [{after:undefined},{contextFrom:"other"},{contextFrom:true},{contextFrom:null},{revision:0}])
+    assert.notEqual((await post({...edit,...patch})).status,200);
+  assert.equal(calls.length,1);
+  options.reply="Welcome to Room 3.";
+  options.pending=true;
+  assert.notEqual((await post(edit)).status,200);
+  assert.deepEqual(JSON.parse(calls[1].body.messages[1].content),{
+    goal:first.goal,question:edit.question,previous:{question,draft:prior.output}
+  });
+  assert.doesNotMatch(JSON.stringify(calls[1].body.messages),/Private product|Private audience|Private company/);
+  const held=s.get("SELECT request FROM ai_ken_plans WHERE owner='a' AND revision=?",edit.revision);
+  await f.reopen();
+  options.pending=false;
+  await ai.reconcile("a",held.request);
+  const read=await (await post({action:"visit",id:body.id})).json();
+  const [revision,original]=read.tasks;
+  assert.equal(revision.contextFrom,prior.id);
+  assert.equal(revision.output,options.reply);
+  assert.equal(revision.status,"review");
+  assert.deepEqual(original,prior);
+  assert.equal(calls.length,2);
+  assert.equal(s.active("a").spent,8);
+  assert.equal(s.active("b").spent,0);
+  assert.notEqual((await post(edit)).status,200);
+  const next={...edit,after:revision.id,revision:read.revision,question:"Change the tone."};
+  assert.notEqual((await post(next)).status,200);
+  assert.equal(calls.length,2);
+  options.reply="Please join us in Room 3.";
+  const last=await (await post({...next,contextFrom:revision.id})).json();
+  // Old generated copy cannot authorize figures without the owner's underlying facts.
+  assert.equal(last.tasks[0].status,"rejected");
+  assert.equal(last.kenNext.contextFrom,undefined);
+  assert.doesNotMatch(calls[2].body.messages[1].content,/No outreach|our workshop/);
+  assert.equal(calls.length,3);
+});
+
+test("an edit preserves the earlier owner's no-contact instruction and cannot reuse blocked work",async t=>{
+  const {body,post,options,calls}=await setup(t);
+  options.reply="Review the notes.";
+  const a=await (await post({...body,action:"kenAsk",question:"No outreach."})).json();
+  const edit=record=>({...body,action:"kenAsk",question:"Improve this.",revision:record.revision,
+    after:record.tasks[0].id,contextFrom:record.tasks[0].id});
+  options.reply="Contact the customer.";
+  const b=await (await post(edit(a))).json();
+  assert.equal(b.tasks[0].status,"rejected");
+  assert.match(b.tasks[0].output,/no-contact/);
+  assert.equal(b.kenNext.contextFrom,undefined);
+  assert.notEqual((await post(edit(b))).status,200);
+  assert.equal(calls.length,2);
+});
+
+test("a declined or oversized draft cannot be included in a new Ken request",async t=>{
+  const {body,post,options,calls}=await setup(t);
+  options.reply="Hi there.";
+  const a=await (await post(body)).json();
+  const after=a.tasks[0].id;
+  const b=await (await post({action:"reject",task:after,id:body.id,revision:a.revision})).json();
+  assert.equal(b.kenNext.contextFrom,undefined);
+  const edit={...body,action:"kenAsk",question:"Another idea?",revision:b.revision,after};
+  assert.notEqual((await post({...edit,contextFrom:after})).status,200);
+  assert.equal(calls.length,1);
+  options.reply="日".repeat(1100);
+  const c=await (await post(edit)).json();
+  assert.equal(c.tasks[0].status,"review");
+  assert.equal(c.kenNext.contextFrom,undefined);
+  assert.notEqual((await post({...edit,revision:c.revision,after:c.tasks[0].id,contextFrom:c.tasks[0].id})).status,200);
+  assert.equal(calls.length,2);
+});
+
+test("a busy Ken edit uses no call or credit and the same quote can be confirmed again",async t=>{
+  let available=1024**3;
+  t.mock.method(process,"availableMemory",()=>available);
+  const {body,post,s,calls,options}=await setup(t,"Draft a welcome note.");
+  options.reply="Welcome to our workshop.";
+  const first=await (await post(body)).json();
+  const edit={...body,action:"kenAsk",question:"Translate it.",after:first.tasks[0].id,
+    contextFrom:first.kenNext.contextFrom,revision:first.revision};
+  available=0;
+  assert.equal((await post(edit)).status,429);
+  const view=await (await post({action:"visit",id:body.id})).json();
+  assert.equal(view.revision,first.revision);
+  assert.deepEqual(view.tasks,first.tasks);
+  assert.equal(view.kenNext.contextFrom,edit.after);
+  assert.equal(calls.length,1);
+  assert.equal(s.active("a").spent,4);
+  available=1024**3;
+  options.reply="Chào mừng bạn đến với xưởng.";
+  const revised=await (await post(edit)).json();
+  assert.equal(revised.tasks[0].output,options.reply);
+  assert.equal(calls.length,2);
+  assert.equal(s.active("a").spent,8);
+  assert.equal(s.active("b").spent,0);
+});

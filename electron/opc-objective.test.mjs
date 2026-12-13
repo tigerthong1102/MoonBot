@@ -52,7 +52,7 @@ async function setup(onCall=()=>{},fields={}) {
   const plan={action:"kenPlan",id,confirm:id,revision,roles:["marketing","sales"],model,goal:profile.goal};
   const read=async()=>(await store.run({action:"read",id})).data;
   const next=(data,action="kenApprove")=>({action,id,confirm:id,objective:data.objective.id,attempt:data.objective.attempt,revision:data.revision,limit:data.objective.limit,model});
-  return {prompts,store,session,plan,read,next};
+  return {prompts,store,session,plan,read,next,http};
 }
 it.each([
   ["Contact Bakery for details.",false],
@@ -160,6 +160,33 @@ it("charges only two explicitly approved extra turns to correct one role",async(
   expect(corrected.objective.answers[1]).toEqual(review.objective.answers[1]);
   expect(prompts[4].correction).toBe(request.feedback);
   expect(prompts[4].fields.customer).toBeUndefined();
+});
+it.each(["Đối chiếu dòng 'Thanh toán ngân hàng' trong báo cáo.","Kiểm tra hóa đơn A với báo cáo.","Match invoice B with the entry.",
+  "Vui lòng cung cấp bản sao chứng từ gốc.","Please upload the receipts."])(
+  "requires revision for an unsupported reference or document request %s",async deliverable=>{
+    const {store,plan,next}=await setup(n=>n===2?{deliverable}:{},
+      {cashSource:"Ledger",cash:"2026-12,USD,5.00,4.70\n2026-12-02,t1,ai,0.30"});
+    const proposal=(await store.run({...plan,roles:["finance"]})).data;
+    const review=(await store.run(next(proposal))).data;
+    expect(review.objective.answers[0].warnings).toContain("unverified_reference");
+    expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
+  });
+it("keeps the reconciled ledger in the owner view through finance review and revision",async()=>{
+  const cashSource="founder-private.csv";
+  const {store,plan,prompts,next}=await setup(()=>({}),{
+    cashSource,cash:"2026-12,USD,9876.54,9800.00\n2026-12-02,private-id,ai,76.54"
+  });
+  const proposed=(await store.run({...plan,roles:["finance"]})).data;
+  const review=(await store.run(next(proposed))).data;
+  const feedback="Ask which record to check.";
+  const revised=(await store.run({...next(review,"kenCorrect"),role:"finance",feedback,limit:5})).data;
+  for (const state of [review,revised]) {
+    expect(state.objective.answers[0].source).toBe(cashSource);
+    expect(state.objective.answers[0].exact).toContain("9,876.54 USD");
+  }
+  expect(prompts).toHaveLength(5);
+  expect(prompts[3].correction).toBe(feedback);
+  expect(JSON.stringify(prompts)).not.toMatch(/founder-private|private-id|876\.54|800\.00|76\.54|Cash out/);
 });
 it("records interrupted work on disk without silently re-running after unlock",async()=>{
   const gate=Promise.withResolvers(),entered=Promise.withResolvers();
@@ -314,7 +341,8 @@ it("offers finance only recorded costs and blocks a fabricated subscription cate
     {cashSource:"Private",cash:"2026-12,USD,5.00,4.10\n2026-12-02,t1,ai,0.30\n2026-12-07,t2,cloud,0.60"});
   const proposed=(await store.run({...plan,roles:["finance"]})).data;
   const [answer]=(await store.run(next(proposed))).data.objective.answers;
-  expect(prompts[1].fields.entries).toEqual([{category:"AI",amount:"0.30 USD"},{category:"Cloud",amount:"0.60 USD"}]);
+  expect(prompts[1].fields.entries).toEqual([{category:"AI"},{category:"Cloud"}]);
+  expect(JSON.stringify(prompts)).not.toMatch(/0\.30 USD|0\.60 USD|0\.90 USD/);
   expect(answer.deliverable).toContain("-0.90 USD");
   expect(answer.deliverable).not.toContain("subscription");
   expect(answer.warnings).toContain("unverified_reference");
@@ -588,4 +616,45 @@ it("rejects unexpected generated assignments instead of treating them as verifie
   const outcome=(await store.run({...plan,roles:["sales"]})).data.objective;
   expect(outcome.status).toBe("blocked");
   expect(outcome.plan).toBeUndefined();
+});
+it.each([false,true])("keeps the approved research sharing scope during a saved campaign revision · shared=%s",async shared=>{
+  const {localObjectives}=await import("./opc-objective.mjs");
+  const {store,plan,prompts,next,http}=await setup();
+  const proposal=(await store.run({...plan,roles:["marketing","research"],publicResearch:true})).data;
+  let data=structuredClone((await store.run(next(proposal))).data);
+  const [research,marketing]=data.objective.answers;
+  if (!shared) {
+    delete marketing.evidence;
+    marketing.warnings=[];
+    data.objective.calls[2].dependsOn=[data.objective.calls[0].id];
+  }
+  const runner=localObjectives(http,(body,_,objective)=>{
+    if (body.action==="kenCommit") data={...data,revision:data.revision+1,objective};
+    return {data};
+  });
+  const updated=await runner.handle({...next(data,"kenCorrect"),role:"marketing",limit:6,feedback:"Shorten the post."});
+  const {answers,calls,status}=updated.data.objective;
+  expect(status).toBe("review");
+  expect(calls).toHaveLength(6);
+  expect(calls[4].dependsOn).toEqual(shared?[calls[0].id,research.task]:[calls[0].id]);
+  expect(prompts[4].evidence).toEqual(shared?research.evidence:undefined);
+  expect(answers[1].evidence).toEqual(prompts[4].evidence);
+  expect(answers[1].warnings.includes("missing_citation")).toBe(shared);
+});
+
+it.each([
+  ["en","Please upload the receipts.","Match the receipts against your own ledger."],
+  ["vi","Hãy gửi bản sao chứng từ cho tôi.","Tự đối chiếu chứng từ với sổ gốc."],
+  ["en","Share them with me.","Keep the records on your own device."],
+  ["vi","Chia sẻ bảng thu chi qua email.","Lưu bảng thu chi trên thiết bị của bạn."],
+])("keeps the owner's finance review private in every summary field · %s · %s",async(locale,request,local)=>{
+  const {store,plan,next,prompts}=await setup(n=>n===3?{decision:request,risks:local,next:request}:{},
+    {locale,cashSource:"Private ledger",cash:"2026-12,USD,5.00,4.70\n2026-12-02,t1,ai,0.30"});
+  const proposal=(await store.run({...plan,roles:["finance"]})).data;
+  const result=(await store.run(next(proposal))).data.objective;
+  expect(prompts[2].results).toEqual([{key:"finance",separateReview:true}]);
+  expect(result.summary.replaced).toEqual(["decision","next"]);
+  expect(result.summary.risks).toBe(local);
+  expect(JSON.stringify(result.summary)).not.toContain(request);
+  expect(result.calls).toHaveLength(3);
 });

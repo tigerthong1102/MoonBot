@@ -206,12 +206,13 @@ it("accepts a numeric recipient and archives approved drafts on profile edits un
   expect((await store.run({action:"revoke",id:plan.id,confirm:plan.id,revision:edited.revision})).data.previousGoals).toBeUndefined();
 });
 it("replaces invented promotional instructions and requires correction for a draft offering discounts",async()=>{
-  const {store,plan,prompts,next}=await setup(n=>n===1?{sales:"Bảy ngày miễn phí"}:n===3?{deliverable:"Buyer Grey, take a discount today"}:{});
+  const {store,plan,prompts,next}=await setup(n=>n===1?{marketing:"Bảy ngày miễn phí"}:n===3?{deliverable:"Buyer Grey, take a discount today"}:{});
   const proposed=(await store.run(plan)).data;
-  expect(proposed.objective.constrained).toEqual(["sales"]);
+  expect(proposed.objective.constrained).toEqual(["marketing"]);
   const review=(await store.run(next(proposed))).data;
   expect(prompts[2].assignment).toBeUndefined();
   expect(JSON.stringify(prompts[2])).not.toContain(profile.goal);
+  expect(proposed.objective.plan.marketing).not.toContain("miễn phí");
   expect(proposed.objective.plan.sales).not.toContain("miễn phí");
   expect(review.objective.answers[1].warnings).toContain("offer");
   expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
@@ -273,8 +274,7 @@ it("keeps verified terms in the review and stops stale campaign dates and unsupp
 });
 
 it("bases finance on the ledger, never an invented break-even estimate or a partial match for a number",async()=>{
-  const {store,plan,prompts,next}=await setup(n=>n===1?{finance:"Report that we broke even."}:
-    n===2?{deliverable:"Our profit grew by 3.2 million."}:{},
+  const {store,plan,prompts,next}=await setup(n=>n===2?{deliverable:"Our profit grew by 3.2 million."}:{},
     {cashSource:"Ledger",cash:"2026-12,VND,5000000,3200000\n2026-12-01,t1,out,1800000"});
   const proposed=(await store.run({...plan,roles:["finance"]})).data;
   expect(proposed.objective.plan.finance).not.toContain("broke even");
@@ -564,4 +564,28 @@ it("offers measurable internal results and keeps a fabricated response count out
   operationsReview({locale:"en",goal:"Check bookings"},invalid,warnings);
   expect(warnings).toContain("incomplete");
   expect(invalid.deliverable).not.toContain("15 studio owners");
+});
+
+it.each([["sales"],["finance"],["sales","finance"],["operations","sales","finance","marketing"]].map(roles=>({roles})))(
+  "does not spend output tokens generating fixed assignments for $roles",async({roles})=>{
+    let keys;
+    const {store,plan,prompts}=await setup((n,signal,required)=>{keys=required;},
+      {cashSource:"Ledger",cash:"2026-12,VND,5000000,3200000\n2026-12-01,t1,out,1800000"});
+    const proposed=(await store.run({...plan,roles})).data.objective;
+    const dynamic=roles.filter(key=>!["sales","finance"].includes(key));
+    expect(keys).toEqual(["strategy","questions",...dynamic]);
+    expect(prompts[0].scope.map(item=>item.role)).toEqual(dynamic);
+    expect(prompts[0].roles).toEqual(roles);
+    expect(proposed.status).toBe("proposed");
+    expect(proposed.limit).toBe(roles.length+2);
+    for(const role of roles) expect(proposed.plan[role]).toBeTruthy();
+    if(roles.includes("finance")) expect(proposed.plan.finance).toMatch(/reconcile/i);
+    if(roles.includes("sales")) expect(proposed.plan.sales).toContain("verified product");
+  });
+
+it("rejects unexpected generated assignments instead of treating them as verified terms",async()=>{
+  const {store,plan}=await setup(()=>({sales:"The buyer has paid."}));
+  const outcome=(await store.run({...plan,roles:["sales"]})).data.objective;
+  expect(outcome.status).toBe("blocked");
+  expect(outcome.plan).toBeUndefined();
 });

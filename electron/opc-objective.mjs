@@ -154,8 +154,9 @@ export function localObjectives(http,execute) {
       const offer=value=>mentionsOffer(value,record.profile.product);
       if (planning) {
         const {product,audience,stage}=record.profile;
-        const plan=await ask("ken","You are Ken, the chief of staff. You are planning future work, not reporting results. Define a practical plan. Write a testable assignment for each selected role. Tailor operations to the actual goal, never assume order processing. Treat constraints stated in the goal as known. Do not ask about a paid budget for an unpaid campaign. Each role prepares written drafts for future work only. This is a pre-launch plan, no execution has happened. State missing information or uncertainties. Internal drafts only. No sending, free offers, discounts or commitments. Stay on the product and goal. A research source is reference material only. Never assume a supplier, expense, competitor, order or balance. Do not include new roles.",
-          {goal,product,audience,stage,roles,scope:roles.map(role=>objectiveContract(role,record.profile).assignment)},["strategy","questions",...roles]);
+        const assignments=roles.filter(role=>role!=="sales" && role!=="finance");
+        const plan=await ask("ken","Plan the founder's goal as Ken. Keep the product, scope and timeframe. A target is not an existing customer, order or result. Name missing information. Write a testable assignment only for each listed scope. Sales and finance have fixed instructions. Internal drafts only. No sending, discounts, commitments or invented facts. A research source is reference material only.",
+          {goal,product,audience,stage,roles,scope:assignments.map(role=>({role,task:objectiveContract(role,record.profile).assignment}))},["strategy","questions",...assignments]);
         const constrained=[];
         const {t}=record.profile.locale==="vi"?vietnameseText:nativeText.englishText;
         for (const key of Object.keys(plan)) {

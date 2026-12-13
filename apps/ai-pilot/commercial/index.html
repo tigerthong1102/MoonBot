@@ -124,6 +124,7 @@
               <input type="file" id="memoryFile" accept=".txt" />
             </label>
             <label>Ghi chú của bạn<textarea id="memoryText" rows="5" maxlength="6000" autocomplete="off" spellcheck="false"></textarea></label>
+            <button type="button" id="memoryUndo" hidden>Hoàn tác thay ghi chú</button>
             <button type="button" id="memorySave">Tải ghi chú (.txt)</button>
             <button type="button" id="memoryInsert">Chèn vào ô trò chuyện</button>
             <button type="button" id="memoryClear">Xóa khỏi trang</button>
@@ -141,6 +142,7 @@
             <p id="memoryCost" role="status"></p>
             <div id="memoryResult" hidden>
               <label>Bản AI đề xuất · kiểm tra và sửa trước khi dùng<textarea id="memorySuggestion" rows="5" autocomplete="off" spellcheck="false"></textarea></label>
+              <button type="button" id="memoryRestore" hidden>Khôi phục đề xuất trước</button>
               <button type="button" id="memoryApply">Thay ghi chú bằng bản đã kiểm tra</button>
             </div>
           </details>

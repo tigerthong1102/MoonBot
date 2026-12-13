@@ -6,13 +6,17 @@ export function memoryPanel({ api, usd, refresh, bind, chat, insert }) {
   const { model, budget, approved } = form.elements;
   const note = el("memoryText"), file = el("memoryFile"), status = el("memoryStatus");
   const suggestion = el("memorySuggestion"), result = el("memoryResult"), cost = el("memoryCost");
+  const undo = el("memoryUndo"), restore = el("memoryRestore");
+  let previousNote, previousSuggestion;
   let session, period, consent, active, revision = 0;
 
   const proposal = () => JSON.stringify([session, period, note.value, model.value, budget.value]);
   function display() {
     const locked = !!active;
     model.disabled = budget.disabled = file.disabled = el("memoryCopy").disabled = locked;
-    note.readOnly = locked;
+    undo.disabled = restore.disabled = suggestion.readOnly = note.readOnly = locked;
+    undo.hidden = previousNote === undefined;
+    restore.hidden = previousSuggestion === undefined;
     approved.disabled = locked || !model.value || !note.value.trim() || !budget.checkValidity() || bytes(note.value) > 6000;
     submit.disabled = approved.disabled || !approved.checked || consent !== proposal();
     el("memorySave").disabled = !note.value.trim() || note.value.length > note.maxLength;
@@ -34,21 +38,40 @@ export function memoryPanel({ api, usd, refresh, bind, chat, insert }) {
       status.textContent = "Chọn một đoạn có nội dung, tối đa 6.000 ký tự. Bạn có thể dán phần cần dùng.";
       return false;
     }
-    if (note.value && note.value !== text && !window.confirm("Thay nội dung ghi chú đang soạn?")) return false;
+    if (note.value !== text) previousNote = note.value;
     note.value = text;
     changed();
     if (!status.textContent) status.textContent = "Đã đưa vào ghi chú trên trang. Chưa gửi cho AI.";
     return true;
   }
   function clear() {
-    active = undefined;
+    active = previousNote = previousSuggestion = undefined;
     note.value = file.value = suggestion.value = cost.textContent = "";
     result.hidden = true;
     form.reset();
     changed();
   }
-  note.oninput = changed;
-  suggestion.oninput = display;
+  note.oninput = () => {
+    previousNote = undefined;
+    changed();
+  };
+  suggestion.oninput = () => {
+    previousSuggestion = undefined;
+    display();
+  };
+  undo.onclick = () => {
+    if (active || previousNote === undefined) return;
+    note.value = previousNote;
+    previousNote = undefined;
+    changed();
+  };
+  restore.onclick = () => {
+    if (active || previousSuggestion === undefined) return;
+    suggestion.value = previousSuggestion;
+    previousSuggestion = undefined;
+    status.textContent = "Đã khôi phục đề xuất trước. Chi phí hiển thị vẫn là lượt gần nhất.";
+    display();
+  };
   model.onchange = budget.oninput = revoke;
   approved.onchange = () => {
     consent = approved.checked ? proposal() : undefined;
@@ -90,11 +113,12 @@ export function memoryPanel({ api, usd, refresh, bind, chat, insert }) {
     if (replace(suggestion.value)) {
       result.hidden = true;
       suggestion.value = "";
+      previousSuggestion = undefined;
+      display();
     }
   };
   bind(form, async () => {
     if (active || form.hidden || !period || !approved.checked || consent !== proposal() || approved.disabled) return;
-    if (!result.hidden && !window.confirm("Thay bản AI đề xuất trước bằng kết quả mới?")) return revoke();
     const task = crypto.randomUUID();
     const submittedView = session;
     const input = { task, period, step: 0, kind: "memory", operation: "step", approved: true,
@@ -107,6 +131,7 @@ export function memoryPanel({ api, usd, refresh, bind, chat, insert }) {
       const response = await api("work", input);
       if (session !== submittedView || period !== input.period) return;
       if (active === task) {
+        previousSuggestion = result.hidden ? undefined : suggestion.value;
         suggestion.value = response.reply;
         result.hidden = false;
         cost.textContent = "Đã dùng " + usd(response.cost) + " · Tạm giữ " + usd(response.pending) +

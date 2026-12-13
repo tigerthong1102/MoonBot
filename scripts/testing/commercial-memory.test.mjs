@@ -65,7 +65,6 @@ it("requires fresh consent for the exact note, model and budget before one paid 
   }));
   expect(approved.checked).toBe(false);
   expect(note.value).toBe("Edited");
-  vi.stubGlobal("confirm", () => true);
   el("memoryApply").click();
   expect(note.value).toBe("Summary");
   expect(api).toHaveBeenCalledTimes(1);
@@ -73,7 +72,6 @@ it("requires fresh consent for the exact note, model and budget before one paid 
 
 it("keeps copies, drafts and multibyte TXT round trips local while enforcing the smaller AI limit", async () => {
   const { note, model, approved, api, insert, refresh, send } = setup();
-  vi.stubGlobal("confirm", () => true);
   el("memoryCopy").click();
   el("memoryInsert").click();
   expect(insert).toHaveBeenCalledWith("Chat text");
@@ -139,4 +137,44 @@ it("preserves the receipt when refreshing the account fails", async () => {
   expect(el("memoryCost").textContent).toContain("Đã dùng 4 · Tạm giữ 0");
   expect(el("memoryCost").textContent).toContain("Chưa cập nhật");
   expect(el("memorySuggestion").value).toBe("Summary");
+});
+
+it("undo restores local drafts and suggestions without repeating or reversing the charge", async () => {
+  const { note, approved, api, send, show } = setup();
+  const undo = el("memoryUndo"), restore = el("memoryRestore");
+  const suggestion = el("memorySuggestion");
+  const modal = vi.fn();
+  vi.stubGlobal("confirm", modal);
+  el("memoryCopy").click();
+  expect(note.value).toBe("Chat text");
+  expect(undo.hidden).toBe(false);
+  approved.click();
+  undo.click();
+  expect(note.value).toBe("Draft");
+  expect(approved.checked).toBe(false);
+  expect(undo.hidden).toBe(true);
+  approved.click();
+  await send();
+  edit(suggestion, "Reviewed summary");
+  approved.click();
+  await send();
+  expect(suggestion.value).toBe("Summary");
+  expect(restore.hidden).toBe(false);
+  restore.click();
+  expect(suggestion.value).toBe("Reviewed summary");
+  expect(el("memoryCost").textContent).toContain("Đã dùng 4");
+  el("memoryApply").click();
+  expect(note.value).toBe("Reviewed summary");
+  undo.click();
+  expect(note.value).toBe("Draft");
+  expect(modal).not.toHaveBeenCalled();
+  expect(api).toHaveBeenCalledTimes(2);
+  el("memoryCopy").click();
+  show({ ...profile, view: "b" });
+  expect(undo.hidden).toBe(true);
+  expect(restore.hidden).toBe(true);
+  undo.click();
+  restore.click();
+  expect(note.value).toBe("");
+  expect(suggestion.value).toBe("");
 });

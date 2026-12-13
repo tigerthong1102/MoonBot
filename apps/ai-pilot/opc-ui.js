@@ -1,4 +1,4 @@
-import {founderToday,revealDraftSection} from "./opc-today.js";
+import {draftTitle,founderToday,revealDraftSection} from "./opc-today.js";
 import {isCompanyDraft,roleFor,workKinds} from "./opc-roles.js";
 import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
@@ -325,7 +325,7 @@ export function installCompany({el,api,owner,locale,localOnly=false}) {
         content.append(item);
         continue;
       }
-      item.append(node("summary",t(task.kind)+" · "+t(task.status)),node("pre",task.output));
+      item.append(node("summary",draftTitle(task,tasks,t)+" · "+t(task.status)),node("pre",task.output));
       if (task.ken) {
         if (task.question) item.querySelector("summary").after(node("p",task.question));
         item.append(node("p","Ken · "+task.model+" · "+t("checkPriority")));

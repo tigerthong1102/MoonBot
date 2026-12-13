@@ -240,6 +240,9 @@ it.each([["en","."],["vi",","]])("shows each Ken fee independently of the total 
   await vi.waitFor(()=>expect(el("opcContent").textContent).toContain("USD 0"+separator+"00001"));
   for (const [i,cost] of [4,6].entries()) {
     const draft=Array.from(el("opcContent").querySelectorAll("pre")).find(n=>n.textContent==="Answer "+i).parentElement;
+    const title=t("ken")+" · #"+(2-i);
+    expect(draft.querySelector("summary").textContent).toContain(title);
+    expect(el("opcContent").querySelector("[data-today]").textContent).toContain(t("viewDraft")+" · "+title);
     expect(draft.textContent).toContain("Question "+i);
     expect(draft.textContent).toContain(t("draftFee")+" · USD 0"+separator+"00000"+cost);
   }

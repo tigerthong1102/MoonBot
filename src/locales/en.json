@@ -1,4 +1,5 @@
 {
+  "kenGoal.researchFailed": "The approved pricing source could not be verified. Check it before starting another plan.",
   "kenGoal.importCash": "Import a local CSV or TSV",
   "kenGoal.sales": "Sales",
   "kenGoal.operations": "Operations",

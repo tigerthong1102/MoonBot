@@ -2,7 +2,8 @@ import en from "../src/locales/en.json" with { type: "json" };
 import vi from "../src/locales/vi.json" with { type: "json" };
 import {objectiveContract,specialistIds} from "../apps/ai-pilot/opc-objective.js";
 
-export function goalText(locale,key) {
+export function goalText(locale,code) {
+  const key=code==="opc_research_failed"?"kenGoal.researchFailed":code;
   if (!key?.startsWith("kenGoal.")) return;
   return (locale==="vi"?vi[key]:undefined)??en[key];
 }

@@ -2,6 +2,14 @@
 import { expect, it } from "vitest";
 import { goalView, goalText } from "./opc-goal-view.js";
 
+it("explains a blocked pricing lookup in the selected language", () => {
+  for (const [locale, message] of [["en", "approved pricing source"], ["vi", "trang giá đã chọn"]]) {
+    const objective = { status: "blocked", reason: "opc_research_failed", calls: [], answers: [] };
+    const view = goalView({ objective }, { node, locale, t: (key) => key });
+    expect(view.textContent).toContain(message);
+  }
+});
+
 it("uses desktop catalog labels for local cash imports and defers shared copy", () => {
   expect(goalText("vi", "kenGoal.importCash")).toBe("Nhập bảng CSV hoặc TSV trên máy");
   expect(goalText("en", "kenGoal.importCash")).toBe("Import a local CSV or TSV");

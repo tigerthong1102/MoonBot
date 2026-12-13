@@ -1,4 +1,5 @@
 {
+  "kenGoal.researchFailed": "Não foi possível verificar a fonte de preços aprovada. Confira a fonte antes de iniciar outro plano.",
   "kenGoal.importCash": "Importar um arquivo CSV ou TSV local",
   "kenGoal.sales": "Vendas",
   "kenGoal.operations": "Operações",

@@ -1,4 +1,5 @@
 {
+  "kenGoal.researchFailed": "Không xác minh được trang giá đã chọn. Hãy kiểm tra nguồn trước khi lập kế hoạch mới.",
   "kenGoal.importCash": "Nhập bảng CSV hoặc TSV trên máy",
   "kenGoal.sales": "Bán hàng",
   "kenGoal.operations": "Vận hành",

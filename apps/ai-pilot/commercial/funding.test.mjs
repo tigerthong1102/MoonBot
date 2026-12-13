@@ -201,3 +201,30 @@ test("only an explicit scoped 403 accepts fresh independent evidence, with no se
   install(prepaid);
   await assert.rejects(draft("a"), /funding_unknown/);
 });
+
+test("a low positive provider balance invalidates older declarations even without current obligations", async (t) => {
+  const { s } = fixture();
+  inferenceFixture(s);
+  t.after(() => s.db.close());
+  const checkedAt = Date.now() - 1000;
+  const prepaid = { workspace: "stage", micros: 600000, checkedAt, expiresAt: checkedAt + 30000, evidence: "before" };
+  let denied = false;
+  const api = async (path) => {
+    if (path !== "credits") return { data: { workspace_id: "stage", reset_interval: null, limit_usd: 1 } };
+    if (denied) throw new Error("router_403");
+    return { data: { total_credits: 0.1, total_usage: 0 } };
+  };
+  s.funding = providerFunding(s, api, "fixture", "stage", prepaid);
+  const sample = await s.funding.refresh();
+  assert.equal(sample.status, "low");
+  assert.equal(sample.sandbox.committed, 0);
+  assert.equal(sample.sandbox.newOrders, 0);
+  assert.throws(() => s.order("buyer", "plus"), /funding_low/);
+  await s.funding.refresh();
+  assert.equal(s.get("SELECT count(*) n FROM ai_funding_low").n, 1);
+  denied = true;
+  s.funding = providerFunding(s, api, "fixture", "stage", prepaid);
+  assert.equal((await s.funding.refresh()).sandbox.status, "unknown");
+  assert.throws(() => s.order("buyer", "plus"), /funding_unknown/);
+  assert.equal(s.get("SELECT count(*) n FROM orders").n, 0);
+});

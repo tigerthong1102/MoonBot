@@ -269,13 +269,19 @@ final class ApprovalClientTests: XCTestCase {
     }
 
     func testCommercialUsageAndDraft() async throws {
-        let plan = #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"spendable":20,"active":true,"models":["small"]}"#
+        let plan = #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"spendable":20,"windows":[{"hours":168,"limit":25,"remaining":20,"nextAt":1200,"code":"weekly_limit"}],"active":true,"models":["small"]}"#
         let body = #"{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":"# + plan + "}"
         ApprovalRequestStub.responseBody = Data(body.utf8)
         let usage = try await client.accountUsage("alice")
         let grant = try XCTUnwrap(usage.commercial)
         XCTAssertEqual(grant.remaining, 65)
         XCTAssertEqual(grant.availableNow, 20)
+        XCTAssertEqual(grant.windows?.first?.nextAt, 1200)
+        let window = try XCTUnwrap(grant.windows?.first)
+        XCTAssertFalse(PlanWindow.valid([window], available: 21))
+        XCTAssertFalse(PlanWindow.valid([window, window], available: 20))
+        XCTAssertFalse(PlanWindow.valid([window], available: 20, end: 1200))
+        XCTAssertFalse(PlanWindow.valid([PlanWindow(hours: 5, limit: 50, remaining: 51, nextAt: nil)], available: 0))
         let reply = #"{"id":"r","account":"alice","reply":"OK","commercial":"# + plan + "}"
         ApprovalRequestStub.responseBody = Data(reply.utf8)
         let result = try await client.planReply(account: "alice", plan: grant, model: "small", text: "Hello", id: "r")

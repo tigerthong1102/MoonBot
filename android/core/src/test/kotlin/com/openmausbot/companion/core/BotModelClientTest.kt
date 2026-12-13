@@ -49,12 +49,24 @@ class BotModelClientTest {
     }
 
     @Test
+    fun planWindowsRespectHoldsAndServerLimits() {
+        val window = CompanionClient.PlanWindow(5, 50, 0, 1200)
+        val plan = CompanionClient.PlanUsage("p", "Plus", 1234, 100, 50, 0, 50, true, listOf("small"), 0, listOf(window))
+        assertEquals(0L, plan.availableNow)
+        assertFailsWith<IllegalArgumentException> { plan.copy(spendable = 1) }
+        assertFailsWith<IllegalArgumentException> { plan.copy(windows = listOf(window, window)) }
+        assertFailsWith<IllegalArgumentException> { plan.copy(end = 1200) }
+        assertFailsWith<IllegalArgumentException> { window.copy(remaining = 51) }
+    }
+
+    @Test
     fun planDraftRequiresMatchingAccount() = runBlocking {
-        val plan = """{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"spendable":20,"active":true,"models":["small"]}"""
+        val plan = """{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"spendable":20,"windows":[{"hours":168,"limit":25,"remaining":20,"nextAt":1200,"code":"weekly_limit"}],"active":true,"models":["small"]}"""
         server.enqueue(json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":$plan}"""))
         val grant = requireNotNull(client.accountUsage("alice").commercial)
         assertEquals(65L, grant.remaining)
         assertEquals(20L, grant.availableNow)
+        assertEquals(1200L, grant.windows.single().nextAt)
         server.takeRequest()
         val reply = """{"id":"r","account":"alice","reply":"OK","commercial":$plan}"""
         server.enqueue(json(reply))

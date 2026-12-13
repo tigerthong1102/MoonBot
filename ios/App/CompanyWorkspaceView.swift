@@ -243,17 +243,7 @@ private struct KenPlanSection: View {
             LabeledContent {
                 Text(verbatim: usageAmount(offer.available, locale: locale))
             } label: { Text("Available for AI", tableName: "StartupBotMobile") }
-            ForEach(offer.windows, id: \.hours) { window in
-                VStack(alignment: .leading) {
-                    Text(verbatim: "\(window.hours) h · " + usageAmount(window.remaining, locale: locale)
-                         + " / " + usageAmount(window.limit, locale: locale))
-                    if let next = window.nextAt {
-                        LabeledContent("Next partial reset") {
-                            Text(Date(timeIntervalSince1970: Double(next) / 1000), format: .dateTime)
-                        }
-                    }
-                }.font(.footnote)
-            }
+            PlanWindowRows(windows: offer.windows)
             Picker("Model", selection: $selected) {
                 Text(verbatim: "—").tag("")
                 ForEach(offer.models, id: \.self) { Text(verbatim: $0).tag($0) }

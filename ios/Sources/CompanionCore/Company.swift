@@ -10,16 +10,11 @@ public struct CompanyIndex: Decodable, Sendable {
 
 public struct CompanyRecord: Decodable, Sendable, Identifiable {
     public struct KenOffer: Decodable, Sendable {
-        public struct Window: Decodable, Sendable {
-            public let hours: Int
-            public let limit, remaining: Int64
-            public let nextAt: Int64?
-        }
         public let retryOf: String?
         public let period: String
         public let limit, available: Int64
         public let models: [String]
-        public let windows: [Window]
+        public let windows: [PlanWindow]
     }
     public let ken: KenOffer?
     public struct Draft: Decodable, Identifiable, Sendable {
@@ -64,6 +59,7 @@ public enum CompanyAction: Sendable {
         case let .kenPlan(record, model):
             guard let offer = record.ken, !record.paused, !record.revoked, !record.stale,
                   record.available.contains("brief"), offer.models.contains(model), !model.isEmpty,
+                  PlanWindow.valid(offer.windows, available: offer.available),
                   !offer.period.isEmpty, offer.limit == 10_000, offer.available >= offer.limit
             else { throw CocoaError(.coderInvalidValue) }
             body["action"] = "kenPlan"

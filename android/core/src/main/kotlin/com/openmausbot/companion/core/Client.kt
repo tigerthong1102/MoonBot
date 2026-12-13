@@ -835,16 +835,26 @@ class CompanionClient(
     }
 
     @Serializable
+    data class PlanWindow(val hours: Int, val limit: Long, val remaining: Long, val nextAt: Long? = null) {
+        init {
+            require(hours > 0 && limit > 0 && remaining in 0L..limit && (nextAt == null || nextAt > 0))
+        }
+    }
+
+    @Serializable
     data class PlanUsage(
         val period: String, val name: String, val end: Long, val allowance: Long,
         val used: Long, val pending: Long, val remaining: Long, val active: Boolean, val models: List<String>,
         val spendable: Long? = null,
+        val windows: List<PlanWindow> = emptyList(),
     ) {
         val availableNow: Long get() = if (active) spendable ?: remaining else 0L
         init {
             require(period.isNotEmpty() && name.isNotBlank() && end > 0 && (!active || models.isNotEmpty()) && models.none { it.isBlank() })
             require(allowance > 0 && used >= 0 && pending >= 0)
             require(spendable == null || spendable in 0L..remaining)
+            require(windows.distinctBy { it.hours }.size == windows.size)
+            require(windows.all { it.remaining >= availableNow && (it.nextAt == null || it.nextAt < end) })
             require(remaining == ((allowance - used).coerceAtLeast(0) - pending).coerceAtLeast(0))
         }
     }

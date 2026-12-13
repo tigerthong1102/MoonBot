@@ -1,4 +1,4 @@
-import { spendable } from "./allowance.mjs";
+import { spendable, enabledModels } from "./allowance.mjs";
 import { requireState as check } from "./periods.mjs";
 
 export function bindIssuer(s, origin) {
@@ -20,7 +20,7 @@ export function consumption(s, ai, owners) {
     if (!g) return undefined;
     s.ledger.requireOpen(owner);
     const p = s.catalog.read(g.revision).plans.find((plan) => plan.id === g.plan);
-    const available = p.models.filter((m) => !s.availableModels || s.availableModels().includes(m));
+    const available = enabledModels(s, p.models);
     return {
       period: g.id,
       name: p.name,

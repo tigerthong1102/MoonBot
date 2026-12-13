@@ -83,3 +83,15 @@ test("displayed spending headroom includes the staging key, customer ceiling, ho
   assert.equal(snapshot().remaining, 9999920);
   s.db.close();
 });
+
+test("paused models cannot be selected as the default by a companion", () => {
+  const { s, ai } = inferenceFixture();
+  const snapshot = () => consumption(s, ai, ["a"]).usage("a");
+  const [first, second] = snapshot().models;
+  s.run("INSERT INTO ai_controls VALUES(?,1)", "model:" + first);
+  assert.deepEqual(snapshot().models, [second]);
+  s.run("INSERT INTO ai_controls VALUES(?,1)", "model:" + second);
+  assert.equal(snapshot().spendable, 0);
+  assert.equal(snapshot().active, false);
+  s.db.close();
+});

@@ -366,16 +366,32 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     } else {
       check(action === "change" && c.state === "active" && c.renew);
       const p = await offer(name, c.revision);
+      const latest = () => s.get(
+        "SELECT credits FROM grants WHERE orderId=? AND end IS NOT NULL ORDER BY start DESC LIMIT 1",
+        c.orderId,
+      )?.credits;
+      const live = s.environment === "live";
+      if (live && p.allowance > latest()) await s.funding?.refresh();
       await authorize();
-      s.enabled("checkout", owner);
-      s.catalog.sale(p.id, revision);
-      check(
-        s.run(
-          "UPDATE ai_contracts SET nextPlan=? WHERE orderId=? AND retired=0 AND state='active' AND renew=1 AND nextPlan IS NULL",
-          p.id,
-          c.orderId,
-        ).changes,
-      );
+      s.ledger.tx(() => {
+        s.enabled("checkout", owner);
+        s.catalog.sale(p.id, revision);
+        check(
+          s.run(
+            "UPDATE ai_contracts SET nextPlan=? WHERE orderId=? AND retired=0 AND state='active' AND renew=1 AND nextPlan IS NULL",
+            p.id,
+            c.orderId,
+          ).changes,
+        );
+        if (live) {
+          const current = latest();
+          check(Number.isSafeInteger(current), "renewal_review");
+          if (p.allowance > current) {
+            check(s.funding, "funding_unknown");
+            s.funding.requireCoverage("upgrade");
+          }
+        }
+      });
       try {
         await api(path, { items: item(p), proration_billing_mode: "do_not_bill" }, "PATCH");
       } catch (error) {

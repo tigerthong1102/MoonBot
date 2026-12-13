@@ -6,18 +6,19 @@ import { tmpdir } from "node:os";
 import { Ledger } from "../ledger.mjs";
 import { periods } from "./periods.mjs";
 import { liveFunding } from "./live-funding.mjs";
-import { fixture, id } from "./paddle-fixture.mjs";
+import { billing } from "./paddle.mjs";
+import { fixture, id, config as paddle } from "./paddle-fixture.mjs";
 import { plans } from "./catalog.mjs";
 import { inference } from "./inference.mjs";
 
 const workspace = "11111111-1111-1111-1111-111111111111";
-const policy = { workspace, ceilingMicros: 250000000, reserveMicros: 1000000 };
+const policy = { workspace, ceilingMicros: 350000000, reserveMicros: 1000000 };
 function setup(t, plan = plans[0]) {
   const f = fixture(plan, "live");
   const { s } = f;
   t.after(() => s.db.close());
-  const data = { total_credits: 11, total_usage: 0 };
-  const budget = { workspace_id: workspace, reset_interval: null, limit_usd: 250 };
+  const data = { total_credits: 21, total_usage: 0 };
+  const budget = { workspace_id: workspace, reset_interval: null, limit_usd: 350 };
   const calls = [];
   const api = async (path) => {
     calls.push(path);
@@ -49,7 +50,7 @@ test("live requires a separate bound policy and never falls back to a sandbox de
   assert.equal(s.contract("buyer"), undefined);
 });
 
-for (const plan of plans) test(plan.id + " requires the full allowance plus reserve before a live order", async (t) => {
+for (const plan of plans) test(plan.id + " requires both the initial and forecast allowance plus reserve before a live order", async (t) => {
   const { s, checkout, data, bind, b, t: paid } = setup(t, plan);
   const funds = bind();
   data.total_credits = plan.allowance / 1e6 + 1;
@@ -57,9 +58,13 @@ for (const plan of plans) test(plan.id + " requires the full allowance plus rese
   await assert.rejects(checkout(), /funding_low/);
   assert.equal(s.get("SELECT count(*) n FROM orders").n, 0);
   data.total_credits += 0.000001;
+  await assert.rejects(checkout(), /renewal_shortfall/);
+  assert.equal(s.contract("buyer"), undefined);
+  data.total_credits = (2 * plan.allowance + 1000001) / 1e6;
   const link = await checkout();
   assert.equal(await checkout(), link);
   assert.equal(funds.snapshot().pending, plan.allowance);
+  assert.equal(funds.snapshot().renewals, plan.allowance);
   data.offline = true;
   await assert.rejects(funds.refresh(), /router_403/);
   await b.reconcile(paid.id);
@@ -82,7 +87,7 @@ test("simultaneous orders cannot both claim one allowance, even if the catalog c
   };
   const attempts = await Promise.allSettled([start("buyer"), start("other")]);
   assert.deepEqual(attempts.map(a => a.status), ["fulfilled", "rejected"]);
-  assert.match(attempts[1].reason.message, /funding_low/);
+  assert.match(attempts[1].reason.message, /renewal_shortfall/);
   assert.equal(calls.length, 2);
   s.catalog.recordRate("founder", 1, { plan: "plus", price: id("pri", 77), amount: 2200, allowance: 12000000 });
   assert.equal(funds.snapshot().pending, 10000000);
@@ -98,7 +103,7 @@ test("a falling balance blocks Paddle dispatch after customer setup, leaving a r
   }), /funding_low/);
   assert.equal(paid.custom_data, undefined);
   assert.equal(s.contract("buyer").phase, "pending");
-  data.total_credits = 11;
+  data.total_credits = 21;
   await checkout();
   assert.equal(s.get("SELECT count(*) n FROM orders").n, 1);
 });
@@ -134,10 +139,10 @@ test("provider lifetime limits, malformed values and workspace identity fail clo
   const funds = bind();
   budget.limit_usd = 9;
   assert.equal((await funds.refresh()).live.capacity, 8000000);
-  budget.limit_usd = 251;
+  budget.limit_usd = 351;
   await assert.rejects(funds.refresh(), /workspace_budget/);
   assert.equal(funds.snapshot().status, "unknown");
-  budget.limit_usd = 250;
+  budget.limit_usd = 350;
   data.total_usage = null;
   await assert.rejects(funds.refresh(), /funding_unknown/);
   budget.workspace_id = "wrong";
@@ -146,7 +151,7 @@ test("provider lifetime limits, malformed values and workspace identity fail clo
 
 test("lagging provider usage cannot restore spent credit on refresh or guard restart", async (t) => {
   const { s, b, checkout, t: payment, bind, data, api } = setup(t);
-  data.total_credits = 12;
+  data.total_credits = 22;
   data.total_usage = 1;
   const funds = bind();
   await checkout();
@@ -156,7 +161,7 @@ test("lagging provider usage cannot restore spent credit on refresh or guard res
   s.ledger.settle("buyer", "work", "generation", 42);
   assert.equal(funds.snapshot().headroom, 0);
   await funds.refresh();
-  assert.equal(funds.snapshot().capacity, 9999958);
+  assert.equal(funds.snapshot().capacity, 19999958);
   const temp = mkdtempSync(join(tmpdir(), "live-coverage-"));
   const file = join(temp, "ledger.sqlite");
   s.db.prepare("VACUUM INTO ?").run(file);
@@ -168,7 +173,118 @@ test("lagging provider usage cannot restore spent credit on refresh or guard res
   const next = liveFunding(reopened, api, "fixture", workspace, policy);
   assert.throws(() => next.requireCoverage(), /funding_unknown/);
   assert.equal((await next.refresh()).live.headroom, 0);
-  assert.equal(next.snapshot().capacity, 9999958);
+  assert.equal(next.snapshot().capacity, 19999958);
   data.total_usage = 1.000042;
-  assert.equal((await next.refresh()).live.capacity, 9999958);
+  assert.equal((await next.refresh()).live.capacity, 19999958);
+});
+
+async function renewing(t, plan = plans[0]) {
+  const f = setup(t, plan);
+  const { s, b, data, t: paid, checkout, sub } = f;
+  const funds = f.bind();
+  data.total_credits = 1 + 2 * plan.allowance / 1e6;
+  await checkout();
+  await b.reconcile(paid.id);
+  const patches = [];
+  const adapter = billing(s, { ...paddle, environment: "live" }, async (path, body, method) => {
+    if (path.startsWith("/prices/")) {
+      const p = plans.find((item) => path.endsWith(paddle[item.id].price));
+      return {
+        ...paid.items[0].price, id: paddle[p.id].price, product_id: paddle[p.id].product,
+        unit_price: { amount: String(p.amount), currency_code: "USD" },
+      };
+    }
+    if (path.endsWith("/cancel")) sub.scheduled_change = { action: "cancel" };
+    if (method === "PATCH") patches.push(body);
+    return sub;
+  });
+  const change = (plan, revision = 1) => adapter.manage("buyer", "change", plan, async () => {}, revision);
+  return { ...f, funds, adapter, patches, change };
+}
+
+test("renewal shortfall stops new sales without taking away paid access or blocking cancellation", async (t) => {
+  const { s, data, funds, adapter } = await renewing(t);
+  const g = s.active("buyer");
+  data.total_credits = 11;
+  const { live } = await funds.refresh();
+  assert.equal(live.status, "funded");
+  assert.equal(live.shortfall, g.credits);
+  assert.equal(s.get("SELECT count(*) n FROM ai_history WHERE subject='renewal_shortfall'").n, 1);
+  funds.requireCoverage("provision");
+  s.reserve("buyer", g.id, "work", "openai/gpt-4.1-nano", 100, g.credits);
+  s.ledger.settle("buyer", "work", "gen", 42);
+  data.total_credits = 31;
+  await funds.refresh();
+  s.ledger.issue("other");
+  assert.throws(() => s.order("other", "plus"), /renewal_shortfall/);
+  assert.equal(s.contract("other"), undefined);
+  data.offline = true;
+  await adapter.manage("buyer", "cancel", null, async () => {});
+  assert.equal(funds.snapshot().renewals, 0);
+  assert.equal(s.active("buyer").spent, 42);
+  data.offline = false;
+  await funds.refresh();
+  assert.ok(s.order("other", "plus").orderId);
+});
+
+test("only a fully covered upgrade reaches Paddle, using the contract price revision", async (t) => {
+  const { s, data, funds, patches, change } = await renewing(t);
+  s.catalog.recordRate("founder", 1, { plan: "super", price: id("pri", 88), amount: 10900, allowance: 80000000 });
+  data.total_credits = 80.999999;
+  await assert.rejects(change("super", 2), /renewal_shortfall/);
+  assert.deepEqual(patches, []);
+  assert.equal(s.contract("buyer").nextPlan, null);
+  assert.equal(funds.snapshot().renewals, 10000000);
+  data.total_credits = 81;
+  await change("super", 2);
+  assert.equal(patches.length, 1);
+  assert.equal(patches[0].items[0].price_id, paddle.super.price);
+  assert.equal(patches[0].proration_billing_mode, "do_not_bill");
+  assert.equal(funds.snapshot().renewals, 70000000);
+  assert.equal(funds.snapshot().headroom, 0);
+  assert.equal(s.active("buyer").credits, 10000000);
+  assert.equal(s.get("SELECT count(*) n FROM grants").n, 1);
+});
+
+test("downgrades remain available during an outage and retain the original reserve until payment", async (t) => {
+  const { s, data, funds, change, patches } = await renewing(t, plans[2]);
+  data.offline = true;
+  await change("plus");
+  assert.equal(patches.length, 1);
+  assert.equal(funds.snapshot().renewals, 150000000);
+  const c = s.contract("buyer");
+  const start = s.active("buyer").end;
+  s.grant(c, {
+    payment: id("txn", 23), subscription: c.subscription, start, end: start + 30 * 86400000,
+    plan: "plus", tax: 0, fee: 145, invoice: null,
+  });
+  assert.equal(s.active("buyer").credits, 150000000);
+  assert.equal(s.current("buyer", start).credits, 10000000);
+  assert.equal(funds.snapshot().renewals, 10000000);
+  assert.equal(funds.snapshot().paid, 160000000);
+});
+
+test("an existing payment link remains resumable if only projected renewals are short", async (t) => {
+  const { s, bind, data, checkout } = setup(t);
+  const funds = bind();
+  data.total_credits = 41;
+  const link = await checkout();
+  s.ledger.issue("other");
+  s.order("other", "plus");
+  assert.equal(funds.snapshot().headroom, 0);
+  data.total_credits = 21;
+  assert.equal(await checkout(), link);
+  assert.equal(funds.snapshot().shortfall, 20000000);
+  data.total_credits = 20;
+  await assert.rejects(checkout(), /funding_low/);
+});
+
+test("one-time orders use the full paid allowance without a recurring reserve", async (t) => {
+  const { s, bind, data } = setup(t);
+  const funds = bind();
+  data.total_credits = 11;
+  await funds.refresh();
+  assert.equal(s.order("buyer", "plus", 1, null, 500000).currency, "VND");
+  assert.equal(funds.snapshot().headroom, 0);
+  assert.equal(funds.snapshot().renewals, 0);
 });

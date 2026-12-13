@@ -106,13 +106,15 @@ export function periods(ledger, environment) {
     if (environment === "live") requireState(funds && funds === store.funding, "funding_unknown");
     funds?.requireCoverage(action);
   }
-  function order(owner, planId, expected = 1, restart = null) {
+  function order(owner, planId, expected = 1, restart = null, vndAmount = null) {
     planFor(planId);
     return atomic(() => {
       enabled("checkout", owner);
       const revision = catalog.sale(planId, expected);
       const p = catalog.read(revision).plans.find((x) => x.id === planId);
       const current = contract(owner);
+      if (vndAmount !== null)
+        requireState(!current && !restart && Number.isSafeInteger(vndAmount) && vndAmount > 0, "invalid_order");
       if (restart) {
         requireState(current?.orderId === restart && restartable(current), "subscription_changed");
         run("UPDATE ai_contracts SET retired=1 WHERE orderId=?", restart);
@@ -125,7 +127,7 @@ export function periods(ledger, environment) {
             (current.url || current.phase === "pending"),
           "checkout_in_review",
         );
-        coverage("checkout");
+        coverage(environment === "live" && current.url ? "resume" : "checkout");
         return current;
       }
       const id = randomUUID();
@@ -136,8 +138,8 @@ export function periods(ledger, environment) {
         owner,
         p.id,
         p.version,
-        p.amount,
-        p.currency,
+        vndAmount ?? p.amount,
+        vndAmount === null ? p.currency : "VND",
         p.allowance,
         Date.now(),
       );

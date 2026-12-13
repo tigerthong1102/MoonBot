@@ -5,6 +5,8 @@ export function workPanel({ api, usd, refresh, bind }) {
     output = byId("workLog"),
     progress = byId("workStatus");
   const { kind, model, text, budget, book, column, saveProgress } = form.elements;
+  const parallel = form.elements.parallel;
+  let canParallel = false;
   const recent = byId("savedJobs"),
     list = byId("savedRefresh");
   const stop = byId("stopWork"),
@@ -29,7 +31,13 @@ export function workPanel({ api, usd, refresh, bind }) {
   };
   function display() {
     byId("workSheet").hidden = kind.value !== "sheet";
-    kind.disabled = budget.disabled = saveProgress.disabled = !!job || busy;
+    const eligible = canParallel && kind.value === "team";
+    byId("parallelOption").hidden = !eligible;
+    if (!eligible) parallel.checked = false;
+    parallel.disabled = !!job || busy || saveProgress.checked;
+    saveProgress.disabled = !!job || busy || parallel.checked;
+    budget.min = parallel.checked ? "0.1" : "0.001";
+    kind.disabled = budget.disabled = !!job || busy;
     list.disabled = busy;
     text.readOnly = busy || (!!job && kind.value !== "chat");
     stop.hidden = !job || job.done;
@@ -167,6 +175,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     worker?.terminate();
     display();
   };
+  parallel.onchange = saveProgress.onchange = display;
   kind.onchange = () => {
     clearSelection();
     display();
@@ -210,7 +219,8 @@ export function workPanel({ api, usd, refresh, bind }) {
     current.done = true;
     progress.textContent = "Đã dừng các bước tiếp theo. Bước đã gửi vẫn có thể tính phí.";
     display();
-    if (current.step) await api("work", { ...current, operation: "stop", continuation: undefined });
+    if (current.step || current.parallel)
+      await api("work", { ...current, operation: "stop", continuation: undefined });
   });
   bind(save, () => {
     const link = document.createElement("a");
@@ -230,6 +240,7 @@ export function workPanel({ api, usd, refresh, bind }) {
         kind: kind.value,
         budget: Math.round(budget.valueAsNumber * 1e6),
         saveProgress: saveProgress.checked,
+        parallel: canParallel && kind.value === "team" && parallel.checked,
         step: 0,
       };
       const active = job;
@@ -237,7 +248,10 @@ export function workPanel({ api, usd, refresh, bind }) {
       display();
       try {
         do {
-          progress.textContent = "Đang xử lý bước " + (active.step + 1) + "…";
+          progress.textContent =
+            active.parallel && !active.step
+              ? "Đang chờ 5 vai trò phân tích…"
+              : "Đang xử lý bước " + (active.step + 1) + "…";
           const question = text.value;
           const stream = active.kind === "chat";
           let draft = "";
@@ -254,7 +268,8 @@ export function workPanel({ api, usd, refresh, bind }) {
           );
           if (ticket !== epoch) return;
           if (!active.step || active.kind === "chat") output.textContent += "Bạn\n" + question + "\n\n";
-          output.textContent += labels[result.role] + " · " + model.value + "\n" + result.reply + "\n\n";
+          for (const item of result.reviews ?? [result])
+            output.textContent += labels[item.role] + " · " + model.value + "\n" + item.reply + "\n\n";
           output.scrollTop = output.scrollHeight;
           active.step = result.steps;
           active.continuation = result.continuation;
@@ -279,6 +294,8 @@ export function workPanel({ api, usd, refresh, bind }) {
             " · Tạm giữ " +
             usd(totals.pending) +
             (totals.pending ? " · Đang đối soát. Kiểm tra mức dùng trước khi tiếp tục." : "");
+          if (totals.stopped)
+            progress.textContent += " · Đã dừng trước khi tổng hợp. Kiểm tra các bước đã tính phí.";
           if (totals.pending || active.kind === "chat") break;
         } while (!active.done && ticket === epoch);
         if (ticket === epoch) await refresh();
@@ -295,6 +312,7 @@ export function workPanel({ api, usd, refresh, bind }) {
   );
   return (account) => {
     const g = account?.period;
+    canParallel = g?.concurrency === 5;
     if (period !== g?.id || !account) clear();
     period = g?.id;
     byId("workspace").hidden = !g || g.frozen || account.state !== "active" || !account.models.length;

@@ -37,7 +37,8 @@ function setup() {
       });
     },
   });
-  const show = () => panel({ state: "active", period: { id: period }, models: s.catalog.read().plans[0].models });
+  const show = () =>
+    panel({ state: "active", period: { id: period }, models: s.catalog.read().plans[0].models });
   show();
   const root = document.createElement("div");
   document.body.append(root);
@@ -108,4 +109,57 @@ it("resumes web work on a phone and returns to web without a second charge for r
   } finally {
     s.db.close();
   }
+});
+
+it("parallel mode requires an explicit selection and waits for five reviews before synthesis", async () => {
+  document.body.innerHTML = html.split("<body>")[1].split("</body>")[0];
+  const calls = [];
+  const panel = workPanel({
+    api: async (_, request) => {
+      calls.push(request);
+      return request.step === 0
+        ? {
+            steps: 5,
+            reviews: ["chief", "salesDesk", "finance", "growth", "operations"].map((role) => ({
+              role,
+              reply: "Review " + role,
+            })),
+            cost: 20,
+            pending: 0,
+            continuation: "next",
+          }
+        : { done: true, steps: 6, role: "coordinator", reply: "Final report", pending: 0, cost: 24 };
+    },
+    usd,
+    refresh: allow,
+    bind(e, fn, type = "click") {
+      e.addEventListener(type, (event) => {
+        event.preventDefault();
+        void fn();
+      });
+    },
+  });
+  const render = (concurrency) =>
+    panel({ state: "active", period: { id: "one", concurrency }, models: ["demo"] });
+  render(1);
+  const form = el("work");
+  form.elements.kind.value = "team";
+  form.elements.kind.dispatchEvent(new Event("change"));
+  expect(el("parallelOption").hidden).toBe(true);
+  render(5);
+  expect(el("parallelOption").hidden).toBe(false);
+  expect(form.elements.parallel.checked).toBe(false);
+  form.elements.parallel.click();
+  expect(form.elements.saveProgress.disabled).toBe(true);
+  expect(form.elements.budget.value).toBe("0.05");
+  expect(form.elements.budget.min).toBe("0.1");
+  form.elements.budget.value = "0.1";
+  form.elements.text.value = "Review the launch";
+  form.dispatchEvent(new Event("submit", { cancelable: true }));
+  await vi.waitFor(() => expect(el("workLog").textContent).toContain("Final report"));
+  expect(calls.map((r) => r.step)).toEqual([0, 5]);
+  expect(calls[0].parallel).toBe(true);
+  expect(calls[1].continuation).toBe("next");
+  expect(el("workLog").textContent).toContain("Review operations");
+  expect(el("workLog").textContent).not.toContain("undefined");
 });

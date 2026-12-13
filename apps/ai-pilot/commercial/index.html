@@ -85,6 +85,10 @@
               <label>Chọn bảng tính hoặc dán số bên dưới<input name="book" type="file" accept=".xlsx" /></label>
             </div>
             <label>Nội dung gửi cho AI<textarea name="text" rows="4" required maxlength="6000"></textarea></label>
+            <div id="parallelOption" hidden>
+              <label class="workRemember"><input type="checkbox" name="parallel"/> Chạy đồng thời 5 vai trò</label>
+              <p>Cần ngân sách tác vụ từ 0,10 USD. Các lượt đã gửi vẫn có thể tính phí nếu bạn dừng. Chế độ này không lưu tiến độ để đổi thiết bị.</p>
+            </div>
             <label class="workRemember"><input type="checkbox" name="saveProgress"/> Lưu nội dung và kết quả đã mã hóa trên máy chủ để tiếp tục trên thiết bị khác, tối đa 24 giờ trong kỳ này.</label>
             <p id="workStatus" role="status"></p>
             <button id="runWork">Gửi cho AI</button>

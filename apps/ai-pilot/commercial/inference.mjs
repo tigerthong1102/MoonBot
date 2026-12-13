@@ -358,6 +358,20 @@ export function inference(s, config, api = openRouter()) {
       authorize,
     );
   }
+  const provisioning = new Map();
+  async function readyKey(g, funds) {
+    const starting = provisioning.get(g.id);
+    if (starting) return starting;
+    const key = keyRow(g.id);
+    if (key) return key;
+    const pending = funds.refresh().then(() => provision(g, funds));
+    provisioning.set(g.id, pending);
+    try {
+      return await pending;
+    } finally {
+      provisioning.delete(g.id);
+    }
+  }
   async function generate(owner, { id, model, ...content }, authorize, record, onDelta, scheduled = false) {
     check(models.includes(model), "model_unavailable");
     check(!sandbox || owners.includes(owner), "staging_only");
@@ -371,12 +385,8 @@ export function inference(s, config, api = openRouter()) {
     const amount = maximumCost(body, limits);
     check(amount <= 16536, "invalid_work");
     await authorize();
-    let k = keyRow(g.id);
     const funds = s.funding ?? funding;
-    if (!k) {
-      await funds.refresh();
-      k = await provision(g, funds);
-    }
+    const k = await readyKey(g, funds);
     const key = await verified(g, k, model);
     await funds.refresh();
     await authorize();
@@ -475,7 +485,7 @@ export function inference(s, config, api = openRouter()) {
         true,
       );
     },
-    work: workEngine(s, master, generate),
+    work: workEngine(s, master, generate, config.readCapacity),
     draft,
     disable,
     recover,

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { withInventory } from "./account-catalog.ts";
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";
 import { operatorEnvKey } from "../credential-env.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
@@ -59,12 +60,12 @@ export const MistralDriver: ProviderDriver<MistralConfig> = {
   async create(input) {
     const { config } = input;
     const apiKey = (input.environment.MISTRAL_API_KEY ?? operatorEnvKey("MISTRAL_API_KEY") ?? "").trim();
-    const withConfiguredModel = (options: ModelCatalog["options"]): ModelCatalog => {
+    const withConfiguredModel = (options: ModelCatalog["options"], inventory?: Set<string>): ModelCatalog => {
       const preferred = config.model ?? DEFAULT_MODELS.default;
-      if (config.model && !options.some((option) => option.id === config.model)) {
+      if (config.model && !inventory?.has(config.model) && !options.some((option) => option.id === config.model)) {
         options = [{ id: config.model, label: config.model }, ...options];
       }
-      return { default: options.some((option) => option.id === preferred) ? preferred : options[0].id, options };
+      return { default: options.some((option) => option.id === preferred) ? preferred : options[0]?.id ?? "", options };
     };
     let catalog = withConfiguredModel(DEFAULT_MODELS.options);
     let imageModels = new Set<string>();
@@ -80,11 +81,15 @@ export const MistralDriver: ProviderDriver<MistralConfig> = {
         const json: unknown = await response.json();
         const rows = Array.isArray(json) ? json : z.object({ data: z.array(z.unknown()) }).parse(json).data;
         const options: ModelCatalog["options"] = [];
+        const inventory = new Set<string>();
         const seen = new Set<string>();
         const images = new Set<string>();
         for (const row of rows) {
           const parsed = modelCard.safeParse(row);
-          if (!parsed.success || parsed.data.archived || parsed.data.capabilities?.completion_chat === false) continue;
+          if (!parsed.success) continue;
+          inventory.add(parsed.data.id);
+          for (const alias of parsed.data.aliases ?? []) if (alias.trim()) inventory.add(alias);
+          if (parsed.data.archived || parsed.data.capabilities?.completion_chat === false) continue;
           const card = parsed.data;
           for (const id of [card.id, ...(card.aliases ?? [])]) {
             if (!id.trim() || seen.has(id)) continue;
@@ -94,8 +99,8 @@ export const MistralDriver: ProviderDriver<MistralConfig> = {
               ...(card.max_context_length ? { contextWindow: card.max_context_length } : {}) });
           }
         }
-        if (options.length) {
-          catalog = withConfiguredModel(options);
+        if (inventory.size) {
+          catalog = withInventory(withConfiguredModel(options, inventory), inventory);
           imageModels = images;
         }
       } catch {}

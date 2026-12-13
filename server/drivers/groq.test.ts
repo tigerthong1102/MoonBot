@@ -95,7 +95,7 @@ describe("Groq provider", () => {
     ] };
     const instance = await create({ url: base });
     await instance.refreshModels?.();
-    expect(instance.models).toEqual({ default: "openai/gpt-oss-20b", options: [
+    expect(instance.models).toEqual({ otherModels: ["inactive-chat", "whisper-large-v3", "canopylabs/orpheus-v1-english", "meta-llama/llama-prompt-guard-2-86m"].map(id => ({ id, label: id })), default: "openai/gpt-oss-20b", options: [
       { id: "openai/gpt-oss-20b", label: "GPT OSS 20B", contextWindow: 131072 },
       { id: "new-chat", label: "new-chat", contextWindow: 65536 },
     ] });

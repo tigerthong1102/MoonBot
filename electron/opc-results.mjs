@@ -1,6 +1,5 @@
 import {salesActionsFor} from "./opc-choices.mjs";
 export function calendarDate(value) {
-  // 24/7 describes availability unless qualified by a year or a scheduling cue.
   const dates=value.matchAll(/\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/]\d{1,2}(?:[-/]\d{2,4})?)\b|ngày\s+\d{1,2}\s+tháng\s+\d/giu);
   for (const match of dates) {
     if (match[0]!=="24/7" || /(?:ngày|vào|trước|hạn|lúc|\bby|\bon|\buntil|\bdate|\bdeadline)\s*:?\s*$/iu.test(value.slice(0,match.index))) return true;
@@ -29,13 +28,19 @@ export function financeReview(fields,answer,warnings) {
     vi?"Đối chiếu chứng từ với dòng đã nhập và kiểm tra phân loại.":"Match the entry against its receipt and check the category.";
 }
 
+function requestsRecords(value) {
+  const text=value.normalize("NFKC").toLowerCase();
+  return /\b(?:upload|share|send|attach|forward|submit|email|paste|provide)\b|(?:^|[^\p{L}])(?:gửi|đính kèm|tải lên|chia sẻ|cung cấp|chuyển tiếp|dán|nộp)(?!\p{L})/u.test(text) &&
+    /\b(?:records?|receipts?|invoices?|ledgers?|documents?|files?|statements?|copies|copy|screenshots?|figures|it|them|these|those)\b|chứng từ|sổ sách|sổ (?:cái|gốc|quỹ)|hoá đơn|hóa đơn|biên lai|thu chi|bản sao|tài liệu|tệp|sao kê|số liệu|dữ liệu|hồ sơ|ảnh chụp|chúng|cho tôi/u.test(text);
+}
+
 export function reviewSummary(summary,vi,offer,goal,profile,roles) {
   const actions=salesActionsFor(roles,profile.quote);
   if (actions) return actions.resolve(summary,vi);
-  return reviewNarrative(summary,vi,offer,goal,profile);
+  return reviewNarrative(summary,vi,offer,goal,profile,roles);
 }
 
-export function reviewNarrative(summary,vi,offer,goal,{product,customer,name}) {
+export function reviewNarrative(summary,vi,offer,goal,{product,customer,name},roles=[]) {
   const replaced=[];
   const fallback=vi?{
     decision:"Rà lại các bản nháp trước khi quyết định.",
@@ -53,7 +58,7 @@ export function reviewNarrative(summary,vi,offer,goal,{product,customer,name}) {
     const withoutCompany=company && company!==buyer?lower.replaceAll(company," "):lower;
     const words=value=>value.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ");
     const mentionsCustomer=buyer && words(buyer) && (" "+words(withoutCompany)+" ").includes(" "+words(buyer)+" ");
-    if (mentionsCustomer || /verifiedQuote|needsRevision/i.test(value) || offer(value) || calendarDate(value) || (/n8n/i.test(value) && !/n8n/i.test(goal+" "+product)) ||
+    if (roles.includes("finance") && requestsRecords(value) || mentionsCustomer || /verifiedQuote|needsRevision/i.test(value) || offer(value) || calendarDate(value) || (/n8n/i.test(value) && !/n8n/i.test(goal+" "+product)) ||
         /[$€₫%]|\b(?:USD|EUR|VND)\b|\d\s*(?:triệu|đồng)/iu.test(value)) {
       replaced.push(key);
       summary[key]=fallback[key];
@@ -62,11 +67,10 @@ export function reviewNarrative(summary,vi,offer,goal,{product,customer,name}) {
   return replaced.length?{...summary,replaced}:summary;
 }
 
-export function reviewInput({key,exact,deliverable,basis,warnings,topic,pending,otherChecks},separateCash) {
+export function reviewInput({key,exact,deliverable,basis,warnings,topic,pending,otherChecks}) {
   const notice=warnings?.length?{needsRevision:warnings}:{};
   if (key==="sales") return {key,...notice,...(!warnings?.length && topic && pending?{topic,pending,...(otherChecks?.length?{otherChecks}:{})}:{}),...(exact?{verifiedQuote:exact}:{})};
-  if (key==="finance" && separateCash) return {key,...notice,separateReview:true};
-  if (key==="finance") return {key,...notice,ledger:exact?.split("\n").filter(row=>
-    /^(Dòng tiền ròng|Net cash flow|Cash in|Cash out|Thu|Chi) · /.test(row))};
+  // Never include reconciled amounts or locally rendered finance prose in the CEO prompt.
+  if (key==="finance") return {key,...notice,separateReview:true};
   return warnings?.length?{key,...notice}:{key,deliverable,basis};
 }

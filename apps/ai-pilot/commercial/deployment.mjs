@@ -25,7 +25,7 @@ export async function checkDestination(api, config, secret) {
   check(
     /^ntfset_[a-z0-9]{26}$/.test(config.notification) &&
       typeof secret === "string" &&
-      /^pdl_ntfset_[a-zA-Z0-9]{26}_[a-zA-Z0-9]{32}$/.test(secret),
+      /^pdl_ntfset_[a-zA-Z0-9]{26}_[a-zA-Z0-9+/]{32}$/.test(secret),
     "notification_configuration",
   );
   const notification = await api("/notification-settings/" + config.notification);

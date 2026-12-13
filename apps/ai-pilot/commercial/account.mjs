@@ -1,0 +1,262 @@
+import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+import { createControlPlaneClient } from "../../../electron/control-plane-client.mjs";
+import { mobileSessions } from "../mobile-sessions.mjs";
+import { Fault } from "../ledger.mjs";
+import { plans } from "./catalog.mjs";
+import { models } from "./inference.mjs";
+import { requireState as check } from "./periods.mjs";
+
+async function bytes(req) {
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of req) {
+    length += chunk.length;
+    if (length > 512000) throw new Fault(413, "body_too_large");
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+function account(s, owner) {
+  const g = s.current(owner);
+  const c = s.contract(owner);
+  return {
+    state: c?.state ?? "none",
+    renew: c?.renew,
+    nextAt: c?.nextAt,
+    nextPlan: c?.nextPlan,
+    subscribed: !!c?.subscription,
+    period: g && {
+      id: g.id,
+      plan: g.plan,
+      start: g.start,
+      end: g.end,
+      used: g.spent - g.pending,
+      pending: g.pending,
+      remaining: Math.max(0, g.credits - g.spent),
+      allowance: g.credits,
+      ceiling: g.ceiling,
+      frozen: g.frozen,
+    },
+    usage: s.all(
+      `SELECT r.created,r.state,r.cost,d.model,d.input,d.output FROM requests r JOIN usage_details d
+      ON r.id=d.requestId AND r.owner=d.owner WHERE r.owner=? ORDER BY r.created DESC LIMIT 25`,
+      owner,
+    ),
+    payments: s.all(
+      "SELECT p.plan,g.start,g.end,p.invoice,p.tax,p.frozen FROM grants g JOIN ai_periods p ON g.id=p.grantId WHERE g.owner=? ORDER BY g.start DESC",
+      owner,
+    ),
+    referrals: s.all(
+      "SELECT state,count(*) n,sum(amount) amount FROM ai_commissions WHERE affiliate=? GROUP BY state",
+      owner,
+    ),
+    attributed: !!s.get("SELECT 1 FROM opc_referrals WHERE buyer=?", owner),
+  };
+}
+function dashboard(s) {
+  return {
+    controls: s.all("SELECT * FROM ai_controls"),
+    accounts:
+      s.all(`SELECT c.owner,c.state,g.payment,g.start,g.end,p.plan,p.frozen,g.credits,g.spent,p.fee,p.tax,k.state provisioning,k.hash,
+     (SELECT sum(a.held) FROM allocations a JOIN requests r ON a.owner=r.owner AND a.request=r.id WHERE a.grantId=g.id AND r.state='held') pending
+     FROM ai_contracts c LEFT JOIN grants g ON g.orderId=c.orderId LEFT JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_keys k ON k.grantId=g.id ORDER BY g.spent DESC LIMIT 200`),
+    events: s.all("SELECT id,kind,state,attempts FROM ai_events WHERE state<>'processed' LIMIT 100"),
+    commissions: s.all("SELECT * FROM ai_commissions ORDER BY releaseAt DESC LIMIT 100"),
+    history: s.all("SELECT * FROM ai_history ORDER BY id DESC LIMIT 50"),
+  };
+}
+export function accountServer(
+  s,
+  config,
+  billing,
+  ai,
+  client = createControlPlaneClient({ baseURL: config.accounts }),
+) {
+  check(
+    s.environment === "sandbox" &&
+      new URL(config.origin).protocol === "https:" &&
+      new URL(config.origin).origin === config.origin,
+    "staging_only",
+  );
+  const sessions = mobileSessions(s.db);
+  const files = new Map([
+    ["/", "index.html"],
+    ["/account.js", "account.js"],
+    ["/account.css", "account.css"],
+    ["/checkout", "checkout.html"],
+    ["/checkout.js", "checkout.js"],
+  ]);
+  const server = createServer(async (req, res) => {
+    const json = (data, status = 200) => {
+      res.writeHead(status, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(data));
+    };
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader(
+      "Content-Security-Policy",
+      "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+    );
+    try {
+      const path = new URL(req.url, config.origin).pathname;
+      if (req.method === "GET" && files.has(path)) {
+        const file = files.get(path);
+        if (path.startsWith("/checkout")) {
+          check(/^test_[a-zA-Z0-9]+$/.test(config.clientToken), "sandbox_token");
+          res.setHeader(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self' https://cdn.paddle.com; frame-src https://*.paddle.com; style-src 'self' 'unsafe-inline'; connect-src https://*.paddle.com; frame-ancestors 'none'; base-uri 'none'",
+          );
+        }
+        const data = readFileSync(new URL(file, import.meta.url), "utf8");
+        res.setHeader(
+          "Content-Type",
+          { html: "text/html", js: "text/javascript", css: "text/css" }[file.split(".")[1]] + "; charset=utf-8",
+        );
+        return res.end(file === "checkout.js" ? data.replace("TEST_CLIENT_TOKEN", config.clientToken) : data);
+      }
+      if (req.method === "GET" && path === "/health") return json({ ok: true, environment: s.environment });
+      if (req.method !== "POST") return json({ error: "not_found" }, 404);
+      if (path === "/webhooks/paddle") {
+        billing.accept(await bytes(req), req.headers["paddle-signature"]);
+        return json({ ok: true });
+      }
+      if (req.headers.origin !== config.origin || req.headers["content-type"] !== "application/json")
+        throw new Fault(403, "origin");
+      const body = JSON.parse((await bytes(req)).toString("utf8"));
+      if (path === "/otp") {
+        await client.requestOTP(body.email);
+        return json({ ok: true });
+      }
+      const identify = async (token) => {
+        try {
+          return await client.me(token, { requireVerifiedEmail: true });
+        } catch {
+          throw new Fault(401, "signed_out");
+        }
+      };
+      if (path === "/login") {
+        const { accountToken } = await client.verifyOTP(body.email, body.otp);
+        const user = await identify(accountToken);
+        check(config.owners.includes(user.id) || user.id === config.admin, "staging_only");
+        s.ledger.tx(() => {
+          s.ledger.requireOpen(user.id);
+          if (!s.get("SELECT 1 FROM users WHERE id=?", user.id)) s.ledger.issue(user.id);
+          if (req.headers.cookie?.includes("__Host-startupbot-mobile=")) {
+            let prior;
+            try {
+              prior = sessions.read(req);
+            } catch {}
+            if (prior) sessions.revoke(res, prior.hash);
+          }
+          sessions.issue(res, user.id, accountToken);
+        });
+        return json({ ok: true });
+      }
+      const { owner, token, hash } = sessions.read(req);
+      if (path === "/logout") {
+        sessions.revoke(res, hash);
+        return json({ ok: true });
+      }
+      const authorize = async () => {
+        const user = await identify(token);
+        if (user.id !== owner || sessions.read(req).hash !== hash) throw new Fault(401, "signed_out");
+        s.ledger.requireOpen(owner);
+        check(config.owners.includes(owner) || owner === config.admin, "staging_only");
+        return user;
+      };
+      const user = await authorize();
+      if (path === "/account")
+        return json({
+          ...account(s, owner),
+          email: user.email,
+          admin: owner === config.admin,
+          plans,
+          models,
+          code: s.referrals.code(owner),
+        });
+      if (path === "/admin") {
+        if (owner !== config.admin) throw new Fault(403, "admin_only");
+        if (body.action) {
+          check(body.confirm === body.action + ":" + body.subject, "confirmation");
+          const { subject, action } = body;
+          if (["pause", "resume"].includes(action)) {
+            check(
+              [
+                "provision",
+                "checkout",
+                "inference",
+                ...config.owners.map((o) => "owner:" + o),
+                ...models.map((m) => "model:" + m),
+              ].includes(subject),
+            );
+            s.ledger.tx(() => {
+              s.run(
+                "INSERT INTO ai_controls VALUES(?,?) ON CONFLICT(scope) DO UPDATE SET paused=excluded.paused",
+                subject,
+                +(action === "pause"),
+              );
+              s.audit(action, subject, owner);
+            });
+          } else if (action === "disable" || action === "recover") {
+            const grant = s.get("SELECT id FROM grants WHERE payment=?", subject);
+            check(grant);
+            await ai[action](grant.id);
+          } else if (action === "reconcile") {
+            const r = s.get("SELECT owner,request FROM ai_evidence WHERE generation=?", subject);
+            check(r);
+            await ai.reconcile(r.owner, r.request);
+          } else if (action === "approve" || action === "paid") {
+            s.ledger.tx(() => {
+              const row = s.get("SELECT * FROM ai_commissions WHERE payment=?", subject);
+              check(
+                row &&
+                  row.releaseAt <= Date.now() &&
+                  row.amount > 0 &&
+                  row.state === (action === "approve" ? "pending" : "approved"),
+              );
+              if (action === "paid") check(/^[A-Za-z0-9_-]{6,80}$/.test(body.reference ?? ""));
+              s.run(
+                "UPDATE ai_commissions SET state=?,payout=? WHERE payment=?",
+                action === "approve" ? "approved" : "paid",
+                action === "paid" ? body.reference : null,
+                subject,
+              );
+              s.audit(action, subject, owner);
+            });
+          } else throw new Fault(400, "unknown_control");
+        }
+        return json(dashboard(s));
+      }
+      check(config.owners.includes(owner), "staging_only");
+      if (path === "/referral") s.referrals.attribute(owner, body.code);
+      else if (path === "/budget") {
+        const g = s.current(owner);
+        check(
+          g &&
+            body.period === g.id &&
+            Number.isSafeInteger(body.micros) &&
+            body.micros >= 0 &&
+            body.micros <= g.credits,
+        );
+        s.run("UPDATE ai_periods SET ceiling=? WHERE grantId=?", body.micros, g.id);
+      } else if (path === "/draft") return json(await ai.draft(owner, body, authorize));
+      else if (path === "/checkout")
+        return json({ url: await billing.checkout(owner, user.email, body.plan, authorize) });
+      else if (path === "/manage")
+        return json({ url: await billing.manage(owner, body.action, body.plan, authorize) });
+      else throw new Fault(404, "not_found");
+      return json({ ok: true });
+    } catch (error) {
+      if (error instanceof Fault) return json({ error: error.message }, error.status);
+      return json(
+        { error: error instanceof SyntaxError ? "invalid_data" : "check_status_before_retry" },
+        error instanceof SyntaxError ? 400 : 503,
+      );
+    }
+  });
+  return server;
+}

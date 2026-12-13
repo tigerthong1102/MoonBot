@@ -1,0 +1,93 @@
+import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Ledger } from "../ledger.mjs";
+import { acquireLedger } from "../restore-guard.mjs";
+import { accountServer } from "./account.mjs";
+import { periods } from "./periods.mjs";
+
+test("account session, sign out, revoked issuer and administrator boundaries", async (t) => {
+  const s = periods(new Ledger(":memory:"), "sandbox");
+  const config = {
+    admin: "admin",
+    origin: "https://stage.example.org",
+    owners: ["a", "b", "c"],
+    clientToken: "test_fixture",
+  };
+  let allowed = true;
+  const client = {
+    verifyOTP: async (email) => ({ accountToken: email }),
+    me: async (token) => {
+      if (!allowed) throw new Error();
+      return { id: token.split("@")[0], email: token };
+    },
+  };
+  const server = accountServer(s, config, {}, {}, client);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => {
+    server.close();
+    s.db.close();
+  });
+  const url = "http://127.0.0.1:" + server.address().port;
+  const post = (path, cookie = "", data = {}) =>
+    fetch(url + path, {
+      method: "POST",
+      headers: { cookie, origin: config.origin, "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+  assert.match(await (await fetch(url)).text(), /Gói AI/);
+  assert.match(await (await fetch(url + "/checkout.js")).text(), /test_fixture/);
+  const login = async (name) =>
+    (await post("/login", "", { email: name + "@example.org" })).headers.get("set-cookie").split(";")[0];
+  const a = await login("a"),
+    b = await login("b");
+  const profile = await (await post("/account", a)).json();
+  assert.equal(profile.email, "a@example.org");
+  assert.equal((await post("/admin", a)).status, 403);
+  assert.equal((await post("/referral", b, { code: profile.code })).status, 200);
+  assert.equal((await post("/referral", a, { code: profile.code })).status, 409);
+  assert.equal((await post("/logout", a)).status, 200);
+  assert.equal((await post("/account", a)).status, 401);
+  assert.equal((await post("/account", b)).status, 200);
+  allowed = false;
+  assert.equal((await post("/account", b)).status, 401);
+});
+test(
+  "export guard preserves an outstanding reservation across a restart",
+  { skip: process.platform === "win32" },
+  (t) => {
+    const root = mkdtempSync(join(tmpdir(), "sb-v1-"));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const boot = (cmd) => acquireLedger(join(root, "export"), join(root, "authority"), cmd);
+    const original = boot("init-empty");
+    const s = periods(original.ledger, "sandbox");
+    s.run("UPDATE ai_controls SET paused=0");
+    s.ledger.issue("a");
+    s.order("a", "plus");
+    s.run("UPDATE ai_customers SET customer='a'");
+    s.run("UPDATE orders SET session='txn'");
+    s.run("UPDATE ai_contracts SET state='active'");
+    const start = Date.now() - 10000;
+    const grant = s.grant(s.contract("a"), {
+      payment: "txn",
+      subscription: "sub",
+      plan: "plus",
+      start,
+      end: start + 30 * 86400000,
+      fee: null,
+      tax: 0,
+      invoice: null,
+    });
+    s.reserve("a", grant, "r", "m", 1000, 2000);
+    original.finish();
+    const next = boot("serve");
+    const restored = periods(next.ledger, "sandbox");
+    assert.equal(restored.current("a").pending, 1000);
+    assert.throws(() => restored.reserve("a", grant, "r2", "m", 100, 2000), /pending_reconciliation/);
+    next.finish();
+  },
+);

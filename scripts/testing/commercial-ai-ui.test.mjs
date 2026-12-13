@@ -437,3 +437,27 @@ it("does not present an unresolved adjustment as a final balance", async () => {
   expect(document.querySelector(".receipt").textContent).not.toContain("Còn lại");
   expect(document.querySelector(".receipt dd").textContent).toBe("$22.95");
 });
+
+it("keeps separate commission minimums, method holds and recorded reversals visible", async () => {
+  const row = { state: "approved", amount: 190, n: 1, minimumCents: 300, methods: ["bank_transfer"] };
+  const profile = {
+    ...pendingProfile(),
+    state: "none",
+    paddlePending: undefined,
+    referrals: [
+      { ...row, policy: 4, methods: [], amount: 400 },
+      { ...row, policy: 3, minimumCents: 350 },
+      { ...row, policy: 2 },
+      { ...row, policy: 2, state: "recover", recorded: 190, amount: 90 },
+    ],
+  };
+  await start(async () => Response.json(profile));
+  const summaries = () => [...document.querySelectorAll("#referral article")].map(n => n.textContent);
+  await vi.waitFor(() => expect(summaries()).toHaveLength(4));
+  expect(summaries()[0]).toContain("Tạm dừng chi trả");
+  expect(summaries()[1]).toContain("Còn thiếu $1.60");
+  expect(summaries()[2]).toContain("Còn thiếu $1.10");
+  expect(summaries()[3]).toContain("Đã ghi nhận chi $1.90");
+  expect(summaries()[3]).toContain("Cần đối soát");
+  expect(summaries()[3]).not.toContain("Còn thiếu");
+});

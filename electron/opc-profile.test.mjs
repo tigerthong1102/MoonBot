@@ -79,3 +79,18 @@ it("does not persist profiles after closing during creation",async()=>{
   expect((await result).error).toBe("opc_locked");
   expect((await session().run(login)).data.unlocked).toBe(true);
 });
+it("keeps restored drafts stale until re-verification and then accepts only the regenerated template",async()=>{
+  const a=fixture().session(),b=fixture().session();
+  await a.run(login);
+  const {id,revision}=(await a.run(record)).data;
+  const original=(await a.run({action:"draft",id,revision,kind:"brief"})).data.tasks[0].id;
+  const backup=(await a.run({action:"backup"})).data;
+  await b.run({...login,backup});
+  let current=(await b.run({action:"read",id})).data;
+  const run=(action,task)=>b.run({action,id,revision:current.revision,confirm:id,task});
+  current=(await run("resume")).data;
+  expect((await run("accept",original)).error).toBe("opc_stale");
+  current=(await run("verify")).data;
+  expect((await run("accept",original)).error).toBe("opc_changed");
+  expect((await run("accept",current.tasks[0].id)).data.tasks[0].status).toBe("accepted");
+});

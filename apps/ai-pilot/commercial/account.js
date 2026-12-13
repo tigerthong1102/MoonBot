@@ -1,3 +1,4 @@
+import { vnd, payos, payosRateSettings } from "./payos-ui.js";
 import { routinePanel } from "./recurring-ui.js";
 import { workPanel } from "./work-ui.js";
 const el = (id) => document.getElementById(id);
@@ -40,6 +41,10 @@ const errors = {
   no_active_period: "Chưa có kỳ sử dụng hoạt động.",
   model_unavailable: "Mô hình chưa khả dụng. Bạn có thể chọn mô hình khác.",
   staging_only: "Tài khoản chưa được mời.",
+  payos_disabled: "Kênh payOS chưa mở.",
+  payos_review: "Đang đối soát đơn payOS. Không thanh toán lại.",
+  payos_unavailable: "Chưa xác nhận được trạng thái từ payOS. Kiểm tra đơn trước khi thử lại.",
+  invalid_vnd: "Giá VND không hợp lệ. Hãy cập nhật bảng giá.",
   checkout_in_review: "Đơn đang chờ kiểm tra. Không thanh toán lại.",
 };
 let view,
@@ -420,6 +425,23 @@ function renderAdmin(data) {
   );
   node(root, "p", "AI đã đối soát " + usd(f.total) + " · Đang giữ " + usd(f.pending));
   node(root, "p", "Ước tính còn lại với phí nạp 5,5%, chưa trừ vận hành và hỗ trợ · " + cents(f.estimate));
+  if (data.payosSummary) {
+    const summary = node(root, "details", "");
+    node(summary, "summary", "Thanh toán payOS · tổng riêng bằng VND");
+    if (data.payosSummary.length) {
+      for (const row of data.payosSummary)
+        node(
+          summary,
+          "p",
+          ({ paid: "Đã nhận", pending: "Đang chờ", closed: "Đã đóng" }[row.status] ?? row.status) +
+            " · " +
+            row.orders +
+            " đơn · " +
+            Number(row.vnd ?? 0).toLocaleString("vi-VN") +
+            " ₫",
+        );
+    } else node(summary, "p", "Chưa có đơn payOS.");
+  }
   const funding = node(root, "p", "Chưa kiểm tra ngân sách OpenRouter.");
   action(root, "Kiểm tra ngân sách thử", async () => {
     funding.textContent = "Đang kiểm tra…";
@@ -447,6 +469,7 @@ function renderAdmin(data) {
     action(root, (item.paused ? "Bật " : "Tạm dừng ") + item.scope, () => control(actionName, item.scope));
   }
   catalogSettings(root, data, control);
+  if (data.payosRates) payosRateSettings(root, data.payosRates, data.catalog.revision, control, node, action);
   referralSettings(root, data.policy, control);
   const subject = node(root, "input", "");
   subject.placeholder = "owner:ID, model:ID, mã giao dịch hoặc mã lần chạy";
@@ -598,12 +621,32 @@ async function refresh() {
       }
     });
   }
-  if (a.subscribed || a.payments.length) {
+  const payosPending = a.payos?.pending;
+  const payosPrepaid = a.payos?.prepaid === true;
+  const paddlePayments = a.payments.some((payment) => payment.currency !== "VND");
+  const hasPaddleBilling = a.subscribed && (!a.payments.length || paddlePayments);
+  if (!payosPending && !payosPrepaid && (hasPaddleBilling || paddlePayments)) {
     action(summary, "Hóa đơn và hỗ trợ thanh toán", () => manage("portal"));
     if (a.renew)
       action(summary, "Hủy gia hạn", () => {
         if (window.confirm("Ngừng gia hạn và dùng đến hết kỳ đã trả?")) return manage("cancel");
       });
+  }
+  if (payosPending) {
+    node(
+      summary,
+      "p",
+      "Đơn payOS đang chờ xác nhận · " +
+        payosPending.orderCode +
+        " · " +
+        vnd(payosPending.amount) +
+        ". Không tạo đơn khác khi đang đối soát.",
+    );
+    action(summary, "Tiếp tục hoặc kiểm tra đơn payOS", async () => {
+      const result = await api("payos", { orderCode: payosPending.orderCode });
+      if (result.url) location.assign(result.url);
+      else await refresh();
+    });
   }
   const select = el("draft").elements.model;
   el("draft").hidden = !a.models.length;
@@ -615,12 +658,21 @@ async function refresh() {
   el("plans").replaceChildren();
   for (const p of a.plans) {
     const card = offerCard(el("plans"), p);
-    if (!p.available) continue;
-    if (!a.subscribed || a.restart)
-      action(card, a.restart ? "Đăng ký lại" : "Chọn gói", async () =>
+    if (!p.available || payosPending) continue;
+    const canBuy = !a.subscribed || a.restart;
+    if (canBuy && !payosPrepaid)
+      action(card, a.restart ? "Đăng ký lại qua Paddle" : "Chọn gói qua Paddle", async () =>
         location.assign((await api("checkout", { plan: p.id, revision: a.revision })).url),
       );
-    else if (a.renew && p.id !== g?.plan && !a.nextPlan)
+    const payosPrice = a.payos?.prices?.[p.id];
+    if (canBuy && !payosPrepaid && Number.isSafeInteger(payosPrice) && payosPrice > 0) {
+      node(card, "strong", vnd(payosPrice) + " · payOS");
+      node(card, "p", "Thanh toán một lần cho một tháng, không tự gia hạn.");
+      action(card, "Mua một tháng qua payOS", () =>
+        payos(p, payosPrice, a.revision, a.payos.version, api, refresh),
+      );
+    }
+    if (!canBuy && !payosPrepaid && a.renew && p.id !== g?.plan && !a.nextPlan)
       action(card, "Đổi từ kỳ sau", () => {
         if (
           window.confirm(
@@ -647,7 +699,7 @@ async function refresh() {
       terms.holdDays +
       " ngày để xét duyệt. Tối thiểu $" +
       terms.minimumCents / 100 +
-      " mỗi đợt. Không trả tiền tự động.",
+      " mỗi đợt. Không trả tiền tự động. Đơn payOS chưa áp dụng hoa hồng.",
   );
   for (const r of a.referrals)
     node(
@@ -676,7 +728,7 @@ async function refresh() {
         " · " +
         p.plan +
         " · " +
-        (p.invoice ?? "Chờ hóa đơn") +
+        (p.currency === "VND" ? "payOS · " + vnd(p.amount) : (p.invoice ?? "Chờ hóa đơn")) +
         (p.resolution
           ? " · " +
             {

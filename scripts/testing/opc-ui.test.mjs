@@ -219,3 +219,28 @@ it.each(["vi","en"])("shows the company limit before collecting new input in %s"
   companies.pop();
   expect(await open("pilot","add")).toEqual([...names.slice(0,7),t("add")]);
 });
+
+it.each([["en","."],["vi",","]])("shows each Ken fee independently of the total in %s",async(locale,separator)=>{
+  vi.stubGlobal("document",new Window().document);
+  document.body.innerHTML='<details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details>';
+  const t=companyText(locale);
+  const tasks=[4,6].map((cost,i)=>({id:String(i),kind:"ken",ken:true,model:"chosen",question:"Question "+i,
+    output:"Answer "+i,status:"review",modelCalls:1,providerCostMicros:cost}));
+  const data={id:"one",revision:5,profile:{name:"Studio",goal:"Test",source:"File"},history:[],tasks};
+  const api=async (_path,body)=>Response.json(body.action==="list"?{companies:[{id:"one",name:"Studio"}]}:data);
+  installCompany({el,api,locale,owner:()=>"alice"})("pilot");
+  el("opc").open=true;
+  el("opc").ontoggle();
+  const button=await vi.waitFor(()=>{
+    const match=Array.from(el("opc").querySelectorAll("button")).find(x=>x.textContent==="Studio");
+    expect(match).toBeTruthy();
+    return match;
+  });
+  button.click();
+  await vi.waitFor(()=>expect(el("opcContent").textContent).toContain("USD 0"+separator+"00001"));
+  for (const [i,cost] of [4,6].entries()) {
+    const draft=Array.from(el("opcContent").querySelectorAll("pre")).find(n=>n.textContent==="Answer "+i).parentElement;
+    expect(draft.textContent).toContain("Question "+i);
+    expect(draft.textContent).toContain(t("draftFee")+" · USD 0"+separator+"00000"+cost);
+  }
+});

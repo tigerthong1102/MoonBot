@@ -146,7 +146,9 @@ struct CompanyWorkspaceView: View {
         }
         if !value.revoked {
             if let offer = value.ken, !value.tasks.contains(where: { $0.ken == true }), !value.stale, !value.paused {
-                KenPlanSection(offer: offer) { run(.kenPlan(value, model: $0)) }
+                KenPlanSection(offer: offer, goal: value.goal) { model, question in
+                    run(.kenPlan(value, model: model, question: question))
+                }
                     .id([value.id, offer.period, String(value.revision)])
             }
             Section {
@@ -155,8 +157,14 @@ struct CompanyWorkspaceView: View {
                     Button(title(kind)) { run(.draft(value, kind: kind)) }
                 }
             }
+            if value.kenFull == true {
+                Text("This goal has reached its Ken draft limit.")
+            }
             ForEach(value.tasks) { draft in
                 Section {
+                    if let question = draft.question {
+                        Text(verbatim: question).font(.subheadline).bold().textSelection(.enabled)
+                    }
                     Text(verbatim: draft.output).textSelection(.enabled).id(draft.id)
                     if draft.status == "review" {
                         if !value.stale {
@@ -184,6 +192,12 @@ struct CompanyWorkspaceView: View {
                 } header: {
                     if draft.ken == true { Text(verbatim: "Ken · " + (draft.model ?? "")) }
                     else { Text(title(draft.kind)) }
+                }
+                if draft.ken == true, !value.paused, !value.stale, let offer = value.kenNext, offer.after == draft.id {
+                    KenPlanSection(offer: offer, goal: value.goal, previousModel: draft.model) { model, question in
+                        run(.kenPlan(value, model: model, question: question))
+                    }
+                    .id([value.id, offer.period, draft.id, String(value.revision)])
                 }
             }
         }
@@ -245,9 +259,22 @@ struct CompanyWorkspaceView: View {
 private struct KenPlanSection: View {
     @Environment(\.locale) private var locale
     let offer: CompanyRecord.KenOffer
-    let approve: (String) -> Void
+    let goal: String?
+    var previousModel: String? = nil
+    let approve: (String, String?) -> Void
+    @FocusState private var editingQuestion: Bool
+    @State private var question = ""
+    @State private var confirmedQuestion: String?
+    private var request: String? { question.isEmpty ? nil : question }
+    private var ready: Bool {
+        if let request { return CompanyAction.validQuestion(request) && (offer.slots ?? 0) > 0 }
+        return offer.after == nil
+    }
     @State private var selected = ""
     @State private var confirming = false
+    @State private var confirmedLimit: Int64 = 0
+    @State private var confirmedModel = ""
+    private var ceiling: Int64 { offer.models.contains(selected) && offer.limit == 10_000 ? offer.limit : 0 }
 
     var body: some View {
         Section {
@@ -255,7 +282,26 @@ private struct KenPlanSection: View {
                 Text("The provider declined the last request at no charge. Approve a new call to try again.")
                     .accessibilityIdentifier("ken-retry")
             }
-            Text("Ken sends only the displayed goal for one Managed AI plan. Review it before use.")
+            if let slots = offer.slots, goal != nil {
+                TextField("Question for Ken", text: $question, axis: .vertical)
+                    .lineLimit(1...5)
+                    .focused($editingQuestion)
+                    .accessibilityIdentifier("ken-question")
+                if offer.after != nil || request != nil {
+                    Text("Only the goal and this question are sent to AI. Include any details Ken needs again. The question is saved with the draft.")
+                        .font(.footnote)
+                } else {
+                    Text("Ken sends only the displayed goal for one Managed AI plan. Review it before use.")
+                }
+                HStack {
+                    Text("Drafts left for this goal")
+                    Text(verbatim: String(slots))
+                    Spacer()
+                    Text(verbatim: "\(question.utf16.count)/600").foregroundStyle(question.utf16.count > 600 ? Color.red : Color.secondary)
+                }.font(.caption)
+            } else {
+                Text("Ken sends only the displayed goal for one Managed AI plan. Review it before use.")
+            }
             LabeledContent {
                 Text(verbatim: usageAmount(offer.available, locale: locale))
             } label: { Text("Available for AI", tableName: "StartupBotMobile") }
@@ -274,20 +320,38 @@ private struct KenPlanSection: View {
                 Text(verbatim: "—").tag("")
                 ForEach(offer.models, id: \.self) { Text(verbatim: $0).tag($0) }
             }.accessibilityIdentifier("ken-model")
-            Button { confirming = true } label: {
+            Button {
+                editingQuestion = false
+                confirmedQuestion = request
+                confirmedLimit = ceiling
+                confirmedModel = selected
+                confirming = true
+            } label: {
                 HStack {
-                    Text("Ask Ken for a plan")
+                    if request != nil || offer.after != nil { Text("Ask Ken") }
+                    else { Text("Ask Ken for a plan") }
                     Text(verbatim: "≤ " + usageAmount(offer.limit, locale: locale))
                 }
             }
             .accessibilityIdentifier("ken-plan")
-            .disabled(!offer.models.contains(selected) || selected.isEmpty || offer.limit != 10_000 || offer.available < offer.limit)
+            .disabled(!ready || selected.isEmpty || ceiling <= 0 || offer.available < ceiling)
             .confirmationDialog("Use plan allowance?", isPresented: $confirming, titleVisibility: .visible) {
-                Button("Approve one call") { approve(selected) }
+                Button("Approve one call") {
+                    if ready && confirmedQuestion == request && confirmedModel == selected &&
+                        confirmedLimit == ceiling && ceiling > 0 && offer.available >= ceiling {
+                        approve(confirmedModel, confirmedQuestion)
+                    }
+                }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text(verbatim: selected + " · ≤ " + usageAmount(offer.limit, locale: locale))
+                Text(verbatim: ([confirmedModel + " · ≤ " + usageAmount(confirmedLimit, locale: locale)] +
+                    [confirmedQuestion, goal].compactMap { $0 }).joined(separator: "\n\n"))
             }
         } header: { Text(verbatim: "Ken · Managed AI") }
+        .onAppear {
+            if selected.isEmpty, let previousModel, offer.models.contains(previousModel) {
+                selected = previousModel
+            }
+        }
     }
 }

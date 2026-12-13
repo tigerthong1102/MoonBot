@@ -15,6 +15,8 @@ public struct CompanyRecord: Decodable, Sendable, Identifiable {
             public let limit, remaining: Int64
             public let nextAt: Int64?
         }
+        public let after: String?
+        public let slots: Int?
         public let retryOf: String?
         public let period: String
         public let limit, available: Int64
@@ -22,9 +24,12 @@ public struct CompanyRecord: Decodable, Sendable, Identifiable {
         public let windows: [Window]
     }
     public let ken: KenOffer?
+    public let kenNext: KenOffer?
+    public let kenFull: Bool?
     public struct Draft: Decodable, Identifiable, Sendable {
         public let id, kind, output, status: String
         public let ken, incomplete: Bool?
+        public let question, after: String?
         public let model: String?
         public let modelCalls, providerCostMicros: Int?
     }
@@ -51,7 +56,13 @@ public struct CompanySetup: Sendable {
 }
 
 public enum CompanyAction: Sendable {
-    case kenPlan(CompanyRecord, model: String)
+    case kenPlan(CompanyRecord, model: String, question: String? = nil)
+
+    public static func validQuestion(_ text: String) -> Bool {
+        let excluded = CharacterSet.controlCharacters.subtracting(CharacterSet(charactersIn: "\n"))
+        return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            text.utf16.count <= 600 && text.rangeOfCharacter(from: excluded) == nil
+    }
     case visit(String)
     case create(CompanySetup, version: Int, language: String)
     case draft(CompanyRecord, kind: String)
@@ -61,12 +72,24 @@ public enum CompanyAction: Sendable {
     func body(account: String) throws -> [String: Any] {
         var body: [String: Any] = ["account": account]
         switch self {
-        case let .kenPlan(record, model):
-            guard let offer = record.ken, !record.paused, !record.revoked, !record.stale,
-                  !record.tasks.contains(where: { $0.ken == true }), offer.models.contains(model), !model.isEmpty,
+        case let .kenPlan(record, model, question):
+            let prior = record.tasks.filter { $0.ken == true }
+            guard let offer = prior.isEmpty ? record.ken : record.kenNext,
+                  !record.paused, !record.revoked, !record.stale, record.kenFull != true,
+                  offer.after == prior.first?.id, offer.models.contains(model), !model.isEmpty,
                   !offer.period.isEmpty, offer.limit == 10_000, offer.available >= offer.limit
             else { throw CocoaError(.coderInvalidValue) }
-            body["action"] = "kenPlan"
+            if let question {
+                guard Self.validQuestion(question), let slots = offer.slots, slots > 0,
+                      slots == 6 - prior.count, let goal = record.goal, !goal.isEmpty
+                else { throw CocoaError(.coderInvalidValue) }
+                body["action"] = "kenAsk"
+                body["question"] = question.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let after = offer.after { body["after"] = after }
+            } else {
+                guard prior.isEmpty else { throw CocoaError(.coderInvalidValue) }
+                body["action"] = "kenPlan"
+            }
             body["id"] = record.id
             body["confirm"] = record.id
             body["revision"] = record.revision

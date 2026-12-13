@@ -71,6 +71,55 @@ final class ApprovalClientTests: XCTestCase {
         )
     }
 
+    func testKenQuestionConfirmsOnlyTheCurrentTurn() async throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let mobile = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: session)
+        ApprovalRequestStub.environmentBody = Data("""
+        {"environmentId":"startupbot-mobile:\(origin)","label":"Studio"}
+        """.utf8)
+        let prior = #"{"id":"first","kind":"ken","ken":true,"model":"chosen","modelCalls":1,"providerCostMicros":4,"output":"Private draft","status":"review"}"#
+        func record(_ after: String, _ slots: Int) throws -> CompanyRecord {
+            try JSONDecoder().decode(CompanyRecord.self, from: Data("""
+            {"id":"studio","revision":5,"name":"Studio","goal":"Workshop","paused":false,"revoked":false,"stale":false,
+             "available":[],"tasks":[\(prior)],"kenNext":{"period":"p","models":["chosen"],"limit":10000,
+             "available":10000,"windows":[],"after":"\(after)","slots":\(slots)}}
+            """.utf8))
+        }
+        let source = try record("first", 5)
+        let action = CompanyAction.kenPlan(source, model: "chosen", question: "  What next?  ")
+        let body = try action.body(account: "alice")
+        XCTAssertEqual(body["action"] as? String, "kenAsk")
+        XCTAssertEqual(body["question"] as? String, "What next?")
+        XCTAssertEqual(body["after"] as? String, "first")
+        XCTAssertNil(body["goal"])
+        XCTAssertNil(body["tasks"])
+        XCTAssertFalse(String(describing: body).contains("Private draft"))
+        for value in [nil, "", "\n", "a\u{202e}b", "a\tb", String(repeating: "😀", count: 301)] as [String?] {
+            XCTAssertThrowsError(try CompanyAction.kenPlan(source, model: "chosen", question: value).body(account: "alice"))
+        }
+        for other in [try record("other", 5), try record("first", 0)] {
+            XCTAssertThrowsError(try CompanyAction.kenPlan(other, model: "chosen", question: "Next?").body(account: "alice"))
+        }
+        for (parent, text, keep, valid) in [("first", "What next?", true, true), ("other", "What next?", true, false),
+                                           ("first", "Wrong", true, false), ("first", "What next?", false, false)] {
+            ApprovalRequestStub.responseBody = Data("""
+            {"id":"studio","revision":6,"name":"Studio","goal":"Workshop","paused":false,"revoked":false,"stale":false,
+             "available":[],"tasks":[{"id":"second","kind":"ken","ken":true,"model":"chosen","modelCalls":1,
+             "providerCostMicros":4,"after":"\(parent)","question":"\(text)","output":"Try it.","status":"review"}\(keep ? "," + prior : "")]}
+            """.utf8)
+            do {
+                let result = try await mobile.company(account: "alice", action: action)
+                XCTAssertTrue(valid)
+                XCTAssertEqual(result.tasks.map(\.id), ["second", "first"])
+            } catch let error as URLError {
+                XCTAssertFalse(valid)
+                XCTAssertEqual(error.code, .cannotParseResponse)
+            }
+        }
+    }
+
     func testKenConfirmsTheDisplayedRetryOnly() throws {
         let record = try JSONDecoder().decode(CompanyRecord.self, from: Data("""
         {"id":"studio","revision":5,"name":"Studio","paused":false,"revoked":false,"stale":false,

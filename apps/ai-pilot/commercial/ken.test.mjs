@@ -76,6 +76,99 @@ for (const [locale,goal,reply] of [
   assert.equal(s.active("b").spent,0);
 });
 
+test("owner asks Ken about the goal without sending the rest of the record or any earlier output",async t=>{
+  const {body,post,s,calls,options}=await setup(t,"Review the workshop. No outreach.");
+  const {id}=body;
+  const first={...body,action:"kenAsk",question:"What information is missing?"};
+  for(const question of [undefined,123," \n ","x".repeat(601),"a\u0000b","a\u202Eb","\ud800"])
+    assert.equal((await post({...first,question})).status,400);
+  for(const patch of [{action:"kenPlan"},{after:"unknown"},{account:"b"},{model:"unknown"},{period:"old"},{limit:1}])
+    assert.notEqual((await post({...first,...patch})).status,200);
+  assert.equal(calls.length,0);
+  options.reply="PRIVATE DRAFT. Which room should I mention?";
+  const a=await (await post(first)).json();
+  const [original]=a.tasks;
+  assert.equal(a.ken,undefined);
+  assert.equal(a.kenNext.after,original.id);
+  assert.equal(original.question,first.question);
+  assert.equal(a.kenNext.slots,5);
+  const question="We meet in Room 3.\nWrite the welcome sentence.";
+  const second={...body,revision:a.revision,action:"kenAsk",after:original.id,question};
+  for(const patch of [{after:"unknown"},{after:undefined},{action:"kenPlan",after:undefined,question:undefined},{revision:1}])
+    assert.notEqual((await post({...second,...patch})).status,200);
+  assert.equal(calls.length,1);
+  options.reply="Welcome to Room 3.";
+  const r=await post(second);
+  assert.equal(r.status,200);
+  const b=await r.json();
+  assert.equal(b.tasks[0].output,options.reply);
+  assert.equal(b.tasks[0].status,"review");
+  assert.equal(b.tasks[0].after,original.id);
+  assert.deepEqual(b.tasks[1],original);
+  assert.equal(b.goal,a.goal);
+  assert.deepEqual(JSON.parse(calls[1].body.messages.at(-1).content),{goal:a.goal,question});
+  assert.doesNotMatch(JSON.stringify(calls[1].body.messages),/PRIVATE DRAFT|Private product|What information|Private audience/);
+  assert.equal(calls[1].body.model,body.model);
+  assert.equal((await post(second)).status,409);
+  const reviewed=await (await post({action:"accept",id,task:b.tasks[0].id,revision:b.revision})).json();
+  assert.equal(reviewed.tasks[0].status,"accepted");
+  assert.deepEqual(reviewed.tasks[1],original);
+  assert.equal(calls.length,2);
+  assert.equal(s.active("a").spent,8);
+  assert.equal(s.active("b").spent,0);
+});
+
+test("a pending Ken question survives restart with the correct predecessor, receipt and exclusions",async t=>{
+  const {body,post,s,calls,options,f,ai}=await setup(t,"Do not contact anyone.");
+  const first=await (await post(body)).json();
+  const turn={...body,action:"kenAsk",question:"What should we do next?",revision:first.revision,after:first.tasks[0].id};
+  options.reply="Contact the sponsor.";
+  options.pending=true;
+  assert.notEqual((await post(turn)).status,200);
+  assert.notEqual((await post(turn)).status,200);
+  const visit=()=>post({action:"visit",id:body.id}).then(r=>r.json());
+  const pending=await visit();
+  assert.equal(pending.kenNext,undefined);
+  assert.deepEqual(pending.tasks,first.tasks);
+  const held=s.get("SELECT request FROM ai_ken_plans WHERE owner='a' AND revision=?",turn.revision);
+  await f.reopen();
+  options.pending=false;
+  await ai.reconcile("a",held.request);
+  const recovered=await visit();
+  const [task,prior]=recovered.tasks;
+  assert.deepEqual(prior,first.tasks[0]);
+  assert.equal(task.after,prior.id);
+  assert.equal(task.question,turn.question);
+  assert.equal(task.status,"rejected");
+  assert.match(task.output,/no-contact/);
+  assert.equal(task.providerCostMicros,4);
+  assert.deepEqual((await visit()).tasks,recovered.tasks);
+  assert.equal(calls.length,2);
+  assert.equal(s.active("a").spent,8);
+  assert.equal(s.active("b").spent,0);
+});
+
+test("each Ken question is a separate authorized turn and cannot displace an existing receipt",async t=>{
+  const {body,post,calls,s,options}=await setup(t);
+  let record=await (await post(body)).json();
+  const next=()=>({...body,action:"kenAsk",revision:record.revision,after:record.tasks[0].id,question:"Do not contact anyone. Use Room 3."});
+  for(let n=1;n<6;n++){
+    options.reply=n===1?"Contact the organizer.":"Welcome to Room 4.";
+    const responses=await Promise.all([post(next()),post(next())]);
+    assert.equal(responses.filter(r=>r.ok).length,1);
+    record=await responses.find(r=>r.ok).json();
+    assert.equal(record.tasks[0].status,"rejected");
+    assert.match(record.tasks[0].output,n===1?/no-contact/:/outside your goal/);
+  }
+  assert.equal(record.kenNext,undefined);
+  assert.equal(record.kenFull,true);
+  assert.notEqual((await post(next())).status,200);
+  assert.equal(calls.length,6);
+  assert.equal(record.tasks.length,6);
+  assert.equal(s.active("a").spent,24);
+  assert.equal(s.active("b").spent,0);
+});
+
 test("pending provider evidence does not permit duplicate charges after a lost response",async t=>{
   const {body,post,calls,options,s}=await setup(t);
   options.pending=true;

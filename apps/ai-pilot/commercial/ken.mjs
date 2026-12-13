@@ -87,7 +87,7 @@ export function kenPlanning(s,ai,usage) {
     if (!row || !Number.isSafeInteger(row.cost) || row.cost<0) return;
     return {id:task,model:row.model,modelCalls:1,providerCostMicros:row.cost,ken:true};
   }
-  async function plan(owner,body,authorize,source,stage) {
+  async function plan(owner,body,authorize,source,stage,turn={}) {
     const {id,revision,model,period}=body;
     const quote=offer(owner,id,revision);
     check(quote && body.account===owner && body.confirm===id && period===quote.period &&
@@ -100,8 +100,12 @@ export function kenPlanning(s,ai,usage) {
       await authorize();
       check(source(task).goal===goal && s.active(owner).id===period,"work_changed");
     };
-    const instructions=planningBrief(locale);
-    const job={kind:"chat",task,operation:"step",step:0,budget:limit,model,period,text:JSON.stringify({goal})};
+    const {question}=turn;
+    const facts=question?goal+"\n"+question:goal;
+    const instructions=planningBrief(locale)+(question?
+      " Answer the question using only the goal and question. Use the requested language throughout, without parallel translations. "+
+      "Preserve constraints in both. Never assume prior events or facilities. Give a useful conditional option if possible.":"");
+    const job={kind:"chat",task,operation:"step",step:0,budget:limit,model,period,text:JSON.stringify({goal,question})};
     const reserve=(request,amount)=>{
       check(s.db.isTransaction && amount<=limit && source().goal===goal,"work_changed");
       const attempt=reservation(owner,id,revision);
@@ -120,21 +124,21 @@ export function kenPlanning(s,ai,usage) {
           delivery={incomplete:true,output:locale==="vi"
             ? "Kế hoạch chưa hoàn chỉnh nên không thể duyệt. Đã ghi nhận chi phí của lượt này. Ken không tự gọi lại."
             : "This plan is incomplete and cannot be approved. The cost of this call was recorded. Ken will not retry automatically."};
-        } else if (conflictsWithNoContact(goal,reply)) {
+        } else if (conflictsWithNoContact(goal,reply) || (question && conflictsWithNoContact(question,reply))) {
           delivery={incomplete:true,output:locale==="vi"
             ? "Ken phát hiện đề xuất có thể trái yêu cầu không liên hệ nên đã chặn bản nháp. Chi phí đã ghi nhận. Không gửi tin hoặc tự gọi lại AI."
             : "Ken blocked a draft that may conflict with your no-contact instruction. The cost was recorded. No message was sent or extra AI call made."};
-        } else if (hasNewFigure(goal,reply)) {
+        } else if (hasNewFigure(facts,reply)) {
           delivery={incomplete:true,output:locale==="vi"
             ? "Kế hoạch có số liệu ngoài mục tiêu nên không thể duyệt. Đã ghi nhận chi phí của lượt này. Ken không tự gọi lại."
             : "The plan contains figures outside your goal and cannot be approved. The cost was recorded without retrying."};
         } else delivery={output:reply};
-        stage(profile,{task,request,...delivery});
+        stage(profile,{task,request,...delivery,...turn});
       },
     });
     await verify();
     check(delivery && !result.pending && Number.isSafeInteger(result.cost) && result.cost>=0,"pending_reconciliation");
-    return {id:task,...delivery,modelCalls:1,providerCostMicros:result.cost,ken:true,model};
+    return {id:task,...delivery,...turn,modelCalls:1,providerCostMicros:result.cost,ken:true,model};
   }
   return {offer,plan,receipt};
 }

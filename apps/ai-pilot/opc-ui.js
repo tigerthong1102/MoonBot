@@ -326,7 +326,15 @@ export function installCompany({el,api,owner,locale,localOnly=false}) {
         continue;
       }
       item.append(node("summary",t(task.kind)+" · "+t(task.status)),node("pre",task.output));
-      if (task.ken) item.append(node("p","Ken · "+task.model+" · "+t("checkPriority")));
+      if (task.ken) {
+        if (task.question) item.querySelector("summary").after(node("p",task.question));
+        item.append(node("p","Ken · "+task.model+" · "+t("checkPriority")));
+        const cost=task.providerCostMicros;
+        if (task.modelCalls===1 && Number.isSafeInteger(cost) && cost>=0) {
+          const amount=(cost/1_000_000).toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:6});
+          item.append(node("p",t("draftFee")+" · USD "+amount));
+        } else item.append(node("p",t("unknownCosts")));
+      }
       else {
         const contract=roleFor(task.kind);
         if (task.roleVersion===contract.version && task.role===contract.role)

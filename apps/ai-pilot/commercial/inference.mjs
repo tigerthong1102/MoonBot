@@ -13,6 +13,7 @@ export function micros(value) {
   check(Number.isSafeInteger(result), "unknown_cost");
   return result;
 }
+class RejectedCompletion extends Fault {}
 export function openRouter(http = fetch) {
   return async (path, key, body, method = body ? "POST" : "GET") => {
     const response = await http("https://openrouter.ai/api/v1/" + path, {
@@ -26,6 +27,11 @@ export function openRouter(http = fetch) {
       redirect: "error",
       body: body ? JSON.stringify(body) : undefined,
     });
+    if (path === "chat/completions" && [400, 401, 402, 403, 404, 413, 422, 429].includes(response.status)) {
+      const failure = await response.json();
+      if (failure?.error?.code === response.status && !failure.id && !failure.choices && !failure.usage)
+        throw new RejectedCompletion(503, "router_" + response.status);
+    }
     if (!response.ok) throw new Fault(503, "router_" + response.status);
     return response.json();
   };
@@ -278,7 +284,16 @@ export function inference(s, config, api = openRouter()) {
     await authorize();
     check(keyRow(g.id)?.state === "ready");
     s.reserve(owner, g.id, id, model, amount, k.cap);
-    const response = await api("chat/completions", key, body);
+    let response;
+    try {
+      response = await api("chat/completions", key, body);
+    } catch (error) {
+      if (error instanceof RejectedCompletion) {
+        s.ledger.settle(owner, id, "rejected-" + randomUUID(), 0);
+        s.audit("rejected", id, error.message);
+      }
+      throw error;
+    }
     check(
       typeof response.id === "string" && /^gen-[A-Za-z0-9_-]{1,200}$/.test(response.id),
       "pending_reconciliation",

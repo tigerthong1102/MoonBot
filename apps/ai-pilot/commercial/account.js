@@ -34,6 +34,7 @@ const errors = {
   price_review: "Kiểm tra giá tháng USD, mã sản phẩm và trạng thái giá trên Paddle.",
   paddle_id: "Kiểm tra mã giá Paddle bắt đầu bằng pri_.",
   invalid_catalog: "Kiểm tra tên, mô hình đã chọn và giới hạn từng gói.",
+  five_hour_limit: "Đã chạm giới hạn 5 giờ của Plus. Kiểm tra lúc hạn mức bắt đầu phục hồi.",
   daily_limit: "Đã chạm giới hạn trong 24 giờ gần nhất của kỳ này.",
   weekly_limit: "Đã chạm giới hạn trong 7 ngày gần nhất của kỳ này.",
   stale_referral_policy: "Chính sách đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi xác nhận.",
@@ -546,8 +547,8 @@ function offerCard(parent, p) {
       p.concurrency +
       " yêu cầu đồng thời",
   );
-  if (p.daily) node(card, "p", "24 giờ trong kỳ · " + usd(p.daily));
-  if (p.weekly) node(card, "p", "7 ngày trong kỳ · " + usd(p.weekly));
+  for (const w of p.windows ?? [])
+    node(card, "p", (w.hours===168?"7 ngày":w.hours+" giờ")+" gần nhất trong kỳ · "+usd(w.limit));
   if (!p.models.length) node(card, "p", "Chưa có mô hình khả dụng.");
   if (!p.available) node(card, "p", "Tạm dừng bán mới");
   return card;
@@ -608,6 +609,11 @@ async function refresh() {
         " · Còn " +
         usd(g.remaining),
     );
+    for (const w of g.windows ?? []) {
+      const label=w.hours===168?"7 ngày":w.hours+" giờ";
+      node(summary,"p",label+" gần nhất · Còn "+usd(w.remaining)+" / "+usd(w.limit)+
+        (w.nextAt?" · Bắt đầu phục hồi "+new Date(w.nextAt).toLocaleString("vi-VN"):""));
+    }
     const available = g.spendable ?? g.remaining;
     node(
       summary,

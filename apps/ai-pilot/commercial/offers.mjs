@@ -27,7 +27,16 @@ function validate(p, base) {
       concurrency >= 1 &&
       concurrency <= 3,
   );
-  return { ...base, name, available, models: approved, daily, weekly, concurrency };
+  return { ...base, name, available, models: approved, daily, weekly, concurrency, windows:planWindows({...base,daily,weekly}) };
+}
+
+export function planWindows(p) {
+  const weekly = Math.max(1, Math.floor(p.allowance / 4));
+  return [
+    ...(p.daily ? [{hours:24,limit:p.daily,code:"daily_limit"}] : []),
+    ...(p.id==="plus" ? [{hours:5,limit:Math.max(1,Math.floor(p.allowance/20)),code:"five_hour_limit"}] : []),
+    {hours:168,limit:Math.min(weekly,p.weekly ?? weekly),code:"weekly_limit"},
+  ];
 }
 
 export function offers({ ledger, get, run, audit }) {
@@ -115,27 +124,22 @@ export function offers({ ledger, get, run, audit }) {
       get("SELECT count(*) n FROM requests WHERE owner=? AND state='held'", g.owner).n < p.concurrency,
       "pending_reconciliation",
     );
-    for (const { days, remaining } of windowBalances(g, p))
-      check(amount <= remaining, days === 1 ? "daily_limit" : "weekly_limit");
+    for (const {code,remaining} of windowBalances(g,p)) check(amount<=remaining,code);
   }
-  function windowBalances(g, p) {
-    const balances = [];
-    for (const [days, limit] of [
-      [1, p.daily],
-      [7, p.weekly],
-    ]) {
-      if (limit === null) continue;
-      const used = get(
-        `SELECT coalesce(sum(CASE WHEN r.state='held' THEN a.held ELSE r.cost END),0) n
- FROM requests r JOIN allocations a ON a.request=r.id AND a.owner=r.owner
- WHERE r.owner=? AND a.grantId=? AND r.created>? AND r.state IN ('held','settled')`,
-        g.owner,
-        g.id,
-        Date.now() - days * 86400000,
-      ).n;
-      balances.push({ days, remaining: limit - used });
-    }
-    return balances;
+  function windowBalances(g,p) {
+    const now=Date.now();
+    return planWindows(p).map(({hours,limit,code})=>{
+      const span=hours*3600000;
+      const {used,first}=get(
+        `SELECT coalesce(sum(CASE WHEN r.state='held' THEN a.held ELSE r.cost END),0) used,
+          min(CASE WHEN r.state='settled' AND r.cost>0 THEN r.created END) first
+         FROM requests r JOIN allocations a ON a.request=r.id AND a.owner=r.owner
+         WHERE r.owner=? AND a.grantId=?
+         AND (r.state='held' OR (r.created>? AND r.state='settled'))`,
+        g.owner,g.id,now-span,
+      );
+      return {hours,limit,code,remaining:Math.max(0,limit-used),nextAt:first===null?null:Math.min(first+span,g.end)};
+    });
   }
   return { read, publish, sale, permitted, admit, recordRate, windowBalances };
 }

@@ -104,6 +104,7 @@ test("verified plan switches keep each period's contract price, tax and refund s
   );
   assert.equal(payments[0].name, "StartupBot Super");
   assert.equal(payments[0].invoice, "INV-B");
+  assert.equal(payments[0].retainedTax, 800);
   assert.equal(period.allowance, 70000000);
   assert.equal(nextPlan, null);
 });

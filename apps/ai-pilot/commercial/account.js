@@ -266,18 +266,46 @@ function dollars(cents) {
   return "$" + (cents / 100).toFixed(cents % 100 ? 2 : 0);
 }
 function monthlyTerms(p) {
-  return p.name + " · " + dollars(p.amount) + "/tháng trước thuế · AI " + usd(p.allowance);
+  return p.name + " · " + dollars(p.amount) + "/tháng trước thuế · Hạn mức AI " + usd(p.allowance);
 }
-function receipt(p) {
-  if (p.currency === "VND") return p.plan + " · payOS · " + vnd(p.amount);
-  const parts = [p.name ?? p.plan];
-  if (Number.isSafeInteger(p.amount)) {
-    parts.push(dollars(p.amount) + " trước thuế");
-    if (Number.isSafeInteger(p.tax))
-      parts.push("Thuế " + dollars(p.tax), "Tổng " + dollars(p.amount + p.tax));
+function renderReceipt(parent, p) {
+  if (p.currency === "VND") {
+    node(parent, "p", date(p.start) + " · " + p.plan + " · payOS · " + vnd(p.amount) + (p.frozen ? " · Tạm giữ" : ""));
+    return;
   }
-  parts.push(p.invoice ?? "Chờ hóa đơn");
-  return parts.join(" · ");
+  const card = node(parent, "article", "");
+  card.className = "receipt";
+  node(card, "strong", p.name ?? p.plan);
+  node(card, "small", date(p.start) + " · " + (p.invoice ?? "Chờ hóa đơn"));
+  const lines = node(card, "dl", "");
+  function line(label, cents) {
+    node(lines, "dt", label);
+    node(lines, "dd", dollars(cents));
+  }
+  if (Number.isSafeInteger(p.amount)) {
+    line("Giá trước thuế", p.amount);
+    if (Number.isSafeInteger(p.tax)) {
+      line("Thuế", p.tax);
+      line("Tổng ban đầu", p.amount + p.tax);
+    }
+  }
+  if (p.resolution) {
+    const label = {
+      partial: "Hoàn một phần",
+      pending: "Đang chờ",
+      review: "Đang kiểm tra",
+      refunded: "Đã hoàn toàn bộ",
+      disputed: "Đang tranh chấp",
+      restored: "Đã khôi phục",
+    }[p.resolution];
+    node(card, "strong", label ?? "Đang kiểm tra");
+    if (["partial", "refunded", "restored"].includes(p.resolution) && Number.isSafeInteger(p.subtotal)) {
+      if (Number.isSafeInteger(p.retainedTax)) {
+        node(card, "p", "Còn lại " + dollars(p.subtotal + p.retainedTax) + " (đã gồm thuế)");
+      } else node(card, "p", "Còn lại trước thuế " + dollars(p.subtotal));
+    }
+  }
+  if (p.frozen) node(card, "p", "Tạm giữ");
 }
 async function manage(action, account, plan) {
   const { url } = await api("manage", {
@@ -831,28 +859,7 @@ async function refresh() {
     });
   const history = el("history");
   history.replaceChildren();
-  for (const p of a.payments)
-    node(
-      history,
-      "p",
-      date(p.start) +
-        " · " +
-        receipt(p) +
-        (p.resolution
-          ? " · " +
-            {
-              partial: "Hoàn một phần",
-              pending: "Đang chờ",
-              review: "Đang kiểm tra",
-              refunded: "Đã hoàn toàn bộ",
-              disputed: "Đang tranh chấp",
-              restored: "Đã khôi phục",
-            }[p.resolution] +
-            " · Còn lại trước thuế " +
-            dollars(p.subtotal)
-          : "") +
-        (p.frozen ? " · Tạm giữ" : ""),
-    );
+  for (const p of a.payments) renderReceipt(history, p);
   renderUsage(node(history, "section", ""), a.usage, { node, usd, date });
   el("ops").hidden = !a.admin;
   if (a.admin) renderAdmin(await api("admin"));

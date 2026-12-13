@@ -102,7 +102,7 @@ function account(s, owner) {
     ),
     payments: s
       .all(
-        `SELECT o.currency,o.amount,k.revision,p.plan,g.start,g.end,p.invoice,p.tax,p.frozen,r.resolution,r.subtotal
+        `SELECT o.currency,o.amount,k.revision,p.plan,g.start,g.end,p.invoice,p.tax,p.frozen,r.resolution,r.subtotal,r.tax AS retainedTax
        FROM grants g JOIN orders o ON o.id=g.orderId JOIN ai_contracts k ON k.orderId=g.orderId
        JOIN ai_periods p ON g.id=p.grantId LEFT JOIN ai_retained r ON r.payment=g.payment
        WHERE g.owner=? ORDER BY g.start DESC`,

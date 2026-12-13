@@ -2,6 +2,7 @@ const kindLabels = {
   chat: "Trò chuyện",
   team: "Nhóm AI",
   sheet: "Bảng tính",
+  workbook: "Phân tích hai cột Excel",
   routine: "Lịch định kỳ",
   other: "Tác vụ khác",
 };

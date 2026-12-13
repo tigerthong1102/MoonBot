@@ -63,6 +63,7 @@
                 <option value="chat">Trò chuyện · nhớ tối đa 4 lượt gần nhất</option>
                 <option value="team">5 vai trò cùng phân tích và tổng hợp · 6 bước</option>
                 <option value="compare">Đối chiếu hai cột Excel · hỏi AI nếu cần</option>
+                <option value="workbook">AI chọn cách phân tích hai cột Excel · 2 bước</option>
                 <option value="sheet">Tính và báo cáo một cột số nguyên · 2 bước</option>
               </select></label
             >
@@ -78,6 +79,7 @@
                 required
             /></label>
             <div id="workSheet" hidden>
+              <p id="analysisHint" hidden>Lượt đầu chỉ gửi câu hỏi để AI chọn cách phân tích. Máy sẽ tính phần tăng giảm hoặc các mức lệch lớn nhất. Xem số liệu rồi quyết định có gửi để AI viết báo cáo. Mỗi lượt đều tính vào gói. Việc này chỉ tiếp tục ở đây.</p>
               <p id="singleHint">Chọn một cột hoặc dán số bên dưới. Chỉ các số xem trước được gửi cho AI.</p>
               <p id="compareHint" hidden>So sánh từng dòng theo thứ tự có sẵn. Báo cáo lấy cột thứ hai trừ cột đầu. Hãy kiểm tra hai cột cùng đơn vị và đã khớp dòng.</p>
               <p>Chọn tệp .xlsx tối đa 2 MB. Trang tính đầu cần một dòng tiêu đề bằng chữ và tối đa 500 dòng số nguyên, không có công thức hay dòng ẩn.</p>
@@ -91,6 +93,11 @@
                 <pre id="comparePreview" aria-live="polite"></pre>
                 <a id="compareDownload" download="StartupBot-doi-chieu.xlsx">Tải tổng hợp và các dòng lệch (.xlsx)</a>
                 <p>Tệp chi tiết chỉ có ở đây đến khi bạn đổi việc hoặc rời trang. Số tổng hợp có thể tiết lộ giá trị riêng lẻ nếu bảng ít dòng.</p>
+                <div id="analysisResult" hidden>
+                  <strong>Số liệu đề xuất gửi cho AI</strong>
+                  <pre id="analysisPreview" aria-live="polite"></pre>
+                  <label class="workRemember"><input type="checkbox" name="approveMetrics"/> Tôi đồng ý gửi số liệu này cùng câu hỏi ban đầu để viết báo cáo.</label>
+                </div>
                 <label class="workRemember" id="compareConsent"><input type="checkbox" name="shareSummary"/> Gửi phần tổng hợp trên cùng câu hỏi cho AI. Tệp và chi tiết từng dòng ở lại thiết bị.</label>
               </div>
             </div>

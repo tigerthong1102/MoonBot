@@ -155,6 +155,8 @@ Tải bảng tổng hợp và các dòng lệch trước khi đổi việc. Bả
 
 Nếu muốn hỏi AI, đọc phần tổng hợp và đánh dấu đồng ý trước khi gửi câu hỏi. Mỗi lượt gửi dùng ngân sách của cùng cuộc trò chuyện. Khi chọn lưu tiến độ, phần tổng hợp gửi đi, câu hỏi và câu trả lời thuộc nội dung trò chuyện. Mở lại trên thiết bị khác sẽ không có tệp gốc hoặc liên kết tải. Muốn kiểm tra chi tiết, dùng bản đã tải hoặc chọn lại tệp trong việc mới.
 
+Trong **AI chọn cách phân tích hai cột Excel**, lượt trả phí đầu tiên chỉ gửi câu hỏi. Mô hình chọn phân tích tăng giảm hoặc mức tập trung của các dòng lệch. Trình duyệt tính trên hai cột đã chọn. Kiểm tra phần số liệu đề xuất và chỉ đồng ý nếu được phép chia sẻ, nhất là khi có ít dòng. Lượt viết báo cáo gửi câu hỏi ban đầu và các chỉ số đã xem, dùng chung ngân sách với lượt chọn cách tính. Dừng trước lượt này vẫn tính phí lượt đã gửi. Nếu mô hình không trả về đúng một phép tính hợp lệ, xem lại chi phí trước khi tạo việc mới. Chế độ này không lưu tiến độ trên máy chủ. Hãy tải tệp chi tiết và lưu báo cáo trước khi rời trang.
+
 Kiểm tra bằng Chrome từ thư mục gốc của kho mã. Lệnh sau dùng hồ sơ tạm, dịch vụ tài khoản cục bộ, dữ liệu mẫu và mô hình giả lập.
 
 ```sh

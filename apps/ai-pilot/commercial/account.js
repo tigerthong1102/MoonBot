@@ -22,6 +22,7 @@ const errors = {
   team_capacity: "Gói hiện tại chưa bật năm lượt đồng thời. Chọn nhóm tuần tự.",
   opc_busy: "Máy chủ đang bận. Bước này chưa gọi AI. Có thể tiếp tục sau.",
   invalid_column: "Mỗi dòng cần một số nguyên, tối đa 500 dòng.",
+  tool_result: "AI không chọn được phép tính hợp lệ. Lượt này có thể đã tính phí. Chọn Việc mới để bắt đầu lại.",
   invalid_work: "Kiểm tra độ dài nội dung, số bước và ngân sách.",
   task_budget: "Đã dừng vì ngân sách của việc này không đủ cho bước tiếp theo.",
   work_changed: "Bước này đã gửi hoặc trạng thái công việc thay đổi.",
@@ -139,11 +140,11 @@ async function api(path, data = {}, onDelta) {
     throw new Error("Vui lòng đăng nhập.");
   }
   if (!response.ok)
-    throw new Error(errors[result.error] ?? "Chưa hoàn tất. Kiểm tra trạng thái trước khi thử lại.");
+    throw Object.assign(new Error(errors[result.error] ?? "Chưa hoàn tất. Kiểm tra trạng thái trước khi thử lại."), { code: result.error });
   if (path === "account") view = result.view;
   return result;
 }
-function bind(e, fn, type = "click") {
+function bind(e, fn, type = "click", render) {
   e.addEventListener(type, async (event) => {
     event.preventDefault();
     const button = e.querySelector("button") ?? e;
@@ -156,6 +157,7 @@ function bind(e, fn, type = "click") {
       msg(error.message);
     } finally {
       button.disabled = false;
+      render?.();
     }
   });
 }

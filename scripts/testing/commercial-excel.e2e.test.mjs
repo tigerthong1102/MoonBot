@@ -9,9 +9,9 @@ import { CHROME } from "../../server/browser/cdp/testing/real-chrome.ts";
 import { startService, until } from "../../server/browser/testing/real-service.ts";
 import { hostTimeout } from "../../server/testing/host-timeout.ts";
 
-it.skipIf(!CHROME)("local workbook, downloaded discrepancies and two metered questions in the bot browser", async () => {
+it.skipIf(!CHROME)("local workbook, downloaded discrepancies, metered questions and consented analysis in the bot browser", async () => {
   const real = await startService();
-  const { ai, calls, s } = inferenceFixture();
+  const { ai, calls, s, options } = inferenceFixture();
   const email = "a@example.test";
   const origin = "https://account.example.test";
   const issuer = {
@@ -99,6 +99,51 @@ it.skipIf(!CHROME)("local workbook, downloaded discrepancies and two metered que
     expect(s.active("b").spent).toBe(0);
     await click("#newWork");
     expect(await read('document.querySelector("#compareDownload").hasAttribute("href")')).toBe(false);
+    options.tool = "split_changes";
+    options.reply = "Đã kiểm tra chênh lệch.";
+    await tool("select", { selector: "#work [name=kind]", values: ["workbook"] });
+    await tool("upload", { selector: "#work [name=book]", files: [file] });
+    await visible("#compareDownload");
+    const question = "Các khoản tăng giảm có bù nhau không?";
+    await fill("#work [name=text]", question);
+    await click("#runWork");
+    await visible("#analysisResult");
+    await until(() => read('document.querySelector("[name=approveMetrics]").disabled'), (locked) => !locked);
+    const disclosure = await read('document.querySelector("#analysisPreview").textContent');
+    expect(disclosure).toContain("1 dòng tăng tổng cộng 20 · 1 dòng giảm tổng cộng 20");
+    expect(disclosure).toContain("Chênh lệch ròng 0");
+    expect(calls).toHaveLength(3);
+    expect(calls[2].body.messages.at(-1).content).toBe(question);
+    expect(await read('document.querySelector("#runWork").disabled')).toBe(true);
+    expect(await read('document.querySelector("#work [name=book]").disabled')).toBe(true);
+    expect(s.active("a").spent).toBe(12);
+    await tool("check", { selector: "#work [name=approveMetrics]" });
+    await click("#runWork");
+    await until(() => read('document.querySelector("#workStatus").textContent'), (line) => line.includes("2 bước"));
+    expect(calls).toHaveLength(4);
+    expect(calls[3].body.messages.at(-1)).toMatchObject({ role: "tool", content: disclosure });
+    expect(JSON.stringify(calls.slice(2).map((c) => c.body.messages))).not.toMatch(/Client X|only-on-device|Private ledger|130|110|200/);
+    const agent = s.all("SELECT owner,task,step,role FROM ai_steps WHERE task<>? ORDER BY step", steps[0].task);
+    expect(agent).toEqual(["analyst", "report"].map((role, step) => ({ owner: "a", task: agent[0].task, role, step })));
+    expect(s.active("a")).toMatchObject({ spent: 16, pending: 0 });
+    expect(s.active("b").spent).toBe(0);
+    expect(await read('document.querySelector("#workLog").textContent')).toContain(options.reply);
+    await until(() => read('document.querySelector("#newWork").disabled'), (locked) => !locked);
+    await click("#newWork");
+    expect(await read('document.querySelector("#analysisPreview").textContent')).toBe("");
+    expect(await read('document.querySelector("[name=approveMetrics]").checked')).toBe(false);
+    options.tool = "unavailable";
+    await tool("select", { selector: "#work [name=kind]", values: ["workbook"] });
+    await tool("upload", { selector: "#work [name=book]", files: [file] });
+    await visible("#compareDownload");
+    await fill("#work [name=text]", question);
+    await click("#runWork");
+    await until(() => read('document.querySelector("#workStatus").textContent'), (line) => line.includes("không chọn được"));
+    await until(() => read('document.querySelector("#newWork").disabled'), (locked) => !locked);
+    expect(await read('document.querySelector("#runWork").disabled')).toBe(true);
+    expect(await read('document.querySelector("#analysisResult").hidden')).toBe(true);
+    expect(calls).toHaveLength(5);
+    expect(s.active("a")).toMatchObject({ spent: 20, pending: 0 });
   } finally {
     server.close();
     server.closeAllConnections();

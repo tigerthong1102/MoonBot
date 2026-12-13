@@ -66,7 +66,7 @@ function compare(left, right, column, against) {
   return { summary, report: XLSX.write(result, { type: "array", bookType: "xlsx" }) };
 }
 
-self.onmessage = ({ data: { bytes, column, against } }) => {
+self.onmessage = ({ data: { bytes, column, against, analyze } }) => {
   try {
     if (bytes.byteLength > 2000000 || new DataView(bytes).getUint32(0) !== 0x504b0304) throw Error();
     const book = XLSX.read(bytes, {
@@ -84,7 +84,9 @@ self.onmessage = ({ data: { bytes, column, against } }) => {
     const left = readColumn(sheet, bounds, column);
     if (against === undefined) return self.postMessage(left.join("\n"));
     if (column === against) throw Error();
-    const result = compare(left, readColumn(sheet, bounds, against), column, against);
+    const right = readColumn(sheet, bounds, against);
+    const result = compare(left, right, column, against);
+    if (analyze) result.deltas = left.map((value, i) => right[i] - value);
     self.postMessage(result, [result.report]);
   } catch {
     self.postMessage(null);

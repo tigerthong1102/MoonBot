@@ -12,12 +12,14 @@
 
 GA4 dùng website công khai cho hành trình marketing. Desktop chạy Google tag trong WebContentsView riêng, không có preload và không truy cập DOM ứng dụng. Host desktop.startupbot.ai do Electron trả cục bộ. Không cần DNS, Measurement Protocol hoặc API secret. Không bật Enhanced Measurement trên hai web stream production. Không bật Google Signals hay cá nhân hóa quảng cáo.
 
-Trong Firebase Project settings → General tải cấu hình đúng app. Các tệp bị Git bỏ qua. Nạp lại trong mỗi checkout hoặc pipeline phát hành trước khi build. Chỉ đưa tệp của đúng môi trường vào build.
+Máy build đọc STARTUPBOT_FIREBASE_DIR hoặc mặc định dùng ~/Library/Application Support/StartupBot Analytics. Bên dưới là production và qa, mỗi thư mục chứa google-services.json và GoogleService-Info.plist lấy từ Firebase Project settings → General. Không thêm các tệp này vào Git.
+
+Workflow Internal package verification chỉ lấy bốn GitHub Actions Secrets khi chạy trực tiếp trên main và bản checkout trùng github.sha. Tên là STARTUPBOT_FIREBASE_ANDROID_PRODUCTION_B64, STARTUPBOT_FIREBASE_ANDROID_QA_B64, STARTUPBOT_FIREBASE_IOS_PRODUCTION_B64 và STARTUPBOT_FIREBASE_IOS_QA_B64. Mỗi giá trị là Base64 một dòng của tệp tương ứng. Khi đổi cấu hình, cập nhật cả máy build và secret. Các job chỉ nhận giá trị cần cho nền tảng đó. Bản nội bộ nhánh khác chạy trên runner sạch không nhận cấu hình, không dùng để phát hành.
 
 - Electron bản đóng gói dùng production. Chạy từ mã nguồn chỉ gửi tới QA khi STARTUPBOT_GA4_QA=1 và có sự đồng ý. Không gửi khi có CI hoặc OMB_SMOKE_TEST=1.
-- Android dùng android/app/src/release/google-services.json hoặc android/app/src/preview/google-services.json. Gradle xác nhận project và app ID. Debug tắt. Preview chỉ chấp nhận QA.
-- iOS dùng ios/App/GoogleService-Info.plist trước xcodegen generate. Release chỉ cho phép app ID production trên thiết bị. Debug hoặc Simulator cần plist QA và STARTUPBOT_GA4_QA=1. Thêm -FIRDebugEnabled để xem trong DebugView. Không dùng chung thư mục build giữa QA và production.
-- Thiếu cấu hình thì ứng dụng vẫn hoạt động. Xác minh lại ID trong sản phẩm build trước khi phát hành. Không dùng profile cá nhân để kiểm thử. Không chạy smoke trên bản phát hành đã bật thu thập.
+- Android Release đọc production, Preview đọc qa. APK Debug không nhận cấu hình. Gradle kiểm tra mã dự án, ứng dụng và tên gói.
+- iOS chạy xcodegen generate trước build. Release cho thiết bị đọc production. Debug và Simulator đọc qa. Muốn gửi thử cần STARTUPBOT_GA4_QA=1 và bật chia sẻ. Dùng -FIRDebugEnabled để xem DebugView.
+- Thiếu cấu hình production thì build Release dừng. Ngoại lệ cho bản nội bộ chưa ký khi STARTUPBOT_INTERNAL_OFFLINE=1. STARTUPBOT_FIREBASE_REQUIRED=1 bắt buộc cấu hình kể cả bản nội bộ. Workflow kiểm tra trực tiếp tệp đã đóng gói trước khi tải lên. Chạy python3 scripts/test-firebase-build.py để kiểm tra cách chọn tệp. Không dùng hồ sơ cá nhân hoặc bật thu thập production để thử.
 - Tắt chia sẻ mặc định. Desktop dùng Settings → Privacy, chịu thêm hạn chế của máy và máy chủ. Android và iOS dùng Settings trên thiết bị. Khi tắt, SDK ngừng thu thập và đặt lại dữ liệu Analytics cục bộ. Dữ liệu đã gửi tuân theo thời hạn giữ dữ liệu trên GA4.
 
 ## Từ điển sự kiện

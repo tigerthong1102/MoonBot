@@ -38,8 +38,14 @@ targets:
     platform: iOS
     sources:
       - path: App
+        excludes: ["GoogleService-Info.plist"]
       - path: AppShared
       - path: Shared
+    postBuildScripts:
+      - name: Embed verified Firebase configuration
+        basedOnDependencyAnalysis: false
+        script: |
+          python3 "$SRCROOT/../scripts/embed-ios-firebase.py"
     dependencies:
       - package: Firebase
         product: FirebaseAnalyticsCore

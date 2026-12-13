@@ -121,16 +121,31 @@ android {
             "preview" -> "1:138385562076:android:c6ef60bec044bb5af89719"
             else -> return@configureEach
         }
-        val config = file("src/$name/google-services.json")
+        val mode = if (name == "release") "production" else "qa"
+        val directory = providers.environmentVariable("STARTUPBOT_FIREBASE_DIR")
+            .orElse(providers.systemProperty("user.home").map { "$it/Library/Application Support/StartupBot Analytics" })
+        val config = file("${directory.get()}/$mode/google-services.json")
+        val internal = providers.environmentVariable("STARTUPBOT_INTERNAL_OFFLINE").orNull == "1" && releaseKeystore == null
+        if (!config.isFile && ((name == "release" && !internal) ||
+                providers.environmentVariable("STARTUPBOT_FIREBASE_REQUIRED").orNull == "1")) {
+            val variantName = name.replaceFirstChar { it.uppercase() }
+            tasks.matching { it.name == "pre${variantName}Build" }.configureEach {
+                doFirst { error("Missing $mode Firebase Android configuration") }
+            }
+        }
         if (config.isFile) {
             val root = JsonSlurper().parse(config) as Map<*, *>
             val project = root["project_info"] as Map<*, *>
             val projectId = if (name == "release") "startupbotai" else "startupbot-qa-isolated-tests"
-            require(project["project_id"] == projectId)
+            require(project["project_id"] == projectId && project["project_number"] == appId.split(":")[1])
             val client = (root["client"] as List<*>).filterIsInstance<Map<*, *>>().single {
                 (it["client_info"] as Map<*, *>)["mobilesdk_app_id"] == appId
             }
+            val info = client["client_info"] as Map<*, *>
+            val packageName = if (name == "release") "ai.startupbot.android" else "ai.startupbot.android.preview"
+            require((info["android_client_info"] as Map<*, *>)["package_name"] == packageName)
             val key = (client["api_key"] as List<*>).first() as Map<*, *>
+            require((key["current_key"] as String).isNotBlank())
             resValue("string", "google_api_key", key["current_key"] as String)
             resValue("string", "google_app_id", appId)
             resValue("string", "project_id", projectId)

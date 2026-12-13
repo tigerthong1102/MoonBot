@@ -298,7 +298,6 @@ type GoalNotice = (
   params: Record<string, string>,
 ) => { message: string; text: ServerText };
 
-// Only the chat server opts into its retry notices. Desktop runs stop on a failed step.
 async function stepOnceRetried<Bot extends GoalRunMember>(noticeFailure: GoalNotice | undefined, deps: GoalRunDeps<Bot>, bot: Bot, coordinator: boolean, instructions: string): Promise<GoalStepResult> {
   const first = await deps.step(bot, coordinator, instructions);
   if (!noticeFailure || !TRANSIENT_STEP.has(first.outcome) || deps.cancelled()) return first;

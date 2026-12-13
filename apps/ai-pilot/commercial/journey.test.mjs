@@ -57,7 +57,9 @@ for (const plan of plans)
     assert.equal(waiting.period, undefined);
     assert.equal((await profile(other)).paddlePending, undefined);
     assert.ok(waiting.checkoutView);
-    assert.equal((await post("/checkout", buyer, { plan: plan.id })).status, 409);
+    const retry = await post("/checkout", buyer, { plan: plan.id });
+    assert.equal((await retry.json()).url, (await checkout.clone().json()).url);
+    assert.equal((await post("/checkout", buyer, { plan: plan.id, checkoutView: "other" })).status, 409);
     assert.equal((await post("/checkout", buyer, { plan: plan.id, checkoutView: waiting.checkoutView })).status, 200);
     assert.equal(s.get("SELECT count(*) n FROM orders").n, 1);
     assert.equal((await draft()).status, 409);
@@ -74,6 +76,7 @@ for (const plan of plans)
     assert.equal(updated.contractRevision, 1);
     assert.equal(updated.paddlePending.canResume, true);
     assert.equal(updated.plans.find((p) => p.id === plan.id).amount, plan.amount);
+    assert.equal((await post("/checkout", buyer, { plan: plan.id, revision: updated.revision })).status, 409);
     const resumed = await post("/checkout", buyer, { plan: plan.id, revision: updated.revision, checkoutView: updated.checkoutView });
     assert.equal(resumed.status, 200);
     assert.equal((await resumed.json()).url, (await checkout.json()).url);

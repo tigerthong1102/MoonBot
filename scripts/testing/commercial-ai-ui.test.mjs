@@ -323,7 +323,8 @@ it("confirms an unpaid cancellation against the current order even when its chec
   await start(async (path, init) => {
     if (path === "/account") return Response.json(profile);
     writes.push([path, JSON.parse(init.body)]);
-    profile = { ...profile, state: "none", paddlePending: undefined, checkoutView: undefined };
+    if (path === "/checkout") return Response.json({ error: "subscription_changed" }, { status: 409 });
+    profile = { ...profile, state: "none", paddlePending: undefined, checkoutView: undefined, checkoutGeneration: "next" };
     return Response.json({ ok: true });
   });
   const button = () => document.querySelector("#summary button");
@@ -336,6 +337,8 @@ it("confirms an unpaid cancellation against the current order even when its chec
   await vi.waitFor(() => expect(document.querySelector("#plans button")).not.toBeNull());
   expect(writes).toEqual([["/cancel-checkout", { checkoutView: "pending-v1", view: "pending-buyer" }]]);
   expect(button()).toBeNull();
+  document.querySelector("#plans button").click();
+  await vi.waitFor(() => expect(writes[1]).toEqual(["/checkout", expect.objectContaining({ checkoutGeneration: "next" })]));
 });
 
 it("refreshes a rejected payment link without offering another checkout", async () => {

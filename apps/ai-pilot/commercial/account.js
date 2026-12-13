@@ -763,7 +763,7 @@ async function refresh() {
       status.textContent = title + "Chưa xác nhận kích hoạt. " + advice;
       if (!checkingCheckout && waiting.canResume && selected?.available)
         action(summary, "Tiếp tục đơn Paddle nếu chưa trả tiền", async () => {
-          const result = await checkoutRequest("checkout", { plan: selected.id, revision: a.revision, checkoutView: a.checkoutView });
+          const result = await checkoutRequest("checkout", { plan: selected.id, revision: a.revision, checkoutGeneration: a.checkoutGeneration, checkoutView: a.checkoutView });
           location.assign(result.url);
         });
       if (!checkingCheckout && a.checkoutView)
@@ -815,7 +815,7 @@ async function refresh() {
     const canBuy = !a.subscribed || a.restart;
     if (canBuy && !payosPrepaid)
       action(card, a.restart ? "Đăng ký lại qua Paddle" : "Chọn gói qua Paddle", async () =>
-        location.assign((await checkoutRequest("checkout", { plan: p.id, revision: a.revision })).url),
+        location.assign((await checkoutRequest("checkout", { plan: p.id, revision: a.revision, checkoutGeneration: a.checkoutGeneration })).url),
       );
     const payosPrice = a.payos?.prices?.[p.id];
     if (canBuy && !payosPrepaid && Number.isSafeInteger(payosPrice) && payosPrice > 0) {

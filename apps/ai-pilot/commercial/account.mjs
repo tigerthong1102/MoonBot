@@ -4,7 +4,7 @@ import { exposure } from "./exposure.mjs";
 import { spendable, enabledModels } from "./allowance.mjs";
 import { streamWork } from "./streaming.mjs";
 import { createRequire } from "node:module";
-import { checkoutView } from "./unpaid-checkout.mjs";
+import { checkoutGeneration, checkoutView } from "./unpaid-checkout.mjs";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { ControlPlaneError, createControlPlaneClient } from "../../../electron/control-plane-client.mjs";
@@ -68,6 +68,7 @@ function account(s, owner) {
     nextPlan: c?.renew ? c.nextPlan : null,
     subscribed: !!c?.subscription,
     checkoutView: checkoutView(c),
+    checkoutGeneration: checkoutGeneration(s, owner),
     paddlePending:
       c?.currency === "USD" && c.state === "pending"
         ? {
@@ -454,12 +455,17 @@ export function accountServer(
       } else if (path === "/cancel-checkout") {
         await billing.cancelCheckout(owner, body.checkoutView, authorize);
       } else if (path === "/checkout") {
-        const before = s.contract(owner);
-        check(body.checkoutView === checkoutView(before), "subscription_changed");
+        const verifySelection = () => {
+          check(body.checkoutGeneration === checkoutGeneration(s, owner), "subscription_changed");
+          const c = s.contract(owner);
+          const stamp = checkoutView(c);
+          if (body.checkoutView !== undefined) check(body.checkoutView === stamp, "subscription_changed");
+          else if (stamp) check(c.sku === body.plan && c.revision === (body.revision ?? 1), "subscription_changed");
+        };
+        verifySelection();
         const confirm = async () => {
           const current = await authorize();
-          if (body.checkoutView)
-            check(body.checkoutView === checkoutView(s.contract(owner)), "subscription_changed");
+          verifySelection();
           return current;
         };
         return json({ url: await billing.checkout(owner, user.email, body.plan, confirm, body.revision) });

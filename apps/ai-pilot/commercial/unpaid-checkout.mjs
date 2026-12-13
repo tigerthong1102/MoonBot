@@ -1,6 +1,15 @@
 import { digest } from "../ledger.mjs";
 import { requireState as check } from "./periods.mjs";
 
+// A retry of the original POST must stop working once its unpaid order is retired.
+export function checkoutGeneration(s, owner) {
+  const last = s.get(
+    "SELECT orderId FROM ai_contracts WHERE owner=? AND retired=1 AND subscription IS NULL AND state='canceled' ORDER BY rowid DESC LIMIT 1",
+    owner,
+  );
+  if (last) return digest("checkout:" + last.orderId);
+}
+
 export function checkoutView(c) {
   if (c?.currency !== "USD" || c.retired || c.subscription || c.state !== "pending") return;
   if (c.phase === "pending" ? c.session || c.url : c.phase !== "dispatching" || !c.session) return;

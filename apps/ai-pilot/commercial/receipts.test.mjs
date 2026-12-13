@@ -242,8 +242,20 @@ test("discard only the selected unpaid checkout and prevent stale resume at new 
   assert.equal(updated.paddlePending, undefined);
   assert.equal((await post("/checkout", { ...selection, plan: "plus", revision: updated.revision })).status, 409);
   assert.equal(s.contract("buyer"), undefined);
-  const next = s.order("buyer", "super");
+  assert.ok(updated.checkoutGeneration);
+  const initial = { plan: "plus", revision: updated.revision };
+  const fresh = { ...initial, checkoutGeneration: updated.checkoutGeneration };
+  assert.equal((await post("/checkout", initial)).status, 409);
+  assert.equal((await post("/checkout", { ...fresh, ...selection })).status, 409);
+  assert.equal(s.contract("buyer"), undefined);
+  txn.id = id("txn", 2);
+  txn.status = "draft";
+  txn.checkout.url = config.origin + "/?_ptxn=" + txn.id;
+  for (let i = 0; i < 2; i++)
+    assert.equal((await (await post("/checkout", fresh)).json()).url, txn.checkout.url);
+  assert.equal((await post("/checkout", initial)).status, 409);
   assert.equal((await post("/cancel-checkout", selection)).status, 409);
-  assert.equal(s.contract("buyer").orderId, next.orderId);
+  assert.equal(s.contract("buyer").session, txn.id);
+  assert.equal(s.get("SELECT count(*) n FROM orders").n, 2);
   assert.equal(s.get("SELECT count(*) n FROM grants").n, 0);
 });

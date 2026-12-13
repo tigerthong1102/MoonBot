@@ -22,7 +22,7 @@ async function setup(t) {
   assert.equal(result.status,200,JSON.stringify(record));
   const {id,revision,ken}=record;
   const body={action:"kenPlan",id,revision,confirm:id,model:ken.models[0],period:ken.period,limit:ken.limit};
-  return {body,post,s,calls,options,f};
+  return {body,post,s,calls,options,f,ai};
 }
 test("native Ken bills only a confirmed goal and saves one receipt through review",async t=>{
   const {body,post,s,calls}=await setup(t);
@@ -118,4 +118,159 @@ test("a network timeout without confirmed rejection never unlocks a second paid 
   assert.equal(read.ken,undefined);
   assert.notEqual((await post({...body,retryOf:request})).status,200);
   assert.equal(calls.length,1);
+});
+test("a delayed receipt restores the encrypted plan once after a mobile gateway restart",async t=>{
+  const {body,post,s,calls,options,f,ai}=await setup(t);
+  options.reply="A plan that needs review";
+  options.pending=true;
+  assert.notEqual((await post(body)).status,200);
+  const {id}=body;
+  const visit=()=>post({action:"visit",id}).then(r=>r.json());
+  assert.deepEqual((await visit()).tasks,[]);
+  const {request,task}=s.get("SELECT request,task FROM ai_ken_plans WHERE owner='a'");
+  await f.reopen();
+  options.pending=false;
+  await ai.reconcile("a",request);
+  const [one,two]=await Promise.all([visit(),visit()]);
+  for(const record of [one,two]) {
+    assert.equal(record.tasks.length,1);
+    assert.equal(record.tasks[0].id,task);
+    assert.equal(record.tasks[0].output,options.reply);
+    assert.equal(record.tasks[0].status,"review");
+    assert.equal(record.tasks[0].providerCostMicros,4);
+    assert.equal(record.revision,body.revision+1);
+  }
+  assert.equal(calls.length,1);
+  assert.equal(s.active("a").spent,4);
+  assert.equal(s.active("b").spent,0);
+});
+test("the same session can recover after pause without charging again",async t=>{
+  const {body,post,s,calls,options,f,ai}=await setup(t);
+  options.pending=true;
+  options.reply="Unreleased company draft";
+  const {id}=body;
+  assert.notEqual((await post(body)).status,200);
+  const db=f.ledger.db;
+  const pending=()=>db.prepare("SELECT * FROM opc_deliveries WHERE owner='a'").get();
+  const entry=pending();
+  assert.ok(!Buffer.from(entry.sealed).includes(options.reply));
+  const paused=await (await post({action:"pause",id,revision:body.revision})).json();
+  options.pending=false;
+  await ai.reconcile("a",entry.request);
+  const visit={action:"visit",id};
+  assert.deepEqual((await (await post(visit)).json()).tasks,[]);
+  const resumed=await (await post({action:"resume",id,revision:paused.revision})).json();
+  assert.equal(resumed.tasks[0].output,options.reply);
+  assert.equal(resumed.tasks[0].providerCostMicros,4);
+  assert.equal(pending(),undefined);
+  assert.equal(s.active("a").spent,4);
+  assert.equal(calls.length,1);
+});
+test("a settled delivery stays private to the issuing session until committed",async t=>{
+  const {body,post,s,calls,options,f,ai}=await setup(t);
+  const {id}=body;
+  options.pending=true;
+  assert.notEqual((await post(body)).status,200);
+  const {request}=s.get("SELECT request FROM ai_ken_plans WHERE owner='a'");
+  options.pending=false;
+  await ai.reconcile("a",request);
+  const visit={action:"visit",id};
+  for (const owner of ["b","a"]) {
+    const email=owner+"@example.test";
+    await f.call("/code",null,{email});
+    const {token}=await (await f.call("/login",null,{email,otp:"12345678",client:"companion"})).json();
+    const r=await fetch(f.url+"/api/opc",{method:"POST",headers:{authorization:"Bearer "+token,
+      "content-type":"application/json"},body:JSON.stringify({account:owner,...visit})});
+    if(owner==="b") assert.equal(r.status,404);
+    else {
+      assert.equal(r.status,200);
+      const current=await r.json();
+      assert.deepEqual(current.tasks,[]);
+      assert.equal(current.ken,undefined);
+    }
+  }
+  assert.equal((await (await post(visit)).json()).tasks.length,1);
+  assert.equal(calls.length,1);
+});
+for (const action of ["revoke","delete","logout","history","replace"]) {
+  test("discard staged Ken content on "+action,async t=>{
+    const {body,post,s,calls,options,f,ai}=await setup(t);
+    const {id,revision}=body;
+    options.pending=true;
+    assert.notEqual((await post(body)).status,200);
+    const db=f.ledger.db;
+    const entry=()=>db.prepare("SELECT * FROM opc_deliveries WHERE owner='a'").get();
+    const {request,session}=entry();
+    if(action==="logout") db.prepare("DELETE FROM mobile_sessions WHERE handle=?").run(session);
+    else if(action==="history") db.prepare("INSERT OR REPLACE INTO mobile_history_generations VALUES('a',1)").run();
+    else {
+      const cookie=await f.login("a");
+      const profile={version:1,approved:true,name:"New",stage:"new",template:"saas",goal:"Another goal",
+        product:"New",audience:"New",source:"New",locale:"en",consent:false};
+      const result=await f.call("/opc",cookie,{account:"a",action,id,revision,confirm:id,profile});
+      assert.equal(result.status,200);
+    }
+    assert.equal(entry(),undefined);
+    options.pending=false;
+    await ai.reconcile("a",request);
+    const visit=await post({action:"visit",id});
+    if(visit.status===200) assert.deepEqual((await visit.json()).tasks,[]);
+    assert.equal(s.active("a").spent,4);
+    assert.equal(calls.length,1);
+  });
+}
+for(const action of ["pause","revoke","marketing"]) {
+  test("company changes in flight preserve the receipt and respect "+action,async t=>{
+    const {body,post,s,calls,options,f}=await setup(t);
+    const {id,revision}=body;
+    const cookie=await f.login("a");
+    let updated;
+    options.dispatch=async()=>{
+      const result=action==="marketing" ? await post({action:"draft",kind:"marketing",id,revision}) :
+        await f.call("/opc",cookie,{account:"a",action,id,revision,confirm:id});
+      updated=await result.json();
+      return {id:calls[0].id,model:body.model,usage:{cost:0.0000033,is_byok:false},
+        choices:[{finish_reason:"stop",message:{content:"Original answer"}}]};
+    };
+    assert.notEqual((await post(body)).status,200);
+    assert.ok(updated.revision>revision);
+    assert.equal(s.active("a").spent,4);
+    assert.equal(s.active("a").pending,0);
+    const reload=await post({action:action==="pause"?"resume":"visit",id,revision:updated.revision});
+    assert.equal(reload.status,200);
+    const record=await reload.json();
+    if(action==="revoke") {
+      assert.equal(record.revoked,true);
+      assert.deepEqual(record.tasks,[]);
+    } else {
+      assert.equal(record.tasks.find(t=>t.ken).output,"Original answer");
+      assert.equal(record.tasks.length,action==="marketing"?2:1);
+    }
+    assert.equal(f.ledger.db.prepare("SELECT count(*) n FROM opc_deliveries").get().n,0);
+    assert.equal(calls.length,1);
+  });
+}
+test("company access alone cannot restore a frozen grant, and expired handoffs are discarded",async t=>{
+  const {body,post,s,options,f,ai}=await setup(t);
+  const {id}=body;
+  options.pending=true;
+  assert.notEqual((await post(body)).status,200);
+  const {request,period}=s.get("SELECT request,period FROM ai_ken_plans WHERE owner='a'");
+  options.pending=false;
+  await ai.reconcile("a",request);
+  f.settings.opcOwners=["a"];
+  s.run("UPDATE ai_periods SET frozen=1 WHERE grantId=?",period);
+  const load=async()=> {
+    const result=await post({action:"visit",id});
+    assert.equal(result.status,200);
+    return result.json();
+  };
+  assert.deepEqual((await load()).tasks,[]);
+  const db=f.ledger.db;
+  db.prepare("UPDATE opc_deliveries SET expires=1 WHERE owner='a'").run();
+  s.run("UPDATE ai_periods SET frozen=0 WHERE grantId=?",period);
+  const refreshed=await load();
+  assert.deepEqual(refreshed.tasks,[]);
+  assert.equal(refreshed.ken,undefined);
+  assert.equal(db.prepare("SELECT count(*) n FROM opc_deliveries").get().n,0);
 });

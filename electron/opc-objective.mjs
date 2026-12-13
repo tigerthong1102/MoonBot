@@ -1,4 +1,4 @@
-import {audienceTest,buyerQuestion,buyerQuestionsFor,pitchTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
+import {campaignForTest,audienceTest,buyerQuestion,buyerQuestionsFor,pitchTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
 import {buyerStep,openTurn,checkTask,discuss,finishTurn} from "./opc-room.mjs";
 import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
 import {canRevise} from "./opc-revisions.js";
@@ -144,7 +144,7 @@ export function localObjectives(http,execute) {
             priorVariable=last.variable;
             reuse=reusableTeam(last);
             const campaign=last.answers.find(a=>a.key==="marketing" && !a.warnings.length);
-            if (campaign && metric==="leads") campaignBaseline={deliverable:campaign.deliverable,next:campaign.next};
+            if (campaign && metric==="leads") campaignBaseline=campaignForTest(campaign);
             const film=last.answers.find(a=>a.key==="film" && !a.warnings?.length);
             baseline=film?.film;
             if (baseline && reuse && campaignBaseline) heldFilm={task:film.task,objective:last.id};

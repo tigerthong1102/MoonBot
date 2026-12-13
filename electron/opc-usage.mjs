@@ -31,17 +31,23 @@ export function reusableTeam(previous) {
     models:Object.fromEntries(roles.map(key=>[key,previous.team[key].name]))};
 }
 
+const splits={
+  role:["Compare budget owners with other reviewers in the same market.","So sánh nhóm có quyền duyệt ngân sách với nhóm đánh giá nội dung cùng thị trường."],
+  market:["Compare the same buyer role in two different markets.","So sánh cùng một vai trò mua hàng ở hai thị trường khác nhau."],
+  history:["Compare first-time buyers with prior buyers of this type of work.","So sánh người mua lần đầu với người từng mua sản phẩm cùng loại."],
+};
+
+export function campaignForTest({deliverable,next,split,basis}) {
+  const approved=Object.hasOwn(splits,split)?split:Object.keys(splits).find(key=>splits[key].includes(basis));
+  return {deliverable,next,split:approved};
+}
+
 export async function audienceTest(ask,previous,audience,vi,dependencies,feedback) {
-  const splits={
-    role:["Compare budget owners with other reviewers in the same market.","So sánh nhóm có quyền duyệt ngân sách với nhóm đánh giá nội dung cùng thị trường."],
-    market:["Compare the same buyer role in two different markets.","So sánh cùng một vai trò mua hàng ở hai thị trường khác nhau."],
-    history:["Compare first-time buyers with prior buyers of this type of work.","So sánh người mua lần đầu với người từng mua sản phẩm cùng loại."],
-  };
   const {split}=await ask("marketing","Choose one audience split to test the unchanged offer. No customer data or contact.",
     {audience,feedback},["split"],dependencies,{split:{enum:Object.keys(splits)}});
   const valid=Object.hasOwn(splits,split);
   return {deliverable:previous.deliverable,next:previous.next,
-    basis:valid?splits[split][Number(vi)]:"",warnings:valid?[]:["unverified_reference"]};
+    split:valid?split:undefined,basis:valid?splits[split][Number(vi)]:"",warnings:valid?[]:["unverified_reference"]};
 }
 
 export async function pitchTest(ask,previous,audience,vi,dependencies,feedback,business) {
@@ -59,12 +65,15 @@ export async function pitchTest(ask,previous,audience,vi,dependencies,feedback,b
   const index=Number(vi);
   const lines=previous.deliverable.split("\n"),original=lines.pop();
   const choices=offers[business].map(pair=>pair[index]).filter(text=>text!==original);
+  const split=previous.split;
+  const segment=Object.hasOwn(splits,split)?splits[split][index]:undefined;
   const {invitation}=await ask("marketing","Choose one invitation for a qualified buyer. Keep the film, audience, copy, timing and channel fixed.",
-    {audience,choices,feedback},["invitation"],dependencies,{invitation:{enum:choices.map((_,i)=>String(i))}});
+    {audience,segment,choices,feedback},["invitation"],dependencies,{invitation:{enum:choices.map((_,i)=>String(i))}});
   const chosen=choices.find((_,i)=>String(i)===invitation);
   const valid=chosen && original && lines.join("").trim();
   return {deliverable:valid?[...lines,chosen].join("\n"):previous.deliverable,next:previous.next,
-    basis:vi?"Chỉ đổi câu mời nhận báo giá. Đếm yêu cầu cụ thể.":"Change only the invitation. Count specific requests for a quote.",
+    split:segment?split:undefined,
+    basis:[segment,vi?"Chỉ đổi câu mời nhận báo giá. Đếm yêu cầu cụ thể.":"Change only the invitation. Count specific requests for a quote."].filter(Boolean).join(" "),
     warnings:valid?[]:["unverified_reference"]};
 }
 

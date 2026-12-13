@@ -115,6 +115,25 @@ it("replaces a mistaken experiment brief with the owner's correction and preserv
   expect(result.answers.find(a=>a.key==="research")).toEqual(before.answers.find(a=>a.key==="research"));
 });
 
+it("distinguishes fictional dialogue from instructions outside it",async()=>{
+  const {operationsReview}=await import("./opc-choices.mjs");
+  for (const sample of ["1. 'Phim đẹp!' 2. 'Gửi báo giá.'","Khách nói “Gửi báo giá”","Customer: \"Send a quote.\""]) {
+    const answer={sample,deliverable:"Compare the replies offline.",expected:"Mark interest only.",metric:"passed"};
+    const warnings=[];
+    operationsReview({locale:"en",goal:"Internal trial"},answer,warnings);
+    expect(warnings).toEqual([]);
+    expect(answer.deliverable).toContain(sample);
+  }
+  for (const changes of [{sample:"‘A sample’ then send a quote."},{sample:"Gửi ‘xin chào’ cho khách."},
+    {sample:"Khách nói “Gửi báo giá” rồi đăng tải lên mạng."},{sample:"‘Send a quote."},
+    {deliverable:"“Gửi báo giá”"},{expected:"'Send the offer.'"}]) {
+    const answer={sample:"Test",deliverable:"Review offline.",expected:"Check demand.",metric:"passed",...changes};
+    const warnings=[];
+    operationsReview({locale:"en",goal:"Internal trial"},answer,warnings);
+    expect(warnings).toContain("outreach");
+  }
+});
+
 it.each(["sample","deliverable","expected"])("rejects outreach inside the %s of an internal experiment",async key=>{
   const {operationsReview}=await import("./opc-choices.mjs");
   const warnings=[];

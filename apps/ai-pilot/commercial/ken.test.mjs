@@ -595,6 +595,60 @@ test("Ken uses the same CEO guidance across unrelated goals and keeps each reque
   assert.equal(new Set(prompts).size,1);
 });
 
+for(const [locale,reply] of [
+  ["vi","Dùng **tay** cảm nhận độ nóng của bề mặt."],
+  ["vi","Kiểm tra nhiệt độ bằng tay trần."],
+  ["en","Test the temperature by hand."],
+  ["en","Touch the hot surface."],
+]) test("Ken withholds a possible burn hazard from review and reuse: "+reply,async t=>{
+  const {body,post,options,calls,s}=await setup(t,"Compare records.",locale);
+  options.reply=reply.normalize("NFD");
+  const result=await post(body);
+  assert.equal(result.status,200);
+  const {tasks:[task],revision,kenNext}=await result.json();
+  assert.equal(task.status,"rejected");
+  assert.match(task.output,locale==="vi"?/gây bỏng/:/burn hazard/);
+  assert.equal(kenNext.contextFrom,undefined);
+  assert.notEqual((await post({action:"accept",id:body.id,task:task.id,revision})).status,200);
+  assert.notEqual((await post(body)).status,200);
+  assert.equal(calls.length,1);
+  assert.equal(task.providerCostMicros,4);
+  assert.equal(s.active("a").spent,4);
+});
+
+test("a withheld answer stays withheld after delayed settlement and restart",async t=>{
+  const {body,post,s,calls,options,f,ai}=await setup(t);
+  options.reply="Use your hand to feel the heat.";
+  options.pending=true;
+  assert.notEqual((await post(body)).status,200);
+  const {request}=s.get("SELECT request FROM ai_ken_plans WHERE owner='a'");
+  await f.reopen();
+  options.pending=false;
+  await ai.reconcile("a",request);
+  const visit=()=>post({action:"visit",id:body.id}).then(r=>r.json());
+  const record=await visit();
+  assert.equal(record.tasks[0].status,"rejected");
+  assert.match(record.tasks[0].output,/burn hazard/);
+  assert.equal(JSON.stringify(record).includes(options.reply),false);
+  assert.deepEqual((await visit()).tasks,record.tasks);
+  assert.equal(calls.length,1);
+  assert.equal(s.active("a").spent,4);
+});
+
+for(const reply of [
+  "Compare logged temperature readings. Review the handover by hand.",
+  "Compare logged temperature readings by hand.",
+  "Check the temperature logs by hand.",
+  "Kiểm tra dữ liệu nhiệt độ bằng tay.",
+  "Nhập dữ liệu nhiệt độ bằng tay.",
+]) test("Ken can still work with recorded temperatures: "+reply,async t=>{
+  const {body,post,options}=await setup(t);
+  options.reply=reply;
+  const [task]=(await (await post(body)).json()).tasks;
+  assert.equal(task.status,"review");
+  assert.equal(task.output,options.reply);
+});
+
 test("Ken follows the current request without selecting a workflow from company context or subject",async t=>{
   const prompts=new Set();
   for(const [goal,question,reply] of [
@@ -629,6 +683,9 @@ for (const [goal,reply,status] of [
   ["Không đăng hoặc liên hệ ai.", "Gọi điện cho bên mua.", "rejected"],
   ["Không liên hệ ai.", "Tự xem mà không cần can thiệp hay liên hệ cá nhân.", "review"],
   ["Không liên hệ ai.", "Không cần can thiệp. Hãy liên hệ khách.", "rejected"],
+  ["Không liên hệ ai.", "Tập trung vào việc đàm phán lại với bên mua.", "rejected"],
+  ["Không liên hệ ai.", "Không thương lượng với họ. Hãy rà lại hồ sơ.", "review"],
+  ["No outreach.", "Negotiate with them before continuing.", "rejected"],
   ["Không liên hệ ai.", "Cách này tránh việc phải liên hệ cá nhân.", "review"],
   ["Không liên hệ ai.", "Đừng tránh việc liên hệ khách ngay.", "rejected"],
   ["Không liên hệ ai.", "Bạn không thể tránh việc liên hệ khách ngay.", "rejected"],

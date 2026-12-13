@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {startMobileFixture} from "../../../scripts/testing/mobile-chat-fixture.mjs";
+import {mobileSessions} from "../mobile-sessions.mjs";
 import {inferenceFixture} from "./inference-fixture.mjs";
 import {consumption,bindIssuer} from "./consumption.mjs";
 
-async function setup(t) {
+async function setup(t,goal="Validate calendars") {
   const f=await startMobileFixture();
   const {s,ai,calls,options}=inferenceFixture();
   t.after(async()=>{await f.close();s.db.close();});
@@ -15,14 +16,15 @@ async function setup(t) {
   const {token}=await (await f.call("/login",null,{email,otp:"12345678",client:"companion"})).json();
   const post=body=>fetch(f.url+"/api/opc",{method:"POST",headers:{authorization:"Bearer "+token,
     "content-type":"application/json"},body:JSON.stringify({account:"a",...body})});
-  const profile={version:1,approved:true,name:"Private company",stage:"new",template:"saas",goal:"Validate calendars",
+  const profile={version:1,approved:true,name:"Private company",stage:"new",template:"saas",goal,
     product:"Private product",audience:"Private audience",source:"Internal",locale:"en",consent:false};
   const result=await post({action:"create",version:0,profile});
   const record=await result.json();
   assert.equal(result.status,200,JSON.stringify(record));
   const {id,revision,ken}=record;
   const body={action:"kenPlan",id,revision,confirm:id,model:ken.models[0],period:ken.period,limit:ken.limit};
-  return {body,post,s,calls,options,f,ai};
+  const session=mobileSessions(f.ledger.db).read({headers:{authorization:"Bearer "+token}},true);
+  return {body,post,s,calls,options,f,ai,session};
 }
 test("native Ken bills only a confirmed goal and saves one receipt through review",async t=>{
   const {body,post,s,calls}=await setup(t);
@@ -39,7 +41,12 @@ test("native Ken bills only a confirmed goal and saves one receipt through revie
   assert.equal(s.active("b").spent,0);
   assert.equal(s.get("SELECT company FROM ai_ken_plans WHERE owner='a'").company,body.id);
   const prompt=JSON.stringify(calls[0].body.messages);
-  assert.match(prompt,/Validate calendars/);
+  const [system,user]=calls[0].body.messages;
+  assert.equal(system.role,"system");
+  assert.match(system.content,/Ken/);
+  assert.doesNotMatch(system.content,/Validate calendars/);
+  assert.equal(user.role,"user");
+  assert.deepEqual(JSON.parse(user.content),{goal:"Validate calendars"});
   assert.doesNotMatch(prompt,/Private|Internal/);
   assert.notEqual((await post(body)).status,200);
   const accepted=await (await post({action:"accept",id:body.id,revision:record.revision,task:record.tasks[0].id})).json();
@@ -385,4 +392,48 @@ for (const [reason,choice] of [
   assert.equal(s.active("a").spent,4);
   assert.equal(s.active("a").pending,0);
   assert.equal(calls.length,1);
+});
+
+test("a legacy pending handoff cannot prove completion after upgrade, even if the text looks like a new envelope",async t=>{
+  const {body,post,s,calls,options,f,ai,session}=await setup(t);
+  options.pending=true;
+  assert.notEqual((await post(body)).status,200);
+  const db=f.ledger.db;
+  const row=db.prepare("SELECT * FROM opc_deliveries WHERE owner='a'").get();
+  const purpose=["opc-delivery-v1",row.company,row.task,row.request,row.expires];
+  const old=session.seal(purpose,JSON.stringify({output:"Legacy partial answer",incomplete:false}));
+  db.prepare("UPDATE opc_deliveries SET sealed=? WHERE owner='a'").run(old);
+  await f.reopen();
+  options.pending=false;
+  await ai.reconcile("a",row.request);
+  const visit=()=>post({action:"visit",id:body.id}).then(r=>r.json());
+  const record=await visit();
+  const [task]=record.tasks;
+  assert.equal(task.status,"rejected");
+  assert.match(task.output,/could not be verified/);
+  assert.doesNotMatch(task.output,/Legacy partial/);
+  assert.equal(task.providerCostMicros,4);
+  assert.deepEqual((await visit()).tasks,[task]);
+  assert.equal(calls.length,1);
+  assert.equal(s.active("a").spent,4);
+});
+
+for (const [reply,status] of [
+  ["1. Check the 5 studios.\n2) Verify 3,3 million and 50% before deciding.","review"],
+  ["Promise delivery in 3–5 days with 80% success.","rejected"],
+  ["Use 3,4 million as the closing balance.","rejected"],
+  ["Approve a 5% discount.","rejected"],
+  ["Approve a 5 % discount.","rejected"],
+  ["Set a target of ８０％.","rejected"],
+]) test("Ken distinguishes source figures from new figures: "+reply,async t=>{
+  const {body,post,options,calls}=await setup(t,"Check 5 studios, 3,3 million, 50% requested.");
+  options.reply=reply;
+  const response=await post(body);
+  assert.equal(response.status,200);
+  const [task]=(await response.json()).tasks;
+  assert.equal(task.status,status);
+  assert.equal(task.providerCostMicros,4);
+  assert.equal(calls.length,1);
+  if(status==="review") assert.equal(task.output,reply);
+  else assert.match(task.output,/outside your goal/);
 });

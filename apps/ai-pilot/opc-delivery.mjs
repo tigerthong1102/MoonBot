@@ -19,13 +19,11 @@ export function planDelivery(db,company) {
   const prune=db.prepare("DELETE FROM opc_deliveries WHERE expires<=?");
   const read=db.prepare("SELECT * FROM opc_deliveries WHERE owner=? AND company=?");
   const remove=db.prepare("DELETE FROM opc_deliveries WHERE owner=? AND company=? AND task=?");
-  const scope=r=>["opc-delivery-v1",r.company,r.task,r.request,r.expires];
+  const scope=(r,version="v2")=>["opc-delivery-"+version,r.company,r.task,r.request,r.expires];
   function pending(owner,id) {
     prune.run(Date.now());
     return read.get(owner,id);
   }
-  // Bind an incomplete notice to a distinct purpose. An old reader must never offer it for approval.
-  const incompleteScope=r=>[...scope(r),"incomplete"];
   function stage(session,id,profile,{task,request,output,incomplete}) {
     const owner=session.owner;
     const record=company(owner,{action:"read",id});
@@ -33,8 +31,7 @@ export function planDelivery(db,company) {
       throw new Fault(409,"opc_changed");
     const expires=Math.min(profile.updatedAt+86400000,
       db.prepare("SELECT expires FROM mobile_sessions WHERE handle=?").get(session.hash).expires);
-    const purpose=incomplete ? incompleteScope : scope;
-    const sealed=session.seal(purpose({company:id,task,request,expires}),output);
+    const sealed=session.seal(scope({company:id,task,request,expires}),JSON.stringify({output,incomplete}));
     db.prepare("INSERT INTO opc_deliveries VALUES(?,?,?,?,?,?,?)").run(owner,id,session.hash,task,request,expires,sealed);
   }
   function restore(session,record,ken) {
@@ -46,10 +43,14 @@ export function planDelivery(db,company) {
     const receipt=ken.receipt(owner,id,row.task,row.request);
     if (!receipt) return;
     let delivery;
-    try { delivery={output:session.open(scope(row),row.sealed)}; }
+    try { delivery=JSON.parse(session.open(scope(row),row.sealed)); }
     catch {
-      try { delivery={output:session.open(incompleteScope(row),row.sealed),incomplete:true}; }
+      // Legacy handoffs stored raw text even on truncation. Verify their scope, never infer completion.
+      try { session.open(scope(row,"v1"),row.sealed); }
       catch { throw new Fault(409,"opc_changed"); }
+      delivery={incomplete:true,output:record.profile.locale==="vi"
+        ? "Không xác minh được kế hoạch cũ đã hoàn tất. Đã giữ lại biên lai và không gọi lại AI."
+        : "The earlier plan could not be verified as complete. The receipt was kept without another AI call."};
     }
     company(owner,{action:managedPlan,id,revision,result:{...receipt,...delivery}});
     remove.run(owner,id,row.task);

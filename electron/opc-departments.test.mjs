@@ -117,6 +117,20 @@ it("recovers an uncovered private assignment without a new planning call or wide
   expect((await store.run({...execute,action:"kenAccept",checkedFacts:true,revision:corrected.revision})).error).toBe("opc_invalid");
 });
 
+it.each([["3",true],["4",false],["5",false]])("only accepts Room %s if supported by shared background",async(room,ok)=>{
+  const goal="Our workshop is in Room 3. Write a welcome note and test form 5. Never mention Room 4.";
+  const {job,store,execute,page,calls}=await setup(["operations"],goal,undefined,
+    {private:{p0:"context",p1:"draft",p2:"operations"}});
+  expect(job.unassigned).toEqual(["Our workshop is in Room 3."]);
+  page.privateDraft="Welcome to the workshop in Room "+room+".";
+  const {objective}=(await store.run(execute)).data;
+  const [draft]=objective.answers;
+  expect(calls[2].data.constraints).toEqual(["Never mention Room 4.","Our workshop is in Room 3."]);
+  expect(calls[2].data.goal).toBe("Write a welcome note");
+  expect(draft.warnings).toEqual(ok?[]:["unverified_reference"]);
+  expect(draft.deliverable===page.privateDraft).toBe(ok);
+});
+
 it.each([["3",true],["4",false]])("checks Room %s against the owner's revision for Room 3",async(room,ok)=>{
   const {store,execute,page,calls}=await setup(["operations"],"Write a welcome note and test a form.",undefined,
     {private:{p0:"draft",p1:"operations"}});

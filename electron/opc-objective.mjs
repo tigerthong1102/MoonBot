@@ -368,8 +368,9 @@ export function localObjectives(http,execute) {
             const request=correction?objective.plan.draft+"\n"+correction.feedback:objective.plan.draft;
             const {answer,status}=await ask(key,prompt,{goal:request,product,audience,
               constraints:objective.trialContext},["answer","status"],undefined,{status:{enum:["draft","missing"]}});
+            const background=objective.trialContext?.filter(text=>objective.unassigned?.includes(text))??[];
             const checked=reviewAdvice({answer},locale==="vi",
-              value=>declinesWork(value) || mentionsOffer(value,product) || proposesOutreach(value),request,record.profile);
+              value=>declinesWork(value) || mentionsOffer(value,product) || proposesOutreach(value),[request,...background].join("\n"),record.profile);
             const result={key,source,deliverable:checked.decision,ownerRevision:correction?.feedback,task:objective.calls.at(-1).id,
               warnings:checked.replaced?.length?["unverified_reference"]:status==="draft"?[]:["incomplete"]};
             save({...objective,answers:correction?objective.answers.map(a=>a.key===key?result:a):[...objective.answers,result]});

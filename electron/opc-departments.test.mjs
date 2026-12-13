@@ -41,6 +41,11 @@ async function setup(lead="film",request=goal,post) {
       answer.reference=lead==="sales"?"none":"youtube";
       answer.tools=lead==="ken"?["film"]:lead==="film"?["film","marketing"]:[lead];
     }
+    if (answer.focus) {
+      calls.at(-1).format=input.format.properties;
+      if (page.truncated) return Response.json({model:input.model,done:true,done_reason:"length",
+        message:{content:'{"answer":"unfinished'},prompt_eval_count:286,eval_count:316});
+    }
     if (answer.channel && data.film) answer.deliverable=post??"Light follows a firefly across the ocean.";
     if (answer.title) Object.assign(answer,{title:"Light",opening:"A light crosses the ocean",turn:"The wind howls",endingLine:"Home shines again"});
     if (answer.basis) answer.basis="YouTube policy";
@@ -453,4 +458,32 @@ it("lets Ken advise without a department or public lookup despite keywords in th
 it.each([[["film","film"]],[["youtube","n8n"]],[["unknown"]],["sales"]])("rejects an invalid tool proposal %j",async tools=>{
   const {assemble}=await import("./opc-departments.mjs");
   await expect(assemble(async()=>({intent:"produce",reference:"none",tools}),goal,profile)).rejects.toBeTruthy();
+});
+
+it("never caches an incomplete discussion or retries without a fresh request",async()=>{
+  const {store,calls,execute,page}=await setup();
+  const review=(await store.run(execute)).data;
+  const turn={...execute,revision:review.revision,action:"kenMeet",limit:execute.limit+1,
+    target:"ken",question:"How should I compare two approaches on my own?"};
+  page.truncated=true;
+  const count=calls.length;
+  const failed=(await store.run(turn)).data;
+  expect(failed.objective.room[0].status).toBe("failed");
+  expect(failed.objective.room[0].answer).toBeUndefined();
+  expect(failed.objective.calls.at(-1)).toMatchObject({input:286,output:316,status:"returned"});
+  expect(calls).toHaveLength(count+1);
+  expect(calls.at(-1).format).toMatchObject({focus:{maxLength:80},answer:{maxLength:320}});
+  page.truncated=false;
+  const retry=(await store.run({...turn,revision:failed.revision,limit:failed.objective.limit+1})).data;
+  expect(retry.objective.room[1].status).toBe("answered");
+  expect(retry.objective.room[1].reused).toBeUndefined();
+  expect(calls).toHaveLength(count+2);
+});
+
+it("rejects a response cut at the schema limit even when the model reports a normal stop",async()=>{
+  const {discuss}=await import("./opc-room.mjs");
+  const job={room:[{target:"ken",question:"Which approach?"}],answers:[],summary:{}};
+  const text="x".repeat(319);
+  await expect(discuss(job,async()=>({answer:text+","}))).rejects.toBeTruthy();
+  expect(await discuss(job,async()=>({answer:text+"."}))).toBe(text+".");
 });

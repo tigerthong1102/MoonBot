@@ -237,7 +237,7 @@ export function localObjectives(http,execute) {
         if (objective.baseline && !roles.includes("film")) roles.splice(Number(roles.includes("research")),0,"film");
         if (!roles.length && !missing.length && lead==="ken") {
           const {product,audience,stage}=record.profile;
-          const proposal=await ask("ken","Act as the founder's CEO. Match the actual request. In decision answer directly or write the requested draft. For decisions explain the tradeoff. In risks identify the key uncertainty. In next provide a practical check with observable evidence. Respect exclusions. Ask only for decisive missing facts. No external commitments or legal conclusions.",
+          const proposal=await ask("ken","Act as the founder's CEO. Match the actual request. In decision give the answer or the actual draft in the requested format. Never describe what to write instead. For decisions explain the tradeoff. In risks identify the key uncertainty. In next provide a practical check with observable evidence. Respect exclusions. Ask only for decisive missing facts. No external commitments or legal conclusions.",
             {goal:objective.goal,product,audience,stage,found,outcome:objective.outcome,locality:objective.locality},["decision","risks","next"]);
           const summary=reviewSummary(proposal,record.profile.locale==="vi",value=>mentionsOffer(value,product),objective.goal,record.profile,roles);
           return save({...objective,roles,lead,found,missing,summary,status:"review",finishedAt:Date.now()});

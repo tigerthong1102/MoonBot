@@ -28,7 +28,7 @@ export async function assemble(ask,goal,profile,outcome) {
     reference:{enum:[...Object.keys(sources),"none"]},
     tools:{type:"array",items:{type:"string",enum:tools},maxItems:tools.length,uniqueItems:true},
   };
-  const {intent,reference,tools:chosen}=await ask("ken","As CEO list the requested deliverables in a few words. Exclude anything declined. For advice or comparisons choose advise with no tools or reference. For requested work choose produce. Cover every requested output with its matching worker. Select a public reference only for a requested source check. Omit unrelated tools.",
+  const {intent,reference,tools:chosen}=await ask("ken","As CEO list the requested deliverables in a few words. Exclude anything declined. For advice, comparisons or a short standalone sentence choose advise with no tools or reference. For requested work choose produce. Cover every requested output with its matching worker. Select a public reference only for a requested source check. Omit unrelated tools.",
     {goal,product:profile.product,audience:profile.audience,found,outcome,tools:duties},Object.keys(options),undefined,options);
   if (!options.intent.enum.includes(intent) || !options.reference.enum.includes(reference) ||
       !Array.isArray(chosen) || chosen.some(k=>!tools.includes(k)) || new Set(chosen).size!==chosen.length) invalid();

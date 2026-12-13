@@ -45,8 +45,12 @@ export async function discuss(job,ask) {
     draft:privateRole?undefined:item.deliverable.slice(0,800)}:undefined;
   const context=target==="ken"?{goal:job.goal,decision:job.summary.decision,risks:job.summary.risks,
     outcome:job.measurements?.at(-1)?.gap,check:job.locality?.check}:undefined;
+  const maxLength=320;
   const reply=await ask(target,
-    "As the requested role, name the requested outcome and binding constraint in focus. In answer respond to that specific question. Adapt to the latest update. Give a concrete method using only available resources and say how to choose or check the result. Never claim execution, permission, income or compliance.",
-    {target,tasks,shared,own,context,question,update},["focus","answer"],item?.task);
+    "As the requested role, name the requested outcome and binding constraint in focus. In answer respond to that specific question. Adapt to the latest update. Give a concrete method using only available resources and say how to choose or check the result. Never claim execution, permission, income or compliance. Write one concise sentence in answer. No commentary on formatting.",
+    {target,tasks,shared,own,context,question,update},["focus","answer"],item?.task,
+    {focus:{maxLength:80},answer:{maxLength}});
+  if ([...reply.answer].length>=maxLength && !/[.!?。？！][”’"')]*$/u.test(reply.answer.trimEnd()))
+    throw new Fault(409,"opc_local_failed");
   return reply.answer;
 }

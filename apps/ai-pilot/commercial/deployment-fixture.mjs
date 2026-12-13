@@ -1,3 +1,4 @@
+import { canonical, originalModels } from "./model-routes.mjs";
 import { routeFixture } from "./inference-fixture.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -5,9 +6,10 @@ import { config, id } from "./paddle-fixture.mjs";
 import { plans } from "./catalog.mjs";
 import { models } from "./inference.mjs";
 
-export function setup(environment) {
+export function setup(environment, policy = originalModels.map(canonical)) {
   const c = {
     ...config,
+    managedModels: originalModels,
     environment,
     accounts: "https://accounts.example.org",
     owners: ["a", "b", "c"],
@@ -53,7 +55,7 @@ export function setup(environment) {
         return Response.json({
           data: models.map((id) => ({
             id,
-            canonical_slug: id + "-2025-04-14",
+            canonical_slug: canonical(id),
             context_length: 32000,
             pricing: routeFixture(id).endpoints[0].pricing,
           })),
@@ -67,7 +69,7 @@ export function setup(environment) {
           data: {
             id: c.guardrail,
             policy_type: "model_availability",
-            config: { allowed_providers: ["openai"], allowed_models: models.map((m) => m + "-2025-04-14") },
+            config: { allowed_providers: ["openai"], allowed_models: policy },
           },
         });
       if (url.pathname.endsWith("/budgets/lifetime"))

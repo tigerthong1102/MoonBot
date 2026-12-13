@@ -1,4 +1,4 @@
-import { spendable, enabledModels } from "./allowance.mjs";
+import { spendable, enabledModels, windowsFor } from "./allowance.mjs";
 import { requireState as check } from "./periods.mjs";
 
 export function bindIssuer(s, origin) {
@@ -21,6 +21,7 @@ export function consumption(s, ai, owners) {
     s.ledger.requireOpen(owner);
     const p = s.catalog.read(g.revision).plans.find((plan) => plan.id === g.plan);
     const available = enabledModels(s, p.models);
+    const windows=windowsFor(s,g);
     return {
       period: g.id,
       name: p.name,
@@ -29,7 +30,8 @@ export function consumption(s, ai, owners) {
       used: g.spent - g.pending,
       pending: g.pending,
       remaining: Math.max(0, g.credits - g.spent),
-      spendable: spendable(s, g, available),
+      windows,
+      spendable: spendable(s, g, available,windows),
       models: available,
       active: available.length > 0 && g.state === "active" && !g.frozen,
     };

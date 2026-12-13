@@ -6,6 +6,19 @@ import { preflight } from "./check-staging.mjs";
 import { fixture, id } from "./paddle-fixture.mjs";
 import { models } from "./inference.mjs";
 
+test("staging requires the exact workspace policy before offering GPT-6 Luna", async () => {
+  const luna = "openai/gpt-6-luna";
+  const pin = "openai/gpt-6-luna-20260922";
+  const { c, env, http } = setup("sandbox", [pin]);
+  await assert.rejects(preflight(c, env, http), /policy_review/);
+  c.managedModels = [luna];
+  assert.deepEqual((await preflight(c, env, http)).routes, [luna]);
+  for (const policy of [[luna], [pin, pin], [pin, "other"], [luna + "-2025-04-14"]]) {
+    const f = setup("sandbox", policy);
+    await assert.rejects(preflight({ ...f.c, managedModels: [luna] }, f.env, f.http), /policy_review/);
+  }
+});
+
 for (const mode of ["sandbox", "live"])
   test(mode + " provider preflight is read only and cannot return a release decision", async () => {
     const { c, env, notification, http } = setup(mode);
@@ -237,4 +250,20 @@ test("a separate USD 1 preflight reads the approved merchant, webhook, currency 
   await assert.rejects(run(), /acceptance_mapping/);
   notification.active = false;
   await assert.rejects(run(), /notification_review/);
+});
+
+test("workspace mode checks the selected plan's endpoint before checkout", async () => {
+  const { c, env, http } = setup("sandbox", []);
+  delete c.managedModels;
+  const dynamic = async (raw, init) => {
+    const result = await http(raw, init);
+    if (!raw.endsWith("/models")) return result;
+    const { data } = await result.json();
+    return Response.json({ data: data.map(row => ({
+      ...row, architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+      supported_parameters: ["max_tokens"],
+    })) });
+  };
+  await assert.rejects(preflight(c, env, dynamic, undefined, () => [models[0]]), /model_unavailable/);
+  assert.deepEqual((await preflight(c, env, dynamic, undefined, () => [models[1]])).routes, models);
 });

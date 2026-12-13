@@ -5,12 +5,16 @@ export function keyLimit(s, g) {
 }
 
 export function enabledModels(s, models, routes = s.availableModels?.() ?? models) {
-  return models.filter(
-    (model) =>
-      routes.includes(model) && !s.get("SELECT 1 FROM ai_controls WHERE scope=? AND paused=1", "model:" + model),
-  );
+  const live = new Set(routes);
+  const paused = new Set(s.all("SELECT scope FROM ai_controls WHERE paused=1 AND scope LIKE 'model:%'").map(r => r.scope.slice(6)));
+  return (models[0] === "*" ? routes : models).filter(model => model !== "*" && live.has(model) && !paused.has(model));
 }
-export function spendable(s, g, models) {
+export function windowsFor(s,g) {
+  const p = s.catalog.read(g.revision).plans.find((row) => row.id === g.plan);
+  return s.catalog.windowBalances(g,p);
+}
+
+export function spendable(s, g, models, windows=windowsFor(s,g)) {
   if (g.frozen || g.state !== "active" || !models.length) return 0;
   const paused = (scope) => s.get("SELECT paused FROM ai_controls WHERE scope=?", scope)?.paused;
   if (paused("inference") !== 0 || paused("owner:" + g.owner)) return 0;
@@ -24,6 +28,5 @@ export function spendable(s, g, models) {
   )
     return 0;
   const remaining = Math.min(g.credits, g.ceiling ?? g.credits, key?.cap ?? keyLimit(s, g)) - g.spent;
-  const p = s.catalog.read(g.revision).plans.find((row) => row.id === g.plan);
-  return Math.max(0, Math.min(remaining, ...s.catalog.windowBalances(g, p).map((row) => row.remaining)));
+  return Math.max(0, Math.min(remaining, ...windows.map((row) => row.remaining)));
 }

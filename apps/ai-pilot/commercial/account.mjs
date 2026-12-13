@@ -89,6 +89,7 @@ function account(s, owner) {
       windows,
       spendable: spendable(s, g, visible.find((p) => p.id === g.plan).models,windows),
       allowance: g.credits,
+      noticeAt: s.noticeAt(g),
       ceiling: g.ceiling,
       frozen: g.frozen,
     },
@@ -156,6 +157,7 @@ function dashboard(s, admin) {
     },
     holds,
 
+    notices: s.noticePolicy(),
     controls: s.all("SELECT * FROM ai_controls"),
     accounts:
       s.all(`SELECT c.owner,c.state,c.retired,g.payment,g.start,g.end,p.plan,p.frozen,g.credits,g.spent,p.fee,p.tax,k.state provisioning,k.hash,
@@ -396,6 +398,8 @@ export function accountServer(
             s.catalog.publish(owner, subject, body.plans);
           } else if (action === "payosRates") {
             vn.publish(owner, subject, body.revision, body.prices);
+          } else if (action === "notices") {
+            s.publishNotices(owner, subject, body.thresholds);
           } else if (action === "policy") {
             s.referrals.publish(owner, subject, body.terms);
           } else if (action === "approve") {

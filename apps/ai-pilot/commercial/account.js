@@ -1,6 +1,6 @@
 import { rateEditor } from "./rate-ui.js";
 import { vnd, payos, payosRateSettings } from "./payos-ui.js";
-import { allowanceProgress, renderAllowanceNotice, renderSandboxExposure, renderUsage } from "./usage-ui.js";
+import { noticeSettings, allowanceProgress, renderAllowanceNotice, renderSandboxExposure, renderUsage } from "./usage-ui.js";
 import { routinePanel } from "./recurring-ui.js";
 import { workPanel, populateModels } from "./work-ui.js";
 const el = (id) => document.getElementById(id);
@@ -18,6 +18,8 @@ const node = (parent, tag, text) => {
 };
 const errors = {
   subscription_changed: "Thông tin thuê bao đã thay đổi. Hãy cập nhật và xem lại trước khi xác nhận.",
+  stale_notices: "Mốc cảnh báo vừa thay đổi. Hãy tải lại trước khi lưu.",
+  invalid_notices: "Nhập ba số nguyên tăng dần từ 1 đến 99.",
   invalid_otp: "Mã không đúng hoặc đã hết hạn. Kiểm tra mã mới nhất hoặc gửi lại mã.",
   invalid_email: "Kiểm tra lại địa chỉ email.",
   otp_limited: "Bạn đã yêu cầu mã nhiều lần. Vui lòng chờ một phút rồi thử lại.",
@@ -544,6 +546,7 @@ function renderAdmin(data) {
   }
   catalogSettings(root, data, control);
   if (data.payosRates) payosRateSettings(root, data.payosRates, data.catalog.revision, control, node, action);
+  if (data.notices) noticeSettings(root, data.notices, { node, action, control });
   referralSettings(root, data.policy, control);
   const subject = node(root, "input", "");
   subject.placeholder = "owner:ID, model:ID, mã giao dịch hoặc mã lần chạy";
@@ -694,7 +697,7 @@ async function refresh() {
     );
     if (g.pending)
       node(summary, "p", "Đang đối soát " + usd(g.pending) + ". Phần này đang tạm giữ trong hạn mức.");
-    renderAllowanceNotice(summary, pct, node);
+    renderAllowanceNotice(summary, pct, node, g.noticeAt);
     if (a.renew) {
       const next = a.plans.find((p) => p.id === (a.nextPlan ?? g.plan));
       if (next)

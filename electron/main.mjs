@@ -1505,7 +1505,7 @@ function refreshApplicationMenu() {
       onOrganizationSignIn: () => queueOrganizationEntry("openmausbot://organization"),
       onForget: (id) => void workspaceMenuAction(() => forgetEnvironment(id)), settingsFile: { enabled: settingsFile.available(), onOpen: () => void settingsFile.open(), onReload: () => void settingsFile.reload() },
       onLocalCompany: openLocalCompany,
-      onAccountChat: accountChat.open ? () => accountChat.open(secureCredentialState?.read() ?? {}) : null,
+      onAccountChat: accountChat.open ? () => accountChat.open(secureCredentialState?.read() ?? {}, nativeText.language()) : null,
       onPersonalInbox: inbox.origin() ? () => void workspaceMenuAction(() => inbox.open()) : null,
       onOpenSettings: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("app:open-settings"); },
       openAtLogin: loginItem.available() ? { checked: loginItem.chosen(), onToggle: on => { loginItem.choose(on); refreshApplicationMenu(); } } : null,

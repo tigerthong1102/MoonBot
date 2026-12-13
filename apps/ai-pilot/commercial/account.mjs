@@ -342,13 +342,22 @@ export function accountServer(
             await authorize();
             check(!res.destroyed, "signed_out");
           };
-          return await streamWork(res, (delta) =>
-            ai.work(owner, body, guard, (text) => {
+          return await streamWork(res, async (delta) => {
+            let pending = "",
+              last = -Infinity;
+            const result = await ai.work(owner, body, guard, async (text) => {
               if (res.destroyed) return;
-              check(sessions.read(req).hash === hash && s.active(owner).id === body.period, "signed_out");
-              delta(text);
-            }),
-          );
+              pending += text;
+              if (performance.now() - last < 250) return;
+              await guard();
+              check(s.active(owner).id === body.period, "signed_out");
+              delta(pending);
+              pending = "";
+              last = performance.now();
+            });
+            if (pending) delta(pending);
+            return result;
+          });
         }
         return json(await ai.work(owner, body, authorize));
       } else if (path === "/draft") {

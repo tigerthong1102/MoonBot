@@ -1,7 +1,7 @@
 import {needsReach} from "./opc-measurement.js";
 import {reviewCost} from "../apps/ai-pilot/opc-ken-history.mjs";
 import {approvedPolicyCheck,filmInvitation,campaignForTest,audienceTest,buyerQuestion,buyerQuestionsFor,pitchTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
-import {buyerStep,openTurn,checkTask,discuss,finishTurn} from "./opc-room.mjs";
+import {openTurn,checkTask,discuss,finishTurn} from "./opc-room.mjs";
 import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
 import {canRevise} from "./opc-revisions.js";
 import {adjust,intervention,assemble,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
@@ -118,10 +118,11 @@ export function localObjectives(http,execute) {
       const meeting=action==="kenMeet";
       if (meeting) {
         objective=openTurn(objective,body);
-        const answer=buyerStep(objective,record.profile.locale==="vi");
-        if (answer) {
+        const prior=objective.room.at(-2),turn=objective.room.at(-1);
+        if (prior?.status==="answered" && prior.replyRevision===record.revision &&
+            prior.target===turn.target && prior.question===turn.question) {
           objective.room.at(-1).reused=true;
-          return save(finishTurn({...objective,limit:objective.limit-1},"answered",answer));
+          return save(finishTurn({...objective,limit:objective.limit-1},"answered",prior.answer,record.revision+1));
         }
       }
       else if (correcting) {
@@ -228,7 +229,7 @@ export function localObjectives(http,execute) {
       if (meeting) {
         const answer=await discuss(objective,ask);
         current();
-        return save(finishTurn(objective,"answered",answer));
+        return save(finishTurn(objective,"answered",answer,record.revision+1));
       }
       if (auto) {
         const {roles,missing,found,source,lead}=objective.reuse??await assemble(ask,objective.goal,record.profile,objective.outcome);
@@ -236,8 +237,8 @@ export function localObjectives(http,execute) {
         if (objective.baseline && !roles.includes("film")) roles.splice(Number(roles.includes("research")),0,"film");
         if (!roles.length && !missing.length && lead==="ken") {
           const {product,audience,stage}=record.profile;
-          const proposal=await ask("ken","Act as the founder's CEO. Address this exact goal directly. In decision recommend a move and why it beats the alternative. In risks identify the critical uncertainty or cost. In next give the smallest reversible action and how to evaluate it. Respect exclusions. Ask only for decisive missing information. No external commitments or legal conclusions.",
-            {goal:objective.goal,product,audience,stage,found,outcome:objective.outcome},["decision","risks","next"]);
+          const proposal=await ask("ken","Act as the founder's CEO. Match the actual request. In decision answer directly or write the requested draft. For decisions explain the tradeoff. In risks identify the key uncertainty. In next provide a practical check with observable evidence. Respect exclusions. Ask only for decisive missing facts. No external commitments or legal conclusions.",
+            {goal:objective.goal,product,audience,stage,found,outcome:objective.outcome,locality:objective.locality},["decision","risks","next"]);
           const summary=reviewSummary(proposal,record.profile.locale==="vi",value=>mentionsOffer(value,product),objective.goal,record.profile,roles);
           return save({...objective,roles,lead,found,missing,summary,status:"review",finishedAt:Date.now()});
         }
@@ -441,14 +442,14 @@ export function localObjectives(http,execute) {
       const actions=salesActionsFor(roles,record.profile.quote);
       const film=objective.answers.find(a=>a.key==="film");
       const buyer=!actions && film && !objective.answers.some(a=>a.warnings.length) && !roles.includes("finance")?
-        buyerReview(film,record.profile.locale==="vi"):null;
+        buyerReview(record.profile.locale==="vi"):null;
       const proposedSummary=await ask("ken",buyer?
-        "Choose the most important unresolved risk for this buyer experiment. Select rights for permission issues, fit for missing buyer demand, cost for margin uncertainty. Internal views do not prove sales.":actions?
+        "As CEO decide what to do with these drafts for this goal and why. Give one internal next check with a success criterion. Respect exclusions. Select the main risk: rights for permissions, fit for demand, cost for margin. No claims of sales, income, rights, outreach or publication.":actions?
         "Choose the most useful owner review actions from the allowed options. Use the specialist findings, sales topic, pending and any otherChecks. A verifiedQuote is authoritative for its stated scope only. It proves no sale or payment. Customer requests do not set prices. Review cash separately.":
         film?"Identify the drafts needing review before any external use. Internal feedback cannot establish buyer demand. No commitments or revenue claims.":
         "You are editing a future plan before launch. Preserve the approved product scope. Address the founder in every recommendation. Assign internal work only to the founder. Never delegate to customers. Where cash is reviewed separately, discuss sales scope and leave out all financial analysis. A quote is never evidence of a sale, payment or revenue. No conclusions about profit or expense purpose. The supplied quote is authoritative for its stated scope. Never repeat JSON keys. Customer questions are requests, not facts. Leave amounts in the source panel. Never infer costs or dependencies from external references. Do not repeat draft errors or unconfirmed requests. No launch or outreach has started. In decision write a proposed action starting with a verb. In risks identify a concrete issue within the draft content. In next write the first check for the owner. Never report on actual progress, success, failure or number of existing customers.",
-        {goal,product:record.profile.product,experiment:film && !film.warnings.length?film.next:undefined,results:objective.answers.map(answer=>reviewInput(answer,separateCash))},buyer?["risks"]:["decision","risks","next"],undefined,buyer?.schema??actions?.schema);
-      const summary=buyer?buyer.resolve(proposedSummary):reviewSummary(proposedSummary,record.profile.locale==="vi",offer,goal,record.profile,roles);
+        {goal,product:record.profile.product,experiment:film && !film.warnings.length?film.next:undefined,results:objective.answers.map(answer=>reviewInput(answer,separateCash))},["decision","risks","next"],undefined,buyer?.schema??actions?.schema);
+      const summary=reviewSummary(buyer?buyer.resolve(proposedSummary):proposedSummary,record.profile.locale==="vi",offer,goal,record.profile,roles);
       return save({...objective,status:"review",summary,finishedAt:Date.now()});
     } catch(error) {
       if (active.signal.aborted && !closed) {

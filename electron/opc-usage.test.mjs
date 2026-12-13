@@ -24,11 +24,14 @@ it("never reuses an incomplete assignment",()=>{
   expect(reusableTeam({roles:[],team:{}})).toBeUndefined();
 });
 
-it.each(["licensing","sponsorship","commission"])("requires evidence before more %s production",business=>{
-  const review=buyerReview({film:{business},next:"Test privately."},false);
-  const result=review.resolve({risks:"fit"});
+it.each([["fit","does not establish buyer demand"],["rights","rights to the visuals"],["cost","production time"]])(
+  "keeps the model decision and still requires evidence of payment for %s",(risk,warning)=>{
+  const review=buyerReview(false);
+  const result=review.resolve({risks:risk,decision:"Pause for internal review.",next:"Check captions with the team."});
+  expect(result.decision).toBe("Pause for internal review.");
+  expect(result.next).toContain("Check captions with the team.");
   expect(result.next).toContain("after verifying payment");
-  expect(result.risks).toContain("does not establish buyer demand");
+  expect(result.risks).toContain(warning);
   expect(()=>review.resolve({risks:"guaranteed profit"})).toThrow();
 });
 
@@ -39,7 +42,9 @@ it("keeps an unsupported baseline suggestion out of both the draft and Ken decis
   const draft=await produceShort(async()=>({review}),{locale:"en"},undefined,film,"pitch");
   expect(draft.warnings).toContain("unverified_reference");
   expect(draft.next).not.toContain(review);
-  expect(buyerReview({...draft,next:review},false).resolve({risks:"fit"}).decision).not.toContain(review);
+  const {reviewNarrative}=await import("./opc-results.mjs");
+  const checked=buyerReview(false).resolve({decision:review,next:"Check.",risks:"fit"});
+  expect(reviewNarrative(checked,false,()=>false,"",{}).decision).not.toContain(review);
 });
 
 it("keeps a separate operations call only when the film brief needs it",async()=>{

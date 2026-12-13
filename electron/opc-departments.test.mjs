@@ -151,7 +151,7 @@ it("keeps company discussion bounded, routes to the approved model and preserves
   expect(calls.at(-1).data.tasks[2].checked).toBe(true);
   expect(first.objective.status).toBe("review");
   let data=first;
-  for (let i=2;i<=6;i++) data=(await store.run({...turn,revision:data.revision,limit:execute.limit+i,target:"ken"})).data;
+  for (let i=2;i<=6;i++) data=(await store.run({...turn,revision:data.revision,question:"Review step "+i,limit:execute.limit+i,target:"ken"})).data;
   expect(calls.at(-1).data.shared).toHaveLength(2);
   expect(data.objective.room).toHaveLength(6);
   expect((await store.run({...turn,target:"ken",revision:data.revision,limit:execute.limit+7})).error).toBe("opc_invalid");
@@ -195,25 +195,33 @@ it.each(["opening","title","audience"])("locks every other film field for a %s e
   expect(answer.film).toEqual(expected);
 });
 
-it("answers a buyer experiment question without another call, then stops at the reported target",async()=>{
+it("answers each new question with its selected model, reuses only exact immediate repeats and stops at target",async()=>{
   const {store,execute,plan,calls,sources}=await setup();
   const review=(await store.run(execute)).data;
   const count=calls.length;
   const turn={...execute,revision:review.revision,action:"kenMeet",limit:execute.limit+1,
     target:"ken",question:"Who owns the cheapest test for this film?"};
   const prepared=(await store.run({...turn,target:"film",question:"What should we check before asking for sponsorship?"})).data;
-  expect(prepared.objective.room[0].answer).toContain("preview rights");
-  const reply=(await store.run({...turn,revision:prepared.revision})).data;
-  expect(reply.objective.limit).toBe(execute.limit);
-  expect(reply.objective.room[1]).toMatchObject({reused:true,status:"answered"});
-  expect(reply.objective.room[1].answer).toContain("Marketing prepares");
-  expect(reply.objective.room[1].answer).toContain(review.objective.summary.next);
-  expect(reply.objective.room[1].call).toBeUndefined();
-  const accepted=(await store.run({...execute,revision:reply.revision,action:"kenAccept",checkedFacts:true})).data;
+  expect(calls.at(-1).data.question).toBe(prepared.objective.room[0].question);
+  const reply=(await store.run({...turn,limit:prepared.objective.limit+1,revision:prepared.revision})).data;
+  expect(calls.at(-1).data.question).toBe(turn.question);
+  expect(calls.at(-1).data.context.goal).toBe(plan.goal);
+  expect(reply.objective.room[1].call).toBe(reply.objective.calls.at(-1).id);
+  const repeat=(await store.run({...turn,limit:reply.objective.limit+1,revision:reply.revision})).data;
+  expect(repeat.objective.limit).toBe(reply.objective.limit);
+  expect(repeat.objective.room[2]).toMatchObject({reused:true,status:"answered",answer:reply.objective.room[1].answer});
+  expect(repeat.objective.room[2].call).toBeUndefined();
+  expect(calls).toHaveLength(count+2);
+  const changed=(await store.run({...turn,limit:repeat.objective.limit+1,revision:repeat.revision,
+    question:turn.question+" Without contacting anyone."})).data;
+  expect(calls.at(-1).data.question).toContain("Without contacting");
+  expect(calls.at(-1).data.update).toBe("Without contacting anyone.");
+  expect(calls.at(-1).data.shared).toHaveLength(2);
+  const accepted=(await store.run({...execute,revision:changed.revision,action:"kenAccept",checkedFacts:true})).data;
   const entry={...execute,revision:accepted.revision,action:"kenMeasure",metric:"leads",target:3,actual:3,source:"QA",confirmMeasurement:true};
   const measured=(await store.run(entry)).data;
   expect((await store.run({...plan,revision:measured.revision,followUp:execute.objective})).error).toBe("opc_invalid");
-  expect(calls).toHaveLength(count);
+  expect(calls).toHaveLength(count+3);
   expect(sources).toHaveLength(1);
 });
 
@@ -305,12 +313,13 @@ it("retires an outdated estimate after an extra model reply and keeps cost input
   expect(saved.objective.costReview.estimate).toMatchObject({knownSubtotal:87664,perAccepted:null});
   const turn={...execute,action:"kenMeet",target:"ken",question:"What is the cheapest experiment?",
     limit:execute.limit+1,revision:saved.revision};
-  const reused=(await store.run(turn)).data;
-  expect(reused.objective.costReview.estimate.knownSubtotal).toBe(87664);
-  const fresh=(await store.run({...turn,revision:reused.revision,question:"What is the story about?"})).data;
+  const fresh=(await store.run(turn)).data;
   expect(fresh.objective.costReview).toBeUndefined();
   expect(fresh.objective.previousCostReview.inputs.startupBotAllocation).toBe(87654);
-  expect(fresh.goalUsage).toMatchObject({calls:7,reused:1});
+  expect(fresh.goalUsage).toMatchObject({calls:7,reused:0});
+  const priced=(await store.run({...execute,revision:fresh.revision,action:"kenCost",...saved.objective.costReview.inputs})).data;
+  const changed=(await store.run({...turn,revision:priced.revision,limit:fresh.objective.limit+1})).data;
+  expect(changed.goalUsage).toMatchObject({calls:8,reused:0});
   expect(JSON.stringify(calls)).not.toContain("87654");
 });
 

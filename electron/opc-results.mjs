@@ -1,4 +1,3 @@
-// Calendar dates are not an input to the local planning contract. Use approval-relative steps.
 export const calendarDate=value=>/\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/]\d{1,2}(?:[-/]\d{2,4})?)\b|ngày\s+\d{1,2}\s+tháng\s+\d/iu.test(value);
 
 export function financeReview(fields,answer,warnings) {
@@ -19,14 +18,13 @@ function singleQuestion(value) {
   return /^[^.!?。？！\n]+[?？]$/u.test(value) && !/https?:|@|www\./iu.test(value);
 }
 
-// The model drafts a clarification. Only owner-provided text states what the offer includes.
 export function salesReview(fields,answer,warnings) {
   const vi=fields.locale==="vi";
   const question=answer.deliverable.trim();
   if (!singleQuestion(question) || /\b(?:we (?:can|will)|guarantee|included|only supports?)\b|cam kết|bao gồm|chỉ hỗ trợ|đảm bảo|chúng tôi sẽ/iu.test(question))
     warnings.push("unverified_reference");
   const hello=vi?"Chào "+fields.customer+",":"Hi "+fields.customer+",";
-  const scope=vi?"Các yêu cầu ngoài mô tả này cần được xác nhận thêm.":"Any requirements outside this description still need confirmation.";
+  const scope=vi?"Mình cần kiểm tra thêm trước khi xác nhận các yêu cầu ngoài phạm vi trên.":"I need to check before confirming anything outside that scope.";
   answer.deliverable=[hello,fields.product,scope,...(warnings.length?[]:[question])].join("\n");
   answer.basis=fields.question;
   answer.next=vi?"Đối chiếu từng yêu cầu của khách với phạm vi và điều khoản đã duyệt.":"Check each customer request against the approved scope and terms.";
@@ -54,7 +52,6 @@ export function reviewSummary(summary,vi,offer,goal,{product,customer}) {
   return replaced.length?{...summary,replaced}:summary;
 }
 
-// A customer question and an audit question are requests, not evidence for other work.
 export function reviewInput({key,exact,deliverable,basis,warnings}) {
   const notice=warnings?.length?{needsRevision:warnings}:{};
   if (key==="sales") return {key,...notice,...(exact?{verifiedQuote:exact}:{})};

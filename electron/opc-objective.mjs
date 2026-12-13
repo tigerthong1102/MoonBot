@@ -35,8 +35,9 @@ async function research(http,signal) {
   return {url,excerpt,readAt:Date.now(),hash:createHash("sha256").update(html).digest("hex")};
 }
 
-function format(keys,choices) {
-  return {type:"object",properties:Object.fromEntries(keys.map(k=>[k,choices?.[k]?{type:"string",enum:choices[k]}:{type:"string"}])),required:keys,additionalProperties:false};
+function format(keys,constraints) {
+  const properties=Object.fromEntries(keys.map(key=>[key,{type:"string",...constraints?.[key]}]));
+  return {type:"object",properties,required:keys,additionalProperties:false};
 }
 
 export function localObjectives(http,execute) {
@@ -110,7 +111,7 @@ export function localObjectives(http,execute) {
         requireFresh(latest,Date.now());
         check(hostCapacity()>0,"opc_busy");
       }
-      async function ask(role,system,data,keys,dependency,choices) {
+      async function ask(role,system,data,keys,dependency,constraints) {
         current();
         check(objective.calls.length<objective.limit,"opc_limit");
         const {model}=objective;
@@ -125,7 +126,7 @@ export function localObjectives(http,execute) {
         const call={id:randomUUID(),parent:objective.id,role,dependsOn:role==="ken"?objective.answers.map(a=>a.task):[objective.calls[0].id],startedAt:Date.now(),status:"running"};
         if (dependency) call.dependsOn.push(dependency);
         save({...objective,digest:installed.digest,calls:[...objective.calls,call]});
-        const result=await query(http,"chat",signal,{model,format:format(keys,choices),stream:false,think:false,
+        const result=await query(http,"chat",signal,{model,format:format(keys,constraints),stream:false,think:false,
           options:{num_ctx:4096,num_predict:768,temperature:0},messages});
         current();
         const valid=result.model===model && result.done===true && result.done_reason==="stop" &&
@@ -199,9 +200,11 @@ export function localObjectives(http,execute) {
           const evidence=key==="research" ? reference?.evidence ?? await research(http,signal)
             : linked ? reference.evidence : undefined;
           const directions={
-            operations:"deliverable must be an ordered checklist of at least three actions with a relative deadline and proposed owner for each. First get owner approval. Use the stated goal, not a generic ordering workflow.",
-            marketing:"deliverable must start with actual ready-to-review post text with a call to action. Write only customer-facing copy. Exclude internal targets, counts, signup status and ad budget. Use no digits. Put one proposed written channel and timing relative to approval in next. Do not propose phone calls. Do not describe a strategy instead."+(linked?" In basis discuss the n8n excerpt and its relevance or lack thereof. Do not imply market demand or mention competitor terms in the post.":""),
-            sales:"Write only one direct open question for the customer about the specific missing detail needed to answer their inquiry. End with ?. Ask what they need, focusing on an unresolved detail rather than repeating their question. No greeting, no customer name, no statements. No claims, numbers, pricing, offers or deadlines. The app adds the approved product description and greeting.",
+            operations:"deliverable must be an ordered checklist of at least three actions with a relative deadline and proposed owner for each. Record actual responses including zero. Never assume a minimum number of signups. First get owner approval. Use the stated goal, not a generic ordering workflow.",
+            marketing:"deliverable must start with actual ready-to-review post text with a call to action. Write only customer-facing copy. Exclude internal targets, counts, signup status and ad budget. Use no digits. Put one proposed written channel and timing relative to approval in next. Invite a reply, never offer a demo, link or file. Do not propose phone calls. Do not describe a strategy instead."+(linked?" In basis discuss the n8n excerpt and its relevance or lack thereof. Do not imply market demand or mention competitor terms in the post.":""),
+            sales:fields.locale==="vi"
+              ?"Bạn là nhân viên tư vấn. Hãy hỏi trực tiếp người mua một câu ngắn bắt đầu bằng Bạn và kết thúc bằng dấu hỏi. Hỏi về nhu cầu sử dụng cụ thể còn thiếu, chẳng hạn cách làm việc, định dạng hoặc phạm vi cần dùng. Không trả lời thay người mua, không lặp lại yêu cầu, số lượng, giá, khuyến mãi hay hạn giao. Không chào hỏi."
+              :"Ask the buyer one short direct question starting with What or How and ending in a question mark. Ask about an unresolved practical need such as workflow or file format. Never repeat their terms, quantity, price or delivery requests. No greeting or claims.",
             finance:"Select one recorded category in basis. In deliverable ask one specific question about which receipt or invoice justifies the selected cost. Use simple words. End with ?. No amounts, figures, vendor names, dates, conclusions or other categories.",
             research:"deliverable must discuss the actual n8n pricing excerpt. Explicitly distinguish evidence about this competitor from assumptions about market demand.",
           };
@@ -213,7 +216,8 @@ export function localObjectives(http,execute) {
             {...(sales||finance?{}:{goal,assignment:objective.plan[key]}),fields:finance?{entries:fields.entries}:fields,evidence,
               previous:sales||finance?undefined:previous,correction:correction?.feedback},
             sales?["deliverable"]:finance?["basis","deliverable"]:["deliverable","basis","next"],
-            linked?reference.task:undefined,finance?{basis:fields.entries.map(entry=>entry.category)}:undefined);
+            linked?reference.task:undefined,finance?{basis:{enum:fields.entries.map(entry=>entry.category)}}:
+              sales?{deliverable:{pattern:"^[^.!?0-9%$€₫]+[?]$"}}:undefined);
           const warnings=[];
           if (linked && !/n8n/i.test(answer.basis)) warnings.push("missing_citation");
           if (/\b(attached|enclosed|attachment|already signed up|already registered)\b|đính kèm|đã đăng ký|đã xác nhận tham gia/iu.test(answer.deliverable))

@@ -41,7 +41,7 @@ export function providerOperations(s, api, management, workspace, reconcile) {
      LEFT JOIN ai_retries q ON q.owner=e.owner AND q.request=e.request
      WHERE r.state='held' AND r.created<=? AND coalesce(q.nextAt,0)<=? AND coalesce(q.attempts,0)<8
      ORDER BY r.created LIMIT 1`,
-        now - 60000,
+        now - 8000,
         now,
       );
       if (candidate)
@@ -50,7 +50,7 @@ export function providerOperations(s, api, management, workspace, reconcile) {
           candidate.owner,
           candidate.request,
           candidate.n + 1,
-          now + Math.min(3600000, 60000 * 2 ** candidate.n),
+          now + Math.min(3600000, 15000 * 2 ** candidate.n),
         );
       return candidate;
     });

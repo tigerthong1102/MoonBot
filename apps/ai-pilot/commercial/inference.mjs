@@ -1,3 +1,4 @@
+import { workEngine } from "./work.mjs";
 import { providerOperations, stagingBudget } from "./provider-operations.mjs";
 import { randomUUID } from "node:crypto";
 import { seal, open } from "../mobile-sessions.mjs";
@@ -293,13 +294,10 @@ export function inference(s, config, api = openRouter()) {
         models.includes(model),
       "invalid_draft",
     );
-    check(!sandbox || owners.includes(owner), "staging_only");
-    const g = s.active(owner);
-    s.catalog.permitted(g, model);
-    await confirmRoute(api, model, (await api("models")).data);
-    const limits = { model, maxOutput: 768, maxPromptUsdPerMillion: 1, maxOutputUsdPerMillion: 2 };
-    const body = boundedRequest(
+    return generate(
+      owner,
       {
+        id,
         model,
         messages: [
           {
@@ -314,18 +312,27 @@ export function inference(s, config, api = openRouter()) {
           },
         ],
       },
-      limits,
-      owner,
+      authorize,
     );
+  }
+  async function generate(owner, { id, model, ...content }, authorize, record) {
+    check(models.includes(model), "model_unavailable");
+    check(!sandbox || owners.includes(owner), "staging_only");
+    const g = s.active(owner);
+    s.catalog.permitted(g, model);
+    await confirmRoute(api, model, (await api("models")).data);
+    const limits = { model, maxOutput: 768, maxPromptUsdPerMillion: 1, maxOutputUsdPerMillion: 2 };
+    const body = boundedRequest({ model, ...content }, limits, owner);
     Object.assign(body.provider, { only: ["OpenAI"], allow_fallbacks: false, data_collection: "deny" });
     const amount = maximumCost(body, limits);
+    check(amount <= 16536, "invalid_work");
     await authorize();
     if (sandbox) await stagingBudget(api, management, workspace);
     const k = keyRow(g.id) ?? (await provision(g));
     const key = await verified(g, k, model);
     await authorize();
     check(keyRow(g.id)?.state === "ready");
-    s.reserve(owner, g.id, id, model, amount, k.cap);
+    s.reserve(owner, g.id, id, model, amount, k.cap, record);
     let response;
     try {
       response = await api("chat/completions", key, body);
@@ -354,12 +361,20 @@ export function inference(s, config, api = openRouter()) {
       );
     }
     const reply = response.choices?.[0]?.message?.content;
-    check(typeof reply === "string" && reply.length, "pending_reconciliation");
+    const calls = body.tools ? response.choices?.[0]?.message?.tool_calls : undefined;
+    check((typeof reply === "string" && reply.length) || Array.isArray(calls), "pending_reconciliation");
     try {
-      return { reply, cost: await reconcile(owner, id) };
+      return { reply, ...(calls ? { calls } : {}), cost: await reconcile(owner, id) };
     } catch {
-      return { reply, pending: true };
+      return { reply, ...(calls ? { calls } : {}), pending: true };
     }
   }
-  return { draft, disable, recover, reconcile, ...providerOperations(s, api, management, workspace, reconcile) };
+  return {
+    work: workEngine(s, master, generate),
+    draft,
+    disable,
+    recover,
+    reconcile,
+    ...providerOperations(s, api, management, workspace, reconcile),
+  };
 }

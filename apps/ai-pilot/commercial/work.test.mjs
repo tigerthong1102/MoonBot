@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { randomUUID } from "node:crypto";
+import { inferenceFixture } from "./inference-fixture.mjs";
+import { models } from "./offers.mjs";
+const allow = async () => {};
+function setup(kind = "team") {
+  const f = inferenceFixture();
+  const input = {
+    task: randomUUID(),
+    period: f.s.active("a").id,
+    kind,
+    budget: 50000,
+    operation: "step",
+    step: 0,
+    text: "12\n33\n-4",
+    model: models[0],
+  };
+  const step = (patch = {}, guard = allow) => f.ai.work("a", { ...input, ...patch }, guard);
+  const next = async (patch = {}) => {
+    const result = await step(patch);
+    Object.assign(input, { step: result.steps, continuation: result.continuation });
+    return result;
+  };
+  return { ...f, step, next, input };
+}
+test("five distinct reviews and synthesis share one account, task, period and cost", async () => {
+  const { s, next, input, step, calls } = setup();
+  const roles = new Set();
+  for (let n = 0; n < 6; n++) {
+    const result = await next();
+    roles.add(result.role);
+    assert.equal(result.cost, (n + 1) * 4);
+    assert.equal(result.done, n === 5);
+  }
+  assert.equal(roles.size, 6);
+  assert.equal(calls.length, 6);
+  assert.equal(s.active("a").spent, 24);
+  assert.equal(s.active("b").spent, 0);
+  assert.equal(JSON.parse(calls[5].body.messages[1].content).reviews.length, 5);
+  assert.equal(s.get("SELECT COUNT(*) n FROM ai_steps WHERE task=?", input.task).n, 6);
+  await assert.rejects(step(), /invalid_work/);
+});
+test("30 sequential turns keep bounded context and model authorization across rate windows", async () => {
+  const { s, step, next, calls, input } = setup("chat");
+  for (let n = 0; n < 30; n++) {
+    if (n && n % 10 === 0) {
+      await assert.rejects(step(), /rate_limit/);
+      s.run("UPDATE requests SET created=created-61000");
+    }
+    await next({ model: models[n % 2], text: "turn " + n });
+    assert.ok(calls[n].body.messages.length <= 10);
+  }
+  assert.equal(s.active("a").spent, 120);
+  assert.equal(calls[1].body.messages[1].content, "turn 0");
+  assert.equal(calls[1].body.model, models[1]);
+  assert.equal(input.step, 30);
+  await assert.rejects(step(), /invalid_work/);
+});
+test("five competing starts, duplicate step, crossed account, altered context, stop", async () => {
+  const { s, ai, step, input, calls } = setup();
+  const results = await Promise.allSettled(Array.from({ length: 5 }, () => step()));
+  const ok = results.filter((r) => r.status === "fulfilled");
+  assert.equal(ok.length, 1);
+  assert.equal(calls.length, 1);
+  await assert.rejects(step(), /work_changed/);
+  input.step = 1;
+  input.continuation = ok[0].value.continuation;
+  await assert.rejects(ai.work("b", input, allow));
+  await assert.rejects(step({ continuation: "invalid" }), /work_changed/);
+  await assert.rejects(step({ period: s.active("b").id }));
+  await assert.rejects(step({ model: "other" }), /model_unavailable/);
+  await assert.rejects(step({ budget: 50001 }));
+  await step({ operation: "stop" });
+  await assert.rejects(step(), /work_changed/);
+  assert.equal(calls.length, 1);
+});
+test("unknown cost, interrupted dispatch and task ceiling prevent further paid calls", async () => {
+  const { options, step, next, calls, s } = setup();
+  await assert.rejects(step({ budget: 1 }), /task_budget/);
+  assert.equal(s.get("SELECT count(*) n FROM requests").n, 0);
+  options.pending = true;
+  const hold = await next();
+  assert.ok(hold.pending > 0);
+  await assert.rejects(step(), /pending_reconciliation/);
+  assert.equal(calls.length, 1);
+  const other = setup();
+  other.options.interrupt = true;
+  await assert.rejects(other.step(), /timeout/);
+  assert.ok((await other.step({ operation: "status" })).pending > 0);
+  await assert.rejects(other.step(), /work_changed/);
+  assert.equal(other.calls.length, 1);
+});
+test("only the requested integer column can be totaled, no model-selected external actions", async () => {
+  const { next, step, calls } = setup("sheet");
+  await assert.rejects(step({ text: "1\n=2+2" }), /invalid_column/);
+  assert.match((await next()).reply, /Tổng 41/);
+  await next({ text: "500" });
+  assert.equal(JSON.parse(calls[1].body.messages[3].content).total, 41);
+  const invalid = setup("sheet");
+  invalid.options.tool = "unexpected";
+  await assert.rejects(invalid.step(), /tool_result/);
+  assert.equal(invalid.s.current("a").spent, 4);
+});

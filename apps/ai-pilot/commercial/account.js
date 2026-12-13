@@ -1,3 +1,4 @@
+import { workPanel } from "./work-ui.js";
 const el = (id) => document.getElementById(id);
 const usd = (n) =>
   n == null ? "đang đối soát" : "$" + (n / 1000000).toLocaleString("en-US", { maximumFractionDigits: 6 });
@@ -12,6 +13,11 @@ const node = (parent, tag, text) => {
   return e;
 };
 const errors = {
+  invalid_column: "Mỗi dòng cần một số nguyên, tối đa 500 dòng.",
+  invalid_work: "Kiểm tra độ dài nội dung, số bước và ngân sách.",
+  task_budget: "Đã dừng vì ngân sách của việc này không đủ cho bước tiếp theo.",
+  work_changed: "Bước này đã gửi hoặc trạng thái công việc thay đổi.",
+  rate_limit: "Đã đạt giới hạn lượt gọi trong một phút. Hãy chờ trước khi tiếp tục.",
   invalid_draft: "Nội dung quá dài hoặc chưa hợp lệ. Rút ngắn yêu cầu hoặc bắt đầu việc mới.",
   stale_catalog: "Danh mục đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi chọn gói.",
   sale_paused: "Gói đang tạm dừng bán.",
@@ -44,6 +50,7 @@ function clearView() {
   el("preview").hidden = true;
   el("logout").hidden = true;
   el("login").hidden = false;
+  panel();
   resetTask();
   el("draft").elements.text.value = "";
   for (const id of ["identity", "answer", "summary", "plans", "history", "referral", "admin"])
@@ -102,6 +109,7 @@ function bind(e, fn, type = "click") {
 function action(parent, title, fn) {
   bind(node(parent, "button", title), fn);
 }
+const panel = workPanel({ api, usd, refresh, bind });
 const fields = (id) => Object.fromEntries(new FormData(el(id)));
 bind(
   el("sign"),
@@ -427,6 +435,7 @@ function offerCard(parent, p) {
 }
 async function refresh() {
   const a = await api("account");
+  panel(a);
   el("preview").hidden = true;
   el("login").hidden = true;
   el("member").hidden = false;

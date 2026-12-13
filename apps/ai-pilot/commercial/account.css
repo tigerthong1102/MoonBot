@@ -136,3 +136,12 @@ fieldset {
 .cards section {
   overflow-wrap: anywhere;
 }
+#workLog {
+  max-height: 50vh;
+  overflow: auto;
+  line-height: 1.6;
+  font: inherit;
+}
+#workspace button {
+  margin-bottom: 0.6rem;
+}

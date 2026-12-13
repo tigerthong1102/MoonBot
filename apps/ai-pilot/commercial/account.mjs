@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { createControlPlaneClient } from "../../../electron/control-plane-client.mjs";
@@ -135,6 +136,8 @@ export function accountServer(
   const files = new Map([
     ["/", "index.html"],
     ["/account.js", "account.js"],
+    ["/work-ui.js", "work-ui.js"],
+    ["/sheet-worker.js", "sheet-worker.js"],
     ["/account.css", "account.css"],
     ["/checkout", "checkout.html"],
     ["/checkout.js", "checkout.js"],
@@ -159,6 +162,11 @@ export function accountServer(
         if (!/^txn_[a-z0-9]{26}$/.test(transaction)) throw new Fault(400, "invalid_transaction");
         res.writeHead(303, { Location: "/checkout?_ptxn=" + transaction });
         return res.end();
+      }
+      if (req.method === "GET" && path === "/sheet-reader.js") {
+        const script = readFileSync(createRequire(import.meta.url).resolve("xlsx/dist/xlsx.full.min.js"));
+        res.setHeader("Content-Type", "text/javascript");
+        return res.end(script);
       }
       if (req.method === "GET" && files.has(path)) {
         const file = files.get(path);
@@ -323,6 +331,8 @@ export function accountServer(
             body.micros <= g.credits,
         );
         s.run("UPDATE ai_periods SET ceiling=? WHERE grantId=?", body.micros, g.id);
+      } else if (path === "/work") {
+        return json(await ai.work(owner, body, authorize));
       } else if (path === "/draft") {
         const result = await ai.draft(owner, body, authorize);
         await authorize();

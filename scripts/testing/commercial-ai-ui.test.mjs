@@ -100,3 +100,47 @@ it("uses the last answer only for the same work item and clears it on reset", as
   await send(3);
   expect(turns[2].previous).toBe("");
 });
+it("coordinates six steps with a single task budget and clears plaintext on account change", async () => {
+  const work = [];
+  let period = "p1";
+  await start(async (path, init) => {
+    if (path === "/work") {
+      const job = JSON.parse(init.body);
+      work.push(job);
+      return Response.json({
+        role: job.step === 5 ? "coordinator" : "chief",
+        reply: "private " + job.step,
+        steps: job.step + 1,
+        cost: 4 * (job.step + 1),
+        pending: 0,
+        done: job.step === 5,
+        continuation: "next-" + job.step,
+      });
+    }
+    return Response.json({
+      view: "v",
+      email: "qa@example.org",
+      state: "active",
+      period: { id: period, plan: "plus", used: 0, pending: 0, remaining: 1e7, allowance: 1e7, start: 1, end: 2 },
+      plans: items,
+      models: items[0].models,
+      payments: [],
+      usage: [],
+      referrals: [],
+      referralTerms: { version: 1, periods: 1, eligiblePlans: ["plus"], holdDays: 30, minimumCents: 0 },
+    });
+  });
+  const form = document.querySelector("#work");
+  await vi.waitFor(() => expect(document.querySelector("#workspace").hidden).toBe(false));
+  form.elements.kind.value = "team";
+  form.elements.text.value = "brief";
+  form.dispatchEvent(new Event("submit", { cancelable: true }));
+  await vi.waitFor(() => expect(document.querySelector("#workLog").textContent).toContain("private 5"));
+  expect(work).toHaveLength(6);
+  expect(new Set(work.map((w) => w.task)).size).toBe(1);
+  expect(work[5]).toMatchObject({ continuation: "next-4", period: "p1", budget: 50000 });
+  period = "p2";
+  document.querySelector("#refresh").click();
+  await vi.waitFor(() => expect(document.querySelector("#workLog").textContent).toBe(""));
+  expect(form.elements.text.value).toBe("");
+});

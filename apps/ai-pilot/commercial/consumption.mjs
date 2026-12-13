@@ -43,5 +43,11 @@ export function consumption(s, ai, owners) {
     await current();
     return { account: owner, id: body.id, ...result, commercial: usage(owner) };
   }
-  return { usage, draft };
+  async function work(owner, body, authorize) {
+    check(owners.includes(owner) && body.account === owner, "account_changed");
+    const result = await ai.work(owner, body, authorize);
+    await authorize();
+    return { ...result, account: owner, task: body.task, commercial: usage(owner) };
+  }
+  return { usage, draft, work };
 }

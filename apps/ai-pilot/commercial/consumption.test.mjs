@@ -43,7 +43,22 @@ test("companion and web consume one paid allowance without changing personal or 
   assert.equal(s.active("b").spent, 0);
   assert.notEqual((await f.call("/commercial-draft", cookie, body)).status, 200);
   assert.equal(calls.length, 1);
+  const work = (payload) =>
+    fetch(f.url + "/api/commercial-work", {
+      method: "POST",
+      headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  const job = { ...body, kind: "chat", task: randomUUID(), step: 0, budget: 50000, operation: "step" };
+  assert.equal((await work({ ...job, account: "b" })).status, 409);
+  const response2 = await work(job);
+  const result2 = await response2.json();
+  assert.equal(response2.status, 200, JSON.stringify(result2));
+  assert.equal(result2.commercial.used, result.commercial.used + result2.cost);
+  assert.equal((await web()).commercial.used, result2.commercial.used);
+  assert.equal((await work(job)).status, 409);
   f.tokens.clear();
   assert.equal((await native({ ...body, id: randomUUID() })).status, 401);
-  assert.equal(calls.length, 1);
+  assert.equal((await work({ ...job, operation: "status" })).status, 401);
+  assert.equal(calls.length, 2);
 });

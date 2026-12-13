@@ -95,7 +95,22 @@ export function inferenceFixture(store) {
         id,
         model: body.model,
         usage: { cost: options.noCost ? undefined : 0.0000033, is_byok: false },
-        choices: [{ message: { content: "Draft" } }],
+        choices: [
+          {
+            message: body.tools
+              ? {
+                  content: null,
+                  tool_calls: [
+                    {
+                      id: "call_1",
+                      type: "function",
+                      function: { name: options.tool ?? "summarize_column", arguments: "{}" },
+                    },
+                  ],
+                }
+              : { content: "Draft" },
+          },
+        ],
       };
     }
     if (path.startsWith("generation?")) {

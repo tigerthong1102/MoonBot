@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>StartupBot · Gói AI</title>
     <link rel="stylesheet" href="/account.css" />
-    <script defer src="/account.js"></script>
+    <script type="module" src="/account.js"></script>
   </head>
   <body>
     <header>
@@ -42,6 +42,48 @@
         </div>
         <p id="identity"></p>
         <section id="summary"></section>
+        <section id="workspace" hidden>
+          <h2>Làm việc với AI</h2>
+          <p>
+            Chi phí trừ vào gói chung. Chỉ gửi thông tin bạn được phép chia sẻ. Mỗi bước có thể phát sinh phí. Tải
+            lại trang sẽ mất ngữ cảnh.
+          </p>
+          <pre id="workLog" role="log" aria-label="Kết quả từng bước"></pre>
+          <form id="work">
+            <label
+              >Cách làm việc<select name="kind">
+                <option value="chat">Trò chuyện · nhớ tối đa 4 lượt gần nhất</option>
+                <option value="team">5 vai trò cùng phân tích và tổng hợp · 6 bước</option>
+                <option value="sheet">Tính và báo cáo một cột số nguyên · 2 bước</option>
+              </select></label
+            >
+            <label>Mô hình<select name="model"></select></label>
+            <label
+              >Chi tối đa cho việc này (USD)<input
+                name="budget"
+                type="number"
+                min="0.001"
+                max="0.2"
+                step="0.001"
+                value="0.05"
+                required
+            /></label>
+            <div id="workSheet" hidden>
+              <p>
+                Chọn cột ở trang tính đầu tiên. Bỏ dòng tiêu đề. Tệp được đọc tại máy. Chỉ nội dung ô xem trước
+                được gửi sau khi bạn bấm gửi.
+              </p>
+              <label>Cột Excel<input name="column" value="A" pattern="[a-zA-Z]{1,3}" maxlength="3" /></label>
+              <label>Chọn bảng tính hoặc dán số bên dưới<input name="book" type="file" accept=".xlsx" /></label>
+            </div>
+            <label>Nội dung gửi cho AI<textarea name="text" rows="4" required maxlength="6000"></textarea></label>
+            <p id="workStatus" role="status"></p>
+            <button id="runWork">Gửi cho AI</button>
+          </form>
+          <button id="stopWork" hidden>Dừng bước tiếp theo</button>
+          <button id="newWork" hidden>Việc mới</button>
+          <button id="saveWork" hidden>Lưu kết quả dạng văn bản</button>
+        </section>
         <section>
           <h2>Trợ lý công việc</h2>
           <p>

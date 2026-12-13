@@ -239,7 +239,7 @@ export function periods(ledger, environment) {
     requireState(g && !g.frozen && g.state === "active", "no_active_period");
     return g;
   }
-  function reserve(owner, grantId, id, model, amount, ceiling) {
+  function reserve(owner, grantId, id, model, amount, ceiling, record) {
     return ledger.tx(() => {
       const g = active(owner);
       requireState(
@@ -266,6 +266,7 @@ export function periods(ledger, environment) {
       );
       run("INSERT INTO usage_details(owner,requestId,model) VALUES(?,?,?)", owner, id, model);
       run("INSERT INTO allocations VALUES(?,?,?,?)", owner, id, g.id, amount);
+      record?.(amount);
       run("UPDATE grants SET spent=spent+? WHERE id=?", amount, g.id);
     });
   }

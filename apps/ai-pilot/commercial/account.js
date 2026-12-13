@@ -1,3 +1,4 @@
+import { rateEditor } from "./rate-ui.js";
 import { vnd, payos, payosRateSettings } from "./payos-ui.js";
 import { allowanceProgress, renderAllowanceNotice, renderSandboxExposure, renderUsage } from "./usage-ui.js";
 import { routinePanel } from "./recurring-ui.js";
@@ -388,38 +389,7 @@ function catalogSettings(root, data, control) {
       else input.value = value ?? "";
       return input;
     }
-    const rate = node(group, "details", "");
-    node(rate, "summary", "Đổi giá và hạn mức cho khách mới");
-    const entry = (title, value) => {
-      const input = node(node(rate, "label", title), "input", "");
-      input.value = value;
-      return input;
-    };
-    const price = entry("Mã giá Paddle mới (pri_…)", "");
-    const monthly = entry("Giá tháng USD trước thuế", String(p.amount / 100));
-    const credits = entry("Hạn mức AI mỗi tháng (USD)", String(p.allowance / 1e6));
-    action(rate, "Xác nhận riêng giá và hạn mức", async () => {
-      const dollars = (input, scale) => {
-        const str = input.value.trim().replace(",", ".");
-        if (!/^[0-9]{1,6}([.][0-9]{1,2})?$/.test(str) || Number(str) <= 0)
-          throw Error("Nhập số USD dương với tối đa hai chữ số thập phân.");
-        return Math.round(Number(str) * scale);
-      };
-      const amount = dollars(monthly, 100),
-        allowance = dollars(credits, 1e6);
-      if (
-        !window.confirm(
-          p.name +
-            " · " +
-            usd(amount * 10000) +
-            "/tháng · hạn mức AI " +
-            usd(allowance) +
-            ". Chỉ lưu thay đổi này cho hợp đồng mới. Các chỉnh sửa khác chưa lưu sẽ mất.",
-        )
-      )
-        return;
-      await control("rate", revision, { rate: { plan: p.id, price: price.value.trim(), amount, allowance } });
-    });
+    rateEditor(group, p, (rate) => control("rate", revision, { rate }), { node, action });
     const name = field("Tên gói", p.name, "text");
     const available = field("Mở bán", p.available, "checkbox");
     const choices = data.models.map((m) => [m, field(m, p.models.includes(m), "checkbox")]);

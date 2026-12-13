@@ -1,4 +1,6 @@
 {
+  "kenGoal.draftRole": "Soạn thảo và phân tích",
+  "kenGoal.unassigned": "Ken xem phần này là bối cảnh hoặc chưa thể thực hiện. Hãy kiểm tra trước khi duyệt.",
   "kenGoal.archiveChat": "Lưu cuộc trò chuyện và bắt đầu câu hỏi mới (giữ 5 mục gần nhất)",
   "kenGoal.direct": "Hỏi Ken",
   "kenGoal.auto": "Giao việc cho Ken",

@@ -15,7 +15,7 @@ export function compactInput(data) {
   return JSON.stringify(rest,(_key,value)=>value===""?undefined:value);
 }
 
-const standalone=keys=>keys?.length===1 && keys[0]==="answer";
+const standalone=keys=>keys?.[0]==="answer" && (keys.length===1 || (keys.length===2 && keys[1]==="status"));
 
 export function outputBudget(keys,constraints) {
   if (standalone(keys)) return 360;
@@ -34,6 +34,8 @@ export function reusableTeam(previous) {
   if (!previous.autoTeam || !previous.team || previous.missing?.length) return;
   const {roles,lead,found,sourceUrl}=previous;
   return {roles,lead,missing:[],found,source:sourceUrl,
+    ...(roles.includes("draft")?{draft:previous.plan.draft,trialContext:previous.trialContext,
+      unassigned:previous.unassigned}:{}),
     models:Object.fromEntries(roles.map(key=>[key,previous.team[key].name])),
     digests:Object.fromEntries(roles.map(key=>[key,previous.team[key].digest]))};
 }

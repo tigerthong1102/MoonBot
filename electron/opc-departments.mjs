@@ -33,7 +33,16 @@ export async function assemble(ask,goal,profile,outcome) {
   if (!options.intent.enum.includes(intent) || !options.reference.enum.includes(reference) ||
       !Array.isArray(chosen) || chosen.some(k=>!tools.includes(k)) || new Set(chosen).size!==chosen.length) invalid();
   const source=reference==="none"?null:sources[reference];
-  if (intent==="advise" || (!source && !chosen.length)) return {roles:[],lead:"ken",missing:[],found,source:null};
+  const advice={roles:[],lead:"ken",missing:[],found,source:null};
+  // Some local models return "advise" alongside multiple concrete jobs.
+  // Only propose private work for review when each has an eligible clause.
+  const privateJobs=intent==="advise" && !source && !outcome && chosen.length>1 &&
+    chosen.every(k=>k==="marketing" || k==="operations") && openParts(goal);
+  if (intent==="advise" && !privateJobs) return advice;
+  if (!source && !chosen.length) {
+    if (!outcome && openParts(goal)) return {...advice,roles:["draft"],lead:"draft"};
+    return advice;
+  }
   const selected=source?[...chosen,"research"]:chosen;
   const lead=selected[0];
   const missing=selected.filter(k=>k!=="film" && !objectiveContract(k,profile).ready);
@@ -42,11 +51,78 @@ export async function assemble(ask,goal,profile,outcome) {
   return {roles:ordered,lead:ordered.includes(lead)?lead:ordered[0],missing,found,source:ordered.includes("research")?source:null};
 }
 
+const exclusion=/^(?:(?:please|vui lòng|xin)\s+)?(?:không|chưa|đừng|cấm|do not|don['’]t|never|no|without|avoid)(?:\s|$)/iu;
+
+// Preserve quoted material and keep each prohibition with its continuations.
+function clauses(goal) {
+  if (/["“”‘’]|(?:^|\s)'[^']+'/u.test(goal)) return;
+  const pieces=[];
+  for (const sentence of goal.split(/(?<=[.!?;])\s+/u)) {
+    let start=0;
+    for (const boundary of [...sentence.matchAll(/(?<=,)\s+|\s+(?:and|và)\s+/giu),{index:sentence.length,0:""}]) {
+      const remainder=sentence.slice(start).trim();
+      if (exclusion.test(remainder)) {
+        pieces.push(remainder);
+        break;
+      }
+      pieces.push(sentence.slice(start,boundary.index).trim());
+      start=boundary.index+boundary[0].length;
+    }
+  }
+  if (pieces.length>12 || pieces.some(text=>!/\p{L}/u.test(text))) return;
+  return pieces;
+}
+
 export function assignmentParts(goal,roles) {
-  if (roles.length<2 || /["“”‘’]/u.test(goal)) return;
-  const pieces=goal.split(/(?<=[.!?;,])\s+|\s+(?:and|và)\s+/iu).map(t=>t.trim()).filter(Boolean);
-  if (pieces.length<roles.length || pieces.length>12 || pieces.some(s=>!/\p{L}/u.test(s))) return;
+  if (roles.length<2) return;
+  const pieces=clauses(goal);
+  if (!pieces || pieces.length<roles.length) return;
   return Object.fromEntries(pieces.map((s,i)=>["p"+i,s]));
+}
+
+function openParts(goal) {
+  const pieces=clauses(goal);
+  if (!pieces) return;
+  const parts={},constraints=[];
+  let n=0;
+  for (const text of pieces) {
+    if (exclusion.test(text)) constraints.push(text);
+    else parts["p"+n++]=text;
+  }
+  if (n>=2 && n<=8) return {parts,constraints};
+}
+
+// A second pass can split private work into multiple outputs without adding
+// a planning call or granting any research, contact or ledger capability.
+export async function privatePlan(ask,job,profile) {
+  if (!job.autoTeam || job.reuse || job.outcome || job.sourceUrl || job.missing?.length ||
+      !job.roles.every(k=>["draft","operations","marketing"].includes(k))) return;
+  const split=openParts(job.goal);
+  if (!split || Object.keys(split.parts).length<=job.roles.length) return;
+  const {parts,constraints}=split;
+  const skills=["draft",...["marketing","operations"].filter(k=>objectiveContract(k,profile).ready)];
+  const fields=Object.fromEntries(Object.keys(parts).map(k=>[k,{enum:["context",...skills]}]));
+  const prompt=profile.locale==="vi"?
+    "Là CEO, phân công đủ từng phần chủ yêu cầu. marketing cho bài giới thiệu sản phẩm hoặc dịch vụ. operations chỉ cho thử nghiệm. draft cho mọi văn bản, danh sách, hướng dẫn hoặc phân tích khác. context cho bối cảnh, điều cấm hoặc việc vượt khả năng. Tôn trọng constraints. Chỉ đề xuất cách chủ tự rà nội bộ. Không giả định có khách hàng, ngân sách hoặc nhân viên. Chỉ hỏi điều thiết yếu. Không kết luận pháp lý.":
+    "As CEO assign each requested output once. Use marketing for promotions, operations only for experiments, draft for all other writing, lists, instructions or analysis. Use context for background, exclusions or unsupported actions. Respect constraints. Suggest only an internal review by the owner. Never assume customers, funds or staff. Ask only decisive questions. No legal conclusions.";
+  const response=await ask("ken",prompt,
+    {parts,product:profile.product,audience:profile.audience,constraints,found:job.found},
+    [...Object.keys(parts),"strategy","questions"],undefined,fields);
+  const plan={strategy:response.strategy,questions:response.questions},context=[...constraints],unassigned=[];
+  const roles=[];
+  for (const [id,text] of Object.entries(parts)) {
+    const role=response[id];
+    if (role==="context") {
+      context.push(text);
+      unassigned.push(text);
+      continue;
+    }
+    if (!skills.includes(role)) invalid();
+    if (!roles.includes(role)) roles.push(role);
+    plan[role]=[plan[role],text].filter(Boolean).join("\n");
+  }
+  if (!roles.length) throw new Fault(409,"opc_input_required");
+  return {roles,plan,context,unassigned};
 }
 
 export async function matchAssignments(ask,parts,job,profile) {
@@ -68,7 +144,7 @@ export async function matchAssignments(ask,parts,job,profile) {
   for (const role of roles) {
     const id=plan[role];
     if (!options.includes(id) || assigned.has(parts[id]) ||
-        /^(?:không|chưa|đừng|cấm|do not|don['’]t|never|no|without|avoid)(?:\s|$)/iu.test(parts[id])) throw new Fault(409,"opc_input_required");
+        exclusion.test(parts[id])) throw new Fault(409,"opc_input_required");
     assigned.add(parts[id]);
     plan[role]=parts[id].replace(/[,;]$/u,"");
   }

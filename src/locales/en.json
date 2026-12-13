@@ -1,4 +1,6 @@
 {
+  "kenGoal.draftRole": "Writing and analysis",
+  "kenGoal.unassigned": "Ken left these parts as context or unsupported work. Check them before approving.",
   "kenGoal.archiveChat": "Save conversation and start a new question (keeps the last 5 items)",
   "kenGoal.direct": "Ask Ken",
   "kenGoal.auto": "Delegate to Ken",

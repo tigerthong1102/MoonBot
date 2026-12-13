@@ -4,9 +4,9 @@ import {approvedPolicyCheck,filmInvitation,campaignForTest,audienceTest,buyerQue
 import {chiefBrief,openTurn,checkTask,continueAdvice,discuss,finishTurn} from "./opc-room.mjs";
 import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
 import {canRevise} from "./opc-revisions.js";
-import {adjust,intervention,assemble,companySearch,assignmentParts,matchAssignments,rehearse,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
+import {adjust,intervention,assemble,companySearch,privatePlan,assignmentParts,matchAssignments,rehearse,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
 import {buyerReview,exceedsPreview,previewSeconds,produceShort} from "./opc-film.mjs";
-import {usableFilmCopy,campaignReview,campaignSchema,salesActionsFor,operationsSchema,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
+import {declinesWork,proposesOutreach,usableFilmCopy,campaignReview,campaignSchema,salesActionsFor,operationsSchema,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
 import {calendarDate,financeReview,reviewAdvice,reviewInput,reviewSummary} from "./opc-results.mjs";
 import {randomUUID,createHash} from "node:crypto";
 import nativeText from "./native-text.cjs";
@@ -239,10 +239,13 @@ export function localObjectives(http,execute) {
         if (answer===undefined) return save(finishTurn(objective,"unverified"));
         return save(finishTurn(objective,"answered",answer,record.revision+1));
       }
+      let split;
       if (auto) {
-        const {roles,missing,found,source,lead}=direct?
+        const selection=direct?
           {roles:[],lead:"ken",missing:[],found:companySearch(objective.goal,record.profile)}:
           objective.reuse??await assemble(ask,objective.goal,record.profile,objective.outcome);
+        const {missing,found,source,lead}=selection;
+        let roles=selection.roles;
         current();
         if (objective.baseline && !roles.includes("film")) roles.splice(Number(roles.includes("research")),0,"film");
         if (!roles.length && !missing.length && lead==="ken") {
@@ -253,15 +256,17 @@ export function localObjectives(http,execute) {
           const summary=assess(proposal,objective.goal);
           return save({...objective,roles,lead,found,missing,direct,advisory:true,summary,status:"review",finishedAt:Date.now()});
         }
+        split=await privatePlan(ask,{...objective,roles,missing,found,sourceUrl:source},record.profile);
+        if (split) roles=split.roles;
         const models=await roster(http,signal,roles,objective.model,objective.digest);
         current();
-        objective={...objective,roles,lead,missing,found,sourceUrl:source,roster:models,limit:roles.length+(objective.reuse?2:3)-Number(!!objective.heldFilm)};
+        objective={...objective,roles,lead:split?roles[0]:lead,missing,found,sourceUrl:source,roster:models,limit:roles.length+(objective.reuse?2:3)-Number(!!objective.heldFilm)};
         if (!roles.length) return save({...objective,status:"blocked",reason:"opc_input_required",limit:1});
       }
       const {goal,roles}=objective;
       const policy=objective.sourceUrl===videoSource;
       const preview=roles.includes("film")?{durationSeconds:previewSeconds}:undefined;
-      const assignmentFor=role=>role==="film"?"Produce a silent "+previewSeconds+"-second animation for internal review. Keep the runtime fixed.":
+      const assignmentFor=role=>role==="draft"?"Prepare the requested text for private review.":role==="film"?"Produce a silent "+previewSeconds+"-second animation for internal review. Keep the runtime fixed.":
         role==="research" && policy?"Check original creation requirements in the approved YouTube policy.":objectiveContract(role,record.profile).assignment;
       const offer=value=>mentionsOffer(value,record.profile.product);
       if (planning) {
@@ -274,7 +279,7 @@ export function localObjectives(http,execute) {
           roles.filter(role=>!assignments.includes(role)).map(role=>({role,task:assignmentFor(role)})):[];
         const buyerOnly=questions && !assignments.length;
         const parts=delegate && !change && !objective.reuse?assignmentParts(goal,roles):undefined;
-        const matched=parts?await matchAssignments(ask,parts,objective,record.profile):undefined;
+        const matched=split??(parts?await matchAssignments(ask,parts,objective,record.profile):undefined);
         const plan=matched?matched.plan:buyerOnly?await ask("ken",
           "Choose one buyer test for the unchanged film. Select pitch to change the invitation or audience to change who sees it. Ask about budget authority or quote scope. Only ask for reach if unknown. Owner reports are unverified.",
           {goal,audience,business:objective.baseline.business,outcome:objective.outcome},
@@ -297,12 +302,13 @@ export function localObjectives(http,execute) {
         if (objective.heldFilm) plan.marketing=record.profile.locale==="vi"?
           (objective.variable==="pitch"?"Chỉ đổi câu mời báo giá. Giữ kênh và thời điểm.":"Giữ nguyên bài, kênh và thời điểm. Chỉ đổi nhóm người mua."):
           (objective.variable==="pitch"?"Change only the quote invitation. Keep channel and timing.":"Keep copy, channel and timing. Change only the buyer group.");
+        if (objective.reuse?.draft) plan.draft=objective.reuse.draft;
         const constrained=[];
         const {t}=record.profile.locale==="vi"?vietnameseText:nativeText.englishText;
         if (policy) plan.research=t("kenGoal.policy");
         if (matched && preview) plan.film+=" · "+previewSeconds+(record.profile.locale==="vi"?" giây, không lời thoại":" seconds, silent");
         for (const key of Object.keys(plan)) {
-          if (key==="finance") continue;
+          if (key==="finance" || key==="draft") continue;
           const formation=objective.locality && /(?:khởi tạo|đăng ký|thành lập|mở) (?:một )?(?:công ty|doanh nghiệp)|\b(?:incorporate|register a company|form an? (?:llc|company))\b/iu.test(plan[key]);
           const tooLong=preview && ["film","operations","strategy"].includes(key) && exceedsPreview(plan[key]);
           if (!tooLong && !formation && !offer(plan[key]) && !calendarDate(plan[key]) &&
@@ -323,11 +329,11 @@ export function localObjectives(http,execute) {
           ?"Đối chiếu dòng tiền đã ghi sổ và chọn khoản cần kiểm tra chứng từ."
           :"Reconcile the entered cash flows and select an entry for verification.";
         if (roles.includes("sales")) plan.sales=t("kenGoal.proposalSales");
-        const trialContext=constrained.includes("operations")?undefined:matched?.context;
-        return save({...objective,plan,constrained,trialContext,status:"proposed"});
+        const trialContext=constrained.includes("operations")?undefined:matched?.context??objective.reuse?.trialContext;
+        return save({...objective,plan,constrained,trialContext,unassigned:split?.unassigned??objective.reuse?.unassigned,status:"proposed"});
       }
       const order=correction?[correction.role]:roles;
-      const workers=order.map(k=>({id:k,name:k==="film"?"film":objectiveContract(k,record.profile).role}));
+      const workers=order.map(k=>({id:k,name:k==="film" || k==="draft"?k:objectiveContract(k,record.profile).role}));
       const run={goal,turnCount:0,maxTurns:2*workers.length+1,finished:false};
       let end;
       await runGoalRun({run,coordinator:chief,members:[chief,...workers],cancelled:()=>closed||signal.aborted,
@@ -353,6 +359,21 @@ export function localObjectives(http,execute) {
               {...a,checkedAt:null,warnings:[...new Set([...a.warnings,"stale_film"])]}:a):[...objective.answers,answer];
             save({...objective,answers});
             return {ran:true,outcome:"settled",replyText:answer.deliverable};
+          }
+          if (key==="draft") {
+            const {product,audience,source,locale}=record.profile;
+            const prompt=locale==="vi"?
+              "Nhập vai tác giả, viết thẳng cho người đọc trong audience. Trong answer đưa nguyên văn thành phẩm cho từng phần của goal. Nếu được nhờ giới thiệu, hãy nêu đúng tên sản phẩm hoặc dịch vụ và nhu cầu cụ thể của người đọc. Không mô tả nhiệm vụ. Chỉ dùng dữ kiện có sẵn. Không thêm dịch vụ, giá, ưu đãi, lời mời liên hệ hoặc hứa hẹn lợi ích. Tôn trọng constraints. Chọn status draft. Nếu thiếu văn bản nguồn bắt buộc thì chọn missing.":
+              "Write in the owner's voice directly to the intended reader. In answer give only finished copy, covering each request in goal. For an introduction name the product or service and connect it to a concrete reader need. Never describe the task or document. Use only supplied facts. No extra services, offers, promises or invitations. Respect constraints. Select draft or missing if a required source is absent.";
+            const request=correction?objective.plan.draft+"\n"+correction.feedback:objective.plan.draft;
+            const {answer,status}=await ask(key,prompt,{goal:request,product,audience,
+              constraints:objective.trialContext},["answer","status"],undefined,{status:{enum:["draft","missing"]}});
+            const checked=reviewAdvice({answer},locale==="vi",
+              value=>declinesWork(value) || mentionsOffer(value,product) || proposesOutreach(value),objective.plan.draft,record.profile);
+            const result={key,source,deliverable:checked.decision,task:objective.calls.at(-1).id,
+              warnings:checked.replaced?.length?["unverified_reference"]:status==="draft"?[]:["incomplete"]};
+            save({...objective,answers:correction?objective.answers.map(a=>a.key===key?result:a):[...objective.answers,result]});
+            return {ran:true,outcome:"settled",replyText:result.deliverable};
           }
           const fields=objectiveFields(key,record.profile);
           if (Object.hasOwn(fields,"goal")) fields.goal=goal;
@@ -489,9 +510,10 @@ export function localObjectives(http,execute) {
         "As CEO decide what to do with these drafts for this goal and why. Give one internal next check with a success criterion. Respect exclusions. Select the main risk: rights for permissions, fit for demand, cost for margin. No claims of sales, income, rights, outreach or publication.":actions?
         "Choose the most useful owner review actions from the allowed options. Use the specialist findings, sales topic, pending and any otherChecks. A verifiedQuote is authoritative for its stated scope only. It proves no sale or payment. Customer requests do not set prices. Review cash separately.":
         film?"Identify the drafts needing review before any external use. Internal feedback cannot establish buyer demand. No commitments or revenue claims.":
+        roles.includes("draft")?"As CEO review these private drafts against the actual request. In decision say which parts are usable or need revision and why. Identify the most important unsupported assumption in risks. In next suggest one internal check by the founder. Do not repeat the assignments or infer real results, approvals or outreach from samples.":
         "You are editing a future plan before launch. Preserve the approved product scope. Address the founder in every recommendation. Assign internal work only to the founder. Never delegate to customers. Where cash is reviewed separately, discuss sales scope and leave out all financial analysis. A quote is never evidence of a sale, payment or revenue. No conclusions about profit or expense purpose. The supplied quote is authoritative for its stated scope. Never repeat JSON keys. Customer questions are requests, not facts. Leave amounts in the source panel. Never infer costs or dependencies from external references. Do not repeat draft errors or unconfirmed requests. No launch or outreach has started. In decision write a proposed action starting with a verb. In risks identify a concrete issue within the draft content. In next write the first check for the owner. Never report on actual progress, success, failure or number of existing customers.",
         {goal,product:record.profile.product,preview,experiment:film && !film.warnings.length?film.next:undefined,results:objective.answers.map(answer=>reviewInput(answer,separateCash))},["decision","risks","next"],undefined,buyer?.schema??actions?.schema);
-      const unsupported=value=>offer(value) || (preview && exceedsPreview(value));
+      const unsupported=value=>offer(value) || (preview && exceedsPreview(value)) || (roles.includes("draft") && proposesOutreach(value));
       const summary=reviewSummary(buyer?buyer.resolve(proposedSummary):proposedSummary,record.profile.locale==="vi",unsupported,goal,record.profile,roles);
       return save({...objective,status:"review",summary,finishedAt:Date.now()});
     } catch(error) {

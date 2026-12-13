@@ -363,6 +363,16 @@ it.each(["vi","en"])("offers private follow-ups without a team selector in %s",l
   expect(unverified.textContent).not.toContain(goalText(locale,"kenGoal.noReply"));
 });
 
+it.each(["vi","en"])("shows uncovered text separately from the draft for owner review in %s",locale=>{
+  const objective={autoTeam:true,status:"proposed",model:"local",roles:["draft"],calls:[],answers:[],
+    unassigned:["Check external requirements."],plan:{draft:"Create a private outline."},limit:4,
+    roster:{choices:[{name:"local"}],recommended:{draft:"local"}}};
+  const view=goalView({objective},{node,locale,t:key=>key});
+  expect(view.textContent).toContain(goalText(locale,"kenGoal.unassigned")+"Check external requirements.");
+  expect(view.textContent).toContain(goalText(locale,"kenGoal.draftRole")+"Create a private outline.");
+  expect(view.querySelector("select").value).toBe("local");
+});
+
 it.each(["en","vi"])("labels private test inputs separately from actual work in %s",locale=>{
   const syntheticExamples="Example <item>";
   const draw=(key,warnings=[])=>goalView({profile:{},objective:{

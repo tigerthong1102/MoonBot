@@ -1,4 +1,6 @@
 {
+  "kenGoal.draftRole": "Redação e análise",
+  "kenGoal.unassigned": "Ken tratou estes trechos como contexto ou trabalho não disponível. Confira antes de aprovar.",
   "kenGoal.archiveChat": "Salvar conversa e iniciar nova pergunta (mantém os 5 itens mais recentes)",
   "kenGoal.direct": "Perguntar ao Ken",
   "kenGoal.auto": "Delegar ao Ken",

@@ -36,7 +36,9 @@ async function setup(lead="film",request=goal,post,matches,extra) {
     calls.push({model:input.model,data,keys:Object.keys(input.format.properties)});
     const answer=Object.fromEntries(Object.entries(input.format.properties).map(([key,field])=>
       [key,field.enum?.[0]??"Original work for the audience"]));
-    if (data.parts && matches) Object.assign(answer,matches);
+    if (data.parts && matches) Object.assign(answer,matches.private??matches);
+    if (answer.answer && page.privateDraft) answer.answer=page.privateDraft;
+    if (answer.status && page.draftState) answer.status=page.draftState;
     if (answer.sample && page.sample) answer.sample=page.sample;
     if (answer.sample && page.instruction) answer.deliverable=page.instruction;
     if (answer.metric) {
@@ -45,7 +47,7 @@ async function setup(lead="film",request=goal,post,matches,extra) {
     }
     if (answer.tools) {
       answer.intent=lead==="ken"?"advise":"produce";
-      answer.reference=lead==="sales"?"none":"youtube";
+      answer.reference=lead==="sales" || matches?.private?"none":"youtube";
       answer.tools=lead==="ken"?["film"]:lead==="film"?["film","marketing"]:Array.isArray(lead)?lead:[lead];
     }
     if (lead==="ken" && answer.answer) answer.answer=page.reply??post??"The choice depends on when the work gets paid.";
@@ -70,6 +72,88 @@ async function setup(lead="film",request=goal,post,matches,extra) {
     limit:job.limit,publicResearch:true,departmentModels:Object.fromEntries(job.roles.map(k=>[k,k==="marketing"?small:model]))};
   return {store,calls,sources,tags,plan,execute,job,page};
 }
+
+it("limits contradictory advice routes to multi-part, private proposals only",async()=>{
+  const {assemble}=await import("./opc-departments.mjs");
+  const goal="Write a promo and test quality. No publication.";
+  const select=tools=>async()=>({intent:"advise",reference:"none",tools});
+  const both=select(["operations","marketing"]);
+  expect((await assemble(both,goal,profile)).roles).toEqual(["marketing","operations"]);
+  expect((await assemble(both,"Do not write a promo and test anything.",profile)).roles).toEqual([]);
+  expect((await assemble(select(["finance","operations"]),goal,profile)).roles).toEqual([]);
+  expect((await assemble(select(["sales","marketing"]),goal,profile)).roles).toEqual([]);
+});
+
+it("recovers an uncovered private assignment without a new planning call or wider permissions",async()=>{
+  const request="Write a welcome note and test for missing form data. Do not publish and contact clients.";
+  const {job,calls,sources,store,execute,page}=await setup(["operations"],request,undefined,
+    {private:{p0:"draft",p1:"operations"}});
+  expect(job).toMatchObject({roles:["draft","operations"],status:"proposed",limit:5,plan:{
+    draft:"Write a welcome note",operations:"test for missing form data."}});
+  expect(calls).toHaveLength(2);
+  expect(calls[1].data.parts).toEqual({p0:"Write a welcome note",p1:"test for missing form data."});
+  const incomplete={...execute,departmentModels:{operations:model}};
+  expect((await store.run(incomplete)).error).toBe("opc_invalid");
+  expect((await store.run({...execute,limit:4})).error).toBeTruthy();
+  expect(calls).toHaveLength(2);
+  page.privateDraft="Welcome to your first day in the workshop.";
+  const approved={...execute,departmentModels:{...execute.departmentModels,draft:small}};
+  const review=(await store.run(approved)).data;
+  expect(review.objective.status).toBe("review");
+  expect(review.objective.answers.map(a=>a.key)).toEqual(["draft","operations"]);
+  expect(review.objective.answers[0]).toMatchObject({deliverable:page.privateDraft,warnings:[]});
+  expect(calls.map(c=>c.model)).toEqual([model,model,small,model,model]);
+  expect(calls[2].data).toMatchObject({goal:job.plan.draft,constraints:["Do not publish and contact clients."]});
+  expect(JSON.stringify(calls[2])).not.toContain("missing form");
+  expect(JSON.stringify(calls[3])).not.toContain("welcome");
+  expect(JSON.stringify(calls)).not.toContain("Private");
+  expect(sources).toEqual([]);
+  page.privateDraft="We have 42 staff already.";
+  const corrected=(await store.run({...execute,action:"kenCorrect",role:"draft",feedback:"Check the tone",
+    limit:7,revision:review.revision})).data;
+  expect(corrected.objective.answers[0].warnings).toContain("unverified_reference");
+  expect(corrected.objective.answers[1]).toEqual(review.objective.answers[1]);
+  expect((await store.run({...execute,action:"kenAccept",checkedFacts:true,revision:corrected.revision})).error).toBe("opc_invalid");
+});
+
+it.each([
+  ["draft","I cannot draft the requested post."],
+  ["draft","Send an email to the customer immediately."],
+  ["missing","Please provide the source text for the translation."],
+  ["unknown","Here is an internal note."],
+])("blocks approval of an unfinished private output %s %s",async(state,reply)=>{
+  const {store,execute,page}=await setup([],"Write a memo and translate the instructions.",undefined,
+    {private:{p0:"draft",p1:"draft"}});
+  page.privateDraft=reply;
+  page.draftState=state;
+  const data=(await store.run(execute)).data;
+  expect(data.objective.answers[0].warnings.length).toBeGreaterThan(0);
+  expect((await store.run({...execute,action:"kenAccept",checkedFacts:true,revision:data.revision})).error).toBe("opc_invalid");
+});
+
+it("can combine related outputs into a private draft without requiring a preset department",async()=>{
+  const request="We teach pottery. Prepare an outline and write a welcome note. Never publish.";
+  const {job,store,execute,calls}=await setup([],request,undefined,
+    {private:{p0:"context",p1:"draft",p2:"draft"}});
+  expect(job.roles).toEqual(["draft"]);
+  expect(job.plan.draft).toBe("Prepare an outline\nwrite a welcome note.");
+  expect(job.unassigned).toEqual(["We teach pottery."]);
+  const review=(await store.run(execute)).data.objective;
+  expect(review.status).toBe("review");
+  expect(calls).toHaveLength(4);
+  expect(calls[2].data.goal).toBe(job.plan.draft);
+  const {reusableTeam}=await import("./opc-usage.mjs");
+  expect(reusableTeam(review)).toMatchObject({draft:job.plan.draft,trialContext:job.trialContext,
+    unassigned:job.unassigned,models:{draft:model}});
+});
+
+it.each(["sales","finance","research","film","unknown"])("cannot let an extra planning field enable %s",async role=>{
+  const {job,calls,sources}=await setup(["operations"],"Prepare a memo and test our form.",undefined,
+    {private:{p0:role,p1:"operations"}});
+  expect(job.status).toBe("blocked");
+  expect(calls).toHaveLength(2);
+  expect(sources).toEqual([]);
+});
 
 it("binds assignments to distinct owner requests and keeps unrelated work out of an internal test",async()=>{
   const request="Check policy, write a promo and test whether buyers requested a quote. Do not publish.";
@@ -120,6 +204,9 @@ it("keeps quoted examples and indivisible goals together",async()=>{
   const roles=["marketing","operations"];
   expect(assignmentParts("Compare “slow and steady” with “fast and light”.",roles)).toBeUndefined();
   expect(assignmentParts("Design a workflow",roles)).toBeUndefined();
+  expect(assignmentParts("Compare 'slow and steady' with 'fast'.",roles)).toBeUndefined();
+  expect(assignmentParts("Review policy and test interest. Do not publish and contact anyone.",roles))
+    .toEqual({p0:"Review policy",p1:"test interest.",p2:"Do not publish and contact anyone."});
   expect(assignmentParts("Write a brief and test it.",["operations"])).toBeUndefined();
   expect(assignmentParts("Viết nội dung và thử nhu cầu. Không đăng.",roles)).toEqual({
     p0:"Viết nội dung",p1:"thử nhu cầu.",p2:"Không đăng.",

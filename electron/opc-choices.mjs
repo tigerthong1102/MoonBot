@@ -115,9 +115,14 @@ export function usableFilmCopy(text,title) {
   const normalize=value=>value.normalize("NFC").toLowerCase().replace(/\s+/gu," ").trim();
   const copy=normalize(text),name=normalize(title);
   if (!name || !copy.includes(name) || copy.replace(name,"").trim().length<10) return false;
-  const refusal=/\b(?:i|we) (?:cannot|can['’]t|refuse to|(?:am |are )?unable to) (?:write|comply|fulfil[l]?|assist|provide|help|complete|create|generate|respond|process)\b/u;
+  return !declinesWork(copy);
+}
+
+export function declinesWork(text) {
+  const copy=text.normalize("NFC").toLowerCase().replace(/\s+/gu," ").trim();
+  const refusal=/\b(?:i|we) (?:cannot|can['’]t|refuse to|(?:am |are )?unable to) (?:write|draft|comply|fulfil[l]?|assist|provide|help|complete|create|generate|respond|process)\b/u;
   const rejected=/(?:không thể (?:thực hiện|đáp ứng|xử lý) (?:được )?yêu cầu|(?:tôi|chúng tôi|mình) không thể (?:hỗ trợ|giúp|cung cấp|viết|tạo)|dữ liệu đầu vào.{0,80}vi phạm chính sách)/u;
-  return !refusal.test(copy) && !rejected.test(copy);
+  return refusal.test(copy) || rejected.test(copy);
 }
 
 export function campaignReview(fields,answer,warnings,invitation) {
@@ -178,7 +183,7 @@ const trialMetrics={
 };
 export const operationsSchema={metric:choices(trialMetrics)};
 
-function proposesOutreach(text) {
+export function proposesOutreach(text) {
   const value=text.normalize("NFC").toLowerCase().replace(/\s+/gu," ")
     .replace(/\b(?:do not|don't|never|without) (?:call(?:ing)?|messag(?:e|ing)|phon(?:e|ing)|text(?:ing)?|send(?:ing)?|contact(?:ing)?|publish(?:ing)?|email(?:ing)?)\b/gu,"")
     .replace(/(?:không|chưa) (?:gửi|nhắn tin|liên hệ|gọi điện|gọi cho|đăng (?:bài|tải|lên))(?=\s|$|[.!?,;])/gu,"")

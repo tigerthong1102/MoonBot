@@ -65,7 +65,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   const scope={id,revision,confirm:id,objective:o?.id,attempt:o?.attempt};
   const box=node("section");
   box.dataset.ken="";
-  const names={ken:"Ken",film:t("kenGoal.film"),sales:t("kenGoal.sales"),operations:t("kenGoal.operations"),
+  const names={ken:"Ken",draft:t("kenGoal.draftRole"),film:t("kenGoal.film"),sales:t("kenGoal.sales"),operations:t("kenGoal.operations"),
     marketing:t("kenGoal.marketing"),finance:t("kenGoal.finance"),research:t("kenGoal.research")};
   const states={planning:t("kenGoal.planning"),proposed:t("kenGoal.proposed"),
     running:t("kenGoal.running"),review:t("kenGoal.review"),
@@ -179,6 +179,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   if (data.goalUsage) box.append(costPanel(data,{node,t,locale,button,scope,request}));
   if (o.outcome) line(t("kenGoal.reported"),measurementSummary(o.outcome,t,locale));
   if (o.missing?.length) line(t("kenGoal.missing"),o.missing.map(k=>names[k]).join(", "));
+  if (o.unassigned?.length) line(t("kenGoal.unassigned"),o.unassigned.join("\n"));
   if (o.found?.length) line(t("kenGoal.found"),o.found.map(x=>x.text).join("\n"));
   const modelFields=new Map(),changedModels=new Map();
   if (o.plan) {

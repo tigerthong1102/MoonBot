@@ -422,7 +422,6 @@ export function inference(s, config, api = openRouter()) {
       check(matchesPolicy(policy, guardrail, approved), "guardrail_review");
       const capacity = await confirmRoute(api, model, rows);
       selected = {
-        // Draft input is bounded before JSON escaping. Reserve the entire wire payload below.
         maxInput: record || scheduled ? Math.min(capacity, 15000) : capacity,
         pin: canonical(model),
         provider: "OpenAI",

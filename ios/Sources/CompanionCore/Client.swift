@@ -790,10 +790,38 @@ public struct CompanionClient: Sendable {
         public let active: Bool
 
         var valid: Bool {
-            !period.isEmpty && !name.isEmpty && !models.isEmpty && models.allSatisfy { !$0.isEmpty }
+            !period.isEmpty && !name.isEmpty && (!active || !models.isEmpty) && models.allSatisfy { !$0.isEmpty }
                 && end > 0 && allowance > 0 && used >= 0 && pending >= 0
                 && remaining == max(0, max(0, allowance - used) - pending)
         }
+    }
+
+    public struct PlanTurn: Decodable, Sendable {
+        let account, task: String
+        let steps: Int
+        let continuation: String?
+        public let done: Bool
+        public let reply: String
+        public let commercial: PlanUsage
+    }
+
+    public func planChat(account: String, plan: PlanUsage, model: String, text: String, prior: PlanTurn?) async throws -> PlanTurn {
+        let step = prior?.steps ?? 0
+        guard plan.active, plan.remaining > 0, plan.models.contains(model), !account.isEmpty,
+              !text.isEmpty, text.utf8.count <= 6000, step < 30,
+              prior == nil || (prior?.account == account && prior?.commercial.period == plan.period && prior?.done == false)
+        else { throw URLError(.badURL) }
+        let task = prior?.task ?? UUID().uuidString.lowercased()
+        var body: [String: Any] = ["account": account, "period": plan.period, "operation": "step", "kind": "chat",
+                                  "budget": 50000, "step": step, "task": task, "text": text, "model": model]
+        body["continuation"] = prior?.continuation
+        var request = try makeRequest("POST", "/api/commercial-work", body: body)
+        request.timeoutInterval = 300
+        let turn = try await send(request, as: PlanTurn.self)
+        guard turn.account == account, turn.task == task, turn.steps == step + 1,
+              turn.done || turn.continuation?.isEmpty == false, turn.commercial.valid,
+              turn.commercial.period == plan.period, !turn.reply.isEmpty else { throw URLError(.cannotParseResponse) }
+        return turn
     }
 
     public struct PlanReply: Decodable, Sendable {

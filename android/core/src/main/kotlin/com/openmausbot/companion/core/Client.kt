@@ -840,10 +840,34 @@ class CompanionClient(
         val used: Long, val pending: Long, val remaining: Long, val active: Boolean, val models: List<String>,
     ) {
         init {
-            require(period.isNotEmpty() && name.isNotBlank() && end > 0 && models.isNotEmpty() && models.none { it.isBlank() })
+            require(period.isNotEmpty() && name.isNotBlank() && end > 0 && (!active || models.isNotEmpty()) && models.none { it.isBlank() })
             require(allowance > 0 && used >= 0 && pending >= 0)
             require(remaining == ((allowance - used).coerceAtLeast(0) - pending).coerceAtLeast(0))
         }
+    }
+
+    @Serializable
+    data class PlanTurn(
+        val account: String, val task: String, val steps: Int, val done: Boolean, val reply: String,
+        val commercial: PlanUsage, val continuation: String? = null,
+    )
+
+    suspend fun planChat(account: String, plan: PlanUsage, model: String, text: String, prior: PlanTurn?): PlanTurn {
+        val step = prior?.steps ?: 0
+        require(account.isNotBlank() && plan.active && plan.remaining > 0 && model in plan.models)
+        require(step in 0..29 && text.isNotBlank() && text.toByteArray().size <= 6000)
+        require(prior == null || prior.account == account && prior.commercial.period == plan.period && !prior.done)
+        val task = prior?.task ?: java.util.UUID.randomUUID().toString()
+        val request = makeRequest("POST", "/api/commercial-work", body = buildJsonObject {
+            put("account", account); put("period", plan.period); put("operation", "step"); put("kind", "chat")
+            put("task", task); put("step", step); put("model", model); put("text", text); put("budget", 50000)
+            prior?.continuation?.let { put("continuation", it) }
+        })
+        val result: PlanTurn = send(request, twinRequestClient(300).newBuilder().retryOnConnectionFailure(false).build())
+        require(result.account == account && result.task == task && result.steps == step + 1)
+        require(result.commercial.period == plan.period && result.reply.isNotBlank())
+        require(result.done || !result.continuation.isNullOrBlank())
+        return result
     }
 
     @Serializable

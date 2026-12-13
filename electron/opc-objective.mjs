@@ -12,6 +12,11 @@ const rolesLimit=roles=>roles.length+6;
 const offer=value=>/miễn phí|giảm giá|chiết khấu|tặng kèm|\b(free|discount|complimentary|guaranteed)\b/iu.test(value.normalize("NFC"));
 const chief={id:"ken",name:"Ken",chiefOfStaff:true};
 
+function dependencyOrder(roles) {
+  return roles.includes("research") && roles.includes("marketing")
+    ? ["research",...roles.filter(role=>role!=="research")] : roles;
+}
+
 async function research(http,signal) {
   const url="https://n8n.io/pricing/";
   const response=await http(url,{signal,redirect:"error",credentials:"omit"});
@@ -87,14 +92,12 @@ export function localObjectives(http,execute) {
         check(!objective && plain(goal,400) && Array.isArray(roles) && roles.length>0 && roles.length<=5 &&
           new Set(roles).size===roles.length && roles.every(k=>specialistIds.includes(k) && objectiveContract(k,record.profile).ready) &&
           (!roles.includes("research") || body.publicResearch===true) && plain(model,161),"opc_invalid");
-        const ordered=roles.includes("research") && roles.includes("marketing")
-          ? ["research",...roles.filter(role=>role!=="research")] : roles;
-        objective={id:randomUUID(),goal,roles:ordered,model,source:record.profile.updatedAt,createdAt:Date.now(),
+        objective={id:randomUUID(),goal,roles:dependencyOrder(roles),model,source:record.profile.updatedAt,createdAt:Date.now(),
           status:"planning",calls:[],limit:roles.length+2,answers:[],providerCostMicros:0};
       } else {
         check(action==="kenApprove" && objective?.status==="proposed" && objective.id===body.objective &&
           objective.source===record.profile.updatedAt && body.limit===objective.limit && body.model===objective.model);
-        objective={...objective,status:"running",approvedAt:Date.now()};
+        objective={...objective,roles:dependencyOrder(objective.roles),status:"running",approvedAt:Date.now()};
       }
       save({...objective,attempt:randomUUID()});
       started=true;
@@ -154,8 +157,6 @@ export function localObjectives(http,execute) {
             finance:vi?"Giải thích dòng tiền đã đối chiếu.":"Explain the reconciled cash flow.",
           })[key];
         }
-        // A generated assignment can echo internal targets. Sales gets only
-        // the customer question and approved product facts, even on revision.
         if (roles.includes("sales")) plan.sales=vi
           ?"Trả lời đúng câu hỏi của khách theo sản phẩm đã xác minh. Nêu phần cần hỏi lại."
           :"Answer the inquiry using verified product facts. Identify what needs confirmation.";
@@ -189,8 +190,6 @@ export function localObjectives(http,execute) {
           const reference=objective.answers.find(a=>a.key==="research");
           const linked=key==="marketing" && roles.includes("research");
           if (linked) check(reference?.evidence);
-          // Revise the interpretation against the same captured page. A new
-          // source requires a new plan, never silently change the campaign.
           const evidence=key==="research" ? reference?.evidence ?? await research(http,signal)
             : linked ? reference.evidence : undefined;
           const directions={

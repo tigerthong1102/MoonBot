@@ -196,3 +196,18 @@ it("keeps the internal price sheet name outside the customer response while reta
   expect(JSON.stringify(prompts[1])).not.toContain("Staff catalog");
   expect(review.objective.answers[0].source).toBe("Staff catalog 13/12");
 });
+it("orders an already persisted proposal at approval without adding roles or increasing its limit",async()=>{
+  const {localObjectives}=await import("./opc-objective.mjs");
+  const id=randomUUID(),source=Date.now();
+  let data={id,revision:2,profile:{...profile,updatedAt:source},objective:{id:"saved",source,model,limit:4,
+    roles:["marketing","research"],status:"proposed",calls:[{id:"root"}],answers:[],plan:{research:"Compare",marketing:"Draft"}}};
+  const seen=[];
+  const runner=localObjectives(async url=>{seen.push(url);throw Error("offline");},(body,_,objective)=>{
+    if (body.action==="kenCommit") data={...data,revision:data.revision+1,objective};
+    return {data};
+  });
+  const result=await runner.handle({action:"kenApprove",id,confirm:id,revision:2,objective:"saved",model,limit:4});
+  expect(result.data.objective.roles).toEqual(["research","marketing"]);
+  expect(result.data.objective.limit).toBe(4);
+  expect(seen).toEqual(["https://n8n.io/pricing/"]);
+});

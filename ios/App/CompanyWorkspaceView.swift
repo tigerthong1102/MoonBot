@@ -16,6 +16,7 @@ struct CompanyWorkspaceView: View {
     @State private var preview = false
     @State private var failed = false
     @State private var kenLimited = false
+    @State private var kenTooLong = false
     @State private var busy = false
     @State private var ticket = UUID()
     @State private var preparedID: String?
@@ -72,6 +73,9 @@ struct CompanyWorkspaceView: View {
         .alert("Ken is temporarily unavailable. Check your allowance or try again later.", isPresented: $kenLimited) {
             Button("OK", role: .cancel) { }
         }
+        .alert("Shorten your question or remove an attachment.", isPresented: $kenTooLong) {
+            Button("OK", role: .cancel) { }
+        }
         .interactiveDismissDisabled(busy)
         .onChange(of: current, initial: true) { _, valid in if !valid { dismiss() } }
         .onChange(of: phase, initial: true) { _, value in
@@ -79,6 +83,7 @@ struct CompanyWorkspaceView: View {
                 if current && !editing && !failed { run(nil) }
             } else {
                 kenLimited = false
+                kenTooLong = false
                 ticket = UUID()
                 if busy { failed = true; editing = false; preview = false }
                 busy = false
@@ -259,6 +264,10 @@ struct CompanyWorkspaceView: View {
                 }
             } catch {
                 guard ticket == request, current else { return }
+                if case .kenPlan = action, case APIError.status(code: 409, message: "invalid_work") = error {
+                    kenTooLong = true
+                    return
+                }
                 if case .kenPlan = action, case APIError.status(code: 429, message: _) = error {
                     kenLimited = true
                     return

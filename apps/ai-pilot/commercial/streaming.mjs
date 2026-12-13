@@ -1,5 +1,6 @@
 import { consumeMobileStream } from "../mobile-stream.mjs";
 import { requireState as check } from "./periods.mjs";
+import { canonical, models } from "./model-routes.mjs";
 import { Fault } from "../ledger.mjs";
 
 export async function receiveChat(response, model, onDelta, remember) {
@@ -16,7 +17,9 @@ export async function receiveChat(response, model, onDelta, remember) {
         received = true;
       }
       check(
-        [model, model + "-2025-04-14"].includes(event.model) && event.usage?.is_byok !== true,
+        models.includes(model) &&
+          [model, canonical(model)].includes(event.model) &&
+          event.usage?.is_byok !== true,
         "pending_reconciliation",
       );
       return event;

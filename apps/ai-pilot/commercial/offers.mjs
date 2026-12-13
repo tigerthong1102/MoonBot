@@ -1,8 +1,10 @@
 import { Fault } from "../ledger.mjs";
 import { plans, planFor } from "./catalog.mjs";
-
-export const models = Object.freeze(["openai/gpt-4.1-nano", "openai/gpt-4.1-mini"]);
-const initial = plans.map((p) => ({ ...p, available: true, models, daily: null, weekly: null, concurrency: 1 }));
+import { models, originalModels } from "./model-routes.mjs";
+export { models };
+const initial = plans.map((p) => ({
+  ...p, available: true, models: originalModels, daily: null, weekly: null, concurrency: 1,
+}));
 function check(ok, code = "invalid_catalog") {
   if (!ok) throw new Fault(409, code);
 }

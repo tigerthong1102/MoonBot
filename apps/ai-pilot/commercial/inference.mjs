@@ -8,7 +8,7 @@ import { digest, Fault } from "../ledger.mjs";
 import { boundedRequest, maximumCost } from "../router.mjs";
 import { requireState as check } from "./periods.mjs";
 
-import { models } from "./offers.mjs";
+import { canonical, models, workspaceModels } from "./model-routes.mjs";
 export { models };
 export function micros(value) {
   const m = /^(\d{1,8})(?:\.(\d{1,30}))?(?:e-(\d{1,2}))?$/.exec(String(value));
@@ -69,7 +69,6 @@ export function openRouter(http = fetch) {
     return response.json();
   };
 }
-const canonical = (model) => model + "-2025-04-14";
 async function confirmRoute(api, model, catalog) {
   const info = catalog.find((r) => r.id === model);
   const { data } = await api("models/" + model + "/endpoints");
@@ -100,13 +99,15 @@ async function confirmRoute(api, model, catalog) {
       "model_unavailable",
     );
 }
-export async function availableRoutes(api = openRouter()) {
+export async function availableRoutes(api = openRouter(), config = {}) {
+  const candidates = workspaceModels(config);
   const { data } = await api("models");
-  const results = await Promise.allSettled(models.map((model) => confirmRoute(api, model, data)));
-  return models.filter((_, i) => results[i].status === "fulfilled");
+  const results = await Promise.allSettled(candidates.map((model) => confirmRoute(api, model, data)));
+  return candidates.filter((_, i) => results[i].status === "fulfilled");
 }
 export function inference(s, config, api = openRouter()) {
   const { workspace, guardrail, management, master, owners } = config;
+  const approved = workspaceModels(config);
   const sandbox = s.environment === "sandbox";
   const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
   check(
@@ -257,8 +258,9 @@ export function inference(s, config, api = openRouter()) {
         policy.data.policy_type === "model_availability" &&
         policy.data.config.allowed_providers?.length === 1 &&
         policy.data.config.allowed_providers[0] === "openai" &&
-        policy.data.config.allowed_models?.includes(canonical(model)) &&
-        policy.data.config.allowed_models.every((x) => models.map(canonical).includes(x)) &&
+        Array.isArray(policy.data.config.allowed_models) &&
+        policy.data.config.allowed_models.includes(canonical(model)) &&
+        policy.data.config.allowed_models.every((x) => approved.map(canonical).includes(x)) &&
         assignments.data.policy_ids.length === 1 &&
         assignments.data.policy_ids[0] === guardrail,
       "guardrail_review",
@@ -349,7 +351,7 @@ export function inference(s, config, api = openRouter()) {
     );
   }
   async function generate(owner, { id, model, ...content }, authorize, record, onDelta, scheduled = false) {
-    check(models.includes(model), "model_unavailable");
+    check(approved.includes(model), "model_unavailable");
     check(!sandbox || owners.includes(owner), "staging_only");
     const g = s.active(owner);
     s.catalog.permitted(g, model);

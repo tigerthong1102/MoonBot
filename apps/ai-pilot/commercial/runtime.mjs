@@ -56,7 +56,7 @@ export function serveCommercial(env, mobile) {
     };
     let checking;
     const update = () => {
-      checking ??= availableRoutes()
+      checking ??= availableRoutes(undefined, config)
         .then(remember, () => remember([]))
         .finally(() => {
           checking = undefined;

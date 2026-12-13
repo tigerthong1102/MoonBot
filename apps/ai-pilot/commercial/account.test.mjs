@@ -78,8 +78,26 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
   const profile = await (await post("/account", a)).json();
   assert.equal(profile.email, "a@example.org");
   assert.equal((await post("/admin", a)).status, 403);
-  assert.equal((await post("/referral", b, { code: profile.code })).status, 200);
-  assert.equal((await post("/referral", a, { code: profile.code })).status, 409);
+  assert.equal(
+    (await post("/referral", b, { code: profile.code, version: profile.referralTerms.version })).status,
+    200,
+  );
+  assert.equal(
+    (await post("/referral", a, { code: profile.code, version: profile.referralTerms.version })).status,
+    409,
+  );
+  const change = {
+    action: "policy",
+    subject: 1,
+    confirm: "policy:1",
+    terms: { ...dashboard.policy, holdDays: 7 },
+  };
+  assert.equal((await post("/admin", a, change)).status, 403);
+  assert.equal((await post("/admin", admin, change)).status, 200);
+  assert.equal((await post("/admin", admin, change)).status, 409);
+  assert.equal((await post("/referral", a, { code: profile.code, version: 1 })).status, 409);
+  assert.equal(s.referrals.policy().holdDays, 7);
+  assert.equal(s.referrals.policy(1).holdDays, 30);
   assert.equal((await post("/logout", a)).status, 200);
   assert.equal((await post("/account", a)).status, 401);
   assert.equal((await post("/account", b)).status, 200);

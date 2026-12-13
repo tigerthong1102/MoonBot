@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Fault } from "../ledger.mjs";
-import { opcReferrals } from "../opc-commercial.mjs";
+import { commissions } from "./commissions.mjs";
 import { planFor } from "./catalog.mjs";
 
 export function requireState(ok, code = "review_required") {
@@ -43,7 +43,7 @@ export function periods(ledger, environment) {
     }
     requireState(get("SELECT environment FROM ai_authority").environment === environment, "wrong_environment");
   });
-  const referrals = opcReferrals(ledger, { opcSandboxCatalogVersion: "ai-v1" });
+
   const audit = (action, subject, detail) =>
     run(
       "INSERT INTO ai_history(at,action,subject,detail) VALUES(?,?,?,?)",
@@ -52,6 +52,7 @@ export function periods(ledger, environment) {
       subject,
       JSON.stringify(detail),
     );
+  const referrals = commissions({ ledger, get, run, audit });
   const contract = (owner) =>
     get(
       "SELECT c.*,o.state AS phase,o.sku,o.session,o.url,u.customer FROM ai_contracts c JOIN orders o ON o.id=c.orderId JOIN ai_customers u ON u.owner=c.owner WHERE c.owner=?",
@@ -157,22 +158,7 @@ export function periods(ledger, environment) {
         p.allowance,
       );
       run("INSERT INTO ai_periods(grantId,plan,fee,tax,invoice) VALUES(?,?,?,?,?)", id, p.id, fee, tax, invoice);
-      const referral = get(
-        "SELECT r.policy,r.basisPoints,k.owner FROM opc_referrals r JOIN opc_referral_codes k ON k.code=r.code WHERE r.buyer=? AND r.catalog='ai-v1'",
-        c.owner,
-      );
-      if (referral && last === null) {
-        requireState(referral.owner !== c.owner && referral.basisPoints === 1000);
-        run(
-          "INSERT INTO ai_commissions VALUES(?,?,?,?,?,'pending',?,NULL)",
-          payment,
-          referral.owner,
-          referral.policy,
-          p.amount,
-          Math.floor(p.amount / 10),
-          Date.now() + 30 * 86400000,
-        );
-      }
+      referrals.accrue(c.owner, payment, p);
       if (get("SELECT 1 FROM ai_adjustment_holds WHERE payment=?", payment))
         freezeInTransaction(payment, "prior_adjustment");
       audit("grant", id, { payment, plan, start, end });
@@ -182,7 +168,7 @@ export function periods(ledger, environment) {
   function freezeInTransaction(payment, reason) {
     run("UPDATE ai_periods SET frozen=1 WHERE grantId IN (SELECT id FROM grants WHERE payment=?)", payment);
     run(
-      "UPDATE ai_commissions SET state=CASE WHEN payout IS NULL THEN 'withheld' ELSE 'recover' END WHERE payment=?",
+      "UPDATE ai_commissions SET state=CASE WHEN payout IS NOT NULL OR state IN ('paid','recover') THEN 'recover' ELSE 'withheld' END WHERE payment=?",
       payment,
     );
     audit("hold", payment, reason);

@@ -52,6 +52,7 @@ function account(s, owner) {
       "SELECT state,count(*) n,sum(amount) amount FROM ai_commissions WHERE affiliate=? GROUP BY state",
       owner,
     ),
+    referralTerms: s.referrals.policy(),
     attributed: !!s.get("SELECT 1 FROM opc_referrals WHERE buyer=?", owner),
   };
 }
@@ -80,6 +81,8 @@ function dashboard(s) {
      (SELECT sum(a.held) FROM allocations a JOIN requests r ON a.owner=r.owner AND a.request=r.id WHERE a.grantId=g.id AND r.state='held') pending
      FROM ai_contracts c LEFT JOIN grants g ON g.orderId=c.orderId LEFT JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_keys k ON k.grantId=g.id ORDER BY g.spent DESC LIMIT 200`),
     events: s.all("SELECT id,kind,state,attempts FROM ai_events WHERE state<>'processed' LIMIT 100"),
+    policy: s.referrals.policy(),
+    payouts: s.all("SELECT * FROM ai_payouts ORDER BY recorded DESC LIMIT 100"),
     commissions: s.all("SELECT * FROM ai_commissions ORDER BY releaseAt DESC LIMIT 100"),
     history: s.all("SELECT * FROM ai_history ORDER BY id DESC LIMIT 50"),
   };
@@ -234,31 +237,22 @@ export function accountServer(
             const r = s.get("SELECT owner,request FROM ai_evidence WHERE generation=?", subject);
             check(r);
             await ai.reconcile(r.owner, r.request);
-          } else if (action === "approve" || action === "paid") {
-            s.ledger.tx(() => {
-              const row = s.get("SELECT * FROM ai_commissions WHERE payment=?", subject);
-              check(
-                row &&
-                  row.releaseAt <= Date.now() &&
-                  row.amount > 0 &&
-                  row.state === (action === "approve" ? "pending" : "approved"),
-              );
-              if (action === "paid") check(/^[A-Za-z0-9_-]{6,80}$/.test(body.reference ?? ""));
-              s.run(
-                "UPDATE ai_commissions SET state=?,payout=? WHERE payment=?",
-                action === "approve" ? "approved" : "paid",
-                action === "paid" ? body.reference : null,
-                subject,
-              );
-              s.audit(action, subject, owner);
-            });
+          } else if (action === "policy") {
+            s.referrals.publish(owner, subject, body.terms);
+          } else if (action === "approve") {
+            s.referrals.approve(owner, subject, body.reviewed);
+          } else if (action === "paid") {
+            check(subject === body.reference);
+            s.referrals.record(owner, body);
           } else throw new Fault(400, "unknown_control");
         }
         return json(dashboard(s));
       }
       check(config.owners.includes(owner), "staging_only");
-      if (path === "/referral") s.referrals.attribute(owner, body.code);
-      else if (path === "/budget") {
+      if (path === "/referral") {
+        check(Number.isSafeInteger(body.version), "stale_referral_policy");
+        s.referrals.attribute(owner, body.code, body.version);
+      } else if (path === "/budget") {
         const g = s.current(owner);
         check(
           g &&

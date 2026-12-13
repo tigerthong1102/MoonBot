@@ -12,6 +12,9 @@ const node = (parent, tag, text) => {
   return e;
 };
 const errors = {
+  stale_referral_policy: "Chính sách đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi xác nhận.",
+  payout_method: "Phương thức chưa được phê duyệt cho khoản này.",
+  payout_amount: "Tổng tiền không khớp hoặc chưa đạt ngưỡng.",
   router_429: "Nhà cung cấp đang giới hạn tốc độ. Lần này chưa tính phí. Hãy chờ rồi thử lại.",
   identity_unavailable: "Dịch vụ tài khoản đang bận. Hãy cập nhật lại sau.",
   service_paused: "Tạm dừng dịch vụ.",
@@ -95,6 +98,57 @@ async function manage(action, plan) {
   if (url) location.assign(url);
   else await refresh();
 }
+function referralSettings(root, terms, control) {
+  const section = node(root, "details", "");
+  node(section, "summary", "Chính sách giới thiệu · phiên bản " + terms.version);
+  node(
+    section,
+    "p",
+    "10% giá chưa thuế. Thay đổi áp dụng cho lượt xác nhận mới. Bỏ chọn phương thức để dừng ghi nhận chi trả theo phương thức đó.",
+  );
+  function field(label, value, kind = "number") {
+    const input = node(node(section, "label", label), "input", "");
+    input.type = kind;
+    if (kind === "checkbox") input.checked = value;
+    else input.value = value;
+    return input;
+  }
+  const periodCount = field("Số kỳ tính từ lần trả đầu tiên, gồm gia hạn (1–120)", terms.periods);
+  const days = field("Số ngày chờ xét duyệt", terms.holdDays);
+  const minimum = field("Chi trả tối thiểu mỗi đợt (cent USD)", terms.minimumCents);
+  const review = field("Yêu cầu xác nhận kiểm tra gian lận", terms.fraudReview, "checkbox");
+  const selects = (values, chosen) =>
+    values.map(([id, label]) => [id, field(label, chosen.includes(id), "checkbox")]);
+  const methods = selects(
+    [
+      ["bank_transfer", "Chuyển khoản"],
+      ["paypal", "PayPal"],
+    ],
+    terms.methods,
+  );
+  const eligible = selects(
+    [
+      ["plus", "Plus"],
+      ["super", "Super"],
+      ["ultra", "Ultra"],
+    ],
+    terms.eligiblePlans,
+  );
+  const selected = (entries) => entries.filter(([, input]) => input.checked).map(([id]) => id);
+  action(section, "Lưu phiên bản mới", () =>
+    control("policy", terms.version, {
+      terms: {
+        periods: periodCount.valueAsNumber,
+        renewals: periodCount.valueAsNumber > 1,
+        holdDays: days.valueAsNumber,
+        minimumCents: minimum.valueAsNumber,
+        methods: selected(methods),
+        eligiblePlans: selected(eligible),
+        fraudReview: review.checked,
+      },
+    }),
+  );
+}
 function renderAdmin(data) {
   const root = el("admin");
   root.replaceChildren();
@@ -116,21 +170,34 @@ function renderAdmin(data) {
     const actionName = item.paused ? "resume" : "pause";
     action(root, (item.paused ? "Bật " : "Tạm dừng ") + item.scope, () => control(actionName, item.scope));
   }
+  referralSettings(root, data.policy, control);
   const subject = node(root, "input", "");
   subject.placeholder = "owner:ID, model:ID, mã giao dịch hoặc mã lần chạy";
   for (const op of ["pause", "resume", "disable", "recover", "reconcile", "approve", "paid"])
     action(root, op, () => control(op, subject.value));
-  async function control(op, target) {
+  async function control(op, target, extra = {}) {
+    if (op === "approve") {
+      extra.reviewed = window.confirm("Đã kiểm tra điều kiện và gian lận của giao dịch này?");
+      if (!extra.reviewed) return;
+    }
+    if (op === "paid") {
+      extra.payments = target.split(",").map((p) => p.trim());
+      extra.method = window.prompt("Phương thức đã dùng · bank_transfer hoặc paypal");
+      extra.amount = Number(window.prompt("Tổng tiền đã chuyển ngoài hệ thống, tính bằng cent USD"));
+      target = extra.reference = window.prompt("Mã thanh toán đã thực hiện bên ngoài");
+      if (!target) return;
+    }
     const confirm = op + ":" + target;
     if (window.prompt("Nhập chính xác để xác nhận " + confirm) !== confirm) return;
-    const reference = op === "paid" ? window.prompt("Mã thanh toán đã thực hiện bên ngoài") : null;
-    renderAdmin(await api("admin", { action: op, subject: target, confirm, reference }));
+
+    renderAdmin(await api("admin", { action: op, subject: target, confirm, ...extra }));
   }
   for (const [key, title] of Object.entries({
     accounts: "Tài khoản và kỳ sử dụng",
     holds: "Chờ đối soát",
     events: "Thông báo Paddle cần xử lý",
     commissions: "Hoa hồng",
+    payouts: "Đợt chi đã ghi nhận, không tự động chuyển tiền",
     history: "Nhật ký thao tác",
   })) {
     const section = node(root, "details", "");
@@ -244,12 +311,27 @@ async function refresh() {
   const ref = el("referral");
   ref.replaceChildren();
   node(ref, "p", location.origin + "/?ref=" + a.code);
-  node(ref, "p", "Thử nghiệm 10% doanh thu đủ điều kiện của lần đầu, chờ xét duyệt. Không trả tiền tự động.");
+  const terms = a.referralTerms;
+  node(
+    ref,
+    "p",
+    "Phiên bản " +
+      terms.version +
+      " · 10% doanh thu đủ điều kiện trong " +
+      terms.periods +
+      " kỳ đầu. Gói áp dụng · " +
+      (terms.eligiblePlans.join(", ") || "tạm dừng") +
+      ". Chờ " +
+      terms.holdDays +
+      " ngày để xét duyệt. Tối thiểu $" +
+      terms.minimumCents / 100 +
+      " mỗi đợt. Không trả tiền tự động.",
+  );
   for (const r of a.referrals) node(ref, "p", r.state + " · " + r.n + " · $" + r.amount / 100);
   const code = new URLSearchParams(location.search).get("ref");
   if (code && !a.attributed && a.state === "none")
     action(ref, "Xác nhận người giới thiệu", async () => {
-      await api("referral", { code });
+      await api("referral", { code, version: terms.version });
       await refresh();
     });
   const history = el("history");

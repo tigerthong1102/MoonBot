@@ -33,7 +33,7 @@ async function setup() {
   const due = () => s.run("UPDATE ai_schedules SET nextAt=?", Date.now());
   return { ...f, proof, create, jobs, edit, enable, due };
 }
-test("commercial routine uses the consented period after restart and records one scheduled charge", async () => {
+test("a restart before model discovery refreshes charges the consented period exactly once", async () => {
   const { s, calls, create, edit, enable, due } = await setup();
   await assert.rejects(edit({ ...enable, consent: "schedule-managed-ai" }));
   await assert.rejects(edit({ ...enable, runs: 3 }));
@@ -43,7 +43,6 @@ test("commercial routine uses the consented period after restart and records one
   assert.ok(!stored.issuerProof.includes("qa-proof"));
   assert.equal((await edit({ operation: "list" }, "b")).schedules.length, 0);
   due();
-  // The first public catalog refresh has not completed. The live route is healthy.
   s.availableModels = () => [];
   const restarted = create();
   await Promise.all([restarted.tick(), restarted.tick()]);

@@ -41,8 +41,6 @@ export function recurring(s, ai, config, master, issuer = mobileScheduleIssuer(c
     routinePrompt: (r) => decode(r.owner, r.id, "text", r.prompt),
     reconcile: ai.reconcile,
     async run(owner, id, request, limits, stream, hooks) {
-      // The discovery cache can still be cold after a restart. The inference gateway
-      // checks the live route and policy for this exact model before every dispatch.
       const current = s.active(owner);
       checkModel(current, request.model, [request.model]);
       const grant = current.id;
@@ -83,8 +81,8 @@ export function recurring(s, ai, config, master, issuer = mobileScheduleIssuer(c
     check(["quote", "enable"].includes(op) && body.runs >= 1 && body.runs <= 3, "invalid_routine");
     const g = s.active(owner);
     check(g.id === body.period, "period_changed");
-    // Older clients request a Mini quote without a model. Enabling still requires the exact quoted ID.
-    const model = op === "quote" && body.model === undefined ? "openai/gpt-4.1-mini" : body.model;
+    const legacyMiniQuote = op === "quote" && body.model === undefined;
+    const model = legacyMiniQuote ? "openai/gpt-4.1-mini" : body.model;
     checkModel(g, model);
     const issued = await jobs.issueProof(token);
     await authorize();

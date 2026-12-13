@@ -1,8 +1,11 @@
 import { Fault } from "../ledger.mjs";
 import { plans, planFor } from "./catalog.mjs";
-
-export const models = Object.freeze(["openai/gpt-4.1-nano", "openai/gpt-4.1-mini"]);
-const initial = plans.map((p) => ({ ...p, available: true, models, daily: null, weekly: null, concurrency: 1 }));
+import { models, originalModels } from "./model-routes.mjs";
+import { routeId } from "./live-routes.mjs";
+export { models };
+const initial = (followWorkspace) => plans.map((p) => ({
+  ...p, available: true, models: followWorkspace ? ["*"] : originalModels, daily: null, weekly: null, concurrency: 1,
+}));
 function check(ok, code = "invalid_catalog") {
   if (!ok) throw new Fault(409, code);
 }
@@ -18,7 +21,7 @@ function validate(p, base) {
       typeof available === "boolean" &&
       Array.isArray(approved) &&
       approved.length > 0 &&
-      approved.every((m) => models.includes(m)) &&
+      ((approved.length === 1 && approved[0] === "*") || approved.every(routeId)) &&
       new Set(approved).size === approved.length &&
       limit(daily) &&
       limit(weekly) &&
@@ -39,12 +42,12 @@ export function planWindows(p) {
   ];
 }
 
-export function offers({ ledger, get, run, audit }) {
+export function offers({ ledger, get, run, audit, followWorkspace }) {
   ledger.tx(() => {
     ledger.db.exec(`CREATE TABLE IF NOT EXISTS ai_catalog(revision INTEGER PRIMARY KEY,terms TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS ai_rates(revision INTEGER PRIMARY KEY,plan TEXT NOT NULL,price TEXT UNIQUE NOT NULL,amount INTEGER NOT NULL,allowance INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS ai_usage_window ON requests(owner,created);`);
-    run("INSERT OR IGNORE INTO ai_catalog VALUES(1,?)", JSON.stringify(initial));
+    run("INSERT OR IGNORE INTO ai_catalog VALUES(1,?)", JSON.stringify(initial(followWorkspace)));
   });
   function rates(revision) {
     return plans.map((p) => {
@@ -115,7 +118,7 @@ export function offers({ ledger, get, run, audit }) {
   }
   function permitted(g, model) {
     const p = read(g.revision).plans.find((x) => x.id === g.plan);
-    check(p?.models.includes(model), "model_unavailable");
+    check(routeId(model) && (p?.models[0] === "*" || p?.models.includes(model)), "model_unavailable");
     return p;
   }
   function admit(g, model, amount) {

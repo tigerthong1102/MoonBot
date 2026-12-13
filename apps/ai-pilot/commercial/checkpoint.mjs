@@ -37,7 +37,7 @@ function locations(env) {
   return { backup, local, file, binding: join(local, "checkpoint-id") };
 }
 
-function lockBackup(paths, fresh) {
+function lockBackup(paths, fresh, claiming = false) {
   const { backup, binding } = paths;
   const registry = join(backup, "state.json");
   const owner = join(backup, "owner.sqlite");
@@ -49,6 +49,10 @@ function lockBackup(paths, fresh) {
   if (!fresh) check(lstatSync(owner).isFile(), "checkpoint_lock");
   const lock = new DatabaseSync(owner);
   try {
+    // Two simultaneous claimants can both hold transient read locks while
+    // opening SQLite. Let one finish, then read the latest generation under
+    // the exclusive lock. A long-running owner still blocks recovery.
+    if (claiming) lock.exec("PRAGMA busy_timeout=500");
     lock.exec("BEGIN EXCLUSIVE");
     const state = fresh ? null : JSON.parse(readFileSync(registry, "utf8"));
     if (!fresh) check(
@@ -130,7 +134,7 @@ export function commercialLedger(env, command) {
 
 export function recoveryCommand(env, command, ...args) {
   const paths = locations(env);
-  const vault = lockBackup(paths, false);
+  const vault = lockBackup(paths, false, command === "recover-cold");
   try {
     const { state, id } = vault;
     if (command === "recovery-status") {

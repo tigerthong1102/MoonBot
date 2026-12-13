@@ -78,3 +78,9 @@ Chỉ dùng trên máy chủ thử tách biệt. Chuẩn bị riêng hai cặp �
 Đặt STARTUPBOT_COMMERCIAL_SANDBOX=1 và AI_COMMERCIAL_PORT=8719 cho tiến trình node apps/ai-pilot/server.mjs serve của mobile, kèm biến thương mại như trên. Tiến trình này mở luôn dịch vụ thương mại ở cổng riêng. Không chạy thêm service.mjs serve cùng sổ. Nếu tắt cờ, giao diện mobile trở về các lựa chọn trước đây. Đặt hai cổng sau HTTPS đúng miền tương ứng. Không đưa biến khóa thương mại vào cấu hình pilot hay trình cài. Dừng bằng SIGTERM và kiểm tra hoàn tất cả hai bản xuất.
 
 Đăng nhập bằng tài khoản đã có gói, mở Số dư và mức sử dụng AI, chọn mô hình, nhập tin đã bỏ dữ liệu nhạy cảm rồi bấm Soạn phản hồi bằng hạn mức gói. Không tự gửi. Kiểm tra số đã dùng trên trang tài khoản. Khi mất kết nối, kiểm tra chi phí trước khi soạn lại. Mục này dùng được trong web mobile và cửa sổ tài khoản desktop dùng cùng trang. Các lựa chọn chat cũ vẫn dùng nguồn chi phí riêng. Không có nút mua gói ở đây. Cần kiểm tra trên bản đóng gói trước khi phát hành.
+
+## Theo dõi nguồn tiền
+
+Trong Quản lý thử nghiệm, bấm Kiểm tra ngân sách thử. Đọc trần toàn thời gian của đúng workspace và tình trạng số dư nếu có quyền. Trần này không phải số tiền còn lại. Giá trị toàn tài khoản có thể thay đổi do các sản phẩm khác. Không cấp thêm quyền chỉ để hiển thị số dư. Khi kết quả không xác định, kiểm tra trực tiếp Activity và Credits. Máy chủ yêu cầu xác nhận trần dương không quá 1 USD trước mỗi lượt suy luận thử. Không tự nạp tiền. Xem [OpenRouter OpenAPI](https://openrouter.ai/openapi.json).
+
+Sau một phút, mỗi khoản giữ có mã generation được kiểm tra lại tối đa tám lần, giãn dần tới một giờ giữa các lần. Tác vụ chỉ đọc bằng chứng chi phí, không gửi lại nội dung. Khi không có mã, hết lần thử hoặc chi phí không khớp, kiểm tra theo mã yêu cầu, tài khoản và thời gian trong Chờ đối soát. Không tự giải phóng phần giữ hay cấp thêm hạn mức.

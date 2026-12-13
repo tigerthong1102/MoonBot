@@ -1,3 +1,4 @@
+import { providerOperations, stagingBudget } from "./provider-operations.mjs";
 import { randomUUID } from "node:crypto";
 import { seal, open } from "../mobile-sessions.mjs";
 import { digest, Fault } from "../ledger.mjs";
@@ -281,6 +282,7 @@ export function inference(s, config, api = openRouter()) {
     Object.assign(body.provider, { only: ["OpenAI"], allow_fallbacks: false, data_collection: "deny" });
     const amount = maximumCost(body, limits);
     await authorize();
+    if (sandbox) await stagingBudget(api, management, workspace);
     const k = keyRow(g.id) ?? (await provision(g));
     const key = await verified(g, k, model);
     await authorize();
@@ -321,5 +323,5 @@ export function inference(s, config, api = openRouter()) {
       return { reply, pending: true };
     }
   }
-  return { draft, disable, recover, reconcile };
+  return { draft, disable, recover, reconcile, ...providerOperations(s, api, management, workspace, reconcile) };
 }

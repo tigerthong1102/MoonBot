@@ -69,7 +69,7 @@ function dashboard(s) {
   );
   const total = s.get("SELECT coalesce(sum(cost),0) AS amount FROM requests WHERE state='settled'").amount;
   const holds = s.all(
-    `SELECT r.owner,r.id,r.created,e.generation,a.held FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id WHERE r.state='held'`,
+    `SELECT r.owner,r.id,r.created,e.generation,a.held,q.attempts,q.nextAt FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id LEFT JOIN ai_retries q ON q.owner=r.owner AND q.request=r.id WHERE r.state='held'`,
   );
   const gross = rows.reduce((n, r) => n + planFor(r.plan).amount, 0);
   const processing = rows.some((r) => r.fee === null) ? null : rows.reduce((n, r) => n + r.fee, 0);
@@ -227,6 +227,11 @@ export function accountServer(
         });
       if (path === "/admin") {
         if (owner !== config.admin) throw new Fault(403, "admin_only");
+        if (body.action === "funding") {
+          const result = await ai.funding();
+          await authorize();
+          return json(result);
+        }
         if (body.action) {
           check(body.confirm === body.action + ":" + body.subject, "confirmation");
           const { subject, action } = body;

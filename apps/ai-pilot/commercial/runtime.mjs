@@ -39,8 +39,14 @@ export function serveCommercial(env, mobile) {
       );
       mobile.commercial = consumption(s, ai, config.owners);
     }
-    let pending;
+    let pending, settlement;
     const timer = setInterval(() => {
+      settlement ??= ai
+        .drain()
+        .catch(() => console.error("settlement_failed"))
+        .finally(() => {
+          settlement = null;
+        });
       pending ??= payments
         .drain()
         .catch(() => console.error("event_processing_failed"))
@@ -57,7 +63,7 @@ export function serveCommercial(env, mobile) {
     return () => {
       clearInterval(timer);
       server.close(async (error) => {
-        await pending;
+        await Promise.all([pending, settlement]);
         drained = !error;
       });
     };

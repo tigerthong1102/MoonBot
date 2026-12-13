@@ -1,4 +1,5 @@
 import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
+import {canRevise} from "./opc-revisions.js";
 import {adjust,intervention,assemble,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
 import {produceShort} from "./opc-film.mjs";
 import {campaignReview,campaignSchema,salesActionsFor,operationsSchema,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
@@ -15,7 +16,6 @@ import {installedModel,query} from "./opc-ollama.mjs";
 
 const check=(ok,code="opc_changed")=>{if(!ok)throw new Fault(409,code);};
 const plain=(s,n)=>typeof s==="string" && s.trim().length>0 && s.length<=n && !/[\p{Cc}]/u.test(s.replace(/[\t\n]/g,""));
-const rolesLimit=roles=>roles.length+6;
 function mentionsOffer(value,product) {
   const name=product?.normalize("NFC").toLowerCase();
   let text=value.normalize("NFC").toLowerCase();
@@ -109,7 +109,7 @@ export function localObjectives(http,execute) {
       if (correcting) {
         check(objective?.status==="review" && objective.id===body.objective && objective.roles.includes(body.role) &&
           objective.source===record.profile.updatedAt && body.model===objective.model && body.limit===objective.limit+2 &&
-          objective.limit<rolesLimit(objective.roles)+Number(!!objective.autoTeam) && plain(body.feedback,300),"opc_invalid");
+          canRevise(objective,body.role) && plain(body.feedback,300),"opc_invalid");
         correction={role:body.role,feedback:body.feedback,at:Date.now()};
         objective={...objective,limit:body.limit,correction,status:"running",summary:null};
       }
@@ -117,7 +117,7 @@ export function localObjectives(http,execute) {
         const {roles,goal,model}=body;
         if (auto) {
           check((!objective || (body.followUp && body.followUp===objective.id && objective.model===model)) && roles===undefined && plain(goal,400) && plain(model,161),"opc_invalid");
-          let outcome,priorVariable;
+          let outcome,priorVariable,baseline;
           if (body.followUp!==undefined) {
             const last=objective??record.previousGoals?.[0];
             check(last?.status==="accepted" && last.id===body.followUp && last.measurements?.length &&
@@ -125,9 +125,10 @@ export function localObjectives(http,execute) {
             const {metric,actual,target,gap}=last.measurements.at(-1);
             outcome={metric,actual,target,gap,reported:true};
             priorVariable=last.variable;
+            if (gap>0) baseline=last.answers.find(a=>a.key==="film")?.film;
           }
           objective={id:randomUUID(),goal,roles:[],model,locality:localBrief(record.location,record.profile.locale==="vi"),source:record.profile.updatedAt,createdAt:Date.now(),
-            autoTeam:true,outcome,priorVariable,replaces:body.followUp,status:"planning",calls:[],limit:2,answers:[],providerCostMicros:0};
+            autoTeam:true,outcome,priorVariable,baseline,replaces:body.followUp,status:"planning",calls:[],limit:2,answers:[],providerCostMicros:0};
         } else {
           check(!objective && plain(goal,400) && Array.isArray(roles) && roles.length>0 && roles.length<=5 &&
             new Set(roles).size===roles.length && roles.every(k=>specialistIds.includes(k) && objectiveContract(k,record.profile).ready) &&
@@ -185,6 +186,7 @@ export function localObjectives(http,execute) {
       if (auto) {
         const {roles,missing,found,source,lead}=await assemble(ask,objective.goal,record.profile,objective.outcome);
         current();
+        if (objective.baseline && !roles.includes("film")) roles.splice(Number(roles.includes("research")),0,"film");
         const models=await roster(http,signal,roles,objective.model,objective.digest);
         current();
         objective={...objective,roles,lead,missing,found,sourceUrl:source,roster:models,limit:roles.length+3};
@@ -250,7 +252,7 @@ export function localObjectives(http,execute) {
           if (key==="film") {
             const evidence=objective.answers.find(a=>a.key==="research");
             const result=await produceShort(ask,{goal,product:record.profile.product,audience:record.profile.audience,
-              locale:record.profile.locale,outcome:objective.outcome,experiment:objective.variable?objective.plan.strategy:undefined,correction:correction?.feedback},evidence);
+              locale:record.profile.locale,outcome:objective.outcome,experiment:objective.variable?objective.plan.strategy:undefined,correction:correction?.feedback},evidence,objective.baseline,objective.variable);
             const answer={...result,key,source:record.profile.source,task:objective.calls.at(-1).id};
             const answers=correction?objective.answers.map(a=>a.key===key?answer:a.key==="marketing"?
               {...a,warnings:[...new Set([...a.warnings,"stale_film"])]}:a):[...objective.answers,answer];

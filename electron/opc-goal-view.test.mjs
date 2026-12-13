@@ -17,7 +17,7 @@ it.each([
     status: "review", calls: [], limit: 4, roles,
     answers: roles.map((key) => ({ key, source: "local" })),
   };
-  const view = goalView({ objective }, { node, locale, t: (key) => key });
+  const view = goalView({ objective, profile: { question: "How much does delivery cost?" } }, { node, locale, t: (key) => key });
   const fields = [...view.querySelectorAll("textarea")];
   expect(fields).toHaveLength(2);
   fields.forEach((field, index) => {

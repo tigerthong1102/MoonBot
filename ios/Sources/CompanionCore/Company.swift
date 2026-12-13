@@ -10,16 +10,18 @@ public struct CompanyIndex: Decodable, Sendable {
 
 public struct CompanyRecord: Decodable, Sendable, Identifiable {
     public struct KenOffer: Decodable, Sendable {
-        public struct Window: Decodable, Sendable {
-            public let hours: Int
-            public let limit, remaining: Int64
-            public let nextAt: Int64?
-        }
         public let retryOf: String?
         public let period: String
         public let limit, available: Int64
         public let models: [String]
-        public let windows: [Window]
+        public let windows: [PlanWindow]
+
+        public var isConsistent: Bool {
+            !period.isEmpty && limit == 10_000 && available >= 0 &&
+                !models.isEmpty && Set(models).count == models.count &&
+                models.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } &&
+                PlanWindow.valid(windows, available: available)
+        }
     }
     public let ken: KenOffer?
     public struct Draft: Decodable, Identifiable, Sendable {
@@ -66,6 +68,7 @@ public enum CompanyAction: Sendable {
                   !record.tasks.contains(where: { $0.ken == true }), offer.models.contains(model), !model.isEmpty,
                   !offer.period.isEmpty, offer.limit == 10_000, offer.available >= offer.limit
             else { throw CocoaError(.coderInvalidValue) }
+            guard offer.isConsistent else { throw CocoaError(.coderInvalidValue) }
             body["action"] = "kenPlan"
             body["id"] = record.id
             body["confirm"] = record.id

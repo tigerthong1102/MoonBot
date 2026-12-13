@@ -42,13 +42,19 @@ private struct UsageSnapshot: View {
                     PlanDraft(connectionID: connectionID, revision: revision, account: usage.account, plan: plan, loaded: loaded)
                         .id([usage.account, plan.period])
                 }
-                LabeledContent {
-                    Text(verbatim: usageAmount(usage.available, locale: locale))
-                } label: { Text("Available for AI", tableName: "StartupBotMobile") }
-                if let expires = usage.expires {
-                    LabeledContent {
-                        Text(Date(timeIntervalSince1970: Double(expires) / 1000), format: .dateTime.year().month().day().hour().minute().timeZone())
-                    } label: { Text("Next credit expires", tableName: "StartupBotMobile") }
+                if usage.commercial == nil || usage.available != 0 || usage.expires != nil {
+                    Section {
+                        LabeledContent {
+                            Text(verbatim: usageAmount(usage.available, locale: locale))
+                        } label: { Text("Available for AI", tableName: "StartupBotMobile") }
+                        if let expires = usage.expires {
+                            LabeledContent {
+                                Text(Date(timeIntervalSince1970: Double(expires) / 1000), format: .dateTime.year().month().day().hour().minute().timeZone())
+                            } label: { Text("Next credit expires", tableName: "StartupBotMobile") }
+                        }
+                    } header: {
+                        if usage.commercial != nil { Text(verbatim: "StartupBot · Pilot") }
+                    }
                 }
                 Section {
                     LabeledContent {
@@ -98,7 +104,7 @@ private struct PlanDraft: View {
     let account: String
     let plan: CompanionClient.PlanUsage
     let loaded: UUID?
-    @State private var selected: String?
+    @State private var selected = ""
     @State private var message = ""
     @State private var reply = ""
     @State private var chatting = false
@@ -110,7 +116,7 @@ private struct PlanDraft: View {
 
     var body: some View {
         let current = latest ?? plan
-        let model = selected.flatMap { plan.models.contains($0) ? $0 : nil } ?? plan.models.first ?? ""
+        let model = current.models.contains(selected) ? selected : ""
         Section {
             LabeledContent {
                 Text(verbatim: usageAmount(current.availableNow, locale: locale))
@@ -121,12 +127,14 @@ private struct PlanDraft: View {
             LabeledContent {
                 Text(verbatim: usageAmount(current.remaining, locale: locale) + " / " + usageAmount(current.allowance, locale: locale))
             } label: { Text(verbatim: plan.name) }
+            PlanWindowRows(windows: current.windows ?? [])
             if current.active && current.availableNow > 0 {
                 Picker("Model", selection: Binding(get: { model }, set: { selected = $0 })) {
-                    ForEach(plan.models, id: \.self) { Text(verbatim: $0).tag($0) }
-                }.disabled(sending)
+                    Text(verbatim: "—").tag("")
+                    ForEach(current.models, id: \.self) { Text(verbatim: $0).tag($0) }
+                }.accessibilityIdentifier("managed-account-model").disabled(sending)
                 TextField("Message", text: $message, axis: .vertical).lineLimit(2...6).disabled(sending)
-                let blocked = sending || failed || current.pending > 0 || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                let blocked = model.isEmpty || sending || failed || current.pending > 0 || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 Button {
                     chatting = true
                     requestID = UUID().uuidString
@@ -161,7 +169,7 @@ private struct PlanDraft: View {
                 try Task.checkCancellation()
                 if chatting {
                     let result = try await session.mobileAccountRequest(connectionID: connectionID) { client in
-                        try await client.planChat(account: account, plan: plan, model: model, text: message, prior: prior)
+                        try await client.planChat(account: account, plan: current, model: model, text: message, prior: prior)
                     }
                     guard revision == session.clientRevision, !Task.isCancelled else { return }
                     latest = result.commercial
@@ -171,12 +179,31 @@ private struct PlanDraft: View {
                     return
                 }
                 let result = try await session.mobileAccountRequest(connectionID: connectionID) { client in
-                    try await client.planReply(account: account, plan: plan, model: model, text: message, id: id)
+                    try await client.planReply(account: account, plan: current, model: model, text: message, id: id)
                 }
                 guard revision == session.clientRevision, !Task.isCancelled else { return }
                 latest = result.commercial
                 reply = result.reply
             } catch { failed = true }
+        }
+    }
+}
+
+struct PlanWindowRows: View {
+    @Environment(\.locale) private var locale
+    let windows: [PlanWindow]
+
+    var body: some View {
+        ForEach(windows, id: \.hours) { window in
+            VStack(alignment: .leading) {
+                Text(verbatim: "\(window.hours) h · " + usageAmount(window.remaining, locale: locale)
+                     + " / " + usageAmount(window.limit, locale: locale))
+                if let next = window.nextAt {
+                    LabeledContent("Next partial reset") {
+                        Text(Date(timeIntervalSince1970: Double(next) / 1000), format: .dateTime)
+                    }
+                }
+            }.font(.footnote)
         }
     }
 }

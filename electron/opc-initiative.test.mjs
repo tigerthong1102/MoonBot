@@ -26,7 +26,7 @@ afterEach(()=>{
   for (const store of stores.splice(0)) store.close();
   for (const dir of dirs.splice(0)) rmSync(dir,{recursive:true,force:true});
 });
-async function setup(reply=i=>replies[i]) {
+async function setup(reply=i=>replies[i],override=()=>({})) {
   const dir=mkdtempSync(join(tmpdir(),"initiative-"));
   dirs.push(dir);
   const row={model,name:model,digest:"b".repeat(64),size:100,details:{format:"gguf"}};
@@ -43,7 +43,7 @@ async function setup(reply=i=>replies[i]) {
       expect(payload.tools).toBeUndefined();
       const index=calls.push(payload)-1;
       const content=JSON.stringify(await reply(index,opts.signal));
-      return Response.json({model,message:{content},done:true,done_reason:"stop",prompt_eval_count:30,eval_count:40});
+      return Response.json({model,message:{content},done:true,done_reason:"stop",prompt_eval_count:30,eval_count:40,...override(index,payload)});
     });
     stores.push(store);
     expect((await store.run({...auth,create})).data.unlocked).toBe(true);
@@ -191,6 +191,8 @@ it.each([["Kiểm tra đủ 2 bước","review"],["Kiểm tra đủ 3 bước","
   });
 
 it.each([["Kiểm tra xem đã ghi rõ ở mục 1 không.","review"],["Check step 2!","review"],
+  ["Đọc kỹ mục 2 trong bản nháp trước khi dùng.","review"],["Read item 2 in the draft before use.","review"],
+  ["Charge $3 for item 2 in the draft.","blocked"],["Đọc mục 3 trong bản nháp.","blocked"],
   ["Check step 3","blocked"],["Check item 1.5","blocked"],["Check item 1 USD","blocked"],
   ["Check item 1%","blocked"],["Charge $7 for item 2.","blocked"]])(
   "limits numbered references to existing draft labels in the review check: %s",async(check,status)=>{
@@ -228,6 +230,35 @@ it.each([false,true])("withholds an unapproved promise before review and checks 
   expect(calls).toHaveLength(3);
   if (!unsafe) expect(result.objective.initiative.review.final).toBe(audit.final);
 });
+
+it.each(["Thông tin khách hàng: ___","Contact details: ___","Phone number: ___","Ｅｍａｉｌ： ___"])(
+  "excludes unsolicited data fields from both drafts and the reviewer input: %s",async field=>{
+    const {store,calls,start}=await setup(i=>i===1?{...draft,work:field}:i===2?{...audit,final:field}:replies[i]);
+    const result=(await store.run(start)).data;
+    expect(result.objective.status).toBe("blocked");
+    expect(result.objective.initiative.maker.withheld).toBe(true);
+    expect(JSON.stringify(result)).not.toContain(field);
+    expect(JSON.stringify(calls)).not.toContain(field);
+    expect(calls).toHaveLength(3);
+  });
+
+it.each([[1,"length",true,"review",3],[0,"length",true,"blocked",1],
+  [2,"length",true,"blocked",3],[1,"length",false,"blocked",2],[1,"error",true,"blocked",2]])(
+  "uses only the reserved reviewer for an exhausted maker response (%i %s %s)",async(index,reason,full,status,total)=>{
+    const {store,calls,start}=await setup(undefined,(i,payload)=>i===index?{
+      done_reason:reason,eval_count:full?payload.options.num_predict:1,message:{content:'{"work":"partial-canary'}
+    }:{});
+    const result=(await store.run(start)).data;
+    expect(result.objective.status).toBe(status);
+    expect(JSON.stringify([result,calls])).not.toContain("partial-canary");
+    expect(calls).toHaveLength(total);
+    if (status==="review") {
+      expect(result.objective.initiative.maker.withheld).toBe(true);
+      expect(result.objective.initiative.review.final).toBe(audit.final);
+      expect(result.objective.calls[1].output).toBe(calls[1].options.num_predict);
+      expect(JSON.parse(calls[2].messages[1].content)).not.toHaveProperty("draft");
+    }
+  });
 
 it("gives the reviewer the prior accepted artifact and blocks a shortened copy after a failed question",async()=>{
   const first="Which sleeve of the jacket needs adjusting today?";

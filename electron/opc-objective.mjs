@@ -285,15 +285,20 @@ export function localObjectives(http,execute,skillRoot) {
         if (dependency) call.dependsOn.push(...[dependency].flat());
         save({...objective,previousCostReview:objective.costReview??objective.previousCostReview,costReview:undefined,
           digest:objective.digest??installed.digest,calls:[...objective.calls,call]});
+        const budget=objective.autoTeam?outputBudget(keys,constraints):768;
         const result=await query(http,"chat",signal,{model,format:format(keys,constraints),stream:false,think:false,
-          options:{num_ctx:4096,num_predict:objective.autoTeam?outputBudget(keys,constraints):768,temperature:0},messages});
+          options:{num_ctx:4096,num_predict:budget,temperature:0},messages});
         current();
-        const valid=result.model===model && result.done===true && result.done_reason==="stop" &&
+        const valid=result.model===model && result.done===true &&
           typeof result.message?.content==="string" && !result.message.tool_calls?.length &&
           [result.prompt_eval_count,result.eval_count].every(n=>Number.isSafeInteger(n)&&n>0);
         const receipt={...call,status:"returned",input:result.prompt_eval_count??null,output:result.eval_count??null,ms:Date.now()-call.startedAt};
         save({...objective,calls:[...objective.calls.slice(0,-1),receipt]});
         check(valid,"opc_local_failed");
+        // Discard a truncated maker draft. The already-budgeted reviewer can
+        // start from the brief. Never replay a call, or accept a partial answer.
+        if (objective.initiative && role==="maker" && result.done_reason==="length" && result.eval_count===budget) return null;
+        check(result.done_reason==="stop","opc_local_failed");
         const answer=JSON.parse(result.message.content);
         check(Object.keys(answer).length===keys.length && keys.every(k=>constraints?.[k]?.type==="array"?Array.isArray(answer[k]):plain(answer[k],1200)),"opc_local_failed");
         return answer;

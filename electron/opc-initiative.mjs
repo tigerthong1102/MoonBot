@@ -84,10 +84,10 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
       if (key==="assignment") value=value.replace(/(^|[\s:])([1-9]) (?=câu hỏi|questions?(?!\p{L}))/giu,"$1");
       const size=listSize(value);
       const count=size || (key==="check"?draftSize:0);
-      // A terminal reference to an existing item is a label, not a quantity.
+      // Match a reference to an existing label at the end or in the draft.
       // Never discard a digit with a following currency, decimal or unit.
       if (key==="check" && draftSize) {
-        value=value.replace(/(?:^|\s)(?:mục|bước|item|step) ([1-9])(?: không)?[?.!]?\s*$/iu,
+        value=value.replace(/(?:^|\s)(?:mục|bước|item|step) ([1-9])(?=(?: không)?[?.!]?\s*$| (?:trong bản nháp|in the draft)(?!\p{L}))/giu,
           (reference,index)=>Number(index)<=draftSize?"":reference);
       }
       if (!count) return value;
@@ -104,7 +104,10 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
     const copy=value.normalize("NFKC").replace(/[\u200c\u200d]/gu,"")
       .replace(/(?:^|\s)(?:không giảm giá|no discounts?|without discounts?)(?=[,.!?]|$)/giu," ");
     const comparison=/(?:^|[^\p{L}])(?:bền|lâu|nhanh|rẻ|tốt|an toàn|hiệu quả|tiết kiệm) hơn(?!\p{L})|\b(?:lasts? longer|more durable|outperforms?|faster than|cheaper than|better than)\b/iu;
-    if (comparison.test(copy)) return false;
+    // The initiative is a private, synthetic trial. Even a blank form
+    // must not introduce a request for a real customer's contact details.
+    const contactField=/(?:^|[^\p{L}])(?:thông tin (?:khách hàng|liên hệ|cá nhân)|họ (?:và )?tên|tên khách hàng|số điện thoại|sđt|địa chỉ|e-?mail(?: address)?|(?:customer|contact|personal) (?:details|information|info|name)|full name|phone(?: number)?|home address)\s*(?:[:_]|\.{3})/iu;
+    if (comparison.test(copy) || contactField.test(copy)) return false;
     return !mentionsOffer(copy,product) && !mentionsOffer(copy.replace(/để (?:đảm bảo|bảo đảm)/giu,""),product,true) &&
       !/giao ngay|giao hàng ngay|immediate delivery|ships? immediately|quà tặng|tặng quà|sẽ (?:được )?(?:xóa|xoá)|\b(?:bonus gift|freebie|gift with|we will delete|will be deleted)\b/iu.test(copy);
   }
@@ -147,17 +150,17 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
     " Đáp ứng riêng từng ý trong goal, không gộp hoặc bỏ sót. Chỉ mô tả đặc tính, khả năng và tình trạng thực tế được chủ nêu rõ trong goal hoặc product. Không suy từ tên sản phẩm. Đề xuất, giả định và bản nháp không phải nguồn. Thiếu bằng chứng thì hỏi trung lập hoặc dùng ___.":
     " Cover each required detail in goal separately. Use only properties and availability explicitly stated in goal or product. Never infer attributes from a name. Plans, assumptions and drafts are not evidence. Replace unsupported claims with neutral questions or blanks.";
   const draft=await ask("maker",
-    (vi?"Viết work dùng ngay cho người đọc cuối. Nếu là biểu mẫu, mỗi nội dung được yêu cầu trong goal phải có một dòng riêng kèm ô trống. Nếu cần dữ liệu chưa có, dùng chỗ trống ___ để điền sau. Nếu cần hình ảnh, viết mẫu văn bản thay thế. Không nói thiếu dữ liệu, không mô tả công việc, không thêm chữ số. Trong assumption nêu một giả định phải kiểm chứng.":
-    "You are the assigned specialist. Produce the actual ready-to-review artifact for assignment, not a plan or a description. Write the final copy or checklist, not instructions to create it. Write only words for the audience. No new materials. No digits, deadlines or fabricated claims. Use blanks for missing information. Replace unavailable materials with a usable text prototype. State the assumption most likely to break it.")+grounding+pivot+limits+boundary,
+    (vi?"Viết work dùng ngay cho người đọc cuối. Nếu là biểu mẫu, mỗi nội dung được yêu cầu trong goal phải có một dòng riêng kèm ô trống. Không thêm mục thông tin khách hàng hay liên hệ. Nếu cần dữ liệu chưa có, dùng chỗ trống ___ để điền sau. Nếu cần hình ảnh, viết mẫu văn bản thay thế. Không nói thiếu dữ liệu, không mô tả công việc, không thêm chữ số. Trong assumption nêu một giả định phải kiểm chứng.":
+    "You are the assigned specialist. Produce the actual ready-to-review artifact for assignment, not a plan or a description. Write the final copy or checklist, not instructions to create it. Write only words for the audience. Omit all customer identification and contact fields. No new materials. No digits, deadlines or fabricated claims. Use blanks for missing information. Replace unavailable materials with a usable text prototype. State the assumption most likely to break it.")+grounding+pivot+limits+boundary,
     {...context,role:plan.authorTitle,change:plan.change,assignment:plan.assignment},["work","assumption"]);
-  checkDraft(draft);
-  // Keep an unapproved promise out of storage, the UI and subsequent prompts.
+  if (draft!==null) checkDraft(draft);
+  // Keep unsafe or partial text out of storage, the UI and subsequent prompts.
   // The third (already budgeted) call may supply a clean replacement.
-  const withheld=!safeCopy(draft.work);
+  const withheld=draft===null || !safeCopy(draft.work);
   const maker={...withheld?{withheld:true}:draft,task:readJob().calls.at(-1).id};
   const repair=!withheld?"":vi?
-    " Bản gốc bị loại do cam kết chưa được duyệt. Tự viết lại từ đầu, chỉ dùng câu hỏi ngắn không hứa hẹn, không thêm quà, hạn giao hay ưu đãi.":
-    " The original was withheld for an unapproved promise. Write from scratch using neutral questions only. No offers, guarantees or delivery promises.";
+    " Bản gốc bị loại. Viết lại đúng mẫu chủ yêu cầu, chỉ dùng nội dung đã nêu trong goal. Bỏ mọi ô thông tin cá nhân, liên hệ, mọi cam kết và ưu đãi.":
+    " The original was withheld. Start over in the requested format without contact or personal data fields. No offers, guarantees or delivery promises.";
   commit({maker});
   if (previous) context.lastTrial.avoidFinal=previous.review.final.slice(0,420);
   const review=await ask("reviewer",

@@ -11,7 +11,7 @@
   "kenGoal.lead.hold": "需釐清。勿使用此草稿。",
   "kenGoal.lead.evidence": "模擬無法證明實際需求或收入。請比較同等期間的實測數據。",
   "kenGoal.lead.end": "已達停止條件，結束測試。",
-  "kenGoal.lead.withheld": "初稿含有未經核實的承諾，已隱藏。",
+  "kenGoal.lead.withheld": "初稿未通過檢查，已隱藏。",
   "kenGoal.lead.clarify": "Ken 可以依據哪些事實、數字和限制？",
   "kenGoal.lead.revise": "封存測試並編輯目標。",
   "kenGoal.lead.metric": "指標與單位",

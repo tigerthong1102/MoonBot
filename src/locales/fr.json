@@ -11,7 +11,7 @@
   "kenGoal.lead.hold": "Besoin de clarification. Ne pas utiliser ce brouillon.",
   "kenGoal.lead.evidence": "Une simulation ne prouve ni la demande ni les revenus. Comparez des données réelles de périodes équivalentes.",
   "kenGoal.lead.end": "Condition d’arrêt atteinte. Terminer l’essai.",
-  "kenGoal.lead.withheld": "Brouillon initial masqué en raison d’un engagement non vérifié.",
+  "kenGoal.lead.withheld": "Le premier brouillon a été masqué car il n’a pas passé la vérification.",
   "kenGoal.lead.clarify": "Quels faits, chiffres et limites Ken peut-il utiliser ?",
   "kenGoal.lead.revise": "Archiver l’essai et modifier l’objectif.",
   "kenGoal.lead.metric": "Métrique et unité",

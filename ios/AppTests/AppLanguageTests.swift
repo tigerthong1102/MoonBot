@@ -18,6 +18,20 @@ final class AppLanguageTests: XCTestCase {
         XCTAssertNil(AppLanguage.resolved("unsupported").locale)
     }
 
+    func testCompanyLanguagesRoundTripAndRespectAppLocale() {
+        let choices = AppLanguage.companyChoices
+        XCTAssertEqual(choices, AppLanguage.allCases.filter { $0 != .system })
+        XCTAssertEqual(Set(choices.map(\.companyCode)).count, choices.count)
+        for language in choices {
+            XCTAssertEqual(AppLanguage.companyDefault(for: language.locale!), language)
+            XCTAssertEqual(AppLanguage.companyDefault(for: Locale(identifier: language.companyCode)), language)
+        }
+        for (tag, code) in [("zh_HK", "zh-tw"), ("zh-Hant-TW", "zh-tw"), ("zh-Hans-TW", "zh"),
+                            ("pt_BR", "pt-br"), ("vi_VN", "vi"), ("ja-JP", "ja"), ("xx", "en")] {
+            XCTAssertEqual(AppLanguage.companyDefault(for: Locale(identifier: tag)).companyCode, code)
+        }
+    }
+
     func testLanguageOverrideCanChangeWritingDirection() {
         XCTAssertEqual(AppLanguage.persian.layoutDirection(preferredLanguage: "en"), .rightToLeft)
         XCTAssertEqual(AppLanguage.english.layoutDirection(preferredLanguage: "fa"), .leftToRight)

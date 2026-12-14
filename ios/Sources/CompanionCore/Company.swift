@@ -55,7 +55,7 @@ public struct CompanyRecord: Decodable, Sendable, Identifiable {
     }
     public let id, name: String
     public let revision: Int
-    public let goal, priority, deadline, blocker, source: String?
+    public let goal, priority, deadline, blocker, source, locale: String?
     public let updatedAt: Int64?
     public let paused, stale, revoked: Bool
     public let hasRemaining: Bool?
@@ -168,7 +168,7 @@ public enum CompanyAction: Sendable {
             body["action"] = "create"
             body["version"] = version
             body["profile"] = ["version": 1, "approved": true, "consent": false,
-                "locale": language == "vi" ? "vi" : "en", "name": setup.name, "goal": setup.goal,
+                "locale": language, "name": setup.name, "goal": setup.goal,
                 "product": setup.product, "audience": setup.audience, "source": setup.source,
                 "stage": setup.stage, "template": setup.template] as [String: Any]
         case let .draft(record, kind):

@@ -12,6 +12,7 @@ struct CompanyWorkspaceView: View {
     @State private var index: CompanyIndex?
     @State private var record: CompanyRecord?
     @State private var setup = CompanySetup()
+    @State private var companyLanguage: AppLanguage = .system
     @State private var editing = false
     @State private var preview = false
     @State private var failed = false
@@ -42,7 +43,10 @@ struct CompanyWorkspaceView: View {
                                 Button { run(.visit(entry.id)) } label: { Text(verbatim: entry.name) }
                             }
                             if index.companies.count < 8 {
-                                Button("Create") { editing = true }
+                                Button("Create") {
+                                    if companyLanguage == .system { companyLanguage = .companyDefault(for: locale) }
+                                    editing = true
+                                }
                             } else { Text("Limit of 8 companies reached.") }
                         }
                         if busy { ProgressView() }
@@ -99,6 +103,7 @@ struct CompanyWorkspaceView: View {
         if preview {
             Section {
                 LabeledContent("Name", value: setup.name)
+                LabeledContent("Language") { Text(companyLanguage.label) }
                 LabeledContent("Business stage") { Text(setup.stage == "existing" ? "Operating" : "Testing an idea") }
                 LabeledContent("Business type") {
                     if setup.template == "saas" { Text(verbatim: "SaaS") }
@@ -110,11 +115,17 @@ struct CompanyWorkspaceView: View {
                 LabeledContent("Source", value: setup.source)
             }
             Button("Save") {
-                run(.create(setup, version: index.version, language: locale.language.languageCode?.identifier ?? "en"))
+                run(.create(setup, version: index.version, language: companyLanguage.companyCode))
             }
         } else {
             Section {
                 TextField("Name", text: $setup.name)
+                Picker("Language", selection: $companyLanguage) {
+                    ForEach(AppLanguage.companyChoices) { language in
+                        Text(language.label).tag(language)
+                    }
+                }
+                .accessibilityIdentifier("company-language")
                 Picker("Business stage", selection: $setup.stage) {
                     Text(verbatim: "—").tag("")
                     Text("Testing an idea").tag("new")
@@ -140,6 +151,9 @@ struct CompanyWorkspaceView: View {
     @ViewBuilder private func company(_ value: CompanyRecord) -> some View {
         Section {
             Text(verbatim: value.name).font(.headline)
+            if let language = AppLanguage.companyChoices.first(where: { $0.companyCode == value.locale }) {
+                LabeledContent("Language") { Text(language.label) }
+            }
             if let goal = value.goal { Text(verbatim: goal) }
             if let priority = value.priority, !priority.isEmpty { Text(verbatim: priority).bold() }
             if let deadline = value.deadline, !deadline.isEmpty { LabeledContent("Deadline", value: deadline) }
@@ -247,7 +261,10 @@ struct CompanyWorkspaceView: View {
                         try await $0.company(account: account, action: action)
                     }
                     guard ticket == request, current else { return }
-                    if case .create = action { setup = CompanySetup() }
+                    if case .create = action {
+                        setup = CompanySetup()
+                        companyLanguage = .system
+                    }
                     record = next
                     if case .kenPlan = action { preparedID = next.tasks.first(where: { $0.ken == true })?.id }
                     if case let .draft(_, kind) = action {

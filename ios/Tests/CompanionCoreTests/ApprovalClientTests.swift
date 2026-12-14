@@ -323,6 +323,11 @@ final class ApprovalClientTests: XCTestCase {
         let profile = try XCTUnwrap(request["profile"] as? [String: Any])
         XCTAssertEqual(profile["consent"] as? Bool, false)
         XCTAssertEqual(profile["locale"] as? String, "vi")
+        for code in ["en", "zh", "zh-tw", "pt-br", "ja", "uk", "fa"] {
+            let body = try CompanyAction.create(setup, version: 4, language: code).body(account: "alice")
+            let saved = try XCTUnwrap(body["profile"] as? [String: Any])
+            XCTAssertEqual(saved["locale"] as? String, code)
+        }
         XCTAssertEqual(request["version"] as? Int, 4)
         setup.name = String(repeating: "🟢", count: 51)
         XCTAssertFalse(setup.complete)

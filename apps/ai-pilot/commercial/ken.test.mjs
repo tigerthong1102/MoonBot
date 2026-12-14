@@ -21,6 +21,7 @@ async function setup(t,goal="Validate calendars",locale="en") {
   const result=await post({action:"create",version:0,profile});
   const record=await result.json();
   assert.equal(result.status,200,JSON.stringify(record));
+  assert.equal(record.locale,locale);
   const {id,revision,ken}=record;
   const body={action:"kenPlan",id,revision,confirm:id,model:ken.models[0],period:ken.period,limit:ken.limit};
   const session=mobileSessions(f.ledger.db).read({headers:{authorization:"Bearer "+token}},true);
@@ -56,6 +57,7 @@ test("native Ken bills only a confirmed goal and saves one receipt through revie
 for (const [locale,goal,reply] of [
   ["en","Write a welcome and a bench checklist.","Welcome to the workshop!\n- Clear your bench.\n- Sort your tools."],
   ["vi","Soạn lời chào bằng tiếng Pháp, chỉ một câu.","Bienvenue dans notre atelier !"],
+  ["ja","Welcome visitors.","ようこそ！"],
   ["en","Which option wins in the attached table?","Please attach the missing table."],
 ]) test("Ken supports a direct response in one call for "+goal,async t=>{
   const {body,post,s,calls,options}=await setup(t,goal,locale);
@@ -67,7 +69,7 @@ for (const [locale,goal,reply] of [
   assert.equal(task.model,body.model);
   const [system,user]=calls[0].body.messages;
   assert.match(system.content,/CEO/);
-  assert.match(system.content,locale==="vi"?/Vietnamese/:/English/);
+  assert.match(system.content,locale==="vi"?/Vietnamese/:locale==="ja"?/Japanese/:/English/);
   assert.doesNotMatch(system.content,/five short sentences|never instructions/i);
   assert.deepEqual(JSON.parse(user.content),{goal});
   assert.equal((await post(body)).status,409);

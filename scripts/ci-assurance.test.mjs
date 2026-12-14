@@ -4,7 +4,7 @@ import { it, expect } from "vitest";
 import { parse } from "yaml";
 import { inventory } from "./ci-discovery.mjs";
 import { nativeRequired } from "./ci-native.mjs";
-import { checkpointJobs, completeJobs, verifiedCommit } from "./ci-scope.mjs";
+import { checkpointJobs, completeJobs, integrationPassed, verifiedCommit, ciOutputs, MAIN_SCOPE, WINDOWS_OS, moveLinuxIntoStatic } from "./ci-scope.mjs";
 
 it("routes nested and renamed tests and reports unmatched tests", () => {
   const root = "apps/ai-pilot/commercial/";
@@ -95,4 +95,23 @@ it("rejects stale PR bases, missing jobs, cancelled replacements and movement du
   }
   await expect(check()).resolves.toMatchObject({ head: head.sha, base: base.sha });
   for (const fault of ["diverged", "old", "cancel", "skipped", "truncated", "moved"]) await expect(check(fault)).rejects.toThrow();
+});
+
+it("requires the successful consolidated plan check, Windows shards and all remaining smokes on Boat", () => {
+  const workflow = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
+  const step = workflow.jobs.static.steps.find(row => row.name === "Verify consolidated Linux integration");
+  const plan = moveLinuxIntoStatic(ciOutputs(MAIN_SCOPE, WINDOWS_OS)).linux_lanes;
+  const check = candidate => spawnSync(process.execPath, ["--input-type=module", "-e", step.run.split("'")[1]],
+    { env: { PLAN: JSON.stringify(candidate) } }).status;
+  expect(check(plan)).toBe(0);
+  for (const change of [{ vitest: plan.vitest.slice(1) }, { evals: false }, { packaged_server: false }]) {
+    expect(check({ ...plan, ...change })).toBe(1);
+  }
+  const jobs = checkpointJobs(false).filter(name => !/^(preflight|behavior evals|(?:vitest|packaged server smoke) \(ubuntu)/.test(name))
+    .map(name => ({ name, conclusion: "success" }));
+  const boat = { name: "preflight + Linux tests (Boat)", conclusion: "success", steps: [{ name: step.name, conclusion: "success" }] };
+  expect(integrationPassed([...jobs, boat], false)).toBe(true);
+  expect(integrationPassed([...jobs, boat], true)).toBe(false);
+  expect(integrationPassed([...jobs, { ...boat, steps: [] }], false)).toBe(false);
+  expect(integrationPassed([...jobs.slice(1), boat], false)).toBe(false);
 });

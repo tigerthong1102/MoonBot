@@ -148,6 +148,18 @@ jobs:
         # file it set to mode 000, and Boat's desktop sets DISPLAY. GitHub's runners have neither.
         shell: setpriv --inh-caps=-all --ambient-caps=-all -- env -u DISPLAY -u XAUTHORITY bash --noprofile --norc -eo pipefail {0}
         run: node scripts/ci-linux-lanes.mjs
+      - name: Verify consolidated Linux integration
+        if: steps.scope.outputs.linux_lanes && github.event_name != 'pull_request' && contains(steps.scope.outputs.jobs, '"vitest"')
+        env:
+          PLAN: ${{ steps.scope.outputs.linux_lanes }}
+        run: |
+          node --input-type=module -e '
+            import { deepStrictEqual } from "node:assert";
+            import { LINUX_OS, vitestMatrix } from "./scripts/ci-scope.mjs";
+            deepStrictEqual(JSON.parse(process.env.PLAN), {
+              vitest: vitestMatrix(LINUX_OS).include, evals: true, packaged_server: true
+            });
+          '
       - name: Report flaky tests that needed a retry
         if: ${{ !cancelled() && steps.scope.outputs.linux_lanes }}
         env:

@@ -157,7 +157,7 @@ describe("the runner", () => {
       "",
     ].join("\n"));
     writeFileSync(join(directory, "vitest.config.mjs"), `export default { test: { globals: true, include: ["mixed.test.mjs"], retry: 0, runner: ${JSON.stringify(RUNNER)} } };\n`);
-    writeFileSync(join(directory, "list.json"), JSON.stringify({ tests: [] }));
+    writeFileSync(join(directory, "list.json"), JSON.stringify({ tests: [{ file: "mixed.test.mjs", test: "after", owner: "o", reason: "r", since: "2026-10-08" }] }));
     const { output } = await vitest(directory, { CI: "true" });
     expect(results(output)).toEqual({ flaky: "failed", broken: "failed", after: "failed" });
     expect(readFileSync(join(directory, "attempts"), "utf8").trim().split("\n")).toEqual(["flaky", "broken", "after"]);

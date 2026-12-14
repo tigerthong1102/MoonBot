@@ -717,6 +717,17 @@ export function completeJobs(names, jobs) {
     });
 }
 
+export function integrationPassed(jobs, full) {
+  const expected = checkpointJobs(full);
+  const boat = "preflight + Linux tests (Boat)";
+  const preflight = jobs.find(job => job.name === boat);
+  if (full || !preflight) return completeJobs(expected, jobs);
+  if (!preflight.steps?.some(step => step.name === "Verify consolidated Linux integration" && step.conclusion === "success")) return false;
+  const moved = new Set(["preflight", "packaged server smoke (ubuntu-latest)", "behavior evals (offline tiers 1-3)",
+    ...vitestMatrix(LINUX_OS).include.map(entry => `vitest (${entry.os}, ${entry.part})`)]);
+  return completeJobs([boat, ...expected.filter(name => !moved.has(name))], jobs);
+}
+
 export async function verifiedCommit(sha, events, runs, request = github) {
   for (const run of runs) {
     if (!events.includes(run.event) || run.head_sha !== sha || run.path !== ".github/workflows/ci.yml"
@@ -726,7 +737,7 @@ export async function verifiedCommit(sha, events, runs, request = github) {
     const page = await request(`/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`);
     if (page.total_count === page.jobs.length
       && page.jobs.every(job => job.run_id === run.id && job.run_attempt === run.run_attempt && job.head_sha === sha && job.status === "completed")
-      && completeJobs(checkpointJobs(FULL_LANE_EVENTS.includes(run.event)), page.jobs)) return true;
+      && integrationPassed(page.jobs, FULL_LANE_EVENTS.includes(run.event))) return true;
   }
   return false;
 }

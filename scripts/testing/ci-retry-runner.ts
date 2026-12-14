@@ -37,7 +37,7 @@ export default class CiRetryRunner extends TestRunner {
   override onAfterRunTask(test: RunnerTask) {
     super.onAfterRunTask(test);
     const retries = test.result?.retryCount ?? 0;
-    if (retries > 0 && test.result?.state === "fail") this.exhausted.add(test.file.filepath);
+    if (test.type === "test" && test.result?.state === "fail") this.exhausted.add(test.file.filepath);
     const log = process.env.OMB_VITEST_RETRY_LOG;
     if (retries === 0 || !log || test.type !== "test") return;
     const line = { ...testIdentity(this.config.root, test), retries, state: test.result?.state, platform: process.platform };

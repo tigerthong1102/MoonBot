@@ -349,7 +349,7 @@ it("keeps the detailed Excel report local, then bills only approved questions on
 });
 
 it("invalidates stale reads and consent on edits, new files, and session changes", async () => {
-  const { s, jobs, panel } = setup();
+  const { s, jobs, panel, show } = setup();
   try {
     const x = compareForm();
     let release;
@@ -372,6 +372,12 @@ it("invalidates stale reads and consent on edits, new files, and session changes
     expect(el("compareDownload").hasAttribute("href")).toBe(false);
     panel();
     x.finish(x.workers[2]);
+    expect(el("comparePreview").textContent).toBe("");
+    expect(el("workspace").hidden).toBe(true);
+    expect(el("runWork").disabled).toBe(true);
+    x.submit();
+    expect(jobs).toHaveLength(0);
+    show();
     expect(el("comparePreview").textContent).toBe("");
     expect(el("runWork").disabled).toBe(false);
     expect(jobs).toHaveLength(0);

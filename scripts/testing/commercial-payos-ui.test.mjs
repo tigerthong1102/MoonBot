@@ -226,6 +226,27 @@ it("pending payOS shows only a same-order action and prepaid VND history has no 
   );
 });
 
+it("confirms a single Paddle readback for the reviewed event and observed attempt", async () => {
+  const id = "evt_" + "1".repeat(26);
+  const app = await mount(profile({ admin: true }), dashboard({ events: [
+    { id, kind: "transaction.completed", state: "review", attempts: 16, retryable: 1 },
+    { id: "other", kind: "adjustment.updated", state: "review", attempts: 16, retryable: 0 },
+  ] }));
+  const buttons = () => [...document.querySelectorAll("#admin button")].filter((b) => b.textContent.includes(id));
+  assert.equal(buttons().length, 1);
+  const writes = () => app.apiCalls.filter(({ body }) => body.action === "retryPayment");
+  window.prompt.mockReturnValueOnce(null);
+  buttons()[0].click();
+  await vi.waitFor(() => assert.equal(buttons()[0].disabled, false));
+  assert.equal(writes().length, 0);
+  app.setAdmin(dashboard());
+  buttons()[0].click();
+  await vi.waitFor(() => assert.equal(buttons().length, 0));
+  assert.equal(writes().length, 1);
+  const { subject, confirm, attempts } = writes()[0].body;
+  assert.deepEqual([subject, confirm, attempts], [id, "retryPayment:" + id, 16]);
+});
+
 it("distinguishes funded current periods from a renewal shortfall in the founder dashboard", async () => {
   const live = { status: "funded", committed: 10000000, renewals: 70000000, shortfall: 500000, headroom: 0 };
   const app = await mount(profile({ admin: true }), dashboard({

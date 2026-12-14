@@ -61,6 +61,7 @@ const errors = {
   payos_review: "Đang đối soát đơn payOS. Không thanh toán lại.",
   payos_unavailable: "Chưa xác nhận được trạng thái từ payOS. Kiểm tra đơn trước khi thử lại.",
   invalid_vnd: "Giá VND không hợp lệ. Hãy cập nhật bảng giá.",
+  checkout_domain: "Chưa mở được trang thanh toán. Kiểm tra đơn trước khi tiếp tục.",
   checkout_in_review: "Đơn đang chờ kiểm tra. Không thanh toán lại.",
 };
 let checkingCheckout = new URLSearchParams(location.search).get("checkout") === "returned";
@@ -97,6 +98,15 @@ window.addEventListener("pageshow", (event) => {
     location.reload();
   }
 });
+async function checkoutRequest(path, data) {
+  const ticket = epoch;
+  try {
+    return await api(path, data);
+  } catch (error) {
+    if (ticket === epoch && view) await refresh();
+    throw error;
+  }
+}
 async function api(path, data = {}, onDelta) {
   const ticket = epoch;
   const response = await fetch("/" + path, {
@@ -641,7 +651,13 @@ function renderAdmin(data) {
   })) {
     const section = node(root, "details", "");
     node(section, "summary", title + " (" + data[key].length + ")");
-    for (const row of data[key]) node(section, "pre", JSON.stringify(row, null, 2));
+    for (const row of data[key]) {
+      node(section, "pre", JSON.stringify(row, null, 2));
+      if (key === "events" && row.retryable)
+        action(section, "Đối soát lại với Paddle · " + row.id, () =>
+          control("retryPayment", row.id, { attempts: row.attempts }),
+        );
+    }
   }
 }
 function offerCard(parent, p) {
@@ -793,8 +809,14 @@ async function refresh() {
       status.textContent = title + "Chưa xác nhận kích hoạt. " + advice;
       if (!checkingCheckout && waiting.canResume && selected?.available)
         action(summary, "Tiếp tục đơn Paddle nếu chưa trả tiền", async () => {
-          const result = await api("checkout", { plan: selected.id, revision: a.revision });
+          const result = await checkoutRequest("checkout", { plan: selected.id, revision: a.revision, checkoutGeneration: a.checkoutGeneration, checkoutView: a.checkoutView });
           location.assign(result.url);
+        });
+      if (!checkingCheckout && a.checkoutView)
+        action(summary, "Hủy đơn chưa thanh toán", async () => {
+          if (!window.confirm(title + "Hủy đơn này để chọn lại gói? Nếu đã trả tiền, hãy quay lại và cập nhật trạng thái.")) return;
+          await checkoutRequest("cancel-checkout", { checkoutView: a.checkoutView });
+          await refresh();
         });
     }
   }
@@ -837,7 +859,7 @@ async function refresh() {
     const canBuy = !a.subscribed || a.restart;
     if (canBuy && !payosPrepaid)
       action(card, a.restart ? "Đăng ký lại qua Paddle" : "Chọn gói qua Paddle", async () =>
-        location.assign((await api("checkout", { plan: p.id, revision: a.revision })).url),
+        location.assign((await checkoutRequest("checkout", { plan: p.id, revision: a.revision, checkoutGeneration: a.checkoutGeneration })).url),
       );
     const payosPrice = a.payos?.prices?.[p.id];
     if (canBuy && !payosPrepaid && Number.isSafeInteger(payosPrice) && payosPrice > 0) {

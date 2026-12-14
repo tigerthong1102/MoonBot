@@ -53,6 +53,8 @@ export function periods(ledger, environment, { followWorkspace = false } = {}) {
       CREATE TABLE IF NOT EXISTS ai_adjustment_holds(payment TEXT, event TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS ai_events(id TEXT PRIMARY KEY, kind TEXT, resource TEXT, occurred TEXT,
         hash TEXT, state TEXT, attempts INTEGER DEFAULT 0, nextAt INTEGER DEFAULT 0);
+      CREATE INDEX IF NOT EXISTS ai_event_payment ON ai_events(resource)
+        WHERE kind IN ('transaction.paid','transaction.completed');
     `);
     if (!all("PRAGMA table_info(ai_contracts)").some((column) => column.name === "updated"))
       db.exec("ALTER TABLE ai_contracts ADD COLUMN updated INTEGER DEFAULT 0");
@@ -81,6 +83,19 @@ export function periods(ledger, environment, { followWorkspace = false } = {}) {
         run("INSERT INTO ai_controls VALUES(?,1)", control);
     }
     requireState(get("SELECT environment FROM ai_authority").environment === environment, "wrong_environment");
+    if (!get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_payment_observations'")) {
+      db.exec(`
+        CREATE TABLE ai_payment_observations(payment TEXT PRIMARY KEY, status TEXT, observed INTEGER);
+        UPDATE ai_events SET state='review'
+          WHERE state='processed' AND kind IN ('transaction.paid','transaction.completed')
+            AND resource IN (
+              SELECT o.session FROM orders o JOIN ai_contracts c ON c.orderId=o.id
+              WHERE o.currency='USD' AND c.state='pending' AND c.retired=0 AND c.subscription IS NULL
+                AND o.state='dispatching' AND o.session IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM grants g WHERE g.orderId=o.id OR g.payment=o.session)
+            );
+      `);
+    }
   });
 
   const catalog = offers({ ledger, get, run, audit, followWorkspace });

@@ -216,8 +216,12 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
           if (w.job?.task === info.task) discard();
           row.remove();
         } else if (op === "stop") {
-          if (w.previous?.job?.task === info.task) Object.assign(w.previous, { done: true, settling: false });
-          if (w.job?.task === info.task) Object.assign(w, { done: true, settling: false });
+          const stopped = { done: true, settling: r.pending > 0 };
+          if (w.previous?.job?.task === info.task) Object.assign(w.previous, stopped);
+          if (w.job?.task === info.task) {
+            Object.assign(w, stopped);
+            if (w.settling) void w.refreshSettlement();
+          }
           b.remove();
           w.notice = t("commercialEnded");
         } else {
@@ -227,7 +231,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
           w.job = { ...info, period, step: r.steps, continuation: r.continuation, saveProgress: true };
           w.remember = true;
           w.done = r.done;
-          w.settling = r.pending !== 0 && !r.done;
+          w.settling = r.pending > 0;
           if (w.settling) void w.refreshSettlement();
           w.text = w.kind === "chat" ? "" : (r.log[0]?.question ?? "");
           w.log = r.log
@@ -355,6 +359,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   };
   step.onclick = async () => {
     if (!mounted() || oversized() || step.disabled || blocked()) return;
+    session.model = model.value;
     w.job ??= {
       task: crypto.randomUUID(),
       step: 0,

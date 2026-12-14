@@ -93,5 +93,8 @@ test("paused models cannot be selected as the default by a companion", () => {
   s.run("INSERT INTO ai_controls VALUES(?,1)", "model:" + second);
   assert.equal(snapshot().spendable, 0);
   assert.equal(snapshot().active, false);
+  assert.equal(snapshot().canRestore, true);
+  s.run("INSERT INTO ai_controls VALUES('owner:a',1)");
+  assert.equal(snapshot().canRestore, false);
   s.db.close();
 });

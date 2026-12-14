@@ -487,16 +487,16 @@ export function inference(s, config, api = openRouter()) {
       const allowed = policyFor(policy, guardrail);
       const item = liveCatalog(rows, allowed).get(model);
       const previous = prices.get(model);
-      check(
-        item &&
-          (!previous ||
-            (item.pin === previous.pin &&
-              item.prompt <= previous.prompt &&
-              item.completion <= previous.completion &&
-              item.input <= previous.input &&
-              item.output <= previous.output)),
-        "model_unavailable",
-      );
+      check(item && (!previous || item.pin === previous.pin), "model_unavailable");
+      // Scheduled work checks the current quote against its approved cap inside the reservation.
+      if (previous && !scheduled)
+        check(
+          item.prompt <= previous.prompt &&
+            item.completion <= previous.completion &&
+            item.input <= previous.input &&
+            item.output <= previous.output,
+          "model_unavailable",
+        );
       selected = await liveRoute(api, item, allowed, requestFor);
     }
     const { body, limits, input } = requestFor(selected);

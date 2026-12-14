@@ -1,4 +1,4 @@
-import { sandboxFunding, creditMicros } from "./funding.mjs";
+import { sandboxFunding, providerAmounts } from "./funding.mjs";
 import { requireState as check } from "./periods.mjs";
 
 export async function stagingBudget(api, management, workspace) {
@@ -17,17 +17,16 @@ export async function stagingBudget(api, management, workspace) {
 export function providerFunding(s, api, management, workspace, prepaid) {
   return sandboxFunding(s, async () => {
     const limit = await stagingBudget(api, management, workspace);
-    let credits = null;
     try {
       const { data } = await api("credits", management);
-      credits = creditMicros(data);
+      return { limit, ...providerAmounts(data) };
     } catch (error) {
       // Only a scoped-key denial can use an independent, time-limited prepaid declaration.
       if (error?.message === "router_403" && prepaid?.workspace === workspace)
-        return { limit, credits, prepaid };
+        return { limit, credits: null, prepaid };
     }
-    return { limit, credits };
-  });
+    return { limit, credits: null };
+  }, workspace);
 }
 
 // Generation details can lag the completion by minutes.

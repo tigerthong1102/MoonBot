@@ -60,7 +60,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     back.disabled = list.disabled = busy || (workbook && !!job && !job.done);
     text.readOnly = busy || (!!job && job.kind !== "chat");
     stop.hidden = !job || job.done;
-    send.disabled = busy || !!job?.done || !sheet.ready(job?.step);
+    send.disabled = form.hidden || busy || !!job?.done || !sheet.ready(job?.step);
     model.disabled = busy;
     reset.hidden = !job && !busy && !text.value && !sheet.hasFile();
     reset.disabled = busy;
@@ -251,7 +251,7 @@ export function workPanel({ api, usd, refresh, bind }) {
   bind(
     form,
     async () => {
-      if (busy || job?.done || !text.value.trim() || !period || !model.value || !sheet.ready(job?.step)) return;
+      if (form.hidden || busy || job?.done || !text.value.trim() || !period || !model.value || !sheet.ready(job?.step)) return;
       if (new TextEncoder().encode(sheet.question(job?.step)).byteLength > 6000) {
         progress.textContent = "Rút ngắn nội dung gửi cho AI. Mỗi lượt tối đa 6.000 byte, kể cả phần tổng hợp.";
         return;
@@ -355,7 +355,8 @@ export function workPanel({ api, usd, refresh, bind }) {
       clear();
     }
     period = g?.id;
-    byId("workspace").hidden = !g || g.frozen || account.state !== "active" || !account.models.length;
+    byId("workspace").hidden = !g || g.frozen || account.state !== "active";
+    form.hidden = byId("workspace").hidden || !account.models.length;
     populateModels(model, account);
     display();
   };

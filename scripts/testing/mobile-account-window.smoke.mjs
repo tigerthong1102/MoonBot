@@ -50,46 +50,50 @@ async function smoke() {
     );
     const originalFetch = globalThis.fetch;
     globalThis.fetch = (url, init) => {
-      const path = emailMode ? "/mobile/account-chat" : "/mobile/login";
-      if (url === origin + path) {
-        if (emailMode) assert.equal(init.headers, undefined);
-        return originalFetch(fixture.url + path, init);
+      if (String(url).startsWith(origin + "/")) {
+        if (emailMode) {
+          assert.equal(init.redirect, "error");
+          assert.equal(init.headers["x-startupbot-client"], "companion");
+          assert.ok(!init.headers.authorization || init.headers.authorization.startsWith("Bearer sb_mobile_"));
+        }
+        return originalFetch(fixture.url + url.slice(origin.length), init);
       }
       assert.ok(String(url).startsWith(fixture.url + "/"));
       return originalFetch(url, init);
     };
-    app.once("browser-window-created", (_event, window) => {
-      const partition = window.webContents.session;
-      partition.protocol.handle("https", async (req) => {
-        const url = new URL(req.url);
-        if (url.origin !== origin) return Response.error();
-        const headers = new Headers(req.headers);
-        const cookies = await partition.cookies.get({ url: req.url });
-        headers.set("cookie", cookies.map((c) => c.name + "=" + c.value).join("; "));
-        if (req.method === "POST") headers.set("origin", origin);
-        const response = await originalFetch(fixture.url + url.pathname + url.search, {
-          method: req.method,
-          headers,
-          body: req.method === "POST" ? await req.text() : undefined,
-          redirect: "error",
-        });
-        const cookie = response.headers.get("set-cookie");
-        if (cookie) {
-          const [name, value] = cookie.split(";")[0].split("=");
-          assert.equal(name, "__Host-startupbot-mobile");
-          await partition.cookies.set({
-            url: origin,
-            name,
-            value,
-            secure: true,
-            httpOnly: true,
-            path: "/",
-            sameSite: "strict",
+    if (!emailMode)
+      app.once("browser-window-created", (_event, window) => {
+        const partition = window.webContents.session;
+        partition.protocol.handle("https", async (req) => {
+          const url = new URL(req.url);
+          if (url.origin !== origin) return Response.error();
+          const headers = new Headers(req.headers);
+          const cookies = await partition.cookies.get({ url: req.url });
+          headers.set("cookie", cookies.map((c) => c.name + "=" + c.value).join("; "));
+          if (req.method === "POST") headers.set("origin", origin);
+          const response = await originalFetch(fixture.url + url.pathname + url.search, {
+            method: req.method,
+            headers,
+            body: req.method === "POST" ? await req.text() : undefined,
+            redirect: "error",
           });
-        }
-        return response;
+          const cookie = response.headers.get("set-cookie");
+          if (cookie) {
+            const [name, value] = cookie.split(";")[0].split("=");
+            assert.equal(name, "__Host-startupbot-mobile");
+            await partition.cookies.set({
+              url: origin,
+              name,
+              value,
+              secure: true,
+              httpOnly: true,
+              path: "/",
+              sameSite: "strict",
+            });
+          }
+          return response;
+        });
       });
-    });
     chat.open(
       {
         companionAccountToken: [...fixture.tokens.keys()][0],
@@ -117,9 +121,11 @@ async function smoke() {
         "document.querySelector('#email').value='alice@example.test';document.querySelector('#loginButton').click()",
       );
       await check("Code requested", () =>
-        js("!document.querySelector('#codeBox').hidden && !document.querySelector('#loginButton').disabled"),
+        js("!document.querySelector('#verify').hidden && document.querySelector('#loginButton').disabled"),
       );
-      await js("document.querySelector('#otp').value='12345678';document.querySelector('#loginButton').click()");
+      await js(
+        "document.querySelector('#otp').value='12345678';document.querySelector('#save').click();document.querySelector('#loginButton').click()",
+      );
     }
     await check("History on open", () =>
       js("document.querySelector('#transcript')?.innerText.includes('Phone before opening Mac')"),
@@ -132,11 +138,37 @@ async function smoke() {
       js("document.querySelector('#transcript').innerText.includes('Phone while Mac active')"),
     );
     assert.equal(await js("document.querySelector('#prompt').value"), "Draft on Mac");
+    if (emailMode) {
+      assert.ok(await js("document.querySelector('#send').disabled"));
+      await js("document.querySelector('#consent').click()");
+    }
     await js("document.querySelector('#send').click()");
     await check("Mac to phone", async () =>
       (await request("threads/" + bot.threadId + "/messages")).messages.some((m) => m.text === "Draft on Mac"),
     );
     assert.equal(fixture.generations.length, 3);
+    if (emailMode) {
+      await check("Ready for next turn", () => js("!document.querySelector('#refresh').disabled"));
+      fixture.config.managedLimits.dailyMicros = 1;
+      fixture.save();
+      await js(
+        "document.querySelector('#prompt').value='Keep this draft';document.querySelector('#prompt').dispatchEvent(new Event('input'));document.querySelector('#send').click()",
+      );
+      await check("Shared budget notice", () =>
+        js("document.querySelector('#status').innerText.includes('hạn mức AI chung')"),
+      );
+      await js("window.dispatchEvent(new Event('focus'))");
+      await delay(750);
+      assert.ok(await js("document.querySelector('#status').innerText.includes('hạn mức AI chung')"));
+      assert.equal(await js("document.querySelector('#prompt').value"), "Keep this draft");
+      await js("document.querySelector('#create').click()");
+      await check("New conversation isolated", () =>
+        js(
+          "!document.querySelector('#prompt').value && !document.querySelector('#consent').checked && !document.querySelector('#transcript').innerText",
+        ),
+      );
+      assert.equal(fixture.generations.length, 3);
+    }
     chat.sync({});
     assert.ok(w.isDestroyed());
     console.log("Closed on account change PASS");
@@ -144,6 +176,7 @@ async function smoke() {
     console.error(error.message);
     process.exitCode = 1;
   } finally {
+    for (const window of BrowserWindow.getAllWindows()) window.destroy();
     await fixture.close();
     app.exit(process.exitCode || 0);
   }

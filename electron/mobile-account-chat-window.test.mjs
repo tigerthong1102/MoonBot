@@ -7,7 +7,7 @@ import { createMobileAccountChatWindow } from "./mobile-account-chat-window.mjs"
 const windows = vi.hoisted(() => []);
 vi.mock("electron", () => ({
   BrowserWindow: class extends EventEmitter {
-    webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {} });
+    webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {}, ipc: { handle: vi.fn() } });
     show = vi.fn();
     focus = vi.fn();
     loadURL = vi.fn(async () => {});
@@ -98,6 +98,26 @@ it("uses gateway language negotiation when no desktop choice is supplied", () =>
   expect(windows[0].loadURL).toHaveBeenCalledWith(origin + "/mobile");
 });
 
+it("pins the packaged host, refuses subframes and never supplies desktop credentials", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const chat = createMobileAccountChatWindow(env, vi.fn(), "https://mobile.example.test");
+  chat.open(user, "vi");
+  const win = windows[0];
+  const page = win.loadURL.mock.calls[0][0];
+  expect(page).toMatch(/^file:.*mobile-chat\/index\.html$/);
+  const frame = win.webContents.mainFrame = { url:page };
+  const [,handle] = win.webContents.ipc.handle.mock.calls[0];
+  expect(handle({senderFrame:{url:page}}, "info")).toEqual({error:"denied"});
+  expect(handle({senderFrame:frame}, "info")).toEqual({language:"vi",host:"mobile.example.test"});
+  frame.url = origin;
+  expect(handle({senderFrame:frame}, "info")).toEqual({error:"denied"});
+  expect(fetch).not.toHaveBeenCalled();
+  frame.url = page;
+  chat.sync({});
+  expect(win.closed).toBe(true);
+  expect(handle({senderFrame:frame}, "info")).toEqual({error:"denied"});
+});
 const emailOnly = { STARTUPBOT_ACCOUNT_CHAT_ORIGIN: origin, STARTUPBOT_ACCOUNT_CHAT_SIGN_IN: "email" };
 
 it("keeps desktop SSO pinned and requires explicit email mode for a standalone gateway", () => {
@@ -110,43 +130,27 @@ it("keeps desktop SSO pinned and requires explicit email mode for a standalone g
   ]) expect(() => createMobileAccountChatWindow(config,vi.fn())).toThrow();
 });
 
-it("opens account history without giving the mobile gateway the desktop identity", async () => {
-  const fetch = vi.fn(async () => Response.json({ environmentId:"startupbot-mobile:"+origin }));
-  vi.stubGlobal("fetch", fetch);
-  const chat = createMobileAccountChatWindow(emailOnly,vi.fn());
-  chat.sync(user);
-  expect(fetch).not.toHaveBeenCalled();
-  chat.open(user,"vi");
-  await vi.waitFor(() => expect(windows[0].loadURL).toHaveBeenCalledWith(origin+"/mobile?lang=vi"));
-  expect(fetch).toHaveBeenCalledExactlyOnceWith(origin+"/mobile/account-chat", {
-    credentials:"omit", redirect:"error", signal:expect.any(AbortSignal),
-  });
-  chat.sync({});
-  expect(windows[0].closed).toBe(true);
-});
-
-it("rejects an unsupported or mismatched gateway before presenting email sign-in", async () => {
-  const failed = vi.fn();
-  const fetch = vi.fn().mockResolvedValueOnce(new Response(null,{status:404}))
-    .mockResolvedValueOnce(Response.json({environmentId:"startupbot-mobile:https://other.example.test"}));
-  vi.stubGlobal("fetch",fetch);
-  const chat = createMobileAccountChatWindow(emailOnly,failed);
-  for (let n=0;n<2;n++) {
-    chat.open(user);
-    await vi.waitFor(() => expect(failed).toHaveBeenCalledTimes(n+1));
-    expect(windows[n].loadURL).not.toHaveBeenCalled();
-    expect(windows[n].closed).toBe(true);
-  }
-});
-
-it("discards a late gateway probe after switching accounts", async () => {
+it("aborts a late native request on desktop account change and closes on reload", async () => {
   const pending = Promise.withResolvers();
-  vi.stubGlobal("fetch",() => pending.promise);
-  const chat = createMobileAccountChatWindow(emailOnly,vi.fn());
-  chat.open(user);
+  const fetch = vi.fn(() => pending.promise);
+  vi.stubGlobal("fetch",fetch);
+  const chat = createMobileAccountChatWindow(emailOnly, vi.fn());
+  chat.open(user, "vi");
+  const win = windows[0];
+  const frame = win.webContents.mainFrame = {url:win.loadURL.mock.calls[0][0]};
+  const [,handle] = win.webContents.ipc.handle.mock.calls[0];
+  const reply = handle({senderFrame:frame}, "code", {email:"alice@example.test"});
+  expect(fetch.mock.calls[0][0]).toBe(origin+"/mobile/code");
+  const init = fetch.mock.calls[0][1];
+  expect(init.headers.authorization).toBeUndefined();
+  expect(init.body).not.toContain("fixture");
   chat.sync({});
-  pending.resolve(Response.json({environmentId:"startupbot-mobile:"+origin}));
-  await new Promise(resolve => setImmediate(resolve));
-  expect(windows[0].loadURL).not.toHaveBeenCalled();
-  expect(windows[0].closed).toBe(true);
+  expect(init.signal.aborted).toBe(true);
+  pending.resolve(Response.json({ok:true}));
+  expect(await reply).toEqual({error:"expired"});
+  chat.open(user);
+  const next = windows[1];
+  next.webContents.emit("did-finish-load");
+  next.webContents.emit("did-start-navigation");
+  expect(next.closed).toBe(true);
 });

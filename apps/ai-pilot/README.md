@@ -252,21 +252,29 @@ Bật `STARTUPBOT_MOBILE_ACCOUNT_CHAT=1` ở gateway để iPhone và máy tính
 
 ### Mở lịch sử chat điện thoại trên máy tính bằng email
 
-Trên một dịch vụ StartupBot do bạn quản lý, đặt `STARTUPBOT_MOBILE_ACCOUNT_CHAT=1`.
-Ứng dụng desktop có thể dùng `STARTUPBOT_ACCOUNT_CHAT_SIGN_IN=email` và
-`STARTUPBOT_ACCOUNT_CHAT_ORIGIN` trùng với địa chỉ HTTPS đã cấu hình cho điện thoại.
-Chế độ này không cần phiên điều khiển máy tính. Khi chọn **Tài khoản di động**,
-ứng dụng kiểm tra `GET /mobile/account-chat` trước khi mở trang đăng nhập.
-Đăng nhập bằng cùng email trên hai thiết bị. Lịch sử đã lưu trong tài khoản
-tách biệt với hội thoại, tệp và quyền chạy tác vụ của máy tính.
-Đóng cửa sổ sẽ xóa phiên cục bộ của cửa sổ đó.
+Bản desktop có thể mở **Tài khoản di động** và dùng cùng email với điện thoại.
+Chỉ lịch sử lưu trên tài khoản được đồng bộ. Tệp, quyền điều khiển và tác vụ
+trên máy riêng vẫn cần ghép đôi. Điện thoại dùng độc lập khi máy tính tắt.
 
-Chỉ cấu hình sau khi xác minh toàn bộ `/mobile`, `/mobile/*`, các API ứng dụng
-và hệ thống xác thực cùng dùng dịch vụ và kho lịch sử đã phê duyệt.
-Kiểm tra địa chỉ lúc mở cửa sổ chỉ xác nhận khả năng tương thích.
-Không dùng địa chỉ thử nghiệm vẫn chuyển đăng nhập web cho dịch vụ cũ.
-Nếu chưa cấu hình địa chỉ, mục này không hiện ra. Để giữ đăng nhập tự động
-theo tài khoản desktop, giữ nguyên cấu hình cũ và không đặt chế độ email.
+Đặt biến đóng gói `STARTUPBOT_PACKAGE_MOBILE_ORIGIN` trong bản dựng desktop
+hoặc biến kho cùng tên cho quy trình đóng gói. Chỉ dùng địa chỉ HTTPS đã
+xác minh có cùng dịch vụ xác thực và dữ liệu với bản mobile. Địa chỉ đóng
+gói được ưu tiên. Bản thử chưa gắn địa chỉ có thể đặt
+`STARTUPBOT_ACCOUNT_CHAT_SIGN_IN=email` và `STARTUPBOT_ACCOUNT_CHAT_ORIGIN`.
+Nếu không có địa chỉ, mục này ẩn. Chế độ đăng nhập bằng tài khoản desktop
+cũ vẫn hoạt động riêng khi không chọn email và không gắn địa chỉ đóng gói.
+
+Đăng nhập email dùng ứng dụng cục bộ, `/mobile/code`, `/mobile/login` với
+`client=companion` và API native. Không mở trang web `/mobile`, không dùng
+token desktop, không chuyển bản nháp sang máy tính. Kết nối lại chỉ tải dữ
+liệu. Khi chưa rõ kết quả gửi, làm mới rồi thử lại cùng nội dung trong cùng
+cửa sổ. Sau khi mở lại cửa sổ, kiểm tra lịch sử trước khi gửi lại.
+
+Xem 50 tin gần nhất và chọn **Tin nhắn trước** để tải tiếp. Các thao tác đặc
+biệt và gửi bằng khóa OpenAI trực tiếp cần thực hiện trên điện thoại.
+Đóng cửa sổ xóa phiên và bản nháp khỏi bộ nhớ cục bộ. Phiên phía máy chủ
+vẫn có thời hạn riêng. Xác nhận đăng xuất cũng dừng lịch AI của tài khoản.
+Để tắt tính năng trên bản phát hành sau, bỏ biến đóng gói và dựng lại.
 
 Chạy thử cục bộ với tài khoản, đường truyền và nhà cung cấp AI mô phỏng.
 Cả hai lệnh dùng cửa sổ Electron và máy chủ StartupBot thật trong môi trường thử.

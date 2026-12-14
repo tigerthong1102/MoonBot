@@ -1,18 +1,21 @@
 import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { nativeAccount, accountOrigin } from "./native-mobile-account.mjs";
 import { BrowserWindow, session } from "electron";
 import { companionAccountCleanupPending, storedAccount } from "./companion-account-documents.mjs";
 
 const cookieName = "__Host-startupbot-mobile";
 
-export function createMobileAccountChatWindow(environment, unavailable) {
-  const configured = environment.STARTUPBOT_ACCOUNT_CHAT_ORIGIN;
+const localPage = new URL("./mobile-chat/index.html", import.meta.url);
+
+export function createMobileAccountChatWindow(environment, unavailable, packagedOrigin) {
+  const configured = packagedOrigin || environment.STARTUPBOT_ACCOUNT_CHAT_ORIGIN;
   if (!configured) return { sync() {} };
-  const url = new URL(configured);
-  const mode = environment.STARTUPBOT_ACCOUNT_CHAT_SIGN_IN ?? "desktop";
-  if (mode !== "desktop" && mode !== "email") throw Error("Unknown account chat sign-in mode");
-  if (url.protocol !== "https:" || url.origin !== configured ||
-      (mode === "desktop" && url.origin !== environment.OMB_CONTROL_PLANE_URL))
+  const mode = packagedOrigin ? "email" : environment.STARTUPBOT_ACCOUNT_CHAT_SIGN_IN ?? "desktop";
+  const native = mode === "email";
+  if (!accountOrigin(configured) || (!native && (mode !== "desktop" || configured !== environment.OMB_CONTROL_PLANE_URL)))
     throw Error("Account chat requires the configured HTTPS account service");
+  const url = new URL(configured);
   let current;
   function stop(entry) {
     clearTimeout(entry.timer);
@@ -29,16 +32,6 @@ export function createMobileAccountChatWindow(environment, unavailable) {
   }
   async function signIn(entry) {
     try {
-      // A standalone gateway may have no desktop identity provider. Never
-      // forward desktop credentials or silently fall back to another service.
-      if (mode === "email") {
-        const probe = await fetch(url.origin + "/mobile/account-chat", {
-          credentials: "omit", redirect: "error", signal: AbortSignal.timeout(8000),
-        });
-        if (!probe.ok || (await probe.json()).environmentId !== "startupbot-mobile:" + url.origin)
-          throw Error("Standalone account chat unavailable");
-        return await display(entry);
-      }
       if (!entry.account) return await display(entry);
       const response = await fetch(url.origin + "/mobile/login", {
         method: "POST", redirect: "error", signal: AbortSignal.timeout(12000),
@@ -85,18 +78,38 @@ export function createMobileAccountChatWindow(environment, unavailable) {
     const partition = session.fromPartition("account-chat-" + randomUUID());
     partition.setPermissionRequestHandler((_contents, _permission, answer) => answer(false));
     partition.setPermissionCheckHandler(() => false);
-    if (mode === "email") partition.on("will-download", event => event.preventDefault());
+    const preload = native ? fileURLToPath(new URL("./mobile-chat/preload.cjs",import.meta.url)) : undefined;
     const window = new BrowserWindow({ width: 920, height: 760, show:false, title:"StartupBot",
-      webPreferences:{session:partition,sandbox:true,contextIsolation:true,nodeIntegration:false} });
+      webPreferences:{session:partition,preload,sandbox:true,contextIsolation:true,nodeIntegration:false} });
     const entry = { account, language, partition, window, timer:undefined, loaded:false };
     current = entry;
     window.webContents.setWindowOpenHandler(() => ({ action:"deny" }));
-    const restrict = (event, target) => { if (new URL(target).origin !== url.origin) event.preventDefault(); };
+    const restrict = (event, target) => { if (native || new URL(target).origin !== url.origin) event.preventDefault(); };
     window.webContents.on("will-navigate", restrict);
     window.webContents.on("will-redirect", restrict);
     window.on("closed", () => { if (current === entry) current = undefined; clearTimeout(entry.timer); void partition.clearStorageData().catch(() => {}); });
     window.show();
-    void signIn(entry);
+    if (!native) return void signIn(entry);
+    partition.on("will-download", event => event.preventDefault());
+    const contents = window.webContents;
+    const client = nativeAccount(configured, change => {
+      if (current === entry && !window.isDestroyed()) contents.send("account-update",change);
+    });
+    window.once("closed", client.dispose);
+    // A reload must not leave a signed-in main process behind a new login form.
+    contents.once("did-finish-load", () => contents.once("did-start-navigation", () => {
+      if (!window.isDestroyed()) window.destroy();
+    }));
+    contents.once("render-process-gone", () => { if (!window.isDestroyed()) window.destroy(); });
+    contents.ipc.handle("account-request", (event, op, args) => {
+      if (current !== entry || !event.senderFrame || event.senderFrame !== contents.mainFrame ||
+          event.senderFrame.url !== localPage.href) return {error:"denied"};
+      if (op === "info") return {language,host:url.host};
+      return client.run(op,args);
+    });
+    void window.loadURL(localPage.href).catch(() => {
+      if (current === entry) { current = undefined; stop(entry); unavailable(); }
+    });
   }
-  return { sync, open };
+  return { sync, open, owns: window => current?.window === window };
 }

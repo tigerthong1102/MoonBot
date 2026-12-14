@@ -1,3 +1,4 @@
+import { accountOrigin } from "../electron/native-mobile-account.mjs";
 import { personalInboxOrigin } from "../electron/startupbot-identity.mjs";
 
 export function packageInboxOrigin() {
@@ -8,6 +9,11 @@ export function packageInboxOrigin() {
 
 export default async function beforePack({ packager }) {
   const origin = packageInboxOrigin();
+  const mobile = process.env.STARTUPBOT_PACKAGE_MOBILE_ORIGIN;
+  if (mobile) {
+    if (!accountOrigin(mobile)) throw Error("Expected a trusted mobile HTTPS origin");
+    packager.config.extraMetadata = { ...packager.config.extraMetadata, startupbotMobileOrigin:mobile };
+  }
   const { build } = await import("esbuild");
   await build({ entryPoints: ["electron/opc-store.mjs"], outfile: "dist-electron/opc-store.mjs", platform: "node", format: "esm", bundle: true });
   if (origin) packager.config.extraMetadata = { ...packager.config.extraMetadata, startupbotInboxOrigin: origin };

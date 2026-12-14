@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>StartupBot</title>
+    <link rel="stylesheet" href="account.css" />
+  </head>
+  <body>
+    <header>
+      <strong>StartupBot</strong><span id="host"></span><button id="logout" type="button" hidden></button>
+    </header>
+    <div id="status" role="status" aria-live="polite"></div>
+    <form id="login" hidden autocomplete="off">
+      <h1 id="heading"></h1>
+      <p id="intro"></p>
+      <label for="email">Email</label><input id="email" type="email" required maxlength="254" autocomplete="off" />
+      <section id="verify" hidden>
+        <label for="otp" id="codeLabel"></label>
+        <input id="otp" type="password" autocomplete="one-time-code" maxlength="128" />
+        <label><input type="checkbox" id="save" /> <span id="saving"></span></label>
+      </section>
+      <button class="primary" id="loginButton"></button><button type="button" id="change" hidden></button>
+    </form>
+    <main hidden>
+      <nav>
+        <select id="threads"></select
+        ><button id="create"></button><button id="refresh"></button>
+      </nav>
+      <section id="history">
+        <button id="older" hidden></button>
+        <div id="transcript" role="log" aria-live="polite"></div>
+      </section>
+      <form id="compose">
+        <label><input type="checkbox" id="consent" /> <span id="terms"></span></label>
+        <div>
+          <textarea rows="2" maxlength="8192" required id="prompt"></textarea>
+          <button class="primary" id="send"></button>
+        </div>
+      </form>
+    </main>
+    <script src="account.js"></script>
+  </body>
+</html>

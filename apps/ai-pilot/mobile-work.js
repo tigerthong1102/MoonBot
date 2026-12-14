@@ -176,7 +176,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   };
   reset.onclick = () => {
     if (!mounted() || w.pending) return;
-    // Steps run only on explicit clicks. Forgetting the sealed continuation ends local work.
+    // Steps run only on explicit clicks.
     Object.assign(w, { job: undefined, settling: false, check: false, done: false, log: "", text: "", notice: "" });
     file.value = "";
     paint();

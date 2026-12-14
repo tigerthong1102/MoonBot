@@ -12,6 +12,56 @@ export function goalText(locale,code) {
   return (locale==="vi"?vi[key]:undefined)??en[key];
 }
 
+// Read only the local inventory. Selection never calls a model or changes the app default.
+export function localModelPicker({node,t,api}) {
+  const select=node("select");
+  const refresh=node("button",t("refreshLocal")),status=node("p");
+  status.setAttribute("role","status");
+  refresh.className="ui-button";
+  refresh.type="button";
+  const changed=()=>select.dispatchEvent(new Event("input",{bubbles:true}));
+  async function load() {
+    refresh.disabled=select.disabled=true;
+    status.textContent=t("loading");
+    const previous=select.value;
+    changed();
+    try {
+      const rows=await (await api("opc",{action:"localModels"})).json();
+      const placeholder=node("option",t("chooseLocal"));
+      placeholder.value="";
+      const options=rows.map(({id,available})=>{
+        const option=node("option",available?id:id+" · "+t("localUnavailable"));
+        option.value=id;
+        option.disabled=!available;
+        return option;
+      });
+      const missing=previous && !rows.some(row=>row.id===previous);
+      if (missing) {
+        const option=node("option",previous+" · "+t("localUnavailable"));
+        option.value=previous;
+        option.disabled=true;
+        options.push(option);
+      }
+      select.replaceChildren(placeholder,...options);
+      select.value=previous;
+      select.disabled=false;
+      status.textContent=!rows.length?t("localEmpty"):previous && !selected()?t("localUnavailable"):"";
+    } catch {
+      status.textContent=t("localOffline");
+    } finally {
+      refresh.disabled=false;
+      changed();
+    }
+  }
+  function selected() {
+    return select.disabled || select.selectedOptions[0]?.disabled ? "" : select.value;
+  }
+  refresh.onclick=load;
+  select.onchange=()=>{if (selected()) status.textContent="";};
+  void load();
+  return {select,refresh,status,selected};
+}
+
 export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   const t=key=>goalText(locale,key)??companyLabel(key);
   const {id,revision,profile,objective:o}=data;
@@ -81,16 +131,17 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   }
   if (!o) {
     if (data.paused || data.stale) return node("p",t("kenGoal.resume"));
-    const goal=node("textarea"),model=node("input");
+    const goal=node("textarea");
     goal.value=profile.goal;
     goal.maxLength=400;
-    model.placeholder="name:tag";
     const description=node("label",t("kenGoal.goal"));
     description.append(goal);
+    const {select:model,refresh,status,selected}=localModelPicker({node,t,api});
     const field=node("label",t("installedModel"));
     field.append(model);
     box.append(description,field,node("p",t("kenGoal.disclosure")));
     const checks=new Map();
+    field.after(refresh,status);
     for (const key of specialistIds) {
       const contract=objectiveContract(key,profile);
       const title=names[key]+" · "+(key==="research"?t("kenGoal.n8n"):contract.fields.filter(k=>profile[k] && !["updatedAt","locale"].includes(k)).map(k=>t(k==="goal"?"goalField":k)||k).join(", "));
@@ -101,9 +152,9 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     box.append(node("p",t("kenGoal.local")));
     const plan=button(t("kenGoal.ask"),()=>{
       const roles=specialistIds.filter(k=>checks.get(k).checked);
-      void launch("kenPlan",{roles,model:model.value.trim(),goal:goal.value.trim(),publicResearch:roles.includes("research")});
+      void launch("kenPlan",{roles,model:selected(),goal:goal.value.trim(),publicResearch:roles.includes("research")});
     });
-    const update=()=>{plan.disabled=!model.value.trim() || !goal.value.trim() || ![...checks.values()].some(c=>c.checked);};
+    const update=()=>{plan.disabled=!selected() || !goal.value.trim() || ![...checks.values()].some(c=>c.checked);};
     box.oninput=update;
     update();
     return box;

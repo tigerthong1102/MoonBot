@@ -1044,3 +1044,36 @@ test("Ken reserves space for a full goal and question and rejects an oversized r
   assert.equal(calls.length,2);
   assert.deepEqual(JSON.parse(calls[1].body.messages[1].content),input);
 });
+test("the new period can recover a paid reply only from its original unfrozen grant on the same subscription",async t=>{
+  const {body,post,s,calls,options,f,ai}=await setup(t);
+  options.pending=true;
+  options.reply="Review the workshop notes.";
+  assert.notEqual((await post(body)).status,200);
+  const {id,period}=body;
+  const {request,task}=s.get("SELECT request,task FROM ai_ken_plans WHERE owner='a'");
+  options.pending=false;
+  await ai.reconcile("a",request);
+  const start=Date.now();
+  s.run("UPDATE grants SET end=? WHERE owner='a' AND id=?",start,period);
+  const next=s.grant(s.contract("a"),{payment:"renewed-a",subscription:"a",plan:"plus",
+    start,end:start+30*86400000,fee:null,tax:0,invoice:null});
+  assert.equal(s.active("a").id,next);
+  await f.reopen();
+  const visit=async()=> (await post({action:"visit",id})).json();
+  s.run("UPDATE ai_periods SET frozen=1 WHERE grantId=?",period);
+  assert.deepEqual((await visit()).tasks,[]);
+  s.run("UPDATE ai_periods SET frozen=0 WHERE grantId=?",period);
+  s.run("UPDATE ai_ken_plans SET period=? WHERE owner='a' AND request=?",next,request);
+  assert.deepEqual((await visit()).tasks,[]);
+  s.run("UPDATE ai_ken_plans SET period=? WHERE owner='a' AND request=?",period,request);
+  const result=await visit();
+  assert.equal(result.tasks.length,1);
+  assert.equal(result.tasks[0].id,task);
+  assert.equal(result.tasks[0].output,options.reply);
+  assert.equal(result.tasks[0].providerCostMicros,4);
+  assert.deepEqual((await visit()).tasks,result.tasks);
+  assert.equal(s.get("SELECT spent FROM grants WHERE id=?",period).spent,4);
+  assert.equal(s.active("a").spent,0);
+  assert.equal(s.active("b").spent,0);
+  assert.equal(calls.length,1);
+});

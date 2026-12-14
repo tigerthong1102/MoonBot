@@ -139,10 +139,14 @@ export function kenPlanning(s,ai,usage) {
     const row=s.get(
       `SELECT r.cost,d.model FROM ai_ken_plans p
        JOIN requests r ON r.owner=p.owner AND r.id=p.request
+       JOIN allocations a ON a.owner=r.owner AND a.request=r.id AND a.grantId=p.period
+       JOIN grants paid ON paid.id=a.grantId AND paid.owner=p.owner
+       JOIN ai_periods original ON original.grantId=paid.id AND original.frozen=0
+       JOIN grants current ON current.id=? AND current.owner=paid.owner AND current.orderId=paid.orderId
        JOIN usage_details d ON d.owner=r.owner AND d.requestId=r.id
        JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id AND e.generation=r.generation
-       WHERE p.owner=? AND p.company=? AND p.task=? AND p.request=? AND p.period=?
-       AND r.state='settled' AND e.provider=?`,owner,id,task,request,u.period,route ? route.provider : "OpenAI");
+       WHERE p.owner=? AND p.company=? AND p.task=? AND p.request=?
+       AND r.state='settled' AND e.provider=?`,u.period,owner,id,task,request,route ? route.provider : "OpenAI");
     if (!row || !Number.isSafeInteger(row.cost) || row.cost<0) return;
     return {id:task,model:row.model,modelCalls:1,providerCostMicros:row.cost,ken:true};
   }

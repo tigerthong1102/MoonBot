@@ -206,8 +206,6 @@ export async function rehearse(ask,fields,context,assignment,source,prior,correc
   const limits=Object.fromEntries(keys.map(k=>[k,{maxLength:k===action?200:96}]));
   const result=await ask("operations",prompt+alignment+revision,{product,audience,context,hypothesis,assignment,previous,correction},keys,hypothesis?source.task:undefined,limits);
   for (const key of keys) {
-    // Rehearsals describe presence or absence. Do not persist or forward
-    // plausible contact details even if the model says they are fictional.
     const value=result[key].normalize("NFKC");
     if (/[^\s@]+@[^\s@]+\.[^\s@]+|(?:\p{Nd}[(). +-]*){7}/u.test(value)) throw new Fault(409,"opc_local_failed");
     const length=[...result[key]].length;

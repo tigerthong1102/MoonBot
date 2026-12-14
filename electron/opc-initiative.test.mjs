@@ -278,3 +278,48 @@ it.each([["Viết 3 câu hỏi","review"],["Write 4 questions","review"],["Inter
     const {store,start}=await setup(i=>i===0?{...proposal,assignment}:replies[i]);
     expect((await store.run(start)).data.objective.status).toBe(status);
   });
+
+it.each([
+  ["Fields on the card. Blank fields: item, defect, action, status.", "1. Item: __\n2. Defect: __\n3. Action (start with a verb): __\n4. Status: __"],
+  ["空欄：教材、課題、修正、確認者。","教材：___\n課題：___\n修正：___\n確認者：___"],
+  ["فیلدهای خالی: درس، موضوع، اصلاح، تأیید.","درس: ___\nموضوع: ___\nاصلاح: ___\nتأیید: ___"],
+  ["Use blank fields for part, finish, last change and approval.", "Part: ___\nFinish: ___\nLast change: ___\nApproval: ___"],
+  ["Tạo phiếu có ô trống cho bài học, lỗi, cách sửa và người duyệt.", "Bài học: ___\nLỗi: ___\nCách sửa: ___\nNgười duyệt: ___"],
+])("preserves the owner's list through both handoffs for %s",async(goal,final)=>{
+  const {store,calls,start}=await setup(i=>i===2?{...audit,final}:replies[i]);
+  const job=(await store.run({...start,goal})).data.objective;
+  expect(job.status).toBe("review");
+  expect(job.initiative.maker).toMatchObject({withheld:true});
+  expect(job.initiative.review.final).toBe(final);
+  expect(calls).toHaveLength(3);
+  for (const payload of calls.slice(1)) expect(JSON.parse(payload.messages[1].content).requiredRows).toHaveLength(4);
+  expect(JSON.parse(calls[2].messages[1].content)).not.toHaveProperty("draft");
+});
+
+it.each(["", "Last change", "Change: ___", "Last change: confirmed", "Last change and color: ___"])(
+  "holds an incomplete form even after a ready verdict (%s)",async(line)=>{
+    const goal="A card with blank fields for color, last change, and size.";
+    const final="Color: ___\n"+line+"\nSize: ___";
+    const {store,calls,start,accept}=await setup(i=>i===2?{...audit,final}:replies[i]);
+    const data=(await store.run({...start,goal})).data;
+    expect(data.objective).toMatchObject({status:"blocked",reason:"opc_trial_hold"});
+    expect(data.objective.initiative.review).toBeUndefined();
+    expect((await accept(data)).error).toBeTruthy();
+    expect(calls).toHaveLength(3);
+  },
+);
+
+it("does not impose a form on an ordinary list in the brief",async()=>{
+  const {store,calls,start}=await setup();
+  const run=await store.run({...start,goal:"Reduce rework on sleeves, cuffs and seams."});
+  expect(run.data.objective.status).toBe("review");
+  expect(JSON.parse(calls[2].messages[1].content)).not.toHaveProperty("requiredRows");
+});
+
+it("keeps a requested field list subject to personal data restrictions",async()=>{
+  const goal="Phiếu có ô trống cho mẫu, tên khách và màu.";
+  const final="Mẫu: ___\nTên khách：___\nMàu: ___";
+  const {store,start}=await setup(i=>i===2?{...audit,final}:replies[i]);
+  const result=(await store.run({...start,goal})).data;
+  expect(result.objective).toMatchObject({status:"blocked",reason:"opc_trial_hold"});
+});

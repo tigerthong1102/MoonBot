@@ -191,8 +191,6 @@ export function localObjectives(http,execute,skillRoot) {
             check(gap>0 && actual<target,"opc_invalid");
             check(last.model===model && last.digest,"opc_invalid");
             digest=last.digest;
-            // An adaptation retains the exact guidance (or absence of it),
-            // including after archival. Never rerank a changed catalog here.
             skillChoice=last.skill?.digest??null;
             check(body.skill===undefined || body.skill===skillChoice,"opc_changed");
             outcome=reportedOutcome(measurement);
@@ -295,8 +293,6 @@ export function localObjectives(http,execute,skillRoot) {
         const receipt={...call,status:"returned",input:result.prompt_eval_count??null,output:result.eval_count??null,ms:Date.now()-call.startedAt};
         save({...objective,calls:[...objective.calls.slice(0,-1),receipt]});
         check(valid,"opc_local_failed");
-        // Discard a truncated maker draft. The already-budgeted reviewer can
-        // start from the brief. Never replay a call, or accept a partial answer.
         if (objective.initiative && role==="maker" && result.done_reason==="length" && result.eval_count===budget) return null;
         check(result.done_reason==="stop","opc_local_failed");
         const answer=JSON.parse(result.message.content);

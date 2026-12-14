@@ -73,7 +73,7 @@ it("delegates real drafts, hands work to a different reviewer and adapts once af
   const request=report(approved,4);
   const second=(await reopened.run(request)).data;
   expect(second.objective.initiative.previous.result).toMatchObject({target:2.5,actual:4,met:false});
-  expect(JSON.parse(calls[3].messages[1].content).lastTrial).toMatchObject({actual:4,target:2.5,change:proposal.change});
+  expect(JSON.parse(calls[3].messages[1].content).lastTrial).toMatchObject({actual:4,target:2.5,change:proposal.change,avoidFinal:audit.final});
   expect(second.objective.initiative.review.final).toBe(replies[5].final);
   expect(second.objective.calls[5].dependsOn).toEqual(second.objective.calls.slice(3,5).map(c=>c.id));
   expect((await reopened.run(request)).error).toBe("opc_changed");
@@ -198,4 +198,16 @@ it.each([false,true])("withholds an unapproved promise before review and checks 
   expect(JSON.stringify(calls)).not.toContain(work);
   expect(calls).toHaveLength(3);
   if (!unsafe) expect(result.objective.initiative.review.final).toBe(audit.final);
+});
+
+it("gives the reviewer the prior accepted artifact and blocks a shortened copy after a failed question",async()=>{
+  const first="Which sleeve of the jacket needs adjusting today?";
+  const {store,calls,start,report,accept}=await setup(i=>i===2?{...audit,final:first}:
+    i===5?{...audit,final:"Which sleeve of the jacket needs adjusting?"}:replies[i]);
+  const approved=(await accept((await store.run(start)).data)).data;
+  const result=(await store.run(report(approved,5))).data;
+  expect(result.objective.status).toBe("blocked");
+  expect(result.objective.initiative.review).toBeUndefined();
+  expect(JSON.parse(calls[5].messages[1].content).lastTrial.avoidFinal).toBe(first);
+  expect(calls).toHaveLength(6);
 });

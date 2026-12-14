@@ -64,7 +64,7 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
   if (previous) {
     const {metric,target,actual,direction}=previous.result;
     context.lastTrial={metric,target,actual,direction,missed:true,change:previous.plan.change,
-      avoidAssignment:previous.plan.assignment};
+      avoidFinal:previous.review.final.slice(0,420)};
   }
   const sources=[goal,product,audience,priority,blocker,deadline];
   function checkDraft(answer) {
@@ -92,7 +92,7 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
     const copy=value.normalize("NFKC").replace(/[\u200c\u200d]/gu,"")
       .replace(/(?:^|\s)(?:không giảm giá|no discounts?|without discounts?)(?=[,.!?]|$)/giu," ");
     return !mentionsOffer(copy,product) && !mentionsOffer(copy.replace(/để (?:đảm bảo|bảo đảm)/giu,""),product,true) &&
-      !/quà tặng|tặng quà|sẽ (?:được )?(?:xóa|xoá)|\b(?:bonus gift|freebie|gift with|we will delete|will be deleted)\b/iu.test(copy);
+      !/giao ngay|giao hàng ngay|immediate delivery|ships? immediately|quà tặng|tặng quà|sẽ (?:được )?(?:xóa|xoá)|\b(?:bonus gift|freebie|gift with|we will delete|will be deleted)\b/iu.test(copy);
   }
   function commit(fields) {
     const job=readJob();
@@ -106,12 +106,15 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
   const methods=["removeStep","reverseOrder","simplifyChoice","reuseExistingWork"].filter(m=>m!==previous?.plan.method);
   const fields=["metric","opportunity","method","change","tradeoff","test","stop","authorTitle","assignment","auditTitle","challenge"];
   const retry=previous?(vi?
-    " Lần trước chưa đạt. Cấm lặp cách và phương tiện trong lastTrial. Thử một cơ chế khác, tạo loại bản mẫu khác với avoidAssignment. Giữ nguyên chỉ số. Không suy diễn nguyên nhân.":
-    " Last trial missed its goal. Exclude the prior mechanism and medium. Create a different type of deliverable from avoidAssignment. Preserve the metric. Do not infer causality."):"";
+    " Lần trước chưa đạt. Cấm lặp cách và phương tiện trong lastTrial. Đổi loại thành phẩm. Tôn trọng định dạng chủ yêu cầu. Không diễn đạt lại ý cũ. Giữ nguyên chỉ số. Không suy diễn nguyên nhân.":
+    " Last trial missed its goal. Exclude the prior mechanism and medium. Switch artifact types. Respect required formats. Never restate avoidFinal. Preserve the metric. Do not infer causality."):"";
   const plan=await ask("ken",
-    (vi?"Điều hành doanh nghiệp một người. Đầu tiên đặt tên chỉ số và đơn vị đo sát mục tiêu nhất (metric), tối đa tám từ, không nêu số. Bám sát chỉ số này, sản phẩm và giới hạn của chủ. Từ lợi ích khách hàng, tìm giả định nào có thể sai (opportunity). Trong opportunity nêu cơ chế tác động trực tiếp đến mục tiêu. Chọn cách làm (method). Thay đúng một bước trong luồng công việc bằng cách hỏi, quyết định hoặc sắp xếp lại công việc (change). Không thêm quà, vật tư, nhân sự hay kênh mới. Nêu vì sao cách mới có thể vừa tốt hơn vừa rẻ hơn sau khi tính cả công sửa sai, đánh đổi gì (tradeoff). Trong test đo trực tiếp mục tiêu gốc so với cách cũ. Nếu chỉ số trung gian tốt hơn mà mục tiêu vẫn có thể tệ hơn, đổi hẳn phương án. Diễn tập không phải bằng chứng. Chọn lúc dừng (stop). Chọn hai chức danh chuyên môn khác nhau, mỗi tên tối đa bốn từ (authorTitle, auditTitle). Giao soạn ngay lời thoại, biểu mẫu hoặc nội dung mẫu dùng được với dữ liệu hiện có (assignment). Giao tìm một điểm dễ thất bại (challenge).":
-    "Run a lean company from first principles. Start with the most direct measure of the goal (metric, name and unit only, eight words or fewer). Preserve the product and owner constraints. Work back from customer value to a questionable assumption and a causal path to the goal (opportunity). Pick a method. Design a different choice, question or sequence using words alone. Do not assume a prior process or any unmentioned resources (change). Never add supplies, staff, promotions or channels. Explain how it may improve quality AND reduce total cost including rework, and what could backfire (tradeoff). In test compare the actual goal to a baseline after permission. Avoid proxy metrics that can improve as the goal gets worse. Simulations cannot verify demand. Pick a stop condition. Give two distinct specialist job titles (authorTitle, auditTitle). Assign a usable text sample based on available facts alone (assignment) and a concrete failure to investigate (challenge).")+
-    retry+limits+boundary,context,fields,undefined,{method:{enum:methods},stop:{enum:stop}});
+    (vi?"Là CEO, tìm cách làm tốt hơn và rẻ hơn từ nhu cầu khách, giữ giới hạn của chủ. Mỗi trường một câu ngắn. metric: chỉ số đo đúng mục tiêu và đơn vị. opportunity: giả thuyết về nút thắt. change: bỏ, rút gọn hoặc đảo thứ tự một bước trước khi tự động hóa. tradeoff: chất lượng, tổng chi phí kể cả công sửa sai. test: so với cách cũ sau khi được phép, không coi mô phỏng là bằng chứng. stop: chọn lúc dừng. authorTitle và auditTitle: hai chức danh chuyên môn khác nhau. assignment: giao viết ngay một mẫu dùng được. challenge: tìm một lỗi có thể xảy ra.":
+    "Lead from first principles. Preserve the owner's goal and constraints. One short sentence per field. metric: direct measure and unit. opportunity: a hidden constraint on customer value. change: delete, simplify or reorder a step before automating. tradeoff: quality and total cost including rework. test: compare with baseline after permission. Simulation is not proof. Choose a stop signal. Give distinct specialist titles, assign a usable text artifact and challenge a specific failure.")+
+    retry+limits+boundary,context,fields,undefined,{
+      ...Object.fromEntries(fields.map(key=>[key,{maxLength:key==="metric" || key.endsWith("Title")?80:180}])),
+      method:{enum:methods},stop:{enum:stop}
+    });
   requireValue(text(plan.metric,80) && methods.includes(plan.method) && stop.includes(plan.stop),"opc_trial_hold");
   checkDraft(plan);
   const normalize=s=>s.normalize("NFKC").toLowerCase().replace(/[\s\p{P}]+/gu,"");
@@ -120,9 +123,12 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
     (!previous || (normalize(previous.plan.change)!==normalize(plan.change) &&
       !repeatsAssignment(previous.plan.assignment,plan.assignment))),"opc_trial_hold");
   commit({plan});
+  const pivot=previous?(vi?
+    " Đối chiếu avoidFinal, loại bỏ cả ý cũ dù diễn đạt khác. Viết một công cụ khác hẳn. Ưu tiên quy tắc nếu… thì… cho chủ khi phù hợp, giữ đúng định dạng được giao.":
+    " Compare with avoidFinal and exclude the previous idea including paraphrases. Consider a decision rule for the owner if compatible with the requested format."):"";
   const draft=await ask("maker",
     (vi?"Bạn đang trực tiếp nói với người đọc cuối. work là lời thoại hoặc biểu mẫu nguyên văn cho người đó, có thể dùng ngay. Chỉ viết nội dung trực tiếp giúp đạt mục tiêu của chủ. Nếu cần dữ liệu chưa có, dùng chỗ trống ___ để điền sau. Nếu cần hình ảnh, viết mẫu văn bản thay thế. Không nói thiếu dữ liệu, không mô tả công việc, không thêm chữ số. Trong assumption nêu một giả định phải kiểm chứng.":
-    "You are the assigned specialist. Produce the actual ready-to-review artifact for assignment, not a plan or a description. Write the final copy or checklist, not instructions to create it. Write only words for the audience. No new materials. No digits, deadlines or fabricated claims. Use blanks for missing information. Replace unavailable materials with a usable text prototype. State the assumption most likely to break it.")+limits+boundary,
+    "You are the assigned specialist. Produce the actual ready-to-review artifact for assignment, not a plan or a description. Write the final copy or checklist, not instructions to create it. Write only words for the audience. No new materials. No digits, deadlines or fabricated claims. Use blanks for missing information. Replace unavailable materials with a usable text prototype. State the assumption most likely to break it.")+pivot+limits+boundary,
     {...context,role:plan.authorTitle,change:plan.change,assignment:plan.assignment},["work","assumption"]);
   checkDraft(draft);
   // Keep an unapproved promise out of storage, the UI and subsequent prompts.
@@ -135,13 +141,16 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
   commit({maker});
   const review=await ask("reviewer",
     (vi?"Bạn là người kiểm tra độc lập. Trong risk nêu một tình huống khiến bản nháp sai. Trong final viết PHƯƠNG ÁN THAY THẾ hoàn toàn mới, khắc phục đúng risk. Viết nguyên văn lời thoại hoặc mẫu điền khuyết cho người dùng cuối. Viết nguyên văn, kể cả câu hỏi cụ thể. Không viết chỉ dẫn chung, nhận xét hay lời chào trong final. Nếu phân công không giúp đạt mục tiêu, thay hẳn bằng mẫu phù hợp hơn cho chủ tự dùng ngay. Thay thông tin chưa biết bằng chỗ trống ___. Loại bỏ mọi phụ thuộc vào tài nguyên chưa có, lời hứa và đề xuất trái yêu cầu chủ. Trong check nêu cách kiểm tra rẻ nhất trước khi dùng. Chọn ready nếu final dùng thử được. Không cần chứng minh kết quả kinh doanh. Chỉ chọn hold nếu ngay cả bản nháp nội bộ cũng không an toàn. Không tự thêm số.":
-      "Audit independently. In risk challenge an unstated assumption. In final give a new, ready-to-use text sample that works without that assumption. Replace the original idea if it needs unavailable resources. In check give a cheap private validation. Choose ready for a usable internal draft, even though effectiveness remains unproven. Choose hold only if even a private draft is unsafe. No digits.")+repair+limits+boundary,
+      "Audit independently. In risk challenge an unstated assumption. In final give a new, ready-to-use text sample that works without that assumption. Replace the original idea if it needs unavailable resources. In check give a cheap private validation. Choose ready for a usable internal draft, even though effectiveness remains unproven. Choose hold only if even a private draft is unsafe. No digits.")+pivot+repair+limits+boundary,
     {...context,role:plan.auditTitle,challenge:plan.challenge,...withheld?{change:plan.change}:{assignment:plan.assignment,draft}},
     ["risk","final","check","verdict"],maker.task,{verdict:{enum:["ready","hold"]}});
   checkDraft(review);
   requireValue(safeCopy(review.final),"opc_trial_hold");
-  requireValue(["ready","hold"].includes(review.verdict) &&
-    (!previous || normalize(review.final)!==normalize(previous.review.final)),"opc_trial_hold");
+  if (previous) {
+    const last=previous.review.final;
+    requireValue(normalize(review.final)!==normalize(last) && !repeatsAssignment(last,review.final),"opc_trial_hold");
+  }
+  requireValue(["ready","hold"].includes(review.verdict),"opc_trial_hold");
   const job=readJob();
   return save({...job,status:review.verdict==="ready"?"review":"blocked",finishedAt:Date.now(),
     initiative:{...job.initiative,review:{...review,task:job.calls.at(-1).id}}});

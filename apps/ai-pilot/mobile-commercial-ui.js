@@ -86,7 +86,7 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
   }
   update(usage);
   if (!usage.active || !(usage.spendable ?? usage.remaining)) {
-    if (session.work?.log) mobileWork(root, usage, { t, usd, current, api, session, authorized });
+    if (usage.active || session.work?.log) mobileWork(root, usage, { t, usd, current, api, session, authorized });
     return;
   }
   const model = node("select", "");

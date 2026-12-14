@@ -15,7 +15,7 @@ function installOption() {
   });
 }
 
-async function open(path, connected, usage, failRefresh = false, waitForDraft) {
+async function open(path, connected, usage, failRefresh = false, waitForDraft, workResponse) {
   vi.resetModules();
   history.replaceState(null, "", path);
   document.documentElement.lang = "en";
@@ -31,6 +31,7 @@ async function open(path, connected, usage, failRefresh = false, waitForDraft) {
     if(url==="/mobile/commercial-work" && usage?.commercial) {
       const data=JSON.parse(init.body);
       requests.push(data);
+      if (workResponse) return workResponse(data);
       return Response.json({task:data.task,steps:data.step+1,reply:"turn-"+data.step,role:"assistant",continuation:"next",cost:4,pending:0,commercial:usage.commercial});
     }
     if (url === "/mobile/commercial-draft" && usage?.commercial) {
@@ -374,4 +375,132 @@ it("refreshes overlapping usage snapshots even if the second request finishes la
   draft({ models: ["openai/gpt-6-luna"], spendable: 100 });
   expect(session.completed.spendable).toBe(0);
   expect(session.refresh).toHaveBeenCalledOnce();
+});
+async function openPendingWork(kind, statusResponse) {
+  const commercial = {active:true, name:"Plus", models:["fixture/text"], remaining:1000000,
+    period:"p", end:Date.now()+600000, pending:100, allowance:10000000};
+  const requests = await open("/mobile", true, {available:0, byokTodayUTC:{settled:0,pending:0}, commercial},
+    false, undefined, data => {
+      if (data.operation === "status")
+        return statusResponse({task:data.task, steps:1, stopped:false, cost:4, pending:0, commercial});
+      return Response.json({task:data.task, steps:data.step+1, reply:"turn-"+data.step, role:"assistant",
+        continuation:"sealed", cost:0, pending:data.step ? 0 : 50, commercial});
+    });
+  el("usage").open = true;
+  const root = el("usageReview");
+  await vi.waitFor(() => expect(root.querySelector("details textarea")).toBeTruthy());
+  choosePaidModel(root);
+  const box = root.querySelector("details");
+  box.open = true;
+  const mode = box.querySelector("select"), text = box.querySelector("textarea");
+  mode.value = kind;
+  mode.dispatchEvent(new Event("change"));
+  text.value = "12";
+  text.dispatchEvent(new Event("input"));
+  return {root, requests, box, text, send:box.querySelector("button")};
+}
+
+it.each(["team", "sheet", "chat"])("waits for the current %s step to settle before another explicit send", async kind => {
+  let checks = 0;
+  const {requests, box, text, send} = await openPendingWork(kind, result => {
+    checks++;
+    if (checks === 1) return Response.json({error:{code:"account_unavailable"}}, {status:503});
+    if (checks === 2) return Response.json({...result, task:"different-task"});
+    return Response.json({...result, pending:checks === 3 ? 50 : 0});
+  });
+  vi.useFakeTimers();
+  try {
+    await send.onclick();
+    expect(box.textContent).toContain("turn-0");
+    if (kind === "chat") {
+      text.value = "follow up";
+      text.dispatchEvent(new Event("input"));
+    }
+    expect(send.disabled).toBe(true);
+    await send.onclick();
+    expect(requests).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(18000);
+    expect(checks).toBe(3);
+    expect(send.disabled).toBe(true);
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(send.disabled).toBe(false);
+    expect(requests.map(r => r.operation)).toEqual(["step", "status", "status", "status", "status"]);
+    for (const status of requests.slice(1)) {
+      expect(status).toMatchObject({task:requests[0].task, kind, budget:50000, period:"p", account:"fixture"});
+      expect(status).not.toHaveProperty("text");
+      expect(status).not.toHaveProperty("continuation");
+    }
+    await send.onclick();
+    expect(requests.at(-1)).toMatchObject({operation:"step", task:requests[0].task, step:1, continuation:"sealed",
+      text:kind === "chat" ? "follow up" : "12"});
+    expect(box.textContent).toContain("turn-1");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("rechecks pending work on reopen and ignores a late status after starting over", async () => {
+  let release;
+  const wait = new Promise(resolve => { release = resolve; });
+  const {root, requests, box} = await openPendingWork("team", async result => {
+    await wait;
+    return Response.json({...result, stopped:true});
+  });
+  await box.querySelector("button").onclick();
+  el("usage").open = false;
+  await vi.waitFor(() => expect(root.children).toHaveLength(0));
+  el("usage").open = true;
+  await vi.waitFor(() => expect(requests.map(r => r.operation)).toEqual(["step", "status"]));
+  const [send, reset] = root.querySelectorAll("details button");
+  expect(send.disabled).toBe(true);
+  reset.click();
+  const fresh = root.querySelector("details textarea");
+  fresh.value = "new brief";
+  fresh.dispatchEvent(new Event("input"));
+  release();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(send.disabled).toBe(false);
+  expect(root.textContent).not.toContain("turn-0");
+  expect(fresh.value).toBe("new brief");
+  expect(requests).toHaveLength(2);
+});
+
+it("rechecks settlement when returning to a saved task without losing the displaced draft", async () => {
+  const commercial = {active:true, name:"Plus", models:["fixture/text"], remaining:1000000,
+    period:"p", end:Date.now()+600000, pending:100, allowance:10000000};
+  const job = {task:"saved-task", kind:"team", budget:50000, steps:1, stopped:false, cost:0, pending:100,
+    expires:commercial.end};
+  const requests = await open("/mobile", true, {available:0, byokTodayUTC:{settled:0,pending:0}, commercial},
+    false, undefined, data => {
+      if (data.operation === "recent") return Response.json({commercial,jobs:[job]});
+      if (data.operation === "restore") return Response.json({...job,commercial,done:false,
+        continuation:"sealed",log:[{question:"saved",role:"review",model:"fixture/text",reply:"ok"}]});
+      if (data.operation === "status") return Response.json({...job,commercial,pending:0,cost:4});
+      throw Error("Unexpected paid step");
+    });
+  el("usage").open = true;
+  const root = el("usageReview");
+  await vi.waitFor(() => expect(root.querySelector("details textarea")).toBeTruthy());
+  choosePaidModel(root);
+  const box = root.querySelector("details");
+  box.open = true;
+  const text = box.querySelector("textarea");
+  const [send,,,back,recent] = box.querySelectorAll("button");
+  text.value = "draft";
+  text.dispatchEvent(new Event("input"));
+  await recent.onclick();
+  vi.useFakeTimers();
+  try {
+    await box.querySelector("section button").onclick();
+    expect(send.disabled).toBe(true);
+    back.click();
+    expect(text.value).toBe("draft");
+    expect(send.disabled).toBe(false);
+    back.click();
+    await vi.advanceTimersByTimeAsync(6100);
+    expect(send.disabled).toBe(false);
+    expect(requests.map(x => x.operation)).toEqual(["recent","restore","status"]);
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -1,6 +1,8 @@
+import { rememberExcess } from "./cost-risk.mjs";
 import { keyLimit, sandboxTotalLimit } from "./allowance.mjs";
 import { receiveChat } from "./streaming.mjs";
 import { workEngine } from "./work.mjs";
+import { liveFunding } from "./live-funding.mjs";
 import { providerOperations, providerFunding } from "./provider-operations.mjs";
 import { randomUUID } from "node:crypto";
 import { seal, open } from "../mobile-sessions.mjs";
@@ -101,6 +103,11 @@ async function confirmRoute(api, model, catalog) {
         micros(prices.input_cache_write ?? 0) <= 1,
       "model_unavailable",
     );
+  return Math.min(
+    info.context_length - 768,
+    endpoint.context_length - 768,
+    endpoint.max_prompt_tokens ?? Number.MAX_SAFE_INTEGER,
+  );
 }
 export async function availableRoutes(api = openRouter(), config = {}) {
   const candidates = workspaceModels(config);
@@ -120,16 +127,24 @@ export async function workspaceRoutes(api, config, key, remember, verifyCandidat
     const { data: rows } = await api("models");
     const catalog = liveCatalog(rows, policy);
     if (verifyCandidate) {
-      // Checkout needs a working endpoint in the offered plan, not just a public listing.
+      const candidates = verifyCandidate([...catalog.keys()]);
       let verified = false;
-      for (const id of verifyCandidate([...catalog.keys()]).slice(0, 5)) {
-        try {
-          await liveRoute(api, catalog.get(id), policy);
-          verified = true;
-          break;
-        } catch (error) {
-          if (!(error instanceof Fault) || error.message !== "model_unavailable") throw error;
-        }
+      for (let start = 0; start < candidates.length && !verified; ) {
+        const end = start + (start ? 4 : 1);
+        const probes = await Promise.all(
+          candidates.slice(start, end).map(async (id) => {
+            try {
+              await liveRoute(api, catalog.get(id), policy);
+              return true;
+            } catch (error) {
+              if (!(error instanceof Fault) || !["model_unavailable", "router_404"].includes(error.message))
+                throw error;
+              return false;
+            }
+          }),
+        );
+        verified = probes.some(Boolean);
+        start = end;
       }
       check(verified, "model_unavailable");
     }
@@ -171,7 +186,13 @@ export function inference(s, config, api = openRouter()) {
     CREATE TABLE IF NOT EXISTS ai_evidence(owner TEXT,request TEXT,generation TEXT UNIQUE,provider TEXT,cache INTEGER,
       reported INTEGER,PRIMARY KEY(owner,request),FOREIGN KEY(owner,request) REFERENCES requests(owner,id));
   `);
-  const funding = providerFunding(s, api, management, workspace, config.sandboxPrepaid);
+  const funding = sandbox
+    ? providerFunding(s, api, management, workspace, config.sandboxPrepaid)
+    : liveFunding(s, api, management, workspace, config.liveFunding);
+  if (!sandbox) {
+    check(!s.funding, "funding_already_bound");
+    s.funding = funding;
+  }
   const keyRow = (grant) => s.get("SELECT * FROM ai_keys WHERE grantId=?", grant);
   const scope = (g, k) => JSON.stringify([s.environment, workspace, g.owner, g.id, k.hash]);
   const route = (k) => {
@@ -335,10 +356,11 @@ export function inference(s, config, api = openRouter()) {
         data.external_user === digest(owner) &&
         [r.model, evidence?.pin ?? canonical(r.model)].includes(data.model) &&
         data.is_byok === false &&
-        data.provider_name === (evidence?.provider ?? "OpenAI") &&
-        (r.reported === null || actual === r.reported),
+        data.provider_name === (evidence?.provider ?? "OpenAI"),
       "pending_reconciliation",
     );
+    if (actual > r.held) s.ledger.tx(() => rememberExcess(s, owner, request, actual));
+    check(r.reported === null || actual === r.reported, "pending_reconciliation");
     s.ledger.tx(() => {
       s.ledger.settleInTransaction(
         owner,
@@ -412,11 +434,29 @@ export function inference(s, config, api = openRouter()) {
     if (!scheduled && !approved && s.availableModels)
       check(s.availableModels().includes(model) && prices.has(model), "model_unavailable");
     const [{ data: rows }, { data: policy }] = await Promise.all([api("models"), api(guard, management)]);
+    function requestFor(candidate) {
+      const limits = {
+        model,
+        maxOutput: 768,
+        maxPromptUsdPerMillion: candidate.prompt,
+        maxOutputUsdPerMillion: candidate.completion,
+      };
+      const body = boundedRequest({ model, ...content }, limits, owner);
+      Object.assign(body.provider, {
+        only: [candidate.tag],
+        allow_fallbacks: false,
+        data_collection: "deny",
+      });
+      if (onDelta) Object.assign(body, { stream: true, stream_options: { include_usage: true } });
+      const input = Buffer.byteLength(JSON.stringify(body)) + 32 * body.messages.length + 256;
+      return { body, limits, input };
+    }
     let selected;
     if (approved) {
       check(matchesPolicy(policy, guardrail, approved), "guardrail_review");
-      await confirmRoute(api, model, rows);
+      const capacity = await confirmRoute(api, model, rows);
       selected = {
+        maxInput: record || scheduled ? Math.min(capacity, 15000) : capacity,
         pin: canonical(model),
         provider: "OpenAI",
         tag: "OpenAI",
@@ -439,17 +479,9 @@ export function inference(s, config, api = openRouter()) {
               item.output <= previous.output)),
         "model_unavailable",
       );
-      selected = await liveRoute(api, item, allowed);
+      selected = await liveRoute(api, item, allowed, requestFor);
     }
-    const limits = {
-      model,
-      maxOutput: 768,
-      maxPromptUsdPerMillion: selected.prompt,
-      maxOutputUsdPerMillion: selected.completion,
-    };
-    const body = boundedRequest({ model, ...content }, limits, owner);
-    Object.assign(body.provider, { only: [selected.tag], allow_fallbacks: false, data_collection: "deny" });
-    if (onDelta) Object.assign(body, { stream: true, stream_options: { include_usage: true } });
+    const { body, limits, input } = requestFor(selected);
     // Free endpoints still need an atomic reservation to enforce concurrency and rate limits.
     const amount = Math.max(
       1,
@@ -459,12 +491,10 @@ export function inference(s, config, api = openRouter()) {
         maxOutputUsdPerMillion: selected.output,
       }),
     );
-    const input = Buffer.byteLength(JSON.stringify(body)) + 32 * body.messages.length + 256;
     check(
       input <= (selected.maxInput ?? 15000) && Number.isSafeInteger(amount) && amount > 0,
       "invalid_work",
     );
-    // A scheduled run is additionally checked against its consented per-run cap by hooks.reserve.
     check(!scheduled || typeof record === "function", "routine_budget");
     await authorize();
     let k = keyRow(g.id);
@@ -519,7 +549,6 @@ export function inference(s, config, api = openRouter()) {
       if (error instanceof RejectedCompletion) {
         s.ledger.tx(() => {
           s.ledger.settleInTransaction(owner, id, "rejected-" + randomUUID(), 0, {}, false);
-          // Keep the failed request linked to the task, but leave the same logical step available.
           s.run(
             "INSERT INTO ai_rejected_steps SELECT * FROM ai_steps WHERE owner=? AND request=?",
             owner,
@@ -541,12 +570,11 @@ export function inference(s, config, api = openRouter()) {
       "pending_reconciliation",
     );
     if (response.usage?.cost != null) {
-      s.run(
-        "UPDATE ai_evidence SET reported=? WHERE owner=? AND request=?",
-        micros(response.usage.cost),
-        owner,
-        id,
-      );
+      const reported = micros(response.usage.cost);
+      s.ledger.tx(() => {
+        s.run("UPDATE ai_evidence SET reported=? WHERE owner=? AND request=?", reported, owner, id);
+        if (reported > amount) rememberExcess(s, owner, id, reported);
+      });
     }
     const reply = response.choices?.[0]?.message?.content;
     const calls = body.tools ? response.choices?.[0]?.message?.tool_calls : undefined;

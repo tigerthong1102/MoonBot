@@ -98,15 +98,15 @@ export function liveCatalog(rows, policy) {
     )
       continue;
     try {
-      visible.set(id, { id, pin, ...rates(row.pricing) });
+      visible.set(id, { id, pin, context: row.context_length, ...rates(row.pricing) });
     } catch {
-      /* A malformed quote disables just that model. */
+      continue;
     }
   }
   return visible;
 }
 
-export async function liveRoute(api, item, policy) {
+export async function liveRoute(api, item, policy, requestFor) {
   check(item && routeId(item.id));
   const { data } = await api("models/" + item.id + "/endpoints");
   check(data?.id === item.id && Array.isArray(data.endpoints));
@@ -121,9 +121,7 @@ export async function liveRoute(api, item, policy) {
       typeof e.provider_name !== "string" ||
       !e.provider_name ||
       !(e.context_length >= 1536) ||
-      !e.supported_parameters?.includes("max_tokens") ||
-      (e.max_completion_tokens ?? 768) < 768 ||
-      (e.max_prompt_tokens ?? 15000) < 768
+      !e.supported_parameters?.includes("max_tokens")
     )
       continue;
     try {
@@ -139,12 +137,23 @@ export async function liveRoute(api, item, policy) {
         ...item,
         tag: e.tag,
         provider: e.provider_name,
-        maxInput: Math.min(15000, e.context_length - 768, e.max_prompt_tokens ?? 15000),
+        context: Math.min(item.context, e.context_length),
+        maxPrompt: e.max_prompt_tokens ?? 15000,
+        maxCompletion: e.max_completion_tokens ?? 768,
       });
     } catch {
-      /* Skip unquotable endpoints. */
+      continue;
     }
   }
   check(routes.length);
-  return routes.find((r) => r.tag === item.id.split("/")[0]) ?? routes[0];
+  const fitting = [];
+  for (const route of routes) {
+    const request = requestFor?.(route);
+    const output = request?.body.max_tokens ?? 768;
+    const maxInput = Math.min(15000, route.context - output, route.maxPrompt);
+    if (output <= route.maxCompletion && (request?.input ?? 768) <= maxInput)
+      fitting.push({ ...route, maxInput });
+  }
+  if (!fitting.length) throw new Fault(409, requestFor ? "invalid_work" : "model_unavailable");
+  return fitting.find((r) => r.tag === item.id.split("/")[0]) ?? fitting[0];
 }

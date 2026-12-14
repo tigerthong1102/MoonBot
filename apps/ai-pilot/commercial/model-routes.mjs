@@ -1,6 +1,5 @@
 import { Fault } from "../ledger.mjs";
 
-// Adding a reviewed route must never change revision 1 or an existing workspace.
 export const originalModels = Object.freeze(["openai/gpt-4.1-nano", "openai/gpt-4.1-mini"]);
 const versions = new Map([
   [originalModels[0], "openai/gpt-4.1-nano-2025-04-14"],

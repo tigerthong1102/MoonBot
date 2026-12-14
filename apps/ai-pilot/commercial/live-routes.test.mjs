@@ -192,3 +192,55 @@ test("discovery requires a valid policy, exact paths, complete prices and distin
   ];
   assert.deepEqual([...liveCatalog(rows, policyFor(p, p.id)).keys()], ["vendor/free:free", astra]);
 });
+
+test("checkout considers an eligible sixth model without probing the entire catalog at once", async () => {
+  const { workspaceRoutes } = await import("./inference.mjs");
+  const rows = Array.from({ length: 6 }, (_, i) => item("vendor/route-" + i));
+  const checked = [];
+  const api = async (path) => {
+    if (path === "models") return { data: rows };
+    if (path.startsWith("guardrails/"))
+      return {
+        data: {
+          id: "workspace",
+          policy_type: "model_availability",
+          config: { allowed_models: [], allowed_providers: ["vendor"] },
+        },
+      };
+    const id = path.slice(7, -10);
+    checked.push(id);
+    return { data: routeFixture(id, id === rows[5].id ? "Vendor" : "Other") };
+  };
+  const ids = rows.map((r) => r.id);
+  assert.deepEqual(
+    await workspaceRoutes(api, { guardrail: "workspace" }, "fixture", undefined, (all) => all),
+    ids,
+  );
+  assert.deepEqual(checked, ids);
+});
+
+test("a long request uses a fitting endpoint for the same model and never provisions for an oversized request", async () => {
+  const { ai, options, calls, keys } = await setup();
+  const input = { model: astra, text: "a".repeat(2000) };
+  const first = options.endpoint.endpoints[0];
+  first.max_prompt_tokens = 768;
+  const other = {
+    ...first,
+    provider_name: "Vendor",
+    tag: "vendor",
+    max_prompt_tokens: 15000,
+    max_completion_tokens: 512,
+  };
+  options.endpoint.endpoints.push(other);
+  await assert.rejects(
+    ai.draft("a", { ...input, id: randomUUID() }, async () => {}),
+    /invalid_work/,
+  );
+  assert.equal(keys.length, 0);
+  other.max_completion_tokens = 768;
+  options.receiptProvider = "Vendor";
+  assert.equal((await ai.draft("a", { ...input, id: randomUUID() }, async () => {})).cost, 4);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].body.model, astra);
+  assert.deepEqual(calls[0].body.provider.only, ["vendor"]);
+});

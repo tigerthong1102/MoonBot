@@ -12,7 +12,7 @@ function minor(value) {
   check(typeof value === "string" && /^(0|[1-9][0-9]{0,8})$/.test(value), "invalid_total");
   return Number(value);
 }
-export function verifyEvent(raw, header, secret) {
+function signedEvent(raw, header, secret, prefix) {
   const parts = header?.split(";").map((t) => t.trim()) ?? [];
   const ts = parts.filter((p) => p.startsWith("ts="));
   if (
@@ -29,7 +29,7 @@ export function verifyEvent(raw, header, secret) {
   if (!parts.some((p) => /^h1=[0-9a-f]{64}$/.test(p) && timingSafeEqual(expected, Buffer.from(p.slice(3), "hex"))))
     throw new Fault(401, "invalid_signature");
   const event = JSON.parse(raw.toString("utf8"));
-  id(event.event_id, "evt");
+  id(event.event_id, prefix);
   check(
     Number.isFinite(Date.parse(event.occurred_at)) &&
       /^(transaction|subscription|adjustment|customer)\.[a-z_]+$/.test(event.event_type),
@@ -38,6 +38,28 @@ export function verifyEvent(raw, header, secret) {
   id(event.data?.id, { transaction: "txn", subscription: "sub", adjustment: "adj", customer: "ctm" }[family]);
   return event;
 }
+export function verifyEvent(raw, header, secret) {
+  return signedEvent(raw, header, secret, "evt");
+}
+
+// Paddle uses ntfsimevt_ for simulator deliveries. They must never enter the fulfillment queue.
+// https://developer.paddle.com/api-reference/simulation-run-events/get-simulation-event/
+export function simulationReceiver({ environment, traffic_source, endpoint_secret_key }, record) {
+  check(environment === "sandbox" && traffic_source === "simulation", "simulation_only");
+  check(typeof record === "function" && endpoint_secret_key?.startsWith("pdl_ntfset_"), "simulation_config");
+  const received = new Set();
+  return {
+    accept(raw, header) {
+      const event = signedEvent(raw, header, endpoint_secret_key, "ntfsimevt");
+      const key = digest(event.event_id);
+      if (received.has(key)) return;
+      check(received.size < 512, "simulation_full");
+      record({ id: key, kind: event.event_type, occurred: event.occurred_at });
+      received.add(key);
+    },
+  };
+}
+
 export function paddleApi(environment, key, http = fetch) {
   check(
     ["sandbox", "live"].includes(environment) &&
@@ -125,6 +147,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       check(sub.status === "canceled", "subscription_changed");
       restart = prior.orderId;
     }
+    if (s.environment === "live") await s.funding?.refresh();
     await authorize();
     const c = s.order(owner, p.id, revision, restart);
     check(c.revision === terms, "checkout_in_review");
@@ -136,7 +159,9 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       customer = id(result.id, "ctm");
       s.run("UPDATE ai_customers SET customer=? WHERE owner=? AND customer IS NULL", customer, owner);
     }
+    if (s.environment === "live") await s.funding.refresh();
     await authorize();
+    if (s.environment === "live") s.funding.requireCoverage("checkout");
     s.enabled("checkout", owner);
     s.catalog.sale(p.id, revision ?? 1);
     check(
@@ -200,10 +225,13 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     const updated = Date.parse(sub.updated_at);
     check(Number.isSafeInteger(updated));
     const renew = sub.status === "active" && !sub.scheduled_change;
+    const action = sub.scheduled_change?.action;
+    const scheduled = ["cancel", "pause", "resume"].includes(action) ? action : null;
     s.run(
-      "UPDATE ai_contracts SET state=?,renew=?,nextAt=?,updated=? WHERE subscription=? AND updated<=?",
+      "UPDATE ai_contracts SET state=?,renew=?,scheduledAction=?,nextAt=?,updated=? WHERE subscription=? AND updated<=?",
       sub.status,
       +renew,
+      scheduled,
       sub.next_billed_at ? Date.parse(sub.next_billed_at) : null,
       updated,
       c.subscription,
@@ -363,16 +391,32 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     } else {
       check(action === "change" && c.state === "active" && c.renew);
       const p = await offer(name, c.revision);
+      const latest = () => s.get(
+        "SELECT credits FROM grants WHERE orderId=? AND end IS NOT NULL ORDER BY start DESC LIMIT 1",
+        c.orderId,
+      )?.credits;
+      const live = s.environment === "live";
+      if (live && p.allowance > latest()) await s.funding?.refresh();
       await authorize();
-      s.enabled("checkout", owner);
-      s.catalog.sale(p.id, revision);
-      check(
-        s.run(
-          "UPDATE ai_contracts SET nextPlan=? WHERE orderId=? AND retired=0 AND state='active' AND renew=1 AND nextPlan IS NULL",
-          p.id,
-          c.orderId,
-        ).changes,
-      );
+      s.ledger.tx(() => {
+        s.enabled("checkout", owner);
+        s.catalog.sale(p.id, revision);
+        check(
+          s.run(
+            "UPDATE ai_contracts SET nextPlan=? WHERE orderId=? AND retired=0 AND state='active' AND renew=1 AND nextPlan IS NULL",
+            p.id,
+            c.orderId,
+          ).changes,
+        );
+        if (live) {
+          const current = latest();
+          check(Number.isSafeInteger(current), "renewal_review");
+          if (p.allowance > current) {
+            check(s.funding, "funding_unknown");
+            s.funding.requireCoverage("upgrade");
+          }
+        }
+      });
       try {
         await api(path, { items: item(p), proration_billing_mode: "do_not_bill" }, "PATCH");
       } catch (error) {

@@ -98,6 +98,22 @@ it("uses gateway language negotiation when no desktop choice is supplied", () =>
   expect(windows[0].loadURL).toHaveBeenCalledWith(origin + "/mobile");
 });
 
+it.each([undefined, "https://mobile.example.test"])("isolates only the active account window (%s)", packaged => {
+  const chat = createMobileAccountChatWindow(env, vi.fn(), packaged);
+  const desktop = {};
+  expect(chat.owns(desktop)).toBe(false);
+  chat.open({});
+  const first = windows[0];
+  expect(chat.owns(first)).toBe(true);
+  expect(chat.owns(desktop)).toBe(false);
+  first.destroy();
+  expect(chat.owns(first)).toBe(false);
+  chat.open({});
+  expect(chat.owns(first)).toBe(false);
+  expect(chat.owns(windows[1])).toBe(true);
+  windows[1].destroy();
+});
+
 it("pins the packaged host, refuses subframes and never supplies desktop credentials", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);

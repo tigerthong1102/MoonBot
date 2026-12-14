@@ -405,7 +405,7 @@ it("lets Ken correct an overbroad team suggestion while allocating the same numb
 
 it("keeps owner exclusions in scoped promotions without the other assignment",async()=>{
   const goal="Write a promotional post and test the signup form. Do not mention travel.";
-  const {job,calls,store,execute}=await setup(["marketing","operations"],goal,undefined,
+  const {job,calls,store,execute,plan}=await setup(["marketing","operations"],goal,undefined,
     {private:{p0:"marketing",p1:"operations"}},undefined,profile,
     {country:"VN",state:"Hồ Chí Minh",city:"Hồ Chí Minh",form:"LLC",operates:"District 7"});
   expect(calls[1].data.locality).toMatchObject({country:"VN",operates:"District 7"});
@@ -419,6 +419,18 @@ it("keeps owner exclusions in scoped promotions without the other assignment",as
   expect(JSON.stringify(post.data)).not.toContain("signup");
   expect(JSON.stringify(calls.slice(2))).not.toContain("District 7");
   expect(calls).toHaveLength(5);
+  const accepted=(await store.run({...execute,revision:review.revision,action:"kenAccept",checkedFacts:true})).data;
+  const measured=(await store.run({...execute,revision:accepted.revision,action:"kenMeasure",metric:"leads",
+    actual:1,target:3,reach:12,source:"private log",confirmMeasurement:true})).data;
+  const next=(await store.run({...plan,revision:measured.revision,followUp:job.id})).data;
+  expect(next.objective.trialContext).toEqual(job.trialContext);
+  expect(next.objective.status).toBe("proposed");
+  expect(calls).toHaveLength(6);
+  const result=(await store.run({...execute,objective:next.objective.id,revision:next.revision,limit:next.objective.limit})).data;
+  expect(result.objective.answers.find(a=>a.key==="operations").syntheticExamples).toContain("B ·");
+  expect(calls.slice(6).find(c=>c.keys.includes("sample")).data.context).toEqual(job.trialContext);
+  expect(calls.slice(6).find(c=>c.keys.includes("channel")).data.constraints).toEqual(job.trialContext);
+  expect(JSON.stringify(calls.slice(5))).not.toContain("private log");
 });
 
 it("briefs Ken on the owner's revision without changing the original plan or sending it to other workers",async()=>{

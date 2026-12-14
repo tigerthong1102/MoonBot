@@ -115,6 +115,11 @@ export function offers({ ledger, get, run, audit }) {
       get("SELECT count(*) n FROM requests WHERE owner=? AND state='held'", g.owner).n < p.concurrency,
       "pending_reconciliation",
     );
+    for (const { days, remaining } of windowBalances(g, p))
+      check(amount <= remaining, days === 1 ? "daily_limit" : "weekly_limit");
+  }
+  function windowBalances(g, p) {
+    const balances = [];
     for (const [days, limit] of [
       [1, p.daily],
       [7, p.weekly],
@@ -128,8 +133,9 @@ export function offers({ ledger, get, run, audit }) {
         g.id,
         Date.now() - days * 86400000,
       ).n;
-      check(used + amount <= limit, days === 1 ? "daily_limit" : "weekly_limit");
+      balances.push({ days, remaining: limit - used });
     }
+    return balances;
   }
-  return { read, publish, sale, permitted, admit, recordRate };
+  return { read, publish, sale, permitted, admit, recordRate, windowBalances };
 }

@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { exposure } from "./exposure.mjs";
+import { inferenceFixture } from "./inference-fixture.mjs";
+test("funding counts holds once, excludes expired grants, and keeps historical costs", async () => {
+  const { s, draft } = inferenceFixture();
+  await draft("a");
+  const g = s.current("b");
+  s.reserve("b", g.id, "uncertain", "openai/gpt-4.1-mini", 100, 200);
+  s.run("UPDATE requests SET created=created-400000 WHERE owner='b'");
+  s.run("UPDATE ai_contracts SET renew=0 WHERE owner='a'");
+  s.run("UPDATE ai_periods SET frozen=1 WHERE grantId=?", g.id);
+  s.run("UPDATE grants SET end=? WHERE owner='c'", Date.now() - 1);
+  const result = exposure(s, "founder");
+  assert.equal(result.customers, 3);
+  assert.equal(result.funding, 20000000 - 4);
+  assert.equal(result.usage.reserved, 100);
+  assert.equal(result.usage.recent, 4);
+  assert.equal(result.usage.overdue, 1);
+  assert.equal(result.usage.missing, 1);
+  assert.equal(result.plans[0].customers, 2);
+  assert.equal(result.plans[0].suspended, 1);
+  assert.equal(result.plans[0].active, 1);
+  assert.equal(result.plans[0].ending, 1);
+  assert.equal(exposure(s, "founder", g.end + 1).funding, 100);
+  assert.ok(!JSON.stringify(result).includes("fixture-secret"));
+  s.db.close();
+});

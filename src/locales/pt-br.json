@@ -15106,6 +15106,7 @@
   "mobileChat.desktop_unavailable": "Nenhum computador disponível. Ative o recebimento em um chat pessoal vazio no computador.",
   "mobileChat.request_attempt_expired": "Esta solicitação expirou antes do envio. Atualize a conversa e verifique antes de tentar novamente.",
   "mobileChat.turn_changed": "Esta conversa mudou. Atualize e tente novamente.",
+  "mobileChat.commercialAvailable": "Disponível agora",
   "mobileChat.commercialRemaining": "Saldo restante",
   "mobileChat.commercialPending": "Pendente",
   "mobileChat.commercialModel": "Modelo de IA",

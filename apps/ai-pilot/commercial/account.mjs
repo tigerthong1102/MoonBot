@@ -1,3 +1,5 @@
+import { exposure } from "./exposure.mjs";
+import { spendable, enabledModels } from "./allowance.mjs";
 import { streamWork } from "./streaming.mjs";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -20,8 +22,7 @@ async function bytes(req) {
 }
 
 function visiblePlan(s, p) {
-  const allowed = s.availableModels?.() ?? models;
-  const selected = p.models.filter((m) => allowed.includes(m));
+  const selected = enabledModels(s, p.models);
   return { ...p, models: selected, available: p.available && selected.length > 0 };
 }
 function account(s, owner) {
@@ -35,7 +36,7 @@ function account(s, owner) {
     revision: latest.revision,
     contractRevision: pinned.revision,
     plans: visible,
-    models: g ? visible.find((p) => p.id === g.plan).models : (s.availableModels?.() ?? models),
+    models: g ? visible.find((p) => p.id === g.plan).models : enabledModels(s, models),
     state: c?.state ?? "none",
     renew: c?.renew,
     nextAt: c?.nextAt,
@@ -50,6 +51,7 @@ function account(s, owner) {
       used: g.spent - g.pending,
       pending: g.pending,
       remaining: Math.max(0, g.credits - g.spent),
+      spendable: spendable(s, g, visible.find((p) => p.id === g.plan).models),
       allowance: g.credits,
       ceiling: g.ceiling,
       frozen: g.frozen,
@@ -71,13 +73,13 @@ function account(s, owner) {
     attributed: !!s.get("SELECT 1 FROM opc_referrals WHERE buyer=?", owner),
   };
 }
-function dashboard(s) {
+function dashboard(s, admin) {
   const rows = s.all(
     `SELECT k.revision,p.plan,p.fee,p.frozen,c.amount,c.state,r.subtotal FROM ai_periods p JOIN grants g ON g.id=p.grantId JOIN ai_contracts k ON k.orderId=g.orderId LEFT JOIN ai_commissions c ON c.payment=g.payment LEFT JOIN ai_retained r ON r.payment=g.payment`,
   );
   const total = s.get("SELECT coalesce(sum(cost),0) AS amount FROM requests WHERE state='settled'").amount;
   const holds = s.all(
-    `SELECT r.owner,r.id,r.created,e.generation,a.held,q.attempts,q.nextAt FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id LEFT JOIN ai_retries q ON q.owner=r.owner AND q.request=r.id WHERE r.state='held'`,
+    `SELECT r.owner,r.id,r.created,e.generation,e.reported,a.held,q.attempts,q.nextAt FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id LEFT JOIN ai_retries q ON q.owner=r.owner AND q.request=r.id WHERE r.state='held'`,
   );
   const terms = new Map();
   const amount = ({ revision, plan }) => {
@@ -92,6 +94,7 @@ function dashboard(s) {
       ? null
       : gross - processing - referral - Math.ceil((total * 1055) / 10000000);
   return {
+    exposure: exposure(s, admin),
     totals: {
       gross,
       retained: rows.reduce((n, r) => n + (r.subtotal ?? amount(r)), 0),
@@ -318,7 +321,7 @@ export function accountServer(
             s.referrals.record(owner, body);
           } else throw new Fault(400, "unknown_control");
         }
-        return json(dashboard(s));
+        return json(dashboard(s, owner));
       }
       check(config.owners.includes(owner), "staging_only");
       if (path === "/referral") {

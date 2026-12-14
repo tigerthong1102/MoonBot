@@ -838,10 +838,13 @@ class CompanionClient(
     data class PlanUsage(
         val period: String, val name: String, val end: Long, val allowance: Long,
         val used: Long, val pending: Long, val remaining: Long, val active: Boolean, val models: List<String>,
+        val spendable: Long? = null,
     ) {
+        val availableNow: Long get() = if (active) spendable ?: remaining else 0L
         init {
             require(period.isNotEmpty() && name.isNotBlank() && end > 0 && (!active || models.isNotEmpty()) && models.none { it.isBlank() })
             require(allowance > 0 && used >= 0 && pending >= 0)
+            require(spendable == null || spendable in 0L..remaining)
             require(remaining == ((allowance - used).coerceAtLeast(0) - pending).coerceAtLeast(0))
         }
     }
@@ -854,7 +857,7 @@ class CompanionClient(
 
     suspend fun planChat(account: String, plan: PlanUsage, model: String, text: String, prior: PlanTurn?): PlanTurn {
         val step = prior?.steps ?: 0
-        require(account.isNotBlank() && plan.active && plan.remaining > 0 && model in plan.models)
+        require(account.isNotBlank() && plan.active && plan.availableNow > 0 && model in plan.models)
         require(step in 0..29 && text.isNotBlank() && text.toByteArray().size <= 6000)
         require(prior == null || prior.account == account && prior.commercial.period == plan.period && !prior.done)
         val task = prior?.task ?: java.util.UUID.randomUUID().toString()
@@ -874,7 +877,7 @@ class CompanionClient(
     data class PlanReply(val account: String, val id: String, val reply: String, val commercial: PlanUsage)
 
     suspend fun planReply(account: String, plan: PlanUsage, model: String, text: String, id: String): PlanReply {
-        require(account.isNotBlank() && plan.active && plan.remaining > 0 && model in plan.models)
+        require(account.isNotBlank() && plan.active && plan.availableNow > 0 && model in plan.models)
         require(text.isNotBlank() && text.toByteArray().size <= 12000)
         val result: PlanReply = send(makeRequest("POST", "/api/commercial-draft", body = jsonBody(
             "account" to account, "id" to id, "period" to plan.period, "model" to model, "text" to text,

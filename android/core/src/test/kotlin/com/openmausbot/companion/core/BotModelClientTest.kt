@@ -50,10 +50,11 @@ class BotModelClientTest {
 
     @Test
     fun planDraftRequiresMatchingAccount() = runBlocking {
-        val plan = """{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"active":true,"models":["small"]}"""
+        val plan = """{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"spendable":20,"active":true,"models":["small"]}"""
         server.enqueue(json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":$plan}"""))
         val grant = requireNotNull(client.accountUsage("alice").commercial)
         assertEquals(65L, grant.remaining)
+        assertEquals(20L, grant.availableNow)
         server.takeRequest()
         val reply = """{"id":"r","account":"alice","reply":"OK","commercial":$plan}"""
         server.enqueue(json(reply))

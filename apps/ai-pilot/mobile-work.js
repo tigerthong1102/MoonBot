@@ -51,8 +51,13 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   status.setAttribute("role", "status");
   log.style.whiteSpace = "pre-wrap";
   const oversized = () => new TextEncoder().encode(w.text).length > 6000;
-  w.canSpend = usage.active && usage.remaining > 0;
-  const blocked = () => !model || !w.canSpend || w.pending || w.settling || w.done || !w.text.trim() || w.check;
+  const priorSnapshot = session.completed;
+  const funded = () => {
+    const snapshot =
+      session.completed !== priorSnapshot && session.completed?.period === period ? session.completed : usage;
+    return snapshot.active && (snapshot.spendable ?? snapshot.remaining) > 0 && snapshot.models.includes(model.value);
+  };
+  const blocked = () => !model || !funded() || w.pending || w.settling || w.done || !w.text.trim() || w.check;
   const validate = () => {
     const large = oversized();
     status.textContent = large ? t("commercialTooLong") : (w.notice ?? "");
@@ -60,7 +65,6 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   };
   function applyUsage(r) {
     w.settling = r.pending !== 0;
-    w.canSpend = r.commercial.active && r.commercial.remaining > 0;
     w.notice = usd(r.cost) + " · " + t("commercialPending") + " " + usd(r.pending);
     session.completed = r.commercial;
     session.render(r.commercial);
@@ -191,6 +195,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   };
   step.onclick = async () => {
     if (!mounted() || oversized() || step.disabled || blocked()) return;
+    session.model = model.value;
     w.job ??= { task: crypto.randomUUID(), step: 0, kind: w.kind, budget: 50000, period };
     w.pending = true;
     w.notice = "…";

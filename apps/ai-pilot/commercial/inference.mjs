@@ -1,3 +1,4 @@
+import { keyLimit, sandboxTotalLimit } from "./allowance.mjs";
 import { receiveChat } from "./streaming.mjs";
 import { workEngine } from "./work.mjs";
 import { providerOperations, stagingBudget } from "./provider-operations.mjs";
@@ -149,11 +150,12 @@ export function inference(s, config, api = openRouter()) {
   }
   async function provision(g) {
     s.enabled("provision", g.owner);
-    const cap = sandbox ? 200000 : g.credits;
+    const cap = keyLimit(s, g);
     const name = "startupbot-" + s.environment + "-" + randomUUID();
     s.ledger.tx(() => {
       check(s.active(g.owner).id === g.id);
-      if (sandbox) check(s.get("SELECT coalesce(sum(cap),0) n FROM ai_keys").n + cap <= 600000, "staging_limit");
+      if (sandbox)
+        check(s.get("SELECT coalesce(sum(cap),0) n FROM ai_keys").n + cap <= sandboxTotalLimit, "staging_limit");
       s.run("INSERT INTO ai_keys VALUES(?,?,?,?,'creating',NULL,NULL)", g.id, name, workspace, cap);
     });
     const created = await api("keys", management, {

@@ -93,6 +93,7 @@ window.addEventListener("pageshow", (event) => {
     location.reload();
   }
 });
+class SignedOut extends Error {}
 async function api(path, data = {}, onDelta) {
   const ticket = epoch;
   const response = await fetch("/" + path, {
@@ -137,7 +138,9 @@ async function api(path, data = {}, onDelta) {
   }
   if (response.status === 401) {
     clearView();
-    throw new Error(t("Vui lòng đăng nhập.", "Please sign in."));
+    const message = t("Vui lòng đăng nhập.", "Please sign in.");
+    if (path === "account" && result.error === "signed_out") throw new SignedOut(message);
+    throw new Error(message);
   }
   if (!response.ok)
     throw new Error(errors[result.error] ?? t("Chưa hoàn tất. Kiểm tra trạng thái trước khi thử lại.", "Check your account status before trying again."));
@@ -182,7 +185,7 @@ const sendCode = async (verify) => {
       location.reload();
       return;
     }
-    await api("otp", { email: email.value });
+    await api("otp", { email: email.value, language: t("vi", "en") });
     for (const id of ["code", "resend", "editEmail"]) el(id).hidden = false;
     otp.required = true;
     otp.value = "";
@@ -250,7 +253,7 @@ bind(
       const log = el("answer");
       if (log.childElementCount >= 8) log.firstElementChild.remove();
       const turn = node(log, "section", "");
-      node(turn, "strong", "Bạn");
+      node(turn, "strong", t("Bạn", "You"));
       node(turn, "p", text);
       node(turn, "strong", model + " · " + usd(pending ? null : cost));
       node(turn, "p", reply);
@@ -895,7 +898,8 @@ refresh().catch(async (error) => {
   if (new URLSearchParams(location.search).get("logout") === "local")
     authNotice.textContent =
       t("Bạn đã đăng xuất trên máy này. Chưa xác nhận được việc đóng phiên tại dịch vụ tài khoản.", "Signed out on this device. We could not confirm sign-out with the account service.");
-  else msg(error.message);
+  else if (!(error instanceof SignedOut) || new URLSearchParams(location.search).get("checkout") === "returned")
+    msg(error.message);
   if (view || !el("member").hidden) return;
   try {
     const response = await fetch("/plans", { redirect: "error" });

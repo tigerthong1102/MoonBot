@@ -38,6 +38,19 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
+it("keeps email sign-in before plan cards that load later", async () => {
+  await start();
+  expect(document.querySelector("#login, #preview")).toBe(get("login"));
+  expect(get("login").hidden).toBe(false);
+  expect(get("offers").children.length).toBeGreaterThan(0);
+  expect(get("notice").textContent).toBe("");
+});
+
+it("still prompts a signed-out customer returning from checkout", async () => {
+  await start({ query: "?lang=en&checkout=returned" });
+  expect(get("notice").textContent).toBe("Please sign in.");
+});
+
 it("explains renewal, tax and email verification before a public purchase", async () => {
   const calls = await start();
   expect(document.documentElement.lang).toBe("en");
@@ -201,4 +214,127 @@ it.each([
   expect(summary).toContain(label);
   expect(summary).toContain("Remaining $2");
   expect(summary).not.toMatch(/Renew with|Cancel renewal|Renews on/);
+});
+
+const subscriber = { ...paidAccount, models: ["openai/gpt-4.1-mini"], scheduling: true };
+it("keeps task limits, sharing and scheduling controls usable in English", async () => {
+  await start({ profile: subscriber });
+  const form = get("work").elements;
+  expect(get("workspace").hidden).toBe(false);
+  expect(get("workspace").closest("[lang]").lang).toBe("en");
+  expect(form.kind.options).toHaveLength(3);
+  expect(form.budget.value).toBe("0.05");
+  expect(form.saveProgress.checked).toBe(false);
+  expect(get("work").textContent).toContain("24 hours");
+  expect(get("draft").elements.text.placeholder).toContain("instructions");
+  expect(get("workLog").getAttribute("aria-label")).toContain("Step");
+  expect(get("recurring").textContent).toContain("maximum cost");
+  for (const section of [get("workspace"), get("draft").closest("section"), get("recurring")])
+    expect(section.textContent).not.toMatch(/việc|vụ|lượt|nhất|Trợ lý|theo|Giờ|chi phí|người|tính|Mô hình/i);
+});
+
+it("shows a paid English chat response, the hold and the stop warning without repeating a request", async () => {
+  await start({ profile: subscriber });
+  const fetchAccount = fetch, work = [];
+  vi.stubGlobal("fetch", (path, init) => {
+    if (path !== "/work") return fetchAccount(path, init);
+    const body = JSON.parse(init.body);
+    work.push(body);
+    return Response.json({ role: "assistant", reply: "Two options", steps: 1, cost: 17, pending: 120 });
+  });
+  get("work").elements.text.value = "Help me decide";
+  get("work").elements.model.value = subscriber.models[0];
+  get("work").dispatchEvent(new Event("submit", { cancelable: true }));
+  await vi.waitFor(() => expect(get("workStatus").textContent).toContain("On hold $0.00012"));
+  expect(get("workLog").textContent).toContain("You\nHelp me decide");
+  expect(get("workLog").textContent).toContain("Assistant · openai/gpt-4.1-mini\nTwo options");
+  expect(work).toHaveLength(1);
+  expect(work[0]).toMatchObject({ step: 0, kind: "chat", budget: 50000, saveProgress: false, stream: true });
+  expect(work[0]).not.toHaveProperty("reportLanguage");
+  get("stopWork").click();
+  await vi.waitFor(() => expect(get("workStatus").textContent).toContain("may still be charged"));
+  expect(work.map(w => w.operation)).toEqual(["step", "stop"]);
+});
+
+it("requests a two-step English spreadsheet report without saving by default", async () => {
+  await start({ profile: subscriber });
+  const fetchAccount = fetch, work = [];
+  vi.stubGlobal("fetch", (path, init) => {
+    if (path !== "/work") return fetchAccount(path, init);
+    const body = JSON.parse(init.body);
+    work.push(body);
+    return Response.json({ role: body.step ? "report" : "analyst", reply: "Total 3",
+      steps: body.step + 1, cost: 100, pending: 0, done: !!body.step, continuation: "next" });
+  });
+  get("work").elements.kind.value = "sheet";
+  get("work").elements.kind.dispatchEvent(new Event("change"));
+  get("work").elements.text.value = "1\n2";
+  get("work").elements.model.value = subscriber.models[0];
+  get("work").dispatchEvent(new Event("submit", { cancelable: true }));
+  await vi.waitFor(() => expect(get("workLog").textContent).toContain("Report ·"));
+  expect(work).toHaveLength(2);
+  expect(work[0]).toMatchObject({ kind: "sheet", reportLanguage: "en", text: "1\n2", saveProgress: false });
+  expect(work[1]).toMatchObject({ step: 1, continuation: "next", task: work[0].task });
+});
+
+it("shows the price cap before approving a recurring task and honors a refusal", async () => {
+  await start({ profile: subscriber });
+  const actions = [];
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal("confirm", confirm);
+  vi.stubGlobal("fetch", (path, init) => {
+    actions.push(JSON.parse(init.body).operation);
+    return Response.json({ model: "openai/gpt-4.1-mini", nextAt: Date.now(), totalMicros: 40000 });
+  });
+  const fields = get("schedule").elements;
+  fields.instruction.value = "Plan my morning";
+  fields.time.value = "10:30";
+  fields.runs.value = "2";
+  get("schedule").dispatchEvent(new Event("submit", { cancelable: true }));
+  await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+  expect(confirm.mock.calls[0][0]).toContain("2 runs");
+  expect(confirm.mock.calls[0][0]).toContain("$0.04");
+  expect(confirm.mock.calls[0][0]).toContain("app is closed");
+  expect(actions).toEqual(["quote"]);
+});
+
+it("restores a saved task without resubmitting and keeps its protected cost history on a declined deletion", async () => {
+  await start({ profile: subscriber });
+  const operations = [];
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal("confirm", confirm);
+  vi.stubGlobal("fetch", (path, init) => {
+    const action = JSON.parse(init.body).operation;
+    operations.push(action);
+    return Response.json(action === "recent"
+      ? { jobs: [{ kind: "team", steps: 1, task: "saved-task", budget: 40000, cost: 300, pending: 0, expires: Date.now() + 60000 }] }
+      : { steps: 1, cost: 300, pending: 0, continuation: "state",
+          log: [{ question: "Review this", role: "chief", model: subscriber.models[0], reply: "Review complete" }] });
+  });
+  get("savedRefresh").click();
+  await vi.waitFor(() => expect(get("savedJobs").textContent).toContain("1 step"));
+  const buttons = get("savedJobs").querySelectorAll("button");
+  expect([...buttons].map(b => b.textContent)).toEqual(["Open", "Stop", "Delete saved copy"]);
+  buttons[2].click();
+  expect(confirm.mock.calls[0][0]).toContain("cost history");
+  buttons[0].click();
+  await vi.waitFor(() => expect(get("workLog").textContent).toContain("Management ·"));
+  expect(get("workStatus").textContent).toContain("1 step · Used $0.0003");
+  expect(get("runWork").textContent).toBe("Continue");
+  expect(get("work").elements.budget.value).toBe("0.04");
+  expect(operations).toEqual(["recent", "restore"]);
+});
+
+it.each(["en", "vi"])("keeps %s for both the first sign-in email and a resend", async (language) => {
+  await start({ query: "?lang=" + language });
+  const messages = [];
+  vi.stubGlobal("fetch", (path, init) => {
+    messages.push([path, JSON.parse(init.body).language]);
+    return Response.json({});
+  });
+  get("sign").elements.email.value = "buyer@example.org";
+  get("submit").click();
+  await vi.waitFor(() => expect(get("resend").hidden).toBe(false));
+  get("resend").click();
+  await vi.waitFor(() => expect(messages).toEqual([["/otp", language], ["/otp", language]]));
 });

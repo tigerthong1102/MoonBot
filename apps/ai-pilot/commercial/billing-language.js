@@ -33,6 +33,10 @@ export function billingLanguage() {
   if (lang !== "en") return;
   document.title = "StartupBot · AI plans";
   for (const element of document.querySelectorAll("[data-en]")) element.textContent = element.dataset.en;
+  for (const element of document.querySelectorAll("[data-en-aria]"))
+    element.setAttribute("aria-label", element.dataset.enAria);
+  for (const element of document.querySelectorAll("[data-en-placeholder]"))
+    element.placeholder = element.dataset.enPlaceholder;
   const email = access === "verified" ? "Enter your email." : "Enter the email address we invited.";
   document.getElementById("emailHelp").textContent =
     email + " If you are new, we will create your account when you verify the code.";

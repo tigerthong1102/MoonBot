@@ -299,7 +299,8 @@ function createAccount(
         throw new Fault(403, "origin");
       const body = JSON.parse((await bytes(req)).toString("utf8"));
       if (path === "/otp") {
-        await client.requestOTP(body.email);
+        const language = body.language === "en" || body.language === "vi" ? body.language : undefined;
+        await client.requestOTP(body.email, language);
         return json({ ok: true });
       }
       const identify = async (token) => {

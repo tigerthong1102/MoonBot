@@ -19,7 +19,8 @@ export default {
       if (url.origin !== env.BETTER_AUTH_URL || methods.get(url.pathname) !== input.method) return errorResponse(404,"not_found");
       if (input.headers.has("Origin") && input.headers.get("Origin") !== url.origin) return errorResponse(403,"origin_denied");
       const req = await withBoundedRequestBody(input);
-      const auth = createAuth(env,ctx,{authBaseURL:url.origin,allowedOrigins:new Set([url.origin]),emailFrom:env.EMAIL_FROM},crypto.randomUUID(),"StartupBot","vi");
+      const language = req.headers.get("x-inbox-language") === "en" ? "en" : "vi";
+      const auth = createAuth(env,ctx,{authBaseURL:url.origin,allowedOrigins:new Set([url.origin]),emailFrom:env.EMAIL_FROM},crypto.randomUUID(),"StartupBot",language);
       if (url.pathname === "/v1/mobile-schedule-proof") return await issueScheduleProof(req,env,auth);
       if (url.pathname === "/v1/mobile-schedule-proof/check") return await checkScheduleProof(req,env);
       if (url.pathname === "/v1/me") {

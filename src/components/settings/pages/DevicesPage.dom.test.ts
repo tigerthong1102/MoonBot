@@ -513,6 +513,17 @@ describe("the Devices page", () => {
 });
 
 describe("the private network", () => {
+  it("directs Mac users to local extension approval instead of the tailnet admin", async () => {
+    install("mac-approval");
+    await render();
+    await openThisComputer();
+    await click("[data-network-action]");
+    expect($("[data-network-state]")?.textContent).toBe("Needs permission");
+    expect($("[data-network-line]")?.textContent).toContain("Tailscale Network Extension");
+    expect($("a[data-network-action]")).toBeNull();
+    expect($("button[data-network-action]")).not.toBeNull();
+  });
+
   it("never asks Tailscale on its own, and shows the check's answer and its next step after Set up", async () => {
     install("not-installed");
     await render();

@@ -1,4 +1,5 @@
 import { payosBilling } from "./payos.mjs";
+import { lookupAccounts } from "./account-lookup.mjs";
 import { exposure } from "./exposure.mjs";
 import { spendable, enabledModels, windowsFor } from "./allowance.mjs";
 import { streamWork } from "./streaming.mjs";
@@ -172,6 +173,7 @@ export function accountServer(
   const files = new Map([
     ["/", "index.html"],
     ["/account.js", "account.js"],
+    ["/account-lookup-ui.js", "account-lookup-ui.js"],
     ["/payos-ui.js", "payos-ui.js"],
     ["/usage-ui.js", "usage-ui.js"],
     ["/work-ui.js", "work-ui.js"],
@@ -299,6 +301,7 @@ export function accountServer(
         });
       if (path === "/admin") {
         if (owner !== config.admin) throw new Fault(403, "admin_only");
+        if (body.action === "lookup") return json(lookupAccounts(s, body));
         if (body.action === "funding") {
           const result = await ai.funding();
           await authorize();

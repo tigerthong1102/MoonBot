@@ -7,7 +7,7 @@ import { companyText } from "./opc-copy.js";
 export function installCompany({el,api,owner,locale,localOnly=false,privateProfile=false,goalView,goalText,localModelPicker}) {
   const panel = el("opc"), content = el("opcContent"), notice = el("opcStatus");
   const label = companyText(locale);
-  const t = key => (privateProfile && goalText?.(locale,key)) || (privateProfile && label(key+"Private")) || (localOnly && label(key+"Local")) || label(key);
+  const t = key => (localOnly && goalText?.(locale,key)) || (privateProfile && label(key+"Private")) || (localOnly && label(key+"Local")) || label(key);
   el("opcTitle").textContent = t("title");
   let generation = 0, access, pending = false;
   function reset(mode) {
@@ -328,7 +328,7 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
         if (localOnly && localModelPicker && !data.stale && !data.remaining?.length) {
           const kinds=["marketing","sales"].filter(kind=>readyFor(kind,profile) && !tasks.some(task=>task.kind===kind));
           if (kinds.length) {
-            const ai=node("details"),field=node("label",t("installedModel"));
+            const ai=node("details"),field=node("label",t("kenGoal.installedModel"));
             const {select,refresh,status,selected}=localModelPicker({node,t,api});
             field.append(select);
             ai.append(node("summary",t("useLocal")),node("p",t("localConsent")),field,refresh,status);

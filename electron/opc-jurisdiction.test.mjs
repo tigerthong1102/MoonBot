@@ -1,6 +1,13 @@
+import {execFileSync} from "node:child_process";
 import {it,expect,vi} from "vitest";
 import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
 import {forms,references} from "./opc-place.js";
+
+it("loads the desktop store in Node without importing renderer components",()=>{
+  execFileSync(process.execPath,["--input-type=module","-e",'await import("./opc-store.mjs")'],{
+    cwd:new URL(".",import.meta.url),stdio:"pipe",
+  });
+});
 
 const place={country:"Việt Nam",state:"Hà Nội",city:"Hà Nội",form:"Công ty TNHH một thành viên",operates:"Remote studio"};
 const signal=new AbortController().signal;
@@ -49,8 +56,11 @@ it("does not infer a US location or contact US sources for the Malaysia country 
 it("keeps local verification questions and ordinary business instructions available",async()=>{
   const {requiresLocalReview}=await import("./opc-jurisdiction.mjs");
   for (const text of ["Check which permits apply.","Cần hỏi ai về địa điểm bán hàng?",
-    "Compare two product prices.","Test the file import.","Verify local registration fees."])
+    "Compare two product prices.","Test the file import.","Check the required file format for CSV import.",
+    "Test whether the file import requires a header row.","Check the required state column in the file.","Verify local registration fees."])
     expect(requiresLocalReview(text)).toBe(false);
-  for (const text of ["California imposes an annual filing fee.","An annual filing fee is due.","You must register.","Nộp lệ phí đăng ký.","Pay the filing fee."])
+  for (const text of ["California imposes an annual filing fee.","An annual filing fee is due.","You must register.",
+    "Businesses must file an annual report.","You are required to file articles of incorporation.",
+    "You must file a return with the tax office.","Nộp lệ phí đăng ký.","Pay the filing fee."])
     expect(requiresLocalReview(text)).toBe(true);
 });

@@ -19,7 +19,7 @@ export async function query(http,route,signal,body) {
   return JSON.parse(Buffer.concat(chunks).toString());
 }
 
-function localName(model) {
+export function localName(model) {
   return typeof model==="string" && model.length<=512 && !/cloud/i.test(model) &&
     /^(?:[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,79}\/){0,2}[a-zA-Z0-9._-]{1,80}:[a-zA-Z0-9._-]{1,80}$/.test(model);
 }

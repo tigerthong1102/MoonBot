@@ -167,7 +167,7 @@ it("charges only two explicitly approved extra turns to correct one role",async(
   expect(prompts[4].fields.customer).toBeUndefined();
 });
 it.each(["Đối chiếu dòng 'Thanh toán ngân hàng' trong báo cáo.","Kiểm tra hóa đơn A với báo cáo.","Match invoice B with the entry.",
-  "Vui lòng cung cấp bản sao chứng từ gốc.","Please upload the receipts."])(
+  "Vui lòng cung cấp bản sao chứng từ gốc.","Please upload the receipts.","Cash does not provide proof. Provide the ledger."])(
   "requires revision for an unsupported reference or document request %s",async deliverable=>{
     const {store,plan,next}=await setup(n=>n===2?{deliverable}:{},
       {cashSource:"Ledger",cash:"2026-12,USD,5.00,4.70\n2026-12-02,t1,ai,0.30"});
@@ -176,6 +176,17 @@ it.each(["Đối chiếu dòng 'Thanh toán ngân hàng' trong báo cáo.","Ki�
     expect(review.objective.answers[0].warnings).toContain("unverified_reference");
     expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
   });
+it("accepts a finance explanation about evidence without asking for records",async()=>{
+  const explanation="Matching cash does not provide proof of profit.";
+  const {store,plan,next}=await setup(n=>n===3?{risks:explanation}:{},
+    {cashSource:"Ledger",cash:"2026-12,USD,5.00,4.70\n2026-12-02,t1,ai,0.30"});
+  const proposal=(await store.run({...plan,roles:["finance"]})).data;
+  const review=(await store.run(next(proposal))).data;
+  expect(review.objective.summary.risks).toBe(explanation);
+  expect(review.objective.answers[0].basis).toContain("AI");
+  expect(review.objective.answers[0].warnings).toEqual([]);
+  expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).data.objective.status).toBe("accepted");
+});
 it("keeps the reconciled ledger in the owner view through finance review and revision",async()=>{
   const cashSource="founder-private.csv";
   const {store,plan,prompts,next}=await setup(()=>({}),{
@@ -740,6 +751,8 @@ it.each([false,true])("keeps the approved research sharing scope during a saved 
 
 it.each([
   ["en","Please upload the receipts.","Match the receipts against your own ledger."],
+  ["en","Receipts do not provide proof. Provide the ledger.","Receipts do not provide proof of profit."],
+  ["vi","Chứng từ chưa cung cấp đủ căn cứ. Gửi sổ cái cho tôi.","Chứng từ chưa cung cấp đủ căn cứ."],
   ["vi","Hãy gửi bản sao chứng từ cho tôi.","Tự đối chiếu chứng từ với sổ gốc."],
   ["en","Share them with me.","Keep the records on your own device."],
   ["vi","Chia sẻ bảng thu chi qua email.","Lưu bảng thu chi trên thiết bị của bạn."],

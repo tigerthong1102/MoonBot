@@ -16,7 +16,7 @@ import {runGoalRun,GROUP_GOAL_CONTROL_OPEN,GROUP_GOAL_CONTROL_CLOSE} from "../sh
 import {objectiveContract,objectiveFields,specialistIds} from "../apps/ai-pilot/opc-objective.js";
 import {requireFresh,hostCapacity} from "../apps/ai-pilot/opc-work.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
-import {installedModel,query} from "./opc-ollama.mjs";
+import {installedModel,localName,query} from "./opc-ollama.mjs";
 
 const vietnameseText=nativeText.createNativeText({saved:"vi"});
 const check=(ok,code="opc_changed")=>{if(!ok)throw new Fault(409,code);};
@@ -169,13 +169,13 @@ export function localObjectives(http,execute,skillRoot) {
       else if (planning) {
         const {roles,goal,model}=body;
         if (auto) {
-          check((!objective || (body.followUp && body.followUp===objective.id && objective.model===model)) && roles===undefined && plain(goal,400) && plain(model,512),"opc_invalid");
+          check((!objective || (body.followUp && body.followUp===objective.id && objective.model===model)) && roles===undefined && plain(goal,400) && localName(model),"opc_invalid");
           if (!body.followUp && /(?:^|[.!?;\n])\s*(?:chỉ tư vấn|chỉ hỏi ý kiến|advice only|only advise me)(?=\s*[,.;!?\n]|\s*$)/iu.test(goal.normalize("NFC"))) direct=true;
           let outcome,priorVariable,baseline,reuse,campaignBaseline,heldFilm,digest;
           if (body.followUp!==undefined) {
             const last=objective??record.previousGoals?.[0];
             check(last?.status==="accepted" && last.id===body.followUp && last.measurements?.length &&
-              last.source===record.profile.updatedAt && last.goal===goal,"opc_changed");
+              (last.verifiedAt??last.source)===record.profile.updatedAt && last.goal===goal,"opc_changed");
             const measurement=last.measurements.at(-1);
             const {metric,actual,target,gap}=measurement;
             check(!needsReach(measurement),"opc_invalid");
@@ -206,7 +206,7 @@ export function localObjectives(http,execute,skillRoot) {
         } else {
           check(!objective && plain(goal,400) && Array.isArray(roles) && roles.length>0 && roles.length<=5 &&
             new Set(roles).size===roles.length && roles.every(k=>specialistIds.includes(k) && objectiveContract(k,record.profile).ready) &&
-            (!roles.includes("research") || body.publicResearch===true) && plain(model,512),"opc_invalid");
+            (!roles.includes("research") || body.publicResearch===true) && localName(model),"opc_invalid");
           objective={id:randomUUID(),goal,roles:dependencyOrder(roles),model,source:record.profile.updatedAt,createdAt:Date.now(),
             status:"planning",calls:[],limit:roles.length+2,answers:[],providerCostMicros:0};
         }
@@ -223,11 +223,13 @@ export function localObjectives(http,execute,skillRoot) {
       }
       save({...objective,attempt:randomUUID()});
       started=true;
+      const profileVersion=meeting && objective.returnTo==="accepted"
+        ? (objective.verifiedAt??objective.source) : objective.source;
       function current(){
         check(!closed && !signal.aborted);
         const latest=read();
         check(latest && latest.revision===record.revision && latest.objective?.id===objective.id &&
-          latest.profile.updatedAt===objective.source);
+          latest.profile.updatedAt===profileVersion);
         requireFresh(latest,Date.now());
         check(hostCapacity()>0,"opc_busy");
       }

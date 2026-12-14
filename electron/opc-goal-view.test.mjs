@@ -102,26 +102,29 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
   try {
     const select=view.querySelector(":scope > label select");
     const control=label=>Array.from(view.querySelectorAll("button")).find(b=>b.textContent===label);
-    const refresh=control(t("refreshLocal")),plan=control(goalText(locale,"kenGoal.ask"));
+    const auto=control(goalText(locale,"kenGoal.auto"));
+    const refresh=control(goalText(locale,"kenGoal.refreshLocal")),plan=control(goalText(locale,"kenGoal.ask"));
     await vi.waitFor(()=>expect(select.options.length).toBe(514));
     expect(api).toHaveBeenCalledExactlyOnceWith("opc",{action:"localModels"});
     expect(select.value).toBe("");
     expect(select.options[1].disabled).toBe(true);
-    expect(select.options[1].textContent).toContain(t("localUnavailable"));
+    expect(select.options[1].textContent).toContain(goalText(locale,"kenGoal.localUnavailable"));
     const role=view.querySelector('input[type="checkbox"]:not(:disabled)');
     role.checked=true;
     role.dispatchEvent(new Event("input",{bubbles:true}));
     expect(plan.disabled).toBe(true);
+    expect(auto.disabled).toBe(true);
     const chosen=rows.at(-1).id;
     const trigger=view.querySelector(":scope > label [data-select-trigger]");
     const direct=control(goalText(locale,"kenGoal.direct"));
     expect(direct.disabled).toBe(true);
-    expect(trigger.getAttribute("aria-label")).toBe(t("installedModel"));
+    expect(trigger.getAttribute("aria-label")).toBe(goalText(locale,"kenGoal.installedModel"));
     trigger.dispatchEvent(new KeyboardEvent("keydown",{key:"End",bubbles:true}));
     await vi.waitFor(()=>expect(document.querySelector('[role="listbox"]')).toBeTruthy());
     document.querySelector('[role="listbox"]').dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
     await vi.waitFor(()=>expect(trigger.textContent).toContain(chosen));
     expect(plan.disabled).toBe(false);
+    expect(auto.disabled).toBe(false);
     expect(direct.disabled).toBe(false);
     direct.click();
     expect(request).toHaveBeenCalledExactlyOnceWith("kenPlan",expect.objectContaining({autoTeam:true,direct:true,goal:profile.goal,model:chosen}));
@@ -129,24 +132,40 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
     rows.reverse();
     refresh.click();
     expect(plan.disabled).toBe(true);
+    expect(auto.disabled).toBe(true);
     await vi.waitFor(()=>expect(plan.disabled).toBe(false));
     expect(select.value).toBe(chosen);
     expect(request).not.toHaveBeenCalled();
+    auto.click();
+    expect(request).toHaveBeenCalledWith("kenPlan",expect.objectContaining({model:chosen,autoTeam:true}));
+    request.mockClear();
     plan.click();
     expect(request).toHaveBeenCalledWith("kenPlan",expect.objectContaining({model:chosen}));
     api.mockRejectedValueOnce(new Error("offline"));
     refresh.click();
-    await vi.waitFor(()=>expect(view.textContent).toContain(t("localOffline")));
+    await vi.waitFor(()=>expect(view.textContent).toContain(goalText(locale,"kenGoal.localOffline")));
     expect(select.value).toBe(chosen);
     expect(plan.disabled).toBe(true);
+    expect(auto.disabled).toBe(true);
     rows.shift();
     refresh.click();
     await vi.waitFor(()=>expect(refresh.disabled).toBe(false));
     expect(select.value).toBe(chosen);
     expect(select.selectedOptions[0].disabled).toBe(true);
     expect(plan.disabled).toBe(true);
+    expect(auto.disabled).toBe(true);
     expect(request).toHaveBeenCalledTimes(1);
   } finally {view.remove();}
+});
+
+it("shows the reviewed quote in history after the company changes its price",()=>{
+  const previousGoals=[{goal:"Reply",model:"local",calls:[],answers:[{key:"sales",deliverable:"Our original reply",exact:"$20 per seat"}]}];
+  const objective={status:"blocked",reason:"opc_research_failed",calls:[],answers:[]};
+  const view=goalView({previousGoals,objective,profile:{quote:"$40 per seat"}},{node,locale:"en",t:key=>key});
+  const history=view.querySelector("details").textContent;
+  expect(history).toContain("Our original reply");
+  expect(history).toContain("$20 per seat");
+  expect(history).not.toContain("$40 per seat");
 });
 
 function node(tag, text = "") {
@@ -217,6 +236,7 @@ it("requires source permission, honors each explicit model and shows the remaini
     calls:[{},{}],limit:5,model:"director:9b",answers:[],sourceUrl:"https://support.google.com/youtube/answer/1311392?hl=en",
     roster:{choices:[{name:"director:9b"},{name:"worker:3b"}],recommended:{film:"director:9b",research:"worker:3b"}}};
   const view=goalView({id:"co",revision:9,objective},{node,locale:"vi",request,t:k=>k});
+  expect(view.querySelectorAll("opc-picker [data-select-trigger]")).toHaveLength(2);
   const [first,second]=view.querySelectorAll("select");
   expect(first.value).toBe("director:9b");
   expect(second.value).toBe("director:9b");
@@ -235,7 +255,7 @@ it("requires source permission, honors each explicit model and shows the remaini
 it("labels the measurement selector",()=>{
   const objective={status:"accepted",roles:["film"],answers:[],calls:[]};
   const view=goalView({objective},{node,locale:"en",t:k=>k});
-  expect(view.querySelector("select").closest("label").textContent).toContain("Metric to track");
+  expect(view.querySelector("opc-picker [data-select-trigger]").getAttribute("aria-label")).toBe("Metric to track");
 });
 
 it("requires an explicit new selection when a worker tag has changed",()=>{
@@ -470,6 +490,7 @@ it.each(["savePlace","lookup"])("keeps an unsent plan through %s only within thi
   const form=()=>panel.querySelector("[data-ken]");
   await vi.waitFor(()=>expect(form()).toBeTruthy());
   const old=form();
+  expect(old.querySelector("details opc-picker [data-select-trigger]").getAttribute("aria-label")).toBe(en["kenGoal.formation"]);
   const goal=() => form().querySelector("textarea");
   const model=() => form().querySelector(':scope > label select');
   const role=()=>[...form().querySelectorAll('input[type="checkbox"]')].find(x=>!x.disabled);
@@ -482,9 +503,10 @@ it.each(["savePlace","lookup"])("keeps an unsent plan through %s only within thi
   await click(en["kenGoal."+action]);
   await vi.waitFor(()=>expect(form()).not.toBe(old));
   await vi.waitFor(()=>expect(model().options.length).toBe(2));
-  const place=api.mock.calls.find(([,body])=>body.action==="kenPlace")[1];
-  expect(place).toMatchObject({action:"kenPlace",id:"co",revision:1});
-  expect(place.lookup===true).toBe(action==="lookup");
+  const places=api.mock.calls.filter(([,body])=>body.action==="kenPlace");
+  expect(places).toHaveLength(1);
+  expect(places[0][1]).toMatchObject({action:"kenPlace",id:"co",revision:1});
+  expect(places[0][1].lookup===true).toBe(action==="lookup");
   expect(JSON.stringify(api.mock.calls)).not.toMatch(/Custom goal|local:1b/);
   expect([goal().value,model().value,role().checked]).toEqual(["Custom goal","local:1b",true]);
   expect([...form().querySelectorAll("button")].find(b=>b.textContent===en["kenGoal.ask"]).disabled).toBe(false);
@@ -511,6 +533,17 @@ it.each(["vi","en"])("identifies the source actually supplied to Marketing in %s
   }
 });
 
+it.each(["paused","stale"])("keeps reviewed history readable without offering new work when %s",state=>{
+  const previousGoals=[{goal:"Reply",model:"local",calls:[],answers:[{key:"sales",deliverable:"Our original reply",exact:"$20 per seat"}]}];
+  const api=vi.fn();
+  const view=goalView({previousGoals,[state]:true,profile:{quote:"$40 per seat"}},{node,locale:"en",t:key=>key,api});
+  expect(view.querySelector("details").textContent).toContain("Our original reply");
+  expect(view.textContent).toContain("$20 per seat");
+  expect(view.textContent).not.toContain("$40 per seat");
+  expect(view.querySelector("textarea,select,button")).toBeNull();
+  expect(api).not.toHaveBeenCalled();
+});
+
 it("retains a draft during refresh without enabling a missing local model",async()=>{
   const {localModelPicker}=await import("./opc-goal-view.js");
   const ready=Promise.withResolvers();
@@ -521,4 +554,23 @@ it("retains a draft during refresh without enabling a missing local model",async
   await vi.waitFor(()=>expect(picker.refresh.disabled).toBe(false));
   expect(picker.draftModel()).toBe("local:1b");
   expect(picker.selected()).toBe("");
+});
+
+it("keeps a missing department assignment unapproved until the owner chooses another model",()=>{
+  const request=vi.fn();
+  const objective={id:"run",status:"proposed",roles:["marketing"],autoTeam:true,plan:{marketing:"Review"},
+    calls:[{}],limit:3,model:"director:9b",answers:[],reuse:{models:{marketing:"org/old:3b"}},
+    roster:{choices:[{name:"director:9b"},{name:"org/worker:3b"}],unavailable:["org/old:3b"],
+      recommended:{marketing:"director:9b"}}};
+  const view=goalView({id:"co",revision:1,objective},{node,locale:"vi",request,t:k=>k});
+  const select=view.querySelector("select"),approve=view.querySelector("button.ui-button");
+  expect(select.value).toBe("");
+  expect(select.querySelector('[value="org/old:3b"]').disabled).toBe(true);
+  expect(approve.disabled).toBe(true);
+  approve.click();
+  expect(request).not.toHaveBeenCalled();
+  select.value="org/worker:3b";
+  select.dispatchEvent(new Event("change",{bubbles:true}));
+  approve.click();
+  expect(request).toHaveBeenCalledWith("kenApprove",expect.objectContaining({departmentModels:{marketing:"org/worker:3b"}}));
 });

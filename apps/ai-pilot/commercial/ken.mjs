@@ -1,7 +1,22 @@
 import {randomUUID} from "node:crypto";
 import {requireState as check} from "./periods.mjs";
 
-const limit=10000;
+const legacyLimit=10000;
+// Bound the one-step text task by the reservation rates, the account's
+// remaining balance and the work engine's per-task ceiling. The ledger still
+// checks the actual reservation inside the transaction before any dispatch.
+function limitsFor(s,usage) {
+  const rates=s.modelRates?.(usage.models,{reservation:true});
+  if (!rates?.length) return;
+  const byId=new Map(rates.map(rate=>[rate.id,rate]));
+  return Object.fromEntries(usage.models.map(id=>{
+    const rate=byId.get(id);
+    check(rate && Number.isFinite(rate.prompt) && rate.prompt>=0 &&
+      Number.isFinite(rate.completion) && rate.completion>=0,"model_unavailable");
+    const ceiling=Math.ceil(15000*rate.prompt+768*rate.completion);
+    return [id,Math.min(200000,usage.spendable,Math.max(1,ceiling))];
+  }));
+}
 export function kenPlanning(s,ai,usage) {
   s.db.exec(`CREATE TABLE IF NOT EXISTS ai_ken_plans(
     owner TEXT NOT NULL, company TEXT NOT NULL, revision INTEGER NOT NULL,
@@ -25,7 +40,7 @@ export function kenPlanning(s,ai,usage) {
     if (!u?.active) return;
     const attempt=reservation(owner,id,revision);
     if (!attempt) return;
-    return {period:u.period,models:u.models,limit,available:u.spendable,windows:u.windows,...attempt};
+    return {period:u.period,models:u.models,limit:legacyLimit,modelLimits:limitsFor(s,u),available:u.spendable,windows:u.windows,...attempt};
   }
   function receipt(owner,id,task,request) {
     const u=usage(owner);
@@ -45,9 +60,10 @@ export function kenPlanning(s,ai,usage) {
   async function plan(owner,body,authorize,source,stage) {
     const {id,revision,model,period}=body;
     const quote=offer(owner,id,revision);
+    const limit=quote?.modelLimits?.[model] ?? quote?.limit;
     check(quote && body.account===owner && body.confirm===id && period===quote.period &&
       body.retryOf===quote.retryOf && body.limit===limit && quote.models.includes(model),"work_changed");
-    check(quote.available>=limit,"allowance_exhausted");
+    check(limit>0 && quote.available>=limit,"allowance_exhausted");
     const profile=source();
     const {goal,locale}=profile;
     const task=randomUUID();

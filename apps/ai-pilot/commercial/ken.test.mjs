@@ -119,6 +119,28 @@ test("a network timeout without confirmed rejection never unlocks a second paid 
   assert.notEqual((await post({...body,retryOf:request})).status,200);
   assert.equal(calls.length,1);
 });
+
+test("the selected Ken model sets the ceiling, stale consent and a changed price stop before dispatch", async t=>{
+  const {body,post,s,calls}=await setup(t);
+  const [first,second]=s.catalog.read().plans[0].models;
+  let completion=40;
+  s.modelRates=()=>[{id:first,prompt:0.1,completion:0.5},{id:second,prompt:8,completion}];
+  const view=await (await post({action:"read",id:body.id})).json();
+  assert.deepEqual(view.ken.modelLimits,{[first]:1884,[second]:150720});
+  const selected={...body,model:second,limit:view.ken.modelLimits[second]};
+  for(const limit of [body.limit,view.ken.modelLimits[first],200001]){
+    assert.notEqual((await post({...selected,limit})).status,200);
+  }
+  completion=41;
+  assert.notEqual((await post(selected)).status,200);
+  assert.equal(calls.length,0);
+  completion=40;
+  assert.equal((await post(selected)).status,200);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].body.model,second);
+  assert.equal(s.active("b").spent,0);
+});
+
 test("a delayed receipt restores the encrypted plan once after a mobile gateway restart",async t=>{
   const {body,post,s,calls,options,f,ai}=await setup(t);
   options.reply="A plan that needs review";

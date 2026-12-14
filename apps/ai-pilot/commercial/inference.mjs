@@ -159,10 +159,13 @@ export function inference(s, config, api = openRouter()) {
   let prices = new Map(),
     inventory = [];
   s.modelInventory = () => inventory;
-  s.modelRates = (ids) =>
+  s.modelRates = (ids, { reservation = false } = {}) =>
     ids.flatMap((id) => {
       const rate = prices.get(id);
-      return rate ? [{ id, prompt: rate.prompt, completion: rate.completion }] : [];
+      if (!rate) return [];
+      return reservation
+        ? [{ id, prompt: rate.input, completion: rate.output }]
+        : [{ id, prompt: rate.prompt, completion: rate.completion }];
     });
   const sandbox = s.environment === "sandbox";
   const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;

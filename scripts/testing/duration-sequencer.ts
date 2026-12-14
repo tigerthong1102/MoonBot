@@ -72,6 +72,15 @@ export function planShards(keys: readonly string[], weights: ShardWeights, count
 }
 
 export class DurationSequencer extends BaseSequencer {
+  override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
+    const ordered = await super.sort(files);
+    const { root, shard } = this.ctx.config;
+    if (!shard || !(Number(process.env.OMB_VITEST_WORKERS) > 1)) return ordered;
+    const weights = loadShardWeights(root);
+    const duration = new Map(ordered.map(spec => [spec, weights[weightKey(root, spec.moduleId) ?? spec.moduleId] ?? UNLISTED_SECONDS]));
+    return ordered.sort((a, b) => a.project === b.project ? duration.get(b)! - duration.get(a)! : 0);
+  }
+
   override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
     const { root, shard } = this.ctx.config;
     if (!shard) return files;

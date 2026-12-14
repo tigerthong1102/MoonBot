@@ -546,6 +546,25 @@ describe("the private network", () => {
     expect(bridge.setTailscaleComputers).not.toHaveBeenCalled();
   });
 
+  it("clears stale approval on focus without asking to share again", async () => {
+    companion = { ...companion, routes: { ...companion.routes!, tailscale: { on: true, since: NOW, name: null, computers: true } } };
+    const probe = vi.fn(async () => ({ state: "ready" as const, name: "ada.tail1.ts.net" }));
+    Object.assign(bridge, { probeTailscale: probe });
+    vi.mocked(bridge.refreshTailscale).mockResolvedValueOnce({ ...companion, tailscaleProblem: "needs-approval" });
+    await render();
+    await openThisComputer();
+    await click("[data-network-action]");
+    expect($("[data-network-state]")?.getAttribute("data-network-state")).toBe("needs-approval");
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 6000);
+    try {
+      await act(async () => { window.dispatchEvent(new Event("focus")); });
+      expect(probe).toHaveBeenCalledTimes(1);
+      expect($("[data-network-state]")?.getAttribute("data-network-state")).toBe("magicdns");
+      expect(bridge.setTailscaleComputers).not.toHaveBeenCalled();
+      expect(bridge.refreshTailscale).toHaveBeenCalledTimes(1);
+    } finally { now.mockRestore(); }
+  });
+
   it("asks Tailscale again, rather than sharing again, once its route is on", async () => {
     companion = { ...companion, routes: { ...companion.routes!, tailscale: { on: true, since: NOW, name: null, computers: true } } };
     await render();

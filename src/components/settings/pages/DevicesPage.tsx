@@ -103,7 +103,7 @@ export function DevicesPage() {
 
   const tailscaleRouteOn = companion?.routes?.tailscale?.on === true;
   useEffect(() => {
-    if (!ctx.here || tailscaleRouteOn) return;
+    if (!ctx.here) return;
     const probe = companionBridge()?.probeTailscale;
     if (typeof probe !== "function") return;
     const read = () => {
@@ -111,12 +111,13 @@ export function DevicesPage() {
       asked.current = Date.now();
       void probe().then((result) => {
         if (revision !== probeRevision.current || !result?.state) return;
-        setProblem(null);
-        setProbedTailscale(result);
+        setProblem(tailscaleRouteOn && result.state !== "ready" ? result.state : null);
+        if (tailscaleRouteOn) refreshNow.current();
+        else setProbedTailscale(result);
       }).catch(() => {});
     };
     const onFocus = () => { if (Date.now() - asked.current > RECHECK_MS) read(); };
-    read();
+    if (!tailscaleRouteOn) read();
     window.addEventListener("focus", onFocus);
     return () => { probeRevision.current++; window.removeEventListener("focus", onFocus); };
   }, [ctx.here, tailscaleRouteOn]);

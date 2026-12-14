@@ -93,7 +93,7 @@ export function DevicesPage() {
   const [notice, setNotice] = useState<{ text: string; group: DeviceGroup | null } | null>(null);
   const [uninstall, setUninstall] = useState<{ device: Device; placeId: string; running: boolean } | null>(null);
   const asked = useRef(0);
-  const probedOnce = useRef(false);
+  const probeRevision = useRef(0);
   const refreshNow = useRef(refresh);
   refreshNow.current = refresh;
   useEffect(() => { if (c.state) refreshNow.current(); }, [c.state]);
@@ -101,21 +101,30 @@ export function DevicesPage() {
   const blocked = policy ? t("policy.managedBy", { organization: policy }) : null;
   const companion = ctx.here ? c.state ?? polled : null;
 
-  // Passive read-only Tailscale status check on open so an already-running Tailscale shows ready immediately.
   const tailscaleRouteOn = companion?.routes?.tailscale?.on === true;
   useEffect(() => {
-    if (!ctx.here || tailscaleRouteOn || probedOnce.current) return;
+    if (!ctx.here || tailscaleRouteOn) return;
     const probe = companionBridge()?.probeTailscale;
     if (typeof probe !== "function") return;
-    probedOnce.current = true;
-    let alive = true;
-    void probe().then((result) => { if (alive && result?.state) setProbedTailscale(result); }).catch(() => {});
-    return () => { alive = false; };
+    const read = () => {
+      const revision = ++probeRevision.current;
+      asked.current = Date.now();
+      void probe().then((result) => {
+        if (revision !== probeRevision.current || !result?.state) return;
+        setProblem(null);
+        setProbedTailscale(result);
+      }).catch(() => {});
+    };
+    const onFocus = () => { if (Date.now() - asked.current > RECHECK_MS) read(); };
+    read();
+    window.addEventListener("focus", onFocus);
+    return () => { probeRevision.current++; window.removeEventListener("focus", onFocus); };
   }, [ctx.here, tailscaleRouteOn]);
 
   const network = ctx.here ? privateNetwork(companion, problem, tailscaleRouteOn ? null : probedTailscale) : null;
 
   const check = useCallback(async () => {
+    probeRevision.current++;
     asked.current = Date.now();
     const route = companion?.routes?.tailscale;
     const ask = route?.on && (!route.name || route.computers || problem) ? "refresh" : "share";
@@ -126,13 +135,6 @@ export function DevicesPage() {
     }
     refresh();
   }, [c, refresh, companion, problem]);
-
-  useEffect(() => {
-    if (!problem) return;
-    const onFocus = () => { if (asked.current && Date.now() - asked.current > RECHECK_MS) void check(); };
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [problem, check]);
 
   // Opening the page is what brings a paused address back: no button.
   const resumeAsked = useRef(false);

@@ -62,7 +62,7 @@ export function deriveTailscalePairingStatus(
   if (!route.name) return { kind: "magicdns", title: t("remote.tailscale.magicDns"), detail: t("remote.tailscale.magicDnsDetail") };
   const title = t("remote.tailscale.ready", { name: route.name });
   return state.enabled
-    ? { kind: "ready", title, detail: t("remote.tailscale.readyDetail") }
+    ? { kind: "ready", title, detail: t("remote.tailscale.hostAvailability") }
     : { kind: "waiting", title, detail: t("remote.tailscale.linkOff") };
 }
 

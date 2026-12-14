@@ -251,3 +251,17 @@ test("Headscale custom domains can be opted in, and peer/profile listing respect
     { id: "2b", tailnet: "home.ts.net", account: "alice@home", active: false },
   ]);
 });
+
+test("turning off wins over an outstanding enable, computer share or refresh", async () => {
+  for (const action of ["setTailscale", "setTailscaleComputers", "checkTailscale"]) {
+    const pending = Promise.withResolvers();
+    const w = world({ tailscaleOn: action === "checkTailscale", check: () => pending.promise });
+    const old = w.links[action](true);
+    await w.links.setTailscale(false);
+    pending.resolve({ state: "ready", name: "old.tail1.ts.net" });
+    await old;
+    assert.equal(w.routes.tailscale, false);
+    assert.deepEqual(w.names, []);
+    assert.equal(w.wakes, 0);
+  }
+});

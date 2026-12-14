@@ -524,7 +524,12 @@ describe("the private network", () => {
     expect(bridge.setTailscaleComputers).toHaveBeenCalledWith(true);
     expect($("[data-network-state]")?.textContent).toBe("Not installed");
     expect($<HTMLAnchorElement>("a[data-network-action]")?.href).toBe("https://tailscale.com/download/mac");
-    expect($("[data-network-line]")?.textContent).toContain("free app");
+    expect($("[data-network-line]")?.textContent).toContain("Install it");
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 6000);
+    try {
+      await act(async () => { window.dispatchEvent(new Event("focus")); });
+      expect(bridge.setTailscaleComputers).toHaveBeenCalledTimes(1);
+    } finally { now.mockRestore(); }
   });
 
   it("says when it is ready, by this computer's short name, with nothing left to press but Manage", async () => {

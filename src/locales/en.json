@@ -3947,6 +3947,7 @@
   "onboarding.welcome.connect": "Connect an AI to start.",
   "onboarding.meet.setupLater": "Set up later",
   "onboarding.meet.connectAi": "Connect an AI",
+  "onboarding.meet.emailSignup": "Sign up with email",
   "onboarding.meet.connectNamed": "Connect {name}",
   "onboarding.meet.signIn": "Sign in with {name}",
   "onboarding.meet.install": "Install {name}",

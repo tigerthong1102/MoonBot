@@ -1,5 +1,5 @@
 import { useActiveLocale } from "@/lib/use-active-locale";
-import { Globe } from "lucide-react";
+import { Globe, Mail } from "lucide-react";
 import { InstanceProviderMark } from "@/components/ProviderIcons";
 import { LanguageSelect } from "@/components/LanguageSelect";
 import { useEffect, useState } from "react";
@@ -15,10 +15,42 @@ import type { InstanceInfo } from "@/state/store";
 import { sameFields, useStoreSelector } from "@/state/store-select";
 import { freeFallback } from "../../../shared/ai-ranking";
 import { ConnectAiDialog } from "./ConnectAi";
-import { SignInPill, useSignInPill } from "./SignInPill";
+import { PILL, SignInPill, useSignInPill } from "./SignInPill";
 import { aiRuns, useWelcomeAi } from "./welcome-ai";
 
 const MASCOT_SIZE = 72;
+
+function useEmailSignup() {
+  const account = window.ogb?.personalAccount;
+  const [visible, setVisible] = useState(false);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    if (!account) return;
+    let revision = 0;
+    function refresh() {
+      const current = ++revision;
+      void account?.state().then((address) => {
+        if (current === revision) setVisible(address === null);
+      }).catch(() => {
+        if (current === revision) setVisible(false);
+      });
+    }
+    const unsubscribe = account.onChange(refresh);
+    refresh();
+    return () => { revision++; unsubscribe(); };
+  }, [account]);
+  if (!visible || !account) return null;
+  return (
+    <div className="mt-5 max-w-full">
+      <button type="button" data-primary="" className={PILL} aria-haspopup="dialog"
+        onClick={() => { setError(false); void account.open().catch(() => setError(true)); }}>
+        <Mail size={16} aria-hidden="true" />
+        {t("onboarding.meet.emailSignup")}
+      </button>
+      {error && <p role="alert" className="mt-2 text-[13px] text-danger">{t("settings.account.connectionFailed")}</p>}
+    </div>
+  );
+}
 
 const shortcuts = [
   { name: "Gemini", drivers: ["antigravityAgent", "geminiAgent"] },
@@ -78,6 +110,7 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
     return instance ? [{ name, instance }] : [];
   });
 
+  const emailSignup = useEmailSignup();
   const logo = brand().logo;
   const testing = tested?.state === "testing" ? tested.instance.instanceId : null;
   const waitsFor = shown.some(({ instance }) => instance?.instanceId === testing) ? testing : shown[0]?.instance?.instanceId;
@@ -102,31 +135,28 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
         <h1 id="welcome-title" className="mt-6 max-w-[560px] text-[28px] font-normal leading-[34px] tracking-[-0.02em] text-ink">
           {t("onboarding.welcome.title", { app: productName() })}
         </h1>
-        <p className="mt-2 max-w-[420px] text-[14px] leading-5 text-ink-secondary">{t("onboarding.welcome.connect")}</p>
-        <div data-first-ais="" className="mt-8 flex w-[320px] max-w-full flex-col items-center gap-2">
+        {emailSignup}
+        <p className="mt-4 max-w-[420px] text-[14px] leading-5 text-ink-secondary">{t("onboarding.welcome.connect")}</p>
+        <div data-first-ais="" className="mt-3 flex w-[460px] max-w-full flex-wrap items-center justify-center gap-2">
           {shown.map(({ kind, instance }, index) => (
-            <SignInPill key={kind} pill={pills[kind]} instance={instance} quiet={index > 0}
+            <SignInPill key={kind} pill={pills[kind]} instance={instance} quiet={emailSignup !== null || index > 0} compact={first.length > 0}
               name={kind === "chatgpt" ? t("cloudSignIn.codex") : undefined}
               setUp={kind === "chatgpt" && instance?.snapshot.state !== "available"}
               waiting={(testing !== null && instance?.instanceId === waitsFor) || settling(instance)}
-              onDialog={() => setDialog({})} onPick={instance && (() => setChosen(instance.instanceId))} />
+              onDialog={() => setDialog({ preferredId: instance?.instanceId })} onPick={instance && (() => setChosen(instance.instanceId))} />
           ))}
+          {providers.map(({ name, instance }) => {
+            const label = t("onboarding.meet.connectNamed", { name });
+            return (
+              <button key={name} type="button" title={label} aria-label={label} aria-haspopup="dialog"
+                className="ui-button ui-button-pill"
+                onClick={() => setDialog({ preferredId: instance.instanceId })}>
+                {instance.driverKind !== "minimaxCodeAgent" && <InstanceProviderMark instance={instance} size={16} />}
+                {name}
+              </button>
+            );
+          })}
         </div>
-        {providers.length > 0 && (
-          <div className="mt-3 flex w-[440px] max-w-full flex-wrap justify-center gap-2">
-            {providers.map(({ name, instance }) => {
-              const label = t("onboarding.meet.connectNamed", { name });
-              return (
-                <button key={name} type="button" title={label} aria-label={label} aria-haspopup="dialog"
-                  className="ui-button ui-button-pill"
-                  onClick={() => setDialog({ preferredId: instance.instanceId })}>
-                  {instance.driverKind !== "minimaxCodeAgent" && <InstanceProviderMark instance={instance} size={16} />}
-                  {name}
-                </button>
-              );
-            })}
-          </div>
-        )}
         <p className="mt-3 text-[13px] leading-[18px] text-ink-secondary">
           <button type="button" onClick={() => setDialog({})} className="rounded transition-colors hover:text-ink">{t("onboarding.meet.otherWays")}</button>
           <span aria-hidden="true"> · </span>

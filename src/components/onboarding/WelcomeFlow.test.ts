@@ -42,7 +42,7 @@ const whatsNew = [WHATS_NEW_NOTICE, ...WHATS_NEW_COVERS];
 
 let host: HTMLDivElement, root: Root;
 const text = () => host.textContent ?? "";
-const button = (label: string) => [...host.querySelectorAll("button")].find((node) => node.textContent === label);
+const button = (label: string) => [...host.querySelectorAll("button")].find((node) => node.getAttribute("aria-label") === label || node.textContent === label);
 const press = async (label: string) => { await act(async () => { button(label)!.click(); }); };
 const key = async (name: string) => {
   const screen = host.querySelector<HTMLElement>("[data-welcome]")!;
@@ -246,6 +246,26 @@ describe("with no AI working yet", () => {
     expect(host.querySelector("[data-connect-ai] [data-ai-silent]")).not.toBeNull();
   });
 
+  it("offers optional email registration before AI setup until the account signs in", async () => {
+    const open = vi.fn().mockResolvedValue(undefined);
+    const state = vi.fn().mockResolvedValue(null);
+    const onChange = vi.fn().mockReturnValue(() => {});
+    vi.stubGlobal("ogb", { personalAccount: { state, open, onChange } });
+    f.state = { ...f.state, instances: [signIn()] };
+    await show();
+    expect(host.querySelectorAll("[data-primary]")).toHaveLength(1);
+    expect(host.querySelector("[data-primary]")?.textContent).toBe("Sign up with email");
+    expect(button("Claude")).toBeDefined();
+    expect(open).not.toHaveBeenCalled();
+    await press("Sign up with email");
+    expect(open).toHaveBeenCalledOnce();
+    expect(f.onDone).not.toHaveBeenCalled();
+    state.mockResolvedValue("member@example.test");
+    await act(async () => { onChange.mock.calls[0]![0](); });
+    expect(button("Sign up with email")).toBeUndefined();
+    expect(button("Claude")).toBeDefined();
+  });
+
   it.each([
     ["Gemini", "antigravityAgent"],
     ["Grok", "grokAgent"],
@@ -280,9 +300,9 @@ describe("with no AI working yet", () => {
       snapshot: { state: "available", authenticated: false }, authentication: { method: "browser-pkce" }, models: { default: "m", options: [] } } as InstanceInfo;
     f.state = { ...f.state, instances: [signIn(), plan, notInstalledOpenCode] };
     await show();
-    const pills = [...host.querySelectorAll("[data-first-ais] button")].map((node) => node.textContent);
+    const pills = [...host.querySelectorAll("[data-first-ais] button")].map((node) => node.getAttribute("aria-label") ?? node.textContent);
     expect(pills).toEqual(["Sign in with Claude", "Sign in with ChatGPT", "Install OpenCode"]);
-    expect([...host.querySelectorAll("[data-primary]")].map((node) => node.textContent), "one primary pill").toEqual(["Sign in with Claude"]);
+    expect([...host.querySelectorAll("[data-primary]")].map((node) => node.textContent), "one primary pill").toEqual(["Claude"]);
   });
 
   it("installs OpenCode from its pill and lands once its free model is available, since the person picked it", async () => {

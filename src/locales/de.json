@@ -5041,6 +5041,7 @@
   "onboarding.meet.otherWays": "Weitere Verbindungsmöglichkeiten",
   "onboarding.meet.setupLater": "Später einrichten",
   "onboarding.meet.connectAi": "KI verbinden",
+  "onboarding.meet.emailSignup": "Mit E-Mail registrieren",
   "onboarding.meet.connectNamed": "{name} verbinden",
   "onboarding.meet.signIn": "Mit {name} anmelden",
   "onboarding.meet.install": "{name} installieren",

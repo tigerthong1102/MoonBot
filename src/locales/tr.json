@@ -6655,6 +6655,7 @@
   "onboarding.meet.otherWays": "Diğer bağlantı yöntemleri",
   "onboarding.meet.setupLater": "Daha sonra ayarla",
   "onboarding.meet.connectAi": "Yapay zekâ bağla",
+  "onboarding.meet.emailSignup": "E-postayla kaydol",
   "onboarding.meet.connectNamed": "{name} bağlantısı kur",
   "onboarding.meet.signIn": "{name} ile giriş yap",
   "onboarding.meet.install": "{name} yükle",

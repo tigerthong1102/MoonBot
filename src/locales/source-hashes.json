@@ -5595,7 +5595,8 @@
       "mobileChat.desktop_unavailable": "10e3f329c22c9cc624ed335fad10b01f2416bcd046a7c3e9b205de5412555877",
       "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
       "server.outside.conversationFromOutside": "905cac1228820a76f4093870170da1f4921ab7f49f261db2004b53c8db8ce9d6",
-      "server.outside.confinedHere": "fce39b63748d93b8a574fac1489d177072f1fc57e736d244bf94b514d9e3ef4a"
+      "server.outside.confinedHere": "fce39b63748d93b8a574fac1489d177072f1fc57e736d244bf94b514d9e3ef4a",
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "es": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -13310,7 +13311,8 @@
       "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
       "sidebar.newChannel.name": "a661087fa95379cf7f5973451bb309ca2f644ef8f151cb12c5f43e95a866c1e6",
       "sidebar.newChannel.context": "0eb5cc36e521f0cdc07a215e34e9e68b0c5dae221776e2f33072212263ed53d6",
-      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
+      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a",
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "fa": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -16321,7 +16323,8 @@
       "settings.aiTwin.title": "4127df60c2d05e12060141603a724782fc54042274d4e5f1839b0e16ec83aa5a",
       "skills.library.title": "aca53aff85cbba60079ab850d397b72e615e5f0ba5aefeb7d51ac9db90e2ff8b",
       "update.error.unavailable": "b33761d788fbe92e8c8d5bbc9922c104968c9b85e5aea15fa7e8f4eab672e8c9",
-      "servers.state.signedOut": "1b09185419c39865ee287b59d37bfef6f4192c869a7f300fd0e14e7060d10e2d"
+      "servers.state.signedOut": "1b09185419c39865ee287b59d37bfef6f4192c869a7f300fd0e14e7060d10e2d",
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "fr": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -21455,7 +21458,8 @@
       "mobileChat.desktopReceived": "3ffd4f6ab4040c1222d15a65bd11733018a5209ff8fc60d746f3ceb90c88f2b2",
       "mobileChat.desktopUnconfirmed": "f152f85f647420fc421f7d692725279490ea30bd71aca6d93eaa626ded4b7334",
       "mobileChat.desktop_unavailable": "10e3f329c22c9cc624ed335fad10b01f2416bcd046a7c3e9b205de5412555877",
-      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
+      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "hi": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -26447,7 +26451,8 @@
       "mobileChat.desktopReceived": "3ffd4f6ab4040c1222d15a65bd11733018a5209ff8fc60d746f3ceb90c88f2b2",
       "mobileChat.desktopUnconfirmed": "f152f85f647420fc421f7d692725279490ea30bd71aca6d93eaa626ded4b7334",
       "mobileChat.desktop_unavailable": "10e3f329c22c9cc624ed335fad10b01f2416bcd046a7c3e9b205de5412555877",
-      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
+      "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "id": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -40433,7 +40438,8 @@
       "settings.account.connectionFailed": "9539ee51beda9f83854eed4298575245a226c3d1f54b5818d18e05e3b87dd150",
       "settings.account.emailAccess": "f2fe3e7a3a873d49fbd53e61d00da6b195c801022eb9929aff825c6668284b5a",
       "settings.aiTwin.menuHint": "78bda465292ce336251d9517eeaf09a161a7a45a31e459d8f03c86a3ff88d072",
-      "settings.aiTwin.title": "4127df60c2d05e12060141603a724782fc54042274d4e5f1839b0e16ec83aa5a"
+      "settings.aiTwin.title": "4127df60c2d05e12060141603a724782fc54042274d4e5f1839b0e16ec83aa5a",
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "it": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -54297,7 +54303,8 @@
       "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
       "sidebar.newChannel.name": "a661087fa95379cf7f5973451bb309ca2f644ef8f151cb12c5f43e95a866c1e6",
       "sidebar.newChannel.context": "0eb5cc36e521f0cdc07a215e34e9e68b0c5dae221776e2f33072212263ed53d6",
-      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
+      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a",
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "ja": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -67985,7 +67992,8 @@
       "sidebar.newChannel.nameLabel": "61333ac958721d504c0fab9c771b9434785f76712b46e7e5a9b3882c620527a3",
       "sidebar.newChannel.name": "a661087fa95379cf7f5973451bb309ca2f644ef8f151cb12c5f43e95a866c1e6",
       "sidebar.newChannel.context": "0eb5cc36e521f0cdc07a215e34e9e68b0c5dae221776e2f33072212263ed53d6",
-      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
+      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a",
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "ko": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -76909,7 +76917,8 @@
       "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
       "sidebar.newChannel.name": "a661087fa95379cf7f5973451bb309ca2f644ef8f151cb12c5f43e95a866c1e6",
       "sidebar.newChannel.context": "0eb5cc36e521f0cdc07a215e34e9e68b0c5dae221776e2f33072212263ed53d6",
-      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
+      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a",
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "pl": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -85312,7 +85321,8 @@
       "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
       "sidebar.newChannel.name": "a661087fa95379cf7f5973451bb309ca2f644ef8f151cb12c5f43e95a866c1e6",
       "sidebar.newChannel.context": "0eb5cc36e521f0cdc07a215e34e9e68b0c5dae221776e2f33072212263ed53d6",
-      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
+      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a",
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "pt-br": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -99603,7 +99613,8 @@
       "sidebar.newChannel.name": "a661087fa95379cf7f5973451bb309ca2f644ef8f151cb12c5f43e95a866c1e6",
       "sidebar.newChannel.context": "0eb5cc36e521f0cdc07a215e34e9e68b0c5dae221776e2f33072212263ed53d6",
       "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a",
-      "chat.settingsCard.elsewhere": "e213fefab9625bf7c0d77f5735d660575536ebb2f8f3943c84ebd631f352411d"
+      "chat.settingsCard.elsewhere": "e213fefab9625bf7c0d77f5735d660575536ebb2f8f3943c84ebd631f352411d",
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "ru": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -108059,7 +108070,8 @@
       "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
       "sidebar.newChannel.name": "a661087fa95379cf7f5973451bb309ca2f644ef8f151cb12c5f43e95a866c1e6",
       "sidebar.newChannel.context": "0eb5cc36e521f0cdc07a215e34e9e68b0c5dae221776e2f33072212263ed53d6",
-      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
+      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a",
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "th": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -121420,7 +121432,8 @@
       "settings.account.connectionFailed": "9539ee51beda9f83854eed4298575245a226c3d1f54b5818d18e05e3b87dd150",
       "settings.account.emailAccess": "f2fe3e7a3a873d49fbd53e61d00da6b195c801022eb9929aff825c6668284b5a",
       "settings.aiTwin.menuHint": "78bda465292ce336251d9517eeaf09a161a7a45a31e459d8f03c86a3ff88d072",
-      "settings.aiTwin.title": "4127df60c2d05e12060141603a724782fc54042274d4e5f1839b0e16ec83aa5a"
+      "settings.aiTwin.title": "4127df60c2d05e12060141603a724782fc54042274d4e5f1839b0e16ec83aa5a",
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "tr": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -128626,7 +128639,8 @@
       "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
       "sidebar.newChannel.name": "a661087fa95379cf7f5973451bb309ca2f644ef8f151cb12c5f43e95a866c1e6",
       "sidebar.newChannel.context": "0eb5cc36e521f0cdc07a215e34e9e68b0c5dae221776e2f33072212263ed53d6",
-      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
+      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a",
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "uk": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -134035,7 +134049,8 @@
       "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc",
       "sidebar.newChannel.name": "a661087fa95379cf7f5973451bb309ca2f644ef8f151cb12c5f43e95a866c1e6",
       "sidebar.newChannel.context": "0eb5cc36e521f0cdc07a215e34e9e68b0c5dae221776e2f33072212263ed53d6",
-      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
+      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a",
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "vi": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -148289,7 +148304,8 @@
       "personalInbox.english": "ba118bf7fc9c1aedc1edb28a0aa86e0b43b681f222af6616e13c43be87815b06",
       "personalInbox.skill": "6df1bb18a59ab97df82e307b93fe4f3bbda34d531bcbb79ec573dda23ba64918",
       "personalInbox.skillSuffix": "0876efc06a561232bf31a82e131fd264674c14a053eb0a5cae548d6708f21da3",
-      "zaloOfficial.token": "5bb9aecca02143b5d60eeeaf086ff2c2dcc37a84a2ff94b4ea41d4c601758588"
+      "zaloOfficial.token": "5bb9aecca02143b5d60eeeaf086ff2c2dcc37a84a2ff94b4ea41d4c601758588",
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "zh": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -161497,7 +161513,8 @@
       "sidebar.newChannel.nameLabel": "61333ac958721d504c0fab9c771b9434785f76712b46e7e5a9b3882c620527a3",
       "sidebar.newChannel.name": "a661087fa95379cf7f5973451bb309ca2f644ef8f151cb12c5f43e95a866c1e6",
       "sidebar.newChannel.context": "0eb5cc36e521f0cdc07a215e34e9e68b0c5dae221776e2f33072212263ed53d6",
-      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
+      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a",
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "zh-tw": {
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
@@ -175427,7 +175444,8 @@
       "sidebar.newChannel.nameLabel": "61333ac958721d504c0fab9c771b9434785f76712b46e7e5a9b3882c620527a3",
       "sidebar.newChannel.name": "a661087fa95379cf7f5973451bb309ca2f644ef8f151cb12c5f43e95a866c1e6",
       "sidebar.newChannel.context": "0eb5cc36e521f0cdc07a215e34e9e68b0c5dae221776e2f33072212263ed53d6",
-      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
+      "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a",
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     }
   }
 }

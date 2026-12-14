@@ -3878,6 +3878,7 @@
   "onboarding.welcome.connect": "Collega un'AI per iniziare.",
   "onboarding.meet.setupLater": "Imposta più tardi",
   "onboarding.meet.connectAi": "Collega un'AI",
+  "onboarding.meet.emailSignup": "Registrati con l’email",
   "onboarding.meet.connectNamed": "Collega {name}",
   "onboarding.meet.signIn": "Accedi con {name}",
   "onboarding.meet.install": "Installa {name}",

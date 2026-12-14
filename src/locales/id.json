@@ -3879,6 +3879,7 @@
   "onboarding.welcome.connect": "Hubungkan AI untuk memulai.",
   "onboarding.meet.setupLater": "Siapkan nanti",
   "onboarding.meet.connectAi": "Hubungkan AI",
+  "onboarding.meet.emailSignup": "Daftar dengan email",
   "onboarding.meet.connectNamed": "Hubungkan {name}",
   "onboarding.meet.signIn": "Masuk dengan {name}",
   "onboarding.meet.install": "Instal {name}",

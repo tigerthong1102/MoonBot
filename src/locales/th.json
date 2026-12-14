@@ -3760,6 +3760,7 @@
   "onboarding.welcome.connect": "เชื่อมต่อ AI เพื่อเริ่มต้น",
   "onboarding.meet.setupLater": "ตั้งค่าภายหลัง",
   "onboarding.meet.connectAi": "เชื่อมต่อ AI",
+  "onboarding.meet.emailSignup": "สมัครด้วยอีเมล",
   "onboarding.meet.connectNamed": "เชื่อมต่อ {name}",
   "onboarding.meet.signIn": "ลงชื่อเข้าใช้ด้วย {name}",
   "onboarding.meet.install": "ติดตั้ง {name}",

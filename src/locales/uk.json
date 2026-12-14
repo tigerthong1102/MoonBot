@@ -4860,6 +4860,7 @@
   "onboarding.meet.otherWays": "Інші способи підключення",
   "onboarding.meet.setupLater": "Налаштувати пізніше",
   "onboarding.meet.connectAi": "Підключити ШІ",
+  "onboarding.meet.emailSignup": "Зареєструватися за допомогою електронної пошти",
   "onboarding.meet.connectNamed": "Підключити {name}",
   "onboarding.meet.signIn": "Увійти через {name}",
   "onboarding.meet.install": "Установити {name}",

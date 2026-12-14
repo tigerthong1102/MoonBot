@@ -2315,6 +2315,7 @@
   "onboarding.meet.otherWays": "روش‌های دیگر اتصال",
   "onboarding.meet.setupLater": "تنظیم در فرصتی دیگر",
   "onboarding.meet.connectAi": "اتصال هوش مصنوعی",
+  "onboarding.meet.emailSignup": "ثبت‌نام با ایمیل",
   "onboarding.meet.connectNamed": "اتصال به {name}",
   "onboarding.meet.signIn": "ورود با {name}",
   "onboarding.meet.install": "نصب {name}",

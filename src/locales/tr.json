@@ -6658,6 +6658,7 @@
   "onboarding.meet.sendCode": "Kod gönder",
   "helperIntro.followup.noAi": "Yanıt verebilmem için yapay zekâ hesabınızı veya yerel bir modeli bağlayın.",
   "helperIntro.chip.ai": "Model bağla",
+  "onboarding.meet.seeMore": "Daha fazla göster",
   "onboarding.meet.orConnect": "Veya şununla bağlanın",
   "onboarding.meet.emailSignup": "E-postayla kaydol",
   "onboarding.meet.connectNamed": "{name} bağlantısı kur",

@@ -1,6 +1,6 @@
 import { useActiveLocale } from "@/lib/use-active-locale";
 import { Globe } from "lucide-react";
-import { InstanceProviderMark } from "@/components/ProviderIcons";
+import { ProviderGrid, ProviderPills } from "./ProviderGrid";
 import { LanguageSelect } from "@/components/LanguageSelect";
 import { useEffect, useState } from "react";
 import { BotAvatar, MausAvatar } from "@/components/Avatar";
@@ -46,7 +46,6 @@ function useEmailSignup(onVerified: () => void) {
   return (
     <div className="mt-5 w-[380px] max-w-full">
       <EmailCodeForm inlineSignup sendCode={account.sendCode} verifyCode={async (email, code) => {
-        // The account change notification can unmount the form before verify resolves.
         const result = await account.verify(email, code);
         if (result === "ok") setVerified(true);
         return result;
@@ -55,16 +54,6 @@ function useEmailSignup(onVerified: () => void) {
     </div>
   );
 }
-
-const shortcuts = [
-  { name: "Gemini", drivers: ["antigravityAgent", "geminiAgent"] },
-  { name: "Grok", drivers: ["grokAgent", "grokBuild"] },
-  { name: "DeepSeek", drivers: ["deepseekAgent"] },
-  { name: "Mistral", drivers: ["mistral", "mistralVibeAgent"] },
-  { name: "Qwen Code", drivers: ["qwenAgent"] },
-  { name: "Kimi", drivers: ["kimiAgent"] },
-  { name: "MiniMax", drivers: ["minimaxCodeAgent"] },
-];
 
 /** An AI the first run can land in the chat with: one that can run a bot, isn't OpenCode's free backup and hasn't failed
  * its test message. */
@@ -105,15 +94,6 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
   };
   const shown = first.length ? first : [{ kind: "claude" as const, instance: lead }];
   const [dialog, setDialog] = useState<{ preferredId?: string } | null>(null);
-  const available = state.instances.filter((entry) => entry.install && !entry.readOnly
-    && (entry.access !== "custom" || entry.driverKind === "qwenAgent")
-    && !entry.snapshot.authenticationUnavailableReason && !entry.snapshot.paidPlanRequired && !engineReady(entry)
-    && !shown.some(({ instance }) => instance === entry));
-  const providers = shortcuts.flatMap(({ name, drivers }) => {
-    const instance = drivers.map((driver) => available.find((entry) => entry.driverKind === driver)).find(Boolean);
-    return instance ? [{ name, instance }] : [];
-  });
-
   const emailSignup = useEmailSignup(onConnected);
   const logo = brand().logo;
   const testing = tested?.state === "testing" ? tested.instance.instanceId : null;
@@ -143,28 +123,20 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
           <p className="mt-2 max-w-[420px] text-[14px] leading-5 text-ink-secondary">{t("onboarding.welcome.connect")}</p>
         )}
         <div data-first-ais="" className="mt-3 flex w-[570px] max-w-full flex-wrap items-center justify-center gap-2">
-          {shown.map(({ kind, instance }, index) => (
-            <SignInPill key={kind} pill={pills[kind]} instance={instance} quiet={emailSignup !== null || index > 0} compact={first.length > 0}
-              name={kind === "chatgpt" ? t("cloudSignIn.codex") : undefined}
-              setUp={kind === "chatgpt" && instance?.snapshot.state !== "available"}
-              waiting={(testing !== null && instance?.instanceId === waitsFor) || settling(instance)}
-              onDialog={() => setDialog({ preferredId: instance?.instanceId })} onPick={instance && (() => setChosen(instance.instanceId))} />
-          ))}
-          {providers.map(({ name, instance }) => {
-            const label = t("onboarding.meet.connectNamed", { name });
-            return (
-              <button key={name} type="button" title={label} aria-label={label} aria-haspopup="dialog"
-                className="ui-button ui-button-pill"
-                onClick={() => setDialog({ preferredId: instance.instanceId })}>
-                {instance.driverKind !== "minimaxCodeAgent" && <InstanceProviderMark instance={instance} size={16} />}
-                {name}
-              </button>
-            );
-          })}
+          {emailSignup ? <ProviderGrid instances={state.instances} onChoose={setDialog} /> : <>
+            {shown.map(({ kind, instance }, index) => (
+              <SignInPill key={kind} pill={pills[kind]} instance={instance} quiet={index > 0} compact={first.length > 0}
+                name={kind === "chatgpt" ? t("cloudSignIn.codex") : undefined}
+                setUp={kind === "chatgpt" && instance?.snapshot.state !== "available"}
+                waiting={(testing !== null && instance?.instanceId === waitsFor) || settling(instance)}
+                onDialog={() => setDialog({ preferredId: instance?.instanceId })} onPick={instance && (() => setChosen(instance.instanceId))} />
+            ))}
+            <ProviderPills instances={state.instances} exclude={shown.map(item => item.instance)} onChoose={setDialog} />
+          </>}
         </div>
         <p className="mt-3 text-[13px] leading-[18px] text-ink-secondary">
-          <button type="button" onClick={() => setDialog({})} className="rounded transition-colors hover:text-ink">{t("onboarding.meet.otherWays")}</button>
-          <span aria-hidden="true"> · </span>
+          {!emailSignup && <button type="button" onClick={() => setDialog({})} className="rounded transition-colors hover:text-ink">{t("onboarding.meet.seeMore")}</button>}
+          {!emailSignup && <span aria-hidden="true"> · </span>}
           <button type="button" data-welcome-later="" onClick={() => { step("later"); onLater(); }} className="rounded transition-colors hover:text-ink">{t("onboarding.meet.setupLater")}</button>
         </p>
         {failure && <p role="alert" className="mt-2 max-w-[420px] text-[13px] leading-[18px] text-danger">{failure}</p>}

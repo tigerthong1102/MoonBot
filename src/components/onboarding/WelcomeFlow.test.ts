@@ -210,7 +210,7 @@ describe("with no AI working yet", () => {
     expect(button("Next")).toBeUndefined();
     expect(button("Sign in with Claude")).toBeDefined();
     expect(host.querySelector('[data-welcome=meet] [data-primary]:not([data-sign-in]):not([disabled])')).toBeNull();
-    expect(button("Other ways to connect")).toBeDefined();
+    expect(button("See more")).toBeDefined();
     expect(host.querySelector("[data-engine-setup]"), "no setup card on the screen itself").toBeNull();
     expect(f.onDone).not.toHaveBeenCalled();
     expect(f.track).toHaveBeenCalledWith("onboarding_step", { step: "meet", replay: false });
@@ -242,7 +242,7 @@ describe("with no AI working yet", () => {
     await show();
     expect(f.onDone).not.toHaveBeenCalled();
     expect(host.querySelector("[role=alert]")?.textContent).toContain("Claude");
-    await press("Other ways to connect");
+    await press("See more");
     expect(host.querySelector("[data-connect-ai] [data-ai-silent]")).not.toBeNull();
   });
 
@@ -306,6 +306,20 @@ describe("with no AI working yet", () => {
     expect(host.querySelector("[data-engine-setup=alternate]")).not.toBeNull();
     expect(f.checks).toEqual([]);
     expect(f.onDone).not.toHaveBeenCalled();
+  });
+
+  it("orders nine signup shortcuts and opens the full setup list in one click", async () => {
+    vi.stubGlobal("ogb", { personalAccount: { state: async () => null, onChange: () => () => {} } });
+    const drivers = ["kimiAgent", "grokAgent", "claudeAgent", "minimaxCodeAgent", "codex", "mistral", "deepseekAgent", "qwenAgent", "geminiAgent"];
+    f.state = { ...f.state, instances: [notInstalledOpenCode, ...drivers.map(driverKind => ({ ...claude(false), driverKind, instanceId: driverKind }))] };
+    await show();
+    expect([...host.querySelectorAll("[data-provider-grid] button")].map(node => node.lastChild?.textContent)).toEqual([
+      "Claude", "ChatGPT", "Gemini", "Grok", "DeepSeek", "Mistral", "Qwen Code", "Kimi", "MiniMax",
+    ]);
+    await press("See more");
+    expect(host.querySelector("[data-connect-ai]")).not.toBeNull();
+    expect(host.querySelector("[data-connect-ai] [data-engine-setup=opencodeGo]")).not.toBeNull();
+    expect(f.checks).toEqual([]);
   });
 
   it("omits unavailable or restricted shortcuts", async () => {

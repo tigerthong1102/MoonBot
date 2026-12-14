@@ -4863,6 +4863,7 @@
   "onboarding.meet.sendCode": "Надіслати код",
   "helperIntro.followup.noAi": "Підключіть свій обліковий запис ШІ або локальну модель, щоб я міг відповідати.",
   "helperIntro.chip.ai": "Підключити модель",
+  "onboarding.meet.seeMore": "Показати більше",
   "onboarding.meet.orConnect": "Або підключіть",
   "onboarding.meet.emailSignup": "Зареєструватися за допомогою електронної пошти",
   "onboarding.meet.connectNamed": "Підключити {name}",

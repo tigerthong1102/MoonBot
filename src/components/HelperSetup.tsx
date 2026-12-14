@@ -9,6 +9,7 @@ import type { LocaleKey } from "@/locales";
 import type { Action } from "@/state/store";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { engineReady } from "./EngineLibrary";
+import { ProviderGrid } from "./onboarding/ProviderGrid";
 import { ConnectAiDialog } from "./onboarding/ConnectAi";
 import { ConnectAiPlaceContext } from "@/lib/connect-ai-events";
 import { useWelcomeAi } from "./onboarding/welcome-ai";
@@ -105,16 +106,8 @@ export function IntroChips({ chips }: { chips: readonly IntroChip[] }) {
   const [tapped, setTapped] = useState<ReadonlySet<IntroChip>>(new Set());
   const [connecting, setConnecting] = useState<{ preferredId?: string } | null>(null);
   const instances = useStoreSelector((s) => s.instances);
-  const choices = chips.includes("ai") ? [
-    ["ChatGPT", "codex"], ["Claude", "claudeAgent"], ["Gemini", "antigravityAgent", "geminiAgent"], ["DeepSeek", "deepseekAgent"],
-  ].flatMap(([name, ...drivers]) => {
-    const match = instances.find((item) => drivers.includes(item.driverKind) && item.install && !item.readOnly
-      && item.access !== "custom" && !engineReady(item) && !item.snapshot.authenticationUnavailableReason && !item.snapshot.paidPlanRequired);
-    return match && name ? [{ name, id: match.instanceId }] : [];
-  }) : [];
   const shown = chips.filter((chip) => !tapped.has(chip)).slice(0, INTRO_CHIPS);
-  const tap = (chip: IntroChip) => {
-    if (chip === "ai") return setConnecting({});
+  const tap = (chip: Exclude<IntroChip, "ai">) => {
     setTapped((now) => new Set([...now, chip]));
     if (chip === "cloud") track("onboarding_cloud", { action: "start_trial" });
     dispatch(chipAction(chip));
@@ -123,17 +116,9 @@ export function IntroChips({ chips }: { chips: readonly IntroChip[] }) {
     <>
       {shown.length > 0 && (
         <div role="group" aria-label={t("helperIntro.setup")} data-helper-setup="" className="animate-msg-in mt-1 flex max-w-full flex-wrap gap-2">
-          {shown.includes("ai") && (
-            <div className="flex w-full flex-wrap items-center gap-2">
-              <button type="button" data-helper-step="ai" aria-haspopup="dialog" className="ui-button ui-button-primary ui-button-pill" onClick={() => tap("ai")}>
-                <Sparkles size={16} aria-hidden="true" />{t("helperIntro.chip.ai")}
-              </button>
-              {choices.map(({ name, id }) => (
-                <button key={id} type="button" className="ui-button ui-button-pill" aria-haspopup="dialog"
-                  aria-label={t("onboarding.meet.connectNamed", { name })} onClick={() => setConnecting({ preferredId: id })}>{name}</button>
-              ))}
-            </div>
-          )}
+          {shown.includes("ai") && <div className="w-full min-w-0">
+            <ProviderGrid chat instances={instances} onChoose={setConnecting} />
+          </div>}
           {shown.filter(chip => chip !== "ai").map((chip) => {
             const { label, icon: Icon } = CHIPS[chip];
             return (

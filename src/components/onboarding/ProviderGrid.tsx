@@ -1,0 +1,56 @@
+import { InstanceProviderMark } from "@/components/ProviderIcons";
+import { engineReady } from "@/components/EngineLibrary";
+import { t } from "@/lib/i18n";
+import { firstAis } from "@/lib/onboarding";
+import type { InstanceInfo } from "@/state/store";
+
+const shortcuts = [
+  { name: "Gemini", drivers: ["antigravityAgent", "geminiAgent"] },
+  { name: "Grok", drivers: ["grokAgent", "grokBuild"] },
+  { name: "DeepSeek", drivers: ["deepseekAgent"] },
+  { name: "Mistral", drivers: ["mistral", "mistralVibeAgent"] },
+  { name: "Qwen Code", drivers: ["qwenAgent"] },
+  { name: "Kimi", drivers: ["kimiAgent"] },
+  { name: "MiniMax", drivers: ["minimaxCodeAgent"] },
+];
+
+type Props = {
+  instances: InstanceInfo[];
+  onChoose: (choice: { preferredId?: string }) => void;
+};
+
+export function ProviderPills({ instances, exclude, onChoose }: Props & { exclude?: (InstanceInfo | undefined)[] }) {
+  const available = instances.filter((entry) => entry.install && !entry.readOnly
+    && (entry.access !== "custom" || entry.driverKind === "qwenAgent")
+    && !entry.snapshot.authenticationUnavailableReason && !entry.snapshot.paidPlanRequired && !engineReady(entry)
+    && !exclude?.includes(entry));
+  const first = exclude ? [] : firstAis(available).flatMap(({ kind, instance }) =>
+    kind === "opencode" ? [] : [{ name: kind === "claude" ? "Claude" : "ChatGPT", instance }]);
+  const others = shortcuts.flatMap(({ name, drivers }) => {
+    const instance = drivers.map((driver) => available.find((entry) => entry.driverKind === driver)).find(Boolean);
+    return instance ? [{ name, instance }] : [];
+  });
+  return [...first, ...others].map(({ name, instance }) => {
+    const label = t("onboarding.meet.connectNamed", { name });
+    return (
+      <button key={name} type="button" title={label} aria-label={label} aria-haspopup="dialog"
+        className="ui-button ui-button-pill" onClick={() => onChoose({ preferredId: instance.instanceId })}>
+        {instance.driverKind !== "minimaxCodeAgent" && <InstanceProviderMark instance={instance} size={16} />}
+        {name}
+      </button>
+    );
+  });
+}
+
+export function ProviderGrid({ instances, onChoose, chat = false }: Props & { chat?: boolean }) {
+  return (
+    <div className="flex w-[570px] max-w-full flex-col items-center gap-2">
+      <div data-provider-grid="" className="flex w-full flex-wrap items-center justify-center gap-2">
+        <ProviderPills instances={instances} onChoose={onChoose} />
+      </div>
+      <button type="button" data-helper-step={chat ? "ai" : undefined} aria-haspopup="dialog"
+        className="rounded px-2 py-1 text-[13px] text-accent-text hover:underline"
+        onClick={() => onChoose({})}>{t("onboarding.meet.seeMore")}</button>
+    </div>
+  );
+}

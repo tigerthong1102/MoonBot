@@ -195,6 +195,7 @@ describe("in the chat (Simple mode)", () => {
     f.state = { ...f.state, instances: [provider, { ...provider, driverKind: "codex", instanceId: "blocked", readOnly: true }] };
     await show();
     expect(host.querySelector('[aria-label="Connect ChatGPT"]')).toBeNull();
+    expect(host.querySelector('[data-helper-step="ai"]')?.textContent).toBe("See more");
     await act(async () => { host.querySelector<HTMLElement>('[aria-label="Connect Claude"]')!.click(); });
     expect(host.querySelector("[data-connect-ai]")?.getAttribute("data-connect-ai")).toBe("claude");
   });

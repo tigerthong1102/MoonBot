@@ -2318,6 +2318,7 @@
   "onboarding.meet.sendCode": "ارسال کد",
   "helperIntro.followup.noAi": "برای اینکه بتوانم پاسخ بدهم، حساب هوش مصنوعی یا یک مدل محلی را متصل کنید.",
   "helperIntro.chip.ai": "اتصال مدل",
+  "onboarding.meet.seeMore": "مشاهده بیشتر",
   "onboarding.meet.orConnect": "یا اتصال از طریق",
   "onboarding.meet.emailSignup": "ثبت‌نام با ایمیل",
   "onboarding.meet.connectNamed": "اتصال به {name}",

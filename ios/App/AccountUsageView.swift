@@ -127,6 +127,17 @@ private struct PlanDraft: View {
             LabeledContent {
                 Text(verbatim: usageAmount(current.remaining, locale: locale) + " / " + usageAmount(current.allowance, locale: locale))
             } label: { Text(verbatim: plan.name) }
+            LabeledContent {
+                Text(verbatim: (Double(current.committedPercent) / 100).formatted(.percent.locale(locale).precision(.fractionLength(0))))
+            } label: { Text("Used or reserved", tableName: "StartupBotMobile") }
+            if let notice = current.notice {
+                switch notice {
+                case .half: Text("At least half of your allowance is used or reserved.", tableName: "StartupBotMobile")
+                case .low: Text("Your remaining allowance is low.", tableName: "StartupBotMobile")
+                case .critical: Text("Your allowance is nearly exhausted.", tableName: "StartupBotMobile")
+                case .full: Text("Your entire allowance is used or reserved.", tableName: "StartupBotMobile")
+                }
+            }
             PlanWindowRows(windows: current.windows ?? [])
             if current.active && current.availableNow > 0 {
                 Picker("Model", selection: Binding(get: { model }, set: { selected = $0 })) {

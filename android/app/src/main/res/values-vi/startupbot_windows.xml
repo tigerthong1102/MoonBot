@@ -1,4 +1,9 @@
 <resources>
     <string name="usage_window">%1$d giờ · %2$s / %3$s</string>
     <string name="usage_recovery">Bắt đầu phục hồi · %1$s</string>
+    <string name="usage_committed">Đã dùng hoặc đang tạm giữ</string>
+    <string name="usage_half">Đã dùng hoặc tạm giữ ít nhất một nửa hạn mức.</string>
+    <string name="usage_low">Hạn mức còn lại thấp.</string>
+    <string name="usage_critical">Hạn mức sắp hết.</string>
+    <string name="usage_full">Toàn bộ hạn mức đã dùng hoặc đang tạm giữ.</string>
 </resources>

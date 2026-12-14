@@ -1,4 +1,9 @@
 <resources>
     <string name="usage_window">%1$d godz. · %2$s / %3$s</string>
     <string name="usage_recovery">Następne częściowe odnowienie · %1$s</string>
+    <string name="usage_committed">Wykorzystano lub zarezerwowano</string>
+    <string name="usage_half">Wykorzystano lub zarezerwowano co najmniej połowę limitu.</string>
+    <string name="usage_low">Pozostało niewiele limitu.</string>
+    <string name="usage_critical">Limit jest prawie wyczerpany.</string>
+    <string name="usage_full">Cały limit został wykorzystany lub zarezerwowany.</string>
 </resources>

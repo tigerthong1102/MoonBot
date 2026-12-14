@@ -114,6 +114,37 @@ final class ApprovalClientTests: XCTestCase {
         }
     }
 
+    func testKenWithheldPlanKeepsTheReceiptWithoutAllowingApproval() async throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let mobile = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: session)
+        ApprovalRequestStub.environmentBody = Data("""
+        {"environmentId":"startupbot-mobile:\(origin)","label":"Studio"}
+        """.utf8)
+        let source = try JSONDecoder().decode(CompanyRecord.self, from: Data("""
+        {"id":"studio","revision":5,"name":"Studio","paused":false,"revoked":false,"stale":false,
+         "available":["brief"],"tasks":[],"ken":{"period":"p","models":["chosen"],"limit":10000,"available":10000,"windows":[]}}
+        """.utf8))
+        for (status, incomplete, valid) in [("rejected", true, true), ("review", false, true),
+                                           ("review", true, false), ("rejected", false, false), ("accepted", true, false)] {
+            ApprovalRequestStub.responseBody = Data("""
+            {"id":"studio","revision":6,"name":"Studio","paused":false,"revoked":false,"stale":false,"available":[],
+             "tasks":[{"id":"paid","kind":"ken","ken":true,"model":"chosen","modelCalls":1,"providerCostMicros":4,
+             "status":"\(status)","incomplete":\(incomplete),"output":"Review result"}]}
+            """.utf8)
+            do {
+                let result = try await mobile.company(account: "alice", action: .kenPlan(source, model: "chosen"))
+                XCTAssertTrue(valid)
+                XCTAssertEqual(result.tasks.first?.providerCostMicros, 4)
+                XCTAssertEqual(result.tasks.first?.status, status)
+            } catch let error as URLError {
+                XCTAssertFalse(valid)
+                XCTAssertEqual(error.code, .cannotParseResponse)
+            }
+        }
+    }
+
     func testNativeTodayCompanyReviewBindsTheDisplayedRecord() async throws {
         let origin = "https://mobile.example.invalid"
         var connection = try XCTUnwrap(Connection.parse(origin))

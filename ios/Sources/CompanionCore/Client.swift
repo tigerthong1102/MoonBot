@@ -697,9 +697,12 @@ public struct CompanionClient: Sendable {
         let result = try await send(request, as: CompanyRecord.self)
         if case let .kenPlan(source, model) = action {
             guard result.id == source.id, result.revision > source.revision,
-                  let task = result.tasks.first(where: { $0.ken == true }),
-                  task.model == model, task.modelCalls == 1, task.status == "review",
-                  let cost = task.providerCostMicros, cost >= 0, !task.output.isEmpty
+                  result.tasks.filter({ $0.ken == true }).count == 1,
+                  let task = result.tasks.first(where: { $0.ken == true }), task.kind == "ken",
+                  task.model == model, task.modelCalls == 1,
+                  task.status == (task.incomplete == true ? "rejected" : "review"),
+                  let cost = task.providerCostMicros, cost >= 0,
+                  !task.output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             else { throw URLError(.cannotParseResponse) }
         }
         return result

@@ -19,19 +19,19 @@ export function planDelivery(db,company) {
   const prune=db.prepare("DELETE FROM opc_deliveries WHERE expires<=?");
   const read=db.prepare("SELECT * FROM opc_deliveries WHERE owner=? AND company=?");
   const remove=db.prepare("DELETE FROM opc_deliveries WHERE owner=? AND company=? AND task=?");
-  const scope=r=>["opc-delivery-v1",r.company,r.task,r.request,r.expires];
+  const scope=(r,version="v2")=>["opc-delivery-"+version,r.company,r.task,r.request,r.expires];
   function pending(owner,id) {
     prune.run(Date.now());
     return read.get(owner,id);
   }
-  function stage(session,id,profile,{task,request,reply}) {
+  function stage(session,id,profile,{task,request,output,incomplete}) {
     const owner=session.owner;
     const record=company(owner,{action:"read",id});
     if (record.stale || record.profile.revoked || JSON.stringify(record.profile)!==JSON.stringify(profile))
       throw new Fault(409,"opc_changed");
     const expires=Math.min(profile.updatedAt+86400000,
       db.prepare("SELECT expires FROM mobile_sessions WHERE handle=?").get(session.hash).expires);
-    const sealed=session.seal(scope({company:id,task,request,expires}),reply);
+    const sealed=session.seal(scope({company:id,task,request,expires}),JSON.stringify({output,incomplete}));
     db.prepare("INSERT INTO opc_deliveries VALUES(?,?,?,?,?,?,?)").run(owner,id,session.hash,task,request,expires,sealed);
   }
   function restore(session,record,ken) {
@@ -42,10 +42,16 @@ export function planDelivery(db,company) {
         record.plan || record.tasks.some(t=>t.ken)) return;
     const receipt=ken.receipt(owner,id,row.task,row.request);
     if (!receipt) return;
-    let output;
-    try { output=session.open(scope(row),row.sealed); }
-    catch { throw new Fault(409,"opc_changed"); }
-    company(owner,{action:managedPlan,id,revision,result:{...receipt,output}});
+    let delivery;
+    try { delivery=JSON.parse(session.open(scope(row),row.sealed)); }
+    catch {
+      try { session.open(scope(row,"v1"),row.sealed); }
+      catch { throw new Fault(409,"opc_changed"); }
+      delivery={incomplete:true,output:record.profile.locale==="vi"
+        ? "Không xác minh được kế hoạch cũ đã hoàn tất. Đã giữ lại biên lai và không gọi lại AI."
+        : "The earlier plan could not be verified as complete. The receipt was kept without another AI call."};
+    }
+    company(owner,{action:managedPlan,id,revision,result:{...receipt,...delivery}});
     remove.run(owner,id,row.task);
     return true;
   }

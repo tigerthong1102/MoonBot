@@ -130,7 +130,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       requireFresh(state,now);
       if (localOnly || state.plan || state.tasks.some(t=>t.ken)) invalid();
       state.tasks.unshift({...body.result,kind:"ken",role:"chief",roleVersion:1,
-        status:"review",createdAt:now,sourceUpdatedAt:state.profile.updatedAt});
+        status:body.result.incomplete?"rejected":"review",createdAt:now,sourceUpdatedAt:state.profile.updatedAt});
     } else if (action === "replace") {
       const profile = approved(body.profile,now);
       if (state.profile.cash && body.profile.cash === undefined) invalid();

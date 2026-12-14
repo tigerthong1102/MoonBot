@@ -335,7 +335,7 @@
   "kenGoal.company.introLocal": "Gunakan data sampel saja. Perusahaan dibagikan ke semua akun StartupBot dan ruang kerja di bawah login komputer ini.",
   "kenGoal.company.localNote": "Pratinjau lokal · Dibagikan ke semua akun di login komputer ini · Tidak ada sinkronisasi ponsel",
   "kenGoal.company.policyLocal": "Template di bawah ini berjalan tanpa AI. Tinjau sebelum digunakan.",
-  "kenGoal.company.replacePrivate": "Saat disimpan, daftar tugas saat ini akan dihapus. Komputer ini tetap menyimpan statistik hasil, hingga 4 profil sebelumnya, dan hingga 5 sasaran Ken beserta drafnya. Cabut akses untuk menghapus sumber dan riwayat.",
+  "kenGoal.company.replacePrivate": "Saat perubahan disimpan, daftar tugas saat ini akan dihapus. Komputer ini tetap menyimpan statistik hasil, hingga 4 profil sebelumnya, dan hingga 5 sasaran Ken beserta drafnya. Cabut akses untuk menghapus sumber dan riwayat.",
   "kenGoal.company.replace": "Menyimpan akan menghapus draf saat ini, mempertahankan statistik hasil dan hingga empat catatan sebelumnya. Cabut untuk menghapus sumber dan riwayat.",
   "kenGoal.company.yes": "Ya",
   "kenGoal.company.no": "Tidak",

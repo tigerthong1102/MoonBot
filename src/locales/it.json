@@ -335,7 +335,7 @@
   "kenGoal.company.introLocal": "Usa solo i dati di esempio. Le aziende sono condivise tra tutti gli account StartupBot e gli spazi di lavoro sotto questo login del computer.",
   "kenGoal.company.localNote": "Anteprima locale · Condivisa tra gli account su questo login del computer · Nessuna sincronizzazione telefono",
   "kenGoal.company.policyLocal": "I modelli qui sotto funzionano senza AI. Rivedi prima dell'uso.",
-  "kenGoal.company.replacePrivate": "Il salvataggio cancella l’elenco delle attività correnti. Questo computer conserva le statistiche dei risultati, fino a 4 profili precedenti e fino a 5 obiettivi di Ken con le relative bozze. Revoca l’accesso per cancellare la fonte e la cronologia.",
+  "kenGoal.company.replacePrivate": "Il salvataggio delle modifiche cancella l’elenco delle attività correnti. Questo computer conserva le statistiche dei risultati, fino a 4 profili precedenti e fino a 5 obiettivi di Ken con le relative bozze. Revoca l’accesso per cancellare la fonte e la cronologia.",
   "kenGoal.company.replace": "Salvare cancella le bozze attuali, conservando le statistiche dei risultati e fino a quattro registrazioni precedenti. Revoca per eliminare la fonte e la cronologia.",
   "kenGoal.company.yes": "Sì",
   "kenGoal.company.no": "No",

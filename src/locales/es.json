@@ -335,7 +335,7 @@
   "kenGoal.company.introLocal": "Usa solo datos de muestra. Las empresas se comparten entre todas las cuentas StartupBot y espacios de trabajo bajo este inicio de sesión de computadora.",
   "kenGoal.company.localNote": "Vista previa local · Compartido entre cuentas en este inicio de sesión de computadora · Sin sincronización telefónica",
   "kenGoal.company.policyLocal": "Las plantillas a continuación funcionan sin IA. Revisa antes de usar.",
-  "kenGoal.company.replacePrivate": "Al guardar se borra la lista de tareas actual. Este equipo conserva las estadísticas de resultados, hasta 4 perfiles anteriores y hasta 5 objetivos de Ken con sus borradores. Revoca el acceso para borrar la fuente y el historial.",
+  "kenGoal.company.replacePrivate": "Al guardar los cambios se borra la lista de tareas actual. Este equipo conserva las estadísticas de resultados, hasta 4 perfiles anteriores y hasta 5 objetivos de Ken con sus borradores. Revoca el acceso para borrar la fuente y el historial.",
   "kenGoal.company.replace": "Al guardar se eliminan los borradores actuales. Se conservan las estadísticas de resultados y hasta cuatro registros anteriores. Revoca el acceso para borrar la fuente y el historial.",
   "kenGoal.company.yes": "Sí",
   "kenGoal.company.no": "No",

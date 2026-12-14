@@ -335,7 +335,7 @@
   "kenGoal.company.introLocal": "仅使用样本数据。公司数据在此电脑登录下的所有 StartupBot 账户和工作空间中共享。",
   "kenGoal.company.localNote": "本地预览 · 在此电脑登录的所有账户中共享 · 不同步至手机",
   "kenGoal.company.policyLocal": "下方模板无需 AI 即可运行。使用前请审阅。",
-  "kenGoal.company.replacePrivate": "保存后会清空当前任务列表。此电脑将保留结果统计、最多 4 份历史档案，以及 Ken 的最多 5 个目标及其草稿。如要清除来源和历史记录，请撤销访问权限。",
+  "kenGoal.company.replacePrivate": "保存更改后会清空当前任务列表。此电脑将保留结果统计、最多 4 份历史档案，以及 Ken 的最多 5 个目标及其草稿。如要清除来源和历史记录，请撤销访问权限。",
   "kenGoal.company.replace": "保存将清除当前草稿，但保留结果统计及最多四条早期记录。撤销操作将删除源数据和历史记录。",
   "kenGoal.company.yes": "是",
   "kenGoal.company.no": "否",

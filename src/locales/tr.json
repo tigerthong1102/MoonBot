@@ -335,7 +335,7 @@
   "kenGoal.company.introLocal": "Sadece örnek verileri kullanın. Şirketler, bu bilgisayar girişindeki tüm StartupBot hesapları ve çalışma alanlarıyla paylaşımlıdır.",
   "kenGoal.company.localNote": "Yerel önizleme · Bu bilgisayardaki tüm hesaplarla paylaşımlı · Telefon senkronizasyonu yok",
   "kenGoal.company.policyLocal": "Aşağıdaki şablonlar yapay zeka olmadan çalışır. Kullanmadan önce gözden geçirin.",
-  "kenGoal.company.replacePrivate": "Kaydettiğinizde mevcut görev listesi temizlenir. Bu bilgisayarda sonuç istatistikleri, en fazla 4 eski profil ve taslaklarıyla birlikte Ken’in en fazla 5 hedefi saklanır. Kaynağı ve geçmişi silmek için erişimi iptal edin.",
+  "kenGoal.company.replacePrivate": "Değişiklikleri kaydettiğinizde mevcut görev listesi temizlenir. Bu bilgisayarda sonuç istatistikleri, en fazla 4 eski profil ve taslaklarıyla birlikte Ken’in en fazla 5 hedefi saklanır. Kaynağı ve geçmişi silmek için erişimi iptal edin.",
   "kenGoal.company.replace": "Kaydettiğinizde mevcut taslaklar silinir. Sonuç istatistikleri ve en fazla dört eski kayıt korunur. Kaynağı ve geçmişi silmek için izni geri çekin.",
   "kenGoal.company.yes": "Evet",
   "kenGoal.company.no": "Hayır",

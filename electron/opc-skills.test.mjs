@@ -133,3 +133,23 @@ it("chooses relevant guidance without sending ambiguous writing or mixed goals t
   expect(skills.pick({},term,data[1].digest).name).toBe(data[1].name);
   expect(http).not.toHaveBeenCalled();
 });
+
+it("keeps skills from a previously revoked profile out of reads, edits and resume",async()=>{
+  const {DatabaseSync}=await import("node:sqlite");
+  const {companyStore}=await import("../apps/ai-pilot/opc.mjs");
+  const db=new DatabaseSync(":memory:");
+  try {
+    const company=companyStore(db,{localOnly:true});
+    db.exec("BEGIN");
+    const profile={version:1,consent:false,approved:true,locale:"en",stage:"new",template:"agency",
+      name:"Clay",goal:"Test",product:"Class",audience:"Adults",source:"Owner"};
+    const {id}=company("owner",{action:"create",profile,version:0});
+    const revoked=company("owner",{id,confirm:id,revision:1,action:"revoke"});
+    db.prepare("UPDATE opc_companies SET state=json_set(state,'$.skills',json(?)) WHERE id=?")
+      .run(JSON.stringify([{name:"previous",automatic:true}]),id);
+    expect(company("owner",{action:"read",id}).skills).toBeUndefined();
+    const edited=company("owner",{action:"replace",id,revision:revoked.revision,profile});
+    expect(company("owner",{action:"resume",id,revision:edited.revision}).skills).toBeUndefined();
+    expect(db.prepare("SELECT json_type(state,'$.skills') AS value FROM opc_companies WHERE id=?").get(id).value).toBeNull();
+  } finally {db.close();}
+});

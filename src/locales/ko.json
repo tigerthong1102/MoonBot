@@ -335,7 +335,7 @@
   "kenGoal.company.introLocal": "샘플 데이터만 사용하세요. 회사는 이 컴퓨터 로그인 하의 모든 StartupBot 계정 및 워크스페이스에서 공유됩니다.",
   "kenGoal.company.localNote": "로컬 미리보기 · 이 컴퓨터 로그인 하의 모든 계정에서 공유됨 · 전화 동기화 없음",
   "kenGoal.company.policyLocal": "아래 템플릿은 AI 없이 실행됩니다. 사용 전 검토하세요.",
-  "kenGoal.company.replacePrivate": "저장하면 현재 작업 목록이 지워집니다. 이 컴퓨터에는 결과 통계, 이전 프로필 최대 4개, Ken의 목표 최대 5개와 각 목표의 초안이 남습니다. 출처와 기록을 삭제하려면 접근 권한을 취소하세요.",
+  "kenGoal.company.replacePrivate": "변경 사항을 저장하면 현재 작업 목록이 지워집니다. 이 컴퓨터에는 결과 통계, 이전 프로필 최대 4개, Ken의 목표 최대 5개와 각 목표의 초안이 남습니다. 출처와 기록을 삭제하려면 접근 권한을 취소하세요.",
   "kenGoal.company.replace": "저장 시 현재 초안이 지워지며, 결과 통계와 최대 4 건의 이전 기록만 유지됩니다. 철회하면 원본과 이력을 삭제합니다.",
   "kenGoal.company.yes": "예",
   "kenGoal.company.no": "아니오",

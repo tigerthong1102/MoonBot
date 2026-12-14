@@ -71,7 +71,7 @@
   "kenGoal.company.introLocal": "Use sample data only. All StartupBot accounts under this computer login share the same saved companies, even when you switch installations.",
   "kenGoal.company.localNote": "Local preview · Shared across accounts on this computer login · No phone sync",
   "kenGoal.company.policyLocal": "Templates below run without AI. Review before use.",
-  "kenGoal.company.replacePrivate": "Saving clears the current task list. This computer keeps outcome statistics, up to 4 earlier profiles and up to 5 Ken goals, including their drafts. Revoke access to erase the source and history.",
+  "kenGoal.company.replacePrivate": "Saving changes clears the current task list. This computer keeps outcome statistics, up to 4 earlier profiles and up to 5 Ken goals, including their drafts. Revoke access to erase the source and history.",
   "kenGoal.company.replace": "Saving clears current drafts, retaining outcome statistics and up to four earlier records. Revoke to erase the source and history.",
   "kenGoal.company.yes": "Yes",
   "kenGoal.company.no": "No",

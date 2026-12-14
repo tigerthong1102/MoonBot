@@ -71,7 +71,7 @@
   "kenGoal.company.introLocal": "Chỉ dùng dữ liệu mẫu. Mọi tài khoản và không gian StartupBot trong cùng hồ sơ hệ điều hành đều đọc được công ty đã lưu.",
   "kenGoal.company.localNote": "Bản thử dùng chung trong hồ sơ máy tính · Không đồng bộ điện thoại",
   "kenGoal.company.policyLocal": "Các mẫu bên dưới chạy không cần AI. Hãy duyệt trước khi dùng.",
-  "kenGoal.company.replacePrivate": "Khi bạn lưu, danh sách công việc hiện tại sẽ được xóa. Máy này vẫn giữ thống kê kết quả, tối đa 4 hồ sơ trước và 5 mục tiêu Ken cùng các bản nháp của từng mục tiêu. Thu hồi quyền truy cập để xóa nguồn và lịch sử.",
+  "kenGoal.company.replacePrivate": "Khi bạn lưu thay đổi, danh sách công việc hiện tại sẽ được xóa. Máy này vẫn giữ thống kê kết quả, tối đa 4 hồ sơ trước và 5 mục tiêu Ken cùng các bản nháp của từng mục tiêu. Thu hồi quyền truy cập để xóa nguồn và lịch sử.",
   "kenGoal.company.replace": "Lưu sẽ xóa bản nháp hiện tại, giữ thống kê kết quả và tối đa bốn hồ sơ trước. Thu hồi để xóa nguồn và lịch sử.",
   "kenGoal.company.yes": "Có",
   "kenGoal.company.no": "Không",

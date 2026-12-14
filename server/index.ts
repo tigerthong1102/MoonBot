@@ -670,7 +670,7 @@ import { createLinkLimits, linkAppWriteRefused, linkHandOnRefusal, linkRouteRefu
 import { createOwnerLineage, heldToOwner } from "./bot-link/owner-lineage.ts";
 import { followRoomMentions } from "./host/bot-link-rooms.ts";
 import { standInWriteRefusal } from "./host/stand-in-guard.ts";
-import { isBotLinkHeldPath, linkSessionRefusal } from "./routes/bot-link.ts";
+import { consumedBotLinkInvite, isBotLinkHeldPath, linkSessionRefusal } from "./routes/bot-link.ts";
 import { createSecretCards } from "./host/secret-cards.ts";
 import { createInternalCredentialRequestRoutes, createSecretCardRoutes } from "./routes/secret-cards.ts";
 import { applyIncludedPagesMessage, pagesAccess, pagesNotOffered } from "./pages/access.ts";
@@ -12495,7 +12495,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       return !(resource && !subjectVisible(resource, access)) &&
         !hiddenThreadRefusal(req, path, url.searchParams, access, id => store.bot(id)?.threadId) &&
         !botAccess.accessRefusal(req, current, method, path, access) && !standInWriteRefusal(store.standIns, method, url);
-    });
+    }, consumedBotLinkInvite);
 
     if (HOSTED_WORKSPACE && auth.kind === "session") {
       const failure = workspaceAccess

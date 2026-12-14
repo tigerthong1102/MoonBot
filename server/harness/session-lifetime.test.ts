@@ -89,3 +89,37 @@ it("keeps a renewed response until its new deadline", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+it("only accepts a spent invitation on the consuming request before its original deadline", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "pair-consume-"));
+  const sessions = new SessionRegistry({ file: join(dir, "sessions.json") });
+  const watch = sessionLifetime(sessions);
+  const consuming = new IncomingMessage(new Socket());
+  const other = new IncomingMessage(new Socket());
+  const record = sessions.authenticate(sessions.issue({ label: "Once", scopes: ["client"] }).token)!;
+  const consumed = (req: IncomingMessage, id: string) => req === consuming && id === record.id;
+  const read = (req: IncomingMessage, expiry = record.expiresAt) => {
+    req.method = "POST";
+    watch(req, new ServerResponse(req), { ...record, expiresAt: expiry }, () => false, consumed);
+    const input = readBody(req);
+    req.push(Buffer.from("{}"));
+    req.push(null);
+    return input;
+  };
+  try {
+    const original = read(consuming);
+    const replay = read(other);
+    sessions.revoke(record.id);
+    await expect(original).resolves.toEqual({});
+    await expect(replay).rejects.toMatchObject({ status: 401 });
+    const expired = new IncomingMessage(new Socket());
+    expired.method = "POST";
+    watch(expired, new ServerResponse(expired), { ...record, expiresAt: Date.now() - 1 }, () => false, () => true);
+    const input = readBody(expired);
+    expired.push(Buffer.from("{}"));
+    expired.push(null);
+    await expect(input).rejects.toMatchObject({ status: 401 });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

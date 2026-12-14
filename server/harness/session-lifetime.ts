@@ -12,12 +12,17 @@ export function sessionLifetime(sessions: SessionRegistry) {
     // Let registered protocol handlers finish their own streams cleanly first.
     for (const response of responses ?? []) if (!response.writableEnded) response.destroy();
   });
-  return (req: IncomingMessage, res: ServerResponse, session: SessionRecord, allowed: () => boolean) => {
+  return (req: IncomingMessage, res: ServerResponse, session: SessionRecord, allowed: () => boolean, consumed?: (req: IncomingMessage, id: string) => boolean) => {
     const { id } = session;
     if (req.method !== "GET" && req.method !== "HEAD") {
       // A route may itself revoke the caller (logout). Preserve its acknowledgement.
-      onParsedBody(req, () => !sessions.record(id) ? { status: 401, error: "Your session ended. Sign in again." } : allowed() ? null :
-        { status: 403, error: "Access changed during the request" });
+      onParsedBody(req, () => {
+        if (!sessions.record(id)) {
+          if (session.expiresAt > Date.now() && consumed?.(req, id)) return null;
+          return { status: 401, error: "Your session ended. Sign in again." };
+        }
+        return allowed() ? null : { status: 403, error: "Access changed during the request" };
+      });
       return;
     }
     const responses = active.get(id) ?? new Set<ServerResponse>();

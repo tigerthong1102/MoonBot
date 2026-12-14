@@ -35,6 +35,7 @@ describe("assistant reply attribution", () => {
 
   it("preserves examples, Markdown, ordinary prose, real identities and non-user authority", () => {
     for (const text of [
+      "    " + header + "\n    Paris", "\t" + header + "\n\tParis", "\n    " + raw,
       "Hello", "[From user](https://example.org)", header + "(url)", "Example:\n" + raw, "> " + raw,
       "~~~\n" + raw + "\n~~~", "From user feedback", header + " in prose", "[From user · book]\nbody",
       fromNote("user", "message", AUTHORITY.info) + "\nbody", fromNote("Ada (person)", "message", AUTHORITY.own) + "\nbody",
@@ -48,6 +49,12 @@ describe("assistant reply attribution", () => {
     expect(new ReplyOpening().feed("Direct")).toBe("Direct");
     const long = "[From user · " + "x".repeat(600);
     expect(new ReplyOpening().feed(long)).toBe(long);
+  });
+
+  it("keeps Markdown indentation sent on its own before anonymous text", () => {
+    const items = new TextItems();
+    expect(items.stamp(delta("    ", "t", ""))).toBeNull();
+    expect(items.stamp(delta(raw, "t", ""))).toMatchObject({ delta: "    " + raw });
   });
 
   it("never publishes partial metadata across tokens, preserves item identity and isolates other threads", () => {

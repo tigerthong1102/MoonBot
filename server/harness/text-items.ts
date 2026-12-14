@@ -36,20 +36,20 @@ export class TextItems {
       return event;
     }
     if (event.type === "content.delta" && event.streamKind === "assistant_text") {
-      const item = this.open(event, event.delta.trim() === "");
-      if (!item) return null;
+      if (!event.itemId && !this.active.has(threadId) && /^[\r\n]*$/.test(event.delta)) return null;
+      const item = this.open(event);
       const delta = item.opening.feed(event.delta);
       return delta ? { ...event, delta, itemId: item.itemId } : null;
     }
     if (event.type === "item.completed" && event.itemType === "assistant_text") {
-      const { itemId } = this.open(event, false)!;
+      const { itemId } = this.open(event);
       this.active.delete(threadId);
       return { ...event, itemId, text: replyText(event.text) };
     }
     return event;
   }
 
-  private open(event: RuntimeEvent, whitespace: boolean): Active | undefined {
+  private open(event: RuntimeEvent): Active {
     const { threadId, turnId } = event;
     const current = this.active.get(threadId);
     const sameTurn = current && current.turnId === turnId;
@@ -60,8 +60,6 @@ export class TextItems {
       return this.begin(threadId, turnId, itemId);
     }
     if (sameTurn) return current;
-    // Whitespace before a message's first word opens nothing: a tool may follow, and then there was no message.
-    if (whitespace) return undefined;
     const itemId = `${MINTED}${newId()}`;
     return this.begin(threadId, turnId, itemId);
   }

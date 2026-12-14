@@ -4,9 +4,10 @@ const PREFIXES = ["[from user · ", "[from the user · "];
 const ECHO = /^\[From (?:the )?user · [^\r\n·[\]]{1,400} · their own request\][ \t]{0,16}\r?\n(?:[ \t]{0,16}\r?\n){0,4}/iu;
 const MAX_OPENING = 512;
 
-/** Only a standalone, model-invented user header before answer text. Real sender labels and quoted examples are data. */
+const openingLine = (text: string) => text.replace(/^(?:[ \t]*\r?\n)* {0,3}/u, "");
+
 export function replyText(text: string): string {
-  const start = text.trimStart();
+  const start = openingLine(text);
   const match = ECHO.exec(start);
   if (!match) return text;
   const body = start.slice(match[0].length);
@@ -21,14 +22,17 @@ export function decodeChatMessage(json: string): Message {
   return message;
 }
 
-/** Decide only the opening line. A split token must not flash a partial header before the full message replaces it. */
 export class ReplyOpening {
   private held: string | null = "";
 
   feed(chunk: string): string {
     if (this.held === null) return chunk;
     const raw = this.held + chunk;
-    const start = raw.trimStart();
+    if (!raw.trim() && raw.length <= MAX_OPENING) {
+      this.held = raw;
+      return "";
+    }
+    const start = openingLine(raw);
     const lower = start.slice(0, 20).toLowerCase();
     const possible = PREFIXES.some(prefix => prefix.startsWith(lower) || lower.startsWith(prefix));
     const close = start.indexOf("]");

@@ -1,11 +1,11 @@
 import { stagingAudience } from "./enrollment.mjs";
 import { stagingBudget } from "./provider-operations.mjs";
 import { readFileSync } from "node:fs";
-import { openRouter, workspaceRoutes } from "./inference.mjs";
+import { openRouter, routeSnapshot } from "./inference.mjs";
 import { verifyPayments, withPublishedCatalog } from "./deployment.mjs";
 import { requireState as check } from "./periods.mjs";
 
-export async function preflight(config, env, http = fetch, catalog, candidates = ids => ids) {
+export async function preflight(config, env, http = fetch, catalog, candidates = ids => ids, publish) {
   check(config.environment === "sandbox" && env.PADDLE_ENVIRONMENT === "sandbox", "sandbox_only");
   check(
     new URL(config.origin).origin === config.origin &&
@@ -30,7 +30,8 @@ export async function preflight(config, env, http = fetch, catalog, candidates =
   await verifyPayments(config, env, http, snapshot?.plans);
   const router = openRouter(http);
   const key = env.OPENROUTER_MANAGEMENT_KEY;
-  const routes = await workspaceRoutes(router, config, key, undefined, candidates);
+  const inventory = await routeSnapshot(router, config, key, candidates);
+  const { routes } = inventory;
   check(routes.length, "model_unavailable");
   const lifetimeLimit = await stagingBudget(router, key, config.workspace);
   const list = await router("keys?workspace_id=" + config.workspace, key);
@@ -41,6 +42,7 @@ export async function preflight(config, env, http = fetch, catalog, candidates =
     "unexpected_staging_key",
   );
   if (snapshot) check(catalog.read().revision === snapshot.revision, "stale_catalog");
+  publish?.(inventory);
   return {
     environment: "sandbox",
     lifetimeLimit,

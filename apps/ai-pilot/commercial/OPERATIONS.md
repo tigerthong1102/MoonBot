@@ -10,6 +10,8 @@ Giữ nguyên phiên bản hợp đồng đã lưu. Với sổ cũ, quản trị
 
 Mỗi yêu cầu giữ trước khoản tối đa theo giá model, bao gồm cả phần ghi cache có giá cao hơn. Model miễn phí vẫn giữ tạm một phần triệu USD để kiểm soát số yêu cầu, hoàn lại khi biên lai xác nhận chi phí bằng 0. Nếu phiên bản hoặc nhà cung cấp trên biên lai khác với lúc gửi, giữ khoản tạm tính để đối soát. Không đổi model tự động.
 
+Với lịch mới, chọn model trước khi xem báo giá. Mỗi lần chạy phải nằm trong trần đã duyệt. Nếu model bị gỡ hoặc mức tạm giữ vượt trần, hệ thống dừng lần chạy. Lịch đã lưu giữ nguyên lựa chọn của người dùng.
+
 ## Chuẩn bị
 
 1. Trong [OpenRouter Workspaces](https://openrouter.ai/workspaces), chọn StartupBot AI V1 Staging. Kiểm tra Lifetime 1 USD, không tự nạp, ghi UUID workspace trong Settings. Trong Guardrails chọn StartupBot AI V1 staging drafts. Kiểm tra chính sách model và nhà cung cấp theo cấu hình thử. Danh sách cho phép rỗng áp dụng cho tất cả mục tương thích. Lấy UUID cuối đường dẫn. Không thay chính sách workspace mặc định.

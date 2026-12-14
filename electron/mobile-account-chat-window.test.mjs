@@ -1,3 +1,5 @@
+import nativeText from "./native-text.cjs";
+import languages from "../shared/app-language-names.json" with { type: "json" };
 import { EventEmitter } from "node:events";
 import { afterEach, expect, it, vi } from "vitest";
 import { createMobileAccountChatWindow } from "./mobile-account-chat-window.mjs";
@@ -67,4 +69,31 @@ it("does not schedule a surprise window after an unreachable service",async () =
   await vi.waitFor(()=>expect(failed).toHaveBeenCalledOnce());
   expect(windows[0].closed).toBe(true);
   expect(createMobileAccountChatWindow({}).open).toBeUndefined();
+});
+
+it.each(Object.keys(languages))("uses the desktop choice %s for the account window", language => {
+  const text = nativeText.createNativeText({ saved: language, system: () => "vi-VN" });
+  const chat = createMobileAccountChatWindow(env, vi.fn());
+  chat.open({}, text.language());
+  expect(windows[0].loadURL).toHaveBeenCalledWith(origin + "/mobile?lang=" + language);
+});
+
+it("preserves an open draft and takes the current language on the next open", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => ({ status: 401 })));
+  const text = nativeText.createNativeText({ system: () => "zh-Hant-TW" });
+  const chat = createMobileAccountChatWindow(env, vi.fn());
+  chat.open(user, text.language());
+  await vi.waitFor(() => expect(windows[0].loadURL).toHaveBeenCalledWith(origin + "/mobile?lang=zh-tw"));
+  text.set("ja");
+  chat.open(user, text.language());
+  expect(windows).toHaveLength(1);
+  expect(windows[0].loadURL).toHaveBeenCalledTimes(1);
+  windows[0].destroy();
+  chat.open({}, text.language());
+  expect(windows[1].loadURL).toHaveBeenCalledWith(origin + "/mobile?lang=ja");
+});
+
+it("uses gateway language negotiation when no desktop choice is supplied", () => {
+  createMobileAccountChatWindow(env, vi.fn()).open({});
+  expect(windows[0].loadURL).toHaveBeenCalledWith(origin + "/mobile");
 });

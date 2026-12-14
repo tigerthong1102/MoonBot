@@ -156,11 +156,26 @@ export async function workspaceRoutes(api, config, key, remember, verifyCandidat
   return availableRoutes(api, config);
 }
 
+export async function routeSnapshot(api, config, key, candidates) {
+  let rates = new Map(), inventory = [];
+  const routes = await workspaceRoutes(api, config, key, (catalog, ids) => {
+    rates = catalog;
+    inventory = ids;
+  }, candidates);
+  return { routes, rates, inventory };
+}
+
 export function inference(s, config, api = openRouter()) {
   const { workspace, guardrail, management, master, owners } = config;
   const approved = workspaceModels(config);
   let prices = new Map(),
     inventory = [];
+  function installRoutes(snapshot, publish) {
+    prices = snapshot.rates;
+    inventory = snapshot.inventory;
+    publish?.(snapshot.routes);
+    return snapshot.routes;
+  }
   s.modelInventory = () => inventory;
   s.modelRates = (ids) =>
     ids.flatMap((id) => {
@@ -430,6 +445,13 @@ export function inference(s, config, api = openRouter()) {
       authorize,
     );
   }
+  function recordStreamAndDeferRecovery(owner, id, generation) {
+    check(/^gen-[A-Za-z0-9_-]{1,200}$/.test(generation), "pending_reconciliation");
+    s.ledger.tx(() => {
+      s.run("INSERT INTO ai_evidence VALUES(?,?,?,NULL,NULL,NULL)", owner, id, generation);
+      s.run("INSERT INTO ai_retries VALUES(?,?,0,?)", owner, id, Date.now() + 60000);
+    });
+  }
   async function generate(owner, { id, model, ...content }, authorize, record, onDelta, scheduled = false) {
     check(routeId(model) && (!approved || approved.includes(model)), "model_unavailable");
     check(!sandbox || owners.includes(owner), "staging_only");
@@ -473,16 +495,16 @@ export function inference(s, config, api = openRouter()) {
       const allowed = policyFor(policy, guardrail);
       const item = liveCatalog(rows, allowed).get(model);
       const previous = prices.get(model);
-      check(
-        item &&
-          (!previous ||
-            (item.pin === previous.pin &&
-              item.prompt <= previous.prompt &&
-              item.completion <= previous.completion &&
-              item.input <= previous.input &&
-              item.output <= previous.output)),
-        "model_unavailable",
-      );
+      check(item && (!previous || item.pin === previous.pin), "model_unavailable");
+      // Scheduled work checks the current quote against its approved cap inside the reservation.
+      if (previous && !scheduled)
+        check(
+          item.prompt <= previous.prompt &&
+            item.completion <= previous.completion &&
+            item.input <= previous.input &&
+            item.output <= previous.output,
+          "model_unavailable",
+        );
       selected = await liveRoute(api, item, allowed, requestFor);
     }
     const { body, limits, input } = requestFor(selected);
@@ -502,6 +524,7 @@ export function inference(s, config, api = openRouter()) {
     check(!scheduled || typeof record === "function", "routine_budget");
     if (approved && !scheduled && typeof record === "function") check(amount <= 16536, "invalid_work");
     await authorize();
+    s.requireAllowance(owner, g.id, amount, g.credits);
     let k = keyRow(g.id);
     const funds = s.funding ?? funding;
     if (!k) {
@@ -538,14 +561,7 @@ export function inference(s, config, api = openRouter()) {
           response,
           model,
           onDelta,
-          (generation) => {
-            check(/^gen-[A-Za-z0-9_-]{1,200}$/.test(generation), "pending_reconciliation");
-            s.ledger.tx(() => {
-              s.run("INSERT INTO ai_evidence VALUES(?,?,?,NULL,NULL,NULL)", owner, id, generation);
-              // Keep recovery from racing the final usage frame. The provider timeout is 45 seconds.
-              s.run("INSERT INTO ai_retries VALUES(?,?,0,?)", owner, id, Date.now() + 60000);
-            });
-          },
+          (generation) => recordStreamAndDeferRecovery(owner, id, generation),
           selected.pin,
         );
         s.run("UPDATE ai_retries SET nextAt=? WHERE owner=? AND request=?", Date.now() + 8000, owner, id);
@@ -634,11 +650,10 @@ export function inference(s, config, api = openRouter()) {
       const bytes = Math.min(15000, Buffer.byteLength(JSON.stringify(messages)) + 1536);
       return Math.max(1, Math.ceil(bytes * rate.input + 512 * rate.output));
     },
-    refreshRoutes: () =>
-      workspaceRoutes(api, config, management, (catalog, ids) => {
-        prices = catalog;
-        inventory = ids;
-      }),
+    installRoutes,
+    async refreshRoutes(publish) {
+      return installRoutes(await routeSnapshot(api, config, management), publish);
+    },
     fundingGuard: funding,
     funding: () => (s.funding ?? funding).refresh(),
     ...providerOperations(s, reconcile),

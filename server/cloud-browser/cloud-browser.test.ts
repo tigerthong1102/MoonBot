@@ -47,11 +47,12 @@ afterEach(async () => {
 
 function browser(overrides: Partial<CloudBrowserDeps> & { budget?: number; awakeMinutes?: number } = {}) {
   const now = () => clock;
+  const usage = used;
   const { budget, awakeMinutes, ...rest } = overrides;
   const created = createCloudBrowser({
     dataDir: dir,
     ops: () => providerOps(() => ({}) as AppConfig),
-    used: (owner, windowMs) => { used.push([owner, windowMs]); },
+    used: (owner, windowMs) => { usage.push([owner, windowMs]); },
     closeEngine: async (closed) => { engineClosed.push(closed); },
     held: () => held,
     now,
@@ -329,12 +330,25 @@ describe("a personal Cloud's bot browsers in the Cloud's browser sandbox", () =>
   it("never keeps a call waiting past the open deadline: a sandbox stuck coming up opens the home's browser, and is ready for the next call", async () => {
     expect(OPEN_DEADLINE_MS).toBe(12_000);
     fake.state = "archived";
-    fake.stall.set("/browser", 600);
-    const cloud = browser({ openDeadlineMs: 150 });
-    const started = Date.now();
-    expect(await cloud.open(request())).toEqual({ home: "slow" });
-    expect(Date.now() - started, "answered at the deadline, not when the sandbox was").toBeLessThan(550);
-    expect(cloud.report().fallbacks).toMatchObject({ slow: 1 });
+    fake.stall.set("/browser", OPEN_DEADLINE_MS + 1);
+    const cloud = browser();
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    try {
+      const started = Date.now();
+      let answered = false;
+      const opening = cloud.open(request()).finally(() => { answered = true; });
+      await vi.waitFor(() => expect(fake.stall.has("/browser")).toBe(false), { interval: 10, timeout: 5_000 });
+      const elapsed = Date.now() - started;
+      await vi.advanceTimersByTimeAsync(OPEN_DEADLINE_MS - elapsed - 1);
+      expect(answered).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(answered).toBe(true);
+      expect(await opening).toEqual({ home: "slow" });
+      expect(cloud.report().fallbacks).toMatchObject({ slow: 1 });
+      await vi.advanceTimersByTimeAsync(elapsed + 1);
+    } finally {
+      vi.useRealTimers();
+    }
     // It went on coming up meanwhile, timed by the idle path from its start: the next call finds it awake.
     await vi.waitFor(() => expect(fake.launches()).toBe(1));
     await vi.waitFor(() => expect(cloud.busy(BROWSER_SANDBOX_OWNER)).toBe(false));

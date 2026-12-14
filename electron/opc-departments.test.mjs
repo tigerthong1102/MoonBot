@@ -1344,6 +1344,33 @@ it("passes only the approved local context and never continues an answer blocked
     location:place,previous:{answer:"Initial answer."}});
 });
 
+it.each([
+  "We will share the materials shortly.",
+  "We'll send the update tomorrow.",
+  "I’ll get back to you soon.",
+  "Chúng tôi sẽ gửi thông tin chi tiết sớm nhất.",
+])("withholds unrequested follow-up promises in drafts and revisions: %s",async promise=>{
+  const request="Write a thank-you note for requesting a sample.";
+  const {job}=await setup("ken",request,promise);
+  expect(job.summary.replaced).toEqual(["decision"]);
+  const {store,execute,page,job:original}=await setup("ken",request,"Thanks for your interest!");
+  page.reply=promise;
+  const result=await store.run({...execute,action:"kenMeet",target:"ken",limit:original.limit+1,question:"Make it warmer."});
+  expect(result.data.objective.room.at(-1).status).toBe("unverified");
+});
+
+it("does not treat quoted negative examples as a commitment",async()=>{
+  const promise="We will send the sample on request.";
+  const {job}=await setup("ken","Write a note. Do not say: "+promise,promise);
+  expect(job.summary.replaced).toEqual(["decision"]);
+});
+
+it("can quote a follow-up commitment explicitly supplied by the owner",async()=>{
+  const promise="We will send the sample on request.";
+  const {job}=await setup("ken","Write a note that includes: "+promise+" Do not mention travel.",promise);
+  expect(job.summary.decision).toBe(promise);
+});
+
 it("validates continued edits against owner facts without resending the full conversation",async()=>{
   const {store,execute,job,calls,page}=await setup("ken","Write a welcome.");
   async function edit(data,question,reply) {

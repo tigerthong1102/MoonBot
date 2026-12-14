@@ -50,7 +50,18 @@ function draftNameConsent(request,constraints=[],customer) {
   return request;
 }
 
+function unsupportedCommitment(value,request) {
+  const normalize=text=>text.normalize("NFC").toLowerCase().replace(/[’]/gu,"'").replace(/\s+/gu," ");
+  const source=normalize(request).split(/[.!?;]/u);
+  const commitments=normalize(value).match(/(?:\b(?:will|'ll)\s+(?:(?:soon|also|personally|promptly) )?(?:send|deliver|ship|share|email|call|contact|reply|follow up|get back|reach out|forward|provide|respond)\b|(?:^|\s)sẽ (?:gửi|giao|chuyển|liên hệ|phản hồi|trả lời|gọi|chia sẻ|cung cấp))[^.!?;]*/gu);
+  if (!commitments) return false;
+  const negative=/\b(?:never|avoid|omit|without|not|don't|remove|no)\b|(?:^|\s)(?:không|đừng|bỏ|tránh)(?=\s|$)/u;
+  if (source.some(part=>negative.test(part) && /promis|commitment|hứa|cam kết/u.test(part))) return true;
+  return commitments.some(clause=>!source.some(part=>part.includes(clause.trim()) && !negative.test(part)));
+}
+
 function advisoryOffer(value,request,product) {
+  if (writingBrief(request) && unsupportedCommitment(value,request)) return true;
   const topic=request.normalize("NFC").toLowerCase();
   let text=value.normalize("NFC").toLowerCase();
   if (!/[\p{N}\p{Sc}%]/u.test(text) && !proposesOutreach(text)) {
@@ -265,7 +276,7 @@ export function localObjectives(http,execute,skillRoot) {
         if (expected) check(expected===installed.digest,"opc_local_failed");
         return {model,installed};
       }
-      const copy=direct && objective.skill && !objective.outcome && !meeting && !privateAdvice &&
+      const copy=direct && !objective.outcome && !meeting && !privateAdvice &&
         writingBrief(objective.goal,record.profile.locale);
       async function ask(role,system,data,keys,dependency,constraints) {
         current();
@@ -476,7 +487,7 @@ export function localObjectives(http,execute,skillRoot) {
               constraints:objective.trialContext},["answer","status"],undefined,{answer:{minLength:1},status:{enum:["draft","missing"]}});
             const background=objective.trialContext?.filter(text=>objective.unassigned?.includes(text))??[];
             const checked=reviewAdvice({answer},locale==="vi",
-              value=>declinesWork(value) || mentionsOffer(value,product) || proposesOutreach(value),[request,...background].join("\n"),taskProfile,undefined,
+              value=>declinesWork(value) || mentionsOffer(value,product) || proposesOutreach(value) || unsupportedCommitment(value,request),[request,...background].join("\n"),taskProfile,undefined,
               draftNameConsent(request,objective.trialContext,taskProfile.customer),undefined,{allowBudget:false});
             const result={key,source,deliverable:checked.decision,ownerRevision,task:objective.calls.at(-1).id,
               warnings:checked.replaced?.length?["unverified_reference"]:status==="draft"?[]:["incomplete"]};

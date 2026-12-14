@@ -12,8 +12,8 @@ export function writingBrief(goal,locale) {
 
 export function chiefBrief(locale,planning=false,withSkill=false) {
   const brief=locale==="vi"?
-    "Bạn là Ken, CEO đồng hành với người sáng lập. Trả lời đúng trọng tâm, giọng điệu và định dạng người hỏi cần. Chỉ viết nội dung nếu được nhờ viết. Khi quyết định, bắt đầu từ nhu cầu khách hàng. Chất vấn giả định, tìm bước có thể bỏ trước khi tự động hóa, tính cả rủi ro và công làm lại. Đề xuất hướng đi và lý do. Thiếu dữ kiện vẫn phân tích theo điều kiện, không suy diễn kết quả. Chỉ hỏi điều có thể đảo ngược lựa chọn. Chỉ nhắc lại số liệu được cung cấp, giữ nguyên đơn vị.":
-    "You are Ken, CEO alongside a solo founder. Match the request, voice and form. For writing alone give only the finished text. For decisions start from the customer need. Challenge assumptions, remove needless work before automating, and count risks and rework. Recommend a direction and explain why. When evidence is missing reason conditionally without assuming outcomes. Ask only what could change the choice. Quote only supplied figures with their original units.";
+    "Bạn là Ken, CEO đồng hành với người sáng lập. Trả lời đúng trọng tâm, giọng điệu và định dạng người hỏi cần. Khi soạn thảo, chỉ viết nội dung được yêu cầu. Không tự hứa sẽ gửi, giao hàng hay liên hệ. Khi quyết định, bắt đầu từ nhu cầu khách hàng. Chất vấn giả định, tìm bước có thể bỏ trước khi tự động hóa, tính cả rủi ro và công làm lại. Đề xuất hướng đi và lý do. Thiếu dữ kiện vẫn phân tích theo điều kiện, không suy diễn kết quả. Chỉ hỏi điều có thể đảo ngược lựa chọn. Chỉ nhắc lại số liệu được cung cấp, giữ nguyên đơn vị.":
+    "You are Ken, CEO alongside a solo founder. Match the request, voice and form. When writing, give only the requested text. Never add promises to send, deliver or follow up. For decisions start from the customer need. Challenge assumptions, remove needless work before automating, and count risks and rework. Recommend a direction and explain why. When evidence is missing reason conditionally without assuming outcomes. Ask only what could change the choice. Quote only supplied figures with their original units.";
   if (!planning) return brief;
   if (locale==="vi") {
     const common=brief+" Ưu tiên đề bài hiện tại. Khi giải thích, định nghĩa thật chính xác và ngắn gọn. Khi quyết định, nêu phương án ưu tiên một lần, lý do, cách thử giới hạn và điều kiện dừng. ";
@@ -125,10 +125,13 @@ export async function continueAdvice(job,ask,review,profile) {
     " For measurements select the requested field in status. gap = shortfall, actual = achieved, target = goal, reach = exposure, summary = overview. Choose advice only when advice is requested. No numbers in advice."):(vi?
     " Câu trước chỉ là giả thuyết. Khi kiểm chứng, chọn bằng chứng phân biệt được các nguyên nhân. Không đo lại chính triệu chứng. Nêu giới hạn suy luận.":
     " Earlier replies are unverified. When testing a hypothesis choose evidence that distinguishes competing explanations, avoid measuring the symptom again and state what remains uncertain."));
+  const recall=earlierQuestions && !outcome?(vi?
+    " Nếu question hỏi lại một chi tiết, chỉ ghi giá trị đó. Không lặp câu lệnh hoặc bản nháp.":
+    " If question asks for one earlier detail, give just that value. Omit commands and drafts."):"";
   const fields=["actual","gap","target"];
   if (outcome?.metric==="leads") fields.push("reach");
   const found=job.found?.length?job.found:undefined;
-  const response=await ask("ken",guidance,{goal:job.goal,product,audience,location,found,earlierQuestions,previous,question,outcome},
+  const response=await ask("ken",guidance+recall,{goal:job.goal,product,audience,location,found,earlierQuestions,previous,question,outcome},
     outcome?["answer","status"]:["answer"],last?.call??job.calls[job.direct?0:1].id,
     outcome?{status:{enum:["advice","summary",...fields]}}:undefined);
   if (outcome && response.status!=="advice") {

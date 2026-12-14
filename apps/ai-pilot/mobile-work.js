@@ -326,6 +326,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   };
   reset.onclick = () => {
     if (!mounted() || w.pending) return;
+    // Steps run only on explicit clicks.
     discard();
     paint();
   };

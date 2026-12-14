@@ -66,6 +66,22 @@ class BotModelClientTest {
     }
 
     @Test
+    fun inactivePlanKeepsItsBalanceWithoutOfferingModels() = runBlocking {
+        val plan = """{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"active":false,"models":[]}"""
+        val body = """{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":$plan}"""
+        server.enqueue(json(body))
+        val grant = requireNotNull(client.accountUsage("alice").commercial)
+        assertEquals(65L, grant.remaining)
+        assertEquals(false, grant.active)
+        assertEquals(emptyList(), grant.models)
+        assertFailsWith<IllegalArgumentException> { client.planReply("alice", grant, "small", "Hello", "r") }
+        assertEquals(1, server.requestCount)
+        server.enqueue(json(body.replace("false", "true")))
+        assertFailsWith<Exception> { client.accountUsage("alice") }
+        Unit
+    }
+
+    @Test
     fun accountUsagePreservesSignedMicrosAndRejectsUnknownValues() = runBlocking {
         val body = """{"account":"alice","unit":"microUSD","available":-1,"expires":null,"byokTodayUTC":{"settled":0,"pending":1234567}}"""
         server.enqueue(json(body))

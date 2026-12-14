@@ -56,6 +56,7 @@ function mainRule() {
     environmentsState: { environments: [], activeId: environments.LOCAL_ID },
     cloudAccount: { homeTarget: () => ({ origin: CLOUD }), state: () => ({ status: "connected", account: { id: "a1" } }), isOwnCloud: () => false },
     rememberedHome: null, savedCloudHomeOrigin, cloudSignInRestored: true,
+    openLocalCompany: { account: vi.fn() },
     // ensureCloudAccount's world: a packaged app, and a sign-in client whose state the test sets.
     app: { isPackaged: true, getPath: () => "/unused", getVersion: () => "1.0.0" }, process: { platform: "darwin", env: {} }, cloudTarget,
     path: { join: (...parts) => parts.join("/") }, os: { hostname: () => "mac" }, shell: {}, safeStorage: {},
@@ -198,9 +199,11 @@ it("another server's page never gets the update bridge; My Cloud's does, even wh
 
   rule.signedIn({ status: "signed-out" });
   expect(has(CLOUD, "cloud")).toBe(false);
+  expect(rule.context.openLocalCompany.account).toHaveBeenCalledWith(null);
   expect(rule.botLink.look, "a change of the sign-in is told to the bot link").toHaveBeenCalledTimes(1);
 
   rule.signedIn({ status: "connected", account: { id: "a1" }, machine: { origin: CLOUD, status: "ready" } });
+  expect(rule.context.openLocalCompany.account).toHaveBeenLastCalledWith("a1");
   expect(has(CLOUD, "cloud")).toBe(true);
   rule.context.desktopRemoteAccess = { endpoint: "https://companion.example.test" };
   expect(has(CLOUD, "cloud")).toBe(false);

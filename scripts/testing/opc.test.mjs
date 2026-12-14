@@ -274,3 +274,27 @@ it("rechecks known drafts without rewriting unknown work or granting it approval
     expect(()=>f.ledger.tx(()=>store("alice",{action:"accept",id,revision:3,task:future.id}))).toThrow("opc_changed");
   }finally{clock.mockRestore()}
 });
+
+it("archives only measured economics across profile replacement, once per task and scoped to the company", async () => {
+  const {id} = await (await create()).json();
+  const {tasks:[task]} = await (await call("draft",{id,revision:1,kind:"brief"})).json();
+  await call("accept",{id,revision:2,task:task.id});
+  await call("measure",{id,revision:3,task:task.id,spentMinutes:8,manualMinutes:5,corrected:true});
+  const edit = {id,revision:4,profile:{...profile,goal:"New"},clearTasks:true};
+  const result = await (await call("replace",edit)).json();
+  expect(result.pastOutcomes).toEqual({total:1,accepted:1,rejected:0,abandoned:0,recorded:1,
+    corrected:1,savedMinutes:-3,modelCalls:0,providerCostMicros:0});
+  expect((await call("replace",edit)).status).toBe(409);
+  expect((await call("read",{id,account:"bob"},bob)).status).toBe(404);
+  const other = await (await create({version:1})).json();
+  expect(await (await call("read",{id:other.id})).json()).not.toHaveProperty("pastOutcomes");
+  await f.reopen();
+  alice = await f.login("alice");
+  expect((await (await call("read",{id})).json()).pastOutcomes).toEqual(result.pastOutcomes);
+  await call("draft",{id,revision:5,kind:"brief"});
+  const next = await (await call("replace",{...edit,revision:6,profile})).json();
+  expect(next.pastOutcomes).toMatchObject({total:2,abandoned:1,savedMinutes:null});
+  const revoked = await (await call("revoke",{id,revision:7,confirm:id})).json();
+  expect(revoked.revision).toBe(8);
+  expect(revoked).not.toHaveProperty("pastOutcomes");
+});

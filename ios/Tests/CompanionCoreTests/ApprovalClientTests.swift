@@ -242,6 +242,28 @@ final class ApprovalClientTests: XCTestCase {
         } catch is URLError {}
     }
 
+    func testInactivePlanKeepsItsBalanceWithoutOfferingModels() async throws {
+        let body = #"{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"active":false,"models":[]}}"#
+        ApprovalRequestStub.responseBody = Data(body.utf8)
+        let usage = try await client.accountUsage("alice")
+        let plan = try XCTUnwrap(usage.commercial)
+        XCTAssertEqual(plan.remaining, 65)
+        XCTAssertFalse(plan.active)
+        XCTAssertTrue(plan.models.isEmpty)
+        do {
+            _ = try await client.planReply(account: "alice", plan: plan, model: "small", text: "Hello", id: "r")
+            XCTFail("Sent a paid request on an inactive plan")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .badURL)
+        }
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/account-usage")
+        ApprovalRequestStub.responseBody = Data(body.replacingOccurrences(of: "false", with: "true").utf8)
+        do {
+            _ = try await client.accountUsage("alice")
+            XCTFail("Accepted an active plan without models")
+        } catch {}
+    }
+
     func testAccountUsageRequiresOwnerUnitsAndCompleteAmounts() async throws {
         let body = #"{"account":"alice","unit":"microUSD","available":-1,"expires":null,"byokTodayUTC":{"settled":0,"pending":1234567}}"#
         ApprovalRequestStub.responseBody = Data(body.utf8)

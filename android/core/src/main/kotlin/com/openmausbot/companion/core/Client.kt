@@ -840,7 +840,7 @@ class CompanionClient(
         val used: Long, val pending: Long, val remaining: Long, val active: Boolean, val models: List<String>,
     ) {
         init {
-            require(period.isNotEmpty() && name.isNotBlank() && end > 0 && models.isNotEmpty() && models.none { it.isBlank() })
+            require(period.isNotEmpty() && name.isNotBlank() && end > 0 && (!active || models.isNotEmpty()) && models.none { it.isBlank() })
             require(allowance > 0 && used >= 0 && pending >= 0)
             require(remaining == ((allowance - used).coerceAtLeast(0) - pending).coerceAtLeast(0))
         }

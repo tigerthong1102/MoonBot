@@ -790,7 +790,7 @@ public struct CompanionClient: Sendable {
         public let active: Bool
 
         var valid: Bool {
-            !period.isEmpty && !name.isEmpty && !models.isEmpty && models.allSatisfy { !$0.isEmpty }
+            !period.isEmpty && !name.isEmpty && (!active || !models.isEmpty) && models.allSatisfy { !$0.isEmpty }
                 && end > 0 && allowance > 0 && used >= 0 && pending >= 0
                 && remaining == max(0, max(0, allowance - used) - pending)
         }

@@ -5,7 +5,6 @@ import { seal, open } from "../mobile-sessions.mjs";
 import { requireState as check } from "./periods.mjs";
 
 // User-triggered work only. No ambient company profile, memory, filesystem or connector access.
-// Persist the accounting tree. The current client holds the encrypted continuation between steps.
 const recipe = new Map([
   ["team", workKinds.length + 1],
   ["sheet", 2],

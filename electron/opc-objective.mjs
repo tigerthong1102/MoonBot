@@ -192,7 +192,7 @@ export function localObjectives(http,execute) {
           const key=bot.id;
           check(key===order[run.turnCount/2-1]);
           const {assignment}=objectiveContract(key,record.profile);
-          const fields=objectiveFields(key,record.profile);
+          const fields=objectiveFields(key,record.profile,specialistText(record.profile.locale));
           if (Object.hasOwn(fields,"goal")) fields.goal=goal;
           fields.seller=fields.name;
           delete fields.name;

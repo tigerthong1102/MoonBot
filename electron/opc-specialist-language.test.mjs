@@ -9,11 +9,11 @@ it.each([
   ["unknown","Hi","email","Before starting","Net cash flow","Confirm"],
 ])("renders approved choices and private figures using the requested locale %s", (locale,hello,channel,step,cash,next)=>{
   const fields={locale,customer:"Mai {scope} $&",product:"Studio",question:"Help?",goal:"Review",net:"USD 8.00",
-    direction:"in",entries:[{category:"sale",amount:"USD 8.00"}]};
+    direction:"in",entries:[{category:"in",amount:"USD 8.00"}]};
   const sale={deliverable:"needs",pending:"scope"};
   const campaign={deliverable:"Studio",cta:"needs",channel:"email",next:"nextDay"};
   const operations={deliverable:"Review a sample",metric:"Products needing manual corrections"};
-  const finance={basis:"sale",deliverable:"payment"};
+  const finance={basis:"in",deliverable:"payment"};
   const warnings=[];
   salesReview(fields,sale,warnings);
   campaignReview(fields,campaign,warnings);

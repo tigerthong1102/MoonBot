@@ -96,6 +96,12 @@ export function PhoneCodeInline({ c, started: asked = false }: { c: PhoneSetupCo
       : reachLine(c.state);
     return <PhoneCodeCard link={c.pairingLink} code={code} expiresAt={pairing?.expiresAt ?? null} connected={null}
       noCode={<EncryptedNoCode />}>
+      {code && pairing?.expiresAt && c.addressText && (
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[12px] leading-4 text-ink-tertiary">{t("phone.code.address")}</span>
+          <span data-pairing-address="" dir="ltr" className="select-text break-all font-mono text-[13px] leading-5 text-ink">{c.addressText}</span>
+        </div>
+      )}
       <CopyPhoneLink link={c.pairingLink} />
       <p data-pair-reach="" className="text-[12px] leading-4 text-ink-secondary">{reach}</p>
       {/* With the relay or an HTTPS address in the code the phone pairs through it whatever a firewall says. */}

@@ -717,6 +717,7 @@ describe("Add a device, in the page", () => {
       expect(bridge.refreshTailscale).toHaveBeenCalledTimes(wifi ? 0 : 1);
       expect(bridge.pairingWithAccess).toHaveBeenCalledOnce();
       expect($("[data-pair-reach]")?.textContent).toBe(wifi ? "Direct Wi-Fi pairing" : "Tailscale pairing");
+      expect($("[data-pairing-address]")?.textContent).toBe(wifi ? "192.168.1.5:8810" : "home.tail1.ts.net:8810");
       await click("[data-copy-link]");
       const link = decodeURIComponent(copy.mock.calls[0][0]);
       expect(link).toContain(wifi ? "192.168.1.5" : "home.tail1.ts.net");
@@ -789,6 +790,7 @@ describe("Add a device, in the page", () => {
     await click("[data-add-group=phones]");
     expect($("[data-pair-qr]")).not.toBeNull();
     expect($("[data-pairing-code]")).toBeNull();
+    expect($("[data-pairing-address]")).toBeNull();
     expect($("[data-pair-encrypted]")?.textContent).toBe("This code is encrypted for your phone, so there’s nothing to type. Scan it in the app, or copy the link.");
     expect($("[data-add-panel] [data-copy-link]")?.textContent).toBe("Copy link");
     expect($("[data-pair-until]")?.textContent).toBeTruthy();

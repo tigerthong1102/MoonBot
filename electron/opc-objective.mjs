@@ -273,7 +273,10 @@ export function localObjectives(http,execute) {
           const summary=assess({answer},objective.goal,found);
           return save({...objective,roles,lead,found,missing,direct,advisory:true,summary,status:"review",finishedAt:Date.now()});
         }
-        if (selection.independent) objective={...objective,independent:true,locality:undefined};
+        if (selection.independent) {
+          objective={...objective,independent:true,locality:undefined};
+          if (missing.length) return save({...objective,roles:[],missing,found:[],status:"blocked",reason:"opc_input_required",limit:1});
+        }
         split??=await privatePlan(ask,{...objective,roles,missing,found,sourceUrl:source},record.profile);
         if (split) roles=split.roles;
         const models=await roster(http,signal,roles,objective.model,objective.digest);
@@ -287,7 +290,7 @@ export function localObjectives(http,execute) {
       const preview=roles.includes("film")?{durationSeconds:previewSeconds}:undefined;
       const assignmentFor=role=>role==="draft"?"Prepare the requested text for private review.":role==="film"?"Produce a silent "+previewSeconds+"-second animation for internal review. Keep the runtime fixed.":
         role==="research" && policy?"Check original creation requirements in the approved YouTube policy.":objectiveContract(role,record.profile).assignment;
-      const offer=value=>mentionsOffer(value,record.profile.product);
+      const offer=value=>mentionsOffer(value,taskProfile.product);
       if (planning) {
         const {product,audience,stage}=taskProfile;
         const assignments=roles.filter(role=>role!=="sales" && role!=="finance" && !(policy && role==="research") && !(objective.heldFilm && ["film","marketing"].includes(role)));
@@ -298,7 +301,7 @@ export function localObjectives(http,execute) {
           roles.filter(role=>!assignments.includes(role)).map(role=>({role,task:assignmentFor(role)})):[];
         const buyerOnly=questions && !assignments.length;
         const parts=delegate && !change && !objective.reuse?assignmentParts(goal,roles):undefined;
-        const matched=split??(parts?await matchAssignments(ask,parts,objective,record.profile):undefined);
+        const matched=split??(parts?await matchAssignments(ask,parts,objective,taskProfile):undefined);
         const plan=matched?matched.plan:buyerOnly?await ask("ken",
           "Choose one buyer test for the unchanged film. Select pitch to change the invitation or audience to change who sees it. Ask about budget authority or quote scope. Only ask for reach if unknown. Owner reports are unverified.",
           {goal,audience,business:objective.baseline.business,outcome:objective.outcome},
@@ -370,9 +373,9 @@ export function localObjectives(http,execute) {
           const assignment=assignmentFor(key);
           if (key==="film") {
             const evidence=objective.answers.find(a=>a.key==="research");
-            const result=await produceShort(ask,{goal,assignment:objective.plan.film,product:record.profile.product,audience:record.profile.audience,
+            const result=await produceShort(ask,{goal,assignment:objective.plan.film,product:taskProfile.product,audience:taskProfile.audience,
               locale:record.profile.locale,outcome:objective.outcome,experiment:objective.variable?objective.plan.strategy:undefined,correction:correction?.feedback,hold:!!objective.heldFilm},evidence,objective.baseline,objective.variable);
-            const answer={...result,key,hypothesis:{basis:result.basis,signal:result.next},source:record.profile.source,task:objective.heldFilm?.task??objective.calls.at(-1).id,
+            const answer={...result,key,hypothesis:{basis:result.basis,signal:result.next},source:taskProfile.source,task:objective.heldFilm?.task??objective.calls.at(-1).id,
               reusedFrom:objective.heldFilm?.objective};
             const answers=correction?objective.answers.map(a=>a.key===key?answer:(a.key==="marketing" || (a.key==="operations" && objective.trialContext))?
               {...a,checkedAt:null,warnings:[...new Set([...a.warnings,"stale_film"])]}:a):[...objective.answers,answer];
@@ -403,7 +406,7 @@ export function localObjectives(http,execute) {
             save({...objective,answers:correction?objective.answers.map(a=>a.key===key?result:a):[...objective.answers,result]});
             return {ran:true,outcome:"settled",replyText:result.deliverable};
           }
-          const fields=objectiveFields(key,record.profile);
+          const fields=objective.independent?{locale:taskProfile.locale,goal}:objectiveFields(key,taskProfile);
           if (Object.hasOwn(fields,"goal")) fields.goal=goal;
           fields.seller=fields.name;
           delete fields.name;
@@ -493,7 +496,7 @@ export function localObjectives(http,execute) {
             warnings.push("unverified_reference");
           const sample=scoped?answer.sample:undefined;
           if (Object.entries(answer).some(([k,text])=>k==="sample" && scoped?
-            mentionsOffer(text,record.profile.product,true):offer(text))) warnings.push("offer");
+            mentionsOffer(text,taskProfile.product,true):offer(text))) warnings.push("offer");
           if (!finance && !sales && answer.deliverable.trim().length<20) warnings.push("incomplete");
           if (["sales","marketing"].includes(key)) {
             let copy=answer.deliverable.toLowerCase();
@@ -530,12 +533,12 @@ export function localObjectives(http,execute) {
         }});
       current();
       check(end==="completed" && objective.answers.length===roles.length,"opc_local_failed");
-      const actions=salesActionsFor(roles,record.profile.quote);
+      const actions=salesActionsFor(roles,taskProfile.quote);
       const film=objective.answers.find(a=>a.key==="film");
       const buyer=!actions && film && !objective.answers.some(a=>a.warnings.length) && !roles.includes("finance")?
         buyerReview(record.profile.locale==="vi"):null;
       const campaign=buyer && objective.answers.find(a=>a.key==="marketing");
-      const distribution=campaign?.next?{audience:record.profile.audience,channel:campaign.next}:undefined;
+      const distribution=campaign?.next?{audience:taskProfile.audience,channel:campaign.next}:undefined;
       const proposedSummary=await ask("ken",buyer?
         (objective.trialContext?"The experiment uses fictional examples. Check what real evidence the owner still needs. Do not presume staff, approvals, legal requirements, certificates or patents. ":"")+
         (distribution?(record.profile.locale==="vi"?

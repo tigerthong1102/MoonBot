@@ -58,10 +58,11 @@ export async function assemble(ask,goal,profile,outcome) {
   }
   const selected=source?[...chosen,"research"]:chosen;
   const lead=selected[0];
-  const missing=selected.filter(k=>k!=="film" && !objectiveContract(k,profile).ready);
+  const missing=selected.filter(k=>answer.independent?
+    ["sales","finance","marketing"].includes(k):k!=="film" && !objectiveContract(k,profile).ready);
   const roles=selected.filter(k=>!missing.includes(k));
   const ordered=["research","film",...specialistIds.filter(k=>k!=="research")].filter(k=>roles.includes(k));
-  return {roles:ordered,lead:ordered.includes(lead)?lead:ordered[0],missing,found,source:ordered.includes("research")?source:null};
+  return {...answer,roles:ordered,lead:ordered.includes(lead)?lead:ordered[0],missing,source:ordered.includes("research")?source:null};
 }
 
 const exclusion=/^(?:(?:please|vui lòng|xin)\s+)?(?:không|chưa|đừng|cấm|do not|don['’]t|never|no|without|avoid)(?:\s|$)/iu;

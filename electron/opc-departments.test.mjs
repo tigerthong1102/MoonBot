@@ -276,6 +276,28 @@ it.each(["advise","produce"])("keeps independent drafts, revisions and their rev
   }
 });
 
+it("keeps explicit independent film production and review free of company facts",async()=>{
+  const place={country:"VN",state:"Hồ Chí Minh",city:"Hồ Chí Minh",form:"LLC",operates:"District 7"};
+  const {job,store,calls,execute}=await setup(["film"],"Produce a birthday animation.",undefined,
+    {company:"omit"},undefined,profile,place);
+  expect(job).toMatchObject({independent:true,roles:["film"],found:[]});
+  const reviewed=(await store.run(execute)).data.objective;
+  expect(reviewed.status).toBe("review");
+  expect(reviewed.answers[0].film).toBeDefined();
+  expect(reviewed.answers[0].source).toBeUndefined();
+  for (const {data} of calls.slice(1)) {
+    expect(data).not.toHaveProperty("product");
+    expect(data).not.toHaveProperty("audience");
+    expect(JSON.stringify(data)).not.toMatch(/District 7|Original animation|Travelers|Test animation demand/);
+  }
+});
+
+it.each(["finance","sales","marketing"])("asks for input before using private records for independent %s",async role=>{
+  const {job,calls}=await setup([role],"Work privately.",undefined,{company:"omit"});
+  expect(job).toMatchObject({status:"blocked",independent:true,found:[],missing:[role]});
+  expect(calls).toHaveLength(1);
+});
+
 it("keeps unrelated company notes, place and product out of a separate topic and its follow-up",async()=>{
   const question="How should I test demand for another idea?";
   const place={country:"VN",state:"Hồ Chí Minh",city:"Hồ Chí Minh",form:"LLC",operates:"District 7"};

@@ -188,3 +188,14 @@ it("distinguishes missing, stale, changed and unrelated terms",()=>{
   }
   expect(render({role:"finance"}).textContent).not.toContain("120.000");
 });
+
+it.each(["paused","stale"])("keeps reviewed history readable without offering new work when %s",state=>{
+  const previousGoals=[{goal:"Reply",model:"local",calls:[],answers:[{key:"sales",deliverable:"Our original reply",exact:"$20 per seat"}]}];
+  const api=vi.fn();
+  const view=goalView({previousGoals,[state]:true,profile:{quote:"$40 per seat"}},{node,locale:"en",t:key=>key,api});
+  expect(view.querySelector("details").textContent).toContain("Our original reply");
+  expect(view.textContent).toContain("$20 per seat");
+  expect(view.textContent).not.toContain("$40 per seat");
+  expect(view.querySelector("textarea,select,button")).toBeNull();
+  expect(api).not.toHaveBeenCalled();
+});

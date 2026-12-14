@@ -122,7 +122,10 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     box.append(history);
   }
   if (!o) {
-    if (data.paused || data.stale) return node("p",t("kenGoal.resume"));
+    if (data.paused || data.stale) {
+      box.append(node("p",t("kenGoal.resume")));
+      return box;
+    }
     const goal=node("textarea");
     goal.value=profile.goal;
     goal.maxLength=400;

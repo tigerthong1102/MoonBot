@@ -206,7 +206,6 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
           w.job = { ...info, period, step: r.steps, continuation: r.continuation, saveProgress: true };
           w.remember = true;
           w.done = r.done;
-          // A finished or stopped task can still have an unsettled final charge.
           w.settling = r.pending > 0;
           if (w.settling) void w.refreshSettlement();
           w.text = w.kind === "chat" ? "" : (r.log[0]?.question ?? "");

@@ -60,7 +60,6 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
   text.oninput = () => {
     if (current()) session.text = text.value;
   };
-  // Only a new session may use the initial default. Never substitute another paid model.
   if (session.model !== undefined) model.value = usage.models.includes(session.model) ? session.model : "";
   let latest = usage;
   const paintReply = session.render;

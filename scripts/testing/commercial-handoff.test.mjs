@@ -245,3 +245,40 @@ it.each(["completed", "stopped"])("keeps checking a %s saved job until the final
     s.db.close();
   }
 });
+
+it("allows web recovery, export and deletion without a routable model and prevents paid dispatch", async () => {
+  const { s, calls, jobs, panel } = setup();
+  try {
+    const form = el("work");
+    form.elements.model.value = s.catalog.read().plans[0].models[0];
+    form.elements.saveProgress.checked = true;
+    form.elements.text.value = "recover offline";
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    await vi.waitFor(() => expect(el("workLog").textContent).toContain("recover offline"));
+    panel();
+    const period = s.active("a");
+    s.availableModels = () => [];
+    panel({ state:"active", period, models:[] });
+    expect(el("workspace").hidden).toBe(false);
+    expect(el("savedPanel").hidden).toBe(false);
+    expect(el("runWork").disabled).toBe(true);
+    el("savedRefresh").click();
+    await vi.waitFor(() => expect(el("savedJobs").querySelector("button")).toBeTruthy());
+    el("savedJobs").querySelector("button").click();
+    await vi.waitFor(() => expect(el("workLog").textContent).toContain("recover offline"));
+    expect(el("saveWork").hidden).toBe(false);
+    form.elements.text.value = "do not send";
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    expect(jobs.filter(x => x.operation === "step")).toHaveLength(1);
+    vi.stubGlobal("confirm", () => true);
+    el("savedRefresh").click();
+    await vi.waitFor(() => expect(el("savedJobs").querySelector("button")).toBeTruthy());
+    [...el("savedJobs").querySelectorAll("button")].at(-1).click();
+    await vi.waitFor(() => expect(s.get("SELECT count(*) n FROM ai_saved_result").n).toBe(0));
+    expect(calls).toHaveLength(1);
+    panel({state:"active",period:{...period, frozen:true},models:[]});
+    expect(el("workspace").hidden).toBe(true);
+  } finally {
+    s.db.close();
+  }
+});

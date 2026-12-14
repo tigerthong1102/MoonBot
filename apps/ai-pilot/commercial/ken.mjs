@@ -32,17 +32,25 @@ function excludesContact(goal) {
   return denied.test(contactText(goal));
 }
 
+function joinsDeniedContact(text,end,match) {
+  if (end===undefined || match.index-end>80) return false;
+  const between=text.slice(end,match.index+match[0].length-match[1].length).trim();
+  return /^(?:(?:(?:the |your )?(?:sponsors?|organizers?|clients?|customers?|team|partners?|recipients?)|anyone|anybody|them|him|her|ai|khách(?: hàng)?|đối tác|họ|cho khách)(?:,)? )?(?:or|nor|and|hoặc|hay|và)$/u.test(between);
+}
+
 function suggestsContact(reply) {
   const action=/(?:^|[^\p{L}])((?:yêu cầu|nhờ|đề nghị)(?= [^.!?;,]{1,90} (?:vào|lên|trong) nhóm (?:chat|trò chuyện))|ask(?= [^.!?;,]{1,90} (?:in|to) (?:the )?group chat)|(?:đàm phán|thương lượng)(?: lại| (?:trực tiếp )?với)|(?:re)?negotiate with|tiếp cận (?:nhiều |các )?(?:đối tượng|khách|người mua|đối tác)|liên hệ|liên lạc|nhắn tin|gọi điện|gửi (?:kèm |ngay |lại |cho |đi )?(?:email|thư|tin nhắn|đề xuất|báo giá|bảng giá)|contact|reach out|(?:call|email|message) (?:the|a|your|them|him|her)|send (?:an? )?(?:email|message))(?!\p{L})/gu;
   const negative=/(?:^|[^\p{L}])(?:không|đừng|chưa|tránh(?: việc)?|cấm|never|avoid|not|don't|no)(?: (?:được|phép|nên|cần|yêu cầu|phải|tự|trực tiếp|chủ động|to|directly|any|external)){0,3}$/u;
   const text=contactText(reply);
+  let deniedEnd;
   for (const match of text.matchAll(action)) {
     const before=text.slice(Math.max(0,match.index-80),match.index).trimEnd();
     if (/(?:thông tin|địa chỉ|người|đầu mối|danh sách)$/u.test(before)) continue;
     if (match[1]==="contact" && /^ (?:details|information|info|data|list)\b/u.test(text.slice(match.index+match[0].length))) continue;
     const denial=negative.exec(before);
-    if (!denial) return true;
-    if (/tránh|avoid/u.test(denial[0])) {
+    if (!denial && !joinsDeniedContact(text,deniedEnd,match)) return true;
+    deniedEnd=match.index+match[0].length;
+    if (denial && /tránh|avoid/u.test(denial[0])) {
       const clause=before.slice(0,denial.index);
       if (/(?:^|[^\p{L}])(?:không|đừng|chớ|chưa|cấm|not|never|don't|cannot|can't)(?: [\p{L}']+){0,3}$/u.test(clause)) return true;
     }

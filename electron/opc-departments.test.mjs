@@ -1597,3 +1597,23 @@ it.each([
   expect(draft.warnings).toEqual(ok?[]:["unverified_reference"]);
   expect(draft.deliverable===reply).toBe(ok);
 });
+
+it("shares only the reviewed fictional samples with their Operations worker",async()=>{
+  const {discuss}=await import("./opc-room.mjs");
+  const sample="A · A visitor reads the listing.\nB · A visitor requests a quote.";
+  for (const [target,warnings,syntheticExamples,visible] of [
+    ["operations",[],sample,true],
+    ["operations",["outreach"],sample,false],
+    ["operations",[],"x".repeat(202),false],
+    ["ken",[],sample,false],
+    ["sales",[],sample,false],
+  ]) {
+    const job={room:[{target,question:"What is in sample A?"}],plan:{operations:"Check requests."},summary:{},
+      answers:[{key:"operations",warnings,syntheticExamples,deliverable:"Classify each inquiry."}]};
+    const ask=vi.fn(async()=>({answer:"A visitor reads the listing."}));
+    await discuss(job,ask,"en");
+    const data=ask.mock.calls[0][2];
+    expect(data.own?.syntheticExamples).toBe(visible?sample:undefined);
+    if (!visible) expect(JSON.stringify(data)).not.toContain("reads the listing");
+  }
+});

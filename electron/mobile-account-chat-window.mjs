@@ -8,7 +8,10 @@ export function createMobileAccountChatWindow(environment, unavailable) {
   const configured = environment.STARTUPBOT_ACCOUNT_CHAT_ORIGIN;
   if (!configured) return { sync() {} };
   const url = new URL(configured);
-  if (url.protocol !== "https:" || url.origin !== configured || url.origin !== environment.OMB_CONTROL_PLANE_URL)
+  const mode = environment.STARTUPBOT_ACCOUNT_CHAT_SIGN_IN ?? "desktop";
+  if (mode !== "desktop" && mode !== "email") throw Error("Unknown account chat sign-in mode");
+  if (url.protocol !== "https:" || url.origin !== configured ||
+      (mode === "desktop" && url.origin !== environment.OMB_CONTROL_PLANE_URL))
     throw Error("Account chat requires the configured HTTPS account service");
   let current;
   function stop(entry) {
@@ -26,6 +29,16 @@ export function createMobileAccountChatWindow(environment, unavailable) {
   }
   async function signIn(entry) {
     try {
+      // A standalone gateway may have no desktop identity provider. Never
+      // forward desktop credentials or silently fall back to another service.
+      if (mode === "email") {
+        const probe = await fetch(url.origin + "/mobile/account-chat", {
+          credentials: "omit", redirect: "error", signal: AbortSignal.timeout(8000),
+        });
+        if (!probe.ok || (await probe.json()).environmentId !== "startupbot-mobile:" + url.origin)
+          throw Error("Standalone account chat unavailable");
+        return await display(entry);
+      }
       if (!entry.account) return await display(entry);
       const response = await fetch(url.origin + "/mobile/login", {
         method: "POST", redirect: "error", signal: AbortSignal.timeout(12000),
@@ -72,6 +85,7 @@ export function createMobileAccountChatWindow(environment, unavailable) {
     const partition = session.fromPartition("account-chat-" + randomUUID());
     partition.setPermissionRequestHandler((_contents, _permission, answer) => answer(false));
     partition.setPermissionCheckHandler(() => false);
+    if (mode === "email") partition.on("will-download", event => event.preventDefault());
     const window = new BrowserWindow({ width: 920, height: 760, show:false, title:"StartupBot",
       webPreferences:{session:partition,sandbox:true,contextIsolation:true,nodeIntegration:false} });
     const entry = { account, language, partition, window, timer:undefined, loaded:false };

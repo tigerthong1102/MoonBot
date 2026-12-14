@@ -1200,3 +1200,13 @@ it("withholds a preparation failure after logout and releases the unsent charge"
   expect(f.ledger.db.prepare("SELECT state,cost FROM requests WHERE id=?").get(body.id)).toEqual({state:"retryable",cost:0});
   expect(f.ledger.db.prepare("SELECT id FROM mobile_turns WHERE id=?").get(body.id)).toBeUndefined();
 });
+
+it("advertises only enabled account sync with the same identity as native login", async () => {
+  expect((await f.call("/account-chat")).status).toBe(404);
+  f.settings.mobileAccountChat = true;
+  const info = await f.call("/account-chat");
+  expect(info.status).toBe(200);
+  expect(info.headers.get("set-cookie")).toBeNull();
+  const native = await (await fetch(f.url + "/.well-known/openmausbot/environment")).json();
+  expect(await info.json()).toEqual({environmentId:native.environmentId});
+});

@@ -250,6 +250,32 @@ Khi `STARTUPBOT_ACCOUNT_CHAT_ORIGIN` trùng địa chỉ HTTPS của `OMB_CONTRO
 
 Bật `STARTUPBOT_MOBILE_ACCOUNT_CHAT=1` ở gateway để iPhone và máy tính đọc cùng hội thoại sau khi đăng nhập. Khi cửa sổ đang hiển thị, danh sách hội thoại và nội dung mới được cập nhật tự động. Yêu cầu cần ứng dụng trên máy tính hiện một thông báo trong hội thoại và có thể đọc lại khi máy lên mạng. Khi đồng thời bật chuyển bản nháp và kỹ năng desktop, người dùng web có thể chọn **Chuyển bản nháp đến máy tính** ngay bên dưới thông báo. Trong ứng dụng native, thẻ lựa chọn hiện khi phiên hiện tại đã cho phép chuyển bản nháp. Dù chỉ có một máy, người dùng vẫn chọn đúng tên và mã phiên. Gateway kiểm tra lại máy đang nhận trước khi gửi gói mã hóa. Sau khi mất xác nhận, thử lại cùng yêu cầu chỉ đọc trạng thái của lần gửi trước. Dòng xác nhận trên điện thoại ghi nhận bản nháp đã mở; việc thực thi vẫn cần một lần nhấn **Gửi** trên desktop. Trong pilot Electron, đặt `STARTUPBOT_ACCOUNT_CHAT_ORIGIN` bằng origin HTTPS đã cấu hình trong `OMB_CONTROL_PLANE_URL` để mở chat tài khoản bằng phiên đăng nhập desktop hiện tại.
 
+### Mở lịch sử chat điện thoại trên máy tính bằng email
+
+Trên một dịch vụ StartupBot do bạn quản lý, đặt `STARTUPBOT_MOBILE_ACCOUNT_CHAT=1`.
+Ứng dụng desktop có thể dùng `STARTUPBOT_ACCOUNT_CHAT_SIGN_IN=email` và
+`STARTUPBOT_ACCOUNT_CHAT_ORIGIN` trùng với địa chỉ HTTPS đã cấu hình cho điện thoại.
+Chế độ này không cần phiên điều khiển máy tính. Khi chọn **Tài khoản di động**,
+ứng dụng kiểm tra `GET /mobile/account-chat` trước khi mở trang đăng nhập.
+Đăng nhập bằng cùng email trên hai thiết bị. Lịch sử đã lưu trong tài khoản
+tách biệt với hội thoại, tệp và quyền chạy tác vụ của máy tính.
+Đóng cửa sổ sẽ xóa phiên cục bộ của cửa sổ đó.
+
+Chỉ cấu hình sau khi xác minh toàn bộ `/mobile`, `/mobile/*`, các API ứng dụng
+và hệ thống xác thực cùng dùng dịch vụ và kho lịch sử đã phê duyệt.
+Kiểm tra địa chỉ lúc mở cửa sổ chỉ xác nhận khả năng tương thích.
+Không dùng địa chỉ thử nghiệm vẫn chuyển đăng nhập web cho dịch vụ cũ.
+Nếu chưa cấu hình địa chỉ, mục này không hiện ra. Để giữ đăng nhập tự động
+theo tài khoản desktop, giữ nguyên cấu hình cũ và không đặt chế độ email.
+
+Chạy thử cục bộ với tài khoản, đường truyền và nhà cung cấp AI mô phỏng.
+Cả hai lệnh dùng cửa sổ Electron và máy chủ StartupBot thật trong môi trường thử.
+
+```sh
+pnpm exec electron scripts/testing/mobile-account-window.smoke.mjs --email
+pnpm exec electron scripts/testing/mobile-account-window.smoke.mjs
+```
+
 ### Native personal OpenAI text pilot (disabled by default)
 
 The independently reviewed model list is empty. Production refuses every

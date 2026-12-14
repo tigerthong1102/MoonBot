@@ -243,6 +243,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (companion && req.headers.origin && req.headers.origin !== origin.origin) throw new Fault(403, "origin_denied");
     if (!companion && method === "POST" && (req.headers.origin !== origin.origin || !req.headers["content-type"]?.startsWith("application/json")))
       throw new Fault(403, "origin_denied");
+    if (method === "GET" && path === "/mobile/account-chat") {
+      if (settings.mobileAccountChat !== true) throw new Fault(404, "not_found");
+      return json(200, { environmentId: native.environment.environmentId });
+    }
     if (method === "GET" && path === "/mobile/clipboard-write.js") {
       res.writeHead(200, { "content-type": "application/javascript; charset=utf-8" });
       return res.end(clipboard);

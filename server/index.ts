@@ -12589,7 +12589,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       return json(res, 200, { ok: true });
     }
     if (method === "POST" && path === "/api/auth/pairing") {
-      return createPairingCode(req, res, auth, { sessions, publicUrl, relay: () => phoneRelay, phoneSecretsReady: () => phoneSecrets.ready,
+      return await createPairingCode(req, res, auth, { sessions, publicUrl, relay: () => phoneRelay, phoneSecretsReady: () => phoneSecrets.ready,
         serverName: () => cfg.computerName || environmentDescriptor({ environmentId: ENVIRONMENT_ID, ...TEAM_LABEL, desktopManaged: DESKTOP_MANAGED }).label });
     }
     if (method === "GET" && path === "/api/auth/pairing") return json(res, 200, { pairings: sessions.openPairings(), publicUrl: publicUrl(), ...(phoneRelay ? { relay: phoneRelay.status() } : {}) });

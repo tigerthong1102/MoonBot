@@ -5,7 +5,6 @@ import {isSkillName,parseSkillMd,scanSkillText} from "../shared/skill-md.ts";
 
 const normalized=s=>s.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
 const matches=(text,term)=>term.length>=3 && (" "+normalized(text)+" ").includes(" "+normalized(term)+" ");
-// A generic fragment like “a page” also occurs in unrelated writing requests.
 function relevance(skill,text) {
   let best=0;
   for (const term of skill.terms) {
@@ -105,7 +104,6 @@ export function companySkills(root,http) {
     const enabled=all(record).filter(s=>s.automatic);
     if (digest) return enabled.find(s=>s.digest===digest);
     const ranked=enabled.map(skill=>({skill,score:relevance(skill,goal)})).sort((a,b)=>b.score-a.score);
-    // Leave tied matches for the owner's explicit choice.
     if (ranked[0]?.score && ranked[0].score!==ranked[1]?.score) return ranked[0].skill;
   }
   async function handle(body,record,execute,signal) {

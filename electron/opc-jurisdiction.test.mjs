@@ -1,6 +1,13 @@
+import {execFileSync} from "node:child_process";
 import {it,expect,vi} from "vitest";
 import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
 import {forms,references} from "./opc-place.js";
+
+it("loads the desktop store in Node without importing renderer components",()=>{
+  execFileSync(process.execPath,["--input-type=module","-e",'await import("./opc-store.mjs")'],{
+    cwd:new URL(".",import.meta.url),stdio:"pipe",
+  });
+});
 
 const place={country:"Việt Nam",state:"Hà Nội",city:"Hà Nội",form:"Công ty TNHH một thành viên",operates:"Remote studio"};
 const signal=new AbortController().signal;

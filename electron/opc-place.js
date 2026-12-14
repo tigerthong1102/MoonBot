@@ -1,4 +1,3 @@
-import {companySelect} from "./opc-select.js";
 const fold=s=>s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[.]/g,"").trim();
 const region=s=>fold(s).replace(/^(tp|thanh pho|city of) +/,"");
 export function nation(country) {
@@ -40,7 +39,7 @@ export function references({country,state,city}) {
 }
 export function validTitle(key,title) { return sources[key][1].test(title); }
 
-export function placeEditor({box,location,t,node,button,request,scope}) {
+export function placeEditor({box,location,t,node,button,request,scope,companySelect}) {
   const panel=node("details");
   panel.open=!location;
   panel.append(node("summary",t("kenGoal.where")));

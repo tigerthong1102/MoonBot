@@ -1,0 +1,158 @@
+import {it,expect,afterEach} from "vitest";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {randomUUID} from "node:crypto";
+import {mkdtempSync,rmSync} from "node:fs";
+import {openLocalCompany} from "./opc-store.mjs";
+import {videoSource,observe,companySearch} from "./opc-departments.mjs";
+
+const goal="Produce an animated short for YouTube. Check policy and prepare marketing.";
+const model="director:9b",small="compact:3b";
+const profile={version:1,stage:"new",template:"agency",approved:true,name:"Studio",locale:"en",source:"Internal",
+  product:"Original animation",audience:"Travelers",goal,priority:"Test animation demand",question:"Private inquiry",
+  customer:"Private contact",consent:false};
+const cleanup=[];
+afterEach(()=>{for (const task of cleanup.splice(0)) task();});
+
+async function setup(lead="film",request=goal) {
+  const calls=[],sources=[];
+  const dir=mkdtempSync(join(tmpdir(),"ken-"));
+  const row=(name,digit,size)=>({name,model:name,size,digest:digit.repeat(64),details:{format:"gguf"}});
+  const tags=[row(model,"a",9000),row(small,"b",3000),row("remote:cloud","c",1)];
+  const store=openLocalCompany(dir,async(url,opts)=>{
+    if (url===videoSource) {
+      sources.push(url);
+      expect(opts.credentials).toBe("omit");
+      return new Response("Be your original creation. Make meaningful changes if you borrow material.");
+    }
+    expect(url.startsWith("http://127.0.0.1:11434/api/")).toBe(true);
+    if (url.endsWith("tags")) return Response.json({models:tags});
+    const input=JSON.parse(opts.body);
+    if (url.endsWith("show")) return Response.json({details:{format:"gguf"},model_info:{"general.architecture":"llama"}});
+    const data=JSON.parse(input.messages[1].content);
+    calls.push({model:input.model,data});
+    const answer=Object.fromEntries(Object.entries(input.format.properties).map(([key,field])=>
+      [key,field.enum?.[0]??"Original work for the audience"]));
+    if (answer.lead) answer.lead=lead;
+    if (answer.title) Object.assign(answer,{title:"Light",opening:"A light crosses the ocean",turn:"The wind howls",endingLine:"Home shines again"});
+    if (answer.basis) answer.basis="YouTube policy";
+    return Response.json({model:input.model,done:true,done_reason:"stop",message:{content:JSON.stringify(answer)},prompt_eval_count:45,eval_count:12});
+  });
+  cleanup.push(()=>{store.close();rmSync(dir,{recursive:true,force:true});});
+  await store.run({action:"unlock",create:true,passphrase:randomUUID(),name:"QA"});
+  const {id,revision}=(await store.run({action:"create",version:0,profile})).data;
+  const plan={id,confirm:id,goal:request,model,revision,action:"kenPlan",autoTeam:true};
+  const proposal=(await store.run(plan)).data;
+  const job=proposal.objective;
+  const execute={id,confirm:id,action:"kenApprove",objective:job.id,revision:proposal.revision,model,
+    limit:job.limit,publicResearch:true,departmentModels:Object.fromEntries(job.roles.map(k=>[k,k==="marketing"?small:model]))};
+  return {store,calls,sources,tags,plan,execute,job};
+}
+
+it("executes only approved departments, snapshots a public source and keeps the selected director",async()=>{
+  const {store,calls,sources,execute,job}=await setup();
+  expect(job.roles).toEqual(["research","film","marketing"]);
+  expect(job.roster.choices.map(c=>c.name)).toEqual([model,small]);
+  expect(job.calls).toHaveLength(2);
+  for (const change of [{publicResearch:false},{departmentModels:{}},{model:small},
+    {departmentModels:{...execute.departmentModels,marketing:"external:cloud"}}]) {
+    expect((await store.run({...execute,...change})).error).toBeTruthy();
+  }
+  expect(sources).toEqual([]);
+  const run=(await store.run(execute)).data;
+  expect(run.objective.status).toBe("review");
+  expect(sources).toEqual([videoSource]);
+  expect(calls.map(c=>c.model)).toEqual([model,model,model,model,small,model]);
+  expect(JSON.stringify(calls)).not.toMatch(/Private inquiry|Private contact/);
+  const [,plan,policy,film,marketing]=run.objective.calls;
+  expect(job.plan.film).toBeTruthy();
+  expect(calls[3].data.assignment).toBe(job.plan.film);
+  expect(film.dependsOn).toEqual([plan.id,policy.id]);
+  expect(marketing.dependsOn).toEqual([plan.id,policy.id,film.id]);
+  expect(calls[4].data.film[0]).toBe("Light");
+  expect(run.objective.answers[1].film.captions).toHaveLength(4);
+  const revision=(await store.run({...execute,action:"kenCorrect",role:"film",feedback:"Test a different title",
+    limit:job.limit+2,revision:run.revision})).data;
+  expect(calls[6].data).toMatchObject({assignment:job.plan.film,correction:"Test a different title"});
+  expect(revision.objective.answers[2].warnings).toContain("stale_film");
+  expect((await store.run({...execute,action:"kenAccept",revision:revision.revision,checkedFacts:true})).error).toBe("opc_invalid");
+});
+
+it("detects model replacement before the specialist runs",async()=>{
+  const {store,calls,tags,execute}=await setup();
+  tags[1].digest="c".repeat(64);
+  const {objective}= (await store.run(execute)).data;
+  expect(objective.status).toBe("blocked");
+  expect(calls.some(c=>c.model===small)).toBe(false);
+});
+
+it("asks for missing sales data without releasing customer records",async()=>{
+  const {calls,job}=await setup("sales","Reply to a buyer");
+  expect(job.missing).toEqual(["sales"]);
+  expect(job.status).toBe("blocked");
+  expect(calls).toHaveLength(1);
+  expect(JSON.stringify(calls)).not.toContain("Private");
+});
+
+it("replans from an observed gap, archives the accepted run and requires a new approval",async()=>{
+  const {store,execute,plan,calls,sources}=await setup();
+  const review=(await store.run(execute)).data;
+  const accepted=(await store.run({...execute,revision:review.revision,action:"kenAccept",checkedFacts:true})).data;
+  const entry={...execute,revision:accepted.revision,action:"kenMeasure",metric:"leads",target:3,actual:0,source:"private source",confirmMeasurement:true};
+  const measured=(await store.run(entry)).data;
+  expect(measured.objective.measurements[0].gap).toBe(3);
+  expect((await store.run({...entry,revision:measured.revision,target:1})).error).toBe("opc_invalid");
+  const next=(await store.run({...plan,revision:measured.revision,followUp:execute.objective})).data;
+  expect(next.previousGoals[0].id).toBe(execute.objective);
+  expect(next.objective.status).toBe("proposed");
+  expect(next.objective.plan.strategy).not.toBe(review.objective.plan.strategy);
+  expect(next.objective.plan.strategy).toContain("demand remains unknown");
+  expect(next.objective.variable).toBe("pitch");
+  expect(calls.at(-1).data.outcome).toEqual({actual:0,target:3,metric:"leads",gap:3,reported:true});
+  expect(JSON.stringify(calls)).not.toContain("private source");
+  expect(sources).toHaveLength(1);
+});
+
+it("limits local retrieval to matched business notes and validates recorded counts",()=>{
+  expect(companySearch("animation",profile).map(r=>r.key)).toEqual(["priority"]);
+  expect(companySearch("Private inquiry",profile)).toEqual([]);
+  for(const actual of [null,1.3,-4,"4"]) {
+    expect(()=>observe({status:"accepted",id:"test"},{objective:"test",metric:"views",target:1,actual,source:"s",confirmMeasurement:true})).toThrow();
+  }
+});
+
+it("keeps a short marketing post unrelated to animation",async()=>{
+  const {assemble}=await import("./opc-departments.mjs");
+  const brief={...profile,product:"Garden service"};
+  const result=await assemble(async(_,__,data,keys)=>{
+    expect(keys).not.toContain("film");
+    return Object.fromEntries(keys.map(k=>[k,k==="lead"?"marketing":"skip"]));
+  },"Create a short marketing post for our gardening service",brief);
+  expect(result.roles).toEqual(["marketing"]);
+});
+
+it("allows the dependent marketing repair after the final film correction",async()=>{
+  const {store,execute}=await setup();
+  let record=(await store.run(execute)).data;
+  for (const role of ["marketing","film","marketing"]) {
+    const body={...execute,action:"kenCorrect",role,feedback:"Review the current film",revision:record.revision,limit:record.objective.limit+2};
+    record=(await store.run(body)).data;
+    expect(record.objective.status).toBe("review");
+  }
+  expect(record.objective.answers[2].warnings).toEqual([]);
+  const result=await store.run({...execute,action:"kenAccept",revision:record.revision,checkedFacts:true});
+  expect(result.data.objective.status).toBe("accepted");
+});
+
+it.each(["opening","title","audience"])("locks every other film field for a %s experiment",async variable=>{
+  const {produceShort}=await import("./opc-film.mjs");
+  const film={hero:"firefly",palette:"jade",ending:"lighthouse",business:"commission",captions:["Home","Start","Storm","Arrive"]};
+  const answer=await produceShort(async(_,__,data,keys)=>{
+    expect(data.baseline).toEqual(film);
+    expect(keys).toHaveLength(1);
+    return {[keys[0]]:"A new path"};
+  },{locale:"en"},undefined,film,variable);
+  const expected=structuredClone(film);
+  if (variable!=="audience") expected.captions[variable==="title"?0:1]="A new path";
+  expect(answer.film).toEqual(expected);
+});

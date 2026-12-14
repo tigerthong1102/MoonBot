@@ -162,7 +162,10 @@ export function companyStore(db, {localOnly = false} = {}) {
     if (action==="kenCommit") {
       if (!localOnly || objective===undefined) invalid();
       if (objective===null) retireObjective(state);
-      else state.objective=objective;
+      else {
+        if (state.objective && objective.replaces===state.objective.id && objective.id!==state.objective.id) retireObjective(state);
+        state.objective=objective;
+      }
     } else if (action === "plan") {
       state.plan = planWork(state,body,now);
     } else if (action === "replace") {

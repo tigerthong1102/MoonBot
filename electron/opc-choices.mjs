@@ -3,16 +3,21 @@
 const topics={
   needs:["What outcome matters most to you?","Kết quả nào quan trọng nhất với bạn?"],
   workflow:["How would you like to organize the work?","Bạn muốn sắp xếp công việc như thế nào?"],
-  collaboration:["How would the people involved share the work?","Bạn muốn những người tham gia phối hợp công việc như thế nào?"],
+  collaboration:["What should each person be able to view or change?","Mỗi người cần xem hoặc chỉnh sửa những gì?"],
+  sharedCalendar:["Would you prefer a shared calendar or a separate one for each person?","Bạn muốn dùng chung một lịch hay mỗi người có lịch riêng?"],
+  bookingRoles:["Who needs to add or change appointments, and who only needs to view them?","Ai cần tạo hoặc sửa lịch hẹn, ai chỉ cần xem lịch?"],
+  plants:["Which plants would you like help with first?","Bạn muốn chăm sóc những loại cây nào trước?"],
+  sunlight:["About how many hours of direct sunlight do the plants get each day?","Mỗi ngày cây nhận được khoảng bao nhiêu giờ nắng trực tiếp?"],
   format:["What file format would you like to receive?","Bạn muốn nhận tệp ở định dạng nào?"],
   inputs:["What materials do you already have for this project?","Bạn đã có những tài liệu nào cho công việc này?"],
 };
 const pending={
   setupAccess:["simultaneous use and any setup fees","khả năng dùng đồng thời và phí cài đặt nếu có"],
-  timingPrice:["both the requested deadline and price","cả thời hạn bàn giao lẫn mức giá bạn đề nghị"],
+  timingPrice:["the delivery schedule and requested pricing","thời hạn bàn giao và mức giá bạn đề nghị"],
   setup:["setup and any related fees","việc cài đặt và các khoản phí liên quan"],
   timing:["the requested timeline and delivery terms","thời gian và điều kiện bàn giao"],
-  pricing:["the requested price and payment terms","mức giá và điều kiện thanh toán khách đề nghị"],
+  pricing:["pricing","mức giá áp dụng"],
+  payment:["payment terms","điều kiện thanh toán"],
   scope:["the requested scope","phạm vi công việc bạn cần"],
   access:["access and usage limits","quyền truy cập và giới hạn sử dụng"],
 };
@@ -45,12 +50,26 @@ export function salesSchema(fields) {
   const setup=/cài đặt|thiết lập|\b(?:set[ -]?up|installation|install)\b/u.test(q);
   const sharedUse=/(?:dùng|sử dụng|áp dụng) cho (?:[2-9]|[1-9]\d+|hai|ba|bốn|nhiều) (?:người|nhiếp ảnh gia|nhân viên|tài khoản|thành viên)|\b(?:can|could) (?:two|three|multiple|[2-9]|[1-9]\d+) (?:photographers|users|people|staff members|employees) (?:use|share|access|log in)\b/u.test(q);
   const access=sharedUse || /(?:dùng|sử dụng|truy cập|đăng nhập|dùng cho).{0,64}(?:cùng lúc|đồng thời)|cùng sử dụng|dùng chung|người dùng|quyền truy cập|\b(?:multi[- ]user|simultaneous access|user limit|shared access|use it together|access rights|concurrent users)\b/u.test(q);
-  const time=/thời hạn|bao lâu|giao hàng|giao trong|\d+\s*(?:ngày|giờ|tuần)|\b(?:delivery|deadline|hours?|days?|by tomorrow)\b/u.test(q);
-  const price=/giảm giá|chiết khấu|báo giá|mức giá|giá này|\b(?:discount|price|pricing|quote)\b/u.test(q);
+  const timeline=q.replace(/\d+\s*giờ (?:có )?nắng|\bhours? of (?:direct )?(?:sun|sunlight)\b/gu,"");
+  const time=/thời hạn|bao lâu|giao hàng|giao trong|\d+\s*(?:ngày|giờ|tuần)|\b(?:delivery|deadline|hours?|days?|by tomorrow)\b/u.test(timeline);
+  const priceText=q.replace(/(?:báo giá|giá này) (?:có )?(?:bao )?gồm (?:phí )?(?:cài đặt|thiết lập)|\b(?:quote|price) (?:include[sd]?|cover[s]?) (?:the )?(?:set[ -]?up|installation)\b/gu,"");
+  const price=/giảm giá|chiết khấu|báo giá|mức giá|giá này|giá bao nhiêu|\b(?:discount|price|pricing|quote|how much)\b/u.test(priceText);
+  const payment=/thanh toán|trả góp|đặt cọc|\b(?:pay|payment|deposit|installments?)\b/u.test(q);
   const file=/tệp|định dạng|thiết kế|in ấn|\b(?:files?|format|design|pdf|printing)\b/u.test(context);
-  const topicsForBuyer=access?["collaboration","workflow"]:file?["format","inputs"]:["needs","workflow"];
-  const checks=setup && access?["setupAccess"]:time && price?["timingPrice"]:
-    [setup && "setup",access && "access",time && "timing",price && "pricing"].filter(Boolean);
+  const calendar=/lịch (?:hẹn|chụp|đặt)|đặt lịch|\b(?:scheduling|calendars?|appointments?|bookings?)\b/u.test(context);
+  const plants=/cây (?:cảnh|trồng|trong nhà)|chăm sóc cây|làm vườn|\b(?:houseplants?|plant care|gardening)\b/u.test(context);
+  const topicsForBuyer=access && calendar?["sharedCalendar","bookingRoles"]:
+    access?["collaboration","workflow"]:file?["format","inputs"]:plants?["plants","sunlight"]:["needs","workflow"];
+  const checks=[];
+  const concurrent=sharedUse || /cùng lúc|đồng thời|cùng sử dụng|\b(?:simultaneous|together|concurrent)\b/u.test(q);
+  if (setup && access && concurrent) checks.push("setupAccess");
+  else {
+    if (setup) checks.push("setup");
+    if (access) checks.push("access");
+  }
+  if (time && price) checks.push("timingPrice");
+  else if (time || price) checks.push(time?"timing":"pricing");
+  if (payment) checks.push("payment");
   return {deliverable:{enum:topicsForBuyer},pending:{enum:checks.length?checks:["scope"]}};
 }
 export const campaignSchema={cta:choices(invitations),channel:choices(channels),next:choices(timing)};
@@ -107,18 +126,37 @@ export function campaignReview(fields,answer,warnings) {
 
 export function salesReview(fields,answer,warnings) {
   const vi=fields.locale==="vi";
-  const question=pick(topics,answer.deliverable,vi);
-  const check=pick(pending,answer.pending,vi);
+  const design=/(?:thiết kế|\bdesign\b)/iu.test(fields.product.normalize("NFC"));
+  const question=design && answer.deliverable==="inputs"?
+    (vi?"Bạn đã có sẵn nội dung và hình ảnh hay cần hỗ trợ chuẩn bị phần nào?":"Which text or images are ready, and what still needs preparing?"):
+    pick(topics,answer.deliverable,vi);
+  const checks={...pending};
+  if (design) {
+    checks.scope=["the design brief","yêu cầu thiết kế"];
+  }
+  if (/giảm giá|chiết khấu|\bdiscount\b/iu.test(fields.question.normalize("NFC"))) {
+    checks.pricing=["whether a discount is available","khả năng áp dụng ưu đãi"];
+    checks.timingPrice=["the delivery schedule and whether a discount is available","thời hạn bàn giao và khả năng áp dụng ưu đãi"];
+  }
+  const check=pick(checks,answer.pending,vi);
   const allowed=salesSchema(fields);
   if (!question || !check || !allowed.deliverable.enum.includes(answer.deliverable) ||
       !allowed.pending.enum.includes(answer.pending)) warnings.push("unverified_reference");
-  if (!warnings.length) answer.topic=answer.deliverable;
-  else delete answer.pending;
   const hello=vi?"Chào "+fields.customer+",":"Hi "+fields.customer+",";
-  const scope=check?(vi?"Mình cần kiểm tra thêm về ":"I need to check ")+check+".":"";
-  answer.deliverable=[hello,fields.product,...(warnings.length?[]:[scope,question])].join("\n");
+  const lines=[hello,fields.product];
+  const options=allowed.pending.enum;
+  const ordered=warnings.length?options:[answer.pending,...options.filter(key=>key!==answer.pending)];
+  if (!warnings.length) {
+    answer.topic=answer.deliverable;
+    if (ordered.length>1) answer.otherChecks=ordered.slice(1);
+    const items=ordered.map(key=>pick(checks,key,vi));
+    const list=new Intl.ListFormat(vi?"vi":"en").format(items);
+    lines.push((vi?"Mình cần kiểm tra thêm về ":"I need to check ")+list+".",question);
+  } else delete answer.pending;
+  answer.deliverable=lines.join("\n");
   answer.basis=fields.question;
-  answer.next=vi?"Đối chiếu từng yêu cầu của khách với phạm vi và điều khoản đã duyệt.":"Check each customer request against the approved scope and terms.";
+  const task=vi?"Trước khi trả lời, đối chiếu với tài liệu đã duyệt.":"Before replying, check the approved terms.";
+  answer.next=[task,...ordered.map(key=>"• "+pick(checks,key,vi))].join("\n");
 }
 
 const trialMetrics={

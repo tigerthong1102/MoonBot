@@ -397,7 +397,7 @@ async function openPendingWork(kind, statusResponse) {
   mode.dispatchEvent(new Event("change"));
   text.value = "12";
   text.dispatchEvent(new Event("input"));
-  return {root, requests, box, text, send:box.querySelector("button")};
+  return {root, requests, box, text, commercial, send:box.querySelector("button")};
 }
 
 it.each(["team", "sheet", "chat"])("waits for the current %s step to settle before another explicit send", async kind => {
@@ -437,6 +437,62 @@ it.each(["team", "sheet", "chat"])("waits for the current %s step to settle befo
   } finally {
     vi.useRealTimers();
   }
+});
+
+it.each([true, false])("only restores paid controls on reopen after settlement releases funds (released %s)", async released => {
+  let release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  const { root, requests, send, commercial } = await openPendingWork("team", async result => {
+    await waiting;
+    return Response.json({ ...result, commercial: { ...result.commercial, spendable: released ? 750000 : 0, pending: 0 } });
+  });
+  await send.onclick();
+  el("usage").open = false;
+  await vi.waitFor(() => expect(root.children).toHaveLength(0));
+  commercial.spendable = 0;
+  el("usage").open = true;
+  await vi.waitFor(() => expect(requests.map(r => r.operation)).toEqual(["step", "status"]));
+  const next = root.querySelector("details button");
+  expect(next.disabled).toBe(true);
+  next.click();
+  expect(requests).toHaveLength(2);
+  release();
+  await vi.waitFor(() => expect(root.querySelector("details [role=status]").textContent.endsWith("$0.00")).toBe(true));
+  await vi.waitFor(() => expect(next.disabled).toBe(!released));
+  expect(root.textContent).toContain("turn-0");
+  if (released) {
+    expect(root.textContent).toContain("$0.75");
+    expect(next.hidden).toBe(false);
+    expect(root.querySelector("details textarea").hidden).toBe(false);
+    expect(root.querySelectorAll("details button")[1].hidden).toBe(false);
+    expect(requests).toHaveLength(2);
+    await next.onclick();
+    expect(requests[2]).toMatchObject({ task: requests[0].task, operation: "step", step: 1, continuation: "sealed", model: "fixture/text" });
+  } else {
+    next.click();
+    expect(requests).toHaveLength(2);
+  }
+});
+
+it("requires a fresh selection when the settled model is withdrawn", async () => {
+  const { root, requests, send, commercial } = await openPendingWork("team", result =>
+    Response.json({ ...result, commercial: { ...result.commercial, spendable: 500000, models: ["fixture/new"] } }),
+  );
+  await send.onclick();
+  el("usage").open = false;
+  await vi.waitFor(() => expect(root.children).toHaveLength(0));
+  commercial.spendable = 0;
+  el("usage").open = true;
+  await vi.waitFor(() => expect(root.textContent).toContain("$0.50"));
+  const next = root.querySelector("details button"), model = root.querySelector("select");
+  expect(next.disabled).toBe(true);
+  expect(model.value).toBe("");
+  model.value = "fixture/new";
+  model.dispatchEvent(new Event("change"));
+  expect(next.disabled).toBe(false);
+  expect(requests.map(r => r.operation)).toEqual(["step", "status"]);
+  await next.onclick();
+  expect(requests[2]).toMatchObject({model:"fixture/new", task:requests[0].task, step:1});
 });
 
 it("rechecks pending work on reopen and ignores a late status after starting over", async () => {

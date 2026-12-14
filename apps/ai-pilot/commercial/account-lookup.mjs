@@ -25,8 +25,6 @@ export function lookupAccounts(s, { field, value, cursor }) {
   )
     throw new Fault(400, "invalid_lookup");
 
-  // Each paid period has a unique (orderId, start). An unpaid order has one
-  // null grant here. Page by this pair so a new arrival cannot shift offsets.
   const rows = s.all(
     `SELECT c.owner,c.orderId,c.subscription,c.retired,c.state,c.revision,c.renew,c.scheduledAction,
       o.currency,o.amount,o.created,COALESCE(p.plan,o.sku) plan,
@@ -58,7 +56,6 @@ export function lookupAccounts(s, { field, value, cursor }) {
     if (!revisions.has(row.revision)) revisions.set(row.revision, s.catalog.read(row.revision).plans);
     const plan = revisions.get(row.revision).find((p) => p.id === row.plan);
     row.name = plan?.name ?? row.plan;
-    // The first order amount may no longer apply after a plan change.
     if (row.currency === "USD") row.amount = plan?.amount ?? null;
     row.current = !row.retired && row.start != null && row.start <= now && now < row.end;
     row.used = row.spent == null ? null : row.spent - row.pending;

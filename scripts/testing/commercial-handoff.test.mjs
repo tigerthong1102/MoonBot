@@ -158,6 +158,35 @@ it("preserves displaced drafts in both clients and clears navigation on sign out
   }
 });
 
+it("reopens paid controls when a saved task returns updated headroom without touching unrelated controls", async () => {
+  const { s, calls, root, click, mobile, controls } = setup();
+  try {
+    const form = el("work");
+    form.elements.saveProgress.checked = true;
+    expect(form.elements.model.value).toBe("");
+    form.elements.model.value = s.catalog.read().plans[0].models[0];
+    form.elements.text.value = "saved request";
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    await vi.waitFor(() => expect(el("workLog").textContent).toContain("saved request"));
+    const usage = mobile.usage("a");
+    expect(usage.spendable).toBeGreaterThan(0);
+    commercialUsage(root, { ...usage, spendable: 0 }, controls);
+    const unrelated = document.createElement("button");
+    root.append(unrelated);
+    expect(root.querySelector("textarea")).toBeNull();
+    click("commercialSaved");
+    await vi.waitFor(() => expect(root.textContent).toContain("commercialOpen"));
+    click("commercialOpen");
+    await vi.waitFor(() => expect(root.querySelector("details textarea")).toBeTruthy());
+    expect(root.querySelectorAll("details")).toHaveLength(1);
+    expect(root.querySelector("pre").textContent).toContain("saved request");
+    expect(root.contains(unrelated)).toBe(true);
+    expect(calls).toHaveLength(1);
+  } finally {
+    s.db.close();
+  }
+});
+
 it("opens saved results on a fresh mobile session after spending stops", async () => {
   const { s, calls, root, click, mobile, controls } = setup();
   try {

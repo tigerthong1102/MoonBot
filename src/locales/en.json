@@ -15576,5 +15576,18 @@
   "sidebar.newChannel.nameLabel": "Group chat name",
   "sidebar.newChannel.name": "Group chat name (for example, Website launch)",
   "sidebar.newChannel.context": "Department (optional): Work, Personal, Client…",
-  "sidebar.newChannel.contextAria": "Group chat department"
+  "sidebar.newChannel.contextAria": "Group chat department",
+  "kenGoal.cash.opening": "Opening",
+  "kenGoal.cash.in": "Cash in",
+  "kenGoal.cash.totalOut": "Cash out",
+  "kenGoal.cash.aiShare": "Of which AI",
+  "kenGoal.cash.cloud": "Cloud",
+  "kenGoal.cash.subscription": "Other subscriptions",
+  "kenGoal.cash.net": "Net cash flow",
+  "kenGoal.cash.closing": "Closing",
+  "kenGoal.cash.count": "Transactions · {count}",
+  "kenGoal.cash.empty": "No matching entries",
+  "kenGoal.cash.caution": "Balances match the entered rows. Completeness, revenue and profit are unverified.",
+  "kenGoal.cash.out": "Other expenses",
+  "kenGoal.cash.ai": "AI"
 }

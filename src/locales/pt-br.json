@@ -15576,5 +15576,18 @@
   "engineSetup.sdk.grokOperator": "O Grok Build exige que o responsável pelo computador forneça o Cursor SDK autorizado para esse uso. Peça que configure o SDK.",
   "engineSetup.sdk.install": "Instalar o Claude Agent SDK",
   "serverSetup.next.packageArchive": "Confira os detalhes da instalação e a versão no GitHub ou escolha a configuração manual para usar uma cópia confiável do repositório.",
-  "serverSetup.uninstallOwnership": "O StartupBot não conseguiu verificar a instalação em {name}. Configure novamente a conexão SSH antes de desinstalar."
+  "serverSetup.uninstallOwnership": "O StartupBot não conseguiu verificar a instalação em {name}. Configure novamente a conexão SSH antes de desinstalar.",
+  "kenGoal.cash.opening": "Saldo inicial",
+  "kenGoal.cash.in": "Entradas",
+  "kenGoal.cash.totalOut": "Saídas",
+  "kenGoal.cash.aiShare": "Gastos com IA incluídos",
+  "kenGoal.cash.cloud": "Nuvem",
+  "kenGoal.cash.subscription": "Outras assinaturas",
+  "kenGoal.cash.net": "Fluxo de caixa líquido",
+  "kenGoal.cash.closing": "Saldo final",
+  "kenGoal.cash.count": "Transações · {count}",
+  "kenGoal.cash.empty": "Nenhum lançamento correspondente",
+  "kenGoal.cash.caution": "Os saldos conferem com os lançamentos. Não foram verificados a integridade dos dados, a receita nem o lucro.",
+  "kenGoal.cash.out": "Outras despesas",
+  "kenGoal.cash.ai": "IA"
 }

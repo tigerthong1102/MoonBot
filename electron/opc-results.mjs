@@ -20,7 +20,7 @@ export function financeReview(fields,answer,warnings) {
   const evidence=incoming?t("kenGoal.financePayment"):
     question==="invoice"?t("kenGoal.financeInvoice"):t("kenGoal.financeReceipt");
   answer.deliverable=truth+(warnings.length?"":"\n"+evidence);
-  answer.basis=entry?entry.category+" · "+entry.amount:t("kenGoal.financeLedger");
+  answer.basis=entry?t("kenGoal.cash."+entry.category)+" · "+entry.amount:t("kenGoal.financeLedger");
   answer.next=incoming?t("kenGoal.financeDeposit"):t("kenGoal.financeCategory");
 }
 

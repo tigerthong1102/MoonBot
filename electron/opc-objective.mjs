@@ -255,7 +255,7 @@ export function localObjectives(http,execute) {
             save({...objective,answers});
             return {ran:true,outcome:"settled",replyText:answer.deliverable};
           }
-          const fields=objectiveFields(key,record.profile);
+          const fields=objectiveFields(key,record.profile,specialistText(record.profile.locale));
           if (Object.hasOwn(fields,"goal")) fields.goal=goal;
           fields.seller=fields.name;
           delete fields.name;

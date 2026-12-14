@@ -280,8 +280,7 @@ let serverProc = null;
 let serverReady = !app.isPackaged;
 let secureCredentials = {};
 let secureCredentialState = null;
-const accountChat = createMobileAccountChatWindow(process.env,
-  () => void dialog.showMessageBox({ message: nativeT("native.dialog.connectFailed.title") }),
+const accountChat = createMobileAccountChatWindow(process.env, () => void dialog.showMessageBox({ message: nativeT("native.dialog.connectFailed.title") }),
   app.isPackaged ? require("../package.json").startupbotMobileOrigin : undefined);
 let desktopDataDirLease = null;
 // The folder this process leases; environmentsState.activeId can name a remote server instead.

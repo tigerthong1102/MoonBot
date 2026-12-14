@@ -2,9 +2,17 @@
 
 Chưa cho phép bán thật. Máy chủ từ chối cấu hình live. Không dùng dữ liệu, khóa hay thẻ thật của khách. Chỉ thao tác trong workspace thử và Paddle Sandbox. Không dùng lệnh pilot trên sổ thương mại.
 
+## Danh mục theo workspace
+
+Khi khởi tạo sổ mới, các gói dùng danh mục động (trường models lưu một phần tử "*"). Bỏ trường managedModels trong cấu hình mới. Máy chủ đọc danh mục OpenRouter và chính sách workspace. Khách tự chọn model. Giá hiển thị theo USD cho một triệu token đầu vào và đầu ra. Các mục không hỗ trợ chat, thiếu giá hoặc ngoài gói được đánh dấu chưa khả dụng. Máy chủ xác minh endpoint cụ thể khi gửi và dừng nếu thiếu đường chạy phù hợp.
+
+Giữ nguyên phiên bản hợp đồng đã lưu. Với sổ cũ, quản trị viên có thể chọn tất cả mô hình tương thích và xuất bản phiên bản gói mới cho đăng ký mới. Cấu hình managedModels tường minh duy trì chế độ thử nghiệm cũ với các phiên bản OpenAI cố định. Chính sách workspace vẫn có hiệu lực. Đối chiếu danh mục, giá, trần khóa, hạn mức 5 giờ và tuần trước khi bật thử.
+
+Mỗi yêu cầu giữ trước khoản tối đa theo giá model, bao gồm cả phần ghi cache có giá cao hơn. Model miễn phí vẫn giữ tạm một phần triệu USD để kiểm soát số yêu cầu, hoàn lại khi biên lai xác nhận chi phí bằng 0. Nếu phiên bản hoặc nhà cung cấp trên biên lai khác với lúc gửi, giữ khoản tạm tính để đối soát. Không đổi model tự động.
+
 ## Chuẩn bị
 
-1. Trong [OpenRouter Workspaces](https://openrouter.ai/workspaces), chọn StartupBot AI V1 Staging. Kiểm tra Lifetime 1 USD, không tự nạp, ghi UUID workspace trong Settings. Trong Guardrails chọn StartupBot AI V1 staging drafts. Kiểm tra Only allow, OpenAI, GPT-4.1 Nano và Mini bản 2025-04-14. Lấy UUID cuối đường dẫn. Không thay chính sách workspace mặc định.
+1. Trong [OpenRouter Workspaces](https://openrouter.ai/workspaces), chọn StartupBot AI V1 Staging. Kiểm tra Lifetime 1 USD, không tự nạp, ghi UUID workspace trong Settings. Trong Guardrails chọn StartupBot AI V1 staging drafts. Kiểm tra chính sách model và nhà cung cấp theo cấu hình thử. Danh sách cho phép rỗng áp dụng cho tất cả mục tương thích. Lấy UUID cuối đường dẫn. Không thay chính sách workspace mặc định.
 2. Vào [Management keys](https://openrouter.ai/settings/management-keys), tạo khóa giới hạn ở workspace thử cho máy chủ, chỉ cấp quyền quản lý khóa, xem chính sách và gán chính sách cần thiết. Nếu giao diện chỉ cấp quyền toàn tổ chức, dừng để chủ tài khoản cân nhắc. Dùng kho bí mật của máy chủ. Không chụp màn hình, không gửi khóa qua chat. Nếu mất phản hồi tạo khóa, đối chiếu danh sách trước khi làm tiếp.
 3. Đăng nhập [Paddle Sandbox](https://sandbox-vendors.paddle.com/). Trong Developer tools, Authentication tạo API key sandbox cho sản phẩm, giá, khách hàng, giao dịch, đăng ký, đọc điều chỉnh, đọc cấu hình thông báo và tạo phiên portal. Tạo client-side token thử riêng. Đặt default payment link ở đường dẫn /checkout trên tên miền HTTPS thử đã được chấp nhận. Tạo notification destination tại /webhooks/paddle. Chọn các sự kiện giao dịch, đăng ký, khách hàng và điều chỉnh trong danh sách hiện hành. Chọn nguồn platform, phiên bản API 1, tắt dữ liệu nhạy cảm. Tách riêng simulator. Ghi lại ID ntfset của đích thông báo. Lưu endpoint secret, giữ nguyên byte gốc qua proxy.
 4. Cài Node 24.2+ trên máy POSIX. Dùng một tiến trình, ổ cục bộ bền vững, quyền thư mục 0700, bản sao lưu mã hóa ở nơi riêng. Chỉ chuyển tiếp HTTPS tới 127.0.0.1:8719. Hạn chế truy cập staging, giới hạn tần suất gửi OTP, cho phép Paddle gửi webhook đã ký. Không ghi header, cookie, request body hay URL portal vào log.
@@ -111,7 +119,7 @@ Chọn soạn phản hồi, tóm tắt ghi chú hoặc lập kế hoạch. Máy 
 
 ## Khi mô hình biến mất
 
-Danh mục toàn cầu có thể liệt kê mô hình chỉ chạy qua nhà cung cấp khác. Máy chủ kiểm tra tuyến OpenAI và mức giá của chính tuyến đó mỗi phút, ẩn lựa chọn sau tối đa 90 giây nếu không cập nhật được. Sẽ kiểm tra lại trước khi tạo checkout, đổi gói hoặc gửi yêu cầu. Khách vẫn có thể mở portal và hủy. Không tự đổi nhà cung cấp. Nếu chưa có tuyến, kiểm tra lại sau một phút, tạm dừng bán và đối chiếu tình trạng dịch vụ với OpenRouter. Không mở rộng quyền Azure để xử lý sự cố. Có tuyến trong danh mục vẫn cần nghiệm thu bằng yêu cầu thật có giới hạn. Kiểm tra trên máy chủ bằng lệnh chỉ đọc sau.
+Máy chủ làm mới danh mục mỗi phút và dừng nhận yêu cầu mới sau 90 giây nếu không thể làm mới. Mỗi lần gửi đều kiểm tra trực tiếp giá, chính sách và endpoint của model đã chọn. Khi model ngừng phục vụ, người dùng cần tự chọn lại. Lệnh dưới đây chỉ đọc danh mục công khai.
 
 ```sh
 node --input-type=module -e 'import {availableRoutes} from "./inference.mjs"; console.log(await availableRoutes())'
@@ -122,7 +130,7 @@ node --input-type=module -e 'import {availableRoutes} from "./inference.mjs"; co
 - Trong Quản trị, mở **Giá payOS bằng đồng Việt Nam**, nhập số nguyên cho từng gói và xác nhận bảng giá. Ban đầu cả ba giá bằng 0, tức là tắt. Giới hạn cấu hình của ứng dụng cho giá khác 0 là 2.000 đến 999.999.999 đồng. Không tự quy đổi USD. Một kỳ trả trước dài một tháng theo giờ Việt Nam, không tự động gia hạn. Hạn mức AI vẫn lấy từ phiên bản danh mục khi đặt hàng.
 - Thay đổi danh mục hoặc giá Paddle làm ngừng chào giá VND cũ cho đơn mới. Kiểm tra lại hạn mức, phí và biên lợi nhuận rồi lưu bảng VND mới. Muốn hoàn tác, nhập lại giá cũ thành phiên bản mới. Đơn đã phát hành giữ giá gốc. Đặt 0 không hủy đường dẫn đã gửi. Doanh số VND được tách khỏi doanh số USD. Chưa tính hoa hồng, thuế, quy đổi hay tự động hoàn tiền VND.
 - [payOS dùng môi trường thật](https://payos.vn/docs/moi-truong-test/). Không dùng khóa trong trình duyệt, ứng dụng di động hay Git. Máy chủ Sandbox mặc định tắt payOS. PAYOS_MODE=verify-only chỉ xác minh thông báo tại /webhooks/payos và đọc lại giao dịch. Dịch vụ không phát hành đơn thật. Không trỏ kênh bán hàng vào máy thử. Chỉ dùng kênh kiểm thử riêng đã được chủ tài khoản cho phép.
-- Cấu hình riêng PAYOS_CLIENT_ID, PAYOS_API_KEY và PAYOS_CHECKSUM_KEY. Kiểm tra kênh độc lập bằng node apps/ai-pilot/commercial/payos-check.mjs check với PAYOS_TEST_ORIGIN là origin HTTPS và PAYOS_TEST_STATE là đường dẫn tuyệt đối tới tệp mới trong thư mục riêng 0700 ngoài Git. Lệnh này chỉ kiểm tra cục bộ. Sau khi được phép, create-test-2000 tạo một yêu cầu thanh toán thật 2.000 đồng riêng biệt, không chuyển tiền hay cấp quyền. Chủ tài khoản tự kiểm tra người nhận và quyết định việc trả tiền. Dùng status để đọc kết quả. Không gửi nội dung tệp, thông tin ngân hàng hoặc khóa qua chat.
+- Cấu hình riêng PAYOS_CLIENT_ID, PAYOS_API_KEY và PAYOS_CHECKSUM_KEY. Kiểm tra kênh độc lập bằng node apps/ai-pilot/commercial/payos-check.mjs check với PAYOS_TEST_ORIGIN là origin HTTPS và PAYOS_TEST_STATE là đường dẫn tuyệt đối tới tệp mới trong thư mục riêng 0700 ngoài Git. Lệnh này chỉ kiểm tra cục bộ. Chỉ sau khi đã liên kết tài khoản đúng tên và được phép thử thật, chọn đúng một lệnh theo số tiền được duyệt. `create-test-1000` tạo yêu cầu 1.000 đồng, `create-test-2000` tạo yêu cầu 2.000 đồng. Các lệnh này không chuyển tiền hay cấp quyền. Chưa xác nhận mức tối thiểu của ngân hàng. Khi có lỗi, giữ tệp trạng thái, không tăng số tiền hoặc tạo lại yêu cầu. Chủ tài khoản tự kiểm tra người nhận và quyết định việc trả tiền. Dùng status để đọc kết quả. Không gửi nội dung tệp, thông tin ngân hàng hoặc khóa qua chat.
 - Khi mất phản hồi không tạo lại đơn. Đối chiếu mã đơn, mã liên kết, giao dịch, số tiền và kênh trên trang quản trị payOS. Thiếu liên kết đã xác nhận, trả thiếu, trả thừa, nhiều giao dịch hoặc sai mã đều phải xử lý thủ công trước khi cấp quyền. Không dùng trang quay về làm bằng chứng thanh toán. Khi dừng tích hợp, tạm dừng checkout, giữ nguyên sổ và hoàn tất đối soát các đơn đang mở trước khi ngừng nhận webhook.
 
 ## Tiếp tục công việc trên thiết bị khác
@@ -138,3 +146,27 @@ Giữ cấu hình `owners` nếu đã biết ba ID. Trên sổ thử riêng chư
 Sau khi người dùng xác minh email, dịch vụ tài khoản tạo ID ở lần đầu. Máy chủ lưu mã băm địa chỉ và ràng buộc lời mời với ID trong cùng giao dịch tạo phiên. Không sử dụng email làm khóa tính phí. Đổi chủ địa chỉ không chuyển giao quyền. Danh sách đã lưu cần trùng khớp khi khởi động lại. Đăng ký không tự cấp gói. Mức chi và trạng thái tạm dừng vẫn áp dụng. Khi cần quay về cấu hình cũ, tạm dừng bán và suy luận, đối chiếu các ID đã gắn trong ai_invitations, giữ nguyên ID có quyền đã cấp rồi kiểm tra trước khi phục vụ lại. Không khôi phục bằng cách xóa bảng.
 
 Chạy `node --test scripts/account-journey.test.mjs` từ thư mục này sau khi cài phụ thuộc workspace. Bài thử chạy Worker, Better Auth và các migration D1 trên máy. Hộp thư tạm chỉ tồn tại trong bộ nhớ. Không gửi email ra ngoài, không gọi dịch vụ thu tiền hoặc AI thật.
+
+## Thử nhóm song song trên máy đủ tài nguyên
+
+Mặc định vẫn chỉ một lượt. Trong danh mục thử riêng, quản trị viên có thể chọn tối đa năm lượt cho **phiên bản Ultra mới**. Giữ nguyên giá, ngân sách và hạn mức các gói cũ. Khách muốn thử cần chọn nhóm phân tích, chọn chạy đồng thời và tự nhập trần tác vụ từ 0,10 USD. Không tự tăng trần. Mỗi vai trò nhận cùng nội dung đã duyệt, chỉ phân tích văn bản. Chưa có quyền điều khiển máy hoặc liên hệ khách hàng.
+
+Máy chủ phải đủ năm chỗ xử lý đồng thời. Dịch vụ dành trước chỗ xử lý cho cả nhóm rồi kiểm tra quyền và giữ ngân sách riêng từng lượt. Khi có kết quả, đợi xác nhận chi phí trước bước tổng hợp. Dừng hoặc gián đoạn có thể phát sinh chi phí cho các lượt đã gửi. Hãy kiểm tra lịch sử tác vụ trước khi tạo việc mới. Nhóm song song không lưu nội dung để chuyển thiết bị. Nếu cần mở lại công việc, chọn nhóm tuần tự và bật lưu từ đầu.
+
+Giữ cấu hình một lượt cho khách thử hiện có. Nếu cần ngừng thử, tạm dừng suy luận cho tài khoản, chờ đối soát và đưa cấu hình gói mới về một lượt. Không xóa bảng tác vụ hoặc hạ phiên bản khi còn hợp đồng cần năm lượt.
+
+## Đối chiếu Excel trên trang tài khoản
+
+Trong **Làm việc với AI**, chọn **Đối chiếu hai cột Excel**. Dùng bảng .xlsx tối đa 2 MB. Trên trang tính đầu, chọn hai cột cùng đơn vị, tiêu đề bằng chữ và tối đa 500 dòng số nguyên hiển thị. Kiểm tra thứ tự trước khi chọn tệp. Công cụ so sánh theo dòng, không ghép mã hoặc tự đổi đơn vị. Dùng giá trị nguyên lưu trong ô. Không dùng công thức, ô ngày hoặc số thập phân.
+
+Tải bảng tổng hợp và các dòng lệch trước khi đổi việc. Bảng chi tiết có số dòng gốc, hai giá trị và hiệu cột sau trừ cột trước. Hai sai lệch ngược dấu có thể bù nhau nên cần xem cả tổng độ lệch tuyệt đối. Tạo và tải báo cáo chạy ở trình duyệt, không gọi mô hình.
+
+Nếu muốn hỏi AI, đọc phần tổng hợp và đánh dấu đồng ý trước khi gửi câu hỏi. Mỗi lượt gửi dùng ngân sách của cùng cuộc trò chuyện. Khi chọn lưu tiến độ, phần tổng hợp gửi đi, câu hỏi và câu trả lời thuộc nội dung trò chuyện. Mở lại trên thiết bị khác sẽ không có tệp gốc hoặc liên kết tải. Muốn kiểm tra chi tiết, dùng bản đã tải hoặc chọn lại tệp trong việc mới.
+
+Trong **AI chọn cách phân tích hai cột Excel**, lượt trả phí đầu tiên chỉ gửi câu hỏi. Mô hình chọn phân tích tăng giảm hoặc mức tập trung của các dòng lệch. Trình duyệt tính trên hai cột đã chọn. Kiểm tra phần số liệu đề xuất và chỉ đồng ý nếu được phép chia sẻ, nhất là khi có ít dòng. Lượt viết báo cáo gửi câu hỏi ban đầu và các chỉ số đã xem, dùng chung ngân sách với lượt chọn cách tính. Dừng trước lượt này vẫn tính phí lượt đã gửi. Nếu mô hình không trả về đúng một phép tính hợp lệ, xem lại chi phí trước khi tạo việc mới. Chế độ này không lưu tiến độ trên máy chủ. Hãy tải tệp chi tiết và lưu báo cáo trước khi rời trang.
+
+Kiểm tra bằng Chrome từ thư mục gốc của kho mã. Lệnh sau dùng hồ sơ tạm, dịch vụ tài khoản cục bộ, dữ liệu mẫu và mô hình giả lập.
+
+```sh
+OMB_CDP_E2E=1 pnpm exec vitest run scripts/testing/commercial-excel.e2e.test.mjs
+```

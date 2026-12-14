@@ -1,7 +1,7 @@
 import { SandboxInvitations } from "./enrollment.mjs";
 import { payosBilling } from "./payos.mjs";
 import { exposure } from "./exposure.mjs";
-import { spendable, enabledModels } from "./allowance.mjs";
+import { spendable, enabledModels, windowsFor } from "./allowance.mjs";
 import { streamWork } from "./streaming.mjs";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -29,11 +29,13 @@ function visiblePlan(s, p) {
 }
 function account(s, owner) {
   const g = s.current(owner);
+  const windows=g && windowsFor(s,g);
   const c = s.contract(owner);
   const latest = s.catalog.read();
   const restart = s.restartable(c);
   const pinned = restart ? latest : s.catalog.read(c?.revision);
   const visible = pinned.plans.map((p, i) => visiblePlan(s, { ...p, available: latest.plans[i].available }));
+  const choices = g ? visible.find((p) => p.id === g.plan).models : enabledModels(s, s.availableModels?.() ?? models);
   const routines = !!s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_schedule_runs'");
   const routineJoin = routines ? "LEFT JOIN ai_schedule_runs z ON z.owner=r.owner AND z.id=r.id" : "";
   const kind = routines
@@ -47,9 +49,12 @@ function account(s, owner) {
     revision: latest.revision,
     contractRevision: pinned.revision,
     plans: visible,
-    models: g ? visible.find((p) => p.id === g.plan).models : enabledModels(s, models),
+    models: choices,
+    inventory: s.modelInventory?.() ?? [],
+    rates: s.modelRates?.(choices) ?? [],
     state: c?.state ?? "none",
     renew: c?.renew,
+    scheduledAction: c?.scheduledAction,
     nextAt: c?.nextAt,
     nextPlan: c?.nextPlan,
     subscribed: !!c?.subscription,
@@ -64,12 +69,14 @@ function account(s, owner) {
     period: g && {
       id: g.id,
       plan: g.plan,
+      concurrency: visible.find((p) => p.id === g.plan).concurrency,
       start: g.start,
       end: g.end,
       used: g.spent - g.pending,
       pending: g.pending,
       remaining: Math.max(0, g.credits - g.spent),
-      spendable: spendable(s, g, visible.find((p) => p.id === g.plan).models),
+      windows,
+      spendable: spendable(s, g, visible.find((p) => p.id === g.plan).models,windows),
       allowance: g.credits,
       ceiling: g.ceiling,
       frozen: g.frozen,
@@ -105,7 +112,7 @@ function dashboard(s, admin) {
   );
   const total = s.get("SELECT coalesce(sum(cost),0) AS amount FROM requests WHERE state='settled'").amount;
   const holds = s.all(
-    `SELECT r.owner,r.id,r.created,e.generation,e.reported,a.held,q.attempts,q.nextAt FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id LEFT JOIN ai_retries q ON q.owner=r.owner AND q.request=r.id WHERE r.state='held'`,
+    `SELECT r.owner,r.id,r.created,e.generation,e.reported,a.held,x.observed,q.attempts,q.nextAt FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id LEFT JOIN ai_retries q ON q.owner=r.owner AND q.request=r.id LEFT JOIN ai_cost_excess x ON x.owner=r.owner AND x.request=r.id WHERE r.state='held'`,
   );
   const terms = new Map();
   const amount = ({ revision, plan }) => {
@@ -139,7 +146,7 @@ function dashboard(s, admin) {
      FROM ai_contracts c LEFT JOIN grants g ON g.orderId=c.orderId LEFT JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_keys k ON k.grantId=g.id ORDER BY g.spent DESC LIMIT 200`),
     events: s.all("SELECT id,kind,state,attempts FROM ai_events WHERE state<>'processed' LIMIT 100"),
     catalog: s.catalog.read(),
-    models,
+    models: [...new Set([...(s.availableModels?.() ?? models), ...s.catalog.read().plans.flatMap(p => p.models)])].filter(m => m !== "*"),
     policy: s.referrals.policy(),
     adjustments: s.all(
       `SELECT r.*,p.frozen,g.spent,c.amount eligibleCommission,i.amount recorded FROM ai_retained r JOIN grants g ON g.payment=r.payment JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_commissions c ON c.payment=r.payment LEFT JOIN ai_payout_items i ON i.payment=r.payment ORDER BY p.frozen DESC,r.rowid DESC LIMIT 100`,
@@ -170,7 +177,10 @@ export function accountServer(
     ["/payos-ui.js", "payos-ui.js"],
     ["/usage-ui.js", "usage-ui.js"],
     ["/work-ui.js", "work-ui.js"],
+    ["/memory-ui.js", "memory-ui.js"],
     ["/recurring-ui.js", "recurring-ui.js"],
+    ["/workbook.js", "workbook.js"],
+    ["/sheet-ui.js", "sheet-ui.js"],
     ["/sheet-worker.js", "sheet-worker.js"],
     ["/account.css", "account.css"],
     ["/checkout", "checkout.html"],
@@ -324,7 +334,8 @@ export function accountServer(
                 "checkout",
                 "inference",
                 ...config.owners.map((o) => "owner:" + o),
-                ...models.map((m) => "model:" + m),
+                ...(s.availableModels?.() ?? models).map((m) => "model:" + m),
+                ...s.all("SELECT scope FROM ai_controls WHERE scope LIKE 'model:%'").map(r => r.scope),
               ].includes(subject),
             );
             if (action === "resume" && subject === "checkout") {

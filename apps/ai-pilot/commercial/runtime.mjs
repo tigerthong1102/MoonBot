@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { commercialLedger } from "./checkpoint.mjs";
 import { periods, requireState } from "./periods.mjs";
 import { billing } from "./paddle.mjs";
-import { inference, availableRoutes } from "./inference.mjs";
+import { inference } from "./inference.mjs";
 import { accountServer } from "./account.mjs";
 
 import { consumption, bindIssuer } from "./consumption.mjs";
@@ -26,7 +26,7 @@ export function serveCommercial(env, mobile) {
   requireState(env.PADDLE_ENVIRONMENT === "sandbox", "sandbox_only");
   const authority = commercialLedger(env, "serve");
   try {
-    const s = periods(authority.ledger, env.PADDLE_ENVIRONMENT);
+    const s = periods(authority.ledger, env.PADDLE_ENVIRONMENT, { followWorkspace: true });
     const raw = JSON.parse(readFileSync(env.AI_CONFIG, "utf8"));
     requireState(raw.environment === "sandbox" && env.PADDLE_WEBHOOK_SECRET?.startsWith("pdl_ntfset_"));
     stagingAudience(raw);
@@ -54,23 +54,26 @@ export function serveCommercial(env, mobile) {
     };
     let checking;
     const update = () => {
-      checking ??= availableRoutes()
+      checking ??= ai.refreshRoutes()
         .then(remember, () => remember([]))
         .finally(() => {
           checking = undefined;
         });
     };
     const verify = async (plan, owner) => {
-      const result = await preflight(raw, env);
+      const result = await preflight(raw, env, undefined, ids => {
+        const contract = plan && s.contract(owner);
+        const revision = contract && !s.restartable(contract) ? contract.revision : undefined;
+        const offer = s.catalog.read(revision).plans.find(p => p.id === plan);
+        return enabledModels(s, plan ? offer?.models ?? [] : ids, ids);
+      });
       remember(result.routes);
       if (plan) {
         const contract = s.contract(owner);
         const pinned = contract && !s.restartable(contract) ? contract.revision : undefined;
+        const offer = s.catalog.read(pinned).plans.find((p) => p.id === plan);
         requireState(
-          s.catalog
-            .read(pinned)
-            .plans.find((p) => p.id === plan)
-            ?.models.some((m) => enabledModels(s, [m], result.routes).length),
+          offer && enabledModels(s, offer.models, result.routes).length,
           "model_unavailable",
         );
       }

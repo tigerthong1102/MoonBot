@@ -62,10 +62,12 @@
               >Cách làm việc<select name="kind">
                 <option value="chat">Trò chuyện · nhớ tối đa 4 lượt gần nhất</option>
                 <option value="team">5 vai trò cùng phân tích và tổng hợp · 6 bước</option>
+                <option value="compare">Đối chiếu hai cột Excel · hỏi AI nếu cần</option>
+                <option value="workbook">AI chọn cách phân tích hai cột Excel · 2 bước</option>
                 <option value="sheet">Tính và báo cáo một cột số nguyên · 2 bước</option>
               </select></label
             >
-            <label>Mô hình<select name="model"></select></label>
+            <label>Mô hình<select name="model" required></select></label>
             <label
               >Chi tối đa cho việc này (USD)<input
                 name="budget"
@@ -77,21 +79,73 @@
                 required
             /></label>
             <div id="workSheet" hidden>
-              <p>
-                Chọn cột ở trang tính đầu tiên. Bỏ dòng tiêu đề. Tệp được đọc tại máy. Chỉ nội dung ô xem trước
-                được gửi sau khi bạn bấm gửi.
-              </p>
-              <label>Cột Excel<input name="column" value="A" pattern="[a-zA-Z]{1,3}" maxlength="3" /></label>
-              <label>Chọn bảng tính hoặc dán số bên dưới<input name="book" type="file" accept=".xlsx" /></label>
+              <p id="analysisHint" hidden>Lượt đầu chỉ gửi câu hỏi để AI chọn cách phân tích. Máy sẽ tính phần tăng giảm hoặc các mức lệch lớn nhất. Xem số liệu rồi quyết định có gửi để AI viết báo cáo. Mỗi lượt đều tính vào gói. Việc này chỉ tiếp tục ở đây.</p>
+              <p id="singleHint">Chọn một cột hoặc dán số bên dưới. Chỉ các số xem trước được gửi cho AI.</p>
+              <p id="compareHint" hidden>So sánh từng dòng theo thứ tự có sẵn. Báo cáo lấy cột thứ hai trừ cột đầu. Hãy kiểm tra hai cột cùng đơn vị và đã khớp dòng.</p>
+              <p>Chọn tệp .xlsx tối đa 2 MB. Trang tính đầu cần một dòng tiêu đề bằng chữ và tối đa 500 dòng số nguyên, không có công thức hay dòng ẩn.</p>
+              <div class="row">
+                <label>Cột Excel<input name="column" value="A" pattern="[a-zA-Z]{1,3}" maxlength="3" /></label>
+                <label id="compareSecond" hidden>Cột thứ hai<input name="against" value="B" pattern="[a-zA-Z]{1,3}" maxlength="3" required /></label>
+              </div>
+              <label>Bảng tính trên thiết bị<input name="book" type="file" accept=".xlsx" /></label>
+              <div id="compareResult" hidden>
+                <strong>Tổng hợp tại máy</strong>
+                <pre id="comparePreview" aria-live="polite"></pre>
+                <a id="compareDownload" download="StartupBot-doi-chieu.xlsx">Tải tổng hợp và các dòng lệch (.xlsx)</a>
+                <p>Tệp chi tiết chỉ có ở đây đến khi bạn đổi việc hoặc rời trang. Số tổng hợp có thể tiết lộ giá trị riêng lẻ nếu bảng ít dòng.</p>
+                <div id="analysisResult" hidden>
+                  <strong>Số liệu đề xuất gửi cho AI</strong>
+                  <pre id="analysisPreview" aria-live="polite"></pre>
+                  <label class="workRemember"><input type="checkbox" name="approveMetrics"/> Tôi đồng ý gửi số liệu này cùng câu hỏi ban đầu để viết báo cáo.</label>
+                </div>
+                <label class="workRemember" id="compareConsent"><input type="checkbox" name="shareSummary"/> Gửi phần tổng hợp trên cùng câu hỏi cho AI. Tệp và chi tiết từng dòng ở lại thiết bị.</label>
+              </div>
             </div>
             <label>Nội dung gửi cho AI<textarea name="text" rows="4" required maxlength="6000"></textarea></label>
+            <div id="parallelOption" hidden>
+              <label class="workRemember"><input type="checkbox" name="parallel"/> Chạy đồng thời 5 vai trò</label>
+              <p>Cần ngân sách tác vụ từ 0,10 USD. Các lượt đã gửi vẫn có thể tính phí nếu bạn dừng. Chế độ này không lưu tiến độ để đổi thiết bị.</p>
+            </div>
             <label class="workRemember"><input type="checkbox" name="saveProgress"/> Lưu nội dung và kết quả đã mã hóa trên máy chủ để tiếp tục trên thiết bị khác, tối đa 24 giờ trong kỳ này.</label>
             <p id="workStatus" role="status"></p>
             <button id="runWork">Gửi cho AI</button>
           </form>
           <button id="stopWork" hidden>Dừng bước tiếp theo</button>
+          <button id="backWork" hidden>Quay lại việc trước</button>
           <button id="newWork" hidden>Việc mới</button>
           <button id="saveWork" hidden>Lưu kết quả dạng văn bản</button>
+        </section>
+        <section>
+          <details id="memoryPanel">
+            <summary>Ghi chú cá nhân</summary>
+            <p>Soạn, mở và tải ghi chú trên máy miễn phí. Hãy tải tệp để giữ lại sau khi thoát.</p>
+            <button type="button" id="memoryCopy">Lấy nội dung trò chuyện đang mở</button>
+            <label>Mở tệp chữ UTF-8 trên máy (.txt, tối đa 6.000 ký tự và 24.000 byte)
+              <input type="file" id="memoryFile" accept=".txt" />
+            </label>
+            <label>Ghi chú của bạn<textarea id="memoryText" rows="5" maxlength="6000" autocomplete="off" spellcheck="false"></textarea></label>
+            <button type="button" id="memoryUndo" hidden>Hoàn tác thay ghi chú</button>
+            <button type="button" id="memorySave">Tải ghi chú (.txt)</button>
+            <button type="button" id="memoryInsert">Chèn vào ô trò chuyện</button>
+            <button type="button" id="memoryClear">Xóa khỏi trang</button>
+            <p id="memoryStatus" role="status"></p>
+            <form id="memoryExtract" hidden>
+              <h2>Nhờ AI rút ý chính</h2>
+              <p>Chỉ gửi phần ghi chú bên trên, tối đa 6.000 byte. Xóa chi tiết riêng tư trước khi gửi. Mỗi lần rút ý tính vào gói AI.</p>
+              <label>Mô hình<select name="model" required></select></label>
+              <label>Chi tối đa cho một lần (USD)
+                <input name="budget" type="number" min="0.001" max="0.2" step="0.001" value="0.01" required />
+              </label>
+              <label class="workRemember"><input type="checkbox" name="approved" required /> Tôi đồng ý gửi nội dung này cho AI theo mức chi đã chọn.</label>
+              <button id="memorySubmit" disabled>Rút ý chính một lần</button>
+            </form>
+            <p id="memoryCost" role="status"></p>
+            <div id="memoryResult" hidden>
+              <label>Bản AI đề xuất · kiểm tra và sửa trước khi dùng<textarea id="memorySuggestion" rows="5" autocomplete="off" spellcheck="false"></textarea></label>
+              <button type="button" id="memoryRestore" hidden>Khôi phục đề xuất trước</button>
+              <button type="button" id="memoryApply">Thay ghi chú bằng bản đã kiểm tra</button>
+            </div>
+          </details>
         </section>
         <section>
           <h2>Trợ lý công việc</h2>
@@ -109,7 +163,7 @@
                 <option value="plan">Lập kế hoạch</option>
               </select></label
             >
-            <label>Mô hình<select name="model"></select></label>
+            <label>Mô hình<select name="model" required></select></label>
             <label
               >Nội dung hoặc yêu cầu chỉnh sửa<textarea
                 name="text"

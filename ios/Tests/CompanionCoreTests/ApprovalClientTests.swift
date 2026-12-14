@@ -243,6 +243,15 @@ final class ApprovalClientTests: XCTestCase {
         } catch is URLError {}
     }
 
+    func testPaidModelRefreshNeverSubstitutesAnotherRoute() throws {
+        let plan = try JSONDecoder().decode(CompanionClient.PlanUsage.self, from: Data(
+            #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":0,"pending":0,"remaining":100,"active":true,"models":["mini","other"]}"#.utf8
+        ))
+        XCTAssertEqual(plan.selectedModel("nano"), "")
+        XCTAssertEqual(plan.selectedModel(""), "")
+        XCTAssertEqual(plan.selectedModel("other"), "other")
+    }
+
     func testCommercialUsageAndDraft() async throws {
         let plan = #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"spendable":20,"active":true,"models":["small"]}"#
         let body = #"{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":"# + plan + "}"

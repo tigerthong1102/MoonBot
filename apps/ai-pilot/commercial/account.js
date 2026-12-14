@@ -1,6 +1,6 @@
 import { vnd, payos, payosRateSettings } from "./payos-ui.js";
 import { routinePanel } from "./recurring-ui.js";
-import { workPanel } from "./work-ui.js";
+import { workPanel, populateModels } from "./work-ui.js";
 import { accountLookup } from "./account-lookup-ui.js";
 const el = (id) => document.getElementById(id);
 const usd = (n) =>
@@ -140,6 +140,7 @@ function bind(e, fn, type = "click") {
       msg(error.message);
     } finally {
       button.disabled = false;
+      if (e === el("draft") || e === el("work")) e.elements.model.onchange?.();
     }
   });
 }
@@ -180,6 +181,7 @@ function resetTask() {
   el("resetTask").hidden = true;
   el("draft").reset();
   el("draft").elements.task.disabled = false;
+  el("draft").elements.model.onchange?.();
 }
 bind(el("resetTask"), resetTask);
 bind(
@@ -187,6 +189,7 @@ bind(
   async () => {
     const { text, model } = fields("draft");
     const form = el("draft").elements;
+    if (!model) return;
     const task = form.task.value;
     if (!text.trim() || new TextEncoder().encode(text + previous).length > 12000)
       throw new Error(errors.invalid_draft);
@@ -676,10 +679,12 @@ async function refresh() {
   const select = el("draft").elements.model;
   el("draft").hidden = !a.models.length;
   if (!a.models.length) node(summary, "p", "Tạm dừng trợ lý. Chưa có mô hình khả dụng.");
-  const chosen = select.value;
-  select.replaceChildren();
-  for (const model of a.models) node(select, "option", model);
-  if (a.models.includes(chosen)) select.value = chosen;
+  populateModels(select, a);
+  const updateDraft = () => {
+    el("draft").querySelector("button").disabled = select.disabled || !select.value;
+  };
+  select.onchange = updateDraft;
+  updateDraft();
   el("plans").replaceChildren();
   for (const p of a.plans) {
     const card = offerCard(el("plans"), p);

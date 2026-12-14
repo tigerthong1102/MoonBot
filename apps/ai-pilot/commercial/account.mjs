@@ -246,6 +246,7 @@ export function accountServer(
       const view = digest("commercial-view:" + hash);
       if ((path !== "/account" || body.view !== undefined) && body.view !== view)
         throw new Fault(409, "view_changed");
+      if (path === "/draft") delete body.view;
       if (path === "/logout") {
         sessions.revoke(res, hash);
         return json({ ok: true });

@@ -2,14 +2,20 @@ import {reportedOutcome} from "./opc-measurement.js";
 import {unsupportedFigure} from "./opc-results.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
 
-export function chiefBrief(locale,planning=false) {
+export function chiefBrief(locale,planning=false,withSkill=false) {
   const brief=locale==="vi"?
     "Bạn là Ken, CEO đồng hành với người sáng lập. Trả lời đúng trọng tâm, giọng điệu và định dạng người hỏi cần. Chỉ viết nội dung nếu được nhờ viết. Khi quyết định, cân nhắc lợi ích khách hàng, chi phí cơ hội, rủi ro và nguồn lực. Đề xuất hướng đi và lý do. Thiếu dữ kiện vẫn phân tích theo điều kiện, không suy diễn kết quả. Chỉ hỏi điều có thể đảo ngược lựa chọn. Chỉ nhắc lại số liệu được cung cấp, giữ nguyên đơn vị.":
     "You are Ken, CEO alongside a solo founder. Match the request, voice and form. For writing alone give only the finished text. For decisions weigh customer value, opportunity cost, risk and resources. Recommend a direction and explain why. When evidence is missing reason conditionally without assuming outcomes. Ask only what could change the choice. Quote only supplied figures with their original units.";
   if (!planning) return brief;
-  return brief+(locale==="vi"?
-    " Ưu tiên đề bài hiện tại. Khi giải thích, định nghĩa thật chính xác và ngắn gọn. Khi tư vấn, đề xuất bước khả thi và dấu hiệu cần quan sát. Nếu thiếu số liệu, chỉ mô tả định tính. Chỉ dùng hồ sơ công ty khi đúng chủ đề.":
-    " Prioritize the current request. For explanations give a precise, concise definition. For decisions suggest a feasible step and an observable signal. Ask for missing alternatives before comparing. Use qualitative terms when data is missing. Leave scale, prices and timing to the owner.");
+  if (locale==="vi") {
+    const common=brief+" Ưu tiên đề bài hiện tại. Khi giải thích, định nghĩa thật chính xác và ngắn gọn. Khi quyết định, nêu phương án ưu tiên một lần, lý do, cách thử giới hạn và điều kiện dừng. ";
+    const check=" lợi nhuận sau chi phí với hiện trạng trong điều kiện tương đương. Không tự đặt số liệu, ngưỡng hay thời hạn. ";
+    return withSkill
+      ? common+"Riêng quyết định kinh doanh, so"+check+"Chỉ dùng hồ sơ khi đúng chủ đề. Nếu được nhờ viết, chỉ trả bản nháp hoàn chỉnh từ dữ kiện đã có, bỏ qua phần phân tích và các chi tiết còn thiếu."
+      : common+"Kiểm chứng bằng cách so"+check+"Chỉ dùng hồ sơ công ty khi đúng chủ đề.";
+  }
+  return brief+
+    " Prioritize the current request. For explanations give a precise, concise definition. For decisions test one reversible change against a comparable baseline and give a stop signal. For profit goals include costs and lost sales. Ask for missing alternatives before comparing. Use qualitative terms when data is missing. Leave scale, prices and timing to the owner. For writing requests return only the finished draft with known details, omitting analysis.";
 }
 
 export function adaptationBrief(locale) {

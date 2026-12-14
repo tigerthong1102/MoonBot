@@ -5,6 +5,16 @@ import {isSkillName,parseSkillMd,scanSkillText} from "../shared/skill-md.ts";
 
 const normalized=s=>s.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
 const matches=(text,term)=>term.length>=3 && (" "+normalized(text)+" ").includes(" "+normalized(term)+" ");
+// A generic fragment like “a page” also occurs in unrelated writing requests.
+function relevance(skill,text) {
+  let best=0;
+  for (const term of skill.terms) {
+    if (!matches(text,term)) continue;
+    const words=normalized(term).split(" ").filter(w=>!/^(?:a|an|the|of|my|for|to|with|that|page|app|uma?|o|de|bài)$/u.test(w));
+    if (words.length) best=Math.max(best,words.length);
+  }
+  return best;
+}
 const blocked=/ignore (?:all |any )?(?:previous|prior|system)|system prompt|exfiltrat|\b(?:password|secret|token|credentials?)\b|\b(?:exec|eval|curl|wget|sudo|powershell)\b|\p{Cf}/iu;
 const sha=text=>createHash("sha256").update(text).digest("hex");
 function guide(raw,source,name,terms,automatic=false,trusted=false) {
@@ -92,7 +102,11 @@ export function companySkills(root,http) {
   }
   function pick(record,goal,digest) {
     if(digest===null) return;
-    return all(record).find(s=>s.automatic && (digest?s.digest===digest:s.terms.some(t=>matches(goal,t))));
+    const enabled=all(record).filter(s=>s.automatic);
+    if (digest) return enabled.find(s=>s.digest===digest);
+    const ranked=enabled.map(skill=>({skill,score:relevance(skill,goal)})).sort((a,b)=>b.score-a.score);
+    // Leave tied matches for the owner's explicit choice.
+    if (ranked[0]?.score && ranked[0].score!==ranked[1]?.score) return ranked[0].skill;
   }
   async function handle(body,record,execute,signal) {
     const {id,revision,action,term}=body;
@@ -113,8 +127,9 @@ export function companySkills(root,http) {
       if(body.share!==true || !/^[\p{L}\p{N}][\p{L}\p{N} -]{2,47}$/u.test(term)) return {error:"opc_invalid"};
       items=await remote(http,term,AbortSignal.any([signal,AbortSignal.timeout(12000)]));
     } else {
-      items=all(record).filter(s=>s.terms.some(t=>matches(term,t)) || matches(s.name,term) ||
-        matches(s.description,term)).slice(0,5);
+      items=all(record).map(skill=>({skill,score:relevance(skill,term)}))
+        .filter(({skill,score})=>score || matches(skill.name,term) || matches(skill.description,term))
+        .sort((a,b)=>b.score-a.score).slice(0,5).map(row=>row.skill);
     }
     if(signal.aborted) return {error:"opc_changed"};
     return {data:items.map(skill=>{

@@ -5,13 +5,15 @@ description: "Show how a social post will look on each platform, with show_html:
 
 # Social post previews
 
-Whenever you write a social post, show it as it will look. Don't ask first, and don't wait for an answer: show the preview and
-carry on with the work. It's for social posts only, so skip it for a blog post or an article.
+## Planning guidance
+Write for the requested platform and audience. Lead with one concrete benefit or detail from the brief, then add context and one realistic next step. Keep claims, dates, prices and names tied to approved material. Leave out missing details. Produce a draft for review without scheduling or publishing it.
+
+## Preview
+Whenever you write a social post, show it as it will look. Don't ask first, and don't wait for an answer: show the preview and carry on with the work. It's for social posts only, so skip it for a blog post or an article.
 
 ## Fill the template
 
-`posts.html` sits next to this guide, in the folder named by this skill's `root`. Copy it to your working folder and replace
-only the JSON in the `posts-data` block at the top. Keep the rest, including the licence notice at the top of the file.
+Copy `posts.html` from the skill root. Replace only the JSON in `posts-data`. Keep the licence notice and everything else.
 
 ```json
 {

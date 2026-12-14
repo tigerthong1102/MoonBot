@@ -106,3 +106,19 @@ it("reviews a public SKILL.md snapshot during GitHub throttling without fetching
   expect(execute.mock.calls[0][4][0].digest).toBe(item.digest);
   expect(http).toHaveBeenCalledTimes(3);
 });
+
+it("chooses relevant guidance without sending ambiguous writing or mixed goals to an arbitrary skill",async()=>{
+  const http=vi.fn();
+  const skills=companySkills("skills",http);
+  expect(skills.pick({},"Write a page of my memoir")).toBeUndefined();
+  expect(skills.pick({},"Prepare a page for a video ad").name).toBe("video-studio");
+  expect(skills.pick({},"Viết bài Facebook về lớp gốm").name).toBe("social-posts");
+  expect(skills.pick({},"Criar um vídeo para a loja").name).toBe("video-studio");
+  expect(skills.pick({},"Vẽ biểu đồ doanh số").excerpt).toContain("missing values");
+  const term="Prepare a storyboard and dashboard";
+  const {data}=await skills.handle({term},{},null,signal);
+  expect(data.map(x=>x.name).sort()).toEqual(["data-dashboards","video-studio"]);
+  expect(skills.pick({},term)).toBeUndefined();
+  expect(skills.pick({},term,data[1].digest).name).toBe(data[1].name);
+  expect(http).not.toHaveBeenCalled();
+});

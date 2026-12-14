@@ -1575,3 +1575,11 @@ it.each(["Chỉ tư vấn, không đăng bài.","Advice only."])("keeps the sele
   expect(calls[0].data.skillReference).toBeTruthy();
   expect(calls[0].model).toBe(model);
 });
+
+it.each([true,false])("explains a withheld decision even when there are no drafts (vi=%s)",async vi=>{
+  const {reviewAdvice}=await import("./opc-results.mjs");
+  const summary=reviewAdvice({answer:"Change at 31%."},vi,()=>false,"Which option?",{});
+  expect(summary.replaced).toEqual(["decision"]);
+  expect(summary.decision).toContain(vi?"chưa thể xác minh":"could not be verified");
+  expect(summary.decision).not.toMatch(/bản nháp|draft|31/);
+});

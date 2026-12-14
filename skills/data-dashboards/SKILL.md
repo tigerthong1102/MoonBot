@@ -5,6 +5,12 @@ description: "Build a fast, good-looking page: a data dashboard, or any page mad
 
 # Data dashboards and pages
 
+## Planning guidance
+
+Start from the decision the reader needs to make. Identify the metric, source, unit, period and comparison. Use a line for change over time or bars for category differences. Distinguish missing values from zero. If the owner has not supplied data, describe the layout and required inputs without inventing observations.
+
+## Preview
+
 A page made with `show_html` shows in the chat as one card. The person watches it appear, steps back through
 its versions, opens it full screen, shares it at a public link, and points at a part to change: their next
 message then says what they pointed at (a tag, its text, a CSS selector and a bit of its HTML). Change exactly

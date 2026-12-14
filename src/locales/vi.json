@@ -3947,6 +3947,7 @@
   "onboarding.welcome.connect": "Kết nối một AI để bắt đầu.",
   "onboarding.meet.setupLater": "Thiết lập sau",
   "onboarding.meet.connectAi": "Kết nối một AI",
+  "onboarding.meet.orConnect": "Hoặc kết nối bằng",
   "onboarding.meet.emailSignup": "Đăng ký bằng email",
   "onboarding.meet.connectNamed": "Kết nối {name}",
   "onboarding.meet.signIn": "Đăng nhập bằng {name}",

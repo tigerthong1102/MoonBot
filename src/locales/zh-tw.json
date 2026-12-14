@@ -3928,6 +3928,7 @@
   "onboarding.welcome.connect": "連接 AI 即可開始。",
   "onboarding.meet.setupLater": "稍後設定",
   "onboarding.meet.connectAi": "連接 AI",
+  "onboarding.meet.orConnect": "或連接以下服務",
   "onboarding.meet.emailSignup": "使用電子郵件註冊",
   "onboarding.meet.connectNamed": "連接 {name}",
   "onboarding.meet.signIn": "使用 {name} 登入",

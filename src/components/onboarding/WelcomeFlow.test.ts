@@ -256,6 +256,7 @@ describe("with no AI working yet", () => {
     expect(host.querySelectorAll("[data-primary]")).toHaveLength(1);
     expect(host.querySelector("[data-primary]")?.textContent).toBe("Sign up with email");
     expect(button("Claude")).toBeDefined();
+    expect(text()).toContain("Or connect with");
     expect(open).not.toHaveBeenCalled();
     await press("Sign up with email");
     expect(open).toHaveBeenCalledOnce();
@@ -263,6 +264,7 @@ describe("with no AI working yet", () => {
     state.mockResolvedValue("member@example.test");
     await act(async () => { onChange.mock.calls[0]![0](); });
     expect(button("Sign up with email")).toBeUndefined();
+    expect(text()).not.toContain("Or connect with");
     expect(button("Claude")).toBeDefined();
   });
 

@@ -47,6 +47,7 @@ function useEmailSignup() {
         <Mail size={16} aria-hidden="true" />
         {t("onboarding.meet.emailSignup")}
       </button>
+      <p className="mt-3 text-[12px] leading-4 text-ink-secondary">{t("onboarding.meet.orConnect")}</p>
       {error && <p role="alert" className="mt-2 text-[13px] text-danger">{t("settings.account.connectionFailed")}</p>}
     </div>
   );
@@ -137,7 +138,7 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
         </h1>
         <p className="mt-2 max-w-[420px] text-[14px] leading-5 text-ink-secondary">{t("onboarding.welcome.connect")}</p>
         {emailSignup}
-        <div data-first-ais="" className="mt-3 flex w-[460px] max-w-full flex-wrap items-center justify-center gap-2">
+        <div data-first-ais="" className="mt-3 flex w-[570px] max-w-full flex-wrap items-center justify-center gap-2">
           {shown.map(({ kind, instance }, index) => (
             <SignInPill key={kind} pill={pills[kind]} instance={instance} quiet={emailSignup !== null || index > 0} compact={first.length > 0}
               name={kind === "chatgpt" ? t("cloudSignIn.codex") : undefined}

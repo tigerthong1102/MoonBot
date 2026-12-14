@@ -4588,6 +4588,7 @@
   "onboarding.meet.otherWays": "Autres modes de connexion",
   "onboarding.meet.setupLater": "Configurer plus tard",
   "onboarding.meet.connectAi": "Connecter une IA",
+  "onboarding.meet.orConnect": "Ou se connecter avec",
   "onboarding.meet.emailSignup": "S’inscrire par e-mail",
   "onboarding.meet.connectNamed": "Connecter {name}",
   "onboarding.meet.signIn": "Se connecter avec {name}",

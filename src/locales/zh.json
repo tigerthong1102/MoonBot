@@ -3743,6 +3743,7 @@
   "onboarding.welcome.connect": "连接一个 AI 即可开始。",
   "onboarding.meet.setupLater": "稍后设置",
   "onboarding.meet.connectAi": "连接一个 AI",
+  "onboarding.meet.orConnect": "或连接以下服务",
   "onboarding.meet.emailSignup": "使用邮箱注册",
   "onboarding.meet.connectNamed": "连接 {name}",
   "onboarding.meet.signIn": "使用 {name} 登录",

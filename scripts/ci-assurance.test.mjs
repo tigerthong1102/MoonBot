@@ -1,7 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { it, expect } from "vitest";
 import { parse } from "yaml";
+import { electronBatches, runElectronTests } from "./ci-electron-tests.mjs";
 import { inventory } from "./ci-discovery.mjs";
 import { nativeRequired } from "./ci-native.mjs";
 import { checkpointJobs, completeJobs, integrationPassed, verifiedCommit, ciOutputs, MAIN_SCOPE, WINDOWS_OS, moveLinuxIntoStatic } from "./ci-scope.mjs";
@@ -114,4 +115,22 @@ it("requires the successful consolidated plan check, Windows shards and all rema
   expect(integrationPassed([...jobs, boat], true)).toBe(false);
   expect(integrationPassed([...jobs, { ...boat, steps: [] }], false)).toBe(false);
   expect(integrationPassed([...jobs.slice(1), boat], false)).toBe(false);
+});
+
+it("runs the Windows lease probe alone and preserves failures and every other Electron test", () => {
+  const files = readdirSync("electron").filter(name => name.endsWith(".node-test.mjs")).map(name => "electron/" + name);
+  const lease = "electron/data-dir-lease-windows.node-test.mjs";
+  const extra = "electron/new test.node-test.mjs";
+  files.push(extra);
+  expect(electronBatches("linux", files)).toEqual([files]);
+  expect(electronBatches("darwin", files)).toEqual([files]);
+  expect(() => electronBatches("win32", [extra])).toThrow("missing");
+  expect(() => electronBatches("win32", [])).toThrow("No Electron");
+  for (const statuses of [[1, 0], [0, 1], [null, 0], [0, 0]]) {
+    const batches = [];
+    const code = runElectronTests("win32", files, batch => ({ status: statuses[batches.push(batch) - 1] }));
+    expect(batches[0]).toEqual([lease]);
+    expect(batches[1]).toEqual(files.filter(file => file !== lease));
+    expect(code).toBe(statuses.every(status => status === 0) ? 0 : 1);
+  }
 });

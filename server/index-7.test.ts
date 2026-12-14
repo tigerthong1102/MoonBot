@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { noHostContainerEnv } from "./testing/container-env.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { openSse } from "./testing/sse.ts";
 import { type PhoneSecretContext } from "./phone-secret.ts";
@@ -388,6 +389,9 @@ describe("harness HTTP API", () => {
           ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}),
           ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
           ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
+          ...noHostContainerEnv(isolatedHome),
+          OMB_DISABLE_MODEL_MANIFEST_FETCH: "1",
+          OMB_DISABLE_ANNOUNCEMENTS: "1",
           HOME: isolatedHome,
           USERPROFILE: isolatedHome,
           OMB_PORT: String(isolatedPort),
@@ -400,6 +404,7 @@ describe("harness HTTP API", () => {
         stdio: ["ignore", "pipe", "pipe"],
       },
     );
+    isolatedChild.stdout!.resume();
     isolatedChild.stderr!.on("data", (chunk) => (isolatedStderr += chunk));
     const isolatedApi = async (method: string, path: string, body?: unknown): Promise<{
       status: number;

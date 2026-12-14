@@ -1,34 +1,68 @@
+import { unlockProfile } from "./opc-profile.mjs";
+import { localDrafts } from "./opc-ollama.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { companyStore } from "../apps/ai-pilot/opc.mjs";
 import { Fault } from "../apps/ai-pilot/ledger.mjs";
 
-export function openLocalCompany(directory) {
+export function openLocalCompany(directory, http = fetch, locked = true) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
-  const db = new DatabaseSync(join(directory, "companies.sqlite"));
+  if (!locked) return workspace(join(directory,"companies.sqlite"),http,"desktop");
+  let active,closed=false,opening=false;
+  return {
+    close(){closed=true;active?.close();active=undefined;},
+    async run(body) {
+      const denied={error:"opc_locked"};
+      if (closed || opening || !body) return denied;
+      if (active) return active.run(body);
+      if (body.action!=="unlock") return denied;
+      opening=true;
+      try {
+        const store=body.sample===true ? workspace(join(directory,"companies.sqlite"),http,"desktop") :
+          await unlockProfile(directory,body,()=>closed,(owner,save,load,current)=>workspace(":memory:",http,owner,save,load,current));
+        if (closed) { store.close();return denied; }
+        active=store;
+        return {data:{unlocked:true}};
+      } catch { return denied; }
+      finally { opening=false; }
+    },
+  };
+}
+
+function workspace(file,http,owner,save,load,current) {
+  const db = new DatabaseSync(file);
   let company;
   try {
     db.exec("PRAGMA secure_delete=ON");
     company = companyStore(db, { localOnly: true });
+    load?.(db);
   } catch (error) {
     db.close();
     throw error;
   }
+  const drafts=localDrafts(http,id=>execute({action:"read",id}).data,execute);
   return {
-    close: () => db.close(),
+    close() { drafts.close(); db.close(); },
     run(body) {
       if (!body || typeof body !== "object" || Array.isArray(body) ||
           Object.hasOwn(body,"account") || Object.hasOwn(body,"owner")) return { error: "opc_invalid" };
-      try {
-        db.exec("BEGIN IMMEDIATE");
-        const data = company("desktop", body, { freshDraft: true });
-        db.exec("COMMIT");
-        return { data };
-      } catch (error) {
-        if (db.isTransaction) db.exec("ROLLBACK");
-        return { error: error instanceof Fault ? error.message : "error" };
-      }
+      if (body.action==="localDraft") return drafts.generate(body);
+      return execute(body);
     },
   };
+  function execute(body,generated) {
+    try {
+      current?.();
+      db.exec("BEGIN IMMEDIATE");
+      const before=db.prepare("SELECT total_changes() n").get().n;
+      const data = company(owner, body, { freshDraft: true, generated });
+      if (save && db.prepare("SELECT total_changes() n").get().n!==before) save(db);
+      db.exec("COMMIT");
+      return { data };
+    } catch (error) {
+      if (db.isTransaction) db.exec("ROLLBACK");
+      return { error: error instanceof Fault ? error.message : "error" };
+    }
+  }
 }

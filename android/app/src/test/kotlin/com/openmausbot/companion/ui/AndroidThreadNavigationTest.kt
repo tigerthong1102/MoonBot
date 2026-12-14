@@ -506,6 +506,14 @@ class AndroidThreadNavigationTest {
 
     @Test
     fun `native Today releases a cancelled save after the client changes under the same connection ID`() {
+        fun removeMorning() {
+            compose.mainClock.advanceTimeBy(1_000)
+            compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+            val remove = compose.onNodeWithText("Remove Morning")
+            remove.performScrollTo()
+            compose.mainClock.advanceTimeBy(1_000)
+            remove.assertIsDisplayed().performClick()
+        }
         val replacing = CompletableDeferred<Unit>()
         val resume = CompletableDeferred<Unit>()
         mount(mobile = true, beforeConnectionSave = { replacing.complete(Unit); resume.await() }) {
@@ -513,7 +521,7 @@ class AndroidThreadNavigationTest {
         }
         compose.onNodeWithText("Today and reminders").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Remove Morning").performClick()
+        removeMorning()
         compose.runOnIdle { assertTrue(scene.session.updateAddress(server.url("/").toString())) }
         compose.waitUntil(5_000) { replacing.isCompleted }
         compose.mainClock.advanceTimeBy(10_100)
@@ -523,8 +531,11 @@ class AndroidThreadNavigationTest {
         assertEquals("thread-fixture", scene.session.connection.value?.id)
         compose.onNodeWithText("Today and reminders").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Remove Morning").performClick()
+        removeMorning()
         compose.onNodeWithText("Undo removal within 10 seconds").performScrollTo().assertIsDisplayed().performClick()
+        compose.mainClock.advanceTimeBy(10_100)
+        compose.onNodeWithText("Remove Morning").assertExists()
+        assertTrue(requests.none { it.path == "/api/reminders/remove" })
     }
 
     @Test

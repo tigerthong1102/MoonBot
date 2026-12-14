@@ -1,8 +1,8 @@
+import { heldExposure } from "./cost-risk.mjs";
 import { sandboxKeyLimit, sandboxTotalLimit } from "./allowance.mjs";
 import { Fault } from "../ledger.mjs";
 
-// Credit is rounded down and usage up before subtraction, including sub-micro costs.
-function usd(value, up = false) {
+export function usdMicros(value, up = false) {
   if (!Number.isFinite(value) || value < 0) throw new Fault(503, "funding_unknown");
   const [mantissa, exponent = "0"] = String(value).split("e");
   const [whole, fraction = ""] = mantissa.split(".");
@@ -14,23 +14,19 @@ function usd(value, up = false) {
   return n;
 }
 
-export function creditMicros(data) {
-  return Math.max(0, usd(data?.total_credits) - usd(data?.total_usage, true));
+export function providerAmounts(data) {
+  return { credits: usdMicros(data?.total_credits), used: usdMicros(data?.total_usage, true) };
 }
 
-function settled(s) {
+export function settled(s) {
   return s.get("SELECT coalesce(sum(cost),0) n FROM requests WHERE state='settled'").n;
 }
 
-// A pending contract is the reservation. The same ledger transaction that grants a period
-// sets its subscription, transferring the commitment without a release/reacquire gap.
 function commitments(s, now) {
   const pending = s.get(
     "SELECT count(*) n FROM ai_contracts WHERE retired=0 AND subscription IS NULL AND state='pending'",
   ).n;
-  const held = s.get(
-    "SELECT coalesce(sum(a.held),0) n FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id WHERE r.state='held'",
-  ).n;
+  const held = heldExposure(s);
   const allocated = s.get("SELECT coalesce(sum(cap),0) n FROM ai_keys").n;
   const paid = s.get(
     `SELECT count(*)-count(k.grantId) unissued,
@@ -66,9 +62,36 @@ function validDeclaration(declaration, now) {
   );
 }
 
-export function sandboxFunding(s, read) {
+export function fundingHistory(s, workspace) {
+  s.db.exec(`CREATE TABLE IF NOT EXISTS ai_funding_history(
+    singleton INTEGER PRIMARY KEY CHECK(singleton=1), workspace TEXT NOT NULL,
+    external INTEGER NOT NULL, observed INTEGER NOT NULL)`);
+  return function remember(used, baseline) {
+    return s.ledger.tx(() => {
+      // Unverified holds and racing settlements cannot lower this floor.
+      const external = Math.max(0, used - baseline);
+      const history = s.get(
+        `INSERT INTO ai_funding_history VALUES(1,?,?,?)
+         ON CONFLICT(singleton) DO UPDATE SET external=max(external,excluded.external),
+         observed=max(observed,excluded.observed) WHERE workspace=excluded.workspace
+         RETURNING external,observed`, workspace, external, used,
+      );
+      if (!history) throw new Fault(409, "workspace_budget");
+      return history;
+    });
+  };
+}
+
+export function fundingDebit(sample, cost) {
+  const debit = Math.max(cost + sample.external, sample.observed, sample.used + (cost - sample.baseline));
+  if (!Number.isSafeInteger(debit) || debit < 0) throw new Fault(503, "funding_unknown");
+  return debit;
+}
+
+export function sandboxFunding(s, read, workspace) {
   if (s.environment !== "sandbox") throw new Fault(409, "sandbox_only");
   s.db.exec("CREATE TABLE IF NOT EXISTS ai_funding_low(singleton INTEGER PRIMARY KEY CHECK(singleton=1), at INTEGER NOT NULL)");
+  const remember = fundingHistory(s, workspace);
   let sample, running, previous;
   function snapshot(now = Date.now()) {
     const usage = commitments(s, now);
@@ -98,7 +121,7 @@ export function sandboxFunding(s, read) {
     const cost = settled(s);
     if (!Number.isSafeInteger(cost) || cost < sample.baseline) return unknown;
     const workspaceRemaining = Math.max(0, sample.limitMicros - cost);
-    const available = declared ? sample.prepaid.micros - cost : sample.credits - (cost - sample.baseline);
+    const available = declared ? sample.prepaid.micros - cost : sample.credits - fundingDebit(sample, cost);
     const capacity = Math.max(0, Math.min(workspaceRemaining, available));
     const headroom = Math.max(0, Math.min(capacity - usage.committed, sandboxTotalLimit - usage.keyCommitted));
     return {
@@ -117,12 +140,13 @@ export function sandboxFunding(s, read) {
     const at = Date.now();
     const baseline = settled(s);
     sample = undefined;
-    const { limit, credits, prepaid } = await read();
-    const limitMicros = usd(limit);
-    const status = credits === null ? "unknown" : credits >= limitMicros ? "funded" : "low";
+    const { limit, credits, used, prepaid } = await read();
+    const limitMicros = usdMicros(limit);
+    const balance = credits === null ? null : { used, baseline, ...remember(used, baseline) };
+    const status = !balance ? "unknown" : credits - fundingDebit(balance, settled(s)) >= limitMicros ? "funded" : "low";
     if (status === "low")
       s.run("INSERT INTO ai_funding_low VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET at=max(at,excluded.at)", Date.now());
-    sample = { at, baseline, limitMicros, credits, prepaid };
+    sample = { at, baseline, limitMicros, credits, prepaid, ...balance };
     const sandbox = snapshot();
     const transition = sandbox.status + ":" + sandbox.source + ":" + status;
     if (previous !== transition) {

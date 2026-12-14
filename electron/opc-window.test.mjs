@@ -77,3 +77,22 @@ it("keeps the app locale and skin for the preview language choice",async()=>{
   expect(params.get("prompt")).toBe("native.company.previewLanguage");
   win.destroy();
 });
+
+it("closes the unlocked window across account changes",async()=>{
+  const display=localCompanyWindow({language:()=>"en",unavailable:vi.fn()});
+  display.account("one");
+  await display();
+  display.account("one");
+  expect(state.close).not.toHaveBeenCalled();
+  display.account("two");
+  expect(state.close).toHaveBeenCalledOnce();
+  await display();
+  display.account(null);
+  expect(state.close).toHaveBeenCalledTimes(2);
+});
+it("locks at pending offline logout even before credentials are removed",async()=>{
+  const display=localCompanyWindow({language:()=>"vi",unavailable:vi.fn()});
+  await display();
+  display.credentials({},{companionAccountCleanupPending:true});
+  expect(state.close).toHaveBeenCalledOnce();
+});

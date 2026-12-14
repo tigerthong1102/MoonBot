@@ -7,6 +7,15 @@ export function nativeCompany(company,owner,body) {
     throw new Fault(400,"opc_invalid");
   const result=company(owner,body,{freshDraft:true});
   if (action==="list") return result;
+  const view=nativeRecord(result);
+  if (!view.revoked && result.pastOutcomes) {
+    const {modelCalls,providerCostMicros}=result.pastOutcomes;
+    view.earlierUsage={modelCalls,providerCostMicros};
+  }
+  return view;
+}
+
+function nativeRecord(result) {
   const {id,revision,profile,tasks,paused,stale=false}=result;
   const {name,goal,priority,deadline,blocker,source,updatedAt,revoked=false}=profile;
   const available=paused || revoked || stale ? [] :

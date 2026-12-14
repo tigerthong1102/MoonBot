@@ -1,6 +1,9 @@
+import { SandboxInvitations } from "./enrollment.mjs";
+import { rememberExcess } from "./cost-risk.mjs";
 import { keyLimit, sandboxTotalLimit } from "./allowance.mjs";
 import { receiveChat } from "./streaming.mjs";
 import { workEngine } from "./work.mjs";
+import { liveFunding } from "./live-funding.mjs";
 import { providerOperations, providerFunding } from "./provider-operations.mjs";
 import { randomUUID } from "node:crypto";
 import { seal, open } from "../mobile-sessions.mjs";
@@ -178,7 +181,10 @@ export function inference(s, config, api = openRouter()) {
       master.length === 32,
     "router_config",
   );
-  check(!sandbox || (owners.length === 3 && new Set(owners).size === 3), "staging_accounts");
+  check(
+    !sandbox || owners instanceof SandboxInvitations || (owners.length === 3 && new Set(owners).size === 3),
+    "staging_accounts",
+  );
   s.db.exec(`
     CREATE TABLE IF NOT EXISTS ai_keys(grantId TEXT PRIMARY KEY REFERENCES grants(id),name TEXT UNIQUE,workspace TEXT,
       cap INTEGER,state TEXT,hash TEXT UNIQUE,sealed BLOB);
@@ -187,7 +193,13 @@ export function inference(s, config, api = openRouter()) {
     CREATE TABLE IF NOT EXISTS ai_evidence(owner TEXT,request TEXT,generation TEXT UNIQUE,provider TEXT,cache INTEGER,
       reported INTEGER,PRIMARY KEY(owner,request),FOREIGN KEY(owner,request) REFERENCES requests(owner,id));
   `);
-  const funding = providerFunding(s, api, management, workspace, config.sandboxPrepaid);
+  const funding = sandbox
+    ? providerFunding(s, api, management, workspace, config.sandboxPrepaid)
+    : liveFunding(s, api, management, workspace, config.liveFunding);
+  if (!sandbox) {
+    check(!s.funding, "funding_already_bound");
+    s.funding = funding;
+  }
   const keyRow = (grant) => s.get("SELECT * FROM ai_keys WHERE grantId=?", grant);
   const scope = (g, k) => JSON.stringify([s.environment, workspace, g.owner, g.id, k.hash]);
   const route = (k) => {
@@ -351,10 +363,11 @@ export function inference(s, config, api = openRouter()) {
         data.external_user === digest(owner) &&
         [r.model, evidence?.pin ?? canonical(r.model)].includes(data.model) &&
         data.is_byok === false &&
-        data.provider_name === (evidence?.provider ?? "OpenAI") &&
-        (r.reported === null || actual === r.reported),
+        data.provider_name === (evidence?.provider ?? "OpenAI"),
       "pending_reconciliation",
     );
+    if (actual > r.held) s.ledger.tx(() => rememberExcess(s, owner, request, actual));
+    check(r.reported === null || actual === r.reported, "pending_reconciliation");
     s.ledger.tx(() => {
       s.ledger.settleInTransaction(
         owner,
@@ -420,6 +433,13 @@ export function inference(s, config, api = openRouter()) {
       authorize,
     );
   }
+  function recordStreamAndDeferRecovery(owner, id, generation) {
+    check(/^gen-[A-Za-z0-9_-]{1,200}$/.test(generation), "pending_reconciliation");
+    s.ledger.tx(() => {
+      s.run("INSERT INTO ai_evidence VALUES(?,?,?,NULL,NULL,NULL)", owner, id, generation);
+      s.run("INSERT INTO ai_retries VALUES(?,?,0,?)", owner, id, Date.now() + 60000);
+    });
+  }
   async function generate(owner, { id, model, ...content }, authorize, record, onDelta, scheduled = false) {
     check(routeId(model) && (!approved || approved.includes(model)), "model_unavailable");
     check(!sandbox || owners.includes(owner), "staging_only");
@@ -463,16 +483,16 @@ export function inference(s, config, api = openRouter()) {
       const allowed = policyFor(policy, guardrail);
       const item = liveCatalog(rows, allowed).get(model);
       const previous = prices.get(model);
-      check(
-        item &&
-          (!previous ||
-            (item.pin === previous.pin &&
-              item.prompt <= previous.prompt &&
-              item.completion <= previous.completion &&
-              item.input <= previous.input &&
-              item.output <= previous.output)),
-        "model_unavailable",
-      );
+      check(item && (!previous || item.pin === previous.pin), "model_unavailable");
+      // Scheduled work checks the current quote against its approved cap inside the reservation.
+      if (previous && !scheduled)
+        check(
+          item.prompt <= previous.prompt &&
+            item.completion <= previous.completion &&
+            item.input <= previous.input &&
+            item.output <= previous.output,
+          "model_unavailable",
+        );
       selected = await liveRoute(api, item, allowed, requestFor);
     }
     const { body, limits, input } = requestFor(selected);
@@ -490,7 +510,9 @@ export function inference(s, config, api = openRouter()) {
       "invalid_work",
     );
     check(!scheduled || typeof record === "function", "routine_budget");
+    if (approved && !scheduled && typeof record === "function") check(amount <= 16536, "invalid_work");
     await authorize();
+    s.requireAllowance(owner, g.id, amount, g.credits);
     let k = keyRow(g.id);
     const funds = s.funding ?? funding;
     if (!k) {
@@ -528,14 +550,7 @@ export function inference(s, config, api = openRouter()) {
           response,
           model,
           onDelta,
-          (generation) => {
-            check(/^gen-[A-Za-z0-9_-]{1,200}$/.test(generation), "pending_reconciliation");
-            s.ledger.tx(() => {
-              s.run("INSERT INTO ai_evidence VALUES(?,?,?,NULL,NULL,NULL)", owner, id, generation);
-              // Keep recovery from racing the final usage frame. The provider timeout is 45 seconds.
-              s.run("INSERT INTO ai_retries VALUES(?,?,0,?)", owner, id, Date.now() + 60000);
-            });
-          },
+          (generation) => recordStreamAndDeferRecovery(owner, id, generation),
           selected.pin,
         );
         s.run("UPDATE ai_retries SET nextAt=? WHERE owner=? AND request=?", Date.now() + 8000, owner, id);
@@ -565,12 +580,11 @@ export function inference(s, config, api = openRouter()) {
       "pending_reconciliation",
     );
     if (response.usage?.cost != null) {
-      s.run(
-        "UPDATE ai_evidence SET reported=? WHERE owner=? AND request=?",
-        micros(response.usage.cost),
-        owner,
-        id,
-      );
+      const reported = micros(response.usage.cost);
+      s.ledger.tx(() => {
+        s.run("UPDATE ai_evidence SET reported=? WHERE owner=? AND request=?", reported, owner, id);
+        if (reported > amount) rememberExcess(s, owner, id, reported);
+      });
     }
     const { message, finish_reason: finish } = response.choices?.[0] ?? {};
     const reply = record?.stage && typeof message?.content !== "string" ? "" : message?.content;

@@ -64,3 +64,37 @@ notarization and store release remain outside this evidence. Do not infer commer
 Reverting the native change restores the prior roster. Reverting the desktop change restores the prior
 pairing flow. Existing device permissions persist in both directions. Turn off any unwanted grant or
 remove the phone before downgrade.
+
+## Direct Wi-Fi without a VPN
+
+On the same physical phone and signed Mac package above, the isolated host had only Wi-Fi enabled.
+The listener accepted an authenticated phone connection to the Mac's Wi-Fi address. The peer was
+on the same subnet and the route back used en0. The local address did not belong to a VPN interface.
+This checks the transport, not the iOS system VPN switch. The unauthenticated health probe returned
+200 and the unauthenticated bot list returned 401.
+
+After scanning a fresh code, the phone showed the old group, tasks and a specific historical reply.
+A task created on the laptop appeared on the open phone. Relaunching the phone app and subsequently
+restarting the host app and reopening the phone restored the tasks without another code. Revocation
+closed the socket and the phone showed removal with no message composer. The test listener was turned
+off and the runner removed. This used synthetic work on a trusted network.
+
+Desktop follow-up `51ec0e456e426c55f06ffa41b2c75343dce72c63` offers a Wi-Fi alternative when
+Tailscale is already enabled. Confirming Wi-Fi enables that host route, leaving other devices'
+Tailscale route untouched. Review the permissions, scan the code and choose the same host profile.
+The host must remain awake. Turn off Wi-Fi in Devices after testing. Reverting this follow-up removes
+the shortcut and leaves the configured routes intact.
+
+The direct HTTP connection has no app transport encryption. Use only a trusted private network with
+test data. Do not port-forward the listener. Off-network use without a VPN requires an authenticated,
+reachable HTTPS service or compatible encrypted relay. The native build tested here rejects encrypted
+relay descriptors. No relay, upstream account, public tunnel or cellular handoff was used.
+
+The updated UI was built separately after physical pairing. Desktop bridge tests check both QR links,
+opt-out, route refusal, loss of Tailscale and encrypted-flow separation. These are simulated UI actions.
+The phone was not re-paired against the new buttons. `pnpm typecheck`, changed-file Oxlint,
+`pnpm i18n:check` and the following 274 tests passed after adding missing Persian strings.
+
+```sh
+pnpm exec vitest run --maxWorkers 2 src/components/settings/pages/DevicesPage.dom.test.ts src/components/PhoneDevicesSection*.test.ts src/lib/companion-pairing.test.ts companion/test/{direct-routes,listener,control}.test.ts src/locales/settings-words.test.ts src/locales/customer-brand.test.ts src/locales/words.test.ts src/components/PhoneSetupFlow*.test.ts scripts/testing/file-size-ratchet.test.ts
+```

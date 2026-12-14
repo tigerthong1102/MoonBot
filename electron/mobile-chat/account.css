@@ -148,7 +148,7 @@ article.user {
   background: var(--soft);
   max-width: 80%;
   width: fit-content;
-  margin-left: auto;
+  margin-inline-start: auto;
   border-radius: 16px;
   padding: 10px 16px;
 }
@@ -162,8 +162,12 @@ article.user {
   align-self: stretch;
 }
 @media (max-width: 530px) {
+  nav,
   header {
     flex-wrap: wrap;
+  }
+  #threads {
+    flex-basis: 100%;
   }
   #host {
     flex-basis: 100%;

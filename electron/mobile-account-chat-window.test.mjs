@@ -114,6 +114,24 @@ it.each([undefined, "https://mobile.example.test"])("isolates only the active ac
   windows[1].destroy();
 });
 
+it.each(Object.keys(languages))("reads the packaged account labels from the %s desktop catalog", async language => {
+  const chat = createMobileAccountChatWindow({}, vi.fn(), origin);
+  chat.open({}, language);
+  const win = windows[0];
+  const senderFrame = win.webContents.mainFrame = { url: win.loadURL.mock.calls[0][0] };
+  const [,handle] = win.webContents.ipc.handle.mock.calls[0];
+  const info = handle({ senderFrame }, "info");
+  const { readFileSync } = await import("node:fs");
+  const pack = JSON.parse(readFileSync(new URL(`../src/locales/${language}.json`, import.meta.url), "utf8"));
+  expect(info.language.toLowerCase()).toBe(language);
+  expect(info.labels).toMatchObject({ terms: expect.any(String), confirm: expect.any(String), emailLabel: expect.any(String) });
+  for (const [key, value] of Object.entries(info.labels)) {
+    expect(value).toBe(pack["native.accountChat." + key]);
+    expect(value.trim()).not.toBe("");
+  }
+  win.destroy();
+});
+
 it("pins the packaged host, refuses subframes and never supplies desktop credentials", async () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
@@ -125,7 +143,7 @@ it("pins the packaged host, refuses subframes and never supplies desktop credent
   const frame = win.webContents.mainFrame = { url:page };
   const [,handle] = win.webContents.ipc.handle.mock.calls[0];
   expect(handle({senderFrame:{url:page}}, "info")).toEqual({error:"denied"});
-  expect(handle({senderFrame:frame}, "info")).toEqual({language:"vi",host:"mobile.example.test"});
+  expect(handle({senderFrame:frame}, "info")).toMatchObject({language:"vi",host:"mobile.example.test",labels:{send:"Gửi"}});
   frame.url = origin;
   expect(handle({senderFrame:frame}, "info")).toEqual({error:"denied"});
   expect(fetch).not.toHaveBeenCalled();

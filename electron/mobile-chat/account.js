@@ -1,94 +1,13 @@
 const $ = (id) => document.getElementById(id);
 const main = document.querySelector("main");
-const labels = {
-  heading: ["Mobile conversations", "Hội thoại trên điện thoại"],
-  intro: [
-    "Use the same email as on your phone. Only saved account chats appear here. Your computer stays private.",
-    "Dùng email bạn đã đăng nhập trên điện thoại. Chỉ các cuộc trò chuyện đã lưu vào tài khoản xuất hiện ở đây. Tệp và công việc riêng trên máy vẫn ở máy.",
-  ],
-  codeLabel: ["Email code", "Mã xác minh qua email"],
-  saving: ["Save chats to my account", "Lưu lịch sử chat vào tài khoản của tôi"],
-  loginButton: ["Send code", "Gửi mã"],
-  sign: ["Sign in", "Đăng nhập"],
-  change: ["Change email or resend", "Đổi email hoặc gửi lại mã"],
-  phoneOnly: [
-    "Continue this personal OpenAI conversation on your phone.",
-    "Hãy tiếp tục cuộc trò chuyện dùng khóa OpenAI cá nhân trên điện thoại.",
-  ],
-  historyFull: [
-    "Your history is full. Manage saved chats on your phone.",
-    "Lịch sử đã đầy. Hãy quản lý hội thoại đã lưu trên điện thoại.",
-  ],
-  create: ["New chat", "Chat mới"],
-  budget: [
-    "Shared AI budget reached. Your draft is here. Try again when the budget resets.",
-    "Đã chạm hạn mức AI chung. Bản nháp vẫn còn. Hãy thử lại khi hạn mức được cấp lại.",
-  ],
-  quota: [
-    "AI limit reached. Check your allowance or try again later.",
-    "Đã chạm hạn mức AI. Kiểm tra số dư hoặc thử lại sau.",
-  ],
-  full: ["Start a new chat to continue.", "Hãy mở cuộc trò chuyện mới để tiếp tục."],
-  refresh: ["Refresh", "Làm mới"],
-  logout: ["Sign out", "Đăng xuất"],
-  older: ["Earlier messages", "Tin nhắn trước"],
-  terms: [
-    "I agree to send this chat to the AI provider and use the configured account balance or personal key.",
-    "Tôi đồng ý gửi hội thoại này cho nhà cung cấp AI và dùng số dư hoặc khóa cá nhân đã cấu hình.",
-  ],
-  send: ["Send", "Gửi"],
-  prompt: ["Message", "Tin nhắn"],
-  threads: ["Conversation", "Cuộc trò chuyện"],
-  loading: ["Connecting…", "Đang kết nối…"],
-  sending: ["Waiting for AI…", "Đang chờ AI…"],
-  waiting: ["Waiting for an answer on another device…", "Đang chờ câu trả lời từ thiết bị khác…"],
-  invalid: ["Check the email, code and required choices.", "Kiểm tra email, mã xác minh và các lựa chọn bắt buộc."],
-  code: ["Check the code or request another.", "Kiểm tra lại mã hoặc yêu cầu mã mới."],
-  denied: ["This account does not have access.", "Tài khoản này chưa được cấp quyền."],
-  expired: [
-    "Session ended. Reopen Mobile account to sign in.",
-    "Phiên đã kết thúc. Mở lại Tài khoản di động để đăng nhập.",
-  ],
-  balance: [
-    "Insufficient balance. Check usage on your phone.",
-    "Không đủ số dư. Kiểm tra mức sử dụng trên điện thoại.",
-  ],
-  limit: ["Too many requests. Try again later.", "Quá nhiều yêu cầu. Vui lòng thử lại sau."],
-  unavailable: [
-    "Cannot connect. Check your network and try again.",
-    "Chưa kết nối được. Kiểm tra mạng và thử lại.",
-  ],
-  uncertain: [
-    "Delivery unconfirmed. Refresh, then retry the same message if missing.",
-    "Chưa xác nhận được tin đã gửi. Làm mới, rồi gửi lại đúng tin đó nếu còn thiếu.",
-  ],
-  conflict: [
-    "Conversation changed. Refresh before continuing.",
-    "Hội thoại đã thay đổi. Hãy làm mới trước khi tiếp tục.",
-  ],
-  removed: [
-    "This conversation is unavailable. Refresh to open the current one.",
-    "Hội thoại này không còn khả dụng. Làm mới để mở hội thoại hiện tại.",
-  ],
-  offline: [
-    "Live updates paused. Refresh to reconnect.",
-    "Đã tạm dừng cập nhật trực tiếp. Bấm Làm mới để kết nối lại.",
-  ],
-  confirm: [
-    "Sign out on this computer? This may pause scheduled AI tasks on your account. Close the window instead to clear only this local session.",
-    "Đăng xuất trên máy này có thể tạm dừng các tác vụ AI đã lên lịch trong tài khoản. Nếu chỉ muốn xóa phiên cục bộ, hãy đóng cửa sổ. Bạn vẫn muốn đăng xuất?",
-  ],
-  opening: ["Open this action on your phone.", "Mở thao tác này trên điện thoại."],
-  empty: ["Start a conversation here or on your phone.", "Bắt đầu trò chuyện tại đây hoặc trên điện thoại."],
-};
-let locale = 0,
+let labels = {},
   view,
   timer,
   busy = false,
   pending = false,
   signed = false,
   ended = false;
-const t = (key) => (labels[key] ?? labels.unavailable)[locale];
+const t = (key) => Object.hasOwn(labels, key) ? labels[key] : labels.unavailable;
 const status = (key) => {
   $("status").textContent = key ? t(key) : "";
 };
@@ -305,9 +224,10 @@ window.account.listen((event) => {
 });
 document.addEventListener("visibilitychange", queue);
 window.addEventListener("focus", queue);
-call("info").then(({ language, host }) => {
-  locale = (language || navigator.language).startsWith("vi") ? 1 : 0;
-  document.documentElement.lang = locale ? "vi" : "en";
+call("info").then(({ language, host, labels: catalog }) => {
+  labels = catalog;
+  document.documentElement.lang = language;
+  document.documentElement.dir = language === "fa" ? "rtl" : "ltr";
   for (const key of Object.keys(labels)) {
     if (!$(key)) continue;
     if (key === "prompt" || key === "threads") $(key).setAttribute("aria-label", t(key));

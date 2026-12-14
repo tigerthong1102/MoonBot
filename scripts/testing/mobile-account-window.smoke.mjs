@@ -7,10 +7,13 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { app, BrowserWindow } from "electron";
+import nativeText from "../../electron/native-text.cjs";
 import { createMobileAccountChatWindow } from "../../electron/mobile-account-chat-window.mjs";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
 const emailMode = process.argv.includes("--email");
+const language = process.argv.find(arg => arg.startsWith("--lang="))?.slice(7) ?? "vi";
+const text = nativeText.createNativeText({ saved: language });
 const origin = "https://mobile.example.test";
 const profile = mkdtempSync(join(tmpdir(), "startupbot-account-smoke-"));
 app.setPath("userData", profile);
@@ -100,7 +103,7 @@ async function smoke() {
         companionAccountUserId: "alice",
         companionAccountEmail: email,
       },
-      "vi",
+      language,
     );
     const [w] = BrowserWindow.getAllWindows();
     assert.equal(BrowserWindow.getAllWindows().length, 1);
@@ -117,6 +120,13 @@ async function smoke() {
     }
     if (emailMode) {
       await check("Standalone sign-in", () => js("document.querySelector('#login')?.hidden===false"));
+      assert.equal(await js("document.documentElement.lang"), text.intlTag());
+      assert.equal(await js("document.documentElement.dir"), text.language() === "fa" ? "rtl" : "ltr");
+      for (const key of ["heading", "intro", "emailLabel", "terms", "send"]) {
+        const label = await js(`document.getElementById("${key}").textContent`);
+        assert.equal(label, text.t("native.accountChat." + key));
+      }
+      console.log("Account language " + text.language(), "PASS");
       await js(
         "document.querySelector('#email').value='alice@example.test';document.querySelector('#loginButton').click()",
       );
@@ -154,12 +164,12 @@ async function smoke() {
       await js(
         "document.querySelector('#prompt').value='Keep this draft';document.querySelector('#prompt').dispatchEvent(new Event('input'));document.querySelector('#send').click()",
       );
-      await check("Shared budget notice", () =>
-        js("document.querySelector('#status').innerText.includes('hạn mức AI chung')"),
-      );
+      const hasBudgetNotice = async () =>
+        (await js("document.querySelector('#status').innerText")) === text.t("native.accountChat.budget");
+      await check("Shared budget notice", hasBudgetNotice);
       await js("window.dispatchEvent(new Event('focus'))");
       await delay(750);
-      assert.ok(await js("document.querySelector('#status').innerText.includes('hạn mức AI chung')"));
+      assert.ok(await hasBudgetNotice());
       assert.equal(await js("document.querySelector('#prompt').value"), "Keep this draft");
       await js("document.querySelector('#create').click()");
       await check("New conversation isolated", () =>

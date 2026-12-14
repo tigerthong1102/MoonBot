@@ -1,3 +1,4 @@
+import nativeText from "./native-text.cjs";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { nativeAccount, accountOrigin } from "./native-mobile-account.mjs";
@@ -7,6 +8,53 @@ import { companionAccountCleanupPending, storedAccount } from "./companion-accou
 const cookieName = "__Host-startupbot-mobile";
 
 const localPage = new URL("./mobile-chat/index.html", import.meta.url);
+
+function accountText(language) {
+  const { t, intlTag } = nativeText.createNativeText({ saved: language });
+  return {
+    language: intlTag(),
+    labels: {
+      heading: t("native.accountChat.heading"),
+      intro: t("native.accountChat.intro"),
+      codeLabel: t("native.accountChat.codeLabel"),
+      saving: t("native.accountChat.saving"),
+      loginButton: t("native.accountChat.loginButton"),
+      sign: t("native.accountChat.sign"),
+      change: t("native.accountChat.change"),
+      phoneOnly: t("native.accountChat.phoneOnly"),
+      historyFull: t("native.accountChat.historyFull"),
+      create: t("native.accountChat.create"),
+      budget: t("native.accountChat.budget"),
+      quota: t("native.accountChat.quota"),
+      full: t("native.accountChat.full"),
+      refresh: t("native.accountChat.refresh"),
+      logout: t("native.accountChat.logout"),
+      older: t("native.accountChat.older"),
+      terms: t("native.accountChat.terms"),
+      send: t("native.accountChat.send"),
+      prompt: t("native.accountChat.prompt"),
+      threads: t("native.accountChat.threads"),
+      loading: t("native.accountChat.loading"),
+      sending: t("native.accountChat.sending"),
+      waiting: t("native.accountChat.waiting"),
+      invalid: t("native.accountChat.invalid"),
+      code: t("native.accountChat.code"),
+      denied: t("native.accountChat.denied"),
+      expired: t("native.accountChat.expired"),
+      balance: t("native.accountChat.balance"),
+      limit: t("native.accountChat.limit"),
+      unavailable: t("native.accountChat.unavailable"),
+      uncertain: t("native.accountChat.uncertain"),
+      conflict: t("native.accountChat.conflict"),
+      removed: t("native.accountChat.removed"),
+      offline: t("native.accountChat.offline"),
+      confirm: t("native.accountChat.confirm"),
+      opening: t("native.accountChat.opening"),
+      empty: t("native.accountChat.empty"),
+      emailLabel: t("native.accountChat.emailLabel"),
+    },
+  };
+}
 
 export function createMobileAccountChatWindow(environment, unavailable, packagedOrigin) {
   const configured = packagedOrigin || environment.STARTUPBOT_ACCOUNT_CHAT_ORIGIN;
@@ -104,7 +152,7 @@ export function createMobileAccountChatWindow(environment, unavailable, packaged
     contents.ipc.handle("account-request", (event, op, args) => {
       if (current !== entry || !event.senderFrame || event.senderFrame !== contents.mainFrame ||
           event.senderFrame.url !== localPage.href) return {error:"denied"};
-      if (op === "info") return {language,host:url.host};
+      if (op === "info") return { ...accountText(language), host: url.host };
       return client.run(op,args);
     });
     void window.loadURL(localPage.href).catch(() => {

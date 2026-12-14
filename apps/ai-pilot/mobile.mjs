@@ -82,6 +82,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       return opcEntitled(db,owner,{opcOwners:settings.opcOwners});
     return opcEntitled(db,owner,settings);
   };
+  const canReviewCompany = owner => settings.commercial?.usage?.(owner)?.canRestore === true &&
+    !!db.prepare("SELECT 1 FROM opc_companies WHERE owner=? LIMIT 1").get(owner);
   const schedules=companySchedules(ledger,company,scheduleIssuer,canUseCompany,routines.generation);
   function revokeSchedules(owner) {
     routines.revokeOwner(owner);
@@ -535,16 +537,22 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       }
       return json(200,withSession(()=>{
         ledger.requireOpen(owner);
-        if (!canUseCompany(owner)) throw new Fault(403,"opc_disabled");
-        if (ken && body.action==="visit")
-          deliveries.restore(session,company(owner,{action:"read",id:body.id}),ken);
-        const view=nativeCompany(company,owner,body);
+        const reviewOnly=!canUseCompany(owner);
+        if (reviewOnly && (!canReviewCompany(owner) ||
+            !["list","read","visit","accept","reject","pause","resume"].includes(body.action)))
+          throw new Fault(403,"opc_disabled");
+        const read={action:"read",id:body.id};
+        if (ken && body.action==="visit") deliveries.restore(session,company(owner,read),ken);
+        // A visit can run a scheduled brief. Recovery must only read existing work.
+        let view=nativeCompany(company,owner,reviewOnly && body.action==="visit" ? read : body);
         if (ken && view.tasks && !view.stale && !view.revoked && !view.paused) {
           const record=company(owner,{action:"read",id:view.id});
           if (body.action==="resume" && deliveries.restore(session,record,ken))
-            return nativeCompany(company,owner,{action:"read",id:view.id});
-          if (!record.plan && !deliveries.pending(owner,view.id)) includeKenOffer(view,record,ken,owner);
+            view=nativeCompany(company,owner,read);
+          else if (!reviewOnly && !record.plan && !deliveries.pending(owner,view.id))
+            includeKenOffer(view,record,ken,owner);
         }
+        if (reviewOnly) return body.action==="list" ? {...view,reviewOnly:true} : {...view,available:[]};
         return view;
       }));
     }
@@ -570,7 +578,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (activity.runs.length) result.aiRoutineRuns=activity.runs;
       result.routines.ok=activity.ok;
       result.routineCount=activity.count;
-      if (path==="/api/today" && canUseCompany(owner)) result.opcAccount=owner;
+      if (path==="/api/today" && (canUseCompany(owner) || canReviewCompany(owner))) result.opcAccount=owner;
       return result;
     });
     if (method === "GET" && path === "/api/today")

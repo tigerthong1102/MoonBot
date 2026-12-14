@@ -25,7 +25,8 @@ async function setup(t,goal="Validate calendars",locale="en") {
   const {id,revision,ken}=record;
   const body={action:"kenPlan",id,revision,confirm:id,model:ken.models[0],period:ken.period,limit:ken.limit};
   const session=mobileSessions(f.ledger.db).read({headers:{authorization:"Bearer "+token}},true);
-  return {body,post,s,calls,options,f,ai,session};
+  const today=()=>fetch(f.url+"/api/today?since=0",{headers:{authorization:"Bearer "+token}}).then(r=>r.json());
+  return {body,post,s,calls,options,f,ai,session,today};
 }
 test("native Ken bills only a confirmed goal and saves one receipt through review",async t=>{
   const {body,post,s,calls}=await setup(t);
@@ -291,7 +292,43 @@ test("a delayed receipt restores the encrypted plan once after a mobile gateway 
   assert.equal(s.active("a").spent,4);
   assert.equal(s.active("b").spent,0);
 });
-test("the same session can recover after pause without charging again",async t=>{
+test("a settled draft survives an exhausted ceiling without granting new calls",async t=>{
+  const {body,post,s,calls,options,f,ai,today}=await setup(t);
+  options.pending=true;
+  options.reply="Review the calendar.";
+  assert.notEqual((await post(body)).status,200);
+  const {id,period}=body;
+  const {request,task}=s.get("SELECT request,task FROM ai_ken_plans WHERE owner='a'");
+  options.pending=false;
+  await ai.reconcile("a",request);
+  s.run("UPDATE ai_periods SET ceiling=4 WHERE grantId=?",period);
+  assert.equal(f.settings.commercial.usage("a").active,false);
+  await f.reopen();
+  assert.equal((await today()).opcAccount,"a");
+  const list=await (await post({action:"list"})).json();
+  assert.equal(list.companies[0].id,id);
+  assert.equal(list.reviewOnly,true);
+  assert.equal((await post({action:"create"})).status,403);
+  const visit=()=>post({action:"visit",id}).then(r=>r.json());
+  const result=await visit();
+  assert.equal(result.tasks.length,1);
+  assert.equal(result.tasks[0].id,task);
+  assert.equal(result.tasks[0].output,options.reply);
+  assert.equal(result.tasks[0].providerCostMicros,4);
+  assert.equal(result.kenNext,undefined);
+  assert.deepEqual(result.available,[]);
+  assert.deepEqual((await visit()).tasks,result.tasks);
+  const accepted=await (await post({action:"accept",id,revision:result.revision,task})).json();
+  assert.equal(accepted.tasks[0].status,"accepted");
+  assert.equal((await post({...body,revision:accepted.revision,action:"kenAsk",after:task,question:"Next?"})).status,409);
+  assert.equal(calls.length,1);
+  assert.equal(s.active("a").spent,4);
+  assert.equal(s.active("b").spent,0);
+  s.run("UPDATE ai_periods SET frozen=1 WHERE grantId=?",period);
+  assert.equal((await today()).opcAccount,undefined);
+  assert.equal((await post({action:"visit",id})).status,403);
+});
+for (const exhausted of [false,true]) test("the same session can recover after pause without charging again, exhausted: "+exhausted,async t=>{
   const {body,post,s,calls,options,f,ai}=await setup(t);
   options.pending=true;
   options.reply="Unreleased company draft";
@@ -304,6 +341,7 @@ test("the same session can recover after pause without charging again",async t=>
   const paused=await (await post({action:"pause",id,revision:body.revision})).json();
   options.pending=false;
   await ai.reconcile("a",entry.request);
+  if (exhausted) s.run("UPDATE ai_periods SET ceiling=4 WHERE grantId=?",body.period);
   const visit={action:"visit",id};
   assert.deepEqual((await (await post(visit)).json()).tasks,[]);
   const resumed=await (await post({action:"resume",id,revision:paused.revision})).json();

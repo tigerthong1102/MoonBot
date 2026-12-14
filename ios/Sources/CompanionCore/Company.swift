@@ -6,6 +6,7 @@ public struct CompanyIndex: Decodable, Sendable {
     }
     public let version: Int
     public let companies: [Entry]
+    public let reviewOnly: Bool?
 }
 
 public struct CompanyRecord: Decodable, Sendable, Identifiable {

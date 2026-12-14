@@ -42,7 +42,9 @@ struct CompanyWorkspaceView: View {
                             ForEach(index.companies) { entry in
                                 Button { run(.visit(entry.id)) } label: { Text(verbatim: entry.name) }
                             }
-                            if index.companies.count < 8 {
+                            if index.reviewOnly == true {
+                                Text("Ken is temporarily unavailable. Check your allowance or try again later.")
+                            } else if index.companies.count < 8 {
                                 Button("Create") {
                                     if companyLanguage == .system { companyLanguage = .companyDefault(for: locale) }
                                     editing = true

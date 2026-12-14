@@ -7904,6 +7904,7 @@
   "onboarding.meet.otherWays": "Другие способы подключения",
   "onboarding.meet.setupLater": "Настроить позже",
   "onboarding.meet.connectAi": "Подключить ИИ",
+  "onboarding.meet.sendCode": "Отправить код",
   "onboarding.meet.orConnect": "Или подключите",
   "onboarding.meet.emailSignup": "Регистрация по электронной почте",
   "onboarding.meet.connectNamed": "Подключить {name}",

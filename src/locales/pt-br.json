@@ -3947,6 +3947,7 @@
   "onboarding.welcome.connect": "Conecte uma IA para começar.",
   "onboarding.meet.setupLater": "Configurar depois",
   "onboarding.meet.connectAi": "Conectar uma IA",
+  "onboarding.meet.sendCode": "Enviar código",
   "onboarding.meet.orConnect": "Ou conecte-se com",
   "onboarding.meet.emailSignup": "Cadastre-se com e-mail",
   "onboarding.meet.connectNamed": "Conectar {name}",

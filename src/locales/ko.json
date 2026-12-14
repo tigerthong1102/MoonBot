@@ -3042,6 +3042,7 @@
   "onboarding.welcome.connect": "시작하려면 AI를 연결하세요.",
   "onboarding.meet.setupLater": "나중에 설정",
   "onboarding.meet.connectAi": "AI 연결",
+  "onboarding.meet.sendCode": "코드 보내기",
   "onboarding.meet.orConnect": "또는 다음 서비스 연결",
   "onboarding.meet.emailSignup": "이메일로 가입",
   "onboarding.meet.connectNamed": "{name} 연결",

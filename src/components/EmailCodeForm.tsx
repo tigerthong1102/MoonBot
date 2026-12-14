@@ -46,7 +46,7 @@ export function EmailCodeForm({ sendCode, verifyCode, complete, inlineSignup = f
     }
   }
   const inline = inlineSignup && !sent;
-  return <form className={inline ? "grid w-full grid-cols-[minmax(0,1fr)_auto] items-end gap-2" : "flex w-full flex-col gap-4"} onSubmit={event => { event.preventDefault(); void submit(sent); }}>
+  return <form className={inline ? "grid w-full min-[480px]:grid-cols-[minmax(0,1fr)_auto] items-end gap-2" : "flex w-full flex-col gap-4"} onSubmit={event => { event.preventDefault(); void submit(sent); }}>
     {sent ? <label className="grid min-w-0 gap-2 text-sm [overflow-wrap:anywhere]">{t("cloudBuy.signIn.codeLabel", { email })}
       <input className={FIELD} ref={codeField} autoComplete="one-time-code" inputMode="numeric" dir="ltr" name="otp" pattern="[0-9]{8}" maxLength={8} required value={code} onChange={event => { setCode(event.target.value.replace(/\D/g, "")); setError(null); }} />
     </label> : <>
@@ -57,7 +57,7 @@ export function EmailCodeForm({ sendCode, verifyCode, complete, inlineSignup = f
         type="email" name="email" dir="ltr" maxLength={254} autoComplete="email" required readOnly={busy}
         value={email} onChange={event => { setEmail(event.target.value); setError(null); }} />
     </>}
-    <button type="submit" disabled={busy || (sent && code.length !== 8)} data-primary={inlineSignup ? "" : undefined} className={inline ? "ui-button ui-button-primary ui-button-lg" : PRIMARY_WIDE}>{t(sent ? "personalInbox.signIn" : "personalInbox.sendCode")}</button>
+    <button type="submit" disabled={busy || (sent && code.length !== 8)} data-primary={inlineSignup ? "" : undefined} className={inline ? "ui-button ui-button-primary ui-button-lg" : PRIMARY_WIDE}>{t(sent ? "personalInbox.signIn" : inline ? "onboarding.meet.sendCode" : "personalInbox.sendCode")}</button>
     {error && <p role="alert" className="col-span-full text-sm text-danger">{t(error)}</p>}
     {sent && <div className="flex flex-wrap items-center justify-between gap-3">
       <button type="button" className={LINK} disabled={busy} onClick={() => { setSent(false); setError(null); setCode(""); }}>{t("cloudBuy.signIn.change")}</button>

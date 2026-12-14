@@ -56,6 +56,9 @@ export async function assemble(ask,goal,profile,outcome) {
     if (!outcome && openParts(goal)) return {...answer,roles:["draft"],lead:"draft"};
     return answer;
   }
+  if (answer.independent && !source && !outcome && openParts(goal) &&
+      chosen.includes("marketing") && chosen.every(k=>k==="operations" || k==="marketing"))
+    return {...answer,roles:chosen.includes("operations")?["draft","operations"]:["draft"],lead:"draft"};
   const selected=source?[...chosen,"research"]:chosen;
   const lead=selected[0];
   const missing=selected.filter(k=>answer.independent?
@@ -65,7 +68,7 @@ export async function assemble(ask,goal,profile,outcome) {
   return {...answer,roles:ordered,lead:ordered.includes(lead)?lead:ordered[0],missing,source:ordered.includes("research")?source:null};
 }
 
-const exclusion=/^(?:(?:please|vui lòng|xin)\s+)?(?:không|chưa|đừng|cấm|do not|don['’]t|never|no|without|avoid)(?:\s|$)/iu;
+const exclusion=/^(?:(?:please|vui lòng|xin)\s+)?(?:không(?! có(?:\s|$))|chưa(?! có(?:\s|$))|đừng|cấm|do not|don['’]t|never|no|without|avoid)(?:\s|$)/iu;
 
 function clauses(goal) {
   if (/["“”‘’]|(?:^|\s)'[^']+'/u.test(goal)) return;
@@ -113,19 +116,21 @@ export async function privatePlan(ask,job,profile) {
   const split=openParts(job.goal);
   if (!split || Object.keys(split.parts).length<job.roles.length) return;
   const {parts,constraints}=split;
-  const skills=job.independent?["draft"]:[...["operations","marketing"].filter(k=>objectiveContract(k,profile).ready),"draft"];
+  const skills=job.independent?(job.roles.includes("operations") || job.inspectParts?["draft","operations"]:["draft"]):[...["operations","marketing"].filter(k=>objectiveContract(k,profile).ready),"draft"];
   const vi=profile.locale==="vi";
   const labels=vi?{operations:"kiểm thử",draft:"soạn thảo",marketing:"quảng bá",context:"bối cảnh"}:{};
   const choices=new Map([...skills,"context"].map(k=>[labels[k]??k,k]));
   const fields=Object.fromEntries(Object.keys(parts).map(k=>[k,{enum:[...choices.keys()]}]));
-  const prompt=job.independent?(vi?
-    "Chọn soạn thảo cho từng việc viết hoặc phân tích. Chọn bối cảnh cho dữ liệu nền và việc không hỗ trợ. Tuân thủ constraints. Nêu cách làm và thông tin thiếu.":
-    "Use draft for writing or analysis and context for background or unsupported work. Respect constraints. Give the approach and any missing information."):vi?
+  const prompt=skills.length===1?(vi?
+    "Chọn soạn thảo cho mọi yêu cầu viết nội dung. Chỉ chọn bối cảnh cho thông tin nền. Mọi bản nháp đều riêng tư. Không cần chi tiết bổ sung để viết bản nháp chung.":
+    "Assign every writing request to draft. Reserve context for background. The owner will review privately. General writing needs no further inputs."):job.independent?(vi?
+    "Giao việc nội bộ theo từng phần. Mọi yêu cầu viết, soạn nội dung hoặc phân tích đều chọn soạn thảo, kể cả khi thiếu chi tiết. Chọn kiểm thử cho thử nghiệm giả lập. Chỉ chọn bối cảnh nếu không có việc cần làm. constraints giới hạn cách làm, không hủy việc soạn nháp.":
+    "Assign each writing or analysis request to draft even if details are missing. Assign simulated tests to operations. Only background without a task is context. Constraints limit execution, not preparation of private drafts."):vi?
     "Phân loại từng phần theo việc cần làm. Kiểm thử gồm rà soát và thử nghiệm với dữ liệu giả. Soạn thảo gồm viết và phân tích. Quảng bá chỉ cho giới thiệu sản phẩm. Bối cảnh chỉ cho thông tin nền, việc bị cấm hay ngoài khả năng. Mọi việc làm nội bộ. Tuân thủ constraints. Ghi thứ tự và lý do trong strategy, hỏi dữ liệu thiếu trong questions. Không suy diễn kết quả.":
     "As CEO assign each requested output once. Use operations for checks and experiments, marketing only for product promotion, draft for ordinary writing and analysis. Use context only for background, exclusions or unsupported work. Give a strategy explaining the order of work, then questions about missing inputs. All work stays private for owner review. Respect constraints. No assumptions about staff, customers or funds. No legal conclusions.";
   const clarification=job.inspectParts?(profile.locale==="vi"?
-    " Nếu chủ chỉ hỏi ý kiến, chọn bối cảnh cho mọi phần và trả lời trong strategy. Nếu có việc cần làm, phân công từng việc.":
-    " For advice alone use context for every part and answer in strategy. Otherwise assign each requested task."):"";
+    " Nếu chủ chỉ hỏi ý kiến, chọn bối cảnh cho mọi phần. Trong strategy bắt buộc chọn hướng tạm thời ngay cả khi thiếu dữ liệu. Nêu lý do và dấu hiệu để đổi hướng. Không viết số, thời hạn hay ưu đãi. Nếu có việc cần làm, phân công từng việc.":
+    " For advice alone use context for every part. In strategy answer as CEO with a provisional choice, reason and a low-cost check that could change it, even with incomplete evidence. Otherwise assign each requested task."):"";
   const locality=job.independent?undefined:job.locality;
   const data=job.independent?{parts,constraints}:
     {parts,product:profile.product,audience:profile.audience,constraints,found:job.found,locality};
@@ -143,6 +148,9 @@ export async function privatePlan(ask,job,profile) {
     if (!skills.includes(role)) invalid();
     if (!roles.includes(role)) roles.push(role);
     plan[role]=[plan[role],text].filter(Boolean).join("\n");
+  }
+  if (!roles.length && job.independent && skills.length===1 && !job.inspectParts) {
+    return {roles:["draft"],plan:{...plan,draft:Object.values(parts).join("\n")},context:constraints,unassigned:[]};
   }
   if (!roles.length && job.inspectParts) return {roles,answer:plan.strategy};
   if (!roles.length) throw new Fault(409,"opc_input_required");
@@ -180,7 +188,7 @@ export async function rehearse(ask,fields,context,assignment,source,prior,correc
   const action=correction?"checkInputs":"deliverable";
   const prompt=fields.locale==="vi"?
     "Chỉ thử assignment trên giấy. sample và contrast là hai đầu vào giả khác nhau, một đủ điều kiện, một thiếu hoặc sai. Dùng ví dụ của chủ nếu có. Không ghi kết quả hay nhãn đạt trong đầu vào. expected là cách xử lý sample, contrastExpected là cách xử lý contrast. Trong "+action+" nêu thao tác kiểm tra chung. Không giả định có hệ thống, nhân viên, chi phí hay doanh thu. Không liên hệ ai hoặc đăng bài.":
-    "Test only assignment on paper. Give two distinct fictional inputs in sample and contrast, one meeting the criterion and one missing it. Use owner examples if given. Keep verdicts out of inputs. In expected state how to handle sample. In contrastExpected state how to handle contrast. In "+action+" explain the common check. No assumed systems, staff, costs, revenue, publishing or outreach.";
+    "Test only assignment on paper. Give two distinct fictional inputs in sample and contrast, one meeting the criterion and one missing it. Use anonymous field labels and present/absent values, never real names, addresses, numbers or account details. Use owner examples if given. Keep verdicts out of inputs. In expected state how to handle sample. In contrastExpected state how to handle contrast. In "+action+" explain the common check. No assumed systems, staff, costs, revenue, publishing or outreach.";
   const cases=["sample","expected","contrast","contrastExpected"];
   const keys=correction?[action,...cases]:[...cases,action];
   const hypothesis=source && !source.warnings.length?source.hypothesis:undefined;

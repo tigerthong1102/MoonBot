@@ -276,6 +276,55 @@ it.each(["advise","produce"])("keeps independent drafts, revisions and their rev
   }
 });
 
+it.each([
+  ["Có nên giảm giá?", "Cân nhắc giảm giá nếu còn tồn kho.",true],
+  ["Review inventory.", "Consider a discount.",false],
+  ["Compare discounts.", "Compare discounts with ordering less.",true],
+  ["Compare discounts.", "Consider a discount. Offer a discount now.",false],
+  ["Có nên giảm giá?", "Ưu tiên giảm giá 30%.",false],
+  ["Có nên giảm giá?", "Gửi thư cho khách và ưu tiên giảm giá.",false],
+])("separates internal pricing analysis from unauthorized offers: %s %s",async(goal,reply,ok)=>{
+  const {job}=await setup("ken",goal,reply);
+  expect(job.summary.decision===reply).toBe(ok);
+});
+
+it("keeps a statement about missing evidence in an advisory question",async()=>{
+  const {assemble}=await import("./opc-departments.mjs");
+  const ask=vi.fn(async()=>({intent:"advise",company:"omit",tools:[],reference:"none"}));
+  const goal="Nên ưu tiên hướng nào, chưa có dữ liệu từng loại. Nêu cách kiểm chứng.";
+  expect((await assemble(ask,goal,profile)).inspectParts).toBeUndefined();
+  expect(ask.mock.calls[0][2].goal).toBe(goal);
+});
+
+it("distinguishes fictional form fields from instructions to contact someone",async()=>{
+  const {proposesOutreach}=await import("./opc-choices.mjs");
+  expect(proposesOutreach("Check contact fields, email absent, phone present.")).toBe(false);
+  expect(proposesOutreach("Verify presence of both email and phone for every owner.")).toBe(false);
+  expect(proposesOutreach("Check email and phone the buyer.")).toBe(true);
+  expect(proposesOutreach("Check contact fields, then email the customer.")).toBe(true);
+  expect(proposesOutreach("Email missing applicants.")).toBe(true);
+});
+
+it("preserves a requested private writing assignment if a second pass labels every part as context",async()=>{
+  const {job}=await setup([],"Write a greeting and draft a reminder. Do not send.",undefined,
+    {company:"omit",private:{p0:"context",p1:"context"}});
+  expect(job.roles).toEqual(["draft"]);
+  expect(job.plan.draft).toBe("Write a greeting\ndraft a reminder.");
+  expect(job.trialContext).toEqual(["Do not send."]);
+});
+
+it("rechecks overlapping writing and operations suggestions without using the company profile",async()=>{
+  const {job,store,calls,execute}=await setup(["marketing","operations"],"Write a greeting and test a form. Do not send.",undefined,
+    {company:"omit",private:{p0:"draft",p1:"operations"}});
+  expect(job.roles).toEqual(["draft","operations"]);
+  expect(job.independent).toBe(true);
+  expect(calls).toHaveLength(2);
+  const reviewed=(await store.run(execute)).data.objective;
+  expect(reviewed.status).toBe("review");
+  expect(reviewed.answers.map(a=>a.key)).toEqual(["draft","operations"]);
+  expect(JSON.stringify(calls.slice(1))).not.toMatch(/Original animation|Travelers|Test animation demand/);
+});
+
 it("keeps explicit independent film production and review free of company facts",async()=>{
   const place={country:"VN",state:"Hồ Chí Minh",city:"Hồ Chí Minh",form:"LLC",operates:"District 7"};
   const {job,store,calls,execute}=await setup(["film"],"Produce a birthday animation.",undefined,

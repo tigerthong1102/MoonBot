@@ -31,6 +31,15 @@ function mentionsOffer(value,product,synthetic=false) {
   if (synthetic) return /cam kết|bảo đảm|đảm bảo|\b(?:guarantee|promise|usd|eur|vnd)\b|\p{Sc}|\p{Nd}\s*(?:%|đ|đồng|usd|eur|vnd)/iu.test(text);
   return /miễn phí|\bfree\b/iu.test(text);
 }
+function advisoryOffer(value,request,product) {
+  const topic=request.normalize("NFC").toLowerCase();
+  let text=value.normalize("NFC").toLowerCase();
+  if (!/[\p{N}\p{Sc}%]/u.test(text) && !proposesOutreach(text)) {
+    if (/giảm giá/u.test(topic)) text=text.replace(/(?:ưu tiên|cân nhắc|so sánh|đánh giá|thử) giảm giá(?!\p{L})/gu," ");
+    if (/\bdiscount(?:s|ing)?\b/u.test(topic)) text=text.replace(/\b(?:prioritize|consider|compare|evaluate|test) (?:a |the )?discount(?:s|ing)?\b/gu," ");
+  }
+  return mentionsOffer(text,product);
+}
 const chief={id:"ken",name:"Ken",chiefOfStaff:true};
 
 function dependencyOrder(roles) {
@@ -235,7 +244,7 @@ export function localObjectives(http,execute) {
         return answer;
       }
       const assess=(response,goal,found=objective.found??[])=>reviewAdvice(response,record.profile.locale==="vi",
-        value=>mentionsOffer(value,record.profile.product),[goal,...found.map(note=>note.text)].join("\n"),
+        value=>advisoryOffer(value,goal,objective.independent?undefined:record.profile.product),[goal,...found.map(note=>note.text)].join("\n"),
         objective.independent?{...record.profile,product:undefined,audience:undefined}:record.profile,reportedOutcome(objective.measurements?.at(-1)??objective.outcome),goal,objective.locality);
       if (meeting) {
         const answer=objective.advisory?await continueAdvice(objective,ask,assess,record.profile):await discuss(objective,ask,record.profile.locale);
@@ -263,8 +272,8 @@ export function localObjectives(http,execute) {
           const guidance=outcome?adaptationBrief(record.profile.locale):chiefBrief(record.profile.locale,true);
           const independent=!!selection.independent;
           const limits=independent?(record.profile.locale==="vi"?
-            " Trả lời riêng cho chủ đề này. Không đưa ra con số, khoảng ước lượng, giá hay thời hạn ngoài dữ kiện trong câu hỏi.":
-            " Stay on this topic. Do not introduce figures, ranges, prices or deadlines absent from the question."):"";
+            " Khi tư vấn, chỉ trình bày phương án ưu tiên. Giải thích bằng tác động trực tiếp có thể quan sát, không tự suy diễn nguyên nhân. Chỉ ra cách so sánh với hiện trạng và dấu hiệu cần đổi hướng. Không thêm chữ số, thời gian, mức giá hoặc ưu đãi.":
+            " For decisions propose a reversible test against a comparable baseline, changing one factor. For business goals consider incremental profit after costs and lost customers. Give a stop signal. Do not invent figures, prices or deadlines."):"";
           const proposal=split??await ask("ken",guidance+limits,
             independent?{goal:objective.goal,previousDecision,outcome}:{goal:objective.goal,product,audience,stage,found,previousDecision,outcome,locality:objective.locality},
             outcome?["change","check"]:["answer"]);
@@ -385,8 +394,8 @@ export function localObjectives(http,execute) {
           if (key==="draft") {
             const {product,audience,source,locale}=taskProfile;
             const prompt=objective.independent?(locale==="vi"?
-              "Viết thành phẩm cho từng yêu cầu trong goal, tuân thủ constraints. Chỉ dùng thông tin đã cho. Không liên hệ ai. Chọn status draft nếu hoàn chỉnh, missing nếu thiếu dữ liệu cần thiết.":
-              "Write finished copy for every request in goal. Respect constraints. Use only supplied facts. No outreach. Set status to draft if complete or missing if essential information is absent."):locale==="vi"?
+              "Bạn là người viết. Trong answer hãy viết trực tiếp thành phẩm dùng được cho mọi yêu cầu trong goal, tuân thủ constraints. Viết chung nếu thiếu tên hay chi tiết tùy chọn. Không liên hệ ai. Chọn status draft, chỉ chọn missing khi thiếu văn bản bắt buộc để chuyển đổi.":
+              "Write the actual text requested in goal directly to the reader in answer. Use a warm natural voice. Always supply the text, even when the reader is unnamed. Constraints govern delivery. Leave the text unsent. Set status=draft for original copy or missing for an unavailable source."):locale==="vi"?
               "Nhập vai tác giả, viết thẳng cho người đọc trong audience. Trong answer đưa nguyên văn thành phẩm cho từng phần của goal. Nếu được nhờ giới thiệu, hãy nêu đúng tên sản phẩm hoặc dịch vụ và nhu cầu cụ thể của người đọc. Không mô tả nhiệm vụ. Chỉ dùng dữ kiện có sẵn. Giữ đúng phạm vi product. Không liệt kê dịch vụ hay tính năng chưa nêu, giá, ưu đãi, lời mời liên hệ hoặc hứa hẹn. Tôn trọng constraints. Chọn status draft. Nếu thiếu văn bản nguồn bắt buộc thì chọn missing.":
               "Write in the owner's voice directly to the intended reader. In answer give only finished copy, covering each request in goal. For an introduction name the product or service and connect it to a concrete reader need. Never describe the task or document. Use only supplied facts. Keep to the stated product scope. No extra services or features, offers, promises or invitations. Respect constraints. Select draft or missing if a required source is absent.";
             const prior=correction && objective.answers.find(a=>a.key===key);
@@ -397,7 +406,7 @@ export function localObjectives(http,execute) {
               ?" Giữ các chỉnh sửa trước. Nếu mâu thuẫn, ưu tiên yêu cầu cuối. Bản nháp trước không phải nguồn dữ kiện."
               :" Preserve earlier edits. On conflict the last request wins. The previous draft is not evidence."):"";
             const {answer,status}=await ask(key,prompt+revisionGuide,{goal:request,product,audience,previous,
-              constraints:objective.trialContext},["answer","status"],undefined,{status:{enum:["draft","missing"]}});
+              constraints:objective.trialContext},["answer","status"],undefined,{answer:{minLength:1},status:{enum:["draft","missing"]}});
             const background=objective.trialContext?.filter(text=>objective.unassigned?.includes(text))??[];
             const checked=reviewAdvice({answer},locale==="vi",
               value=>declinesWork(value) || mentionsOffer(value,product) || proposesOutreach(value),[request,...background].join("\n"),taskProfile,undefined,null);
@@ -539,7 +548,10 @@ export function localObjectives(http,execute) {
         buyerReview(record.profile.locale==="vi"):null;
       const campaign=buyer && objective.answers.find(a=>a.key==="marketing");
       const distribution=campaign?.next?{audience:taskProfile.audience,channel:campaign.next}:undefined;
-      const proposedSummary=await ask("ken",buyer?
+      const separate=objective.independent && roles.includes("draft") && roles.includes("operations");
+      const proposedSummary=await ask("ken",separate?(taskProfile.locale==="vi"?
+        "Duyệt riêng từng đầu việc theo assignment và góp ý mới nhất của chủ. Trong decision đối chiếu bản viết với yêu cầu viết. Trong risks đánh giá tiêu chí thử nghiệm. Trong next nêu cách kiểm tra nội bộ. Không trộn yêu cầu giữa các việc. Không nhận là đã chạy thử.":
+        "Review each assignment independently. In decision compare only the draft with its own assignment and latest ownerRevision. In risks contrast the expected outcomes of cases A and B in proposedTest. In next suggest one internal check. Never transfer requirements across tasks or claim execution."):buyer?
         (objective.trialContext?"The experiment uses fictional examples. Check what real evidence the owner still needs. Do not presume staff, approvals, legal requirements, certificates or patents. ":"")+
         (distribution?(record.profile.locale==="vi"?
           "Trong decision đề xuất bên có thể trả tiền trong audience và kênh đã chọn. Trong next chỉ kiểm tra hồ sơ đã có theo experiment. Không yêu cầu ai phản hồi, không liên hệ, không coi ví dụ là kết quả.":
@@ -549,9 +561,9 @@ export function localObjectives(http,execute) {
         film?"Identify the drafts needing review before any external use. Internal feedback cannot establish buyer demand. No commitments or revenue claims.":
         roles.includes("draft")?(record.profile.locale==="vi"?
           "Là CEO, chỉ đánh giá theo goal và các góp ý ownerRevision theo thứ tự, ưu tiên thay đổi mới nhất của chủ cho từng phần. Không tự thêm tiêu chí. Không yêu cầu giá, thời hạn hay cam kết ngoài phạm vi. Đọc từng bản nháp trong deliverable. Trong decision viện dẫn chi tiết cụ thể để đánh giá từng phần. Không tự đặt yêu cầu còn thiếu. Trong risks nêu chi tiết cần xác minh, nhất là tính năng vượt phạm vi product. Trong next đề xuất một kiểm tra nội bộ. Với proposedTest chỉ đánh giá thiết kế và tiêu chí đạt có quan sát được không. Việc chạy thử và kết quả nằm ngoài phạm vi đánh giá.":
-          "As CEO judge each output only against goal and its ownerRevision in order, latest change taking precedence. Do not add requirements or demand unstated prices, deadlines or promises. Read the actual drafts in deliverable. In decision cite a specific detail to assess each output. In risks flag any unsupported claims about the product. In next suggest one internal check. For proposedTest assess design only. Is the pass condition observable? Execution and results are outside this review."):
+          "As CEO check each assignment separately. A proposedTest is a paper exercise with fictional inputs, not a demand for evidence in the draft. Judge the writing only against the writing request. Respect ownerRevision in order, latest change taking precedence. Do not add requirements or demand unstated prices, deadlines or promises. Read the actual drafts in deliverable. In decision cite a specific detail to assess each output. In risks flag any unsupported claims about the product. In next suggest one internal check. For proposedTest assess design only. Is the pass condition observable? Execution and results are outside this review."):
         "You are editing a future plan before launch. Preserve the approved product scope. Address the founder in every recommendation. Assign internal work only to the founder. Never delegate to customers. For separate review, the owner checks records privately. Never request sharing, copying or uploading them. Do not assume staff or dates. Leave out all financial analysis. A quote is never evidence of a sale, payment or revenue. No conclusions about profit or expense purpose. The supplied quote is authoritative for its stated scope. Never repeat JSON keys. Customer questions are requests, not facts. Leave amounts in the source panel. Never infer costs or dependencies from external references. Do not repeat draft errors or unconfirmed requests. No launch or outreach has started. In decision write a proposed action starting with a verb. In risks identify a concrete issue within the draft content. In next write the first check for the owner. Never report on actual progress, success, failure or number of existing customers.",
-        {goal,product:taskProfile.product,preview,distribution,experiment:film && !film.warnings.length?film.next:undefined,results:objective.answers.map(reviewInput)},["decision","risks","next"],undefined,buyer?.schema??actions?.schema);
+        {goal:separate?undefined:goal,constraints:separate?objective.trialContext:undefined,product:taskProfile.product,preview,distribution,experiment:film && !film.warnings.length?film.next:undefined,results:objective.answers.map(a=>separate?{assignment:objective.plan[a.key],...reviewInput(a)}:reviewInput(a))},["decision","risks","next"],undefined,buyer?.schema??actions?.schema);
       const unsupported=value=>offer(value) || (preview && exceedsPreview(value)) || ((distribution || roles.includes("draft")) && proposesOutreach(value));
       const summary=reviewSummary(buyer?buyer.resolve(proposedSummary):proposedSummary,record.profile.locale==="vi",unsupported,goal,taskProfile,roles);
       return save({...objective,status:"review",summary,finishedAt:Date.now()});

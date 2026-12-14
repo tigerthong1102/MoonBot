@@ -67,6 +67,7 @@ async function setup(lead="film",request=goal,post,matches,extra,company=profile
         message:{content:'{"answer":"unfinished'},prompt_eval_count:286,eval_count:316});
     }
     if (answer.channel && data.film) answer.deliverable=post??"Light follows a firefly across the ocean.";
+    if (answer.decision && page.verdict) Object.assign(answer,page.verdict);
     if (answer.title) Object.assign(answer,{title:"Light",opening:"A light crosses the ocean",turn:"The wind howls",endingLine:"Home shines again"});
     if (answer.basis) answer.basis="YouTube policy";
     return Response.json({model:input.model,done:true,done_reason:"stop",message:{content:JSON.stringify(answer)},prompt_eval_count:45,eval_count:12});
@@ -625,6 +626,8 @@ it("executes only approved departments, snapshots a public source and keeps the 
   expect(calls[3].data.assignment).toBe(job.plan.film);
   expect(film.dependsOn).toEqual([plan.id,policy.id]);
   expect(marketing.dependsOn).toEqual([plan.id,policy.id,film.id]);
+  expect(calls.at(-1).data.distribution).toEqual({audience:profile.audience,channel:run.objective.answers[2].next});
+  expect(calls.at(-1).data.experiment).toBe(run.objective.answers[1].next);
   expect(calls[4].data.film[0]).toBe("Light");
   expect(calls.at(-1).data.preview).toEqual({durationSeconds:duration});
   expect(Object.keys(calls[4].data).sort()).toEqual(["audience","film"]);
@@ -638,7 +641,18 @@ it("executes only approved departments, snapshots a public source and keeps the 
     limit:job.limit+2,revision:run.revision})).data;
   expect(calls[6].data).toMatchObject({assignment:job.plan.film,correction:"Test a different title"});
   expect(revision.objective.answers[2].warnings).toContain("stale_film");
+  expect(calls.at(-1).data).not.toHaveProperty("distribution");
   expect((await store.run({...execute,action:"kenAccept",revision:revision.revision,checkedFacts:true})).error).toBe("opc_invalid");
+});
+
+it("keeps unsolicited sponsor outreach out of the private decision without an extra model call",async()=>{
+  const {store,execute,page,calls}=await setup();
+  page.verdict={decision:"Ask partners to finance the project.",next:"Yêu cầu nhãn hàng gửi văn bản cam kết chi phí."};
+  const {objective}= (await store.run(execute)).data;
+  expect(objective.status).toBe("review");
+  expect(objective.summary.replaced).toEqual(["decision","next"]);
+  expect(JSON.stringify(objective.summary)).not.toMatch(/Ask partners|nhãn hàng/);
+  expect(calls).toHaveLength(6);
 });
 
 it("detects model replacement before the specialist runs",async()=>{

@@ -34,8 +34,8 @@ export async function assemble(ask,goal,profile,outcome) {
   const requested=parts?.filter(text=>!exclusion.test(text));
   const task=excluded?.length && requested?.length?{requested,excluded}:{goal};
   const instruction=profile.locale==="vi"?
-    "Là CEO, liệt kê đầu việc được yêu cầu. Bỏ phần bị cấm. Nếu có bất kỳ việc nào cần làm hoặc soạn, kể cả thử nội bộ, chọn produce. Chỉ chọn advise nếu chủ chỉ hỏi ý kiến, khi đó tools rỗng và reference none. Ghép từng việc với công cụ đúng chức năng. Chọn reference khi có yêu cầu kiểm tra nguồn công khai. Chỉ dùng company use khi cần dữ liệu công ty, còn lại chọn omit.":
-    "As CEO identify all requested outputs. Ignore excluded actions. Choose produce if ANY work or drafting is requested, even private work. For advice alone choose advise, tools [] and reference none. Match tools to explicit assignments only. Select a reference for a requested public source check. Set company to omit unless the saved profile is needed.";
+    "Là CEO, liệt kê đầu việc được yêu cầu. Bỏ phần bị cấm. Nếu có bất kỳ việc nào cần làm hoặc soạn, kể cả thử nội bộ, chọn produce. Chỉ chọn advise nếu chủ chỉ hỏi ý kiến, khi đó tools rỗng và reference none. tools và references chỉ là lựa chọn. Chỉ ghép việc chủ yêu cầu. finance chỉ để đối chiếu sổ thu chi. Chọn reference khi có yêu cầu kiểm tra nguồn công khai. Chỉ dùng company use khi cần dữ liệu công ty, còn lại chọn omit.":
+    "As CEO identify all requested outputs. Ignore excluded actions. Choose produce if ANY work or drafting is requested, even private work. For advice alone choose advise, tools [] and reference none. Tools and references are options. Match explicit assignments only. Use finance only for ledger reconciliation. Select a reference for a requested public source check. Set company to omit unless the saved profile is needed.";
   const {intent,company,reference,tools:chosen}=await ask("ken",instruction,
     {...task,product:profile.product,audience:profile.audience,found,outcome,references,tools:duties},Object.keys(options),undefined,options);
   if (!options.intent.enum.includes(intent) || !options.reference.enum.includes(reference) ||

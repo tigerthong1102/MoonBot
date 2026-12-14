@@ -1,7 +1,6 @@
-import {campaignReview,campaignSchema,salesActionsFor,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
+import {specialistText,campaignReview,campaignSchema,salesActionsFor,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
 import {calendarDate,financeReview,reviewInput,reviewSummary} from "./opc-results.mjs";
 import {randomUUID,createHash} from "node:crypto";
-import nativeText from "./native-text.cjs";
 import {totalmem} from "node:os";
 import {runGoalRun,GROUP_GOAL_CONTROL_OPEN,GROUP_GOAL_CONTROL_CLOSE} from "../shared/goal-runner.ts";
 import {objectiveContract,objectiveFields,specialistIds} from "../apps/ai-pilot/opc-objective.js";
@@ -9,7 +8,6 @@ import {requireFresh,hostCapacity} from "../apps/ai-pilot/opc-work.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
 import {installedModel,query} from "./opc-ollama.mjs";
 
-const vietnameseText=nativeText.createNativeText({saved:"vi"});
 const check=(ok,code="opc_changed")=>{if(!ok)throw new Fault(409,code);};
 const plain=(s,n)=>typeof s==="string" && s.trim().length>0 && s.length<=n && !/[\p{Cc}]/u.test(s.replace(/[\t\n]/g,""));
 const rolesLimit=roles=>roles.length+6;
@@ -157,7 +155,7 @@ export function localObjectives(http,execute) {
         const plan=await ask("ken","You are Ken, the chief of staff. You are planning future work, not reporting results. Define a practical plan. Write a testable assignment for each selected role. Tailor operations to the actual goal, never assume order processing. Treat constraints stated in the goal as known. Do not ask about a paid budget for an unpaid campaign. Each role prepares written drafts for future work only. This is a pre-launch plan, no execution has happened. State missing information or uncertainties. Internal drafts only. No sending, free offers, discounts or commitments. Stay on the product and goal. A research source is reference material only. Never assume a supplier, expense, competitor, order or balance. Do not include new roles.",
           {goal,product,audience,stage,roles,scope:roles.map(role=>objectiveContract(role,record.profile).assignment)},["strategy","questions",...roles]);
         const constrained=[];
-        const {t}=record.profile.locale==="vi"?vietnameseText:nativeText.englishText;
+        const t=specialistText(record.profile.locale);
         for (const key of Object.keys(plan)) {
           if (key==="finance") continue;
           if (!offer(plan[key]) && !calendarDate(plan[key]) &&
@@ -173,9 +171,7 @@ export function localObjectives(http,execute) {
             finance:t("kenGoal.proposalFinance"),
           })[key];
         }
-        if (roles.includes("finance")) plan.finance=record.profile.locale==="vi"
-          ?"Đối chiếu dòng tiền đã ghi sổ và chọn khoản cần kiểm tra chứng từ."
-          :"Reconcile the entered cash flows and select an entry for verification.";
+        if (roles.includes("finance")) plan.finance=t("kenGoal.financePlan");
         if (roles.includes("sales")) plan.sales=t("kenGoal.proposalSales");
         return save({...objective,plan,constrained,status:"proposed"});
       }

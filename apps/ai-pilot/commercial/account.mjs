@@ -176,6 +176,7 @@ export function accountServer(
     ["/payos-ui.js", "payos-ui.js"],
     ["/usage-ui.js", "usage-ui.js"],
     ["/work-ui.js", "work-ui.js"],
+    ["/memory-ui.js", "memory-ui.js"],
     ["/recurring-ui.js", "recurring-ui.js"],
     ["/workbook.js", "workbook.js"],
     ["/sheet-ui.js", "sheet-ui.js"],

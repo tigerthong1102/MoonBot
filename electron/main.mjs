@@ -2344,11 +2344,11 @@ ipcMain.handle("routines:keep-awake", localOnly("routines:keep-awake", async (_e
   return routineWake.poll();
 }));
 phoneLinkRoutes.install(ipcMain, localOnly);
-ipcMain.handle("companion:pairing", localOnly("companion:pairing", (_event, open, expectedToken) => {
+ipcMain.handle("companion:pairing", localOnly("companion:pairing", (_event, open, expectedToken, access) => {
   const refusal = open ? managedRemoteAccessRefusal() : null;
   if (refusal) throw new Error(refusal);
   phoneLinkRoutes.touched();
-  return companionPairing(Boolean(open), expectedToken).then(decorateDesktopCompanionState);
+  return companionPairing(Boolean(open), expectedToken, access).then(decorateDesktopCompanionState);
 }));
 ipcMain.handle("companion:cloud-desktop", localOnly("companion:cloud-desktop", (_event, deviceId, allowed) =>
   companionCloudDesktopAccess(deviceId, Boolean(allowed)).then(() => desktopCompanionState()),

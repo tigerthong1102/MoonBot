@@ -993,6 +993,10 @@ public struct CompanionClient: Sendable {
     ) {
         try Task.checkCancellation()
         let fleet = try await fleet(messages: limit)
+        return (fleet, try await waitingPages(for: fleet, limit: limit))
+    }
+
+    public func waitingPages(for fleet: Fleet, limit: Int) async throws -> [String: ThreadPage] {
         var waitingThreads: [String: ThreadPage] = [:]
         let owners = fleet.bots.map { ($0.threadId, $0.tasks ?? []) }
             + fleet.groups.map { ($0.threadId, $0.tasks ?? []) }
@@ -1004,7 +1008,7 @@ public struct CompanionClient: Sendable {
             }
         }
         try Task.checkCancellation()
-        return (fleet, waitingThreads)
+        return waitingThreads
     }
 
     public struct ScopedSendRefusal: LocalizedError, Sendable {

@@ -402,6 +402,7 @@ const bridge = {
     cloudDesktop: (deviceId, allowed) => ipcRenderer.invoke("companion:cloud-desktop", deviceId, allowed),
     browserControl: (deviceId, allowed) => ipcRenderer.invoke("companion:browser-control", deviceId, allowed),
     revoke: (deviceId) => ipcRenderer.invoke("companion:revoke", deviceId),
+    pairingWithAccess: (access) => ipcRenderer.invoke("companion:pairing", true, undefined, access),
     renewPairing: () => ipcRenderer.invoke("companion:pairing-renew"),
     routes: (deviceId, routes) => ipcRenderer.invoke("companion:routes", deviceId, routes),
   },

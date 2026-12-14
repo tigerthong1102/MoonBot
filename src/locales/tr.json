@@ -5956,6 +5956,7 @@
   "phone.reach.anywhereLine": "Evden uzaktayken de çalışır. Uçtan uca şifrelidir.",
   "phone.reach.awakeLine": "Telefonunuz ve zamanlanmış işler ona ulaşmaya devam edebilsin diye.",
   "phone.reach.title": "Telefonunuz bu bilgisayara nasıl ulaşır",
+  "phone.pair.directWifiNote": "VPN gerekmez. Uygulama bu yerel bağlantıyı şifrelemediği için yalnızca güvendiğiniz Wi-Fi ağlarını kullanın.",
   "phone.reach.wifiLine": "Telefonunuz bu bilgisayarla aynı Wi-Fi ağındayken çalışır.",
   "remote.devices.retiredShort": "Eski {app} uygulaması. Güncelleyin, sonra Wi-Fi'nizde bir kez açın.",
   "remote.keepAwakeNeedsRoute": "Önce telefonunuzun bu bilgisayara ulaşacağı bir yolu açın.",

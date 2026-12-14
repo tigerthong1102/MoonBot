@@ -7671,6 +7671,7 @@
   "phone.reach.anywhereLine": "밖에서도 쓸 수 있어요. 종단 간 암호화돼요.",
   "phone.reach.awakeLine": "휴대폰과 예약된 작업이 계속 연결될 수 있게 해요.",
   "phone.reach.title": "휴대폰이 이 컴퓨터에 연결되는 방법",
+  "phone.pair.directWifiNote": "VPN이 필요하지 않습니다. 앱이 이 로컬 연결을 암호화하지 않으므로 신뢰할 수 있는 Wi-Fi만 사용하세요.",
   "phone.reach.wifiLine": "휴대폰이 이 컴퓨터와 같은 Wi-Fi에 있을 때 작동해요.",
   "remote.devices.retiredShort": "오래된 {app} 앱이에요. 업데이트한 뒤 Wi-Fi에서 한 번 열어 주세요.",
   "remote.keepAwakeNeedsRoute": "먼저 휴대폰이 이 컴퓨터에 연결될 방법을 켜 주세요.",

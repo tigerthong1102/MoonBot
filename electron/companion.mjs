@@ -431,7 +431,7 @@ export async function companionState() {
 }
 
 /** A conditional close cannot erase a newer code created after the renderer began cancelling. */
-export async function companionPairing(open, expectedToken) {
+export async function companionPairing(open, expectedToken, access) {
   if (!proc) return companionState();
   const conditionalClose = !open && expectedToken !== undefined;
   const candidate = String(expectedToken ?? "");
@@ -442,7 +442,9 @@ export async function companionPairing(open, expectedToken) {
     ? `/pairing?expectedToken=${encodeURIComponent(token)}`
     : "/pairing";
   try {
-    const state = await control(open ? "POST" : "DELETE", path);
+    const state = open && access
+      ? await control("POST", "/pairing/with-access", access)
+      : await control(open ? "POST" : "DELETE", path);
     e2eHooks.changed();
     return {
       enabled: true,

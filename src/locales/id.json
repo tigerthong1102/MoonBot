@@ -11744,6 +11744,7 @@
   "phone.reach.anywhereLine": "Juga berfungsi saat Anda jauh dari rumah. Terenkripsi end-to-end.",
   "phone.reach.awakeLine": "Agar ponsel dan pekerjaan terjadwal Anda masih dapat menjangkaunya.",
   "phone.reach.title": "Cara ponsel Anda menjangkau komputer ini",
+  "phone.pair.directWifiNote": "Tidak perlu VPN. Gunakan hanya Wi-Fi tepercaya. Aplikasi tidak mengenkripsi koneksi lokal ini.",
   "phone.reach.wifiLine": "Berfungsi saat ponsel Anda terhubung ke Wi-Fi yang sama dengan komputer ini.",
   "remote.devices.retiredShort": "Aplikasi {app} versi lama. Perbarui, lalu buka sekali di Wi-Fi Anda.",
   "remote.keepAwakeNeedsRoute": "Aktifkan terlebih dahulu cara bagi ponsel Anda untuk menjangkau komputer ini.",

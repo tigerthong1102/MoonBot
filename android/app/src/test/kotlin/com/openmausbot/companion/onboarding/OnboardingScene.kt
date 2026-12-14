@@ -38,7 +38,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
+import com.openmausbot.companion.core.Frame
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.awaitCancellation
 import org.robolectric.RuntimeEnvironment
@@ -56,6 +56,8 @@ class OnboardingScene(
     savedToken: String? = null,
 
     private val revoked: Boolean = false,
+    private val firstFleet: Fleet = Fleet(emptyList(), emptyList()),
+    private val fleetGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
     private val pairSuspendsUntil: kotlinx.coroutines.CompletableDeferred<Unit>? = null,
     notificationOnboardingPending: Boolean = false,
     welcomeSeen: Boolean = false,
@@ -108,9 +110,13 @@ class OnboardingScene(
             )
         },
         eventsFn = { _, _, _ ->
-            if (revoked) flow<StreamFrame> { throw APIError.Status(401, "revoked") } else emptyFlow()
+            flow {
+                if (revoked) throw APIError.Status(401, "revoked")
+                emit(StreamFrame(Frame.Hello(cursor = "test:1", resumed = false), seq = 0))
+                awaitCancellation()
+            }
         },
-        hydrateFn = { _, _ -> Fleet(emptyList(), emptyList()) },
+        hydrateFn = { _, _ -> fleetGate?.await(); firstFleet },
         metadataFn = { throw APIError.Status(404) },
     )
 

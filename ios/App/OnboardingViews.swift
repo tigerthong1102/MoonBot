@@ -1,6 +1,32 @@
 // Modified for StartupBot; original copyright and license retained.
 import SwiftUI
 
+private struct PhoneStartActions: View {
+    let computerTitle: LocalizedStringKey
+    let onConnect: () -> Void
+
+    var body: some View {
+        let connect = Button(action: onConnect) {
+            Text(computerTitle).frame(maxWidth: .infinity)
+        }.controlSize(.large)
+        if MobileChatButton.connection != nil {
+            MobileChatButton(prominent: true)
+            connect.buttonStyle(.bordered)
+        } else {
+            connect.buttonStyle(.borderedProminent)
+        }
+    }
+}
+
+private struct AccountChatIntro: View {
+    var body: some View {
+        Text("Sign in with your email to chat here. You can connect a computer later.", tableName: "StartupBotMobile")
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 struct CompanionWelcomeView: View {
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
     let onConnect: () -> Void
@@ -37,26 +63,36 @@ struct CompanionWelcomeView: View {
                     Text("Build Your AI Team")
                         .font(.title2.weight(.semibold))
                         .multilineTextAlignment(.center)
+                    if MobileChatButton.connection != nil {
+                        AccountChatIntro().font(.title3)
+                    } else {
+                        Text("Open chats, approve actions, and send new work from this device.")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
                 }
 
-                VStack(spacing: 18) {
-                    WelcomeBenefit(
-                        icon: "bubble.left.and.bubble.right.fill",
-                        title: "Your chats, in your pocket",
-                        detail: "Pick up the same conversations from your computer."
-                    )
-                    WelcomeBenefit(
-                        icon: "checkmark.circle.fill",
-                        title: "Respond when a bot needs you",
-                        detail: "Review approvals without going back to your desk."
-                    )
-                    WelcomeBenefit(
-                        icon: "lock.shield.fill",
-                        title: "Private by design",
-                        detail: "You choose which trusted computer this device connects to."
-                    )
+                if MobileChatButton.connection == nil {
+                    VStack(spacing: 18) {
+                        WelcomeBenefit(
+                            icon: "bubble.left.and.bubble.right.fill",
+                            title: "Your chats, in your pocket",
+                            detail: "Pick up the same conversations from your computer."
+                        )
+                        WelcomeBenefit(
+                            icon: "checkmark.circle.fill",
+                            title: "Respond when a bot needs you",
+                            detail: "Review approvals without going back to your desk."
+                        )
+                        WelcomeBenefit(
+                            icon: "lock.shield.fill",
+                            title: "Private by design",
+                            detail: "You choose which trusted computer this device connects to."
+                        )
+                    }
+                    .padding(.top, 4)
                 }
-                .padding(.top, 4)
 
                 Spacer(minLength: 10)
             }
@@ -74,13 +110,7 @@ struct CompanionWelcomeView: View {
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
-                MobileChatButton()
-                Button(action: onConnect) {
-                    Text("Connect my computer")
-                        .frame(maxWidth: .infinity)
-                }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                PhoneStartActions(computerTitle: "Connect my computer", onConnect: onConnect)
                 Button("Not now", action: onSkip)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
@@ -132,28 +162,31 @@ struct UnpairedHomeView: View {
                         Circle()
                             .fill(MausPalette.color("blue").opacity(0.12))
                             .frame(width: 112, height: 112)
-                        Image(systemName: "laptopcomputer.and.iphone")
+                        Image(systemName: MobileChatButton.connection == nil ? "laptopcomputer.and.iphone" : "bubble.left.and.bubble.right.fill")
                             .font(.system(size: 42, weight: .medium))
                             .foregroundStyle(MausPalette.color("blue"))
                     }
                     .accessibilityHidden(true)
 
-                    VStack(spacing: 8) {
-                        Text("Connect when you're ready")
-                            .font(.title2.bold())
-                        Text("Pair this device with StartupBot to see your chats and respond to your bots.")
+                    if MobileChatButton.connection != nil {
+                        AccountChatIntro().font(.title3)
+                    } else {
+                        VStack(spacing: 8) {
+                            Text("Connect when you're ready")
+                                .font(.title2.bold())
+                            Text("Pair this device with StartupBot to see your chats and respond to your bots.")
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+
+                        Text("On your computer, open StartupBot → Settings → Phone.")
+                            .font(.footnote)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    Text("On your computer, open StartupBot → Settings → Phone.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-
                     NavigationLink { PhoneTwinChatView() } label: { Text("On-device AI Twin", tableName: "PhoneTwin") }
-                    MobileChatButton()
                     Spacer(minLength: 30)
                 }
                 .padding(28)
@@ -161,12 +194,9 @@ struct UnpairedHomeView: View {
                 .frame(maxWidth: .infinity)
             }
             .safeAreaInset(edge: .bottom) {
-                Button(action: onConnect) {
-                    Text("Connect computer")
-                        .frame(maxWidth: .infinity)
+                VStack(spacing: 10) {
+                    PhoneStartActions(computerTitle: "Connect computer", onConnect: onConnect)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
                 .padding(.horizontal, 24)
                 .padding(.vertical, 14)
                 .background(.ultraThinMaterial)

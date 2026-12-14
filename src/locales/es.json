@@ -6464,6 +6464,7 @@
   "phone.reach.anywhereLine": "Funciona también fuera de casa. Cifrado de extremo a extremo.",
   "phone.reach.awakeLine": "Para que tu teléfono y el trabajo programado sigan llegando a él.",
   "phone.reach.title": "Cómo llega tu teléfono a este ordenador",
+  "phone.pair.directWifiNote": "No necesitas VPN. Usa solo redes wifi de confianza. La aplicación no cifra esta conexión local.",
   "phone.reach.wifiLine": "Funciona cuando tu teléfono está en la misma red Wi-Fi que este ordenador.",
   "remote.devices.retiredShort": "App de {app} antigua. Actualízala y ábrela una vez en tu Wi-Fi.",
   "remote.keepAwakeNeedsRoute": "Primero activa una forma de que tu teléfono llegue a este ordenador.",

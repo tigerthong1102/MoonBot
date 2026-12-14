@@ -11642,6 +11642,7 @@
   "phone.reach.anywhereLine": "外出先でも使えます。エンドツーエンドで暗号化されます。",
   "phone.reach.awakeLine": "スマホや予定した作業から引き続きつながるようにします。",
   "phone.reach.title": "スマホからこのコンピュータへのつなぎ方",
+  "phone.pair.directWifiNote": "VPN は不要です。アプリはこのローカル接続を暗号化しないため、信頼できる Wi-Fi でのみ使用してください。",
   "phone.reach.wifiLine": "スマホがこのコンピュータと同じ Wi-Fi にあるときに使えます。",
   "remote.devices.retiredShort": "古い {app} アプリです。更新してから、一度 Wi-Fi で開いてください。",
   "remote.keepAwakeNeedsRoute": "まず、スマホからこのコンピュータにつなぐ方法をオンにしてください。",

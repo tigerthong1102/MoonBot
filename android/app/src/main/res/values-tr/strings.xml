@@ -316,6 +316,8 @@
     <string name="ui_view_diff">Değişiklikleri gör</string>
     <string name="ui_voice">Ses</string>
     <string name="ui_voice_engine">Ses motoru</string>
+    <string name="ui_attention_working">Çalışıyor</string>
+    <string name="ui_attention_queued">Sırada</string>
     <string name="ui_waiting_on_you">seni beklerken</string>
     <string name="ui_watch_s_computer">%1$s\'in bilgisayarı</string>
     <string name="ui_webhook_task">Webhook görevi</string>

@@ -11761,6 +11761,7 @@
   "phone.reach.anywhereLine": "Funziona anche fuori casa. Cifrato end-to-end.",
   "phone.reach.awakeLine": "Così il telefono e il lavoro programmato possono ancora raggiungerlo.",
   "phone.reach.title": "Come il telefono raggiunge questo computer",
+  "phone.pair.directWifiNote": "Non serve una VPN. Usa solo reti Wi-Fi fidate. L’app non crittografa questa connessione locale.",
   "phone.reach.wifiLine": "Funziona quando il telefono è sulla stessa Wi-Fi di questo computer.",
   "remote.devices.retiredShort": "App {app} vecchia. Aggiornala, poi aprila una volta sulla tua Wi-Fi.",
   "remote.keepAwakeNeedsRoute": "Prima attiva un modo per far raggiungere questo computer al telefono.",

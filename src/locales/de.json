@@ -4256,6 +4256,7 @@
   "phone.reach.anywhereLine": "Funktioniert auch unterwegs. Ende-zu-Ende-verschlüsselt.",
   "phone.reach.awakeLine": "Damit dein Telefon und geplante Arbeit ihn weiter erreichen.",
   "phone.reach.title": "Wie dein Telefon diesen Computer erreicht",
+  "phone.pair.directWifiNote": "Kein VPN nötig. Verwende nur vertrauenswürdiges WLAN. Die App verschlüsselt diese lokale Verbindung nicht.",
   "phone.reach.wifiLine": "Funktioniert, wenn dein Telefon im selben WLAN ist wie dieser Computer.",
   "remote.devices.retiredShort": "Ältere {app}-App. Aktualisiere sie und öffne sie einmal in deinem WLAN.",
   "remote.keepAwakeNeedsRoute": "Schalte zuerst einen Weg ein, über den dein Telefon diesen Computer erreicht.",

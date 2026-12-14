@@ -16,6 +16,7 @@ import type { Message, Store } from "../store.ts";
 import type { ReplyTarget } from "../replies.ts";
 import type { UsageTrigger } from "../usage-ledger.ts";
 import type { TeamSetupRequestService } from "../team-setup-requests.ts";
+import { maySuggestWorkBot } from "../work-bot-intent.ts";
 import { WorkBotRouter } from "../work-bot-routing.ts";
 import { captureWorkBotContext, scanWorkBotContext, unsupportedWorkBotContext, workBotContextText } from "../work-bot-context.ts";
 import { mayDispatchWorkBot, type WorkBotMember } from "../work-bot-access.ts";
@@ -232,9 +233,10 @@ const workBotRouter = new WorkBotRouter({
     const path = sinceFreshStart(store.activePath(threadId));
     const sourceIndex = path.findIndex(row => row.id === messageId);
     if (sourceIndex < 0) return { interrupted: true };
+    const previous = store.messagesFor(threadId).find(row => row.card?.teamSetupRequest?.workBotOffer?.sourceMessageId === messageId && row.card.requestId);
+    if (!previous && !maySuggestWorkBot(source.text)) return null;
     await scanWorkBotContext(path.slice(0, sourceIndex + 1), signal, uploadProse(threadId), portableData(threadId));
     if (signal.aborted || sharedNonTeam() || (cloudTeam && audienceMember(teamHost.audienceOf(threadId)))) return { interrupted: true };
-    const previous = store.messagesFor(threadId).find(row => row.card?.teamSetupRequest?.workBotOffer?.sourceMessageId === messageId && row.card.requestId);
     if (previous?.card?.requestId) {
       if (!store.activePath(threadId).some(row => row.id === previous.id)) return { interrupted: true };
       annotateOfferContext(threadId, messageId, previous.card.requestId);

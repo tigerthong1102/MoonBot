@@ -7,7 +7,7 @@ import { createWorkBotData } from "./work-bot-data.ts";
 import { assertWorkBotStopAllowed as assertWorkBotStop, cancelWorkBotRoutes, cleanupWorkBotSetup, createWorkBotHost, interruptedWorkBotRoot, handedRunTarget, pendingWorkBotOfferSource, unambiguousWorkBotRequest, updateWorkBotRoutingIndex } from "./host/work-bot-host.ts";
 import { createWorkBotTypedStop } from "./host/work-bot-typed-stop.ts";
 import { assertWorkBotRoutineSafe, shouldHoldWorkBotHandoff } from "./host/work-bot-routine-guard.ts";
-import { createTeamSetupResponder } from "./host/team-setup-responder.ts";
+import { createTeamSetupResponder, setupPauseNotice } from "./host/team-setup-responder.ts";
 import { createTwinRoutines } from "./host/twin-routines.ts";
 import { createRoutineResponder } from "./host/routine-responder.ts";
 import { createProfileModelResponder } from "./host/profile-model-responder.ts";
@@ -2036,7 +2036,7 @@ const parkedSeats = new Map<string, string>();
 const COMPUTER_FREE_NOTE = "StartupBot computer update: the computer this conversation waited for is free again. Continue the task that parked waiting for it.";
 const STEP_CAP_NOTE = "Your previous turn stopped at the step limit; continue from where it stopped.";
 const lacksCloudComputer = (bot: BotRecord | null | undefined): boolean => !!bot && startsWithoutCloudComputer(bot, { cloudOn: boat.boatConfigured(cfg), teamComputer: Boolean(inheritedTeamComputer(bot)) });
-const teamSetupDecisionText = (request: TeamSetupRequest): string => decisionText(request, (id) => lacksCloudComputer(store.bot(id)));
+const teamSetupDecisionText = (request: TeamSetupRequest): string => [decisionText(request, (id) => lacksCloudComputer(store.bot(id))), setupPauseNotice(request, starterCaps.createdPaused)].filter(Boolean).join("\n");
 const connectionUpdateText = (labels: readonly string[]): string =>
   `StartupBot connection update: the user securely connected ${labels.join(", ")}. Continue the task that paused for this connection. Do not ask them to connect it again.`;
 
@@ -9128,7 +9128,7 @@ const resolveAndSendTeamSetup = createTeamSetupResponder({ store, preflightData:
   workBotChoiceLocks,
   assertAvailable: workBotHost.assertAvailable,
   cloudTeam: Boolean(CLOUD_TEAM), sharedNonTeam: () => !CLOUD_TEAM && sharedMembership(), teamHost, threadLanguage, assertTeamComputerChangeIdle, teamSetupRequests, workBotRouter,
-  dataDir: DATA_DIR, answerCardNode, teamSetupDecisionText,
+  dataDir: DATA_DIR, answerCardNode, teamSetupDecisionText, createdPaused: starterCaps.createdPaused,
 });
 
 const { mcpRequests, mcpSignInCards, mcpServerDeps, resolveAndSendMcp, mcpServerResponse, mcpPolicyRefusal } = createMcpChat({ store, cfg, mcpOAuth, teamConnections, mcpServersHost, managedPolicy,

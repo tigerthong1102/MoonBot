@@ -1,9 +1,10 @@
-import { createServer, request } from "node:http";
+import { Socket } from "node:net";
+import { createServer, request, IncomingMessage, ServerResponse } from "node:http";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { SessionRegistry } from "../sessions.ts";
 import { sessionLifetime } from "./session-lifetime.ts";
 import { readBody } from "./http.ts";
@@ -60,6 +61,31 @@ it("cuts a revoked stream without touching a second device and denies a delayed 
   } finally {
     server.closeAllConnections();
     server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it("keeps a renewed response until its new deadline", () => {
+  const dir = mkdtempSync(join(tmpdir(), "session-renew-"));
+  vi.useFakeTimers();
+  try {
+    const sessions = new SessionRegistry({ file: join(dir, "sessions.json"), now: () => Date.now() });
+    const record = sessions.authenticate(sessions.issue({ label: "Phone", scopes: ["client"] }).token)!;
+    const req = new IncomingMessage(new Socket());
+    req.method = "GET";
+    const res = new ServerResponse(req);
+    const destroy = vi.spyOn(res, "destroy");
+    sessionLifetime(sessions)(req, res, record, () => true);
+    const original = record.expiresAt;
+    vi.advanceTimersByTime(original - Date.now() - 1000);
+    expect(sessions.renew(record.id)).toBe(true);
+    vi.advanceTimersByTime(1000);
+    expect(destroy).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(record.expiresAt - Date.now());
+    expect(destroy).toHaveBeenCalledTimes(1);
+    res.emit("close");
+  } finally {
+    vi.useRealTimers();
     rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -12,7 +12,7 @@ export function sessionLifetime(sessions: SessionRegistry) {
     for (const response of responses ?? []) response.destroy();
   });
   return (req: IncomingMessage, res: ServerResponse, session: SessionRecord, allowed: () => boolean) => {
-    const { id, expiresAt } = session;
+    const { id } = session;
     if (req.method !== "GET" && req.method !== "HEAD") {
       // A route may itself revoke the caller (logout). Preserve its acknowledgement.
       onParsedBody(req, () => sessions.record(id) && allowed() ? null :
@@ -24,7 +24,7 @@ export function sessionLifetime(sessions: SessionRegistry) {
     active.set(id, responses);
     let timer: NodeJS.Timeout;
     function expire() {
-      const left = expiresAt - Date.now();
+      const left = session.expiresAt - Date.now();
       if (left <= 0) res.destroy();
       else timer = setTimeout(expire, Math.min(left, 2_147_483_647)).unref();
     }

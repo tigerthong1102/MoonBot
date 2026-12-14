@@ -1,3 +1,4 @@
+import { initializeRisk } from "./cost-risk.mjs";
 import { offers } from "./offers.mjs";
 import { randomUUID } from "node:crypto";
 import { Fault } from "../ledger.mjs";
@@ -18,6 +19,14 @@ export function periods(ledger, environment) {
   const all = (sql, ...args) => db.prepare(sql).all(...args);
   requireState(["sandbox", "live"].includes(environment));
   db.exec("PRAGMA synchronous=FULL");
+  const audit = (action, subject, detail) =>
+    run(
+      "INSERT INTO ai_history(at,action,subject,detail) VALUES(?,?,?,?)",
+      Date.now(),
+      action,
+      subject,
+      JSON.stringify(detail),
+    );
   ledger.tx(() => {
     db.exec(`
       CREATE TABLE IF NOT EXISTS ai_authority(singleton INTEGER PRIMARY KEY CHECK(singleton=1), environment TEXT NOT NULL);
@@ -54,6 +63,9 @@ export function periods(ledger, environment) {
       SELECT orderId,owner,subscription,updated,state,nextPlan,renew,nextAt,revision FROM ai_contracts_previous;
       DROP TABLE ai_contracts_previous;`);
     }
+    if (!all("PRAGMA table_info(ai_contracts)").some((col) => col.name === "scheduledAction"))
+      db.exec("ALTER TABLE ai_contracts ADD COLUMN scheduledAction TEXT");
+    initializeRisk({ db, get, all, run, audit });
     db.exec("CREATE UNIQUE INDEX IF NOT EXISTS current_contract ON ai_contracts(owner) WHERE retired=0");
     if (!get("SELECT 1 FROM ai_authority")) {
       requireState(
@@ -67,14 +79,6 @@ export function periods(ledger, environment) {
     requireState(get("SELECT environment FROM ai_authority").environment === environment, "wrong_environment");
   });
 
-  const audit = (action, subject, detail) =>
-    run(
-      "INSERT INTO ai_history(at,action,subject,detail) VALUES(?,?,?,?)",
-      Date.now(),
-      action,
-      subject,
-      JSON.stringify(detail),
-    );
   const catalog = offers({ ledger, get, run, audit });
   const referrals = commissions({ ledger, get, run, audit });
   const contract = (owner, orderId = null) =>
@@ -102,13 +106,19 @@ export function periods(ledger, environment) {
     );
   }
   const atomic = (work) => (db.isTransaction ? work() : ledger.tx(work));
-  function order(owner, planId, expected = 1, restart = null) {
+  function coverage(action, funds = store.funding) {
+    if (environment === "live") requireState(funds && funds === store.funding, "funding_unknown");
+    funds?.requireCoverage(action);
+  }
+  function order(owner, planId, expected = 1, restart = null, vndAmount = null) {
     planFor(planId);
     return atomic(() => {
       enabled("checkout", owner);
       const revision = catalog.sale(planId, expected);
       const p = catalog.read(revision).plans.find((x) => x.id === planId);
       const current = contract(owner);
+      if (vndAmount !== null)
+        requireState(!current && !restart && Number.isSafeInteger(vndAmount) && vndAmount > 0, "invalid_order");
       if (restart) {
         requireState(current?.orderId === restart && restartable(current), "subscription_changed");
         run("UPDATE ai_contracts SET retired=1 WHERE orderId=?", restart);
@@ -121,7 +131,7 @@ export function periods(ledger, environment) {
             (current.url || current.phase === "pending"),
           "checkout_in_review",
         );
-        store.funding?.requireCoverage("checkout");
+        coverage(environment === "live" && current.url ? "resume" : "checkout");
         return current;
       }
       const id = randomUUID();
@@ -132,13 +142,13 @@ export function periods(ledger, environment) {
         owner,
         p.id,
         p.version,
-        p.amount,
-        p.currency,
+        vndAmount ?? p.amount,
+        vndAmount === null ? p.currency : "VND",
         p.allowance,
         Date.now(),
       );
       run("INSERT INTO ai_contracts(orderId,owner,state,revision) VALUES(?,?,'pending',?)", id, owner, revision);
-      store.funding?.requireCoverage("checkout");
+      coverage("checkout");
       audit("order", id, p.id);
       return contract(owner);
     });
@@ -273,7 +283,7 @@ export function periods(ledger, environment) {
         get("SELECT count(*) n FROM requests WHERE owner=? AND created>?", owner, Date.now() - 60000).n < 10,
         "rate_limit",
       );
-      funds?.requireCoverage("dispatch");
+      coverage("dispatch", funds);
       ledger.assertRequestPayer(owner, id, "managed");
       run(
         "INSERT INTO requests(id,owner,fingerprint,state,created) VALUES(?,?,?,'held',?)",

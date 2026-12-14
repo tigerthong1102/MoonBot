@@ -4516,7 +4516,6 @@ const desktopViewer = createDesktopViewer({
     return holds() ? holds : undefined;
   },
 });
-const trackSession = sessionLifetime(sessions);
 function closeSessionStreams(sessionId: string): void {
   browserLive.closeForOwner(sessionId);
   desktopViewer.closeForOwner(sessionId); phoneScreen.closeForOwner(sessionId);
@@ -4531,6 +4530,7 @@ sessions.onSessionRevoked((sessionId) => {
   // A revoked owner device no longer vouches for its lines (cloudOwnerPerson).
   ownerOnlyCache.clear();
 });
+const trackSession = sessionLifetime(sessions);
 
 function noteSomeoneElsesLine(threadId: string): void {
   const generation = activeInternalGenerationByThread.get(threadId);

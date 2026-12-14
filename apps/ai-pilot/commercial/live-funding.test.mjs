@@ -296,7 +296,6 @@ test("an outstanding hold is not proof that it explains historical usage on firs
   await b.reconcile(payment.id);
   const g = s.active("buyer");
   s.reserve("buyer", g.id, "open", "openai/gpt-4.1-nano", 250000, g.credits);
-  // Simulate a ledger predating the funding history table with an unresolved request.
   s.db.exec("DROP TABLE ai_funding_history");
   data.total_credits = 22;
   data.total_usage = 1;

@@ -2,9 +2,6 @@ import { heldExposure } from "./cost-risk.mjs";
 import { Fault } from "../ledger.mjs";
 import { settled, usdMicros } from "./funding.mjs";
 
-// Protect one further payment for each renewing subscription. Use the last
-// paid allowance until a downgrade actually settles, and the pinned catalog
-// for a scheduled increase. This forecast never creates a grant.
 function renewalReserve(s) {
   const groups = s.all(
     `SELECT c.revision,c.nextPlan,g.credits,count(*) n FROM ai_contracts c
@@ -30,8 +27,6 @@ function renewalReserve(s) {
   return total;
 }
 
-// Quotes use the order's pinned allowance. Once paid, its grant takes over in
-// the same transaction. Held costs are included in spent, even past expiry.
 function commitments(s, now) {
   const { pending, recurring } = s.get(
     `SELECT coalesce(sum(o.credits),0) pending,
@@ -66,7 +61,6 @@ export function liveFunding(s, api, management, workspace, policy) {
     external INTEGER NOT NULL, observed INTEGER NOT NULL)`);
   function remember(used, baseline) {
     return s.ledger.tx(() => {
-      // Only costs settled before the read can explain historical usage.
       // Unverified holds and racing settlements cannot lower this floor.
       const external = Math.max(0, used - baseline);
       const history = s.get(
@@ -88,8 +82,6 @@ export function liveFunding(s, api, management, workspace, policy) {
     if (!sample || !valid(now) || now < at || now - at > 30000 || !valid(cost) || cost < sample.baseline)
       return { ...usage, at, status: "unknown", capacity: null, headroom: null, shortfall: null };
 
-    // Count all historical account usage against the workspace. A settlement
-    // racing the provider read must also reduce the cached balance immediately.
     const debit = Math.max(cost + sample.external, sample.observed, sample.used + (cost - sample.baseline));
     const capacity = Math.max(0, Math.min(ceilingMicros, sample.limit, sample.credits) - debit - reserveMicros);
     return {

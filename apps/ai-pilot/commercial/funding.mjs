@@ -2,7 +2,6 @@ import { heldExposure } from "./cost-risk.mjs";
 import { sandboxKeyLimit, sandboxTotalLimit } from "./allowance.mjs";
 import { Fault } from "../ledger.mjs";
 
-// Credit is rounded down and usage up before subtraction, including sub-micro costs.
 export function usdMicros(value, up = false) {
   if (!Number.isFinite(value) || value < 0) throw new Fault(503, "funding_unknown");
   const [mantissa, exponent = "0"] = String(value).split("e");
@@ -23,8 +22,6 @@ export function settled(s) {
   return s.get("SELECT coalesce(sum(cost),0) n FROM requests WHERE state='settled'").n;
 }
 
-// A pending contract is the reservation. The same ledger transaction that grants a period
-// sets its subscription, transferring the commitment without a release/reacquire gap.
 function commitments(s, now) {
   const pending = s.get(
     "SELECT count(*) n FROM ai_contracts WHERE retired=0 AND subscription IS NULL AND state='pending'",

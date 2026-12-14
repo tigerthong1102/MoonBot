@@ -56,7 +56,6 @@ export function lookupAccounts(s, { field, value, cursor }) {
     if (!revisions.has(row.revision)) revisions.set(row.revision, s.catalog.read(row.revision).plans);
     const plan = revisions.get(row.revision).find((p) => p.id === row.plan);
     row.name = plan?.name ?? row.plan;
-    // The first order amount may no longer apply after a plan change.
     if (row.currency === "USD") row.amount = plan?.amount ?? null;
     row.current = !row.retired && row.start != null && row.start <= now && now < row.end;
     row.used = row.spent == null ? null : row.spent - row.pending;

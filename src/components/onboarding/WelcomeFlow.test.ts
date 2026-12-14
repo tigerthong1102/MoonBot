@@ -250,8 +250,13 @@ describe("with no AI working yet", () => {
     ["Gemini", "antigravityAgent"],
     ["Grok", "grokAgent"],
     ["DeepSeek", "deepseekAgent"],
+    ["Mistral", "mistral"],
+    ["Qwen Code", "qwenAgent"],
+    ["Kimi", "kimiAgent"],
+    ["MiniMax", "minimaxCodeAgent"],
   ])("opens %s setup first without initiating sign-in", async (name, driverKind) => {
-    const provider = { ...claude(false), driverKind, instanceId: "alternate", displayName: name };
+    const provider = { ...claude(false), driverKind, instanceId: "alternate", displayName: name,
+      access: driverKind === "qwenAgent" ? "custom" : driverKind === "mistral" ? "api" : undefined };
     f.state = { ...f.state, instances: [signIn(), provider] };
     await show();
     expect(button(name)?.getAttribute("aria-label")).toBe("Connect " + name);

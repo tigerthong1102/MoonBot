@@ -24,6 +24,10 @@ const shortcuts = [
   { name: "Gemini", drivers: ["antigravityAgent", "geminiAgent"] },
   { name: "Grok", drivers: ["grokAgent", "grokBuild"] },
   { name: "DeepSeek", drivers: ["deepseekAgent"] },
+  { name: "Mistral", drivers: ["mistral", "mistralVibeAgent"] },
+  { name: "Qwen Code", drivers: ["qwenAgent"] },
+  { name: "Kimi", drivers: ["kimiAgent"] },
+  { name: "MiniMax", drivers: ["minimaxCodeAgent"] },
 ];
 
 /** An AI the first run can land in the chat with: one that can run a bot, isn't OpenCode's free backup and hasn't failed
@@ -65,7 +69,8 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
   };
   const shown = first.length ? first : [{ kind: "claude" as const, instance: lead }];
   const [dialog, setDialog] = useState<{ preferredId?: string } | null>(null);
-  const available = state.instances.filter((entry) => entry.install && !entry.readOnly && entry.access !== "custom"
+  const available = state.instances.filter((entry) => entry.install && !entry.readOnly
+    && (entry.access !== "custom" || entry.driverKind === "qwenAgent")
     && !entry.snapshot.authenticationUnavailableReason && !entry.snapshot.paidPlanRequired && !engineReady(entry)
     && !shown.some(({ instance }) => instance === entry));
   const providers = shortcuts.flatMap(({ name, drivers }) => {
@@ -108,14 +113,14 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
           ))}
         </div>
         {providers.length > 0 && (
-          <div className="mt-2 flex max-w-full flex-wrap justify-center gap-2">
+          <div className="mt-3 flex w-[440px] max-w-full flex-wrap justify-center gap-2">
             {providers.map(({ name, instance }) => {
               const label = t("onboarding.meet.connectNamed", { name });
               return (
                 <button key={name} type="button" title={label} aria-label={label} aria-haspopup="dialog"
                   className="ui-button ui-button-pill"
                   onClick={() => setDialog({ preferredId: instance.instanceId })}>
-                  <InstanceProviderMark instance={instance} size={16} />
+                  {instance.driverKind !== "minimaxCodeAgent" && <InstanceProviderMark instance={instance} size={16} />}
                   {name}
                 </button>
               );

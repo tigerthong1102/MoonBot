@@ -29,10 +29,22 @@ function mentionsOffer(value,product,synthetic=false) {
   if (synthetic) return /cam kết|bảo đảm|đảm bảo|\b(?:guarantee|promise|usd|eur|vnd)\b|\p{Sc}|\p{Nd}\s*(?:%|đ|đồng|usd|eur|vnd)/iu.test(text);
   return /miễn phí|\bfree\b/iu.test(text);
 }
-function draftNameConsent(request,constraints=[]) {
-  const text=[request,...constraints].join(". ").normalize("NFC").toLowerCase()
-    .replace(/(?:^|[.!?;,]\s*)(?:(?:do not|never|don['’]t) (?:send|publish|post)|(?:không|đừng) (?:gửi|đăng bài))(?=[.!?;,]|$)/gu," ");
-  return /\b(?:not|never|without|omit|exclude|anonymous|anonymi[sz]e|remove|don['’]t|redact)\b|(?:^|\s)(?:không|đừng|ẩn|bỏ|giấu)(?=\s|$)/u.test(text)?null:request;
+function draftNameConsent(request,constraints=[],customer) {
+  if (!customer) return null;
+  const words=text=>text.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ");
+  const buyer=words(customer.normalize("NFC").toLowerCase());
+  const text=[request,...constraints].join(". ").normalize("NFC").toLowerCase();
+  if (/\b(?:anonymous(?:ly)?|anonymi[sz]\w*|redact\w*|nameless)\b|ẩn danh|giấu tên/u.test(text)) return null;
+  for (const clause of text.split(/[.!?;\n]/u)) {
+    const start=clause.search(/\b(?:no|not|never|without|omit|exclude|remove|avoid|hide|don['’]t|mustn['’]t)\b|(?:^|\s)(?:không|đừng|ẩn|bỏ|giấu|tránh)(?=\s|$)/u);
+    if (start<0) continue;
+    const restriction=clause.slice(start);
+    const subject=clause.slice(0,start).trim();
+    if (/\b(?:names?|identity|recipient|customer|client)(?: (?:should|must|may|can|is|are|will|shall))?$|(?:tên|danh tính)(?: khách)?$/u.test(subject)) return null;
+    if ((" "+words(restriction)+" ").includes(" "+buyer+" ") ||
+        /\b(?:names?|named|naming|initials?|identit\w*|identify\w*|personal|private|customer|recipient|addressee|client)\b|\b(?:him|her|them|it)\s*$|tên|danh tính|khách|cá nhân|người nhận|(?:be|get) (?:mentioned|included|used|addressed|revealed|disclosed)|được (?:nhắc|nêu|gọi)/u.test(restriction)) return null;
+  }
+  return request;
 }
 
 function advisoryOffer(value,request,product) {
@@ -414,7 +426,7 @@ export function localObjectives(http,execute) {
             const background=objective.trialContext?.filter(text=>objective.unassigned?.includes(text))??[];
             const checked=reviewAdvice({answer},locale==="vi",
               value=>declinesWork(value) || mentionsOffer(value,product) || proposesOutreach(value),[request,...background].join("\n"),taskProfile,undefined,
-              draftNameConsent(request,objective.trialContext),undefined,{allowBudget:false});
+              draftNameConsent(request,objective.trialContext,taskProfile.customer),undefined,{allowBudget:false});
             const result={key,source,deliverable:checked.decision,ownerRevision,task:objective.calls.at(-1).id,
               warnings:checked.replaced?.length?["unverified_reference"]:status==="draft"?[]:["incomplete"]};
             save({...objective,answers:correction?objective.answers.map(a=>a.key===key?result:a):[...objective.answers,result]});

@@ -15,10 +15,11 @@ const cleanup=[];
 afterEach(()=>{for (const task of cleanup.splice(0)) task();});
 
 async function setup(lead="film",request=goal,planner=model) {
-  const calls=[],sources=[],chatAvailable=vi.fn(()=>true);
+  const calls=[],sources=[];
   const dir=mkdtempSync(join(tmpdir(),"ken-"));
   const row=(name,digit,size)=>({name,model:name,size,digest:digit.repeat(64),details:{format:"gguf"}});
   const tags=[row(planner,"a",9000),row(small,"b",3000),row("remote:cloud","c",1)];
+  const chatAvailable=vi.fn(()=>true);
   const store=openLocalCompany(dir,async(url,opts)=>{
     if (url===videoSource) {
       sources.push(url);

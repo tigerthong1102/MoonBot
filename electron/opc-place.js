@@ -4,7 +4,7 @@ const region=s=>fold(s).replace(/^(tp|thanh pho|city of) +/,"");
 export function nation(country) {
   const value=fold(country);
   if (["vn","vietnam","viet nam"].includes(value)) return "VN";
-  if (["us","usa","united states","united states of america","hoa ky","my"].includes(value)) return "US";
+  if (["us","usa","united states","united states of america","hoa ky"].includes(value) || country.trim().normalize("NFC").toLowerCase()==="mỹ") return "US";
 }
 export function forms(country) {
   switch(nation(country)) {

@@ -44,8 +44,6 @@ const salesActions={
 };
 const pick=(set,key,vi)=>Object.hasOwn(set,key)?set[key][Number(vi)]:undefined;
 const choices=values=>({enum:Object.keys(values)});
-// Keep specialized questions available only when the inquiry supports them.
-// Unrecognized language falls back to clarifying the buyer's needs and scope.
 export function salesSchema(fields) {
   const q=fields.question.normalize("NFC").toLowerCase();
   const context=q+" "+fields.product.normalize("NFC").toLowerCase();
@@ -181,12 +179,13 @@ export const operationsSchema={metric:choices(trialMetrics)};
 function proposesOutreach(text) {
   const value=text.normalize("NFC").toLowerCase().replace(/\s+/gu," ")
     .replace(/\b(?:do not|don't|never|without) (?:call(?:ing)?|messag(?:e|ing)|phon(?:e|ing)|text(?:ing)?|send(?:ing)?|contact(?:ing)?|publish(?:ing)?|email(?:ing)?)\b/gu,"")
-    .replace(/(?:không|chưa) (?:gửi|nhắn tin|liên hệ|gọi điện|gọi cho|đăng bài)(?=\s|$|[.!?,;])/gu,"")
+    .replace(/(?:không|chưa) (?:liên hệ|gọi|nhắn tin) (?:khách hàng|khách|studio|đối tác) (?:hay|hoặc) (?:liên hệ|gọi|nhắn tin)(?=\s)/gu,"")
+    .replace(/(?:không|chưa) (?:gửi|nhắn tin|liên hệ|gọi(?: điện| cho)?|đăng bài)(?=\s|$|[.!?,;])/gu,"")
     // Exempt only the action with an explicit test destination. Keep any
     // following instructions in the text so a second recipient is checked.
-    .replace(/\b(?:send (?:(?!(?:to|and|then|email|contact|call) )[\p{L}\d-]+ ){0,12}to |call )(?:the |a )?(?:local |mock |sandbox |test )+(?:api|endpoint|server|inbox)\b(?! (?:and|or) (?:the |all |our )?(?:clients?|customers?|studios?)\b)/gu," ")
-    .replace(/(?:^|(?<=\s))gửi (?:(?!(?:đến|cho|tới|và|rồi|gọi|gửi) )[\p{L}\d-]+ ){0,12}(?:đến|tới|cho) (?:máy chủ|api|endpoint|hộp thư) (?:thử nghiệm|giả lập|cục bộ)(?! và (?:các )?khách)(?=\s|$|[.!?,;])/gu," ");
-  return /(?:^|[^\p{L}])(?:gửi|nhắn tin|gọi điện|gọi cho|liên hệ (?:với|từng|các|khách)|đăng (?:bài|lên))(?=\s|$)/u.test(value) ||
+    .replace(/\b(?:send (?:(?!(?:to|and|then|email|contact|call) )[\p{L}\d-]+ ){0,12}to |call )(?:the |a )?(?:local |mock |sandbox |test )+(?:api|endpoint|server|inbox)\b(?! (?:and|or) (?:to )?(?:(?:the|all|our|each|every|a) ){0,2}(?:clients?|customers?|studios?|owners?|buyers?|partners?)\b)/gu," ")
+    .replace(/(?:^|(?<=\s))gửi (?:(?!(?:đến|cho|tới|và|rồi|gọi|gửi) )[\p{L}\d-]+ ){0,12}(?:đến|tới|cho) (?:máy chủ|api|endpoint|hộp thư) (?:thử nghiệm|giả lập|cục bộ)(?! (?:và|hoặc) (?:cho |đến |tới )?(?:tất cả |các |từng )?(?:khách|studio|đối tác|người mua))(?=\s|$|[.!?,;])/gu," ");
+  return /(?:^|[^\p{L}])(?:gửi|nhắn tin|gọi (?:điện|cho|khách|từng|studio|đối tác|người mua)|liên hệ (?:với|từng|các|khách|studio|đối tác|người mua|chủ)|đăng (?:bài|lên))(?=\s|$)/u.test(value) ||
     /\b(?:send|reach out to|publish|contact(?! (?:permissions?|lists?|details?|information|records?)\b)|call (?:each|the|every|all|customers?|clients?))\b/u.test(value) ||
     /(?:^|[.!?,;] |\b(?:then|and|to|please) )(?:e-?mail|message|text|phone|call|dm) (?!response|draft|template|volume|count|rate)/u.test(value);
 }

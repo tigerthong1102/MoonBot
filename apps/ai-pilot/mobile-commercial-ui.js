@@ -25,8 +25,24 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
     ].join(" · ");
   }
   update(usage);
-  if (!usage.active || !(usage.spendable ?? usage.remaining)) {
-    if (usage.active || session.work?.log) mobileWork(root, usage, { t, usd, current, api, session, authorized });
+  const funded = (g) => g.active && (g.spendable ?? g.remaining) > 0;
+  if (!funded(usage) && !session.work?.settling) {
+    if (usage.active || session.work?.log) {
+      const saved = node("div", "");
+      const paintReply = session.render;
+      session.render = (snapshot) => {
+        if (!current() || saved.parentNode !== root) return;
+        paintReply();
+        if (snapshot?.period !== usage.period) return;
+        update(snapshot);
+        if (!funded(snapshot)) return;
+        output.remove();
+        summary.remove();
+        saved.replaceChildren();
+        commercialUsage(saved, snapshot, { t, usd, current, api, locale, session, authorized });
+      };
+      mobileWork(saved, usage, { t, usd, current, api, session, authorized });
+    }
     return;
   }
   const model = node("select", "");
@@ -45,14 +61,30 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
     if (current()) session.text = text.value;
   };
   if (usage.models.includes(session.model)) model.value = session.model;
+  let latest = usage;
   const paintReply = session.render;
   session.render = (snapshot) => {
     if (!current()) return;
     paintReply();
-    const g = snapshot?.period === usage.period ? snapshot : usage;
-    update(g);
+    if (snapshot?.period === usage.period) {
+      const chosen = model.value;
+      latest = snapshot;
+      if (latest.models.length !== model.options.length || latest.models.some((id, i) => model.options[i].value !== id)) {
+        model.replaceChildren(...latest.models.map((id) => new Option(id, id)));
+        model.value = latest.models.includes(chosen) ? chosen : "";
+      }
+    }
+    update(latest);
+    const available = funded(latest);
+    model.disabled = text.hidden = button.hidden = !available;
     if (snapshot) session.work?.paint?.();
-    button.disabled = session.pending || session.uncertain || !g.active || !(g.spendable ?? g.remaining);
+    button.disabled = session.pending || session.uncertain || !available || !latest.models.includes(model.value);
+  };
+  model.onchange = () => {
+    if (!current()) return;
+    session.model = model.value;
+    session.render();
+    session.work?.paint?.();
   };
   mobileWork(root, usage, { t, usd, current, api, session, authorized }, model);
   session.render();

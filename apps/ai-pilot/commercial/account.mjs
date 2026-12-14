@@ -306,7 +306,7 @@ export function accountServer(
         );
         s.run("UPDATE ai_periods SET ceiling=? WHERE grantId=?", body.micros, g.id);
       } else if (path === "/draft") {
-        requireDraft(body);
+        requireDraft(body, false, ai.supportsDraftRevisions);
         const result = await ai.draft(owner, body, authorize);
         await authorize();
         return json(result);

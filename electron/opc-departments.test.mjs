@@ -322,6 +322,11 @@ it("rechecks overlapping writing and operations suggestions without using the co
   const reviewed=(await store.run(execute)).data.objective;
   expect(reviewed.status).toBe("review");
   expect(reviewed.answers.map(a=>a.key)).toEqual(["draft","operations"]);
+  expect(reviewed.answers[1].deliverable).toContain("Illustrative test only");
+  expect(calls.at(-1).keys).toEqual(["decision","next"]);
+  expect(reviewed.summary.risks).toContain("provisional");
+  expect(reviewed.answers[1].syntheticExamples).toContain("B ·");
+  expect(JSON.stringify(calls.at(-1).data)).not.toContain(reviewed.answers[1].syntheticExamples);
   expect(JSON.stringify(calls.slice(1))).not.toMatch(/Original animation|Travelers|Test animation demand/);
 });
 
@@ -613,7 +618,7 @@ it("pairs each invented input with its own expected action and rejects duplicate
     contrastExpected:"Ask for details",deliverable:"Review mandatory fields."}),{locale:"en"},[],"Compare requests.");
   expect(await run("Blank date")).toEqual({sample:"A · Complete request\nB · Blank date",metric:"passed",
     expected:"A · Accept\nB · Ask for details",deliverable:"Review mandatory fields."});
-  for (const value of ["COMPLETE request.", "Đạt: Thiếu ngày.", "Fail: Blank date", "A · Blank date B · Full date"])
+  for (const value of ["COMPLETE request.", "Đạt: Thiếu ngày.", "Fail: Blank date", "Invalid: Blank date", "Hợp lệ: Có ngày", "a＠example.org", "+1 (555) 010-0101", "A · Blank date B · Full date"])
     await expect(run(value)).rejects.toThrow("opc_local_failed");
 });
 

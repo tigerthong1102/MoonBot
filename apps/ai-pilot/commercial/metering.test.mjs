@@ -121,6 +121,7 @@ test("managed modules add no unreviewed provider transports or external SDK impo
       "node:path",
       "node:perf_hooks",
       "node:sqlite",
+      "node:url", // Encode only the verified checkpoint path for SQLite immutable mode.
     ].sort(),
   );
 });

@@ -356,3 +356,23 @@ it.each([0,2])("stops on placeholder-only decision text at stage %s",async stage
   expect(job.initiative.review).toBeUndefined();
   expect(calls).toHaveLength(stage+1);
 });
+
+it.each([
+  ["Gửi bản nháp trước khi làm chi tiết", "Phương án: Gửi bản nháp cho chủ duyệt trước khi làm chi tiết."],
+  ["Review the sample before committing to production", "Alternative: Review the sample together before committing to production."],
+  ["納品前に確認する", "納品前に確認する。"],
+])("rejects a ready verdict that rephrases the decision without producing the work: %s",async(change,final)=>{
+  const {store,start,accept,calls}=await setup(i=>i===0?{...proposal,change}:i===2?{...audit,final}:draft);
+  const data=(await store.run(start)).data;
+  expect(data.objective).toMatchObject({status:"blocked",reason:"opc_trial_hold"});
+  expect(data.objective.initiative.review).toBeUndefined();
+  expect((await accept(data)).error).toBeTruthy();
+  expect(calls).toHaveLength(3);
+});
+
+it("keeps a substantive example that also quotes the proposed change",async()=>{
+  const change="Start with a question about progress";
+  const final=change+". What did you manage to do on your own today that you needed help with last time?";
+  const {store,start}=await setup(i=>i===0?{...proposal,change}:i===2?{...audit,final}:draft);
+  expect((await store.run(start)).data.objective.status).toBe("review");
+});

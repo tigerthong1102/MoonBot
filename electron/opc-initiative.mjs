@@ -174,17 +174,30 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
     {...context,role:plan.authorTitle,change:plan.change,assignment:plan.assignment},["work","assumption"]);
   if (draft!==null) checkDraft(draft);
   const hasFillableBlanks=value=>/_{2,}/u.test(value);
-  function repeatsAssignmentOpening(value) {
-    const words=s=>s.normalize("NFKC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)??[];
-    const brief=words(plan.assignment),output=words(value);
+  const decisionWords=s=>s.normalize("NFKC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)??[];
+  function repeatsAssignmentOpening(output) {
+    const brief=decisionWords(plan.assignment);
     let common=0;
     while (common<brief.length && brief[common]===output[common]) common++;
     return common>=6 && common*2>=Math.max(brief.length,output.length);
   }
+  function mostlyRestates(decision,output) {
+    const words=decisionWords(decision);
+    if (words.length<6 || words.length*2<output.length) return false;
+    let matched=0;
+    for (const word of output) {
+      if (word!==words[matched]) continue;
+      matched++;
+      if (matched===words.length) return true;
+    }
+    return false;
+  }
   function repeatsBrief(value) {
-    if (hasFillableBlanks(value)) return [goal,plan.assignment].includes(value.trim());
+    if (hasFillableBlanks(value)) return [goal,plan.assignment,plan.change].includes(value.trim());
     const copy=normalize(value);
-    return copy===normalize(goal) || copy===normalize(plan.assignment) || repeatsAssignmentOpening(value);
+    const output=decisionWords(value);
+    return copy===normalize(goal) || repeatsAssignmentOpening(output) ||
+      [plan.assignment,plan.change].some(decision=>copy===normalize(decision) || mostlyRestates(decision,output));
   }
   const withheld=draft===null || repeatsBrief(draft.work) || !safeCopy(draft.work) || (!!rows && !coversRows(draft.work,rows));
   const maker={...withheld?{withheld:true}:draft,task:readJob().calls.at(-1).id};

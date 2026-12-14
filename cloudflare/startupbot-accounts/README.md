@@ -5,3 +5,9 @@ This Worker uses the shared Better Auth email OTP implementation and session-bou
 On a new D1 database apply the existing control-plane migrations 0001, 0003 and 0011 in order. Configure the canonical HTTPS Worker origin, verified email sender and D1 binding in wrangler.json. Set BETTER_AUTH_SECRET with Wrangler secrets. Keep the signing secret stable across deployments. Set STARTUPBOT_PILOT_ACCOUNT_ORIGIN on the gateway to this issuer.
 
 The schedule proof authorizes only a session-liveness check. Each scheduled dispatch must still check session validity, remaining runs, consent and wallet budget through the gateway. Signing out of the issuing session invalidates its proof.
+
+## Desktop email sign-in and Chat without a computer
+
+Set `STARTUPBOT_PACKAGE_ACCOUNT_ORIGIN` for desktop builds to the exact HTTPS issuer configured as `STARTUPBOT_PILOT_ACCOUNT_ORIGIN` on the standalone gateway. For local desktop development use `STARTUPBOT_PILOT_ACCOUNT_ORIGIN`. The mobile client connects to its gateway, which uses that issuer. Keep the public build variable unset until the issuer accepts customers. Do not use the mobile chat URL or the Inbox URL as an issuer.
+
+Shared sign-in uses a separate cookie partition per issuer. Desktop sign-out ends that session only. It does not transfer chat history, connect a computer, grant an AI plan or opt in to marketing. A legacy Inbox build uses `STARTUPBOT_INBOX_ORIGIN` separately. Setting both package origins fails the build to avoid ambiguous account ownership. No existing Inbox identity is migrated by email.

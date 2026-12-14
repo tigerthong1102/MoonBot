@@ -1,3 +1,4 @@
+import { sharedIssuer } from "../electron/shared-account.mjs";
 import { personalInboxOrigin } from "../electron/startupbot-identity.mjs";
 
 export function packageInboxOrigin() {
@@ -8,6 +9,9 @@ export function packageInboxOrigin() {
 
 export default async function beforePack({ packager }) {
   const origin = packageInboxOrigin();
+  const issuer = sharedIssuer(process.env.STARTUPBOT_PACKAGE_ACCOUNT_ORIGIN);
+  if (issuer && origin) throw Error("Choose shared account or legacy Inbox authentication");
+  if (issuer) packager.config.extraMetadata = { ...packager.config.extraMetadata, startupbotAccountOrigin: issuer };
   const { build } = await import("esbuild");
   await build({ entryPoints: ["electron/opc-store.mjs"], outfile: "dist-electron/opc-store.mjs", platform: "node", format: "esm", bundle: true });
   if (origin) packager.config.extraMetadata = { ...packager.config.extraMetadata, startupbotInboxOrigin: origin };

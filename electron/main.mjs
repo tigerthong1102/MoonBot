@@ -1922,7 +1922,7 @@ function createWindow({ deferNavigation = false } = {}) {
       preload: path.join(__dirname, "preload.cjs"),
       additionalArguments: [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess),
         ...(process.env.STARTUPBOT_MOBILE_DESKTOP_HANDOFF === "1" ? ["--startupbot-mobile-handoff"] : []),
-        ...(inbox.origin() ? ["--startupbot-personal-inbox"] : []),
+        ...(inbox.sharedAccountEnabled ? ["--startupbot-shared-account"] : inbox.origin() ? ["--startupbot-personal-inbox"] : []),
         ...(app.isPackaged && !desktopRemoteAccess ? ["--omb-company-desktop=1"] : []), `--omb-app-version=${app.getVersion()}`, ...(linuxSoftwareRendering ? [SOFTWARE_RENDERING_ARG] : [])],
     },
   });

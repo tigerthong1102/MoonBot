@@ -317,7 +317,7 @@ export function inference(s, config, api = openRouter()) {
       authorize,
     );
   }
-  async function generate(owner, { id, model, ...content }, authorize, record, onDelta) {
+  async function generate(owner, { id, model, ...content }, authorize, record, onDelta, scheduled = false) {
     check(models.includes(model), "model_unavailable");
     check(!sandbox || owners.includes(owner), "staging_only");
     const g = s.active(owner);
@@ -328,7 +328,7 @@ export function inference(s, config, api = openRouter()) {
     Object.assign(body.provider, { only: ["OpenAI"], allow_fallbacks: false, data_collection: "deny" });
     if (onDelta) Object.assign(body, { stream: true, stream_options: { include_usage: true } });
     const amount = maximumCost(body, limits);
-    check(amount <= 16536, "invalid_work");
+    if (record) check(amount <= 16536, "invalid_work");
     await authorize();
     if (sandbox) await stagingBudget(api, management, workspace);
     const k = keyRow(g.id) ?? (await provision(g));
@@ -354,7 +354,6 @@ export function inference(s, config, api = openRouter()) {
       if (error instanceof RejectedCompletion) {
         s.ledger.tx(() => {
           s.ledger.settleInTransaction(owner, id, "rejected-" + randomUUID(), 0, {}, false);
-          // Keep the failed request linked to the task, but leave the same logical step available.
           s.run("INSERT INTO ai_rejected_steps SELECT * FROM ai_steps WHERE owner=? AND request=?", owner, id);
           s.run("DELETE FROM ai_steps WHERE owner=? AND request=?", owner, id);
           s.audit("rejected", id, error.message);
@@ -382,13 +381,44 @@ export function inference(s, config, api = openRouter()) {
     const reply = response.choices?.[0]?.message?.content;
     const calls = body.tools ? response.choices?.[0]?.message?.tool_calls : undefined;
     check((typeof reply === "string" && reply.length) || Array.isArray(calls), "pending_reconciliation");
+    const answer = {
+      reply,
+      ...(calls ? { calls } : {}),
+      ...(scheduled ? { finish: response.choices[0].finish_reason } : {}),
+    };
     try {
-      return { reply, ...(calls ? { calls } : {}), cost: await reconcile(owner, id) };
+      return { ...answer, cost: await reconcile(owner, id) };
     } catch {
-      return { reply, ...(calls ? { calls } : {}), pending: true };
+      return { ...answer, pending: true };
     }
   }
   return {
+    async scheduled(owner, id, model, prompt, authorize, record) {
+      check(
+        uuid.test(id) && typeof prompt === "string" && prompt.trim() && prompt.length <= 2000,
+        "invalid_routine",
+      );
+      return generate(
+        owner,
+        {
+          id,
+          model,
+          max_tokens: 512,
+          messages: [
+            {
+              role: "system",
+              content:
+                "Run this approved daily text routine. Answer in the user’s language. You have no external data or actions. Do not invent updates.",
+            },
+            { role: "user", content: prompt },
+          ],
+        },
+        authorize,
+        record,
+        undefined,
+        true,
+      );
+    },
     work: workEngine(s, master, generate),
     draft,
     disable,

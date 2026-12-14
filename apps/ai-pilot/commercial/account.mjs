@@ -138,6 +138,7 @@ export function accountServer(
     ["/", "index.html"],
     ["/account.js", "account.js"],
     ["/work-ui.js", "work-ui.js"],
+    ["/recurring-ui.js", "recurring-ui.js"],
     ["/sheet-worker.js", "sheet-worker.js"],
     ["/account.css", "account.css"],
     ["/checkout", "checkout.html"],
@@ -250,6 +251,7 @@ export function accountServer(
           view,
           email: user.email,
           admin: owner === config.admin,
+          scheduling: !!ai.recurring && owner !== config.admin,
 
           code: s.referrals.code(owner),
         });
@@ -332,6 +334,8 @@ export function accountServer(
             body.micros <= g.credits,
         );
         s.run("UPDATE ai_periods SET ceiling=? WHERE grantId=?", body.micros, g.id);
+      } else if (path === "/routine" && ai.recurring) {
+        return json(await ai.recurring.edit(owner, body, token, authorize));
       } else if (path === "/work") {
         if (body.kind === "chat" && body.operation === "step" && body.stream === true) {
           const guard = async () => {

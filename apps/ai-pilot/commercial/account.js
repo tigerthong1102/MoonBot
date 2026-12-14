@@ -1,3 +1,4 @@
+import { routinePanel } from "./recurring-ui.js";
 import { workPanel } from "./work-ui.js";
 const el = (id) => document.getElementById(id);
 const usd = (n) =>
@@ -52,6 +53,7 @@ function clearView() {
   el("logout").hidden = true;
   el("login").hidden = false;
   panel();
+  schedules();
   resetTask();
   el("draft").elements.text.value = "";
   for (const id of ["identity", "answer", "summary", "plans", "history", "referral", "admin"])
@@ -138,6 +140,7 @@ function action(parent, title, fn) {
   bind(node(parent, "button", title), fn);
 }
 const panel = workPanel({ api, usd, refresh, bind });
+const schedules = routinePanel({ api, usd, bind, node });
 const fields = (id) => Object.fromEntries(new FormData(el(id)));
 bind(
   el("sign"),
@@ -464,6 +467,7 @@ function offerCard(parent, p) {
 async function refresh() {
   const a = await api("account");
   panel(a);
+  schedules(a);
   el("preview").hidden = true;
   el("login").hidden = true;
   el("member").hidden = false;

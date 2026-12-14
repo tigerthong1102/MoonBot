@@ -11,14 +11,14 @@ function localDay(at,timeZone) {
   return new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).format(at);
 }
 const changed = () => new Fault(409,"routine_changed");
-function input(body,config,owner) {
+function input(body,config,owner,quote) {
   if (typeof body.prompt!=="string" || !body.prompt.trim() || body.prompt.length>2000 ||
       !/^([01]\d|2[0-3]):[0-5]\d$/.test(body.time) || typeof body.timeZone!=="string" || !body.timeZone.length || body.timeZone.length>100 || body.timeZone!==body.timeZone.trim() ||
       !Number.isSafeInteger(body.runs) || body.runs<1 || body.runs>30) throw new Fault(400,"invalid_routine");
   if (!config.managedLimits?.enabled) throw new Fault(503,"managed_ai_paused");
   if (config.disabledMobileSkills?.includes("chat")) throw new Fault(409,"skill_paused");
   const request={model:config.model,messages:[{role:"user",content:body.prompt}],max_tokens:Math.min(512,config.maxOutput)};
-  const perRunMicros=maximumCost(boundedRequest(request,config,owner),config);
+  const perRunMicros=quote ? quote(request,owner) : maximumCost(boundedRequest(request,config,owner),config);
   return {request,model:config.model,perRunMicros,totalMicros:perRunMicros*body.runs,
     nextAt:nextDaily(body.time,body.timeZone,Date.now())};
 }
@@ -57,7 +57,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
   function edit(owner,op,body,issuerProof) {
     if (op==="list") return listing(owner);
     if (op==="quote") {
-      const {model,perRunMicros,totalMicros,nextAt}=input(body,readConfig(),owner);
+      const {model,perRunMicros,totalMicros,nextAt}=input(body,readConfig(),owner,gateway.routineQuote);
       const now=Date.now(),expires=Math.min(now+31*day,issuerProof?.expiresAt ?? 0),quoteId=randomUUID();
       if (!Number.isSafeInteger(expires) || expires<=now || nextAt>=expires) throw new Fault(409,"routine_changed");
       db.prepare("DELETE FROM ai_schedule_quotes WHERE validUntil<=?").run(now);
@@ -75,7 +75,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
       db.prepare("UPDATE ai_schedules SET active=0,version=version+1 WHERE owner=? AND id=?").run(owner,body.id);
       return listing(owner);
     }
-    const {model,perRunMicros,totalMicros,nextAt}=input(body,readConfig(),owner);
+    const {model,perRunMicros,totalMicros,nextAt}=input(body,readConfig(),owner,gateway.routineQuote);
     if (op!=="enable" || body.consent!=="schedule-managed-ai" || body.model!==model ||
       body.perRunMicros!==perRunMicros || body.totalMicros!==totalMicros) throw changed();
     const intent=digest(JSON.stringify([body.prompt,body.time,body.timeZone,body.runs]));
@@ -175,12 +175,13 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
     try {
       if (!issuer || !await issuer.check(row.issuerProof,owner)) throw changed();
       const config=readConfig();
-      const {request}=input({...row,runs:1},config,owner);
+      const prompt=gateway.routinePrompt ? gateway.routinePrompt(row) : row.prompt;
+      const {request}=input({...row,prompt,runs:1},config,owner,gateway.routineQuote);
       await gateway.run(owner,run,request,config,undefined,{
         async verifyIssuer() { if (!await issuer.check(row.issuerProof,owner)) throw changed(); issuerVerifiedAt={mono:monotonic(),wall:Date.now()}; },
         reserve(amount) {
           if (!authorized(amount) || !transition("planned","reserved")) throw changed();
-          ledger.claimMobileTrialInTransaction(owner,readConfig());
+          if (gateway.commercialPeriod !== true) ledger.claimMobileTrialInTransaction(owner,readConfig());
           hold=amount;
         },
         dispatch() {

@@ -178,3 +178,34 @@ it("removes the signed-out account and partial text after an in-stream auth fail
   expect(document.querySelector("#identity").textContent).toBe("");
   expect(form.elements.text.value).toBe("");
 });
+it("keeps paid routine history readable without a new period and identifies incomplete attempts", async () => {
+  await start(async (path) =>
+    path === "/routine"
+      ? Response.json({
+          schedules: [],
+          runs: [
+            { due: 1, status: "completed", output: "paid result" },
+            { due: 2, status: "incomplete" },
+          ],
+        })
+      : Response.json({
+          view: "v",
+          email: "qa@example.org",
+          scheduling: true,
+          state: "none",
+          plans: items,
+          models: [],
+          payments: [],
+          usage: [],
+          referrals: [],
+          referralTerms: { version: 1, periods: 1, eligiblePlans: ["plus"], holdDays: 30, minimumCents: 0 },
+        }),
+  );
+  const panel = document.querySelector("#recurring");
+  await vi.waitFor(() => expect(panel.hidden).toBe(false));
+  expect(document.querySelector("#schedule").hidden).toBe(true);
+  panel.open = true;
+  panel.dispatchEvent(new Event("toggle"));
+  await vi.waitFor(() => expect(panel.textContent).toContain("paid result"));
+  expect(panel.textContent).toContain("không đầy đủ");
+});

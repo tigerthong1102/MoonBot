@@ -139,3 +139,76 @@ test("streaming records one generation and one charge, incomplete stream holds u
   assert.equal(broken.s.current("a").pending, 0);
   assert.equal(broken.calls.length, 1);
 });
+test("late generation metadata unlocks only one next step via read-only polling", async () => {
+  const { waitForSettlement } = await import("./work-ui.js");
+  const { s, ai, next, options, step, calls } = setup();
+  options.pending = true;
+  const result = await next();
+  let elapsed = 0;
+  const totals = await waitForSettlement({
+    result,
+    active: { kind: "team", step: 1 },
+    current: () => true,
+    wait: async (ms) => {
+      elapsed += ms;
+      if (elapsed >= 110000) {
+        options.pending = false;
+        await ai.reconcile("a", s.get("SELECT request FROM ai_steps").request);
+      }
+    },
+    status: () => step({ operation: "status" }),
+    show: () => {},
+    usd: String,
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(totals.pending, 0);
+  assert.equal(totals.cost, 4);
+  assert.equal((await next()).steps, 2);
+  assert.equal(calls.length, 2);
+});
+test("stopping during the wait and exhausting the polling window never dispatch a paid call", async () => {
+  const { waitForSettlement } = await import("./work-ui.js");
+  for (const stop of [true, false]) {
+    let current = true,
+      reads = 0;
+    const result = { pending: 1000 };
+    const totals = await waitForSettlement({
+      result,
+      active: { kind: "team", step: 1 },
+      current: () => current,
+      show: () => {},
+      usd: String,
+      wait: async () => {
+        current = !stop;
+      },
+      status: async () => {
+        reads++;
+        return result;
+      },
+    });
+    assert.equal(reads, stop ? 0 : 32);
+    assert.equal(totals.pending, 1000);
+  }
+});
+
+test("a long chat turn retains the last pair and refuses an oversized follow-up before charging", async () => {
+  const { next, calls, options } = setup("chat");
+  options.reply = "y".repeat(1900);
+  await next({ text: "x".repeat(5600) });
+  await assert.rejects(next({ text: "z".repeat(6000) }), /invalid_work/);
+  assert.equal(calls.length, 1);
+  await next({ text: "Tóm tắt lại" });
+  assert.equal(calls[1].body.messages[1].content, "x".repeat(5600));
+  assert.equal(calls[1].body.messages[2].content, options.reply);
+});
+test("team input must fit synthesis before first charge, including escaped and multibyte reviews", async () => {
+  const { next, calls, options } = setup();
+  await assert.rejects(next({ text: '"A",'.repeat(1500) }), /invalid_work/);
+  assert.equal(calls.length, 0);
+  options.reply = '😀"'.repeat(250);
+  for (let i = 0; i < 6; i++) await next({ text: "x".repeat(6000) });
+  assert.equal(calls.length, 6);
+  const reviews = JSON.parse(calls[5].body.messages[1].content).reviews;
+  assert.equal(reviews.length, 5);
+  assert.ok(reviews.every((r) => r.analysis.length && options.reply.startsWith(r.analysis)));
+});

@@ -36,7 +36,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     back.disabled = list.disabled = busy;
     text.readOnly = busy || (!!job && kind.value !== "chat");
     stop.hidden = !job || job.done;
-    send.disabled = busy || !!job?.done;
+    send.disabled = form.hidden || busy || !!job?.done;
     model.disabled = busy;
     reset.hidden = !job && !busy && !text.value;
     reset.disabled = busy;
@@ -252,7 +252,7 @@ export function workPanel({ api, usd, refresh, bind }) {
   bind(
     form,
     async () => {
-      if (busy || job?.done || !text.value.trim() || !period || !model.value) return;
+      if (form.hidden || busy || job?.done || !text.value.trim() || !period || !model.value) return;
       const selected = model.value;
       const ticket = epoch;
       job ??= {
@@ -332,7 +332,8 @@ export function workPanel({ api, usd, refresh, bind }) {
       clear();
     }
     period = g?.id;
-    byId("workspace").hidden = !g || g.frozen || account.state !== "active" || !account.models.length;
+    byId("workspace").hidden = !g || g.frozen || account.state !== "active";
+    form.hidden = byId("workspace").hidden || !account.models.length;
     populateModels(model, account);
     display();
   };

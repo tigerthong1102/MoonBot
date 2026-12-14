@@ -1,6 +1,6 @@
 import { heldExposure } from "./cost-risk.mjs";
 import { Fault } from "../ledger.mjs";
-import { settled, usdMicros } from "./funding.mjs";
+import { settled, usdMicros, fundingHistory, fundingDebit, providerAmounts } from "./funding.mjs";
 
 function renewalReserve(s) {
   const groups = s.all(
@@ -56,24 +56,7 @@ export function liveFunding(s, api, management, workspace, policy) {
       !valid(ceilingMicros) || !valid(reserveMicros) || reserveMicros >= ceilingMicros)
     throw new Fault(409, "funding_policy");
 
-  s.db.exec(`CREATE TABLE IF NOT EXISTS ai_funding_history(
-    singleton INTEGER PRIMARY KEY CHECK(singleton=1), workspace TEXT NOT NULL,
-    external INTEGER NOT NULL, observed INTEGER NOT NULL)`);
-  function remember(used, baseline) {
-    return s.ledger.tx(() => {
-      // Unverified holds and racing settlements cannot lower this floor.
-      const external = Math.max(0, used - baseline);
-      const history = s.get(
-        `INSERT INTO ai_funding_history VALUES(1,?,?,?)
-         ON CONFLICT(singleton) DO UPDATE SET external=max(external,excluded.external),
-         observed=max(observed,excluded.observed) WHERE workspace=excluded.workspace
-         RETURNING external,observed`, workspace, external, used,
-      );
-      if (!history) throw new Fault(409, "workspace_budget");
-      return history;
-    });
-  }
-
+  const remember = fundingHistory(s, workspace);
   let sample, running, previous;
   function snapshot(now = Date.now()) {
     const usage = commitments(s, now);
@@ -82,7 +65,7 @@ export function liveFunding(s, api, management, workspace, policy) {
     if (!sample || !valid(now) || now < at || now - at > 30000 || !valid(cost) || cost < sample.baseline)
       return { ...usage, at, status: "unknown", capacity: null, headroom: null, shortfall: null };
 
-    const debit = Math.max(cost + sample.external, sample.observed, sample.used + (cost - sample.baseline));
+    const debit = fundingDebit(sample, cost);
     const capacity = Math.max(0, Math.min(ceilingMicros, sample.limit, sample.credits) - debit - reserveMicros);
     return {
       ...usage, at, capacity,
@@ -102,8 +85,7 @@ export function liveFunding(s, api, management, workspace, policy) {
     const limit = usdMicros(budget.limit_usd);
     if (!limit || limit > ceilingMicros) throw new Fault(409, "workspace_budget");
     const { data } = await api("credits", management);
-    const credits = usdMicros(data?.total_credits);
-    const used = usdMicros(data?.total_usage, true);
+    const { credits, used } = providerAmounts(data);
     sample = { at, baseline, limit, credits, used, ...remember(used, baseline) };
     const live = snapshot();
     const condition = live.status === "funded" && live.shortfall ? "renewal_shortfall" : live.status;

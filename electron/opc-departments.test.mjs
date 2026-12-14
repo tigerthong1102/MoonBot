@@ -253,11 +253,11 @@ it("omits the company during private advice inspection even when a note shares a
   expect(JSON.stringify(calls.slice(1))).not.toMatch(/District 7|Original animation|Travelers|Test animation demand/);
 });
 
-it("keeps independent drafts, revisions and their reviews outside the company profile",async()=>{
+it.each(["advise","produce"])("keeps independent drafts, revisions and their reviews outside the company profile via %s",async intent=>{
   const goal="Write a birthday greeting and prepare a poem. Do not publish.";
   const place={country:"VN",state:"Hồ Chí Minh",city:"Hồ Chí Minh",form:"LLC",operates:"District 7"};
   const {job,store,calls,execute,page}=await setup([],goal,undefined,
-    {intent:"advise",company:"omit",private:{p0:"draft",p1:"draft"}},undefined,profile,place);
+    {intent,company:"omit",private:{p0:"draft",p1:"draft"}},undefined,profile,place);
   expect(job).toMatchObject({independent:true,roles:["draft"],found:[]});
   expect(job.locality).toBeUndefined();
   page.privateDraft="Happy birthday! Let the flowers brighten your day.";
@@ -266,6 +266,8 @@ it("keeps independent drafts, revisions and their reviews outside the company pr
   const changed=(await store.run({...execute,action:"kenCorrect",role:"draft",revision:first.revision,
     feedback:"Use a warmer tone.",limit:first.objective.limit+2})).data;
   expect(changed.objective.status).toBe("review");
+  const {reusableTeam}=await import("./opc-usage.mjs");
+  expect(reusableTeam({...changed.objective,status:"accepted"})).toMatchObject({independent:true,found:[]});
   expect(calls).toHaveLength(6);
   for (const {data} of calls.slice(1)) {
     expect(data).not.toHaveProperty("product");

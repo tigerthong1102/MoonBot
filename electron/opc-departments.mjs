@@ -45,16 +45,16 @@ export async function assemble(ask,goal,profile,outcome) {
   const unrelated=!named && (company==="omit" || excluded?.some(namesSource));
   const source=reference==="none" || unrelated?null:sources[reference];
   const advice={roles:[],lead:"ken",missing:[],found,source:null};
+  const answer=company==="omit"?{...advice,independent:true,found:[]}:advice;
   if (intent==="advise") {
     const parts=!outcome && chosen.every(k=>k==="marketing" || k==="operations")?openParts(goal):undefined;
-    const answer=company==="omit"?{...advice,independent:true,found:[]}:advice;
     if (parts && (chosen.length>=2 || parts.constraints.length)) {
       if (source || chosen.length<2 || answer.independent) return {...answer,inspectParts:true};
     } else return answer;
   }
   if (!source && !chosen.length) {
-    if (!outcome && openParts(goal)) return {...advice,roles:["draft"],lead:"draft"};
-    return advice;
+    if (!outcome && openParts(goal)) return {...answer,roles:["draft"],lead:"draft"};
+    return answer;
   }
   const selected=source?[...chosen,"research"]:chosen;
   const lead=selected[0];

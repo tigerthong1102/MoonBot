@@ -801,7 +801,6 @@ test("only an explicitly selected last draft accompanies an edit, even after a r
   assert.equal(calls.length,2);
   options.reply="Please join us in Room 3.";
   const last=await (await post({...next,contextFrom:revision.id})).json();
-  // Old generated copy cannot authorize figures without the owner's underlying facts.
   assert.equal(last.tasks[0].status,"rejected");
   assert.equal(last.kenNext.contextFrom,undefined);
   assert.doesNotMatch(calls[2].body.messages[1].content,/No outreach|our workshop/);

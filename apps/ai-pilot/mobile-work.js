@@ -195,6 +195,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   };
   step.onclick = async () => {
     if (!mounted() || oversized() || step.disabled || blocked()) return;
+    session.model = model.value;
     w.job ??= { task: crypto.randomUUID(), step: 0, kind: w.kind, budget: 50000, period };
     w.pending = true;
     w.notice = "…";

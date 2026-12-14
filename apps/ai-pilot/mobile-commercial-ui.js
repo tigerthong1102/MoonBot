@@ -45,7 +45,8 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
   text.oninput = () => {
     if (current()) session.text = text.value;
   };
-  if (usage.models.includes(session.model)) model.value = session.model;
+  // Only a new session may use the initial default. Never substitute another paid model.
+  if (session.model !== undefined) model.value = usage.models.includes(session.model) ? session.model : "";
   let latest = usage;
   const paintReply = session.render;
   session.render = (snapshot) => {
@@ -57,6 +58,7 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
       if (latest.models.length !== model.options.length || latest.models.some((id, i) => model.options[i].value !== id)) {
         model.replaceChildren(...latest.models.map((id) => new Option(id, id)));
         model.value = latest.models.includes(chosen) ? chosen : "";
+        session.model = model.value;
       }
     }
     update(latest);

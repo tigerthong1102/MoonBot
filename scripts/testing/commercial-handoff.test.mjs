@@ -187,7 +187,7 @@ it("reopens paid controls when a saved task returns updated headroom without tou
   }
 });
 
-it("opens saved results on a fresh mobile session after spending stops", async () => {
+it.each(["limit", "no routes"])("opens saved results on a fresh mobile session after spending stops (%s)", async reason => {
   const { s, calls, root, click, mobile, controls } = setup();
   try {
     const form = el("work");
@@ -197,7 +197,8 @@ it("opens saved results on a fresh mobile session after spending stops", async (
     form.dispatchEvent(new Event("submit", { cancelable: true }));
     await vi.waitFor(() => expect(el("workLog").textContent).toContain("readable"));
     const g = s.active("a");
-    s.run("UPDATE ai_periods SET ceiling=? WHERE grantId=?", g.spent, g.id);
+    if (reason === "no routes") s.availableModels = () => [];
+    else s.run("UPDATE ai_periods SET ceiling=? WHERE grantId=?", g.spent, g.id);
     const usage = mobile.usage("a");
     expect(usage.spendable).toBe(0);
     commercialUsage(root, usage, controls);
@@ -208,6 +209,45 @@ it("opens saved results on a fresh mobile session after spending stops", async (
     expect([...root.querySelectorAll("button")].find((b) => b.textContent === "send").disabled).toBe(true);
     expect(calls).toHaveLength(1);
   } finally {
+    s.db.close();
+  }
+});
+
+it.each(["completed", "stopped"])("keeps checking a %s saved job until the final hold clears without sending another step", async state => {
+  const { s, root, controls, click, mobile } = setup();
+  const usage = mobile.usage("a");
+  const held = { ...usage, pending: 100, spendable: 0 };
+  const job = {task:"sample", kind:"sheet", budget:50000, steps:2, cost:10, pending:100, stopped:false, expires:usage.end};
+  const operations = [];
+  controls.api = async (path, {operation}) => {
+    operations.push(operation);
+    if (operation === "recent") return Response.json({commercial:held,jobs:[job]});
+    if (operation === "restore") return Response.json({...job, commercial:held, done:state === "completed",
+      log:[{question:"saved",role:"review",model:usage.models[0],reply:"finished"}]});
+    if (operation === "stop") return Response.json({...job,commercial:held,stopped:true});
+    if (operation === "status") return Response.json({...job,commercial:usage,pending:0,stopped:state === "stopped"});
+    throw Error("Unexpected paid operation");
+  };
+  try {
+    commercialUsage(root, held, controls);
+    click("commercialSaved");
+    await vi.waitFor(() => expect(root.textContent).toContain("commercialOpen"));
+    vi.useFakeTimers();
+    const action = label => [...root.querySelectorAll("button")].find(b => b.textContent === label).onclick();
+    await action("commercialOpen");
+    if (state === "stopped") {
+      await action("commercialSaved");
+      await action("commercialStop");
+    }
+    expect(root.querySelector("textarea")).toBeNull();
+    await vi.advanceTimersByTimeAsync(6200);
+    expect(operations).toEqual(state === "completed" ? ["recent","restore","status"] : ["recent","restore","recent","stop","status"]);
+    expect(root.querySelector("textarea")).toBeTruthy();
+    expect(root.querySelector("details button").disabled).toBe(true);
+    expect(root.querySelector("pre").textContent).toContain("finished");
+    expect(controls.session.work.done).toBe(true);
+  } finally {
+    vi.useRealTimers();
     s.db.close();
   }
 });

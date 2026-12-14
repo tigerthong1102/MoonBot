@@ -87,7 +87,7 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
   update(usage);
   const funded = (g) => g.active && (g.spendable ?? g.remaining) > 0;
   if (!funded(usage) && !session.work?.settling) {
-    if (usage.active || session.work?.log) {
+    if ((usage.canRestore ?? usage.active) || session.work?.log) {
       const saved = node("div", "");
       const paintReply = session.render;
       session.render = (snapshot) => {
@@ -140,6 +140,7 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
     paintReply();
     if (snapshot?.period === usage.period) {
       latest = snapshot;
+      if (!latest.models.includes(session.model)) session.model = "";
       choices();
     }
     update(latest);

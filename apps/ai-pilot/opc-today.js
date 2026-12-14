@@ -49,6 +49,7 @@ export function founderToday(data,{node,button,t,locale,access,items,now=new Dat
   if (schedule) {
     const slot=schedule.time+" "+schedule.timeZone;
     if (paused || access!=="pilot") line("inactiveCheck",slot);
+    else if (schedule.hosted) line("nextHosted",new Date(schedule.nextAt).toLocaleString(locale)+" · "+slot);
     else if (schedule.nextAt<=now.getTime()) line("checkDue",slot);
     else line("next",new Date(schedule.nextAt).toLocaleString(locale)+" · "+slot);
   }

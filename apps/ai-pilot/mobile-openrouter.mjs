@@ -1,3 +1,4 @@
+import { personalCatalog } from "./personal-model-catalog.mjs";
 import { withPhoneClock } from "./mobile-clock.mjs";
 import { createHash, randomBytes } from "node:crypto";
 import { migrateMobileProviders, personalUsage } from "./mobile-byok-ledger.mjs";
@@ -32,17 +33,18 @@ export function mobileOpenRouter(ledger, settings, http) {
   `);
   migrateMobileProviders(ledger);
   const personal = db.prepare("SELECT sealed,keyHash FROM mobile_provider_keys WHERE session=? AND provider='openrouter'");
+  const catalog = personalCatalog(http,hash => settings.openRouterOAuth === true && personal.get(hash));
   function info(session) {
     const key = personal.get(session.hash);
     return { enabled:settings.openRouterOAuth === true, connected:Boolean(key), settingsURL:key ? "https://openrouter.ai/keys/" + key.keyHash : null };
   }
-  function start(session) {
+  function start(session,callbackPath="/mobile/callback") {
     if (!settings.openRouterOAuth) throw new Fault(404, "provider_disabled");
     const verifier = randomBytes(32).toString("base64url"), state = randomBytes(32).toString("base64url");
     db.prepare("INSERT OR REPLACE INTO mobile_pkce VALUES (?,?,?,?)")
       .run(session.hash, digest(state), session.seal("openrouter-verifier", verifier), Date.now() + expiresIn);
     const url = new URL("https://openrouter.ai/auth");
-    url.search = new URLSearchParams({ callback_url:settings.mobileOrigin + "/mobile/callback", state,
+    url.search = new URLSearchParams({ callback_url:settings.mobileOrigin + callbackPath, state,
       code_challenge:createHash("sha256").update(verifier).digest("base64url"), code_challenge_method:"S256",
       limit:"1.00", expiration:"1-day", key_label:"StartupBot Mobile" }).toString();
     return { url:url.href };
@@ -62,7 +64,7 @@ export function mobileOpenRouter(ledger, settings, http) {
     const data = access.ok && (await access.json()).data;
     if (!Number.isFinite(data?.limit_remaining) || data.limit_remaining <= 0) throw new Fault(402, "provider_limit_required");
     withSession(() => {
-      if (!db.prepare("DELETE FROM mobile_pkce WHERE session=? AND state=? AND expires=0").run(session.hash, digest(body.state)).changes)
+      if (settings.openRouterOAuth !== true || !db.prepare("DELETE FROM mobile_pkce WHERE session=? AND state=? AND expires=0").run(session.hash, digest(body.state)).changes)
         throw new Fault(409, "invalid_callback");
       const saved = db.prepare(`INSERT INTO mobile_provider_keys(session,sealed,keyHash,provider) VALUES (?,?,?,'openrouter')
         ON CONFLICT(session) DO UPDATE SET sealed=excluded.sealed,keyHash=excluded.keyHash
@@ -70,9 +72,11 @@ export function mobileOpenRouter(ledger, settings, http) {
         .run(session.hash, session.seal("openrouter-key", key), digest(key));
       if (!saved.changes) throw new Fault(409,"provider_conflict");
     });
+    catalog.forget(session);
     return info(session);
   }
   function disconnect(session) {
+    catalog.forget(session);
     db.prepare("DELETE FROM mobile_pkce WHERE session=?").run(session.hash);
     db.prepare("DELETE FROM mobile_provider_keys WHERE session=? AND provider='openrouter'").run(session.hash);
     return info(session);
@@ -161,5 +165,5 @@ export function mobileOpenRouter(ledger, settings, http) {
       if (!recording) db.prepare(`UPDATE mobile_byok_usage SET streamEvidence=NULL WHERE ${bound} AND streamEvidence='streaming'`).run(binding);
     }
   }
-  return { info, start, complete, disconnect, run, keyHash:session => personal.get(session.hash)?.keyHash };
+  return { info, start, complete, disconnect, run, listModels:catalog.list, keyHash:session => personal.get(session.hash)?.keyHash };
 }

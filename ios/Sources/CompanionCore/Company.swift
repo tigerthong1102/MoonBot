@@ -18,6 +18,15 @@ public struct CompanyRecord: Decodable, Sendable, Identifiable {
     public let goal, priority, deadline, blocker, source: String?
     public let updatedAt: Int64?
     public let paused, stale, revoked: Bool
+    public struct EarlierUsage: Decodable, Sendable {
+        public let modelCalls, providerCostMicros: Int?
+        public var measured: (calls: Int, dollars: Decimal)? {
+            guard let calls = modelCalls, calls >= 0, let cost = providerCostMicros, cost >= 0,
+                  calls > 0 || cost == 0 else { return nil }
+            return (calls, Decimal(cost) / 1_000_000)
+        }
+    }
+    public let earlierUsage: EarlierUsage?
     public let hasRemaining: Bool?
     public let available: [String]
     public let tasks: [Draft]

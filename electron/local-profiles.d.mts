@@ -40,6 +40,7 @@ export interface LocalProfiles {
   name(id: string): string | null;
 }
 export function createLocalProfiles(deps: {
+  beforeSwitch?(): void;
   registry: ProfileRegistry;
   clean: CleanWorkspace;
   dataDir(): string;

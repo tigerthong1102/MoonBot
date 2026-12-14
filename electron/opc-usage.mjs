@@ -44,25 +44,34 @@ export function campaignForTest({deliverable,next,split,basis}) {
 }
 
 export async function audienceTest(ask,previous,audience,vi,dependencies,feedback) {
+  const choices=Object.keys(splits).filter(key=>key!==previous.split);
   const {split}=await ask("marketing","Choose one audience split to test the unchanged offer. No customer data or contact.",
-    {audience,feedback},["split"],dependencies,{split:{enum:Object.keys(splits)}});
-  const valid=Object.hasOwn(splits,split);
+    {audience,feedback},["split"],dependencies,{split:{enum:choices}});
+  const valid=choices.includes(split);
   return {deliverable:previous.deliverable,next:previous.next,
     split:valid?split:undefined,basis:valid?splits[split][Number(vi)]:"",warnings:valid?[]:["unverified_reference"]};
 }
 
+const offers={
+  licensing:[
+    ["Which territory and term should we quote for licensing?", "Bạn muốn nhận báo giá cấp phép cho khu vực và thời hạn nào?"],
+    ["Which channels would you like us to quote for distribution?", "Bạn muốn nhận báo giá quyền phân phối phim trên những kênh nào?"],
+    ["What use of the film would you like a licensing quote for?", "Bạn muốn nhận báo giá cấp phép cho mục đích sử dụng nào?"]],
+  sponsorship:[
+    ["Which audience should we include in a sponsorship proposal?", "Bạn muốn tiếp cận nhóm khán giả nào trong đề xuất tài trợ?"],
+    ["Which episode would you like us to quote for sponsorship?", "Bạn muốn nhận báo giá tài trợ cho tập phim nào?"],
+    ["Which sponsorship deliverables would you like us to quote?", "Bạn muốn nhận báo giá tài trợ cho những hạng mục nào?"]],
+  commission:[
+    ["What custom film brief would you like us to quote?", "Bạn muốn nhận báo giá làm phim theo yêu cầu nào?"],
+    ["What duration should we quote for your custom film?", "Bạn muốn nhận báo giá làm phim theo yêu cầu với thời lượng bao lâu?"],
+    ["Which film format should we prepare a quote for?", "Bạn muốn nhận báo giá sản xuất phim theo định dạng nào?"]],
+};
+
+export function filmInvitation(business,vi) {
+  return Object.hasOwn(offers,business)?offers[business][0][Number(vi)]:undefined;
+}
+
 export async function pitchTest(ask,previous,audience,vi,dependencies,feedback,business) {
-  const offers={
-    licensing:[
-      ["Which territory and term should we quote for licensing?", "Bạn muốn nhận báo giá cấp phép cho khu vực và thời hạn nào?"],
-      ["What use of the film would you like a licensing quote for?", "Bạn muốn nhận báo giá cấp phép cho mục đích sử dụng nào?"]],
-    sponsorship:[
-      ["Which audience should we include in a sponsorship proposal?", "Bạn muốn tiếp cận nhóm khán giả nào trong đề xuất tài trợ?"],
-      ["Which sponsorship deliverables would you like us to quote?", "Bạn muốn nhận báo giá tài trợ cho những hạng mục nào?"]],
-    commission:[
-      ["What custom film brief would you like us to quote?", "Bạn muốn nhận báo giá làm phim theo yêu cầu nào?"],
-      ["Which film format should we prepare a quote for?", "Bạn muốn nhận báo giá sản xuất phim theo định dạng nào?"]],
-  };
   const index=Number(vi);
   const lines=previous.deliverable.split("\n"),original=lines.pop();
   const choices=offers[business].map(pair=>pair[index]).filter(text=>text!==original);

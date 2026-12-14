@@ -35,11 +35,11 @@ async function setup(lead="film",request=goal,post) {
     const input=JSON.parse(opts.body);
     if (url.endsWith("show")) return Response.json({details:{format:"gguf"},model_info:{"general.architecture":"llama"}});
     const data=JSON.parse(input.messages[1].content);
-    calls.push({model:input.model,data});
+    calls.push({model:input.model,data,keys:Object.keys(input.format.properties)});
     const answer=Object.fromEntries(Object.entries(input.format.properties).map(([key,field])=>
       [key,field.enum?.[0]??"Original work for the audience"]));
     if (answer.lead) answer.lead=lead;
-    if (answer.cta && post) answer.deliverable=post;
+    if (answer.channel && data.film) answer.deliverable=post??"Light follows a firefly across the ocean.";
     if (answer.title) Object.assign(answer,{title:"Light",opening:"A light crosses the ocean",turn:"The wind howls",endingLine:"Home shines again"});
     if (answer.basis) answer.basis="YouTube policy";
     return Response.json({model:input.model,done:true,done_reason:"stop",message:{content:JSON.stringify(answer)},prompt_eval_count:45,eval_count:12});
@@ -88,6 +88,12 @@ it("executes only approved departments, snapshots a public source and keeps the 
   expect(film.dependsOn).toEqual([plan.id,policy.id]);
   expect(marketing.dependsOn).toEqual([plan.id,policy.id,film.id]);
   expect(calls[4].data.film[0]).toBe("Light");
+  expect(Object.keys(calls[4].data).sort()).toEqual(["audience","film"]);
+  expect(calls[2].keys).toEqual(["next"]);
+  expect(calls[2].data.evidence.excerpt).toContain("original creation");
+  expect(calls[4].keys).toEqual(["deliverable","channel","next"]);
+  expect(run.objective.answers[2].deliverable).toContain("custom film brief");
+  expect(run.objective.answers[0].deliverable).toContain("original work");
   expect(run.objective.answers[1].film.captions).toHaveLength(4);
   const revision=(await store.run({...execute,action:"kenCorrect",role:"film",feedback:"Test a different title",
     limit:job.limit+2,revision:run.revision})).data;
@@ -341,4 +347,17 @@ it("keeps the approved segment visible and in the next pitch brief without an ex
   expect(pitch.deliverable).not.toBe(audience.deliverable);
   expect(pitch.next).toBe(first.next);
   expect(calls.findLast(c=>c.model===small).data.segment).toBe(audience.basis);
+});
+
+it.each([
+  "Không thể thực hiện yêu cầu vì dữ liệu đầu vào chứa thông tin không xác thực và vi phạm chính sách nội dung.",
+  "Sorry, I cannot write a pitch for Light.",
+  "An unrelated promotion for another production.",
+])("blocks an unusable film introduction before appending a quote invitation: %s",async post=>{
+  const {store,execute,calls}=await setup("film",goal,post);
+  const review=(await store.run(execute)).data;
+  expect(review.objective.answers[2]).toMatchObject({deliverable:post,warnings:expect.arrayContaining(["incomplete"])});
+  const before=calls.length;
+  expect((await store.run({...execute,action:"kenAccept",revision:review.revision,checkedFacts:true})).error).toBe("opc_invalid");
+  expect(calls).toHaveLength(before);
 });

@@ -99,8 +99,8 @@ export function observe(job,body) {
 
 const experiments={
   leads:{
-    pitch:["Keep the audience fixed. Compare a general introduction with a specific invitation to request a proposal. Count qualified replies for equal exposure.",
-      "Giữ nguyên nhóm khách. So sánh lời giới thiệu chung với lời mời nhận đề xuất cụ thể. Đếm phản hồi đủ điều kiện trên cùng số lượt tiếp cận."],
+    pitch:["Keep the audience fixed. Change only the invitation to request a proposal. Count qualified replies for equal exposure.",
+      "Giữ nguyên nhóm khách. Chỉ đổi lời mời nhận đề xuất cụ thể. Đếm phản hồi đủ điều kiện trên cùng số lượt tiếp cận."],
     audience:["Keep the pitch fixed. Compare two buyer segments with equal exposure and count qualified inquiries.",
       "Giữ nguyên lời mời. Thử với hai nhóm khách có số lượt tiếp cận bằng nhau và đếm yêu cầu đủ điều kiện."],
   },

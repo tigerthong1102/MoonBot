@@ -1,5 +1,11 @@
 import {isCompanyDraft,readyFor,workKinds} from "./opc-roles.js";
 
+export function draftTitle(task,tasks,t) {
+  if (!task.ken) return t(task.kind);
+  const turns=tasks.filter(item=>item.ken);
+  return turns.length>1 ? t("ken")+" · #"+(turns.length-turns.indexOf(task)) : t("ken");
+}
+
 export function revealDraftSection(item) {
   item.open=true;
   const target=item.querySelector("summary");
@@ -41,7 +47,7 @@ export function founderToday(data,{node,button,t,locale,access,items,now=new Dat
     box.append(links);
     for (const task of pending) {
       const open=button(task.kind,()=>revealDraftSection(items.get(task)));
-      open.textContent=t("viewDraft")+" · "+t(task.kind);
+      open.textContent=t("viewDraft")+" · "+draftTitle(task,tasks,t);
       links.append(open);
     }
   } else if (!tasks.length && !remaining.length) box.append(node("p",t("noDrafts")));

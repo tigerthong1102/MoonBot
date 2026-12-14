@@ -1,3 +1,4 @@
+import {matchesKenTurn,recordOutcome} from "./opc-ken-turn.mjs";
 import {isCompanyDraft,roleFor,workKinds} from "./opc-roles.js";
 import {hostCapacity,planWork,remaining,requireFresh} from "./opc-work.mjs";
 import { reconcileCash } from "./opc-cash.js";
@@ -126,9 +127,13 @@ export function companyStore(db, {localOnly = false} = {}) {
     }
     if (action === "plan") {
       state.plan = planWork(state,body,now);
+    } else if (action==="kenOutcome") {
+      requireFresh(state,now);
+      if (localOnly) invalid();
+      recordOutcome(state,body);
     } else if (action===managedPlan) {
       requireFresh(state,now);
-      if (localOnly || state.plan || state.tasks.some(t=>t.ken)) invalid();
+      if (localOnly || state.plan || !matchesKenTurn(state,body.result)) invalid();
       state.tasks.unshift({...body.result,kind:"ken",role:"chief",roleVersion:1,
         status:body.result.incomplete?"rejected":"review",createdAt:now,sourceUpdatedAt:state.profile.updatedAt});
     } else if (action === "replace") {

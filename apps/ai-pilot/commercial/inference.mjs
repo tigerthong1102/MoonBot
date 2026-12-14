@@ -430,6 +430,13 @@ export function inference(s, config, api = openRouter()) {
       authorize,
     );
   }
+  function recordStreamAndDeferRecovery(owner, id, generation) {
+    check(/^gen-[A-Za-z0-9_-]{1,200}$/.test(generation), "pending_reconciliation");
+    s.ledger.tx(() => {
+      s.run("INSERT INTO ai_evidence VALUES(?,?,?,NULL,NULL,NULL)", owner, id, generation);
+      s.run("INSERT INTO ai_retries VALUES(?,?,0,?)", owner, id, Date.now() + 60000);
+    });
+  }
   async function generate(owner, { id, model, ...content }, authorize, record, onDelta, scheduled = false) {
     check(routeId(model) && (!approved || approved.includes(model)), "model_unavailable");
     check(!sandbox || owners.includes(owner), "staging_only");
@@ -502,6 +509,7 @@ export function inference(s, config, api = openRouter()) {
     check(!scheduled || typeof record === "function", "routine_budget");
     if (approved && !scheduled && typeof record === "function") check(amount <= 16536, "invalid_work");
     await authorize();
+    s.requireAllowance(owner, g.id, amount, g.credits);
     let k = keyRow(g.id);
     const funds = s.funding ?? funding;
     if (!k) {
@@ -538,14 +546,7 @@ export function inference(s, config, api = openRouter()) {
           response,
           model,
           onDelta,
-          (generation) => {
-            check(/^gen-[A-Za-z0-9_-]{1,200}$/.test(generation), "pending_reconciliation");
-            s.ledger.tx(() => {
-              s.run("INSERT INTO ai_evidence VALUES(?,?,?,NULL,NULL,NULL)", owner, id, generation);
-              // Keep recovery from racing the final usage frame. The provider timeout is 45 seconds.
-              s.run("INSERT INTO ai_retries VALUES(?,?,0,?)", owner, id, Date.now() + 60000);
-            });
-          },
+          (generation) => recordStreamAndDeferRecovery(owner, id, generation),
           selected.pin,
         );
         s.run("UPDATE ai_retries SET nextAt=? WHERE owner=? AND request=?", Date.now() + 8000, owner, id);

@@ -140,6 +140,13 @@ for (const mode of ["sandbox", "live"])
       Object.assign(notification, old);
     }
     await assert.rejects(verifyPayments({ ...c, ultra: c.plus }, env, http), /paddle_mapping/);
+    const prefix = "pdl_" + c.notification + "_" + "x".repeat(30);
+    notification.endpoint_secret_key = env.PADDLE_WEBHOOK_SECRET = prefix + "+/";
+    await verifyPayments(c, env, http);
+    env.PADDLE_WEBHOOK_SECRET = prefix + "/+";
+    await assert.rejects(verifyPayments(c, env, http), /notification_review/);
+    env.PADDLE_WEBHOOK_SECRET = prefix + " /";
+    await assert.rejects(verifyPayments(c, env, http), /notification_configuration/);
   });
 
 test("Paddle sandbox uses the full Base64 alphabet in the signing secret", async () => {

@@ -1,48 +1,57 @@
+import nativeText from "./native-text.cjs";
+
+const translations=new Map([["en",nativeText.englishText]]);
+export function specialistText(locale) {
+  const language=nativeText.nativeLanguage(locale)??"en";
+  if (!translations.has(language)) translations.set(language,nativeText.createNativeText({saved:language}));
+  return translations.get(language).t;
+}
+
 // Model selection is distinct from the text shown to a customer. Never interpolate
 // a model-supplied question, promise or unsupported payment status in these fields.
 const topics={
-  needs:["What outcome matters most to you?","Kết quả nào quan trọng nhất với bạn?"],
-  workflow:["How would you like to organize the work?","Bạn muốn sắp xếp công việc như thế nào?"],
-  collaboration:["What should each person be able to view or change?","Mỗi người cần xem hoặc chỉnh sửa những gì?"],
-  sharedCalendar:["Would you prefer a shared calendar or a separate one for each person?","Bạn muốn dùng chung một lịch hay mỗi người có lịch riêng?"],
-  bookingRoles:["Who needs to add or change appointments, and who only needs to view them?","Ai cần tạo hoặc sửa lịch hẹn, ai chỉ cần xem lịch?"],
-  plants:["Which plants would you like help with first?","Bạn muốn chăm sóc những loại cây nào trước?"],
-  sunlight:["About how many hours of direct sunlight do the plants get each day?","Mỗi ngày cây nhận được khoảng bao nhiêu giờ nắng trực tiếp?"],
-  format:["What file format would you like to receive?","Bạn muốn nhận tệp ở định dạng nào?"],
-  inputs:["What materials do you already have for this project?","Bạn đã có những tài liệu nào cho công việc này?"],
+  sunlight:"kenGoal.topics.sunlight",
+  plants:"kenGoal.topics.plants",
+  bookingRoles:"kenGoal.topics.bookingRoles",
+  sharedCalendar:"kenGoal.topics.sharedCalendar",
+  needs:"kenGoal.topics.needs",
+  workflow:"kenGoal.topics.workflow",
+  collaboration:"kenGoal.topics.collaboration",
+  format:"kenGoal.topics.format",
+  inputs:"kenGoal.topics.inputs",
 };
 const pending={
-  setupAccess:["simultaneous use and any setup fees","khả năng dùng đồng thời và phí cài đặt nếu có"],
-  timingPrice:["the delivery schedule and requested pricing","thời hạn bàn giao và mức giá bạn đề nghị"],
-  setup:["setup and any related fees","việc cài đặt và các khoản phí liên quan"],
-  timing:["the requested timeline and delivery terms","thời gian và điều kiện bàn giao"],
-  pricing:["pricing","mức giá áp dụng"],
-  payment:["payment terms","điều kiện thanh toán"],
-  scope:["the requested scope","phạm vi công việc bạn cần"],
-  access:["access and usage limits","quyền truy cập và giới hạn sử dụng"],
+  payment:"kenGoal.pending.payment",
+  setupAccess:"kenGoal.pending.setupAccess",
+  timingPrice:"kenGoal.pending.timingPrice",
+  setup:"kenGoal.pending.setup",
+  timing:"kenGoal.pending.timing",
+  pricing:"kenGoal.pending.pricing",
+  scope:"kenGoal.pending.scope",
+  access:"kenGoal.pending.access",
 };
 const invitations={
-  needs:["Reply with what you need most.","Hãy trả lời và cho biết điều bạn cần nhất."],
-  questions:["Reply with any questions you have.","Bạn có thắc mắc gì? Hãy trả lời để trao đổi thêm."],
+  needs:"kenGoal.invitations.needs",
+  questions:"kenGoal.invitations.questions",
 };
-const channels={email:["email","email"],post:["a community post","bài đăng trong cộng đồng"],message:["a direct message","tin nhắn trực tiếp"]};
-const timing={sameDay:["on the day of approval, after the owner approves","trong ngày, sau khi chủ doanh nghiệp duyệt"],
-  nextDay:["the day after owner approval","vào ngày sau khi chủ doanh nghiệp duyệt"]};
+const channels={email:"kenGoal.channels.email",post:"kenGoal.channels.post",message:"kenGoal.channels.message"};
+const timing={sameDay:"kenGoal.timing.sameDay",
+  nextDay:"kenGoal.timing.nextDay"};
 const salesActions={
   decision:{
-    scope:["Compare the draft with the approved offer.","Đối chiếu bản nháp với phạm vi đã duyệt."],
-    terms:["Review the quote before replying.","Rà lại điều khoản báo giá trước khi trả lời."],
+    scope:"kenGoal.salesActions.scope",
+    terms:"kenGoal.salesActions.terms",
   },
   risks:{
-    request:["The buyer's requests still need confirmation.","Yêu cầu của khách còn cần xác nhận."],
-    quote:["A quote alone does not establish a sale.","Chỉ có báo giá thì chưa thể xác nhận đơn hàng."],
+    request:"kenGoal.salesActions.request",
+    quote:"kenGoal.salesActions.quote",
   },
   next:{
-    verify:["Check the original terms and mark unanswered questions.","Kiểm tra điều khoản gốc và đánh dấu câu hỏi chưa có lời giải đáp."],
-    clarify:["List what needs clarification before replying to the buyer.","Liệt kê những điểm cần làm rõ trước khi trả lời khách."],
+    verify:"kenGoal.salesActions.verify",
+    clarify:"kenGoal.salesActions.clarify",
   },
 };
-const pick=(set,key,vi)=>Object.hasOwn(set,key)?set[key][Number(vi)]:undefined;
+const pick=(set,key,t)=>Object.hasOwn(set,key)?t(set[key]):undefined;
 const choices=values=>({enum:Object.keys(values)});
 export function salesSchema(fields) {
   const q=fields.question.normalize("NFC").toLowerCase();
@@ -80,29 +89,21 @@ export function salesActionsFor(roles,quote) {
   if (!quote) {
     delete actions.decision.terms;
     delete actions.risks.quote;
-    actions.decision.confirm=["Ask the owner for terms before discussing a price.","Xin xác nhận điều khoản từ chủ doanh nghiệp trước khi trao đổi giá."];
-    actions.risks.missing=["The record has no approved quote.","Hồ sơ chưa có báo giá đã duyệt."];
+    actions.decision.confirm="kenGoal.salesActions.confirm";
+    actions.risks.missing="kenGoal.salesActions.missing";
   }
-  if (roles.includes("operations")) actions.next.operations=[
-    "Confirm who will carry out the proposed steps and record the outcome.",
-    "Xác nhận người thực hiện các bước đề xuất và ghi lại kết quả.",
-  ];
-  if (roles.includes("marketing")) actions.next.marketing=[
-    "Check the campaign copy against the approved product description before publication.",
-    "Đối chiếu nội dung tiếp thị với mô tả sản phẩm đã duyệt trước khi đăng.",
-  ];
-  if (roles.includes("research")) actions.risks.research=[
-    "A competitor's published price does not establish customer demand.",
-    "Giá công khai của đối thủ chưa chứng minh được nhu cầu của khách.",
-  ];
+  if (roles.includes("operations")) actions.next.operations="kenGoal.salesActions.operations";
+  if (roles.includes("marketing")) actions.next.marketing="kenGoal.salesActions.marketing";
+  if (roles.includes("research")) actions.risks.research="kenGoal.salesActions.research";
   return {
     schema:Object.fromEntries(Object.entries(actions).map(([key,options])=>[key,choices(options)])),
-    resolve(summary,vi) {
+    resolve(summary,locale) {
+      const t=specialistText(locale);
       const replaced=[],result={};
       for (const [key,set] of Object.entries(actions)) {
-        const text=pick(set,summary[key],vi);
+        const text=pick(set,summary[key],t);
         if (!text) replaced.push(key);
-        result[key]=text??Object.values(set)[0][Number(vi)];
+        result[key]=text??t(Object.values(set)[0]);
       }
       return replaced.length?{...result,replaced}:result;
     },
@@ -119,60 +120,60 @@ export function usableFilmCopy(text,title) {
 }
 
 export function campaignReview(fields,answer,warnings,invitation) {
-  const vi=fields.locale==="vi";
+  const t=specialistText(fields.locale);
   const extra=answer.deliverable.normalize("NFC").replaceAll(fields.product.normalize("NFC"),"");
   if (/(?:mới|đã|vừa)\s+(?:chính thức\s+)?(?:ra mắt|phát hành|có mặt)|(?:thử|sử dụng|dùng|đăng ký|tải) ngay|\b(?:just launched|now available|available now|already released|try (?:it )?now|sign up today)\b/iu.test(extra))
     warnings.push("availability");
-  const cta=invitation??pick(invitations,answer.cta,vi);
-  const channel=pick(channels,answer.channel,vi);
-  const when=pick(timing,answer.next,vi);
+  const cta=invitation??pick(invitations,answer.cta,t);
+  const channel=pick(channels,answer.channel,t);
+  const when=pick(timing,answer.next,t);
   if (!cta || !channel || !when) warnings.push("incomplete");
   if (cta && !warnings.length) answer.deliverable=answer.deliverable.trim()+"\n"+cta;
-  answer.next=channel && when?(vi?"Đề xuất dùng ":"Suggested channel is ")+channel+", "+when+".":"";
+  answer.next=channel && when?t("kenGoal.campaignChannel",{channel,when}):"";
   delete answer.channel;
   delete answer.cta;
 }
 
 export function salesReview(fields,answer,warnings) {
-  const vi=fields.locale==="vi";
+  const t=specialistText(fields.locale);
   const design=/(?:thiết kế|\bdesign\b)/iu.test(fields.product.normalize("NFC"));
   const question=design && answer.deliverable==="inputs"?
-    (vi?"Bạn đã có sẵn nội dung và hình ảnh hay cần hỗ trợ chuẩn bị phần nào?":"Which text or images are ready, and what still needs preparing?"):
-    pick(topics,answer.deliverable,vi);
+    t("kenGoal.designInputs"):
+    pick(topics,answer.deliverable,t);
   const checks={...pending};
   if (design) {
-    checks.scope=["the design brief","yêu cầu thiết kế"];
+    checks.scope="kenGoal.design.scope";
   }
   if (/giảm giá|chiết khấu|\bdiscount\b/iu.test(fields.question.normalize("NFC"))) {
-    checks.pricing=["whether a discount is available","khả năng áp dụng ưu đãi"];
-    checks.timingPrice=["the delivery schedule and whether a discount is available","thời hạn bàn giao và khả năng áp dụng ưu đãi"];
+    checks.pricing="kenGoal.design.pricing";
+    checks.timingPrice="kenGoal.design.timingPrice";
   }
-  const check=pick(checks,answer.pending,vi);
+  const check=pick(checks,answer.pending,t);
   const allowed=salesSchema(fields);
   if (!question || !check || !allowed.deliverable.enum.includes(answer.deliverable) ||
       !allowed.pending.enum.includes(answer.pending)) warnings.push("unverified_reference");
-  const hello=vi?"Chào "+fields.customer+",":"Hi "+fields.customer+",";
+  const hello=t("kenGoal.salesHello",{customer:fields.customer});
   const lines=[hello,fields.product];
   const options=allowed.pending.enum;
   const ordered=warnings.length?options:[answer.pending,...options.filter(key=>key!==answer.pending)];
   if (!warnings.length) {
     answer.topic=answer.deliverable;
     if (ordered.length>1) answer.otherChecks=ordered.slice(1);
-    const items=ordered.map(key=>pick(checks,key,vi));
-    const list=new Intl.ListFormat(vi?"vi":"en").format(items);
-    lines.push((vi?"Mình cần kiểm tra thêm về ":"I need to check ")+list+".",question);
+    const items=ordered.map(key=>pick(checks,key,t));
+    const list=new Intl.ListFormat(nativeText.nativeLanguage(fields.locale)??"en").format(items);
+    lines.push(t("kenGoal.salesCheck",{scope:list}),question);
   } else delete answer.pending;
   answer.deliverable=lines.join("\n");
   answer.basis=fields.question;
-  const task=vi?"Trước khi trả lời, đối chiếu với tài liệu đã duyệt.":"Before replying, check the approved terms.";
-  answer.next=[task,...ordered.map(key=>"• "+pick(checks,key,vi))].join("\n");
+  const task=t("kenGoal.salesChecklist");
+  answer.next=[task,...ordered.map(key=>"• "+pick(checks,key,t))].join("\n");
 }
 
 const trialMetrics={
-  passed:["Test cases that produced the expected result","Số trường hợp thử cho kết quả đúng dự kiến"],
-  rework:["Test cases that needed manual correction","Số trường hợp thử phải sửa thủ công"],
-  missing:["Sample records with missing information","Số bản ghi mẫu thiếu thông tin"],
-  conflicts:["Conflicts detected in the sample data","Số xung đột phát hiện trong dữ liệu mẫu"],
+  passed:"kenGoal.trialMetrics.passed",
+  rework:"kenGoal.trialMetrics.rework",
+  missing:"kenGoal.trialMetrics.missing",
+  conflicts:"kenGoal.trialMetrics.conflicts",
 };
 export const operationsSchema={metric:choices(trialMetrics)};
 
@@ -193,30 +194,21 @@ function proposesOutreach(text) {
 // A generated action and measurement sit between owner approval and a check of
 // actual results. Neither the plan nor a draft authorizes external execution.
 export function operationsReview(fields,answer,warnings) {
-  const vi=fields.locale==="vi";
+  const t=specialistText(fields.locale);
   const action=answer.deliverable.trim();
-  const metric=pick(trialMetrics,answer.metric,vi);
+  const metric=pick(trialMetrics,answer.metric,t);
   if (proposesOutreach(action)) {
     warnings.push("outreach");
-    answer.deliverable=vi?"Cần sửa bước liên hệ bên ngoài. Chưa gửi nội dung nào.":"Revise the outreach step. Nothing has been sent.";
+    answer.deliverable=t("kenGoal.outreachBlocked");
     answer.basis=fields.goal;
-    answer.next=vi?"Đề xuất bước thử nội bộ. Kiểm tra quyền liên hệ của từng người trước khi trao đổi.":
-      "Propose an internal test. Verify permission for each recipient before any outreach.";
+    answer.next=t("kenGoal.outreachNext");
     delete answer.metric;
     return;
   }
   if (!metric || /^\d+[.)]/u.test(action) ||
       /\b(?:already|at least|minimum|call them)\b|ít nhất|tối thiểu|đã liên hệ|đã hoàn thành/iu.test(action)) warnings.push("incomplete");
-  answer.deliverable=(vi?[
-    "1. Trước khi bắt đầu, chủ doanh nghiệp duyệt phạm vi, nguồn lực và lịch thực hiện.",
-    "2. Sau khi duyệt, chủ doanh nghiệp thực hiện bước sau · "+action,
-    "3. Cuối kỳ thử nghiệm, chủ doanh nghiệp ghi kết quả thực tế, kể cả số 0 · "+(metric??"Cần chọn lại chỉ số."),
-  ]:[
-    "1. Before starting, the owner approves the scope, resources and schedule.",
-    "2. After approval, the owner carries out this step · "+action,
-    "3. At the end of the trial, the owner records actual results, including zero · "+(metric??"Choose a valid measure."),
-  ]).join("\n");
+  answer.deliverable=t("kenGoal.operationsSteps",{action,metric:metric??t("kenGoal.chooseMeasure")});
   answer.basis=fields.goal;
-  answer.next=vi?"Kiểm tra danh sách và quyền liên hệ trước mọi trao đổi bên ngoài.":"Verify the contact list and permissions before any external outreach.";
+  answer.next=t("kenGoal.operationsNext");
   delete answer.metric;
 }

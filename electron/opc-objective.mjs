@@ -5,10 +5,9 @@ import {companyLocation,localBrief,requiresLocalReview} from "./opc-jurisdiction
 import {canRevise} from "./opc-revisions.js";
 import {adjust,intervention,assemble,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
 import {buyerReview,produceShort} from "./opc-film.mjs";
-import {usableFilmCopy,campaignReview,campaignSchema,salesActionsFor,operationsSchema,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
+import {specialistText,usableFilmCopy,campaignReview,campaignSchema,salesActionsFor,operationsSchema,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
 import {calendarDate,financeReview,reviewInput,reviewSummary} from "./opc-results.mjs";
 import {randomUUID,createHash} from "node:crypto";
-import nativeText from "./native-text.cjs";
 import {totalmem} from "node:os";
 import {runGoalRun,GROUP_GOAL_CONTROL_OPEN,GROUP_GOAL_CONTROL_CLOSE} from "../shared/goal-runner.ts";
 import {objectiveContract,objectiveFields,specialistIds} from "../apps/ai-pilot/opc-objective.js";
@@ -16,7 +15,6 @@ import {requireFresh,hostCapacity} from "../apps/ai-pilot/opc-work.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
 import {installedModel,localName,query} from "./opc-ollama.mjs";
 
-const vietnameseText=nativeText.createNativeText({saved:"vi"});
 const check=(ok,code="opc_changed")=>{if(!ok)throw new Fault(409,code);};
 const plain=(s,n)=>typeof s==="string" && s.trim().length>0 && s.length<=n && !/[\p{Cc}]/u.test(s.replace(/[\t\n]/g,""));
 function mentionsOffer(value,product) {
@@ -261,7 +259,7 @@ export function localObjectives(http,execute) {
           (objective.variable==="pitch"?"Chỉ đổi câu mời báo giá. Giữ kênh và thời điểm.":"Giữ nguyên bài, kênh và thời điểm. Chỉ đổi nhóm người mua."):
           (objective.variable==="pitch"?"Change only the quote invitation. Keep channel and timing.":"Keep copy, channel and timing. Change only the buyer group.");
         const constrained=[];
-        const {t}=record.profile.locale==="vi"?vietnameseText:nativeText.englishText;
+        const t=specialistText(record.profile.locale);
         if (policy) plan.research=t("kenGoal.policy");
         for (const key of Object.keys(plan)) {
           if (key==="finance") continue;
@@ -280,9 +278,7 @@ export function localObjectives(http,execute) {
             finance:t("kenGoal.proposalFinance"),
           })[key];
         }
-        if (roles.includes("finance")) plan.finance=record.profile.locale==="vi"
-          ?"Đối chiếu dòng tiền đã ghi sổ và chọn khoản cần kiểm tra chứng từ."
-          :"Reconcile the entered cash flows and select an entry for verification.";
+        if (roles.includes("finance")) plan.finance=t("kenGoal.financePlan");
         if (roles.includes("sales")) plan.sales=t("kenGoal.proposalSales");
         return save({...objective,plan,constrained,status:"proposed"});
       }

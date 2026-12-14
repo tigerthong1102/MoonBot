@@ -3027,5 +3027,6 @@
   "settings.aiTwin.title": "همزاد هوش مصنوعی",
   "skills.library.title": "کتابخانهٔ مهارت‌ها",
   "update.error.unavailable": "ابزار به‌روزرسانی در دسترس نیست",
-  "servers.state.signedOut": "به کد جدید نیاز دارد"
+  "servers.state.signedOut": "به کد جدید نیاز دارد",
+  "native.dialog.phoneStoreRetry": "StartupBot نتوانست کلید جفت‌سازی را ذخیره کند. قفل مخزن اطلاعات ورود سیستم را باز کنید و دوباره دستگاه‌ها را جفت کنید."
 }

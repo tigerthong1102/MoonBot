@@ -14271,5 +14271,6 @@
   "mobileChat.desktopConsent": "Per le attività da computer, invia la richiesta come bozza privata al mio computer in ascolto.",
   "sidebar.newChannel.name": "Nome della chat di gruppo (per esempio, Lancio del sito)",
   "sidebar.newChannel.context": "Reparto (facoltativo): Lavoro, Personale, Cliente…",
-  "sidebar.newChannel.contextAria": "Reparto della chat di gruppo"
+  "sidebar.newChannel.contextAria": "Reparto della chat di gruppo",
+  "native.dialog.phoneStoreRetry": "StartupBot non ha potuto salvare la chiave di abbinamento. Sblocca l’archivio delle credenziali di sistema e riprova ad abbinare i dispositivi."
 }

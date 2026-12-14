@@ -13990,5 +13990,6 @@
   "settings.account.connectionFailed": "Tidak dapat terhubung ke StartupBot. Silakan coba lagi.",
   "settings.account.emailAccess": "Masuk atau buat akun",
   "settings.aiTwin.menuHint": "Simpan jawaban dengan kata-kata Anda sendiri",
-  "settings.aiTwin.title": "Kembaran AI"
+  "settings.aiTwin.title": "Kembaran AI",
+  "native.dialog.phoneStoreRetry": "StartupBot tidak dapat menyimpan kunci penyandingan. Buka kunci penyimpanan kredensial sistem, lalu coba sandingkan lagi."
 }

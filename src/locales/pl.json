@@ -8825,5 +8825,6 @@
   "mobileChat.desktopConsent": "Zadania wymagające komputera przesyłaj do mojego komputera jako prywatny szkic.",
   "sidebar.newChannel.name": "Nazwa czatu grupowego (np. Premiera strony)",
   "sidebar.newChannel.context": "Dział (opcjonalnie): Praca, Prywatne, Klient…",
-  "sidebar.newChannel.contextAria": "Dział czatu grupowego"
+  "sidebar.newChannel.contextAria": "Dział czatu grupowego",
+  "native.dialog.phoneStoreRetry": "StartupBot nie mógł zapisać klucza parowania. Odblokuj systemowy magazyn poświadczeń i spróbuj ponownie sparować urządzenia."
 }

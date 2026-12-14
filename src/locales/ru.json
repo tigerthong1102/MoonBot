@@ -8877,5 +8877,6 @@
   "mobileChat.desktopConsent": "Задачи для компьютера передавать на мой принимающий компьютер в виде личного черновика.",
   "sidebar.newChannel.name": "Имя группового чата (например, Запуск сайта)",
   "sidebar.newChannel.context": "Отдел (необязательно): Работы, Личное, Клиент…",
-  "sidebar.newChannel.contextAria": "Отдел группового чата"
+  "sidebar.newChannel.contextAria": "Отдел группового чата",
+  "native.dialog.phoneStoreRetry": "StartupBot не удалось сохранить ключ сопряжения. Разблокируйте системное хранилище учётных данных и повторите сопряжение."
 }

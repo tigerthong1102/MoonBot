@@ -7624,5 +7624,6 @@
   "mobileChat.desktopConsent": "Bilgisayar gerektiren istekleri alıma hazır bilgisayarıma özel taslak olarak gönder.",
   "sidebar.newChannel.name": "Grup sohbeti adı (örneğin, Web sitesi lansmanı)",
   "sidebar.newChannel.context": "Departman (isteğe bağlı): İş, Kişisel, Müşteri…",
-  "sidebar.newChannel.contextAria": "Grup sohbeti departmanı"
+  "sidebar.newChannel.contextAria": "Grup sohbeti departmanı",
+  "native.dialog.phoneStoreRetry": "StartupBot eşleştirme anahtarını kaydedemedi. Sistemin kimlik bilgileri deposunun kilidini açıp eşleştirmeyi yeniden deneyin."
 }

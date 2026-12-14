@@ -8136,5 +8136,6 @@
   "mobileChat.desktopConsent": "Para tareas que requieran mi ordenador, enviar la solicitud como borrador privado al ordenador que la recibe.",
   "sidebar.newChannel.name": "Nombre del chat de grupo (por ejemplo, Lanzamiento del sitio web)",
   "sidebar.newChannel.context": "Departamento (opcional): Trabajo, Personal, Cliente…",
-  "sidebar.newChannel.contextAria": "Departamento del chat de grupo"
+  "sidebar.newChannel.contextAria": "Departamento del chat de grupo",
+  "native.dialog.phoneStoreRetry": "StartupBot no pudo guardar la clave de vinculación. Desbloquea el almacén de credenciales del sistema e intenta vincular los dispositivos de nuevo."
 }

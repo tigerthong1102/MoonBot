@@ -9333,5 +9333,6 @@
   "mobileChat.desktopConsent": "컴퓨터가 필요한 작업은 수신 대기 중인 내 컴퓨터로 비공개 초안을 보냅니다.",
   "sidebar.newChannel.name": "그룹 채팅 이름(예: 웹사이트 출시)",
   "sidebar.newChannel.context": "부서(선택): 업무, 개인, 고객사…",
-  "sidebar.newChannel.contextAria": "그룹 채팅 부서"
+  "sidebar.newChannel.contextAria": "그룹 채팅 부서",
+  "native.dialog.phoneStoreRetry": "StartupBot이 페어링 키를 저장하지 못했습니다. 시스템 자격 증명 저장소의 잠금을 해제한 후 다시 페어링하세요."
 }

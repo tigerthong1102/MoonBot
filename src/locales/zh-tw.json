@@ -14351,5 +14351,6 @@
   "sidebar.newChannel.nameLabel": "群組聊天名稱",
   "sidebar.newChannel.name": "聊天室名稱（例如：網站上線）",
   "sidebar.newChannel.context": "部門（選填）：工作、個人、客戶…",
-  "sidebar.newChannel.contextAria": "聊天室部門"
+  "sidebar.newChannel.contextAria": "聊天室部門",
+  "native.dialog.phoneStoreRetry": "StartupBot 無法儲存配對金鑰。請先解鎖系統的認證資訊儲存區，再重新配對。"
 }

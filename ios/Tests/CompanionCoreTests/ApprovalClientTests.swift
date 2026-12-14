@@ -654,26 +654,6 @@ final class ApprovalClientTests: XCTestCase {
 }
 
 extension ApprovalClientTests {
-    func testKenBindsTheDisplayedCeilingToTheChosenModel() throws {
-        func decode(_ limits: String) throws -> CompanyRecord {
-            try JSONDecoder().decode(CompanyRecord.self, from: Data("""
-            {"id":"studio","revision":3,"name":"Studio","paused":false,"revoked":false,"stale":false,
-             "available":["brief"],"tasks":[],"ken":{"period":"p","models":["luna","astra"],"limit":10000,
-             "available":180000,"windows":[],"modelLimits":\(limits)}}
-            """.utf8))
-        }
-        let record = try decode(#"{"luna":1875,"astra":150720}"#)
-        for (model, limit) in [("luna", Int64(1875)), ("astra", Int64(150720))] {
-            let body = try CompanyAction.kenPlan(record, model: model).body(account: "alice")
-            XCTAssertEqual(body["limit"] as? Int64, limit)
-            XCTAssertEqual(body["model"] as? String, model)
-        }
-        for invalid in [#"{"luna":1875}"#, #"{"luna":1875,"astra":180001}"#, #"{"luna":1875,"astra":0}"#] {
-            let changed = try decode(invalid)
-            XCTAssertThrowsError(try CompanyAction.kenPlan(changed, model: "astra").body(account: "alice"))
-        }
-    }
-
     func testFullPersonalCatalogBindsSelectionAndReceipt() async throws {
         let origin = "https://mobile.example.invalid"
         var connection = try XCTUnwrap(Connection.parse(origin))
@@ -736,5 +716,25 @@ extension ApprovalClientTests {
         XCTAssertThrowsError(try finish(callback + "&state=\(state)", host: origin))
         XCTAssertThrowsError(try finish(callback.replacingOccurrences(of: state, with: "other"), host: origin))
         XCTAssertThrowsError(try finish(callback.replacingOccurrences(of: "oauth", with: "other"), host: origin))
+    }
+
+    func testKenBindsTheDisplayedCeilingToTheChosenModel() throws {
+        func decode(_ limits: String) throws -> CompanyRecord {
+            try JSONDecoder().decode(CompanyRecord.self, from: Data("""
+            {"id":"studio","revision":3,"name":"Studio","paused":false,"revoked":false,"stale":false,
+             "available":["brief"],"tasks":[],"ken":{"period":"p","models":["luna","astra"],"limit":10000,
+             "available":180000,"windows":[],"modelLimits":\(limits)}}
+            """.utf8))
+        }
+        let record = try decode(#"{"luna":1875,"astra":150720}"#)
+        for (model, limit) in [("luna", Int64(1875)), ("astra", Int64(150720))] {
+            let body = try CompanyAction.kenPlan(record, model: model).body(account: "alice")
+            XCTAssertEqual(body["limit"] as? Int64, limit)
+            XCTAssertEqual(body["model"] as? String, model)
+        }
+        for invalid in [#"{"luna":1875}"#, #"{"luna":1875,"astra":180001}"#, #"{"luna":1875,"astra":0}"#] {
+            let changed = try decode(invalid)
+            XCTAssertThrowsError(try CompanyAction.kenPlan(changed, model: "astra").body(account: "alice"))
+        }
     }
 }

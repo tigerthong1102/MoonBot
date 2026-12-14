@@ -1,5 +1,5 @@
 import {draftTitle,founderToday,revealDraftSection} from "./opc-today.js";
-import {isCompanyDraft,readyFor,roleFor,workKinds} from "./opc-roles.js";
+import {readyFor,isCompanyDraft,roleFor,workKinds} from "./opc-roles.js";
 import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
 import { companyText } from "./opc-copy.js";
@@ -377,6 +377,10 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
         continue;
       }
       item.append(node("summary",draftTitle(task,tasks,t)+" · "+t(task.status)),node("pre",task.output));
+      if (task.local) {
+        const {model,input,output,ms}=task.local;
+        item.append(node("p",t("localGenerated")+" · "+model+" · "+input+" / "+output+" tokens · "+ms+" ms"));
+      }
       if (task.ken) {
         if (task.question) item.querySelector("summary").after(node("p",task.question));
         if (task.outcomeFrom) {
@@ -392,10 +396,6 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
         } else item.append(node("p",t("unknownCosts")));
       }
       else {
-        if (task.local) {
-          const {model,input,output,ms}=task.local;
-          item.append(node("p",t("localGenerated")+" · "+model+" · "+input+" / "+output+" tokens · "+ms+" ms"));
-        }
         const contract=roleFor(task.kind);
         if (task.roleVersion===contract.version && task.role===contract.role)
           item.append(node("p",t(task.role)+" · "+t(contract.approvalCheck)));

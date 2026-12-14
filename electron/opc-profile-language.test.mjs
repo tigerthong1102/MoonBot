@@ -57,16 +57,19 @@ it("matches registered regional packs before falling back to the base language",
   for (const code of Object.keys(names)) expect(catalogLanguage(code,names)).toBe(code);
 });
 
-it("ships complete profile controls and warnings with every supported app language",()=>{
+it("includes every Ken label and preserves its placeholders in every registered app language",()=>{
   const source=nativeText.kenLabels("en").en;
-  const fields=Object.keys(source).filter(key=>key.startsWith("kenGoal.company.") || key.startsWith("kenGoal.lead."));
-  expect(fields).toEqual(expect.arrayContaining(["kenGoal.company.warning","kenGoal.company.privacy","kenGoal.company.introPrivate","kenGoal.company.save"]));
-  const actions=["profileLanguage","plan","direct","auto","goal","context","scope","installedModel","chooseLocal","refreshLocal",
-    "skills","where","chooseRoles","planning","stop","review","localFee","tokens","answer","followUp","archive"];
+  const fields=Object.keys(source);
+  expect(fields).toEqual(expect.arrayContaining([
+    "kenGoal.company.warning","kenGoal.company.privacy","kenGoal.company.introPrivate","kenGoal.company.save",
+    "kenGoal.lead.start","kenGoal.skillPrivacy","kenGoal.scopeLaw","kenGoal.roomNote","kenGoal.cash.caution",
+  ]));
+  const variables=text=>(text.match(/\{[^{}]+\}/gu)??[]).sort();
   for (const tag of Object.keys(names)) {
     const pack=nativeText.kenLabels(tag)[tag];
-    for (const key of [...fields,...actions.map(action=>"kenGoal."+action)]) {
+    for (const key of fields) {
       expect(pack?.[key]?.trim(),tag+" "+key).toBeTruthy();
+      expect(variables(pack[key]),tag+" "+key).toEqual(variables(source[key]));
     }
   }
 });

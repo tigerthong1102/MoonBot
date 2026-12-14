@@ -68,7 +68,7 @@
   "kenGoal.company.save": "Approve and save",
   "kenGoal.company.privateNote": "Encrypted local profile · No sync",
   "kenGoal.company.introPrivate": "Stored on this computer. JSON exports are unencrypted. Lock before sharing your computer.",
-  "kenGoal.company.introLocal": "Use sample data only. Companies are shared across all StartupBot accounts and workspaces under this computer login.",
+  "kenGoal.company.introLocal": "Use sample data only. All StartupBot accounts under this computer login share the same saved companies, even when you switch installations.",
   "kenGoal.company.localNote": "Local preview · Shared across accounts on this computer login · No phone sync",
   "kenGoal.company.policyLocal": "Templates below run without AI. Review before use.",
   "kenGoal.company.replace": "Saving clears current drafts, retaining outcome statistics and up to four earlier records. Revoke to erase the source and history.",
@@ -15770,5 +15770,18 @@
   "sidebar.newChannel.nameLabel": "Group chat name",
   "sidebar.newChannel.name": "Group chat name (for example, Website launch)",
   "sidebar.newChannel.context": "Department (optional): Work, Personal, Client…",
-  "sidebar.newChannel.contextAria": "Group chat department"
+  "sidebar.newChannel.contextAria": "Group chat department",
+  "kenGoal.cash.opening": "Opening",
+  "kenGoal.cash.in": "Cash in",
+  "kenGoal.cash.totalOut": "Cash out",
+  "kenGoal.cash.aiShare": "Of which AI",
+  "kenGoal.cash.cloud": "Cloud",
+  "kenGoal.cash.subscription": "Other subscriptions",
+  "kenGoal.cash.net": "Net cash flow",
+  "kenGoal.cash.closing": "Closing",
+  "kenGoal.cash.count": "Transactions · {count}",
+  "kenGoal.cash.empty": "No matching entries",
+  "kenGoal.cash.caution": "Balances match the entered rows. Completeness, revenue and profit are unverified.",
+  "kenGoal.cash.out": "Other expenses",
+  "kenGoal.cash.ai": "AI"
 }

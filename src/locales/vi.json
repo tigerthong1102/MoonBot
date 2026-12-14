@@ -15770,5 +15770,18 @@
   "sidebar.newChannel.nameLabel": "Tên nhóm trò chuyện",
   "sidebar.newChannel.name": "Tên group chat (ví dụ: Ra mắt trang web)",
   "sidebar.newChannel.context": "Phòng ban (tùy chọn): Công việc, Cá nhân, Khách hàng…",
-  "sidebar.newChannel.contextAria": "Phòng ban của group chat"
+  "sidebar.newChannel.contextAria": "Phòng ban của group chat",
+  "kenGoal.cash.opening": "Đầu kỳ",
+  "kenGoal.cash.in": "Thu",
+  "kenGoal.cash.totalOut": "Chi",
+  "kenGoal.cash.aiShare": "Trong đó chi cho AI",
+  "kenGoal.cash.cloud": "Hạ tầng đám mây",
+  "kenGoal.cash.subscription": "Thuê bao khác",
+  "kenGoal.cash.net": "Dòng tiền ròng",
+  "kenGoal.cash.closing": "Cuối kỳ",
+  "kenGoal.cash.count": "Số giao dịch · {count}",
+  "kenGoal.cash.empty": "Không có dòng tương ứng",
+  "kenGoal.cash.caution": "Số dư khớp với các dòng đã nhập. Chưa xác minh tính đầy đủ, doanh thu hoặc lợi nhuận.",
+  "kenGoal.cash.out": "Chi khác",
+  "kenGoal.cash.ai": "AI"
 }

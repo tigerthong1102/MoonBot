@@ -8,7 +8,7 @@ const labels = {
   localGenerated:["AI draft · Check facts and terms · Input / output","Nháp AI · Kiểm tra dữ kiện và điều khoản · Đầu vào / đầu ra"],
   opc_local_failed:["No draft saved. Check Ollama and the exact local model tag. No fallback was used.","Chưa lưu bản nháp. Kiểm tra Ollama và tên model cục bộ. Không tự chuyển model."],
   policyLocal:["Templates below run without AI. Review before use.","Các mẫu bên dưới chạy không cần AI. Hãy duyệt trước khi dùng."],
-  introLocal:["Use sample data only. Companies are shared across all StartupBot accounts and workspaces under this computer login.","Chỉ dùng dữ liệu mẫu. Mọi tài khoản và không gian StartupBot trong cùng hồ sơ hệ điều hành đều đọc được công ty đã lưu."],
+  introLocal:["Use sample data only. All StartupBot accounts under this computer login share the same saved companies, even when you switch installations.","Chỉ dùng dữ liệu mẫu. Mọi tài khoản và không gian StartupBot trong cùng hồ sơ hệ điều hành đều đọc được công ty đã lưu."],
   workCostLocal:["Drafts stay on this computer. Review each one. No paid AI or sending.","Bản nháp lưu trên máy này. Hãy duyệt từng bản. Không gọi AI trả phí hoặc gửi đi."],
   costsLocal:["No paid AI calls. Device costs are unmeasured.","Không gọi AI trả phí. Chưa đo chi phí thiết bị."],
   privateNote:["Encrypted local profile · No sync","Hồ sơ mã hóa trên máy · Không đồng bộ"],

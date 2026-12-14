@@ -32,8 +32,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event_name == 'merge_group' && github.event.merge_group.head_ref || github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && github.run_attempt != '1' && format('rerun-{0}', github.run_id) || format('{0}-{1}', github.event_name, github.ref) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+  group: ci-${{ github.run_attempt != '1' && format('rerun-{0}', github.run_id) || github.event_name == 'merge_group' && github.event.merge_group.head_ref || github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('{0}-{1}', github.event_name, github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # ── The test leg, in pieces ──────────────────────────────────────────────
@@ -90,7 +90,16 @@ jobs:
         run: node scripts/ci-scope.mjs
       - run: pnpm install --frozen-lockfile
       - name: Verify CI selection and documentation references
-        run: pnpm exec vitest run scripts/ci-scope.test.ts scripts/ci-linux-lanes.test.ts scripts/ci-workflow.test.ts scripts/testing/verification-docs.test.ts
+        run: pnpm exec vitest run scripts/ci-assurance.test.mjs scripts/ci-scope.test.ts scripts/ci-linux-lanes.test.ts scripts/ci-workflow.test.ts scripts/testing/verification-docs.test.ts
+      - name: Audit tracked tests against actual Vitest discovery
+        run: node scripts/ci-discovery.mjs > "$RUNNER_TEMP/coverage.json"
+      - name: Offline skill and workspace regression suites
+        if: contains(steps.scope.outputs.jobs, '"vitest"') || steps.scope.outputs.linux_lanes
+        run: |
+          ubuntu_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${ubuntu_sources[@]}" update
+          sudo apt-get "${ubuntu_sources[@]}" install -y ffmpeg
+          node --test 'skills/catalog/**/*.test.mjs' server/bot-workspace-id.node-test.mjs deploy/e2e/ssh-install-archives.node-test.mjs
       - name: Validate locale catalogs
         run: pnpm i18n:check
       - name: Validate the model manifest
@@ -417,7 +426,7 @@ jobs:
   gate:
     # One aggregation, not three queued runners doing the same check.
     name: CI
-    needs: [static, build, vitest, behavior-evals, packaged-server, windows-cua, electron-smokes]
+    needs: [static, build, vitest, behavior-evals, packaged-server, windows-cua, electron-smokes, cloudflared-linux-arm64, foss, control-plane, ui-smoke, browser-identity, package-linux, browser-driver, relay]
     # Still report failed/skipped dependencies, but don't keep a superseded
     # workflow alive just to schedule its summary jobs.
     if: ${{ !cancelled() }}
@@ -434,7 +443,8 @@ jobs:
             console.log(rows.join("\n"));
             let selected;
             try { selected = JSON.parse(needs.static.outputs.jobs); } catch { selected = null; }
-            if (!Array.isArray(selected) || !selected.every((job) => typeof job === "string")) throw new Error("Missing CI selection");
+            if (!Array.isArray(selected) || !selected.every((job) => typeof job === "string" && job !== "static" && Object.hasOwn(needs, job))) throw new Error("Missing CI selection");
+            if (Object.keys(needs).length !== 15 || new Set(selected).size !== selected.length) throw new Error("Incomplete CI dependencies");
             const bad = Object.entries(needs).filter(([job, { result }]) => {
               const expected = job === "static" || selected.includes(job) ? "success" : "skipped";
               return result !== expected;

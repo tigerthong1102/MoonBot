@@ -1,8 +1,4 @@
-// vitest's own runner plus CI-only retries: every test gets the config's one
-// retry in CI (vite.config.ts), and the known flaky tests in ci-retry-list.json
-// get two. A test that needed a retry is logged to OMB_VITEST_RETRY_LOG for the
-// job summary. Retries are bounded per file: once a test fails every attempt,
-// the file's later tests get none.
+// Only listed flakes may retry. Exhausting one disables retries for its file.
 import { appendFileSync } from "node:fs";
 import type { RunnerTask, RunnerTestCase } from "vitest";
 import { TestRunner } from "vitest";

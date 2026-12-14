@@ -96,20 +96,19 @@ Windows CUA smoke and every smoke that needs a second macOS runner wait for
 the night or a release. A change that breaks only Windows shows up in its own
 PR when it can (Windows below), and otherwise in main's run after it merges; a
 change that breaks only macOS shows up in the nightly run or in the release
-lane, which only an emergency `ship_without_ci` release skips.
+lane. StartupBot production publishing is disabled.
 
 - A push to main is scoped by its own commits (`before..after`): docs only
   (root Markdown, Markdown under `docs/`, `.github/FUNDING.yml`), or a
   `package.json` change that only bumps `"version"` (the release bump), skips
   the runtime jobs. It does so only when the commit before the push has a green
-  CI run of its own. Main's waiting run is replaced by each push, so without
+  CI run with all expected integration jobs on the same attempt. Main's waiting run is replaced by each push, so without
   that check a replaced run's code would never be tested. Every other push runs
   the main lane.
 - A push whose commit already passed the `CI` gate in a merge group runs only
   the control-plane job (the broker deploy needs it). The merge queue lands
   its group's own commit, so the merge group's run tested exactly what the push
-  brings; `ci-scope.mjs` reads that run's gate job, which can pass before the
-  run's last job has finished.
+  brings. The entire run and all expected jobs must succeed first.
 - Merge groups always run the main lane, whatever they change. Empty or
   unreadable push diffs, and a commit whose CI cannot be read, fall back to the
   main lane; a pull request whose diff cannot be read falls back to every job
@@ -119,7 +118,7 @@ The single `CI` gate keeps the existing required dependencies, and adds
 `build`. `static` outputs the selected job ids; the gate wants each required job to have passed
 when it was selected and to have been skipped when it was not. Failures,
 cancellations, a missing or malformed selection and unexpected runs or skips
-fail the gate. Advisory jobs remain advisory. A new push to a PR cancels that
+fail the gate. Every selected job is required. A new push to a PR cancels that
 PR's older run (see Main and releases for every other group).
 
 The separate shared-terminal smoke workflow is manual-only: its tests already
@@ -365,7 +364,7 @@ to it, the page's cursor and copied text).
   suites inside it as a non-root user against the image's Chrome for
   Testing, with `OMB_BROWSER_SANDBOX=0` because the image has no setuid
   sandbox helper yet.
-- It is advisory, outside the `CI` gate, until it has run green for a while.
+- It is required whenever selected.
 - The latency targets hold wherever Chrome itself can meet them. The suite
   also times Chrome alone in the same run (the same binary started bare and
   showing a page; a frame and the same mouse events with none of the driver's
@@ -388,13 +387,13 @@ to it, the page's cursor and copied text).
 
 ## Main and releases
 
-When several changes land together, the latest push to main replaces earlier
-push checks. If the previous commit has no successful run, even a docs-only
+When several changes land together, the active push continues and only the waiting
+run is replaced. Arrival order may differ from commit order. If the previous commit has no successful run, even a docs-only
 push runs the main test suite. A cancelled run gives no release credit.
 Rerunning a historical push uses a separate group for that run ID. Each PR,
 merge group, nightly run and manual workflow keeps its existing group.
 
-`release.yml` ships only a commit whose code passed CI
+The disabled upstream `release.yml` template describes shipping only a commit whose code passed CI
 (`scripts/release-ci.mjs`, overlapping the platform builds). A run counts only
 when its `CI` gate passed and every platform's every vitest shard ran and
 passed. A scoped run (docs- or version-only, vitest skipped) is never proof,
@@ -422,13 +421,11 @@ script re-runs the failed jobs once itself
 (`POST /actions/runs/<id>/rerun-failed-jobs`, which the job's
 `actions: write` allows) and keeps waiting. Main's run is never re-run that
 way: a re-run would repeat main-only deploys from an older tree.
-The script starts CI in the lane instead. A manual release can skip the
-wait with `ship_without_ci`, for emergencies only.
+The script starts CI in the lane instead. The emergency switch has been removed. This historical template gives no StartupBot release authority.
 
 ## Flaky tests and Windows timeouts
 
-In CI only (`CI=true`), every test that fails runs once more (`retry: 1` in
-`vite.config.ts`); local runs never retry. Known flaky tests are listed in
+The global retry count is zero. Only allowlisted flakes may retry in CI. Known flaky tests are listed in
 `scripts/testing/ci-retry-list.json`: file, full test name (describe blocks
 and test joined with ` > `), owner, the evidence, and the date it was listed.
 The repo's vitest runner (`scripts/testing/ci-retry-runner.ts`) gives each
@@ -518,7 +515,7 @@ instead (Settings → Secrets and variables → Actions → Variables; anything 
 
 ## Required check
 
-The `main-ci-gate` ruleset requires the single `CI` check (it replaced the
+The upstream example `main-ci-gate` ruleset requires the single `CI` check (it replaced the
 three legacy `typecheck + test (<os>)` names in September 2026). Renaming the
 `gate` job needs the ruleset updated first, or every PR waits forever.
 

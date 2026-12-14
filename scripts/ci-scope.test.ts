@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { importGraph } from "./ci-import-graph.mjs";
 import {
-  ALL_OS, AREA_CHECKS, ciOutputs, codeOfLine, DRAFT_SCOPE, FULL_CI_LABEL, FULL_LANE_EVENTS, FULL_SCOPE, IMPORT_SCOPED_JOBS, JOB_TESTS, jobReach, laneOf, LINUX_OS,
+  ALL_OS, AREA_CHECKS, checkpointJobs, ciOutputs, codeOfLine, DRAFT_SCOPE, FULL_CI_LABEL, FULL_LANE_EVENTS, FULL_SCOPE, IMPORT_SCOPED_JOBS, JOB_TESTS, jobReach, laneOf, LINUX_OS,
   MAIN_SCOPE, moveLinuxIntoStatic, PR_DEFERRED_E2E, prDeferredE2e, QUEUED_SCOPE, RENDERER_TESTS_ELSEWHERE, SELECTABLE_JOBS, selectCiScope,
   selectPushScope, SRC_OUTSIDE_RENDERER, versionOnlyPackageJson, VITEST_SUBSETS, vitestMatrix, WEB_SHARED, WINDOWS_LABEL, WINDOWS_OS, windowsReason,
 } from "./ci-scope.mjs";
@@ -1010,9 +1010,9 @@ async function fakeRunsApi(runs: Record<string, FakeRun[]>, jobs: Record<number,
     requests.push(`${request.method} ${request.url} ${request.headers.authorization}`);
     const url = new URL(request.url!, "http://x");
     const sha = url.searchParams.get("head_sha") ?? "";
-    const runId = /^\/repos\/o\/r\/actions\/runs\/(\d+)\/jobs$/.exec(url.pathname)?.[1];
+    const runId = /^\/repos\/o\/r\/actions\/runs\/(\d+)\/attempts\/1\/jobs$/.exec(url.pathname)?.[1];
     response.setHeader("content-type", "application/json");
-    response.end(JSON.stringify(runId ? { jobs: jobs[Number(runId)] ?? [] } : { workflow_runs: runs[sha] ?? [] }));
+    response.end(JSON.stringify(runId ? { total_count: jobs[Number(runId)]?.length, jobs: jobs[Number(runId)] ?? [] } : { workflow_runs: (runs[sha] ?? []).map(run => ({ head_sha: sha, head_branch: "main", path: ".github/workflows/ci.yml", run_attempt: 1, ...run })) }));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -1047,18 +1047,19 @@ describe("CI scope CLI on a push to main", () => {
   const bump = (directory: string) => writeFileSync(join(directory, "package.json"), pkg("0.1.101"));
   const docs = (directory: string) => writeFileSync(join(directory, "docs/guide.md"), "guide\n");
   const code = (directory: string) => writeFileSync(join(directory, "server/index.ts"), "changed\n");
-  const green = [{ event: "push", status: "completed", conclusion: "success" }];
+  const passed = checkpointJobs(false).map(name => ({ name, conclusion: "success" }));
+  const green = [{ id: 76, event: "push", status: "completed", conclusion: "success" }];
   const runsOf = (sha: string) => `GET /repos/o/r/actions/workflows/ci.yml/runs?head_sha=${sha}&per_page=100 Bearer t`;
   const github = (api: { url: string }) => ({ GITHUB_API_URL: api.url, GH_TOKEN: "t", GITHUB_REPOSITORY: "o/r" });
 
   it.each([["the version bump", bump], ["a docs-only merge", docs]])("skips the runtime jobs for %s after a green commit", async (_, change) => {
     const { directory, before, after } = pushFixture(change);
-    const api = await fakeRunsApi({ [before]: [{ event: "pull_request", status: "completed", conclusion: "failure" }, ...green] });
+    const api = await fakeRunsApi({ [before]: [{ event: "pull_request", status: "completed", conclusion: "failure" }, ...green] }, { 76: passed });
     try {
       const { output, stderr } = await runPush(directory, { before, after }, github(api));
       expect(output).toEqual(staticOnly(MAIN, true));
       expect(stderr).toBe("");
-      expect(api.requests).toEqual([runsOf(after), runsOf(before)]);
+      expect(api.requests).toEqual([runsOf(after), runsOf(before), "GET /repos/o/r/actions/runs/76/attempts/1/jobs?per_page=100 Bearer t"]);
     } finally {
       await api.close();
     }
@@ -1066,10 +1067,7 @@ describe("CI scope CLI on a push to main", () => {
 
   it.each([["a code change", code], ["the version bump", bump]])("runs only the control-plane checks for %s the merge queue already passed", async (_, change) => {
     const { directory, before, after } = pushFixture(change);
-    // The queue lands its group's commit once the gate passes, before the run's last job has finished.
-    const api = await fakeRunsApi({ [after]: [{ id: 77, event: "merge_group", status: "in_progress", conclusion: null }] }, {
-      77: [{ name: "vitest (ubuntu-latest, shard 1/8)", conclusion: "success" }, { name: "CI", conclusion: "success" }],
-    });
+    const api = await fakeRunsApi({ [after]: [{ id: 77, event: "merge_group", status: "completed", conclusion: "success" }] }, { 77: passed });
     try {
       const { output, stderr } = await runPush(directory, { before, after }, github(api));
       expect(output).toEqual(ciOutputs(QUEUED_SCOPE, MAIN));
@@ -1089,7 +1087,7 @@ describe("CI scope CLI on a push to main", () => {
       const { output, stderr } = await runPush(directory, { before, after }, github(api));
       expect(output).toEqual(mainLane());
       expect(stderr).toBe("");
-      expect(api.requests).toEqual([runsOf(after), "GET /repos/o/r/actions/runs/78/jobs?per_page=100 Bearer t"]);
+      expect(api.requests).toEqual([runsOf(after)]);
     } finally {
       await api.close();
     }
@@ -1099,6 +1097,7 @@ describe("CI scope CLI on a push to main", () => {
     ["was replaced by this push", [{ event: "push", status: "completed", conclusion: "cancelled" }]],
     ["failed", [{ event: "push", status: "completed", conclusion: "failure" }]],
     ["never ran", []],
+    ["passed only scoped checks", green],
     ["only passed as a pull request", [{ event: "pull_request", status: "completed", conclusion: "success" }]],
   ])("runs main's checks for a version bump when the commit before it %s", async (_, runs) => {
     const { directory, before, after } = pushFixture(bump);

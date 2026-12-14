@@ -1,0 +1,58 @@
+import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { it, expect } from "vitest";
+import { parse } from "yaml";
+import { inventory } from "./ci-discovery.mjs";
+import { nativeRequired } from "./ci-native.mjs";
+import { checkpointJobs, completeJobs, verifiedCommit } from "./ci-scope.mjs";
+
+it("routes nested and renamed tests and reports unmatched tests", () => {
+  const root = "apps/ai-pilot/commercial/";
+  for (const file of ["provider/new.test.mjs", "nested/api/renewal.spec.ts", "renamed.test.cjs"]) {
+    expect(inventory([root + file], new Set())[root + file]).toBe("commercial");
+  }
+  for (const file of ["another/provider.test.ts", root + "new.spec.tsx", "relay/test/new/sub.test.ts"]) {
+    expect(inventory([file], new Set())[file]).toBe("unassigned");
+  }
+});
+
+it("requires mobile compatibility through backend, unknown and mixed changes", () => {
+  expect(nativeRequired(["docs/ci.md", "README.md"])).toBe(false);
+  expect(nativeRequired([])).toBe(true);
+  for (const file of ["server/index.ts", "apps/ai-pilot/commercial/service.mjs", "new/protocol", "shared/model.ts", "ios/new.swift"]) {
+    expect(nativeRequired([...Array(310).fill("docs/ci.md"), file])).toBe(true);
+  }
+});
+
+it("executes the native verdict including intentional and unexpected skips", () => {
+  const workflow = parse(readFileSync(new URL("../.github/workflows/startupbot-vietnamese.yml", import.meta.url), "utf8"));
+  expect(workflow.on.pull_request.paths).toBeUndefined();
+  const code = workflow.jobs.gate.steps[0].run.split("'")[1];
+  const check = (required, result, ios = result) => spawnSync(process.execPath, ["--input-type=module", "-e", code], {
+    env: { RESULTS: JSON.stringify({ scope: { result: "success", outputs: { required } }, catalogs: { result }, android: { result }, ios: { result: ios } }) },
+  }).status;
+  expect(check("true", "success")).toBe(0);
+  expect(check("false", "skipped")).toBe(0);
+  expect(check("", "skipped")).toBe(1);
+  for (const state of ["cancelled", "skipped", "failure", "neutral"]) expect(check("true", "success", state)).toBe(1);
+});
+
+it("requires each expected job once, even when the aggregate is green", async () => {
+  const names = checkpointJobs(true);
+  const jobs = names.map(name => ({ name, conclusion: "success" }));
+  expect(completeJobs(names, jobs)).toBe(true);
+  for (const job of jobs) {
+    const rest = jobs.filter(row => row !== job);
+    expect(completeJobs(names, rest)).toBe(false);
+    for (const conclusion of ["failure", "skipped", "cancelled"]) expect(completeJobs(names, [...rest, { ...job, conclusion }])).toBe(false);
+  }
+  const run = { event: "schedule", head_sha: "a", head_branch: "main", conclusion: "success", status: "completed",
+    id: 10, run_attempt: 2, path: ".github/workflows/ci.yml" };
+  const check = overrides => verifiedCommit("a", ["schedule"], [{ ...run, ...overrides }], async path => {
+    expect(path).toContain("/attempts/2/jobs");
+    return { total_count: jobs.length, jobs };
+  });
+  expect(await check({})).toBe(true);
+  for (const override of [{ event: "pull_request" }, { path: ".github/workflows/docker.yml" }, { head_sha: "b" },
+    { conclusion: "cancelled" }, { head_branch: "feature" }]) expect(await check(override)).toBe(false);
+});

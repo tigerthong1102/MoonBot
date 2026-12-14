@@ -694,23 +694,47 @@ async function pullRequestState(pr) {
 
 const trackedFiles = () => git(["ls-files", "-z"]).split("\0").filter(Boolean);
 
-/** Did the commit before this push get a green CI run of its own? Main keeps
- * one run going and one waiting, and a push replaces the waiting run: if the
- * previous commit's run was replaced, its changes were never tested, so this
- * push must run main's checks even when its own diff is docs or a version. */
-async function previousCommitGreen(sha) {
-  return (await ciRuns(sha)).some((run) => ["push", "merge_group", ...FULL_LANE_EVENTS].includes(run.event)
-    && run.status === "completed" && run.conclusion === "success");
+export function checkpointJobs(full) {
+  const names = [
+    "preflight", "CI", "typecheck + build", "behavior evals (offline tiers 1-3)",
+    "macOS smokes (packaged server + Electron)", "control-plane check + workerd tests + dry run",
+    "open-source edition builds without enterprise/", "renderer smoke (control-omb ui, Ubuntu 24.04)",
+    ...WINDOWS_OS.map(os => `packaged server smoke (${os})`),
+    ...(full ? ALL_OS : WINDOWS_OS).map(os => `browser identity (${os})`),
+    ...vitestMatrix(full ? ALL_OS : WINDOWS_OS).include.map(({ os, part }) => `vitest (${os}, ${part})`),
+  ];
+  if (full) names.push("Windows CUA host smoke", "cloudflared installer (Linux ARM64)",
+    "package + smoke (Ubuntu 24.04 x64)", "relay typecheck + tests + fuzz + audit",
+    ...ALL_OS.map(os => `browser driver S4 (${os})`));
+  return names;
 }
 
-/** Did this exact commit pass the CI gate in the merge queue? The queue lands a merge group's own commit, so its run
- * already tested what this push brings; the gate job is read because the push can come before the run has finished. */
-async function passedMergeQueue(sha) {
-  for (const run of (await ciRuns(sha)).filter((candidate) => candidate.event === "merge_group")) {
-    const { jobs } = await github(`/actions/runs/${run.id}/jobs?per_page=100`);
-    if (jobs.some((job) => job.name === "CI" && job.conclusion === "success")) return true;
+export function completeJobs(names, jobs) {
+  return jobs.every(job => ["success", "skipped"].includes(job.conclusion))
+    && names.every(name => {
+      const matches = jobs.filter(job => job.name === name);
+      return matches.length === 1 && matches[0].conclusion === "success";
+    });
+}
+
+export async function verifiedCommit(sha, events, runs, request = github) {
+  for (const run of runs) {
+    if (!events.includes(run.event) || run.head_sha !== sha || run.path !== ".github/workflows/ci.yml"
+      || (run.event !== "merge_group" && run.head_branch !== "main")
+      || run.status !== "completed" || run.conclusion !== "success" || !Number.isSafeInteger(run.id)
+      || !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) continue;
+    const page = await request(`/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`);
+    if (page.total_count === page.jobs.length && completeJobs(checkpointJobs(FULL_LANE_EVENTS.includes(run.event)), page.jobs)) return true;
   }
   return false;
+}
+
+async function previousCommitGreen(sha) {
+  return verifiedCommit(sha, ["push", ...FULL_LANE_EVENTS], await ciRuns(sha));
+}
+
+async function passedMergeQueue(sha) {
+  return verifiedCommit(sha, ["merge_group"], await ciRuns(sha));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -742,11 +766,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       }
       scope = selectCiScope(files, { reach });
       vitestOs = LINUX_OS;
-      if (state.labels.includes(FULL_CI_LABEL)) {
+      const critical = files.some(file => /^(?:apps\/ai-pilot\/|shared\/|packages\/phone-protocol\/|cloudflare\/control-plane\/|electron\/opc-|scripts\/ci-|\.github\/workflows\/|(?:server|src)\/.*(?:auth|payment|billing|credential|tenant|migration|entitlement|permission|revocation|memory|computer-use|update))/.test(file));
+      if (state.labels.includes(FULL_CI_LABEL) || (critical && !state.draft)) {
         fewerShards = false;
         scope = FULL_SCOPE;
         vitestOs = WINDOWS_OS;
-        console.log(`CI scope: every check, Linux and Windows, for the "${FULL_CI_LABEL}" label`);
+        console.log(`CI scope: every check, Linux and Windows, for ${state.labels.includes(FULL_CI_LABEL) ? `the "${FULL_CI_LABEL}" label` : "sensitive changes"}`);
       } else if (state.draft) {
         scope = DRAFT_SCOPE;
         draft = true;
@@ -781,6 +806,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       if (![before, after].every((sha) => typeof sha === "string" && SHA.test(sha)) || /^0+$/.test(before)) {
         throw new Error("Missing or invalid push commit SHAs");
       }
+      git(["merge-base", "--is-ancestor", before, after]);
       const revs = { before, after };
       const selected = selectPushScope(changedFiles(`${before}..${after}`), (rev, path) => git(["show", `${revs[rev]}:${path}`]));
       if (await passedMergeQueue(after)) {

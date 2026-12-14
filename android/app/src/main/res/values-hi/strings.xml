@@ -317,6 +317,8 @@
     <string name="ui_view_diff">बदलाव देखें</string>
     <string name="ui_voice">आवाज</string>
     <string name="ui_voice_engine">वॉइस इंजन</string>
+    <string name="ui_attention_working">काम कर रहा है</string>
+    <string name="ui_attention_queued">कतार में</string>
     <string name="ui_waiting_on_you">तुम्हें इंतजार</string>
     <string name="ui_watch_s_computer">%1$s के कंप्यूटर को देखें</string>
     <string name="ui_webhook_task">वेबहुक कार्य</string>

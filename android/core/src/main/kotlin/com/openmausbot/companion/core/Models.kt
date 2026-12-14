@@ -737,6 +737,7 @@ data class ModelOption(val id: String, val label: String)
 data class ModelCatalog(
     @SerialName("default") val defaultModel: String,
     val options: List<ModelOption>,
+    val otherModels: List<ModelOption> = emptyList(),
 )
 
 @Serializable

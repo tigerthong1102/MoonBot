@@ -11,6 +11,21 @@ A phone uses a different path: **Settings → Devices → Add a device → Phone
 phone link) is for the phone app only. The link a phone pairing creates is phone-only too: a desktop client that refuses it is
 behaving as expected. A computer needs the link below.
 
+## Pick up work on a phone
+
+Review the two switches on the computer before creating the phone code. Both start on for a new phone.
+The first allows the phone to view and operate the computers used by bots. The second permits control of
+their browsers, including signed-in sessions. Turn off either one if you only need chat or task updates.
+You can change them later in **Settings → Devices → your phone**. Removing a device revokes its access.
+An older pairing keeps its saved permissions.
+
+Open the paired computer in the phone app. The first connection loads that computer’s visible bots,
+groups, conversations and tasks. While pending approvals load, the new phone UI can show read-only task
+titles. Open a thread for its history. Pull down to request a fresh copy if something looks stale.
+If you see different work, check that you paired the same computer and profile and that the host is awake.
+A phone-only account, a separate desktop profile and another remote workspace have separate histories.
+Unsent drafts, the window layout and local credentials stay on their original device.
+
 ## Share the host
 
 1. On the host, open **Settings → Devices**. Settings search finds the row too: type "other computers" or

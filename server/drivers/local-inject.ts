@@ -348,7 +348,7 @@ function finiteContext(value: unknown): number | null {
 
 /** LM Studio 0.4 lists downloaded models at GET /api/v1/models; the chat id is `key`. */
 export function lmStudioV1Catalog(
-  payload: unknown,
+  payload: unknown, inventory?: Set<string>,
 ): { ids: string[]; loaded: Set<string>; windows: Map<string, number> } | null {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
   const models = (payload as { models?: unknown }).models;
@@ -359,7 +359,9 @@ export function lmStudioV1Catalog(
   for (const row of models) {
     if (!row || typeof row !== "object") continue;
     const item = row as { type?: unknown; key?: unknown; loaded_instances?: unknown; max_context_length?: unknown };
-    if (item.type !== "llm" || typeof item.key !== "string" || !MODEL_ID.test(item.key)) continue;
+    if (typeof item.key !== "string" || !MODEL_ID.test(item.key)) continue;
+    inventory?.add(item.key);
+    if (item.type !== "llm") continue;
     const instances = Array.isArray(item.loaded_instances) ? item.loaded_instances : [];
     let contextWindow: number | undefined;
     for (const instance of instances) {

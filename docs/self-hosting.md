@@ -1,5 +1,7 @@
 # Self-hosting the StartupBot server
 
+> For StartupBot evaluation use the [source build](../deploy/local/README.md). Hosted relay, managed cloud, published packages and registry updates described below are unavailable.
+
 To keep StartupBot and its agents on your current computer and use a VPS only as a
 bot’s remote desktop, see [Bring Your Own VPS](byo-vps.md) and the
 [published setup guide](../apps/docs/content/docs/computers/byo-vps.mdx).
@@ -215,7 +217,9 @@ By hand, on any system with Docker:
 ```sh
 git clone https://github.com/tigerthong1102/MoonBot && cd MoonBot/deploy
 cp .env.example .env                          # set DOMAIN (and ENGINES)
-docker compose pull omb && docker compose up -d
+docker compose build omb
+docker compose up -d --no-build
+docker compose ps
 docker compose exec omb startupbot pair      # Link https://<DOMAIN>/pair#code=…
 ```
 
@@ -591,16 +595,15 @@ ports 80/443 open.
 ```sh
 git clone https://github.com/tigerthong1102/MoonBot && cd MoonBot/deploy
 cp .env.example .env            # set DOMAIN
-docker compose pull omb && docker compose up -d
+docker compose build omb
+docker compose up -d --no-build
+docker compose ps
 ```
 
-That starts the image CI publishes on every `main` push
-(`ghcr.io/milind-soni/openmausbot:latest`; each release is also tagged `v…`,
-and the one our own Clouds have run for 48 hours is `stable`). Move to the
-stable version right away with `./update.sh`, which pins it by digest in
-`.env`. To build from your checkout instead: `docker compose up -d --build`. The
-build needs about 6 GB of memory: on a smaller server, add swap first or use
-the published image.
+Allow at least 6 GB of memory for the build. Wait for a healthy server.
+The StartupBot registry release is unavailable. Build a reviewed revision
+from source. For a private loopback deployment behind Tailscale Serve, use
+the [root Compose project](../deploy/local/README.md) instead.
 
 Then sign the engine CLIs in **inside the container** (their logins live on
 the `data` volume, so they survive restarts and image upgrades) and mint a
@@ -637,15 +640,12 @@ What the stack does, so you can adapt it:
   refuse clients that send their own `Authorization` header. For a second
   wall, use a tailnet or a firewall.
 
-Update with `git pull && ./update.sh`: it copies the data aside, starts the
-stable version, and puts the old version and the data back if the new one
-does not come up healthy ([what it does, step by step](deploy-vps.md#update)).
-A build from source updates with `git pull && docker compose up -d --build`.
-State (chats, routines, engine logins, paired sessions) is on the `data`
-volume; back that up.
+Before upgrading, preserve the current image ID and back up the data
+volume with all writers stopped. Test restore separately. Rebuild from a
+reviewed commit and repeat the start and health checks. Roll back both
+image and volume together if a migration changed the data.
 
-The published image installs the current Chrome for Testing whenever a new
-Stable ships. A build from source keeps the Chrome (and any `ENGINES`) it
+A build from source keeps the Chrome (and any `ENGINES`) it
 installed first, because those layers sit beneath the app and stay cached
 across code changes. To pick up the current ones, rebuild with a new tag:
 
@@ -657,7 +657,7 @@ docker compose build --build-arg CHROME_CACHE_TAG=$(date +%F) omb && docker comp
 
 These platforms run the image's own command, with no `--init`, and usually
 with a 64 MB `/dev/shm` and a limit on how many processes the container may
-hold. The server image (`ghcr.io/milind-soni/openmausbot`) is built for that:
+hold. The locally built StartupBot server image is built for that:
 
 - **It brings its own init.** tini is the image's entrypoint and collects
   the processes that bots' engines, browsers and shell commands leave behind.
@@ -2145,10 +2145,11 @@ directory and lasts across restarts until it is resumed.
 
 ## Updating
 
-Self-hosted servers follow the **stable** channel: a released version that our
-own Clouds have run for 48 hours, named by the image tag `stable` and by
-[`stable.json`](https://raw.githubusercontent.com/tigerthong1102/MoonBot/channels/stable.json).
-`latest` follows `main` and is not for a server you rely on. The update check
+The registry update instructions below require a verified StartupBot
+release channel. This channel is unavailable. Use the source upgrade
+procedure above until publication and rollback are qualified.
+
+The update check
 (`GET /api/updates/check`, **Check for updates** in the app) compares the
 server with the stable version; `OMB_UPDATE_CHANNEL=newest` makes it follow
 every release instead.

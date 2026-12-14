@@ -32,8 +32,8 @@ export function ModelRow({ option, current, defaultId, botModel = false, instanc
   onPick: () => void;
 }) {
   const needsUpdate = option.needsCliUpdate !== undefined;
-  const blocked = option.orgBlocked === true || needsUpdate;
-  const reason = needsUpdate ? t("chat.claudeUpdate.offer") : t("model.orgBlocked");
+  const blocked = option.unavailableInChat === true || option.orgBlocked === true || needsUpdate;
+  const reason = option.unavailableInChat ? t("model.simple.unavailable") : needsUpdate ? t("chat.claudeUpdate.offer") : t("model.orgBlocked");
   const meta = needsUpdate ? t("engines.updateClaude") : blocked ? reason : [option.provider, option.id === defaultId ? t("model.effort.default") : undefined].filter(Boolean).join(" · ");
   const star = instanceId !== undefined;
   const button = (

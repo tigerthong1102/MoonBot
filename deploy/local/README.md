@@ -1,6 +1,16 @@
 # Local Docker Compose
 
-From the repository root, run `docker compose up -d --build`, then open
+Use a trusted StartupBot checkout and a clean Linux host. This personal deployment builds the server from the root Dockerfile. It does not pull an application image. From the repository root, run
+
+```sh
+docker compose config --quiet
+docker compose build omb
+docker compose up -d --no-build
+docker compose ps
+docker compose exec omb startupbot pair
+```
+
+Wait for a healthy server before pairing. Keep the QR code and link private. On the server itself, open
 http://localhost:8080. Docker with Linux containers is required.
 Compose supplies defaults; no `.env` file is required.
 The application container uses Docker's init process to reap orphaned agent
@@ -11,8 +21,9 @@ The `.env` file is ignored by Git. Shell environment variables take precedence.
 `OMB_HTTP_PORT` changes the host port and the default public URL.
 Caddy reaches the server over Unix sockets in the `edge` volume, never its ports.
 `ENGINES` selects space-separated npm packages; an empty value skips installation.
-Grok Build comes with the app itself; it and Codex sign in from the app's
-engine setup with a link or a one-time code, no terminal needed.
+Configure a provider you are authorized to use. Keep StartupBot service credentials off this machine.
+
+For existing installations keep COMPOSE_PROJECT_NAME and the volume settings unchanged. OMB_BASE_IMAGE is no longer used by the root Compose file. Remove old ENGINES entries for Claude CLI or Cursor SDK before building. Preserve an encrypted backup and the old image ID before upgrading. Rehearse restore into a separate volume. A data migration may require restoring both image and data. Never use down -v on the working installation.
 
 For Tailscale Serve, set `OMB_PUBLIC_URL` to your HTTPS URL and
 `OMB_HTTPS_HOST` to its hostname without scheme or path. Configure Tailscale

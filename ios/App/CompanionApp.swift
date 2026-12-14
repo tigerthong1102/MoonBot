@@ -89,6 +89,7 @@ struct RootView: View {
                 .onAppear { hasSeenWelcome = true }
             case .chats:
                 ChatListView()
+                    .id(session.connection?.id)
                     .onAppear {
                         hasSeenWelcome = true
                         session.endPairing()

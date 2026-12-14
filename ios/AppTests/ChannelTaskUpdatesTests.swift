@@ -5,6 +5,22 @@ import CompanionCore
 
 final class ChannelTaskUpdatesTests: XCTestCase {
     @MainActor
+    func testRosterTargetsTheExactWorkingAndWaitingThreadsEvenWhenAnotherTaskIsSelected() throws {
+        let fleet = try JSONDecoder().decode(Fleet.self, from: Data(#"""
+        {"bots":[],"groups":[{"id":"channel","threadId":"selected","name":"Fixture","memberIds":[],
+          "defaultResponder":{"kind":"all"},"bulletin":"","unread":false,"createdAt":1,
+          "tasks":[{"threadId":"selected","title":"Current","createdAt":1},
+                   {"threadId":"working","title":"Work","createdAt":2,"activity":"working"},
+                   {"threadId":"waiting","title":"Review","createdAt":3,"activity":"waiting-on-you"}]}]}
+        """#.utf8))
+        var state = CompanionState()
+        state.hydrate(fleet)
+        XCTAssertEqual(state.updates.map { $0.chat.threadId }, ["waiting", "working"])
+        XCTAssertEqual(state.updates.map { $0.chat.threadTitle }, ["Review", "Work"])
+        XCTAssertEqual(state.rooms.first?.threadId, "selected")
+    }
+
+    @MainActor
     func testBackgroundChannelApprovalsKeepExactNavigationAndViewIdentity() throws {
         let fleet = try JSONDecoder().decode(Fleet.self, from: Data(#"""
         {"bots":[],"groups":[{"id":"channel","threadId":"selected","name":"Fixture","memberIds":[],

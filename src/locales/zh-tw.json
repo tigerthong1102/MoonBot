@@ -11814,6 +11814,7 @@
   "phone.reach.anywhereLine": "在外面也能用。端對端加密。",
   "phone.reach.awakeLine": "讓你的手機和排程工作仍能連到它。",
   "phone.reach.title": "你的手機如何連到這台電腦",
+  "phone.pair.directWifiNote": "無需 VPN。應用程式不會加密此區域網路連線，請僅使用可信任的 Wi-Fi。",
   "phone.reach.wifiLine": "當你的手機和這台電腦在同一個 Wi-Fi 時可用。",
   "remote.devices.retiredShort": "舊版 {app} 應用程式。請先更新，然後在你的 Wi-Fi 下開啟一次。",
   "remote.keepAwakeNeedsRoute": "請先開啟一種讓手機連到這台電腦的方式。",

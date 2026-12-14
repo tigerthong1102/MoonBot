@@ -3,6 +3,10 @@ package com.openmausbot.companion.ui
 
 import com.openmausbot.companion.core.Bot
 import com.openmausbot.companion.core.BotTask
+import com.openmausbot.companion.core.ChatTarget
+import com.openmausbot.companion.core.Room
+import com.openmausbot.companion.core.GroupResponder
+import com.openmausbot.companion.core.chat
 import com.openmausbot.companion.core.CompanionState
 import com.openmausbot.companion.core.ModelSelection
 import com.openmausbot.companion.core.QueuedSend
@@ -27,6 +31,16 @@ class AttentionInboxTest {
         ModelSelection("default", "default"), 0.0,
         hidden = hidden, busy = busy, activity = activity, tasks = tasks,
     )
+
+    @Test
+    fun workingRoomAndQueuedBotResolveToTheirOwnBackgroundThread() {
+        val room = Room("team", "main", "Sales", emptyList(), GroupResponder("all"), "", false, 0.0,
+            tasks = listOf(task("main"), task("work", activity = "working")))
+        val state = CompanionState(rooms = listOf(room), bots = listOf(bot("ops", listOf(task("q", activity = "queued")))))
+        val entries = state.crossBotAttention()
+        assertEquals(listOf(ChatTarget.Room("team", "work"), ChatTarget.Bot("ops", "q")), entries.map { it.target })
+        assertEquals(listOf("work", "q"), entries.map { state.chat(it.target)?.threadId })
+    }
 
     @Test
     fun idleQuietThreadsNeverEnter() {

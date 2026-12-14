@@ -12,7 +12,7 @@ import { PRIVACY_DOCS_URL } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
 import { aiChoices, aiWorks, firstAis, type FirstAiKind } from "@/lib/onboarding";
 import type { InstanceInfo } from "@/state/store";
-import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
+import { sameFields, useStoreSelector } from "@/state/store-select";
 import { freeFallback } from "../../../shared/ai-ranking";
 import { ConnectAiDialog } from "./ConnectAi";
 import { EmailCodeForm } from "../EmailCodeForm";
@@ -21,10 +21,11 @@ import { aiRuns, useWelcomeAi } from "./welcome-ai";
 
 const MASCOT_SIZE = 72;
 
-function useEmailSignup() {
+function useEmailSignup(onVerified: () => void) {
   const account = window.ogb?.personalAccount;
   const [visible, setVisible] = useState<boolean | null>(null);
-  const dispatch = useStoreDispatch();
+  const [verified, setVerified] = useState(false);
+  useEffect(() => { if (verified) onVerified(); }, [verified, onVerified]);
   useEffect(() => {
     if (!account) return;
     let revision = 0;
@@ -47,11 +48,7 @@ function useEmailSignup() {
       <EmailCodeForm inlineSignup sendCode={account.sendCode} verifyCode={async (email, code) => {
         // The account change notification can unmount the form before verify resolves.
         const result = await account.verify(email, code);
-        if (result === "ok") {
-          void account.profile?.().then(profile => {
-            if (profile?.usernameRequired) return window.ogb?.openPersonalInbox?.();
-          }).catch(() => dispatch({ type: "error", message: t("settings.account.connectionFailed") }));
-        }
+        if (result === "ok") setVerified(true);
         return result;
       }} complete={() => setVisible(false)} />
       <p className="mt-3 text-[12px] leading-4 text-ink-secondary">{t("onboarding.meet.orConnect")}</p>
@@ -75,7 +72,7 @@ export const aiReadyForChat = (instance: InstanceInfo): boolean => aiRuns(instan
 
 /** The first run's one screen, for a computer with no AI working yet: the sign-ins (Claude, ChatGPT and OpenCode), other
  * ways to connect, Set up later, and the usage-data box (none while the server's environment holds usage data off).
- * `onConnected` once an AI has answered its test message. */
+ * `onConnected` after verified email or a successful AI test. Chat handles missing AI separately. */
 export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: {
   onConnected: () => void; onLater: () => void; usageData: boolean | null; onUsageData: (on: boolean) => void;
 }) {
@@ -117,7 +114,7 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
     return instance ? [{ name, instance }] : [];
   });
 
-  const emailSignup = useEmailSignup();
+  const emailSignup = useEmailSignup(onConnected);
   const logo = brand().logo;
   const testing = tested?.state === "testing" ? tested.instance.instanceId : null;
   const waitsFor = shown.some(({ instance }) => instance?.instanceId === testing) ? testing : shown[0]?.instance?.instanceId;

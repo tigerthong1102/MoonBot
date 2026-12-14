@@ -246,9 +246,14 @@ describe("with no AI working yet", () => {
     expect(host.querySelector("[data-connect-ai] [data-ai-silent]")).not.toBeNull();
   });
 
-  it("offers optional email registration before AI setup until the account signs in", async () => {
+  it("enters chat only after email verification even if the session event arrives first", async () => {
     const sendCode = vi.fn().mockResolvedValue("ok");
-    const verify = vi.fn().mockResolvedValue("ok");
+    const verify = vi.fn().mockResolvedValueOnce("invalid").mockImplementation(async () => {
+      state.mockResolvedValue("member@example.test");
+      onChange.mock.calls[0]![0]();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      return "ok";
+    });
     const openPersonalInbox = vi.fn();
     const profile = vi.fn().mockResolvedValue({ usernameRequired: true });
     const state = vi.fn().mockResolvedValue(null);
@@ -272,14 +277,14 @@ describe("with no AI working yet", () => {
     }
     await enter("email", "member@example.test");
     expect(sendCode).toHaveBeenCalledWith("member@example.test");
+    await enter("otp", "00000000");
+    expect(f.onDone).not.toHaveBeenCalled();
+    expect(host.querySelector("[role=alert]")).not.toBeNull();
     await enter("otp", "12345678");
     expect(verify).toHaveBeenCalledWith("member@example.test", "12345678");
-    expect(openPersonalInbox).toHaveBeenCalledOnce();
-    expect(f.onDone).not.toHaveBeenCalled();
-    expect(host.querySelector("input[name=email]")).toBeNull();
-    expect(text()).not.toContain("Or connect with");
-    expect(text()).toContain("Connect an AI to start.");
-    expect(button("Claude")).toBeDefined();
+    expect(openPersonalInbox).not.toHaveBeenCalled();
+    expect(f.onDone).toHaveBeenCalledExactlyOnceWith("maus");
+    expect(host.querySelector("[data-connect-ai]")).toBeNull();
   });
 
   it.each([

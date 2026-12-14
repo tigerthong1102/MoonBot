@@ -29,7 +29,7 @@ export function consumption(s, ai, owners) {
       pending: g.pending,
       remaining: Math.max(0, g.credits - g.spent),
       models: available,
-      active: available.length > 0 && g.state === "active" && !g.frozen,
+      active: available.length > 0 && g.state === "active" && !g.frozen && g.spent < Math.min(g.ceiling ?? g.credits, g.credits),
     };
   }
   async function draft(owner, body, authorize) {

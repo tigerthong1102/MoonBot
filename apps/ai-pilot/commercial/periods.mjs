@@ -236,17 +236,21 @@ export function periods(ledger, environment) {
     requireState(g && !g.frozen && g.state === "active", "no_active_period");
     return g;
   }
+  function requireAllowance(owner, grantId, amount, ceiling) {
+    const g = active(owner);
+    requireState(
+      g.id === grantId &&
+        Number.isSafeInteger(amount) &&
+        amount > 0 &&
+        Number.isSafeInteger(ceiling) &&
+        g.spent + amount <= Math.min(ceiling, g.credits, g.ceiling ?? g.credits),
+      "allowance_exhausted",
+    );
+    return g;
+  }
   function reserve(owner, grantId, id, model, amount, ceiling, record) {
     return ledger.tx(() => {
-      const g = active(owner);
-      requireState(
-        g.id === grantId &&
-          Number.isSafeInteger(amount) &&
-          amount > 0 &&
-          Number.isSafeInteger(ceiling) &&
-          g.spent + amount <= Math.min(ceiling, g.credits, g.ceiling ?? g.credits),
-        "allowance_exhausted",
-      );
+      const g = requireAllowance(owner, grantId, amount, ceiling);
       requireState(!get("SELECT 1 FROM ai_controls WHERE scope=? AND paused=1", "model:" + model), "model_paused");
       catalog.admit(g, model, amount);
       requireState(
@@ -285,6 +289,7 @@ export function periods(ledger, environment) {
     freezeInTransaction,
     current,
     active,
+    requireAllowance,
     reserve,
     environment,
   };

@@ -1,4 +1,3 @@
-// Only listed flakes may retry. Exhausting one disables retries for its file.
 import { appendFileSync } from "node:fs";
 import type { RunnerTask, RunnerTestCase } from "vitest";
 import { TestRunner } from "vitest";

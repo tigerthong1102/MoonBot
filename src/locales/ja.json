@@ -1,4 +1,5 @@
 {
+  "remote.tailscale.hostAvailability": "両方のデバイスを同じ Tailscale ネットワークに接続してください。StartupBot を開いたままにし、パソコンがスリープしないようにしてください。ふたを閉じると接続が切れる場合があります。",
   "connectedWorkspaces.localTitle": "このコンピューターの環境",
   "connectedWorkspaces.missing": "見つかりません",
   "connectedWorkspaces.current": "使用中",

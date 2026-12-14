@@ -1,4 +1,5 @@
 {
+  "remote.tailscale.hostAvailability": "Her iki cihazı aynı Tailscale ağına bağlayın. StartupBot açık kalsın ve bilgisayar uyku moduna geçmesin. Kapağı kapatmak bağlantıyı kesebilir.",
   "connectedWorkspaces.localTitle": "Bu bilgisayardaki ortamlar",
   "connectedWorkspaces.newEnvironment": "Yeni ortam",
   "whop.description": "Whop'un resmi entegrasyonu üzerinden ürünler, ödeme bağlantıları, üyelikler ve ödemeler.",

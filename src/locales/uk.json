@@ -1,4 +1,5 @@
 {
+  "remote.tailscale.hostAvailability": "Підключіть обидва пристрої до однієї мережі Tailscale. Залиште StartupBot відкритим і не переводьте комп’ютер у режим сну. Закриття кришки може перервати з’єднання.",
   "connectedWorkspaces.localTitle": "Середовища на цьому комп’ютері",
   "connectedWorkspaces.newEnvironment": "Нове середовище",
   "higgsfield.description": "ШІ-зображення й відео, які ваші боти створюють моделями Higgsfield, на вашому власному акаунті Higgsfield.",

@@ -1,4 +1,5 @@
 {
+  "remote.tailscale.hostAvailability": "هر دو دستگاه را به یک شبکهٔ Tailscale وصل کنید. StartupBot را باز نگه دارید و نگذارید رایانه به حالت خواب برود. بستن درِ لپ‌تاپ ممکن است اتصال را قطع کند.",
   "native.company.previewLanguage": "زبان پیش‌نمایش محلی شرکت را انتخاب کنید. زبان برنامه تغییر نمی‌کند.",
   "native.menu.localCompany": "شرکت من در این رایانه",
   "connectedWorkspaces.localTitle": "محیط‌های روی این کامپیوتر",

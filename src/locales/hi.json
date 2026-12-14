@@ -1,4 +1,5 @@
 {
+  "remote.tailscale.hostAvailability": "दोनों डिवाइस एक ही Tailscale नेटवर्क से जोड़ें। StartupBot खुला रखें और कंप्यूटर को स्लीप मोड में न जाने दें। ढक्कन बंद करने से कनेक्शन टूट सकता है।",
   "connectedWorkspaces.localTitle": "इस कंप्यूटर पर एनवायरनमेंट",
   "connectedWorkspaces.newEnvironment": "नया एनवायरनमेंट",
   "higgsfield.description": "आपके बॉट Higgsfield मॉडल से जो AI तस्वीरें और वीडियो बनाते हैं, आपके अपने Higgsfield खाते पर।",

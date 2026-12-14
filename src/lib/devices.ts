@@ -381,7 +381,7 @@ export function buildDevices(sources: DeviceSources): Device[] {
 }
 
 /** The private network as the map draws it. `unknown`: not asked yet, since the app asks Tailscale only when told to. */
-export type PrivateNetworkState = "unknown" | "not-installed" | "no-cli" | "signed-out" | "not-running" | "needs-approval" | "mac-approval" | "needs-permission" | "magicdns" | "custom-name" | "ready";
+export type PrivateNetworkState = "unavailable" | "unknown" | "not-installed" | "no-cli" | "signed-out" | "not-running" | "needs-approval" | "mac-approval" | "needs-permission" | "magicdns" | "custom-name" | "ready";
 
 export interface PrivateNetwork {
   state: PrivateNetworkState;
@@ -405,6 +405,9 @@ export function privateNetwork(
     if (probe?.state === "ready" && probe.name) return { state: "ready", name: probe.name, shared: false };
     if (probe && probe.state !== "ready") return { state: probe.state, name: null, shared: false };
     return { state: "unknown", name: null, shared: false };
+  }
+  if (shared && companion.tailnetShare && (!companion.tailnetShare.on || !companion.tailnetShare.origin)) {
+    return { state: "unavailable", name: null, shared };
   }
   if (!route.name) return { state: "magicdns", name: null, shared };
   return { state: "ready", name: route.name, shared };

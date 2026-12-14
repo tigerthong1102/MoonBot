@@ -56,7 +56,7 @@ const DESKTOP: Record<NonNullable<Device["desktop"]>, LocaleKey> = {
 };
 
 const NETWORK_SHORT: Record<PrivateNetworkState, LocaleKey> = {
-  unknown: "devicesPage.network.short.unknown", "not-installed": "devicesPage.network.short.notInstalled", "no-cli": "devicesPage.network.short.noCli",
+  unavailable: "devicesPage.network.short.unavailable", unknown: "devicesPage.network.short.unknown", "not-installed": "devicesPage.network.short.notInstalled", "no-cli": "devicesPage.network.short.noCli",
   "signed-out": "devicesPage.network.short.signedOut", "not-running": "devicesPage.network.short.notRunning", "needs-approval": "devicesPage.network.short.needsApproval",
   "mac-approval": "devicesPage.network.short.needsPermission",
   "needs-permission": "devicesPage.network.short.needsPermission", magicdns: "devicesPage.network.short.magicdns", "custom-name": "devicesPage.network.short.customName", ready: "devicesPage.network.short.ready",
@@ -74,8 +74,9 @@ export const shortName = (name: string | null) => ((name ?? "").split(".")[0] ??
 /** The whole next step, in the Tailscale check's own words where it has them. */
 export function networkLine(network: PrivateNetwork): string {
   switch (network.state) {
-    case "unknown": return t("devicesPage.network.line.unknownWhat");
-    case "not-installed": return t("devicesPage.network.line.notInstalledFree");
+    case "unavailable": return t("devicesPage.network.line.unavailable");
+    case "unknown": return t("devicesPage.network.line.setupPrivate");
+    case "not-installed": return t("devicesPage.network.line.installPrivate");
     case "no-cli": return t("remote.tailscale.noCli");
     case "signed-out": return t("devicesPage.network.line.signedOut");
     case "not-running": return t("remote.tailscale.notRunning");

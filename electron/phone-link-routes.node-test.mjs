@@ -252,6 +252,20 @@ test("Headscale custom domains can be opted in, and peer/profile listing respect
   ]);
 });
 
+test("turning off wins over an outstanding enable, computer share or refresh", async () => {
+  for (const action of ["setTailscale", "setTailscaleComputers", "checkTailscale"]) {
+    const pending = Promise.withResolvers();
+    const w = world({ tailscaleOn: action === "checkTailscale", check: () => pending.promise });
+    const old = w.links[action](true);
+    await w.links.setTailscale(false);
+    pending.resolve({ state: "ready", name: "old.tail1.ts.net" });
+    await old;
+    assert.equal(w.routes.tailscale, false);
+    assert.deepEqual(w.names, []);
+    assert.equal(w.wakes, 0);
+  }
+});
+
 test("macOS extension approval is distinct from tailnet approval, disconnection and other extensions", async () => {
   const row = "\t*\tTEAM\tio.tailscale.ipn.macsys.network-extension (1.104.7/101.104.7)\tTailscale Network Extension\t[activated waiting for user]";
   assert.equal(awaitingMacApproval(row), true);

@@ -1,4 +1,5 @@
 {
+  "remote.tailscale.hostAvailability": "เชื่อมต่ออุปกรณ์ทั้งสองกับเครือข่าย Tailscale เดียวกัน เปิด StartupBot ไว้และอย่าให้คอมพิวเตอร์เข้าสู่โหมดพัก การพับฝาแล็ปท็อปอาจทำให้การเชื่อมต่อขาดหาย",
   "connectedWorkspaces.localTitle": "สภาพแวดล้อมในคอมพิวเตอร์เครื่องนี้",
   "connectedWorkspaces.missing": "ไม่พบ",
   "connectedWorkspaces.current": "ปัจจุบัน",

@@ -18,8 +18,8 @@ function world({ status = { state: "ready", name: NAME, addresses: ["100.101.102
     allowed,
     settleMs,
     answerMs: 50,
+    serveStatus: typeof serveStatus === "function" ? serveStatus : async () => serveStatus[Math.min(w.statuses++, serveStatus.length - 1)],
     ...extra,
-    serveStatus: async () => serveStatus[Math.min(w.statuses++, serveStatus.length - 1)],
     spawn: (cli, args) => {
       w.spawned.push([cli, ...args]);
       const child = Object.assign(new EventEmitter(), { pid: 4242, killed: [], kill(signal) { child.killed.push(signal); setImmediate(() => child.emit("exit", null)); } });
@@ -226,5 +226,35 @@ test("a serve a crash left behind is ended at the next launch, even with the sha
     assert.equal(existsSync(file), false, "a clean stop leaves nothing to clean up");
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("policy withdrawal during discovery or Serve setup cannot publish a stale share", async () => {
+  for (const phase of ["check", "ports", "settling"]) {
+    let permitted = true;
+    const entered = Promise.withResolvers();
+    const resume = Promise.withResolvers();
+    const w = world({
+      allowed: () => permitted,
+      serveStatus: async () => {
+        const listed = w.statuses++ > 0;
+        if (phase === (listed ? "settling" : "ports")) { entered.resolve(); await resume.promise; }
+        return listed ? '{"TCP":{"443":{"HTTPS":true}}}' : "{}";
+      },
+      check: async () => {
+        if (phase === "check") { entered.resolve(); await resume.promise; }
+        return HTTPS;
+      },
+    });
+    const opening = w.share.attach(w.proc, 8799, route());
+    await entered.promise;
+    permitted = false;
+    const closing = w.share.recheck();
+    resume.resolve();
+    await Promise.all([opening, closing]);
+    assert.deepEqual(w.posted, []);
+    assert.equal(w.share.state().on, false);
+    assert.equal(w.children.length, phase === "settling" ? 1 : 0);
+    for (const child of w.children) assert.ok(child.killed.includes("SIGTERM"));
   }
 });

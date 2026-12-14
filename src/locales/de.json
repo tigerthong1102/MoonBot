@@ -1,4 +1,5 @@
 {
+  "remote.tailscale.hostAvailability": "Verbinde beide Geräte mit demselben Tailscale-Netzwerk. Lass StartupBot geöffnet und den Computer wach. Beim Zuklappen kann die Verbindung abbrechen.",
   "connectedWorkspaces.localTitle": "Umgebungen auf diesem Computer",
   "connectedWorkspaces.newEnvironment": "Neue Umgebung",
   "higgsfield.description": "KI-Bilder und -Videos, die deine Bots mit Higgsfield-Modellen erstellen, über dein eigenes Higgsfield-Konto.",

@@ -25,3 +25,7 @@ Mặc định, lỗi đọc [số dư tài khoản](https://openrouter.ai/docs/a
 Chỉ riêng HTTP 403 tại `/credits` cho phép dùng khai báo này. Trần workspace vẫn phải xác minh được. Nguồn `declared` do người vận hành chịu trách nhiệm, số dư tài khoản vẫn hiển thị `unknown`. Nếu nhà cung cấp đã báo thiếu vốn từ lúc xác minh, cần đối soát lại trước khi dùng khai báo mới. Số dư thực đọc được luôn ưu tiên. Lỗi mạng hoặc dữ liệu không hợp lệ không được thay bằng khai báo.
 
 Đây là kiểm soát cục bộ. Không thể khóa số dư toàn tài khoản trước các khoản chi ở workspace khác. Cần theo dõi riêng các kỳ tự gia hạn do Paddle thực hiện và các thay đổi ngoài sổ. Cơ chế này không bật bán thật, hủy gia hạn hay thu hồi quyền của khách hàng.
+
+Bảng ai_funding_low có tối đa một dòng, giữ thời điểm gần nhất nhà cung cấp báo số dư thấp hơn trần workspace kể cả khi chưa có đơn. Khi quay về mã cũ, giữ lại bảng và lịch sử, tắt cấu hình sandboxPrepaid cho tới khi kiểm tra lại.
+
+Khi sao lưu hoặc khôi phục, giữ cả bảng `ai_funding_history` cùng sổ yêu cầu và mã workspace. Nếu số liệu nhà cung cấp cập nhật chậm, hệ thống tiếp tục trừ tiền đã đối soát tại máy. Khi số liệu nhà cung cấp đến trước, mức dự phòng có thể cao hơn chi phí thực. Đối chiếu hai nguồn trước khi điều chỉnh. Không xóa bảng để mở thêm đơn.

@@ -1,3 +1,6 @@
+import { once } from "node:events";
+import { accountServer } from "./account.mjs";
+import { inferenceFixture } from "./inference-fixture.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Ledger } from "../ledger.mjs";
@@ -98,4 +101,75 @@ test("separate affiliates cannot share a transfer or record a held commission", 
   s.freeze("a0", "chargeback");
   assert.throws(() => s.referrals.approve("admin", "a0", true));
   assert.equal(s.get("SELECT count(*) n FROM ai_payouts").n, 0);
+});
+
+test("affiliate statement separates approved batches by original policy and reflects method pauses", async (t) => {
+  const { s, terms, code, pay } = fixture();
+  const { ai } = inferenceFixture(s);
+  const origin = "https://account.example.test";
+  const config = { origin, owners: ["affiliate", "other"], admin: "admin" };
+  const server = accountServer(s, config, {}, ai, {
+    verifyOTP: async (email) => ({ accountToken: email }),
+    me: async (email) => ({ id: email.split("@")[0], email }),
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => {
+    server.close();
+    s.db.close();
+  });
+  const post = (path, body, cookie = "") =>
+    fetch("http://127.0.0.1:" + server.address().port + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", origin, cookie },
+      body: JSON.stringify(body),
+    });
+  async function reader(owner) {
+    const login = await post("/login", { email: owner + "@example.test", otp: "12345678" });
+    const cookie = login.headers.get("set-cookie").split(";")[0];
+    return async () => {
+      const result = await post("/account", {}, cookie);
+      assert.equal(result.status, 200);
+      return (await result.json()).referrals;
+    };
+  }
+  const read = await reader("affiliate");
+  const other = await reader("other");
+  for (const [buyer, version, minimumCents] of [["a", 2, 300], ["b", 3, 350]]) {
+    s.referrals.publish("admin", version - 1, { ...terms, minimumCents });
+    s.referrals.attribute(buyer, code, version);
+    pay(buyer);
+    s.referrals.approve("admin", buyer + "0", true);
+  }
+  const batch = { payments: ["a0", "b0"], method: "bank_transfer", reference: "batch_01", amount: 380 };
+  assert.throws(() => s.referrals.record("admin", batch), /commission_review/);
+  for (const payment of batch.payments)
+    assert.throws(() => s.referrals.record("admin", { ...batch, payments: [payment], amount: 190 }), /payout_amount/);
+  assert.deepEqual(await other(), []);
+  const approved = { n: 1, amount: 190, recorded: null, state: "approved", methods: ["bank_transfer"] };
+  assert.deepEqual(await read(), [
+    { ...approved, policy: 3, minimumCents: 350 },
+    { ...approved, policy: 2, minimumCents: 300 },
+  ]);
+  pay("a", 1);
+  s.referrals.approve("admin", "a1", true);
+  const payment = { ...batch, payments: ["a0", "a1"] };
+  s.referrals.publish("admin", 3, { ...terms, methods: ["paypal"] });
+  assert.throws(() => s.referrals.record("admin", payment), /payout_method/);
+  assert.deepEqual((await read()).map((r) => r.methods), [[], []]);
+  s.referrals.publish("admin", 4, { ...terms, minimumCents: 500 });
+  s.referrals.record("admin", payment);
+  assert.deepEqual((await read())[1], {
+    ...approved,
+    policy: 2,
+    minimumCents: 300,
+    n: 2,
+    amount: 380,
+    state: "paid",
+    recorded: 380,
+  });
+  s.freeze("a0", "refund");
+  assert.deepEqual((await read()).map((r) => [r.policy, r.state, r.recorded]), [
+    [3, "approved", null], [2, "paid", 190], [2, "recover", 190],
+  ]);
 });

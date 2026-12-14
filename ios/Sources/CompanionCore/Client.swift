@@ -791,6 +791,10 @@ public struct CompanionClient: Sendable {
         public let spendable: Int64?
         public var availableNow: Int64 { active ? (spendable ?? remaining) : 0 }
 
+        public func selectedModel(_ choice: String) -> String {
+            active && models.contains(choice) ? choice : ""
+        }
+
         var valid: Bool {
             (spendable.map { $0 >= 0 && $0 <= remaining } ?? true)
                 && !period.isEmpty && !name.isEmpty && (!active || !models.isEmpty) && models.allSatisfy { !$0.isEmpty }
@@ -1857,5 +1861,19 @@ public struct PendingReminderRemoval {
         guard let list, let account = scope.account else { return false }
         return self.ticket == ticket && self.client == client && list.account == account && list.revision == scope.revision &&
             list.reminders.contains { $0.id == id }
+    }
+}
+
+extension CompanionClient {
+    public func personalRouter(account: String, operation: PersonalRouter.Operation) async throws -> PersonalRouter {
+        guard let base = connection.baseURL, base.scheme == "https", token?.hasPrefix("sb_mobile_") == true,
+              !account.isEmpty else { throw URLError(.badURL) }
+        let origin = base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let body = try PersonalRouter.request(operation, account: account, origin: origin)
+        var request = try makeRequest("POST", "/api/mobile-openrouter", body: body)
+        if case .ask = operation { request.timeoutInterval = 120 }
+        let response = try await send(request, as: PersonalRouter.self)
+        try response.validate(operation, owner: account, origin: origin)
+        return response
     }
 }

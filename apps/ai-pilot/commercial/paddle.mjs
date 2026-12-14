@@ -1,3 +1,4 @@
+import { observePayment, paymentReported, unpaidCheckouts } from "./unpaid-checkout.mjs";
 import { adjustments } from "./adjustments.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Fault, digest } from "../ledger.mjs";
@@ -128,15 +129,18 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     return p;
   }
   const running = new Set();
-  async function checkout(owner, email, name, authorize, revision) {
+  const unpaid = unpaidCheckouts(s, api, pinned);
+  async function exclusive(owner, operation) {
     check(!running.has(owner), "checkout_in_review");
     running.add(owner);
     try {
-      return await startCheckout(owner, email, name, authorize, revision);
+      return await operation();
     } finally {
       running.delete(owner);
     }
   }
+  const checkout = (owner, ...args) => exclusive(owner, () => startCheckout(owner, ...args));
+  const cancelCheckout = (owner, view, authorize) => exclusive(owner, () => unpaid.cancel(owner, view, authorize));
   async function startCheckout(owner, email, name, authorize, revision) {
     const prior = s.contract(owner);
     const terms = prior?.state === "pending" ? prior.revision : (revision ?? 1);
@@ -147,9 +151,12 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       check(sub.status === "canceled", "subscription_changed");
       restart = prior.orderId;
     }
+    if (s.environment === "live") await s.funding?.refresh();
     await authorize();
+    check(s.contract(owner)?.orderId === prior?.orderId, "subscription_changed");
     const c = s.order(owner, p.id, revision, restart);
     check(c.revision === terms, "checkout_in_review");
+    check(!paymentReported(s, c.session), "checkout_in_review");
     if (c.url) return c.url;
     let customer = c.customer;
     if (!customer) {
@@ -158,7 +165,9 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       customer = id(result.id, "ctm");
       s.run("UPDATE ai_customers SET customer=? WHERE owner=? AND customer IS NULL", customer, owner);
     }
+    if (s.environment === "live") await s.funding.refresh();
     await authorize();
+    if (s.environment === "live") s.funding.requireCoverage("checkout");
     s.enabled("checkout", owner);
     s.catalog.sale(p.id, revision ?? 1);
     check(
@@ -173,18 +182,18 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       collection_mode: "automatic",
       custom_data: { order: c.orderId },
     });
-    check(txn.customer_id === customer && txn.checkout?.url);
-    const url = new URL(txn.checkout.url);
+    check(txn.customer_id === customer);
+    const transaction = id(txn.id, "txn");
+    const url = URL.canParse(txn.checkout?.url) ? new URL(txn.checkout.url) : null;
+    const usable = url?.protocol === "https:" && url.origin === config.origin &&
+      !url.username && !url.password && url.searchParams.getAll("_ptxn").length === 1 &&
+      url.searchParams.get("_ptxn") === transaction;
     check(
-      url.protocol === "https:" &&
-        url.origin === config.origin &&
-        url.searchParams.get("_ptxn") === id(txn.id, "txn"),
-      "checkout_domain",
+      s.run("UPDATE orders SET session=?,url=? WHERE id=? AND state='dispatching' AND session IS NULL",
+        transaction, usable ? url.href : null, c.orderId).changes === 1,
     );
-    check(
-      s.run("UPDATE orders SET session=?,url=? WHERE id=? AND session IS NULL", txn.id, url.href, c.orderId)
-        .changes === 1,
-    );
+    check(!paymentReported(s, transaction), "checkout_in_review");
+    check(usable, "checkout_domain");
     return url.href;
   }
   function accept(raw, header) {
@@ -198,6 +207,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
         e.occurred_at,
         digest(raw),
       );
+      if (inserted.changes && e.event_type.startsWith("transaction.")) observePayment(s, e.data);
       if (inserted.changes && e.event_type.startsWith("adjustment.")) {
         const payment = id(e.data.transaction_id, "txn");
         s.run("INSERT OR IGNORE INTO ai_adjustment_holds VALUES(?,?)", payment, e.event_id);
@@ -222,10 +232,13 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     const updated = Date.parse(sub.updated_at);
     check(Number.isSafeInteger(updated));
     const renew = sub.status === "active" && !sub.scheduled_change;
+    const action = sub.scheduled_change?.action;
+    const scheduled = ["cancel", "pause", "resume"].includes(action) ? action : null;
     s.run(
-      "UPDATE ai_contracts SET state=?,renew=?,nextAt=?,updated=? WHERE subscription=? AND updated<=?",
+      "UPDATE ai_contracts SET state=?,renew=?,scheduledAction=?,nextAt=?,updated=? WHERE subscription=? AND updated<=?",
       sub.status,
       +renew,
+      scheduled,
       sub.next_billed_at ? Date.parse(sub.next_billed_at) : null,
       updated,
       c.subscription,
@@ -258,11 +271,15 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     }
     return true;
   }
-  async function reconcile(payment, expected) {
+  async function reconcile(payment, expected, canceled = false) {
     const t = await api("/transactions/" + id(payment, "txn") + "?include=adjustments");
     check(t.id === payment);
+    observePayment(s, t);
+    if (canceled) check(t.status === "canceled", "checkout_in_review");
     if (t.status !== "completed") {
       check(!expected, "adjustment_incomplete");
+      check(!paymentReported(s, payment), "payment_review");
+      if (t.status === "canceled") unpaid.reconciled(t);
       return false;
     }
     const sub = id(t.subscription_id, "sub");
@@ -279,7 +296,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
         t.customer_id === c.customer &&
         t.collection_mode === "automatic" &&
         t.currency_code === "USD" &&
-        (first ? t.custom_data?.order === c.orderId : t.origin === "subscription_recurring") &&
+        (first ? c.url && t.custom_data?.order === c.orderId : t.origin === "subscription_recurring") &&
         !t.discount_id &&
         minor(totals.discount) === 0 &&
         minor(totals.subtotal) === p.amount &&
@@ -331,13 +348,13 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
   async function drain() {
     if (busy) return;
     const e = s.get(
-      "SELECT * FROM ai_events WHERE state='queued' AND nextAt<=? ORDER BY rowid LIMIT 1",
+      "SELECT * FROM ai_events WHERE state IN ('queued','retry') AND nextAt<=? ORDER BY rowid LIMIT 1",
       Date.now(),
     );
     if (!e) return;
     busy = true;
     try {
-      if (e.kind.startsWith("transaction.")) await reconcile(e.resource);
+      if (e.kind.startsWith("transaction.")) await reconcile(e.resource, undefined, e.kind === "transaction.canceled");
       if (e.kind.startsWith("subscription.")) await refresh(lookup("subscription", e.resource));
       if (e.kind.startsWith("adjustment.")) {
         const a = await api("/adjustments/" + e.resource);
@@ -351,7 +368,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       s.run(
         "UPDATE ai_events SET attempts=attempts+1,nextAt=?,state=? WHERE id=?",
         Date.now() + Math.min(3600000, 1000 * 2 ** e.attempts),
-        e.attempts >= 15 ? "review" : "queued",
+        e.state === "retry" || e.attempts >= 15 ? "review" : "queued",
         e.id,
       );
     } finally {
@@ -385,16 +402,32 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     } else {
       check(action === "change" && c.state === "active" && c.renew);
       const p = await offer(name, c.revision);
+      const latest = () => s.get(
+        "SELECT credits FROM grants WHERE orderId=? AND end IS NOT NULL ORDER BY start DESC LIMIT 1",
+        c.orderId,
+      )?.credits;
+      const live = s.environment === "live";
+      if (live && p.allowance > latest()) await s.funding?.refresh();
       await authorize();
-      s.enabled("checkout", owner);
-      s.catalog.sale(p.id, revision);
-      check(
-        s.run(
-          "UPDATE ai_contracts SET nextPlan=? WHERE orderId=? AND retired=0 AND state='active' AND renew=1 AND nextPlan IS NULL",
-          p.id,
-          c.orderId,
-        ).changes,
-      );
+      s.ledger.tx(() => {
+        s.enabled("checkout", owner);
+        s.catalog.sale(p.id, revision);
+        check(
+          s.run(
+            "UPDATE ai_contracts SET nextPlan=? WHERE orderId=? AND retired=0 AND state='active' AND renew=1 AND nextPlan IS NULL",
+            p.id,
+            c.orderId,
+          ).changes,
+        );
+        if (live) {
+          const current = latest();
+          check(Number.isSafeInteger(current), "renewal_review");
+          if (p.allowance > current) {
+            check(s.funding, "funding_unknown");
+            s.funding.requireCoverage("upgrade");
+          }
+        }
+      });
       try {
         await api(path, { items: item(p), proration_billing_mode: "do_not_bill" }, "PATCH");
       } catch (error) {
@@ -407,5 +440,5 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     }
     await refresh(c);
   }
-  return { reprice, checkout, accept, drain, reconcile, manage, refresh, release };
+  return { reprice, checkout, cancelCheckout, accept, drain, reconcile, manage, refresh, release };
 }

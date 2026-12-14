@@ -1,11 +1,11 @@
 import { stagingAudience } from "./enrollment.mjs";
 import { stagingBudget } from "./provider-operations.mjs";
 import { readFileSync } from "node:fs";
-import { models, openRouter, availableRoutes } from "./inference.mjs";
-import { verifyPayments } from "./deployment.mjs";
+import { openRouter, routeSnapshot } from "./inference.mjs";
+import { verifyPayments, withPublishedCatalog } from "./deployment.mjs";
 import { requireState as check } from "./periods.mjs";
 
-export async function preflight(config, env, http = fetch) {
+export async function preflight(config, env, http = fetch, catalog, candidates = ids => ids, publish) {
   check(config.environment === "sandbox" && env.PADDLE_ENVIRONMENT === "sandbox", "sandbox_only");
   check(
     new URL(config.origin).origin === config.origin &&
@@ -26,23 +26,12 @@ export async function preflight(config, env, http = fetch) {
     [config.workspace, config.guardrail].every((v) => /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v)),
     "workspace_or_policy",
   );
-  await verifyPayments(config, env, http);
+  const snapshot = catalog?.read();
+  await verifyPayments(config, env, http, snapshot?.plans);
   const router = openRouter(http);
   const key = env.OPENROUTER_MANAGEMENT_KEY;
-  const { data } = await router(
-    "guardrails/policies/model-availability/" + config.guardrail + "?workspace_id=" + config.workspace,
-    key,
-  );
-  check(
-    data.id === config.guardrail &&
-      data.policy_type === "model_availability" &&
-      data.config.allowed_providers?.length === 1 &&
-      data.config.allowed_providers[0] === "openai" &&
-      data.config.allowed_models?.length === models.length &&
-      models.every((m) => data.config.allowed_models.includes(m + "-2025-04-14")),
-    "policy_review",
-  );
-  const routes = await availableRoutes(router);
+  const inventory = await routeSnapshot(router, config, key, candidates);
+  const { routes } = inventory;
   check(routes.length, "model_unavailable");
   const lifetimeLimit = await stagingBudget(router, key, config.workspace);
   const list = await router("keys?workspace_id=" + config.workspace, key);
@@ -52,6 +41,8 @@ export async function preflight(config, env, http = fetch) {
     ),
     "unexpected_staging_key",
   );
+  if (snapshot) check(catalog.read().revision === snapshot.revision, "stale_catalog");
+  publish?.(inventory);
   return {
     environment: "sandbox",
     lifetimeLimit,
@@ -64,7 +55,10 @@ export async function preflight(config, env, http = fetch) {
 if (import.meta.main) {
   try {
     const config = JSON.parse(readFileSync(process.env.AI_CONFIG, "utf8"));
-    console.log(await preflight(config, process.env));
+    const result = await withPublishedCatalog(process.env, process.argv.slice(2), (catalog) =>
+      preflight(config, process.env, undefined, catalog),
+    );
+    console.log(result);
   } catch (error) {
     console.error(
       "Staging unavailable",

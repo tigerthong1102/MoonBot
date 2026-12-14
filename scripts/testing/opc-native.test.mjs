@@ -18,6 +18,27 @@ beforeEach(async()=>{
 });
 afterEach(async()=>f.close());
 
+it.each([false,true])("keeps the quote in a separate sales draft with consent=%s",async consent=>{
+  const details={...profile,priority:"Phản hồi Mai",customer:"Mai",question:"Có bao gồm in ấn không?",
+    quote:"6 triệu đồng, chưa bao gồm in ấn.",consent};
+  const {id,revision}=await (await phone({action:"create",version:0,profile:details})).json();
+  const brief=await (await phone({id,revision,action:"draft",kind:"brief"})).json();
+  expect(brief.tasks[0].output).toContain("Nếu khách đã đồng ý");
+  expect(brief.tasks[0].output).not.toContain(details.quote);
+  expect(brief.available.includes("sales")).toBe(consent);
+  const response=await phone({id,revision:brief.revision,action:"draft",kind:"sales"});
+  expect(response.status).toBe(consent ? 200 : 409);
+  const view=await (await f.call("/opc",web,{id,account:"alice",action:"read"})).json();
+  expect(view.tasks).toHaveLength(consent ? 2 : 1);
+  if (consent) {
+    const reply=view.tasks.find(task=>task.kind==="sales");
+    expect(reply.output).toContain(details.quote);
+    expect(reply.output).toBe((await response.json()).tasks.find(task=>task.kind==="sales").output);
+  }
+  for (const task of view.tasks) expect(task).toMatchObject({status:"review",modelCalls:0,providerCostMicros:0});
+  expect(f.generations).toHaveLength(0);
+});
+
 it("keeps native company decisions in sync with the web record",async()=>{
   expect((await (await phone()).json()).opcAccount).toBe("alice");
   const index=await (await phone({action:"list"})).json();
@@ -63,4 +84,32 @@ it("rechecks source age if the phone stays open across the freshness boundary",a
     .run(Date.now()-86400001,id);
   expect((await phone({id,revision,action:"draft",kind:"brief"})).status).toBe(409);
   expect(await (await phone({id,action:"read"})).json()).toMatchObject({revision,stale:true,tasks:[],available:[]});
+});
+
+it("keeps earlier usage separate from current drafts and drops it on revocation",async()=>{
+  const {id}=await (await phone({action:"create",version:0,profile})).json();
+  const call=(action,input)=>f.call("/opc",web,{account:"alice",action,id,...input});
+  const read=async company=>(await phone({action:"read",id:company})).json();
+  await phone({action:"draft",kind:"brief",revision:1,id});
+  const changed=await call("replace",{revision:2,clearTasks:true,profile:{...profile,goal:"Mục tiêu tiếp theo"}});
+  expect(changed.status).toBe(200);
+  expect((await read(id)).earlierUsage).toEqual({modelCalls:0,providerCostMicros:0});
+  const db=f.ledger.db;
+  const update=db.prepare("UPDATE opc_outcomes SET calls=?,providerMicros=? WHERE owner=? AND company=?");
+  update.run(1,4,"alice",id);
+  const expected={modelCalls:1,providerCostMicros:4};
+  const next=await (await phone({id,action:"draft",revision:3,kind:"brief"})).json();
+  expect(next.earlierUsage).toEqual(expected);
+  expect(next.tasks[0].providerCostMicros).toBe(0);
+  const other=await (await phone({action:"create",version:1,profile})).json();
+  expect(other.id).toBeTruthy();
+  expect(await read(other.id)).not.toHaveProperty("earlierUsage");
+  await f.reopen();
+  expect((await read(id)).earlierUsage).toEqual(expected);
+  f.ledger.db.prepare("UPDATE opc_outcomes SET providerMicros=NULL WHERE owner=? AND company=?").run("alice",id);
+  expect((await read(id)).earlierUsage).toEqual({modelCalls:1,providerCostMicros:null});
+  web=await f.login("alice");
+  expect((await call("revoke",{revision:next.revision,confirm:id})).status).toBe(200);
+  expect(await read(id)).not.toHaveProperty("earlierUsage");
+  expect(f.generations).toHaveLength(0);
 });

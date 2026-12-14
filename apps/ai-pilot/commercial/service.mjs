@@ -25,7 +25,7 @@ if (["recovery-status", "recover-cold", "approve-recovery"].includes(command)) {
 } else {
   const authority = commercialLedger(env, command);
   try {
-    periods(authority.ledger, env.PADDLE_ENVIRONMENT);
+    periods(authority.ledger, env.PADDLE_ENVIRONMENT, { followWorkspace: true });
   } finally {
     authority.finish();
   }

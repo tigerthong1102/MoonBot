@@ -11,14 +11,14 @@ test("anomalous stream records one valid receipt before rejecting metadata witho
   ]) {
     const text = [],
       ids = [];
-    const frame = { id: "gen-qa", model: "selected", choices: [{ delta: { content: "private" } }], ...patch };
+    const frame = { id: "gen-qa", model: "openai/gpt-6-luna", choices: [{ delta: { content: "private" } }], ...patch };
     const response = new Response("data: " + JSON.stringify(frame) + "\n\n", {
       headers: { "Content-Type": "text/event-stream" },
     });
     await assert.rejects(
       receiveChat(
         response,
-        "selected",
+        "openai/gpt-6-luna",
         (part) => text.push(part),
         (id) => ids.push(id),
       ),

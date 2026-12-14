@@ -1,3 +1,26 @@
+export function beginUsage(session) {
+  const prior = session.usageVersion;
+  return (snapshot) => {
+    if (prior !== session.usageVersion) {
+      session.render();
+      session.refresh?.();
+      return;
+    }
+    session.usageVersion = Symbol();
+    session.completed = snapshot;
+    if (!snapshot?.models?.includes(session.model)) session.model = "";
+    session.render(snapshot);
+  };
+}
+
+export function saveTranscript(log) {
+  const link = document.createElement("a");
+  link.download = "StartupBot.txt";
+  link.href = URL.createObjectURL(new Blob([log], { type: "text/plain;charset=utf-8" }));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
 export function mobileWork(root, usage, { t, usd, current, api, session, authorized }, model) {
   const period = usage.period;
   if (session.work?.period !== period) session.work = { period, kind: "chat", text: "", log: "" };
@@ -54,6 +77,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   remember.onchange = () => {
     if (mounted() && !w.job && !w.pending) w.remember = remember.checked;
   };
+  const back = add("button", t("commercialBack"));
   const recent = add("button", t("commercialSaved"));
   const saved = add("div");
   saved.setAttribute("aria-live", "polite");
@@ -66,18 +90,59 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   const funded = () => {
     const snapshot =
       session.completed !== priorSnapshot && session.completed?.period === period ? session.completed : usage;
-    return snapshot.active && (snapshot.spendable ?? snapshot.remaining) > 0;
+    return snapshot.active && (snapshot.spendable ?? snapshot.remaining) > 0 &&
+      !!model?.value && snapshot.models.includes(model.value);
   };
+  const blocked = () => !model || !funded() || w.pending || w.settling || w.done || !w.text.trim() || w.check;
   const validate = () => {
     const large = oversized();
     status.textContent = large ? t("commercialTooLong") : (w.notice ?? "");
-    step.disabled = !model || !funded() || large || !!w.pending || !!w.done || !w.text.trim() || !!w.check;
+    step.disabled = large || !!blocked();
+  };
+  function recordSettlement(r, applyUsage) {
+    w.settling = r.pending !== 0;
+    w.notice = usd(r.cost) + " · " + t("commercialPending") + " " + usd(r.pending);
+    applyUsage(r.commercial);
+  }
+  w.refreshSettlement = async (reopened = false) => {
+    const job = w.job;
+    const poll = (w.poll = {});
+    const waiting = () => mounted() && w.poll === poll && job === w.job && w.settling;
+    for (let n = 0; n < 32 && waiting(); n++) {
+      if (!reopened || n > 0) await new Promise((resolve) => setTimeout(resolve, 6000));
+      if (!waiting()) return;
+      try {
+        const applyUsage = beginUsage(session);
+        const { task, kind, budget } = job;
+        const r = await (await api("commercial-work", { operation: "status", task, kind, budget, period })).json();
+        if (!waiting()) return;
+        if (
+          r.task !== task ||
+          r.commercial?.period !== period ||
+          r.steps !== job.step ||
+          typeof r.stopped !== "boolean"
+        )
+          throw Error(t("error"));
+        w.done ||= r.stopped;
+        recordSettlement(r, applyUsage);
+        validate();
+      } catch (error) {
+        if (!waiting()) return;
+        w.notice = error.message + " " + t("commercialCheck");
+        validate();
+      }
+    }
+    if (waiting()) {
+      w.notice = t("commercialCheck");
+      validate();
+    }
   };
   const paint = () => {
     if (!mounted()) return;
     log.textContent = w.log;
     cap.textContent = t("commercialScope") + " " + usd(w.job?.budget ?? 50000);
-    recent.disabled = !!w.pending;
+    back.hidden = !w.previous;
+    back.disabled = recent.disabled = !!w.pending;
     remember.disabled = !!w.job || !!w.pending;
     remember.checked = !!w.remember;
     rememberLabel.hidden = !model;
@@ -91,7 +156,8 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     reset.disabled = !!w.pending;
     download.hidden = !w.log;
     if (!model) {
-      mode.hidden = column.hidden = file.hidden = text.hidden = step.hidden = reset.hidden = true;
+      mode.hidden = column.hidden = file.hidden = step.hidden = reset.hidden = true;
+      text.remove();
     }
     validate();
   };
@@ -99,6 +165,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   const discard = () => {
     Object.assign(w, {
       job: undefined,
+      settling: false,
       check: false,
       done: false,
       log: "",
@@ -107,6 +174,22 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
       remember: false,
     });
     file.value = "";
+  };
+  function capture() {
+    const { job, kind, text, log, notice, remember, settling, done, check } = w;
+    if (!job && !text && !log) return;
+    return { job, kind, text, log, notice, remember, settling, done, check, letter: column.value };
+  }
+  back.onclick = () => {
+    if (!mounted() || w.pending || !w.previous) return;
+    const previous = w.previous;
+    w.previous = capture();
+    file.value = "";
+    column.value = previous.letter;
+    Object.assign(w, previous);
+    if (w.settling) void w.refreshSettlement(true);
+    saved.replaceChildren();
+    paint();
   };
   async function load(operation, info = {}) {
     const data = await (await api("commercial-work", { ...info, operation, period })).json();
@@ -122,25 +205,34 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     b.onclick = async () => {
       if (!mounted() || w.pending) return;
       if (op === "forget" && !window.confirm(t("commercialConfirmRemove"))) return;
-      if (op === "restore" && (w.job || w.text) && !window.confirm(t("commercialReplace"))) return;
       w.pending = true;
       paint();
       try {
+        const applyUsage = beginUsage(session);
         const r = await load(op, info);
         if (!valid()) return;
         if (op === "forget") {
+          if (w.previous?.job?.task === info.task) w.previous = undefined;
           if (w.job?.task === info.task) discard();
           row.remove();
         } else if (op === "stop") {
-          if (w.job?.task === info.task) w.done = true;
+          const stopped = { done: true, settling: r.pending > 0 };
+          if (w.previous?.job?.task === info.task) Object.assign(w.previous, stopped);
+          if (w.job?.task === info.task) {
+            Object.assign(w, stopped);
+            if (w.settling) void w.refreshSettlement();
+          }
           b.remove();
           w.notice = t("commercialEnded");
         } else {
+          w.previous = capture() ?? w.previous;
           discard();
           w.kind = info.kind;
           w.job = { ...info, period, step: r.steps, continuation: r.continuation, saveProgress: true };
           w.remember = true;
           w.done = r.done;
+          w.settling = r.pending > 0;
+          if (w.settling) void w.refreshSettlement();
           w.text = w.kind === "chat" ? "" : (r.log[0]?.question ?? "");
           w.log = r.log
             .map(
@@ -154,8 +246,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
                 .join(" · ");
           saved.replaceChildren();
         }
-        session.completed = r.commercial;
-        session.render(r.commercial);
+        applyUsage(r.commercial);
       } catch (e) {
         if (valid()) w.notice = e.message;
       } finally {
@@ -259,30 +350,17 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   };
   reset.onclick = () => {
     if (!mounted() || w.pending) return;
+    // Steps run only on explicit clicks.
     discard();
     paint();
   };
   download.onclick = () => {
     if (!mounted() || !w.log) return;
-    const link = document.createElement("a");
-    link.download = "StartupBot.txt";
-    link.href = URL.createObjectURL(new Blob([w.log], { type: "text/plain;charset=utf-8" }));
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    saveTranscript(w.log);
   };
   step.onclick = async () => {
-    if (
-      !mounted() ||
-      !model ||
-      !funded() ||
-      oversized() ||
-      step.disabled ||
-      w.pending ||
-      !w.text.trim() ||
-      w.done ||
-      w.check
-    )
-      return;
+    if (!mounted() || oversized() || step.disabled || blocked()) return;
+    session.model = model.value;
     w.job ??= {
       task: crypto.randomUUID(),
       step: 0,
@@ -295,6 +373,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     w.notice = "…";
     paint();
     const job = w.job;
+    const applyUsage = beginUsage(session);
     try {
       const r = await (
         await api("commercial-work", { ...job, operation: "step", text: w.text, model: model.value })
@@ -318,9 +397,8 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
       Object.assign(job, { step: r.steps, continuation: r.continuation });
       w.done = r.done;
       if (job.kind === "chat") w.text = "";
-      w.notice = usd(r.cost) + " · " + t("commercialPending") + " " + usd(r.pending);
-      session.completed = r.commercial;
-      session.render(r.commercial);
+      recordSettlement(r, applyUsage);
+      if (w.settling) void w.refreshSettlement();
     } catch (error) {
       if (!valid()) return;
       w.notice = error.message + " " + t("commercialCheck");
@@ -333,4 +411,5 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     }
   };
   paint();
+  if (w.settling) void w.refreshSettlement(true);
 }

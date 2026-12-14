@@ -225,3 +225,109 @@ it("pending payOS shows only a same-order action and prepaid VND history has no 
     false,
   );
 });
+
+it("confirms a single Paddle readback for the reviewed event and observed attempt", async () => {
+  const id = "evt_" + "1".repeat(26);
+  const app = await mount(profile({ admin: true }), dashboard({ events: [
+    { id, kind: "transaction.completed", state: "review", attempts: 16, retryable: 1 },
+    { id: "other", kind: "adjustment.updated", state: "review", attempts: 16, retryable: 0 },
+  ] }));
+  const buttons = () => [...document.querySelectorAll("#admin button")].filter((b) => b.textContent.includes(id));
+  assert.equal(buttons().length, 1);
+  const writes = () => app.apiCalls.filter(({ body }) => body.action === "retryPayment");
+  window.prompt.mockReturnValueOnce(null);
+  buttons()[0].click();
+  await vi.waitFor(() => assert.equal(buttons()[0].disabled, false));
+  assert.equal(writes().length, 0);
+  app.setAdmin(dashboard());
+  buttons()[0].click();
+  await vi.waitFor(() => assert.equal(buttons().length, 0));
+  assert.equal(writes().length, 1);
+  const { subject, confirm, attempts } = writes()[0].body;
+  assert.deepEqual([subject, confirm, attempts], [id, "retryPayment:" + id, 16]);
+});
+
+it("distinguishes funded current periods from a renewal shortfall in the founder dashboard", async () => {
+  const live = { status: "funded", committed: 10000000, renewals: 70000000, shortfall: 500000, headroom: 0 };
+  const app = await mount(profile({ admin: true }), dashboard({
+    exposure: { live, plans: [], contracts: [], customers: 1, failures: [], funding: 10000000, usage: { recent: 0 } },
+  }));
+  const admin = document.getElementById("admin");
+  await vi.waitFor(() => assert.match(admin.textContent, /Dự phòng gia hạn \$70/));
+  assert.match(admin.textContent, /Còn thiếu \$0.5 /);
+  assert.match(admin.textContent, /Kỳ đã mua vẫn dùng được/);
+  const check = [...admin.querySelectorAll("button")].find((b) => b.textContent === "Kiểm tra vốn và gia hạn");
+  app.setAdmin({ live: { ...live, status: "unknown", headroom: null, shortfall: null } });
+  check.click();
+  await vi.waitFor(() => assert.match(admin.textContent, /Chưa xác minh được số dư/));
+  assert.doesNotMatch(admin.textContent, /Còn thiếu \$0.5|Trần toàn thời gian|undefined/);
+});
+
+it("alerts the founder about excess exposure separately from the customer's hold", async () => {
+  await mount(profile({ admin: true }), dashboard({
+    holds: [{ held: 2500, observed: 25000 }, { held: 2000, observed: null }, { held: 3000 }],
+  }));
+  const root = document.getElementById("admin");
+  await vi.waitFor(() => assert.match(root.textContent, /vượt khoản giữ \$0\.0225\./));
+  assert.match(root.textContent, /Chưa trừ phần vượt vào hạn mức khách/);
+  assert.doesNotMatch(root.textContent, /NaN/);
+});
+
+it("looks up older invoices and clears stale results when the search changes", async () => {
+  const app = await mount(profile({ admin: true }));
+  const box = document.querySelector(".account-lookup");
+  assert.ok(box);
+  assert.match(document.querySelector("#ops h2").textContent, /Thử nghiệm/);
+  const input = box.querySelector("input"), field = box.querySelector("select");
+  const [search,more] = box.querySelectorAll("button");
+  const row = {
+    owner:"customer", orderId:"order", payment:"payment", invoice:"Invoice <strong>15</strong>",
+    name:"StartupBot Plus", state:"active", currency:"USD", amount:1900, tax:133, fee:null,
+    start:1, end:1000, credits:10000000, pending:100000, used:200000, remaining:9700000,
+    hash:"reference", paused:1, frozen:1, resolution:"partial", subtotal:1200, retainedTax:84,
+  };
+  const cursor = {at:1,order:"order"};
+  app.setAdmin({rows:[row],next:cursor});
+  input.value = " customer ";
+  search.click();
+  await vi.waitFor(() => assert.equal(box.querySelectorAll("article").length,1));
+  assert.match(box.textContent,/Đã dùng \$0\.2 .*Đang giữ \$0\.1 .*Còn lại trong kỳ \$9\.7/);
+  assert.equal(box.querySelector("progress").value, 300000);
+  assert.equal(box.querySelector("progress").max, 10000000);
+  assert.match(box.textContent,/Hoàn một phần · Còn lại trước thuế \$12 · Sau thuế \$12\.84/);
+  assert.match(box.textContent,/Quản trị đã tạm dừng/);
+  assert.ok(box.textContent.includes(row.invoice));
+  assert.equal(box.querySelector("details strong"),null);
+  assert.equal(more.hidden,false);
+  app.setAdmin({rows:[{ ...row, payment:null, currency:"VND", amount:49000 }],next:null});
+  more.click();
+  await vi.waitFor(() => assert.equal(box.querySelectorAll("article").length,2));
+  assert.equal(more.hidden,true);
+  assert.match(box.textContent,/49\.000 ₫/);
+  const calls = app.apiCalls.filter(c=>c.body.action==="lookup");
+  assert.equal(calls.length,2);
+  assert.deepEqual(calls[1].body,{action:"lookup",field:"owner",value:"customer",view:"fixture-view",cursor});
+  field.value = "invoice";
+  field.dispatchEvent(new Event("change"));
+  assert.equal(box.querySelectorAll("article").length,0);
+  let release;
+  app.fetchMock.mockImplementationOnce(() => new Promise(resolve=> { release=resolve; }));
+  input.value = "previous";
+  search.click();
+  await vi.waitFor(() => assert.ok(release));
+  input.value = "new";
+  input.dispatchEvent(new Event("input"));
+  release(Response.json({rows:[row],next:cursor}));
+  await vi.waitFor(() => assert.equal(search.disabled,false));
+  assert.equal(box.querySelectorAll("article").length,0);
+  assert.equal(more.hidden,true);
+  app.setAdmin({rows:[],next:null});
+  search.click();
+  await vi.waitFor(() => assert.match(box.textContent,/Không tìm thấy đơn hàng/));
+  assert.equal(app.apiCalls.at(-1).body.field,"invoice");
+});
+
+it("labels the real billing dashboard separately from the test environment", async () => {
+  await mount(profile({ admin: true }), dashboard({ environment: "live" }));
+  await vi.waitFor(() => assert.match(document.querySelector("#ops h2").textContent, /Thanh toán thật/));
+});

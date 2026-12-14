@@ -1,3 +1,4 @@
+import {companionAccountCleanupPending,storedAccount} from "./companion-account-documents.mjs";
 import { app, BrowserWindow, ipcMain } from "electron";
 import { existsSync, readFileSync } from "node:fs";
 import { isKnownSkin } from "./skin-overlay.cjs";
@@ -8,7 +9,7 @@ import { randomUUID } from "node:crypto";
 const windows = new WeakSet();
 export const isCompanyWindow = window => windows.has(window);
 
-export function localCompanyWindow({ language, unavailable, skin = () => undefined, t = key => key }) {
+export function localCompanyWindow({ powerMonitor, language, unavailable, skin = () => undefined, t = key => key }) {
   let current;
   ipcMain.handle("opc:local", (event, body) => {
     const frame = event.senderFrame;
@@ -17,7 +18,7 @@ export function localCompanyWindow({ language, unavailable, skin = () => undefin
       return { error: "error" };
     return current.store.run(body);
   });
-  return async () => {
+  async function display() {
     if (current) {
       if (current.ready) { current.window.show(); current.window.focus(); }
       return;
@@ -72,11 +73,30 @@ export function localCompanyWindow({ language, unavailable, skin = () => undefin
       contents.session.setPermissionCheckHandler(() => false);
       const {openLocalCompany} = app.isPackaged ? await import("../dist-electron/opc-store.mjs") : await import("./opc-store.mjs");
       if (current !== entry) return;
-      entry.store = openLocalCompany(join(app.getPath("userData"),"company-preview"));
+      entry.store = openLocalCompany(join(app.getPath("userData"),"company-preview"),fetch,true);
       await window.loadURL(entry.url);
       if (current !== entry) return;
       entry.ready = true;
       window.show();
     } catch { failed(); }
+  }
+  display.lock=()=>{
+    const entry=current;
+    if (!entry) return;
+    current=undefined;
+    entry.window?.destroy();
   };
+  let lastAccount=null;
+  display.account=id=>{
+    if (lastAccount!==id) display.lock();
+    lastAccount=id;
+  };
+  display.credentials=(before,after)=>{
+    const a=storedAccount(before ?? {}),b=storedAccount(after ?? {});
+    if (companionAccountCleanupPending(after) || a?.userId!==b?.userId || a?.accountToken!==b?.accountToken) display.lock();
+  };
+  if (powerMonitor) app.whenReady().then(()=>{
+    for (const signal of ["suspend","lock-screen"]) powerMonitor.on(signal,display.lock);
+  });
+  return display;
 }

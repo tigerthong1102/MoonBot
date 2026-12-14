@@ -112,6 +112,35 @@ div {
 pre {
   font-size: 13px;
 }
+.account-lookup progress {
+  height: 0.65rem;
+  display: block;
+}
+.account-lookup article {
+  border-top: 1px solid #d2ddd6;
+  padding: 12px 0;
+}
+.account-lookup h3,
+.account-lookup h4 {
+  margin: 0;
+}
+.account-lookup summary {
+  cursor: pointer;
+  color: #125940;
+}
+@media (min-width: 720px) {
+  .account-lookup form {
+    display: grid;
+    grid-template-columns: 1fr 2fr auto;
+    align-items: end;
+    gap: 12px;
+  }
+  .account-lookup form button {
+    align-self: end;
+    margin: 0 0 22px;
+  }
+}
+
 #admin input[type="checkbox"] {
   width: auto;
   display: inline-block;
@@ -156,4 +185,66 @@ fieldset {
 }
 #savedPanel summary {
   cursor: pointer;
+}
+
+.receipt {
+  border-top: 1px solid #d2ddd6;
+  padding-block: 14px;
+}
+.receipt small {
+  display: block;
+}
+.receipt dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  margin: 10px 0;
+}
+.receipt dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.receipt dt:last-of-type,
+.receipt dd:last-of-type {
+  font-weight: 600;
+}
+
+.rate-preview {
+  border-left: 3px solid #125940;
+  background: #f6f7f5;
+  padding: 10px 14px;
+  margin-block: 12px;
+}
+.rate-preview strong {
+  display: block;
+  font-size: 1.22rem;
+  font-variant-numeric: tabular-nums;
+}
+.rate-preview .warning {
+  color: #914905;
+}
+.rate-preview summary {
+  cursor: pointer;
+  margin-top: 8px;
+}
+.rate-preview dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  gap: 6px;
+}
+.rate-preview dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 520px) {
+  .rate-preview dl {
+    display: block;
+  }
+  .rate-preview dd {
+    text-align: left;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
 }

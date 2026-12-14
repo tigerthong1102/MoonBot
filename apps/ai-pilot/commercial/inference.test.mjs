@@ -96,6 +96,9 @@ test("budget drift and unavailable account credits block new keys and later disp
   options.credits = { total_credits: 10, total_usage: 9.5 };
   assert.equal((await ai.funding()).status, "low");
   options.credits.total_usage = 9;
+  assert.equal((await ai.funding()).status, "low");
+  await assert.rejects(draft("a"), /funding_low/);
+  options.credits.total_credits = 10.5;
   assert.equal((await ai.funding()).status, "funded");
   options.limit = 100;
   await assert.rejects(draft("a"), /workspace_budget/);
@@ -175,4 +178,21 @@ test("listed model without the approved provider never provisions or reserves", 
   assert.equal(s.current("a").spent, 0);
   assert.equal(keys.length, 0);
   assert.equal(calls.length, 0);
+});
+
+test("drafts reserve the full escaped payload separately from the work recipe budget", async () => {
+  const { ai, s, calls } = fixture();
+  const id = crypto.randomUUID();
+  const text = JSON.stringify(Array(2280).fill("ab"));
+  assert.equal(Buffer.byteLength(text), 11401);
+  const input = { id, model: models[0], text };
+  assert.equal((await ai.draft("a", input, async () => {})).cost, 4);
+  const allocation = s.get("SELECT held FROM allocations WHERE owner=? AND request=?", "a", id);
+  assert.ok(allocation.held > 16536);
+  await assert.rejects(
+    ai.draft("a", { ...input, id: crypto.randomUUID(), text: text + "a".repeat(600) }, async () => {}),
+    /invalid_draft/,
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(s.current("a").spent, 4);
 });

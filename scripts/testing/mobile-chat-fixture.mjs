@@ -103,6 +103,11 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
       behavior.personalKey = behavior.nextPersonalKey ?? randomUUID();
       return Response.json({ key:behavior.personalKey });
     }
+    if (url.pathname === "/api/v1/models/user") {
+      if (behavior.catalog) return behavior.catalog(init);
+      return Response.json({data:[{id:"fixture/private",architecture:{input_modalities:["text"],output_modalities:["text"]},
+        pricing:{prompt:"0.000001",completion:"0.000002"}}]});
+    }
     if (url.pathname === "/api/v1/key") return Response.json({ data:{ limit_remaining:behavior.oauthLimit } });
     if (url.pathname.endsWith("/keys")) {
       behavior.keyCalls++;

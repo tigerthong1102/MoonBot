@@ -24,6 +24,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -245,6 +247,33 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun accountUsageRequiresReselectionAfterPaidModelDisappears() {
+        val reads = AtomicInteger()
+        answerAction = {
+            val models = if (reads.getAndIncrement() == 0) """["mini","nano"]""" else """["mini"]"""
+            json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":{"period":"p","name":"Plus","end":1234,"allowance":100,"used":0,"pending":0,"remaining":100,"active":true,"models":$models}}""")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Balance and usage").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("nano").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("nano").performScrollTo().performClick()
+        compose.onNodeWithText("Message").performScrollTo().performTextInput("Keep this draft")
+        val draft = compose.onNodeWithText("Draft a reply using plan allowance")
+        val chat = compose.onNodeWithText("Chat · Plus", substring = true)
+        draft.assertIsEnabled()
+        chat.assertIsEnabled()
+        compose.onNodeWithText("Refresh balance and usage").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("nano").fetchSemanticsNodes().isEmpty() }
+        draft.assertIsNotEnabled()
+        chat.assertIsNotEnabled()
+        compose.onNodeWithText("Keep this draft").assertExists()
+        compose.onNodeWithText("mini").performScrollTo().performClick()
+        draft.assertIsEnabled()
+        chat.assertIsEnabled()
+        assertTrue(requests.none { it.path?.startsWith("/api/commercial-") == true })
+    }
+
+    @Test
     fun accountUsageRefreshHidesOldAmountsWhenOwnerChanges() {
         val reads = AtomicInteger()
         answerAction = {
@@ -448,6 +477,14 @@ class AndroidThreadNavigationTest {
 
     @Test
     fun `native Today releases a cancelled save after the client changes under the same connection ID`() {
+        fun removeMorning() {
+            compose.mainClock.advanceTimeBy(1_000)
+            compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+            val remove = compose.onNodeWithText("Remove Morning")
+            remove.performScrollTo()
+            compose.mainClock.advanceTimeBy(1_000)
+            remove.assertIsDisplayed().performClick()
+        }
         val replacing = CompletableDeferred<Unit>()
         val resume = CompletableDeferred<Unit>()
         mount(mobile = true, beforeConnectionSave = { replacing.complete(Unit); resume.await() }) {
@@ -455,7 +492,7 @@ class AndroidThreadNavigationTest {
         }
         compose.onNodeWithText("Today and reminders").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Remove Morning").performClick()
+        removeMorning()
         compose.runOnIdle { assertTrue(scene.session.updateAddress(server.url("/").toString())) }
         compose.waitUntil(5_000) { replacing.isCompleted }
         compose.mainClock.advanceTimeBy(10_100)
@@ -465,8 +502,11 @@ class AndroidThreadNavigationTest {
         assertEquals("thread-fixture", scene.session.connection.value?.id)
         compose.onNodeWithText("Today and reminders").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Remove Morning").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Remove Morning").performClick()
+        removeMorning()
         compose.onNodeWithText("Undo removal within 10 seconds").performScrollTo().assertIsDisplayed().performClick()
+        compose.mainClock.advanceTimeBy(10_100)
+        compose.onNodeWithText("Remove Morning").assertExists()
+        assertTrue(requests.none { it.path == "/api/reminders/remove" })
     }
 
     @Test

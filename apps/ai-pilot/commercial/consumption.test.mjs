@@ -28,6 +28,10 @@ test("companion and web consume one paid allowance without changing personal or 
     });
   const before = await web();
   assert.deepEqual((await (await native()).json()).commercial, before.commercial);
+  assert.equal(before.commercial.noticeAt, undefined);
+  s.publishNotices("admin", 1, [1, 30, 90]);
+  assert.equal((await web()).commercial.noticeAt, 0);
+  assert.equal((await (await native()).json()).commercial.noticeAt, 0);
   const { period, models } = before.commercial;
   const body = { period, model: models[0], id: randomUUID(), text: "Help with reply", account: "a" };
   assert.equal((await native({ ...body, account: "b" })).status, 409);
@@ -93,5 +97,33 @@ test("paused models cannot be selected as the default by a companion", () => {
   s.run("INSERT INTO ai_controls VALUES(?,1)", "model:" + second);
   assert.equal(snapshot().spendable, 0);
   assert.equal(snapshot().active, false);
+  assert.equal(snapshot().canRestore, true);
+  s.run("INSERT INTO ai_controls VALUES('owner:a',1)");
+  assert.equal(snapshot().canRestore, false);
   s.db.close();
+});
+
+test("notice thresholds use total reserves without changing price, personal limits or entitlement", () => {
+  const { s, ai } = inferenceFixture();
+  try {
+    const plan = consumption(s, ai, ["a"]);
+    const original = plan.usage("a");
+    const catalog = s.catalog.read();
+    s.publishNotices("admin", 1, [1, 70, 93]);
+    for (const [spent, expected] of [[99999, 0], [100000, 1], [6999999, 1], [7000000, 70],
+      [9299999, 70], [9300000, 93], [9999999, 93], [10000000, 100]]) {
+      assert.equal(s.noticeAt({ spent, credits: original.allowance }), expected);
+    }
+    const grant = s.current("a");
+    s.reserve("a", grant.id, "held", original.models[0], 100000, 200000);
+    const held = plan.usage("a");
+    assert.equal(held.used, 0);
+    assert.equal(held.pending, 100000);
+    assert.equal(held.noticeAt, 1);
+    s.publishNotices("admin", 2, [2, 70, 93]);
+    assert.deepEqual(plan.usage("a"), { ...held, noticeAt: 0 });
+    s.publishNotices("admin", 3, [50, 80, 95]);
+    assert.deepEqual(plan.usage("a"), { ...held, noticeAt: undefined });
+    assert.deepEqual(s.catalog.read(), catalog);
+  } finally { s.db.close(); }
 });

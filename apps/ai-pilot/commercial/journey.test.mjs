@@ -12,6 +12,7 @@ for (const plan of plans)
   test(plan.name + " HTTP journey with synthetic upstreams", async (t) => {
     const { s, b, event, t: transaction } = fixture(plan);
     const { ai, keys, calls } = inferenceFixture(s);
+    const draftCalls = t.mock.method(ai, "draft");
     const client = {
       verifyOTP: async (email) => ({ accountToken: email }),
       me: async (token) => ({ id: token.split("@")[0], email: token }),
@@ -56,7 +57,11 @@ for (const plan of plans)
     assert.deepEqual(waiting.paddlePending, { plan: plan.id, canResume: true });
     assert.equal(waiting.period, undefined);
     assert.equal((await profile(other)).paddlePending, undefined);
-    assert.equal((await post("/checkout", buyer, { plan: plan.id })).status, 200);
+    assert.ok(waiting.checkoutView);
+    const retry = await post("/checkout", buyer, { plan: plan.id });
+    assert.equal((await retry.json()).url, (await checkout.clone().json()).url);
+    assert.equal((await post("/checkout", buyer, { plan: plan.id, checkoutView: "other" })).status, 409);
+    assert.equal((await post("/checkout", buyer, { plan: plan.id, checkoutView: waiting.checkoutView })).status, 200);
     assert.equal(s.get("SELECT count(*) n FROM orders").n, 1);
     assert.equal((await draft()).status, 409);
     assert.equal(keys.length, 0);
@@ -72,7 +77,8 @@ for (const plan of plans)
     assert.equal(updated.contractRevision, 1);
     assert.equal(updated.paddlePending.canResume, true);
     assert.equal(updated.plans.find((p) => p.id === plan.id).amount, plan.amount);
-    const resumed = await post("/checkout", buyer, { plan: plan.id, revision: updated.revision });
+    assert.equal((await post("/checkout", buyer, { plan: plan.id, revision: updated.revision })).status, 409);
+    const resumed = await post("/checkout", buyer, { plan: plan.id, revision: updated.revision, checkoutView: updated.checkoutView });
     assert.equal(resumed.status, 200);
     assert.equal((await resumed.json()).url, (await checkout.json()).url);
     assert.equal(s.get("SELECT count(*) n FROM orders").n, 1);
@@ -86,10 +92,45 @@ for (const plan of plans)
       assert.equal(res.status, 200);
     };
     await webhook();
-    assert.equal((await profile(buyer)).period, undefined);
+    const confirming = await profile(buyer);
+    assert.equal(confirming.period, undefined);
+    assert.equal(confirming.paddlePending.canResume, false);
+    assert.equal(confirming.checkoutView, undefined);
+    assert.equal((await post("/checkout", buyer, { plan: plan.id })).status, 409);
+    assert.equal((await post("/checkout", buyer, { plan: plan.id, checkoutView: updated.checkoutView })).status, 409);
+    assert.equal((await post("/cancel-checkout", buyer, { checkoutView: updated.checkoutView })).status, 409);
+    if (plan === plans[0]) {
+      const admin = await login("admin");
+      const subject = paddleId("evt");
+      const retry = { action: "retryPayment", subject, attempts: 16, confirm: "retryPayment:" + subject };
+      const request = (user, patch) => post("/admin", user, { ...retry, ...patch });
+      assert.equal((await request(admin)).status, 409);
+      transaction.status = "paid";
+      for (let i = 0; i < 16; i++) {
+        s.run("UPDATE ai_events SET nextAt=0");
+        await b.drain();
+      }
+      const review = (await (await post("/admin", admin)).json()).events[0];
+      assert.equal(review.id, subject);
+      assert.equal(review.retryable, 1);
+      assert.equal(review.state, "review");
+      assert.equal((await request(buyer)).status, 403);
+      assert.equal((await request(admin, { confirm: "" })).status, 409);
+      assert.equal((await request(admin, { attempts: 15 })).status, 409);
+      assert.equal((await request(admin)).status, 200);
+      assert.equal((await request(admin)).status, 409);
+      await b.drain();
+      assert.equal(s.get("SELECT state FROM ai_events").state, "review");
+      assert.equal((await request(admin)).status, 409);
+      transaction.status = "completed";
+      assert.equal((await request(admin, { attempts: 17 })).status, 200);
+      assert.equal(s.get("SELECT count(*) n FROM ai_history WHERE action='retryPayment' AND subject=?", subject).n, 2);
+      assert.equal((await profile(buyer)).period, undefined);
+    }
     await b.drain();
     await webhook();
     await b.drain();
+    assert.equal(s.get("SELECT count(*) n FROM grants").n, 1);
     const g = (await profile(buyer)).period;
     assert.equal(g.allowance, plan.allowance);
     assert.equal((await profile(buyer)).paddlePending, undefined);
@@ -97,17 +138,37 @@ for (const plan of plans)
     assert.equal((await draft()).status, 409);
     assert.equal(calls.length, 0);
     await post("/budget", buyer, { period: g.id, micros: plan.allowance });
+    const beforeDraft = draftCalls.mock.callCount();
+    const wrongView = await post("/draft", buyer, { view: views.get(other), model: models[0], id: randomUUID(), text: "Reply" });
+    assert.equal(wrongView.status, 409);
+    assert.equal(draftCalls.mock.callCount(), beforeDraft);
     const result = await (await draft()).json();
+    assert.deepEqual(Object.keys(draftCalls.mock.calls.at(-1).arguments[1]).sort(), ["id", "model", "text"]);
     assert.equal(result.reply, "Draft");
+    const revision = { id: randomUUID(), text: "Shorten it", model: models[0], previous: result.reply, task: "summary" };
+    const count = draftCalls.mock.callCount();
+    for (const extra of [{ tools: [] }, { model: [models[0]] }, { provider: "other" }, { stream: true },
+      { task: "schedule" }, { previous: [] }, { previous: "語".repeat(4000) }]) {
+      assert.equal((await post("/draft", buyer, { ...revision, ...extra })).status, 400);
+    }
+    assert.equal(draftCalls.mock.callCount(), count);
+    assert.equal(calls.length, 1);
+    const revised = await post("/draft", buyer, revision);
+    assert.equal(revised.status, 200);
+    assert.equal(calls.length, 2);
+    assert.equal(calls.at(-1).body.model, revision.model);
+    assert.match(calls.at(-1).body.messages[0].content, /Summarize/);
+    assert.deepEqual(JSON.parse(calls.at(-1).body.messages[1].content),
+      { previousOutput: result.reply, instruction: revision.text });
     const after = await profile(buyer);
-    assert.equal(after.period.remaining, plan.allowance - 4);
+    assert.equal(after.period.remaining, plan.allowance - 8);
     assert.equal(after.period.pending, 0);
     assert.equal(after.usage[0].cost, 4);
     assert.equal((await profile(other)).period, undefined);
     assert.doesNotMatch(JSON.stringify(after), /fixture-secret|management|sealed/);
     await webhook("adjustment.created", 2);
     assert.equal((await draft()).status, 409);
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 2);
     await post("/logout", buyer);
     assert.equal((await draft()).status, 401);
   });

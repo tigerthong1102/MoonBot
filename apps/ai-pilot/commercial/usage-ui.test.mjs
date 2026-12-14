@@ -172,3 +172,21 @@ test("unknown funding does not present an unverified amount as zero", () => {
     f.close();
   }
 });
+
+test("custom thresholds replace default copy even below half and cannot hide exhaustion", () => {
+  const f = fixture();
+  try {
+    for (const [percent, threshold, text] of [[25, 25, /25%/], [85, 60, /60%/], [95, 90, /90%/], [100, 0, /Đã hết/]]) {
+      f.root.replaceChildren();
+      renderAllowanceNotice(f.root, percent, f.node, threshold);
+      assert.match(f.root.textContent, text);
+      assert.equal(f.root.querySelectorAll("strong").length, 1);
+    }
+    f.root.replaceChildren();
+    renderAllowanceNotice(f.root, 80, f.node, 0);
+    assert.equal(f.root.childElementCount, 0);
+    assert.equal(allowanceProgress(Number.MAX_SAFE_INTEGER - 1, 0, Number.MAX_SAFE_INTEGER).percent, 99);
+  } finally {
+    f.close();
+  }
+});

@@ -30,7 +30,7 @@ export function pilotServer(ledger, settings, http = fetch) {
   const reminders = settings.mobileOrigin && mobileReminders(ledger);
   const scheduleIssuer = settings.mobileOrigin && mobileScheduleIssuer(settings.accountOrigin,http);
   const routines = settings.mobileOrigin && mobileAiRoutines(ledger,gateway,() => catalog(settings.catalog),scheduleIssuer);
-  const mobile = mobileService(ledger, settings, gateway, http, readObject, reminders,routines);
+  const mobile = mobileService(ledger, settings, gateway, http, readObject, reminders,routines,scheduleIssuer);
   const server = createServer(async (req, res) => {
     const json = (status, value) => {
       res.writeHead(status, { "content-type": "application/json" });
@@ -187,7 +187,17 @@ export function pilotServer(ledger, settings, http = fetch) {
       finally { running=false; }
       if (more && !stopped) setImmediate(tick).unref();
     };
-    server.on("listening",() => { void tick(); timer=setInterval(tick,15000); timer.unref(); });
+    let checking=false;
+    async function checkCompanies() {
+      if (checking || stopped) return;
+      checking=true;
+      try {
+        for (let i=0;i<8 && !stopped;i++) if (!await mobile.tickCompany(() => stopped)) break;
+      } catch (error) { console.error("Company checks:",error.name); }
+      finally { checking=false; }
+    }
+    const poll=()=>{ void tick(); void checkCompanies(); };
+    server.on("listening",() => { poll(); timer=setInterval(poll,15000); timer.unref(); });
     server.on("close",() => { stopped=true; clearInterval(timer); reminders.stop(); });
   }
   return server;

@@ -219,3 +219,38 @@ it.each(["vi","en"])("shows the company limit before collecting new input in %s"
   companies.pop();
   expect(await open("pilot","add")).toEqual([...names.slice(0,7),t("add")]);
 });
+
+it.each([
+  ["vi",1,4,"0,000004"],
+  ["en",2,10001,"0.010001"],
+  ["vi",0,0,"0,00"],
+  ["en",1,null,null],
+  ["en",0,4,null],
+])("shows only complete earlier fees in %s with %s calls and %s micro USD", async(locale,modelCalls,providerCostMicros,amount)=>{
+  vi.stubGlobal("document",new Window().document);
+  document.body.innerHTML='<details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details>';
+  const pastOutcomes={total:2,accepted:1,rejected:1,abandoned:0,savedMinutes:null,modelCalls,providerCostMicros};
+  const data={id:"one",revision:5,profile:{name:"Studio",goal:"Test",source:"File"},history:[],tasks:[],pastOutcomes};
+  const api=async (_path,body)=>Response.json(body.action==="list"?{companies:[{id:"one",name:"Studio"}]}:data);
+  const reset=installCompany({el,api,locale,owner:()=>"alice"});
+  reset("pilot");
+  const panel=el("opc");
+  panel.open=true;
+  panel.ontoggle();
+  const studio=await vi.waitFor(()=>{
+    const button=Array.from(panel.querySelectorAll("button")).find(x=>x.textContent==="Studio");
+    expect(button).toBeTruthy();
+    return button;
+  });
+  studio.click();
+  const t=companyText(locale);
+  await vi.waitFor(()=>expect(panel.textContent).toContain(t("archived")));
+  const earlier=[...panel.querySelectorAll("details")].find(item=>item.querySelector("summary")?.textContent.includes(t("archived")));
+  if(amount===null) {
+    expect(earlier.textContent).toContain(t("unknownCosts"));
+    expect(earlier.textContent).not.toContain("USD");
+  } else {
+    expect(earlier.textContent).toContain(t("earlierCalls")+" · "+modelCalls);
+    expect(earlier.textContent).toContain("USD "+amount);
+  }
+});

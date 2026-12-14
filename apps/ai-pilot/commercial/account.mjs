@@ -1,9 +1,13 @@
+import { prepareLiveAccount } from "./live-account.mjs";
 import { SandboxInvitations } from "./enrollment.mjs";
 import { payosBilling } from "./payos.mjs";
+import { lookupAccounts } from "./account-lookup.mjs";
 import { exposure } from "./exposure.mjs";
-import { spendable, enabledModels } from "./allowance.mjs";
+import { spendable, enabledModels, windowsFor } from "./allowance.mjs";
 import { streamWork } from "./streaming.mjs";
 import { createRequire } from "node:module";
+import { requireDraft } from "./draft-contract.mjs";
+import { checkoutGeneration, checkoutView, paymentReported } from "./unpaid-checkout.mjs";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { ControlPlaneError, createControlPlaneClient } from "../../../electron/control-plane-client.mjs";
@@ -27,13 +31,29 @@ function visiblePlan(s, p) {
   const selected = enabledModels(s, p.models);
   return { ...p, models: selected, available: p.available && selected.length > 0 };
 }
+function subscriptionView(c, g) {
+  if (c?.currency !== "USD" || !c.subscription || !c.renew || c.state !== "active") return;
+  return digest(JSON.stringify([c.orderId, c.revision, c.nextPlan, c.nextAt, g?.id]));
+}
+function historicalPlans(s) {
+  const terms = new Map();
+  return ({ revision, plan }) => {
+    if (!terms.has(revision)) terms.set(revision, s.catalog.read(revision).plans);
+    return terms.get(revision).find((p) => p.id === plan);
+  };
+}
 function account(s, owner) {
+  const historical = historicalPlans(s);
   const g = s.current(owner);
+  const windows=g && windowsFor(s,g);
   const c = s.contract(owner);
+  const pending = c?.currency === "USD" && c.state === "pending";
+  const confirming = pending && paymentReported(s, c.session);
   const latest = s.catalog.read();
   const restart = s.restartable(c);
   const pinned = restart ? latest : s.catalog.read(c?.revision);
   const visible = pinned.plans.map((p, i) => visiblePlan(s, { ...p, available: latest.plans[i].available }));
+  const choices = g ? visible.find((p) => p.id === g.plan).models : enabledModels(s, s.availableModels?.() ?? models);
   const routines = !!s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_schedule_runs'");
   const routineJoin = routines ? "LEFT JOIN ai_schedule_runs z ON z.owner=r.owner AND z.id=r.id" : "";
   const kind = routines
@@ -47,30 +67,38 @@ function account(s, owner) {
     revision: latest.revision,
     contractRevision: pinned.revision,
     plans: visible,
-    models: g ? visible.find((p) => p.id === g.plan).models : enabledModels(s, models),
+    models: choices,
+    inventory: s.modelInventory?.() ?? [],
+    rates: s.modelRates?.(choices) ?? [],
     state: c?.state ?? "none",
     renew: c?.renew,
+    scheduledAction: c?.scheduledAction,
     nextAt: c?.nextAt,
-    nextPlan: c?.nextPlan,
+    subscriptionView: subscriptionView(c, g),
+    nextPlan: c?.renew ? c.nextPlan : null,
     subscribed: !!c?.subscription,
-    paddlePending:
-      c?.currency === "USD" && c.state === "pending"
-        ? {
-            plan: c.sku,
-            canResume: !c.subscription && (!!c.url || c.phase === "pending"),
-          }
-        : undefined,
+    checkoutView: confirming ? undefined : checkoutView(c),
+    checkoutGeneration: checkoutGeneration(s, owner),
+    paddlePending: pending
+      ? {
+          plan: c.sku,
+          canResume: !confirming && !c.subscription && (!!c.url || c.phase === "pending"),
+        }
+      : undefined,
     restart,
     period: g && {
       id: g.id,
       plan: g.plan,
+      concurrency: visible.find((p) => p.id === g.plan).concurrency,
       start: g.start,
       end: g.end,
       used: g.spent - g.pending,
       pending: g.pending,
       remaining: Math.max(0, g.credits - g.spent),
-      spendable: spendable(s, g, visible.find((p) => p.id === g.plan).models),
+      windows,
+      spendable: spendable(s, g, visible.find((p) => p.id === g.plan).models,windows),
       allowance: g.credits,
+      noticeAt: s.noticeAt(g),
       ceiling: g.ceiling,
       frozen: g.frozen,
     },
@@ -87,31 +115,34 @@ function account(s, owner) {
       WHERE r.owner=? ORDER BY r.created DESC LIMIT 100`,
       owner,
     ),
-    payments: s.all(
-      "SELECT o.currency,o.amount,p.plan,g.start,g.end,p.invoice,p.tax,p.frozen,r.resolution,r.subtotal FROM grants g JOIN orders o ON o.id=g.orderId JOIN ai_periods p ON g.id=p.grantId LEFT JOIN ai_retained r ON r.payment=g.payment WHERE g.owner=? ORDER BY g.start DESC",
-      owner,
-    ),
-    referrals: s.all(
-      "SELECT state,count(*) n,sum(c.amount) amount,sum(i.amount) recorded FROM ai_commissions c LEFT JOIN ai_payout_items i ON i.payment=c.payment WHERE affiliate=? GROUP BY state",
-      owner,
-    ),
-    referralTerms: s.referrals.policy(),
+    payments: s
+      .all(
+        `SELECT o.currency,o.amount,k.revision,p.plan,g.start,g.end,p.invoice,p.tax,p.frozen,r.resolution,r.subtotal,r.tax AS retainedTax
+       FROM grants g JOIN orders o ON o.id=g.orderId JOIN ai_contracts k ON k.orderId=g.orderId
+       JOIN ai_periods p ON g.id=p.grantId LEFT JOIN ai_retained r ON r.payment=g.payment
+       WHERE g.owner=? ORDER BY g.start DESC`,
+        owner,
+      )
+      .map((row) => {
+        if (row.currency !== "USD") return row;
+        const { name, amount } = historical(row);
+        return { ...row, name, amount };
+      }),
+    ...s.referrals.statement(owner),
     attributed: !!s.get("SELECT 1 FROM opc_referrals WHERE buyer=?", owner),
   };
 }
+const retryablePayment = "state='review' AND kind IN ('transaction.paid','transaction.completed','transaction.updated')";
 function dashboard(s, admin) {
   const rows = s.all(
     `SELECT k.revision,p.plan,p.fee,p.frozen,c.amount,c.state,r.subtotal FROM ai_periods p JOIN grants g ON g.id=p.grantId JOIN ai_contracts k ON k.orderId=g.orderId JOIN orders o ON o.id=g.orderId AND o.currency='USD' LEFT JOIN ai_commissions c ON c.payment=g.payment LEFT JOIN ai_retained r ON r.payment=g.payment`,
   );
   const total = s.get("SELECT coalesce(sum(cost),0) AS amount FROM requests WHERE state='settled'").amount;
   const holds = s.all(
-    `SELECT r.owner,r.id,r.created,e.generation,e.reported,a.held,q.attempts,q.nextAt FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id LEFT JOIN ai_retries q ON q.owner=r.owner AND q.request=r.id WHERE r.state='held'`,
+    `SELECT r.owner,r.id,r.created,e.generation,e.reported,a.held,x.observed,q.attempts,q.nextAt FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id LEFT JOIN ai_retries q ON q.owner=r.owner AND q.request=r.id LEFT JOIN ai_cost_excess x ON x.owner=r.owner AND x.request=r.id WHERE r.state='held'`,
   );
-  const terms = new Map();
-  const amount = ({ revision, plan }) => {
-    if (!terms.has(revision)) terms.set(revision, s.catalog.read(revision).plans);
-    return terms.get(revision).find((p) => p.id === plan).amount;
-  };
+  const historical = historicalPlans(s);
+  const amount = (row) => historical(row).amount;
   const gross = rows.reduce((n, r) => n + amount(r), 0);
   const processing = rows.some((r) => r.fee === null) ? null : rows.reduce((n, r) => n + r.fee, 0);
   const referral = rows.reduce((n, r) => n + (r.amount ?? 0), 0);
@@ -132,14 +163,16 @@ function dashboard(s, admin) {
     },
     holds,
 
+    notices: s.noticePolicy(),
     controls: s.all("SELECT * FROM ai_controls"),
     accounts:
       s.all(`SELECT c.owner,c.state,c.retired,g.payment,g.start,g.end,p.plan,p.frozen,g.credits,g.spent,p.fee,p.tax,k.state provisioning,k.hash,
      (SELECT sum(a.held) FROM allocations a JOIN requests r ON a.owner=r.owner AND a.request=r.id WHERE a.grantId=g.id AND r.state='held') pending
      FROM ai_contracts c LEFT JOIN grants g ON g.orderId=c.orderId LEFT JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_keys k ON k.grantId=g.id ORDER BY g.spent DESC LIMIT 200`),
-    events: s.all("SELECT id,kind,state,attempts FROM ai_events WHERE state<>'processed' LIMIT 100"),
+    events: s.all(`SELECT id,kind,state,attempts,(${retryablePayment}) retryable FROM ai_events
+      WHERE state<>'processed' ORDER BY retryable DESC,rowid LIMIT 100`),
     catalog: s.catalog.read(),
-    models,
+    models: [...new Set([...(s.availableModels?.() ?? models), ...s.catalog.read().plans.flatMap(p => p.models)])].filter(m => m !== "*"),
     policy: s.referrals.policy(),
     adjustments: s.all(
       `SELECT r.*,p.frozen,g.spent,c.amount eligibleCommission,i.amount recorded FROM ai_retained r JOIN grants g ON g.payment=r.payment JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_commissions c ON c.payment=r.payment LEFT JOIN ai_payout_items i ON i.payment=r.payment ORDER BY p.frozen DESC,r.rowid DESC LIMIT 100`,
@@ -149,7 +182,17 @@ function dashboard(s, admin) {
     history: s.all("SELECT * FROM ai_history ORDER BY id DESC LIMIT 50"),
   };
 }
-export function accountServer(
+export async function liveAccountServer(s, raw, env, ai, { client, http } = {}) {
+  const { config, payments } = await prepareLiveAccount(s, raw, env, ai, http);
+  return { server: createAccount(s, config, payments, ai, client), payments, owners: config.owners };
+}
+
+export function accountServer(s, config, billing, ai, client) {
+  check(s.environment === "sandbox", "staging_only");
+  return createAccount(s, config, billing, ai, client);
+}
+
+function createAccount(
   s,
   config,
   billing,
@@ -157,20 +200,29 @@ export function accountServer(
   client = createControlPlaneClient({ baseURL: config.accounts }),
 ) {
   check(
-    s.environment === "sandbox" &&
-      new URL(config.origin).protocol === "https:" &&
+    new URL(config.origin).protocol === "https:" &&
       new URL(config.origin).origin === config.origin,
     "staging_only",
   );
-  const vn = payosBilling(s, { ...billing.payos, origin: config.origin });
+  const live = s.environment === "live";
+  const vn = live ? null : payosBilling(s, { ...billing.payos, origin: config.origin });
   const sessions = mobileSessions(s.db);
+  const accepting = () => !live || s.get(
+    "SELECT count(*) n FROM ai_controls WHERE paused=0 AND scope IN ('checkout','inference','provision')",
+  ).n === 3;
   const files = new Map([
     ["/", "index.html"],
     ["/account.js", "account.js"],
+    ["/account-lookup-ui.js", "account-lookup-ui.js"],
     ["/payos-ui.js", "payos-ui.js"],
+    ["/rate-ui.js", "rate-ui.js"],
+    ["/economics.js", "economics.js"],
     ["/usage-ui.js", "usage-ui.js"],
     ["/work-ui.js", "work-ui.js"],
+    ["/memory-ui.js", "memory-ui.js"],
     ["/recurring-ui.js", "recurring-ui.js"],
+    ["/workbook.js", "workbook.js"],
+    ["/sheet-ui.js", "sheet-ui.js"],
     ["/sheet-worker.js", "sheet-worker.js"],
     ["/account.css", "account.css"],
     ["/checkout", "checkout.html"],
@@ -193,7 +245,8 @@ export function accountServer(
       const path = requestUrl.pathname;
       if (req.method === "GET" && requestUrl.searchParams.has("_ptxn") && path !== "/checkout") {
         const transaction = requestUrl.searchParams.get("_ptxn");
-        if (!/^txn_[a-z0-9]{26}$/.test(transaction)) throw new Fault(400, "invalid_transaction");
+        if (requestUrl.searchParams.getAll("_ptxn").length !== 1 || !/^txn_[a-z0-9]{26}$/.test(transaction))
+          throw new Fault(400, "invalid_transaction");
         res.writeHead(303, { Location: "/checkout?_ptxn=" + transaction });
         return res.end();
       }
@@ -205,7 +258,12 @@ export function accountServer(
       if (req.method === "GET" && files.has(path)) {
         const file = files.get(path);
         if (path.startsWith("/checkout")) {
-          check(/^test_[a-zA-Z0-9]+$/.test(config.clientToken), "sandbox_token");
+          if (live) {
+            check(/^live_[a-zA-Z0-9]+$/.test(config.clientToken), "client_token");
+            const ids = requestUrl.searchParams.getAll("_ptxn");
+            if (path === "/checkout" && ids.length && (ids.length !== 1 || !/^txn_[a-z0-9]{26}$/.test(ids[0])))
+              throw new Fault(400, "invalid_transaction");
+          } else check(/^test_[a-zA-Z0-9]+$/.test(config.clientToken), "sandbox_token");
           res.setHeader(
             "Content-Security-Policy",
             "default-src 'self'; script-src 'self' https://cdn.paddle.com; frame-src https://*.paddle.com; style-src 'self' 'unsafe-inline'; connect-src https://*.paddle.com; frame-ancestors 'none'; base-uri 'none'",
@@ -217,11 +275,23 @@ export function accountServer(
           { html: "text/html", js: "text/javascript", css: "text/css" }[file.split(".")[1]] +
             "; charset=utf-8",
         );
-        return res.end(file === "checkout.js" ? data.replace("TEST_CLIENT_TOKEN", config.clientToken) : data);
+        if (file === "checkout.js") return res.end(data.replace("PADDLE_CLIENT_TOKEN", config.clientToken));
+        if (live && file === "checkout.html") return res.end(data
+          .replace("Paddle Sandbox", "Paddle")
+          .replace("Thanh toán thử nghiệm. Chỉ dùng phương thức thử của Paddle.",
+            "Thanh toán thật qua Paddle. Kiểm tra tổng tiền, thuế và kỳ gia hạn trước khi xác nhận."));
+        if (live && file === "index.html") return res.end(data
+          .replace(/<!--sandbox-->[\s\S]*?<!--end-sandbox-->/g, "")
+          .replace("AI · Thử nghiệm riêng", "AI · Thanh toán thật")
+          .replace("Quản lý thử nghiệm", "Quản lý gói AI")
+          .replace("Nhập email được mời.", config.liveAccess === "verified" ? "Nhập email của bạn." : "Nhập email được mời."));
+        return res.end(data);
       }
       if (req.method === "GET" && path === "/plans") {
         const catalog = s.catalog.read();
-        return json({ ...catalog, plans: catalog.plans.map((p) => visiblePlan(s, p)) });
+        const open = accepting() && (!live || config.liveAccess === "verified");
+        return json({ ...catalog, plans: catalog.plans.map((p) =>
+          visiblePlan(s, { ...p, available: open && p.available })) });
       }
       if (req.method === "GET" && path === "/health") return json({ ok: true, environment: s.environment });
       if (req.method !== "POST") return json({ error: "not_found" }, 404);
@@ -277,6 +347,7 @@ export function accountServer(
       const view = digest("commercial-view:" + hash);
       if ((path !== "/account" || body.view !== undefined) && body.view !== view)
         throw new Fault(409, "view_changed");
+      if (path === "/draft") delete body.view;
       if (path === "/logout") {
         sessions.revoke(res, hash);
         if (client.signOut) {
@@ -296,19 +367,25 @@ export function accountServer(
         return user;
       };
       const user = await authorize();
-      if (path === "/account")
+      if (path === "/account") {
+        const contract = s.contract(owner);
+        const managed = contract?.subscription && !s.restartable(contract);
         return json({
-          payos: vn.view(owner),
+          environment: s.environment,
+          accepting: accepting() && (!live || !!managed || config.owners.canCheckout(owner)),
+          payos: vn?.view(owner),
           ...account(s, owner),
           view,
           email: user.email,
           admin: owner === config.admin,
           scheduling: !!ai.recurring && owner !== config.admin,
 
-          code: s.referrals.code(owner),
+          code: live ? undefined : s.referrals.code(owner),
         });
+      }
       if (path === "/admin") {
         if (owner !== config.admin) throw new Fault(403, "admin_only");
+        if (body.action === "lookup") return json(lookupAccounts(s, body));
         if (body.action === "funding") {
           const result = await ai.funding();
           await authorize();
@@ -317,6 +394,8 @@ export function accountServer(
         if (body.action) {
           check(body.confirm === body.action + ":" + body.subject, "confirmation");
           const { subject, action } = body;
+          if (live && ["payosRates", "policy", "approve", "paid"].includes(action))
+            throw new Fault(403, "not_available");
           if (["pause", "resume"].includes(action)) {
             check(
               [
@@ -324,9 +403,11 @@ export function accountServer(
                 "checkout",
                 "inference",
                 ...config.owners.map((o) => "owner:" + o),
-                ...models.map((m) => "model:" + m),
+                ...(s.availableModels?.() ?? models).map((m) => "model:" + m),
+                ...s.all("SELECT scope FROM ai_controls WHERE scope LIKE 'model:%'").map(r => r.scope),
               ].includes(subject),
             );
+            let verifyResume;
             if (action === "resume" && subject === "checkout") {
               check(typeof billing.preflight === "function", "preflight_required");
               const lastControl = () =>
@@ -335,11 +416,16 @@ export function accountServer(
                   subject,
                 ).id;
               const revision = lastControl();
+              const catalogRevision = s.catalog.read().revision;
               await billing.preflight();
               await authorize();
-              check(lastControl() === revision, "control_changed");
+              verifyResume = () => {
+                check(lastControl() === revision, "control_changed");
+                check(s.catalog.read().revision === catalogRevision, "stale_catalog");
+              };
             }
             s.ledger.tx(() => {
+              verifyResume?.();
               s.run(
                 "INSERT INTO ai_controls VALUES(?,?) ON CONFLICT(scope) DO UPDATE SET paused=excluded.paused",
                 subject,
@@ -355,6 +441,17 @@ export function accountServer(
             const r = s.get("SELECT owner,request FROM ai_evidence WHERE generation=?", subject);
             check(r);
             await ai.reconcile(r.owner, r.request);
+          } else if (action === "retryPayment") {
+            check(typeof subject === "string" && Number.isSafeInteger(body.attempts), "payment_review");
+            s.ledger.tx(() => {
+              const queued = s.run(
+                `UPDATE ai_events SET state='retry',nextAt=0 WHERE id=? AND attempts=? AND ${retryablePayment}`,
+                subject,
+                body.attempts,
+              );
+              check(queued.changes === 1, "payment_review");
+              s.audit(action, subject, { owner, attempts: body.attempts });
+            });
           } else if (action === "preserve") {
             await billing.release(subject, body.evidence, owner, authorize);
           } else if (action === "rate") {
@@ -363,6 +460,8 @@ export function accountServer(
             s.catalog.publish(owner, subject, body.plans);
           } else if (action === "payosRates") {
             vn.publish(owner, subject, body.revision, body.prices);
+          } else if (action === "notices") {
+            s.publishNotices(owner, subject, body.thresholds);
           } else if (action === "policy") {
             s.referrals.publish(owner, subject, body.terms);
           } else if (action === "approve") {
@@ -373,11 +472,13 @@ export function accountServer(
           } else throw new Fault(400, "unknown_control");
         }
         const data = dashboard(s, owner);
+        if (live) return json({ ...data, policy: undefined, environment: "live" });
         const payosSummary = vn.summary();
         if (payosSummary.some((row) => row.status === "paid")) data.totals.estimate = null;
         return json({ ...data, payosRates: vn.rates(), payosSummary });
       }
       check(config.owners.includes(owner), "staging_only");
+      if (live && (path === "/payos" || path === "/referral")) throw new Fault(403, "not_available");
       if (path === "/payos") return json(await vn.checkout(owner, body, authorize));
       if (path === "/checkout" || path === "/manage")
         check(s.contract(owner)?.currency !== "VND", "checkout_in_review");
@@ -421,14 +522,45 @@ export function accountServer(
         }
         return json(await ai.work(owner, body, authorize));
       } else if (path === "/draft") {
+        requireDraft(body, false, ai.supportsDraftRevisions);
         const result = await ai.draft(owner, body, authorize);
         await authorize();
         return json(result);
-      } else if (path === "/checkout")
-        return json({ url: await billing.checkout(owner, user.email, body.plan, authorize, body.revision) });
-      else if (path === "/manage")
-        return json({ url: await billing.manage(owner, body.action, body.plan, authorize, body.revision) });
-      else throw new Fault(404, "not_found");
+      } else if (path === "/cancel-checkout") {
+        await billing.cancelCheckout(owner, body.checkoutView, authorize);
+      } else if (path === "/checkout") {
+        const verifySelection = () => {
+          check(body.checkoutGeneration === checkoutGeneration(s, owner), "subscription_changed");
+          const c = s.contract(owner);
+          const stamp = checkoutView(c);
+          if (body.checkoutView !== undefined) check(body.checkoutView === stamp, "subscription_changed");
+          else if (stamp) check(c.sku === body.plan && c.revision === (body.revision ?? 1), "subscription_changed");
+        };
+        verifySelection();
+        const confirm = async () => {
+          const current = await authorize();
+          verifySelection();
+          return current;
+        };
+        return json({ url: await billing.checkout(owner, user.email, body.plan, confirm, body.revision) });
+      } else if (path === "/manage") {
+        const verifySelection = () => {
+          if (body.action === "portal") return;
+          const c = s.contract(owner);
+          const stamp = subscriptionView(c, s.current(owner));
+          check(stamp && body.subscriptionView === stamp, "subscription_changed");
+          if (body.action === "change") {
+            const plan = s.catalog.read(c.revision).plans.find((p) => p.id === body.plan);
+            check(plan && plan.amount === body.amount, "subscription_changed");
+          }
+        };
+        verifySelection();
+        const confirm = async () => {
+          await authorize();
+          verifySelection();
+        };
+        return json({ url: await billing.manage(owner, body.action, body.plan, confirm, body.revision) });
+      } else throw new Fault(404, "not_found");
       return json({ ok: true });
     } catch (error) {
       if (error instanceof ControlPlaneError) {

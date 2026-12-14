@@ -42,6 +42,22 @@ function fixture(t) {
   return { env, paths, payment, grant, status };
 }
 
+test("read-only catalog inspection preserves a bound checkpoint and cannot authorize a writer", posix, (t) => {
+  const { env, status } = fixture(t);
+  const prior = status().id;
+  const inspection = acquireLedger(env.AI_EXPORT, env.AI_AUTHORITY, "inspect");
+  try {
+    assert.equal(inspection.db.prepare("SELECT environment FROM ai_authority WHERE singleton=1").get().environment, "sandbox");
+    assert.throws(() => inspection.db.exec("DELETE FROM ai_catalog"), /readonly/);
+    assert.throws(() => acquireLedger(env.AI_EXPORT, env.AI_AUTHORITY, "serve"), /locked/);
+  } finally {
+    inspection.finish();
+  }
+  assert.equal(status().id, prior);
+  assert.throws(() => acquireLedger(env.AI_EXPORT, env.AI_AUTHORITY, "serve"), /independent_checkpoint_required/);
+  commercialLedger(env, "serve").finish();
+});
+
 test("restore a clean generation without the old host, require review, preserve debits, holds and revocations", posix, (t) => {
   const { env, paths, payment, grant, status } = fixture(t);
   const prior = status().id;

@@ -111,3 +111,53 @@ test("late original-price renewal retains the following plan change", async () =
   assert.equal(s.current("buyer").credits, 10000000);
   assert.equal(s.contract("buyer").nextPlan, "super");
 });
+
+for (const [kind, status] of [
+  ["transaction.completed", "paid"],
+  ["transaction.completed", "ready"],
+  ["transaction.paid", "ready"],
+  ["transaction.updated", "paid"],
+]) {
+  test(kind + " waits for completed readback from " + status + " and grants once", async (ctx) => {
+    const { s, b, t, checkout, event } = fixture();
+    ctx.after(() => s.db.close());
+    await checkout();
+    const receipt = event(kind);
+    b.accept(...receipt);
+    t.status = status;
+    t.subscription_id = null;
+    const before = Date.now();
+    await b.drain();
+    const first = () => s.get("SELECT state,attempts,nextAt FROM ai_events WHERE id=?", id("evt"));
+    assert.equal(first().state, "queued");
+    assert.equal(first().attempts, 1);
+    assert.ok(first().nextAt > before);
+    assert.equal(s.current("buyer"), undefined);
+    s.run("UPDATE ai_events SET nextAt=?", Date.now() + 60000);
+    b.accept(...receipt);
+    await b.drain();
+    assert.equal(first().attempts, 1);
+    t.status = "completed";
+    t.subscription_id = id("sub");
+    s.run("UPDATE ai_events SET nextAt=0");
+    await b.drain();
+    assert.equal(first().state, "processed");
+    assert.equal(s.active("buyer").credits, plans[0].allowance);
+    b.accept(...event("transaction.completed", 2));
+    await b.drain();
+    assert.equal(s.get("SELECT count(*) n FROM ai_events WHERE state='processed'").n, 2);
+    assert.equal(s.get("SELECT count(*) n FROM grants").n, 1);
+  });
+}
+
+test("an outstanding payment failure does not require a completed transaction", async (ctx) => {
+  const { s, b, t, checkout, event } = fixture();
+  ctx.after(() => s.db.close());
+  await checkout();
+  t.status = "past_due";
+  t.subscription_id = null;
+  b.accept(...event("transaction.payment_failed"));
+  await b.drain();
+  assert.equal(s.get("SELECT state FROM ai_events").state, "processed");
+  assert.equal(s.current("buyer"), undefined);
+});

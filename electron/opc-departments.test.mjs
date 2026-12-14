@@ -1581,3 +1581,17 @@ it("keeps owner budgets distinct from profile figures, measured outcomes and tea
   expect(reviewAdvice({answer},false,offer,goal,profile,undefined,null).replaced).toEqual(["decision"]);
   expect(reviewNarrative({decision:answer},false,offer,goal,profile).replaced).toEqual(["decision"]);
 });
+
+it.each([
+  ["Alice", "Alice, thank you for your time.", true],
+  ["Malice", "Alice, thank you for your time.", false],
+  ["Alice with a $50 budget", "Alice, thank you for your $50.", false],
+])("limits saved contact names to the requested draft recipient %s",async(recipient,reply,ok)=>{
+  const request="Write a thank-you to "+recipient+" and prepare a workshop outline.";
+  const {store,execute,page}=await setup([],request,undefined,{private:{p0:"draft",p1:"draft"}},undefined,{...profile,customer:"Alice"});
+  page.privateDraft=reply;
+  const {objective}=(await store.run(execute)).data;
+  const draft=objective.answers.find(a=>a.key==="draft");
+  expect(draft.warnings).toEqual(ok?[]:["unverified_reference"]);
+  expect(draft.deliverable===reply).toBe(ok);
+});

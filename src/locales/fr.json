@@ -335,6 +335,7 @@
   "kenGoal.company.introLocal": "Utilisez uniquement les données d'échantillon. Les entreprises sont partagées entre tous les comptes StartupBot et espaces de travail sous cette connexion d'ordinateur.",
   "kenGoal.company.localNote": "Aperçu local · Partagé entre les comptes sur cette connexion d'ordinateur · Pas de synchronisation téléphonique",
   "kenGoal.company.policyLocal": "Les modèles ci-dessous s'exécutent sans IA. À revoir avant utilisation.",
+  "kenGoal.company.replacePrivate": "L’enregistrement efface la liste des tâches en cours. Cet ordinateur conserve les statistiques de résultats, jusqu’à 4 profils précédents et jusqu’à 5 objectifs de Ken avec leurs brouillons. Révoquez l’accès pour effacer la source et l’historique.",
   "kenGoal.company.replace": "L’enregistrement efface les brouillons actuels et conserve les statistiques de résultats et jusqu’à quatre entrées antérieures. Révoquez l’accès pour effacer la source et l’historique.",
   "kenGoal.company.yes": "Oui",
   "kenGoal.company.no": "Non",

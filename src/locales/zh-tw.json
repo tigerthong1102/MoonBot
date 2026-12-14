@@ -335,6 +335,7 @@
   "kenGoal.company.introLocal": "僅使用範例資料。公司會在本電腦登入下的所有 StartupBot 帳戶和工作空間中共用。",
   "kenGoal.company.localNote": "本機預覽 · 在本電腦登入下的所有帳戶中共用 · 不同步至手機",
   "kenGoal.company.policyLocal": "下方的模板將在不使用 AI 的情況下執行。使用前請加以檢視。",
+  "kenGoal.company.replacePrivate": "儲存後會清空目前的工作清單。這台電腦會保留結果統計資料、最多 4 份過往檔案，以及 Ken 的最多 5 個目標和相關草稿。若要清除來源和歷史記錄，請撤銷存取權限。",
   "kenGoal.company.replace": "儲存將清除目前的草稿，但會保留結果統計數據及最多四筆早期的記錄。撤銷操作將刪除來源與歷史紀錄。",
   "kenGoal.company.yes": "是",
   "kenGoal.company.no": "否",

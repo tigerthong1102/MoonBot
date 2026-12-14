@@ -31,6 +31,8 @@ const labels = {
   preview:["Review setup","Xem lại thiết lập"],save:["Approve and save","Duyệt và lưu"],edit:["Edit","Chỉnh sửa"],
   policy:["Template v1 · Planning, sales and marketing drafts on demand. No app access, sending or publishing. Daily checks are optional. No AI calls or paid tools.",
     "Mẫu v1 · Lập kế hoạch, soạn bản nháp bán hàng và tiếp thị khi bạn yêu cầu. Không kết nối ứng dụng, gửi, đăng bài hay gọi AI và công cụ trả phí. Bạn có thể bật lịch kiểm tra."],
+  replacePrivate:["Saving clears the current task list. This computer keeps outcome statistics, up to 4 earlier profiles and up to 5 Ken goals, including their drafts. Revoke access to erase the source and history.",
+    "Khi bạn lưu, danh sách công việc hiện tại sẽ được xóa. Máy này vẫn giữ thống kê kết quả, tối đa 4 hồ sơ trước và 5 mục tiêu Ken cùng các bản nháp của từng mục tiêu. Thu hồi quyền truy cập để xóa nguồn và lịch sử."],
   replace:["Saving clears current drafts, retaining outcome statistics and up to four earlier records. Revoke to erase the source and history.",
     "Lưu sẽ xóa bản nháp hiện tại, giữ thống kê kết quả và tối đa bốn hồ sơ trước. Thu hồi để xóa nguồn và lịch sử."],
   brief:["Daily brief","Bản tin hôm nay"],sales:["Sales reply","Phản hồi khách hàng"],marketing:["Campaign","Chiến dịch"],week:["First week","Tuần đầu tiên"],

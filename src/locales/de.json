@@ -335,6 +335,7 @@
   "kenGoal.company.introLocal": "Nur Beispieldaten verwenden. Unternehmen werden über alle StartupBot-Konten und Arbeitsbereiche unter dieser Computer-Anmeldung geteilt.",
   "kenGoal.company.localNote": "Lokale Vorschau · Über Konten auf diesem Computer-Login geteilt · Keine Telefonsynchronisation",
   "kenGoal.company.policyLocal": "Die folgenden Vorlagen laufen ohne KI. Bitte überprüfen Sie diese vor der Nutzung.",
+  "kenGoal.company.replacePrivate": "Beim Speichern wird die aktuelle Aufgabenliste geleert. Auf diesem Computer bleiben die Ergebnisstatistik, bis zu 4 frühere Profile und bis zu 5 Ziele von Ken samt Entwürfen erhalten. Widerrufe den Zugriff, um die Quelle und den Verlauf zu löschen.",
   "kenGoal.company.replace": "Beim Speichern werden aktuelle Entwürfe gelöscht. Ergebnisstatistiken und bis zu vier frühere Einträge bleiben erhalten. Widerrufen Sie die Freigabe, um Quelle und Verlauf zu löschen.",
   "kenGoal.company.yes": "Ja",
   "kenGoal.company.no": "Nein",

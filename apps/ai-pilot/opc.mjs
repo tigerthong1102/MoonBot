@@ -195,7 +195,6 @@ export function companyStore(db, {localOnly = false} = {}) {
       history.archive(owner,id,state.tasks,now);
       state.history = [state.profile,...state.history].slice(0,4);
       if (state.profile.name!==profile.name) delete state.location;
-      delete state.skills;
       state.profile = profile;
       retireObjective(state);
       delete state.plan;
@@ -211,6 +210,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       delete state.previousGoals;
       delete state.olderGoalUsage;
       delete state.location;
+      delete state.skills;
       history.clear(owner,id);
       state.history = [];
       delete state.schedule;

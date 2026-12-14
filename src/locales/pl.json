@@ -335,6 +335,7 @@
   "kenGoal.company.introLocal": "Użyj tylko danych próbnych. Firmy są udostępniane dla wszystkich kont StartupBot i przestrzeni roboczych pod tym logowaniem komputerowym.",
   "kenGoal.company.localNote": "Lokalny podgląd · Udostępnione między kontami na tym logowaniu komputerowym · Brak synchronizacji telefonicznej",
   "kenGoal.company.policyLocal": "Szablony poniżej działają bez AI. Przeglądaj przed użyciem.",
+  "kenGoal.company.replacePrivate": "Zapisanie zmian wyczyści bieżącą listę zadań. Na tym komputerze pozostaną statystyki wyników, maksymalnie 4 poprzednie profile i maksymalnie 5 celów Kena wraz ze szkicami. Aby usunąć źródło i historię, cofnij dostęp.",
   "kenGoal.company.replace": "Zapisanie czyści obecne szkice, zachowując statystyki wyników i do czterech wcześniejszych rekordów. Odwołaj, aby usunąć źródło i historię.",
   "kenGoal.company.yes": "Tak",
   "kenGoal.company.no": "Nie",

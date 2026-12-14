@@ -71,6 +71,7 @@
   "kenGoal.company.introLocal": "Use apenas dados de amostra. Empresas são compartilhadas entre todas as contas StartupBot e espaços de trabalho sob este login de computador.",
   "kenGoal.company.localNote": "Pré-visualização local · Compartilhado entre contas neste login de computador · Sem sincronização de telefone",
   "kenGoal.company.policyLocal": "Os modelos abaixo executam sem IA. Revise antes de usar.",
+  "kenGoal.company.replacePrivate": "Ao salvar, a lista de tarefas atual será apagada. Este computador mantém as estatísticas de resultados, até 4 perfis anteriores e até 5 metas do Ken com os respectivos rascunhos. Revogue o acesso para apagar a fonte e o histórico.",
   "kenGoal.company.replace": "Salvar limpa os rascunhos atuais, mantendo estatísticas de resultado e até quatro registros anteriores. Revogar apaga a fonte e o histórico.",
   "kenGoal.company.yes": "Sim",
   "kenGoal.company.no": "Não",

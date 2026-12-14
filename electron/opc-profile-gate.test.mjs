@@ -56,3 +56,29 @@ it("keeps private inputs and ignores out-of-order translations when switching pr
   expect(fields.every((field,i)=>field.isConnected && field.value==="input-"+i)).toBe(true);
   expect(page.company.run.mock.calls.every(([body])=>Object.keys(body).sort().join()==="action,locale")).toBe(true);
 });
+
+it.each(Object.keys(languages))("shows the private retention notice before approving a profile edit in %s",async locale=>{
+  const {installCompany}=await import("../apps/ai-pilot/opc-ui.js");
+  const {goalText,setGoalLabels}=await import("./opc-goal-view.js");
+  const labels=nativeText.kenLabels(locale);
+  setGoalLabels(labels);
+  const t=key=>labels[locale]["kenGoal.company."+key];
+  vi.stubGlobal("document",new Window().document);
+  document.body.innerHTML='<details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details>';
+  const el=id=>document.getElementById(id);
+  const panel=el("opc");
+  const profile={locale,name:"Studio",stage:"existing",template:"agency",goal:"Test",source:"File",product:"Posters",audience:"Artists"};
+  const api=async (_path,body)=>Response.json(body.action==="list"?{companies:[{id:"one",name:profile.name}]}:{
+    id:"one",revision:1,profile,history:[],tasks:[],
+  });
+  installCompany({el,api,locale,goalText,owner:()=>"desktop",localOnly:true,privateProfile:true})("pilot");
+  panel.open=true;
+  panel.ontoggle();
+  for (const text of [profile.name,t("edit"),t("preview")]) {
+    const find=()=>Array.from(panel.querySelectorAll("button")).find(b=>b.textContent===text);
+    await vi.waitFor(()=>expect(find()).toBeTruthy());
+    find().click();
+  }
+  expect(panel.textContent).toContain(t("replacePrivate"));
+  expect(panel.textContent).not.toContain(t("replace"));
+});

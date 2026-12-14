@@ -117,7 +117,7 @@ export function localObjectives(http,execute) {
       if (action==="kenMeasure") return save({...objective,measurements:observe(objective,body)});
       const planning=action==="kenPlan",correcting=action==="kenCorrect";
       const auto=planning && body.autoTeam===true;
-      let direct=body.direct===true;
+      let direct=body.direct===true,privateAdvice=false;
       if (body.direct!==undefined) check(direct && auto && body.followUp===undefined && body.publicResearch===undefined && body.departmentModels===undefined,"opc_invalid");
       let correction;
       const meeting=action==="kenMeet";
@@ -153,7 +153,8 @@ export function localObjectives(http,execute) {
             check(last.model===model && last.digest,"opc_invalid");
             digest=last.digest;
             outcome=reportedOutcome(measurement);
-            direct=last.direct===true && last.advisory===true;
+            privateAdvice=last.advisory===true && last.independent===true;
+            direct=privateAdvice || (last.direct===true && last.advisory===true);
             if (last.advisory && !last.summary?.replaced?.length) previousDecision=last.summary?.decision;
             priorVariable=last.variable;
             reuse=reusableTeam(last);
@@ -244,7 +245,8 @@ export function localObjectives(http,execute) {
       }
       let split;
       if (auto) {
-        const selection=direct?
+        const selection=privateAdvice?
+          {roles:[],lead:"ken",missing:[],found:[],independent:true}:direct?
           {roles:[],lead:"ken",missing:[],found:companySearch(objective.goal,record.profile)}:
           objective.reuse??await assemble(ask,objective.goal,record.profile,objective.outcome);
         const {missing,found,source,lead}=selection;
@@ -264,7 +266,7 @@ export function localObjectives(http,execute) {
             " Trả lời riêng cho chủ đề này. Không đưa ra con số, khoảng ước lượng, giá hay thời hạn ngoài dữ kiện trong câu hỏi.":
             " Stay on this topic. Do not introduce figures, ranges, prices or deadlines absent from the question."):"";
           const proposal=split??await ask("ken",guidance+limits,
-            independent?{goal:objective.goal}:{goal:objective.goal,product,audience,stage,found,previousDecision,outcome,locality:objective.locality},
+            independent?{goal:objective.goal,previousDecision,outcome}:{goal:objective.goal,product,audience,stage,found,previousDecision,outcome,locality:objective.locality},
             outcome?["change","check"]:["answer"]);
           const answer=outcome?proposal.change+"\n"+proposal.check:proposal.answer;
           if (independent) objective={...objective,independent,locality:undefined};

@@ -1369,6 +1369,32 @@ it.each([
   expect(approval.data?.objective?.status==="accepted").toBe(valid);
 });
 
+it("keeps measured independent advice private through adaptation and the next question",async()=>{
+  const {store,execute,plan,calls,page}=await setup("ken","How should I test demand?",undefined,{company:"omit"});
+  const accepted=(await store.run({...execute,action:"kenAccept",checkedFacts:true})).data;
+  const measured=(await store.run({...execute,revision:accepted.revision,action:"kenMeasure",
+    metric:"tests",target:5,actual:3,source:"Private entry",confirmMeasurement:true})).data;
+  page.reply="Try a clearer invitation.";
+  const next=(await store.run({...plan,revision:measured.revision,followUp:execute.objective})).data;
+  expect(next.objective).toMatchObject({independent:true,found:[],limit:1});
+  expect(calls.at(-1).data).toEqual({goal:plan.goal,previousDecision:accepted.objective.summary.decision,
+    outcome:{metric:"tests",target:5,actual:3,gap:2,reported:true}});
+  page.draftState="summary";
+  const turn=await store.run({...execute,action:"kenMeet",target:"ken",question:"Summarize.",objective:next.objective.id,revision:next.revision,limit:2});
+  expect(turn.data.objective.room.at(-1).status).toBe("answered");
+  expect(calls).toHaveLength(4);
+  expect(JSON.stringify(calls.slice(2))).not.toMatch(/Private entry|Original animation|Travelers|Test animation demand/);
+});
+
+it("allows an owner-named customer only in advice, never on the strength of a saved note",async()=>{
+  const {reviewAdvice,reviewNarrative}=await import("./opc-results.mjs");
+  const answer="Alice, thank you for your time.",customer={customer:"Alice"},offer=()=>false;
+  const advice=request=>reviewAdvice({answer},false,offer,"Note about Alice",customer,undefined,request);
+  expect(advice("Thank ALICE.").decision).toBe(answer);
+  expect(advice("Thank Malice.").replaced).toEqual(["decision"]);
+  expect(reviewNarrative({decision:answer},false,offer,"Thank Alice.",customer).replaced).toEqual(["decision"]);
+});
+
 it("adapts direct advice in one call and keeps only the current counts in follow-up questions",async()=>{
   const {store,execute,plan,calls,page,sources}=await setup("ken","How should I check demand?",undefined,undefined,{direct:true});
   const accepted=(await store.run({...execute,action:"kenAccept",checkedFacts:true})).data;

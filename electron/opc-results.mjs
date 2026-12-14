@@ -71,7 +71,7 @@ export function reviewAdvice({answer},vi,offer,goal,profile,outcome,ownerRequest
   const unsupported=value=>offer(value) || unsupportedFigure(outcome?value:outsideLocation(value,location),sources) || /(?:…|\.{3})\s*$/u.test(value);
   const commercialClaim=/(?:^|[^\p{L}])(?:offer(?:ing|ed|s)?|charg(?:e|es|ed|ing)|quot(?:e|es|ed|ing)|sell(?:s|ing)?|sold|pric(?:e|es|ed|ing)|revenue|profit|doanh thu|lợi nhuận|bán|báo giá|chào giá|thu phí|giá bán)(?!\p{L})/iu;
   const budgets=new Set(!outcome && ownerRequest && !commercialClaim.test(answer)?figures(ownerRequest):[]);
-  return reviewNarrative({decision:answer},vi,unsupported,goal,profile,{checkedPercentages:true,budgets});
+  return reviewNarrative({decision:answer},vi,unsupported,goal,profile,{checkedPercentages:true,budgets,ownerRequest});
 }
 
 function requestsRecords(value) {
@@ -86,7 +86,7 @@ export function reviewSummary(summary,vi,offer,goal,profile,roles) {
   return reviewNarrative(summary,vi,offer,goal,profile,{roles});
 }
 
-export function reviewNarrative(summary,vi,offer,goal,{product,customer,name},{checkedPercentages=false,budgets,roles=[]}={}) {
+export function reviewNarrative(summary,vi,offer,goal,{product,customer,name},{checkedPercentages=false,budgets,ownerRequest,roles=[]}={}) {
   const replaced=[];
   const fallback=vi?{
     decision:"Rà lại các bản nháp trước khi quyết định.",
@@ -99,11 +99,13 @@ export function reviewNarrative(summary,vi,offer,goal,{product,customer,name},{c
   };
   const buyer=customer?.normalize("NFC").toLowerCase();
   const company=name?.normalize("NFC").toLowerCase();
+  const words=value=>value.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ");
+  const namesBuyer=text=>buyer && words(buyer) && (" "+words(text)+" ").includes(" "+words(buyer)+" ");
+  const requested=ownerRequest && namesBuyer(ownerRequest.normalize("NFC").toLowerCase());
   for (const [key,value] of Object.entries(summary)) {
     const lower=value.normalize("NFC").toLowerCase();
     const withoutCompany=company && company!==buyer?lower.replaceAll(company," "):lower;
-    const words=value=>value.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ");
-    const mentionsCustomer=buyer && words(buyer) && (" "+words(withoutCompany)+" ").includes(" "+words(buyer)+" ");
+    const mentionsCustomer=!requested && namesBuyer(withoutCompany);
     const checked=budgets?.size?value.normalize("NFKC").replace(moneyPattern,
       token=>budgets.has(normalizeFigure(token))?" ":token):value;
     const amounts=checkedPercentages?checked.normalize("NFKC").replace(/(\p{Nd})[ \t]*%/gu,"$1"):checked;

@@ -47,7 +47,7 @@ export async function assemble(ask,goal,profile,outcome) {
   const advice={roles:[],lead:"ken",missing:[],found,source:null};
   if (intent==="advise") {
     const parts=!outcome && chosen.every(k=>k==="marketing" || k==="operations")?openParts(goal):undefined;
-    const answer=company==="omit" && !outcome?{...advice,independent:true,found:[]}:advice;
+    const answer=company==="omit"?{...advice,independent:true,found:[]}:advice;
     if (parts && (chosen.length>=2 || parts.constraints.length)) {
       if (source || chosen.length<2 || answer.independent) return {...answer,inspectParts:true};
     } else return answer;

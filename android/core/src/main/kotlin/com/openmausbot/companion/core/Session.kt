@@ -77,6 +77,8 @@ class Session(
         data object Unpaired : RestoreState
     }
 
+    private val _loadingWork = MutableStateFlow<List<String>>(emptyList())
+    val loadingWork = _loadingWork.asStateFlow()
     private val _state = MutableStateFlow(CompanionState())
     val state: StateFlow<CompanionState> = _state.asStateFlow()
 
@@ -610,6 +612,7 @@ class Session(
     }
 
     private fun stopActiveRuntimeLocked() {
+        _loadingWork.value = emptyList()
         attachmentDownloads.clear()
         streamGeneration += 1
         streamJob?.cancel()
@@ -809,7 +812,7 @@ class Session(
             _status.value = Status.Connecting
             val job = scope.launch {
                 try {
-                    runStream()
+                    runStream(forceSnapshot = true)
                 } finally {
                     gate.withLock {
                         if (streamGeneration == generation) {
@@ -883,7 +886,8 @@ class Session(
         endpointRefreshJob = null
     }
 
-    private suspend fun runStream() {
+    private suspend fun runStream(forceSnapshot: Boolean = false) {
+        var fresh = forceSnapshot
         while (currentCoroutineContext().isActive) {
             val activeClient = client ?: return
             _status.value = Status.Connecting
@@ -896,7 +900,8 @@ class Session(
                         return
                     }
                 }
-                eventsFn(activeClient, _state.value.cursor, screenWatchers > 0)
+                val since = if (fresh) null else _state.value.cursor
+                eventsFn(activeClient, since, screenWatchers > 0)
                     .collect { frame ->
                         currentCoroutineContext().ensureActive()
                         reconnectDelaySeconds = 0
@@ -905,8 +910,9 @@ class Session(
                             is Frame.Hello -> {
                                 receivedHello = true
                                 if (!payload.resumed) {
-                                    hydrate(payload.cursor)
+                                    hydrate(payload.cursor, activeClient)
                                 }
+                                fresh = false
                                 _status.value = Status.Live
                                 promoteWorkingRoute()
                                 refreshConnectionMetadata(activeClient)
@@ -941,9 +947,23 @@ class Session(
         }
     }
 
-    private suspend fun hydrate(cursor: String) {
-        val activeClient = client ?: return
+    private suspend fun hydrate(cursor: String, activeClient: CompanionClient) {
         val fleet = hydrateFn(activeClient, 50)
+        val preview = gate.withLock {
+            currentCoroutineContext().ensureActive()
+            if (client !== activeClient) throw CancellationException("The originating computer changed")
+            if (_state.value.cursor == null && activeClient.connection.serverEnvironmentId?.startsWith("startupbot-mobile:") != true) {
+                fleet.loadingWork().also { _loadingWork.value = it }
+            } else null
+        }
+        try {
+            installFleet(fleet, cursor, activeClient)
+        } finally {
+            if (preview != null) _loadingWork.compareAndSet(preview, emptyList())
+        }
+    }
+
+    private suspend fun installFleet(fleet: Fleet, cursor: String, activeClient: CompanionClient) {
         val waiting = mutableMapOf<String, ThreadPage>()
         val owners = fleet.bots.map { it.threadId to it.tasks.orEmpty() } + fleet.groups.map { it.threadId to it.tasks.orEmpty() }
         for ((selected, tasks) in owners) for (task in tasks) {
@@ -954,6 +974,7 @@ class Session(
         }
         currentCoroutineContext().ensureActive()
         gate.withLock {
+            currentCoroutineContext().ensureActive()
             if (client !== activeClient) throw CancellationException("The originating computer changed")
             val mobile = activeClient.connection.serverEnvironmentId?.startsWith("startupbot-mobile:") == true
             _state.update { it.hydrate(fleet, waiting).resetCursor(cursor, replayMobileText = mobile) }

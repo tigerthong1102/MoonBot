@@ -94,6 +94,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
     val state by session.state.collectAsState()
+    val loadingWork by session.loadingWork.collectAsState()
     val connection by session.connection.collectAsState()
     val status by session.status.collectAsState()
     val activityDetail by environment.chatPreferences.activityDetail.collectAsState()
@@ -217,8 +218,9 @@ fun RosterScreen(navigator: CompanionNavigator) {
                     .weight(1f),
             ) {
                 val nothingToList =
-                    if (query.isEmpty()) !RosterLayout.listsAnyBot(summaries) else rows.isEmpty()
-                if (nothingToList && hits.isEmpty()) {
+                    if (query.isEmpty()) rooms.isEmpty() && !RosterLayout.listsAnyBot(summaries) else rows.isEmpty()
+                val awaitingWorkspace = query.isEmpty() && nothingToList && status != Session.Status.Live
+                if (nothingToList && hits.isEmpty() && !awaitingWorkspace) {
                     EmptyState(
                         title = if (query.isEmpty()) stringResource(R.string.ui_no_bots_yet) else stringResource(R.string.ui_nothing_matches),
                         description = if (query.isEmpty()) {
@@ -233,16 +235,19 @@ fun RosterScreen(navigator: CompanionNavigator) {
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = BAR_CLEARANCE),
                 ) {
-                    if (RosterLayout.showsGroups(query)) {
+                    if (awaitingWorkspace) {
+                        if (status == Session.Status.Connecting) {
+                            item { CircularProgressIndicator(Modifier.padding(20.dp)) }
+                            items(loadingWork) { label -> Text(label, Modifier.padding(horizontal = 20.dp, vertical = 6.dp), maxLines = 2) }
+                        }
+                    } else if (RosterLayout.showsGroups(query)) {
                         if (attention.isNotEmpty()) {
                             item(key = "attention-label") {
                                 SectionLabel(stringResource(R.string.ui_needs_attention), Modifier.padding(top = 2.dp, bottom = 4.dp))
                             }
                             items(attention, key = { "attention-${it.id}" }) { entry ->
                                 AttentionRow(entry = entry, onOpen = {
-                                    state.bots.firstOrNull { it.id == entry.botId }
-                                        ?.let { bot -> Chat.BotChat(bot.forTask(entry.task.threadId) ?: bot) }
-                                        ?.let(navigator::open)
+                                    state.chat(entry.target)?.let(navigator::open)
                                 })
                             }
                         }

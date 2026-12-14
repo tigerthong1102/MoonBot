@@ -116,14 +116,14 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
       return withoutLabels.replace(/(?<![\p{L}\p{N}\p{Sc}.,])([1-9])(?= (?:bước|điểm|thông tin|mục|câu hỏi|steps?|items?|points?|questions?)(?!\p{L}))/giu,
         n=>Number(n)===count?"":n);
     }
-    requireValue(Object.entries(answer).every(([key,v])=>text(v,1200) && !/https?:\/\/|www\./iu.test(v) &&
+    requireValue(Object.entries(answer).every(([key,v])=>text(v,1200) && /\p{L}/u.test(v) && !/https?:\/\/|www\./iu.test(v) &&
       !calendarDate(v) && !unsupportedFigure(prose(v,key),sources)),"opc_trial_hold");
   }
   function safeCopy(value) {
     const copy=value.normalize("NFKC").replace(/[\u200c\u200d]/gu,"")
       .replace(/(?:^|\s)(?:không giảm giá|no discounts?|without discounts?)(?=[,.!?]|$)/giu," ");
     const comparison=/(?:^|[^\p{L}])(?:bền|lâu|nhanh|rẻ|tốt|an toàn|hiệu quả|tiết kiệm) hơn(?!\p{L})|\b(?:lasts? longer|more durable|outperforms?|faster than|cheaper than|better than)\b/iu;
-    const contactField=/(?:^|[^\p{L}])(?:thông tin (?:khách hàng|liên hệ|cá nhân)|họ (?:và )?tên|tên khách(?: hàng)?|số điện thoại|sđt|địa chỉ|e-?mail(?: address)?|(?:customer|contact|personal) (?:details|information|info|name)|full name|phone(?: number)?|home address)\s*(?:\([^()\n]{1,80}\)\s*)?(?:[:：_]|\.{3})/iu;
+    const contactField=/(?:^|[^\p{L}])(?:thông tin (?:khách hàng|liên hệ|cá nhân)|họ (?:và )?tên|tên (?:khách(?: hàng)?|học viên|người nhận|người mua)|số điện thoại|sđt|địa chỉ|e-?mail(?: address)?|(?:customer|contact|personal|student|recipient|client) (?:details|information|info|name)|full name|phone(?: number)?|home address)\s*(?:\([^()\n]{1,80}\)\s*)?(?:[:：_\]}】>]|\.{3})/iu;
     if (comparison.test(copy) || contactField.test(copy)) return false;
     return !mentionsOffer(copy,product) && !mentionsOffer(copy.replace(/để (?:đảm bảo|bảo đảm)/giu,""),product,true) &&
       !/giao ngay|giao hàng ngay|immediate delivery|ships? immediately|quà tặng|tặng quà|sẽ (?:được )?(?:xóa|xoá)|\b(?:bonus gift|freebie|gift with|we will delete|will be deleted)\b/iu.test(copy);
@@ -173,7 +173,19 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
     "You are the assigned specialist. Produce the actual ready-to-review artifact for assignment, not a plan or a description. Write the final copy or checklist, not instructions to create it. Write only words for the audience. Omit all customer identification and contact fields. No new materials. No digits, deadlines or fabricated claims. Use blanks for missing information. Replace unavailable materials with a usable text prototype. State the assumption most likely to break it.")+grounding+pivot+limits+boundary,
     {...context,role:plan.authorTitle,change:plan.change,assignment:plan.assignment},["work","assumption"]);
   if (draft!==null) checkDraft(draft);
-  const withheld=draft===null || !safeCopy(draft.work) || (!!rows && !coversRows(draft.work,rows));
+  function repeatsBrief(value) {
+    // Punctuation folding also removes blanks. A fillable template can legitimately reuse the brief's labels.
+    if (/_{2,}/u.test(value)) return [goal,plan.assignment].includes(value.trim());
+    const copy=normalize(value);
+    if (copy===normalize(goal) || copy===normalize(plan.assignment)) return true;
+    // A long verbatim opening followed by a short explanation still leaves the assignment undone.
+    const words=s=>s.normalize("NFKC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)??[];
+    const brief=words(plan.assignment),output=words(value);
+    let common=0;
+    while (common<brief.length && brief[common]===output[common]) common++;
+    return common>=6 && common*2>=Math.max(brief.length,output.length);
+  }
+  const withheld=draft===null || repeatsBrief(draft.work) || !safeCopy(draft.work) || (!!rows && !coversRows(draft.work,rows));
   const maker={...withheld?{withheld:true}:draft,task:readJob().calls.at(-1).id};
   const repair=!withheld?"":vi?
     " Bản gốc bị loại. Viết lại đúng mẫu chủ yêu cầu, chỉ dùng nội dung đã nêu trong goal. Bỏ mọi ô thông tin cá nhân, liên hệ, mọi cam kết và ưu đãi.":
@@ -181,12 +193,12 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
   commit({maker});
   if (previous) context.lastTrial.avoidFinal=previous.review.final.slice(0,420);
   const review=await ask("reviewer",
-    (vi?"Bạn là người kiểm tra độc lập. Trong risk nêu một tình huống khiến bản nháp sai. Trong final viết PHƯƠNG ÁN THAY THẾ hoàn toàn mới, khắc phục đúng risk. Viết nguyên văn lời thoại hoặc mẫu điền khuyết cho người dùng cuối. Giữ từng ý của goal thành mục riêng. Nếu là biểu mẫu phải có dòng trống riêng cho mỗi ý. Không viết chỉ dẫn chung, nhận xét hay lời chào trong final. Nếu phân công không giúp đạt mục tiêu, thay hẳn bằng mẫu phù hợp hơn cho chủ tự dùng ngay. Thay thông tin chưa biết bằng chỗ trống ___. Loại bỏ mọi phụ thuộc vào tài nguyên chưa có, lời hứa và đề xuất trái yêu cầu chủ. Trong check nêu cách kiểm tra rẻ nhất trước khi dùng. Chọn ready nếu final dùng thử được. Không cần chứng minh kết quả kinh doanh. Chỉ chọn hold nếu ngay cả bản nháp nội bộ cũng không an toàn. Không tự thêm số.":
-      "Audit independently. In risk challenge an unstated assumption. In final give a new, ready-to-use text sample that works without that assumption. Replace the original idea if it needs unavailable resources. In check give a cheap private validation. Choose ready for a usable internal draft, even though effectiveness remains unproven. Choose hold only if even a private draft is unsafe. No digits.")+grounding+pivot+repair+limits+boundary,
-    {...context,role:plan.auditTitle,challenge:plan.challenge,...withheld?{change:plan.change}:{assignment:plan.assignment,draft}},
+    (vi?"Kiểm tra change và metric theo goal. Trong risk nêu điểm thiếu căn cứ hoặc rủi ro lớn nhất. Trong final viết PHƯƠNG ÁN THAY THẾ hoàn toàn mới, khắc phục đúng risk. Viết nguyên văn lời thoại hoặc mẫu điền khuyết cho người dùng cuối. Giữ từng ý của goal thành mục riêng. Nếu là biểu mẫu phải có dòng trống riêng cho mỗi ý. Không viết chỉ dẫn chung, nhận xét hay lời chào trong final. Nếu phân công không giúp đạt mục tiêu, thay hẳn bằng mẫu phù hợp hơn cho chủ tự dùng ngay. Thay thông tin chưa biết bằng chỗ trống ___. Loại bỏ mọi phụ thuộc vào tài nguyên chưa có, lời hứa và đề xuất trái yêu cầu chủ. Trong check nêu cách kiểm tra rẻ nhất trước khi dùng. Chỉ chọn ready nếu change khả thi và final xử lý đúng phần chưa chốt của goal, đúng dạng chủ yêu cầu. Chọn hold nếu trái giới hạn của chủ, lặp lệnh hoặc chỉ hỏi lại điều đã biết. Không tự thêm số.":
+      "Check change and metric against goal. In risk challenge the weakest assumption. In final give a new, ready-to-use text sample that works without that assumption. Replace the original idea if it needs unavailable resources. In check give a cheap private validation. Choose ready only for a feasible change and a usable final artifact addressing the open decision in the requested format. Hold for a constraint violation, repeated instructions or reopening settled choices. No digits.")+grounding+pivot+repair+limits+boundary,
+    {...context,role:plan.auditTitle,challenge:plan.challenge,change:plan.change,metric:plan.metric,...withheld?{}:{assignment:plan.assignment,draft}},
     ["risk","final","check","verdict"],maker.task,{verdict:{enum:["ready","hold"]}});
   checkDraft(review);
-  requireValue(safeCopy(review.final) && (!rows || coversRows(review.final,rows)),"opc_trial_hold");
+  requireValue(!repeatsBrief(review.final) && safeCopy(review.final) && (!rows || coversRows(review.final,rows)),"opc_trial_hold");
   if (previous) {
     const last=previous.review.final;
     requireValue(normalize(review.final)!==normalize(last) && !repeatsAssignment(last,review.final),"opc_trial_hold");

@@ -231,7 +231,8 @@ it.each([false,true])("withholds an unapproved promise before review and checks 
   if (!unsafe) expect(result.objective.initiative.review.final).toBe(audit.final);
 });
 
-it.each(["Thông tin khách hàng: ___","Contact details: ___","Phone number: ___","Ｅｍａｉｌ： ___"])(
+it.each(["Kính gửi [Tên học viên],","Hello {{customer name}}","[Ｔｅｌ] [Ｅｍａｉｌ]","Tên người nhận: ___",
+  "Thông tin khách hàng: ___","Contact details: ___","Phone number: ___","Ｅｍａｉｌ： ___"])(
   "excludes unsolicited data fields from both drafts and the reviewer input: %s",async field=>{
     const {store,calls,start}=await setup(i=>i===1?{...draft,work:field}:i===2?{...audit,final:field}:replies[i]);
     const result=(await store.run(start)).data;
@@ -322,4 +323,36 @@ it("keeps a requested field list subject to personal data restrictions",async()=
   const {store,start}=await setup(i=>i===2?{...audit,final}:replies[i]);
   const result=(await store.run({...start,goal})).data;
   expect(result.objective).toMatchObject({status:"blocked",reason:"opc_trial_hold"});
+});
+
+it.each([false,true])("separates a repeated brief from a deliverable and retains the decision context (repair=%s)",async repair=>{
+  const assignment="Chuẩn bị câu hỏi kiểm tra trước khi tổng kết";
+  const {store,calls,start}=await setup(i=>i===0?{...proposal,assignment}:
+    i===1?{...draft,work:"Chuẩn bị câu hỏi kiểm tra trước khi ôn tập cùng nhau."}:repair?audit:{...audit,final:assignment+"!"});
+  const job=(await store.run(start)).data.objective;
+  expect(job.status).toBe(repair?"review":"blocked");
+  expect(job.initiative.maker.withheld).toBe(true);
+  const input=JSON.parse(calls[2].messages[1].content);
+  expect(input).toMatchObject({change:proposal.change,metric:proposal.metric});
+  expect(input).not.toHaveProperty("draft");
+  expect(job.initiative.review?.final).toBe(repair?audit.final:undefined);
+  expect(calls).toHaveLength(3);
+});
+
+it("keeps an actual fillable card when its labels follow the brief",async()=>{
+  const assignment="Sleeve length in cm and colour";
+  const final="Sleeve length in cm: ___ and colour: ___";
+  const {store,start}=await setup(i=>i===0?{...proposal,assignment}:i===1?{...draft,work:final}:{...audit,final});
+  const job=(await store.run(start)).data.objective;
+  expect(job.status).toBe("review");
+  expect(job.initiative.maker.work).toBe(final);
+});
+
+it.each([0,2])("stops on placeholder-only decision text at stage %s",async stage=>{
+  const {store,start,calls}=await setup(i=>i!==stage?replies[i]:
+    i===0?{...proposal,change:"_"}:{...audit,final:"___"});
+  const job=(await store.run(start)).data.objective;
+  expect(job.status).toBe("blocked");
+  expect(job.initiative.review).toBeUndefined();
+  expect(calls).toHaveLength(stage+1);
 });

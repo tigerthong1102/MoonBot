@@ -52,8 +52,9 @@ node sandbox-catalog.mjs
 ```
 
 ```sh
-node check-staging.mjs
+node check-staging.mjs initial
 node service.mjs init-empty
+node check-staging.mjs
 node service.mjs serve
 ```
 
@@ -79,7 +80,17 @@ Chỉ dùng dữ liệu thử. Nhập mã giao dịch đã kiểm tra rồi ch�
 
 Trong Quản lý thử nghiệm, mở Danh mục gói. Kiểm tra tên, trạng thái bán, mô hình và giới hạn trước khi lưu. Giữ một yêu cầu đồng thời trong giai đoạn nghiệm thu. Giới hạn bổ sung là chi phí USD trong 24 giờ hoặc 7 ngày gần nhất thuộc cùng kỳ, gồm cả khoản đang giữ. Để trống nếu chỉ muốn áp dụng trần tháng. Mỗi lần lưu thêm một phiên bản và ghi người thao tác. Muốn quay lại thì nhập lại thông số cũ thành phiên bản mới.
 
-Hợp đồng giữ phiên bản tại thời điểm tạo đơn cho cả gia hạn và đổi gói. Tạm dừng bán chặn đơn mới và chuyển vào gói. Lệnh này không hủy đường dẫn Paddle đã phát hành. Dùng nút dừng mô hình khi cần chặn cho mọi phiên bản. Ba mức giá, tiền tệ, chu kỳ và hạn mức v1 được khóa. Muốn thay đổi phải duyệt bộ giá Paddle mới và cách chuyển đổi quyền lợi trước khi triển khai. Cloud vẫn tắt.
+Hợp đồng giữ phiên bản tại thời điểm tạo đơn cho cả gia hạn và đổi gói. Tạm dừng bán chặn đơn mới và chuyển vào gói. Lệnh này không hủy đường dẫn Paddle đã phát hành. Dùng nút dừng mô hình khi cần chặn cho mọi phiên bản. Cloud vẫn tắt.
+
+Trong **Đổi giá và hạn mức cho khách mới**, thử giá và hạn mức trước khi tạo mã giá. Mở **Thử chi phí và mức sử dụng** để thay đổi giả định phí nạp, đổi tiền, máy chủ và hỗ trợ. Các giả định chỉ dùng trên trang đang mở. Dù thử chi phí nào, thông tin lưu chỉ gồm gói, mã giá, giá và hạn mức mới.
+
+Mỗi mức sử dụng làm tròn chi phí lên cent. Mô phỏng một kỳ trước thuế với 10% hoa hồng, phí [Paddle](https://www.paddle.com/pricing) 5% + 0,50 USD và phí nạp [OpenRouter](https://openrouter.ai/pricing) 5,5% hoặc 8%. Khoản hoàn toàn bộ giả định không còn hoa hồng phải trả, vẫn mất phí giao dịch và đã dùng hết AI. Đối chiếu phí thực tế, thời điểm nhận tiền và hoa hồng đã chi trước khi mở bán. Bảng tính không thay thế số liệu đối soát.
+
+Để thay đổi giá cho khách mới, tạo một mã giá tháng USD mới trên đúng sản phẩm Paddle. Trong **Danh mục gói**, mở **Đổi giá và hạn mức cho khách mới**, nhập mã giá, giá và hạn mức rồi bấm **Xác nhận riêng giá và hạn mức**. Không ghi đè mã giá gốc trong tệp cấu hình. Giữ giá cũ khi còn đơn, thuê bao hoặc quyền chuyển gói cần đến giá đó. Nếu phải hoàn tác, tạo mã mới với giá trước đó rồi lưu thành phiên bản tiếp theo. Kiểm tra lại cả bảng VND.
+
+Khi mở lại thanh toán, dịch vụ đối chiếu từng giá đã công bố trong sổ với Paddle. Nếu bảng giá thay đổi giữa lúc kiểm tra, tải lại danh mục và xác nhận lại. Khi dịch vụ đã dừng sạch, chạy `node deployment.mjs check-only` hoặc `node check-staging.mjs` với đúng AI_AUTHORITY và AI_EXPORT. Đối chiếu `revision` với phiên bản đã công bố. Hai lệnh giữ khóa độc quyền để đọc sổ gốc đã đối chiếu bản xuất, không thay đổi sổ. Khi dịch vụ đang chạy, dùng kiểm tra trong quản trị. Không dừng dịch vụ đang nhận đơn chỉ để dùng lệnh này.
+
+Chỉ trước khi tạo sổ lần đầu, dùng `node deployment.mjs check-only initial` hoặc `node check-staging.mjs initial` để kiểm tra giá gốc. Kết quả khi đó có `revision: null`. Không dùng chế độ này để thay thế kiểm tra sổ lỗi hoặc thiếu. Phiên bản cũ của hai lệnh chỉ kiểm tra giá gốc, kể cả khi có sổ.
 
 ## Sử dụng gói trên thiết bị đã đăng nhập
 
@@ -115,6 +126,18 @@ Chạy `node deployment.mjs check-only` để đọc Paddle. Lệnh chỉ gửi 
 
 Kiểm tra này không xác nhận merchant, phê duyệt miền, liên kết token phía trình duyệt, khả năng giao webhook, quyền phân phối sản phẩm, chính sách thuế hay giao dịch thật. Cần kiểm tra từng mục trong dashboard và bằng thử nghiệm giao dịch có giới hạn được duyệt riêng. Không mở checkout công khai dựa trên kết quả lệnh.
 
+## Xác minh Paddle Live trước khi thu tiền
+
+Đăng nhập [Paddle Live](https://vendors.paddle.com/) bằng tài khoản của doanh nghiệp. Hoàn thành [xác minh của Paddle](https://developer.paddle.com/api-reference/verifications/) trong dashboard. Dùng môi trường riêng và khóa chỉ đọc. Không dùng biến môi trường, tệp hoặc sổ của sandbox. Không chuyển dịch vụ thử sang live. Kiểm tra theo [hướng dẫn chính thức](https://developer.paddle.com/build/go-live-checklist/).
+
+1. Khi đã có PADDLE_ENVIRONMENT=live và PADDLE_API_KEY trong môi trường, chạy `node deployment.mjs check-merchant`. Cần quyền `verification.read`. Nếu nhận `merchant_action_required`, chủ tài khoản cần hoàn tất bước Paddle hiển thị. Khi không có bản ghi onboarding, cần kiểm tra thủ công, kể cả với tài khoản cũ.
+2. Dùng AI_CONFIG riêng, gồm các trường cho Live tương ứng với mẫu trên, bỏ thông tin người thử sandbox. Đặt trang thanh toán mặc định đúng đường dẫn /checkout trên miền đã duyệt. Bổ sung quyền đọc checkout_domain, checkout_settings, client_token, sản phẩm, giá và cấu hình thông báo. Chạy `node deployment.mjs check-only initial` trước khi có sổ hoặc `node deployment.mjs check-only` khi có sổ Live đã dừng sạch. Kiểm tra cả ba giá tháng USD. Không dùng `initial` để thay cho sổ hiện hành.
+3. Nếu nghiệm thu riêng 1 USD, dùng sản phẩm SaaS riêng được duyệt với custom_data.startupbot bằng `founder-acceptance`, giá tiêu chuẩn một lần, 100 cent USD đã gồm thuế, số lượng đúng 1, không dùng thử hay giá khu vực. Thêm `acceptance` cùng dạng product và price với ba gói trên. Giữ đủ ba cặp ID chính. Chạy `node deployment.mjs check-dollar`. Lệnh kiểm tra mức tối thiểu hiện tại từ [Paddle Currencies](https://developer.paddle.com/api-reference/currencies/list-currencies/), [miền](https://developer.paddle.com/api-reference/checkout-domains/), [liên kết mặc định](https://developer.paddle.com/api-reference/settings/get-checkout-url/), token và đích thông báo. Kết quả xác nhận cấu hình của mục 1 USD, không thay thế việc kiểm tra ba gói.
+
+Các lệnh chỉ đọc, không tạo giao dịch, không bật bán và luôn trả commercialGo bằng false khi chạy thành công. Chưa xác nhận trang đã phục vụ Paddle.js Live hay webhook đã đến. Không trả tiền nếu tổng cuối khác 1 USD, có gia hạn hoặc không rõ sản phẩm. Không dùng kết quả kiểm tra này để cấp hạn mức. Cần kiểm tra riêng giao dịch, hóa đơn, thông báo đã ký và cấp quyền trên phiên bản được phép chạy thật.
+
+Với đơn 1 USD đã được chuẩn bị và phê duyệt riêng, xem [nghiệm thu thanh toán và khôi phục webhook](PADDLE-ACCEPTANCE.md).
+
 ## Trợ lý công việc trên web
 
 Chọn soạn phản hồi, tóm tắt ghi chú hoặc lập kế hoạch. Máy chủ tự đặt hướng dẫn cho từng công việc. Mỗi lượt chỉ nhận yêu cầu mới và tối đa một câu trả lời trước dưới dạng văn bản tham khảo. Tổng cộng tối đa 12.000 byte UTF-8. Không gửi danh sách tin nhắn, vai trò, công cụ hay khóa từ trình duyệt. Từng lượt có mã riêng, tính cả ngữ cảnh vào phần giữ trước khi gọi mô hình. Lịch sử hiển thị tối đa tám lượt trong bộ nhớ của thẻ. Chọn Việc mới để xóa và đổi công việc. Không nhập dữ liệu khách thật vào môi trường thử. Cửa sổ tài khoản trong ứng dụng và thiết bị di động vẫn chỉ soạn phản hồi một lượt.
@@ -140,6 +163,22 @@ node --input-type=module -e 'import {availableRoutes} from "./inference.mjs"; co
 Trang tài khoản và web di động hỗ trợ lưu tiến độ theo lựa chọn của người dùng ở bước đầu tiên. Mặc định tắt. Tối đa 20 việc đã lưu đồng thời cho mỗi tài khoản. Mỗi việc có hiệu lực tối đa 24 giờ từ lúc bắt đầu và không vượt quá thời điểm hết kỳ. Phải xác minh lại cùng tài khoản và kỳ trước khi mở hoặc chạy tiếp. Mở bản lưu chỉ đọc dữ liệu. Khi tiếp tục, bước mới vẫn chịu giới hạn chi phí của việc gốc.
 
 Máy chủ lưu nội dung và kết quả dưới dạng mã hóa trong bảng riêng với ngữ cảnh tài khoản, kỳ và bước. Khi hết hạn, dịch vụ chặn truy cập ngay, dọn các bản ghi khi khởi động và định kỳ lúc đang chạy. Bản sao lưu cũ có thể còn dữ liệu mã hóa cho đến khi hết chu kỳ lưu trữ. Xóa bản lưu cũng chặn các bước tiếp theo nhưng không thu hồi văn bản đã hiện trên thiết bị khác, hủy yêu cầu đã gửi hay thay đổi lịch sử chi phí. Khi thiếu kết quả, kiểm tra khoản chờ trước khi tạo việc khác. Không phát lại bước chỉ vì mất phản hồi.
+
+## Đối soát đơn đang chờ sau khi thu tiền
+
+Paddle có thể báo [đã thu tiền](https://developer.paddle.com/webhooks/transactions/transaction-paid/) trước khi [hoàn tất xử lý](https://developer.paddle.com/webhooks/transactions/transaction-completed/). Khi đã lưu bằng chứng thu tiền hoặc hoàn tất từ thông báo có chữ ký hoặc lần đọc API, trang tài khoản ẩn thao tác tiếp tục và hủy đơn. Hệ thống chỉ cấp hạn mức sau khi đọc lại giao dịch đã hoàn tất và kiểm tra đúng khách, gói, giá và kỳ sử dụng.
+
+Khi nâng cấp, hệ thống chuyển các thông báo thu tiền hoặc hoàn tất đã đánh dấu xử lý xong sang kiểm tra nếu đơn USD tương ứng vẫn đang chờ và chưa được cấp hạn mức. Không tự cấp hạn mức cho đơn cũ.
+
+Với những đơn này hoặc nếu số liệu chưa khớp sau 16 lần đọc, mở **Thông báo Paddle cần xử lý** trong quản trị. Tìm sự kiện theo mã trong Paddle, kiểm tra giao dịch, thuê bao và mọi điều chỉnh. Khi đã giải quyết nguyên nhân, dùng **Đối soát lại với Paddle** và xác nhận đúng mã sự kiện. Thao tác chỉ xếp hàng cho một lần đọc tiếp theo, giữ số lần đã thử và ghi nhật ký. Cập nhật lại trang để xem kết quả. Nếu còn lỗi, đối chiếu thủ công trước khi thử tiếp. Gửi lại cùng mã sự kiện không tự mở lại một hồ sơ đã chuyển sang kiểm tra. Không yêu cầu khách trả tiền lần nữa.
+
+## Hủy đơn Paddle chưa thanh toán
+
+Đăng ký thêm [transaction.canceled](https://developer.paddle.com/webhooks/transactions/transaction-canceled/) cho đích thuê bao. Đích cũ không có sự kiện này có thể bỏ lỡ việc hủy từ bên ngoài. Để khách tự hủy, khóa máy chủ cần quyền đọc và cập nhật giao dịch. Không cấp quyền này cho trình duyệt. Kiểm tra riêng trong Sandbox trước khi dùng với khách.
+
+Từ trang tài khoản, khách chọn **Hủy đơn chưa thanh toán** rồi xác nhận đúng gói. Đơn chưa gửi được đóng tại máy chủ. Với đơn đã gửi, chỉ yêu cầu [Paddle hủy](https://developer.paddle.com/api-reference/transactions/update-transaction/) giao dịch tự động ở trạng thái draft hoặc ready nếu chưa thu tiền. Đọc lại trạng thái trước khi giải phóng tiền dự phòng. Khách có thể chọn lại theo giá hiện hành sau khi máy chủ xác nhận đã hủy.
+
+Mất phản hồi, chưa biết mã giao dịch sau khi gửi, thanh toán đang xử lý hoặc số liệu không khớp thì giữ khoản dự phòng. Đối chiếu với Paddle, kiểm tra nhật ký thông báo và gửi lại sự kiện đã xác minh nếu cần. Không xóa bản ghi hay tạo giao dịch thay thế để thử. Đóng cửa sổ thanh toán không hủy đơn. Nếu miền thanh toán không khớp, máy chủ giữ mã giao dịch để đối chiếu và chặn liên kết. Nếu Paddle đã thu tiền trên đơn bị chặn, giữ nguyên bằng chứng, kiểm tra hóa đơn và thuê bao trong Paddle, dừng yêu cầu trả lại lần hai và xử lý thủ công trước khi mở đơn khác. Đơn đã thu tiền dùng quy trình quản lý thuê bao và hoàn tiền riêng.
 
 ## Lần đăng ký đầu trong Sandbox
 

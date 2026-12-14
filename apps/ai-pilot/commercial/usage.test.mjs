@@ -28,6 +28,12 @@ test("account usage exposes managed step attribution without content or cross-ow
   const url = "http://127.0.0.1:" + server.address().port;
   const usageUi = await (await fetch(url + "/usage-ui.js")).text();
   assert.match(usageUi, /Chi tiết sử dụng Managed/);
+  for (const asset of ["rate-ui.js", "economics.js"]) {
+    const response = await fetch(url + "/" + asset);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type"), /text\/javascript/);
+    assert.match(await response.text(), /estimatePeriod/);
+  }
   const views = new Map();
   const post = (path, cookie, data = {}) =>
     fetch(url + path, {

@@ -61,7 +61,7 @@ export function serveCommercial(env, mobile) {
         });
     };
     const verify = async (plan, owner) => {
-      const result = await preflight(raw, env, undefined, ids => {
+      const result = await preflight(raw, env, undefined, s.catalog, ids => {
         const contract = plan && s.contract(owner);
         const revision = contract && !s.restartable(contract) ? contract.revision : undefined;
         const offer = s.catalog.read(revision).plans.find(p => p.id === plan);

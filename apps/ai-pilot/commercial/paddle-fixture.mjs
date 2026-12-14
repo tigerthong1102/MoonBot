@@ -58,10 +58,10 @@ export function fixture(plan = plans[0], environment = "sandbox") {
     throw new Error("unexpected");
   };
   const b = billing(s, { ...config, environment }, api);
-  function event(type = "transaction.completed", n = 1) {
+  function event(type = "transaction.completed", n = 1, status) {
     const data = type.startsWith("adjustment.")
       ? (t.adjustments?.[0] ?? { id: id("adj"), transaction_id: t.id })
-      : { id: t.id };
+      : { id: t.id, status };
     const raw = Buffer.from(
       JSON.stringify({ event_id: id("evt", n), event_type: type, occurred_at: new Date().toISOString(), data }),
     );

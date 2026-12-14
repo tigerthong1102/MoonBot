@@ -222,7 +222,10 @@ it("keeps task limits, sharing and scheduling controls usable in English", async
   const form = get("work").elements;
   expect(get("workspace").hidden).toBe(false);
   expect(get("workspace").closest("[lang]").lang).toBe("en");
-  expect(form.kind.options).toHaveLength(3);
+  const kinds = Array.from(form.kind.options, (option) => option.value);
+  const comparison = get("compareSecond") !== null;
+  expect(get("analysisHint") !== null).toBe(comparison);
+  expect(kinds).toEqual(comparison ? ["chat", "team", "compare", "workbook", "sheet"] : ["chat", "team", "sheet"]);
   expect(form.budget.value).toBe("0.05");
   expect(form.saveProgress.checked).toBe(false);
   expect(get("work").textContent).toContain("24 hours");

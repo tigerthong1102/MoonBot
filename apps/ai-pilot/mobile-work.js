@@ -55,7 +55,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   const funded = () => {
     const snapshot =
       session.completed !== priorSnapshot && session.completed?.period === period ? session.completed : usage;
-    return snapshot.active && (snapshot.spendable ?? snapshot.remaining) > 0;
+    return snapshot.active && (snapshot.spendable ?? snapshot.remaining) > 0 && snapshot.models.includes(model.value);
   };
   const blocked = () => !model || !funded() || w.pending || w.settling || w.done || !w.text.trim() || w.check;
   const validate = () => {

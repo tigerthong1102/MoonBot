@@ -203,8 +203,6 @@ describe("bringing in Claude Code and Codex setup through the desktop app's own 
 describe("bringing in Hermes Agent and OpenClaw setup through the desktop app's own server", () => {
   const { api, put } = desktopSetup();
 
-  // Import consumes the discovery list. A retry on the same server would read
-  // already imported skills and obscure a slow first attempt on Windows.
   it("brings Hermes Agent's and OpenClaw's skills and MCP servers in, and never their secrets or Hermes' own skills",
     { timeout: hostTimeout(60_000), retry: 0 }, async () => {
     const skill = (name: string) => `---\nname: ${name}\ndescription: The ${name} skill.\n---\n\nDo the ${name} steps.\n`;

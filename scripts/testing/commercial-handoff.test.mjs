@@ -379,6 +379,11 @@ it("invalidates stale reads and consent on edits, new files, and session changes
     expect(jobs).toHaveLength(0);
     show();
     expect(el("comparePreview").textContent).toBe("");
+    const { model } = el("work").elements;
+    expect(model.value).toBe("");
+    expect(el("runWork").disabled).toBe(true);
+    model.value = s.catalog.read().plans[0].models[0];
+    model.dispatchEvent(new Event("change"));
     expect(el("runWork").disabled).toBe(false);
     expect(jobs).toHaveLength(0);
   } finally {

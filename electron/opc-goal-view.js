@@ -1,3 +1,4 @@
+import {placeEditor,displayPlace} from "./opc-place.js";
 import {canRevise} from "./opc-revisions.js";
 import {filmPlayer} from "./opc-animation.js";
 import {companySelect} from "./opc-select.js";
@@ -15,8 +16,9 @@ export function goalText(locale,code) {
   return (locale==="vi"?vi[key]:undefined)??en[key];
 }
 
-export function localModelPicker({node,t,api}) {
-  const select=companySelect(t("kenGoal.installedModel"));
+export function localModelPicker({node,t,api,initial=""}) {
+  const select=companySelect(t("kenGoal.installedModel"),
+    initial?[{label:initial,value:initial,disabled:true}]:[],initial,true);
   const refresh=node("button",t("kenGoal.refreshLocal")),status=node("p");
   status.setAttribute("role","status");
   refresh.className="ui-button";
@@ -53,7 +55,7 @@ export function localModelPicker({node,t,api}) {
   return {select,refresh,status,selected};
 }
 
-export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
+export function goalView(data,{node,t:companyLabel,request,locale,api,notice,show,goalDraft}) {
   const t=key=>goalText(locale,key)??companyLabel(key);
   const {id,revision,profile,objective:o}=data;
   const scope={id,revision,confirm:id,objective:o?.id,attempt:o?.attempt};
@@ -124,29 +126,39 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     history.append(node("p",previous.model+" · "+previous.calls.length+" "+t("kenGoal.calls")));
     box.append(history);
   }
+  if (data.location) displayPlace(data.location,{line,t,box,node});
   if (!o) {
     if (data.paused || data.stale) {
       box.append(node("p",t("kenGoal.resume")));
       return box;
     }
     const goal=node("textarea");
-    goal.value=profile.goal;
+    const checks=new Map();
+    function savePlace(action,fields) {
+      const draft={goal:goal.value,model:model.value,roles:specialistIds.filter(k=>checks.get(k).checked)};
+      return request(action,fields,saved=>{
+        const same=saved.id===id && saved.revision===revision+1 && saved.profile.updatedAt===profile.updatedAt;
+        show(saved,same?draft:undefined);
+      });
+    }
+    placeEditor({box,location:data.location,t,node,button,request:savePlace,scope});
+    goal.value=goalDraft?.goal??profile.goal;
     goal.maxLength=400;
     const description=node("label",t("kenGoal.goal"));
     description.append(goal);
-    const {select:model,refresh,status,selected}=localModelPicker({node,t,api});
+    const {select:model,refresh,status,selected}=localModelPicker({node,t,api,initial:goalDraft?.model});
     const field=node("label",t("kenGoal.installedModel"));
     field.append(model);
     box.append(description,field,node("p",t("kenGoal.quoteDisclosure")));
     box.append(node("p",t("kenGoal.scope")));
     const auto=button(t("kenGoal.auto"),()=>launch("kenPlan",{autoTeam:true,goal:goal.value.trim(),model:selected()}));
-    const checks=new Map();
     field.after(refresh,status);
     for (const key of specialistIds) {
       const contract=objectiveContract(key,profile);
       const title=names[key]+" · "+(key==="research"?t("kenGoal.n8n"):contract.fields.filter(k=>profile[k] && !["updatedAt","locale"].includes(k)).map(k=>t(k==="goal"?"goalField":k)||k).join(", "));
       const check=checkbox(box,title+(contract.ready?"":" · "+t("opc_input_required")));
       check.disabled=!contract.ready;
+      if (contract.ready && goalDraft?.roles.includes(key)) check.checked=true;
       checks.set(key,check);
     }
     box.append(node("p",t("kenGoal.local")));
@@ -164,6 +176,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     return box;
   }
   line(t("goalField"),o.goal);
+  if (o.autoTeam) line(t("kenGoal.locationStep"),o.locality?.check??t("kenGoal.noArea"));
   const tokens=o.calls.reduce((n,c)=>n+(c.input??0)+(c.output??0),0);
   box.append(node("p",o.model+" · "+o.calls.length+"/"+o.limit+" · "+tokens+" "+t("kenGoal.tokens")+" · "+t("costs")));
   if (o.outcome) line(t("kenGoal.reported"),t("kenGoal."+o.outcome.metric)+" · "+o.outcome.actual+"/"+o.outcome.target);

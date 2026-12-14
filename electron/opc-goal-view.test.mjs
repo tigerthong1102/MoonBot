@@ -225,6 +225,58 @@ it("labels the measurement selector",()=>{
   expect(view.querySelector("select").closest("label").textContent).toContain("Metric to track");
 });
 
+it.each(["savePlace","lookup"])("keeps an unsent plan through %s only within this company",async action=>{
+  const {installCompany}=await import("../apps/ai-pilot/opc-ui.js");
+  const panel=node("section");
+  const elements={opc:panel,opcTitle:node("h2"),opcContent:node("div"),opcStatus:node("p")};
+  const el=id=>elements[id];
+  panel.append(elements.opcContent,elements.opcStatus);
+  const data={id:"co",revision:1,profile:{name:"Shop",locale:"en",updatedAt:1,goal:"Original",product:"Tea",audience:"Cafes"},
+    tasks:[],history:[],location:{formation:"planned",country:"US",state:"CA",city:"Fresno",form:"LLC",operates:"Online",evidence:[]}};
+  const api=vi.fn(async(_,body)=>({json:async()=>body.action==="list"?{companies:[{name:"Shop",id:"co"}]}:
+    body.action==="localModels"?[{id:"local:1b",available:true}]:body.action==="kenPlace"?{...data,revision:2}:data}));
+  installCompany({el,api,owner:()=>"me",locale:"en",localOnly:true,privateProfile:true,goalView,goalText})("pilot");
+  panel.open=true;
+  panel.ontoggle();
+  const click=async text=>{
+    const button=await vi.waitFor(()=>{
+      const b=[...panel.querySelectorAll("button")].find(x=>x.textContent===text);
+      expect(b,elements.opcStatus.textContent).toBeTruthy();
+      return b;
+    });
+    button.click();
+  };
+  await click("Shop");
+  const form=()=>panel.querySelector("[data-ken]");
+  await vi.waitFor(()=>expect(form()).toBeTruthy());
+  const old=form();
+  const goal=() => form().querySelector("textarea");
+  const model=() => form().querySelector(':scope > label select');
+  const role=()=>[...form().querySelectorAll('input[type="checkbox"]')].find(x=>!x.disabled);
+  goal().value="Custom goal";
+  await vi.waitFor(()=>expect(model().options.length).toBe(2));
+  model().value="local:1b";
+  model().dispatchEvent(new Event("change",{bubbles:true}));
+  role().checked=true;
+  role().dispatchEvent(new Event("input",{bubbles:true}));
+  await click(en["kenGoal."+action]);
+  await vi.waitFor(()=>expect(form()).not.toBe(old));
+  await vi.waitFor(()=>expect(model().options.length).toBe(2));
+  const places=api.mock.calls.filter(([,body])=>body.action==="kenPlace");
+  expect(places).toHaveLength(1);
+  expect(places[0][1]).toMatchObject({action:"kenPlace",id:"co",revision:1});
+  expect(places[0][1].lookup===true).toBe(action==="lookup");
+  expect(JSON.stringify(api.mock.calls)).not.toMatch(/Custom goal|local:1b/);
+  expect([goal().value,model().value,role().checked]).toEqual(["Custom goal","local:1b",true]);
+  expect([...form().querySelectorAll("button")].find(b=>b.textContent===en["kenGoal.ask"]).disabled).toBe(false);
+  panel.open=false;
+  panel.ontoggle();
+  panel.open=true;
+  panel.ontoggle();
+  await click("Shop");
+  await vi.waitFor(()=>expect(form()).toBeTruthy());
+  expect([goal().value,model().value,role().checked]).toEqual(["Original","",false]);
+});
 it.each(["vi","en"])("identifies the source actually supplied to Marketing in %s",locale=>{
   for (const [url,source,other] of [
     ["https://support.google.com/youtube/answer/1311392?hl=en","YouTube","n8n"],

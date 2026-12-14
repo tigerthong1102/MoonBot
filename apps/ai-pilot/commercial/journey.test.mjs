@@ -82,15 +82,30 @@ for (const plan of plans)
     const result = await (await draft()).json();
     assert.deepEqual(Object.keys(draftCalls.mock.calls.at(-1).arguments[1]).sort(), ["id", "model", "text"]);
     assert.equal(result.reply, "Draft");
+    const revision = { id: randomUUID(), text: "Shorten it", model: models[0], previous: result.reply, task: "summary" };
+    const count = draftCalls.mock.callCount();
+    for (const extra of [{ tools: [] }, { model: [models[0]] }, { provider: "other" }, { stream: true },
+      { task: "schedule" }, { previous: [] }, { previous: "語".repeat(4000) }]) {
+      assert.equal((await post("/draft", buyer, { ...revision, ...extra })).status, 400);
+    }
+    assert.equal(draftCalls.mock.callCount(), count);
+    assert.equal(calls.length, 1);
+    const revised = await post("/draft", buyer, revision);
+    assert.equal(revised.status, 200);
+    assert.equal(calls.length, 2);
+    assert.equal(calls.at(-1).body.model, revision.model);
+    assert.match(calls.at(-1).body.messages[0].content, /Summarize/);
+    assert.deepEqual(JSON.parse(calls.at(-1).body.messages[1].content),
+      { previousOutput: result.reply, instruction: revision.text });
     const after = await profile(buyer);
-    assert.equal(after.period.remaining, plan.allowance - 4);
+    assert.equal(after.period.remaining, plan.allowance - 8);
     assert.equal(after.period.pending, 0);
     assert.equal(after.usage[0].cost, 4);
     assert.equal((await profile(other)).period, undefined);
     assert.doesNotMatch(JSON.stringify(after), /fixture-secret|management|sealed/);
     await webhook("adjustment.created", 2);
     assert.equal((await draft()).status, 409);
-    assert.equal(calls.length, 1);
+    assert.equal(calls.length, 2);
     await post("/logout", buyer);
     assert.equal((await draft()).status, 401);
   });

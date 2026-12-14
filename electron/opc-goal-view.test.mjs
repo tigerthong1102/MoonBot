@@ -304,3 +304,22 @@ it.each(["paused","stale"])("keeps reviewed history readable without offering ne
   expect(view.querySelector("textarea,select,button")).toBeNull();
   expect(api).not.toHaveBeenCalled();
 });
+
+it("keeps a missing department assignment unapproved until the owner chooses another model",()=>{
+  const request=vi.fn();
+  const objective={id:"run",status:"proposed",roles:["marketing"],autoTeam:true,plan:{marketing:"Review"},
+    calls:[{}],limit:3,model:"director:9b",answers:[],reuse:{models:{marketing:"org/old:3b"}},
+    roster:{choices:[{name:"director:9b"},{name:"org/worker:3b"}],unavailable:["org/old:3b"],
+      recommended:{marketing:"director:9b"}}};
+  const view=goalView({id:"co",revision:1,objective},{node,locale:"vi",request,t:k=>k});
+  const select=view.querySelector("select"),approve=view.querySelector("button.ui-button");
+  expect(select.value).toBe("");
+  expect(select.querySelector('[value="org/old:3b"]').disabled).toBe(true);
+  expect(approve.disabled).toBe(true);
+  approve.click();
+  expect(request).not.toHaveBeenCalled();
+  select.value="org/worker:3b";
+  select.dispatchEvent(new Event("change",{bubbles:true}));
+  approve.click();
+  expect(request).toHaveBeenCalledWith("kenApprove",expect.objectContaining({departmentModels:{marketing:"org/worker:3b"}}));
+});

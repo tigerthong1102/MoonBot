@@ -1,10 +1,13 @@
 import {it,expect,afterEach,vi} from "vitest";
+import {hostCapacity} from "../apps/ai-pilot/opc-work.mjs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {randomUUID} from "node:crypto";
 import {mkdtempSync,rmSync} from "node:fs";
 import {openLocalCompany} from "./opc-store.mjs";
 import {videoSource,observe,companySearch} from "./opc-departments.mjs";
+
+vi.mock("../apps/ai-pilot/opc-work.mjs",async load=>({...await load(),hostCapacity:vi.fn(()=>1)}));
 
 const goal="Produce an animated short for YouTube. Check policy and prepare marketing.";
 const model="director:9b",small="org/qwen:3b";
@@ -14,7 +17,7 @@ const profile={version:1,stage:"new",template:"agency",approved:true,name:"Studi
 const cleanup=[];
 afterEach(()=>{for (const task of cleanup.splice(0)) task();});
 
-async function setup(lead="film",request=goal,planner=model) {
+async function setup(lead="film",request=goal,post,planner=model) {
   const calls=[],sources=[];
   const dir=mkdtempSync(join(tmpdir(),"ken-"));
   const row=(name,digit,size)=>({name,model:name,size,digest:digit.repeat(64),details:{format:"gguf"}});
@@ -36,6 +39,7 @@ async function setup(lead="film",request=goal,planner=model) {
     const answer=Object.fromEntries(Object.entries(input.format.properties).map(([key,field])=>
       [key,field.enum?.[0]??"Original work for the audience"]));
     if (answer.lead) answer.lead=lead;
+    if (answer.cta && post) answer.deliverable=post;
     if (answer.title) Object.assign(answer,{title:"Light",opening:"A light crosses the ocean",turn:"The wind howls",endingLine:"Home shines again"});
     if (answer.basis) answer.basis="YouTube policy";
     return Response.json({model:input.model,done:true,done_reason:"stop",message:{content:JSON.stringify(answer)},prompt_eval_count:45,eval_count:12});
@@ -56,6 +60,7 @@ it("executes only approved departments, snapshots a public source and keeps the 
   expect(job.roles).toEqual(["research","film","marketing"]);
   expect(job.roster.choices.map(c=>c.name)).toEqual([model,small]);
   expect(job.calls).toHaveLength(2);
+  expect(job.plan.research).toBe("Check YouTube monetization rules");
   for (const change of [{publicResearch:false},{departmentModels:{}},{model:small},
     {departmentModels:{...execute.departmentModels,marketing:"external:cloud"}}]) {
     expect((await store.run({...execute,...change})).error).toBeTruthy();
@@ -152,6 +157,10 @@ it("replans from an observed gap, archives the accepted run and requires a new a
   expect(next.objective.plan.strategy).not.toBe(review.objective.plan.strategy);
   expect(next.objective.plan.strategy).toContain("demand remains unknown");
   expect(next.objective.variable).toBe("pitch");
+  expect(next.objective.plan.questions).toBe("Who can approve a budget for the film?");
+  expect(next.objective.calls).toHaveLength(1);
+  expect(next.objective.reuse.models.marketing).toBe(small);
+  expect(next.objective.limit).toBe(next.objective.roles.length+1);
   expect(calls.at(-1).data.outcome).toEqual({actual:0,target:3,metric:"leads",gap:3,reported:true});
   expect(JSON.stringify(calls)).not.toContain("private source");
   expect(sources).toHaveLength(1);
@@ -163,6 +172,27 @@ it("limits local retrieval to matched business notes and validates recorded coun
   for(const actual of [null,1.3,-4,"4"]) {
     expect(()=>observe({status:"accepted",id:"test"},{objective:"test",metric:"views",target:1,actual,source:"s",confirmMeasurement:true})).toThrow();
   }
+});
+
+it("keeps company discussion bounded, routes to the approved model and preserves task review",async()=>{
+  const {store,calls,execute}=await setup();
+  const review=(await store.run(execute)).data;
+  const item=review.objective.answers[2];
+  const checked=(await store.run({...execute,action:"kenTrack",role:item.key,task:item.task,checked:true,revision:review.revision})).data;
+  const turn={...execute,action:"kenMeet",target:"marketing",question:"Who checks the copy?",revision:checked.revision,limit:execute.limit+1};
+  expect((await store.run(turn)).error).toBe("opc_invalid");
+  const first=(await store.run({...turn,model:small})).data;
+  expect(first.objective.room[0].status).toBe("answered");
+  expect(calls.at(-1).model).toBe(small);
+  expect(calls.at(-1).data.tasks[2].checked).toBe(true);
+  expect(first.objective.status).toBe("review");
+  let data=first;
+  for (let i=2;i<=6;i++) data=(await store.run({...turn,revision:data.revision,limit:execute.limit+i,target:"ken"})).data;
+  expect(calls.at(-1).data.shared).toHaveLength(2);
+  expect(data.objective.room).toHaveLength(6);
+  expect((await store.run({...turn,target:"ken",revision:data.revision,limit:execute.limit+7})).error).toBe("opc_invalid");
+  expect(data.objective.answers).toEqual(checked.objective.answers);
+  expect(data.objective.summary).toEqual(checked.objective.summary);
 });
 
 it("keeps a short marketing post unrelated to animation",async()=>{
@@ -194,11 +224,97 @@ it.each(["opening","title","audience"])("locks every other film field for a %s e
   const answer=await produceShort(async(_,__,data,keys)=>{
     expect(data.baseline).toEqual(film);
     expect(keys).toHaveLength(1);
-    return {[keys[0]]:"A new path"};
+    return {[keys[0]]:keys[0]==="review"?"audience":"A new path"};
   },{locale:"en"},undefined,film,variable);
   const expected=structuredClone(film);
   if (variable!=="audience") expected.captions[variable==="title"?0:1]="A new path";
   expect(answer.film).toEqual(expected);
+});
+
+it("answers a buyer experiment question without another call, then stops at the reported target",async()=>{
+  const {store,execute,plan,calls,sources}=await setup();
+  const review=(await store.run(execute)).data;
+  const count=calls.length;
+  const turn={...execute,revision:review.revision,action:"kenMeet",limit:execute.limit+1,
+    target:"ken",question:"Who owns the cheapest test for this film?"};
+  const prepared=(await store.run({...turn,target:"film",question:"What should we check before asking for sponsorship?"})).data;
+  expect(prepared.objective.room[0].answer).toContain("preview rights");
+  const reply=(await store.run({...turn,revision:prepared.revision})).data;
+  expect(reply.objective.limit).toBe(execute.limit);
+  expect(reply.objective.room[1]).toMatchObject({reused:true,status:"answered"});
+  expect(reply.objective.room[1].answer).toContain("Marketing prepares");
+  expect(reply.objective.room[1].answer).toContain(review.objective.summary.next);
+  expect(reply.objective.room[1].call).toBeUndefined();
+  const accepted=(await store.run({...execute,revision:reply.revision,action:"kenAccept",checkedFacts:true})).data;
+  const entry={...execute,revision:accepted.revision,action:"kenMeasure",metric:"leads",target:3,actual:3,source:"QA",confirmMeasurement:true};
+  const measured=(await store.run(entry)).data;
+  expect((await store.run({...plan,revision:measured.revision,followUp:execute.objective})).error).toBe("opc_invalid");
+  expect(calls).toHaveLength(count);
+  expect(sources).toHaveLength(1);
+});
+
+it("reuses approved footage and changes only the invitation when testing the pitch",async()=>{
+  const {store,execute,plan}=await setup();
+  const first=(await store.run(execute)).data;
+  const approved=(await store.run({...execute,revision:first.revision,action:"kenAccept",checkedFacts:true})).data;
+  const measured=(await store.run({...execute,revision:approved.revision,action:"kenMeasure",metric:"leads",
+    target:3,actual:1,source:"QA",confirmMeasurement:true})).data;
+  const next=(await store.run({...plan,revision:measured.revision,followUp:execute.objective})).data;
+  const rerun={...execute,revision:next.revision,objective:next.objective.id,limit:next.objective.limit};
+  const record=(await store.run(rerun)).data;
+  expect(record.objective.calls.map(c=>c.role)).toEqual(["ken","research","marketing","ken"]);
+  const [,film,copy]=record.objective.answers;
+  const [,original,before]=first.objective.answers;
+  expect(film.task).toBe(original.task);
+  expect(film.film).toEqual(original.film);
+  expect(film.reusedFrom).toBe(first.objective.id);
+  expect(copy.next).toBe(before.next);
+  expect(copy.deliverable.split("\n").slice(0,-1)).toEqual(before.deliverable.split("\n").slice(0,-1));
+  expect(copy.deliverable).not.toBe(before.deliverable);
+  expect((await store.run({...rerun,action:"kenCorrect",revision:record.revision,
+    role:"film",feedback:"Change the film",limit:rerun.limit+2})).error).toBe("opc_invalid");
+});
+
+it("requires review of an unsupported claim of uniqueness in a film post",async()=>{
+  const {store,execute}=await setup("film",goal,"Cùng khám phá phim hoạt hình độc bản về đại dương.");
+  const record=(await store.run(execute)).data;
+  expect(record.objective.answers[2].warnings).toContain("unverified_reference");
+  const result=await store.run({...execute,action:"kenAccept",revision:record.revision,checkedFacts:true});
+  expect(result.error).toBe("opc_invalid");
+});
+
+it("stops without an inference or public lookup when local capacity is exhausted",async()=>{
+  hostCapacity.mockReturnValueOnce(0);
+  const {job,calls,sources}=await setup();
+  expect(job.status).toBe("blocked");
+  expect(job.reason).toBe("opc_busy");
+  expect(calls).toEqual([]);
+  expect(sources).toEqual([]);
+});
+
+it("keeps the approved segment visible and in the next pitch brief without an extra call",async()=>{
+  const {store,execute,plan,calls}=await setup();
+  let request=execute;
+  let run=(await store.run(request)).data;
+  const drafts=[];
+  for (const variable of ["pitch","audience","pitch"]) {
+    const accepted=(await store.run({...request,revision:run.revision,action:"kenAccept",checkedFacts:true})).data;
+    const measured=(await store.run({...request,revision:accepted.revision,action:"kenMeasure",
+      metric:"leads",target:3,actual:1,source:"QA",confirmMeasurement:true})).data;
+    const next=(await store.run({...plan,revision:measured.revision,followUp:request.objective})).data;
+    expect(next.objective.variable).toBe(variable);
+    request={...execute,revision:next.revision,objective:next.objective.id,limit:next.objective.limit};
+    run=(await store.run(request)).data;
+    expect(run.objective.calls).toHaveLength(4);
+    drafts.push(run.objective.answers.find(a=>a.key==="marketing"));
+  }
+  const [first,audience,pitch]=drafts;
+  expect(audience.deliverable).toBe(first.deliverable);
+  expect(audience.split).toBe("role");
+  expect(pitch.basis).toContain(audience.basis);
+  expect(pitch.deliverable).not.toBe(audience.deliverable);
+  expect(pitch.next).toBe(first.next);
+  expect(calls.findLast(c=>c.model===small).data.segment).toBe(audience.basis);
 });
 
 it("offers namespaced models across roles and keeps unavailable names out of approval",async()=>{
@@ -217,7 +333,7 @@ it("offers namespaced models across roles and keeps unavailable names out of app
 
 it("keeps an installed long namespace selectable for both kinds of plan",async()=>{
   const name="a".repeat(80)+"/"+"b".repeat(80)+":1";
-  const {store,job,plan,calls,execute}=await setup("film",goal,name);
+  const {store,job,plan,calls,execute}=await setup("film",goal,undefined,name);
   expect(job.model).toBe(name);
   const discarded=(await store.run({...plan,action:"kenDiscard",revision:execute.revision,objective:job.id})).data;
   const result=await store.run({...plan,autoTeam:false,roles:["marketing"],revision:discarded.revision});
@@ -246,5 +362,28 @@ it("keeps an accepted trial measurable after verifying an unchanged profile days
     expect(next.objective.status).toBe("proposed");
     expect(next.previousGoals[0].id).toBe(accepted.objective.id);
     expect(JSON.stringify(calls)).not.toContain("Private ledger");
+  } finally { vi.useRealTimers(); }
+});
+
+it("routes a discussion through the approved model after renewing an accepted trial",async()=>{
+  const {store,execute,plan,calls}=await setup();
+  const review=(await store.run(execute)).data;
+  const accepted=(await store.run({...execute,revision:review.revision,action:"kenAccept",checkedFacts:true})).data;
+  const turn={...execute,action:"kenMeet",target:"marketing",model:small,question:"Who checks the copy?",
+    revision:accepted.revision,limit:accepted.objective.limit+1};
+  const count=calls.length;
+  vi.useFakeTimers({toFake:["Date"]});
+  try {
+    vi.setSystemTime(accepted.profile.updatedAt+3*86400000);
+    expect((await store.run(turn)).error).toBe("opc_stale");
+    expect(calls).toHaveLength(count);
+    const verified=(await store.run({action:"verify",id:plan.id,confirm:plan.id,revision:accepted.revision})).data;
+    expect((await store.run(turn)).error).toBe("opc_changed");
+    const after=(await store.run({...turn,revision:verified.revision})).data;
+    expect(after.objective.room).toMatchObject([{status:"answered",target:"marketing"}]);
+    expect(after.objective.status).toBe("accepted");
+    expect(after.objective.source).toBe(accepted.objective.source);
+    expect(calls).toHaveLength(count+1);
+    expect(calls.at(-1).model).toBe(small);
   } finally { vi.useRealTimers(); }
 });

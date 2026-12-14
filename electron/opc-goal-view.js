@@ -1,3 +1,5 @@
+import {marginPanel} from "./opc-margin.js";
+import {roomPanel} from "./opc-room-view.js";
 import {placeEditor,displayPlace} from "./opc-place.js";
 import {canRevise} from "./opc-revisions.js";
 import {filmPlayer} from "./opc-animation.js";
@@ -192,10 +194,15 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
       if (o.team?.[k]) box.append(node("p",o.team[k].name));
       else if (o.roster && o.status==="proposed") {
         const label=node("label",names[k]+" · "+t("kenGoal.recommend")+" "+o.roster.recommended[k]);
-        const options=o.roster.choices.map(({name})=>({label:name,value:name}));
-        for (const name of o.roster.unavailable??[])
+        const pinned=o.reuse?.models?.[k]??o.model;
+        const choices=o.roster.choices;
+        const unavailable=o.roster.unavailable??[];
+        const options=choices.map(({name})=>({label:name,value:name}));
+        for (const name of unavailable)
           options.push({label:name+" · "+t("kenGoal.localUnavailable"),value:name,disabled:true});
-        const select=companySelect(names[k],options,o.model);
+        const missing=!choices.some(c=>c.name===pinned);
+        if (missing) options.unshift({label:pinned+" · "+t("kenGoal.notChecked"),value:"",disabled:true});
+        const select=companySelect(names[k],options,missing?"":pinned);
         label.append(select);
         box.append(label);
         modelFields.set(k,select);
@@ -212,10 +219,10 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     }
     const approve=button(t("kenGoal.approve"),()=>launch("kenApprove",{model:o.model,limit:o.limit,
       ...(o.autoTeam?{publicResearch:!!allow?.checked,departmentModels:Object.fromEntries([...modelFields].map(([k,field])=>[k,field.value]))}:{})}));
-    if (allow) {
-      approve.disabled=true;
-      allow.onchange=()=>{approve.disabled=!allow.checked;};
-    }
+    const updateApproval=()=>{approve.disabled=!!(allow && !allow.checked) || [...modelFields.values()].some(x=>!x.value);};
+    if (allow) allow.onchange=updateApproval;
+    for (const field of modelFields.values()) field.onchange=updateApproval;
+    updateApproval();
   }
   for (const a of o.answers) {
     const item=node("details");
@@ -270,6 +277,10 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     line(t("kenGoal.check"),o.summary.risks);
     line(t("kenGoal.next"),o.summary.next);
   }
+  if (["review","accepted"].includes(o.status) && !data.paused && !data.stale &&
+      o.answers.some(a=>a.film && !a.warnings?.length)) box.append(marginPanel(node,t,locale));
+  if (o.autoTeam && o.team && ["review","accepted"].includes(o.status) && !data.paused && !data.stale)
+    box.append(roomPanel(o,{node,t,names,scope,button,request,launch}));
   if (o.status==="review" && !data.paused && !data.stale) {
     const check=checkbox(box,t("checkedFacts"));
     const accept=button(t("accept"),()=>request("kenAccept",{...scope,checkedFacts:check.checked}));
@@ -308,9 +319,10 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     save.disabled=true;
     panel.oninput=()=>{save.disabled=!target.value || !actual.value || !source.value.trim() || !target.checkValidity() || !actual.checkValidity();};
     box.append(panel);
-    if (last) {
-      panel.open=true;
-      box.append(node("p",t("kenGoal.scope")));
+    if (last) panel.open=true;
+    if (last && !last.gap) box.append(node("p",t("kenGoal.targetMet")));
+    if (last?.gap>0) {
+      box.append(node("p",t(o.autoTeam && o.team && !o.missing?.length?"kenGoal.reuse":"kenGoal.scope")));
       button(t("kenGoal.adapt"),()=>launch("kenPlan",{autoTeam:true,goal:o.goal,followUp:o.id,model:o.model}));
     }
   }

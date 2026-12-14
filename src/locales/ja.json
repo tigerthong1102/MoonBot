@@ -12,6 +12,8 @@
   "kenGoal.lead.evidence": "シミュレーションだけでは需要や売上は証明できません。同等の期間の実測値を比較してください。",
   "kenGoal.lead.end": "停止条件に該当。検証を終了します。",
   "kenGoal.lead.withheld": "未確認の約束が含まれるため、最初の下書きを非表示にしました。",
+  "kenGoal.lead.clarify": "Ken が使える事実・数値・制約は何ですか？",
+  "kenGoal.lead.revise": "検証を保存して目標を編集します。",
   "kenGoal.lead.metric": "指標と単位",
   "kenGoal.lead.target": "目標値",
   "kenGoal.lead.lower": "低い方が望ましい",

@@ -12,6 +12,8 @@
   "kenGoal.lead.evidence": "Simülasyon talebi veya geliri kanıtlamaz. Eşdeğer dönemlerin gerçek verilerini karşılaştırın.",
   "kenGoal.lead.end": "Durdurma koşulu gerçekleşti. Denemeyi sonlandır.",
   "kenGoal.lead.withheld": "Doğrulanmamış bir taahhüt nedeniyle ilk taslak gizlendi.",
+  "kenGoal.lead.clarify": "Ken hangi bilgilere, sayılara ve sınırlara güvenebilir?",
+  "kenGoal.lead.revise": "Denemeyi arşivle ve hedefi düzenle.",
   "kenGoal.lead.metric": "Metrik ve birim",
   "kenGoal.lead.target": "Hedef",
   "kenGoal.lead.lower": "Düşük olan daha iyi",

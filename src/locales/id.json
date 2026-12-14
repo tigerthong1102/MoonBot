@@ -12,6 +12,8 @@
   "kenGoal.lead.evidence": "Simulasi tidak membuktikan permintaan atau pendapatan. Bandingkan data nyata dari periode yang setara.",
   "kenGoal.lead.end": "Kondisi penghentian terpenuhi. Akhiri uji coba.",
   "kenGoal.lead.withheld": "Draf awal disembunyikan karena memuat janji yang belum diverifikasi.",
+  "kenGoal.lead.clarify": "Fakta, angka, dan batasan apa yang bisa digunakan Ken?",
+  "kenGoal.lead.revise": "Arsipkan uji coba dan edit tujuan.",
   "kenGoal.lead.metric": "Metrik dan satuan",
   "kenGoal.lead.target": "Target",
   "kenGoal.lead.lower": "Semakin rendah semakin baik",

@@ -12,6 +12,8 @@
   "kenGoal.lead.evidence": "Uma simulação não comprova demanda nem receita. Compare dados reais de períodos equivalentes.",
   "kenGoal.lead.end": "Condição de parada atingida. Encerrar o teste.",
   "kenGoal.lead.withheld": "Rascunho inicial ocultado devido a uma promessa não verificada.",
+  "kenGoal.lead.clarify": "Quais fatos, números e limites Ken pode usar?",
+  "kenGoal.lead.revise": "Arquivar o teste e editar o objetivo.",
   "kenGoal.lead.metric": "Métrica e unidade",
   "kenGoal.lead.target": "Meta",
   "kenGoal.lead.lower": "Menor é melhor",

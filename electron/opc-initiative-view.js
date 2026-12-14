@@ -22,14 +22,14 @@ export function showTrial(round,parent,{t,node,line,locale}) {
   }
 }
 
-export function initiativeView(data,{box,t,node,button,line,checkbox,launch,request,scope,locale}) {
+export function initiativeView(data,{box,t,node,button,line,checkbox,launch,request,scope,locale,show}) {
   const job=data.objective,cycle=job.initiative;
-  const show=(round,parent)=>showTrial(round,parent,{t,node,line,locale});
+  const renderRound=(round,parent)=>showTrial(round,parent,{t,node,line,locale});
   const label=key=>t("kenGoal.lead."+key);
   const archive=(round)=>{
     const earlier=node("details");
     earlier.append(node("summary",label("prior")));
-    show(round,earlier);
+    renderRound(round,earlier);
     box.append(earlier);
   };
   if (cycle.previous) archive(cycle.previous);
@@ -37,7 +37,7 @@ export function initiativeView(data,{box,t,node,button,line,checkbox,launch,requ
   line(t("goalField"),job.goal);
   const tokens=job.calls.reduce((sum,c)=>sum+(Number.isSafeInteger(c.input)?c.input:0)+(Number.isSafeInteger(c.output)?c.output:0),0);
   box.append(node("p",job.model+" · "+job.calls.length+"/"+job.limit+" · "+tokens+" "+t("kenGoal.tokens")+" · "+t("kenGoal.localFee")));
-  show(cycle,box);
+  renderRound(cycle,box);
   if (cycle.review || cycle.result) box.append(node("p",label("evidence")));
   if (["running","planning"].includes(job.status)) {
     box.append(node("p",t("kenGoal.interrupted")));
@@ -97,6 +97,14 @@ export function initiativeView(data,{box,t,node,button,line,checkbox,launch,requ
       form.oninput=()=>{record.disabled=!source.value.trim() || !valid(actual);};
       form.oninput();
     }
+  }
+  if (job.status==="blocked" && !data.stale && !data.paused && show) {
+    box.append(node("p",label("clarify")));
+    button(label("revise"),()=>request("kenDiscard",scope,saved=>{
+      const same=saved.id===data.id && saved.revision===data.revision+1 &&
+        saved.profile.updatedAt===data.profile.updatedAt && !saved.objective;
+      show(saved,same?{goal:job.goal,model:job.model,roles:[],skipSkill:!job.skill}:undefined);
+    }));
   }
   button(t("kenGoal.archive"),()=>request("kenDiscard",scope));
   return box;

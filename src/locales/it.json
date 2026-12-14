@@ -12,6 +12,8 @@
   "kenGoal.lead.evidence": "Una simulazione non dimostra la domanda o i ricavi. Confronta i dati reali di periodi equivalenti.",
   "kenGoal.lead.end": "Condizione di arresto raggiunta. Termina la prova.",
   "kenGoal.lead.withheld": "Prima bozza nascosta per una promessa non verificata.",
+  "kenGoal.lead.clarify": "Su quali fatti, numeri e vincoli può contare Ken?",
+  "kenGoal.lead.revise": "Archivia la prova e modifica l’obiettivo.",
   "kenGoal.lead.metric": "Metrica e unità",
   "kenGoal.lead.target": "Obiettivo",
   "kenGoal.lead.lower": "Minore è meglio",

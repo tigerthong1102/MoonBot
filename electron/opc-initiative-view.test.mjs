@@ -102,3 +102,21 @@ it("disables further work when the owner flags a stop condition",()=>{
   form.querySelector("button").click();
   expect(request).toHaveBeenCalledWith("kenReport",expect.objectContaining({stopNow:true,adjust:false}));
 });
+
+it("offers to clarify a blocked trial, preserving the local model without retrying or changing companies",()=>{
+  const request=vi.fn(),show=vi.fn();
+  const data={id:"co",revision:4,profile:{updatedAt:17},objective:{...job,status:"blocked"}};
+  const box=goalView(data,{node,locale:"vi",t:k=>k,request,show});
+  expect(box.textContent).toContain(labels["kenGoal.lead.clarify"]);
+  const edit=[...box.querySelectorAll("button")].find(b=>b.textContent===labels["kenGoal.lead.revise"]);
+  edit.click();
+  expect(request).toHaveBeenCalledWith("kenDiscard",expect.objectContaining({objective:"trial"}),expect.any(Function));
+  const saved={id:"co",revision:5,profile:data.profile};
+  const render=request.mock.calls[0][2];
+  render(saved);
+  expect(show).toHaveBeenCalledWith(saved,{goal:job.goal,model:job.model,roles:[],skipSkill:true});
+  const foreign={...saved,id:"different"};
+  render(foreign);
+  expect(show).toHaveBeenLastCalledWith(foreign,undefined);
+  expect(request).toHaveBeenCalledTimes(1);
+});

@@ -12,6 +12,8 @@
   "kenGoal.lead.evidence": "Mô phỏng chưa chứng minh được nhu cầu hay doanh thu. Hãy đối chiếu số liệu thực tế từ các kỳ tương đương.",
   "kenGoal.lead.end": "Đã gặp điều kiện dừng. Kết thúc thử nghiệm.",
   "kenGoal.lead.withheld": "Đã ẩn bản nháp đầu vì có cam kết chưa được xác minh.",
+  "kenGoal.lead.clarify": "Ken có thể dựa vào dữ kiện, số liệu và giới hạn nào?",
+  "kenGoal.lead.revise": "Lưu lần thử và bổ sung mục tiêu.",
   "kenGoal.lead.metric": "Chỉ số và đơn vị",
   "kenGoal.lead.target": "Mục tiêu",
   "kenGoal.lead.lower": "Càng thấp càng tốt",

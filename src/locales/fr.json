@@ -12,6 +12,8 @@
   "kenGoal.lead.evidence": "Une simulation ne prouve ni la demande ni les revenus. Comparez des données réelles de périodes équivalentes.",
   "kenGoal.lead.end": "Condition d’arrêt atteinte. Terminer l’essai.",
   "kenGoal.lead.withheld": "Brouillon initial masqué en raison d’un engagement non vérifié.",
+  "kenGoal.lead.clarify": "Quels faits, chiffres et limites Ken peut-il utiliser ?",
+  "kenGoal.lead.revise": "Archiver l’essai et modifier l’objectif.",
   "kenGoal.lead.metric": "Métrique et unité",
   "kenGoal.lead.target": "Cible",
   "kenGoal.lead.lower": "Plus bas est mieux",

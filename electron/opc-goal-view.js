@@ -148,7 +148,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     if (previous.costReview) showEstimate(history,previous.costReview,{node,t,locale});
     box.append(history);
   }
-  if (o?.initiative) return initiativeView(data,{box,t,node,button,line,checkbox,launch,request,scope,locale});
+  if (o?.initiative) return initiativeView(data,{box,t,node,button,line,checkbox,launch,request,scope,locale,show});
   if (data.location) displayPlace(data.location,{line,t,box,node});
   if (!o) {
     if (data.paused || data.stale) {
@@ -158,7 +158,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     const goal=node("textarea");
     const checks=new Map();
     function savePlace(action,fields) {
-      const draft={goal:goal.value,model:draftModel(),roles:specialistIds.filter(k=>checks.get(k).checked)};
+      const draft={goal:goal.value,model:draftModel(),...(preference().skill===null?{skipSkill:true}:{}),roles:specialistIds.filter(k=>checks.get(k).checked)};
       return request(action,fields,saved=>{
         const same=saved.id===id && saved.revision===revision+1 && saved.profile.updatedAt===profile.updatedAt;
         show(saved,same?draft:undefined);
@@ -194,7 +194,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
       const roles=specialistIds.filter(k=>checks.get(k).checked);
       void launch("kenPlan",{...preference(),roles,model:selected(),goal:goal.value.trim(),publicResearch:roles.includes("research")});
     },manual);
-    const preference=skillPanel({node,t,box,api,scope,goal,button,selected,launch,savePlace,data});
+    const preference=skillPanel({node,t,box,api,scope,goal,button,selected,launch,savePlace,data,skipSkill:goalDraft?.skipSkill});
     box.append(node("p",t("kenGoal.lead.scope")));
     const lead=button(t("kenGoal.lead.start"),()=>launch("kenLead",{...preference(),goal:goal.value.trim(),model:selected(),localDrafts:true,limit:6}));
     const update=()=>{

@@ -1,13 +1,14 @@
-export function skillPanel({node,t,box,api,scope,goal,button,selected,launch,savePlace,data}) {
+export function skillPanel({node,t,box,api,scope,goal,button,selected,launch,savePlace,data,skipSkill=false}) {
   const panel=node("details"), title=node("summary",t("kenGoal.skills"));
   const label=node("label",t("kenGoal.keyword")), input=node("input"), results=node("div");
   input.maxLength=48;
   label.append(input);
   panel.append(title,label);
   box.append(panel);
-  let sequence=0,timer,disabled=false;
+  let sequence=0,timer,disabled=skipSkill;
   const off=node("input"),opt=node("label");
   off.type="checkbox";
+  off.checked=disabled;
   opt.append(off,document.createTextNode(t("kenGoal.skipSkill")));
   off.onchange=()=>{disabled=off.checked;};
   function display(skill,term) {

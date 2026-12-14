@@ -15,7 +15,7 @@
 // it on the computer (bot-link.json, mode 600) is not the person's sign-in to their Cloud. Each computer has its own; one
 // computer's never reads or answers another's work. Turning the link off on either side ends that session.
 import { createReadStream, createWriteStream, renameSync, rmSync, statSync } from "node:fs";
-import type { ServerResponse } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -75,6 +75,9 @@ const LINK_USER = "bot-link:";
 export const linkSessionUser = (computerId: string): string => `${LINK_USER}${computerId}`.slice(0, 200);
 /** What marks a session as a one-time pairing for one server, in the session's `userId`. */
 const INVITE_USER = "bot-link-invite:";
+// Only the HTTP request that atomically spent the invite may finish reading its pairing body.
+const consumedInvites = new WeakMap<IncomingMessage, string>();
+export const consumedBotLinkInvite = (req: IncomingMessage, id: string): boolean => consumedInvites.get(req) === id;
 export const inviteSessionUser = (serverId: string): string => `${INVITE_USER}${serverId}`;
 /** The server a one-time pairing is for, or null for any other sign-in. */
 const invitedFor = (auth: RequestAuth): string | null => (auth.kind === "session" && auth.session.userId?.startsWith(INVITE_USER) ? auth.session.userId.slice(INVITE_USER.length) : null);
@@ -356,11 +359,12 @@ export function createBotLinkRoutes(deps: BotLinkRouteDeps): RouteHandler {
       // a server, and nothing else.
       const invited = invitedFor(auth);
       if (invited !== null && auth.kind === "session") {
-        const spent = used.has(auth.session.id);
+        const spent = used.has(auth.session.id) || !deps.sessionLive(auth.session.id);
         used.add(auth.session.id);
         deps.revoke(auth.session.id);
         unmint(invited, auth.session.id);
         if (spent || method !== "POST" || !deps.owner(auth)) { req.resume(); return json(res, 403, { error: "This one-time pairing was used already, or is not for this." }); }
+        consumedInvites.set(req, auth.session.id);
       } else if (!deps.owner(auth)) { req.resume(); return json(res, 403, { error: "Only this place's owner can link their computer to it." }); }
       if (method === "DELETE") {
         req.resume();

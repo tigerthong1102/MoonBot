@@ -118,7 +118,7 @@ export function localObjectives(http,execute,skillRoot) {
     active.company=id;
     controller=active;
     const signal=AbortSignal.any([active.signal,AbortSignal.timeout(240000)]);
-    let started=false,previousDecision;
+    let started=false,previousDecision,skillChoice=body.skill;
     try {
       if (action==="kenDiscard") {
         check(objective && body.objective===objective.id);
@@ -191,6 +191,10 @@ export function localObjectives(http,execute,skillRoot) {
             check(gap>0 && actual<target,"opc_invalid");
             check(last.model===model && last.digest,"opc_invalid");
             digest=last.digest;
+            // An adaptation retains the exact guidance (or absence of it),
+            // including after archival. Never rerank a changed catalog here.
+            skillChoice=last.skill?.digest??null;
+            check(body.skill===undefined || body.skill===skillChoice,"opc_changed");
             outcome=reportedOutcome(measurement);
             privateAdvice=last.advisory===true && last.independent===true;
             direct=privateAdvice || (last.direct===true && last.advisory===true);
@@ -226,8 +230,8 @@ export function localObjectives(http,execute,skillRoot) {
         objective={...objective,team,roles:dependencyOrder(objective.roles),status:"running",approvedAt:Date.now()};
       }
       if (planning) {
-        const skill=skills.pick(record,objective.goal,body.skill);
-        check(!body.skill || skill,"opc_changed");
+        const skill=skills.pick(record,objective.goal,skillChoice);
+        check(!skillChoice || skill,"opc_changed");
         if (skill) objective={...objective,skill:{name:skill.name,digest:skill.digest,source:skill.source}};
       }
       save({...objective,attempt:randomUUID()});

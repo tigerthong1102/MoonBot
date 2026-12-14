@@ -70,14 +70,16 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
   function checkDraft(answer) {
     // A reviewer may refer to the number of steps in the corrected draft.
     // Accept only a matching count, never a price, outcome or other quantity.
-    const values=Object.values(answer);
     const markers=/(?:^|\s)\(([1-9])\)\s+(?=\p{L})|^[ \t]*([1-9])[.)][ \t]+(?=\p{L})/gmu;
     function listSize(value) {
       const labels=[...value.matchAll(markers)];
       return labels.length>=2 && labels.every((m,i)=>Number(m[1]??m[2])===i+1)?labels.length:0;
     }
     const draftSize=listSize(answer.final??"");
-    function prose(value) {
+    function prose(value,key) {
+      // A small writing brief sizes the artifact. It cannot substantiate a
+      // number of people, a result, a fee, or an external action.
+      if (key==="assignment") value=value.replace(/(^|[\s:])([1-9]) (?=câu hỏi|questions?(?!\p{L}))/giu,"$1");
       const size=listSize(value);
       const count=size || (value===answer.check?draftSize:0);
       if (!count) return value;
@@ -85,12 +87,16 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
       return withoutLabels.replace(/(?<![\p{L}\p{N}\p{Sc}.,])([1-9])(?= (?:bước|điểm|thông tin|mục|câu hỏi|steps?|items?|points?|questions?)(?!\p{L}))/giu,
         n=>Number(n)===count?"":n);
     }
-    requireValue(values.every(v=>text(v,1200) && !/https?:\/\/|www\./iu.test(v) &&
-      !calendarDate(v) && !unsupportedFigure(prose(v),sources)),"opc_trial_hold");
+    requireValue(Object.entries(answer).every(([key,v])=>text(v,1200) && !/https?:\/\/|www\./iu.test(v) &&
+      !calendarDate(v) && !unsupportedFigure(prose(v,key),sources)),"opc_trial_hold");
   }
+  // Claims of relative performance need verification. A proposal or earlier
+  // draft is never evidence for a sales claim. This lexical check is partial.
   function safeCopy(value) {
     const copy=value.normalize("NFKC").replace(/[\u200c\u200d]/gu,"")
       .replace(/(?:^|\s)(?:không giảm giá|no discounts?|without discounts?)(?=[,.!?]|$)/giu," ");
+    const comparison=/(?:^|[^\p{L}])(?:bền|lâu|nhanh|rẻ|tốt|an toàn|hiệu quả|tiết kiệm) hơn(?!\p{L})|\b(?:lasts? longer|more durable|outperforms?|faster than|cheaper than|better than)\b/iu;
+    if (comparison.test(copy)) return false;
     return !mentionsOffer(copy,product) && !mentionsOffer(copy.replace(/để (?:đảm bảo|bảo đảm)/giu,""),product,true) &&
       !/giao ngay|giao hàng ngay|immediate delivery|ships? immediately|quà tặng|tặng quà|sẽ (?:được )?(?:xóa|xoá)|\b(?:bonus gift|freebie|gift with|we will delete|will be deleted)\b/iu.test(copy);
   }
@@ -126,9 +132,12 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
   const pivot=previous?(vi?
     " Đối chiếu avoidFinal, loại bỏ cả ý cũ dù diễn đạt khác. Viết một công cụ khác hẳn. Ưu tiên quy tắc nếu… thì… cho chủ khi phù hợp, giữ đúng định dạng được giao.":
     " Compare with avoidFinal and exclude the previous idea including paraphrases. Consider a decision rule for the owner if compatible with the requested format."):"";
+  const grounding=vi?
+    " Chỉ mô tả đặc tính, khả năng và tình trạng thực tế được chủ nêu rõ trong goal hoặc product. Không suy từ tên sản phẩm. Đề xuất, giả định và bản nháp không phải nguồn. Thiếu bằng chứng thì hỏi trung lập hoặc dùng ___.":
+    " Use only properties and availability explicitly stated in goal or product. Never infer attributes from a name. Plans, assumptions and drafts are not evidence. Replace unsupported claims with neutral questions or blanks.";
   const draft=await ask("maker",
     (vi?"Bạn đang trực tiếp nói với người đọc cuối. work là lời thoại hoặc biểu mẫu nguyên văn cho người đó, có thể dùng ngay. Chỉ viết nội dung trực tiếp giúp đạt mục tiêu của chủ. Nếu cần dữ liệu chưa có, dùng chỗ trống ___ để điền sau. Nếu cần hình ảnh, viết mẫu văn bản thay thế. Không nói thiếu dữ liệu, không mô tả công việc, không thêm chữ số. Trong assumption nêu một giả định phải kiểm chứng.":
-    "You are the assigned specialist. Produce the actual ready-to-review artifact for assignment, not a plan or a description. Write the final copy or checklist, not instructions to create it. Write only words for the audience. No new materials. No digits, deadlines or fabricated claims. Use blanks for missing information. Replace unavailable materials with a usable text prototype. State the assumption most likely to break it.")+pivot+limits+boundary,
+    "You are the assigned specialist. Produce the actual ready-to-review artifact for assignment, not a plan or a description. Write the final copy or checklist, not instructions to create it. Write only words for the audience. No new materials. No digits, deadlines or fabricated claims. Use blanks for missing information. Replace unavailable materials with a usable text prototype. State the assumption most likely to break it.")+grounding+pivot+limits+boundary,
     {...context,role:plan.authorTitle,change:plan.change,assignment:plan.assignment},["work","assumption"]);
   checkDraft(draft);
   // Keep an unapproved promise out of storage, the UI and subsequent prompts.
@@ -141,7 +150,7 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
   commit({maker});
   const review=await ask("reviewer",
     (vi?"Bạn là người kiểm tra độc lập. Trong risk nêu một tình huống khiến bản nháp sai. Trong final viết PHƯƠNG ÁN THAY THẾ hoàn toàn mới, khắc phục đúng risk. Viết nguyên văn lời thoại hoặc mẫu điền khuyết cho người dùng cuối. Viết nguyên văn, kể cả câu hỏi cụ thể. Không viết chỉ dẫn chung, nhận xét hay lời chào trong final. Nếu phân công không giúp đạt mục tiêu, thay hẳn bằng mẫu phù hợp hơn cho chủ tự dùng ngay. Thay thông tin chưa biết bằng chỗ trống ___. Loại bỏ mọi phụ thuộc vào tài nguyên chưa có, lời hứa và đề xuất trái yêu cầu chủ. Trong check nêu cách kiểm tra rẻ nhất trước khi dùng. Chọn ready nếu final dùng thử được. Không cần chứng minh kết quả kinh doanh. Chỉ chọn hold nếu ngay cả bản nháp nội bộ cũng không an toàn. Không tự thêm số.":
-      "Audit independently. In risk challenge an unstated assumption. In final give a new, ready-to-use text sample that works without that assumption. Replace the original idea if it needs unavailable resources. In check give a cheap private validation. Choose ready for a usable internal draft, even though effectiveness remains unproven. Choose hold only if even a private draft is unsafe. No digits.")+pivot+repair+limits+boundary,
+      "Audit independently. In risk challenge an unstated assumption. In final give a new, ready-to-use text sample that works without that assumption. Replace the original idea if it needs unavailable resources. In check give a cheap private validation. Choose ready for a usable internal draft, even though effectiveness remains unproven. Choose hold only if even a private draft is unsafe. No digits.")+grounding+pivot+repair+limits+boundary,
     {...context,role:plan.auditTitle,challenge:plan.challenge,...withheld?{change:plan.change}:{assignment:plan.assignment,draft}},
     ["risk","final","check","verdict"],maker.task,{verdict:{enum:["ready","hold"]}});
   checkDraft(review);

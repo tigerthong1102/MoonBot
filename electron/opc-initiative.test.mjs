@@ -111,7 +111,8 @@ it("requires a fresh private approval and pins the model across rounds",async()=
 
 it.each([[0,{...proposal,test:"Assume profit of $780."}],[0,{...proposal,auditTitle:proposal.authorTitle}],
   [0,{...proposal,test:"Đạt ৫%"}],
-  [2,{...audit,final:"A guaranteed refund."}],[2,{...audit,final:"Ảnh sẽ được xóa sau đó."}],
+  [2,{...audit,final:"A guaranteed refund."}],[2,{...audit,final:"Giữ dáng lâu hơn."}],
+  [2,{...audit,final:"This lasts longer."}],[2,{...audit,final:"Sẵn sàng giao ngay."}],[2,{...audit,final:"Ảnh sẽ được xóa sau đó."}],
   [1,{...draft,work:"Publish to https://example.test now"}],[2,{...audit,verdict:"hold"}]])(
   "blocks ungrounded output, role collisions or review holds at step %d",async(step,bad)=>{
     const {store,calls,start,accept}=await setup(i=>i===step?bad:replies[i]);
@@ -211,3 +212,10 @@ it("gives the reviewer the prior accepted artifact and blocks a shortened copy a
   expect(JSON.parse(calls[5].messages[1].content).lastTrial.avoidFinal).toBe(first);
   expect(calls).toHaveLength(6);
 });
+
+it.each([["Viết 3 câu hỏi","review"],["Write 4 questions","review"],["Interview 5 people","blocked"],
+  ["Write 3 questions and charge $3","blocked"],["Write 10 questions","blocked"]])(
+  "distinguishes a small internal writing brief from an unsupported claim: %s",async(assignment,status)=>{
+    const {store,start}=await setup(i=>i===0?{...proposal,assignment}:replies[i]);
+    expect((await store.run(start)).data.objective.status).toBe(status);
+  });

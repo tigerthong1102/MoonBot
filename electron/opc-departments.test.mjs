@@ -1722,3 +1722,20 @@ it("routes a discussion through the approved model after renewing an accepted tr
     expect(calls.at(-1).model).toBe(small);
   } finally { vi.useRealTimers(); }
 });
+
+it.each([true,false])("pins original skill consent on a measured follow-up (opt out=%s)",async skip=>{
+  const {companySkills}=await import("./opc-skills.mjs");
+  const library=companySkills("skills",vi.fn());
+  const explicit=library.pick({},"Write a LinkedIn post");
+  const goal="Build a dashboard for a class.";
+  expect(library.pick({},goal).digest).not.toBe(explicit.digest);
+  const {plan,execute,store,calls,job}=await setup("ken",goal,undefined,undefined,{direct:true,skill:skip?null:explicit.digest});
+  const accepted=(await store.run({...execute,action:"kenAccept",checkedFacts:true})).data;
+  const measured=(await store.run({...execute,revision:accepted.revision,action:"kenMeasure",metric:"leads",
+    target:3,actual:1,source:"QA",confirmMeasurement:true})).data;
+  const follow={...plan,direct:undefined,skill:undefined,revision:measured.revision,followUp:job.id};
+  expect((await store.run({...follow,skill:skip?explicit.digest:null})).error).toBe("opc_changed");
+  const next=(await store.run(follow)).data;
+  expect(next.objective.skill?.digest).toBe(skip?undefined:explicit.digest);
+  expect(calls.at(-1).data.skillReference).toBe(skip?undefined:explicit.excerpt);
+});

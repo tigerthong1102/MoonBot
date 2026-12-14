@@ -395,7 +395,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     else if (last?.gap>0) {
       if (o.costReview?.estimate.estimatedSavingsPerOutcome<0) box.append(node("p",t("kenGoal.simplify")));
       box.append(node("p",t(tracking?"kenGoal.adaptDirect":o.autoTeam && o.team && !o.missing?.length?"kenGoal.reuse":"kenGoal.scope")));
-      button(t("kenGoal.adapt"),()=>launch("kenPlan",{autoTeam:true,goal:o.goal,followUp:o.id,model:o.model}));
+      button(t("kenGoal.adapt"),()=>launch("kenPlan",{autoTeam:true,goal:o.goal,followUp:o.id,model:o.model,skill:o.skill?.digest??null}));
     }
   }
   if (o.status==="blocked") box.append(node("p",o.autoTeam && o.reason==="opc_research_failed"?

@@ -45,7 +45,32 @@ async function open(path, connected, usage, failRefresh = false) {
   return requests;
 }
 
-afterEach(() => { vi.unstubAllGlobals(); history.replaceState(null, "", "/mobile"); });
+afterEach(() => {
+  window.dispatchEvent(new Event("pagehide"));
+  vi.unstubAllGlobals();
+  history.replaceState(null, "", "/mobile");
+});
+
+it("stops chat refresh when the mobile page closes, including a late response and focus event", async () => {
+  vi.useFakeTimers();
+  try {
+    await open("/mobile", true);
+    const pending = Promise.withResolvers();
+    const sync = vi.fn(() => pending.promise);
+    vi.stubGlobal("fetch", sync);
+    window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sync).toHaveBeenCalledTimes(1);
+    expect(sync.mock.calls[0][0]).toBe("/mobile/sync");
+    window.dispatchEvent(new Event("pagehide"));
+    pending.resolve(Response.json({ unchanged:true }));
+    window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(sync).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 it("can send from the same page after a provider denies its callback", async () => {
   const sends = await open("/mobile/callback?error=access_denied", false);

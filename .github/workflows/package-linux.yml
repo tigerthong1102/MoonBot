@@ -73,7 +73,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref || github.ref }}
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3 # v6.0.10
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -192,8 +192,9 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        id: desktop_checkout
         with:
-          ref: ${{ inputs.ref || github.ref }}
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -246,14 +247,14 @@ jobs:
           for arch in arm64 x64; do cp docs/STARTUPBOT_INTERNAL_TEST.md "release/downloads/$arch/STARTUPBOT_INTERNAL_TEST.md"; done
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: StartupBot-macOS-arm64-INTERNAL-${{ github.sha }}-${{ github.run_attempt }}
+          name: StartupBot-macOS-arm64-INTERNAL-${{ steps.desktop_checkout.outputs.commit }}-${{ github.run_attempt }}
           path: release/downloads/arm64/
           compression-level: 0
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: StartupBot-macOS-x64-INTERNAL-${{ github.sha }}-${{ github.run_attempt }}
+          name: StartupBot-macOS-x64-INTERNAL-${{ steps.desktop_checkout.outputs.commit }}-${{ github.run_attempt }}
           path: release/downloads/x64/
           compression-level: 0
           if-no-files-found: error
@@ -275,8 +276,9 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=4096
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        id: desktop_checkout
         with:
-          ref: ${{ inputs.ref || github.ref }}
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -347,7 +349,7 @@ jobs:
       - run: node scripts/internal-build-metadata.mjs
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: StartupBot-Windows-${{ inputs.windows_arch || 'x64' }}-INTERNAL-${{ github.sha }}-${{ github.run_attempt }}
+          name: StartupBot-Windows-${{ inputs.windows_arch || 'x64' }}-INTERNAL-${{ steps.desktop_checkout.outputs.commit }}-${{ github.run_attempt }}
           compression-level: 0
           path: |
             release/internal/*-Setup.exe
@@ -379,7 +381,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         id: mobile_checkout
         with:
-          ref: ${{ inputs.ref || github.ref }}
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - name: Validate optional Inbox origin
         run: node --input-type=module -e "import { packageInboxOrigin } from './scripts/package-inbox-origin.mjs'; packageInboxOrigin()"
@@ -490,7 +492,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         id: mobile_checkout
         with:
-          ref: ${{ inputs.ref || github.ref }}
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - name: Validate optional Inbox origin
         run: node --input-type=module -e "import { packageInboxOrigin } from './scripts/package-inbox-origin.mjs'; packageInboxOrigin()"
@@ -563,7 +565,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         id: mobile_checkout
         with:
-          ref: ${{ inputs.ref || github.ref }}
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - name: Validate optional Inbox origin
         run: node --input-type=module -e "import { packageInboxOrigin } from './scripts/package-inbox-origin.mjs'; packageInboxOrigin()"

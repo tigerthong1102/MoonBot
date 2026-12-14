@@ -1,5 +1,8 @@
 # CI job selection
 
+StartupBot operators should use [verification and recovery](startupbot-assurance.md) for the active policy. Historical upstream release instructions do not authorize publishing.
+
+
 Every PR still runs the workflow, its `static` job and the `CI` gate: locale
 validation, lint, the announcements file's check
 (`scripts/check-announcements.mjs`, which installs download from main within
@@ -481,7 +484,7 @@ instead (Settings → Secrets and variables → Actions → Variables; anything 
   when it ends. GitHub keeps only 10 error annotations per step, so when many
   tests fail, the lane groups in the log are the full record. `ci-scope.mjs` leaves those jobs out of the selection, so the
   `CI` gate reads them as skipped by design and `static`'s result covers
-  them. The Windows jobs, the macOS smokes, the advisory Linux jobs (open-source
+  them. The Windows jobs, the macOS smokes, the selected Linux jobs (open-source
   edition, control plane, renderer smoke, browser identity and driver, Linux
   package, ARM installer) and the `CI` gate stay on GitHub's runners.
 - **The VM made like a GitHub runner.** Boat's runner gives its processes

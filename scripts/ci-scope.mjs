@@ -724,7 +724,9 @@ export async function verifiedCommit(sha, events, runs, request = github) {
       || run.status !== "completed" || run.conclusion !== "success" || !Number.isSafeInteger(run.id)
       || !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) continue;
     const page = await request(`/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`);
-    if (page.total_count === page.jobs.length && completeJobs(checkpointJobs(FULL_LANE_EVENTS.includes(run.event)), page.jobs)) return true;
+    if (page.total_count === page.jobs.length
+      && page.jobs.every(job => job.run_id === run.id && job.run_attempt === run.run_attempt && job.head_sha === sha && job.status === "completed")
+      && completeJobs(checkpointJobs(FULL_LANE_EVENTS.includes(run.event)), page.jobs)) return true;
   }
   return false;
 }

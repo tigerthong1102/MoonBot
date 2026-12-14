@@ -45,6 +45,10 @@ jobs:
               || ![catalogs, android, ios].every(job => job.result === (required === "true" ? "success" : "skipped")))
               throw new Error("Incomplete native verification");
           '
+      - name: Reject cancelled verification
+        if: cancelled()
+        run: exit 1
+
   catalogs:
     needs: scope
     if: needs.scope.outputs.required == 'true'

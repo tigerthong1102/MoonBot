@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
@@ -705,9 +705,20 @@ describe("the repository's import graph", () => {
       return [...text.matchAll(/(?<!_)locales/g)].some((match) => !/^locales\W{1,6}en\.json/.test(text.slice(match.index, match.index + 24)));
     };
     const readers = new Set(files.filter(mentionsTranslations));
-    const affected = files
-      .filter((file) => /\.test\.[cm]?[jt]s$/.test(file))
-      .filter((file) => importClosure([file]).some((loaded) => /^src\/locales\/(?!en\.json$)/.test(loaded) || readers.has(join(ROOT, loaded))))
+    const tests = files.filter((file) => /\.test\.[cm]?[jt]s$/.test(file));
+    const consumers = new Map<string, string[]>();
+    const reachable = new Set(tests);
+    for (const file of reachable) {
+      for (const target of imports(file)) {
+        reachable.add(target);
+        if (target.startsWith(join(ROOT, "src/locales") + sep) && target !== join(ROOT, "src/locales/en.json")) readers.add(target);
+        if (!consumers.has(target)) consumers.set(target, []);
+        consumers.get(target)!.push(file);
+      }
+    }
+    // Follow the inverse graph once, including cycles, instead of expanding every test's full dependency tree.
+    for (const file of readers) for (const consumer of consumers.get(file) ?? []) readers.add(consumer);
+    const affected = tests.filter(file => readers.has(file))
       .map((file) => relative(ROOT, file).split("\\").join("/"));
     expect(affected).toContain("scripts/generate-locale.test.mjs");
     expect(affected).toContain("server/host/brief-words.test.ts");
@@ -1012,7 +1023,11 @@ async function fakeRunsApi(runs: Record<string, FakeRun[]>, jobs: Record<number,
     const sha = url.searchParams.get("head_sha") ?? "";
     const runId = /^\/repos\/o\/r\/actions\/runs\/(\d+)\/attempts\/1\/jobs$/.exec(url.pathname)?.[1];
     response.setHeader("content-type", "application/json");
-    response.end(JSON.stringify(runId ? { total_count: jobs[Number(runId)]?.length, jobs: jobs[Number(runId)] ?? [] } : { workflow_runs: (runs[sha] ?? []).map(run => ({ head_sha: sha, head_branch: "main", path: ".github/workflows/ci.yml", run_attempt: 1, ...run })) }));
+    const commit = Object.keys(runs).find(key => runs[key].some(run => run.id === Number(runId)));
+    const rows = (jobs[Number(runId)] ?? []).map(job => ({ ...job, head_sha: commit, status: "completed", run_attempt: 1, run_id: Number(runId) }));
+    response.end(JSON.stringify(runId ? { total_count: rows.length, jobs: rows } : {
+      workflow_runs: (runs[sha] ?? []).map(run => ({ head_sha: sha, head_branch: "main", path: ".github/workflows/ci.yml", run_attempt: 1, ...run })),
+    }));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

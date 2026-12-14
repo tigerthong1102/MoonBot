@@ -50,9 +50,20 @@ it("requires each expected job once, even when the aggregate is green", async ()
     id: 10, run_attempt: 2, path: ".github/workflows/ci.yml" };
   const check = overrides => verifiedCommit("a", ["schedule"], [{ ...run, ...overrides }], async path => {
     expect(path).toContain("/attempts/2/jobs");
-    return { total_count: jobs.length, jobs };
+    return { total_count: jobs.length, jobs: jobs.map(job => ({ ...job, head_sha: "a", status: "completed", run_id: 10, run_attempt: 2 })) };
   });
   expect(await check({})).toBe(true);
   for (const override of [{ event: "pull_request" }, { path: ".github/workflows/docker.yml" }, { head_sha: "b" },
     { conclusion: "cancelled" }, { head_branch: "feature" }]) expect(await check(override)).toBe(false);
+});
+
+it("labels desktop downloads using the revision actually checked out", () => {
+  const { jobs } = parse(readFileSync(new URL("../.github/workflows/package-linux.yml", import.meta.url), "utf8"));
+  for (const job of [jobs.macos, jobs.windows]) {
+    const checkout = job.steps.find(step => step.uses?.startsWith("actions/checkout@"));
+    const downloads = job.steps.filter(step => step.with?.name?.includes("-INTERNAL-"));
+    expect(downloads.length).toBeGreaterThan(0);
+    expect(checkout.with.ref).toBe("${{ inputs.ref || github.sha }}");
+    for (const step of downloads) expect(step.with.name).toContain("steps." + checkout.id + ".outputs.commit");
+  }
 });

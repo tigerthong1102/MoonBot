@@ -46,7 +46,7 @@ function OtherWay({ instance, open, onToggle }: { instance: InstanceInfo; open: 
   );
 }
 
-export function ConnectAi({ hosted = false, tested, onChoose }: { hosted?: boolean; tested: WelcomeAiNow | null; onChoose?: (instanceId: string) => void }) {
+export function ConnectAi({ hosted = false, preferredId, tested, onChoose }: { preferredId?: string; hosted?: boolean; tested: WelcomeAiNow | null; onChoose?: (instanceId: string) => void }) {
   const state = useStoreSelector((s) => ({ instances: s.instances, config: s.config }), sameFields);
   const dispatch = useStoreDispatch();
   const organisation = organisationSignIn(window.ogb, { hosted });
@@ -83,7 +83,9 @@ export function ConnectAi({ hosted = false, tested, onChoose }: { hosted?: boole
   const offered = state.instances.filter((instance) => instance.install && !engineReady(instance));
   const first = firstAis(state.instances, engineReady).map(({ instance }) => instance).filter((instance) => offered.includes(instance));
   const { recommended } = aiChoices(offered);
-  const leading = first.length ? first : recommended ? [recommended] : [];
+  const preferred = offered.find((instance) => instance.instanceId === preferredId && !instance.readOnly
+    && !instance.snapshot.authenticationUnavailableReason && !instance.snapshot.paidPlanRequired);
+  const leading = preferred ? [preferred] : first.length ? first : recommended ? [recommended] : [];
   const others = offered.filter((instance) => !leading.includes(instance));
   const modelgoReady = state.instances.some((instance) => instance.driverKind === "modelgo" && engineReady(instance));
   // Hosted: the organization provides the AI and refuses a key of the person's own.
@@ -184,7 +186,8 @@ export function ConnectAi({ hosted = false, tested, onChoose }: { hosted?: boole
 }
 
 /** "Connect an AI": every way to connect one, over the first screen or the chat, until it is closed. */
-export function ConnectAiDialog({ hosted = false, tested, onChoose, onClose }: {
+export function ConnectAiDialog({ hosted = false, preferredId, tested, onChoose, onClose }: {
+  preferredId?: string;
   hosted?: boolean; tested: WelcomeAiNow | null; onChoose?: (instanceId: string) => void; onClose: () => void;
 }) {
   useDialogOpened(useConnectAiPlace());
@@ -215,7 +218,7 @@ export function ConnectAiDialog({ hosted = false, tested, onChoose, onClose }: {
         </div>
         <div className="ui-modal-divider shrink-0" />
         <div className="min-h-0 overflow-y-auto p-4 [scrollbar-width:thin]">
-          <ConnectAi hosted={hosted} tested={tested} onChoose={onChoose} />
+          <ConnectAi hosted={hosted} preferredId={preferredId} tested={tested} onChoose={onChoose} />
         </div>
       </div>
     </div>

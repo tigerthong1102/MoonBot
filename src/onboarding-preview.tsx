@@ -50,7 +50,11 @@ function fixture(url: string, ai: boolean, bots: number): unknown {
     }, {
       instanceId: "codex", driverKind: "codex", displayName: "Codex", install: { docsUrl: "https://example.test" },
       snapshot: { state: "unavailable", authenticated: false }, models: { default: "m", options: [] },
-    }] };
+    }, ...[["antigravity", "antigravityAgent", "Google Gemini (Antigravity)"], ["grok", "grokAgent", "Grok"], ["deepseek", "deepseekAgent", "DeepSeek"]]
+      .map(([instanceId, driverKind, displayName]) => ({
+        instanceId, driverKind, displayName, install: { docsUrl: "https://example.test" },
+        snapshot: { state: "unavailable", authenticated: false }, models: { default: "", options: [] },
+      }))] };
   }
   if (path === "/api/config") return { onboarding: EMPTY_ONBOARDING, profile: { name: "", email: "", aboutMe: "" } };
   if (path === "/api/auth/session") return { kind: "local" };

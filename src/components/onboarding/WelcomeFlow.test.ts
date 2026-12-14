@@ -246,6 +246,30 @@ describe("with no AI working yet", () => {
     expect(host.querySelector("[data-connect-ai] [data-ai-silent]")).not.toBeNull();
   });
 
+  it.each([
+    ["Gemini", "antigravityAgent"],
+    ["Grok", "grokAgent"],
+    ["DeepSeek", "deepseekAgent"],
+  ])("opens %s setup first without initiating sign-in", async (name, driverKind) => {
+    const provider = { ...claude(false), driverKind, instanceId: "alternate", displayName: name };
+    f.state = { ...f.state, instances: [signIn(), provider] };
+    await show();
+    expect(button(name)?.getAttribute("aria-label")).toBe("Connect " + name);
+    await press(name);
+    expect(host.querySelector("[data-ai-recommended]")?.getAttribute("data-ai-recommended")).toBe("alternate");
+    expect(host.querySelector("[data-engine-setup=alternate]")).not.toBeNull();
+    expect(f.checks).toEqual([]);
+    expect(f.onDone).not.toHaveBeenCalled();
+  });
+
+  it("omits unavailable or restricted shortcuts", async () => {
+    const gemini = { ...claude(false), instanceId: "gemini", driverKind: "geminiAgent" };
+    f.state = { ...f.state, instances: [signIn(), { ...gemini, readOnly: true },
+      { ...gemini, instanceId: "grok", driverKind: "grokAgent", snapshot: { ...gemini.snapshot, authenticationUnavailableReason: "disabled" } }] };
+    await show();
+    for (const name of ["Gemini", "Grok", "DeepSeek"]) expect(button(name)).toBeUndefined();
+  });
+
   it("offers Claude, ChatGPT and OpenCode as equal pills, Claude first and the one Enter presses", async () => {
     const plan = { instanceId: "chatgpt", driverKind: "codex", displayName: "ChatGPT plan", install: { docsUrl: "https://example.test" },
       snapshot: { state: "available", authenticated: false }, authentication: { method: "browser-pkce" }, models: { default: "m", options: [] } } as InstanceInfo;

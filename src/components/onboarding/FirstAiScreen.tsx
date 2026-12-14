@@ -1,5 +1,6 @@
 import { useActiveLocale } from "@/lib/use-active-locale";
 import { Globe } from "lucide-react";
+import { InstanceProviderMark } from "@/components/ProviderIcons";
 import { LanguageSelect } from "@/components/LanguageSelect";
 import { useEffect, useState } from "react";
 import { BotAvatar, MausAvatar } from "@/components/Avatar";
@@ -18,6 +19,13 @@ import { SignInPill, useSignInPill } from "./SignInPill";
 import { aiRuns, useWelcomeAi } from "./welcome-ai";
 
 const MASCOT_SIZE = 72;
+
+// Account, CLI and key setup use different flows. Only advertise a route the server offers.
+const shortcuts = [
+  { name: "Gemini", drivers: ["antigravityAgent", "geminiAgent"] },
+  { name: "Grok", drivers: ["grokAgent", "grokBuild"] },
+  { name: "DeepSeek", drivers: ["deepseekAgent"] },
+];
 
 /** An AI the first run can land in the chat with: one that can run a bot, isn't OpenCode's free backup and hasn't failed
  * its test message. */
@@ -57,7 +65,14 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
     opencode: useSignInPill(choice("opencode"), "meet"),
   };
   const shown = first.length ? first : [{ kind: "claude" as const, instance: lead }];
-  const [dialog, setDialog] = useState(false);
+  const [dialog, setDialog] = useState<{ preferredId?: string } | null>(null);
+  const available = state.instances.filter((entry) => entry.install && !entry.readOnly && entry.access !== "custom"
+    && !entry.snapshot.authenticationUnavailableReason && !entry.snapshot.paidPlanRequired && !engineReady(entry)
+    && !shown.some(({ instance }) => instance === entry));
+  const providers = shortcuts.flatMap(({ name, drivers }) => {
+    const instance = drivers.map((driver) => available.find((entry) => entry.driverKind === driver)).find(Boolean);
+    return instance ? [{ name, instance }] : [];
+  });
 
   const logo = brand().logo;
   const testing = tested?.state === "testing" ? tested.instance.instanceId : null;
@@ -90,11 +105,26 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
               name={kind === "chatgpt" ? t("cloudSignIn.codex") : undefined}
               setUp={kind === "chatgpt" && instance?.snapshot.state !== "available"}
               waiting={(testing !== null && instance?.instanceId === waitsFor) || settling(instance)}
-              onDialog={() => setDialog(true)} onPick={instance && (() => setChosen(instance.instanceId))} />
+              onDialog={() => setDialog({})} onPick={instance && (() => setChosen(instance.instanceId))} />
           ))}
         </div>
+        {providers.length > 0 && (
+          <div className="mt-2 flex max-w-full flex-wrap justify-center gap-2">
+            {providers.map(({ name, instance }) => {
+              const label = t("onboarding.meet.connectNamed", { name });
+              return (
+                <button key={name} type="button" title={label} aria-label={label} aria-haspopup="dialog"
+                  className="flex h-9 items-center gap-1.5 rounded-full border border-hairline px-3 text-[13px] font-medium text-ink transition-colors hover:bg-ink/[0.06]"
+                  onClick={() => setDialog({ preferredId: instance.instanceId })}>
+                  <InstanceProviderMark instance={instance} size={14} />
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <p className="mt-3 text-[13px] leading-[18px] text-ink-secondary">
-          <button type="button" onClick={() => setDialog(true)} className="rounded transition-colors hover:text-ink">{t("onboarding.meet.otherWays")}</button>
+          <button type="button" onClick={() => setDialog({})} className="rounded transition-colors hover:text-ink">{t("onboarding.meet.otherWays")}</button>
           <span aria-hidden="true"> · </span>
           <button type="button" data-welcome-later="" onClick={() => { step("later"); onLater(); }} className="rounded transition-colors hover:text-ink">{t("onboarding.meet.setupLater")}</button>
         </p>
@@ -106,7 +136,7 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
             <a href={PRIVACY_DOCS_URL} target="_blank" rel="noopener noreferrer" className="text-accent-text hover:underline">{t("onboarding.welcome.usageDataLink")}</a>
           </span>
         </label>}
-        {dialog && <ConnectAiDialog tested={tested} onChoose={setChosen} onClose={() => setDialog(false)} />}
+        {dialog && <ConnectAiDialog preferredId={dialog.preferredId} tested={tested} onChoose={setChosen} onClose={() => setDialog(null)} />}
       </div>
     </ConnectAiPlaceContext.Provider>
   );

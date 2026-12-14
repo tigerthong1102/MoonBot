@@ -59,11 +59,12 @@ describe("vitest shard balance", () => {
   });
 
   it("starts a slow small file early on parallel shards without crossing project boundaries", async () => {
-    const slow = Object.keys(WEIGHTS).find(key => WEIGHTS[key] > 10)!;
+    const slow = Object.keys(WEIGHTS).sort((a, b) => WEIGHTS[b] - WEIGHTS[a])[0]!;
+    const medium = Object.keys(WEIGHTS).find(key => WEIGHTS[key] > 1 && WEIGHTS[key] < WEIGHTS[slow])!;
     const project = (name: string) => ({ name, config: { sequence: { groupOrder: 0 }, isolate: true } });
     const first = project("a"), second = project("b");
-    const files = specs(["small.test.ts", "large.test.ts", slow, slow]).map((spec, i) =>
-      ({ ...spec, project: i === 3 ? second : first }) as unknown as TestSpecification);
+    const files = specs(["small.test.ts", "large.test.ts", slow, medium, slow]).map((spec, i) =>
+      ({ ...spec, project: i === 4 ? second : first }) as unknown as TestSpecification);
     const ctx = context(1, 4);
     Object.assign(ctx, { cache: {
       getFileTestResults: () => undefined,
@@ -71,9 +72,9 @@ describe("vitest shard balance", () => {
     } });
     const sequencer = new DurationSequencer(ctx);
     vi.stubEnv("OMB_VITEST_WORKERS", "1");
-    expect(await sequencer.sort(files)).toEqual([files[1], files[0], files[2], files[3]]);
+    expect(await sequencer.sort(files)).toEqual([files[1], files[0], files[2], files[3], files[4]]);
     vi.stubEnv("OMB_VITEST_WORKERS", "4");
-    expect(await sequencer.sort(files)).toEqual([files[2], files[1], files[0], files[3]]);
+    expect(await sequencer.sort(files)).toEqual([files[2], files[1], files[0], files[3], files[4]]);
   });
 
   it("runs every test file in exactly one shard for one to eight shards", async () => {

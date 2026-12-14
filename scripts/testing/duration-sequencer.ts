@@ -77,8 +77,20 @@ export class DurationSequencer extends BaseSequencer {
     const { root, shard } = this.ctx.config;
     if (!shard || !(Number(process.env.OMB_VITEST_WORKERS) > 1)) return ordered;
     const weights = loadShardWeights(root);
-    const duration = new Map(ordered.map(spec => [spec, weights[weightKey(root, spec.moduleId) ?? spec.moduleId] ?? UNLISTED_SECONDS]));
-    return ordered.sort((a, b) => a.project === b.project ? duration.get(b)! - duration.get(a)! : 0);
+    // Start only the longest file early to avoid simultaneous server startups.
+    // Preserve Vitest's project boundaries and the order of every other file.
+    const duration = (spec: TestSpecification) => weights[weightKey(root, spec.moduleId) ?? spec.moduleId] ?? UNLISTED_SECONDS;
+    for (let first = 0; first < ordered.length;) {
+      let longest = first;
+      let end = first + 1;
+      while (end < ordered.length && ordered[end]!.project === ordered[first]!.project) {
+        if (duration(ordered[end]!) > duration(ordered[longest]!)) longest = end;
+        end++;
+      }
+      if (longest !== first) ordered.splice(first, 0, ...ordered.splice(longest, 1));
+      first = end;
+    }
+    return ordered;
   }
 
   override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {

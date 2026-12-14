@@ -286,7 +286,7 @@ it("treats a checkout return as a bounded read-only wait and displays the verifi
 
 it("stops waiting without selling a second plan when the provider result is still unknown", async () => {
   await returnedCheckout(
-    () => Response.json(pendingProfile()),
+    () => Response.json({ ...pendingProfile(), checkoutView: "current" }),
     async (requests) => {
       await vi.advanceTimersByTimeAsync(100000);
       expect(requests).toHaveLength(7);
@@ -320,6 +320,63 @@ it("only lets a pending customer resume their own existing checkout outside the 
   profile.paddlePending.canResume = false;
   document.querySelector("#refresh").click();
   await vi.waitFor(() => expect(document.querySelector("#summary button")).toBeNull());
+});
+
+it("confirms an unpaid cancellation against the current order even when its checkout URL is unavailable", async () => {
+  let profile = { ...pendingProfile(), checkoutView: "pending-v1" };
+  profile.paddlePending.canResume = false;
+  const confirmations = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+  vi.stubGlobal("confirm", confirmations);
+  const writes = [];
+  await start(async (path, init) => {
+    if (path === "/account") return Response.json(profile);
+    writes.push([path, JSON.parse(init.body)]);
+    if (path === "/checkout") return Response.json({ error: "subscription_changed" }, { status: 409 });
+    profile = { ...profile, state: "none", paddlePending: undefined, checkoutView: undefined, checkoutGeneration: "next" };
+    return Response.json({ ok: true });
+  });
+  const button = () => document.querySelector("#summary button");
+  await vi.waitFor(() => expect(button()?.textContent).toBe("Hủy đơn chưa thanh toán"));
+  button().click();
+  await vi.waitFor(() => expect(button().disabled).toBe(false));
+  expect(writes).toEqual([]);
+  expect(confirmations.mock.calls[0][0]).toContain("StartupBot Plus");
+  button().click();
+  await vi.waitFor(() => expect(document.querySelector("#plans button")).not.toBeNull());
+  expect(writes).toEqual([["/cancel-checkout", { checkoutView: "pending-v1", view: "pending-buyer" }]]);
+  expect(button()).toBeNull();
+  document.querySelector("#plans button").click();
+  await vi.waitFor(() => expect(writes[1]).toEqual(["/checkout", expect.objectContaining({ checkoutGeneration: "next" })]));
+});
+
+it("refreshes a rejected payment link without offering another checkout", async () => {
+  const pending = { ...pendingProfile(), checkoutView: "current" };
+  pending.paddlePending.canResume = false;
+  const requests = [];
+  await start(async (path) => {
+    requests.push(path);
+    if (path === "/checkout") return Response.json({ error: "checkout_domain" }, { status: 409 });
+    return Response.json(requests.length === 1 ? { ...pending, state: "none", paddlePending: undefined } : pending);
+  });
+  await vi.waitFor(() => expect(document.querySelector("#plans button")).not.toBeNull());
+  document.querySelector("#plans button").click();
+  await vi.waitFor(() => expect(document.querySelector("#summary button")?.textContent).toBe("Hủy đơn chưa thanh toán"));
+  expect(document.querySelector("#plans button")).toBeNull();
+  expect(requests).toEqual(["/account", "/checkout", "/account"]);
+});
+
+it("reloads the account after a lost checkout response to find any reservation", async () => {
+  const pending = { ...pendingProfile(), checkoutView: "escrow" };
+  let reads = 0;
+  await start(async (path) => {
+    if (path === "/checkout") throw new TypeError("offline");
+    return Response.json(++reads === 1 ? { ...pending, state: "none", paddlePending: undefined } : pending);
+  });
+  await vi.waitFor(() => expect(document.querySelector("#plans button")).not.toBeNull());
+  document.querySelector("#plans button").click();
+  await vi.waitFor(() => expect(document.querySelector("#summary button")?.textContent).toMatch(/Tiếp tục đơn Paddle/));
+  expect(document.querySelector("#plans button")).toBeNull();
+  expect(reads).toBe(2);
 });
 
 it("keeps the requested email pinned until the customer chooses another and handles code retries", async () => {
@@ -430,6 +487,7 @@ it("shows the original invoice and retained amount, and binds changes and cancel
     changes.push(body);
     if (body.action === "change") Object.assign(profile, { nextPlan: "super", subscriptionView: "second" });
     else if (body.action === "cancel") Object.assign(profile, { renew: 0, scheduledAction: "cancel" });
+    else throw new Error("unexpected subscription operation");
     return Response.json({});
   });
   const summary = () => document.querySelector("#summary").textContent;

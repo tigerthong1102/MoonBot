@@ -347,3 +347,19 @@ it.each(["en", "vi"])("keeps %s for both the first sign-in email and a resend", 
   get("resend").click();
   await vi.waitFor(() => expect(messages).toEqual([["/otp", language], ["/otp", language]]));
 });
+
+it("asks before cancelling an unpaid order in English and makes no request on refusal", async () => {
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal("confirm", confirm);
+  const calls = await start({ query: "?lang=en", profile: {
+    state: "pending", paddlePending: { plan: "plus", canResume: true },
+    checkoutView: "pending-v1", checkoutGeneration: "gen-1",
+  } });
+  const buttons = [...get("summary").querySelectorAll("button")];
+  expect(buttons.map(b => b.textContent)).toEqual(["Resume Paddle checkout only if unpaid", "Cancel unpaid order"]);
+  buttons[1].click();
+  await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+  expect(confirm.mock.calls[0][0]).toContain("If you have paid, go back and refresh your payment status.");
+  expect(calls).toEqual(["/account"]);
+  expect(get("choose").hidden).toBe(true);
+});

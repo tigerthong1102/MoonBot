@@ -168,6 +168,22 @@ Trang tài khoản và web di động hỗ trợ lưu tiến độ theo lựa ch
 
 Máy chủ lưu nội dung và kết quả dưới dạng mã hóa trong bảng riêng với ngữ cảnh tài khoản, kỳ và bước. Khi hết hạn, dịch vụ chặn truy cập ngay, dọn các bản ghi khi khởi động và định kỳ lúc đang chạy. Bản sao lưu cũ có thể còn dữ liệu mã hóa cho đến khi hết chu kỳ lưu trữ. Xóa bản lưu cũng chặn các bước tiếp theo nhưng không thu hồi văn bản đã hiện trên thiết bị khác, hủy yêu cầu đã gửi hay thay đổi lịch sử chi phí. Khi thiếu kết quả, kiểm tra khoản chờ trước khi tạo việc khác. Không phát lại bước chỉ vì mất phản hồi.
 
+## Đối soát đơn đang chờ sau khi thu tiền
+
+Paddle có thể báo [đã thu tiền](https://developer.paddle.com/webhooks/transactions/transaction-paid/) trước khi [hoàn tất xử lý](https://developer.paddle.com/webhooks/transactions/transaction-completed/). Khi đã lưu bằng chứng thu tiền hoặc hoàn tất từ thông báo có chữ ký hoặc lần đọc API, trang tài khoản ẩn thao tác tiếp tục và hủy đơn. Hệ thống chỉ cấp hạn mức sau khi đọc lại giao dịch đã hoàn tất và kiểm tra đúng khách, gói, giá và kỳ sử dụng.
+
+Khi nâng cấp, hệ thống chuyển các thông báo thu tiền hoặc hoàn tất đã đánh dấu xử lý xong sang kiểm tra nếu đơn USD tương ứng vẫn đang chờ và chưa được cấp hạn mức. Không tự cấp hạn mức cho đơn cũ.
+
+Với những đơn này hoặc nếu số liệu chưa khớp sau 16 lần đọc, mở **Thông báo Paddle cần xử lý** trong quản trị. Tìm sự kiện theo mã trong Paddle, kiểm tra giao dịch, thuê bao và mọi điều chỉnh. Khi đã giải quyết nguyên nhân, dùng **Đối soát lại với Paddle** và xác nhận đúng mã sự kiện. Thao tác chỉ xếp hàng cho một lần đọc tiếp theo, giữ số lần đã thử và ghi nhật ký. Cập nhật lại trang để xem kết quả. Nếu còn lỗi, đối chiếu thủ công trước khi thử tiếp. Gửi lại cùng mã sự kiện không tự mở lại một hồ sơ đã chuyển sang kiểm tra. Không yêu cầu khách trả tiền lần nữa.
+
+## Hủy đơn Paddle chưa thanh toán
+
+Đăng ký thêm [transaction.canceled](https://developer.paddle.com/webhooks/transactions/transaction-canceled/) cho đích thuê bao. Đích cũ không có sự kiện này có thể bỏ lỡ việc hủy từ bên ngoài. Để khách tự hủy, khóa máy chủ cần quyền đọc và cập nhật giao dịch. Không cấp quyền này cho trình duyệt. Kiểm tra riêng trong Sandbox trước khi dùng với khách.
+
+Từ trang tài khoản, khách chọn **Hủy đơn chưa thanh toán** rồi xác nhận đúng gói. Đơn chưa gửi được đóng tại máy chủ. Với đơn đã gửi, chỉ yêu cầu [Paddle hủy](https://developer.paddle.com/api-reference/transactions/update-transaction/) giao dịch tự động ở trạng thái draft hoặc ready nếu chưa thu tiền. Đọc lại trạng thái trước khi giải phóng tiền dự phòng. Khách có thể chọn lại theo giá hiện hành sau khi máy chủ xác nhận đã hủy.
+
+Mất phản hồi, chưa biết mã giao dịch sau khi gửi, thanh toán đang xử lý hoặc số liệu không khớp thì giữ khoản dự phòng. Đối chiếu với Paddle, kiểm tra nhật ký thông báo và gửi lại sự kiện đã xác minh nếu cần. Không xóa bản ghi hay tạo giao dịch thay thế để thử. Đóng cửa sổ thanh toán không hủy đơn. Nếu miền thanh toán không khớp, máy chủ giữ mã giao dịch để đối chiếu và chặn liên kết. Nếu Paddle đã thu tiền trên đơn bị chặn, giữ nguyên bằng chứng, kiểm tra hóa đơn và thuê bao trong Paddle, dừng yêu cầu trả lại lần hai và xử lý thủ công trước khi mở đơn khác. Đơn đã thu tiền dùng quy trình quản lý thuê bao và hoàn tiền riêng.
+
 ## Lần đăng ký đầu trong Sandbox
 
 Giữ cấu hình `owners` nếu đã biết ba ID. Trên sổ thử riêng chưa dùng, có thể **thay** trường này bằng `"invitedEmails":["one@example.org","two@example.org","three@example.org"]` trong tệp cấu hình riêng. Dùng đúng ba địa chỉ thử được phép. Giữ nguyên `admin` là ID riêng đã xác minh. Không đưa tệp thật vào Git hoặc gửi qua chat.

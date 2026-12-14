@@ -5,6 +5,7 @@ import { exposure } from "./exposure.mjs";
 import { spendable, enabledModels, windowsFor } from "./allowance.mjs";
 import { streamWork } from "./streaming.mjs";
 import { createRequire } from "node:module";
+import { checkoutGeneration, checkoutView, paymentReported } from "./unpaid-checkout.mjs";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { ControlPlaneError, createControlPlaneClient } from "../../../electron/control-plane-client.mjs";
@@ -44,6 +45,8 @@ function account(s, owner, billing) {
   const g = s.current(owner);
   const windows=g && windowsFor(s,g);
   const c = s.contract(owner);
+  const pending = c?.currency === "USD" && c.state === "pending";
+  const confirming = pending && paymentReported(s, c.session);
   const latest = s.catalog.read();
   const restart = s.restartable(c);
   const pinned = restart ? latest : s.catalog.read(c?.revision);
@@ -74,13 +77,14 @@ function account(s, owner, billing) {
     subscriptionView: subscriptionView(c, g),
     nextPlan: c?.renew ? c.nextPlan : null,
     subscribed: !!c?.subscription,
-    paddlePending:
-      c?.currency === "USD" && c.state === "pending"
-        ? {
-            plan: c.sku,
-            canResume: !c.subscription && (!!c.url || c.phase === "pending"),
-          }
-        : undefined,
+    checkoutView: confirming ? undefined : checkoutView(c),
+    checkoutGeneration: checkoutGeneration(s, owner),
+    paddlePending: pending
+      ? {
+          plan: c.sku,
+          canResume: !confirming && !c.subscription && (!!c.url || c.phase === "pending"),
+        }
+      : undefined,
     restart,
     period: g && {
       id: g.id,
@@ -127,6 +131,7 @@ function account(s, owner, billing) {
     attributed: !!s.get("SELECT 1 FROM opc_referrals WHERE buyer=?", owner),
   };
 }
+const retryablePayment = "state='review' AND kind IN ('transaction.paid','transaction.completed','transaction.updated')";
 function dashboard(s, admin) {
   const rows = s.all(
     `SELECT k.revision,p.plan,p.fee,p.frozen,c.amount,c.state,r.subtotal FROM ai_periods p JOIN grants g ON g.id=p.grantId JOIN ai_contracts k ON k.orderId=g.orderId JOIN orders o ON o.id=g.orderId AND o.currency='USD' LEFT JOIN ai_commissions c ON c.payment=g.payment LEFT JOIN ai_retained r ON r.payment=g.payment`,
@@ -163,7 +168,8 @@ function dashboard(s, admin) {
       s.all(`SELECT c.owner,c.state,c.retired,g.payment,g.start,g.end,p.plan,p.frozen,g.credits,g.spent,p.fee,p.tax,k.state provisioning,k.hash,
      (SELECT sum(a.held) FROM allocations a JOIN requests r ON a.owner=r.owner AND a.request=r.id WHERE a.grantId=g.id AND r.state='held') pending
      FROM ai_contracts c LEFT JOIN grants g ON g.orderId=c.orderId LEFT JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_keys k ON k.grantId=g.id ORDER BY g.spent DESC LIMIT 200`),
-    events: s.all("SELECT id,kind,state,attempts FROM ai_events WHERE state<>'processed' LIMIT 100"),
+    events: s.all(`SELECT id,kind,state,attempts,(${retryablePayment}) retryable FROM ai_events
+      WHERE state<>'processed' ORDER BY retryable DESC,rowid LIMIT 100`),
     catalog: s.catalog.read(),
     models: [...new Set([...(s.availableModels?.() ?? models), ...s.catalog.read().plans.flatMap(p => p.models)])].filter(m => m !== "*"),
     policy: s.referrals.policy(),
@@ -443,6 +449,17 @@ function createAccount(
             const r = s.get("SELECT owner,request FROM ai_evidence WHERE generation=?", subject);
             check(r);
             await ai.reconcile(r.owner, r.request);
+          } else if (action === "retryPayment") {
+            check(typeof subject === "string" && Number.isSafeInteger(body.attempts), "payment_review");
+            s.ledger.tx(() => {
+              const queued = s.run(
+                `UPDATE ai_events SET state='retry',nextAt=0 WHERE id=? AND attempts=? AND ${retryablePayment}`,
+                subject,
+                body.attempts,
+              );
+              check(queued.changes === 1, "payment_review");
+              s.audit(action, subject, { owner, attempts: body.attempts });
+            });
           } else if (action === "preserve") {
             await billing.release(subject, body.evidence, owner, authorize);
           } else if (action === "rate") {
@@ -516,9 +533,24 @@ function createAccount(
         const result = await ai.draft(owner, body, authorize);
         await authorize();
         return json(result);
-      } else if (path === "/checkout")
-        return json({ url: await billing.checkout(owner, user.email, body.plan, authorize, body.revision) });
-      else if (path === "/manage") {
+      } else if (path === "/cancel-checkout") {
+        await billing.cancelCheckout(owner, body.checkoutView, authorize);
+      } else if (path === "/checkout") {
+        const verifySelection = () => {
+          check(body.checkoutGeneration === checkoutGeneration(s, owner), "subscription_changed");
+          const c = s.contract(owner);
+          const stamp = checkoutView(c);
+          if (body.checkoutView !== undefined) check(body.checkoutView === stamp, "subscription_changed");
+          else if (stamp) check(c.sku === body.plan && c.revision === (body.revision ?? 1), "subscription_changed");
+        };
+        verifySelection();
+        const confirm = async () => {
+          const current = await authorize();
+          verifySelection();
+          return current;
+        };
+        return json({ url: await billing.checkout(owner, user.email, body.plan, confirm, body.revision) });
+      } else if (path === "/manage") {
         const verifySelection = () => {
           if (body.action === "portal") return;
           const c = s.contract(owner);

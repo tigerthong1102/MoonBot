@@ -121,13 +121,13 @@ final class ApprovalClientTests: XCTestCase {
     }
 
     func testKenResultsStaySeparateFromOrdinaryEditsAndCharges() throws {
-        func source(_ status: String = "accepted", result: String = "null", reportID: String = "null") throws -> CompanyRecord {
+        func source(_ status: String = "accepted", result: String = "null", reportID: String = "null", limits: String = "null") throws -> CompanyRecord {
             try JSONDecoder().decode(CompanyRecord.self, from: Data("""
             {"id":"studio","revision":5,"name":"Studio","goal":"Improve","paused":false,"revoked":false,"stale":false,
              "available":[],"kenReportFor":"a","tasks":[{"id":"a","kind":"ken","ken":true,"model":"chosen",
               "question":"Private question","output":"Private copy","status":"\(status)","outcome":\(result)}],
              "kenNext":{"period":"p","models":["chosen"],"limit":10000,
-             "available":10000,"windows":[],"after":"a","slots":5,"contextFrom":"a","outcomeFrom":\(reportID)}}
+             "available":10000,"windows":[],"after":"a","slots":5,"contextFrom":"a","modelLimits":\(limits),"outcomeFrom":\(reportID)}}
             """.utf8))
         }
         func report(_ record: CompanyRecord, _ text: String = "  Private change  ") throws -> [String: Any] {
@@ -156,6 +156,12 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertThrowsError(try report(record, " "))
         XCTAssertThrowsError(try ask(record, true))
         XCTAssertThrowsError(try ask(saved, true, context: nil))
+        let metered = try source(result: #""Private change""#, limits: #"{"chosen":1800}"#)
+        let followUp = try ask(metered, true)
+        XCTAssertEqual(followUp["action"] as? String, "kenAdapt")
+        XCTAssertEqual(followUp["limit"] as? Int64, 1800)
+        XCTAssertEqual(followUp["contextFrom"] as? String, "a")
+        XCTAssertThrowsError(try ask(source(limits: #"{"chosen":0}"#), false))
         XCTAssertTrue(CompanyAction.fitsContext(goal: goal, question: long, draft: nil, outcome: long))
         let offered = try source(result: #""Private change""#, reportID: #""a""#)
         let resultOnly = try ask(offered, true, context: nil)
@@ -615,5 +621,27 @@ final class ApprovalClientTests: XCTestCase {
         ApprovalRequestStub.responseBody = Data(#"{"activeLeafId":"message-a"}"#.utf8)
         _ = try await client.setActiveBranch(botId: "bot-1", messageId: "message-a", threadId: "thread-a")
         try assertTarget("/api/bots/bot-1/active-branch")
+    }
+}
+
+extension ApprovalClientTests {
+    func testKenBindsTheDisplayedCeilingToTheChosenModel() throws {
+        func decode(_ limits: String) throws -> CompanyRecord {
+            try JSONDecoder().decode(CompanyRecord.self, from: Data("""
+            {"id":"studio","revision":3,"name":"Studio","paused":false,"revoked":false,"stale":false,
+             "available":["brief"],"tasks":[],"ken":{"period":"p","models":["luna","astra"],"limit":10000,
+             "available":180000,"windows":[],"modelLimits":\(limits)}}
+            """.utf8))
+        }
+        let record = try decode(#"{"luna":1875,"astra":150720}"#)
+        for (model, limit) in [("luna", Int64(1875)), ("astra", Int64(150720))] {
+            let body = try CompanyAction.kenPlan(record, model: model).body(account: "alice")
+            XCTAssertEqual(body["limit"] as? Int64, limit)
+            XCTAssertEqual(body["model"] as? String, model)
+        }
+        for invalid in [#"{"luna":1875}"#, #"{"luna":1875,"astra":180001}"#, #"{"luna":1875,"astra":0}"#] {
+            let changed = try decode(invalid)
+            XCTAssertThrowsError(try CompanyAction.kenPlan(changed, model: "astra").body(account: "alice"))
+        }
     }
 }

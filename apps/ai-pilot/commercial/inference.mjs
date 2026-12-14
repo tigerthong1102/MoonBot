@@ -101,6 +101,11 @@ async function confirmRoute(api, model, catalog) {
         micros(prices.input_cache_write ?? 0) <= 1,
       "model_unavailable",
     );
+  return Math.min(
+    info.context_length - 768,
+    endpoint.context_length - 768,
+    endpoint.max_prompt_tokens ?? Number.MAX_SAFE_INTEGER,
+  );
 }
 export async function availableRoutes(api = openRouter(), config = {}) {
   const candidates = workspaceModels(config);
@@ -154,10 +159,13 @@ export function inference(s, config, api = openRouter()) {
   let prices = new Map(),
     inventory = [];
   s.modelInventory = () => inventory;
-  s.modelRates = (ids) =>
+  s.modelRates = (ids, { reservation = false } = {}) =>
     ids.flatMap((id) => {
       const rate = prices.get(id);
-      return rate ? [{ id, prompt: rate.prompt, completion: rate.completion }] : [];
+      if (!rate) return [];
+      return reservation
+        ? [{ id, prompt: rate.input, completion: rate.output }]
+        : [{ id, prompt: rate.prompt, completion: rate.completion }];
     });
   const sandbox = s.environment === "sandbox";
   const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -440,8 +448,9 @@ export function inference(s, config, api = openRouter()) {
     let selected;
     if (approved) {
       check(matchesPolicy(policy, guardrail, approved), "guardrail_review");
-      await confirmRoute(api, model, rows);
+      const capacity = await confirmRoute(api, model, rows);
       selected = {
+        maxInput: record || scheduled ? Math.min(capacity, 15000) : capacity,
         pin: canonical(model),
         provider: "OpenAI",
         tag: "OpenAI",
@@ -535,7 +544,6 @@ export function inference(s, config, api = openRouter()) {
       if (error instanceof RejectedCompletion) {
         s.ledger.tx(() => {
           s.ledger.settleInTransaction(owner, id, "rejected-" + randomUUID(), 0, {}, false);
-          // Keep the failed request linked to the task, but leave the same logical step available.
           s.run(
             "INSERT INTO ai_rejected_steps SELECT * FROM ai_steps WHERE owner=? AND request=?",
             owner,

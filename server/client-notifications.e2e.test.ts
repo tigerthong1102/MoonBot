@@ -25,6 +25,7 @@ it("lets a Team Cloud member list and read only their own notification feed", as
     expect((await team.as(owner.token!, "GET", "/api/notifications")).status).toBe(200);
     const db = new DatabaseSync(join(team.home, ".openmausbot", "messages.db"));
     try {
+      db.exec("PRAGMA busy_timeout=5000");
       const insert = db.prepare("INSERT INTO notification_log(id, at, kind, bot_id, bot_name, thread_id, title, body, for_person) VALUES (?, ?, ?, ?, 'Scout', ?, 'Fixture', '', ?)");
       const ada = personKey({ id: "", email: "ada@notifications.test" });
       for (const [id, kind, threadId, person] of [
@@ -75,6 +76,7 @@ it("reads only the opener's notifications in shared conversations and keeps spen
     await unread();
     const db = new DatabaseSync(join(team.home, ".openmausbot", "messages.db"));
     try {
+      db.exec("PRAGMA busy_timeout=5000");
       const insert = db.prepare("INSERT INTO notification_log(id, at, kind, bot_id, bot_name, thread_id, title, body, for_person) VALUES (?, ?, ?, ?, 'Scout', ?, 'Fixture', '', ?)");
       const ada = personKey({ id: "", email: "ada@notifications.test" });
       const bob = personKey({ id: "", email: "bob@notifications.test" });

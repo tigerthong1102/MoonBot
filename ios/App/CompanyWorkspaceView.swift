@@ -359,7 +359,7 @@ private struct KenPlanSection: View {
     @State private var confirming = false
     @State private var confirmedLimit: Int64 = 0
     @State private var confirmedModel = ""
-    private var ceiling: Int64 { offer.models.contains(selected) && offer.limit == 10_000 ? offer.limit : 0 }
+    private var ceiling: Int64 { offer.ceiling(for: selected) }
 
     var body: some View {
         if offer.isConsistent {
@@ -448,7 +448,7 @@ private struct KenPlanSection: View {
                 HStack {
                     if request != nil || offer.after != nil { Text("Ask Ken") }
                     else { Text("Ask Ken for a plan") }
-                    Text(verbatim: "≤ " + usageAmount(offer.limit, locale: locale))
+                    if !selected.isEmpty { Text(verbatim: "≤ " + usageAmount(ceiling, locale: locale)) }
                 }
             }
             .accessibilityIdentifier("ken-plan")

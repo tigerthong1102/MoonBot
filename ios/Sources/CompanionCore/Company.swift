@@ -16,12 +16,20 @@ public struct CompanyRecord: Decodable, Sendable, Identifiable {
         public let period: String
         public let limit, available: Int64
         public let models: [String]
+        public let modelLimits: [String: Int64]?
+        public func ceiling(for model: String) -> Int64 {
+            guard models.contains(model) else { return 0 }
+            return modelLimits?[model] ?? limit
+        }
         public let windows: [PlanWindow]
 
         public var isConsistent: Bool {
             !period.isEmpty && limit == 10_000 && available >= 0 &&
                 !models.isEmpty && Set(models).count == models.count &&
                 models.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } &&
+                (modelLimits.map { values in
+                    Set(values.keys) == Set(models) && values.values.allSatisfy { (0...min(available, 200_000)).contains($0) }
+                } ?? true) &&
                 PlanWindow.valid(windows, available: available)
         }
     }
@@ -114,7 +122,7 @@ public enum CompanyAction: Sendable {
             guard let offer = prior.isEmpty ? record.ken : record.kenNext,
                   !record.paused, !record.revoked, !record.stale, record.kenFull != true,
                   offer.after == prior.first?.id, offer.models.contains(model), !model.isEmpty,
-                  !offer.period.isEmpty, offer.limit == 10_000, offer.available >= offer.limit
+                  offer.ceiling(for: model) > 0, offer.available >= offer.ceiling(for: model)
             else { throw CocoaError(.coderInvalidValue) }
             guard offer.isConsistent else { throw CocoaError(.coderInvalidValue) }
             if includeOutcome {
@@ -150,7 +158,7 @@ public enum CompanyAction: Sendable {
             body["revision"] = record.revision
             body["period"] = offer.period
             if let retryOf = offer.retryOf { body["retryOf"] = retryOf }
-            body["limit"] = offer.limit
+            body["limit"] = offer.ceiling(for: model)
             body["model"] = model
         case let .visit(id):
             body["action"] = "visit"

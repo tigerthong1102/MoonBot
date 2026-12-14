@@ -68,6 +68,7 @@ function validDeclaration(declaration, now) {
 
 export function sandboxFunding(s, read) {
   if (s.environment !== "sandbox") throw new Fault(409, "sandbox_only");
+  s.db.exec("CREATE TABLE IF NOT EXISTS ai_funding_low(singleton INTEGER PRIMARY KEY CHECK(singleton=1), at INTEGER NOT NULL)");
   let sample, running, previous;
   function snapshot(now = Date.now()) {
     const usage = commitments(s, now);
@@ -92,7 +93,7 @@ export function sandboxFunding(s, read) {
          AND at>=? AND json_extract(detail,'$.source')='provider' LIMIT 1`,
         sample.prepaid.checkedAt,
       );
-      if (low) return unknown;
+      if (low || s.get("SELECT 1 FROM ai_funding_low WHERE at>=?", sample.prepaid.checkedAt)) return unknown;
     }
     const cost = settled(s);
     if (!Number.isSafeInteger(cost) || cost < sample.baseline) return unknown;
@@ -118,18 +119,21 @@ export function sandboxFunding(s, read) {
     sample = undefined;
     const { limit, credits, prepaid } = await read();
     const limitMicros = usd(limit);
+    const status = credits === null ? "unknown" : credits >= limitMicros ? "funded" : "low";
+    if (status === "low")
+      s.run("INSERT INTO ai_funding_low VALUES(1,?) ON CONFLICT(singleton) DO UPDATE SET at=max(at,excluded.at)", Date.now());
     sample = { at, baseline, limitMicros, credits, prepaid };
     const sandbox = snapshot();
-    const transition = sandbox.status + ":" + sandbox.source;
+    const transition = sandbox.status + ":" + sandbox.source + ":" + status;
     if (previous !== transition) {
-      s.audit("funding", sandbox.status, {
+      s.audit("funding", status === "low" ? "low" : sandbox.status, {
+        coverage: sandbox.status,
         source: sandbox.source,
         committed: sandbox.committed,
         newOrders: sandbox.newOrders,
       });
       previous = transition;
     }
-    const status = sandbox.source !== "provider" ? "unknown" : credits >= limitMicros ? "funded" : "low";
     return { at, limit, status, sandbox };
   }
   function refresh() {

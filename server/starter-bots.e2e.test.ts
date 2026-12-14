@@ -104,8 +104,8 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
     }
   }
   /** The capability of a real turn of this Cloud's Chief, for what the bot's own tools call. */
-  async chiefTurn() {
-    const chief = (await this.bots()).find((bot) => bot.chiefOfStaff);
+  async chiefTurn(id?: string) {
+    const chief = (await this.bots()).find((bot) => bot.chiefOfStaff && (!id || bot.id === id));
     expect(chief, "a new Cloud's StartupBot is its Chief").toBeTruthy();
     const sent = await this.api("POST", `/api/bots/${chief.id}/messages`, { text: "Add a specialist." });
     expect(sent.status, JSON.stringify(sent.body)).toBe(202);
@@ -191,19 +191,46 @@ describe("a Starter Cloud's bots, on a real server", () => {
     expect(await paused()).toEqual([first]);
   }, 120_000);
 
-  it("a Chief's create_bot and team setup make bots past five, and the bot is told the new one is paused", async () => {
+  it("retains the immediate paused receipt for a separate Chief with direct creation", async () => {
     await starter();
+    const manager = made(await cloud.create("Manager")).bot;
+    const changed = await cloud.api("PATCH", `/api/bots/${manager.id}`, { chiefOfStaff: true });
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
     await cloud.fill(5);
-    const { token, chief } = await cloud.chiefTurn();
+    const { token, chief } = await cloud.chiefTurn(manager.id);
     const tool = await cloud.internal("/api/internal/create-bot", token, { fromBotId: chief.id, fromThreadId: chief.threadId, name: "Scout", role: "Specialist", instructions: "Work." });
     expect(tool.status, JSON.stringify(tool.body)).toBe(201);
     expect(tool.body).toMatchObject({ state: "applied", name: "Scout" });
     expect(tool.body.paused).toMatch(/^@Scout was created, and is paused: this Cloud's Starter plan keeps 5 bots awake/);
     expect(await paused()).toEqual([tool.body.id]);
+  }, 120_000);
+
+  it("the built-in CEO waits for approval and reports each Starter pause after creation", async () => {
+    await starter();
+    await cloud.fill(5);
+    const { token, chief } = await cloud.chiefTurn();
+    const tool = await cloud.internal("/api/internal/create-bot", token, { fromBotId: chief.id, fromThreadId: chief.threadId, name: "Scout", role: "Specialist", instructions: "Work." });
+    expect(tool.status, JSON.stringify(tool.body)).toBe(201);
+    expect(tool.body).toMatchObject({ state: "pending", applied: false });
+    expect((await cloud.bots()).some(bot => bot.name === "Scout")).toBe(false);
+    expect(await paused()).toEqual([]);
     const setup = await cloud.internal("/api/internal/team-setup-requests", token, { plan: { reason: "Add a specialist", newTeams: [],
       operations: [{ action: "create", key: "writer", fields: { name: "Writer", title: "Specialist", soul: "Work.", modelSelection: CLAUDE } }] } });
     expect(setup.status, JSON.stringify(setup.body)).not.toBe(409);
     expect(JSON.stringify(setup.body)).not.toContain("bot_limit");
+    expect(setup.body).toMatchObject({ state: "pending", applied: false });
+    cloud.finishTurn();
+    await expect.poll(async () => (await cloud.bots()).find(bot => bot.id === chief.id)?.busy, { timeout: 20_000 }).toBe(false);
+    const approve = (requestId: string) => cloud.api("POST", `/api/threads/${chief.threadId}/respond`, { requestId, behavior: "allow" });
+    const created = await approve(tool.body.requestId);
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
+    expect(created.body.result).toMatchObject({ state: "applied", bots: [{ name: "Scout", action: "created" }] });
+    expect(created.body.paused).toMatch(/^@Scout was created, and is paused: this Cloud's Starter plan keeps 5 bots awake/);
+    expect(await paused()).toEqual([created.body.result.bots[0].id]);
+    const planned = await approve(setup.body.requestId);
+    expect(planned.body.result).toMatchObject({ state: "applied", bots: [{ name: "Writer", action: "created" }] });
+    expect(planned.body.paused).toContain("@Writer was created, and is paused");
+    expect(new Set(await paused())).toEqual(new Set([created.body.result.bots[0].id, planned.body.result.bots[0].id]));
   }, 120_000);
 
   it("runs a paused bot's routine without pausing a bot used within the hour, says so once, and never wakes a bot the person paused", async () => {

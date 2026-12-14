@@ -1,3 +1,4 @@
+import { requireDraft } from "./draft-contract.mjs";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { createControlPlaneClient } from "../../../electron/control-plane-client.mjs";
@@ -305,6 +306,7 @@ export function accountServer(
         );
         s.run("UPDATE ai_periods SET ceiling=? WHERE grantId=?", body.micros, g.id);
       } else if (path === "/draft") {
+        requireDraft(body, false, ai.supportsDraftRevisions);
         const result = await ai.draft(owner, body, authorize);
         await authorize();
         return json(result);

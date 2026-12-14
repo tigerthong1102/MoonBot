@@ -317,6 +317,8 @@
     <string name="ui_view_diff">Ver alterações</string>
     <string name="ui_voice">Voz</string>
     <string name="ui_voice_engine">Mecanismo de voz</string>
+    <string name="ui_attention_working">Trabalhando</string>
+    <string name="ui_attention_queued">Na fila</string>
     <string name="ui_waiting_on_you">Aguardando você</string>
     <string name="ui_watch_s_computer">Veja o computador do %1$s</string>
     <string name="ui_webhook_task">Tarefa de webhook</string>

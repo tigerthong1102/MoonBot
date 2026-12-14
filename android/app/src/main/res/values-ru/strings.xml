@@ -317,6 +317,8 @@
     <string name="ui_view_diff">Показать изменения</string>
     <string name="ui_voice">Голос</string>
     <string name="ui_voice_engine">Голосовой движок</string>
+    <string name="ui_attention_working">Работает</string>
+    <string name="ui_attention_queued">В очереди</string>
     <string name="ui_waiting_on_you">ждать тебя</string>
     <string name="ui_watch_s_computer">Посмотреть компьютер %1$s</string>
     <string name="ui_webhook_task">Задача вебхука</string>
@@ -414,7 +416,7 @@
     <string name="ai_schedule_runs">Максимум запусков (1–30)</string>
     <string name="ai_schedule_recovered">Раньше запрос уже сохранил график. Проверьте список .</string>
     <string name="ai_schedule_review">Проверить расписание и стоимость</string>
-    <string name="ai_schedule_consent">Разрешить StartupBot отправлять эту инструкцию внешнему поставщику ИИ и списывать средства с кошелька по расписанию, даже когда телефон не в сети? Здесь можно остановить будущие запуски. Выход или отзыв сеанса остановит активные расписания.</string>
+    <string name="ai_schedule_consent">Разрешить StartupBot отправлять эту инструкцию внешнему поставщику ИИ и списывать средства с кошелька по расписанию, даже когда телефон не в сети? Здесь можно остановить будущие запуски. После выхода запуски и списания продолжатся, пока вы не остановите расписание или не будут достигнуты одобренные лимиты.</string>
     <string name="ai_schedule_count">Максимум запусков: %1$d</string>
     <string name="ai_schedule_per">Лимит на запуск: %1$s</string>
     <string name="ai_schedule_total">Общий лимит: %1$s</string>

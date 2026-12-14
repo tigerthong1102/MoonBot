@@ -317,6 +317,8 @@
     <string name="ui_view_diff">Änderungen ansehen</string>
     <string name="ui_voice">Stimme</string>
     <string name="ui_voice_engine">Sprachdienst</string>
+    <string name="ui_attention_working">Arbeitet</string>
+    <string name="ui_attention_queued">In der Warteschlange</string>
     <string name="ui_waiting_on_you">Warten auf dich</string>
     <string name="ui_watch_s_computer">%1$s Computer ansehen</string>
     <string name="ui_webhook_task">Webhook-Aufgabe</string>
@@ -414,7 +416,7 @@
     <string name="ai_schedule_runs">Maximale Ausführungen (1–30)</string>
     <string name="ai_schedule_recovered">Eine frühere Anfrage hat bereits den Zeitplan gespeichert. Überprüfen Sie die Liste.</string>
     <string name="ai_schedule_review">Zeitplan und Kosten prüfen</string>
-    <string name="ai_schedule_consent">Darf StartupBot diese Anweisung planmäßig an den externen KI-Anbieter senden und dein Wallet belasten, auch wenn dein Telefon offline ist? Hier kannst du weitere Ausführungen stoppen. Die Abmeldung oder der Widerruf einer Sitzung stoppt aktive Zeitpläne.</string>
+    <string name="ai_schedule_consent">Darf StartupBot diese Anweisung planmäßig an den externen KI-Anbieter senden und dein Wallet belasten, auch wenn dein Telefon offline ist? Hier kannst du weitere Ausführungen stoppen. Geplante Ausführungen und Kosten laufen nach der Abmeldung weiter, bis du den Zeitplan stoppst oder die genehmigten Grenzen erreicht sind.</string>
     <string name="ai_schedule_count">Maximale Ausführungen: %1$d</string>
     <string name="ai_schedule_per">Höchstbetrag pro Ausführung: %1$s</string>
     <string name="ai_schedule_total">Höchstbetrag insgesamt: %1$s</string>

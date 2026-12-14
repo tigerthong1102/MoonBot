@@ -216,7 +216,11 @@ try {
     assert.equal(await evaluate("document.activeElement.value"), text);
     if (waitForIdleSend) {
       await until(() => evaluate(`(${composer})?.value === ${JSON.stringify(text)} && Boolean(document.querySelector('[data-composer-row] button[aria-label="Send message"]:not(:disabled)'))`), "the reloaded composer to enable Send for the reconnect request");
+      await cdp("Page.bringToFront");
+      await cdp("Page.captureScreenshot", { format: "png", clip: { x: 0, y: 0, width: 1, height: 1, scale: 1 } });
+      assert.equal(await evaluate(`Boolean(document.querySelector('[data-composer-row] button[aria-label="Send message"]:not(:disabled)'))`), true);
       await evaluate(`(${composer}).focus()`);
+      assert.equal(await evaluate("document.activeElement.value"), text);
     }
     const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 };
     await cdp("Input.dispatchKeyEvent", { ...enter, type: "keyDown" });

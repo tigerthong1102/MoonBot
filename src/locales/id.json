@@ -1,4 +1,5 @@
 {
+  "remote.tailscale.hostAvailability": "Hubungkan kedua perangkat ke jaringan Tailscale yang sama. Biarkan StartupBot terbuka dan komputer tetap aktif. Menutup layar laptop dapat memutus koneksi.",
   "connectedWorkspaces.localTitle": "Lingkungan di komputer ini",
   "connectedWorkspaces.missing": "tidak ditemukan",
   "connectedWorkspaces.current": "Saat ini",

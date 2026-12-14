@@ -1,4 +1,5 @@
 {
+  "remote.tailscale.hostAvailability": "Conecte os dois dispositivos à mesma rede Tailscale. Mantenha o StartupBot aberto e o computador ativo. Fechar a tampa pode interromper a conexão.",
   "connectedWorkspaces.localTitle": "Ambientes neste computador",
   "connectedWorkspaces.missing": "ausente",
   "connectedWorkspaces.current": "Atual",

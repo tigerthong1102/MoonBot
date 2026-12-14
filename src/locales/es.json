@@ -1,4 +1,5 @@
 {
+  "remote.tailscale.hostAvailability": "Conecta ambos dispositivos a la misma red de Tailscale. Mantén StartupBot abierto y el equipo sin suspender. Cerrar la tapa puede interrumpir la conexión.",
   "connectedWorkspaces.localTitle": "Entornos en este ordenador",
   "connectedWorkspaces.newEnvironment": "Nuevo entorno",
   "whop.description": "Productos, enlaces de pago, membresías y pagos mediante la integración oficial de Whop.",

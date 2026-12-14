@@ -1,4 +1,5 @@
 {
+  "remote.tailscale.hostAvailability": "将两台设备连接到同一个 Tailscale 网络。请保持 StartupBot 打开，并避免电脑进入睡眠状态。合上笔记本电脑可能会断开连接。",
   "connectedWorkspaces.localTitle": "这台电脑上的环境",
   "connectedWorkspaces.missing": "不存在",
   "connectedWorkspaces.current": "当前",

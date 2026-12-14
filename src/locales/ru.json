@@ -1,4 +1,5 @@
 {
+  "remote.tailscale.hostAvailability": "Подключите оба устройства к одной сети Tailscale. Оставьте StartupBot открытым и не переводите компьютер в спящий режим. При закрытии крышки связь может прерваться.",
   "connectedWorkspaces.localTitle": "Окружения на этом компьютере",
   "connectedWorkspaces.newEnvironment": "Новое окружение",
   "whop.description": "Продукты, ссылки на оплату, подписки и платежи через официальную интеграцию Whop.",

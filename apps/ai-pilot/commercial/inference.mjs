@@ -317,6 +317,13 @@ export function inference(s, config, api = openRouter()) {
       authorize,
     );
   }
+  function recordStreamAndDeferRecovery(owner, id, generation) {
+    check(/^gen-[A-Za-z0-9_-]{1,200}$/.test(generation), "pending_reconciliation");
+    s.ledger.tx(() => {
+      s.run("INSERT INTO ai_evidence VALUES(?,?,?,NULL,NULL,NULL)", owner, id, generation);
+      s.run("INSERT INTO ai_retries VALUES(?,?,0,?)", owner, id, Date.now() + 60000);
+    });
+  }
   async function generate(owner, { id, model, ...content }, authorize, record, onDelta, scheduled = false) {
     check(models.includes(model), "model_unavailable");
     check(!sandbox || owners.includes(owner), "staging_only");
@@ -340,14 +347,9 @@ export function inference(s, config, api = openRouter()) {
     try {
       response = await api("chat/completions", key, body);
       if (onDelta) {
-        response = await receiveChat(response, model, onDelta, (generation) => {
-          check(/^gen-[A-Za-z0-9_-]{1,200}$/.test(generation), "pending_reconciliation");
-          s.ledger.tx(() => {
-            s.run("INSERT INTO ai_evidence VALUES(?,?,?,NULL,NULL,NULL)", owner, id, generation);
-            // Keep recovery from racing the final usage frame. The provider timeout is 45 seconds.
-            s.run("INSERT INTO ai_retries VALUES(?,?,0,?)", owner, id, Date.now() + 60000);
-          });
-        });
+        response = await receiveChat(response, model, onDelta, (generation) =>
+          recordStreamAndDeferRecovery(owner, id, generation),
+        );
         s.run("UPDATE ai_retries SET nextAt=? WHERE owner=? AND request=?", Date.now() + 8000, owner, id);
       }
     } catch (error) {

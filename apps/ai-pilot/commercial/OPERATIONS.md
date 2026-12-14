@@ -140,3 +140,11 @@ node --input-type=module -e 'import {availableRoutes} from "./inference.mjs"; co
 Trang tài khoản và web di động hỗ trợ lưu tiến độ theo lựa chọn của người dùng ở bước đầu tiên. Mặc định tắt. Tối đa 20 việc đã lưu đồng thời cho mỗi tài khoản. Mỗi việc có hiệu lực tối đa 24 giờ từ lúc bắt đầu và không vượt quá thời điểm hết kỳ. Phải xác minh lại cùng tài khoản và kỳ trước khi mở hoặc chạy tiếp. Mở bản lưu chỉ đọc dữ liệu. Khi tiếp tục, bước mới vẫn chịu giới hạn chi phí của việc gốc.
 
 Máy chủ lưu nội dung và kết quả dưới dạng mã hóa trong bảng riêng với ngữ cảnh tài khoản, kỳ và bước. Khi hết hạn, dịch vụ chặn truy cập ngay, dọn các bản ghi khi khởi động và định kỳ lúc đang chạy. Bản sao lưu cũ có thể còn dữ liệu mã hóa cho đến khi hết chu kỳ lưu trữ. Xóa bản lưu cũng chặn các bước tiếp theo nhưng không thu hồi văn bản đã hiện trên thiết bị khác, hủy yêu cầu đã gửi hay thay đổi lịch sử chi phí. Khi thiếu kết quả, kiểm tra khoản chờ trước khi tạo việc khác. Không phát lại bước chỉ vì mất phản hồi.
+
+## Lần đăng ký đầu trong Sandbox
+
+Giữ cấu hình `owners` nếu đã biết ba ID. Trên sổ thử riêng chưa dùng, có thể **thay** trường này bằng `"invitedEmails":["one@example.org","two@example.org","three@example.org"]` trong tệp cấu hình riêng. Dùng đúng ba địa chỉ thử được phép. Giữ nguyên `admin` là ID riêng đã xác minh. Không đưa tệp thật vào Git hoặc gửi qua chat.
+
+Sau khi người dùng xác minh email, dịch vụ tài khoản tạo ID ở lần đầu. Máy chủ lưu mã băm địa chỉ và ràng buộc lời mời với ID trong cùng giao dịch tạo phiên. Không sử dụng email làm khóa tính phí. Đổi chủ địa chỉ không chuyển giao quyền. Danh sách đã lưu cần trùng khớp khi khởi động lại. Đăng ký không tự cấp gói. Mức chi và trạng thái tạm dừng vẫn áp dụng. Khi cần quay về cấu hình cũ, tạm dừng bán và suy luận, đối chiếu các ID đã gắn trong ai_invitations, giữ nguyên ID có quyền đã cấp rồi kiểm tra trước khi phục vụ lại. Không khôi phục bằng cách xóa bảng.
+
+Chạy `node --test scripts/account-journey.test.mjs` từ thư mục này sau khi cài phụ thuộc workspace. Bài thử chạy Worker, Better Auth và các migration D1 trên máy. Hộp thư tạm chỉ tồn tại trong bộ nhớ. Không gửi email ra ngoài, không gọi dịch vụ thu tiền hoặc AI thật.

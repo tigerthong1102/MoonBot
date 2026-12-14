@@ -322,6 +322,45 @@ it("only lets a pending customer resume their own existing checkout outside the 
   await vi.waitFor(() => expect(document.querySelector("#summary button")).toBeNull());
 });
 
+it("keeps the requested email pinned until the customer chooses another and handles code retries", async () => {
+  const sent = [];
+  await start(async (path, init) => {
+    if (path === "/plans") return Response.json({ plans: items });
+    if (path === "/account") return Response.json({ error: "signed_out" }, { status: 401 });
+    sent.push([path, JSON.parse(init.body).email]);
+    return path === "/login"
+      ? Response.json({ error: "invalid_otp" }, { status: 400 })
+      : Response.json({ ok: true });
+  });
+  await vi.waitFor(() => expect(document.querySelector("#preview").hidden).toBe(false));
+  const form = document.querySelector("#sign");
+  const email = form.querySelector("[name=email]");
+  const otp = form.querySelector("[name=otp]");
+  const submit = () => form.dispatchEvent(new Event("submit", { cancelable: true }));
+  email.value = "one@example.org";
+  submit();
+  submit();
+  await vi.waitFor(() => expect(otp.required).toBe(true));
+  expect(email.readOnly).toBe(true);
+  otp.value = "12345678";
+  submit();
+  await vi.waitFor(() => expect(document.querySelector("#loginStatus").textContent).toContain("hết hạn"));
+  document.querySelector("#resend").click();
+  await vi.waitFor(() => expect(otp.value).toBe(""));
+  document.querySelector("#editEmail").click();
+  expect(email.readOnly).toBe(false);
+  expect(otp.required).toBe(false);
+  email.value = "two@example.org";
+  submit();
+  await vi.waitFor(() => expect(otp.required).toBe(true));
+  expect(sent).toEqual([
+    ["/otp", "one@example.org"],
+    ["/login", "one@example.org"],
+    ["/otp", "one@example.org"],
+    ["/otp", "two@example.org"],
+  ]);
+});
+
 it("distinguishes a scheduled pause from the end of automatic renewal", async () => {
   const profile = {
     view: "v", email: "qa@example.org", state: "active", subscribed: true, scheduledAction: "pause", renew: 0,

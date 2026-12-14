@@ -17,6 +17,9 @@ const node = (parent, tag, text) => {
   return e;
 };
 const errors = {
+  invalid_otp: "Mã không đúng hoặc đã hết hạn. Kiểm tra mã mới nhất hoặc gửi lại mã.",
+  invalid_email: "Kiểm tra lại địa chỉ email.",
+  otp_limited: "Bạn đã yêu cầu mã nhiều lần. Vui lòng chờ một phút rồi thử lại.",
   opc_busy: "Máy chủ đang bận. Bước này chưa gọi AI. Có thể tiếp tục sau.",
   invalid_column: "Mỗi dòng cần một số nguyên, tối đa 500 dòng.",
   invalid_work: "Kiểm tra độ dài nội dung, số bước và ngân sách.",
@@ -164,28 +167,57 @@ function action(parent, title, fn) {
 const panel = workPanel({ api, usd, refresh, bind });
 const schedules = routinePanel({ api, usd, bind, node });
 const fields = (id) => Object.fromEntries(new FormData(el(id)));
-bind(
-  el("sign"),
-  async () => {
-    const data = fields("sign");
-    if (el("code").hidden) {
-      await api("otp", { email: data.email });
-      el("code").hidden = false;
-      el("sign").elements.otp.required = true;
-      el("submit").textContent = "Đăng nhập";
+const sign = el("sign");
+const authNotice = el("loginStatus");
+const sendCode = async (verify) => {
+  if (el("submit").disabled) return;
+  const { email, otp } = sign.elements;
+  for (const id of ["submit", "resend", "editEmail"]) el(id).disabled = true;
+  email.readOnly = otp.readOnly = true;
+  authNotice.textContent = verify ? "Đang xác minh…" : "Đang gửi mã…";
+  try {
+    if (verify) {
+      await api("login", fields("sign"));
+      otp.value = "";
+      channel?.postMessage("changed");
+      location.reload();
       return;
     }
-    await api("login", data);
-    channel?.postMessage("changed");
-    location.reload();
-  },
-  "submit",
-);
+    await api("otp", { email: email.value });
+    for (const id of ["code", "resend", "editEmail"]) el(id).hidden = false;
+    otp.required = true;
+    otp.value = "";
+    el("submit").textContent = "Đăng nhập";
+    authNotice.textContent = "Kiểm tra email và nhập mã mới nhất trong 10 phút.";
+  } catch (error) {
+    authNotice.textContent = error.message;
+    if (verify) otp.select();
+  } finally {
+    email.readOnly = !el("code").hidden;
+    otp.readOnly = false;
+    for (const id of ["submit", "resend", "editEmail"]) el(id).disabled = false;
+    if (!el("code").hidden) otp.focus();
+  }
+};
+sign.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void sendCode(!el("code").hidden);
+});
+el("resend").addEventListener("click", () => void sendCode(false));
+el("editEmail").addEventListener("click", () => {
+  for (const id of ["code", "resend", "editEmail"]) el(id).hidden = true;
+  sign.elements.otp.value = "";
+  sign.elements.otp.required = false;
+  sign.elements.email.readOnly = false;
+  el("submit").textContent = "Nhận mã";
+  authNotice.textContent = "";
+  sign.elements.email.select();
+});
 bind(el("logout"), async () => {
-  await api("logout");
+  const result = await api("logout");
   clearView();
   channel?.postMessage("changed");
-  location.replace("/");
+  location.replace(result.issuerUnavailable ? "/?logout=local" : "/");
 });
 bind(el("refresh"), refresh);
 let previous = "";
@@ -697,7 +729,8 @@ async function refresh() {
         try {
           await refresh();
         } catch {
-          if (status.isConnected && checkingCheckout) status.textContent = title + "Không thể cập nhật. " + advice;
+          if (status.isConnected && checkingCheckout)
+            status.textContent = title + "Không thể cập nhật. " + advice;
         }
       }, wait);
     } else {
@@ -761,7 +794,11 @@ async function refresh() {
       action(card, "Đổi từ kỳ sau", () => {
         if (
           window.confirm(
-            "Gia hạn với " + p.name + " giá $" + p.amount / 100 + "/tháng cộng thuế? Hạn mức hiện tại giữ nguyên.",
+            "Gia hạn với " +
+              p.name +
+              " giá $" +
+              p.amount / 100 +
+              "/tháng cộng thuế? Hạn mức hiện tại giữ nguyên.",
           )
         )
           return manage("change", p.id, a.revision);
@@ -834,7 +871,10 @@ async function refresh() {
   if (a.admin) renderAdmin(await api("admin"));
 }
 refresh().catch(async (error) => {
-  msg(error.message);
+  if (new URLSearchParams(location.search).get("logout") === "local")
+    authNotice.textContent =
+      "Bạn đã đăng xuất trên máy này. Chưa xác nhận được việc đóng phiên tại dịch vụ tài khoản.";
+  else msg(error.message);
   if (view || !el("member").hidden) return;
   try {
     const response = await fetch("/plans", { redirect: "error" });

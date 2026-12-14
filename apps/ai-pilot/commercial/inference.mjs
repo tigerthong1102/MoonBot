@@ -1,3 +1,4 @@
+import { SandboxInvitations } from "./enrollment.mjs";
 import { rememberExcess } from "./cost-risk.mjs";
 import { keyLimit, sandboxTotalLimit } from "./allowance.mjs";
 import { receiveChat } from "./streaming.mjs";
@@ -177,7 +178,10 @@ export function inference(s, config, api = openRouter()) {
       master.length === 32,
     "router_config",
   );
-  check(!sandbox || (owners.length === 3 && new Set(owners).size === 3), "staging_accounts");
+  check(
+    !sandbox || owners instanceof SandboxInvitations || (owners.length === 3 && new Set(owners).size === 3),
+    "staging_accounts",
+  );
   s.db.exec(`
     CREATE TABLE IF NOT EXISTS ai_keys(grantId TEXT PRIMARY KEY REFERENCES grants(id),name TEXT UNIQUE,workspace TEXT,
       cap INTEGER,state TEXT,hash TEXT UNIQUE,sealed BLOB);
@@ -496,6 +500,7 @@ export function inference(s, config, api = openRouter()) {
       "invalid_work",
     );
     check(!scheduled || typeof record === "function", "routine_budget");
+    if (approved && !scheduled && typeof record === "function") check(amount <= 16536, "invalid_work");
     await authorize();
     let k = keyRow(g.id);
     const funds = s.funding ?? funding;

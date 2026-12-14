@@ -24,7 +24,7 @@ export async function assemble(ask,goal,profile,outcome) {
     finance:"reconcile entered ledger records",operations:"design an internal process test",
     film:"produce a short original animation",youtube:"read YouTube monetization policy",n8n:"read n8n prices"};
   const options={
-    deliverables:{},intent:{enum:["produce","advise"]},
+    deliverables:{},intent:{enum:["produce","advise"]},company:{enum:["omit","use"]},
     reference:{enum:[...Object.keys(sources),"none"]},
     tools:{type:"array",items:{type:"string",enum:tools},maxItems:tools.length,uniqueItems:true},
   };
@@ -32,15 +32,19 @@ export async function assemble(ask,goal,profile,outcome) {
   const excluded=parts?.filter(text=>exclusion.test(text));
   const requested=parts?.filter(text=>!exclusion.test(text));
   const task=excluded?.length && requested?.length?{requested,excluded}:{goal};
-  const {intent,reference,tools:chosen}=await ask("ken","As CEO, identify what the owner requests, ignoring excluded actions. For advice, explanations and comparisons choose advise, tools [] and reference none. For tasks to perform or draft choose produce, even for private work. Match tools only to requested outputs. Select a reference only for a requested public source check.",
+  const {intent,company,reference,tools:chosen}=await ask("ken","As CEO identify all requested outputs. Ignore excluded actions. For advice, explanation or comparison choose advise with tools [] and reference none. For work to perform or draft choose produce, even for private work. Match tools only to requested work. Choose a reference only for an explicit public source check. Set company to omit for general questions or a new subject. Use the saved company profile only if needed to answer.",
     {...task,product:profile.product,audience:profile.audience,found,outcome,tools:duties},Object.keys(options),undefined,options);
   if (!options.intent.enum.includes(intent) || !options.reference.enum.includes(reference) ||
       !Array.isArray(chosen) || chosen.some(k=>!tools.includes(k)) || new Set(chosen).size!==chosen.length) invalid();
   const source=reference==="none"?null:sources[reference];
   const advice={roles:[],lead:"ken",missing:[],found,source:null};
-  const privateJobs=intent==="advise" && !source && !outcome && chosen.length>1 &&
-    chosen.every(k=>k==="marketing" || k==="operations") && openParts(goal);
-  if (intent==="advise" && !privateJobs) return advice;
+  if (intent==="advise") {
+    const parts=!source && !outcome && chosen.every(k=>k==="marketing" || k==="operations")?openParts(goal):undefined;
+    const answer=company==="omit" && !outcome?{...advice,independent:true,found:[]}:advice;
+    if (parts && (chosen.length>=2 || parts.constraints.length)) {
+      if (chosen.length<2 || answer.independent) return {...answer,inspectParts:true};
+    } else return answer;
+  }
   if (!source && !chosen.length) {
     if (!outcome && openParts(goal)) return {...advice,roles:["draft"],lead:"draft"};
     return advice;
@@ -93,24 +97,34 @@ function openParts(goal) {
   if (n>=2 && n<=8) return {parts,constraints};
 }
 
+const placeGuidance=locality=>locality?" Use location and business form only to frame a question for the owner. Never assert a law, fee, deadline, permission or compliance or recommend filing or forming a company.":"";
+
 export async function privatePlan(ask,job,profile) {
   if (!job.autoTeam || job.reuse || job.outcome || job.sourceUrl || job.missing?.length ||
       !job.roles.every(k=>["draft","operations","marketing"].includes(k))) return;
   const split=openParts(job.goal);
-  if (!split || Object.keys(split.parts).length<=job.roles.length) return;
+  if (!split || Object.keys(split.parts).length<job.roles.length) return;
   const {parts,constraints}=split;
-  const skills=["draft",...["marketing","operations"].filter(k=>objectiveContract(k,profile).ready)];
-  const fields=Object.fromEntries(Object.keys(parts).map(k=>[k,{enum:["context",...skills]}]));
-  const prompt=profile.locale==="vi"?
-    "Là CEO, phân công đủ từng phần chủ yêu cầu. marketing cho bài giới thiệu sản phẩm hoặc dịch vụ. operations chỉ cho thử nghiệm. draft cho mọi văn bản, danh sách, hướng dẫn hoặc phân tích khác. context cho bối cảnh, điều cấm hoặc việc vượt khả năng. Tôn trọng constraints. Chỉ đề xuất cách chủ tự rà nội bộ. Không giả định có khách hàng, ngân sách hoặc nhân viên. Chỉ hỏi điều thiết yếu. Không kết luận pháp lý.":
-    "As CEO assign each requested output once. Use marketing for promotions, operations only for experiments, draft for all other writing, lists, instructions or analysis. Use context for background, exclusions or unsupported actions. Respect constraints. Suggest only an internal review by the owner. Never assume customers, funds or staff. Ask only decisive questions. No legal conclusions.";
-  const response=await ask("ken",prompt,
-    {parts,product:profile.product,audience:profile.audience,constraints,found:job.found},
+  const skills=[...["operations","marketing"].filter(k=>objectiveContract(k,profile).ready),"draft"];
+  const vi=profile.locale==="vi";
+  const labels=vi?{operations:"kiểm thử",draft:"soạn thảo",marketing:"quảng bá",context:"bối cảnh"}:{};
+  const choices=new Map([...skills,"context"].map(k=>[labels[k]??k,k]));
+  const fields=Object.fromEntries(Object.keys(parts).map(k=>[k,{enum:[...choices.keys()]}]));
+  const prompt=vi?
+    "Phân loại từng phần theo việc cần làm. Kiểm thử gồm rà soát và thử nghiệm với dữ liệu giả. Soạn thảo gồm viết và phân tích. Quảng bá chỉ cho giới thiệu sản phẩm. Bối cảnh chỉ cho thông tin nền, việc bị cấm hay ngoài khả năng. Mọi việc làm nội bộ. Tuân thủ constraints. Ghi thứ tự và lý do trong strategy, hỏi dữ liệu thiếu trong questions. Không suy diễn kết quả.":
+    "As CEO assign each requested output once. Use operations for checks and experiments, marketing only for product promotion, draft for ordinary writing and analysis. Use context only for background, exclusions or unsupported work. Give a strategy explaining the order of work, then questions about missing inputs. All work stays private for owner review. Respect constraints. No assumptions about staff, customers or funds. No legal conclusions.";
+  const clarification=job.inspectParts?(profile.locale==="vi"?
+    " Nếu chủ chỉ hỏi ý kiến, chọn bối cảnh cho mọi phần và trả lời trong strategy. Nếu có việc cần làm, phân công từng việc.":
+    " For advice alone use context for every part and answer in strategy. Otherwise assign each requested task."):"";
+  const locality=job.independent?undefined:job.locality;
+  const data=job.independent?{parts,constraints}:
+    {parts,product:profile.product,audience:profile.audience,constraints,found:job.found,locality};
+  const response=await ask("ken",prompt+clarification+placeGuidance(locality),data,
     [...Object.keys(parts),"strategy","questions"],undefined,fields);
   const plan={strategy:response.strategy,questions:response.questions},context=[...constraints],unassigned=[];
   const roles=[];
   for (const [id,text] of Object.entries(parts)) {
-    const role=response[id];
+    const role=choices.get(response[id]);
     if (role==="context") {
       context.push(text);
       unassigned.push(text);
@@ -120,6 +134,7 @@ export async function privatePlan(ask,job,profile) {
     if (!roles.includes(role)) roles.push(role);
     plan[role]=[plan[role],text].filter(Boolean).join("\n");
   }
+  if (!roles.length && job.inspectParts) return {roles,answer:plan.strategy};
   if (!roles.length) throw new Fault(409,"opc_input_required");
   return {roles,plan,context,unassigned};
 }
@@ -136,7 +151,7 @@ export async function matchAssignments(ask,parts,job,profile) {
   const fields=Object.fromEntries(roles.map(role=>[role,{enum:options}]));
   const plan=await ask("ken","As CEO match each team member to a distinct requested part ID. "+
     roles.map(k=>tasks[k]).join(" ")+" Omit background and prohibitions. Then recommend a low-cost strategy under the founder's constraints. Ask only about missing facts. No promises or actions."+
-    (locality?" Use location and business form only to frame a question for the owner. Never assert a law, fee, deadline, permission or compliance or recommend filing or forming a company.":""),
+    placeGuidance(locality),
     {parts,product:profile.product,audience:profile.audience,roles,found,locality},
     [...roles,"strategy","questions"],undefined,fields);
   const assigned=new Set();

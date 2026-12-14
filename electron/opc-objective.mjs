@@ -235,7 +235,7 @@ export function localObjectives(http,execute) {
       }
       const assess=(response,goal,found=objective.found??[])=>reviewAdvice(response,record.profile.locale==="vi",
         value=>mentionsOffer(value,record.profile.product),[goal,...found.map(note=>note.text)].join("\n"),
-        record.profile,reportedOutcome(objective.measurements?.at(-1)??objective.outcome),goal);
+        objective.independent?{...record.profile,product:undefined,audience:undefined}:record.profile,reportedOutcome(objective.measurements?.at(-1)??objective.outcome),goal,objective.locality);
       if (meeting) {
         const answer=objective.advisory?await continueAdvice(objective,ask,assess,record.profile):await discuss(objective,ask,record.profile.locale);
         current();
@@ -251,18 +251,27 @@ export function localObjectives(http,execute) {
         let roles=selection.roles;
         current();
         if (objective.baseline && !roles.includes("film")) roles.splice(Number(roles.includes("research")),0,"film");
+        if (selection.inspectParts) {
+          split=await privatePlan(ask,{...objective,roles,missing,found,inspectParts:true,independent:selection.independent},record.profile);
+          roles=split.roles;
+        }
         if (!roles.length && !missing.length && lead==="ken") {
           const {product,audience,stage}=record.profile;
           const {outcome}=objective;
           const guidance=outcome?adaptationBrief(record.profile.locale):chiefBrief(record.profile.locale,true);
-          const proposal=await ask("ken",guidance,
-            {goal:objective.goal,product,audience,stage,found,previousDecision,outcome,locality:objective.locality},
+          const independent=!!selection.independent;
+          const limits=independent?(record.profile.locale==="vi"?
+            " Trả lời riêng cho chủ đề này. Không đưa ra con số, khoảng ước lượng, giá hay thời hạn ngoài dữ kiện trong câu hỏi.":
+            " Stay on this topic. Do not introduce figures, ranges, prices or deadlines absent from the question."):"";
+          const proposal=split??await ask("ken",guidance+limits,
+            independent?{goal:objective.goal}:{goal:objective.goal,product,audience,stage,found,previousDecision,outcome,locality:objective.locality},
             outcome?["change","check"]:["answer"]);
           const answer=outcome?proposal.change+"\n"+proposal.check:proposal.answer;
+          if (independent) objective={...objective,independent,locality:undefined};
           const summary=assess({answer},objective.goal,found);
           return save({...objective,roles,lead,found,missing,direct,advisory:true,summary,status:"review",finishedAt:Date.now()});
         }
-        split=await privatePlan(ask,{...objective,roles,missing,found,sourceUrl:source},record.profile);
+        split??=await privatePlan(ask,{...objective,roles,missing,found,sourceUrl:source},record.profile);
         if (split) roles=split.roles;
         const models=await roster(http,signal,roles,objective.model,objective.digest);
         current();

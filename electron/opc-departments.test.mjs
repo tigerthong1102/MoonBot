@@ -17,7 +17,7 @@ const profile={version:1,stage:"new",template:"agency",approved:true,name:"Studi
 const cleanup=[];
 afterEach(()=>{for (const task of cleanup.splice(0)) task();});
 
-async function setup(lead="film",request=goal,post,matches,extra,company=profile) {
+async function setup(lead="film",request=goal,post,matches,extra,company=profile,place) {
   const calls=[],sources=[],page={text:"Be your original creation. Make meaningful changes if you borrow material."};
   const dir=mkdtempSync(join(tmpdir(),"ken-"));
   const row=(name,digit,size)=>({name,model:name,size,digest:digit.repeat(64),details:{format:"gguf"}});
@@ -46,7 +46,8 @@ async function setup(lead="film",request=goal,post,matches,extra,company=profile
       if (page.expected) answer.expected=page.expected;
     }
     if (answer.tools) {
-      answer.intent=lead==="ken"?"advise":"produce";
+      answer.company=matches?.company??"use";
+      answer.intent=matches?.intent??(lead==="ken"?"advise":"produce");
       answer.reference=lead==="sales" || matches?.private?"none":"youtube";
       answer.tools=lead==="ken"?["film"]:lead==="film"?["film","marketing"]:Array.isArray(lead)?lead:[lead];
     }
@@ -68,7 +69,8 @@ async function setup(lead="film",request=goal,post,matches,extra,company=profile
   });
   cleanup.push(()=>{store.close();rmSync(dir,{recursive:true,force:true});});
   await store.run({action:"unlock",create:true,passphrase:randomUUID(),name:"QA"});
-  const {id,revision}=(await store.run({action:"create",version:0,profile:company})).data;
+  let {id,revision}=(await store.run({action:"create",version:0,profile:company})).data;
+  if (place) revision=(await store.run({action:"kenPlace",id,revision,confirm:id,place})).data.revision;
   const plan={id,confirm:id,goal:request,model,revision,action:"kenPlan",autoTeam:true,...extra};
   const proposal=(await store.run(plan)).data;
   const job=proposal.objective;
@@ -182,10 +184,102 @@ it.each([[3,3,true],[3,4,false],[4,3,true],[4,4,false]])("keeps owner facts when
   expect(calls.at(-1).data.results[0].ownerRevision).toBe(ok?location+"\n"+tone:undefined);
 });
 
+it("checks a multi-part private delegation despite an initial advice label without adding calls",async()=>{
+  const request="Write an introduction and test the form. Do not publish.";
+  const {calls,job,sources}=await setup([],request,undefined,
+    {intent:"advise",private:{p0:"draft",p1:"operations"}});
+  expect(job.status).toBe("proposed");
+  expect(job.roles).toEqual(["draft","operations"]);
+  expect(job.trialContext).toEqual(["Do not publish."]);
+  expect(calls).toHaveLength(2);
+  expect(sources).toEqual([]);
+});
+
+it("answers a multi-part question privately when no work was requested",async()=>{
+  const request="Compare the benefits and costs. Do not publish.";
+  const strategy="Please list the two alternatives you are considering.";
+  const {calls,job,sources}=await setup([],request,undefined,
+    {intent:"advise",private:{p0:"context",p1:"context",strategy}});
+  expect(job).toMatchObject({status:"review",roles:[],advisory:true,summary:{decision:strategy}});
+  expect(calls).toHaveLength(2);
+  expect(sources).toEqual([]);
+});
+
+it("omits the company during private advice inspection even when a note shares a word",async()=>{
+  const goal="Compare demand and cost. Do not publish.";
+  const place={country:"VN",state:"Hồ Chí Minh",city:"Hồ Chí Minh",form:"LLC",operates:"District 7"};
+  const {job,calls,store,execute}=await setup([],goal,undefined,
+    {intent:"advise",company:"omit",private:{p0:"context",p1:"context",strategy:"Which options?"}},undefined,profile,place);
+  expect(calls[0].data.found).toHaveLength(1);
+  expect(calls[1].data).toEqual({parts:{p0:"Compare demand",p1:"cost."},constraints:["Do not publish."]});
+  expect(job.independent).toBe(true);
+  expect(job.roles).toEqual([]);
+  expect(job.found).toEqual([]);
+  await store.run({...execute,action:"kenMeet",target:"ken",question:"Explain.",limit:3});
+  expect(calls).toHaveLength(3);
+  expect(JSON.stringify(calls.slice(1))).not.toMatch(/District 7|Original animation|Travelers|Test animation demand/);
+});
+
+it("keeps unrelated company notes, place and product out of a separate topic and its follow-up",async()=>{
+  const question="How should I test demand for another idea?";
+  const place={country:"VN",state:"Hồ Chí Minh",city:"Hồ Chí Minh",form:"LLC",operates:"District 7"};
+  const {job,calls,sources,execute,store,page}=await setup("ken",question,"Look for repeat requests.",
+    {company:"omit"},undefined,profile,place);
+  expect(calls[1].data).toEqual({goal:question});
+  expect(job.roles).toEqual([]);
+  expect(job.found).toEqual([]);
+  expect(job.locality).toBeUndefined();
+  page.reply="Verify interest by talking to 7 customers.";
+  const reply=(await store.run({...execute,action:"kenMeet",target:"ken",question:"How?",limit:3})).data;
+  expect(reply.objective.room.at(-1).status).toBe("unverified");
+  expect(JSON.stringify(calls[2].data)).not.toMatch(/District 7|Original animation|Travelers|Test animation demand/);
+  expect(calls).toHaveLength(3);
+  expect(sources).toEqual([]);
+});
+
+it("maps localized task types to the existing approval roles without enabling an unlisted worker",async()=>{
+  const goal="Soạn thông báo và kiểm tra quy trình. Không gửi ra ngoài.";
+  const company={...profile,locale:"vi"};
+  const {job,store,execute,calls,sources}=await setup(["marketing","operations"],goal,undefined,
+    {private:{p0:"soạn thảo",p1:"kiểm thử"}},undefined,company);
+  expect(job.roles).toEqual(["draft","operations"]);
+  expect(job.plan).toMatchObject({draft:"Soạn thông báo",operations:"kiểm tra quy trình."});
+  expect(job.trialContext).toEqual(["Không gửi ra ngoài."]);
+  expect(job.status).toBe("proposed");
+  expect(calls).toHaveLength(2);
+  const bad=await store.run({...execute,departmentModels:{"soạn thảo":model,"kiểm thử":model}});
+  expect(bad.error).toBe("opc_invalid");
+  expect(calls).toHaveLength(2);
+  const done=(await store.run(execute)).data;
+  expect(done.objective.answers.map(a=>a.key)).toEqual(["draft","operations"]);
+  expect(calls).toHaveLength(5);
+  expect(sources).toEqual([]);
+});
+
+it("lets Ken correct an overbroad team suggestion while allocating the same number of tasks",async()=>{
+  const goal="Draft an internal introduction and design a quality check. Do not send anything.";
+  const {job,calls,sources,store,execute}=await setup(["marketing","operations"],goal,undefined,
+    {private:{p0:"draft",p1:"operations"}});
+  expect(calls).toHaveLength(2);
+  expect(job.roles).toEqual(["draft","operations"]);
+  expect(job.plan.draft).toBe("Draft an internal introduction");
+  expect(job.plan.operations).toBe("design a quality check.");
+  expect(job.trialContext).toEqual(["Do not send anything."]);
+  expect(job.plan).not.toHaveProperty("marketing");
+  expect(job.limit).toBe(5);
+  const wrong={marketing:model,operations:model};
+  expect((await store.run({...execute,departmentModels:wrong})).error).toBe("opc_invalid");
+  expect(calls).toHaveLength(2);
+  expect(sources).toEqual([]);
+});
+
 it("keeps owner exclusions in scoped promotions without the other assignment",async()=>{
   const goal="Write a promotional post and test the signup form. Do not mention travel.";
   const {job,calls,store,execute}=await setup(["marketing","operations"],goal,undefined,
-    {private:{marketing:"p0",operations:"p1"}});
+    {private:{p0:"marketing",p1:"operations"}},undefined,profile,
+    {country:"VN",state:"Hồ Chí Minh",city:"Hồ Chí Minh",form:"LLC",operates:"District 7"});
+  expect(calls[1].data.locality).toMatchObject({country:"VN",operates:"District 7"});
+  expect(calls[0].data.locality).toBeUndefined();
   expect(job.trialContext).toEqual(["Do not mention travel."]);
   const review=(await store.run(execute)).data;
   expect(review.objective.status).toBe("review");
@@ -193,6 +287,7 @@ it("keeps owner exclusions in scoped promotions without the other assignment",as
   expect(post.data).toEqual({assignment:"Write a promotional post",constraints:job.trialContext,
     product:profile.product,audience:profile.audience});
   expect(JSON.stringify(post.data)).not.toContain("signup");
+  expect(JSON.stringify(calls.slice(2))).not.toContain("District 7");
   expect(calls).toHaveLength(5);
 });
 
@@ -562,7 +657,7 @@ it("keeps a short marketing post unrelated to animation",async()=>{
   const {assemble}=await import("./opc-departments.mjs");
   const brief={...profile,product:"Garden service"};
   const result=await assemble(async(_,__,data,keys)=>{
-    expect(keys).toEqual(["deliverables","intent","reference","tools"]);
+    expect(keys).toEqual(["deliverables","intent","company","reference","tools"]);
     return {intent:"produce",reference:"none",tools:["marketing"]};
   },"Create a short marketing post for our gardening service",brief);
   expect(result.roles).toEqual(["marketing"]);
@@ -836,6 +931,26 @@ it.each(["same","different excerpt","different worker","offline","moved tag"])("
     expect(row.objective.calls[1].role).toBe("research");
     expect(research.task).not.toBe(first.objective.answers[0].task);
   }
+});
+
+it.each([
+  ["District 7","You operate in District 7."],
+  ["Quận 7","Địa điểm hoạt động là Quận 7."],
+])("recognizes the saved operating location %s without turning it into business figures",async(operates,reply)=>{
+  const place={country:"VN",state:"Hồ Chí Minh",city:"Hồ Chí Minh",form:"LLC",operates};
+  const {job,execute,store,page,calls,sources}=await setup("ken","Where do we operate?",reply,undefined,{direct:true},profile,place);
+  expect(job.summary).toEqual({decision:reply});
+  expect(calls[0].data.locality.operates).toBe(operates);
+  const turn={...execute,action:"kenMeet",target:"ken",question:"Which district?",limit:2};
+  page.reply=reply;
+  const second=(await store.run(turn)).data;
+  expect(calls[1].data.location.operates).toBe(operates);
+  expect(second.objective.room.at(-1)).toMatchObject({status:"answered",answer:reply});
+  page.reply=reply+" We already have 7 customers.";
+  const third=(await store.run({...turn,question:"How many customers?",revision:second.revision,limit:3})).data;
+  expect(third.objective.room.at(-1).status).toBe("unverified");
+  expect(calls).toHaveLength(3);
+  expect(sources).toEqual([]);
 });
 
 it("answers any subject directly without routing, specialist data or a lookup and preserves follow-up context",async()=>{

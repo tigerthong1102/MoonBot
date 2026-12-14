@@ -53,9 +53,23 @@ export function unsupportedFigure(value,sources) {
   return figures(value).some(n=>!supplied.has(n));
 }
 
-export function reviewAdvice({answer},vi,offer,goal,profile,outcome,ownerRequest=goal) {
+function outsideLocation(value,location) {
+  if (!location) return value;
+  let text=value.normalize("NFKC").toLowerCase();
+  for (const field of ["country","state","city","form","operates"]) {
+    const label=location[field]?.normalize("NFKC").toLowerCase().trim();
+    if (!label || !/\p{L}/u.test(label) || !/\p{Nd}/u.test(label)) continue;
+    text=text.replaceAll(label,(match,index,input)=>{
+      const left=input.slice(0,index),right=input.slice(index+match.length);
+      return /[\p{L}\p{N}]$/u.test(left) || /^[\p{L}\p{N}]|^[.,]\d/u.test(right)?match:" ";
+    });
+  }
+  return text;
+}
+
+export function reviewAdvice({answer},vi,offer,goal,profile,outcome,ownerRequest=goal,location) {
   const sources=outcome?[]:[goal,profile.product,profile.audience];
-  const unsupported=value=>offer(value) || unsupportedFigure(value,sources) || /(?:…|\.{3})\s*$/u.test(value);
+  const unsupported=value=>offer(value) || unsupportedFigure(outcome?value:outsideLocation(value,location),sources) || /(?:…|\.{3})\s*$/u.test(value);
   const commercialClaim=/(?:^|[^\p{L}])(?:offer(?:ing|ed|s)?|charg(?:e|es|ed|ing)|quot(?:e|es|ed|ing)|sell(?:s|ing)?|sold|pric(?:e|es|ed|ing)|revenue|profit|doanh thu|lợi nhuận|bán|báo giá|chào giá|thu phí|giá bán)(?!\p{L})/iu;
   const budgets=new Set(!outcome && ownerRequest && !commercialClaim.test(answer)?figures(ownerRequest):[]);
   return reviewNarrative({decision:answer},vi,unsupported,goal,profile,{checkedPercentages:true,budgets});

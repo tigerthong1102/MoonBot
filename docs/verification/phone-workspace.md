@@ -98,3 +98,33 @@ The phone was not re-paired against the new buttons. `pnpm typecheck`, changed-f
 ```sh
 pnpm exec vitest run --maxWorkers 2 src/components/settings/pages/DevicesPage.dom.test.ts src/components/PhoneDevicesSection*.test.ts src/lib/companion-pairing.test.ts companion/test/{direct-routes,listener,control}.test.ts src/locales/settings-words.test.ts src/locales/customer-brand.test.ts src/locales/words.test.ts src/components/PhoneSetupFlow*.test.ts scripts/testing/file-size-ratchet.test.ts
 ```
+
+## Fresh pairing from Other ways to connect
+
+On 14 December 2026 the packaged desktop displayed the one-time code but omitted the computer
+address required by iOS when discovery was unavailable. The phone card now displays the same
+pinned address as the QR flow, including its port or HTTPS scheme, only with a typeable code.
+The address excludes the credential. No new server, entitlement, route or operating cost is involved.
+Reverting the UI change removes the address and keeps existing pairings valid.
+
+The two new Wi-Fi and Tailscale assertions failed before the fix. Afterward the 274 tests above,
+changed-file Oxlint and pnpm typecheck passed. The signed internal arm64 Mac ZIP was rebuilt with
+the UI change from 856ec44dfe on integration c710c127e0, unpacked and checked with
+`codesign --verify --deep --strict` and the internal desktop smoke. The phone used the existing
+StartupBot 1.0.1 (19) on a physical iPhone 13 Pro Max, driven by a separate XCTest runner.
+
+For each path, revoke the previous phone on the test Mac, restart the isolated desktop and enable
+only direct Wi-Fi. Quit and relaunch the phone app. Require the unpaired screen and absence of
+the test workspace, then select Pair again to sign out and restart pairing. Use Other ways to connect.
+Read only the visible address and one-time code on the Mac. Never copy the digits into test reports.
+
+- With Bonjour disabled, confirm the Mac is absent, enter its displayed address with port, compare
+  the resolved destination, type the code and connect.
+- With Bonjour enabled, require exactly one matching test Mac, select it, verify the resolved
+  destination and type a different one-time code.
+
+Both paths restored the existing workspace. Quitting and reopening the phone app restored previous
+tasks and a new task created on the Mac arrived on the phone. The Mac observed an active device,
+a consumed invitation and same-subnet Wi-Fi traffic on en0. The test ended with the phone revoked
+and the Wi-Fi route disabled. This covers trusted LAN only. The direct connection has no application
+transport encryption. Neither flow verifies cellular, an internet relay or a new App Store install.

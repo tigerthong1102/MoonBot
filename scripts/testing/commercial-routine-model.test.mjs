@@ -144,3 +144,25 @@ it("shows the newly enabled schedule without clearing a refill made while saving
     vi.unstubAllGlobals();
   }
 });
+
+it.each([0, 1])("keeps the stop control when the last eligible run is awaiting dispatch (%i remaining)", async (remaining) => {
+  document.body.innerHTML = html.split("<body>")[1].split("</body>")[0];
+  const model = "openai/gpt-6-luna";
+  const schedule = { id: "daily", version: 2, active: 1, prompt: "Review", model, remaining,
+    nextAt: Date.now() + 120000, expires: Date.now() + 60000, pendingDispatch: true };
+  const api = vi.fn(async (_, body) => ({
+    schedules: [body.operation === "revoke" ? { ...schedule, active: 0, pendingDispatch: false } : schedule],
+    runs: [],
+  }));
+  const render = routinePanel({ api, usd: String, node, bind: (el, fn, event = "click") => el.addEventListener(event, fn) });
+  render({ period: { id: "p" }, scheduling: true, state: "active", models: [model] });
+  const panel = document.querySelector("#recurring");
+  panel.open = true;
+  await panel.ontoggle();
+  const list = panel.querySelector("#schedules");
+  expect(list.textContent).not.toContain("Đã dừng");
+  expect(list.textContent).toContain("Đang chờ gửi");
+  list.querySelector("button").click();
+  await vi.waitFor(() => expect(list.querySelector("button")).toBeNull());
+  expect(api).toHaveBeenCalledWith("routine", { operation: "revoke", id: "daily", version: 2 });
+});

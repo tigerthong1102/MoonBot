@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { recurring } from "./recurring.mjs";
 import { inferenceFixture } from "./inference-fixture.mjs";
-async function setup() {
+async function setup(runs = 2) {
   const f = inferenceFixture(),
     { ai, s } = f;
   const master = randomBytes(32);
@@ -18,7 +18,7 @@ async function setup() {
   const request = {
     model: "openai/gpt-4.1-mini",
     prompt: "QA daily priorities",
-    runs: 2,
+    runs,
     period: s.active("a").id,
     time: "09:00",
     timeZone: "Asia/Ho_Chi_Minh",
@@ -310,4 +310,33 @@ test("revocation during authorization wins over a budget stop", async () => {
   assert.equal(job.pauseReason, undefined);
   assert.equal(run.status, "skipped");
   assert.equal(calls.length, 0);
+});
+
+test("the last run stays cancellable during issuer verification, with no charge after revocation", async () => {
+  const { s, calls, edit, jobs, proof, enable, due } = await setup(1);
+  await edit(enable);
+  due();
+  const entered = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  proof.check = async () => {
+    entered.resolve();
+    await resume.promise;
+    return true;
+  };
+  const running = jobs.tick();
+  try {
+    await entered.promise;
+    const { schedules: [row] } = await edit({ operation: "list" });
+    assert.equal(row.remaining, 0);
+    assert.equal(row.pendingDispatch, true);
+    assert.equal((await edit({ operation: "list" }, "b")).schedules.length, 0);
+    const stopped = await edit({ operation: "revoke", id: row.id, version: row.version });
+    assert.ok(!stopped.schedules[0].pendingDispatch);
+  } finally {
+    resume.resolve();
+    await running;
+  }
+  assert.equal(calls.length, 0);
+  assert.equal(s.current("a").spent, 0);
+  assert.equal((await edit({ operation: "list" })).runs[0].status, "skipped");
 });

@@ -36,14 +36,16 @@ export function routinePanel({ api, usd, bind, node }) {
         continue;
       }
       const active = item.active && item.remaining > 0 && item.nextAt < item.expires && Date.now() < item.expires;
-      node(
+      const pending = item.active && item.pendingDispatch;
+      if (pending) node(row, "p", "Đang chờ gửi cho AI. Ngừng lịch chỉ hủy các lượt chưa gửi.");
+      if (active || !pending) node(
         row,
         "p",
         active
           ? new Date(item.nextAt).toLocaleString("vi-VN") + " · " + item.remaining + " lần còn lại"
           : "Đã dừng",
       );
-      if (active)
+      if (active || pending)
         bind(node(row, "button", "Ngừng lịch"), async () => {
           const ticket = ++version;
           const result = await api("routine", { operation: "revoke", id: item.id, version: item.version });

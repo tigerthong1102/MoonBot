@@ -90,7 +90,11 @@ test("a verified downgrade survives AI outages without admitting upgrades or byp
   s.run("UPDATE ai_controls SET paused=0");
   assert.equal((await post("/checkout", cookie, { view, plan: "super", revision: 1 })).status, 200);
   await payments.reconcile(upstream.t.id);
-  const change = (plan) => post("/manage", cookie, { view, action: "change", plan, revision: 1 });
+  const profile = await (await post("/account", cookie)).json();
+  const change = (plan) => post("/manage", cookie, {
+    view, action: "change", plan, revision: profile.revision, subscriptionView: profile.subscriptionView,
+    amount: profile.plans.find((p) => p.id === plan).amount,
+  });
   const offline = async () => { throw new Error("offline"); };
   ai.refreshRoutes = funds.refresh = offline;
   assert.equal((await change("ultra")).status, 503);

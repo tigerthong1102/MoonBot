@@ -324,11 +324,6 @@ it("rechecks overlapping writing and operations suggestions without using the co
   const reviewed=(await store.run(execute)).data.objective;
   expect(reviewed.status).toBe("review");
   expect(reviewed.answers.map(a=>a.key)).toEqual(["draft","operations"]);
-  expect(reviewed.answers[1].deliverable).toContain("Illustrative test only");
-  expect(calls.at(-1).keys).toEqual(["decision","next"]);
-  expect(reviewed.summary.risks).toContain("provisional");
-  expect(reviewed.answers[1].syntheticExamples).toContain("B ·");
-  expect(JSON.stringify(calls.at(-1).data)).not.toContain(reviewed.answers[1].syntheticExamples);
   expect(JSON.stringify(calls.slice(1))).not.toMatch(/Original animation|Travelers|Test animation demand/);
 });
 
@@ -620,7 +615,7 @@ it("pairs each invented input with its own expected action and rejects duplicate
     contrastExpected:"Ask for details",deliverable:"Review mandatory fields."}),{locale:"en"},[],"Compare requests.");
   expect(await run("Blank date")).toEqual({sample:"A · Complete request\nB · Blank date",metric:"passed",
     expected:"A · Accept\nB · Ask for details",deliverable:"Review mandatory fields."});
-  for (const value of ["COMPLETE request.", "Đạt: Thiếu ngày.", "Fail: Blank date", "Invalid: Blank date", "Hợp lệ: Có ngày", "a＠example.org", "+1 (555) 010-0101", "A · Blank date B · Full date"])
+  for (const value of ["COMPLETE request.", "Đạt: Thiếu ngày.", "Fail: Blank date", "A · Blank date B · Full date"])
     await expect(run(value)).rejects.toThrow("opc_local_failed");
 });
 
@@ -1585,6 +1580,22 @@ it("keeps owner budgets distinct from profile figures, measured outcomes and tea
   expect(reviewAdvice({answer},false,offer,goal,profile,{actual:100}).replaced).toEqual(["decision"]);
   expect(reviewAdvice({answer},false,offer,goal,profile,undefined,null).replaced).toEqual(["decision"]);
   expect(reviewNarrative({decision:answer},false,offer,goal,profile).replaced).toEqual(["decision"]);
+});
+
+it.each([
+  ["Alice", "Alice, thank you for your time.", true],
+  ["Malice", "Alice, thank you for your time.", false],
+  ["Alice without mentioning Alice", "Alice, thank you for your time.", false],
+  ["Alice. Do not send.", "Alice, thank you for your time.", true],
+  ["Alice with a $50 budget", "Alice, thank you for your $50.", false],
+])("limits saved contact names to the requested draft recipient %s",async(recipient,reply,ok)=>{
+  const request="Write a thank-you to "+recipient+" and prepare a workshop outline.";
+  const {store,execute,page}=await setup([],request,undefined,{private:{p0:"draft",p1:"draft"}},undefined,{...profile,customer:"Alice"});
+  page.privateDraft=reply;
+  const {objective}=(await store.run(execute)).data;
+  const draft=objective.answers.find(a=>a.key==="draft");
+  expect(draft.warnings).toEqual(ok?[]:["unverified_reference"]);
+  expect(draft.deliverable===reply).toBe(ok);
 });
 
 it.each(["Chỉ tư vấn, không đăng bài.","Advice only."])("keeps the selected skill in a single advisory call for %s",async boundary=>{

@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { launchVerificationServer, type VerificationServer } from "../scripts/control-omb.ts";
 import { createComputerSharing, type SharedFolder } from "../electron/computer-sharing.mjs";
+import { hostTimeout } from "./testing/host-timeout.ts";
 import { sessionCookieName } from "./request-auth.ts";
 
 let fixture: VerificationServer;
@@ -51,6 +52,9 @@ const commandAlive = (marker: string) => {
 
 beforeAll(async () => {
   fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "hang" });
+}, hostTimeout(30_000));
+
+beforeAll(async () => {
   // Computer sharing ships off: turn it on before anything is paired, since routes, capability and agent tools read one gate.
   expect((await api("PATCH", "/api/config", { features: { sharedComputers: true } })).status).toBe(200);
   env = { id: "hosted-fixture", name: "Hosted fixture", origin: fixture.info.url };
@@ -67,11 +71,14 @@ beforeAll(async () => {
     enabled: async () => localSharingEnabled,
     fetch: (url: string, init: RequestInit) => fetch(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${pairing.token}` } }),
   });
+}, hostTimeout(30_000));
+
+beforeAll(async () => {
   bot = (await api("POST", "/api/bots", { name: "Shared desktop tester" })).body.bot;
   proxy = await agentProxyFor(bot.id, pairing.token, "Inspect the folder shared by my desktop; do not use files on the server.");
   createInterface({ input: proxy.stdout! }).on("line", line => { const msg = JSON.parse(line); waiting.get(msg.id)?.(msg); waiting.delete(msg.id); });
   await rpc("initialize", { protocolVersion: "2024-11-05" });
-}, 30_000);
+}, hostTimeout(30_000));
 
 /** The fake model hangs, so the turn and its agents capability stay live. */
 async function agentProxyFor(botId: string, token: string, text: string): Promise<ChildProcess> {

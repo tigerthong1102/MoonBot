@@ -7,6 +7,7 @@ import { budgetExposure } from "./managed-budget.mjs";
 
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const day = 86_400_000;
+const claimLifetime = 300_000;
 function localDay(at,timeZone) {
   return new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).format(at);
 }
@@ -48,12 +49,19 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
   });
   const schedule=db.prepare("SELECT * FROM ai_schedules WHERE owner=? AND id=?");
   function listing(owner) {
-    return {schedules:db.prepare("SELECT id,prompt,time,timeZone,model,cap,remaining,nextAt,expires,version,active FROM ai_schedules WHERE owner=? ORDER BY rowid DESC LIMIT 32").all(owner),
-      runs:db.prepare(`SELECT j.routine,j.due,j.finished,CASE WHEN j.status='received' AND r.state='settled' THEN 'completed'
+    const now=Date.now(), cutoff=now-claimLifetime;
+    const schedules=db.prepare("SELECT id,prompt,time,timeZone,model,cap,remaining,nextAt,expires,version,active FROM ai_schedules WHERE owner=? ORDER BY rowid DESC LIMIT 32").all(owner);
+    if (gateway.commercialPeriod) {
+      const pending=db.prepare(`SELECT 1 FROM ai_schedule_runs WHERE owner=? AND routine=? AND version=?
+        AND status IN ('planned','reserved') AND claimed>=? LIMIT 1`);
+      for (const row of schedules)
+        if (row.active && row.expires>now) row.pendingDispatch=Boolean(pending.get(owner,row.id,row.version,cutoff));
+    }
+    return {schedules, runs:db.prepare(`SELECT j.routine,j.due,j.finished,CASE WHEN j.status='received' AND r.state='settled' THEN 'completed'
         WHEN j.status IN ('planned','reserved') AND j.claimed<? THEN 'skipped'
         WHEN j.status='dispatched' AND j.claimed<? THEN 'unconfirmed' ELSE j.status END status,
         CASE WHEN j.status='received' AND r.state='settled' THEN j.output END output FROM ai_schedule_runs j LEFT JOIN requests r USING(owner,id)
-        WHERE j.owner=? ORDER BY j.due DESC LIMIT 32`).all(Date.now()-300000,Date.now()-300000,owner)};
+        WHERE j.owner=? ORDER BY j.due DESC LIMIT 32`).all(cutoff,cutoff,owner)};
   }
   function edit(owner,op,body,issuerProof) {
     if (op==="list") return listing(owner);
@@ -138,7 +146,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
       db.prepare("INSERT INTO ai_schedule_runs VALUES (?,?,?,?,?,?,'planned',NULL,NULL,NULL)").run(row.owner,run,row.id,row.version,row.nextAt,now);
       db.prepare("UPDATE ai_schedules SET remaining=remaining-1,nextAt=? WHERE owner=? AND id=?")
         .run(next,row.owner,row.id);
-      return {...row,run};
+      return {...row,run,claimed:now};
     });
   }
   async function recover() {
@@ -163,6 +171,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
     if (row.advanced) return true;
     const {owner,run}=row;
     function authorized(amount) {
+      if (gateway.commercialPeriod && row.claimed<Date.now()-claimLifetime) return false;
       const current=schedule.get(owner,row.id);
       const config=settingsFor(row.model),limits=config.managedLimits;
       return localDay(Date.now(),row.timeZone)===localDay(row.nextAt,row.timeZone) && current?.active && current.version===row.version && current.expires>Date.now() &&

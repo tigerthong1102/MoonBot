@@ -340,3 +340,53 @@ test("the last run stays cancellable during issuer verification, with no charge 
   assert.equal(s.current("a").spent, 0);
   assert.equal((await edit({ operation: "list" })).runs[0].status, "skipped");
 });
+
+for (const state of ["planned", "reserved"]) {
+  test(`a restart does not show an abandoned ${state} claim as pending`, async () => {
+    const { s, calls, edit, enable, create } = await setup(1);
+    const { schedules: [row] } = await edit(enable);
+    const past = Date.now() - 301000;
+    s.run("UPDATE ai_schedules SET remaining=0 WHERE owner=? AND id=?", "a", row.id);
+    s.run("INSERT INTO ai_schedule_runs VALUES (?,?,?,?,?,?,?,NULL,NULL,NULL)",
+      "a", randomUUID(), row.id, row.version, past, past, state);
+    const restarted = create();
+    await restarted.tick();
+    const result = await restarted.edit("a", { operation: "list" }, "test", async () => {});
+    assert.equal(result.runs[0].status, "skipped");
+    assert.equal(result.schedules[0].pendingDispatch, false);
+    assert.equal(calls.length, 0);
+    assert.equal(s.current("a").spent, 0);
+  });
+}
+
+test("a pending last run remains cancellable outside the owner's recent history", async () => {
+  const { s, edit, enable } = await setup(1);
+  const { schedules: [row] } = await edit(enable);
+  const now = Date.now();
+  s.run("UPDATE ai_schedules SET remaining=0 WHERE owner=? AND id=?", "a", row.id);
+  for (let i = 0; i <= 32; i++)
+    s.run("INSERT INTO ai_schedule_runs VALUES (?,?,?,?,?,?,?,NULL,NULL,NULL)",
+      "a", randomUUID(), i ? randomUUID() : row.id, row.version, now - 32 + i, now, i ? "skipped" : "planned");
+  const result = await edit({ operation: "list" });
+  assert.equal(result.runs.length, 32);
+  assert.ok(result.runs.every(run => run.routine !== row.id));
+  assert.equal(result.schedules[0].pendingDispatch, true);
+});
+
+test("a late issuer response cannot dispatch a run already shown as skipped", async (t) => {
+  const { s, edit, jobs, proof, enable, calls, due } = await setup(1);
+  await edit(enable);
+  due();
+  const clock = t.mock.method(Date, "now", Date.now);
+  const start = Date.now();
+  proof.check = async () => {
+    clock.mock.mockImplementation(() => start + 302000);
+    return true;
+  };
+  await jobs.tick();
+  const result = await edit({ operation: "list" });
+  assert.equal(result.runs[0].status, "skipped");
+  assert.equal(result.schedules[0].pendingDispatch, false);
+  assert.equal(calls.length, 0);
+  assert.equal(s.current("a").spent, 0);
+});

@@ -7,8 +7,10 @@ export function routinePanel({ api, usd, bind, node }) {
   const info = document.getElementById("scheduleInfo");
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   let period,
-    version = 0;
+    version = 0,
+    listVersion = 0;
   function draw(data) {
+    listVersion++;
     list.replaceChildren();
     for (const item of data.schedules) {
       const row = node(list, "section", "");
@@ -84,7 +86,7 @@ export function routinePanel({ api, usd, bind, node }) {
         input.model === model.value && input.prompt === form.elements.instruction.value &&
         input.time === form.elements.time.value && Object.is(input.runs, form.elements.runs.valueAsNumber);
       const quote = await api("routine", { ...input, operation: "quote" });
-      if (ticket !== version || !unchanged()) return;
+      if (ticket !== version || form.hidden || section.hidden || !unchanged()) return;
       if (quote.model !== input.model) throw new Error("Mô hình đã thay đổi. Vui lòng chọn lại.");
       if (
         !window.confirm(
@@ -116,12 +118,13 @@ export function routinePanel({ api, usd, bind, node }) {
   );
   async function load() {
     if (section.hidden || !section.open) return;
-    const ticket = ++version;
+    const ticket = ++listVersion;
+    const current = version;
     try {
       const data = await api("routine", { operation: "list" });
-      if (ticket === version) draw(data);
+      if (ticket === listVersion && current === version) draw(data);
     } catch (error) {
-      if (ticket === version) info.textContent = error.message;
+      if (ticket === listVersion && current === version) info.textContent = error.message;
     }
   }
   section.ontoggle = load;

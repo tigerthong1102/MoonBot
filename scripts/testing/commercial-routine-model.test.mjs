@@ -166,3 +166,50 @@ it.each([0, 1])("keeps the stop control when the last eligible run is awaiting d
   await vi.waitFor(() => expect(list.querySelector("button")).toBeNull());
   expect(api).toHaveBeenCalledWith("routine", { operation: "revoke", id: "daily", version: 2 });
 });
+
+it("keeps the second quote and confirmation when the earlier save refreshes the list", async () => {
+  document.body.innerHTML = html.split("<body>")[1].split("</body>")[0];
+  const model = "openai/gpt-4.1-mini";
+  const firstSave = Promise.withResolvers();
+  const secondQuote = Promise.withResolvers();
+  const quote = { model, nextAt: Date.now(), totalMicros: 10 };
+  const enabled = [];
+  const api = async (_, body) => {
+    if (body.operation === "quote") return body.prompt === "second" ? secondQuote.promise : quote;
+    if (body.operation === "enable") {
+      enabled.push(body.prompt);
+      if (body.prompt === "first") return firstSave.promise;
+    }
+    return { schedules: enabled.map(prompt => ({ prompt, model })), runs: [] };
+  };
+  let submit;
+  const render = routinePanel({ api, usd: String, node, bind: (_, fn, event) => {
+    if (event === "submit") submit = fn;
+  } });
+  render({ period: { id: "p" }, scheduling: true, state: "active", models: [model] });
+  const panel = document.querySelector("#recurring");
+  panel.open = true;
+  await panel.ontoggle();
+  const form = document.querySelector("#schedule");
+  form.elements.model.value = model;
+  form.elements.time.value = "09:00";
+  const confirm = vi.fn(() => true);
+  vi.stubGlobal("confirm", confirm);
+  try {
+    form.elements.instruction.value = "first";
+    const first = submit();
+    await vi.waitFor(() => expect(enabled).toEqual(["first"]));
+    form.elements.instruction.value = "second";
+    const second = submit();
+    firstSave.resolve({ schedules: [{ prompt: "first", model }], runs: [] });
+    await first;
+    expect(form.elements.instruction.value).toBe("second");
+    secondQuote.resolve(quote);
+    await second;
+    expect(enabled).toEqual(["first", "second"]);
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(panel.textContent).toContain("second");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

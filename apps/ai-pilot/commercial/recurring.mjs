@@ -72,14 +72,6 @@ export function recurring(s, ai, config, master, issuer = mobileScheduleIssuer(c
     const result = jobs.listing(owner);
     for (const row of result.schedules) {
       row.prompt = decode(owner, row.id, "text", row.prompt);
-      // Claim decrements remaining before the issuer replies. History is paginated and
-      // may no longer contain that run, so query the same owner and schedule version.
-      if (row.active && row.expires > Date.now())
-        row.pendingDispatch = Boolean(s.get(
-          `SELECT 1 FROM ai_schedule_runs WHERE owner=? AND routine=? AND version=?
-           AND status IN ('planned','reserved') LIMIT 1`,
-          owner, row.id, row.version,
-        ));
       if (!row.active && row.remaining > 0)
         row.pauseReason = s.get(
           `SELECT status FROM ai_schedule_runs WHERE owner=? AND routine=? AND version=?

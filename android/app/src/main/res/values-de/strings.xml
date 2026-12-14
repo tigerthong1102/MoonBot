@@ -414,7 +414,7 @@
     <string name="ai_schedule_runs">Maximale Ausführungen (1–30)</string>
     <string name="ai_schedule_recovered">Eine frühere Anfrage hat bereits den Zeitplan gespeichert. Überprüfen Sie die Liste.</string>
     <string name="ai_schedule_review">Zeitplan und Kosten prüfen</string>
-    <string name="ai_schedule_consent">Darf StartupBot diese Anweisung planmäßig an den externen KI-Anbieter senden und dein Wallet belasten, auch wenn dein Telefon offline ist? Hier kannst du weitere Ausführungen stoppen. Wenn du dich abmeldest oder eine Sitzung widerrufst, werden die in dieser Sitzung genehmigten Zeitpläne gestoppt.</string>
+    <string name="ai_schedule_consent">Darf StartupBot diese Anweisung planmäßig an den externen KI-Anbieter senden und dein Wallet belasten, auch wenn dein Telefon offline ist? Hier kannst du weitere Ausführungen stoppen. Geplante Ausführungen und Kosten laufen nach der Abmeldung weiter, bis du den Zeitplan stoppst oder die genehmigten Grenzen erreicht sind.</string>
     <string name="ai_schedule_count">Maximale Ausführungen: %1$d</string>
     <string name="ai_schedule_per">Höchstbetrag pro Ausführung: %1$s</string>
     <string name="ai_schedule_total">Höchstbetrag insgesamt: %1$s</string>

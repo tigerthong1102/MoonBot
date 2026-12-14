@@ -58,6 +58,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
         WHERE j.owner=? ORDER BY j.due DESC LIMIT 32`).all(Date.now()-300000,Date.now()-300000,owner)};
   }
   function edit(owner,op,body,issuerProof,binding=null) {
+    const persistent=issuerProof?.afterLogout===true;
     if (op==="list") return listing(owner);
     if (op==="quote") {
       const {model,perRunMicros,totalMicros,nextAt}=input(body,readConfig(),owner);
@@ -65,7 +66,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
       if (!Number.isSafeInteger(expires) || expires<=now || nextAt>=expires) throw new Fault(409,"routine_changed");
       db.prepare("DELETE FROM ai_schedule_quotes WHERE validUntil<=?").run(now);
       if (db.prepare("SELECT count(*) n FROM ai_schedule_quotes WHERE owner=?").get(owner).n>=32) throw new Fault(429,"account_rate_limit");
-      const fingerprint=digest(JSON.stringify([body.prompt,body.time,body.timeZone,body.runs,model,perRunMicros,nextAt,expires]));
+      const fingerprint=digest(JSON.stringify([body.prompt,body.time,body.timeZone,body.runs,model,perRunMicros,nextAt,expires,...(persistent?["account"]:[])]));
       db.prepare("INSERT INTO ai_schedule_quotes VALUES (?,?,?,?,?,?)").run(owner,quoteId,fingerprint,nextAt,expires,Math.min(nextAt,now+300000));
       return {model,perRunMicros,totalMicros,nextAt,expires,quoteId};
     }
@@ -79,10 +80,10 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
       return listing(owner);
     }
     const {model,perRunMicros,totalMicros,nextAt}=input(body,readConfig(),owner);
-    if (op!=="enable" || body.consent!=="schedule-managed-ai" || body.model!==model ||
+    if (op!=="enable" || body.consent!==(persistent?"schedule-managed-ai-account":"schedule-managed-ai") || body.model!==model ||
       body.perRunMicros!==perRunMicros || body.totalMicros!==totalMicros) throw changed();
     const intent=digest(JSON.stringify([body.prompt,body.time,body.timeZone,body.runs]));
-    const fingerprint=digest(JSON.stringify([body.prompt,body.time,body.timeZone,body.runs,model,perRunMicros,body.nextAt,body.expires]));
+    const fingerprint=digest(JSON.stringify([body.prompt,body.time,body.timeZone,body.runs,model,perRunMicros,body.nextAt,body.expires,...(persistent?["account"]:[])]));
     if (!Number.isSafeInteger(body.expires) || !uuid.test(body.quoteId)) throw changed();
     if (prior) {
       if (!prior.active || prior.consent!==fingerprint) throw changed();
@@ -101,7 +102,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
       throw new Fault(409,"routine_limit");
     if (typeof issuerProof?.proof !== "string" || !issuerProof.proof || !Number.isSafeInteger(issuerProof.expiresAt) || issuerProof.expiresAt < quote.expires) throw new Fault(503,"account_unavailable");
     db.prepare("INSERT INTO ai_schedules (owner,id,prompt,time,timeZone,model,cap,remaining,nextAt,intent,consent,expires,version,active,issuerProof,issuerBinding) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,1,?,?)").run(owner,body.id,body.prompt,body.time,body.timeZone,
-      model,perRunMicros,body.runs,nextAt,intent,fingerprint,quote.expires,issuerProof.proof,binding);
+      model,perRunMicros,body.runs,nextAt,intent,fingerprint,quote.expires,issuerProof.proof,persistent ? "account" : binding);
     return listing(owner);
   }
   function generation(owner) {
@@ -225,5 +226,5 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
     }
     return true;
   }
-  return {edit,tick,listing,today,revokeOwner,generation,issueProof:token => issuer.issue(token)};
+  return {edit,tick,listing,today,revokeOwner,generation,issueProof:(token,persistent) => issuer.issue(token,persistent)};
 }

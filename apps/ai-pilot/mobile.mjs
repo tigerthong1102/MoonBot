@@ -481,7 +481,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     }
     if (method==="POST" && aiRoutineRoute) {
       if (body.account!==owner) throw new Fault(409,"account_changed");
-      const issuerProof = ["quote","enable"].includes(aiRoutineRoute[1]) ? await routines.issueProof(session.token) : undefined;
+      const issuerProof = ["quote","enable"].includes(aiRoutineRoute[1]) ? await routines.issueProof(session.token,aiRoutineRoute[1]==="quote" ? body.afterLogout===true : body.consent==="schedule-managed-ai-account") : undefined;
       return json(200,withSession(()=> {
         if (aiRoutineRoute[1] === "enable" && session.scheduleGeneration !==
             (routines?.generation(owner) ?? 0))
@@ -500,7 +500,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (method === "POST" && path === "/mobile/opc") {
       if (body.account !== owner) throw new Fault(409,"account_changed");
       const hosted=body.action==="schedule" && body.hosted===true;
-      const proof=hosted && canUseCompany(owner) ? await routines.issueProof(session.token) : undefined;
+      const proof=hosted && canUseCompany(owner) ? await routines.issueProof(session.token,body.afterLogout===true) : undefined;
       return json(200,withSession(() => {
         ledger.requireOpen(owner);
         if (!["list","read","delete","revoke","pause","unschedule","cancelPlan"].includes(body.action) && !canUseCompany(owner))

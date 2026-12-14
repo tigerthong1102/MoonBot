@@ -130,6 +130,19 @@ async function signIn(email: string) {
 }
 
 describe("mobile schedule session proof", () => {
+  it("keeps an explicitly approved account proof after logout without accepting it as a login",async()=>{
+    const account=await signIn("automatic@example.test");
+    const issued=await call("/v1/mobile-schedule-proof",{method:"POST",token:account.token,body:{afterLogout:true}});
+    const {proof,expiresAt,afterLogout}=await issued.json<{proof:string;expiresAt:number;afterLogout:boolean}>();
+    expect(afterLogout).toBe(true);
+    expect(expiresAt).toBeLessThanOrEqual(Date.now()+31*86400000);
+    const check=()=>call("/v1/mobile-schedule-proof/check",{method:"POST",body:{proof}});
+    await env.DB.prepare('DELETE FROM "session" WHERE "userId"=?').bind(account.userId).run();
+    expect(await (await check()).json()).toEqual({active:true,owner:account.userId});
+    expect((await call("/v1/me",{token:proof})).status).toBe(401);
+    await env.DB.prepare('UPDATE "user" SET "emailVerified"=0 WHERE id=?').bind(account.userId).run();
+    expect(await (await check()).json()).toEqual({active:false,owner:account.userId});
+  });
   it("binds a non-login proof to the issuing session and rejects revocation and tampering", async () => {
     const account = await signIn("schedule-proof@example.test");
     const issued = await call("/v1/mobile-schedule-proof", { method:"POST", token:account.token, body:{} });

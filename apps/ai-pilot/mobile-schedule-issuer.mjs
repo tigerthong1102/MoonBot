@@ -14,10 +14,11 @@ export function mobileScheduleIssuer(origin, http) {
     return value;
   }
   return {
-    async issue(token) {
-      const {proof,expiresAt} = await call("/v1/mobile-schedule-proof",{},token);
+    async issue(token,afterLogout=false) {
+      const {proof,expiresAt,afterLogout:granted} = await call("/v1/mobile-schedule-proof",afterLogout ? {afterLogout:true} : {},token);
+      if (afterLogout !== (granted===true)) throw new Fault(503,"account_unavailable");
       if (typeof proof !== "string" || !proof.length || proof.length > 4096 || !Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()) throw new Fault(503,"account_unavailable");
-      return {proof,expiresAt};
+      return {proof,expiresAt,afterLogout};
     },
     async check(proof,owner) {
       if (typeof proof !== "string" || !proof.length || proof.length > 4096) return false;

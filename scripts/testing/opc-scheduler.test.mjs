@@ -147,3 +147,12 @@ it("requires new approval after the issuing session signs out during a check",as
   await worker().tick();
   expect((await read()).tasks).toHaveLength(1);
 });
+
+it("keeps the approved account check running after the last device signs out",async()=>{
+  expect((await call("schedule",{revision:2,confirm:id,hosted:true,afterLogout:true,time:"08:00",timeZone:"UTC"})).ok).toBe(true);
+  expect((await f.call("/logout",alice,{})).ok).toBe(true);
+  due();
+  await worker().tick();
+  alice=await f.login("alice");
+  expect((await read()).tasks).toHaveLength(1);
+});

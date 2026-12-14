@@ -28,7 +28,7 @@ export function companySchedules(ledger,company,issuer,enabled,generation) {
     if (!db.isTransaction || !proof?.proof || proof.expiresAt<=result.schedule.nextAt)
       throw new Fault(409,"opc_renew");
     db.prepare("INSERT OR REPLACE INTO opc_authorizations(owner,company,schedule,proof,expires,generation,retry,issuerBinding) VALUES (?,?,?,?,?,?,0,?)")
-      .run(owner,result.id,result.schedule.id,proof.proof,proof.expiresAt,generation(owner),binding);
+      .run(owner,result.id,result.schedule.id,proof.proof,proof.expiresAt,generation(owner),proof.afterLogout ? "account" : binding);
   }
   async function tick(stopped=()=>false) {
     const now=Date.now(),claim=now+60000;

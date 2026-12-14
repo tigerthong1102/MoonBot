@@ -414,7 +414,7 @@
     <string name="ai_schedule_runs">Máximo de ejecuciones (1–30)</string>
     <string name="ai_schedule_recovered">Una solicitud anterior ya salvó el horario. Revisa la lista.</string>
     <string name="ai_schedule_review">Revisar programación y coste</string>
-    <string name="ai_schedule_consent">¿Permitir que StartupBot envíe esta instrucción al proveedor externo de IA y cobre el importe de tu cartera según el horario, incluso si tu teléfono no tiene conexión? Puedes detener futuras ejecuciones aquí. Cerrar o revocar una sesión detiene las tareas programadas autorizadas en esa sesión.</string>
+    <string name="ai_schedule_consent">¿Permitir que StartupBot envíe esta instrucción al proveedor externo de IA y cobre el importe de tu cartera según el horario, incluso si tu teléfono no tiene conexión? Puedes detener futuras ejecuciones aquí. Las ejecuciones y los cobros continúan tras cerrar sesión hasta que detengas la programación o se alcancen los límites aprobados.</string>
     <string name="ai_schedule_count">Máximo de ejecuciones: %1$d</string>
     <string name="ai_schedule_per">Máximo por ejecución: %1$s</string>
     <string name="ai_schedule_total">Máximo total: %1$s</string>

@@ -365,7 +365,7 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
         if (data.schedule?.weekday != null) frequency.value=String(data.schedule.weekday);
         schedule.append(node("h4",t("hosted")),node("p",t("hostPolicy")),frequency,
           button("enableHosted",()=>request("schedule",{...scope,confirm:id,time:time.value,timeZone:zone,
-            hosted:true,...(frequency.value ? {weekday:Number(frequency.value)} : {})})));
+            hosted:true,afterLogout:true,...(frequency.value ? {weekday:Number(frequency.value)} : {})})));
       }
       content.append(schedule);
     }

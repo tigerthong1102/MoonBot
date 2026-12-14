@@ -364,3 +364,28 @@ it("preserves spending approved by a different session during an unconfirmed log
   await worker.tick();
   expect(calls).toBe(1);
 });
+
+it.each(["logout","stop","logout-all","revoke"])("honors an account schedule after ordinary logout only (%s)",async action=>{
+  const quote=await (await f.call("/ai-routines/quote",alice,{...body,afterLogout:true})).json();
+  const enable={...body,...quote,consent:"schedule-managed-ai-account"};
+  expect((await f.call("/ai-routines/enable",alice,enable)).ok).toBe(true);
+  const target=(await (await f.call("/sessions",alice,{account:"alice"})).json()).sessions.find(row=>row.current).id;
+  if(action==="revoke") expect((await f.call("/sessions/revoke",alice,{account:"alice",sessionId:target})).ok).toBe(true);
+  else if(action==="logout-all") expect((await f.call("/sessions/logout-all",alice,{account:"alice"})).ok).toBe(true);
+  else {
+    expect((await f.call("/logout",alice,{})).ok).toBe(true);
+    expect((await f.call("/ai-routines/list",alice,{account:"alice"})).status).toBe(401);
+    if(action==="stop") {
+      const fresh=await f.login("alice");
+      expect((await f.call("/ai-routines/revoke",fresh,{account:"alice",id:body.id,version:1})).ok).toBe(true);
+    }
+  }
+  peer.db.prepare("UPDATE ai_schedules SET nextAt=? WHERE owner=? AND id=?").run(Date.now()-100,"alice",body.id);
+  await worker.tick();
+  await worker.tick();
+  expect(calls).toBe(action==="logout"?1:0);
+});
+it("cannot upgrade a legacy quote to spending after logout",async()=>{
+  const quote=await (await f.call("/ai-routines/quote",alice,body)).json();
+  expect((await f.call("/ai-routines/enable",alice,{...body,...quote,consent:"schedule-managed-ai-account"})).status).toBe(409);
+});

@@ -798,10 +798,10 @@ class CompanionClient(
     })
     suspend fun aiSchedules(account: String): AiScheduleList = send(aiScheduleRequest("list",account))
     suspend fun aiReceipt(account: String,id: String): AiReceipt = send(aiScheduleRequest("receipt",account) { put("id",id) })
-    suspend fun aiQuote(account: String,input: AiInstruction): AiQuote = send(aiScheduleRequest("quote",account,input))
+    suspend fun aiQuote(account: String,input: AiInstruction): AiQuote = send(aiScheduleRequest("quote",account,input) { put("afterLogout",true) })
     suspend fun enableAiSchedule(account: String,input: AiInstruction,id: String,q: AiQuote): AiScheduleList =
         send(aiScheduleRequest("enable",account,input) {
-            put("id",id); put("consent","schedule-managed-ai"); put("model",q.model); put("perRunMicros",q.perRunMicros)
+            put("id",id); put("consent","schedule-managed-ai-account"); put("model",q.model); put("perRunMicros",q.perRunMicros)
             put("totalMicros",q.totalMicros); put("nextAt",q.nextAt); put("expires",q.expires); put("quoteId",q.quoteId)
         })
     suspend fun revokeAiSchedule(account: String,row: AiSchedule): AiScheduleList =

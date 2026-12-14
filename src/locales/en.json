@@ -11907,6 +11907,7 @@
   "phone.reach.anywhereLine": "Works away from home too. End-to-end encrypted.",
   "phone.reach.awakeLine": "So your phone and scheduled work can still reach it.",
   "phone.reach.title": "How your phone reaches this computer",
+  "phone.pair.directWifiNote": "No VPN needed. Use only trusted Wi-Fi. The app does not encrypt this local connection.",
   "phone.reach.wifiLine": "Works when your phone is on the same Wi-Fi as this computer.",
   "remote.devices.retiredShort": "Older {app} app. Update it, then open it once on your Wi-Fi.",
   "remote.keepAwakeNeedsRoute": "Turn on a way for your phone to reach this computer first.",

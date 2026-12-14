@@ -104,3 +104,14 @@ fun Room.forTask(selectedThreadId: String): Room? {
         hasMore = hasMore.takeIf { selectedThreadId == threadId },
     )
 }
+
+/** Read-only labels until every approval page belongs to the same snapshot. */
+fun Fleet.loadingWork(): List<String> {
+    fun labels(name: String, selected: String, tasks: List<BotTask>?): List<String> =
+        tasks.orEmpty().filter {
+            it.routineRunId == null && (it.threadId == selected || it.isWorking ||
+                it.activity == "queued" || it.activity == "waiting-on-you")
+        }.map { if (it.title.isEmpty()) name else "$name · ${it.title}" }.ifEmpty { listOf(name) }
+    return bots.filter { it.hidden != true }.flatMap { labels(it.name, it.threadId, it.tasks) } +
+        groups.flatMap { labels(it.name, it.threadId, it.tasks) }
+}

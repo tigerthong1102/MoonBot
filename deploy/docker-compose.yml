@@ -1,4 +1,4 @@
-# One OpenMausBot tenant: the harness server plus Caddy for TLS + login.
+# One StartupBot tenant: the harness server plus Caddy for TLS + login.
 #
 # The server only listens on loopback inside its container, and on two Unix
 # sockets in the `edge` volume; Caddy, in its own container, reaches it through
@@ -10,18 +10,15 @@
 # healthy; a socket path is the same file again as soon as the server is back.
 #
 #   cp .env.example .env   # set DOMAIN
-#   docker compose pull omb && docker compose up -d     # prebuilt image
-#   docker compose up -d --build                        # or build from source
-#   ./update.sh                                         # later: the stable version, with a way back
+#   docker compose build omb
+#   docker compose up -d --no-build
 services:
   omb:
     build:
       context: ..
       args:
         ENGINES: ${ENGINES:-}
-    # update.sh pins OMB_IMAGE in .env to the stable version's digest. Without it: `latest`, prebuilt on every main
-    # push; `docker compose up --build` builds from source instead.
-    image: ${OMB_IMAGE:-ghcr.io/tigerthong1102/moonbot:latest}
+    image: ${OMB_IMAGE:-startupbot-server:local}
     restart: unless-stopped
     # The bots' browsers (docs/browser-packaging.md, "Process hygiene"): an
     # init collects the browser processes whose parents exit, and Chrome

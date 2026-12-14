@@ -317,6 +317,8 @@
     <string name="ui_view_diff">変更内容を表示</string>
     <string name="ui_voice">音声</string>
     <string name="ui_voice_engine">音声エンジン</string>
+    <string name="ui_attention_working">作業中</string>
+    <string name="ui_attention_queued">待機中</string>
     <string name="ui_waiting_on_you">あなたの対応待ち</string>
     <string name="ui_watch_s_computer">%1$sのコンピュータを見る</string>
     <string name="ui_webhook_task">Webhook のタスク</string>

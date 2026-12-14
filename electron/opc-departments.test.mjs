@@ -94,6 +94,34 @@ it("asks for missing sales data without releasing customer records",async()=>{
   expect(JSON.stringify(calls)).not.toContain("Private");
 });
 
+it("restores a measured run when the owner archives its failed follow-up and requires fresh approval",async()=>{
+  const {store,execute,plan,tags,calls}=await setup();
+  const review=(await store.run(execute)).data;
+  const accepted=(await store.run({...execute,revision:review.revision,action:"kenAccept",checkedFacts:true})).data;
+  const measured=(await store.run({...execute,revision:accepted.revision,action:"kenMeasure",
+    metric:"leads",target:3,actual:0,source:"private measurement",confirmMeasurement:true})).data;
+  const adapt={...plan,revision:measured.revision,followUp:measured.objective.id};
+  const offline=tags.splice(0);
+  const blocked=(await store.run(adapt)).data;
+  expect(blocked.objective.status).toBe("blocked");
+  expect(blocked.previousGoals[0].id).toBe(measured.objective.id);
+  expect((await store.run(adapt)).error).toBe("opc_changed");
+  const restored=(await store.run({...plan,action:"kenDiscard",revision:blocked.revision,objective:blocked.objective.id})).data;
+  expect(restored.objective).toEqual(measured.objective);
+  expect(restored.previousGoals[0].id).toBe(blocked.objective.id);
+  expect(restored.previousGoals.some(run=>run.id===measured.objective.id)).toBe(false);
+  tags.push(...offline);
+  const retry=(await store.run({...adapt,revision:restored.revision})).data;
+  expect(retry.objective.status).toBe("proposed");
+  expect(retry.objective.approvedAt).toBeUndefined();
+  expect(retry.previousGoals[0].id).toBe(measured.objective.id);
+  expect(calls.at(-1).data.outcome).toEqual({actual:0,target:3,metric:"leads",gap:3,reported:true});
+  expect(JSON.stringify(calls)).not.toContain("private measurement");
+  const discarded=(await store.run({...plan,action:"kenDiscard",revision:retry.revision,objective:retry.objective.id})).data;
+  expect(discarded.objective).toBeUndefined();
+  expect(discarded.previousGoals[0].id).toBe(retry.objective.id);
+});
+
 it("replans from an observed gap, archives the accepted run and requires a new approval",async()=>{
   const {store,execute,plan,calls,sources}=await setup();
   const review=(await store.run(execute)).data;

@@ -1,12 +1,15 @@
 const kindLabels = {
   chat: "Trò chuyện",
+  memory: "Ghi chú cá nhân",
   team: "Nhóm AI",
   sheet: "Bảng tính",
+  workbook: "Phân tích hai cột Excel",
   routine: "Lịch định kỳ",
   other: "Tác vụ khác",
 };
 
 const roleLabels = {
+  memory: "Rút ý chính",
   chief: "Điều hành",
   salesDesk: "Bán hàng",
   finance: "Tài chính",

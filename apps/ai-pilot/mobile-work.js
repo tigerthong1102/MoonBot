@@ -151,10 +151,17 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     });
     file.value = "";
   };
+  w.restoreModel = (id, snapshot) => {
+    session.model = snapshot?.models?.includes(id) ? id : "";
+    if (model) {
+      model.value = Array.from(model.options).some((o) => !o.disabled && o.value === session.model) ? session.model : "";
+      session.model = model.value;
+    }
+  };
   function capture() {
     const { job, kind, text, log, notice, remember, settling, done, check } = w;
     if (!job && !text && !log) return;
-    return { job, kind, text, log, notice, remember, settling, done, check, letter: column.value };
+    return { job, kind, text, log, notice, remember, settling, done, check, modelId: model?.value, letter: column.value };
   }
   back.onclick = () => {
     if (!mounted() || w.pending || !w.previous) return;
@@ -163,6 +170,8 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     file.value = "";
     column.value = previous.letter;
     Object.assign(w, previous);
+    w.restoreModel(previous.modelId, session.completed?.period === period ? session.completed : usage);
+    session.render();
     if (w.settling) void w.refreshSettlement(true);
     saved.replaceChildren();
     paint();
@@ -202,6 +211,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
         } else {
           w.previous = capture() ?? w.previous;
           discard();
+          w.restoreModel(r.log.at(-1)?.model, r.commercial);
           w.kind = info.kind;
           w.job = { ...info, period, step: r.steps, continuation: r.continuation, saveProgress: true };
           w.remember = true;

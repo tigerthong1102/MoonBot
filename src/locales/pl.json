@@ -7846,7 +7846,7 @@
   "settings.privacy.failed": "Nie udało się zapisać. Spróbuj ponownie.",
   "settings.privacy.checkin.title": "Codzienne zgłoszenie",
   "settings.privacy.checkin.subtitle": "Jedno anonimowe zgłoszenie dziennie (losowy identyfikator instalacji, wersja aplikacji, system operacyjny i typ aplikacji), abyśmy mogli policzyć aktywne instalacje. Nic o Tobie ani Twojej pracy.",
-  "onboarding.welcome.title": "Witamy w {app}",
+  "brand.slogan": "Zbuduj swój zespół AI",
   "onboarding.welcome.connect": "Połącz się z AI, aby rozpocząć.",
   "onboarding.meet.otherWays": "Inne sposoby łączenia",
   "onboarding.meet.setupLater": "Skonfiguruj później",

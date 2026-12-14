@@ -2,6 +2,7 @@
   "version": 1,
   "locales": {
     "de": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.newEnvironment": "39fe4fa85dad7e251a6e719cbcf50aad758d6a2dffabb4821bc032019f1181af",
       "higgsfield.description": "f2820027da1414e7ff71e344dfd268f0a80528cece4d5ba7e8a1cd93eafed9e4",
@@ -5604,6 +5605,7 @@
       "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a"
     },
     "es": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.newEnvironment": "39fe4fa85dad7e251a6e719cbcf50aad758d6a2dffabb4821bc032019f1181af",
       "whop.description": "1a07cf04ef17029448d3781415cbac16d54e66b821907a40d94e0e6349710e70",
@@ -13325,6 +13327,7 @@
       "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a"
     },
     "fa": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -16342,6 +16345,7 @@
       "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a"
     },
     "fr": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.newEnvironment": "39fe4fa85dad7e251a6e719cbcf50aad758d6a2dffabb4821bc032019f1181af",
       "higgsfield.description": "f2820027da1414e7ff71e344dfd268f0a80528cece4d5ba7e8a1cd93eafed9e4",
@@ -21482,6 +21486,7 @@
       "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a"
     },
     "hi": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.newEnvironment": "39fe4fa85dad7e251a6e719cbcf50aad758d6a2dffabb4821bc032019f1181af",
       "higgsfield.description": "f2820027da1414e7ff71e344dfd268f0a80528cece4d5ba7e8a1cd93eafed9e4",
@@ -26480,6 +26485,7 @@
       "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a"
     },
     "id": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -30356,7 +30362,6 @@
       "approvalMode.customLocalOnly": "2180f830dd0e5d5e9796e1478409d333a7c0e4c4349529ef38d39f8b0b5679e7",
       "approvalMode.customLocalOnlyDot": "2883f5aed26c473ca573a71eccfdbcb5f001a911fc42f7258b9471a929b9e5b3",
       "onboarding.meet.otherWays": "5ae68ea82471f61c66199425671b667b1227142f391b9dcbe4f75f23e0ea8da4",
-      "onboarding.welcome.title": "3634d3bfa629bbdc0b31a664c51f5294af7bbbc17124b5570e8e6a763a1d11d5",
       "onboarding.welcome.connect": "91a7ef04976ed44997d65064f8be2fb62b59a288e97a7c7922d589770de45ba1",
       "onboarding.meet.setupLater": "eb5e104944c17e59f0df8150fd2b10a157d7f25c2eb95a0116c2e55f12a76c10",
       "onboarding.meet.connectAi": "d5a04f67de93508a660a387989fe4d599ef8ce5941a55a78b2802888751b8b32",
@@ -40470,6 +40475,7 @@
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "it": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -44345,7 +44351,6 @@
       "approvalMode.customLocalOnly": "2180f830dd0e5d5e9796e1478409d333a7c0e4c4349529ef38d39f8b0b5679e7",
       "approvalMode.customLocalOnlyDot": "2883f5aed26c473ca573a71eccfdbcb5f001a911fc42f7258b9471a929b9e5b3",
       "onboarding.meet.otherWays": "5ae68ea82471f61c66199425671b667b1227142f391b9dcbe4f75f23e0ea8da4",
-      "onboarding.welcome.title": "3634d3bfa629bbdc0b31a664c51f5294af7bbbc17124b5570e8e6a763a1d11d5",
       "onboarding.welcome.connect": "91a7ef04976ed44997d65064f8be2fb62b59a288e97a7c7922d589770de45ba1",
       "onboarding.meet.setupLater": "eb5e104944c17e59f0df8150fd2b10a157d7f25c2eb95a0116c2e55f12a76c10",
       "onboarding.meet.connectAi": "d5a04f67de93508a660a387989fe4d599ef8ce5941a55a78b2802888751b8b32",
@@ -54338,6 +54343,7 @@
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "ja": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -58177,7 +58183,6 @@
       "approvalMode.customLocalOnly": "2180f830dd0e5d5e9796e1478409d333a7c0e4c4349529ef38d39f8b0b5679e7",
       "approvalMode.customLocalOnlyDot": "2883f5aed26c473ca573a71eccfdbcb5f001a911fc42f7258b9471a929b9e5b3",
       "onboarding.meet.otherWays": "5ae68ea82471f61c66199425671b667b1227142f391b9dcbe4f75f23e0ea8da4",
-      "onboarding.welcome.title": "3634d3bfa629bbdc0b31a664c51f5294af7bbbc17124b5570e8e6a763a1d11d5",
       "onboarding.welcome.connect": "91a7ef04976ed44997d65064f8be2fb62b59a288e97a7c7922d589770de45ba1",
       "onboarding.meet.setupLater": "eb5e104944c17e59f0df8150fd2b10a157d7f25c2eb95a0116c2e55f12a76c10",
       "onboarding.meet.connectAi": "d5a04f67de93508a660a387989fe4d599ef8ce5941a55a78b2802888751b8b32",
@@ -68030,6 +68035,7 @@
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "ko": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -71068,7 +71074,6 @@
       "approvalMode.customLocalOnly": "2180f830dd0e5d5e9796e1478409d333a7c0e4c4349529ef38d39f8b0b5679e7",
       "approvalMode.customLocalOnlyDot": "2883f5aed26c473ca573a71eccfdbcb5f001a911fc42f7258b9471a929b9e5b3",
       "onboarding.meet.otherWays": "5ae68ea82471f61c66199425671b667b1227142f391b9dcbe4f75f23e0ea8da4",
-      "onboarding.welcome.title": "3634d3bfa629bbdc0b31a664c51f5294af7bbbc17124b5570e8e6a763a1d11d5",
       "onboarding.welcome.connect": "91a7ef04976ed44997d65064f8be2fb62b59a288e97a7c7922d589770de45ba1",
       "onboarding.meet.setupLater": "eb5e104944c17e59f0df8150fd2b10a157d7f25c2eb95a0116c2e55f12a76c10",
       "onboarding.meet.connectAi": "d5a04f67de93508a660a387989fe4d599ef8ce5941a55a78b2802888751b8b32",
@@ -76958,6 +76963,7 @@
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "pl": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.newEnvironment": "39fe4fa85dad7e251a6e719cbcf50aad758d6a2dffabb4821bc032019f1181af",
       "whop.description": "1a07cf04ef17029448d3781415cbac16d54e66b821907a40d94e0e6349710e70",
@@ -85367,6 +85373,7 @@
       "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a"
     },
     "pt-br": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -89310,7 +89317,6 @@
       "approvalMode.customLocalOnly": "2180f830dd0e5d5e9796e1478409d333a7c0e4c4349529ef38d39f8b0b5679e7",
       "approvalMode.customLocalOnlyDot": "2883f5aed26c473ca573a71eccfdbcb5f001a911fc42f7258b9471a929b9e5b3",
       "onboarding.meet.otherWays": "5ae68ea82471f61c66199425671b667b1227142f391b9dcbe4f75f23e0ea8da4",
-      "onboarding.welcome.title": "3634d3bfa629bbdc0b31a664c51f5294af7bbbc17124b5570e8e6a763a1d11d5",
       "onboarding.welcome.connect": "91a7ef04976ed44997d65064f8be2fb62b59a288e97a7c7922d589770de45ba1",
       "onboarding.meet.setupLater": "eb5e104944c17e59f0df8150fd2b10a157d7f25c2eb95a0116c2e55f12a76c10",
       "onboarding.meet.connectAi": "d5a04f67de93508a660a387989fe4d599ef8ce5941a55a78b2802888751b8b32",
@@ -99662,6 +99668,7 @@
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "ru": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.newEnvironment": "39fe4fa85dad7e251a6e719cbcf50aad758d6a2dffabb4821bc032019f1181af",
       "whop.description": "1a07cf04ef17029448d3781415cbac16d54e66b821907a40d94e0e6349710e70",
@@ -108124,6 +108131,7 @@
       "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a"
     },
     "th": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -111881,7 +111889,6 @@
       "approvalMode.customLocalOnly": "2180f830dd0e5d5e9796e1478409d333a7c0e4c4349529ef38d39f8b0b5679e7",
       "approvalMode.customLocalOnlyDot": "2883f5aed26c473ca573a71eccfdbcb5f001a911fc42f7258b9471a929b9e5b3",
       "onboarding.meet.otherWays": "5ae68ea82471f61c66199425671b667b1227142f391b9dcbe4f75f23e0ea8da4",
-      "onboarding.welcome.title": "3634d3bfa629bbdc0b31a664c51f5294af7bbbc17124b5570e8e6a763a1d11d5",
       "onboarding.welcome.connect": "91a7ef04976ed44997d65064f8be2fb62b59a288e97a7c7922d589770de45ba1",
       "onboarding.meet.setupLater": "eb5e104944c17e59f0df8150fd2b10a157d7f25c2eb95a0116c2e55f12a76c10",
       "onboarding.meet.connectAi": "d5a04f67de93508a660a387989fe4d599ef8ce5941a55a78b2802888751b8b32",
@@ -121489,6 +121496,7 @@
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "tr": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.newEnvironment": "39fe4fa85dad7e251a6e719cbcf50aad758d6a2dffabb4821bc032019f1181af",
       "whop.description": "1a07cf04ef17029448d3781415cbac16d54e66b821907a40d94e0e6349710e70",
@@ -128701,6 +128709,7 @@
       "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a"
     },
     "uk": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.newEnvironment": "39fe4fa85dad7e251a6e719cbcf50aad758d6a2dffabb4821bc032019f1181af",
       "higgsfield.description": "f2820027da1414e7ff71e344dfd268f0a80528cece4d5ba7e8a1cd93eafed9e4",
@@ -134116,6 +134125,7 @@
       "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a"
     },
     "vi": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -146879,7 +146889,6 @@
       "model.imageRoute.same": "270fed5e1ce8cb7f902da576edbc05ca72e59d3f1795c29c21d80a0532e541f9",
       "model.imageRoute.unavailable": "8d791ae797ceb881733733d19f4b8c0c1b0db192cf0c74605e6f136232d8b091",
       "model.imageRoute.none": "aecb87b71a02528a0c84181ab17fe0a94be3c4c6116b4d71c8564f45d16b8d43",
-      "onboarding.welcome.title": "3634d3bfa629bbdc0b31a664c51f5294af7bbbc17124b5570e8e6a763a1d11d5",
       "onboarding.welcome.connect": "91a7ef04976ed44997d65064f8be2fb62b59a288e97a7c7922d589770de45ba1",
       "onboarding.meet.setUp": "6365b18a3c0845d444af08373e7bb13bdb6d5926f4b6a1979440a03634f879b3",
       "onboarding.import.source.hermes": "873e989a3680a01d5cd1ffee571ccd6c093b5f1aa4480071f86f2ff7e029fe64",
@@ -148374,6 +148383,7 @@
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "zh": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -152114,7 +152124,6 @@
       "approvalMode.customLocalOnly": "2180f830dd0e5d5e9796e1478409d333a7c0e4c4349529ef38d39f8b0b5679e7",
       "approvalMode.customLocalOnlyDot": "2883f5aed26c473ca573a71eccfdbcb5f001a911fc42f7258b9471a929b9e5b3",
       "onboarding.meet.otherWays": "5ae68ea82471f61c66199425671b667b1227142f391b9dcbe4f75f23e0ea8da4",
-      "onboarding.welcome.title": "3634d3bfa629bbdc0b31a664c51f5294af7bbbc17124b5570e8e6a763a1d11d5",
       "onboarding.welcome.connect": "91a7ef04976ed44997d65064f8be2fb62b59a288e97a7c7922d589770de45ba1",
       "onboarding.meet.setupLater": "eb5e104944c17e59f0df8150fd2b10a157d7f25c2eb95a0116c2e55f12a76c10",
       "onboarding.meet.connectAi": "d5a04f67de93508a660a387989fe4d599ef8ce5941a55a78b2802888751b8b32",
@@ -161586,6 +161595,7 @@
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
     },
     "zh-tw": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -165511,7 +165521,6 @@
       "approvalMode.customLocalOnly": "2180f830dd0e5d5e9796e1478409d333a7c0e4c4349529ef38d39f8b0b5679e7",
       "approvalMode.customLocalOnlyDot": "2883f5aed26c473ca573a71eccfdbcb5f001a911fc42f7258b9471a929b9e5b3",
       "onboarding.meet.otherWays": "5ae68ea82471f61c66199425671b667b1227142f391b9dcbe4f75f23e0ea8da4",
-      "onboarding.welcome.title": "3634d3bfa629bbdc0b31a664c51f5294af7bbbc17124b5570e8e6a763a1d11d5",
       "onboarding.welcome.connect": "91a7ef04976ed44997d65064f8be2fb62b59a288e97a7c7922d589770de45ba1",
       "onboarding.meet.setupLater": "eb5e104944c17e59f0df8150fd2b10a157d7f25c2eb95a0116c2e55f12a76c10",
       "onboarding.meet.connectAi": "d5a04f67de93508a660a387989fe4d599ef8ce5941a55a78b2802888751b8b32",

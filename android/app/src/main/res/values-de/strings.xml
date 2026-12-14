@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">Auf deinem Computer → StartupBot → Einstellungen → Telefon</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Verbinde dich, wenn du bereit bist</string>
     <string name="ui_onboardingcopy_welcome_connect">Computer verbinden</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">Öffne Chats, bestätige Aktionen und vergib Aufgaben vom Handy aus.</string>
-    <string name="ui_onboardingcopy_welcome_title">Willkommen bei StartupBot</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">Stellen Sie Ihr KI-Team zusammen</string>
     <string name="ui_one_time">Einmal</string>
     <string name="ui_open">Öffnen</string>
     <string name="ui_open_desktop">Desktop öffnen</string>

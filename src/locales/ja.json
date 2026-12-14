@@ -3838,7 +3838,7 @@
   "approvalMode.customLocalOnly": "カスタム承認は、インストール済みのデスクトップアプリでのみ変更できます",
   "approvalMode.customLocalOnlyDot": "カスタム承認は、インストール済みのデスクトップアプリでのみ変更できます。",
   "onboarding.meet.otherWays": "ほかの接続方法",
-  "onboarding.welcome.title": "{app} へようこそ",
+  "brand.slogan": "自分だけのAIチームをつくろう",
   "onboarding.welcome.connect": "始めるには AI を接続してください。",
   "onboarding.meet.setupLater": "あとで設定",
   "onboarding.meet.connectAi": "AI を接続",

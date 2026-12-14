@@ -4583,7 +4583,7 @@
   "settings.privacy.failed": "Impossible d'enregistrer. Réessayez.",
   "settings.privacy.checkin.title": "Signal quotidien",
   "settings.privacy.checkin.subtitle": "Un signal anonyme par jour (un identifiant d'installation aléatoire, la version de l'app, le système d'exploitation et le type d'app) pour compter les installations actives. Rien sur vous ni sur votre travail.",
-  "onboarding.welcome.title": "Bienvenue sur {app}",
+  "brand.slogan": "Créez votre équipe d’IA",
   "onboarding.welcome.connect": "Connectez une IA pour commencer.",
   "onboarding.meet.otherWays": "Autres modes de connexion",
   "onboarding.meet.setupLater": "Configurer plus tard",

@@ -3924,7 +3924,7 @@
   "approvalMode.customLocalOnly": "自訂核准必須在本機封裝的桌面版中變更",
   "approvalMode.customLocalOnlyDot": "自訂核准必須在本機封裝的桌面版 App 中變更。",
   "onboarding.meet.otherWays": "其他連線方式",
-  "onboarding.welcome.title": "歡迎使用 {app}",
+  "brand.slogan": "打造你的 AI 團隊",
   "onboarding.welcome.connect": "連接 AI 即可開始。",
   "onboarding.meet.setupLater": "稍後設定",
   "onboarding.meet.connectAi": "連接 AI",

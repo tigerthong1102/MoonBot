@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">На компьютере → StartupBot → Настройки → Телефон</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Подключитесь, когда будете готовы</string>
     <string name="ui_onboardingcopy_welcome_connect">Подключить компьютер</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">Открывайте чаты, одобряйте действия и поручайте задачи с телефона.</string>
-    <string name="ui_onboardingcopy_welcome_title">Добро пожаловать в StartupBot</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">Создайте свою команду ИИ</string>
     <string name="ui_one_time">Однажды</string>
     <string name="ui_open">Открыть</string>
     <string name="ui_open_desktop">Открыть рабочий стол</string>

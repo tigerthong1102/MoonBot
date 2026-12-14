@@ -31,12 +31,11 @@ struct CompanionWelcomeView: View {
                 }
 
                 VStack(spacing: 12) {
-                    Text("Welcome to StartupBot")
+                    Text(verbatim: "StartupBot")
                         .font(.largeTitle.bold())
                         .multilineTextAlignment(.center)
-                    Text("Open chats, approve actions, and send new work from this device.")
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
+                    Text("Build Your AI Team")
+                        .font(.title2.weight(.semibold))
                         .multilineTextAlignment(.center)
                 }
 

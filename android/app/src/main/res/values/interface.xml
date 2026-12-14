@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">On your computer, open StartupBot → Settings → Phone.</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Connect when you\'re ready</string>
     <string name="ui_onboardingcopy_welcome_connect">Connect my computer</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">Open chats, approve actions, and send new work from your phone.</string>
-    <string name="ui_onboardingcopy_welcome_title">Welcome to StartupBot</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">Build Your AI Team</string>
     <string name="ui_one_time">One time</string>
     <string name="ui_open">Open</string>
     <string name="ui_open_desktop">Open desktop</string>

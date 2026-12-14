@@ -51,10 +51,50 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   status.setAttribute("role", "status");
   log.style.whiteSpace = "pre-wrap";
   const oversized = () => new TextEncoder().encode(w.text).length > 6000;
+  w.canSpend = usage.active && usage.remaining > 0;
+  const blocked = () => !model || !w.canSpend || w.pending || w.settling || w.done || !w.text.trim() || w.check;
   const validate = () => {
     const large = oversized();
     status.textContent = large ? t("commercialTooLong") : (w.notice ?? "");
-    step.disabled = !model || large || !!w.pending || !!w.done || !w.text.trim() || !!w.check;
+    step.disabled = large || !!blocked();
+  };
+  function applyUsage(r) {
+    w.settling = r.pending !== 0;
+    w.canSpend = r.commercial.active && r.commercial.remaining > 0;
+    w.notice = usd(r.cost) + " · " + t("commercialPending") + " " + usd(r.pending);
+    session.completed = r.commercial;
+    session.render(r.commercial);
+  }
+  w.refreshSettlement = async (reopened = false) => {
+    const job = w.job;
+    const waiting = () => mounted() && job === w.job && w.settling;
+    for (let n = 0; n < 32 && waiting(); n++) {
+      if (!reopened || n > 0) await new Promise((resolve) => setTimeout(resolve, 6000));
+      if (!waiting()) return;
+      try {
+        const { task, kind, budget } = job;
+        const r = await (await api("commercial-work", { operation: "status", task, kind, budget, period })).json();
+        if (!waiting()) return;
+        if (
+          r.task !== task ||
+          r.commercial?.period !== period ||
+          r.steps !== job.step ||
+          typeof r.stopped !== "boolean"
+        )
+          throw Error(t("error"));
+        w.done ||= r.stopped;
+        applyUsage(r);
+        validate();
+      } catch (error) {
+        if (!waiting()) return;
+        w.notice = error.message + " " + t("commercialCheck");
+        validate();
+      }
+    }
+    if (waiting()) {
+      w.notice = t("commercialCheck");
+      validate();
+    }
   };
   const paint = () => {
     if (!mounted()) return;
@@ -137,7 +177,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   reset.onclick = () => {
     if (!mounted() || w.pending) return;
     // Steps run only on explicit clicks. Forgetting the sealed continuation ends local work.
-    Object.assign(w, { job: undefined, check: false, done: false, log: "", text: "", notice: "" });
+    Object.assign(w, { job: undefined, settling: false, check: false, done: false, log: "", text: "", notice: "" });
     file.value = "";
     paint();
   };
@@ -150,7 +190,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
   step.onclick = async () => {
-    if (!mounted() || !model || oversized() || step.disabled || w.pending || !w.text.trim() || w.done || w.check) return;
+    if (!mounted() || oversized() || step.disabled || blocked()) return;
     w.job ??= { task: crypto.randomUUID(), step: 0, kind: w.kind, budget: 50000, period };
     w.pending = true;
     w.notice = "…";
@@ -179,9 +219,8 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
       Object.assign(job, { step: r.steps, continuation: r.continuation });
       w.done = r.done;
       if (job.kind === "chat") w.text = "";
-      w.notice = usd(r.cost) + " · " + t("commercialPending") + " " + usd(r.pending);
-      session.completed = r.commercial;
-      session.render(r.commercial);
+      applyUsage(r);
+      if (w.settling) void w.refreshSettlement();
     } catch (error) {
       if (!valid()) return;
       w.notice = error.message + " " + t("commercialCheck");
@@ -195,4 +234,5 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   };
   w.check = false;
   paint();
+  if (w.settling) void w.refreshSettlement(true);
 }

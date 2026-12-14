@@ -35,7 +35,7 @@ function check({ rc = base, run = {}, omit, bad, options = {} } = {}) {
       }));
       if (path.includes("/jobs")) return { jobs, total_count: jobs.length };
       return { id, repository: { full_name: repository }, head_repository: { full_name: repository },
-        head_sha: sha, head_branch: "rc/" + sha, created_at: new Date().toISOString(),
+        head_sha: sha, head_branch: "rc/" + sha, created_at: new Date(Date.now() - 60000).toISOString(),
         path: ".github/workflows/" + (id === 1 ? "ci" : "startupbot-vietnamese") + ".yml",
         event: "workflow_dispatch", run_attempt: 1, status: "completed", conclusion: "success", ...run };
     },

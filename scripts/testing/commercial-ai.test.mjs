@@ -1,9 +1,9 @@
-import { commercialTest } from "../ci-discovery.mjs";
 import { execFileSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { it, expect } from "vitest";
+import { commercialTest } from "../ci-discovery.mjs";
 
 it("commercial AI financial and account fixtures pass without service credentials", () => {
   const cwd = fileURLToPath(new URL("../../apps/ai-pilot/commercial/", import.meta.url));

@@ -3,7 +3,7 @@ import { mobileScheduleIssuer } from "../mobile-schedule-issuer.mjs";
 import { seal, open } from "../mobile-sessions.mjs";
 import { requireState as check } from "./periods.mjs";
 
-// Separate commercial DB, shared scheduling logic. Never call the pilot inference gateway.
+// Commercial schedules must use a separate database and never call the pilot inference gateway.
 export function recurring(s, ai, config, master, issuer = mobileScheduleIssuer(config.accounts, fetch)) {
   const model = "openai/gpt-4.1-mini";
   const settings = {

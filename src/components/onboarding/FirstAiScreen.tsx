@@ -23,7 +23,7 @@ const MASCOT_SIZE = 72;
 
 function useEmailSignup() {
   const account = window.ogb?.personalAccount;
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState<boolean | null>(null);
   const dispatch = useStoreDispatch();
   useEffect(() => {
     if (!account) return;
@@ -40,7 +40,8 @@ function useEmailSignup() {
     refresh();
     return () => { revision++; unsubscribe(); };
   }, [account]);
-  if (!visible || !account) return null;
+  if (!account || visible === false) return null;
+  if (visible === null) return <div aria-hidden="true" className="mt-5 h-[92px] max-[479px]:h-[136px]" />;
   return (
     <div className="mt-5 w-[380px] max-w-full">
       <EmailCodeForm inlineSignup sendCode={account.sendCode} verifyCode={async (email, code) => {

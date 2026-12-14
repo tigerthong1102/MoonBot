@@ -54,6 +54,7 @@ function account(s, owner) {
     rates: s.modelRates?.(choices) ?? [],
     state: c?.state ?? "none",
     renew: c?.renew,
+    scheduledAction: c?.scheduledAction,
     nextAt: c?.nextAt,
     nextPlan: c?.nextPlan,
     subscribed: !!c?.subscription,
@@ -111,7 +112,7 @@ function dashboard(s, admin) {
   );
   const total = s.get("SELECT coalesce(sum(cost),0) AS amount FROM requests WHERE state='settled'").amount;
   const holds = s.all(
-    `SELECT r.owner,r.id,r.created,e.generation,e.reported,a.held,q.attempts,q.nextAt FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id LEFT JOIN ai_retries q ON q.owner=r.owner AND q.request=r.id WHERE r.state='held'`,
+    `SELECT r.owner,r.id,r.created,e.generation,e.reported,a.held,x.observed,q.attempts,q.nextAt FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id LEFT JOIN ai_retries q ON q.owner=r.owner AND q.request=r.id LEFT JOIN ai_cost_excess x ON x.owner=r.owner AND x.request=r.id WHERE r.state='held'`,
   );
   const terms = new Map();
   const amount = ({ revision, plan }) => {

@@ -144,7 +144,7 @@ test("Luna schedules pin the quote through restart, skip unavailable routes and 
   assert.equal(s.current("buyer").spent, 4);
 });
 
-test("a new workspace quotes Astra, survives a cold cache and refuses a cost above the approved cap", async () => {
+async function checkScheduledPriceIncrease(coldCache) {
   const { s, ai, calls, options } = inferenceFixture(undefined, undefined, true);
   const model = "openai/gpt-6.3-astra";
   const pricing = { prompt: "0.000008", completion: "0.00004" };
@@ -169,11 +169,13 @@ test("a new workspace quotes Astra, survives a cold cache and refuses a cost abo
   assert.ok(quote.perRunMicros > 16536);
   await edit({ ...request, ...quote, operation: "enable", id: randomUUID(), consent: "schedule-commercial-ai" });
   const due = () => s.run("UPDATE ai_schedules SET nextAt=?", Date.now());
-  s.availableModels = () => [];
-  const active = options.rows;
-  options.rows = [];
-  await ai.refreshRoutes();
-  options.rows = active;
+  if (coldCache) {
+    s.availableModels = () => [];
+    const active = options.rows;
+    options.rows = [];
+    await ai.refreshRoutes();
+    options.rows = active;
+  }
   due();
   await create().tick();
   assert.equal(calls.length, 1);
@@ -185,11 +187,16 @@ test("a new workspace quotes Astra, survives a cold cache and refuses a cost abo
   assert.equal(s.active("a").spent, 4);
   assert.equal(s.active("b").spent, 0);
   const { schedules: [job], runs } = await edit({ operation: "list" });
+  assert.equal(job.active, 0);
+  assert.equal(s.active("a").pending, 0);
   assert.equal(job.pauseReason, "quote_paused");
   assert.equal(job.remaining, 1);
   assert.equal(runs[0].status, "quote_paused");
   assert.equal(s.get("SELECT count(*) n FROM requests").n, 1);
-});
+}
+
+test("a scheduled price increase preserves work before the next catalog refresh", () => checkScheduledPriceIncrease(false));
+test("a scheduled price increase preserves work after a cold start", () => checkScheduledPriceIncrease(true));
 
 test("an unfunded run preserves the remaining work and cannot restart without fresh approval", async () => {
   const { s, calls, create, edit, enable, due } = await setup();

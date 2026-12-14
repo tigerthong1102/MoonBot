@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SessionRegistry } from "./sessions.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { openSse } from "./testing/sse.ts";
 
@@ -125,14 +126,14 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
   });
   child.stdout?.resume();
   child.stderr?.on("data", chunk => { stderr = (stderr + chunk).slice(-16_384); });
-  const deadline = Date.now() + 20_000;
+  const deadline = Date.now() + hostTimeout(20_000);
   for (;;) {
     if (child.exitCode !== null) throw new Error(`fixture exited: ${stderr}`);
     try { if ((await api("GET", "/api/health")).body.pid === child.pid) break; } catch {}
     if (Date.now() > deadline) throw new Error(`fixture did not start: ${stderr}`);
     await new Promise(resolve => setTimeout(resolve, 100));
   }
-}, 30_000);
+}, hostTimeout(30_000));
 
 afterAll(async () => {
   await waitForExit(child, { signal: "SIGTERM" });

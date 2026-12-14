@@ -4,7 +4,12 @@ export function showTrial(round,parent,{t,node,line,locale}) {
   const {plan,maker,review,result}=round;
   if (plan) {
     line(label("opportunity"),plan.opportunity,parent);
-    line(label("experiment"),[plan.change,plan.tradeoff,plan.test].join("\n"),parent);
+    const prior=round.previous?.result;
+    // Even older drafts may propose a different unit. Use the owner's benchmark.
+    const comparison=prior?
+      [prior.metric,label("actual")+" "+amount(prior.actual),label("target")+" "+
+        (prior.direction==="max"?"≤":"≥")+" "+amount(prior.target)].join(" · "):plan.test;
+    line(label("experiment"),[plan.change,plan.tradeoff,comparison].join("\n"),parent);
     line(label("stop"),label(plan.stop),parent);
     line(plan.authorTitle,plan.assignment,parent);
     if (maker?.withheld) parent.append(node("p",label("withheld")));

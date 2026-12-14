@@ -49,6 +49,12 @@ it("keeps the original benchmark fixed and never authorizes a third round",()=>{
   expect(box.querySelector("b")).toBeNull();
 });
 
+it("shows the approved unit and limit instead of a generated comparison on the second trial",()=>{
+  const {box}=view({initiative:{previous:{result},round:2,plan:{test:"Switch units to a percentage"}}});
+  expect(box.textContent).not.toContain("Switch units");
+  expect(box.textContent).toContain("Phút · "+labels["kenGoal.lead.actual"]+" 5 · "+labels["kenGoal.lead.target"]+" ≤ 2,5");
+});
+
 it("shows archived measurements as plain text and prevents repeat reports",()=>{
   const objective={...job,initiative:{result:{...result,direction:"min",met:true}}};
   const {box}=view(objective,{previousGoals:[objective]});

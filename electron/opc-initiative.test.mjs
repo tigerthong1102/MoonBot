@@ -14,7 +14,8 @@ const proposal={metric:"Rework rate",method:"removeStep",opportunity:"Sizing amb
   auditTitle:"Fit auditor",challenge:"Find ambiguous units"};
 const draft={work:"Sleeve length: ___",assumption:"The customer knows the unit."};
 const audit={verdict:"ready",risk:"The unit is missing",final:"Sleeve length in cm: ___",check:"Compare against the original garment"};
-const later={...proposal,method:"reverseOrder",assignment:"Sketch the measured edge",change:"Keep the card but replace verbal confirmation with a sketch"};
+const {metric:proposedMetric,test:initialTest,...planningFields}=proposal;
+const later={...planningFields,method:"reverseOrder",assignment:"Sketch the measured edge",change:"Keep the card but replace verbal confirmation with a sketch"};
 const replies=[proposal,draft,audit,later,{...draft,work:"Sketch with a labelled sleeve"},{...audit,final:"Sketch the measured edge and label its length in cm."}];
 const dirs=[],stores=[];
 beforeEach(()=>{
@@ -73,7 +74,15 @@ it("delegates real drafts, hands work to a different reviewer and adapts once af
   const request=report(approved,4);
   const second=(await reopened.run(request)).data;
   expect(second.objective.initiative.previous.result).toMatchObject({target:2.5,actual:4,met:false});
-  expect(JSON.parse(calls[3].messages[1].content).lastTrial).toMatchObject({actual:4,target:2.5,change:proposal.change,avoidFinal:audit.final});
+  for (const call of calls.slice(3,5)) {
+    expect(JSON.parse(call.messages[1].content).lastTrial).toEqual({
+      metric:"Rework rate",direction:"max",missed:true,change:proposal.change,risk:audit.risk
+    });
+  }
+  expect(first.objective.initiative.plan.test).toBe(initialTest);
+  expect(calls[3].format.properties).not.toHaveProperty("metric");
+  expect(calls[3].format.properties).not.toHaveProperty("test");
+  expect(second.objective.initiative.plan.metric).toBe(proposedMetric);
   expect(second.objective.initiative.review.final).toBe(replies[5].final);
   expect(second.objective.calls[5].dependsOn).toEqual(second.objective.calls.slice(3,5).map(c=>c.id));
   expect((await reopened.run(request)).error).toBe("opc_changed");
@@ -148,6 +157,16 @@ it("rejects the same management approach even when the words change",async()=>{
   expect(calls).toHaveLength(4);
 });
 
+it("retains the owner's corrected metric and refuses an alternative definition on adjustment",async()=>{
+  const firstPlan={...proposal,metric:"Time to completion"};
+  const {store,calls,start,report,accept}=await setup(i=>i===0?firstPlan:replies[i]);
+  const current=(await accept((await store.run(start)).data)).data;
+  const revised=(await store.run(report(current,4))).data.objective.initiative;
+  expect(revised.previous.plan.metric).toBe("Time to completion");
+  expect(revised.plan.metric).toBe("Rework rate");
+  for(const call of calls.slice(3)) expect(JSON.parse(call.messages[1].content).lastTrial.metric).toBe("Rework rate");
+});
+
 it("keeps a reported miss separate from missing evidence and invalid numbers",async()=>{
   const {store,calls,start,report,accept}=await setup();
   const current=(await accept((await store.run(start)).data)).data;
@@ -167,6 +186,15 @@ it.each([["2 items: (1) size, (2) shape","review"],["2 items: (1) size, (2) shap
 it.each([["Kiểm tra đủ 2 bước","review"],["Kiểm tra đủ 3 bước","blocked"],["Charge $2 per step","blocked"]])(
   "checks a reviewer's count against the actual final list: %s",async(check,status)=>{
     const final="1. Đo lại tay áo\n2. Đối chiếu với áo mẫu";
+    const {store,start}=await setup(i=>i===2?{...audit,final,check}:replies[i]);
+    expect((await store.run(start)).data.objective.status).toBe(status);
+  });
+
+it.each([["Kiểm tra xem đã ghi rõ ở mục 1 không.","review"],["Check step 2!","review"],
+  ["Check step 3","blocked"],["Check item 1.5","blocked"],["Check item 1 USD","blocked"],
+  ["Check item 1%","blocked"],["Charge $7 for item 2.","blocked"]])(
+  "limits numbered references to existing draft labels in the review check: %s",async(check,status)=>{
+    const final="1. Check unit\n2. Check size";
     const {store,start}=await setup(i=>i===2?{...audit,final,check}:replies[i]);
     expect((await store.run(start)).data.objective.status).toBe(status);
   });

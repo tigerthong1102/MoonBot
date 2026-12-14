@@ -1,3 +1,4 @@
+import {companySelect} from "./opc-select.js";
 import {objectiveContract,specialistIds} from "../apps/ai-pilot/opc-objective.js";
 
 let en,vi;
@@ -14,37 +15,26 @@ export function goalText(locale,code) {
 
 // Read only the local inventory. Selection never calls a model or changes the app default.
 export function localModelPicker({node,t,api}) {
-  const select=node("select");
+  const select=companySelect(t("kenGoal.installedModel"));
   const refresh=node("button",t("kenGoal.refreshLocal")),status=node("p");
   status.setAttribute("role","status");
   refresh.className="ui-button";
   refresh.type="button";
   const changed=()=>select.dispatchEvent(new Event("input",{bubbles:true}));
   async function load() {
-    refresh.disabled=select.disabled=true;
+    refresh.disabled=true;
+    select.lock();
     status.textContent=t("loading");
     const previous=select.value;
     changed();
     try {
       const rows=await (await api("opc",{action:"localModels"})).json();
-      const placeholder=node("option",t("kenGoal.chooseLocal"));
-      placeholder.value="";
-      const options=rows.map(({id,available})=>{
-        const option=node("option",available?id:id+" · "+t("kenGoal.localUnavailable"));
-        option.value=id;
-        option.disabled=!available;
-        return option;
-      });
-      const missing=previous && !rows.some(row=>row.id===previous);
-      if (missing) {
-        const option=node("option",previous+" · "+t("kenGoal.localUnavailable"));
-        option.value=previous;
-        option.disabled=true;
-        options.push(option);
-      }
-      select.replaceChildren(placeholder,...options);
-      select.value=previous;
-      select.disabled=false;
+      const options=[{label:t("kenGoal.chooseLocal"),value:""},...rows.map(({id,available})=>({
+        label:available?id:id+" · "+t("kenGoal.localUnavailable"),value:id,disabled:!available,
+      }))];
+      if (previous && !rows.some(row=>row.id===previous))
+        options.push({label:previous+" · "+t("kenGoal.localUnavailable"),value:previous,disabled:true});
+      select.update(options,previous);
       status.textContent=!rows.length?t("kenGoal.localEmpty"):previous && !selected()?t("kenGoal.localUnavailable"):"";
     } catch {
       status.textContent=t("kenGoal.localOffline");
@@ -124,7 +114,10 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   for (const previous of data.previousGoals??[]) {
     const history=node("details");
     history.append(node("summary",t("kenGoal.archived")+" · "+previous.goal));
-    for (const answer of previous.answers) line(names[answer.key],answer.deliverable,history);
+    for (const answer of previous.answers) {
+      line(names[answer.key],answer.deliverable,history);
+      line(t("kenGoal.verified"),answer.exact,history);
+    }
     line(t("kenGoal.previous"),previous.summary?.decision,history);
     history.append(node("p",previous.model+" · "+previous.calls.length+" "+t("kenGoal.calls")));
     box.append(history);

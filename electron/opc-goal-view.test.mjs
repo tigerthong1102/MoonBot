@@ -87,8 +87,12 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
     role.dispatchEvent(new Event("input",{bubbles:true}));
     expect(plan.disabled).toBe(true);
     const chosen=rows.at(-1).id;
-    select.value=chosen;
-    select.dispatchEvent(new Event("input",{bubbles:true}));
+    const trigger=view.querySelector(":scope > label [data-select-trigger]");
+    expect(trigger.getAttribute("aria-label")).toBe(goalText(locale,"kenGoal.installedModel"));
+    trigger.dispatchEvent(new KeyboardEvent("keydown",{key:"End",bubbles:true}));
+    await vi.waitFor(()=>expect(document.querySelector('[role="listbox"]')).toBeTruthy());
+    document.querySelector('[role="listbox"]').dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
+    await vi.waitFor(()=>expect(trigger.textContent).toContain(chosen));
     expect(plan.disabled).toBe(false);
     rows.reverse();
     refresh.click();
@@ -111,6 +115,16 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
     expect(plan.disabled).toBe(true);
     expect(request).toHaveBeenCalledTimes(1);
   } finally {view.remove();}
+});
+
+it("shows the reviewed quote in history after the company changes its price",()=>{
+  const previousGoals=[{goal:"Reply",model:"local",calls:[],answers:[{key:"sales",deliverable:"Our original reply",exact:"$20 per seat"}]}];
+  const objective={status:"blocked",reason:"opc_research_failed",calls:[],answers:[]};
+  const view=goalView({previousGoals,objective,profile:{quote:"$40 per seat"}},{node,locale:"en",t:key=>key});
+  const history=view.querySelector("details").textContent;
+  expect(history).toContain("Our original reply");
+  expect(history).toContain("$20 per seat");
+  expect(history).not.toContain("$40 per seat");
 });
 
 function node(tag, text = "") {

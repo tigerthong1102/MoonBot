@@ -317,6 +317,8 @@
     <string name="ui_view_diff">查看更改</string>
     <string name="ui_voice">语音</string>
     <string name="ui_voice_engine">语音引擎</string>
+    <string name="ui_attention_working">进行中</string>
+    <string name="ui_attention_queued">已排入队列</string>
     <string name="ui_waiting_on_you">等你处理</string>
     <string name="ui_watch_s_computer">查看 %1$s 的电脑</string>
     <string name="ui_webhook_task">Webhook 任务</string>

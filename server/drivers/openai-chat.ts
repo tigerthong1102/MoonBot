@@ -201,6 +201,8 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     tools: ChatToolDefinition[] = [],
     variant?: string, threadId?: string, request: CompletionRequestOptions = {},
   ): Promise<Completion> => {
+    if (!model || options.models().otherModels?.some(row => row.id === model))
+      throw new ChatProtocolError("No compatible model selected. Choose a chat model from this connection.");
     const { onUsage, maxOutputTokens, headerContext } = request;
     const release = options.localModel ? await localServerTurn(options.apiUrl, signal, options.localConcurrency) : undefined;
     const timeoutController = new AbortController();

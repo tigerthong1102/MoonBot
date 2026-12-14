@@ -43,6 +43,14 @@ export function isOpenRouterOrigin(url: string): boolean {
   }
 }
 
+export function supportsRouterChat(row: OpenRouterModelRow): boolean {
+  if (typeof row.id !== "string" || row.id.endsWith(":batch")) return false;
+  const architecture = row.architecture;
+  if (!architecture || typeof architecture !== "object") return true;
+  const { input_modalities, output_modalities } = architecture as Record<string, unknown>;
+  return [input_modalities, output_modalities].every(modes => modes === undefined || (Array.isArray(modes) && modes.includes("text")));
+}
+
 const freeId = (id: unknown): id is string => typeof id === "string" && id.endsWith(":free");
 
 export function isFreeModel(row: OpenRouterModelRow): boolean {

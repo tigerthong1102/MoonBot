@@ -90,17 +90,20 @@ describe("Greenference provider", () => {
     ] };
     const instance = await create({ url: base });
     await instance.refreshModels?.();
-    expect(instance.models).toEqual({ default: "greenference/glm-5.3-flash", options: [
+    expect(instance.models).toEqual({ otherModels: ["greenference/qwen3-8b", "greenference/warming-up", "greenference/painter"].map(id => ({ id, label: id })), default: "greenference/glm-5.3-flash", options: [
       { id: "greenference/qwen3.6-27b", label: "Qwen3.6 27B", contextWindow: 262144 },
       { id: "greenference/glm-5.3-flash", label: "GLM 5.3 Flash", contextWindow: 1048576 },
     ] });
     expect(requests.every(request => request.path === "/v1/models" && request.authorization === `Bearer ${fixtureKey}`)).toBe(true);
     const previous = instance.models;
-    for (const malformed of [null, { data: "wrong" }, { data: [] }, { data: [{ id: "greenference/qwen3-8b", supported_features: ["json_mode"] }] }]) {
+    for (const malformed of [null, { data: "wrong" }, { data: [] }]) {
       models = malformed;
       await instance.refreshModels?.();
       expect(instance.models).toEqual(previous);
     }
+    models = { data: [{ id: "greenference/qwen3-8b", supported_features: ["json_mode"] }] };
+    await instance.refreshModels?.();
+    expect(instance.models).toEqual({ default: "", options: [], otherModels: [{ id: "greenference/qwen3-8b", label: "greenference/qwen3-8b" }] });
   });
 
   it("streams the selected model with tools, reasoning and usage", async () => {

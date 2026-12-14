@@ -57,6 +57,9 @@ export function workPanel({ api, usd, refresh, bind }) {
   }
   model.onchange = display;
   const names = { chat: "Trò chuyện", team: "Nhóm phân tích", sheet: "Báo cáo bảng tính" };
+  function restoreModel(id) {
+    model.value = Array.from(model.options).some((o) => !o.disabled && o.value === id) ? id : "";
+  }
   function capture() {
     if (!job && !text.value && !output.textContent) return;
     return {
@@ -78,7 +81,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     clear();
     job = target.job;
     kind.value = target.kind;
-    if (Array.from(model.options).some((o) => o.value === target.model)) model.value = target.model;
+    restoreModel(target.model);
     budget.value = target.budget;
     text.value = target.text;
     column.value = target.column;
@@ -142,7 +145,7 @@ export function workPanel({ api, usd, refresh, bind }) {
           budget.value = String(item.budget / 1000000);
           saveProgress.checked = true;
           const last = state.log.at(-1);
-          if (last && Array.from(model.options).some((o) => !o.disabled && o.value === last.model)) model.value = last.model;
+          restoreModel(last?.model);
           job = {
             ...info,
             step: state.steps,

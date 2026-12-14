@@ -64,7 +64,6 @@ export function offers({ ledger, get, run, audit, followWorkspace }) {
     audit("catalog", String(revision), { actor, previous: expected });
     return revision;
   }
-  // Called only after Paddle confirms the new price against the existing product.
   function recordRate(actor, expected, { plan, price, amount, allowance }) {
     return ledger.tx(() => {
       const current = read();

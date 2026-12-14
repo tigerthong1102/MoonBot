@@ -472,6 +472,7 @@ export function inference(s, config, api = openRouter()) {
       );
     },
     work: workEngine(s, master, generate),
+    supportsDraftRevisions: true,
     draft,
     disable,
     recover,

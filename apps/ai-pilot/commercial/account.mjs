@@ -4,6 +4,7 @@ import { exposure } from "./exposure.mjs";
 import { spendable, enabledModels } from "./allowance.mjs";
 import { streamWork } from "./streaming.mjs";
 import { createRequire } from "node:module";
+import { requireDraft } from "./draft-contract.mjs";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { createControlPlaneClient } from "../../../electron/control-plane-client.mjs";
@@ -385,6 +386,7 @@ export function accountServer(
         }
         return json(await ai.work(owner, body, authorize));
       } else if (path === "/draft") {
+        requireDraft(body, false, ai.supportsDraftRevisions);
         const result = await ai.draft(owner, body, authorize);
         await authorize();
         return json(result);

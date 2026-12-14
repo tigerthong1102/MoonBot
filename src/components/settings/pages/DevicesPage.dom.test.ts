@@ -651,6 +651,26 @@ describe("Add a device, in the page", () => {
     expect(requests).not.toContain("POST /api/auth/pairing");
   });
 
+  it("reviews both selected controls before issuing a code and respects a browser opt-out", async () => {
+    companion = { ...companion, lan: "192.168.1.5", hosts: ["192.168.1.5"] };
+    const pairingWithAccess = vi.fn(async () => {
+      companion = { ...companion, pairing: { code: "482913", token: `omb_pair_${"a".repeat(43)}`, expiresAt: NOW + 600_000 } };
+      return companion;
+    });
+    Object.assign(bridge, { pairingWithAccess });
+    await render();
+    await click("[data-add-group=phones]");
+    expect(pairingWithAccess).not.toHaveBeenCalled();
+    expect(bridge.pairing).not.toHaveBeenCalled();
+    expect($("[data-phone-cloud-desktop]")?.getAttribute("aria-checked")).toBe("true");
+    expect($("[data-phone-browser]")?.getAttribute("aria-checked")).toBe("true");
+    await click("[data-phone-browser]");
+    await click("[data-pair-show-code]");
+    expect(pairingWithAccess).toHaveBeenCalledExactlyOnceWith({ cloudDesktopAccess: true, browserControlAccess: false });
+    expect($("[data-pair-qr]")).not.toBeNull();
+    expect(companion.devices[0]?.cloudDesktopAccess).toBe(false);
+  });
+
   it("goes straight to the phone's code when a way in is already on, asking the phone link for it once", async () => {
     companion = { ...companion, lan: "192.168.1.5", hosts: ["192.168.1.5"] };
     bridge.pairing.mockImplementation(async (open: boolean) => {

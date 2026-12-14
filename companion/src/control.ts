@@ -287,6 +287,19 @@ export function createControlServer(options: ControlOptions): Server {
       ).catch(() => json(res, 503, { error: "The direct phone listener is unavailable" }));
       return;
     }
+    if (method === "POST" && path === "/pairing/with-access") {
+      void readSmallJson(req).then((body) => {
+        if (!body || typeof body !== "object" ||
+          !("cloudDesktopAccess" in body) || typeof body.cloudDesktopAccess !== "boolean" ||
+          !("browserControlAccess" in body) || typeof body.browserControlAccess !== "boolean") {
+          return json(res, 400, { error: "invalid phone permissions" });
+        }
+        const { cloudDesktopAccess, browserControlAccess } = body;
+        options.devices.openPairing({ cloudDesktopAccess, browserControlAccess });
+        return json(res, 201, companionState(options));
+      }, () => json(res, 400, { error: "invalid phone permissions" }));
+      return;
+    }
     if (method === "POST" && path === "/pairing") {
       const window = options.devices.openPairing();
       // Credentials at the top level too, for native clients that do not poll.

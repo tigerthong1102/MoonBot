@@ -1,3 +1,4 @@
+import { PhoneControlSwitches } from "./PhoneControlSwitches";
 import { AccountCodeFields } from "./AccountCodeFields";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "@/lib/i18n";
@@ -273,13 +274,19 @@ export function PairPhoneSteps({ c, state, ask = null, codeView }: { c: PhoneSet
   });
   const ways = PAIR_ROUTES.filter((route) => picked.has(route) && (route !== "relay" || (signedIn && relayAvailable)));
   const [step, setStep] = useState<PairStep>(() => (ask === "sign-in" && !signedIn ? "sign-in" : firstPairStep(state, ask === "https")));
-  const { start } = c;
+  const { start, setPairingAccess } = c;
+  const [access, setAccess] = useState({ cloudDesktopAccess: true, browserControlAccess: true });
+  const [review, setReview] = useState(() => Boolean(companionBridge()?.pairingWithAccess) && step === "pairing");
+  const controls = companionBridge()?.pairingWithAccess && <PhoneControlSwitches device={access} busy={c.busy}
+    onDesktop={() => setAccess((a) => ({ ...a, cloudDesktopAccess: !a.cloudDesktopAccess }))}
+    onBrowser={() => setAccess((a) => ({ ...a, browserControlAccess: !a.browserControlAccess }))} />;
+  useEffect(() => () => setPairingAccess?.(), [setPairingAccess]);
   const startAsked = useRef(ask === "https" || (ask === "sign-in" && !signedIn));
   useEffect(() => {
-    if (!startAsked.current) return;
+    if (review || !startAsked.current) return;
     startAsked.current = false;
     start();
-  }, [start]);
+  }, [start, review]);
   // Back from the sign-in: with it, Anywhere is chosen; cancelled, the same screen as before.
   const signingIn = useRef(false);
   useEffect(() => {
@@ -300,11 +307,17 @@ export function PairPhoneSteps({ c, state, ask = null, codeView }: { c: PhoneSet
   }, []);
   const begin = async () => {
     for (const route of ways) if (!await c.act((bridge) => setRoute(bridge, route, true))) return;
+    if (controls) setPairingAccess(access);
     setStep("pairing");
     c.useLocal();
   };
   const localHint = picked.has("wifi") && !state.routes?.wifi?.on && typeof window !== "undefined" && window.ogb?.platform === "darwin";
   if (step === "sign-in") return <PhoneSetupFlowView controller={c} />;
+  if (review) return <>
+    {controls}
+    <button type="button" className="ui-button ui-button-primary self-start" data-pair-show-code="" disabled={c.busy}
+      onClick={() => { setPairingAccess(access); setReview(false); }}>{t("phone.code.createNew")}</button>
+  </>;
   if (step === "pairing") return <>{codeView}</>;
   return <>
     <p className="text-[13px] leading-[18px] text-ink-secondary">{t("phone.pair.howReach")}</p>
@@ -321,6 +334,7 @@ export function PairPhoneSteps({ c, state, ask = null, codeView }: { c: PhoneSet
       )}
     </div>
     <p className="text-[12px] leading-4 text-ink-secondary">{t("phone.pair.footHere")}</p>
+    {controls}
     {c.error && <p role="alert" className="text-[12px] leading-4 text-danger">{c.error}</p>}
     <div className="flex gap-2">
       <button type="button" disabled={c.busy || ways.length === 0} onClick={() => void begin()} className="ui-button ui-button-primary" data-pair-turn-on="">{t("phone.pair.turnOnShow")}</button>

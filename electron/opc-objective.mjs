@@ -2,7 +2,7 @@ import {needsReach,reportedOutcome} from "./opc-measurement.js";
 import {reviewCost} from "../apps/ai-pilot/opc-ken-history.mjs";
 import {approvedPolicyCheck,filmInvitation,campaignForTest,audienceTest,buyerQuestion,buyerQuestionsFor,pitchTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
 import {adaptationBrief,chiefBrief,openTurn,checkTask,continueAdvice,discuss,finishTurn} from "./opc-room.mjs";
-import {companyLocation,localBrief} from "./opc-jurisdiction.mjs";
+import {companyLocation,localBrief,requiresLocalReview} from "./opc-jurisdiction.mjs";
 import {canRevise} from "./opc-revisions.js";
 import {adjust,intervention,assemble,companySearch,privatePlan,assignmentParts,matchAssignments,rehearse,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
 import {buyerReview,exceedsPreview,previewSeconds,produceShort} from "./opc-film.mjs";
@@ -324,15 +324,15 @@ export function localObjectives(http,execute) {
         if (matched && preview) plan.film+=" · "+previewSeconds+(record.profile.locale==="vi"?" giây, không lời thoại":" seconds, silent");
         for (const key of Object.keys(plan)) {
           if (key==="finance" || key==="draft") continue;
-          const formation=objective.locality && /(?:khởi tạo|đăng ký|thành lập|mở) (?:một )?(?:công ty|doanh nghiệp)|\b(?:incorporate|register a company|form an? (?:llc|company))\b/iu.test(plan[key]);
+          const localRule=objective.locality && requiresLocalReview(plan[key]);
           const tooLong=preview && ["film","operations","strategy"].includes(key) && exceedsPreview(plan[key]);
-          if (!tooLong && !formation && !offer(plan[key]) && !calendarDate(plan[key]) &&
+          if (!tooLong && !localRule && !offer(plan[key]) && !calendarDate(plan[key]) &&
               !(key!=="research" && /n8n/i.test(plan[key]) && !/n8n/i.test(goal+" "+product))) continue;
           constrained.push(key);
           plan[key]=({
             film:t("kenGoal.film"),
-            strategy:t("kenGoal.proposalStrategy"),
-            questions:t("kenGoal.proposalQuestions"),
+            strategy:localRule?objective.locality.check:t("kenGoal.proposalStrategy"),
+            questions:localRule?objective.locality.check:t("kenGoal.proposalQuestions"),
             sales:t("kenGoal.proposalSales"),
             marketing:t("kenGoal.proposalMarketing"),
             research:policy?t("kenGoal.policy"):t("kenGoal.proposalResearch"),
@@ -366,7 +366,7 @@ export function localObjectives(http,execute) {
           const assignment=assignmentFor(key);
           if (key==="film") {
             const evidence=objective.answers.find(a=>a.key==="research");
-            const result=await produceShort(ask,{goal,product:record.profile.product,audience:record.profile.audience,
+            const result=await produceShort(ask,{goal,assignment:objective.plan.film,product:record.profile.product,audience:record.profile.audience,
               locale:record.profile.locale,outcome:objective.outcome,experiment:objective.variable?objective.plan.strategy:undefined,correction:correction?.feedback,hold:!!objective.heldFilm},evidence,objective.baseline,objective.variable);
             const answer={...result,key,hypothesis:{basis:result.basis,signal:result.next},source:record.profile.source,task:objective.heldFilm?.task??objective.calls.at(-1).id,
               reusedFrom:objective.heldFilm?.objective};
@@ -407,7 +407,8 @@ export function localObjectives(http,execute) {
             delete fields.source;
           }
           const reference=objective.answers.find(a=>a.key==="research");
-          const linked=key==="marketing" && roles.includes("research");
+          const linked=key==="marketing" && roles.includes("research") &&
+            (!correction || objective.answers.some(a=>a.key===key && a.evidence));
           if (linked) check(reference?.evidence);
           const evidence=key==="research" ? reference?.evidence ?? await research(http,signal,policy)
             : linked ? reference.evidence : undefined;
@@ -535,7 +536,7 @@ export function localObjectives(http,execute) {
         roles.includes("draft")?(record.profile.locale==="vi"?
           "Là CEO, chỉ đánh giá theo goal và các góp ý ownerRevision theo thứ tự, ưu tiên thay đổi mới nhất của chủ cho từng phần. Không tự thêm tiêu chí. Không yêu cầu giá, thời hạn hay cam kết ngoài phạm vi. Đọc từng bản nháp trong deliverable. Trong decision viện dẫn chi tiết cụ thể để đánh giá từng phần. Không tự đặt yêu cầu còn thiếu. Trong risks nêu chi tiết cần xác minh, nhất là tính năng vượt phạm vi product. Trong next đề xuất một kiểm tra nội bộ. Với proposedTest chỉ đánh giá thiết kế và tiêu chí đạt có quan sát được không. Việc chạy thử và kết quả nằm ngoài phạm vi đánh giá.":
           "As CEO judge each output only against goal and its ownerRevision in order, latest change taking precedence. Do not add requirements or demand unstated prices, deadlines or promises. Read the actual drafts in deliverable. In decision cite a specific detail to assess each output. In risks flag any unsupported claims about the product. In next suggest one internal check. For proposedTest assess design only. Is the pass condition observable? Execution and results are outside this review."):
-        "You are editing a future plan before launch. Preserve the approved product scope. Address the founder in every recommendation. Assign internal work only to the founder. Never delegate to customers. For a separate review, ask the owner to check the evidence privately. Do not assume staff or dates. Leave out all financial analysis. A quote is never evidence of a sale, payment or revenue. No conclusions about profit or expense purpose. The supplied quote is authoritative for its stated scope. Never repeat JSON keys. Customer questions are requests, not facts. Leave amounts in the source panel. Never infer costs or dependencies from external references. Do not repeat draft errors or unconfirmed requests. No launch or outreach has started. In decision write a proposed action starting with a verb. In risks identify a concrete issue within the draft content. In next write the first check for the owner. Never report on actual progress, success, failure or number of existing customers.",
+        "You are editing a future plan before launch. Preserve the approved product scope. Address the founder in every recommendation. Assign internal work only to the founder. Never delegate to customers. For separate review, the owner checks records privately. Never request sharing, copying or uploading them. Do not assume staff or dates. Leave out all financial analysis. A quote is never evidence of a sale, payment or revenue. No conclusions about profit or expense purpose. The supplied quote is authoritative for its stated scope. Never repeat JSON keys. Customer questions are requests, not facts. Leave amounts in the source panel. Never infer costs or dependencies from external references. Do not repeat draft errors or unconfirmed requests. No launch or outreach has started. In decision write a proposed action starting with a verb. In risks identify a concrete issue within the draft content. In next write the first check for the owner. Never report on actual progress, success, failure or number of existing customers.",
         {goal,product:record.profile.product,preview,experiment:film && !film.warnings.length?film.next:undefined,results:objective.answers.map(reviewInput)},["decision","risks","next"],undefined,buyer?.schema??actions?.schema);
       const unsupported=value=>offer(value) || (preview && exceedsPreview(value)) || (roles.includes("draft") && proposesOutreach(value));
       const summary=reviewSummary(buyer?buyer.resolve(proposedSummary):proposedSummary,record.profile.locale==="vi",unsupported,goal,record.profile,roles);

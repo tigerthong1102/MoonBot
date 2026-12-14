@@ -167,7 +167,7 @@
   "kenGoal.interrupted": "Interrupted work is never retried automatically.",
   "kenGoal.archive": "Archive this goal (five most recent retained)",
   "kenGoal.sameSnapshot": "Marketing uses the same public pricing excerpt as Research. Revisions keep this snapshot.",
-  "kenGoal.citation": "Ask Marketing to explain how the approved source relates to the draft.",
+  "kenGoal.citation": "Ask Marketing to explain the relevance of the {source} source.",
   "kenGoal.quoteDisclosure": "Ken uses the goal, offer, audience and stage. Sales receives only approved inquiry fields and your corrections. Other roles also see the goal. Ken reviews results and the approved quote when Sales is selected.",
   "kenGoal.unsupportedPlan": "Replaced unsupported planning details in",
   "kenGoal.inquiry": "Customer inquiry",

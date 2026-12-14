@@ -98,7 +98,7 @@ private struct PlanDraft: View {
     let account: String
     let plan: CompanionClient.PlanUsage
     let loaded: UUID?
-    @State private var selected: String?
+    @State private var selected = ""
     @State private var message = ""
     @State private var reply = ""
     @State private var chatting = false
@@ -110,7 +110,7 @@ private struct PlanDraft: View {
 
     var body: some View {
         let current = latest ?? plan
-        let model = selected.flatMap { plan.models.contains($0) ? $0 : nil } ?? plan.models.first ?? ""
+        let model = current.selectedModel(selected)
         Section {
             LabeledContent {
                 Text(verbatim: usageAmount(current.availableNow, locale: locale))
@@ -123,10 +123,11 @@ private struct PlanDraft: View {
             } label: { Text(verbatim: plan.name) }
             if current.active && current.availableNow > 0 {
                 Picker("Model", selection: Binding(get: { model }, set: { selected = $0 })) {
-                    ForEach(plan.models, id: \.self) { Text(verbatim: $0).tag($0) }
-                }.disabled(sending)
+                    Text(verbatim: "—").tag("")
+                    ForEach(current.models, id: \.self) { Text(verbatim: $0).tag($0) }
+                }.accessibilityIdentifier("managed-account-model").disabled(sending)
                 TextField("Message", text: $message, axis: .vertical).lineLimit(2...6).disabled(sending)
-                let blocked = sending || failed || current.pending > 0 || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                let blocked = model.isEmpty || sending || failed || current.pending > 0 || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 Button {
                     chatting = true
                     requestID = UUID().uuidString
@@ -149,6 +150,8 @@ private struct PlanDraft: View {
             if !reply.isEmpty { Text(verbatim: reply).textSelection(.enabled) }
         } header: { Text(verbatim: plan.name) }
         .onChange(of: loaded) { latest = nil; failed = false }
+        .onChange(of: plan.models) { latest = nil }
+        .onChange(of: current.models) { selected = current.selectedModel(selected) }
         .onChange(of: plan.used) { latest = nil }
         .onChange(of: plan.pending) { latest = nil }
         .onChange(of: plan.spendable) { latest = nil }
@@ -156,12 +159,13 @@ private struct PlanDraft: View {
         .task(id: requestID) {
             guard let id = requestID, revision == session.clientRevision else { return }
             defer { if id == requestID { requestID = nil } }
+            guard !model.isEmpty else { return }
             if prior == nil { reply = "" }
             do {
                 try Task.checkCancellation()
                 if chatting {
                     let result = try await session.mobileAccountRequest(connectionID: connectionID) { client in
-                        try await client.planChat(account: account, plan: plan, model: model, text: message, prior: prior)
+                        try await client.planChat(account: account, plan: current, model: model, text: message, prior: prior)
                     }
                     guard revision == session.clientRevision, !Task.isCancelled else { return }
                     latest = result.commercial
@@ -171,7 +175,7 @@ private struct PlanDraft: View {
                     return
                 }
                 let result = try await session.mobileAccountRequest(connectionID: connectionID) { client in
-                    try await client.planReply(account: account, plan: plan, model: model, text: message, id: id)
+                    try await client.planReply(account: account, plan: current, model: model, text: message, id: id)
                 }
                 guard revision == session.clientRevision, !Task.isCancelled else { return }
                 latest = result.commercial

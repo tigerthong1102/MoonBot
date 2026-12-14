@@ -791,6 +791,10 @@ public struct CompanionClient: Sendable {
         public let spendable: Int64?
         public var availableNow: Int64 { active ? (spendable ?? remaining) : 0 }
 
+        public func selectedModel(_ choice: String) -> String {
+            active && models.contains(choice) ? choice : ""
+        }
+
         var valid: Bool {
             (spendable.map { $0 >= 0 && $0 <= remaining } ?? true)
                 && !period.isEmpty && !name.isEmpty && (!active || !models.isEmpty) && models.allSatisfy { !$0.isEmpty }

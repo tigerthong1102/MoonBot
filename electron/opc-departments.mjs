@@ -1,5 +1,5 @@
 import {objectiveContract,specialistIds} from "../apps/ai-pilot/opc-objective.js";
-import {query} from "./opc-ollama.mjs";
+import {localInventory,query} from "./opc-ollama.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
 import {totalmem} from "node:os";
 
@@ -50,18 +50,23 @@ export async function assemble(ask,goal,profile,outcome) {
 
 export async function roster(http,signal,roles,model,digest) {
   const tags=await query(http,"tags",signal);
-  const choices=[{name:model,digest}];
-  for (const row of tags.models) {
-    if (typeof row?.name!=="string" || row.name!==row.model || !/^[\w.-]{1,80}:[\w.-]{1,80}$/.test(row.name) ||
-        /cloud/i.test(row.name) || row.remote_host || row.remote_model || !/^[a-f0-9]{64}$/.test(row.digest) ||
-        !["gguf","safetensors"].includes(row.details?.format) || !(row.size>0 && row.size<totalmem()*0.7) ||
-        /^bert$/i.test(row.details.family) || (Array.isArray(row.capabilities) && !row.capabilities.includes("completion")) ||
-        choices.some(c=>c.name===row.name)) continue;
-    choices.push({name:row.name,digest:row.digest});
+  const inventory=localInventory(tags);
+  const selected=inventory.get(model);
+  if (!selected?.available || selected.row.size>=totalmem()*0.7 || (digest && digest!==selected.row.digest))
+    throw new Fault(409,"opc_local_failed");
+  const choices=[{name:model,digest:selected.row.digest}],unavailable=[];
+  let light=selected.row;
+  for (const {id,row,available} of inventory.values()) {
+    if (id===model) continue;
+    if (!available || row.size>=totalmem()*0.7) {
+      unavailable.push(id);
+      continue;
+    }
+    choices.push({name:id,digest:row.digest});
+    if (row.details.family && row.details.family===selected.row.details.family && row.size<light.size)
+      light=row;
   }
-  const cost=new Map(tags.models.filter(m=>m?.size).map(m=>[m.name,m.size]));
-  const light=choices.reduce((a,b)=>cost.get(b.name)<cost.get(a.name)?b:a);
-  return {choices,recommended:Object.fromEntries(roles.map(k=>[k,["sales","finance"].includes(k)?light.name:model]))};
+  return {choices,unavailable,recommended:Object.fromEntries(roles.map(k=>[k,["sales","finance"].includes(k)?light.name:model]))};
 }
 
 export function approveTeam(job,body) {

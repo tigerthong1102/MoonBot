@@ -54,8 +54,8 @@ export function serveCommercial(env, mobile) {
     };
     let checking;
     const update = () => {
-      checking ??= ai.refreshRoutes()
-        .then(remember, () => remember([]))
+      checking ??= ai.refreshRoutes(remember)
+        .catch(() => remember([]))
         .finally(() => {
           checking = undefined;
         });
@@ -66,8 +66,7 @@ export function serveCommercial(env, mobile) {
         const revision = contract && !s.restartable(contract) ? contract.revision : undefined;
         const offer = s.catalog.read(revision).plans.find(p => p.id === plan);
         return enabledModels(s, plan ? offer?.models ?? [] : ids, ids);
-      });
-      remember(result.routes);
+      }, snapshot => ai.installRoutes(snapshot, remember));
       if (plan) {
         const contract = s.contract(owner);
         const pinned = contract && !s.restartable(contract) ? contract.revision : undefined;

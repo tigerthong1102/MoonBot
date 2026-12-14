@@ -60,7 +60,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     back.disabled = list.disabled = busy || (workbook && !!job && !job.done);
     text.readOnly = busy || (!!job && job.kind !== "chat");
     stop.hidden = !job || job.done;
-    send.disabled = form.hidden || busy || !!job?.done || !sheet.ready(job?.step);
+    send.disabled = form.hidden || busy || !!job?.done || !model.value || !sheet.ready(job?.step);
     model.disabled = busy;
     reset.hidden = !job && !busy && !text.value && !sheet.hasFile();
     reset.disabled = busy;
@@ -79,6 +79,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     busy = false;
     display();
   }
+  model.onchange = display;
   const names = { chat: "Trò chuyện", team: "Nhóm phân tích", sheet: "Báo cáo bảng tính" };
   function capture() {
     if (job?.kind === "workbook") return;

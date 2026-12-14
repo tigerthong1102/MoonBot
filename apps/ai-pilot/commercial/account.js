@@ -160,6 +160,7 @@ function bind(e, fn, type = "click", render) {
       msg(error.message);
     } finally {
       button.disabled = false;
+      if (e === el("draft")) e.elements.model.onchange?.();
       render?.();
     }
   });
@@ -230,6 +231,7 @@ function resetTask() {
   el("resetTask").hidden = true;
   el("draft").reset();
   el("draft").elements.task.disabled = false;
+  el("draft").elements.model.onchange?.();
 }
 bind(el("resetTask"), resetTask);
 bind(
@@ -781,6 +783,11 @@ async function refresh() {
   el("draft").hidden = !!waiting || !a.models.length;
   if (!a.models.length) node(summary, "p", "Tạm dừng trợ lý. Chưa có mô hình khả dụng.");
   populateModels(select, a);
+  const updateDraft = () => {
+    el("draft").querySelector("button").disabled = select.disabled || !select.value;
+  };
+  select.onchange = updateDraft;
+  updateDraft();
   el("plans").replaceChildren();
   for (const p of a.plans) {
     const card = offerCard(el("plans"), p);

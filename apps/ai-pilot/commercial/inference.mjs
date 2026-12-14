@@ -156,11 +156,26 @@ export async function workspaceRoutes(api, config, key, remember, verifyCandidat
   return availableRoutes(api, config);
 }
 
+export async function routeSnapshot(api, config, key, candidates) {
+  let rates = new Map(), inventory = [];
+  const routes = await workspaceRoutes(api, config, key, (catalog, ids) => {
+    rates = catalog;
+    inventory = ids;
+  }, candidates);
+  return { routes, rates, inventory };
+}
+
 export function inference(s, config, api = openRouter()) {
   const { workspace, guardrail, management, master, owners } = config;
   const approved = workspaceModels(config);
   let prices = new Map(),
     inventory = [];
+  function installRoutes(snapshot, publish) {
+    prices = snapshot.rates;
+    inventory = snapshot.inventory;
+    publish?.(snapshot.routes);
+    return snapshot.routes;
+  }
   s.modelInventory = () => inventory;
   s.modelRates = (ids) =>
     ids.flatMap((id) => {
@@ -634,6 +649,7 @@ export function inference(s, config, api = openRouter()) {
       );
     },
     work: workEngine(s, master, generate, config.readCapacity),
+    supportsDraftRevisions: true,
     draft,
     disable,
     recover,
@@ -645,11 +661,10 @@ export function inference(s, config, api = openRouter()) {
       const bytes = Math.min(15000, Buffer.byteLength(JSON.stringify(messages)) + 1536);
       return Math.max(1, Math.ceil(bytes * rate.input + 512 * rate.output));
     },
-    refreshRoutes: () =>
-      workspaceRoutes(api, config, management, (catalog, ids) => {
-        prices = catalog;
-        inventory = ids;
-      }),
+    installRoutes,
+    async refreshRoutes(publish) {
+      return installRoutes(await routeSnapshot(api, config, management), publish);
+    },
     fundingGuard: funding,
     funding: () => (s.funding ?? funding).refresh(),
     ...providerOperations(s, reconcile),

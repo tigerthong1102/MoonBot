@@ -1,4 +1,4 @@
-import { routeFixture } from "./inference-fixture.mjs";
+import { inferenceFixture, routeFixture } from "./inference-fixture.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { canonical, originalModels } from "./model-routes.mjs";
@@ -173,5 +173,24 @@ test("workspace mode checks the selected plan's endpoint before checkout", async
     })) });
   };
   await assert.rejects(preflight(c, env, dynamic, () => [models[0]]), /model_unavailable/);
-  assert.deepEqual((await preflight(c, env, dynamic, () => [models[1]])).routes, models);
+  const { ai, s } = inferenceFixture(undefined, undefined, true);
+  try {
+    let visible = [];
+    const publish = snapshot => ai.installRoutes(snapshot, routes => { visible = routes; });
+    const quote = () => ai.routineQuote({ model: models[1], messages: [] });
+    const invalidKeys = (raw, init) => new URL(raw).pathname.endsWith("/keys")
+      ? Response.json({ data: [{ workspace_id: "unexpected" }] }) : dynamic(raw, init);
+    await assert.rejects(preflight(c, env, invalidKeys, () => [models[1]], publish), /unexpected_staging_key/);
+    assert.deepEqual(visible, []);
+    assert.throws(quote, /model_unavailable/);
+    const result = await preflight(c, env, dynamic, () => [models[1]], publish);
+    assert.deepEqual(result.routes, models);
+    assert.deepEqual(visible, models);
+    assert.deepEqual(s.modelRates(visible).map(rate => rate.id), visible);
+    assert.deepEqual(s.modelInventory(), models);
+    assert.ok(quote() > 0);
+    assert.equal("rates" in result, false);
+  } finally {
+    s.db.close();
+  }
 });

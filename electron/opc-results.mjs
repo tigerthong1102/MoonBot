@@ -1,0 +1,71 @@
+import {mixedReview} from "./opc-choices.mjs";
+export function calendarDate(value) {
+  const dates=value.matchAll(/\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/]\d{1,2}(?:[-/]\d{2,4})?)\b|ngày\s+\d{1,2}\s+tháng\s+\d/giu);
+  for (const match of dates) {
+    if (match[0]!=="24/7" || /(?:ngày|vào|trước|hạn|lúc|\bby|\bon|\buntil|\bdate|\bdeadline)\s*:?\s*$/iu.test(value.slice(0,match.index))) return true;
+  }
+  return false;
+}
+
+
+export function financeReview(fields,answer,warnings) {
+  const vi=fields.locale==="vi";
+  const truth=(vi?"Dòng tiền ròng · ":"Net cash flow · ")+fields.net+
+    (vi?". Chưa thể kết luận về lợi nhuận.":". Profit cannot be determined from these entries.");
+  const entry=fields.entries.find(item=>item.category===answer.basis);
+  const question=answer.deliverable.trim();
+  if (/[\p{N}$€₫%]/u.test(question)) warnings.push("amount");
+  const incoming=fields.direction==="in";
+  const valid=incoming?question==="payment":["invoice","receipt"].includes(question);
+  if (!entry || !valid) warnings.push("unverified_reference");
+  const evidence=incoming?(vi?"Chứng từ nào xác nhận khoản tiền vào này?":"Which record confirms this incoming payment?"):
+    question==="invoice"?(vi?"Hóa đơn nào khớp với khoản chi này?":"Which invoice matches this expense?"):
+      (vi?"Biên lai nào xác nhận khoản chi này?":"Which receipt supports this expense?");
+  answer.deliverable=truth+(warnings.length?"":"\n"+evidence);
+  answer.basis=entry?entry.category+" · "+entry.amount:(vi?"Sổ đã đối chiếu":"Reconciled ledger");
+  answer.next=incoming?
+    (vi?"Đối chiếu khoản thu với chứng từ nhận tiền.":"Match the incoming payment to the deposit record."):
+    vi?"Đối chiếu chứng từ với dòng đã nhập và kiểm tra phân loại.":"Match the entry against its receipt and check the category.";
+}
+
+function requestsRecords(value) {
+  const text=value.normalize("NFKC").toLowerCase();
+  return /\b(?:upload|share|send|attach|forward|submit|email|paste|provide)\b|(?:^|[^\p{L}])(?:gửi|đính kèm|tải lên|chia sẻ|cung cấp|chuyển tiếp|dán|nộp)(?!\p{L})/u.test(text) &&
+    /\b(?:records?|receipts?|invoices?|ledgers?|documents?|files?|statements?|copies|copy|screenshots?|figures|it|them|these|those)\b|chứng từ|sổ sách|sổ (?:cái|gốc|quỹ)|hoá đơn|hóa đơn|biên lai|thu chi|bản sao|tài liệu|tệp|sao kê|số liệu|dữ liệu|hồ sơ|ảnh chụp|chúng|cho tôi/u.test(text);
+}
+
+export function reviewSummary(summary,vi,offer,goal,{product,customer,name},roles) {
+  if (roles.includes("sales") && roles.includes("finance")) return mixedReview(summary,vi);
+  const replaced=[];
+  const fallback=vi?{
+    decision:"Rà lại các bản nháp trước khi quyết định.",
+    risks:"Cần xác minh thông tin còn thiếu với người phụ trách.",
+    next:"Đối chiếu điều kiện và phạm vi công việc với hồ sơ gốc.",
+  }:{
+    decision:"Review the drafts before deciding.",
+    risks:"The owner needs to verify missing information.",
+    next:"Check terms and scope against the original record.",
+  };
+  const buyer=customer?.normalize("NFC").toLowerCase();
+  const company=name?.normalize("NFC").toLowerCase();
+  for (const [key,value] of Object.entries(summary)) {
+    const lower=value.normalize("NFC").toLowerCase();
+    const withoutCompany=company && company!==buyer?lower.replaceAll(company," "):lower;
+    const words=value=>value.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ");
+    const mentionsCustomer=buyer && words(buyer) && (" "+words(withoutCompany)+" ").includes(" "+words(buyer)+" ");
+    if (roles.includes("finance") && requestsRecords(value) || mentionsCustomer || /verifiedQuote|needsRevision/i.test(value) || offer(value) || calendarDate(value) || (/n8n/i.test(value) && !/n8n/i.test(goal+" "+product)) ||
+        /[$€₫%]|\b(?:USD|EUR|VND)\b|\d\s*(?:triệu|đồng)/iu.test(value)) {
+      replaced.push(key);
+      summary[key]=fallback[key];
+    }
+  }
+  return replaced.length?{...summary,replaced}:summary;
+}
+
+export function reviewInput({key,exact,deliverable,basis,warnings,topic,pending}) {
+  const notice=warnings?.length?{needsRevision:warnings}:{};
+  if (key==="sales") return {key,...notice,...(!warnings?.length && topic && pending?{topic,pending}:{}),...(exact?{verifiedQuote:exact}:{})};
+  // Never include reconciled amounts or locally rendered finance prose in the CEO prompt.
+  if (key==="finance") return {key,...notice,separateReview:true};
+  return warnings?.length?{key,...notice}:{key,deliverable,basis};
+}

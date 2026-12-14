@@ -27,7 +27,7 @@ import {
 } from "./installations";
 
 import { mobileDraftAccount, mobileDraftDevice, sweepMobileDrafts } from "./mobile-desktop-drafts";
-import { checkScheduleProof, issueScheduleProof } from "./mobile-schedule-authority";
+import { handleAccountAuth, checkScheduleProof, issueScheduleProof } from "./mobile-schedule-authority";
 
 const SIGN_IN_OTP_PATH = "/api/auth/sign-in/email-otp";
 const ROTATE_ROUTE = /^\/v1\/installations\/([^/]+)\/credentials\/rotate$/;
@@ -87,7 +87,7 @@ async function route(
     const limited = await limitedOTPResponse(request, env, url);
     if (limited) return limited;
     const auth = createAuth(env, ctx, config, requestId);
-    const response = await auth.handler(request);
+    const response = await handleAccountAuth(request,env,auth);
     // Better Auth's inline expired-code cleanup is off, so sign-in sweeps after
     // responding, except on 429 and 5xx; its per-IP sign-in limit bounds the
     // other 4xx sweeps.

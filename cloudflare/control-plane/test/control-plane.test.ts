@@ -130,6 +130,17 @@ async function signIn(email: string) {
 }
 
 describe("mobile schedule session proof", () => {
+  it.each(["revoke-session","revoke-other-sessions","revoke-sessions"])("withdraws an account proof via %s",async action=>{
+    const first=await signIn(action+"@example.test");
+    const second=await signIn(action+"@example.test");
+    const issue=async(token:string)=>(await (await call("/v1/mobile-schedule-proof",{method:"POST",token,body:{afterLogout:true}})).json<{proof:string}>()).proof;
+    const check=async(proof:string)=>(await (await call("/v1/mobile-schedule-proof/check",{method:"POST",body:{proof}})).json<{active:boolean}>()).active;
+    const a=await issue(first.token),b=await issue(second.token);
+    expect(await check(b)).toBe(true);
+    expect((await call("/api/auth/"+action,{method:"POST",token:first.token,body:action==="revoke-session"?{token:second.rawToken}:{}})).status).toBe(200);
+    expect(await check(b)).toBe(false);
+    expect(await check(a)).toBe(action!=="revoke-sessions");
+  });
   it("keeps an explicitly approved account proof after logout without accepting it as a login",async()=>{
     const account=await signIn("automatic@example.test");
     const issued=await call("/v1/mobile-schedule-proof",{method:"POST",token:account.token,body:{afterLogout:true}});
@@ -137,7 +148,7 @@ describe("mobile schedule session proof", () => {
     expect(afterLogout).toBe(true);
     expect(expiresAt).toBeLessThanOrEqual(Date.now()+31*86400000);
     const check=()=>call("/v1/mobile-schedule-proof/check",{method:"POST",body:{proof}});
-    await env.DB.prepare('DELETE FROM "session" WHERE "userId"=?').bind(account.userId).run();
+    expect((await call("/api/auth/sign-out",{method:"POST",token:account.token,body:{}})).status).toBe(200);
     expect(await (await check()).json()).toEqual({active:true,owner:account.userId});
     expect((await call("/v1/me",{token:proof})).status).toBe(401);
     await env.DB.prepare('UPDATE "user" SET "emailVerified"=0 WHERE id=?').bind(account.userId).run();

@@ -33,6 +33,14 @@ export async function issueScheduleProof(request: Request, env: Env, auth: Contr
   const body = await readOptionalBoundedJSON(request);
   const persistent = body && typeof body === "object" && !Array.isArray(body) && body.afterLogout === true;
   const expiresAt = persistent ? Date.now() + 31 * 86400000 : account.session.expiresAt.getTime();
+  if (persistent) {
+    const saved = await env.DB.prepare(`INSERT INTO mobile_schedule_sessions(session_id,owner,expires)
+      SELECT id,userId,? FROM "session" WHERE id=? AND userId=?
+      ON CONFLICT(session_id) DO UPDATE SET expires=max(excluded.expires,expires)`)
+      .bind(expiresAt,account.session.id,account.user.id).run();
+    if (!saved.meta.changes) throw new HTTPError(401,"unauthorized");
+    await env.DB.prepare("DELETE FROM mobile_schedule_sessions WHERE owner=? AND expires<=?").bind(account.user.id,Date.now()).run();
+  }
   const payload = encode(encoder.encode(JSON.stringify({
     v:persistent ? 2 : 1, owner:account.user.id, session:account.session.id,
     ...(persistent ? { expiresAt } : {}),
@@ -52,10 +60,36 @@ export async function checkScheduleProof(request: Request, env: Env): Promise<Re
   await limit(env,proof.owner,"schedule_proof_check");
   if (proof.v === 2) {
     const active = typeof proof.expiresAt === "number" && Number.isSafeInteger(proof.expiresAt) &&
-      proof.expiresAt > Date.now() && !!await env.DB.prepare('SELECT 1 FROM "user" WHERE id=? AND "emailVerified"=1').bind(proof.owner).first();
+      proof.expiresAt > Date.now() && !!await env.DB.prepare(`SELECT 1 FROM mobile_schedule_sessions g JOIN "user" u ON g.owner=u.id
+        WHERE g.owner=? AND g.session_id=? AND g.expires>=? AND u.emailVerified=1`)
+        .bind(proof.owner,proof.session,proof.expiresAt).first();
     return json({ active, owner:proof.owner });
   }
   const row = await env.DB.prepare('SELECT s."expiresAt" FROM "session" s JOIN "user" u ON u.id=s."userId" WHERE s.id=? AND s."userId"=? AND u."emailVerified"=1').bind(proof.session, proof.owner).first<{ expiresAt: number | string }>();
   const expiry = row && (typeof row.expiresAt === "number" ? row.expiresAt : Date.parse(row.expiresAt));
   return json({ active: typeof expiry === "number" && Number.isFinite(expiry) && expiry > Date.now(), owner:proof.owner });
+}
+
+export async function handleAccountAuth(request:Request,env:Env,auth:ControlPlaneAuth) {
+  const path = new URL(request.url).pathname.replace(/\/+$/, "");
+  if (request.method !== "POST" || !/^\/api\/auth\/revoke-(?:session|sessions|other-sessions)$/.test(path))
+    return auth.handler(request);
+  const session = await auth.api.getSession({headers:request.headers,query:{disableCookieCache:true,disableRefresh:true}});
+  if (!session) throw new HTTPError(401,"unauthorized");
+  const owner = session.user.id;
+  let withdrawal;
+  if (path.endsWith("/revoke-session")) {
+    const body = await readBoundedJSON(request.clone() as Request);
+    if (!body || typeof body !== "object" || Array.isArray(body) || typeof body.token !== "string")
+      throw new HTTPError(400,"invalid_request");
+    const target = await env.DB.prepare('SELECT id FROM "session" WHERE userId=? AND token=?').bind(owner,body.token).first<{id:string}>();
+    if (target) withdrawal=env.DB.prepare("DELETE FROM mobile_schedule_sessions WHERE owner=? AND session_id=?").bind(owner,target.id);
+  } else if (path.endsWith("/revoke-other-sessions")) {
+    withdrawal=env.DB.prepare("DELETE FROM mobile_schedule_sessions WHERE owner=? AND session_id<>?").bind(owner,session.session.id);
+  } else {
+    withdrawal=env.DB.prepare("DELETE FROM mobile_schedule_sessions WHERE owner=?").bind(owner);
+  }
+  const response=await auth.handler(request);
+  if (response.ok && withdrawal) await withdrawal.run();
+  return response;
 }

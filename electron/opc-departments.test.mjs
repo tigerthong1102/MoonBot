@@ -12,11 +12,10 @@ const profile={version:1,stage:"new",template:"agency",approved:true,name:"Studi
   product:"Original animation",audience:"Travelers",goal,priority:"Test animation demand",question:"Private inquiry",
   customer:"Private contact",consent:false};
 const cleanup=[];
-const chatAvailable=vi.fn(()=>true);
 afterEach(()=>{for (const task of cleanup.splice(0)) task();});
 
 async function setup(lead="film",request=goal,planner=model) {
-  const calls=[],sources=[];
+  const calls=[],sources=[],chatAvailable=vi.fn(()=>true);
   const dir=mkdtempSync(join(tmpdir(),"ken-"));
   const row=(name,digit,size)=>({name,model:name,size,digest:digit.repeat(64),details:{format:"gguf"}});
   const tags=[row(planner,"a",9000),row(small,"b",3000),row("remote:cloud","c",1)];
@@ -28,7 +27,7 @@ async function setup(lead="film",request=goal,planner=model) {
     }
     expect(url.startsWith("http://127.0.0.1:11434/api/")).toBe(true);
     if (url.endsWith("tags")) return Response.json({models:tags});
-    if (url.endsWith("chat") && !chatAvailable()) return new Response(null,{status:503});
+    if (url.endsWith("chat") && !(await chatAvailable())) return new Response(null,{status:503});
     const input=JSON.parse(opts.body);
     if (url.endsWith("show")) return Response.json({details:{format:"gguf"},model_info:{"general.architecture":"llama"}});
     const data=JSON.parse(input.messages[1].content);
@@ -48,7 +47,7 @@ async function setup(lead="film",request=goal,planner=model) {
   const job=proposal.objective;
   const execute={id,confirm:id,action:"kenApprove",objective:job.id,revision:proposal.revision,model:planner,
     limit:job.limit,publicResearch:true,departmentModels:Object.fromEntries(job.roles.map(k=>[k,k==="marketing"?small:planner]))};
-  return {store,calls,sources,tags,plan,execute,job};
+  return {store,calls,sources,tags,plan,execute,job,chatAvailable};
 }
 
 it("executes only approved departments, snapshots a public source and keeps the selected director",async()=>{
@@ -96,23 +95,35 @@ it("asks for missing sales data without releasing customer records",async()=>{
   expect(JSON.stringify(calls)).not.toContain("Private");
 });
 
-it("restores a measured run when the owner archives its failed follow-up and requires fresh approval",async()=>{
-  const {store,execute,plan,calls}=await setup();
+it.each(["blocked","stopped"])("restores a measured run after archiving a %s follow-up and requires fresh approval",async status=>{
+  const {store,execute,plan,calls,chatAvailable}=await setup();
   const review=(await store.run(execute)).data;
   const accepted=(await store.run({...execute,revision:review.revision,action:"kenAccept",checkedFacts:true})).data;
   const measured=(await store.run({...execute,revision:accepted.revision,action:"kenMeasure",
     metric:"leads",target:3,actual:1,source:"private measurement",confirmMeasurement:true})).data;
   const adapt={...plan,revision:measured.revision,followUp:measured.objective.id};
-  // Fail after model discovery and after recording the attempted call.
-  chatAvailable.mockReturnValueOnce(false);
-  cleanup.push(()=>chatAvailable.mockReset());
-  const blocked=(await store.run(adapt)).data;
-  expect(blocked.objective.status).toBe("blocked");
-  expect(blocked.previousGoals[0].id).toBe(measured.objective.id);
+  let interrupted;
+  if (status==="stopped") {
+    const entered=Promise.withResolvers(),reply=Promise.withResolvers();
+    chatAvailable.mockImplementationOnce(()=>{entered.resolve();return reply.promise;});
+    const active=store.run(adapt);
+    await entered.promise;
+    const pending=(await store.run({action:"read",id:plan.id})).data;
+    interrupted=(await store.run({...plan,action:"kenStop",revision:pending.revision,
+      objective:pending.objective.id,attempt:pending.objective.attempt})).data;
+    reply.resolve(true);
+    await active;
+    expect((await store.run({action:"read",id:plan.id})).data.objective).toEqual(interrupted.objective);
+  } else {
+    chatAvailable.mockReturnValueOnce(false);
+    interrupted=(await store.run(adapt)).data;
+  }
+  expect(interrupted.objective.status).toBe(status);
+  expect(interrupted.previousGoals[0].id).toBe(measured.objective.id);
   expect((await store.run(adapt)).error).toBe("opc_changed");
-  const restored=(await store.run({...plan,action:"kenDiscard",revision:blocked.revision,objective:blocked.objective.id})).data;
+  const restored=(await store.run({...plan,action:"kenDiscard",revision:interrupted.revision,objective:interrupted.objective.id})).data;
   expect(restored.objective).toEqual(measured.objective);
-  expect(restored.previousGoals[0].id).toBe(blocked.objective.id);
+  expect(restored.previousGoals[0].id).toBe(interrupted.objective.id);
   expect(restored.previousGoals.some(run=>run.id===measured.objective.id)).toBe(false);
   expect(restored.previousGoals[0].calls).toMatchObject([{role:"ken",status:"unknown"}]);
   const retry=(await store.run({...adapt,revision:restored.revision})).data;

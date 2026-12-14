@@ -758,6 +758,27 @@
         "th": {"stringUnit": {"state": "translated", "value": "ดูผลการ AI ส่วนตัวใน AI ระยะเวลา ข้อแจ้งเตือน push สําหรับการแข่งขันเหล่านี้ไม่สามารถใช้ได้"}},
         "fa": {"stringUnit": {"state": "translated", "value": "مشاهده نتایج AI شخصی در برنامه ریزی شده AI. اطلاع رسانی های فشار برای این مسابقات در دسترس نیست."}}
       }},
+    "Sign in with your email to chat here. You can connect a computer later.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Sign in with your email to chat here. You can connect a computer later."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập bằng email để chat ngay trên điện thoại. Bạn có thể kết nối máy tính sau."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Entre com seu e-mail para conversar aqui. Você pode conectar um computador depois."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Melde dich mit deiner E-Mail-Adresse an, um hier zu chatten. Einen Computer kannst du später verbinden."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Inicia sesión con tu correo para chatear aquí. Puedes conectar un ordenador más tarde."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Connectez-vous avec votre adresse e-mail pour discuter ici. Vous pourrez connecter un ordinateur plus tard."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "यहाँ चैट करने के लिए अपने ईमेल से साइन इन करें। आप बाद में कंप्यूटर कनेक्ट कर सकते हैं।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "メールアドレスでサインインすると、ここでチャットできます。パソコンは後から接続できます。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "使用电子邮箱登录即可在这里聊天。你可以稍后再连接电脑。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "使用電子郵件登入即可在這裡聊天。你可以稍後再連接電腦。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Увійдіть за допомогою електронної пошти, щоб спілкуватися тут. Комп’ютер можна підключити пізніше."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Burada sohbet etmek için e-postanızla oturum açın. Bilgisayarı daha sonra bağlayabilirsiniz."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Zaloguj się za pomocą adresu e-mail, aby tutaj rozmawiać. Komputer możesz połączyć później."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Войдите с помощью электронной почты, чтобы общаться здесь. Компьютер можно подключить позже."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Accedi con la tua email per chattare qui. Puoi collegare un computer in seguito."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이메일로 로그인하면 여기서 채팅할 수 있습니다. 컴퓨터는 나중에 연결해도 됩니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Masuk dengan email untuk mengobrol di sini. Komputer dapat dihubungkan nanti."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ลงชื่อเข้าใช้ด้วยอีเมลเพื่อแชตที่นี่ คุณเชื่อมต่อคอมพิวเตอร์ภายหลังได้"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "برای گفتگو در اینجا با ایمیل خود وارد شوید. می‌توانید بعداً رایانه را متصل کنید."}}
+      }},
     "Chat without a computer": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Chat without a computer"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Chat không cần máy tính"}},

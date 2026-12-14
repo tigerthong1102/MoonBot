@@ -218,7 +218,7 @@ final class Session: ObservableObject {
                 connections = [preview]
             }
             state.hydrate(fleet)
-            status = .live
+            status = arguments.contains("-offline-computer-preview") ? .offline("Offline") : .live
             return
         }
 #endif

@@ -216,6 +216,7 @@ struct UnpairedView: View {
                 Button("Pair again", action: onPairAgain)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
+                MobileChatButton(offerSavedAccounts: true)
                 if let onChooseAnother {
                     Button("Use another computer", action: onChooseAnother)
                         .buttonStyle(.bordered)

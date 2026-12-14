@@ -2,6 +2,24 @@
 import XCTest
 
 final class VietnameseOnboardingTests: XCTestCase {
+    #if MOBILE_CHAT_FIXTURE
+    @MainActor
+    func testOfflineComputerAllowsStandaloneSignIn() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN", "-companion.prefs.language", "vi",
+            "-store-preview", "-offline-computer-preview", "-companion.onboarding.notificationsSeen", "YES"
+        ]
+        app.launch()
+        let independent = app.buttons["Chat không cần máy tính"]
+        XCTAssertTrue(independent.waitForExistence(timeout: 12))
+        independent.tap()
+        XCTAssertTrue(app.buttons["Gửi mã qua email"].waitForExistence(timeout: 5))
+        app.buttons["mobile-login-cancel"].tap()
+        XCTAssertTrue(independent.waitForExistence(timeout: 5))
+    }
+    #endif
+
     @MainActor
     func testSystemVietnameseWelcome() {
         let app = XCUIApplication()
@@ -26,7 +44,11 @@ final class VietnameseOnboardingTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["Chào mừng bạn đến với StartupBot"].waitForExistence(timeout: 15))
         #if MOBILE_CHAT_FIXTURE
-        app.buttons["Chat không cần máy tính"].tap()
+        let accountChat = app.buttons["Chat không cần máy tính"]
+        XCTAssertTrue(accountChat.isHittable)
+        XCTAssertLessThan(accountChat.frame.midY, app.buttons["Kết nối với máy tính của tôi"].frame.midY)
+        XCTAssertTrue(app.staticTexts["Đăng nhập bằng email để chat ngay trên điện thoại. Bạn có thể kết nối máy tính sau."].exists)
+        accountChat.tap()
         XCTAssertTrue(app.buttons["Gửi mã qua email"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.textFields["Email"].exists)
         app.buttons["mobile-login-cancel"].tap()
@@ -35,7 +57,11 @@ final class VietnameseOnboardingTests: XCTestCase {
         app.buttons["Để sau"].tap()
         XCTAssertTrue(app.buttons["Kết nối máy tính"].waitForExistence(timeout: 8))
         #if MOBILE_CHAT_FIXTURE
-        XCTAssertTrue(app.buttons["Chat không cần máy tính"].exists)
+        XCTAssertTrue(accountChat.isHittable)
+        XCTAssertLessThan(accountChat.frame.midY, app.buttons["Kết nối máy tính"].frame.midY)
+        accountChat.tap()
+        XCTAssertTrue(app.buttons["Gửi mã qua email"].waitForExistence(timeout: 5))
+        app.buttons["mobile-login-cancel"].tap()
         #endif
         app.terminate()
         app.launchArguments.removeAll { $0 == freshWelcome }

@@ -8,7 +8,6 @@ export function sharedIssuer(value) {
   return origin;
 }
 
-// The mobile gateway and desktop use the same issuer, with independent sessions.
 // Keep cookies in an isolated main-process partition, never in a renderer.
 export function sharedAccount(issuer, partition) {
   const origin = sharedIssuer(issuer);

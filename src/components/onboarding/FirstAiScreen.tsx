@@ -59,9 +59,6 @@ function useEmailSignup(onVerified: () => void) {
  * its test message. */
 export const aiReadyForChat = (instance: InstanceInfo): boolean => aiRuns(instance) && !freeFallback(instance) && instance.aiTest !== "failed";
 
-/** The first run's one screen, for a computer with no AI working yet: the sign-ins (Claude, ChatGPT and OpenCode), other
- * ways to connect, Set up later, and the usage-data box (none while the server's environment holds usage data off).
- * `onConnected` after verified email or a successful AI test. Chat handles missing AI separately. */
 export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: {
   onConnected: () => void; onLater: () => void; usageData: boolean | null; onUsageData: (on: boolean) => void;
 }) {

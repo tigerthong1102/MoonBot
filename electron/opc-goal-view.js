@@ -146,7 +146,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
         show(saved,same?draft:undefined);
       });
     }
-    placeEditor({box,location:data.location,t,node,button,request:savePlace,scope});
+    placeEditor({box,companySelect,location:data.location,t,node,button,request:savePlace,scope});
     goal.value=goalDraft?.goal??profile.goal;
     goal.maxLength=400;
     const description=node("label",t("kenGoal.goal"));

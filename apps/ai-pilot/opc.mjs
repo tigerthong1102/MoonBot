@@ -218,8 +218,11 @@ export function companyStore(db, {localOnly = false} = {}) {
       if (state.paused || state.profile.revoked || body.confirm !== id) invalid();
       if (now - state.profile.updatedAt < 86400000) throw new Fault(409,"opc_changed");
       delete state.plan;
+      const current=state.objective;
+      if (current?.status==="accepted" && (current.verifiedAt??current.source)===state.profile.updatedAt)
+        current.verifiedAt=now;
+      else retireObjective(state);
       state.profile.updatedAt = now;
-      retireObjective(state);
       for (const task of state.tasks) {
         if (task.status !== "review" || !workKinds.includes(task.kind)) continue;
         if (task.local) {

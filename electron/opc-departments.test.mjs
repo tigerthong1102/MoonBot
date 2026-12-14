@@ -19,11 +19,11 @@ const profile={version:1,stage:"new",template:"agency",approved:true,name:"Studi
 const cleanup=[];
 afterEach(()=>{for (const task of cleanup.splice(0)) task();});
 
-async function setup(lead="film",request=goal,post) {
+async function setup(lead="film",request=goal,post,planner=model) {
   const calls=[],sources=[];
   const dir=mkdtempSync(join(tmpdir(),"ken-"));
   const row=(name,digit,size)=>({name,model:name,size,digest:digit.repeat(64),details:{format:"gguf"}});
-  const tags=[row(model,"a",9000),row(small,"b",3000),row("remote:cloud","c",1)];
+  const tags=[row(planner,"a",9000),row(small,"b",3000),row("remote:cloud","c",1)];
   const store=openLocalCompany(dir,async(url,opts)=>{
     if (url===videoSource) {
       sources.push(url);
@@ -47,11 +47,11 @@ async function setup(lead="film",request=goal,post) {
   cleanup.push(()=>{store.close();rmSync(dir,{recursive:true,force:true});});
   await store.run({action:"unlock",create:true,passphrase:randomUUID(),name:"QA"});
   const {id,revision}=(await store.run({action:"create",version:0,profile})).data;
-  const plan={id,confirm:id,goal:request,model,revision,action:"kenPlan",autoTeam:true};
+  const plan={id,confirm:id,goal:request,model:planner,revision,action:"kenPlan",autoTeam:true};
   const proposal=(await store.run(plan)).data;
   const job=proposal.objective;
-  const execute={id,confirm:id,action:"kenApprove",objective:job.id,revision:proposal.revision,model,
-    limit:job.limit,publicResearch:true,departmentModels:Object.fromEntries(job.roles.map(k=>[k,k==="marketing"?small:model]))};
+  const execute={id,confirm:id,action:"kenApprove",objective:job.id,revision:proposal.revision,model:planner,
+    limit:job.limit,publicResearch:true,departmentModels:Object.fromEntries(job.roles.map(k=>[k,k==="marketing"?small:planner]))};
   return {store,calls,sources,tags,plan,execute,job};
 }
 
@@ -360,4 +360,38 @@ it.each([
   const before=calls.length;
   expect((await store.run({...execute,action:"kenAccept",revision:review.revision,checkedFacts:true})).error).toBe("opc_invalid");
   expect(calls).toHaveLength(before);
+});
+
+it("keeps an installed long namespace selectable for both kinds of plan",async()=>{
+  const name="a".repeat(80)+"/"+"b".repeat(80)+":1";
+  const {store,job,plan,calls,execute}=await setup("film",goal,undefined,name);
+  expect(job.model).toBe(name);
+  const discarded=(await store.run({...plan,action:"kenDiscard",revision:execute.revision,objective:job.id})).data;
+  const result=await store.run({...plan,autoTeam:false,roles:["marketing"],revision:discarded.revision});
+  expect(result.data?.objective.model).toBe(name);
+  expect(calls.every(c=>c.model===name)).toBe(true);
+});
+
+it("keeps an accepted trial measurable after verifying an unchanged profile days later",async()=>{
+  const {store,execute,plan,calls}=await setup();
+  const review=(await store.run(execute)).data;
+  const accepted=(await store.run({...execute,revision:review.revision,action:"kenAccept",checkedFacts:true})).data;
+  const count=calls.length;
+  const entry={...execute,revision:accepted.revision,action:"kenMeasure",metric:"leads",target:3,actual:1,source:"Private ledger",confirmMeasurement:true};
+  vi.useFakeTimers({toFake:["Date"]});
+  try {
+    vi.setSystemTime(accepted.profile.updatedAt+3*86400000);
+    expect((await store.run(entry)).error).toBe("opc_stale");
+    const verified=(await store.run({action:"verify",id:plan.id,confirm:plan.id,revision:accepted.revision})).data;
+    expect(verified.objective?.id).toBe(accepted.objective.id);
+    expect(verified.objective.source).toBe(accepted.objective.source);
+    expect((await store.run(entry)).error).toBe("opc_changed");
+    const measured=(await store.run({...entry,revision:verified.revision})).data;
+    expect(measured.objective.measurements[0].gap).toBe(2);
+    expect(calls).toHaveLength(count);
+    const next=(await store.run({...plan,revision:measured.revision,followUp:execute.objective})).data;
+    expect(next.objective.status).toBe("proposed");
+    expect(next.previousGoals[0].id).toBe(accepted.objective.id);
+    expect(JSON.stringify(calls)).not.toContain("Private ledger");
+  } finally { vi.useRealTimers(); }
 });

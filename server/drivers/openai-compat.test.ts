@@ -140,6 +140,29 @@ describe("OpenAICompatDriver", () => {
     }
   });
 
+  it("does not turn an omitted OpenAI embedding into a custom chat model", async () => {
+    const model = "text-embedding-3-large";
+    const data = [{ id: "gpt-5" }, { id: model }];
+    const http = vi.fn(async () => Response.json({ data }));
+    vi.stubGlobal("fetch", http);
+    const instance = await OpenAICompatDriver.create({
+      instanceId: "openai", displayName: "OpenAI", enabled: true,
+      config: OpenAICompatDriver.decodeConfig({ url: "https://api.openai.com/v1", apiKeyEnv: "OMB_OPENAI_API_KEY", catalog: "openai", model }),
+      environment: { OMB_OPENAI_API_KEY: "sk-fixture" },
+    });
+    try {
+      await instance.refreshModels?.();
+      expect(instance.models.default).toBe("");
+      data.pop();
+      await instance.refreshModels?.();
+      expect(instance.models.options.map(row => row.id)).toEqual(["gpt-5"]);
+      expect(instance.models.default).toBe("");
+      const count = http.mock.calls.length;
+      await expect(instance.generateText!("hello", { model })).rejects.toThrow(/choose a chat model/i);
+      expect(http).toHaveBeenCalledTimes(count);
+    } finally { await instance.dispose(); }
+  });
+
   it("lists only OpenAI's chat models, newest first", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ data: [
       { id: "gpt-4.1", created: 1 },
@@ -449,7 +472,8 @@ describe("OpenAICompatDriver", () => {
 
   it("leaves a blocked local LM Studio selection visible without promoting it to chat", async () => {
     const model = "acme/vectors";
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ models: [{ type: "llm", key: "acme/chat" }, { type: "embedding", key: model }] })));
+    const models = [{ type: "llm", key: "acme/chat" }, { type: "embedding", key: model }];
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ models })));
     const instance = await OpenAICompatDriver.create({
       instanceId: "lm-studio", displayName: "LM Studio", enabled: true,
       config: { url: "http://127.0.0.1:1234/v1", key: "lm-studio", apiKeyEnv: "OPENAI_COMPAT_API_KEY", catalog: "lmstudio", model },
@@ -460,10 +484,14 @@ describe("OpenAICompatDriver", () => {
       expect(instance.models.options.map(({ id }) => id)).toEqual(["acme/chat"]);
       expect(instance.models.otherModels?.map(({ id }) => id)).toEqual([model]);
       expect(instance.models.default).toBe("");
+      models.pop();
+      await instance.refreshModels?.();
+      expect(instance.models.options.map(({ id }) => id)).toEqual(["acme/chat"]);
+      expect(instance.models.default).toBe("");
     } finally { await instance.dispose(); }
   });
 
-  it("lists LM Studio chat keys from the native catalog and skips the OpenAI variant id", async () => {
+  it.each([undefined, "acme/vector-model"])("lists LM Studio chat keys separately from embeddings with pin %s", async (model) => {
     const fetchMock = vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
       if (url.endsWith("/api/v1/models")) {
@@ -483,11 +511,12 @@ describe("OpenAICompatDriver", () => {
       instanceId: "lm-studio",
       displayName: "LM Studio",
       enabled: true,
-      config: { url: "http://127.0.0.1:1234/v1", key: "lm-studio", apiKeyEnv: "OPENAI_COMPAT_API_KEY", catalog: "lmstudio" },
+      config: { url: "http://127.0.0.1:1234/v1", key: "lm-studio", apiKeyEnv: "OPENAI_COMPAT_API_KEY", catalog: "lmstudio", model },
       environment: {},
     });
     await inst.refreshModels?.();
     expect(inst.models.options.map((option) => option.id)).toEqual(["google/gemma-4-26b-a4b"]);
+    expect(inst.models.default).toBe(model ? "" : "google/gemma-4-26b-a4b");
     expect(inst.models.otherModels?.map(({ id }) => id)).toEqual(["acme/vector-model", "acme/router"]);
     expect(fetchMock.mock.calls.some((call) => {
       const url = String(call[0]);

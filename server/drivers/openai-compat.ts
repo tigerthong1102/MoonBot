@@ -297,7 +297,14 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
     const inventoryId = (id: string) => gemini ? id.replace(/^models\//, "") : id;
     const unavailable = (model: string, has: (id: string) => boolean) =>
       has(inventoryId(model)) || (isOllamaServer(config) && !model.includes(":") && has(`${model}:latest`));
+    const blockedPin = () => {
+      const pin = config.model;
+      return pin ? catalog.otherModels?.find(option => unavailable(pin, id => id === option.id)) : undefined;
+    };
     const localCatalog = (options: ModelCatalog["options"], inventory: Set<string>): ModelCatalog => {
+      const previous = blockedPin();
+      if (previous && !options.some(option => config.model && unavailable(config.model, id => id === option.id)))
+        inventory.add(previous.id);
       for (const item of options) inventory.delete(item.id);
       const selected = config.model;
       const blocked = selected && unavailable(selected, (id) => inventory.has(id));
@@ -339,7 +346,6 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
       return config.catalog === "openai" ? { reasoning_effort: variant } : openRouter ? { reasoning: { effort: variant } } : {};
     };
 
-    const blockedPin = () => openRouter && config.model ? catalog.otherModels?.find(option => option.id === config.model) : undefined;
     const clearAccountCatalog = (request: number) => {
       if (!openRouter || request !== generation) return;
       const pin = blockedPin();
@@ -452,8 +458,8 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
         const freeTools = free ? freeToolModels(rows).filter((id) => !otherModels.has(id)) : [];
         const ordered = freeToolsFirst(options, freeTools);
         const pin = blockedPin();
-        if (pin && !seen.has(pin.id)) otherModels.set(pin.id, pin);
-        const blocked = config.model && otherModels.has(inventoryId(config.model));
+        if (pin && config.model && !unavailable(config.model, id => seen.has(id))) otherModels.set(pin.id, pin);
+        const blocked = config.model && unavailable(config.model, id => otherModels.has(id));
         if (config.model && !blocked && !ordered.some((model) => model.id === config.model)) {
           // A single-model llama.cpp server answers any model name with the one model it serves.
           const contextWindow = rows.length === 1 && rows[0].owned_by === "llamacpp" ? servingWindows.get(String(rows[0].id)) : undefined;

@@ -152,11 +152,38 @@ describe("MinimaxDriver", () => {
     try {
       await instance.adapter.sendTurn({ threadId: "routing-fixture", text: "fixture" });
       expect(await recorder.until(event => event.type === "turn.completed")).toMatchObject({ ok: true });
-      expect(requests).toEqual([{ url: `${expectedUrl}/chat/completions`, key: "Bearer fixture-instance-key" }]);
+      const official = ["https://api.minimax.io/v1", "https://api.minimaxi.com/v1"].includes(expectedUrl);
+      expect(requests).toEqual([
+        ...(official ? [{ url: `${expectedUrl}/models`, key: "Bearer fixture-instance-key" }] : []),
+        { url: `${expectedUrl}/chat/completions`, key: "Bearer fixture-instance-key" },
+      ]);
     } finally {
       recorder.stop();
       await instance.dispose();
     }
+  });
+
+  it("keeps the complete MiniMax inventory, including a new CLI-selected text model and media", async () => {
+    const dir = join(home, ".mmx");
+    mkdirSync(dir);
+    writeFileSync(join(dir, "config.json"), JSON.stringify({ default_text_model: "MiniMax-M99" }));
+    const data = [{ id: "MiniMax-M4" }, { id: "speech-01" }, { id: "MiniMax-M99" }, { id: "MiniMax-M99" },
+      { id: "new-family", output_modalities: ["text"] }, { id: "MiniMax-M100", active: false }];
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data })));
+    const instance = await MinimaxDriver.create({
+      instanceId: "mm", displayName: "MiniMax", enabled: true, config: MinimaxDriver.defaultConfig(),
+      environment: { MINIMAX_API_KEY: "fixture" },
+    });
+    try {
+      await instance.startupModelRefresh;
+      expect(instance.models.default).toBe("MiniMax-M99");
+      expect(instance.models.options.map(row => row.id)).toEqual(["MiniMax-M4", "MiniMax-M99", "new-family"]);
+      expect(instance.models.options[0].variants).toHaveLength(5);
+      expect(instance.models.otherModels).toEqual(["speech-01", "MiniMax-M100"].map(id => ({ id, label: id, custom: true })));
+      data.splice(1);
+      await instance.refreshModels?.();
+      expect(instance.models.default).toBe("");
+    } finally { await instance.dispose(); }
   });
 
   it("skips blank environment credentials and does not probe on snapshot", async () => {

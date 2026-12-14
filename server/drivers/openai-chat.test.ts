@@ -55,13 +55,18 @@ async function runTurn(body: string | (() => Response), driver: "openai-compat" 
 describe("createOpenAIChatRuntime one-shot usage", () => {
   const fixture = async (body: unknown) => {
     vi.stubGlobal("fetch", vi.fn(async (_url: unknown, init?: RequestInit) => {
+      if (String(_url).endsWith("/models")) return Response.json({ data: [{ id: "grok-4.7" }, { id: "grok-3-mini" }] });
       init?.signal?.throwIfAborted();
       return new Response(typeof body === "string" ? body : JSON.stringify(body), { headers: { "content-type": "application/json" } });
     }));
-    return GrokDriver.create({
+    const instance = await GrokDriver.create({
       instanceId: "grok-helper", displayName: "Grok", enabled: true,
       config: GrokDriver.defaultConfig(), environment: { XAI_API_KEY: "fixture-key" },
     });
+    await instance.startupModelRefresh;
+    expect(vi.mocked(fetch).mock.calls.map(call => call[0])).toEqual(["https://api.x.ai/v1/models"]);
+    vi.mocked(fetch).mockClear();
+    return instance;
   };
   const choices = [{ message: { content: "helper result" }, finish_reason: "stop" }];
 

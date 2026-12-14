@@ -347,6 +347,20 @@ describe("free OpenRouter models", () => {
     }
   });
 
+  it("refuses a saved batch route without substituting another paid model", async () => {
+    const model = "openai/gpt-6-luna:batch";
+    const { bodies } = stubOpenRouter({ freeTier: false, rows: [{ id: model, name: "Batch" }, { id: "openai/gpt-6-luna", name: "Luna" }] });
+    const instance = await openRouterInstance(fixtureKey(), { model });
+    try {
+      expect(instance.models.default).toBe("");
+      expect(instance.models.options.map(row => row.id)).toEqual(["openai/gpt-6-luna"]);
+      expect(instance.models.otherModels?.map(row => row.id)).toEqual([model]);
+      await expect(instance.generateText!("hello")).rejects.toThrow(/choose a chat model/i);
+      await expect(instance.generateText!("hello", { model })).rejects.toThrow(/choose a chat model/i);
+      expect(bodies).toEqual([]);
+    } finally { await instance.dispose(); }
+  });
+
   it("does not extend a managed allowance from the user's provider", async () => {
     const { calls } = stubOpenRouter({ freeTier: false });
     const instance = await openRouterInstance(fixtureKey(), { managedModels: ["policy/approved"] });

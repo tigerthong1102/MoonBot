@@ -159,7 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">Di komputer Anda → StartupBot → Pengaturan → Ponsel</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Hubungkan saat Anda siap</string>
     <string name="ui_onboardingcopy_welcome_connect">Hubungkan komputer saya</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">Buka obrolan, setujui tindakan, dan kirim tugas dari ponsel.</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">Bangun tim AI Anda</string>
     <string name="ui_onboardingcopy_welcome_title">Selamat datang di StartupBot</string>
     <string name="ui_one_time">Satu kali</string>
     <string name="ui_open">Buka</string>

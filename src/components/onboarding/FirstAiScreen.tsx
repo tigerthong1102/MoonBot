@@ -83,6 +83,7 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
         <h1 id="welcome-title" className="mt-6 max-w-[560px] text-[28px] font-normal leading-[34px] tracking-[-0.02em] text-ink">
           {t("onboarding.welcome.title", { app: productName() })}
         </h1>
+        <p className="mt-1 max-w-[420px] text-[16px] leading-6 text-ink">{brand().tagline || t("brand.slogan")}</p>
         <p className="mt-2 max-w-[420px] text-[14px] leading-5 text-ink-secondary">{t("onboarding.welcome.connect")}</p>
         <div data-first-ais="" className="mt-8 flex w-[320px] max-w-full flex-col items-center gap-2">
           {shown.map(({ kind, instance }, index) => (

@@ -2,6 +2,7 @@
   "version": 1,
   "locales": {
     "de": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.newEnvironment": "39fe4fa85dad7e251a6e719cbcf50aad758d6a2dffabb4821bc032019f1181af",
       "higgsfield.description": "f2820027da1414e7ff71e344dfd268f0a80528cece4d5ba7e8a1cd93eafed9e4",
@@ -5598,6 +5599,7 @@
       "server.outside.confinedHere": "fce39b63748d93b8a574fac1489d177072f1fc57e736d244bf94b514d9e3ef4a"
     },
     "es": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.newEnvironment": "39fe4fa85dad7e251a6e719cbcf50aad758d6a2dffabb4821bc032019f1181af",
       "whop.description": "1a07cf04ef17029448d3781415cbac16d54e66b821907a40d94e0e6349710e70",
@@ -13313,6 +13315,7 @@
       "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
     },
     "fa": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -16324,6 +16327,7 @@
       "servers.state.signedOut": "1b09185419c39865ee287b59d37bfef6f4192c869a7f300fd0e14e7060d10e2d"
     },
     "fr": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.newEnvironment": "39fe4fa85dad7e251a6e719cbcf50aad758d6a2dffabb4821bc032019f1181af",
       "higgsfield.description": "f2820027da1414e7ff71e344dfd268f0a80528cece4d5ba7e8a1cd93eafed9e4",
@@ -21458,6 +21462,7 @@
       "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
     },
     "hi": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.newEnvironment": "39fe4fa85dad7e251a6e719cbcf50aad758d6a2dffabb4821bc032019f1181af",
       "higgsfield.description": "f2820027da1414e7ff71e344dfd268f0a80528cece4d5ba7e8a1cd93eafed9e4",
@@ -26450,6 +26455,7 @@
       "mobileChat.desktopConsent": "67ce4134f5d491757bec746e3743933125779df76161f5681bb4066c770346dc"
     },
     "id": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -40436,6 +40442,7 @@
       "settings.aiTwin.title": "4127df60c2d05e12060141603a724782fc54042274d4e5f1839b0e16ec83aa5a"
     },
     "it": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -54300,6 +54307,7 @@
       "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
     },
     "ja": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -67988,6 +67996,7 @@
       "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
     },
     "ko": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -76912,6 +76921,7 @@
       "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
     },
     "pl": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.newEnvironment": "39fe4fa85dad7e251a6e719cbcf50aad758d6a2dffabb4821bc032019f1181af",
       "whop.description": "1a07cf04ef17029448d3781415cbac16d54e66b821907a40d94e0e6349710e70",
@@ -85315,6 +85325,7 @@
       "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
     },
     "pt-br": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -99606,6 +99617,7 @@
       "chat.settingsCard.elsewhere": "e213fefab9625bf7c0d77f5735d660575536ebb2f8f3943c84ebd631f352411d"
     },
     "ru": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.newEnvironment": "39fe4fa85dad7e251a6e719cbcf50aad758d6a2dffabb4821bc032019f1181af",
       "whop.description": "1a07cf04ef17029448d3781415cbac16d54e66b821907a40d94e0e6349710e70",
@@ -108062,6 +108074,7 @@
       "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
     },
     "th": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -121423,6 +121436,7 @@
       "settings.aiTwin.title": "4127df60c2d05e12060141603a724782fc54042274d4e5f1839b0e16ec83aa5a"
     },
     "tr": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.newEnvironment": "39fe4fa85dad7e251a6e719cbcf50aad758d6a2dffabb4821bc032019f1181af",
       "whop.description": "1a07cf04ef17029448d3781415cbac16d54e66b821907a40d94e0e6349710e70",
@@ -128629,6 +128643,7 @@
       "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
     },
     "uk": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.newEnvironment": "39fe4fa85dad7e251a6e719cbcf50aad758d6a2dffabb4821bc032019f1181af",
       "higgsfield.description": "f2820027da1414e7ff71e344dfd268f0a80528cece4d5ba7e8a1cd93eafed9e4",
@@ -134038,6 +134053,7 @@
       "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
     },
     "vi": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -148292,6 +148308,7 @@
       "zaloOfficial.token": "5bb9aecca02143b5d60eeeaf086ff2c2dcc37a84a2ff94b4ea41d4c601758588"
     },
     "zh": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",
@@ -161500,6 +161517,7 @@
       "sidebar.newChannel.contextAria": "251c18914dc1343eecf686fa5b1dce6bb0819920a7aa76bb7c57bfaed2a9655a"
     },
     "zh-tw": {
+      "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
       "connectedWorkspaces.localTitle": "7d6deafeab011d734c3fdd1bfd6f69544fbb746a004019269bdb48544b01164b",
       "connectedWorkspaces.missing": "ffa63583dfa6706b87d284b86b0d693a161e4840aad2c5cf6b5d27c3b9621f7d",
       "connectedWorkspaces.current": "e0d1b68224bf0b31ef16b206c65b5f8f6b89d18161f4a7cdcb8d0ac8d952549a",

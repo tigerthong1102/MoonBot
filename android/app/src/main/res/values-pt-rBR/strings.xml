@@ -159,7 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">No seu computador → StartupBot → Configurações → Celular</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Conecte quando quiser</string>
     <string name="ui_onboardingcopy_welcome_connect">Conectar meu computador</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">Abra conversas, aprove ações e envie tarefas pelo celular.</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">Crie sua equipe de IA</string>
     <string name="ui_onboardingcopy_welcome_title">Boas-vindas ao StartupBot</string>
     <string name="ui_one_time">Uma vez</string>
     <string name="ui_open">Abrir</string>

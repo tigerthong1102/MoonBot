@@ -34,7 +34,7 @@ struct CompanionWelcomeView: View {
                     Text("Welcome to StartupBot")
                         .font(.largeTitle.bold())
                         .multilineTextAlignment(.center)
-                    Text("Open chats, approve actions, and send new work from this device.")
+                    Text("Build Your AI Team")
                         .font(.title3)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)

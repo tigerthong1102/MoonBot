@@ -47,8 +47,7 @@ import com.openmausbot.companion.R
 
 object OnboardingCopy {
     const val WELCOME_TITLE = "Welcome to StartupBot"
-    const val WELCOME_SUBTITLE =
-        "Open chats, approve actions, and send new work from your phone."
+    const val WELCOME_SUBTITLE = "Build Your AI Team"
     const val WELCOME_CONNECT = "Connect my computer"
     const val NOT_NOW = "Not now"
 

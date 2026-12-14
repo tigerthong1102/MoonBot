@@ -3038,6 +3038,7 @@
   "approvalMode.customLocalOnly": "사용자 지정 승인은 로컬에 설치된 데스크톱 앱에서 바꿔야 해요",
   "approvalMode.customLocalOnlyDot": "사용자 지정 승인은 로컬에 설치된 데스크톱 앱에서 바꿔야 해요.",
   "onboarding.meet.otherWays": "다른 연결 방법",
+  "brand.slogan": "나만의 AI 팀을 만드세요",
   "onboarding.welcome.title": "{app}에 오신 것을 환영해요",
   "onboarding.welcome.connect": "시작하려면 AI를 연결하세요.",
   "onboarding.meet.setupLater": "나중에 설정",

@@ -159,7 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">En tu ordenador → StartupBot → Ajustes → Teléfono</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Conéctate cuando quieras</string>
     <string name="ui_onboardingcopy_welcome_connect">Conectar mi ordenador</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">Abre chats, aprueba acciones y envía tareas desde el móvil.</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">Crea tu equipo de IA</string>
     <string name="ui_onboardingcopy_welcome_title">Te damos la bienvenida a StartupBot</string>
     <string name="ui_one_time">Una vez</string>
     <string name="ui_open">Abrir</string>

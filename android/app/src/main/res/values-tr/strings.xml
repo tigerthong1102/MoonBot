@@ -159,7 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">Bilgisayarınızda → StartupBot → Ayarlar → Telefon</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Hazır olduğunuzda bağlanın</string>
     <string name="ui_onboardingcopy_welcome_connect">Bilgisayarımı bağla</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">Telefonunuzdan sohbetleri açın, işlemleri onaylayın ve yeni görevler gönderin.</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">Kendi yapay zekâ ekibini kur</string>
     <string name="ui_onboardingcopy_welcome_title">StartupBot’a hoş geldiniz</string>
     <string name="ui_one_time">Bir kez</string>
     <string name="ui_open">Aç</string>

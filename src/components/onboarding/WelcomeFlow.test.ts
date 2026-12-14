@@ -205,6 +205,7 @@ describe("with no AI working yet", () => {
     f.state = { ...f.state, instances: [signIn()] };
     await show();
     expect(host.querySelector("h1")?.textContent).toBe("Welcome to StartupBot");
+    expect(text()).toContain("Build Your AI Team");
     expect(text()).toContain("Connect an AI to start.");
     expect(host.querySelector("[data-demo-composer]")).toBeNull();
     expect(button("Next")).toBeUndefined();

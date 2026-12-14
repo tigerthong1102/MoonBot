@@ -450,6 +450,7 @@ test("the Server menu opens My Cloud through the Cloud's own connection, never a
   let connect = async () => { calls.push("connect"); }, signedIn = false;
   const entry = { id: "cloud", name: CLOUD_HOME_NAME, origin }, other = { id: "vps", kind: "remote", name: "VPS", origin: "https://vps.example.test" };
   const context = vm.createContext({
+    openLocalCompany: { lock: () => calls.push("company:lock") },
     environmentsState: { environments: [entry, other], activeId: environments.LOCAL_ID }, LOCAL_ID: environments.LOCAL_ID,
     cloudAccount: { homeTarget: () => ({ origin }), state: () => ({}) }, isCloudHomeEntry, slog: () => {}, nativeT: nativeText.englishText.t,
     connectCloudHome: (...args) => connect(...args), cloudHomeSignedIn: async () => signedIn,
@@ -464,36 +465,36 @@ test("the Server menu opens My Cloud through the Cloud's own connection, never a
   let answers = true;
   vm.runInContext(`${source.slice(start, end)}; this.switchEnvironment = switchEnvironment; this.remember = value => { rememberedHome = value; };`, context);
   await context.switchEnvironment("cloud");
-  assert.deepEqual(calls, ["remember:null", "connect"]);
+  assert.deepEqual(calls, ["company:lock", "remember:null", "connect"]);
   calls.length = 0; await context.switchEnvironment("vps");
-  assert.deepEqual(calls, ["remember:null", "look:vps", "active:vps", `navigate:${other.origin}`], "another server: the remembered team is let go");
+  assert.deepEqual(calls, ["company:lock", "remember:null", "look:vps", "active:vps", `navigate:${other.origin}`], "another server: the remembered team is let go");
   calls.length = 0; context.environmentsState = { ...context.environmentsState, activeId: environments.LOCAL_ID }; answers = false;
   await context.switchEnvironment("vps");
-  assert.deepEqual(calls, ["remember:null", "look:vps"], "a server that doesn't answer: the window stays where it is");
+  assert.deepEqual(calls, ["company:lock", "remember:null", "look:vps"], "a server that doesn't answer: the window stays where it is");
   answers = true;
   const acme = { id: "acme", name: "Acme", origin: "https://omb-u-acme.fly.dev", team: { id: "team-acme", role: "member" } };
   context.environmentsState = { environments: [entry, other, acme], activeId: environments.LOCAL_ID };
   calls.length = 0; await context.switchEnvironment("acme");
-  assert.deepEqual(calls, ['home:{"place":{"team":"team-acme","name":"Acme"}}'], "a team opens through the home window's team pairing, never a plain navigation");
+  assert.deepEqual(calls, ["company:lock", 'home:{"place":{"team":"team-acme","name":"Acme"}}'], "a team opens through the home window's team pairing, never a plain navigation");
   context.environmentsState = { environments: [entry, other, acme], activeId: "acme" };
   context.homeWindow = { cloudOrigin: () => origin, asking: () => false, cancel: () => {} };
   calls.length = 0; await context.switchEnvironment("cloud");
-  assert.deepEqual(calls, ["remember:null", 'home:{"place":"cloud"}'], "back to My Cloud from a team: My Cloud itself, remembered");
+  assert.deepEqual(calls, ["company:lock", "remember:null", 'home:{"place":"cloud"}'], "back to My Cloud from a team: My Cloud itself, remembered");
   context.homeWindow = { cloudOrigin: () => null, asking: () => false, cancel: () => {} };
   context.environmentsState = { environments: [entry, other], activeId: environments.LOCAL_ID };
   context.environmentsState = { environments: [entry, other], activeId: environments.LOCAL_ID };
   context.cloudAccount = { homeTarget: () => null, state: () => ({ status: "connected", machine: { status: "stopped" } }) }; context.remember({ accountId: "a1", origin });
   connect = async () => { calls.push("connect"); throw new Error("Your Cloud is not ready to connect yet."); };
   calls.length = 0; await context.switchEnvironment("cloud");
-  assert.deepEqual(calls, ["remember:null", "connect", "settings"], "not signed in there: Settings → OMB Cloud says what to do next");
+  assert.deepEqual(calls, ["company:lock", "remember:null", "connect", "settings"], "not signed in there: Settings → OMB Cloud says what to do next");
   signedIn = true; calls.length = 0; await context.switchEnvironment("cloud");
-  assert.deepEqual(calls, ["remember:null", "connect", "active:cloud", `navigate:${origin}`], "signed in there already: it opens as any server does");
+  assert.deepEqual(calls, ["company:lock", "remember:null", "connect", "active:cloud", `navigate:${origin}`], "signed in there already: it opens as any server does");
   context.cloudAccount = null; context.environmentsState = { environments: [entry, other], activeId: environments.LOCAL_ID };
   calls.length = 0; await context.switchEnvironment("cloud");
-  assert.deepEqual(calls, ["remember:null", "active:cloud", `navigate:${origin}`]);
+  assert.deepEqual(calls, ["company:lock", "remember:null", "active:cloud", `navigate:${origin}`]);
   context.homeWindow = { cloudOrigin: () => origin, asking: () => false, cancel: () => {} }; context.environmentsState = { environments: [entry, other], activeId: "vps" };
   calls.length = 0; await context.switchEnvironment("cloud");
-  assert.deepEqual(calls, ["remember:null", 'home:{"place":"cloud"}'], "once My Cloud is home, choosing it shows home the one way every window does");
+  assert.deepEqual(calls, ["company:lock", "remember:null", 'home:{"place":"cloud"}'], "once My Cloud is home, choosing it shows home the one way every window does");
 
   // A My Cloud entry saved before, for the address the Admin is setting up again: never loaded by its address.
   context.homeWindow = { cloudOrigin: () => null, asking: () => false, cancel: () => {} }; context.remember(null);
@@ -501,14 +502,14 @@ test("the Server menu opens My Cloud through the Cloud's own connection, never a
   context.environmentsState = { environments: [entry, other], activeId: environments.LOCAL_ID };
   connect = async () => { calls.push("connect"); };
   calls.length = 0; await context.switchEnvironment("cloud");
-  assert.deepEqual(calls, ["remember:null", "connect"], "the home window's setup screen, until the Admin says ready");
+  assert.deepEqual(calls, ["company:lock", "remember:null", "connect"], "the home window's setup screen, until the Admin says ready");
   // That screen is this computer's own page: This computer is already the Server menu's choice, and still leaves it.
   calls.length = 0; await context.switchEnvironment(environments.LOCAL_ID);
-  assert.deepEqual(calls, [], "nothing asked for: choosing the server shown changes nothing");
+  assert.deepEqual(calls, ["company:lock"], "nothing asked for: choosing the server shown changes nothing");
   context.homeWindow = { cloudOrigin: () => null, asking: () => true, cancel: () => {} };
   calls.length = 0; await context.switchEnvironment(environments.LOCAL_ID);
-  assert.deepEqual(calls.slice(0, 2), ["remember:null", `active:${environments.LOCAL_ID}`]);
-  assert.match(calls[2], /^navigate:/);
+  assert.deepEqual(calls.slice(0, 3), ["company:lock", "remember:null", `active:${environments.LOCAL_ID}`]);
+  assert.match(calls[3], /^navigate:/);
 });
 
 test("the session's teams are read with their role and their Cloud as the machine summary; a malformed team is left out whole, and a team twice is read once", () => {

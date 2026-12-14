@@ -150,3 +150,25 @@ it.each([[en, "on the web"], [vi, "trên web"]])("directs a mobile founder to th
   const setup = { ...profile, stage: "existing", priority: "", blocker: "", question: "", deadline: "" };
   expect(draft("brief", setup, now)).toContain(where);
 });
+
+it.each([
+  [en, "Sales reply", "permission", "approved terms"],
+  [vi, "Phản hồi khách hàng", "đồng ý", "điều khoản đã duyệt"],
+])("guides a founder from a fresh inquiry to a separate sales review in case %#", (profile, action, permission, terms) => {
+  const clear = { ...profile, blocker: "" };
+  const brief = draft("brief", clear, now);
+  expect(brief).toContain(clear.priority);
+  expect(brief).toContain(action);
+  expect(brief.indexOf(permission)).toBeGreaterThan(-1);
+  expect(brief.indexOf(permission)).toBeLessThan(brief.indexOf(action));
+  expect(brief).toContain(terms);
+  expect(brief).not.toContain(clear.quote);
+  expect(brief).toBe(draft("brief", { ...clear, quote: "Private", consent: false }, now));
+  expect(() => draft("sales", { ...clear, consent: false }, now)).toThrow(Fault);
+  expect(draft("sales", clear, now)).toContain(clear.quote);
+  expect(draft("brief", { ...clear, priority: "" }, now)).toContain(action);
+  for (const change of [{ blocker: "Waiting" }, { customer: "" }, { question: "" },
+    { updatedAt: now - dayMs }, { updatedAt: now + 1 }, { updatedAt: undefined }]) {
+    expect(draft("brief", { ...clear, ...change }, now)).not.toContain(action);
+  }
+});

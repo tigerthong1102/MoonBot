@@ -274,6 +274,7 @@ describe("CI outputs", () => {
       "electron/cua-watch-restart.test.mjs",
       "electron/cua-windows-isolation.test.mjs",
       "electron/menu.test.mjs",
+      "electron/mobile-account-chat-window.test.mjs",
       "electron/personal-inbox-bots.test.mjs",
       "electron/phone-key-credential.test.mjs",
       "electron/updater.test.mjs",

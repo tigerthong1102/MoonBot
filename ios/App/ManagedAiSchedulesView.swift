@@ -71,6 +71,11 @@ struct ManagedAiSchedulesView: View {
                                 LabeledContent(scheduleStatus(run.status),value:scheduleDate(run.due,row.timeZone))
                                 if run.status == "completed", let output=run.output { Text(verbatim:output) }
                             }
+                            if row.active == 0 && row.remaining > 0 {
+                                Button("Review schedule and cost") {
+                                    prepare(account, previous: .init(prompt: row.prompt, time: row.time, timeZone: row.timeZone, runs: row.remaining))
+                                }
+                            }
                             if row.active == 1 &&
                                 (row.remaining>0 || history.contains { ["planned","reserved"].contains($0.status) }) {
                                 Button("Stop future runs",role:.destructive) {
@@ -99,7 +104,7 @@ struct ManagedAiSchedulesView: View {
         .sheet(item:$review) { item in
             NavigationStack {
                 Form {
-                    Text("Allow StartupBot to send this instruction to the external AI provider and charge your wallet on schedule, even while your phone is offline? You can stop future runs here. Signing out or revoking a session stops your active schedules.")
+                    Text("Allow StartupBot to send this instruction to the external AI provider and charge your wallet on schedule, even while your phone is offline? You can stop future runs here. Scheduled runs and charges continue after you sign out until you stop them or the approved limits are reached.")
                     Text(verbatim:item.input.prompt)
                     Text(verbatim:"\(item.input.time) · \(item.input.timeZone) · \(item.quote.model)")
                     LabeledContent("Maximum runs",value:String(item.input.runs))
@@ -153,10 +158,10 @@ struct ManagedAiSchedulesView: View {
             catch { if current(ticket) {message="Could not confirm this action. Review the current schedule before retrying."} }
         }
     }
-    private func prepare(_ user: String) {
+    private func prepare(_ user: String, previous: CompanionClient.AiInstruction? = nil) {
         guard let origin=session.connection?.serverEnvironmentId else {return}
         let key="managed-ai-pending-"+SHA256.hash(data:Data((origin+"\u{0}"+user).utf8)).map { String(format:"%02x",$0) }.joined()
-        let input=CompanionClient.AiInstruction(prompt:prompt.trimmingCharacters(in:.whitespacesAndNewlines),time:time,timeZone:zone,runs:runs)
+        let input=previous ?? CompanionClient.AiInstruction(prompt:prompt.trimmingCharacters(in:.whitespacesAndNewlines),time:time,timeZone:zone,runs:runs)
         perform { ticket in
             let file=try receiptFile(key)
             let pending=FileManager.default.fileExists(atPath:file.path) ? try String(contentsOf:file,encoding:.utf8) : nil

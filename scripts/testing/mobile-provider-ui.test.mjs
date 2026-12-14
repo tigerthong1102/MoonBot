@@ -387,3 +387,42 @@ it("rechecks pending work on reopen and ignores a late status after starting ove
   expect(fresh.value).toBe("new brief");
   expect(requests).toHaveLength(2);
 });
+
+it("rechecks settlement when returning to a saved task without losing the displaced draft", async () => {
+  const commercial = {active:true, name:"Plus", models:["fixture/text"], remaining:1000000,
+    period:"p", end:Date.now()+600000, pending:100, allowance:10000000};
+  const job = {task:"saved-task", kind:"team", budget:50000, steps:1, stopped:false, cost:0, pending:100,
+    expires:commercial.end};
+  const requests = await open("/mobile", true, {available:0, byokTodayUTC:{settled:0,pending:0}, commercial},
+    false, undefined, data => {
+      if (data.operation === "recent") return Response.json({commercial,jobs:[job]});
+      if (data.operation === "restore") return Response.json({...job,commercial,done:false,
+        continuation:"sealed",log:[{question:"saved",role:"review",model:"fixture/text",reply:"ok"}]});
+      if (data.operation === "status") return Response.json({...job,commercial,pending:0,cost:4});
+      throw Error("Unexpected paid step");
+    });
+  el("usage").open = true;
+  const root = el("usageReview");
+  await vi.waitFor(() => expect(root.querySelector("details textarea")).toBeTruthy());
+  const box = root.querySelector("details");
+  box.open = true;
+  const text = box.querySelector("textarea");
+  const [send,,,back,recent] = box.querySelectorAll("button");
+  text.value = "draft";
+  text.dispatchEvent(new Event("input"));
+  await recent.onclick();
+  vi.useFakeTimers();
+  try {
+    await box.querySelector("section button").onclick();
+    expect(send.disabled).toBe(true);
+    back.click();
+    expect(text.value).toBe("draft");
+    expect(send.disabled).toBe(false);
+    back.click();
+    await vi.advanceTimersByTimeAsync(6100);
+    expect(send.disabled).toBe(false);
+    expect(requests.map(x => x.operation)).toEqual(["recent","restore","status"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});

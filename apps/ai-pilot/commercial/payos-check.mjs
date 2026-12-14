@@ -16,7 +16,10 @@ import {
 import { basename, dirname, isAbsolute, join } from "node:path";
 import { payosApi } from "./payos-api.mjs";
 
-const amount = 2000;
+const amounts = new Map([
+  ["create-test-1000", 1000],
+  ["create-test-2000", 2000],
+]);
 const errors = new Set([
   "payos_test_command",
   "payos_test_origin",
@@ -92,7 +95,10 @@ function load(file) {
 // https://payos.vn/docs/api/
 export async function checkPayos(args, env, http = fetch) {
   const command = args[0] ?? "check";
-  check(args.length <= 1 && ["check", "create-test-2000", "status"].includes(command), "payos_test_command");
+  check(
+    args.length <= 1 && (command === "check" || command === "status" || amounts.has(command)),
+    "payos_test_command",
+  );
   const clientId = env.PAYOS_CLIENT_ID;
   const checksumKey = env.PAYOS_CHECKSUM_KEY;
   const api = payosApi({ clientId, apiKey: env.PAYOS_API_KEY, checksumKey }, http);
@@ -112,7 +118,8 @@ export async function checkPayos(args, env, http = fetch) {
       .update(JSON.stringify(["payos-test-v1", clientId, origin, data]))
       .digest("hex");
   const save = (data, initial) => persist(file, { ...data, seal: seal(data) }, initial);
-  if (command === "create-test-2000") {
+  if (amounts.has(command)) {
+    const amount = amounts.get(command);
     const orderCode = randomInt(1_000_000_000_000, 10_000_000_000_000);
     const expiredAt = Math.floor(Date.now() / 1000) + 1800;
     const order = { orderCode, amount, expiredAt };
@@ -129,7 +136,12 @@ export async function checkPayos(args, env, http = fetch) {
   }
 
   const { seal: stored, ...order } = load(file);
-  check(stored === seal(order) && order.amount === amount && Number.isSafeInteger(order.orderCode));
+  const { amount } = order;
+  check(
+    stored === seal(order) &&
+      (amount === 1000 || amount === 2000) &&
+      Number.isSafeInteger(order.orderCode),
+  );
   const result = await api.get(order.orderCode);
   check(
     result.amount === amount && (!order.paymentLinkId || order.paymentLinkId === result.id),

@@ -21,7 +21,14 @@ export function consumption(s, ai, owners) {
     s.ledger.requireOpen(owner);
     const p = s.catalog.read(g.revision).plans.find((plan) => plan.id === g.plan);
     const available = enabledModels(s, p.models);
+    let canRestore = false;
+    try {
+      canRestore = s.active(owner).id === g.id;
+    } catch (error) {
+      if (!["service_paused", "no_active_period"].includes(error.message)) throw error;
+    }
     return {
+      canRestore,
       period: g.id,
       name: p.name,
       end: g.end,

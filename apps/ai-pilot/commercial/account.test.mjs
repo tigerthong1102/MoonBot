@@ -96,6 +96,24 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
   }
   assert.equal((await post("/account", b)).status, 200);
   const dashboard = await (await post("/admin", admin)).json();
+  assert.deepEqual(dashboard.payosRates.prices, { plus: 0, super: 0, ultra: 0 });
+  const domestic = {
+    action: "payosRates",
+    subject: 0,
+    confirm: "payosRates:0",
+    prices: { plus: 44000, super: 0, ultra: 0 },
+    revision: 1,
+  };
+  assert.equal((await post("/admin", b, domestic)).status, 403);
+  const updated = await (await post("/admin", admin, domestic)).json();
+  assert.equal(updated.payosRates.version, 1);
+  assert.deepEqual(updated.payosRates.prices, domestic.prices);
+  assert.equal((await post("/admin", admin, domestic)).status, 409);
+  assert.equal((await (await post("/account", b)).json()).payos, undefined);
+  assert.equal(
+    (await (await post("/payos", b, { plan: "plus", version: 1, revision: 1, amount: 44000 })).json()).error,
+    "payos_disabled",
+  );
   assert.equal(dashboard.totals.estimate, 0);
   assert.equal(dashboard.exposure.customers, 2);
   assert.equal(dashboard.exposure.funding, 0);

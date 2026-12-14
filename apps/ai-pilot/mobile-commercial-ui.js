@@ -27,7 +27,22 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
   update(usage);
   const funded = (g) => g.active && (g.spendable ?? g.remaining) > 0;
   if (!funded(usage) && !session.work?.settling) {
-    if (session.work?.log) mobileWork(root, usage, { t, usd, current, api, session, authorized });
+    if ((usage.canRestore ?? usage.active) || session.work?.log) {
+      const saved = node("div", "");
+      const paintReply = session.render;
+      session.render = (snapshot) => {
+        if (!current() || saved.parentNode !== root) return;
+        paintReply();
+        if (snapshot?.period !== usage.period) return;
+        update(snapshot);
+        if (!funded(snapshot)) return;
+        output.remove();
+        summary.remove();
+        saved.replaceChildren();
+        commercialUsage(saved, snapshot, { t, usd, current, api, locale, session, authorized });
+      };
+      mobileWork(saved, usage, { t, usd, current, api, session, authorized });
+    }
     return;
   }
   const model = node("select", "");
@@ -45,7 +60,6 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
   text.oninput = () => {
     if (current()) session.text = text.value;
   };
-  // Only a new session may use the initial default. Never substitute another paid model.
   if (session.model !== undefined) model.value = usage.models.includes(session.model) ? session.model : "";
   let latest = usage;
   const paintReply = session.render;

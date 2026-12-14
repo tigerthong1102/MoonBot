@@ -1,7 +1,9 @@
+import { rememberExcess } from "./cost-risk.mjs";
 import { keyLimit, sandboxTotalLimit } from "./allowance.mjs";
 import { receiveChat } from "./streaming.mjs";
 import { workEngine } from "./work.mjs";
-import { providerOperations, stagingBudget } from "./provider-operations.mjs";
+import { liveFunding } from "./live-funding.mjs";
+import { providerOperations, providerFunding } from "./provider-operations.mjs";
 import { randomUUID } from "node:crypto";
 import { seal, open } from "../mobile-sessions.mjs";
 import { digest, Fault } from "../ledger.mjs";
@@ -19,8 +21,35 @@ export function micros(value) {
   return result;
 }
 class RejectedCompletion extends Fault {}
+// Issued synchronously after the ledger reservation, consumed before the first network await.
+// It cannot be transferred to a cloned body, another key, or a retry.
+const reserved = new WeakMap();
+function permittedOperation(path, method, key, body) {
+  if (path === "chat/completions") {
+    const hold = reserved.get(body);
+    const match = method === "POST" && key && hold?.key === key && hold.payload === JSON.stringify(body);
+    if (match) reserved.delete(body);
+    return match;
+  }
+  if (typeof path !== "string") return false;
+  const endpoint = path.split("?")[0];
+  if (method === "GET" && body === undefined)
+    return (
+      ["models", "generation", "keys", "credits"].includes(endpoint) ||
+      models.some((model) => endpoint === "models/" + model + "/endpoints") ||
+      /^(?:keys|guardrails\/policies\/assignments\/api-keys)\/[a-f0-9]{64}$/.test(endpoint) ||
+      /^workspaces\/[a-f0-9-]{36}\/budgets\/lifetime$/i.test(endpoint) ||
+      /^guardrails\/policies\/model-availability\/[a-f0-9-]{36}$/i.test(endpoint)
+    );
+  return (
+    (method === "POST" && path === "keys") ||
+    (method === "PATCH" && /^keys\/[a-f0-9]{64}$/.test(path) && body?.disabled === true) ||
+    (method === "PUT" && /^guardrails\/policies\/assignments\/api-keys\/[a-f0-9]{64}$/.test(path))
+  );
+}
 export function openRouter(http = fetch) {
   return async (path, key, body, method = body ? "POST" : "GET") => {
+    check(permittedOperation(path, method, key, body), "unmetered_operation");
     const response = await http("https://openrouter.ai/api/v1/" + path, {
       method,
       headers: {
@@ -98,6 +127,13 @@ export function inference(s, config, api = openRouter()) {
     CREATE TABLE IF NOT EXISTS ai_evidence(owner TEXT,request TEXT,generation TEXT UNIQUE,provider TEXT,cache INTEGER,
       reported INTEGER,PRIMARY KEY(owner,request),FOREIGN KEY(owner,request) REFERENCES requests(owner,id));
   `);
+  const funding = sandbox
+    ? providerFunding(s, api, management, workspace, config.sandboxPrepaid)
+    : liveFunding(s, api, management, workspace, config.liveFunding);
+  if (!sandbox) {
+    check(!s.funding, "funding_already_bound");
+    s.funding = funding;
+  }
   const keyRow = (grant) => s.get("SELECT * FROM ai_keys WHERE grantId=?", grant);
   const scope = (g, k) => JSON.stringify([s.environment, workspace, g.owner, g.id, k.hash]);
   const route = (k) => {
@@ -148,12 +184,13 @@ export function inference(s, config, api = openRouter()) {
     );
     await disable(grant);
   }
-  async function provision(g) {
+  async function provision(g, funds) {
     s.enabled("provision", g.owner);
     const cap = keyLimit(s, g);
     const name = "startupbot-" + s.environment + "-" + randomUUID();
     s.ledger.tx(() => {
       check(s.active(g.owner).id === g.id);
+      funds.requireCoverage("provision");
       if (sandbox)
         check(s.get("SELECT coalesce(sum(cap),0) n FROM ai_keys").n + cap <= sandboxTotalLimit, "staging_limit");
       s.run("INSERT INTO ai_keys VALUES(?,?,?,?,'creating',NULL,NULL)", g.id, name, workspace, cap);
@@ -253,10 +290,11 @@ export function inference(s, config, api = openRouter()) {
         data.external_user === digest(owner) &&
         [r.model, canonical(r.model)].includes(data.model) &&
         data.is_byok === false &&
-        data.provider_name === "OpenAI" &&
-        (r.reported === null || actual === r.reported),
+        data.provider_name === "OpenAI",
       "pending_reconciliation",
     );
+    if (actual > r.held) s.ledger.tx(() => rememberExcess(s, owner, request, actual));
+    check(r.reported === null || actual === r.reported, "pending_reconciliation");
     s.ledger.tx(() => {
       s.ledger.settleInTransaction(
         owner,
@@ -339,16 +377,26 @@ export function inference(s, config, api = openRouter()) {
     const amount = maximumCost(body, limits);
     if (record) check(amount <= 16536, "invalid_work");
     await authorize();
-    if (sandbox) await stagingBudget(api, management, workspace);
     s.requireAllowance(owner, g.id, amount, g.credits);
-    const k = keyRow(g.id) ?? (await provision(g));
+    let k = keyRow(g.id);
+    const funds = s.funding ?? funding;
+    if (!k) {
+      await funds.refresh();
+      k = await provision(g, funds);
+    }
     const key = await verified(g, k, model);
+    await funds.refresh();
     await authorize();
     check(keyRow(g.id)?.state === "ready");
-    s.reserve(owner, g.id, id, model, amount, k.cap, record);
+    s.reserve(owner, g.id, id, model, amount, k.cap, record, funds);
     let response;
     try {
-      response = await api("chat/completions", key, body);
+      reserved.set(body, { key, payload: JSON.stringify(body) });
+      try {
+        response = await api("chat/completions", key, body);
+      } finally {
+        reserved.delete(body);
+      }
       if (onDelta) {
         response = await receiveChat(response, model, onDelta, (generation) =>
           recordStreamAndDeferRecovery(owner, id, generation),
@@ -376,12 +424,11 @@ export function inference(s, config, api = openRouter()) {
       "pending_reconciliation",
     );
     if (response.usage?.cost != null) {
-      s.run(
-        "UPDATE ai_evidence SET reported=? WHERE owner=? AND request=?",
-        micros(response.usage.cost),
-        owner,
-        id,
-      );
+      const reported = micros(response.usage.cost);
+      s.ledger.tx(() => {
+        s.run("UPDATE ai_evidence SET reported=? WHERE owner=? AND request=?", reported, owner, id);
+        if (reported > amount) rememberExcess(s, owner, id, reported);
+      });
     }
     const reply = response.choices?.[0]?.message?.content;
     const calls = body.tools ? response.choices?.[0]?.message?.tool_calls : undefined;
@@ -430,6 +477,8 @@ export function inference(s, config, api = openRouter()) {
     disable,
     recover,
     reconcile,
-    ...providerOperations(s, api, management, workspace, reconcile),
+    fundingGuard: funding,
+    funding: () => (s.funding ?? funding).refresh(),
+    ...providerOperations(s, reconcile),
   };
 }

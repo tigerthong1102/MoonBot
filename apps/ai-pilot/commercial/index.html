@@ -45,9 +45,13 @@
         <section id="workspace" hidden>
           <h2>Làm việc với AI</h2>
           <p>
-            Chi phí trừ vào gói chung. Chỉ gửi thông tin bạn được phép chia sẻ. Mỗi bước có thể phát sinh phí. Tải
-            lại trang sẽ mất ngữ cảnh.
+            Chi phí trừ vào gói chung. Chỉ gửi thông tin bạn được phép chia sẻ. Mỗi bước có thể phát sinh phí. Mặc định, tải lại trang sẽ mất ngữ cảnh.
           </p>
+          <details id="savedPanel">
+            <summary>Mở việc đã lưu trên thiết bị khác</summary>
+            <button id="savedRefresh" type="button">Xem việc đã lưu</button>
+            <div id="savedJobs" aria-live="polite"></div>
+          </details>
           <pre id="workLog" role="log" aria-label="Kết quả từng bước"></pre>
           <form id="work">
             <label
@@ -77,10 +81,12 @@
               <label>Chọn bảng tính hoặc dán số bên dưới<input name="book" type="file" accept=".xlsx" /></label>
             </div>
             <label>Nội dung gửi cho AI<textarea name="text" rows="4" required maxlength="6000"></textarea></label>
+            <label class="workRemember"><input type="checkbox" name="saveProgress"/> Lưu nội dung và kết quả đã mã hóa trên máy chủ để tiếp tục trên thiết bị khác, tối đa 24 giờ trong kỳ này.</label>
             <p id="workStatus" role="status"></p>
             <button id="runWork">Gửi cho AI</button>
           </form>
           <button id="stopWork" hidden>Dừng bước tiếp theo</button>
+          <button id="backWork" hidden>Quay lại việc trước</button>
           <button id="newWork" hidden>Việc mới</button>
           <button id="saveWork" hidden>Lưu kết quả dạng văn bản</button>
         </section>
@@ -130,8 +136,9 @@
         </details>
         <h2>Chọn gói hằng tháng</h2>
         <p>
-          Thanh toán thử qua Paddle. Giá USD chưa gồm thuế. Tự gia hạn mỗi tháng cho đến khi hủy. Hạn mức chỉ dùng
-          cho tính năng AI trong StartupBot, không chuyển nhượng, không cộng dồn và không bao gồm máy chủ đám mây.
+          Thanh toán thử qua Paddle tính bằng USD chưa gồm thuế và tự gia hạn hằng tháng cho đến khi hủy. Nếu payOS được bật cho gói,
+          giá hiển thị bằng VND và thanh toán một lần cho một tháng, không tự gia hạn. Hạn mức chỉ dùng cho tính năng
+          AI trong StartupBot, không chuyển nhượng, không cộng dồn và không bao gồm máy chủ đám mây.
         </p>
         <div id="plans" class="cards"></div>
         <p>

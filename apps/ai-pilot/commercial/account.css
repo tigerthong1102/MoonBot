@@ -112,6 +112,35 @@ div {
 pre {
   font-size: 13px;
 }
+.account-lookup progress {
+  height: 0.65rem;
+  display: block;
+}
+.account-lookup article {
+  border-top: 1px solid #d2ddd6;
+  padding: 12px 0;
+}
+.account-lookup h3,
+.account-lookup h4 {
+  margin: 0;
+}
+.account-lookup summary {
+  cursor: pointer;
+  color: #125940;
+}
+@media (min-width: 720px) {
+  .account-lookup form {
+    display: grid;
+    grid-template-columns: 1fr 2fr auto;
+    align-items: end;
+    gap: 12px;
+  }
+  .account-lookup form button {
+    align-self: end;
+    margin: 0 0 22px;
+  }
+}
+
 #admin input[type="checkbox"] {
   width: auto;
   display: inline-block;
@@ -144,4 +173,16 @@ fieldset {
 }
 #workspace button {
   margin-bottom: 0.6rem;
+}
+
+.workRemember input {
+  width: auto;
+  display: inline;
+}
+#savedJobs article {
+  border-top: 1px solid #d2ddd6;
+  padding-block: 0.5rem;
+}
+#savedPanel summary {
+  cursor: pointer;
 }

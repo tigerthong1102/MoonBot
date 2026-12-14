@@ -1,5 +1,7 @@
+import { vnd, payos, payosRateSettings } from "./payos-ui.js";
 import { routinePanel } from "./recurring-ui.js";
 import { workPanel, populateModels } from "./work-ui.js";
+import { accountLookup } from "./account-lookup-ui.js";
 const el = (id) => document.getElementById(id);
 const usd = (n) =>
   n == null ? "đang đối soát" : "$" + (n / 1000000).toLocaleString("en-US", { maximumFractionDigits: 6 });
@@ -22,6 +24,7 @@ const errors = {
   rate_limit: "Đã đạt giới hạn lượt gọi trong một phút. Hãy chờ trước khi tiếp tục.",
   invalid_draft: "Nội dung quá dài hoặc chưa hợp lệ. Rút ngắn yêu cầu hoặc bắt đầu việc mới.",
   stale_catalog: "Danh mục đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi chọn gói.",
+  renewal_shortfall: "Tạm ngừng nhận đơn mới và nâng gói. Hạn mức đã mua không thay đổi.",
   sale_paused: "Gói đang tạm dừng bán.",
   price_reused: "Hãy tạo mã giá mới trên Paddle cho phiên bản này.",
   price_review: "Kiểm tra giá tháng USD, mã sản phẩm và trạng thái giá trên Paddle.",
@@ -40,6 +43,10 @@ const errors = {
   no_active_period: "Chưa có kỳ sử dụng hoạt động.",
   model_unavailable: "Mô hình chưa khả dụng. Bạn có thể chọn mô hình khác.",
   staging_only: "Tài khoản chưa được mời.",
+  payos_disabled: "Kênh payOS chưa mở.",
+  payos_review: "Đang đối soát đơn payOS. Không thanh toán lại.",
+  payos_unavailable: "Chưa xác nhận được trạng thái từ payOS. Kiểm tra đơn trước khi thử lại.",
+  invalid_vnd: "Giá VND không hợp lệ. Hãy cập nhật bảng giá.",
   checkout_in_review: "Đơn đang chờ kiểm tra. Không thanh toán lại.",
 };
 let view,
@@ -354,7 +361,15 @@ function renderAdmin(data) {
   const root = el("admin");
   root.replaceChildren();
   const cents = (value) => (value === null ? "chưa xác định" : usd(value * 10000));
+  el("ops").querySelector("h2").textContent = data.environment === "live"
+    ? "Quản trị thuê bao · Thanh toán thật"
+    : "Quản trị thuê bao · Thử nghiệm";
+  accountLookup(root, { node, bind, api, date, usd, vnd });
   const f = data.totals;
+  const excess = data.holds.reduce((sum, row) => sum + Math.max(0, (row.observed ?? 0) - row.held), 0);
+  if (excess)
+    node(root, "strong", "Chi phí đang đối soát vượt khoản giữ " + usd(excess) +
+      ". Kiểm tra biên lai trước khi bật lại AI. Chưa trừ phần vượt vào hạn mức khách.");
   if (data.exposure) {
     const { customers, contracts, plans, usage, funding, failures } = data.exposure;
     node(root, "h3", "Nghĩa vụ trong kỳ");
@@ -384,7 +399,7 @@ function renderAdmin(data) {
     node(
       root,
       "p",
-      "Dự phòng AI theo hạn mức danh nghĩa " +
+      "Dự phòng AI theo hạn mức và rủi ro đối soát " +
         usd(funding) +
         " gồm tiền đang giữ và cả kỳ bị tạm ngưng. Chưa gồm phí nạp. Các trạng thái có thể trùng nhau.",
     );
@@ -423,12 +438,38 @@ function renderAdmin(data) {
   );
   node(root, "p", "AI đã đối soát " + usd(f.total) + " · Đang giữ " + usd(f.pending));
   node(root, "p", "Ước tính còn lại với phí nạp 5,5%, chưa trừ vận hành và hỗ trợ · " + cents(f.estimate));
-  const funding = node(root, "p", "Chưa kiểm tra ngân sách OpenRouter.");
-  action(root, "Kiểm tra ngân sách thử", async () => {
+  if (data.payosSummary) {
+    const summary = node(root, "details", "");
+    node(summary, "summary", "Thanh toán payOS · tổng riêng bằng VND");
+    if (data.payosSummary.length) {
+      for (const row of data.payosSummary)
+        node(
+          summary,
+          "p",
+          ({ paid: "Đã nhận", pending: "Đang chờ", closed: "Đã đóng" }[row.status] ?? row.status) +
+            " · " +
+            row.orders +
+            " đơn · " +
+            Number(row.vnd ?? 0).toLocaleString("vi-VN") +
+            " ₫",
+        );
+    } else node(summary, "p", "Chưa có đơn payOS.");
+  }
+  function liveBudget(live) {
+    if (live.status === "unknown") return "Chưa xác minh được số dư. Hãy kiểm tra lại trước khi mở bán.";
+    const label = live.status === "low" ? "Thiếu vốn cho kỳ đã mua hoặc đơn đang chờ."
+      : live.shortfall ? "Tạm ngừng nhận đơn mới và nâng gói. Kỳ đã mua vẫn dùng được."
+      : "Đủ vốn cho các đơn hiện tại và một kỳ gia hạn dự kiến.";
+    return label + " Đã cam kết " + usd(live.committed) + " · Dự phòng gia hạn " + usd(live.renewals) +
+      " · Còn thiếu " + usd(live.shortfall) + " · Có thể dành cho đơn mới " + usd(live.headroom);
+  }
+  const live = data.exposure?.live;
+  const funding = node(root, "p", live ? liveBudget(live) : "Chưa kiểm tra ngân sách OpenRouter.");
+  action(root, live ? "Kiểm tra vốn và gia hạn" : "Kiểm tra ngân sách thử", async () => {
     funding.textContent = "Đang kiểm tra…";
     try {
       const result = await api("admin", { action: "funding" });
-      funding.textContent =
+      funding.textContent = result.live ? liveBudget(result.live) :
         "Trần toàn thời gian $" +
         result.limit +
         " · " +
@@ -450,6 +491,7 @@ function renderAdmin(data) {
     action(root, (item.paused ? "Bật " : "Tạm dừng ") + item.scope, () => control(actionName, item.scope));
   }
   catalogSettings(root, data, control);
+  if (data.payosRates) payosRateSettings(root, data.payosRates, data.catalog.revision, control, node, action);
   referralSettings(root, data.policy, control);
   const subject = node(root, "input", "");
   subject.placeholder = "owner:ID, model:ID, mã giao dịch hoặc mã lần chạy";
@@ -488,7 +530,7 @@ function renderAdmin(data) {
     );
   }
   for (const [key, title] of Object.entries({
-    accounts: "Tài khoản và kỳ sử dụng",
+    accounts: "Chi phí cao nhất · tối đa 200 kỳ và đơn hàng",
     holds: "Chờ đối soát",
     events: "Thông báo Paddle cần xử lý",
     adjustments: "Hoàn tiền và tranh chấp · số tiền tính bằng cent, chi phí AI tính bằng phần triệu USD",
@@ -546,6 +588,12 @@ async function refresh() {
       none: "Chưa đăng ký",
     }[a.state] ?? a.state,
   );
+  const renewal = a.payos?.prepaid || a.subscribed === false || a.state === "canceled" || (a.state === "active" && a.scheduledAction === "cancel")
+    ? "Không tự gia hạn"
+    : a.scheduledAction === "pause" ? "Đã hẹn tạm dừng. Gói có thể tự hoạt động lại."
+    : a.state === "paused" || a.scheduledAction === "resume" ? "Kiểm tra ngày mở lại và khoản thu tiếp theo trên Paddle."
+    : a.renew ? "Gia hạn " + date(a.nextAt) : "Kiểm tra tình trạng gia hạn trên Paddle.";
+  if (!g && a.subscribed && a.state === "paused") node(summary, "p", renewal);
   if (g) {
     const pct = Math.floor((100 * g.used) / g.allowance);
     node(
@@ -555,7 +603,7 @@ async function refresh() {
         " – " +
         date(g.end) +
         " · " +
-        (g.frozen ? "Tạm giữ để kiểm tra" : a.renew ? "Gia hạn " + date(a.nextAt) : "Không tự gia hạn"),
+        (g.frozen ? "Tạm giữ để kiểm tra" : renewal),
     );
     const bar = node(summary, "progress", "");
     bar.max = g.allowance;
@@ -601,12 +649,32 @@ async function refresh() {
       }
     });
   }
-  if (a.subscribed || a.payments.length) {
+  const payosPending = a.payos?.pending;
+  const payosPrepaid = a.payos?.prepaid === true;
+  const paddlePayments = a.payments.some((payment) => payment.currency !== "VND");
+  const hasPaddleBilling = a.subscribed && (!a.payments.length || paddlePayments);
+  if (!payosPending && !payosPrepaid && (hasPaddleBilling || paddlePayments)) {
     action(summary, "Hóa đơn và hỗ trợ thanh toán", () => manage("portal"));
     if (a.renew)
       action(summary, "Hủy gia hạn", () => {
         if (window.confirm("Ngừng gia hạn và dùng đến hết kỳ đã trả?")) return manage("cancel");
       });
+  }
+  if (payosPending) {
+    node(
+      summary,
+      "p",
+      "Đơn payOS đang chờ xác nhận · " +
+        payosPending.orderCode +
+        " · " +
+        vnd(payosPending.amount) +
+        ". Không tạo đơn khác khi đang đối soát.",
+    );
+    action(summary, "Tiếp tục hoặc kiểm tra đơn payOS", async () => {
+      const result = await api("payos", { orderCode: payosPending.orderCode });
+      if (result.url) location.assign(result.url);
+      else await refresh();
+    });
   }
   const select = el("draft").elements.model;
   el("draft").hidden = !a.models.length;
@@ -620,12 +688,21 @@ async function refresh() {
   el("plans").replaceChildren();
   for (const p of a.plans) {
     const card = offerCard(el("plans"), p);
-    if (!p.available) continue;
-    if (!a.subscribed || a.restart)
-      action(card, a.restart ? "Đăng ký lại" : "Chọn gói", async () =>
+    if (!p.available || payosPending) continue;
+    const canBuy = !a.subscribed || a.restart;
+    if (canBuy && !payosPrepaid)
+      action(card, a.restart ? "Đăng ký lại qua Paddle" : "Chọn gói qua Paddle", async () =>
         location.assign((await api("checkout", { plan: p.id, revision: a.revision })).url),
       );
-    else if (a.renew && p.id !== g?.plan && !a.nextPlan)
+    const payosPrice = a.payos?.prices?.[p.id];
+    if (canBuy && !payosPrepaid && Number.isSafeInteger(payosPrice) && payosPrice > 0) {
+      node(card, "strong", vnd(payosPrice) + " · payOS");
+      node(card, "p", "Thanh toán một lần cho một tháng, không tự gia hạn.");
+      action(card, "Mua một tháng qua payOS", () =>
+        payos(p, payosPrice, a.revision, a.payos.version, api, refresh),
+      );
+    }
+    if (!canBuy && !payosPrepaid && a.renew && p.id !== g?.plan && !a.nextPlan)
       action(card, "Đổi từ kỳ sau", () => {
         if (
           window.confirm(
@@ -652,7 +729,7 @@ async function refresh() {
       terms.holdDays +
       " ngày để xét duyệt. Tối thiểu $" +
       terms.minimumCents / 100 +
-      " mỗi đợt. Không trả tiền tự động.",
+      " mỗi đợt. Không trả tiền tự động. Đơn payOS chưa áp dụng hoa hồng.",
   );
   for (const r of a.referrals)
     node(
@@ -681,7 +758,7 @@ async function refresh() {
         " · " +
         p.plan +
         " · " +
-        (p.invoice ?? "Chờ hóa đơn") +
+        (p.currency === "VND" ? "payOS · " + vnd(p.amount) : (p.invoice ?? "Chờ hóa đơn")) +
         (p.resolution
           ? " · " +
             {

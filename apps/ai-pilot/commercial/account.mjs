@@ -1,3 +1,5 @@
+import { payosBilling } from "./payos.mjs";
+import { lookupAccounts } from "./account-lookup.mjs";
 import { exposure } from "./exposure.mjs";
 import { spendable, enabledModels } from "./allowance.mjs";
 import { streamWork } from "./streaming.mjs";
@@ -40,6 +42,7 @@ function account(s, owner) {
     models: g ? visible.find((p) => p.id === g.plan).models : enabledModels(s, models),
     state: c?.state ?? "none",
     renew: c?.renew,
+    scheduledAction: c?.scheduledAction,
     nextAt: c?.nextAt,
     nextPlan: c?.nextPlan,
     subscribed: !!c?.subscription,
@@ -63,7 +66,7 @@ function account(s, owner) {
       owner,
     ),
     payments: s.all(
-      "SELECT p.plan,g.start,g.end,p.invoice,p.tax,p.frozen,r.resolution,r.subtotal FROM grants g JOIN ai_periods p ON g.id=p.grantId LEFT JOIN ai_retained r ON r.payment=g.payment WHERE g.owner=? ORDER BY g.start DESC",
+      "SELECT o.currency,o.amount,p.plan,g.start,g.end,p.invoice,p.tax,p.frozen,r.resolution,r.subtotal FROM grants g JOIN orders o ON o.id=g.orderId JOIN ai_periods p ON g.id=p.grantId LEFT JOIN ai_retained r ON r.payment=g.payment WHERE g.owner=? ORDER BY g.start DESC",
       owner,
     ),
     referrals: s.all(
@@ -76,11 +79,11 @@ function account(s, owner) {
 }
 function dashboard(s, admin) {
   const rows = s.all(
-    `SELECT k.revision,p.plan,p.fee,p.frozen,c.amount,c.state,r.subtotal FROM ai_periods p JOIN grants g ON g.id=p.grantId JOIN ai_contracts k ON k.orderId=g.orderId LEFT JOIN ai_commissions c ON c.payment=g.payment LEFT JOIN ai_retained r ON r.payment=g.payment`,
+    `SELECT k.revision,p.plan,p.fee,p.frozen,c.amount,c.state,r.subtotal FROM ai_periods p JOIN grants g ON g.id=p.grantId JOIN ai_contracts k ON k.orderId=g.orderId JOIN orders o ON o.id=g.orderId AND o.currency='USD' LEFT JOIN ai_commissions c ON c.payment=g.payment LEFT JOIN ai_retained r ON r.payment=g.payment`,
   );
   const total = s.get("SELECT coalesce(sum(cost),0) AS amount FROM requests WHERE state='settled'").amount;
   const holds = s.all(
-    `SELECT r.owner,r.id,r.created,e.generation,e.reported,a.held,q.attempts,q.nextAt FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id LEFT JOIN ai_retries q ON q.owner=r.owner AND q.request=r.id WHERE r.state='held'`,
+    `SELECT r.owner,r.id,r.created,e.generation,e.reported,a.held,x.observed,q.attempts,q.nextAt FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id LEFT JOIN ai_retries q ON q.owner=r.owner AND q.request=r.id LEFT JOIN ai_cost_excess x ON x.owner=r.owner AND x.request=r.id WHERE r.state='held'`,
   );
   const terms = new Map();
   const amount = ({ revision, plan }) => {
@@ -137,10 +140,13 @@ export function accountServer(
       new URL(config.origin).origin === config.origin,
     "staging_only",
   );
+  const vn = payosBilling(s, { ...billing.payos, origin: config.origin });
   const sessions = mobileSessions(s.db);
   const files = new Map([
     ["/", "index.html"],
     ["/account.js", "account.js"],
+    ["/account-lookup-ui.js", "account-lookup-ui.js"],
+    ["/payos-ui.js", "payos-ui.js"],
     ["/work-ui.js", "work-ui.js"],
     ["/recurring-ui.js", "recurring-ui.js"],
     ["/sheet-worker.js", "sheet-worker.js"],
@@ -196,6 +202,10 @@ export function accountServer(
       }
       if (req.method === "GET" && path === "/health") return json({ ok: true, environment: s.environment });
       if (req.method !== "POST") return json({ error: "not_found" }, 404);
+      if (path === "/webhooks/payos" && billing.payos?.api) {
+        await vn.webhook(JSON.parse((await bytes(req)).toString("utf8")));
+        return json({ ok: true });
+      }
       if (path === "/webhooks/paddle") {
         billing.accept(await bytes(req), req.headers["paddle-signature"]);
         return json({ ok: true });
@@ -252,6 +262,7 @@ export function accountServer(
       const user = await authorize();
       if (path === "/account")
         return json({
+          payos: vn.view(owner),
           ...account(s, owner),
           view,
           email: user.email,
@@ -262,6 +273,7 @@ export function accountServer(
         });
       if (path === "/admin") {
         if (owner !== config.admin) throw new Fault(403, "admin_only");
+        if (body.action === "lookup") return json(lookupAccounts(s, body));
         if (body.action === "funding") {
           const result = await ai.funding();
           await authorize();
@@ -314,6 +326,8 @@ export function accountServer(
             await billing.reprice(owner, subject, body.rate, authorize);
           } else if (action === "catalog") {
             s.catalog.publish(owner, subject, body.plans);
+          } else if (action === "payosRates") {
+            vn.publish(owner, subject, body.revision, body.prices);
           } else if (action === "policy") {
             s.referrals.publish(owner, subject, body.terms);
           } else if (action === "approve") {
@@ -323,9 +337,15 @@ export function accountServer(
             s.referrals.record(owner, body);
           } else throw new Fault(400, "unknown_control");
         }
-        return json(dashboard(s, owner));
+        const data = dashboard(s, owner);
+        const payosSummary = vn.summary();
+        if (payosSummary.some((row) => row.status === "paid")) data.totals.estimate = null;
+        return json({ ...data, payosRates: vn.rates(), payosSummary });
       }
       check(config.owners.includes(owner), "staging_only");
+      if (path === "/payos") return json(await vn.checkout(owner, body, authorize));
+      if (path === "/checkout" || path === "/manage")
+        check(s.contract(owner)?.currency !== "VND", "checkout_in_review");
       if (path === "/referral") {
         check(Number.isSafeInteger(body.version), "stale_referral_policy");
         s.referrals.attribute(owner, body.code, body.version);

@@ -4,12 +4,16 @@ export function workPanel({ api, usd, refresh, bind }) {
   const form = byId("work"),
     output = byId("workLog"),
     progress = byId("workStatus");
-  const { kind, model, text, budget, book, column } = form.elements;
+  const { kind, model, text, budget, book, column, saveProgress } = form.elements;
+  const recent = byId("savedJobs"),
+    list = byId("savedRefresh");
   const stop = byId("stopWork"),
+    back = byId("backWork"),
     reset = byId("newWork"),
     save = byId("saveWork"),
     send = byId("runWork");
-  let period,
+  let previous,
+    period,
     job,
     epoch = 0,
     busy = false,
@@ -27,10 +31,12 @@ export function workPanel({ api, usd, refresh, bind }) {
   };
   function display() {
     byId("workSheet").hidden = kind.value !== "sheet";
-    kind.disabled = budget.disabled = !!job || busy;
+    kind.disabled = budget.disabled = saveProgress.disabled = !!job || busy;
+    back.hidden = !previous;
+    back.disabled = list.disabled = busy;
     text.readOnly = busy || (!!job && kind.value !== "chat");
     stop.hidden = !job || job.done;
-    send.disabled = busy || !!job?.done || !model.value;
+    send.disabled = form.hidden || busy || !!job?.done || !model.value;
     model.disabled = busy;
     reset.hidden = !job && !busy && !text.value;
     reset.disabled = busy;
@@ -42,12 +48,151 @@ export function workPanel({ api, usd, refresh, bind }) {
     epoch++;
     worker?.terminate();
     form.reset();
+    recent.replaceChildren();
+    byId("savedPanel").open = false;
     job = undefined;
     output.textContent = progress.textContent = "";
     busy = false;
     display();
   }
   model.onchange = display;
+  const names = { chat: "Trò chuyện", team: "Nhóm phân tích", sheet: "Báo cáo bảng tính" };
+  function capture() {
+    if (!job && !text.value && !output.textContent) return;
+    return {
+      job,
+      kind: kind.value,
+      model: model.value,
+      budget: budget.value,
+      text: text.value,
+      column: column.value,
+      remember: saveProgress.checked,
+      log: output.textContent,
+      progress: progress.textContent,
+    };
+  }
+  bind(back, () => {
+    if (busy || !previous) return;
+    const target = previous;
+    previous = capture();
+    clear();
+    job = target.job;
+    kind.value = target.kind;
+    if (Array.from(model.options).some((o) => o.value === target.model)) model.value = target.model;
+    budget.value = target.budget;
+    text.value = target.text;
+    column.value = target.column;
+    saveProgress.checked = target.remember;
+    output.textContent = target.log;
+    progress.textContent = target.progress;
+    display();
+  });
+  function savedRow(item, ticket) {
+    const info = { task: item.task, period, kind: item.kind, budget: item.budget };
+    const row = document.createElement("article");
+    const expiry = new Date(item.expires).toLocaleString("vi-VN");
+    row.textContent =
+      names[item.kind] +
+      " · " +
+      item.task.slice(0, 8) +
+      " · " +
+      item.steps +
+      " bước · " +
+      usd(item.cost) +
+      " · Tạm giữ " +
+      usd(item.pending) +
+      (item.stopped ? " · Đã dừng" : "") +
+      " · Đến " +
+      expiry;
+    const actions = document.createElement("div");
+    row.append(actions);
+    function button(label, operation) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      actions.append(b);
+      bind(b, async () => {
+        if (ticket !== epoch || busy) return;
+        if (
+          operation === "forget" &&
+          !window.confirm("Dừng việc này và xóa bản lưu trên máy chủ? Lịch sử chi phí vẫn được giữ.")
+        )
+          return;
+        busy = true;
+        display();
+        try {
+          const state = await api("work", { ...info, operation });
+          if (ticket !== epoch) return;
+          if (operation === "forget") {
+            if (previous?.job?.task === item.task) previous = undefined;
+            if (job?.task === item.task) clear();
+            row.remove();
+            return;
+          }
+          if (operation === "stop") {
+            if (previous?.job?.task === item.task) previous.job.done = true;
+            if (job?.task === item.task) job.done = true;
+            item.stopped = true;
+            row.replaceWith(savedRow(item, ticket));
+            return;
+          }
+          previous = capture() ?? previous;
+          clear();
+          kind.value = item.kind;
+          budget.value = String(item.budget / 1000000);
+          saveProgress.checked = true;
+          const last = state.log.at(-1);
+          if (last && Array.from(model.options).some((o) => o.value === last.model)) model.value = last.model;
+          job = {
+            ...info,
+            step: state.steps,
+            continuation: state.continuation,
+            done: state.done,
+            saveProgress: true,
+          };
+          output.textContent = state.log
+            .map(
+              (part) =>
+                (part.question ? "Bạn\n" + part.question + "\n\n" : "") +
+                (labels[part.role] ?? part.role) +
+                " · " +
+                part.model +
+                "\n" +
+                part.reply +
+                "\n\n",
+            )
+            .join("");
+          text.value = info.kind === "chat" ? "" : (state.log[0]?.question ?? "");
+          progress.textContent = state.incomplete
+            ? "Chưa nhận được đầy đủ kết quả. Kiểm tra mức dùng trước khi tạo việc mới."
+            : state.steps +
+              " bước · Đã dùng " +
+              usd(state.cost) +
+              " · Tạm giữ " +
+              usd(state.pending) +
+              (state.done ? " · Đã kết thúc" : " · Chỉ chạy tiếp khi bạn bấm gửi.");
+          display();
+        } finally {
+          if (ticket === epoch) {
+            busy = false;
+            display();
+          }
+        }
+      });
+    }
+    button("Mở", "restore");
+    if (!item.stopped) button("Dừng", "stop");
+    button("Xóa bản lưu", "forget");
+    return row;
+  }
+  bind(list, async () => {
+    const ticket = epoch;
+    recent.replaceChildren();
+    const { jobs } = await api("work", { operation: "recent", period });
+    if (ticket !== epoch) return;
+    if (!jobs.length) recent.textContent = "Chưa có việc đã lưu trong kỳ này.";
+    for (const item of jobs) recent.append(savedRow(item, ticket));
+  });
   bind(reset, clear);
   text.oninput = () => {
     worker?.terminate();
@@ -62,11 +207,13 @@ export function workPanel({ api, usd, refresh, bind }) {
     progress.textContent = "";
     worker?.terminate();
     epoch++;
+    recent.replaceChildren();
   }
   column.onchange = clearSelection;
   book.onchange = async () => {
     const file = book.files[0],
       ticket = ++epoch;
+    recent.replaceChildren();
     worker?.terminate();
     text.value = "";
     progress.textContent =
@@ -106,7 +253,7 @@ export function workPanel({ api, usd, refresh, bind }) {
   bind(
     form,
     async () => {
-      if (busy || job?.done || !text.value.trim() || !period || !model.value) return;
+      if (form.hidden || busy || job?.done || !text.value.trim() || !period || !model.value) return;
       const selected = model.value;
       const ticket = epoch;
       job ??= {
@@ -114,6 +261,7 @@ export function workPanel({ api, usd, refresh, bind }) {
         task: crypto.randomUUID(),
         kind: kind.value,
         budget: Math.round(budget.valueAsNumber * 1e6),
+        saveProgress: saveProgress.checked,
         step: 0,
       };
       const active = job;
@@ -180,9 +328,13 @@ export function workPanel({ api, usd, refresh, bind }) {
   );
   return (account) => {
     const g = account?.period;
-    if (period !== g?.id || !account) clear();
+    if (period !== g?.id || !account) {
+      previous = undefined;
+      clear();
+    }
     period = g?.id;
-    byId("workspace").hidden = !g || g.frozen || account.state !== "active" || !account.models.length;
+    byId("workspace").hidden = !g || g.frozen || account.state !== "active";
+    form.hidden = byId("workspace").hidden || !account.models.length;
     populateModels(model, account);
     display();
   };

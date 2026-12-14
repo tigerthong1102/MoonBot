@@ -59,3 +59,29 @@ it("holds copy, channel and timing fixed for an audience test",async()=>{
   expect(answer).toMatchObject({...previous,warnings:[]});
   expect(answer.basis).toContain("budget owners");
 });
+
+it("keeps each follow-up question short and relevant to the chosen source of income",async()=>{
+  const {buyerQuestionsFor,buyerQuestion}=await import("./opc-usage.mjs");
+  for (const business of ["commission","sponsorship","licensing"]) {
+    const keys=buyerQuestionsFor(business).enum;
+    expect(keys).toEqual(["budget","exposure",business]);
+    for (const key of keys) for (const vi of [true,false]) {
+      const text=buyerQuestion(key,vi);
+      expect(text.split(" ").length).toBeLessThanOrEqual(28);
+      expect(text.match(/\?/g)).toHaveLength(1);
+    }
+  }
+});
+
+it("recognizes only approved audience descriptions from older drafts in either language",async()=>{
+  const {campaignForTest,audienceTest,pitchTest}=await import("./opc-usage.mjs");
+  for(const vi of [true,false]) {
+    const before={deliverable:"Title\nOriginal",next:"After approval"};
+    const {basis}=await audienceTest(async()=>({split:"history"}),before,"Studios",vi,[]);
+    const previous=campaignForTest({...before,basis});
+    expect(previous.split).toBe("history");
+    const pitch=await pitchTest(async()=>({invitation:"0"}),previous,"Studios",vi,[],undefined,"commission");
+    expect(pitch.basis).toContain(basis);
+    expect(campaignForTest({...before,basis:basis+" extra",split:"unknown"}).split).toBeUndefined();
+  }
+});

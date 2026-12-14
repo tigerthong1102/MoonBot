@@ -105,3 +105,14 @@ it("refreshes all xAI rows and lists media outside chat", async () => {
     expect(instance.models).toEqual({ default: "", options: [] });
   } finally { await instance.dispose(); }
 });
+
+it("preserves only long-context variants whose base is listed and keeps the selected mode", async () => {
+  const selected = "claude-known[1m]";
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: [{id:"claude-known"}] })));
+  const catalog = await anthropicAccount(config, env)!({
+    default: selected,
+    options: [...known.options, {id:selected,label:"Long"}, {id:"not-listed[1m]",label:"Missing"}],
+  });
+  expect(catalog.default).toBe(selected);
+  expect(catalog.options.map(row=>row.id)).toEqual(["claude-known","local",selected]);
+});

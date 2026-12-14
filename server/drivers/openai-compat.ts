@@ -99,6 +99,11 @@ function geminiChatModelId(id: string): string | null {
 
 /** OpenAI's /models also lists embeddings, speech, images, moderation and Responses-only models. */
 export function isOpenAIChatModel(id: string): boolean {
+  if (id.startsWith("ft:")) {
+    const parts = id.split(":");
+    if (parts.length < 4 || !parts.at(-1)) return false;
+    id = parts[1]!;
+  }
   if (!/^(gpt-|chatgpt-|o\d)/i.test(id)) return false;
   return !/(audio|realtime|tts|transcribe|search|image|embedding|moderation|instruct|codex|computer-use|deep-research|-pro\b)/i.test(id);
 }

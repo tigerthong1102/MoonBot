@@ -163,6 +163,21 @@ describe("MinimaxDriver", () => {
     }
   });
 
+  it("preserves the CLI text selection before discovery and on custom endpoints", async () => {
+    const dir = join(home, ".mmx");
+    mkdirSync(dir);
+    const model = "MiniMax-M2.5";
+    writeFileSync(join(dir, "config.json"), JSON.stringify({default_text_model:model}));
+    const instance = await MinimaxDriver.create({
+      instanceId: "mm", displayName: "MiniMax", enabled: true,
+      config: MinimaxDriver.decodeConfig({url:"https://example.test/v1"}), environment:{MINIMAX_API_KEY:"fixture"},
+    });
+    try {
+      expect(instance.models.default).toBe(model);
+      expect(instance.models.options.some(option => option.id === model)).toBe(true);
+    } finally { await instance.dispose(); }
+  });
+
   it("keeps the complete MiniMax inventory, including a new CLI-selected text model and media", async () => {
     const dir = join(home, ".mmx");
     mkdirSync(dir);

@@ -1658,3 +1658,20 @@ describe("opt-in custom OpenAI-compatible request headers", () => {
   }, 20_000);
 });
 
+
+it("uses the base capability of listed OpenAI fine-tunes, independent of the owner's suffix", async () => {
+  const model = "ft:gpt-4.1-mini-2025-04-14:org:image:fixture";
+  const other = "ft:gpt-image-1:org:chat:fixture";
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({data:[{id:model},{id:other}]})));
+  const instance = await OpenAICompatDriver.create({
+    instanceId: "openai", displayName: "OpenAI", enabled: true,
+    config: OpenAICompatDriver.decodeConfig({url:"https://api.openai.com/v1",apiKeyEnv:"OMB_OPENAI_API_KEY",catalog:"openai",model}),
+    environment: { OMB_OPENAI_API_KEY:"sk-fixture" },
+  });
+  try {
+    await instance.refreshModels?.();
+    expect(instance.models.default).toBe(model);
+    expect(instance.models.options.map(row=>row.id)).toEqual([model]);
+    expect(instance.models.otherModels?.map(row=>row.id)).toContain(other);
+  } finally { await instance.dispose(); }
+});

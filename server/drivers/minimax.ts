@@ -159,9 +159,13 @@ export const MinimaxDriver: ProviderDriver<MinimaxConfig> = {
     const directKey = input.environment[API_KEY_ENV]?.trim() || process.env[API_KEY_ENV]?.trim();
     const apiKey = directKey || local.apiKey;
     const apiUrl = input.config.url ?? local.url;
-    let models = local.defaultModel
-      ? { ...MODELS, default: MODELS.options.find(model => model.id === local.defaultModel)?.id ?? "" }
-      : MODELS;
+    const selected = local.defaultModel;
+    const known = MODELS.options.some(model => model.id === selected);
+    const text = /^(?:MiniMax-(?:M\d|Text)|abab)[a-z\d._-]*$/i.test(selected) && selected.length <= 256;
+    let models: ModelCatalog = known || text ? {
+      default: selected,
+      options: known ? MODELS.options : [...MODELS.options, { id: selected, label: selected, custom: true }],
+    } : MODELS;
 
     const discover = Boolean(apiKey) && (apiUrl === DEFAULT_URL || apiUrl === CN_URL);
     let pending: Promise<void> | undefined;

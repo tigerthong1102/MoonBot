@@ -77,7 +77,11 @@ export function anthropicAccount(config: ClaudeConfig, env: NodeJS.ProcessEnv) {
     if (!last) return known;
     const account = last;
     const listed = new Set(account.options.map(option => option.id));
-    return { ...account, options: [...account.options, ...known.options.filter(option => option.custom && !listed.has(option.id))] };
+    const retained = known.options.filter(({id, custom}) =>
+      !listed.has(id) && (custom || (id.endsWith("[1m]") && listed.has(id.slice(0, -4)))));
+    const preferred = retained.some(option => option.id === known.default && option.id.endsWith("[1m]"))
+      ? known.default : account.default;
+    return { ...account, default: preferred, options: [...account.options, ...retained] };
   };
 }
 

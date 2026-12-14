@@ -6,4 +6,5 @@
     <string name="usage_low">O saldo restante está baixo.</string>
     <string name="usage_critical">O saldo está quase esgotado.</string>
     <string name="usage_full">Todo o saldo foi usado ou reservado.</string>
+    <string name="usage_alert">Alerta de uso</string>
 </resources>

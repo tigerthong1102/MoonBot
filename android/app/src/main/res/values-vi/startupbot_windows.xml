@@ -6,4 +6,5 @@
     <string name="usage_low">Hạn mức còn lại thấp.</string>
     <string name="usage_critical">Hạn mức sắp hết.</string>
     <string name="usage_full">Toàn bộ hạn mức đã dùng hoặc đang tạm giữ.</string>
+    <string name="usage_alert">Cảnh báo hạn mức</string>
 </resources>

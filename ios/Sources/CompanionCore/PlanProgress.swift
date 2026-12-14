@@ -1,6 +1,6 @@
 extension CompanionClient.PlanUsage {
     public enum Notice: Equatable, Sendable {
-        case half, low, critical, full
+        case half, low, critical, full, custom(Int)
     }
 
     public var committedPercent: Int {
@@ -10,7 +10,11 @@ extension CompanionClient.PlanUsage {
     }
 
     public var notice: Notice? {
-        switch committedPercent {
+        let percent = committedPercent
+        if percent < 100, let noticeAt, (0...percent).contains(noticeAt) {
+            return noticeAt == 0 ? nil : .custom(noticeAt)
+        }
+        return switch percent {
         case 100: .full
         case 95...: .critical
         case 80...: .low

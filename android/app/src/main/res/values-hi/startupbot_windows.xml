@@ -6,4 +6,5 @@
     <string name="usage_low">आपकी शेष सीमा कम है।</string>
     <string name="usage_critical">आपकी सीमा लगभग समाप्त हो गई है।</string>
     <string name="usage_full">आपकी पूरी सीमा इस्तेमाल हो चुकी है या आरक्षित है।</string>
+    <string name="usage_alert">उपयोग की चेतावनी</string>
 </resources>

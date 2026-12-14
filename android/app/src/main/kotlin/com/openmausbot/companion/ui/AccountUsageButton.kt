@@ -142,14 +142,16 @@ private fun PlanDraft(
     UsageValue(R.string.usage_available, usageAmount(current.availableNow, locale))
     UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
     UsageValue(R.string.usage_committed, NumberFormat.getPercentInstance(locale).format(current.committedPercent / 100.0))
-    current.notice?.let {
-        val message = when (it) {
-            PlanNotice.HALF -> R.string.usage_half
-            PlanNotice.LOW -> R.string.usage_low
-            PlanNotice.CRITICAL -> R.string.usage_critical
-            PlanNotice.FULL -> R.string.usage_full
+    when (current.notice) {
+        PlanNotice.CUSTOM -> {
+            val at = requireNotNull(current.noticeAt)
+            UsageValue(R.string.usage_alert, NumberFormat.getPercentInstance(locale).format(at / 100.0))
         }
-        Text(stringResource(message))
+        PlanNotice.HALF -> Text(stringResource(R.string.usage_half))
+        PlanNotice.LOW -> Text(stringResource(R.string.usage_low))
+        PlanNotice.CRITICAL -> Text(stringResource(R.string.usage_critical))
+        PlanNotice.FULL -> Text(stringResource(R.string.usage_full))
+        null -> Unit
     }
     for (window in current.windows) {
         Column(Modifier.semantics(mergeDescendants = true) {}) {

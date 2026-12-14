@@ -6,4 +6,5 @@
     <string name="usage_low">วงเงินคงเหลือน้อย</string>
     <string name="usage_critical">วงเงินใกล้หมดแล้ว</string>
     <string name="usage_full">ใช้หรือกันวงเงินไว้ทั้งหมดแล้ว</string>
+    <string name="usage_alert">แจ้งเตือนการใช้งาน</string>
 </resources>

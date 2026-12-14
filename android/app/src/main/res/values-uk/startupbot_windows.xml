@@ -6,4 +6,5 @@
     <string name="usage_low">Залишилося мало коштів.</string>
     <string name="usage_critical">Ліміт майже вичерпано.</string>
     <string name="usage_full">Весь ліміт використано або зарезервовано.</string>
+    <string name="usage_alert">Сповіщення про використання</string>
 </resources>

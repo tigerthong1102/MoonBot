@@ -7152,6 +7152,7 @@
   "phone.reach.anywhereLine": "Działa też poza domem. Szyfrowanie end-to-end.",
   "phone.reach.awakeLine": "Aby telefon i zaplanowana praca nadal mogły do niego dotrzeć.",
   "phone.reach.title": "Jak telefon łączy się z tym komputerem",
+  "phone.pair.directWifiNote": "VPN nie jest potrzebny. Korzystaj tylko z zaufanej sieci Wi-Fi. Aplikacja nie szyfruje tego połączenia lokalnego.",
   "phone.reach.wifiLine": "Działa, gdy telefon jest w tej samej sieci Wi-Fi co ten komputer.",
   "remote.devices.retiredShort": "Stara aplikacja {app}. Zaktualizuj ją i raz otwórz w swojej sieci Wi-Fi.",
   "remote.keepAwakeNeedsRoute": "Najpierw włącz sposób, w jaki telefon połączy się z tym komputerem.",

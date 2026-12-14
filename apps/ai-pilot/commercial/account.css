@@ -157,3 +157,26 @@ fieldset {
 #savedPanel summary {
   cursor: pointer;
 }
+
+.receipt {
+  border-top: 1px solid #d2ddd6;
+  padding-block: 14px;
+}
+.receipt small {
+  display: block;
+}
+.receipt dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  margin: 10px 0;
+}
+.receipt dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.receipt dt:last-of-type,
+.receipt dd:last-of-type {
+  font-weight: 600;
+}

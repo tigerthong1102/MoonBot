@@ -9,44 +9,47 @@
   </head>
   <body>
     <header>
-      <strong>StartupBot</strong> <small>AI · Thử nghiệm riêng</small><button id="logout" hidden>Đăng xuất</button>
+      <strong>StartupBot</strong> <small data-en="AI · Live billing">AI · Thử nghiệm riêng</small>
+      <a id="language" hidden></a>
+      <button id="logout" data-en="Sign out" hidden>Đăng xuất</button>
     </header>
     <main>
       <p id="notice" role="status"></p>
       <div id="preview" hidden>
-        <h1>Soạn phản hồi cho khách bằng AI</h1>
-        <p>
+        <h1 data-en="AI plans for StartupBot">Soạn phản hồi cho khách bằng AI</h1>
+        <p data-en="Choose a model, draft a reply and review it before sending.">
           Chọn mô hình, tạo bản nháp rồi tự kiểm tra trước khi gửi.<!--sandbox--> Chỉ tài khoản được mời mới có thể dùng bản thử.<!--end-sandbox-->
         </p>
         <div id="offers" class="cards"></div>
-        <p>
+        <p data-en="Prices are in USD before tax. Plans renew monthly until you cancel. AI allowances are for StartupBot only, expire at the end of the period and cannot be transferred. Cloud hosting is not included.">
           Giá USD chưa gồm thuế. Gói tự gia hạn hằng tháng đến khi bạn hủy. Hạn mức dùng cho AI trong StartupBot,
           hết hạn cuối kỳ, không chuyển nhượng và không bao gồm máy chủ đám mây.<!--sandbox--> Bản thử giới hạn thêm $0,20 mỗi
           khóa và 10 yêu cầu mỗi phút.<!--end-sandbox-->
         </p>
       </div>
       <section id="login">
-        <h1>Đăng nhập StartupBot</h1>
-        <p>Nhập email được mời. Nếu đây là lần đầu, StartupBot sẽ tạo tài khoản khi bạn xác nhận mã.</p>
+        <h1 data-en="Sign in to StartupBot">Đăng nhập StartupBot</h1>
+        <p id="emailHelp">Nhập email được mời. Nếu đây là lần đầu, StartupBot sẽ tạo tài khoản khi bạn xác nhận mã.</p>
         <form id="sign">
           <label>Email<input type="email" required name="email" autocomplete="email" /></label>
           <label hidden id="code"
-            >Mã 8 chữ số<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8"
+            ><span data-en="8-digit code">Mã 8 chữ số</span><input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8"
           /></label>
           <p id="loginStatus" role="status"></p>
-          <button id="submit">Nhận mã</button>
-          <button id="resend" type="button" hidden>Gửi lại mã</button>
-          <button id="editEmail" type="button" hidden>Đổi email</button>
+          <button id="submit" data-en="Send code">Nhận mã</button>
+          <button id="resend" type="button" hidden data-en="Resend code">Gửi lại mã</button>
+          <button id="editEmail" type="button" hidden data-en="Change email">Đổi email</button>
         </form>
       </section>
       <article id="member" hidden>
         <div class="row">
-          <h1>Gói AI của bạn</h1>
-          <button id="refresh">Cập nhật</button>
+          <h1 data-en="Your AI plan">Gói AI của bạn</h1>
+          <button id="refresh" data-en="Refresh">Cập nhật</button>
         </div>
         <p id="identity"></p>
         <section id="summary"></section>
-        <section id="workspace" hidden>
+        <a href="#monthly" id="choose" hidden data-en="Compare plans">So sánh các gói</a>
+        <section lang="vi" id="workspace" hidden>
           <h2>Làm việc với AI</h2>
           <p>
             Chi phí trừ vào gói chung. Chỉ gửi thông tin bạn được phép chia sẻ. Mỗi bước có thể phát sinh phí. Mặc định, tải lại trang sẽ mất ngữ cảnh.
@@ -93,7 +96,7 @@
           <button id="newWork" hidden>Việc mới</button>
           <button id="saveWork" hidden>Lưu kết quả dạng văn bản</button>
         </section>
-        <section>
+        <section lang="vi">
           <h2>Trợ lý công việc</h2>
           <p>
             Chi phí tính vào gói StartupBot. Mỗi lần gửi tiếp sẽ kèm câu trả lời gần nhất. Đổi mô hình vẫn giữ ngữ
@@ -122,7 +125,7 @@
             <button>Gửi cho AI</button> <small>Kiểm tra lại trước khi sử dụng. AI không tự gửi cho khách.</small>
           </form>
         </section>
-        <details id="recurring" hidden>
+        <details lang="vi" id="recurring" hidden>
           <summary>Lên lịch cho AI</summary>
           <p id="scheduleInfo"></p>
           <form id="schedule">
@@ -137,14 +140,14 @@
           </form>
           <div id="schedules"></div>
         </details>
-        <h2>Chọn gói hằng tháng</h2>
-        <p>
+        <h2 id="monthly" data-en="Choose a monthly plan">Chọn gói hằng tháng</h2>
+        <p data-en="Paddle bills in USD before tax. Your plan renews monthly until you cancel. Your AI allowance is for StartupBot only. It cannot be transferred or carried forward. Cloud hosting is not included.">
           Thanh toán<!--sandbox--> thử<!--end-sandbox--> qua Paddle tính bằng USD chưa gồm thuế và tự gia hạn hằng tháng cho đến khi hủy.<!--sandbox--> Nếu payOS được bật cho gói,
           giá hiển thị bằng VND và thanh toán một lần cho một tháng, không tự gia hạn.<!--end-sandbox--> Hạn mức chỉ dùng cho tính năng
           AI trong StartupBot, không chuyển nhượng, không cộng dồn và không bao gồm máy chủ đám mây.
         </p>
         <div id="plans" class="cards"></div>
-        <p>
+        <p data-en="Out of allowance? Wait for your next paid period or select a personal connection or local model in the app. Billing never switches automatically.">
           Hết hạn mức? Chờ kỳ đã thanh toán tiếp theo hoặc tự chọn kết nối cá nhân hay mô hình cục bộ trong ứng
           dụng. Không tự chuyển nguồn thanh toán.<!--sandbox--> Bản thử giới hạn thêm $0,20 mỗi khóa, 10 yêu cầu mỗi phút và số
           lượt đồng thời ghi ở từng gói.<!--end-sandbox-->
@@ -154,10 +157,10 @@
           <div id="referral"></div>
         </section>
         <section>
-          <h2>Lịch sử thanh toán và sử dụng</h2>
+          <h2 data-en="Payments and usage">Lịch sử thanh toán và sử dụng</h2>
           <div id="history"></div>
         </section>
-        <section id="ops" hidden>
+        <section lang="vi" id="ops" hidden>
           <h2>Quản lý thử nghiệm</h2>
           <div id="admin"></div>
         </section>

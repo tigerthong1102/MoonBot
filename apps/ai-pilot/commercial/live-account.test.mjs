@@ -107,7 +107,10 @@ test("listed buyers use the Live page and receive one grant only after verified 
   assert.equal((await post("/referral", cookie, { view })).status, 403);
   assert.equal((await post("/payos", cookie, { view })).status, 403);
   const get = (path) => fetch(origin + path);
-  assert.doesNotMatch(await (await get("/")).text(), /thử nghiệm|bản thử|payOS/i);
+  const home = await (await get("/")).text();
+  assert.doesNotMatch(home, /thử nghiệm|bản thử|payOS/i);
+  assert.match(home, /data-billing="listed"/);
+  assert.equal((await get("/billing-language.js")).status, 200);
   assert.equal((await get("/checkout")).status, 200);
   assert.equal((await get("/checkout?_ptxn=bad")).status, 400);
   const duplicate = "?_ptxn=" + upstream.t.id + "&_ptxn=" + upstream.t.id;
@@ -134,6 +137,8 @@ test("listed buyers use the Live page and receive one grant only after verified 
   assert.deepEqual(writes, ["/customers", "/transactions"]);
   const page = await (await get(first.url.slice(c.origin.length))).text();
   assert.match(page, /Thanh toán thật/);
+  assert.match(page, /Real payment via Paddle/);
+  assert.equal(page.split('href="/?checkout=returned"').length, 3);
   assert.doesNotMatch(page, /Sandbox/);
   const script = await (await get("/checkout.js")).text();
   assert.match(script, /live_fake/);
@@ -163,6 +168,29 @@ test("listed buyers use the Live page and receive one grant only after verified 
   }
   assert.equal((await profile()).period?.allowance, 10000000);
   assert.equal(s.get("SELECT count(*) n FROM grants").n, 1);
+  const current = s.catalog.read();
+  const renamed = current.plans.map(p => p.id === "plus" ? { ...p, name: "Updated Plus" } : p);
+  s.catalog.publish(c.admin, current.revision, renamed);
+  const { payments: history } = await profile();
+  assert.deepEqual(history.map(p => [p.name, p.amount, p.tax, p.retainedTax]), [["StartupBot Plus", 1900, 0, null]]);
+  for (const [index, action] of ["cancel", "pause", null].entries()) {
+    upstream.sub.scheduled_change = action && { action };
+    upstream.sub.updated_at = new Date(Date.parse(upstream.sub.updated_at) + 1000).toISOString();
+    const event = JSON.parse(upstream.event("subscription.updated", index + 2)[0]);
+    event.data.id = upstream.sub.id;
+    const raw = JSON.stringify(event);
+    const sig = createHmac("sha256", env.PADDLE_WEBHOOK_SECRET).update(ts + ":" + raw).digest("hex");
+    const res = await fetch(origin + "/webhooks/paddle", {
+      method: "POST", body: raw, headers: { "Paddle-Signature": "ts=" + ts + ";h1=" + sig },
+    });
+    assert.equal(res.status, 200);
+    await payments.drain();
+    const account = await profile();
+    assert.equal(account.state, "active");
+    assert.equal(account.renew, action ? 0 : 1);
+    assert.equal(account.scheduledAction, action);
+    assert.equal(account.period.allowance, 10000000);
+  }
 });
 
 test("verified registration accepts a new issuer account without making the administrator a buyer", async (t) => {
@@ -170,6 +198,7 @@ test("verified registration accepts a new issuer account without making the admi
   delete c.owners;
   c.liveAccess = "verified";
   const { login, owners, origin } = await serve();
+  assert.match(await (await fetch(origin + "/")).text(), /data-billing="verified"/);
   const plans = async () => (await fetch(origin + "/plans")).json();
   assert.equal((await plans()).publicCheckout, false);
   s.run("UPDATE ai_controls SET paused=0");

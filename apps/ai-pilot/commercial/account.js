@@ -1,13 +1,15 @@
+import { billingLanguage, t } from "./billing-language.js";
 import { vnd, payos, payosRateSettings } from "./payos-ui.js";
 import { allowanceProgress, renderAllowanceNotice, renderSandboxExposure, renderUsage } from "./usage-ui.js";
 import { routinePanel } from "./recurring-ui.js";
 import { workPanel } from "./work-ui.js";
+billingLanguage();
 const el = (id) => document.getElementById(id);
 const usd = (n) =>
-  n == null ? "đang đối soát" : "$" + (n / 1000000).toLocaleString("en-US", { maximumFractionDigits: 6 });
-const date = (n) => (n ? new Date(n).toLocaleDateString("vi-VN") : "—");
-const msg = (t) => {
-  el("notice").textContent = t;
+  n == null ? t("đang đối soát", "pending confirmation") : "$" + (n / 1000000).toLocaleString("en-US", { maximumFractionDigits: 6 });
+const date = (n) => (n ? new Date(n).toLocaleDateString(t("vi-VN", "en-US")) : "—");
+const msg = (text) => {
+  el("notice").textContent = text;
 };
 const node = (parent, tag, text) => {
   const e = document.createElement(tag);
@@ -16,46 +18,46 @@ const node = (parent, tag, text) => {
   return e;
 };
 const errors = {
-  invalid_otp: "Mã không đúng hoặc đã hết hạn. Kiểm tra mã mới nhất hoặc gửi lại mã.",
-  invalid_email: "Kiểm tra lại địa chỉ email.",
-  otp_limited: "Bạn đã yêu cầu mã nhiều lần. Vui lòng chờ một phút rồi thử lại.",
-  opc_busy: "Máy chủ đang bận. Bước này chưa gọi AI. Có thể tiếp tục sau.",
-  invalid_column: "Mỗi dòng cần một số nguyên, tối đa 500 dòng.",
-  invalid_work: "Kiểm tra độ dài nội dung, số bước và ngân sách.",
-  task_budget: "Đã dừng vì ngân sách của việc này không đủ cho bước tiếp theo.",
-  work_changed: "Bước này đã gửi hoặc trạng thái công việc thay đổi.",
-  rate_limit: "Đã đạt giới hạn lượt gọi trong một phút. Hãy chờ trước khi tiếp tục.",
-  invalid_draft: "Nội dung quá dài hoặc chưa hợp lệ. Rút ngắn yêu cầu hoặc bắt đầu việc mới.",
-  stale_catalog: "Danh mục đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi chọn gói.",
-  sale_paused: "Gói đang tạm dừng bán.",
+  invalid_otp: t("Mã không đúng hoặc đã hết hạn. Kiểm tra mã mới nhất hoặc gửi lại mã.", "This code is incorrect or expired. Check your latest email or request another code."),
+  invalid_email: t("Kiểm tra lại địa chỉ email.", "Check your email address."),
+  otp_limited: t("Bạn đã yêu cầu mã nhiều lần. Vui lòng chờ một phút rồi thử lại.", "Please wait a minute before requesting another code."),
+  opc_busy: t("Máy chủ đang bận. Bước này chưa gọi AI. Có thể tiếp tục sau.", "The service is busy. No AI request was sent for this step. Try again later."),
+  invalid_column: t("Mỗi dòng cần một số nguyên, tối đa 500 dòng.", "Enter one whole number per row, up to 500 rows."),
+  invalid_work: t("Kiểm tra độ dài nội dung, số bước và ngân sách.", "Check your input length, number of steps and task budget."),
+  task_budget: t("Đã dừng vì ngân sách của việc này không đủ cho bước tiếp theo.", "The next step would exceed this task’s budget."),
+  work_changed: t("Bước này đã gửi hoặc trạng thái công việc thay đổi.", "This step was already submitted or the task changed."),
+  rate_limit: t("Đã đạt giới hạn lượt gọi trong một phút. Hãy chờ trước khi tiếp tục.", "You have reached the request limit. Wait a minute and try again."),
+  invalid_draft: t("Nội dung quá dài hoặc chưa hợp lệ. Rút ngắn yêu cầu hoặc bắt đầu việc mới.", "Shorten the request or start a new task."),
+  stale_catalog: t("Danh mục đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi chọn gói.", "Pricing has changed. Refresh and review the new terms before choosing a plan."),
+  sale_paused: t("Gói đang tạm dừng bán.", "This plan is temporarily unavailable."),
   price_reused: "Hãy tạo mã giá mới trên Paddle cho phiên bản này.",
   price_review: "Kiểm tra giá tháng USD, mã sản phẩm và trạng thái giá trên Paddle.",
   paddle_id: "Kiểm tra mã giá Paddle bắt đầu bằng pri_.",
   invalid_catalog: "Kiểm tra tên, mô hình đã chọn và giới hạn từng gói.",
-  daily_limit: "Đã chạm giới hạn trong 24 giờ gần nhất của kỳ này.",
-  weekly_limit: "Đã chạm giới hạn trong 7 ngày gần nhất của kỳ này.",
+  daily_limit: t("Đã chạm giới hạn trong 24 giờ gần nhất của kỳ này.", "You reached the 24-hour limit for this period."),
+  weekly_limit: t("Đã chạm giới hạn trong 7 ngày gần nhất của kỳ này.", "You reached the 7-day limit for this period."),
   stale_referral_policy: "Chính sách đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi xác nhận.",
   payout_method: "Phương thức chưa được phê duyệt cho khoản này.",
   payout_amount: "Tổng tiền không khớp hoặc chưa đạt ngưỡng.",
-  router_429: "Nhà cung cấp đang giới hạn tốc độ. Lần này chưa tính phí. Hãy chờ rồi thử lại.",
-  identity_unavailable: "Dịch vụ tài khoản đang bận. Hãy cập nhật lại sau.",
-  service_paused: "Tạm dừng dịch vụ.",
-  pending_reconciliation: "Đang đối soát yêu cầu trước. Hãy kiểm tra lại sau.",
-  allowance_exhausted: "Hạn mức khả dụng không đủ.",
+  router_429: t("Nhà cung cấp đang giới hạn tốc độ. Lần này chưa tính phí. Hãy chờ rồi thử lại.", "Too many requests. You were not charged for this attempt. Try again later."),
+  identity_unavailable: t("Dịch vụ tài khoản đang bận. Hãy cập nhật lại sau.", "The account service is busy. Try again later."),
+  service_paused: t("Tạm dừng dịch vụ.", "Service is paused."),
+  pending_reconciliation: t("Đang đối soát yêu cầu trước. Hãy kiểm tra lại sau.", "We are checking your last request. Check back later."),
+  allowance_exhausted: t("Hạn mức khả dụng không đủ.", "There is not enough available allowance for this request."),
   funding_unknown:
-    "Chưa xác minh được ngân sách workspace thử. Cập nhật trạng thái trước khi gửi lượt Managed mới.",
+    t("Chưa xác minh được ngân sách workspace thử. Cập nhật trạng thái trước khi gửi lượt Managed mới.", "We cannot verify service availability. Check back later."),
   funding_low:
-    "Ngân sách đã kiểm tra chưa đủ để trang trải các cam kết hiện tại. Hãy chờ hoặc dùng BYOK hay mô hình cục bộ.",
+    t("Ngân sách đã kiểm tra chưa đủ để trang trải các cam kết hiện tại. Hãy chờ hoặc dùng BYOK hay mô hình cục bộ.", "There is not enough capacity for this request. Try again later."),
   staging_limit: "Đã đạt giới hạn cấp phát của môi trường thử. Không thể mở thêm lượt Managed lúc này.",
   workspace_budget: "Đã chạm giới hạn chi của workspace thử. Hãy chờ hoặc dùng BYOK hay mô hình cục bộ.",
-  no_active_period: "Chưa có kỳ sử dụng hoạt động.",
-  model_unavailable: "Mô hình chưa khả dụng. Bạn có thể chọn mô hình khác.",
-  staging_only: "Tài khoản chưa được mời.",
+  no_active_period: t("Chưa có kỳ sử dụng hoạt động.", "There is no active billing period."),
+  model_unavailable: t("Mô hình chưa khả dụng. Bạn có thể chọn mô hình khác.", "This model is unavailable. Try a different model."),
+  staging_only: t("Tài khoản chưa được mời.", "This account has not been invited."),
   payos_disabled: "Kênh payOS chưa mở.",
   payos_review: "Đang đối soát đơn payOS. Không thanh toán lại.",
   payos_unavailable: "Chưa xác nhận được trạng thái từ payOS. Kiểm tra đơn trước khi thử lại.",
   invalid_vnd: "Giá VND không hợp lệ. Hãy cập nhật bảng giá.",
-  checkout_in_review: "Đơn đang chờ kiểm tra. Không thanh toán lại.",
+  checkout_in_review: t("Đơn đang chờ kiểm tra. Không thanh toán lại.", "Your payment is under review. Do not pay again."),
 };
 let checkingCheckout = new URLSearchParams(location.search).get("checkout") === "returned";
 let checkoutTimer,
@@ -107,7 +109,7 @@ async function api(path, data = {}, onDelta) {
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
-        if (ticket !== epoch) throw Error("Phiên đã thay đổi.");
+        if (ticket !== epoch) throw Error(t("Phiên đã thay đổi.", "Your session has changed."));
         buffer += value;
         const lines = buffer.split("\n");
         buffer = lines.pop();
@@ -115,7 +117,7 @@ async function api(path, data = {}, onDelta) {
           const part = JSON.parse(line);
           if (part.error === "signed_out" || part.error === "view_changed") {
             clearView();
-            throw new Error("Vui lòng đăng nhập.");
+            throw new Error(t("Vui lòng đăng nhập.", "Please sign in."));
           }
           if (part.error) throw Error(errors[part.error] ?? errors.pending_reconciliation);
           if (part.text) onDelta(part.text);
@@ -127,18 +129,18 @@ async function api(path, data = {}, onDelta) {
       await reader.cancel().catch(() => {});
     }
   } else result = await response.json();
-  if (ticket !== epoch) throw new Error("Phiên đã thay đổi.");
+  if (ticket !== epoch) throw new Error(t("Phiên đã thay đổi.", "Your session has changed."));
   if (result.error === "view_changed") {
     clearView();
     location.reload();
-    throw new Error("Tài khoản đã thay đổi.");
+    throw new Error(t("Tài khoản đã thay đổi.", "Your account has changed."));
   }
   if (response.status === 401) {
     clearView();
-    throw new Error("Vui lòng đăng nhập.");
+    throw new Error(t("Vui lòng đăng nhập.", "Please sign in."));
   }
   if (!response.ok)
-    throw new Error(errors[result.error] ?? "Chưa hoàn tất. Kiểm tra trạng thái trước khi thử lại.");
+    throw new Error(errors[result.error] ?? t("Chưa hoàn tất. Kiểm tra trạng thái trước khi thử lại.", "Check your account status before trying again."));
   if (path === "account") view = result.view;
   return result;
 }
@@ -171,7 +173,7 @@ const sendCode = async (verify) => {
   const { email, otp } = sign.elements;
   for (const id of ["submit", "resend", "editEmail"]) el(id).disabled = true;
   email.readOnly = otp.readOnly = true;
-  authNotice.textContent = verify ? "Đang xác minh…" : "Đang gửi mã…";
+  authNotice.textContent = verify ? t("Đang xác minh…", "Verifying…") : t("Đang gửi mã…", "Sending code…");
   try {
     if (verify) {
       await api("login", fields("sign"));
@@ -184,8 +186,8 @@ const sendCode = async (verify) => {
     for (const id of ["code", "resend", "editEmail"]) el(id).hidden = false;
     otp.required = true;
     otp.value = "";
-    el("submit").textContent = "Đăng nhập";
-    authNotice.textContent = "Kiểm tra email và nhập mã mới nhất trong 10 phút.";
+    el("submit").textContent = t("Đăng nhập", "Sign in");
+    authNotice.textContent = t("Kiểm tra email và nhập mã mới nhất trong 10 phút.", "Enter the latest code from your email within 10 minutes.");
   } catch (error) {
     authNotice.textContent = error.message;
     if (verify) otp.select();
@@ -206,7 +208,7 @@ el("editEmail").addEventListener("click", () => {
   sign.elements.otp.value = "";
   sign.elements.otp.required = false;
   sign.elements.email.readOnly = false;
-  el("submit").textContent = "Nhận mã";
+  el("submit").textContent = t("Nhận mã", "Send code");
   authNotice.textContent = "";
   sign.elements.email.select();
 });
@@ -261,6 +263,45 @@ bind(
   },
   "submit",
 );
+function renderReceipt(parent, p) {
+  if (p.currency === "VND") {
+    node(parent, "p", date(p.start) + " · " + p.plan + " · payOS · " + vnd(p.amount) + (p.frozen ? t(" · Tạm giữ", " · On hold") : ""));
+    return;
+  }
+  const card = node(parent, "article", "");
+  card.className = "receipt";
+  node(card, "strong", p.name ?? p.plan);
+  node(card, "small", date(p.start) + " · " + (p.invoice ?? t("Chờ hóa đơn", "Invoice pending")));
+  const lines = node(card, "dl", "");
+  function line(label, cents) {
+    node(lines, "dt", label);
+    node(lines, "dd", planPrice(cents));
+  }
+  if (Number.isSafeInteger(p.amount)) {
+    line(t("Giá trước thuế", "Price before tax"), p.amount);
+    if (Number.isSafeInteger(p.tax)) {
+      line(t("Thuế", "Tax"), p.tax);
+      line(t("Tổng ban đầu", "Original total"), p.amount + p.tax);
+    }
+  }
+  if (p.resolution) {
+    const label = {
+      partial: t("Hoàn một phần", "Partially refunded"),
+      pending: t("Đang chờ", "Pending"),
+      review: t("Đang kiểm tra", "Under review"),
+      refunded: t("Đã hoàn toàn bộ", "Refunded"),
+      disputed: t("Đang tranh chấp", "Disputed"),
+      restored: t("Đã khôi phục", "Restored"),
+    }[p.resolution];
+    node(card, "strong", label ?? t("Đang kiểm tra", "Under review"));
+    if (["partial", "refunded", "restored"].includes(p.resolution) && Number.isSafeInteger(p.subtotal)) {
+      if (Number.isSafeInteger(p.retainedTax)) {
+        node(card, "p", t("Còn lại ", "Remaining ") + planPrice(p.subtotal + p.retainedTax) + t(" (đã gồm thuế)", " including tax"));
+      } else node(card, "p", t("Còn lại trước thuế ", "Remaining before tax ") + planPrice(p.subtotal));
+    }
+  }
+  if (p.frozen) node(card, "p", t("Tạm giữ", "On hold"));
+}
 async function manage(action, plan, revision) {
   const { url } = await api("manage", { action, plan, revision });
   if (url) location.assign(url);
@@ -471,7 +512,7 @@ function renderAdmin(data) {
       " · Hoa hồng ghi nhận " +
       cents(f.referral),
   );
-  node(root, "p", "AI đã đối soát " + usd(f.total) + " · Đang giữ " + usd(f.pending));
+  node(root, "p", "AI đã đối soát " + usd(f.total) + t(" · Đang giữ ", " · On hold ") + usd(f.pending));
   node(root, "p", "Ước tính còn lại với phí nạp 5,5%, chưa trừ vận hành và hỗ trợ · " + cents(f.estimate));
   if (data.payosSummary) {
     const summary = node(root, "details", "");
@@ -481,11 +522,11 @@ function renderAdmin(data) {
         node(
           summary,
           "p",
-          ({ paid: "Đã nhận", pending: "Đang chờ", closed: "Đã đóng" }[row.status] ?? row.status) +
+          ({ paid: "Đã nhận", pending: t("Đang chờ", "Pending"), closed: "Đã đóng" }[row.status] ?? row.status) +
             " · " +
             row.orders +
             " đơn · " +
-            Number(row.vnd ?? 0).toLocaleString("vi-VN") +
+            Number(row.vnd ?? 0).toLocaleString(t("vi-VN", "en-US")) +
             " ₫",
         );
     } else node(summary, "p", "Chưa có đơn payOS.");
@@ -505,7 +546,7 @@ function renderAdmin(data) {
           unknown: "Không xác minh được số dư tài khoản",
         }[result.status] +
         " · " +
-        new Date(result.at).toLocaleString("vi-VN") +
+        new Date(result.at).toLocaleString(t("vi-VN", "en-US")) +
         ". Chi phí đang chờ có thể chưa cập nhật.";
     } catch (error) {
       funding.textContent = "Không xác minh được trần chi. Tạm dừng suy luận để kiểm tra.";
@@ -569,24 +610,38 @@ function renderAdmin(data) {
     for (const row of data[key]) node(section, "pre", JSON.stringify(row, null, 2));
   }
 }
+function planPrice(cents) {
+  return "$" + (cents / 100).toFixed(cents % 100 ? 2 : 0);
+}
+function monthlyTerms(p) {
+  return p.name + " · " + planPrice(p.amount) +
+    t("/tháng trước thuế · Hạn mức AI ", "/month before tax · AI allowance ") + usd(p.allowance);
+}
 function offerCard(parent, p) {
   const card = node(parent, "section", "");
   node(card, "h2", p.name);
-  node(card, "strong", "$" + p.amount / 100 + " / tháng");
-  node(card, "p", "Hạn mức AI " + usd(p.allowance));
+  node(card, "strong", planPrice(p.amount) + t(" / tháng", " / month"));
+  node(card, "p", t("Hạn mức AI ", "AI allowance ") + usd(p.allowance));
   node(
     card,
     "p",
-    "Mô hình · " +
+    t("Mô hình · ", "Models · ") +
       p.models.map((m) => m.replace("openai/gpt-4.1-", "GPT-4.1 ")).join(", ") +
-      " · Tối đa " +
+      t(" · Tối đa ", " · Up to ") +
       p.concurrency +
-      " yêu cầu đồng thời",
+      t(" yêu cầu đồng thời", p.concurrency === 1 ? " request at a time" : " concurrent requests"),
   );
-  if (p.daily) node(card, "p", "24 giờ trong kỳ · " + usd(p.daily));
-  if (p.weekly) node(card, "p", "7 ngày trong kỳ · " + usd(p.weekly));
-  if (!p.models.length) node(card, "p", "Chưa có mô hình khả dụng.");
-  if (!p.available) node(card, "p", "Tạm dừng bán mới");
+  const windows = p.windows ?? [
+    { hours: 24, limit: p.daily },
+    { hours: 168, limit: p.weekly },
+  ];
+  for (const w of windows) {
+    if (!w.limit) continue;
+    const span = w.hours === 168 ? t("7 ngày", "7 days") : w.hours + t(" giờ", " hours");
+    node(card, "p", t(span + " gần nhất trong kỳ", "Last " + span + " this period") + " · " + usd(w.limit));
+  }
+  if (!p.models.length) node(card, "p", t("Chưa có mô hình khả dụng.", "No models available."));
+  if (!p.available) node(card, "p", t("Tạm dừng bán mới", "Unavailable for new orders"));
   return card;
 }
 async function refresh() {
@@ -605,19 +660,29 @@ async function refresh() {
   const summary = el("summary"),
     g = a.period;
   summary.replaceChildren();
-  node(summary, "h2", g ? a.plans.find((p) => p.id === g.plan).name : "Chưa có hạn mức trong kỳ này");
+  node(summary, "h2", g ? a.plans.find((p) => p.id === g.plan).name : t("Chưa có hạn mức trong kỳ này", "No active allowance"));
   node(
     summary,
     "p",
     {
-      active: "Đang hoạt động",
-      pending: "Chờ xác minh",
-      past_due: "Thanh toán quá hạn",
-      canceled: "Đã hủy",
-      paused: "Tạm dừng",
-      none: "Chưa đăng ký",
+      active: t("Đang hoạt động", "Active"),
+      pending: t("Chờ xác minh", "Awaiting verification"),
+      past_due: t("Thanh toán quá hạn", "Past due"),
+      canceled: t("Đã hủy", "Canceled"),
+      paused: t("Tạm dừng", "Paused"),
+      none: t("Chưa đăng ký", "No subscription"),
     }[a.state] ?? a.state,
   );
+  const renewal = a.payos?.prepaid || a.subscribed === false || a.state === "canceled" || (a.state === "active" && a.scheduledAction === "cancel")
+    ? t("Không tự gia hạn", "Auto-renewal off")
+    : a.scheduledAction === "pause"
+      ? t("Đã hẹn tạm dừng. Gói có thể tự hoạt động lại.", "A pause is scheduled. Your plan may resume automatically.")
+      : a.state === "paused" || a.scheduledAction === "resume"
+        ? t("Kiểm tra ngày mở lại và khoản thu tiếp theo trên Paddle.", "Check the restart date and next charge on Paddle.")
+        : a.renew && a.nextAt
+          ? t("Gia hạn ", "Renews on ") + date(a.nextAt)
+          : t("Kiểm tra tình trạng gia hạn trên Paddle.", "Check your next billing date on Paddle.");
+  if (!g && a.subscribed && a.state === "paused") node(summary, "p", renewal);
   if (g) {
     const pending = g.pending ?? 0;
     const { committed, percent: pct } = allowanceProgress(g.used, pending, g.allowance);
@@ -628,45 +693,57 @@ async function refresh() {
         " – " +
         date(g.end) +
         " · " +
-        (g.frozen ? "Tạm giữ để kiểm tra" : a.renew ? "Gia hạn " + date(a.nextAt) : "Không tự gia hạn"),
+        (g.frozen ? t("Tạm giữ để kiểm tra", "On hold for review") : renewal),
     );
     const bar = node(summary, "progress", "");
     bar.max = g.allowance;
     bar.value = committed;
-    bar.setAttribute("aria-label", "Đã sử dụng hoặc đang giữ");
+    bar.setAttribute("aria-label", t("Đã sử dụng hoặc đang giữ", "Used or on hold"));
     node(
       summary,
       "p",
-      "Đã chốt " +
+      t("Đã chốt ", "Used ") +
         usd(g.used) +
-        " · Đang giữ " +
+        t(" · Đang giữ ", " · On hold ") +
         usd(pending) +
         " / " +
         usd(g.allowance) +
-        " · Đã dùng hoặc đang giữ " +
+        t(" · Đã dùng hoặc đang giữ ", " · Used or on hold ") +
         pct +
         "%" +
-        " · Còn " +
+        t(" · Còn ", " · Remaining ") +
         usd(g.remaining),
     );
+    for (const w of g.windows ?? []) {
+      const span = w.hours === 168 ? t("7 ngày", "7 days") : w.hours + t(" giờ", " hours");
+      const windowLabel = t(span + " gần nhất · Còn ", "Last " + span + " · Remaining ");
+      const recovery = w.nextAt
+        ? t(" · Bắt đầu phục hồi ", " · Starts to recover ") + new Date(w.nextAt).toLocaleString(t("vi-VN", "en-US"))
+        : "";
+      node(summary, "p", windowLabel + usd(w.remaining) + " / " + usd(w.limit) + recovery);
+    }
     const available = g.spendable ?? g.remaining;
     node(
       summary,
       "p",
-      (a.environment === "live" ? "Hạn mức còn dùng được · " : "Có thể dùng trong bản thử sau các giới hạn cá nhân và thử nghiệm · ") +
+      (a.environment === "live" ? t("Hạn mức còn dùng được · ", "Available now · ") : "Có thể dùng trong bản thử sau các giới hạn cá nhân và thử nghiệm · ") +
         usd(g.frozen || a.state !== "active" ? 0 : available),
     );
     if (g.pending)
-      node(summary, "p", "Đang đối soát " + usd(g.pending) + ". Phần này đang tạm giữ trong hạn mức.");
-    renderAllowanceNotice(summary, pct, node);
-    if (a.nextPlan) node(summary, "p", "Kỳ tiếp theo · " + a.nextPlan);
-    const limit = node(node(summary, "label", "Giới hạn cá nhân cho kỳ này (USD)"), "input", "");
+      node(summary, "p", t("Đang đối soát ", "Reconciling ") + usd(g.pending) + t(". Phần này đang tạm giữ trong hạn mức.", ". This amount is on hold."));
+    renderAllowanceNotice(summary, pct, node, g.noticeAt);
+    if (a.renew) {
+      const next = a.plans.find(p => p.id === (a.nextPlan ?? g.plan));
+      const label = a.nextPlan ? t("Đã yêu cầu chuyển sang ", "Requested for next period · ") : t("Gia hạn với ", "Renew with ");
+      if (next) node(summary, "p", label + monthlyTerms(next));
+    }
+    const limit = node(node(summary, "label", t("Giới hạn cá nhân cho kỳ này (USD)", "Personal limit for this period (USD)")), "input", "");
     limit.type = "number";
     limit.step = "0.01";
     limit.min = "0";
     limit.max = g.allowance / 1e6;
     limit.value = (g.ceiling ?? g.allowance) / 1e6;
-    action(summary, "Lưu giới hạn", async () => {
+    action(summary, t("Lưu giới hạn", "Save limit"), async () => {
       if (limit.value && limit.reportValidity()) {
         await api("budget", { period: g.id, micros: Math.round(limit.valueAsNumber * 1e6) });
         await refresh();
@@ -674,16 +751,17 @@ async function refresh() {
     });
   }
   const waiting = a.paddlePending;
+  el("choose").hidden = !!waiting || (a.subscribed && !a.restart) || a.accepting === false || !a.plans.some(p => p.available);
   if (waiting) {
     const selected = a.plans.find((p) => p.id === waiting.plan);
     const status = node(summary, "p", "");
     status.setAttribute("role", "status");
-    const title = (selected?.name ?? "Gói AI") + " · Paddle. ";
+    const title = (selected ? monthlyTerms(selected) : t("Gói AI", "AI plan")) + " · Paddle. ";
     const advice =
-      "Nếu đã trả tiền, đừng thanh toán lần nữa. Chọn Cập nhật để kiểm tra hoặc liên hệ hỗ trợ kèm mã giao dịch.";
+      t("Nếu đã trả tiền, đừng thanh toán lần nữa. Chọn Cập nhật để kiểm tra hoặc liên hệ hỗ trợ kèm mã giao dịch.", "If you have paid, do not pay again. Select Refresh or contact support with your transaction ID.");
     if (checkingCheckout && polls < 6) {
       status.textContent =
-        title + "Đang chờ máy chủ xác nhận thanh toán. Trang sẽ tự cập nhật. Không thanh toán lại.";
+        title + t("Đang chờ máy chủ xác nhận thanh toán. Trang sẽ tự cập nhật. Không thanh toán lại.", "Waiting for payment confirmation. This page updates automatically. Do not pay again.");
       const wait = [1500, 2500, 4000, 6000, 10000, 15000][polls++];
       checkoutTimer = setTimeout(async () => {
         if (request !== latestRefresh || !checkingCheckout) return;
@@ -691,13 +769,13 @@ async function refresh() {
           await refresh();
         } catch {
           if (status.isConnected && checkingCheckout)
-            status.textContent = title + "Không thể cập nhật. " + advice;
+            status.textContent = title + t("Không thể cập nhật. ", "Could not refresh. ") + advice;
         }
       }, wait);
     } else {
-      status.textContent = title + "Chưa xác nhận kích hoạt. " + advice;
+      status.textContent = title + t("Chưa xác nhận kích hoạt. ", "Activation is pending. ") + advice;
       if (!checkingCheckout && waiting.canResume && selected?.available)
-        action(summary, "Tiếp tục đơn Paddle nếu chưa trả tiền", async () => {
+        action(summary, t("Tiếp tục đơn Paddle nếu chưa trả tiền", "Resume Paddle checkout only if unpaid"), async () => {
           const result = await api("checkout", { plan: selected.id, revision: a.revision });
           location.assign(result.url);
         });
@@ -708,10 +786,10 @@ async function refresh() {
   const paddlePayments = a.payments.some((payment) => payment.currency !== "VND");
   const hasPaddleBilling = a.subscribed && (!a.payments.length || paddlePayments);
   if (!payosPending && !payosPrepaid && (hasPaddleBilling || paddlePayments)) {
-    action(summary, "Hóa đơn và hỗ trợ thanh toán", () => manage("portal"));
+    action(summary, t("Hóa đơn và hỗ trợ thanh toán", "Invoices and billing support"), () => manage("portal"));
     if (a.renew)
-      action(summary, "Hủy gia hạn", () => {
-        if (window.confirm("Ngừng gia hạn và dùng đến hết kỳ đã trả?")) return manage("cancel");
+      action(summary, t("Hủy gia hạn", "Cancel renewal"), () => {
+        if (window.confirm(t("Ngừng gia hạn và dùng đến hết kỳ đã trả?", "Stop renewal and keep access until the end of your paid period?"))) return manage("cancel");
       });
   }
   if (payosPending) {
@@ -732,19 +810,20 @@ async function refresh() {
   }
   const select = el("draft").elements.model;
   el("draft").hidden = !!waiting || !a.models.length;
-  if (!a.models.length) node(summary, "p", "Tạm dừng trợ lý. Chưa có mô hình khả dụng.");
+  el("draft").closest("section").hidden = !!waiting;
+  if (!a.models.length) node(summary, "p", t("Tạm dừng trợ lý. Chưa có mô hình khả dụng.", "The assistant is paused. No models are available."));
   const chosen = select.value;
   select.replaceChildren();
   for (const model of a.models) node(select, "option", model);
   if (a.models.includes(chosen)) select.value = chosen;
   el("plans").replaceChildren();
-  if (a.accepting === false) node(el("plans"), "p", "Tạm dừng nhận đơn và đổi gói. Bạn vẫn có thể quản lý thuê bao hiện tại.");
+  if (a.accepting === false) node(el("plans"), "p", t("Tạm dừng nhận đơn và đổi gói. Bạn vẫn có thể quản lý thuê bao hiện tại.", "New orders and plan changes are paused. You can still manage your subscription."));
   for (const p of a.plans) {
     const card = offerCard(el("plans"), p);
     if (a.accepting === false || !p.available || payosPending || waiting) continue;
     const canBuy = !a.subscribed || a.restart;
     if (canBuy && !payosPrepaid)
-      action(card, a.restart ? "Đăng ký lại qua Paddle" : "Chọn gói qua Paddle", async () =>
+      action(card, a.restart ? t("Đăng ký lại qua Paddle", "Resubscribe via Paddle") : t("Chọn gói qua Paddle", "Choose plan via Paddle"), async () =>
         location.assign((await api("checkout", { plan: p.id, revision: a.revision })).url),
       );
     const payosPrice = a.payos?.prices?.[p.id];
@@ -756,14 +835,13 @@ async function refresh() {
       );
     }
     if (!canBuy && !payosPrepaid && a.renew && p.id !== g?.plan && !a.nextPlan)
-      action(card, "Đổi từ kỳ sau", () => {
+      action(card, t("Đổi từ kỳ sau", "Change next period"), () => {
         if (
           window.confirm(
-            "Gia hạn với " +
-              p.name +
-              " giá $" +
-              p.amount / 100 +
-              "/tháng cộng thuế? Hạn mức hiện tại giữ nguyên.",
+            t("Đổi từ kỳ sau sang ", "Change next period to ") +
+              monthlyTerms(p) +
+              t("? Kỳ hiện tại giữ nguyên. Hạn mức mới chỉ có sau khi thanh toán thành công.",
+                "? Your current period stays the same. The new allowance starts only after payment succeeds."),
           )
         )
           return manage("change", p.id, a.revision);
@@ -808,30 +886,7 @@ async function refresh() {
     });
   const history = el("history");
   history.replaceChildren();
-  for (const p of a.payments)
-    node(
-      history,
-      "p",
-      date(p.start) +
-        " · " +
-        p.plan +
-        " · " +
-        (p.currency === "VND" ? "payOS · " + vnd(p.amount) : (p.invoice ?? "Chờ hóa đơn")) +
-        (p.resolution
-          ? " · " +
-            {
-              partial: "Hoàn một phần",
-              pending: "Đang chờ",
-              review: "Đang kiểm tra",
-              refunded: "Đã hoàn toàn bộ",
-              disputed: "Đang tranh chấp",
-              restored: "Đã khôi phục",
-            }[p.resolution] +
-            " · Còn lại trước thuế $" +
-            p.subtotal / 100
-          : "") +
-        (p.frozen ? " · Tạm giữ" : ""),
-    );
+  for (const p of a.payments) renderReceipt(history, p);
   renderUsage(node(history, "section", ""), a.usage, { node, usd, date });
   el("ops").hidden = !a.admin;
   if (a.admin) renderAdmin(await api("admin"));
@@ -839,7 +894,7 @@ async function refresh() {
 refresh().catch(async (error) => {
   if (new URLSearchParams(location.search).get("logout") === "local")
     authNotice.textContent =
-      "Bạn đã đăng xuất trên máy này. Chưa xác nhận được việc đóng phiên tại dịch vụ tài khoản.";
+      t("Bạn đã đăng xuất trên máy này. Chưa xác nhận được việc đóng phiên tại dịch vụ tài khoản.", "Signed out on this device. We could not confirm sign-out with the account service.");
   else msg(error.message);
   if (view || !el("member").hidden) return;
   try {

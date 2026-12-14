@@ -25,8 +25,6 @@ export function lookupAccounts(s, { field, value, cursor }) {
   )
     throw new Fault(400, "invalid_lookup");
 
-  // Each paid period has a unique (orderId, start). An unpaid order has one
-  // null grant here. Page by this pair so a new arrival cannot shift offsets.
   const rows = s.all(
     `SELECT c.owner,c.orderId,c.subscription,c.retired,c.state,c.revision,c.renew,c.scheduledAction,
       o.currency,o.amount,o.created,COALESCE(p.plan,o.sku) plan,

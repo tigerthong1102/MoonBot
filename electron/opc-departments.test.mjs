@@ -1652,3 +1652,26 @@ it("keeps an accepted trial measurable after verifying an unchanged profile days
     expect(JSON.stringify(calls)).not.toContain("Private ledger");
   } finally { vi.useRealTimers(); }
 });
+
+it("routes a discussion through the approved model after renewing an accepted trial",async()=>{
+  const {store,execute,plan,calls}=await setup();
+  const review=(await store.run(execute)).data;
+  const accepted=(await store.run({...execute,revision:review.revision,action:"kenAccept",checkedFacts:true})).data;
+  const turn={...execute,action:"kenMeet",target:"marketing",model:small,question:"Who checks the copy?",
+    revision:accepted.revision,limit:accepted.objective.limit+1};
+  const count=calls.length;
+  vi.useFakeTimers({toFake:["Date"]});
+  try {
+    vi.setSystemTime(accepted.profile.updatedAt+3*86400000);
+    expect((await store.run(turn)).error).toBe("opc_stale");
+    expect(calls).toHaveLength(count);
+    const verified=(await store.run({action:"verify",id:plan.id,confirm:plan.id,revision:accepted.revision})).data;
+    expect((await store.run(turn)).error).toBe("opc_changed");
+    const after=(await store.run({...turn,revision:verified.revision})).data;
+    expect(after.objective.room).toMatchObject([{status:"answered",target:"marketing"}]);
+    expect(after.objective.status).toBe("accepted");
+    expect(after.objective.source).toBe(accepted.objective.source);
+    expect(calls).toHaveLength(count+1);
+    expect(calls.at(-1).model).toBe(small);
+  } finally { vi.useRealTimers(); }
+});

@@ -1,4 +1,4 @@
-import { splitTranscriptAttachments } from "../src/lib/composer-attachments.ts";
+import { splitTranscriptAttachments } from "../shared/transcript-attachments.ts";
 
 const normalize = (value: string) => value.toLowerCase().normalize("NFD").replace(/([a-z])\p{M}+/gu, "$1").replace(/đ/g, "d").normalize("NFC");
 export const topicKey = (value: string) => normalize(value).replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();

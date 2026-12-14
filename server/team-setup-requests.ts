@@ -1,4 +1,4 @@
-import { splitTranscriptAttachments } from "../src/lib/composer-attachments.ts";
+import { splitTranscriptAttachments } from "../shared/transcript-attachments.ts";
 import { alreadyCovered, topicKey } from "./work-bot-intent.ts";
 import { defaultBotPerson, isDefaultCeo } from "../shared/default-bot.ts";
 import { workBotAvatar, workBotName, workBotPrompt, readWorkBotTopic, workBotTopicForRequest } from "./work-bot-offer.ts";

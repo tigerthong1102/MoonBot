@@ -26,6 +26,8 @@ export function ProviderPills({ instances, exclude, onChoose }: Props & { exclud
     && !exclude?.includes(entry));
   const first = exclude ? [] : firstAis(available).flatMap(({ kind, instance }) =>
     kind === "opencode" ? [] : [{ name: kind === "claude" ? "Claude" : "ChatGPT", instance }]);
+  const claude = available.find(entry => entry.driverKind === "claudeAgent" && entry.access === "api");
+  if (!exclude && claude && !first.some(item => item.name === "Claude")) first.unshift({ name: "Claude", instance: claude });
   const others = shortcuts.flatMap(({ name, drivers }) => {
     const instance = drivers.map((driver) => available.find((entry) => entry.driverKind === driver)).find(Boolean);
     return instance ? [{ name, instance }] : [];

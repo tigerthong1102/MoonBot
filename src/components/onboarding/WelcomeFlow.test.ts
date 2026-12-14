@@ -311,7 +311,7 @@ describe("with no AI working yet", () => {
   it("orders nine signup shortcuts and opens the full setup list in one click", async () => {
     vi.stubGlobal("ogb", { personalAccount: { state: async () => null, onChange: () => () => {} } });
     const drivers = ["kimiAgent", "grokAgent", "claudeAgent", "minimaxCodeAgent", "codex", "mistral", "deepseekAgent", "qwenAgent", "geminiAgent"];
-    f.state = { ...f.state, instances: [notInstalledOpenCode, ...drivers.map(driverKind => ({ ...claude(false), driverKind, instanceId: driverKind }))] };
+    f.state = { ...f.state, instances: [notInstalledOpenCode, ...drivers.map(driverKind => ({ ...claude(false), driverKind, instanceId: driverKind, access: driverKind === "claudeAgent" ? "api" : undefined }))] };
     await show();
     expect([...host.querySelectorAll("[data-provider-grid] button")].map(node => node.lastChild?.textContent)).toEqual([
       "Claude", "ChatGPT", "Gemini", "Grok", "DeepSeek", "Mistral", "Qwen Code", "Kimi", "MiniMax",

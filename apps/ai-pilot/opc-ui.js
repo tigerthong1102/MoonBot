@@ -4,10 +4,10 @@ import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
 import { companyText } from "./opc-copy.js";
 
-export function installCompany({el,api,owner,locale,localOnly=false,privateProfile=false,goalView,goalText}) {
+export function installCompany({el,api,owner,locale,localOnly=false,privateProfile=false,goalView,goalText,localModelPicker}) {
   const panel = el("opc"), content = el("opcContent"), notice = el("opcStatus");
   const label = companyText(locale);
-  const t = key => (privateProfile && goalText?.(locale,key)) || (privateProfile && label(key+"Private")) || (localOnly && label(key+"Local")) || label(key);
+  const t = key => (localOnly && goalText?.(locale,key)) || (privateProfile && label(key+"Private")) || (localOnly && label(key+"Local")) || label(key);
   el("opcTitle").textContent = t("title");
   let generation = 0, access, pending = false;
   function reset(mode) {
@@ -325,18 +325,18 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
         content.append(button(change,()=>request(change,scope)));
       }
       if (!paused) {
-        if (localOnly && !data.stale && !data.remaining?.length) {
+        if (localOnly && localModelPicker && !data.stale && !data.remaining?.length) {
           const kinds=["marketing","sales"].filter(kind=>readyFor(kind,profile) && !tasks.some(task=>task.kind===kind));
           if (kinds.length) {
-            const ai=node("details"), field=node("label",t("installedModel"));
-            const model=node("input");
-            model.placeholder="name:tag";
-            model.autocomplete="off";
-            model.spellcheck=false;
-            field.append(model);
-            ai.append(node("summary",t("useLocal")),node("p",t("localConsent")),field);
-            for (const kind of kinds) ai.append(button(kind+"AI",()=>request("localDraft",
-              {...scope,confirm:id,model:model.value.trim(),kind})));
+            const ai=node("details"),field=node("label",t("kenGoal.installedModel"));
+            const {select,refresh,status,selected}=localModelPicker({node,t,api});
+            field.append(select);
+            ai.append(node("summary",t("useLocal")),node("p",t("localConsent")),field,refresh,status);
+            const actions=kinds.map(kind=>button(kind+"AI",()=>request("localDraft",
+              {...scope,confirm:id,model:selected(),kind})));
+            ai.append(...actions);
+            ai.oninput=()=>{for (const action of actions) action.disabled=!selected();};
+            ai.oninput();
             content.append(ai);
           }
         }

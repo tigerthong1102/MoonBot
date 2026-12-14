@@ -339,12 +339,12 @@ export function PairPhoneSteps({ c, state, ask = null, codeView }: { c: PhoneSet
       {direct && (chooseNetwork || state.routes?.wifi?.on) &&
         <p className="text-[13px] leading-[18px] text-ink-secondary">{wifiNote}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="ui-button ui-button-primary" data-pair-show-code="" disabled={c.busy}
-          onClick={() => showCode(chooseNetwork ? "tailscale" : undefined)}>
-          {chooseNetwork ? t("remote.pairing.tailscale.title") : t("phone.code.createNew")}
-        </button>
-        {chooseNetwork && <button type="button" className="ui-button" data-pair-use-wifi="" disabled={c.busy}
+        {chooseNetwork && <button type="button" className="ui-button ui-button-primary" data-pair-use-wifi="" disabled={c.busy}
           onClick={() => showCode("wifi")}>{t("remote.pairing.wifi.title")}</button>}
+        <button type="button" className={cn("ui-button", !chooseNetwork && "ui-button-primary")} data-pair-show-code="" disabled={c.busy}
+          onClick={() => showCode(chooseNetwork ? "tailscale" : undefined)}>
+          {chooseNetwork ? t("remote.pairing.tailscale.title") : direct && state.routes?.wifi?.on ? t("remote.pairing.wifi.title") : t("phone.code.createNew")}
+        </button>
       </div>
     </>;
   }

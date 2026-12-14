@@ -690,6 +690,10 @@ describe("Add a device, in the page", () => {
     await render();
     await click("[data-add-group=phones]");
     expect($("[data-wifi-trust]")?.textContent).toContain("does not encrypt");
+    const primary = $("[data-pair-use-wifi]")!;
+    expect(primary.classList.contains("ui-button-primary")).toBe(true);
+    expect(primary.nextElementSibling).toBe($("[data-pair-show-code]"));
+    expect($("[data-pair-show-code]")?.classList.contains("ui-button-primary")).toBe(false);
     await click("[data-phone-browser]");
     await click("[data-pair-use-wifi]");
     expect(bridge.setRoute).not.toHaveBeenCalled();

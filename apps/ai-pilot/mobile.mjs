@@ -58,10 +58,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   const canEdit = settings.mobileReminderEditing === true;
   const origin = new URL(settings.mobileOrigin);
   if (origin.origin !== settings.mobileOrigin || origin.protocol !== "https:") throw new Error("Invalid mobile HTTPS origin");
-  const skin = inboxSkinCSS(readFileSync(new URL("../../src/styles.css", import.meta.url), "utf8"));
+  const skin = !settings.commercialOnly && inboxSkinCSS(readFileSync(new URL("../../src/styles.css", import.meta.url), "utf8"));
   const accounts = createControlPlaneClient({ baseURL: settings.accountOrigin, fetchImpl: http });
   const db = ledger.db;
-  const clipboard = stripTypeScriptTypes(readFileSync(new URL("../../src/lib/clipboard-write.ts", import.meta.url), "utf8"));
+  const clipboard = !settings.commercialOnly && stripTypeScriptTypes(readFileSync(new URL("../../src/lib/clipboard-write.ts", import.meta.url), "utf8"));
   const sessions = mobileSessions(db);
   function issueSession(res,owner,...args) {
     return ledger.tx(()=>{
@@ -77,7 +77,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     return opcEntitled(db,owner,settings);
   };
   const deletion=accountDeletion(ledger,accounts);
-  const textSkills = mobileTextSkills();
+  const textSkills = settings.commercialOnly ? new Map() : mobileTextSkills();
   db.exec(`
     BEGIN IMMEDIATE;
     CREATE TABLE IF NOT EXISTS mobile_history_generations(owner TEXT PRIMARY KEY,generation INTEGER NOT NULL);
@@ -367,6 +367,15 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
+      if (settings.commercialOnly && method === "GET") {
+        // This endpoint has no paired computers, wallet, or personal providers.
+        if (path === "/api/bots") return json(200, { bots: [], groups: [] });
+        if (path === "/api/instances") return json(200, { instances: [] });
+        if (path === "/api/account-usage") return json(200, {
+          account: owner, unit: "microUSD", commercial: settings.commercial.usage(owner),
+          available: 0, expires: null, byokTodayUTC: { settled: 0, pending: 0 }, byokPendingBeforeTodayUTC: 0,
+        });
+      }
       if (commercialDraft) {
         if (!settings.commercial || method!=="POST") throw new Fault(404,"not_found");
         if (body.account!==owner) throw new Fault(409,"account_changed");

@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { companionServer, companionSettings } from "./live-companion.mjs";
+import { listenLive } from "./live-listeners.mjs";
 import * as accounts from "./account.mjs";
 import { commercialLedger } from "./checkpoint.mjs";
 import { consumption } from "./consumption.mjs";
@@ -50,25 +52,22 @@ export function liveSettings(env) {
     /^live_[a-zA-Z0-9]+$/.test(config.clientToken), "live_credentials");
   const port = Number(env.AI_COMMERCIAL_PORT ?? 8719);
   check(Number.isInteger(port) && port >= 0 && port <= 65535, "live_port");
-  return { config, management, master, port };
+  return { config, management, master, port, native: companionSettings(config, env, port) };
 }
 
 // Reuse the existing verified account and inference boundaries. A release
 // assembled without the Live account or funding module must stay offline.
-export async function openLive(env, command, mobile) {
+export async function openLive(env, command) {
   check(["check-live", "serve-live"].includes(command), "live_command");
-  const { config, management, master, port } = liveSettings(env);
+  const { config, management, master, port, native } = liveSettings(env);
+  check(arguments.length === 2, "live_command");
   check(typeof accounts.liveAccountServer === "function", "live_account_unavailable");
-  if (mobile) {
-    check(config.accounts === mobile.accountOrigin && mobile.mobileOrigin &&
-      new URL(mobile.mobileOrigin).hostname !== new URL(config.origin).hostname, "mobile_authority");
-  }
   const authority = commercialLedger(env, "serve");
-  let server, finished = false;
+  let server, phone, stopListening, finished = false;
   const finish = () => {
     if (finished) return;
     finished = true;
-    authority.finish();
+    try { phone?.dispose(); } finally { authority.finish(); }
   };
   try {
     const s = periods(authority.ledger, "live", { followWorkspace: true });
@@ -79,6 +78,7 @@ export async function openLive(env, command, mobile) {
     const { payments, owners } = account;
     server = account.server;
     const summary = { environment: "live", revision: s.catalog.read().revision, commercialGo: false };
+    if (native) phone = await companionServer(native, consumption(s, ai, owners));
     if (command === "check-live") {
       const { routes } = await payments.preflight();
       finish();
@@ -97,26 +97,19 @@ export async function openLive(env, command, mobile) {
       }, () => { routes = []; }).finally(() => { checking = undefined; });
     };
     ai.recurring = recurring(s, ai, { ...config, owners }, master);
-    const companion = mobile && consumption(s, ai, owners);
-    await new Promise((resolve, reject) => {
-      server.once("error", reject);
-      server.listen(port, "127.0.0.1", () => {
-        server.off("error", reject);
-        resolve();
-      });
-    });
-    if (mobile) mobile.commercial = companion;
+    const endpoints = [{ server, port }];
+    if (phone) endpoints.push({ server: phone.server, port: native.port });
+    stopListening = await listenLive(endpoints);
     const stopWorkers = startWorkers(ai, payments, update);
     let closing;
     const close = () => closing ??= (async () => {
-      if (mobile && mobile.commercial === companion) delete mobile.commercial;
-      await Promise.all([stopWorkers(), checking, new Promise((resolve, reject) =>
-        server.close((error) => error ? reject(error) : resolve()))]);
+      await Promise.all([stopListening(), stopWorkers(), checking]);
       finish();
     })();
-    return { ...summary, checkoutPaused, listening: true, port: server.address().port, close };
+    return { ...summary, checkoutPaused, listening: true, port: server.address().port,
+      mobilePort: phone?.server.address().port, close };
   } catch (error) {
-    if (server?.listening) await new Promise((resolve) => server.close(resolve));
+    await stopListening?.();
     finish();
     throw error;
   }
@@ -137,7 +130,7 @@ if (import.meta.main) {
     }
     console.log(JSON.stringify(summary));
   } catch (error) {
-    const allowed = /^(?:live_(?:configuration|credentials|command|origin|port|account_unavailable|funding_required|accounts)|checkpoint_(?:state|unavailable|configuration|generation)|funding_(?:low|unknown|policy)|merchant_[a-z_]+|domain_unapproved|renewal_shortfall|model_unavailable|wrong_environment|EADDRINUSE)$/;
+    const allowed = /^(?:live_(?:mobile_origin|mobile_port|mobile_unavailable|listener|configuration|credentials|command|origin|port|account_unavailable|funding_required|accounts)|checkpoint_(?:state|unavailable|configuration|generation)|funding_(?:low|unknown|policy)|merchant_[a-z_]+|domain_unapproved|renewal_shortfall|model_unavailable|wrong_environment|EADDRINUSE)$/;
     console.error(allowed.test(error.message) ? error.message : "live_start_failed");
     process.exitCode = 1;
   }

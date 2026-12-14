@@ -222,6 +222,25 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot/messages")
     }
 
+    func testPaidChatContinuationIsBoundToAccountPlanAndTask() async throws {
+        let plan = #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":0,"remaining":70,"active":true,"models":["small"]}"#
+        let json = #"{"task":"example","steps":1,"done":false,"continuation":"sealed","account":"alice","reply":"OK","commercial":"# + plan + "}"
+        let prior = try JSONDecoder().decode(CompanionClient.PlanTurn.self, from: Data(json.utf8))
+        let response = json.replacingOccurrences(of: #""steps":1"#, with: #""steps":2"#)
+        ApprovalRequestStub.responseBody = Data(response.utf8)
+        let turn = try await client.planChat(account: "alice", plan: prior.commercial, model: "small", text: "More", prior: prior)
+        XCTAssertEqual(turn.steps, 2)
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/commercial-work")
+        let body = try JSONSerialization.jsonObject(with: XCTUnwrap(ApprovalRequestStub.capturedBody)) as? [String: Any]
+        XCTAssertEqual(body?["step"] as? Int, 1)
+        XCTAssertEqual(body?["continuation"] as? String, "sealed")
+        ApprovalRequestStub.responseBody = Data(response.replacingOccurrences(of:"example",with:"another").utf8)
+        do {
+            _ = try await client.planChat(account: "alice", plan: prior.commercial, model: "small", text: "More", prior: prior)
+            XCTFail("Wrong task")
+        } catch is URLError {}
+    }
+
     func testCommercialUsageAndDraft() async throws {
         let plan = #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"active":true,"models":["small"]}"#
         let body = #"{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":"# + plan + "}"

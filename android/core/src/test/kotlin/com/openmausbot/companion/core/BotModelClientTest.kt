@@ -32,6 +32,23 @@ class BotModelClientTest {
     }
 
     @Test
+    fun planChatRequiresBoundAccountAndTask() = runBlocking {
+        val grant = CompanionClient.PlanUsage("p","Plus",1234,100,30,0,70,true,listOf("small"))
+        val prior = CompanionClient.PlanTurn("alice","t",1,false,"Hi",grant,"sealed")
+        val answer = """{"task":"t","account":"alice","steps":2,"done":false,"continuation":"next","reply":"OK","commercial":{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":0,"remaining":70,"active":true,"models":["small"]}}"""
+        server.enqueue(json(answer))
+        assertEquals("next",client.planChat("alice",grant,"small","Hello",prior).continuation)
+        val request = server.takeRequest()
+        assertEquals("/api/commercial-work",request.path)
+        val sent = CompanionJson.parseToJsonElement(request.body.readUtf8()).jsonObject
+        assertEquals("1",sent["step"].toString())
+        assertEquals("\"sealed\"",sent["continuation"].toString())
+        server.enqueue(json(answer.replace("alice","bob")))
+        assertFailsWith<Exception> { client.planChat("alice",grant,"small","Hello",prior) }
+        Unit
+    }
+
+    @Test
     fun planDraftRequiresMatchingAccount() = runBlocking {
         val plan = """{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"active":true,"models":["small"]}"""
         server.enqueue(json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":$plan}"""))

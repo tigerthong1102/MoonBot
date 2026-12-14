@@ -847,6 +847,30 @@ class CompanionClient(
     }
 
     @Serializable
+    data class PlanTurn(
+        val account: String, val task: String, val steps: Int, val done: Boolean, val reply: String,
+        val commercial: PlanUsage, val continuation: String? = null,
+    )
+
+    suspend fun planChat(account: String, plan: PlanUsage, model: String, text: String, prior: PlanTurn?): PlanTurn {
+        val step = prior?.steps ?: 0
+        require(account.isNotBlank() && plan.active && plan.remaining > 0 && model in plan.models)
+        require(step in 0..29 && text.isNotBlank() && text.toByteArray().size <= 6000)
+        require(prior == null || prior.account == account && prior.commercial.period == plan.period && !prior.done)
+        val task = prior?.task ?: java.util.UUID.randomUUID().toString()
+        val request = makeRequest("POST", "/api/commercial-work", body = buildJsonObject {
+            put("account", account); put("period", plan.period); put("operation", "step"); put("kind", "chat")
+            put("task", task); put("step", step); put("model", model); put("text", text); put("budget", 50000)
+            prior?.continuation?.let { put("continuation", it) }
+        })
+        val result: PlanTurn = send(request, twinRequestClient(300).newBuilder().retryOnConnectionFailure(false).build())
+        require(result.account == account && result.task == task && result.steps == step + 1)
+        require(result.commercial.period == plan.period && result.reply.isNotBlank())
+        require(result.done || !result.continuation.isNullOrBlank())
+        return result
+    }
+
+    @Serializable
     data class PlanReply(val account: String, val id: String, val reply: String, val commercial: PlanUsage)
 
     suspend fun planReply(account: String, plan: PlanUsage, model: String, text: String, id: String): PlanReply {

@@ -113,6 +113,21 @@
             <button>Gửi cho AI</button> <small>Kiểm tra lại trước khi sử dụng. AI không tự gửi cho khách.</small>
           </form>
         </section>
+        <details id="recurring" hidden>
+          <summary>Lên lịch cho AI</summary>
+          <p id="scheduleInfo"></p>
+          <form id="schedule">
+            <label
+              >Việc cần làm mỗi ngày<textarea name="instruction" required rows="3" maxlength="2000"></textarea>
+            </label>
+            <label>Giờ chạy<input type="time" name="time" required /></label>
+            <label
+              >Số lần trong kỳ này<input type="number" min="1" max="3" name="runs" required value="1"
+            /></label>
+            <button>Xem mức chi tối đa</button>
+          </form>
+          <div id="schedules"></div>
+        </details>
         <h2>Chọn gói hằng tháng</h2>
         <p>
           Thanh toán thử qua Paddle. Giá USD chưa gồm thuế. Tự gia hạn mỗi tháng cho đến khi hủy. Hạn mức chỉ dùng

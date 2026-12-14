@@ -110,6 +110,7 @@ export function inferenceFixture(store) {
         usage: { cost: options.noCost ? undefined : 0.0000033, is_byok: false },
         choices: [
           {
+            finish_reason: options.truncated ? "length" : "stop",
             message: body.tools
               ? {
                   content: null,

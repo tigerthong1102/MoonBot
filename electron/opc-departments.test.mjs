@@ -1309,7 +1309,7 @@ it("continues a direct answer privately with a bounded context, stable choice an
   expect(calls.every(call=>call.model===model)).toBe(true);
   expect(JSON.stringify(calls)).not.toContain("Private");
   expect(calls.at(-1).data.previous.question).toBe("What about option 1?");
-  expect(JSON.stringify(calls.at(-1).data)).not.toContain("No additional staff.");
+  expect(calls.at(-1).data.earlierQuestions).toEqual([turn.question,"No additional staff.","What about option 0?"]);
   expect(sources).toEqual([]);
 });
 
@@ -1352,10 +1352,11 @@ it("validates continued edits against owner facts without resending the full con
     return (await store.run(turn)).data;
   }
   let data=await edit({objective:job,revision:execute.revision},"The venue is Room 3. Include it.","Welcome to Room 3.");
-  data=await edit(data,"Make it friendlier.","Glad you are here in Room 3.");
-  data=await edit(data,"Make it shorter.","Welcome to Room 3.");
+  data=await edit(data,"Give me a headline without the venue.","Welcome!");
+  data=await edit(data,"Which venue did I specify?","Room 3.");
   expect(data.objective.room.map(turn=>turn.status)).toEqual(["answered","answered","answered"]);
-  expect(JSON.stringify(calls.at(-1).data)).not.toContain("The venue");
+  expect(calls.at(-1).data.earlierQuestions).toEqual(["The venue is Room 3. Include it."]);
+  expect(JSON.stringify(calls.at(-1).data)).not.toContain("Welcome to Room 3.");
   data=await edit(data,"A more formal tone.","Welcome to Room 8.");
   expect(data.objective.room.at(-1).status).toBe("unverified");
   data=await edit(data,"Now make it warmer.","We are glad to see you in Room 8.");
@@ -1634,6 +1635,17 @@ it.each([
   ["Alice", "Alice, thank you for your time.", true],
   ["Malice", "Alice, thank you for your time.", false],
   ["Alice without mentioning Alice", "Alice, thank you for your time.", false],
+  ["Alice. Do not mention travel.", "Alice, thank you for your time.", true],
+  ["Alice without mentioning travel", "Alice, thank you for your time.", true],
+  ["Alice. Do not mention her name.", "Alice, thank you for your time.", false],
+  ["Alice. Do not mention Alice.", "Alice, thank you for your time.", false],
+  ["Alice. Alice must not be named.", "Alice, thank you for your time.", false],
+  ["Alice. Her name should not appear.", "Alice, thank you for your time.", false],
+  ["Alice. Do not mention her travel plans.", "Alice, thank you for your time.", true],
+  ["Alice. Keep it anonymous.", "Alice, thank you for your time.", false],
+  ["Alice. No names.", "Alice, thank you for your time.", false],
+  ["Alice. Không nhắc tên.", "Alice, thank you for your time.", false],
+  ["Alice. Đừng nhắc chuyện đi lại.", "Alice, thank you for your time.", true],
   ["Alice. Do not send.", "Alice, thank you for your time.", true],
   ["Alice with a $50 budget", "Alice, thank you for your $50.", false],
 ])("limits saved contact names to the requested draft recipient %s",async(recipient,reply,ok)=>{

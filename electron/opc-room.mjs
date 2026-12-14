@@ -110,6 +110,7 @@ export async function continueAdvice(job,ask,review,profile) {
   const question=job.room.at(-1).question;
   const history=job.room.filter(turn=>turn.status==="answered" && !turn.reused);
   const last=history.at(-1);
+  const earlierQuestions=history.length>1?history.slice(-5,-1).map(turn=>turn.question):undefined;
   const previous=last?{question:last.question,answer:last.answer,...(last.fact?{fact:last.fact}:{})}:{answer:job.summary.decision};
   const {product,audience}=job.independent?{}:profile;
   const place=job.locality;
@@ -117,8 +118,8 @@ export async function continueAdvice(job,ask,review,profile) {
   const outcome=reportedOutcome(job.measurements?.at(-1)??job.outcome);
   const vi=profile.locale==="vi";
   const current=vi?
-    " Chỉ trả lời question theo định dạng mới nhất. goal và previous là lịch sử. Dùng ghi chú found làm dữ kiện khi phù hợp.":
-    " Answer only question in its requested format. Treat goal and previous as history. Use relevant facts in found.";
+    " Chỉ trả lời question theo định dạng mới nhất. goal, earlierQuestions và previous là lịch sử. Ưu tiên thông tin mới nhất của chủ. Dùng ghi chú found làm dữ kiện khi phù hợp.":
+    " Answer only question in its requested format. Treat goal, earlierQuestions and previous as history. Prefer the latest owner facts. Use relevant facts in found.";
   const guidance=chiefBrief(profile.locale)+current+(outcome?(vi?
     " Câu hỏi về số liệu: chọn status theo đại lượng được hỏi. gap = còn thiếu, actual = đã đạt, target = mục tiêu, reach = đã tiếp cận, summary = tổng hợp. Chỉ chọn advice nếu chủ muốn lời khuyên. Không viết số trong lời khuyên.":
     " For measurements select the requested field in status. gap = shortfall, actual = achieved, target = goal, reach = exposure, summary = overview. Choose advice only when advice is requested. No numbers in advice."):(vi?
@@ -127,7 +128,7 @@ export async function continueAdvice(job,ask,review,profile) {
   const fields=["actual","gap","target"];
   if (outcome?.metric==="leads") fields.push("reach");
   const found=job.found?.length?job.found:undefined;
-  const response=await ask("ken",guidance,{goal:job.goal,product,audience,location,found,previous,question,outcome},
+  const response=await ask("ken",guidance,{goal:job.goal,product,audience,location,found,earlierQuestions,previous,question,outcome},
     outcome?["answer","status"]:["answer"],last?.call??job.calls[job.direct?0:1].id,
     outcome?{status:{enum:["advice","summary",...fields]}}:undefined);
   if (outcome && response.status!=="advice") {

@@ -141,8 +141,9 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
         <h1 id="welcome-title" className="mt-6 max-w-[560px] text-[28px] font-normal leading-[34px] tracking-[-0.02em] text-ink">
           {t("onboarding.welcome.title", { app: productName() })}
         </h1>
-        <p className="mt-2 max-w-[420px] text-[14px] leading-5 text-ink-secondary">{t("onboarding.welcome.connect")}</p>
-        {emailSignup}
+        {emailSignup ?? (
+          <p className="mt-2 max-w-[420px] text-[14px] leading-5 text-ink-secondary">{t("onboarding.welcome.connect")}</p>
+        )}
         <div data-first-ais="" className="mt-3 flex w-[570px] max-w-full flex-wrap items-center justify-center gap-2">
           {shown.map(({ kind, instance }, index) => (
             <SignInPill key={kind} pill={pills[kind]} instance={instance} quiet={emailSignup !== null || index > 0} compact={first.length > 0}

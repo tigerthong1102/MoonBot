@@ -258,6 +258,7 @@ describe("with no AI working yet", () => {
     await show();
     expect(host.querySelectorAll("[data-primary]")).toHaveLength(1);
     expect(text()).toContain("Sign up with email");
+    expect(text()).not.toContain("Connect an AI to start.");
     expect(button("Claude")).toBeDefined();
     expect(text()).toContain("Or connect with");
     expect(sendCode).not.toHaveBeenCalled();
@@ -277,6 +278,7 @@ describe("with no AI working yet", () => {
     expect(f.onDone).not.toHaveBeenCalled();
     expect(host.querySelector("input[name=email]")).toBeNull();
     expect(text()).not.toContain("Or connect with");
+    expect(text()).toContain("Connect an AI to start.");
     expect(button("Claude")).toBeDefined();
   });
 

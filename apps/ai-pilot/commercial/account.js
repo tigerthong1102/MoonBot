@@ -1,5 +1,6 @@
+import { rateEditor } from "./rate-ui.js";
 import { vnd, payos, payosRateSettings } from "./payos-ui.js";
-import { allowanceProgress, renderAllowanceNotice, renderSandboxExposure, renderUsage } from "./usage-ui.js";
+import { noticeSettings, allowanceProgress, renderAllowanceNotice, renderSandboxExposure, renderUsage } from "./usage-ui.js";
 import { routinePanel } from "./recurring-ui.js";
 import { workPanel, populateModels } from "./work-ui.js";
 import { accountLookup } from "./account-lookup-ui.js";
@@ -17,6 +18,9 @@ const node = (parent, tag, text) => {
   return e;
 };
 const errors = {
+  subscription_changed: "Thông tin thuê bao đã thay đổi. Hãy cập nhật và xem lại trước khi xác nhận.",
+  stale_notices: "Mốc cảnh báo vừa thay đổi. Hãy tải lại trước khi lưu.",
+  invalid_notices: "Nhập ba số nguyên tăng dần từ 1 đến 99.",
   invalid_otp: "Mã không đúng hoặc đã hết hạn. Kiểm tra mã mới nhất hoặc gửi lại mã.",
   invalid_email: "Kiểm tra lại địa chỉ email.",
   otp_limited: "Bạn đã yêu cầu mã nhiều lần. Vui lòng chờ một phút rồi thử lại.",
@@ -58,6 +62,7 @@ const errors = {
   payos_review: "Đang đối soát đơn payOS. Không thanh toán lại.",
   payos_unavailable: "Chưa xác nhận được trạng thái từ payOS. Kiểm tra đơn trước khi thử lại.",
   invalid_vnd: "Giá VND không hợp lệ. Hãy cập nhật bảng giá.",
+  checkout_domain: "Chưa mở được trang thanh toán. Kiểm tra đơn trước khi tiếp tục.",
   checkout_in_review: "Đơn đang chờ kiểm tra. Không thanh toán lại.",
 };
 let checkingCheckout = new URLSearchParams(location.search).get("checkout") === "returned";
@@ -94,6 +99,15 @@ window.addEventListener("pageshow", (event) => {
     location.reload();
   }
 });
+async function checkoutRequest(path, data) {
+  const ticket = epoch;
+  try {
+    return await api(path, data);
+  } catch (error) {
+    if (ticket === epoch && view) await refresh();
+    throw error;
+  }
+}
 async function api(path, data = {}, onDelta) {
   const ticket = epoch;
   const response = await fetch("/" + path, {
@@ -266,12 +280,95 @@ bind(
   },
   "submit",
 );
-async function manage(action, plan, revision) {
-  const { url } = await api("manage", { action, plan, revision });
+function dollars(cents) {
+  return "$" + (cents / 100).toFixed(cents % 100 ? 2 : 0);
+}
+function monthlyTerms(p) {
+  return p.name + " · " + dollars(p.amount) + "/tháng trước thuế · Hạn mức AI " + usd(p.allowance);
+}
+function renderReceipt(parent, p) {
+  if (p.currency === "VND") {
+    node(parent, "p", date(p.start) + " · " + p.plan + " · payOS · " + vnd(p.amount) + (p.frozen ? " · Tạm giữ" : ""));
+    return;
+  }
+  const card = node(parent, "article", "");
+  card.className = "receipt";
+  node(card, "strong", p.name ?? p.plan);
+  node(card, "small", date(p.start) + " · " + (p.invoice ?? "Chờ hóa đơn"));
+  const lines = node(card, "dl", "");
+  function line(label, cents) {
+    node(lines, "dt", label);
+    node(lines, "dd", dollars(cents));
+  }
+  if (Number.isSafeInteger(p.amount)) {
+    line("Giá trước thuế", p.amount);
+    if (Number.isSafeInteger(p.tax)) {
+      line("Thuế", p.tax);
+      line("Tổng ban đầu", p.amount + p.tax);
+    }
+  }
+  if (p.resolution) {
+    const label = {
+      partial: "Hoàn một phần",
+      pending: "Đang chờ",
+      review: "Đang kiểm tra",
+      refunded: "Đã hoàn toàn bộ",
+      disputed: "Đang tranh chấp",
+      restored: "Đã khôi phục",
+    }[p.resolution];
+    node(card, "strong", label ?? "Đang kiểm tra");
+    if (["partial", "refunded", "restored"].includes(p.resolution) && Number.isSafeInteger(p.subtotal)) {
+      if (Number.isSafeInteger(p.retainedTax)) {
+        node(card, "p", "Còn lại " + dollars(p.subtotal + p.retainedTax) + " (đã gồm thuế)");
+      } else node(card, "p", "Còn lại trước thuế " + dollars(p.subtotal));
+    }
+  }
+  if (p.frozen) node(card, "p", "Tạm giữ");
+}
+async function manage(action, account, plan) {
+  const { url } = await api("manage", {
+    action,
+    plan: plan?.id,
+    amount: plan?.amount,
+    revision: account?.revision,
+    subscriptionView: account?.subscriptionView,
+  });
   if (url) location.assign(url);
   else await refresh();
 }
+function commissionRow(root, row) {
+  const card = node(root, "article", "");
+  card.className = "receipt";
+  const label = {
+    approved: "Đã duyệt",
+    pending: "Chờ duyệt",
+    withheld: "Tạm giữ",
+    recover: "Cần đối soát",
+    paid: "Đã chi",
+  }[row.state] ?? "Chờ xác minh";
+  node(card, "strong", label + " · " + dollars(row.amount));
+  const policy = row.policy == null ? "Chờ xác minh chính sách" : "Chính sách " + row.policy;
+  node(card, "small", policy + " · " + row.n + " khoản");
+  if (row.recorded != null) node(card, "p", "Đã ghi nhận chi " + dollars(row.recorded));
+  if (row.state !== "approved") return;
+  if (row.minimumCents == null || !Array.isArray(row.methods)) {
+    node(card, "small", "Chưa xác định điều kiện chi trả.");
+    return;
+  }
+  const gap = row.minimumCents - row.amount;
+  const status = gap > 0 ? "Còn thiếu " + dollars(gap) : "Đã đạt mức tối thiểu";
+  node(card, "p", status + " · Tối thiểu " + dollars(row.minimumCents) + " mỗi đợt");
+  if (row.n > 500) node(card, "small", "Mỗi đợt tối đa 500 khoản và phải đạt mức tối thiểu riêng.");
+  const labels = { bank_transfer: "Chuyển khoản", paypal: "PayPal" };
+  const methods = row.methods.map((method) => labels[method]).filter(Boolean);
+  node(
+    card,
+    "small",
+    methods.length ? "Xét chi thủ công · " + methods.join(", ") : "Tạm dừng chi trả theo chính sách này.",
+  );
+}
 function referralSettings(root, terms, control) {
+  if (!terms) return;
   const section = node(root, "details", "");
   node(section, "summary", "Chính sách giới thiệu · phiên bản " + terms.version);
   node(
@@ -341,38 +438,7 @@ function catalogSettings(root, data, control) {
       else input.value = value ?? "";
       return input;
     }
-    const rate = node(group, "details", "");
-    node(rate, "summary", "Đổi giá và hạn mức cho khách mới");
-    const entry = (title, value) => {
-      const input = node(node(rate, "label", title), "input", "");
-      input.value = value;
-      return input;
-    };
-    const price = entry("Mã giá Paddle mới (pri_…)", "");
-    const monthly = entry("Giá tháng USD trước thuế", String(p.amount / 100));
-    const credits = entry("Hạn mức AI mỗi tháng (USD)", String(p.allowance / 1e6));
-    action(rate, "Xác nhận riêng giá và hạn mức", async () => {
-      const dollars = (input, scale) => {
-        const str = input.value.trim().replace(",", ".");
-        if (!/^[0-9]{1,6}([.][0-9]{1,2})?$/.test(str) || Number(str) <= 0)
-          throw Error("Nhập số USD dương với tối đa hai chữ số thập phân.");
-        return Math.round(Number(str) * scale);
-      };
-      const amount = dollars(monthly, 100),
-        allowance = dollars(credits, 1e6);
-      if (
-        !window.confirm(
-          p.name +
-            " · " +
-            usd(amount * 10000) +
-            "/tháng · hạn mức AI " +
-            usd(allowance) +
-            ". Chỉ lưu thay đổi này cho hợp đồng mới. Các chỉnh sửa khác chưa lưu sẽ mất.",
-        )
-      )
-        return;
-      await control("rate", revision, { rate: { plan: p.id, price: price.value.trim(), amount, allowance } });
-    });
+    rateEditor(group, p, (rate) => control("rate", revision, { rate }), { node, action });
     const name = field("Tên gói", p.name, "text");
     const available = field("Mở bán", p.available, "checkbox");
     const follow = field("Tất cả mô hình tương thích của workspace, kể cả mô hình mới", p.models.includes("*"), "checkbox");
@@ -478,7 +544,7 @@ function renderAdmin(data) {
   node(
     root,
     "p",
-    "Doanh thu thử trước thuế " +
+    (data.environment === "live" ? "Doanh thu trước thuế " : "Doanh thu thử trước thuế ") +
       cents(f.gross) +
       " · Sau điều chỉnh " +
       cents(f.retained) +
@@ -543,6 +609,7 @@ function renderAdmin(data) {
   }
   catalogSettings(root, data, control);
   if (data.payosRates) payosRateSettings(root, data.payosRates, data.catalog.revision, control, node, action);
+  if (data.notices) noticeSettings(root, data.notices, { node, action, control });
   referralSettings(root, data.policy, control);
   const subject = node(root, "input", "");
   subject.placeholder = "owner:ID, model:ID, mã giao dịch hoặc mã lần chạy";
@@ -591,7 +658,13 @@ function renderAdmin(data) {
   })) {
     const section = node(root, "details", "");
     node(section, "summary", title + " (" + data[key].length + ")");
-    for (const row of data[key]) node(section, "pre", JSON.stringify(row, null, 2));
+    for (const row of data[key]) {
+      node(section, "pre", JSON.stringify(row, null, 2));
+      if (key === "events" && row.retryable)
+        action(section, "Đối soát lại với Paddle · " + row.id, () =>
+          control("retryPayment", row.id, { attempts: row.attempts }),
+        );
+    }
   }
 }
 function offerCard(parent, p) {
@@ -694,13 +767,17 @@ async function refresh() {
     node(
       summary,
       "p",
-      "Có thể dùng trong bản thử sau các giới hạn cá nhân và thử nghiệm · " +
+      (a.environment === "live" ? "Hạn mức còn dùng được · " : "Có thể dùng trong bản thử sau các giới hạn cá nhân và thử nghiệm · ") +
         usd(g.frozen || a.state !== "active" ? 0 : available),
     );
     if (g.pending)
       node(summary, "p", "Đang đối soát " + usd(g.pending) + ". Phần này đang tạm giữ trong hạn mức.");
-    renderAllowanceNotice(summary, pct, node);
-    if (a.nextPlan) node(summary, "p", "Kỳ tiếp theo · " + a.nextPlan);
+    renderAllowanceNotice(summary, pct, node, g.noticeAt);
+    if (a.renew) {
+      const next = a.plans.find((p) => p.id === (a.nextPlan ?? g.plan));
+      if (next)
+        node(summary, "p", (a.nextPlan ? "Đã yêu cầu chuyển sang " : "Gia hạn với ") + monthlyTerms(next));
+    }
     const limit = node(node(summary, "label", "Giới hạn cá nhân cho kỳ này (USD)"), "input", "");
     limit.type = "number";
     limit.step = "0.01";
@@ -719,7 +796,7 @@ async function refresh() {
     const selected = a.plans.find((p) => p.id === waiting.plan);
     const status = node(summary, "p", "");
     status.setAttribute("role", "status");
-    const title = (selected?.name ?? "Gói AI") + " · Paddle. ";
+    const title = (selected ? monthlyTerms(selected) : "Gói AI") + " · Paddle. ";
     const advice =
       "Nếu đã trả tiền, đừng thanh toán lần nữa. Chọn Cập nhật để kiểm tra hoặc liên hệ hỗ trợ kèm mã giao dịch.";
     if (checkingCheckout && polls < 6) {
@@ -739,8 +816,14 @@ async function refresh() {
       status.textContent = title + "Chưa xác nhận kích hoạt. " + advice;
       if (!checkingCheckout && waiting.canResume && selected?.available)
         action(summary, "Tiếp tục đơn Paddle nếu chưa trả tiền", async () => {
-          const result = await api("checkout", { plan: selected.id, revision: a.revision });
+          const result = await checkoutRequest("checkout", { plan: selected.id, revision: a.revision, checkoutGeneration: a.checkoutGeneration, checkoutView: a.checkoutView });
           location.assign(result.url);
+        });
+      if (!checkingCheckout && a.checkoutView)
+        action(summary, "Hủy đơn chưa thanh toán", async () => {
+          if (!window.confirm(title + "Hủy đơn này để chọn lại gói? Nếu đã trả tiền, hãy quay lại và cập nhật trạng thái.")) return;
+          await checkoutRequest("cancel-checkout", { checkoutView: a.checkoutView });
+          await refresh();
         });
     }
   }
@@ -752,7 +835,7 @@ async function refresh() {
     action(summary, "Hóa đơn và hỗ trợ thanh toán", () => manage("portal"));
     if (a.renew)
       action(summary, "Hủy gia hạn", () => {
-        if (window.confirm("Ngừng gia hạn và dùng đến hết kỳ đã trả?")) return manage("cancel");
+        if (window.confirm("Ngừng gia hạn và dùng đến hết kỳ đã trả?")) return manage("cancel", a);
       });
   }
   if (payosPending) {
@@ -781,13 +864,14 @@ async function refresh() {
   select.onchange = updateDraft;
   updateDraft();
   el("plans").replaceChildren();
+  if (a.accepting === false) node(el("plans"), "p", "Tạm dừng nhận đơn và đổi gói. Bạn vẫn có thể quản lý thuê bao hiện tại.");
   for (const p of a.plans) {
     const card = offerCard(el("plans"), p);
-    if (!p.available || payosPending || waiting) continue;
+    if (a.accepting === false || !p.available || payosPending || waiting) continue;
     const canBuy = !a.subscribed || a.restart;
     if (canBuy && !payosPrepaid)
       action(card, a.restart ? "Đăng ký lại qua Paddle" : "Chọn gói qua Paddle", async () =>
-        location.assign((await api("checkout", { plan: p.id, revision: a.revision })).url),
+        location.assign((await checkoutRequest("checkout", { plan: p.id, revision: a.revision, checkoutGeneration: a.checkoutGeneration })).url),
       );
     const payosPrice = a.payos?.prices?.[p.id];
     if (canBuy && !payosPrepaid && Number.isSafeInteger(payosPrice) && payosPrice > 0) {
@@ -801,24 +885,23 @@ async function refresh() {
       action(card, "Đổi từ kỳ sau", () => {
         if (
           window.confirm(
-            "Gia hạn với " +
-              p.name +
-              " giá $" +
-              p.amount / 100 +
-              "/tháng cộng thuế? Hạn mức hiện tại giữ nguyên.",
+            "Đổi từ kỳ sau sang " +
+              monthlyTerms(p) +
+              "? Kỳ hiện tại giữ nguyên. Hạn mức mới chỉ có sau khi thanh toán thành công.",
           )
         )
-          return manage("change", p.id, a.revision);
+          return manage("change", a, p);
       });
   }
   const ref = el("referral");
   ref.replaceChildren();
-  node(ref, "p", location.origin + "/?ref=" + a.code);
+  ref.parentElement.hidden = a.environment === "live";
+  if (a.code) node(ref, "p", location.origin + "/?ref=" + a.code);
   const terms = a.referralTerms;
   node(
     ref,
     "p",
-    "Phiên bản " +
+    "Lượt giới thiệu mới · Chính sách " +
       terms.version +
       " · 10% doanh thu đủ điều kiện trong " +
       terms.periods +
@@ -830,49 +913,17 @@ async function refresh() {
       terms.minimumCents / 100 +
       " mỗi đợt. Không trả tiền tự động. Đơn payOS chưa áp dụng hoa hồng.",
   );
-  for (const r of a.referrals)
-    node(
-      ref,
-      "p",
-      r.state +
-        " · " +
-        r.n +
-        " · $" +
-        r.amount / 100 +
-        (r.recorded == null ? "" : " · Đã ghi nhận chi $" + r.recorded / 100),
-    );
+  if (a.referrals.length) node(ref, "p", "Mỗi đợt chi chỉ cộng các khoản đã duyệt cùng phiên bản chính sách.");
+  for (const row of a.referrals) commissionRow(ref, row);
   const code = new URLSearchParams(location.search).get("ref");
-  if (code && !a.attributed && a.state === "none")
+  if (a.environment !== "live" && code && !a.attributed && a.state === "none")
     action(ref, "Xác nhận người giới thiệu", async () => {
       await api("referral", { code, version: terms.version });
       await refresh();
     });
   const history = el("history");
   history.replaceChildren();
-  for (const p of a.payments)
-    node(
-      history,
-      "p",
-      date(p.start) +
-        " · " +
-        p.plan +
-        " · " +
-        (p.currency === "VND" ? "payOS · " + vnd(p.amount) : (p.invoice ?? "Chờ hóa đơn")) +
-        (p.resolution
-          ? " · " +
-            {
-              partial: "Hoàn một phần",
-              pending: "Đang chờ",
-              review: "Đang kiểm tra",
-              refunded: "Đã hoàn toàn bộ",
-              disputed: "Đang tranh chấp",
-              restored: "Đã khôi phục",
-            }[p.resolution] +
-            " · Còn lại trước thuế $" +
-            p.subtotal / 100
-          : "") +
-        (p.frozen ? " · Tạm giữ" : ""),
-    );
+  for (const p of a.payments) renderReceipt(history, p);
   renderUsage(node(history, "section", ""), a.usage, { node, usd, date });
   el("ops").hidden = !a.admin;
   if (a.admin) renderAdmin(await api("admin"));

@@ -34,6 +34,7 @@ export function consumption(s, ai, owners) {
       name: p.name,
       end: g.end,
       allowance: g.credits,
+      noticeAt: s.noticeAt(g),
       used: g.spent - g.pending,
       pending: g.pending,
       remaining: Math.max(0, g.credits - g.spent),

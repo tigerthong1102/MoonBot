@@ -339,7 +339,7 @@ it("treats a checkout return as a bounded read-only wait and displays the verifi
 
 it("stops waiting without selling a second plan when the provider result is still unknown", async () => {
   await returnedCheckout(
-    () => Response.json(pendingProfile()),
+    () => Response.json({ ...pendingProfile(), checkoutView: "current" }),
     async (requests) => {
       await vi.advanceTimersByTimeAsync(100000);
       expect(requests).toHaveLength(7);
@@ -373,6 +373,63 @@ it("only lets a pending customer resume their own existing checkout outside the 
   profile.paddlePending.canResume = false;
   document.querySelector("#refresh").click();
   await vi.waitFor(() => expect(document.querySelector("#summary button")).toBeNull());
+});
+
+it("confirms an unpaid cancellation against the current order even when its checkout URL is unavailable", async () => {
+  let profile = { ...pendingProfile(), checkoutView: "pending-v1" };
+  profile.paddlePending.canResume = false;
+  const confirmations = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+  vi.stubGlobal("confirm", confirmations);
+  const writes = [];
+  await start(async (path, init) => {
+    if (path === "/account") return Response.json(profile);
+    writes.push([path, JSON.parse(init.body)]);
+    if (path === "/checkout") return Response.json({ error: "subscription_changed" }, { status: 409 });
+    profile = { ...profile, state: "none", paddlePending: undefined, checkoutView: undefined, checkoutGeneration: "next" };
+    return Response.json({ ok: true });
+  });
+  const button = () => document.querySelector("#summary button");
+  await vi.waitFor(() => expect(button()?.textContent).toBe("Hủy đơn chưa thanh toán"));
+  button().click();
+  await vi.waitFor(() => expect(button().disabled).toBe(false));
+  expect(writes).toEqual([]);
+  expect(confirmations.mock.calls[0][0]).toContain("StartupBot Plus");
+  button().click();
+  await vi.waitFor(() => expect(document.querySelector("#plans button")).not.toBeNull());
+  expect(writes).toEqual([["/cancel-checkout", { checkoutView: "pending-v1", view: "pending-buyer" }]]);
+  expect(button()).toBeNull();
+  document.querySelector("#plans button").click();
+  await vi.waitFor(() => expect(writes[1]).toEqual(["/checkout", expect.objectContaining({ checkoutGeneration: "next" })]));
+});
+
+it("refreshes a rejected payment link without offering another checkout", async () => {
+  const pending = { ...pendingProfile(), checkoutView: "current" };
+  pending.paddlePending.canResume = false;
+  const requests = [];
+  await start(async (path) => {
+    requests.push(path);
+    if (path === "/checkout") return Response.json({ error: "checkout_domain" }, { status: 409 });
+    return Response.json(requests.length === 1 ? { ...pending, state: "none", paddlePending: undefined } : pending);
+  });
+  await vi.waitFor(() => expect(document.querySelector("#plans button")).not.toBeNull());
+  document.querySelector("#plans button").click();
+  await vi.waitFor(() => expect(document.querySelector("#summary button")?.textContent).toBe("Hủy đơn chưa thanh toán"));
+  expect(document.querySelector("#plans button")).toBeNull();
+  expect(requests).toEqual(["/account", "/checkout", "/account"]);
+});
+
+it("reloads the account after a lost checkout response to find any reservation", async () => {
+  const pending = { ...pendingProfile(), checkoutView: "escrow" };
+  let reads = 0;
+  await start(async (path) => {
+    if (path === "/checkout") throw new TypeError("offline");
+    return Response.json(++reads === 1 ? { ...pending, state: "none", paddlePending: undefined } : pending);
+  });
+  await vi.waitFor(() => expect(document.querySelector("#plans button")).not.toBeNull());
+  document.querySelector("#plans button").click();
+  await vi.waitFor(() => expect(document.querySelector("#summary button")?.textContent).toMatch(/Tiếp tục đơn Paddle/));
+  expect(document.querySelector("#plans button")).toBeNull();
+  expect(reads).toBe(2);
 });
 
 it("keeps the requested email pinned until the customer chooses another and handles code retries", async () => {
@@ -436,4 +493,114 @@ it("distinguishes a scheduled pause from the end of automatic renewal", async ()
   delete profile.period;
   document.querySelector("#refresh").click();
   await vi.waitFor(() => expect(summary()).toContain("Kiểm tra ngày mở lại"));
+});
+
+it("shows the quoted price for an unfinished order and the allowance under that contract", async () => {
+  const profile = { ...pendingProfile(), revision: 3, contractRevision: 1 };
+  await start(async () => Response.json(profile));
+  await vi.waitFor(() => expect(document.querySelector("#summary").textContent).toContain("Chưa xác nhận"));
+  expect(document.querySelector("#summary").textContent).toContain(
+    "StartupBot Plus · $19/tháng trước thuế · Hạn mức AI $10",
+  );
+  expect(document.querySelector("#plans button")).toBeNull();
+});
+
+it("shows the original invoice and retained amount, and binds changes and cancellation to the displayed terms", async () => {
+  const profile = {
+    ...pendingProfile(),
+    state: "active",
+    subscribed: true,
+    paddlePending: undefined,
+    renew: 1,
+    revision: 3,
+    contractRevision: 1,
+    subscriptionView: "first",
+    period: { plan: "plus", id: "p1", start: 1, end: 2, used: 0, allowance: 1e7, remaining: 1e7 },
+    payments: [
+      {
+        currency: "USD",
+        name: "Super Classic",
+        plan: "super",
+        amount: 9900,
+        tax: 990,
+        invoice: "INV-B",
+        resolution: "partial",
+        subtotal: 8000,
+        retainedTax: 800,
+        start: 1,
+      },
+    ],
+  };
+  const confirm = vi.fn(() => true);
+  vi.stubGlobal("confirm", confirm);
+  const changes = [];
+  await start(async (path, init) => {
+    if (path !== "/manage") return Response.json(profile);
+    const body = JSON.parse(init.body);
+    changes.push(body);
+    if (body.action === "change") Object.assign(profile, { nextPlan: "super", subscriptionView: "second" });
+    else if (body.action === "cancel") Object.assign(profile, { renew: 0, scheduledAction: "cancel" });
+    else throw new Error("unexpected subscription operation");
+    return Response.json({});
+  });
+  const summary = () => document.querySelector("#summary").textContent;
+  await vi.waitFor(() => expect(document.querySelector("#plans button")).not.toBeNull());
+  const history = document.querySelector("#history").textContent;
+  expect(document.querySelector(".receipt strong").textContent).toBe("Super Classic");
+  expect([...document.querySelectorAll(".receipt dd")].map(e => e.textContent)).toEqual(["$99", "$9.90", "$108.90"]);
+  expect(history).toContain("INV-B");
+  expect(history).toContain("Còn lại $88 (đã gồm thuế)");
+  document.querySelector("#plans button").click();
+  await vi.waitFor(() => expect(summary()).toContain("Đã yêu cầu chuyển sang StartupBot Super"));
+  expect(summary()).toContain("$99/tháng trước thuế · Hạn mức AI $70");
+  expect(confirm.mock.calls[0][0]).toContain("$99/tháng trước thuế · Hạn mức AI $70");
+  expect(changes[0]).toMatchObject({
+    action: "change",
+    plan: "super",
+    revision: 3,
+    subscriptionView: "first",
+    amount: 9900,
+  });
+  const cancel = [...document.querySelectorAll("#summary button")].find(
+    (b) => b.textContent === "Hủy gia hạn",
+  );
+  cancel.click();
+  await vi.waitFor(() => expect(summary()).toContain("Không tự gia hạn"));
+  expect(summary()).not.toContain("Đã yêu cầu chuyển sang");
+  expect(changes[1]).toMatchObject({ action: "cancel", subscriptionView: "second" });
+});
+
+it("does not present an unresolved adjustment as a final balance", async () => {
+  const profile = pendingProfile();
+  profile.payments = [
+    { currency: "USD", name: "Plus", plan: "plus", amount: 2295, tax: 0, resolution: "review", subtotal: 0, retainedTax: 0, start: 1 },
+  ];
+  await start(async () => Response.json(profile));
+  await vi.waitFor(() => expect(document.querySelector(".receipt")?.textContent).toContain("Đang kiểm tra"));
+  expect(document.querySelector(".receipt").textContent).not.toContain("Còn lại");
+  expect(document.querySelector(".receipt dd").textContent).toBe("$22.95");
+});
+
+it("keeps separate commission minimums, method holds and recorded reversals visible", async () => {
+  const row = { state: "approved", amount: 190, n: 1, minimumCents: 300, methods: ["bank_transfer"] };
+  const profile = {
+    ...pendingProfile(),
+    state: "none",
+    paddlePending: undefined,
+    referrals: [
+      { ...row, policy: 4, methods: [], amount: 400 },
+      { ...row, policy: 3, minimumCents: 350 },
+      { ...row, policy: 2 },
+      { ...row, policy: 2, state: "recover", recorded: 190, amount: 90 },
+    ],
+  };
+  await start(async () => Response.json(profile));
+  const summaries = () => [...document.querySelectorAll("#referral article")].map(n => n.textContent);
+  await vi.waitFor(() => expect(summaries()).toHaveLength(4));
+  expect(summaries()[0]).toContain("Tạm dừng chi trả");
+  expect(summaries()[1]).toContain("Còn thiếu $1.60");
+  expect(summaries()[2]).toContain("Còn thiếu $1.10");
+  expect(summaries()[3]).toContain("Đã ghi nhận chi $1.90");
+  expect(summaries()[3]).toContain("Cần đối soát");
+  expect(summaries()[3]).not.toContain("Còn thiếu");
 });

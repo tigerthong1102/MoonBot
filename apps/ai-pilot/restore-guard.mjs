@@ -5,6 +5,7 @@ import {
   readFileSync, readSync, realpathSync, unlinkSync, renameSync, writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import { Ledger } from "./ledger.mjs";
 
 function sync(path) {
@@ -63,7 +64,9 @@ export function acquireLedger(file, directory, command) {
     throw new Error("unsafe_authority");
 
   // OS locks go away on process death. The durable active marker does not.
-  const lock = new DatabaseSync(join(root, "owner.sqlite"));
+  const owner = join(root, "owner.sqlite");
+  if (command === "inspect") identity(owner);
+  const lock = new DatabaseSync(owner);
   try {
     lock.exec("BEGIN EXCLUSIVE");
     rejectSidecars(file);
@@ -82,6 +85,17 @@ export function acquireLedger(file, directory, command) {
         const expected = readFileSync(seal, "utf8");
         if (fingerprint(live) !== expected) throw new Error("checkpoint_corrupt");
         if (!newTarget && fingerprint(file) !== expected) throw new Error("ledger_rewind");
+      }
+      if (command === "inspect") {
+        // Only a clean, sealed and exclusively locked checkpoint may be opened as immutable.
+        // A normal read-only WAL connection can leave sidecars that prevent the next startup.
+        const db = new DatabaseSync(pathToFileURL(live).href + "?immutable=1", { readOnly: true });
+        return {
+          db,
+          finish() {
+            try { db.close(); } finally { lock.close(); }
+          },
+        };
       }
       writeFileSync(active, identity(live), { flag: "wx", mode: 0o600, flush: true });
       sync(root);

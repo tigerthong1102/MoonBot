@@ -20,30 +20,69 @@ const roleLabels = {
 
 export function allowanceProgress(used, pending, allowance) {
   const committed = used + pending;
-  return { committed, percent: Math.min(100, Math.floor((100 * committed) / allowance)) };
+  const percent = committed >= allowance ? 100 : Number((BigInt(committed) * 100n) / BigInt(allowance));
+  return { committed, percent };
 }
 
-export function renderAllowanceNotice(root, percent, node) {
-  if (percent < 50) return;
+export function noticeSettings(root, policy, { node, action, control }) {
+  const section = node(root, "details", "");
+  section.id = "usage-notices";
+  node(section, "summary", "Cảnh báo hạn mức · phiên bản " + policy.version);
+  node(section, "p", "Áp dụng cho mọi gói sau khi tải lại số dư. Tính cả phần đang giữ. Không đổi giá hoặc hạn mức. Mốc 100% luôn bật.");
+  const inputs = policy.thresholds.map((value, i) => {
+    const input = node(node(section, "label", "Mốc " + (i + 1) + " (%)"), "input", "");
+    input.type = "number";
+    input.min = "1";
+    input.max = "99";
+    input.step = "1";
+    input.value = value;
+    return input;
+  });
+  const preview = node(section, "p", "");
+  preview.setAttribute("role", "status");
+  const read = () => inputs.map((input) => input.valueAsNumber);
+  const update = () => {
+    const values = read();
+    const valid = values.every((n, i) => Number.isInteger(n) && n > (i ? values[i - 1] : 0) && n < 100);
+    preview.textContent = valid
+      ? "Sẽ cảnh báo tại " + [...values, 100].join("% · ") + "%"
+      : "Nhập ba số nguyên tăng dần từ 1 đến 99.";
+    return valid;
+  };
+  section.addEventListener("input", update);
+  action(section, "Điền mức mặc định", () => {
+    inputs.forEach((input, i) => { input.value = [50, 80, 95][i]; });
+    update();
+  });
+  action(section, "Lưu mốc cảnh báo", () => {
+    if (update()) return control("notices", policy.version, { thresholds: read() });
+  });
+  update();
+}
+
+export function renderAllowanceNotice(root, percent, node, noticeAt) {
+  if (percent < 100 && (noticeAt == null ? percent < 50 : noticeAt === 0)) return;
   node(
     root,
     "strong",
     percent >= 100
       ? "Đã hết hạn mức Managed, tính cả khoản đang giữ"
-      : percent >= 95
-        ? "Sắp hết hạn mức, tính cả khoản đang giữ"
-        : percent >= 80
-          ? "Đã dùng hoặc đang giữ ít nhất 80% hạn mức"
-          : "Đã dùng hoặc đang giữ ít nhất một nửa hạn mức",
+      : noticeAt != null
+        ? "Đã dùng hoặc đang giữ ít nhất " + noticeAt + "% hạn mức"
+        : percent >= 95
+          ? "Sắp hết hạn mức, tính cả khoản đang giữ"
+          : percent >= 80
+            ? "Đã dùng hoặc đang giữ ít nhất 80% hạn mức"
+            : "Đã dùng hoặc đang giữ ít nhất một nửa hạn mức",
   );
   node(
     root,
     "p",
     percent >= 100
-      ? "Đã chạm trần Managed. Lượt Managed mới có thể bị từ chối. Có thể dùng BYOK hoặc mô hình cục bộ, hoặc chờ kỳ tiếp theo."
-      : "Kiểm tra các lượt bên dưới. Với việc chưa cần chạy bằng Managed, có thể chuyển sang BYOK hoặc mô hình cục bộ để giữ hạn mức.",
+      ? "Đã chạm trần Managed. Lượt Managed mới có thể bị từ chối. Bạn có thể chờ kỳ tiếp theo hoặc tự chọn tài khoản AI cá nhân hay mô hình trên máy."
+      : "Để tiết kiệm hạn mức gói, bạn có thể tự chọn tài khoản AI cá nhân hoặc mô hình trên máy.",
   );
-  const historyLink = node(root, "a", "Xem lịch sử theo tác vụ");
+  const historyLink = node(node(root, "p", ""), "a", "Xem lịch sử theo tác vụ");
   historyLink.href = "#history";
 }
 

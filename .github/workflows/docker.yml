@@ -42,6 +42,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check source deployment defaults
+        run: node --test deploy/e2e/source-compose.mjs
       - name: Build image
         run: docker build -t openmausbot:ci .
       - name: Boot the container and prove the server + UI answer

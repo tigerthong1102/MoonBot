@@ -1495,6 +1495,23 @@ it("keeps measured independent advice private through adaptation and the next qu
   expect(JSON.stringify(calls.slice(2))).not.toMatch(/Private entry|Original animation|Travelers|Test animation demand/);
 });
 
+it.each(["Chỉ tư vấn, không đăng bài.","Advice only."])("keeps the selected skill in a single advisory call for %s",async boundary=>{
+  const {job,calls}=await setup("film","Build a dashboard for a class. "+boundary);
+  expect(job.roles).toEqual([]);
+  expect(job.skill.name).toBe("data-dashboards");
+  expect(calls).toHaveLength(1);
+  expect(calls[0].data.skillReference).toBeTruthy();
+  expect(calls[0].model).toBe(model);
+});
+
+it.each([true,false])("explains a withheld decision even when there are no drafts (vi=%s)",async vi=>{
+  const {reviewAdvice}=await import("./opc-results.mjs");
+  const summary=reviewAdvice({answer:"Change at 31%."},vi,()=>false,"Which option?",{});
+  expect(summary.replaced).toEqual(["decision"]);
+  expect(summary.decision).toContain(vi?"chưa thể xác minh":"could not be verified");
+  expect(summary.decision).not.toMatch(/bản nháp|draft|31/);
+});
+
 it("allows an owner-named customer only in advice, never on the strength of a saved note",async()=>{
   const {reviewAdvice,reviewNarrative}=await import("./opc-results.mjs");
   const answer="Alice, thank you for your time.",customer={customer:"Alice"},offer=()=>false;
@@ -1598,19 +1615,22 @@ it.each([
   expect(draft.deliverable===reply).toBe(ok);
 });
 
-it.each(["Chỉ tư vấn, không đăng bài.","Advice only."])("keeps the selected skill in a single advisory call for %s",async boundary=>{
-  const {job,calls}=await setup("film","Build a dashboard for a class. "+boundary);
-  expect(job.roles).toEqual([]);
-  expect(job.skill.name).toBe("data-dashboards");
-  expect(calls).toHaveLength(1);
-  expect(calls[0].data.skillReference).toBeTruthy();
-  expect(calls[0].model).toBe(model);
-});
-
-it.each([true,false])("explains a withheld decision even when there are no drafts (vi=%s)",async vi=>{
-  const {reviewAdvice}=await import("./opc-results.mjs");
-  const summary=reviewAdvice({answer:"Change at 31%."},vi,()=>false,"Which option?",{});
-  expect(summary.replaced).toEqual(["decision"]);
-  expect(summary.decision).toContain(vi?"chưa thể xác minh":"could not be verified");
-  expect(summary.decision).not.toMatch(/bản nháp|draft|31/);
+it("shares only the reviewed fictional samples with their Operations worker",async()=>{
+  const {discuss}=await import("./opc-room.mjs");
+  const sample="A · A visitor reads the listing.\nB · A visitor requests a quote.";
+  for (const [target,warnings,syntheticExamples,visible] of [
+    ["operations",[],sample,true],
+    ["operations",["outreach"],sample,false],
+    ["operations",[],"x".repeat(202),false],
+    ["ken",[],sample,false],
+    ["sales",[],sample,false],
+  ]) {
+    const job={room:[{target,question:"What is in sample A?"}],plan:{operations:"Check requests."},summary:{},
+      answers:[{key:"operations",warnings,syntheticExamples,deliverable:"Classify each inquiry."}]};
+    const ask=vi.fn(async()=>({answer:"A visitor reads the listing."}));
+    await discuss(job,ask,"en");
+    const data=ask.mock.calls[0][2];
+    expect(data.own?.syntheticExamples).toBe(visible?sample:undefined);
+    if (!visible) expect(JSON.stringify(data)).not.toContain("reads the listing");
+  }
 });

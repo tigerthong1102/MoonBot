@@ -73,6 +73,8 @@ export async function discuss(job,ask,locale) {
   const privateRole=target==="sales" || target==="finance";
   const own=item && !item.warnings.length?{assignment:job.plan[target],next:item.next,
     draft:privateRole?undefined:item.deliverable.slice(0,800)}:undefined;
+  if (own && target==="operations" && typeof item.syntheticExamples==="string" && [...item.syntheticExamples].length<=201)
+    own.syntheticExamples=item.syntheticExamples;
   const film=job.answers.find(a=>a.key==="film" && !a.warnings.length)?.film;
   const context=target==="ken"?{goal:job.goal,decision:job.summary.decision,risks:job.summary.risks,
     next:job.summary.next,existingFilm:film?{title:film.captions[0]}:undefined,

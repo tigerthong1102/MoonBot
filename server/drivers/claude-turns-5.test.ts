@@ -698,6 +698,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
   });
 
   it("uses the selected API key for API-key-only helper calls", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ data: [{ id: "claude-sonnet-5-5" }] }));
     await fx.create(undefined, { ANTHROPIC_API_KEY: "selected-api-key" }, { requireApiKey: true });
     const dump = join(fx.scratch, "api-key-helper.json");
     process.env.FAKE_CLAUDE_DUMP = dump;

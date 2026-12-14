@@ -260,16 +260,31 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                                 if (instance != null) showModel(ModelRules.defaultsFor(instance, savedModel))
                             },
                         )
-                        ChoicePicker(
-                            label = stringResource(R.string.ui_model),
-                            choices = ModelRules.modelChoices(selectedInstance, selectedModelId).map { option ->
-                                val offered = selectedInstance?.models?.options?.any { it.id == option.id } == true
-                                VoiceChoice(id = option.id, label = option.label, detail = null, enabled = !modelOnly || offered)
-                            },
-                            selected = selectedModelId,
-                            enabled = selectedInstance?.snapshot?.isAvailable == true,
-                            onSelect = { selectedModelId = it },
-                        )
+                        val offered = selectedInstance?.models?.options.orEmpty().map { it.id }.toSet()
+                        val modelChoices = ModelRules.modelChoices(selectedInstance, selectedModelId)
+                        val modelEnabled = selectedInstance?.snapshot?.isAvailable == true
+                        val defaultId = if (modelOnly) null else selectedInstance?.models?.defaultModel
+                        val available = (if (defaultId.isNullOrEmpty()) offered else offered + defaultId) -
+                            selectedInstance?.models?.otherModels.orEmpty().map { it.id }.toSet()
+                        if (modelChoices.size > 12) {
+                            SearchableModelPicker(
+                                choices = modelChoices,
+                                available = available,
+                                selected = selectedModelId,
+                                enabled = modelEnabled,
+                                onSelect = { selectedModelId = it },
+                            )
+                        } else {
+                            ChoicePicker(
+                                label = stringResource(R.string.ui_model),
+                                choices = modelChoices.map { option ->
+                                    VoiceChoice(id = option.id, label = option.label, detail = null, enabled = option.id in available)
+                                },
+                                selected = selectedModelId,
+                                enabled = modelEnabled,
+                                onSelect = { selectedModelId = it },
+                            )
+                        }
                         val effortLevels = ModelRules.effortLevels(selectedInstance)
                         if (effortLevels.isNotEmpty()) {
                             ChoicePicker(

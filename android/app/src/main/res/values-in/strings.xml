@@ -316,6 +316,8 @@
     <string name="ui_view_diff">Lihat perubahan</string>
     <string name="ui_voice">Suara</string>
     <string name="ui_voice_engine">Mesin suara</string>
+    <string name="ui_attention_working">Dikerjakan</string>
+    <string name="ui_attention_queued">Dalam antrean</string>
     <string name="ui_waiting_on_you">Menunggu Anda</string>
     <string name="ui_watch_s_computer">Lihatlah komputer %1$s</string>
     <string name="ui_webhook_task">Tugas webhook</string>

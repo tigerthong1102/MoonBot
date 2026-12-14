@@ -129,6 +129,8 @@
     <string name="ui_move_down">Di chuyển xuống</string>
     <string name="ui_move_up">Chuyển lên</string>
     <string name="ui_name">Tên</string>
+    <string name="ui_attention_working">Đang thực hiện</string>
+    <string name="ui_attention_queued">Đang chờ đến lượt</string>
     <string name="ui_needs_attention">Cần bạn xem lại</string>
     <string name="ui_new_bot">Tạo bot</string>
     <string name="ui_new_group">Tạo nhóm</string>

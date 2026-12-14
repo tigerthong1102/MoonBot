@@ -152,6 +152,13 @@ it.each([
     const target = (await rows(worker.threadId)).find(row => row.text === text)!;
     expect(target).toMatchObject({ workBotExecutionUncertain: true, requestPending: false });
     expect(target.workBotRecoveryPending).toBeUndefined();
+    if (cleanupFail || recoverFail) {
+      // The provider can accept an in-turn steer. This check needs a new prompt after the restored turn.
+      await expect.poll(async () => {
+        const restored = (await rows(worker.threadId)).find(row => row.text === "Queued status note");
+        return restored?.requestPending === false && !(await bots()).find(bot => bot.id === worker.id)?.busy;
+      }, { timeout: 20_000 }).toBe(true);
+    }
     const followup = "Check the synthetic status";
     await api(`/api/bots/${worker.id}/messages`, { threadId: worker.threadId, text: followup, sendId: randomUUID() });
     await expect.poll(async () => { const messages = await rows(worker.threadId); const i = messages.findIndex(row => row.text === followup); return i >= 0 && messages.slice(i + 1).some(row => row.role === "bot" && row.kind === "text"); }, { timeout: 20000 }).toBe(true);

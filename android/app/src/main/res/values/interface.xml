@@ -129,6 +129,8 @@
     <string name="ui_move_down">Move down</string>
     <string name="ui_move_up">Move up</string>
     <string name="ui_name">Name</string>
+    <string name="ui_attention_working">Working</string>
+    <string name="ui_attention_queued">Queued</string>
     <string name="ui_needs_attention">Needs attention</string>
     <string name="ui_new_bot">New bot</string>
     <string name="ui_new_group">New group</string>

@@ -1,6 +1,10 @@
 package com.openmausbot.companion.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasSetTextAction
+import kotlin.test.assertEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import org.junit.Rule
@@ -14,6 +18,21 @@ import org.robolectric.annotation.Config
 class ModelPickerRenderTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun `large catalog opens on the current route and searches a late entry by id`() {
+        val models = (1..512).map { ModelChoice("provider/route-$it", "Model $it") }
+        var selected = models.first().id
+        compose.setContent {
+            CompanionTheme(darkTheme = false) {
+                SearchableModelPicker(models, models.map { it.id }.toSet(), selected, true) { selected = it }
+            }
+        }
+        compose.onNodeWithText("Model 1", substring = true).performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("route-512")
+        compose.onNodeWithText("Model 512").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals("provider/route-512", selected) }
+    }
 
     @Test
     fun `the model field keeps its label separate from the selected model`() {

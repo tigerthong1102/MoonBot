@@ -7,7 +7,8 @@ import { createMobileAccountChatWindow } from "./mobile-account-chat-window.mjs"
 const windows = vi.hoisted(() => []);
 vi.mock("electron", () => ({
   BrowserWindow: class extends EventEmitter {
-    webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {}, ipc: { handle: vi.fn() } });
+    webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {}, send: vi.fn(), ipc: { handle: vi.fn() } });
+    setBackgroundColor = vi.fn();
     show = vi.fn();
     focus = vi.fn();
     loadURL = vi.fn(async () => {});
@@ -130,6 +131,31 @@ it.each(Object.keys(languages))("reads the packaged account labels from the %s d
     expect(value.trim()).not.toBe("");
   }
   win.destroy();
+});
+
+it("shares validated desktop skins with the local account frame only", () => {
+  const chat = createMobileAccountChatWindow({}, vi.fn(), origin);
+  chat.applySkin("lagoon");
+  chat.open({});
+  const win = windows[0];
+  const senderFrame = win.webContents.mainFrame = { url: win.loadURL.mock.calls[0][0] };
+  const [,handle] = win.webContents.ipc.handle.mock.calls[0];
+  const info = handle({ senderFrame }, "info");
+  expect(info.skin).toBe("lagoon");
+  expect(info.styles).toContain(':root[data-skin="lagoon"]');
+  expect(info.styles).toContain("--color-focus:");
+  chat.applySkin("bad-skin");
+  expect(win.webContents.send).not.toHaveBeenCalled();
+  chat.applySkin("graphite");
+  expect(win.webContents.send).toHaveBeenCalledWith("account-update", { skin:"graphite" });
+  win.destroy();
+  chat.applySkin("daylight");
+  expect(win.webContents.send).toHaveBeenCalledOnce();
+  const sso = createMobileAccountChatWindow(env, vi.fn());
+  sso.open({});
+  sso.applySkin("daylight");
+  expect(windows[1].webContents.send).not.toHaveBeenCalled();
+  windows[1].destroy();
 });
 
 it("pins the packaged host, refuses subframes and never supplies desktop credentials", async () => {

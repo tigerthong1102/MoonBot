@@ -2238,7 +2238,7 @@ ipcMain.handle("desktop:skin", (event, skin) => {
     if (win && !win.isDestroyed()) {
       try { win.setBackgroundColor(color); } catch {}
     }
-    if (mainWindow && event.sender === mainWindow.webContents) { inbox.applySkin(mainWindow, skin); chromeRail.wearSkin(skin); }
+    if (mainWindow && event.sender === mainWindow.webContents) { inbox.applySkin(mainWindow, skin); chromeRail.wearSkin(skin); accountChat.applySkin?.(skin); }
   } catch {}
   return true;
 });

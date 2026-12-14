@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { inboxSkinCSS } from "../cloudflare/control-plane/inbox/skin-css.mjs";
+import { DEFAULT_SKIN, isKnownSkin, skinChrome } from "./skin-overlay.cjs";
 import nativeText from "./native-text.cjs";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -65,6 +68,15 @@ export function createMobileAccountChatWindow(environment, unavailable, packaged
     throw Error("Account chat requires the configured HTTPS account service");
   const url = new URL(configured);
   let current;
+  let skin = DEFAULT_SKIN;
+  function applySkin(next) {
+    if (!native || !isKnownSkin(next)) return;
+    skin = next;
+    const win = current?.window;
+    if (!win || win.isDestroyed()) return;
+    win.setBackgroundColor(skinChrome(skin).color);
+    win.webContents.send("account-update", { skin });
+  }
   function stop(entry) {
     clearTimeout(entry.timer);
     if (!entry.window.isDestroyed()) entry.window.destroy();
@@ -128,6 +140,7 @@ export function createMobileAccountChatWindow(environment, unavailable, packaged
     partition.setPermissionCheckHandler(() => false);
     const preload = native ? fileURLToPath(new URL("./mobile-chat/preload.cjs",import.meta.url)) : undefined;
     const window = new BrowserWindow({ width: 920, height: 760, show:false, title:"StartupBot",
+      ...(native ? { backgroundColor: skinChrome(skin).color } : {}),
       webPreferences:{session:partition,preload,sandbox:true,contextIsolation:true,nodeIntegration:false} });
     const entry = { account, language, partition, window, timer:undefined, loaded:false };
     current = entry;
@@ -152,12 +165,22 @@ export function createMobileAccountChatWindow(environment, unavailable, packaged
     contents.ipc.handle("account-request", (event, op, args) => {
       if (current !== entry || !event.senderFrame || event.senderFrame !== contents.mainFrame ||
           event.senderFrame.url !== localPage.href) return {error:"denied"};
-      if (op === "info") return { ...accountText(language), host: url.host };
+      if (op === "info") {
+        try {
+          const styles = inboxSkinCSS(readFileSync(new URL("../src/styles.css", import.meta.url), "utf8"));
+          return { ...accountText(language), host: url.host, skin, styles };
+        } catch {
+          current = undefined;
+          stop(entry);
+          unavailable();
+          return { error: "unavailable" };
+        }
+      }
       return client.run(op,args);
     });
     void window.loadURL(localPage.href).catch(() => {
       if (current === entry) { current = undefined; stop(entry); unavailable(); }
     });
   }
-  return { sync, open, owns: window => current?.window === window };
+  return { sync, open, applySkin, owns: window => current?.window === window };
 }

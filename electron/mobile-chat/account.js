@@ -218,13 +218,18 @@ $("prompt").oninput = () => {
   controls();
 };
 window.account.listen((event) => {
-  if (event === "expired") expire();
+  if (event?.skin) document.documentElement.dataset.skin = event.skin;
+  else if (event === "expired") expire();
   else if (event === "refresh") queue();
   else if (signed) status("offline");
 });
 document.addEventListener("visibilitychange", queue);
 window.addEventListener("focus", queue);
-call("info").then(({ language, host, labels: catalog }) => {
+call("info").then(({ language, host, labels: catalog, skin, styles }) => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(styles);
+  document.adoptedStyleSheets = [sheet];
+  document.documentElement.dataset.skin ??= skin;
   labels = catalog;
   document.documentElement.lang = language;
   document.documentElement.dir = language === "fa" ? "rtl" : "ltr";

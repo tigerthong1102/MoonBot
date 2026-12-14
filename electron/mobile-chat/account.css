@@ -2,14 +2,9 @@
   box-sizing: border-box;
 }
 :root {
-  color-scheme: light dark;
-  font:
-    15px/1.5 system-ui,
-    sans-serif;
-  --hair: color-mix(in srgb, CanvasText 16%, Canvas);
-  --soft: color-mix(in srgb, CanvasText 6%, Canvas);
-  --accent: light-dark(#195cb9, #97c3ff);
-  --muted: color-mix(in srgb, CanvasText 70%, Canvas);
+  color-scheme: var(--code-color-scheme);
+  font: 15px/1.5 var(--font-sans);
+  accent-color: var(--color-accent);
 }
 [hidden] {
   display: none !important;
@@ -23,8 +18,8 @@ main {
 }
 body {
   height: 100dvh;
-  background: Canvas;
-  color: CanvasText;
+  background: var(--color-app);
+  color: var(--color-ink);
 }
 header,
 nav,
@@ -35,7 +30,7 @@ nav,
 }
 header {
   padding: 12px 20px;
-  border-bottom: 1px solid var(--hair);
+  border-bottom: 1px solid var(--color-hairline);
 }
 #host {
   overflow-wrap: anywhere;
@@ -47,11 +42,11 @@ p,
 #older,
 #status {
   font-size: 14px;
-  color: var(--muted);
+  color: var(--color-ink-secondary);
 }
 #status:not(:empty) {
   padding: 8px 20px;
-  background: var(--soft);
+  background: var(--color-raised);
   overflow-wrap: anywhere;
 }
 #login {
@@ -71,13 +66,12 @@ label {
 }
 input:not([type="checkbox"]),
 textarea,
-select,
-button {
+select {
   font: inherit;
   padding: 9px 14px;
-  background: Canvas;
-  border: 1px solid var(--hair);
-  border-radius: 10px;
+  background: var(--color-app);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
   color: inherit;
   min-width: 0;
   min-height: 44px;
@@ -86,27 +80,24 @@ input:not([type="checkbox"]),
 #login button {
   width: 100%;
 }
-button {
+.ui-button {
+  font-family: inherit;
+  min-height: 44px;
+  overflow-wrap: anywhere;
   cursor: pointer;
-  font-weight: 500;
 }
-button:hover {
-  background: var(--soft);
-}
-button.primary {
-  border: 0;
-  background: var(--accent);
-  color: Canvas;
-}
-button.primary:hover {
-  filter: brightness(0.92);
+@media (prefers-reduced-motion: reduce) {
+  .ui-button {
+    transition: none;
+    transform: none;
+  }
 }
 button:disabled {
   opacity: 0.55;
   cursor: default;
 }
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 #login button {
@@ -145,15 +136,16 @@ article {
   overflow-wrap: anywhere;
 }
 article.user {
-  background: var(--soft);
+  background: var(--color-bubble-user);
+  color: var(--color-bubble-user-ink);
   max-width: 80%;
   width: fit-content;
   margin-inline-start: auto;
-  border-radius: 16px;
+  border-radius: var(--radius-4xl);
   padding: 10px 16px;
 }
 #compose {
-  border-top: 1px solid var(--hair);
+  border-top: 1px solid var(--color-hairline);
 }
 #compose label {
   margin: 0 0 10px;

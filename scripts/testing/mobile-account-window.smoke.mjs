@@ -97,6 +97,7 @@ async function smoke() {
           return response;
         });
       });
+    if (emailMode) chat.applySkin("daylight");
     chat.open(
       {
         companionAccountToken: [...fixture.tokens.keys()][0],
@@ -149,6 +150,14 @@ async function smoke() {
     );
     assert.equal(await js("document.querySelector('#prompt').value"), "Draft on Mac");
     if (emailMode) {
+      assert.equal(await js("document.documentElement.dataset.skin"), "daylight");
+      const background = () => js("getComputedStyle(document.body).backgroundColor");
+      const day = await background();
+      chat.applySkin("midnight");
+      await check("Live desktop skin", async () =>
+        await js("document.documentElement.dataset.skin === 'midnight'") && await background() !== day,
+      );
+      assert.equal(await js("document.querySelector('#prompt').value"), "Draft on Mac");
       assert.ok(await js("document.querySelector('#send').disabled"));
       await js("document.querySelector('#consent').click()");
     }

@@ -294,6 +294,7 @@ describe("augmentedPath", () => {
     const rcOnlyBin = join(homedir(), "rc-only", "bin");
     const jobStatus = join(homedir(), "late-job.status");
     const go = join(homedir(), "late-job.go");
+    const releaseBackgroundWriter = () => writeFileSync(go, "");
     writeFileSync(
       shell,
       `#!/bin/sh\nprintf '__OMB_PATH__%s__OMB_END__' '${rcOnlyBin}'\n(i=0; while [ ! -e '${go}' ] && [ $i -lt 200 ]; do sleep 0.05; i=$((i+1)); done; head -c 800000 /dev/zero; echo $? > '${jobStatus}') &\n`,
@@ -308,8 +309,7 @@ describe("augmentedPath", () => {
 
       augmentedPath();
       await vi.waitFor(() => expect(augmentedPath().split(delimiter)).toContain(rcOnlyBin));
-      // Start the background write only after the complete answer was applied. A fast pipe can drain before shell exit.
-      writeFileSync(go, "");
+      releaseBackgroundWriter();
       // A write nobody reads any more ends the job by SIGPIPE (141) on macOS and can fail with an error (1) on Linux;
       // 0 would mean it was all read.
       await vi.waitFor(() => expect(existsSync(jobStatus) && readFileSync(jobStatus, "utf8").trim()).toMatch(/^[1-9]\d*$/), {

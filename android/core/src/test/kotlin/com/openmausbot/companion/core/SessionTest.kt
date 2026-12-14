@@ -1880,6 +1880,38 @@ class SessionTest {
     }
 
     @Test
+    fun pullToRefreshReplacesTheRosterInsteadOfOnlyResumingEvents() = runTest {
+        val opens = mutableListOf<String?>()
+        var count = 0
+        val session = session(
+            connectionStore = FakeConnectionStore(Connection(id = "c1", name = "Mac", host = "127.0.0.1", port = 8810)),
+            tokenStore = FakeTokenStore().apply { saved["c1"] = "tok" },
+            events = { since, _ ->
+                opens += since
+                flow {
+                    emit(StreamFrame(Frame.Hello(cursor = "s:${opens.size}", resumed = since != null), seq = 0))
+                    awaitCancellation()
+                }
+            },
+            hydrate = {
+                count++
+                Fleet(listOf(sampleBot(id = "b$count", threadId = "t$count")), emptyList())
+            },
+        )
+        session.awaitRestored()
+        session.connect()
+        runCurrent()
+        assertEquals("b1", session.state.value.bots.single().id)
+        val refresh = launch { session.refresh() }
+        runCurrent()
+        advanceTimeBy(150)
+        refresh.join()
+        assertEquals(listOf<String?>(null, null), opens)
+        assertEquals("b2", session.state.value.bots.single().id)
+        assertEquals("s:2", session.state.value.cursor)
+    }
+
+    @Test
     fun refreshWhileLiveRestartsAndWaitsForSettlement() = runTest {
         val hang = MutableSharedFlow<StreamFrame>(extraBufferCapacity = 2)
         var opens = 0

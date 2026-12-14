@@ -1,8 +1,9 @@
 // Gives every piece of a bot's reply text the id of the message it belongs to, so a client keys streamed words by
 // message and never has to guess where one message ends and the next begins.
+import { ReplyOpening, replyText } from "./reply-opening.ts";
 import { newId, type RuntimeEvent } from "../contracts.ts";
 
-type Active = { turnId: string | undefined; itemId: string };
+type Active = { turnId: string | undefined; itemId: string; opening: ReplyOpening };
 
 const MINTED = "text-";
 
@@ -35,32 +36,37 @@ export class TextItems {
       return event;
     }
     if (event.type === "content.delta" && event.streamKind === "assistant_text") {
-      const itemId = this.open(event, event.delta.trim() === "");
-      return itemId ? { ...event, itemId } : null;
+      if (!event.itemId && !this.active.has(threadId) && /^[\r\n]*$/.test(event.delta)) return null;
+      const item = this.open(event);
+      const delta = item.opening.feed(event.delta);
+      return delta ? { ...event, delta, itemId: item.itemId } : null;
     }
     if (event.type === "item.completed" && event.itemType === "assistant_text") {
-      const itemId = this.open(event, false)!;
+      const { itemId } = this.open(event);
       this.active.delete(threadId);
-      return { ...event, itemId };
+      return { ...event, itemId, text: replyText(event.text) };
     }
     return event;
   }
 
-  private open(event: RuntimeEvent, whitespace: boolean): string | undefined {
+  private open(event: RuntimeEvent): Active {
     const { threadId, turnId } = event;
     const current = this.active.get(threadId);
     const sameTurn = current && current.turnId === turnId;
     if (event.itemId) {
       const scope = `${turnId ?? "turn"}:`;
       const itemId = event.itemId.startsWith(scope) || event.itemId.startsWith(MINTED) ? event.itemId : `${scope}${event.itemId}`;
-      this.active.set(threadId, { turnId, itemId });
-      return itemId;
+      if (sameTurn && current.itemId === itemId) return current;
+      return this.begin(threadId, turnId, itemId);
     }
-    if (current && sameTurn) return current.itemId;
-    // Whitespace before a message's first word opens nothing: a tool may follow, and then there was no message.
-    if (whitespace) return undefined;
+    if (sameTurn) return current;
     const itemId = `${MINTED}${newId()}`;
-    this.active.set(threadId, { turnId, itemId });
-    return itemId;
+    return this.begin(threadId, turnId, itemId);
+  }
+
+  private begin(threadId: string, turnId: string | undefined, itemId: string): Active {
+    const item = { turnId, itemId, opening: new ReplyOpening() };
+    this.active.set(threadId, item);
+    return item;
   }
 }

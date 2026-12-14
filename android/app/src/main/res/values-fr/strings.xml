@@ -317,6 +317,8 @@
     <string name="ui_view_diff">Voir les modifications</string>
     <string name="ui_voice">Voix</string>
     <string name="ui_voice_engine">Moteur vocal</string>
+    <string name="ui_attention_working">Au travail</string>
+    <string name="ui_attention_queued">En attente</string>
     <string name="ui_waiting_on_you">En attendant vous</string>
     <string name="ui_watch_s_computer">Voir l\'ordinateur de %1$s</string>
     <string name="ui_webhook_task">Tâche de webhook</string>
@@ -414,7 +416,7 @@
     <string name="ai_schedule_runs">Nombre maximal d’exécutions (1–30)</string>
     <string name="ai_schedule_recovered">Une demande antérieure a déjà sauvé le calendrier. Revue de la liste.</string>
     <string name="ai_schedule_review">Vérifier le calendrier et le coût</string>
-    <string name="ai_schedule_consent">Autoriser StartupBot à envoyer cette instruction au fournisseur d’IA externe et à débiter votre portefeuille aux heures prévues, même si votre téléphone est hors ligne ? Vous pouvez arrêter les prochaines exécutions ici. La déconnexion ou la révocation d’une session arrête les planifications actives.</string>
+    <string name="ai_schedule_consent">Autoriser StartupBot à envoyer cette instruction au fournisseur d’IA externe et à débiter votre portefeuille aux heures prévues, même si votre téléphone est hors ligne ? Vous pouvez arrêter les prochaines exécutions ici. Les exécutions et la facturation continuent après la déconnexion, jusqu’à votre arrêt de la tâche ou aux limites approuvées.</string>
     <string name="ai_schedule_count">Nombre maximal d’exécutions : %1$d</string>
     <string name="ai_schedule_per">Plafond par exécution : %1$s</string>
     <string name="ai_schedule_total">Plafond total : %1$s</string>

@@ -49,10 +49,11 @@ const topicSchema = z.strictObject({
 export function workBotPrompt(text: string, firstSpecialist: boolean, previousTopics: string[] = []): string {
   return [
     "Decide whether the person's message describes work worth following in a dedicated conversation. Understand its meaning in any language, script, or mixture of languages, including informal spelling.",
-    "Offer for ongoing responsibilities, repeated updates, monitoring, deliverables, or sustained projects in any subject. Requests to alert someone when something changes qualify even without a fixed schedule. A polite question asking for future monitoring is a task.",
-    firstSpecialist ? "This person has no specialist yet. A concrete assignment likely to need follow-up also qualifies." : "A one-off answer alone does not need a specialist.",
-    "Check whether the user wants to START or CONTINUE the work. Cancellation and negated recommendations return null. Examples of opposite intentions on the same topic: “Stokları takip et” (track inventory) qualifies; “Stokları takip etme” (do not track inventory) returns null. “Please stop watching the forecast” returns null. Apply that distinction in every language.",
-    "Return null for greetings, simple factual questions, refusals, or explicit instructions to create or manage a bot (the main chat handles these).",
+    "Default to null. Offer only if the person delegates continuing ownership of a distinct responsibility that will benefit from a separate history across future turns. Require concrete evidence in this message.",
+    firstSpecialist ? "Having no specialist yet never lowers the bar." : "Prefer existing ownership.",
+    "Examples: monitoring stock and alerting on changes, reporting unpaid invoices every Monday, or owning a sustained project with ongoing follow-up. A polite question can delegate real work.",
+    "Return null for answers, advice, examples, quoted tasks, one-time deliverables, simple reminders, status checks, existing work, cancellations and negations. A schedule mentioned as a subject is not a delegation. Stokları takip etme means do not track inventory.",
+    "Bot, department and company setup requests belong in main chat. Return null for those and for any request to answer here or avoid a new bot.",
     'For qualifying work return only JSON {"name":"short specific topic in the person’s language","icon":"tasks"}. Choose icon from ledger, chart, calendar, mail, tasks, box. Otherwise return JSON null.',
     "For the display name, copy the subject words from the message in their ORIGINAL language, restoring missing accents if needed. Use a natural 2–4 word label, at most 28 characters. Never translate it into English or use code identifiers. Preserve its original writing system.",
     "Return null if the same ongoing responsibility is already listed. A different responsibility warrants its own offer.",

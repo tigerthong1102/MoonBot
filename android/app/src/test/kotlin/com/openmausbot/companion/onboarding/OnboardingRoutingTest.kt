@@ -37,6 +37,34 @@ class OnboardingRoutingTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    private fun assertEmptyAfterSync(scene: OnboardingScene) {
+        scene.session.connect()
+        compose.waitUntil(5_000) { scene.session.status.value == Session.Status.Live }
+        compose.waitForIdle()
+        compose.onNodeWithText("No bots yet").assertIsDisplayed()
+    }
+
+    @Test
+    fun laptopWorkReplacesLoadingWithoutAnEmptyRoster() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val bot = com.openmausbot.companion.core.Bot(
+            "ops", "current", "Laptop QA", "Manager", "", true, "blue", false,
+            com.openmausbot.companion.core.ModelSelection("default", "default"), 1.0,
+            tasks = listOf(com.openmausbot.companion.core.BotTask("work", "Stock 72", 1.0, busy = true)),
+        )
+        val scene = OnboardingScene(savedConnection = OnboardingScene.MAC, savedToken = "device-token",
+            welcomeSeen = true, firstFleet = com.openmausbot.companion.core.Fleet(listOf(bot), emptyList()), fleetGate = gate)
+        mount(scene)
+        scene.session.connect()
+        compose.waitForIdle()
+        compose.onNodeWithText("No bots yet").assertDoesNotExist()
+        gate.complete(Unit)
+        compose.waitUntil(5_000) { scene.session.status.value == Session.Status.Live }
+        compose.waitForIdle()
+        compose.onNodeWithText("Stock 72").assertIsDisplayed()
+        compose.onNodeWithText("No bots yet").assertDoesNotExist()
+    }
+
     private fun mount(scene: OnboardingScene) {
         compose.setContent {
             CompositionLocalProvider(LocalCompanion provides scene.environment) {
@@ -145,7 +173,7 @@ class OnboardingRoutingTest {
         )
         mount(scene)
 
-        compose.onNodeWithText("No bots yet").assertIsDisplayed()
+        assertEmptyAfterSync(scene)
         assertEquals(
             emptyList(),
             scene.asked(),
@@ -179,7 +207,7 @@ class OnboardingRoutingTest {
             scene.asked(),
             "the explained step must ask for notifications and nothing else",
         )
-        compose.onNodeWithText("No bots yet").assertIsDisplayed()
+        assertEmptyAfterSync(scene)
         assertFalse(
             scene.relaunchedOnboarding().notificationPending.value,
             "the prompt was fired but the marker is still pending",
@@ -200,7 +228,7 @@ class OnboardingRoutingTest {
         compose.onNodeWithText(OnboardingCopy.NOT_NOW).performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText("No bots yet").assertIsDisplayed()
+        assertEmptyAfterSync(scene)
         assertEquals(emptyList(), scene.asked(), "\"Not now\" fired the prompt anyway")
         assertFalse(
             scene.relaunchedOnboarding().notificationPending.value,
@@ -219,7 +247,7 @@ class OnboardingRoutingTest {
         )
         mount(scene)
 
-        compose.onNodeWithText("No bots yet").assertIsDisplayed()
+        assertEmptyAfterSync(scene)
         assertEquals(emptyList(), scene.asked())
     }
 
@@ -231,7 +259,7 @@ class OnboardingRoutingTest {
             welcomeSeen = false,
         )
         mount(scene)
-        compose.onNodeWithText("No bots yet").assertIsDisplayed()
+        assertEmptyAfterSync(scene)
 
         scene.session.signOut()
         compose.waitUntil(5_000) { scene.session.connection.value == null }
@@ -265,7 +293,7 @@ class OnboardingRoutingTest {
 
         compose.onNodeWithText(OnboardingCopy.NOT_NOW).performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("No bots yet").assertIsDisplayed()
+        assertEmptyAfterSync(scene)
 
         scene.session.signOut()
         compose.waitUntil(5_000) { scene.session.connection.value == null }
@@ -328,7 +356,7 @@ class OnboardingRoutingTest {
         )
         mount(scene)
 
-        compose.onNodeWithText("No bots yet").assertIsDisplayed()
+        assertEmptyAfterSync(scene)
         compose.onNodeWithText(OnboardingCopy.NOTIFICATIONS_TITLE).assertDoesNotExist()
         assertEquals(emptyList(), scene.asked())
     }

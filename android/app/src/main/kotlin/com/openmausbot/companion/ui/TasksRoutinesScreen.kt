@@ -150,6 +150,8 @@ private fun HostRoutinesScreen(onBack: () -> Unit, onOpenChat: (Chat) -> Unit) {
 
     LaunchedEffect(Unit) { reload() }
 
+    val visibleRoutines = routines
+    val showEmpty = !loading
     val receipts = remember(runs) { RoutineRules.receipts(runs) }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -190,7 +192,7 @@ private fun HostRoutinesScreen(onBack: () -> Unit, onOpenChat: (Chat) -> Unit) {
                     SectionHeading(stringResource(R.string.ui_routines))
                 }
 
-                if (routines.isEmpty() && !loading) {
+                if (visibleRoutines.isEmpty() && showEmpty) {
                     item(key = "routines-empty") {
                         SectionNote(
                             title = stringResource(R.string.ui_routinerules_no_routines_title),
@@ -199,7 +201,7 @@ private fun HostRoutinesScreen(onBack: () -> Unit, onOpenChat: (Chat) -> Unit) {
                     }
                 }
 
-                items(routines, key = { it.id }) { routine ->
+                items(visibleRoutines, key = { it.id }) { routine ->
                     RoutineRow(
                         routine = routine,
                         bot = state.bot(routine.botId),
@@ -225,7 +227,7 @@ private fun HostRoutinesScreen(onBack: () -> Unit, onOpenChat: (Chat) -> Unit) {
                     SectionHeading(stringResource(R.string.ui_run_receipts))
                 }
 
-                if (receipts.isEmpty() && !loading) {
+                if (receipts.isEmpty() && showEmpty) {
                     item(key = "receipts-empty") {
                         Text(
                             text = stringResource(R.string.ui_routinerules_no_receipts),

@@ -34,6 +34,7 @@ function stubOpenRouter(options: {
   freeTier: boolean | "unknown";
   rows?: readonly Row[];
   modelsReady?: Promise<unknown>;
+  tierReady?: Promise<unknown>;
   chat?: (body: { model: string }) => Response;
 }) {
   const calls: Array<{ url: string; authorization: string | null; redirect?: RequestInit["redirect"] }> = [];
@@ -42,11 +43,12 @@ function stubOpenRouter(options: {
     const url = String(input);
     calls.push({ url, authorization: new Headers(init?.headers).get("authorization"), redirect: init?.redirect });
     if (url === `${OPENROUTER}/key`) {
+      await options.tierReady;
       return options.freeTier === "unknown"
         ? new Response("upstream down", { status: 503 })
         : Response.json({ data: { is_free_tier: options.freeTier, label: "fixture", usage: 0 } });
     }
-    if (url === `${OPENROUTER}/models`) {
+    if (url === `${OPENROUTER}/models/user`) {
       await options.modelsReady;
       return Response.json({ data: options.rows ?? CATALOG });
     }
@@ -87,7 +89,7 @@ describe("the OpenRouter memory upkeep model", () => {
   const model = "deepseek/deepseek-v4.1-flash-1017";
   const selection = { instanceId: "openrouter", model };
 
-  async function memory(chat: (body: { model: string }) => Response, catalog?: { modelsReady: Promise<void>; rows: Row[] }) {
+  async function memory(chat: (body: { model: string }) => Response, catalog?: { modelsReady: Promise<void>; rows: Row[]; freeTier?: boolean }) {
     const { bodies } = stubOpenRouter({ freeTier: true, chat, ...catalog });
     const instance = await createOpenRouter(fixtureKey());
     if (!catalog) await instance.startupModelRefresh;
@@ -148,12 +150,12 @@ describe("the OpenRouter memory upkeep model", () => {
     }
   });
 
-  it("stops when the connection's Automatic model is the same unavailable model", async () => {
+  it.each([true, false])("stops when Automatic is empty or the same unavailable model (free tier %s)", async (freeTier) => {
     const fixture = await memory(() => Response.json({ error: { code: 404, message: "No endpoints for this model found." } }, { status: 404 }),
-      { modelsReady: Promise.resolve(), rows: CATALOG.filter((row) => row.id === model) });
+      { freeTier, modelsReady: Promise.resolve(), rows: CATALOG.filter((row) => row.id === model) });
     try {
       await fixture.instance.startupModelRefresh;
-      expect(fixture.instance.models.default).toBe(model);
+      expect(fixture.instance.models.default).toBe(freeTier ? "" : model);
       await expect(fixture.ask()).rejects.toThrow("HTTP 404");
       expect(fixture.bodies.map(({ model }) => model)).toEqual([model]);
       expect(fixture.runs).toEqual([{ ...selection, state: "failed", reason: "unavailable" }]);
@@ -260,6 +262,9 @@ describe("free OpenRouter models", () => {
       const label = (id: string) => instance.models.options.find((option) => option.id === id)?.label;
       expect(label("google/lyria-3-pro-preview")).toBe("Google: Lyria 3 Pro Preview (free)");
       expect(label("deepseek/deepseek-v4.1-flash-1017")).toBe("DeepSeek: DeepSeek V4.1 Flash 1017");
+      expect(calls.filter(({ url }) => url.includes("/models"))).toEqual([
+        { url: `${OPENROUTER}/models/user`, authorization: `Bearer ${key}`, redirect: "error" },
+      ]);
       const keyCalls = calls.filter((call) => call.url.endsWith("/key"));
       expect(keyCalls).toEqual([{ url: `${OPENROUTER}/key`, authorization: `Bearer ${key}`, redirect: "manual" }]);
     } finally {
@@ -278,6 +283,169 @@ describe("free OpenRouter models", () => {
     }
   });
 
+  it.each([true, "unknown"] as const)("leaves Automatic empty without a safe free option (tier %s)", async (freeTier) => {
+    const rows = [{ id: "vendor/paid", name: "Paid" }, { id: "vendor/plain:free", name: "Plain" }];
+    const { bodies } = stubOpenRouter({ freeTier, rows });
+    const instance = await openRouterInstance(fixtureKey());
+    const recorder = recordEvents(instance.adapter);
+    try {
+      expect(instance.models.options.map(({ id }) => id)).toEqual(rows.map(({ id }) => id));
+      expect(instance.models.default).toBe("");
+      await expect(instance.generateText!("hello")).rejects.toThrow(/choose a chat model/i);
+      await instance.adapter.sendTurn({ threadId: "auto", text: "hello" });
+      await recorder.until((event) => event.type === "turn.completed" && event.threadId === "auto");
+      expect(bodies).toEqual([]);
+      await instance.adapter.sendTurn({ threadId: "chosen", text: "hello", model: rows[0].id });
+      await recorder.until((event) => event.type === "turn.completed" && event.threadId === "chosen");
+      expect(bodies.map(({ model }) => model)).toEqual([rows[0].id]);
+    } finally {
+      recorder.stop();
+      await instance.dispose();
+    }
+  });
+
+  it("keeps a blocked batch model visible without selecting a different model", async () => {
+    const model = "vendor/worker:batch";
+    const rows = [{ id: model, name: "Batch" }, { id: "vendor/chat", name: "Chat" }];
+    const { bodies } = stubOpenRouter({ freeTier: false, rows });
+    const instance = await createOpenRouter(fixtureKey(), { model });
+    try {
+      expect(instance.models.default).toBe("");
+      await instance.startupModelRefresh;
+      expect(instance.models.otherModels?.map(({ id }) => id)).toEqual([model]);
+      rows.shift();
+      await instance.refreshModels?.();
+      expect(instance.models.options.map(({ id }) => id)).toEqual(["vendor/chat"]);
+      expect(instance.models.default).toBe("");
+      rows.length = 0;
+      await instance.refreshModels?.();
+      expect(instance.models.options).toEqual([]);
+      expect(instance.models.default).toBe("");
+      await expect(instance.generateText!("hello", { model })).rejects.toThrow(/choose a chat model/i);
+      expect(bodies).toEqual([]);
+    } finally { await instance.dispose(); }
+  });
+
+  it("keeps the last model of a large account and clears withdrawn rows on refresh", async () => {
+    const rows: Row[] = Array.from({ length: 512 }, (_, n) => ({ id: `vendor/model-${n}`, name: `Route ${n}` }));
+    rows.push({ id: "openai/gpt-6.3-astra", name: "Astra" });
+    const { calls, bodies } = stubOpenRouter({ freeTier: false, rows });
+    const instance = await openRouterInstance(fixtureKey(), { model: "vendor/model-0" });
+    const recorder = recordEvents(instance.adapter);
+    try {
+      expect(instance.models.options.map(({ id }) => id)).toEqual(rows.map(({ id }) => id));
+      await instance.adapter.sendTurn({ threadId: "large", text: "hello", model: "openai/gpt-6.3-astra" });
+      await recorder.until((event) => event.type === "turn.completed" && event.threadId === "large");
+      expect(bodies.map(({ model }) => model)).toEqual(["openai/gpt-6.3-astra"]);
+      rows.length = 0;
+      await instance.refreshModels?.();
+      expect(instance.models.options.map(({ id }) => id)).toEqual(["vendor/model-0"]);
+      expect(calls.some(({ url }) => url.endsWith("/models"))).toBe(false);
+    } finally {
+      recorder.stop();
+      await instance.dispose();
+    }
+  });
+
+  it("refuses a saved batch route without substituting another paid model", async () => {
+    const model = "openai/gpt-6-luna:batch";
+    const { bodies } = stubOpenRouter({ freeTier: false, rows: [{ id: model, name: "Batch" }, { id: "openai/gpt-6-luna", name: "Luna" }] });
+    const instance = await openRouterInstance(fixtureKey(), { model });
+    try {
+      expect(instance.models.default).toBe("");
+      expect(instance.models.options.map(row => row.id)).toEqual(["openai/gpt-6-luna"]);
+      expect(instance.models.otherModels?.map(row => row.id)).toEqual([model]);
+      await expect(instance.generateText!("hello")).rejects.toThrow(/choose a chat model/i);
+      await expect(instance.generateText!("hello", { model })).rejects.toThrow(/choose a chat model/i);
+      expect(bodies).toEqual([]);
+    } finally { await instance.dispose(); }
+  });
+
+  it("does not extend a managed allowance from the user's provider", async () => {
+    const { calls } = stubOpenRouter({ freeTier: false });
+    const instance = await openRouterInstance(fixtureKey(), { managedModels: ["policy/approved"] });
+    try {
+      await instance.refreshModels?.();
+      expect(instance.models.options.map(({ id }) => id)).toEqual(["policy/approved"]);
+      expect(calls).toEqual([]);
+    } finally {
+      await instance.dispose();
+    }
+  });
+
+  it("keeps non-text routes out of chat, including free routes with tools", async () => {
+    const rows = [
+      { id: "vendor/music:free", name: "Music", supported_parameters: ["tools"], architecture: { output_modalities: ["audio"] } },
+      { id: "vendor/vision", name: "Image input", architecture: { input_modalities: ["image"], output_modalities: ["text"] } },
+      { id: "vendor/chat", name: "Chat", architecture: { input_modalities: ["text"], output_modalities: ["text", "image"] } },
+      { id: "vendor/legacy", name: "Legacy" },
+    ];
+    const { bodies } = stubOpenRouter({ freeTier: true, rows });
+    const instance = await openRouterInstance(fixtureKey());
+    try {
+      expect(instance.models.default).toBe("");
+      expect(instance.models.options.map(row => row.id)).toEqual(["vendor/chat", "vendor/legacy"]);
+      expect(instance.models.otherModels?.map(row => row.id)).toEqual(["vendor/music:free", "vendor/vision"]);
+      await expect(instance.generateText!("hello", { model: "vendor/vision" })).rejects.toThrow(/choose a chat model/i);
+      expect(bodies).toEqual([]);
+    } finally { await instance.dispose(); }
+  });
+
+  it("does not revive a saved batch route during discovery or after an omitted or failed listing", async () => {
+    const model = "vendor/b:batch";
+    const waiting = gate();
+    const { bodies } = stubOpenRouter({ freeTier: false, rows: [{ id: "vendor/chat", name: "Chat" }], modelsReady: waiting.ready });
+    const instance = await createOpenRouter(fixtureKey(), { model });
+    try {
+      expect(instance.models.default).toBe("");
+      await expect(instance.generateText!("hello", { model })).rejects.toThrow(/choose a chat model/i);
+      waiting.release();
+      await instance.startupModelRefresh;
+      expect(instance.models.default).toBe("");
+      expect(instance.models.options.map(row => row.id)).toEqual(["vendor/chat"]);
+      vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 503 }));
+      await instance.refreshModels?.();
+      expect(instance.models.default).toBe("");
+      expect(instance.models.options).toEqual([]);
+      await expect(instance.generateText!("hello", { model })).rejects.toThrow(/choose a chat model/i);
+      await expect(instance.generateText!("hello", { model: "vendor/unknown:batch" })).rejects.toThrow(/choose a chat model/i);
+      expect(bodies).toEqual([]);
+    } finally { waiting.release(); await instance.dispose(); }
+  });
+
+  it("keeps a known audio-only pin disabled on empty refresh and allows a later text capability", async () => {
+    const rows: Row[] = [{ id: "vendor/audio", name: "Audio", architecture: { output_modalities: ["audio"] } }];
+    const { bodies } = stubOpenRouter({ freeTier: false, rows });
+    const instance = await openRouterInstance(fixtureKey(), { model: "vendor/audio" });
+    try {
+      rows.length = 0;
+      await instance.refreshModels?.();
+      expect(instance.models.default).toBe("");
+      await expect(instance.generateText!("hello", { model: "vendor/audio" })).rejects.toThrow(/choose a chat model/i);
+      expect(bodies).toEqual([]);
+      rows.push({ id: "vendor/audio", name: "Now text", architecture: { output_modalities: ["text"] } });
+      await instance.refreshModels?.();
+      expect(instance.models.default).toBe("vendor/audio");
+    } finally { await instance.dispose(); }
+  });
+
+  it.each([true, false])("keeps the newest account refresh when an older request completes late (success %s)", async ok => {
+    stubOpenRouter({ freeTier: false, rows: [] });
+    const instance = await openRouterInstance(fixtureKey());
+    const waiting = gate();
+    try {
+      vi.mocked(fetch).mockImplementationOnce(async () => {
+        await waiting.ready;
+        return ok ? Response.json({ data: [{ id: "vendor/old" }] }) : new Response(null, { status: 503 });
+      }).mockResolvedValueOnce(Response.json({ data: ok ? [] : [{ id: "vendor/new" }] }));
+      const older = instance.refreshModels!();
+      await instance.refreshModels!();
+      waiting.release();
+      await older;
+      expect(instance.models.options.map(row => row.id)).toEqual(ok ? [] : ["vendor/new"]);
+    } finally { waiting.release(); await instance.dispose(); }
+  });
+
   it("keeps today's default and order for a paid key", async () => {
     stubOpenRouter({ freeTier: false });
     const instance = await openRouterInstance(fixtureKey());
@@ -286,6 +454,21 @@ describe("free OpenRouter models", () => {
       expect(instance.models.options.map((option) => option.id)).toEqual(CATALOG.map((row) => row.id));
       expect(instance.models.options.find((option) => option.id === PREFERRED)?.label).toBe("NVIDIA: Nemotron 3 Super (free)");
     } finally {
+      await instance.dispose();
+    }
+  });
+
+  it("does not offer a paid default while the key tier is still unknown", async () => {
+    const tier = gate();
+    stubOpenRouter({ freeTier: true, tierReady: tier.ready });
+    const instance = await createOpenRouter(fixtureKey());
+    try {
+      expect(instance.models.default).toBe("");
+      tier.release();
+      await instance.startupModelRefresh;
+      expect(instance.models.default).toBe(PREFERRED);
+    } finally {
+      tier.release();
       await instance.dispose();
     }
   });
@@ -306,11 +489,11 @@ describe("free OpenRouter models", () => {
     }
   });
 
-  it("keeps today's default when OpenRouter cannot say which tier the key is on", async () => {
+  it("uses a free tool model when OpenRouter cannot say which tier the key is on", async () => {
     stubOpenRouter({ freeTier: "unknown" });
     const instance = await openRouterInstance(fixtureKey());
     try {
-      expect(instance.models.default).toBe("deepseek/deepseek-v4.1-flash-1017");
+      expect(instance.models.default).toBe(PREFERRED);
     } finally {
       await instance.dispose();
     }

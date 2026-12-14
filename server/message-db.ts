@@ -12,7 +12,7 @@ import { createWorkBotDataJournal } from "./work-bot-data-journal.ts";
 import { workBotsLinked } from "./work-bot-linked-bots.ts";
 import { createWorkBotMessageDb, migrateWorkBotLinks, WORK_BOT_LINK_SCHEMA } from "./work-bot-message-db.ts";
 import { CARD_KINDS, FAILED_CALL, ORDERING_AT, ORDERING_ROW, WORK_KINDS } from "./message-db-ordering.ts";
-
+import { decodeChatMessage } from "./harness/reply-opening.ts";
 import { DATA_DIR } from "./config.ts";
 import { peerProvenanceAuthor } from "./peer-provenance.ts";
 import { createChatFollowupDb, type FollowupPayload } from "./chat-followup-db.ts";
@@ -318,7 +318,7 @@ export function forgetNotificationReader(person: string): void { for (const colu
 
 export const { saveChatFollowup, settleChatFollowups, chatFollowups, cancelledChatFollowup } = createChatFollowupDb(db, writeFollowups, preparedOn);
 
-const rowToMessage = (row: { json: string }): Message => JSON.parse(row.json) as Message;
+const rowToMessage = (row: { json: string }): Message => decodeChatMessage(row.json);
 
 export interface ThreadRows {
   messages: Message[];

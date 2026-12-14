@@ -29,7 +29,7 @@ const text = (value: unknown) => typeof value === "string" && value.trim() ? val
 
 /** The chat models in an /api/tags answer, or null when the answer is not one. An embedding model answers no chat (its
  * name only counts where Ollama gives no family), and a name that carries a context window is the model it was made from. */
-export function ollamaTags(payload: unknown): OllamaModel[] | null {
+export function ollamaTags(payload: unknown, inventory?: Set<string>): OllamaModel[] | null {
   const rows = payload && typeof payload === "object" ? (payload as { models?: unknown }).models : undefined;
   if (!Array.isArray(rows)) return null;
   const seen = new Set<string>();
@@ -40,6 +40,7 @@ export function ollamaTags(payload: unknown): OllamaModel[] | null {
     const name = text(entry.name) ?? text(entry.model);
     const details = (entry.details && typeof entry.details === "object" ? entry.details : {}) as { family?: unknown; families?: unknown; parameter_size?: unknown; quantization_level?: unknown };
     const families = [details.family, ...(Array.isArray(details.families) ? details.families : [])].filter((family): family is string => typeof family === "string");
+    if (name) inventory?.add(name);
     if (!name || seen.has(name) || isContextName(name) || families.some((family) => /bert$/i.test(family)) || (!families.length && EMBEDDING.test(name))) continue;
     seen.add(name);
     const parameters = text(details.parameter_size), quantization = text(details.quantization_level);
@@ -101,6 +102,8 @@ export function answeredAsOllama(url: string): boolean | undefined {
 }
 
 export interface ProbeOptions {
+  /** All installed identifiers, including non-chat models and context copies. */
+  inventory?: Set<string>;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
   /** Sent as a bearer token, for an Ollama behind a proxy that asks for one. */
@@ -126,7 +129,7 @@ export async function probeOllama(url: string, options: ProbeOptions = {}): Prom
       ask("/api/tags"),
       ask("/api/version").then((response) => response.ok ? response.json() : null).catch(() => null),
     ]);
-    models = tags.ok ? ollamaTags(await tags.json().catch(() => null)) : null;
+    models = tags.ok ? ollamaTags(await tags.json().catch(() => null), options.inventory) : null;
     version = text((about as { version?: unknown } | null)?.version);
   } catch (error) {
     if (nobodyListening(error)) return { state: "not-running", url: origin, models: [] };

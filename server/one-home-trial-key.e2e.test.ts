@@ -13,6 +13,7 @@ import { TRIAL_CREDIT_OWN_AI, TRIAL_KEY_HELD } from "./trial-credit.ts";
 
 const RELAY_PATH = "/api/cloud/services/ai";
 const CREDIT_TOKEN = `omb_ai_${randomBytes(32).toString("base64url")}`;
+const OPENROUTER_MODEL = "fixture/trial-followup";
 const OPENROUTER_KEY = `sk-or-v1-fake${randomBytes(16).toString("hex")}`;
 const USED_UP = { error: { code: "trial_credit_used_up", type: "insufficient_quota", message: "Your Claude credit is used up.", param: null } };
 const completions: string[] = [];
@@ -41,6 +42,7 @@ beforeAll(async () => {
   const url = `http://127.0.0.1:${(relay.address() as AddressInfo).port}${RELAY_PATH}/v1`;
   // A new Cloud on its trial: its own Claude is signed out, and the credit is all it has.
   fx = await launchCloudSendFixture({ onePasswordToken: `ops_fake-trial-${randomBytes(8).toString("hex")}`, cloudSignedIn: false,
+    env: { FIXTURE_OPENROUTER_MODEL: OPENROUTER_MODEL },
     cloudEnv: { OMB_CLOUD_AI_URL: url, OMB_CLOUD_AI_TOKEN: CREDIT_TOKEN } });
 }, hostTimeout(90_000));
 afterAll(async () => {
@@ -59,8 +61,11 @@ it("a trial's moved key is saved on My Cloud but unused until the included credi
   await expect.poll(async () => (await engine(onCloud, CLOUD_CREDIT_INSTANCE))?.trialCredit, { timeout: 30_000, interval: 250 }).toBe("active");
 
   expect((await local("PATCH", "/api/config", { openrouter: { key: OPENROUTER_KEY } })).status).toBe(200);
-  const model = (await engine(local, "openrouter"))!.models.default;
-  const kit = (await local("POST", "/api/bots", { name: "Kit", modelSelection: { instanceId: "openrouter", model } })).body.bot as { id: string; threadId: string };
+  const model = OPENROUTER_MODEL;
+  await expect.poll(async () => (await engine(local, "openrouter"))?.models.default, { timeout: 30_000, interval: 250 }).toBe(model);
+  const created = await local("POST", "/api/bots", { name: "Kit", modelSelection: { instanceId: "openrouter", model } });
+  expect(created.body.bot).toMatchObject({ id: expect.any(String), threadId: expect.any(String) });
+  const kit = created.body.bot as { id: string; threadId: string };
   expect((await local("PATCH", `/api/bots/${kit.id}`, { soul: "You are Kit." })).status).toBe(200);
 
   const first = await fx.move();
@@ -78,6 +83,7 @@ it("a trial's moved key is saved on My Cloud but unused until the included credi
   expect(credit!.snapshot.reason).not.toBe(TRIAL_CREDIT_OWN_AI);
   await expect.poll(async () => (await botOn(onCloud, kit.id)).modelSelection.instanceId, { timeout: 30_000, interval: 250 }).toBe(CLOUD_CREDIT_INSTANCE);
   const probe = (await onCloud("POST", "/api/bots", { name: "Document readiness", modelSelection: { instanceId: "openrouter", model } })).body.bot;
+  expect(probe).toMatchObject({ id: expect.any(String), threadId: expect.any(String) });
   const held = await onCloud("POST", `/api/bots/${probe.id}/knowledge-answers`, {
     threadId: probe.threadId, sendId: randomUUID(), question: "What does the file say?",
     evidence: [{ path: "guide.txt", digest: "a".repeat(64), start: 0, page: 1, paragraph: 1, text: "The fee is ten." }],

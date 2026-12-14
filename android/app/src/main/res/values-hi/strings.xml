@@ -415,7 +415,7 @@
     <string name="ai_schedule_runs">अधिकतम बार (1–30)</string>
     <string name="ai_schedule_recovered">पहले से ही एक अनुरोध कार्यक्रम को बचाया गया है। सूची की समीक्षा करें।</string>
     <string name="ai_schedule_review">शेड्यूल और खर्च देखें</string>
-    <string name="ai_schedule_consent">क्या StartupBot को तय समय पर यह निर्देश बाहरी AI प्रदाता को भेजने और आपके वॉलेट से शुल्क लेने दें, भले ही फ़ोन ऑफ़लाइन हो? आप यहाँ अगली बार चलने से रोक सकते हैं। साइन आउट करने या सत्र रद्द करने से सक्रिय शेड्यूल रुक जाएँगे।</string>
+    <string name="ai_schedule_consent">क्या StartupBot को तय समय पर यह निर्देश बाहरी AI प्रदाता को भेजने और आपके वॉलेट से शुल्क लेने दें, भले ही फ़ोन ऑफ़लाइन हो? आप यहाँ अगली बार चलने से रोक सकते हैं। साइन आउट करने के बाद भी शेड्यूल चलता रहेगा और शुल्क लगता रहेगा, जब तक आप इसे रोक न दें या स्वीकृत सीमा पूरी न हो जाए।</string>
     <string name="ai_schedule_count">अधिकतम बार: %1$d</string>
     <string name="ai_schedule_per">प्रति बार अधिकतम: %1$s</string>
     <string name="ai_schedule_total">अधिकतम कुल राशि: %1$s</string>

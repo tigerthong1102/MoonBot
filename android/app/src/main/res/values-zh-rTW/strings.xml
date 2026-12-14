@@ -415,7 +415,7 @@
     <string name="ai_schedule_runs">最多執行次數 (1–30)</string>
     <string name="ai_schedule_recovered">此前的請求已經保存了時間表。 查看列表。</string>
     <string name="ai_schedule_review">檢視排程和費用</string>
-    <string name="ai_schedule_consent">允許 StartupBot 依排程將此指令傳送給外部 AI 服務供應商並從錢包扣款嗎？即使手機離線也會執行。你可在此停止後續執行。登出或撤銷工作階段會停止目前啟用的排程。</string>
+    <string name="ai_schedule_consent">允許 StartupBot 依排程將此指令傳送給外部 AI 服務供應商並從錢包扣款嗎？即使手機離線也會執行。你可在此停止後續執行。登出後仍會依排程執行並扣款，直到你停止排程或達到已核准的上限。</string>
     <string name="ai_schedule_count">最多執行次數：%1$d</string>
     <string name="ai_schedule_per">每次執行費用上限：%1$s</string>
     <string name="ai_schedule_total">總費用上限：%1$s</string>

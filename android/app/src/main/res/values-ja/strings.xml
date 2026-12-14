@@ -415,7 +415,7 @@
     <string name="ai_schedule_runs">最大実行回数 (1–30)</string>
     <string name="ai_schedule_recovered">以前の要請がスケジュールを保存した。 リストをチェック。</string>
     <string name="ai_schedule_review">スケジュールと費用を確認</string>
-    <string name="ai_schedule_consent">スマートフォンがオフラインでも、StartupBot が予定時刻にこの指示を外部 AI プロバイダーに送信し、ウォレットから料金を引き落とすことを許可しますか？今後の実行はここで停止できます。サインアウトするかセッションを取り消すと、有効なスケジュールは停止します。</string>
+    <string name="ai_schedule_consent">スマートフォンがオフラインでも、StartupBot が予定時刻にこの指示を外部 AI プロバイダーに送信し、ウォレットから料金を引き落とすことを許可しますか？今後の実行はここで停止できます。サインアウト後も、停止するか承認した上限に達するまで、定期実行と課金が続きます。</string>
     <string name="ai_schedule_count">最大実行回数：%1$d</string>
     <string name="ai_schedule_per">1 回あたりの上限：%1$s</string>
     <string name="ai_schedule_total">合計上限：%1$s</string>

@@ -738,10 +738,10 @@ public struct CompanionClient: Sendable {
         try await aiScheduleRequest("receipt",account,nil,["id":id],as:AiReceipt.self)
     }
     public func aiQuote(_ account: String, input: AiInstruction) async throws -> AiQuote {
-        try await aiScheduleRequest("quote",account,input,as:AiQuote.self)
+        try await aiScheduleRequest("quote",account,input,["afterLogout":true],as:AiQuote.self)
     }
     public func enableAiSchedule(_ account: String,input: AiInstruction,id: String,quote: AiQuote) async throws -> AiScheduleList {
-        try await aiScheduleRequest("enable",account,input,["id":id,"consent":"schedule-managed-ai","model":quote.model,
+        try await aiScheduleRequest("enable",account,input,["id":id,"consent":"schedule-managed-ai-account","model":quote.model,
           "perRunMicros":quote.perRunMicros,"totalMicros":quote.totalMicros,"nextAt":quote.nextAt,"expires":quote.expires,
           "quoteId":quote.quoteId],as:AiScheduleList.self)
     }

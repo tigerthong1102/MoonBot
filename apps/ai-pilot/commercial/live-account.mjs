@@ -75,10 +75,20 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
   function canDeliver(owner) {
     for (const scope of ["checkout", "provision", "inference"]) s.enabled(scope, owner);
   }
-  function confirmDelivery(owner, authorize) {
+  function downgradePeriod(owner, plan) {
+    const grant = s.current(owner);
+    if (!grant || grant.frozen || grant.state !== "active" || !grant.renew) return;
+    const pinned = s.catalog.read(grant.revision).plans;
+    const current = pinned.find((p) => p.id === grant.plan);
+    const next = pinned.find((p) => p.id === plan);
+    if (next && current && next.amount < current.amount && next.allowance < grant.credits)
+      return grant.id;
+  }
+  function confirmDelivery(owner, authorize, downgrade, plan) {
     return async () => {
       const user = await authorize();
       canDeliver(owner);
+      if (downgrade) check(downgradePeriod(owner, plan) === downgrade, "subscription_changed");
       return user;
     };
   }
@@ -102,8 +112,10 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
       async manage(owner, action, plan, authorize, revision) {
         if (action === "change") {
           canDeliver(owner);
-          await preflight(plan, owner, "change");
-          return payments.manage(owner, action, plan, confirmDelivery(owner, authorize), revision);
+          const downgrade = downgradePeriod(owner, plan);
+          if (downgrade) await verify();
+          else await preflight(plan, owner, "change");
+          return payments.manage(owner, action, plan, confirmDelivery(owner, authorize, downgrade, plan), revision);
         }
         return payments.manage(owner, action, plan, authorize, revision);
       },

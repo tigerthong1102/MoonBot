@@ -11,13 +11,13 @@ import { periods } from "./periods.mjs";
 import { models } from "./inference.mjs";
 import { workEngine } from "./work.mjs";
 
-function liveFixture(t) {
+function liveFixture(t, plan) {
   const { c, env, http, live, notification } = setup("live");
   env.STARTUPBOT_LIVE_ORIGIN = c.origin;
   c.liveAccess = "listed";
   const s = periods(new Ledger(":memory:"), "live");
   t.after(() => s.db.close());
-  const upstream = fixture();
+  const upstream = fixture(plan);
   t.after(() => upstream.s.db.close());
   s.db.exec("CREATE TABLE ai_keys(grantId TEXT, cap INTEGER, state TEXT)");
   workEngine(s, Buffer.alloc(32), async () => assert.fail("unexpected inference"));
@@ -29,6 +29,13 @@ function liveFixture(t) {
     const url = new URL(raw);
     assert.equal(url.origin, "https://api.paddle.com");
     assert.equal(init.headers.Authorization, "Bearer " + env.PADDLE_API_KEY);
+    if (init.method === "PATCH") {
+      assert.equal(url.pathname, "/subscriptions/" + upstream.sub.id);
+      const body = JSON.parse(init.body);
+      assert.equal(body.proration_billing_mode, "do_not_bill");
+      writes.push(body.items[0].price_id);
+      return Response.json({ data: upstream.sub });
+    }
     if (init.method === "POST") {
       const body = JSON.parse(init.body);
       writes.push(url.pathname);
@@ -73,6 +80,36 @@ function liveFixture(t) {
   };
   return { c, env, s, ai, funds, live, notification, start, serve, writes, upstream, drift };
 }
+
+test("a verified downgrade survives AI outages without admitting upgrades or bypassing sales controls", async (t) => {
+  const { plans } = await import("./catalog.mjs");
+  const { c, s, serve, ai, funds, writes, upstream, live } = liveFixture(t, plans[1]);
+  const { login, post, payments } = await serve();
+  const cookie = (await login("a")).headers.get("set-cookie").split(";")[0];
+  const { view } = await (await post("/account", cookie)).json();
+  s.run("UPDATE ai_controls SET paused=0");
+  assert.equal((await post("/checkout", cookie, { view, plan: "super", revision: 1 })).status, 200);
+  await payments.reconcile(upstream.t.id);
+  const change = (plan) => post("/manage", cookie, { view, action: "change", plan, revision: 1 });
+  const offline = async () => { throw new Error("offline"); };
+  ai.refreshRoutes = funds.refresh = offline;
+  assert.equal((await change("ultra")).status, 503);
+  const merchant = live["/verifications?verification_type=onboarding"][0];
+  merchant.status = "action_required";
+  assert.equal((await change("plus")).status, 409);
+  merchant.status = "completed";
+  const freeze = () => s.run("UPDATE ai_periods SET frozen=1");
+  await assert.rejects(payments.manage("a", "change", "plus", freeze, 1), /subscription_changed/);
+  s.run("UPDATE ai_periods SET frozen=0");
+  s.run("UPDATE ai_controls SET paused=1 WHERE scope='checkout'");
+  assert.equal((await change("plus")).status, 409);
+  s.run("UPDATE ai_controls SET paused=0 WHERE scope='checkout'");
+  assert.deepEqual(writes, ["/customers", "/transactions"]);
+  assert.equal((await change("plus")).status, 200);
+  assert.deepEqual(writes, ["/customers", "/transactions", c.plus.price]);
+  assert.equal(s.contract("a").nextPlan, "plus");
+  assert.equal(s.active("a").plan, "super");
+});
 
 test("delisted buyers keep history but cannot restart an expired Live subscription", async (t) => {
   const { c, s, serve, writes, upstream } = liveFixture(t);

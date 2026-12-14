@@ -173,17 +173,18 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
     "You are the assigned specialist. Produce the actual ready-to-review artifact for assignment, not a plan or a description. Write the final copy or checklist, not instructions to create it. Write only words for the audience. Omit all customer identification and contact fields. No new materials. No digits, deadlines or fabricated claims. Use blanks for missing information. Replace unavailable materials with a usable text prototype. State the assumption most likely to break it.")+grounding+pivot+limits+boundary,
     {...context,role:plan.authorTitle,change:plan.change,assignment:plan.assignment},["work","assumption"]);
   if (draft!==null) checkDraft(draft);
-  function repeatsBrief(value) {
-    // Punctuation folding also removes blanks. A fillable template can legitimately reuse the brief's labels.
-    if (/_{2,}/u.test(value)) return [goal,plan.assignment].includes(value.trim());
-    const copy=normalize(value);
-    if (copy===normalize(goal) || copy===normalize(plan.assignment)) return true;
-    // A long verbatim opening followed by a short explanation still leaves the assignment undone.
+  const hasFillableBlanks=value=>/_{2,}/u.test(value);
+  function repeatsAssignmentOpening(value) {
     const words=s=>s.normalize("NFKC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)??[];
     const brief=words(plan.assignment),output=words(value);
     let common=0;
     while (common<brief.length && brief[common]===output[common]) common++;
     return common>=6 && common*2>=Math.max(brief.length,output.length);
+  }
+  function repeatsBrief(value) {
+    if (hasFillableBlanks(value)) return [goal,plan.assignment].includes(value.trim());
+    const copy=normalize(value);
+    return copy===normalize(goal) || copy===normalize(plan.assignment) || repeatsAssignmentOpening(value);
   }
   const withheld=draft===null || repeatsBrief(draft.work) || !safeCopy(draft.work) || (!!rows && !coversRows(draft.work,rows));
   const maker={...withheld?{withheld:true}:draft,task:readJob().calls.at(-1).id};

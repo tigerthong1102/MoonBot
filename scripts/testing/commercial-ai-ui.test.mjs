@@ -209,3 +209,47 @@ it("keeps paid routine history readable without a new period and identifies inco
   await vi.waitFor(() => expect(panel.textContent).toContain("paid result"));
   expect(panel.textContent).toContain("không đầy đủ");
 });
+
+it("does not silently replace a paid model on refresh or submit a draft before reselection", async () => {
+  let models = ["mini", "nano"];
+  const paid = [];
+  await start(async (path, init) => {
+    if (path === "/work" || path === "/draft") {
+      paid.push(JSON.parse(init.body));
+      return Response.json({ error: "invalid_draft" }, { status: 400 });
+    }
+    return Response.json({
+      view: "v", email: "qa@example.org", state: "active",
+      period: { id: "period", plan: "plus", used: 0, pending: 0, remaining: 1e7, allowance: 1e7, start: 1, end: 2 },
+      plans: items, models, payments: [], usage: [], referrals: [],
+      referralTerms: { version: 1, periods: 1, eligiblePlans: ["plus"], holdDays: 30, minimumCents: 0 },
+    });
+  });
+  const forms = ["work", "draft"].map(id => document.getElementById(id));
+  await vi.waitFor(() => expect(document.querySelector("#workspace").hidden).toBe(false));
+  for (const form of forms) {
+    form.elements.text.value = "Keep my draft";
+    form.elements.model.value = "nano";
+    form.elements.model.dispatchEvent(new Event("change"));
+  }
+  for (const next of [["mini"], ["mini", "nano"]]) {
+    models = next;
+    const button = document.querySelector("#refresh");
+    button.click();
+    await vi.waitFor(() => expect(button.disabled).toBe(false));
+    for (const form of forms) {
+      expect(form.elements.model.value).toBe("");
+      expect(form.elements.text.value).toBe("Keep my draft");
+      expect(form.querySelector("button").disabled).toBe(true);
+      form.dispatchEvent(new Event("submit", { cancelable: true }));
+    }
+    expect(paid).toHaveLength(0);
+  }
+  for (const form of forms) {
+    form.elements.model.value = "mini";
+    form.elements.model.dispatchEvent(new Event("change"));
+    expect(form.querySelector("button").disabled).toBe(false);
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+  }
+  await vi.waitFor(() => expect(paid.map(body => body.model)).toEqual(["mini", "mini"]));
+});

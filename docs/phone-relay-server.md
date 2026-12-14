@@ -1,5 +1,7 @@
 # Phones through StartupBot Relay on a self-hosted server
 
+> **Unavailable in this release.** StartupBot does not currently operate this service. The protocol notes below require an independent relay, a trusted issuer and compatible client configuration. Use your own Tailscale network instead.
+
 `startupbot serve --relay` lets the StartupBot phone app pair with a server on a
 VPS by scanning a QR code, from anywhere: no domain, no open port, no VPN and
 no tunnel address. The server dials out to StartupBot Relay, the phone dials the
@@ -259,7 +261,7 @@ The server keeps working on every other way in; the relay only adds one. What
 | The relay does not answer | Can't reach StartupBot Relay yet. The server keeps working here and keeps trying; phones pair once it connects. |
 
 The server log says `phone relay: connecting`, `phone relay: connected via
-relay2.openmausbot.com` and `phone relay: relay token …`. It redials at once,
+relay.example.invalid` and `phone relay: relay token …`. It redials at once,
 then backs off to a minute, moves to the next node on a restart or refusal, and
 renews its token hourly; sessions already open survive a token renewal. A phone
 that cannot reach the relay shows "Can't reach StartupBot Relay right now. Trying

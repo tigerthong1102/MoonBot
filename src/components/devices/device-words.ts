@@ -58,6 +58,7 @@ const DESKTOP: Record<NonNullable<Device["desktop"]>, LocaleKey> = {
 const NETWORK_SHORT: Record<PrivateNetworkState, LocaleKey> = {
   unknown: "devicesPage.network.short.unknown", "not-installed": "devicesPage.network.short.notInstalled", "no-cli": "devicesPage.network.short.noCli",
   "signed-out": "devicesPage.network.short.signedOut", "not-running": "devicesPage.network.short.notRunning", "needs-approval": "devicesPage.network.short.needsApproval",
+  "mac-approval": "devicesPage.network.short.needsPermission",
   "needs-permission": "devicesPage.network.short.needsPermission", magicdns: "devicesPage.network.short.magicdns", "custom-name": "devicesPage.network.short.customName", ready: "devicesPage.network.short.ready",
 };
 /** Two or three words for the map. */
@@ -79,6 +80,7 @@ export function networkLine(network: PrivateNetwork): string {
     case "signed-out": return t("devicesPage.network.line.signedOut");
     case "not-running": return t("remote.tailscale.notRunning");
     case "needs-approval": return t("devicesPage.network.line.needsApproval");
+    case "mac-approval": return t("remote.tailscale.macApproval");
     case "needs-permission": return t("remote.tailscale.needsPermission", { app: productName() });
     case "magicdns": return t("devicesPage.network.line.magicdns");
     case "custom-name": return `${t("remote.tailscale.customName")} ${t("remote.tailscale.customNameDetail")}`;

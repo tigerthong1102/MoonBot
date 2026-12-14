@@ -5343,6 +5343,7 @@
   "remote.tailscale.needsApproval": "這台電腦正在等待你的 Tailscale 網路核准。請在 Tailscale 管理主控台中核准它，然後再試一次。",
   "remote.tailscale.noCli": "請安裝 Tailscale 的命令列工具：在 Tailscale 應用程式中開啟設定並選擇 Install CLI，然後再試一次。",
   "remote.tailscale.notRunning": "Tailscale 沒有在執行。請開啟它，然後再試一次。",
+  "remote.tailscale.macApproval": "在 Mac 上打開系統設定 → 一般 → 登入項目與延伸功能 → 網路延伸功能 ⓘ。啟用 Tailscale Network Extension 後重新連線。",
   "remote.tailscale.needsPermission": "Tailscale 不允許 {app} 查詢。在 Linux 上執行一次 sudo tailscale set --operator=$USER，然後再試一次。",
   "remote.notice.wifi": "「同一個 Wi-Fi」已開啟，因為有已配對的裝置在用。",
   "remote.notice.relay": "「透過 {app} 隨處連線」已開啟，因為有已配對的裝置在用。",

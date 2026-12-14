@@ -5386,6 +5386,7 @@
   "remote.tailscale.needsApproval": "This computer is waiting for approval on your Tailscale network. Approve it in the Tailscale admin console, then try again.",
   "remote.tailscale.noCli": "Install Tailscale's command-line tool: in the Tailscale app, open Settings and choose Install CLI, then try again.",
   "remote.tailscale.notRunning": "Tailscale isn't running. Open it, then try again.",
+  "remote.tailscale.macApproval": "On your Mac, open System Settings → General → Login Items & Extensions → Network Extensions ⓘ. Enable Tailscale Network Extension, then reconnect.",
   "remote.tailscale.needsPermission": "Tailscale won't let {app} ask it. On Linux, run sudo tailscale set --operator=$USER once, then try again.",
   "remote.notice.wifi": "Same Wi-Fi is on because a paired device uses it.",
   "remote.notice.relay": "Anywhere, through {app} is on because a paired device uses it.",

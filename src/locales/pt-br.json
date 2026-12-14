@@ -5373,6 +5373,7 @@
   "remote.tailscale.needsApproval": "Este computador está aguardando aprovação na sua rede Tailscale. Aprove-o no console de administração do Tailscale, depois tente novamente.",
   "remote.tailscale.noCli": "Instale a ferramenta de linha de comando do Tailscale: no app do Tailscale, abra as Configurações, escolha Install CLI e tente novamente.",
   "remote.tailscale.notRunning": "O Tailscale não está em execução. Abra-o e tente novamente.",
+  "remote.tailscale.macApproval": "No Mac, abra Ajustes do Sistema → Geral → Itens de Início e Extensões → Extensões de Rede ⓘ. Ative Tailscale Network Extension e conecte-se novamente.",
   "remote.tailscale.needsPermission": "O Tailscale não deixa o {app} consultá-lo. No Linux, rode uma vez sudo tailscale set --operator=$USER e tente novamente.",
   "remote.notice.wifi": "Mesmo Wi-Fi está ligado porque um dispositivo pareado o usa.",
   "remote.notice.relay": "De qualquer lugar, pelo {app} está ligado porque um dispositivo pareado o usa.",

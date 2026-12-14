@@ -3977,6 +3977,7 @@
   "remote.tailscale.needsApproval": "Ten komputer czeka na zatwierdzenie w Twojej sieci Tailscale. Zatwierdź go w konsoli administracyjnej Tailscale, a potem spróbuj ponownie.",
   "remote.tailscale.noCli": "Zainstaluj narzędzie wiersza poleceń Tailscale: w aplikacji Tailscale otwórz Ustawienia, wybierz Install CLI i spróbuj ponownie.",
   "remote.tailscale.notRunning": "Tailscale nie działa. Otwórz go i spróbuj ponownie.",
+  "remote.tailscale.macApproval": "Na Macu otwórz Ustawienia systemowe → Ogólne → Rzeczy otwierane podczas logowania i rozszerzenia → Rozszerzenia sieciowe ⓘ. Włącz Tailscale Network Extension i połącz się ponownie.",
   "remote.tailscale.needsPermission": "Tailscale nie pozwala {app} pytać. Na Linuksie uruchom raz sudo tailscale set --operator=$USER i spróbuj ponownie.",
   "remote.notice.wifi": "Ta sama sieć Wi-Fi jest włączona, bo używa jej sparowane urządzenie.",
   "remote.notice.relay": "Wszędzie, przez {app} jest włączone, bo używa tego sparowane urządzenie.",

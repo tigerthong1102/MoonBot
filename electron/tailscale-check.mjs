@@ -73,13 +73,27 @@ export async function magicDnsName(address, { resolver = new Resolver({ timeout:
   }
 }
 
+export function awaitingMacApproval(output) {
+  return output.split(/\r?\n/).some(line =>
+    /\sio\.tailscale\.ipn\.macsys\.network-extension\s/.test(line) && /\[activated waiting for user\]\s*$/.test(line));
+}
+
+function macApprovalPending() {
+  if (process.platform !== "darwin") return false;
+  return new Promise(resolve => {
+    execFile("/usr/bin/systemextensionsctl", ["list"], { timeout: 1500, maxBuffer: 256 * 1024, killSignal: "SIGKILL" },
+      (error, output) => resolve(!error && awaitingMacApproval(output)));
+  });
+}
+
 /** `cli` is the command-line tool that answered, for `tailscale serve`; null when the name came from MagicDNS. */
-export async function checkTailscale({ run = runStatus, install = () => tailscaleInstall(), candidates = TAILSCALE_CLI_PATHS, interfaces = () => os.networkInterfaces(), reverse = magicDnsName, allowCustomDomain = false } = {}) {
+export async function checkTailscale({ run = runStatus, install = () => tailscaleInstall(), candidates = TAILSCALE_CLI_PATHS, interfaces = () => os.networkInterfaces(), reverse = magicDnsName, approvalPending = macApprovalPending, allowCustomDomain = false } = {}) {
   const found = install();
   if (found === "none") return { state: "not-installed" };
   if (found === "app-only") {
     const addresses = tailnetInterfaceAddresses(interfaces());
     const name = await reverse(addresses.find((address) => !address.includes(":")));
+    if (!name && !addresses.length && await approvalPending()) return { state: "mac-approval" };
     return name ? { state: "ready", name, addresses, https: false, cli: null } : { state: addresses.length ? "no-cli" : "not-running" };
   }
   let last = { state: "not-installed" };
@@ -90,6 +104,7 @@ export async function checkTailscale({ run = runStatus, install = () => tailscal
     if (last.state === "ready") return { ...last, cli };
     break;
   }
+  if (last.state === "not-running" && await approvalPending()) return { state: "mac-approval" };
   return last;
 }
 

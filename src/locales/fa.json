@@ -1731,6 +1731,7 @@
   "remote.tailscale.needsApproval": "این کامپیوتر در انتظار تأیید در شبکه Tailscale شماست. آن را در کنسول مدیریت Tailscale تأیید کنید، سپس دوباره تلاش کنید.",
   "remote.tailscale.noCli": "ابزار خط فرمان Tailscale را نصب کنید: در برنامه Tailscale، تنظیمات (Settings) را باز کنید و Install CLI را انتخاب کنید، سپس دوباره تلاش کنید.",
   "remote.tailscale.notRunning": "Tailscale در حال اجرا نیست. آن را باز کنید، سپس دوباره تلاش کنید.",
+  "remote.tailscale.macApproval": "در مک، تنظیمات سیستم ← عمومی ← موارد ورود و افزونه‌ها ← افزونه‌های شبکه ⓘ را باز کنید. Tailscale Network Extension را فعال کنید و دوباره متصل شوید.",
   "remote.tailscale.needsPermission": "Tailscale به {app} اجازه نمی‌دهد از آن درخواست کند. در Linux، یک بار sudo tailscale set --operator=$USER را اجرا کنید، سپس دوباره تلاش کنید.",
   "remote.notice.turnOff": "خاموش کردن",
   "remote.checkAgain": "بررسی دوباره",

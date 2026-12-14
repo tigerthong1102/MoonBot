@@ -273,7 +273,9 @@ cửa sổ. Sau khi mở lại cửa sổ, kiểm tra lịch sử trước khi g
 Xem 50 tin gần nhất và chọn **Tin nhắn trước** để tải tiếp. Các thao tác đặc
 biệt và gửi bằng khóa OpenAI trực tiếp cần thực hiện trên điện thoại.
 Đóng cửa sổ xóa phiên và bản nháp khỏi bộ nhớ cục bộ. Phiên phía máy chủ
-vẫn có thời hạn riêng. Xác nhận đăng xuất cũng dừng lịch AI của tài khoản.
+vẫn có thời hạn riêng. Đăng xuất có thể tạm dừng các lịch AI.
+Với dịch vụ cũ, mọi lịch AI của tài khoản đều bị ảnh hưởng. Với dịch vụ
+phân quyền theo phiên, hãy kiểm tra trên điện thoại những lịch cần duyệt lại.
 Để tắt tính năng trên bản phát hành sau, bỏ biến đóng gói và dựng lại.
 
 Chạy thử cục bộ với tài khoản, đường truyền và nhà cung cấp AI mô phỏng.

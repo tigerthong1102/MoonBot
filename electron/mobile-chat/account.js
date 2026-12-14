@@ -75,8 +75,8 @@ const labels = {
     "Đã tạm dừng cập nhật trực tiếp. Bấm Làm mới để kết nối lại.",
   ],
   confirm: [
-    "Sign out on this computer? This also stops account AI schedules. Close the window instead to clear only this local session.",
-    "Đăng xuất trên máy này cũng dừng các lịch AI của tài khoản. Nếu chỉ muốn xóa phiên cục bộ, hãy đóng cửa sổ. Bạn vẫn muốn đăng xuất?",
+    "Sign out on this computer? This may pause scheduled AI tasks on your account. Close the window instead to clear only this local session.",
+    "Đăng xuất trên máy này có thể tạm dừng các tác vụ AI đã lên lịch trong tài khoản. Nếu chỉ muốn xóa phiên cục bộ, hãy đóng cửa sổ. Bạn vẫn muốn đăng xuất?",
   ],
   opening: ["Open this action on your phone.", "Mở thao tác này trên điện thoại."],
   empty: ["Start a conversation here or on your phone.", "Bắt đầu trò chuyện tại đây hoặc trên điện thoại."],

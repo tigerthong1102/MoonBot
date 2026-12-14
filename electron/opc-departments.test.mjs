@@ -40,7 +40,11 @@ async function setup(lead="film",request=goal,post,matches,extra,company=profile
     if (answer.answer && page.privateDraft) answer.answer=page.privateDraft;
     if (answer.status && page.draftState) answer.status=page.draftState;
     if (answer.sample && page.sample) answer.sample=page.sample;
-    if (answer.sample && page.instruction) answer.deliverable=page.instruction;
+    if (answer.contrast) {
+      answer.contrast=page.contrast??"An inquiry requesting details.";
+      answer.contrastExpected=page.contrastExpected??"Mark as inquiry.";
+    }
+    if (answer.sample && page.instruction) answer[answer.checkInputs?"checkInputs":"deliverable"]=page.instruction;
     if (answer.metric) {
       calls.at(-1).instructions=input.messages[0].content;
       if (page.expected) answer.expected=page.expected;
@@ -308,8 +312,8 @@ it("briefs Ken on the owner's revision without changing the original plan or sen
   const revision=calls.at(-2).data;
   const prior=changed.objective.answers.find(a=>a.key==="operations");
   expect(revision).toEqual({assignment:first.objective.plan.operations,product:profile.product,audience:profile.audience,
-    context:first.objective.trialContext,correction:"Compare fictional inputs",previous:{sample:prior.syntheticExamples,
-      deliverable:prior.proposedTest.action,expected:prior.proposedTest.passCondition}});
+    context:first.objective.trialContext,correction:"Compare fictional inputs",previous:{sample:"Original work for the audience",
+      deliverable:prior.proposedTest.action,expected:"Original work for the audience",contrast:"An inquiry requesting details.",contrastExpected:"Mark as inquiry."}});
   expect(JSON.stringify(revision)).not.toContain(feedback);
   expect(calls.at(-1).data.results[0].ownerRevision).toBe(feedback);
 });
@@ -367,10 +371,10 @@ it("binds assignments to distinct owner requests and keeps unrelated work out of
     product:profile.product,audience:profile.audience});
   const draft=result.objective.answers.find(a=>a.key==="operations");
   expect(draft.deliverable).toContain("expected result");
-  expect(draft.syntheticExamples).toBe(page.sample);
+  expect(draft.syntheticExamples).toBe("A · "+page.sample+"\nB · An inquiry requesting details.");
   expect(calls.at(-1).data.results.find(a=>a.key==="operations")).toEqual({
     key:"operations",proposedTest:{action:"Original work for the audience",
-      passCondition:"Original work for the audience",metric:"passed"},
+      passCondition:"A · Original work for the audience\nB · Mark as inquiry.",metric:"passed"},
   });
   expect(draft.deliverable).not.toContain(page.sample);
   expect(JSON.stringify(calls)).not.toContain(page.sample);
@@ -380,8 +384,8 @@ it("binds assignments to distinct owner requests and keeps unrelated work out of
   const retry=await store.run({...execute,action:"kenCorrect",role:"operations",feedback,revision:result.revision,
     limit:result.objective.limit+2});
   expect(calls).toHaveLength(before+2);
-  expect(calls[before].data).toEqual({...trial.data,correction:feedback,previous:{sample:draft.syntheticExamples,
-    deliverable:draft.proposedTest.action,expected:draft.proposedTest.passCondition}});
+  expect(calls[before].data).toEqual({...trial.data,correction:feedback,previous:{sample:"A visitor views the free listing and leaves.",
+    deliverable:draft.proposedTest.action,expected:"Original work for the audience",contrast:"An inquiry requesting details.",contrastExpected:"Mark as inquiry."}});
   expect(JSON.stringify(calls.at(-1).data)).not.toContain(draft.syntheticExamples);
   const corrected=retry.data.objective.answers.find(a=>a.key==="operations");
   expect(corrected.warnings).toContain("outreach");
@@ -480,6 +484,27 @@ it("keeps the same owner-directed operations brief when a project also has a pre
   expect(prompts[0]).toEqual(prompts[1]);
 });
 
+it("pairs each invented input with its own expected action and rejects duplicate or pre-labelled inputs",async()=>{
+  const {rehearse}=await import("./opc-departments.mjs");
+  const run=contrast=>rehearse(async()=>({sample:"Complete request",expected:"Accept",contrast,
+    contrastExpected:"Ask for details",deliverable:"Review mandatory fields."}),{locale:"en"},[],"Compare requests.");
+  expect(await run("Blank date")).toEqual({sample:"A · Complete request\nB · Blank date",metric:"passed",
+    expected:"A · Accept\nB · Ask for details",deliverable:"Review mandatory fields."});
+  for (const value of ["COMPLETE request.", "Đạt: Thiếu ngày.", "Fail: Blank date", "A · Blank date B · Full date"])
+    await expect(run(value)).rejects.toThrow("opc_local_failed");
+});
+
+it.each(["sample","contrast","expected","contrastExpected"])("blocks an outreach instruction at the start of either example in %s",async field=>{
+  const {rehearse}=await import("./opc-departments.mjs");
+  const {operationsReview}=await import("./opc-choices.mjs");
+  const answer=await rehearse(async()=>({sample:"Full request",expected:"Accept",contrast:"Missing date",
+    contrastExpected:"Flag missing date",deliverable:"Check both fictional inputs.",[field]:"Email the buyer."}),{locale:"en"},[],"Review.");
+  const warnings=[];
+  operationsReview({locale:"en",goal:"Internal test"},answer,warnings,true);
+  expect(warnings).toContain("outreach");
+  expect(answer.proposedTest).toBeUndefined();
+});
+
 it("preserves the assignment and only the latest usable test across incremental revisions",async()=>{
   const {store,calls,execute,page,job}=await setup(["operations"],"Write a note and test for missing form data.",undefined,{private:{p0:"draft",p1:"operations"}});
   page.instruction="Review each fictional record and mark any blank fields.";
@@ -492,7 +517,8 @@ it("preserves the assignment and only the latest usable test across incremental 
     result=(await store.run({...execute,action:"kenCorrect",role:"operations",revision:result.revision,feedback,limit:result.objective.limit+2})).data;
     expect(calls).toHaveLength(count+2);
     expect(calls[count].data).toMatchObject({assignment:job.plan.operations,correction:feedback,
-      previous:{deliverable:before.proposedTest.action,expected:before.proposedTest.passCondition,sample:before.syntheticExamples}});
+      previous:{deliverable:before.proposedTest.action,expected:"Original work for the audience",sample:"Original work for the audience",
+        contrast:"An inquiry requesting details.",contrastExpected:"Mark as inquiry."}});
     expect(result.objective.plan).toEqual(job.plan);
     expect(result.objective.answers.find(a=>a.key==="operations").proposedTest.action).toBe(update);
   }

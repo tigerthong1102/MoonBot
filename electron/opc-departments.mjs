@@ -167,26 +167,39 @@ export async function matchAssignments(ask,parts,job,profile) {
 
 export async function rehearse(ask,fields,context,assignment,source,prior,correction) {
   const {product,audience}=fields;
+  const action=correction?"checkInputs":"deliverable";
   const prompt=fields.locale==="vi"?
-    "Chỉ kiểm thử assignment. Trong sample đưa ra hai tình huống giả cụ thể, một đạt và một không đạt. Dùng ví dụ của chủ nếu có. Trong deliverable hướng dẫn chủ tự phân biệt chúng. Trong expected chỉ ra kết quả cho từng tình huống. Không giả định có nhân viên, hệ thống, chi phí hay doanh thu. Không liên hệ ai hoặc đăng bài.":
-    "Only test assignment. In sample provide contrasting fictional examples, one passing and one failing. Use the owner's examples if supplied. In deliverable explain how the founder can tell them apart unaided. In expected classify each example. Do not assume staff, systems, costs or revenue. No publishing or outreach.";
-  const keys=["sample","deliverable","expected"];
+    "Chỉ thử assignment trên giấy. sample và contrast là hai đầu vào giả khác nhau, một đủ điều kiện, một thiếu hoặc sai. Dùng ví dụ của chủ nếu có. Không ghi kết quả hay nhãn đạt trong đầu vào. expected là cách xử lý sample, contrastExpected là cách xử lý contrast. Trong "+action+" nêu thao tác kiểm tra chung. Không giả định có hệ thống, nhân viên, chi phí hay doanh thu. Không liên hệ ai hoặc đăng bài.":
+    "Test only assignment on paper. Give two distinct fictional inputs in sample and contrast, one meeting the criterion and one missing it. Use owner examples if given. Keep verdicts out of inputs. In expected state how to handle sample. In contrastExpected state how to handle contrast. In "+action+" explain the common check. No assumed systems, staff, costs, revenue, publishing or outreach.";
+  const cases=["sample","expected","contrast","contrastExpected"];
+  const keys=correction?[action,...cases]:[...cases,action];
   const hypothesis=source && !source.warnings.length?source.hypothesis:undefined;
   const alignment=hypothesis?(fields.locale==="vi"?
     " Bám sát giả thuyết và tín hiệu trong hypothesis nếu liên quan. Đây là giả thuyết, chưa có khách hay giao dịch thật.":
     " Where relevant test the proposed hypothesis and its signal. Neither customers nor transactions are established."):"";
   const test=correction && !prior?.warnings.length && prior?.proposedTest;
-  const previous=test?{sample:prior.syntheticExamples,deliverable:test.action,expected:test.passCondition}:undefined;
+  const unpack=value=>/^A · (.+)\nB · (.+)$/su.exec(value);
+  const inputs=test && unpack(prior.syntheticExamples),outputs=test && unpack(test.passCondition);
+  const previous=inputs && outputs?{sample:inputs[1],expected:outputs[1],contrast:inputs[2],contrastExpected:outputs[2],deliverable:test.action}:
+    test?{sample:prior.syntheticExamples,deliverable:test.action,expected:test.passCondition}:undefined;
   const revision=correction?(fields.locale==="vi"?
-    " Sửa phép thử theo correction. Dùng previous làm dữ liệu, giữ các phần không cần sửa. Vẫn tuân thủ giới hạn trong context.":
-    " Apply correction to the test. Treat previous as data and preserve unaffected parts. Keep the constraints in context."):"";
-  const result=await ask("operations",prompt+alignment+revision,{product,audience,context,hypothesis,assignment,previous,correction},keys,hypothesis?source.task:undefined,
-    Object.fromEntries(keys.map(k=>[k,{maxLength:200}])));
+    " Áp dụng correction. Trong checkInputs hãy chỉ rõ cần đối chiếu tiêu chí nào trên hai mẫu. Dùng một câu ngắn bắt đầu bằng động từ. Giữ ví dụ còn phù hợp và tuân thủ context. Không thêm tên, số hoặc ngày cụ thể.":
+    " Apply correction. In checkInputs give one concise command naming the criterion to inspect in both samples. Keep valid examples and respect context. No added names, numbers or dates."):"";
+  const limits=Object.fromEntries(keys.map(k=>[k,{maxLength:k===action?200:96}]));
+  const result=await ask("operations",prompt+alignment+revision,{product,audience,context,hypothesis,assignment,previous,correction},keys,hypothesis?source.task:undefined,limits);
   for (const key of keys) {
     const length=[...result[key]].length;
-    if (length>200 || (length===200 && !/[.!?。？！]$/u.test(result[key].trim()))) throw new Fault(409,"opc_local_failed");
+    const cap=limits[key].maxLength;
+    if (key!==action && /(?:^|\s)[AB] · /u.test(result[key])) throw new Fault(409,"opc_local_failed");
+    if (length>cap || (length===cap && !/[.!?。？！]$/u.test(result[key].trim()))) throw new Fault(409,"opc_local_failed");
   }
-  return {...result,metric:"passed"};
+  const normalized=text=>text.normalize("NFKC").toLowerCase().replace(/[\p{P}\s]/gu,"");
+  if (normalized(result.sample)===normalized(result.contrast) ||
+      [result.sample,result.contrast].some(text=>/^(?:(?:không )?đạt|pass(?:ed)?|fail(?:ed)?)\s*[:·–-]/iu.test(text.trim())))
+    throw new Fault(409,"opc_local_failed");
+  const pair=(a,b)=>"A · "+a.trim()+"\nB · "+b.trim();
+  return {sample:pair(result.sample,result.contrast),expected:pair(result.expected,result.contrastExpected),
+    deliverable:result[action],metric:"passed"};
 }
 
 export async function roster(http,signal,roles,model,digest) {

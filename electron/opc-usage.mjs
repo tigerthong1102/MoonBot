@@ -19,6 +19,7 @@ const standalone=keys=>keys?.[0]==="answer" && (keys.length===1 || (keys.length=
 
 export function outputBudget(keys,constraints) {
   if (standalone(keys)) return 360;
+  if (keys.includes("contrastExpected")) return 442;
   const choices=keys.filter(key=>constraints?.[key]?.enum).length;
   return Math.min(768,64+choices*20+(keys.length-choices)*126);
 }

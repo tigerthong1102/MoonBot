@@ -18,6 +18,8 @@ it("bounds structured answers and keeps capacity for narrative fields",()=>{
   expect(outputBudget(["answer"])).toBeLessThan(outputBudget(["decision","risks","next"]));
   expect(outputBudget(["question","strategy"])).toBeGreaterThan(200);
   expect(outputBudget(Array(8).fill("long"))).toBe(768);
+  for (const action of ["deliverable","checkInputs"])
+    expect(outputBudget([action,"sample","expected","contrast","contrastExpected"])).toBe(outputBudget(["sample","deliverable","expected"]));
 });
 
 it("never reuses an incomplete assignment",()=>{

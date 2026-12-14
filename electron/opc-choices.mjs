@@ -211,7 +211,8 @@ export function operationsReview(fields,answer,warnings,separateSample=false) {
   const action=answer.deliverable.trim();
   const metric=pick(trialMetrics,answer.metric,vi);
   const sampleInstructions=sample?.replace(/(^|[\s:(])(?:"[^"\r\n]+"|'[^'\r\n]+'|“[^”\r\n]+”|‘[^’\r\n]+’)(?=$|[\s.,;:!?)])/gu,"$1 ");
-  if ([sampleInstructions,action,expected].some(text=>text && proposesOutreach(text))) {
+  const cases=text=>separateSample && text?text.split(/^[AB] · /mu):[text];
+  if ([...cases(sampleInstructions),action,...cases(expected)].some(text=>text && proposesOutreach(text.trim()))) {
     warnings.push("outreach");
     answer.deliverable=vi?"Cần sửa bước liên hệ bên ngoài. Chưa gửi nội dung nào.":"Revise the outreach step. Nothing has been sent.";
     answer.basis=fields.goal;

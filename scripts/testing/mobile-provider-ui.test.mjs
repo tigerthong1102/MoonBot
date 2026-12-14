@@ -318,7 +318,7 @@ it.each([true, false])("only restores paid controls on reopen after settlement r
   }
 });
 
-it("requires a fresh selection when the settled model is withdrawn", async () => {
+it.each(["before reopening", "during settlement"])("requires a fresh selection when the model is withdrawn %s", async when => {
   const { root, requests, send, commercial } = await openPendingWork("team", result =>
     Response.json({ ...result, commercial: { ...result.commercial, spendable: 500000, models: ["fixture/new"] } }),
   );
@@ -326,6 +326,7 @@ it("requires a fresh selection when the settled model is withdrawn", async () =>
   el("usage").open = false;
   await vi.waitFor(() => expect(root.children).toHaveLength(0));
   commercial.spendable = 0;
+  if (when === "before reopening") commercial.models = ["fixture/new"];
   el("usage").open = true;
   await vi.waitFor(() => expect(root.textContent).toContain("$0.50"));
   const next = root.querySelector("details button"), model = root.querySelector("select");

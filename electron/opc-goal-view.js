@@ -166,7 +166,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     box.append(node("p",t("kenGoal.scope")));
     const direct=button(t("kenGoal.direct"),()=>launch("kenPlan",{autoTeam:true,direct:true,goal:goal.value.trim(),model:selected()}));
     const auto=button(t("kenGoal.auto"),()=>launch("kenPlan",{autoTeam:true,goal:goal.value.trim(),model:selected()}));
-    placeEditor({box,location:data.location,t,node,button,request:savePlace,scope});
+    placeEditor({box,companySelect,location:data.location,t,node,button,request:savePlace,scope});
     const manual=node("details");
     manual.append(node("summary",t("kenGoal.chooseRoles")),node("p",t("kenGoal.quoteDisclosure")));
     box.append(manual);

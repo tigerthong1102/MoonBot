@@ -184,16 +184,16 @@ it("discloses the issuer session expiry in the quote and rejects a shorter repla
   expect((await f.call("/ai-routines/enable",alice,{...body,...quote,consent:"schedule-managed-ai"})).status).toBe(503);
   expect(other.listing("alice").schedules).toHaveLength(0);
 });
-it("stops active schedules when another account session is revoked",async()=>{
+it.each([true,false])("scopes remote revocation to the issuing session (target issuer=%s)",async issuing=>{
   const otherSession=await f.login("alice");
   const sessions=(await (await f.call("/sessions",otherSession,{account:"alice"})).json()).sessions;
-  const target=sessions.find(row=>row.current).id;
+  const target=sessions.find(row=>row.current!==issuing).id;
   await enable();
   expect((await f.call("/sessions/revoke",alice,{account:"alice",sessionId:target})).status).toBe(200);
   await worker.tick();
-  expect(calls).toBe(0);
-  expect(other.listing("alice").schedules[0].active).toBe(0);
-  expect((await f.call("/ai-routines/list",alice,{account:"alice"})).status).toBe(200);
+  expect(calls).toBe(issuing ? 0 : 1);
+  if (issuing) expect(other.listing("alice").schedules[0].active).toBe(0);
+  expect((await f.call("/ai-routines/list",issuing ? otherSession : alice,{account:"alice"})).status).toBe(200);
 });
 it("does not dispatch a reserved run after logout-all during provisioning",async()=>{
   await enable();
@@ -351,4 +351,16 @@ it("retires the schedule and private output while a restarted worker settles sta
    expect(()=>restarted.issue("alice")).toThrow();
    expect(calls).toBe(1);
  } finally {restarted.db.close()}
+});
+
+it("preserves spending approved by a different session during an unconfirmed logout",async()=>{
+  const second=await f.login("alice");
+  await enable();
+  f.behavior.authOffline=true;
+  expect((await f.call("/logout",second,{})).status).toBe(503);
+  expect(other.listing("alice").schedules[0].active).toBe(1);
+  f.behavior.authOffline=false;
+  expect((await f.call("/logout",second,{})).ok).toBe(true);
+  await worker.tick();
+  expect(calls).toBe(1);
 });

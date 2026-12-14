@@ -78,9 +78,9 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     return opcEntitled(db,owner,settings);
   };
   const schedules=companySchedules(ledger,company,scheduleIssuer,canUseCompany,routines.generation);
-  function revokeSchedules(owner) {
-    routines.revokeOwner(owner);
-    schedules.revoke(owner);
+  function revokeSchedules(owner,scope) {
+    routines.revokeOwner(owner,scope);
+    schedules.revoke(owner,scope);
   }
   const deletion=accountDeletion(ledger,accounts);
   const textSkills = mobileTextSkills();
@@ -346,7 +346,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         // Block this session and invalidate its scheduled work atomically.
         // A retry of an unconfirmed logout must not cancel newly created work.
         ledger.tx(() => {
-          if (sessions.beginLogout(session.hash)) revokeSchedules(session.owner);
+          if (sessions.beginLogout(session.hash)) revokeSchedules(session.owner,{token:session.token});
         });
         try { await accounts.signOut(session.token); } catch (error) {
           if (!(error instanceof ControlPlaneError)) throw error;
@@ -421,10 +421,11 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         const target = all ? null : body.sessionId;
         if (!all && (typeof target !== "string" || !target || target.length > 256)) throw new Fault(400, "invalid_session");
         let dispatched = false;
-        const retire = () => revokeWalletSessions(ledger, owner, target, () => revokeSchedules(owner));
+        const revoke = () => revokeSchedules(owner, all ? null : {sessionId:target});
+        const retire = () => revokeWalletSessions(ledger, owner, target, revoke);
         try {
           await accounts.revokeAccountSessions(session.token, target, () => {
-            revokeWalletSessions(ledger,owner,target,() => { requireCurrentSession(); revokeSchedules(owner); });
+            revokeWalletSessions(ledger,owner,target,() => { requireCurrentSession(); revoke(); });
             dispatched = true;
           });
         } finally {
@@ -485,7 +486,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         if (aiRoutineRoute[1] === "enable" && session.scheduleGeneration !==
             (routines?.generation(owner) ?? 0))
           throw new Fault(401,"signed_out");
-        return routines.edit(owner,aiRoutineRoute[1],body,issuerProof);
+        return routines.edit(owner,aiRoutineRoute[1],body,issuerProof,digest(session.token));
       }));
     }
     if (method === "POST" && path === "/api/opc") {
@@ -506,7 +507,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           throw new Fault(403,"opc_disabled");
         if (hosted && session.scheduleGeneration!==routines.generation(owner)) throw new Fault(401,"signed_out");
         const result=company(owner,body,{hosted});
-        if (hosted) schedules.bind(owner,result,proof);
+        if (hosted) schedules.bind(owner,result,proof,digest(session.token));
         else if (["unschedule","revoke","schedule"].includes(body.action)) schedules.remove(owner,body.id);
         return result;
       }));

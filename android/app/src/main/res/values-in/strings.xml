@@ -414,7 +414,7 @@
     <string name="ai_schedule_runs">Maksimum eksekusi (1–30)</string>
     <string name="ai_schedule_recovered">Permintaan sebelumnya sudah menyelamatkan jadwal. Periksa daftar tersebut.</string>
     <string name="ai_schedule_review">Tinjau jadwal dan biaya</string>
-    <string name="ai_schedule_consent">Izinkan StartupBot mengirim instruksi ini ke penyedia AI eksternal dan membebankan biaya ke dompet Anda sesuai jadwal meski ponsel offline? Anda bisa menghentikan eksekusi berikutnya di sini. Keluar atau mencabut sesi akan menghentikan jadwal aktif.</string>
+    <string name="ai_schedule_consent">Izinkan StartupBot mengirim instruksi ini ke penyedia AI eksternal dan membebankan biaya ke dompet Anda sesuai jadwal meski ponsel offline? Anda bisa menghentikan eksekusi berikutnya di sini. Keluar atau mencabut sesi akan menghentikan jadwal yang disetujui dalam sesi tersebut.</string>
     <string name="ai_schedule_count">Maksimum eksekusi: %1$d</string>
     <string name="ai_schedule_per">Batas per eksekusi: %1$s</string>
     <string name="ai_schedule_total">Batas total: %1$s</string>

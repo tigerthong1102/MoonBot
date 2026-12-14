@@ -30,7 +30,7 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
       if (behavior.authOffline) throw new Error("fixture offline");
       const token = new Headers(init.headers).get("authorization")?.slice(7);
       if (url.pathname === "/v1/mobile-schedule-proof" && tokens.has(token)) {
-        const proof = randomUUID(); scheduleProofs.set(proof, token);
+        const proof = Buffer.from(JSON.stringify({v:1,owner:tokens.get(token).id,session:"id-"+token.slice(0,8)})).toString("base64url")+"."+randomUUID(); scheduleProofs.set(proof, token);
         return Response.json({proof,expiresAt:behavior.scheduleExpiry ?? Date.now()+60*86400000});
       }
       if (url.pathname === "/v1/mobile-schedule-proof/check") {

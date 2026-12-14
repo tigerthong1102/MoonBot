@@ -21,6 +21,12 @@ function hasNewFigure(goal,reply) {
   return figures(prose).some(value=>!allowed.has(value));
 }
 
+function joinsDeniedContact(text,end,match) {
+  if (end===undefined || match.index-end>80) return false;
+  const between=text.slice(end,match.index+match[0].length-match[1].length).trim();
+  return /^(?:(?:(?:the |your )?(?:sponsors?|organizers?|clients?|customers?|team|partners?|recipients?)|anyone|anybody|them|him|her|ai|khách(?: hàng)?|đối tác|họ|cho khách)(?:,)? )?(?:or|nor|and|hoặc|hay|và)$/u.test(between);
+}
+
 function conflictsWithNoContact(goal,reply) {
   const normalize=text=>text.normalize("NFKC").toLowerCase().replace(/[’]/g,"'").replace(/\s+/gu," ");
   const denied=/(?:^|[^\p{L}])(?:(?:(?:không|đừng)(?: được(?: phép)?)?|chưa được(?: phép)?) (?:liên hệ|liên lạc|nhắn tin|gọi điện|gửi (?:email|thư|tin nhắn))(?! được)|(?:do not|don't|never) (?:contact|reach out|call|email|message)|no (?:contact(?! (?:information|details|data|info))|outreach))(?!\p{L})/u;
@@ -28,11 +34,13 @@ function conflictsWithNoContact(goal,reply) {
   const action=/(?:^|[^\p{L}])(liên hệ|liên lạc|nhắn tin|gọi điện|gửi (?:email|thư|tin nhắn)|contact|reach out|(?:call|email|message) (?:the|a|your|them|him|her)|send (?:an? )?(?:email|message))(?!\p{L})/gu;
   const negative=/(?:^|[^\p{L}])(?:không|đừng|chưa|tránh|cấm|never|avoid|not|don't|no)(?: (?:được|phép|nên|cần|tự|trực tiếp|chủ động|to|directly|any|external)){0,3}$/u;
   const text=normalize(reply);
+  let deniedEnd;
   for (const match of text.matchAll(action)) {
     const before=text.slice(Math.max(0,match.index-80),match.index).trimEnd();
     if (/(?:thông tin|địa chỉ|người|đầu mối|danh sách)$/u.test(before)) continue;
     if (match[1]==="contact" && /^ (?:details|information|info|data|list)\b/u.test(text.slice(match.index+match[0].length))) continue;
-    if (!negative.test(before)) return true;
+    if (!negative.test(before) && !joinsDeniedContact(text,deniedEnd,match)) return true;
+    deniedEnd=match.index+match[0].length;
   }
   return false;
 }

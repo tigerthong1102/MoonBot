@@ -12,7 +12,7 @@ beforeEach(()=>{
 });
 
 const goal="Produce an animated short for YouTube. Check policy and prepare marketing.";
-const model="director:9b",small="compact:3b";
+const model="director:9b",small="org/qwen:3b";
 const profile={version:1,stage:"new",template:"agency",approved:true,name:"Studio",locale:"en",source:"Internal",
   product:"Original animation",audience:"Travelers",goal,priority:"Test animation demand",question:"Private inquiry",
   customer:"Private contact",consent:false};

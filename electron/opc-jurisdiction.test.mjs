@@ -49,8 +49,11 @@ it("does not infer a US location or contact US sources for the Malaysia country 
 it("keeps local verification questions and ordinary business instructions available",async()=>{
   const {requiresLocalReview}=await import("./opc-jurisdiction.mjs");
   for (const text of ["Check which permits apply.","Cần hỏi ai về địa điểm bán hàng?",
-    "Compare two product prices.","Test the file import.","Verify local registration fees."])
+    "Compare two product prices.","Test the file import.","Check the required file format for CSV import.",
+    "Test whether the file import requires a header row.","Check the required state column in the file.","Verify local registration fees."])
     expect(requiresLocalReview(text)).toBe(false);
-  for (const text of ["California imposes an annual filing fee.","An annual filing fee is due.","You must register.","Nộp lệ phí đăng ký.","Pay the filing fee."])
+  for (const text of ["California imposes an annual filing fee.","An annual filing fee is due.","You must register.",
+    "Businesses must file an annual report.","You are required to file articles of incorporation.",
+    "You must file a return with the tax office.","Nộp lệ phí đăng ký.","Pay the filing fee."])
     expect(requiresLocalReview(text)).toBe(true);
 });

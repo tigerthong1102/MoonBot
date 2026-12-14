@@ -13,7 +13,6 @@ export function goalText(locale,code) {
   return (locale==="vi"?vi[key]:undefined)??en[key];
 }
 
-// Read only the local inventory. Selection never calls a model or changes the app default.
 export function localModelPicker({node,t,api}) {
   const select=companySelect(t("kenGoal.installedModel"));
   const refresh=node("button",t("kenGoal.refreshLocal")),status=node("p");

@@ -271,6 +271,18 @@ describe("the chat engine on Ollama", () => {
     } finally { await instance.dispose(); }
   });
 
+  it.each(["nomic-embed-text:latest", "nomic-embed-text"])("keeps a blocked embedding out of chat for %s", async (model) => {
+    const name = "nomic-embed-text:latest";
+    const { url } = await fakeOllama({ models: [{ name }, LLAMA] });
+    const instance = await create({ url: `${url}/v1`, catalog: "ollama", model });
+    try {
+      expect(instance.models.options.map(({ id }) => id)).toEqual([LLAMA.name]);
+      expect(instance.models.otherModels?.map(({ id }) => id)).toEqual([name]);
+      expect(instance.models.default).toBe("");
+      await expect(instance.generateText!("hello", { model })).rejects.toThrow(/choose a chat model/i);
+    } finally { await instance.dispose(); }
+  });
+
   it("needs no key, lists the pulled models with their facts, and is available", async () => {
     const { url } = await fakeOllama({ models: [LLAMA, GEMMA] });
     const instance = await create({ url: `${url}/v1`, catalog: "ollama" });

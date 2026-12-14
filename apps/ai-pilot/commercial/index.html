@@ -68,7 +68,7 @@
                 <option value="sheet" data-en="Excel · 1 column, 2 steps">Excel · 1 cột số nguyên, 2 bước</option>
               </select></label
             >
-            <label><span data-en="Model">Mô hình</span><select name="model"></select></label>
+            <label><span data-en="Model">Mô hình</span><select name="model" required></select></label>
             <label
               ><span data-en="Spending limit for this task (USD)">Chi tối đa cho việc này (USD)</span><input
                 name="budget"
@@ -93,6 +93,7 @@
             <button id="runWork" data-en="Send to AI">Gửi cho AI</button>
           </form>
           <button id="stopWork" hidden data-en="Stop next step">Dừng bước tiếp theo</button>
+          <button id="backWork" hidden data-en="Back to previous task">Quay lại việc trước</button>
           <button id="newWork" hidden data-en="New task">Việc mới</button>
           <button id="saveWork" hidden data-en="Save as text">Lưu kết quả dạng văn bản</button>
         </section>
@@ -112,7 +113,7 @@
                 <option value="plan" data-en="Make a plan">Lập kế hoạch</option>
               </select></label
             >
-            <label><span data-en="Model">Mô hình</span><select name="model"></select></label>
+            <label><span data-en="Model">Mô hình</span><select name="model" required></select></label>
             <label
               ><span data-en="Content or revision instructions">Nội dung hoặc yêu cầu chỉnh sửa</span><textarea
                 name="text"

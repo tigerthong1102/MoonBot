@@ -317,12 +317,21 @@ it("restores a saved task without resubmitting and keeps its protected cost hist
   expect([...buttons].map(b => b.textContent)).toEqual(["Open", "Stop", "Delete saved copy"]);
   buttons[2].click();
   expect(confirm.mock.calls[0][0]).toContain("cost history");
+  get("work").elements.text.value = "Private, unsent draft";
   buttons[0].click();
   await vi.waitFor(() => expect(get("workLog").textContent).toContain("Management ·"));
   expect(get("workStatus").textContent).toContain("1 step · Used $0.0003");
   expect(get("runWork").textContent).toBe("Continue");
   expect(get("work").elements.budget.value).toBe("0.04");
-  expect(operations).toEqual(["recent", "restore"]);
+  expect(get("backWork").textContent).toBe("Back to previous task");
+  get("savedRefresh").click();
+  await vi.waitFor(() => expect(get("savedJobs").textContent).toContain("1 step"));
+  get("savedJobs").querySelector("button").click();
+  await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
+  expect(confirm.mock.calls[1][0]).toContain("previous backup");
+  get("backWork").click();
+  expect(get("work").elements.text.value).toBe("Private, unsent draft");
+  expect(operations).toEqual(["recent", "restore", "recent"]);
 });
 
 it.each(["en", "vi"])("keeps %s for both the first sign-in email and a resend", async (language) => {

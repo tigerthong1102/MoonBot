@@ -12,12 +12,19 @@ function audience(s, config) {
   if (everyone) check(owners === undefined, "live_accounts");
   else check(liveAccess === "listed" && Array.isArray(owners) && owners.length &&
     owners.every((id) => identity(id) && id !== admin) && new Set(owners).size === owners.length, "live_accounts");
+  const enrolled = (id) => identity(id) && id !== admin && (everyone || owners.includes(id));
   // The issuer verifies email and ownership on each request. Existing customers
   // must still be able to access their contracts if registration is restricted.
   return {
     includes(id) {
-      return identity(id) && id !== admin && (everyone || owners.includes(id) ||
+      return enrolled(id) || (identity(id) && id !== admin &&
         !!s.get("SELECT 1 FROM ai_contracts WHERE owner=?", id));
+    },
+    canCheckout(id) {
+      if (enrolled(id)) return true;
+      if (!identity(id) || id === admin) return false;
+      const prior = s.contract(id);
+      return prior?.state === "pending" && !prior.subscription && (!!prior.url || prior.phase === "pending");
     },
     map(fn) {
       return s.all("SELECT id FROM users WHERE id<>?", admin).map(({ id }) => fn(id));
@@ -92,10 +99,20 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
   function canDeliver(owner) {
     for (const scope of ["checkout", "provision", "inference"]) s.enabled(scope, owner);
   }
-  function confirmDelivery(owner, authorize) {
+  function downgradePeriod(owner, plan) {
+    const grant = s.current(owner);
+    if (!grant || grant.frozen || grant.state !== "active" || !grant.renew) return;
+    const pinned = s.catalog.read(grant.revision).plans;
+    const current = pinned.find((p) => p.id === grant.plan);
+    const next = pinned.find((p) => p.id === plan);
+    if (next && current && next.amount < current.amount && next.allowance < grant.credits)
+      return grant.id;
+  }
+  function confirmDelivery(owner, authorize, downgrade, plan) {
     return async () => {
       const user = await authorize();
       canDeliver(owner);
+      if (downgrade) check(downgradePeriod(owner, plan) === downgrade, "subscription_changed");
       return user;
     };
   }
@@ -107,16 +124,24 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
       refreshOffers,
       newOrderLimit,
       async checkout(owner, email, plan, authorize, revision) {
+        check(owners.canCheckout(owner), "checkout_restricted");
         canDeliver(owner);
         const prior = s.contract(owner);
         await preflight(plan, owner, prior?.state === "pending" && prior.url ? "resume" : "checkout");
-        return payments.checkout(owner, email, plan, confirmDelivery(owner, authorize), revision);
+        const confirm = confirmDelivery(owner, authorize);
+        return payments.checkout(owner, email, plan, async () => {
+          const user = await confirm();
+          check(owners.canCheckout(owner), "checkout_restricted");
+          return user;
+        }, revision);
       },
       async manage(owner, action, plan, authorize, revision) {
         if (action === "change") {
           canDeliver(owner);
-          await preflight(plan, owner, "change");
-          return payments.manage(owner, action, plan, confirmDelivery(owner, authorize), revision);
+          const downgrade = downgradePeriod(owner, plan);
+          if (downgrade) await verify();
+          else await preflight(plan, owner, "change");
+          return payments.manage(owner, action, plan, confirmDelivery(owner, authorize, downgrade, plan), revision);
         }
         return payments.manage(owner, action, plan, authorize, revision);
       },

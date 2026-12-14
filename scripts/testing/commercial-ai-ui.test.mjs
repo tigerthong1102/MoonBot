@@ -50,6 +50,8 @@ it("clears the former account and ignores a late response when authorization exp
   });
   const form = document.querySelector("#draft");
   await vi.waitFor(() => expect(document.querySelectorAll("#plans button")).toHaveLength(3));
+  expect(form.elements.model.value).toBe("");
+  form.elements.model.value = items[0].models[0];
   form.elements.text.value = "customer";
   form.dispatchEvent(new Event("submit", { cancelable: true }));
   await vi.waitFor(() => expect(requests[1]?.view).toBe("initial"));
@@ -84,6 +86,7 @@ it("uses the last answer only for the same work item and clears it on reset", as
   await vi.waitFor(() => expect(document.querySelectorAll("#plans button")).toHaveLength(3));
   form.elements.task.value = "summary";
   const send = async (n) => {
+    form.elements.model.value = items[0].models[0];
     form.elements.text.value = "notes";
     form.dispatchEvent(new Event("submit", { cancelable: true }));
     await vi.waitFor(() => {
@@ -132,11 +135,14 @@ it("coordinates six steps with a single task budget and clears plaintext on acco
   });
   const form = document.querySelector("#work");
   await vi.waitFor(() => expect(document.querySelector("#workspace").hidden).toBe(false));
+  expect(form.elements.model.value).toBe("");
+  form.elements.model.value = items[0].models[0];
   form.elements.kind.value = "team";
   form.elements.text.value = "brief";
   form.dispatchEvent(new Event("submit", { cancelable: true }));
   await vi.waitFor(() => expect(document.querySelector("#workLog").textContent).toContain("private 5"));
   expect(work).toHaveLength(6);
+  expect(work.every(job => job.model === items[0].models[0])).toBe(true);
   expect(new Set(work.map((w) => w.task)).size).toBe(1);
   expect(work[5]).toMatchObject({ continuation: "next-4", period: "p1", budget: 50000 });
   period = "p2";
@@ -169,6 +175,8 @@ it("removes the signed-out account and partial text after an in-stream auth fail
   });
   const form = document.querySelector("#work");
   await vi.waitFor(() => expect(document.querySelector("#workspace").hidden).toBe(false));
+  expect(form.elements.model.value).toBe("");
+  form.elements.model.value = items[0].models[0];
   form.elements.kind.value = "chat";
   form.elements.text.value = "private";
   form.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -351,4 +359,137 @@ it("keeps the requested email pinned until the customer chooses another and hand
     ["/otp", "one@example.org"],
     ["/otp", "two@example.org"],
   ]);
+});
+
+it("distinguishes a scheduled pause from the end of automatic renewal", async () => {
+  const profile = {
+    view: "v", email: "qa@example.org", state: "active", subscribed: true, scheduledAction: "pause", renew: 0,
+    period: { id: "p1", plan: "plus", used: 0, pending: 0, remaining: 1e7, allowance: 1e7, start: 1, end: 2 },
+    plans: items, models: items[0].models, payments: [], usage: [], referrals: [],
+    referralTerms: { version: 1, periods: 1, eligiblePlans: ["plus"], holdDays: 30, minimumCents: 0 },
+  };
+  await start(async () => Response.json(profile));
+  const summary = () => document.querySelector("#summary").textContent;
+  await vi.waitFor(() => expect(summary()).toContain("Gói có thể tự hoạt động lại"));
+  expect(summary()).not.toContain("Không tự gia hạn");
+  profile.scheduledAction = null;
+  document.querySelector("#refresh").click();
+  await vi.waitFor(() => expect(summary()).toContain("Kiểm tra tình trạng gia hạn"));
+  profile.scheduledAction = "cancel";
+  document.querySelector("#refresh").click();
+  await vi.waitFor(() => expect(summary()).toContain("Không tự gia hạn"));
+  profile.state = "paused";
+  profile.scheduledAction = "resume";
+  delete profile.period;
+  document.querySelector("#refresh").click();
+  await vi.waitFor(() => expect(summary()).toContain("Kiểm tra ngày mở lại"));
+});
+
+it("shows the quoted price for an unfinished order and the allowance under that contract", async () => {
+  const profile = { ...pendingProfile(), revision: 3, contractRevision: 1 };
+  await start(async () => Response.json(profile));
+  await vi.waitFor(() => expect(document.querySelector("#summary").textContent).toContain("Chưa xác nhận"));
+  expect(document.querySelector("#summary").textContent).toContain(
+    "StartupBot Plus · $19/tháng trước thuế · Hạn mức AI $10",
+  );
+  expect(document.querySelector("#plans button")).toBeNull();
+});
+
+it("shows the original invoice and retained amount, and binds changes and cancellation to the displayed terms", async () => {
+  const profile = {
+    ...pendingProfile(),
+    state: "active",
+    subscribed: true,
+    paddlePending: undefined,
+    renew: 1,
+    revision: 3,
+    contractRevision: 1,
+    subscriptionView: "first",
+    period: { plan: "plus", id: "p1", start: 1, end: 2, used: 0, allowance: 1e7, remaining: 1e7 },
+    payments: [
+      {
+        currency: "USD",
+        name: "Super Classic",
+        plan: "super",
+        amount: 9900,
+        tax: 990,
+        invoice: "INV-B",
+        resolution: "partial",
+        subtotal: 8000,
+        retainedTax: 800,
+        start: 1,
+      },
+    ],
+  };
+  const confirm = vi.fn(() => true);
+  vi.stubGlobal("confirm", confirm);
+  const changes = [];
+  await start(async (path, init) => {
+    if (path !== "/manage") return Response.json(profile);
+    const body = JSON.parse(init.body);
+    changes.push(body);
+    if (body.action === "change") Object.assign(profile, { nextPlan: "super", subscriptionView: "second" });
+    else if (body.action === "cancel") Object.assign(profile, { renew: 0, scheduledAction: "cancel" });
+    return Response.json({});
+  });
+  const summary = () => document.querySelector("#summary").textContent;
+  await vi.waitFor(() => expect(document.querySelector("#plans button")).not.toBeNull());
+  const history = document.querySelector("#history").textContent;
+  expect(document.querySelector(".receipt strong").textContent).toBe("Super Classic");
+  expect([...document.querySelectorAll(".receipt dd")].map(e => e.textContent)).toEqual(["$99", "$9.90", "$108.90"]);
+  expect(history).toContain("INV-B");
+  expect(history).toContain("Còn lại $88 (đã gồm thuế)");
+  document.querySelector("#plans button").click();
+  await vi.waitFor(() => expect(summary()).toContain("Đã yêu cầu chuyển sang StartupBot Super"));
+  expect(summary()).toContain("$99/tháng trước thuế · Hạn mức AI $70");
+  expect(confirm.mock.calls[0][0]).toContain("$99/tháng trước thuế · Hạn mức AI $70");
+  expect(changes[0]).toMatchObject({
+    action: "change",
+    plan: "super",
+    revision: 3,
+    subscriptionView: "first",
+    amount: 9900,
+  });
+  const cancel = [...document.querySelectorAll("#summary button")].find(
+    (b) => b.textContent === "Hủy gia hạn",
+  );
+  cancel.click();
+  await vi.waitFor(() => expect(summary()).toContain("Không tự gia hạn"));
+  expect(summary()).not.toContain("Đã yêu cầu chuyển sang");
+  expect(changes[1]).toMatchObject({ action: "cancel", subscriptionView: "second" });
+});
+
+it("does not present an unresolved adjustment as a final balance", async () => {
+  const profile = pendingProfile();
+  profile.payments = [
+    { currency: "USD", name: "Plus", plan: "plus", amount: 2295, tax: 0, resolution: "review", subtotal: 0, retainedTax: 0, start: 1 },
+  ];
+  await start(async () => Response.json(profile));
+  await vi.waitFor(() => expect(document.querySelector(".receipt")?.textContent).toContain("Đang kiểm tra"));
+  expect(document.querySelector(".receipt").textContent).not.toContain("Còn lại");
+  expect(document.querySelector(".receipt dd").textContent).toBe("$22.95");
+});
+
+it("keeps separate commission minimums, method holds and recorded reversals visible", async () => {
+  const row = { state: "approved", amount: 190, n: 1, minimumCents: 300, methods: ["bank_transfer"] };
+  const profile = {
+    ...pendingProfile(),
+    state: "none",
+    paddlePending: undefined,
+    referrals: [
+      { ...row, policy: 4, methods: [], amount: 400 },
+      { ...row, policy: 3, minimumCents: 350 },
+      { ...row, policy: 2 },
+      { ...row, policy: 2, state: "recover", recorded: 190, amount: 90 },
+    ],
+  };
+  await start(async () => Response.json(profile));
+  const summaries = () => [...document.querySelectorAll("#referral article")].map(n => n.textContent);
+  await vi.waitFor(() => expect(summaries()).toHaveLength(4));
+  expect(summaries()[0]).toContain("Tạm dừng chi trả");
+  expect(summaries()[1]).toContain("Còn thiếu $1.60");
+  expect(summaries()[2]).toContain("Còn thiếu $1.10");
+  expect(summaries()[3]).toContain("Đã ghi nhận chi $1.90");
+  expect(summaries()[3]).toContain("Cần đối soát");
+  expect(summaries()[3]).not.toContain("Còn thiếu");
 });

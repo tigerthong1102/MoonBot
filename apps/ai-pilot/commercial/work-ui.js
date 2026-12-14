@@ -11,10 +11,12 @@ export function workPanel({ api, usd, refresh, bind }) {
   const recent = byId("savedJobs"),
     list = byId("savedRefresh");
   const stop = byId("stopWork"),
+    back = byId("backWork"),
     reset = byId("newWork"),
     save = byId("saveWork"),
     send = byId("runWork");
-  let period,
+  let previous,
+    period,
     job,
     epoch = 0,
     busy = false,
@@ -33,7 +35,8 @@ export function workPanel({ api, usd, refresh, bind }) {
   function display() {
     byId("workSheet").hidden = kind.value !== "sheet";
     kind.disabled = budget.disabled = saveProgress.disabled = !!job || busy;
-    list.disabled = busy;
+    back.hidden = !previous;
+    back.disabled = list.disabled = busy;
     text.readOnly = busy || (!!job && kind.value !== "chat");
     stop.hidden = !job || job.done;
     send.disabled = busy || !!job?.done;
@@ -56,6 +59,36 @@ export function workPanel({ api, usd, refresh, bind }) {
     display();
   }
   const names = { chat: t("Trò chuyện", "Chat"), team: t("Nhóm phân tích", "Team review"), sheet: t("Báo cáo bảng tính", "Spreadsheet report") };
+  function capture() {
+    if (!job && !text.value && !output.textContent) return;
+    return {
+      job,
+      kind: kind.value,
+      model: model.value,
+      budget: budget.value,
+      text: text.value,
+      column: column.value,
+      remember: saveProgress.checked,
+      log: output.textContent,
+      progress: progress.textContent,
+    };
+  }
+  bind(back, () => {
+    if (busy || !previous) return;
+    const target = previous;
+    previous = capture();
+    clear();
+    job = target.job;
+    kind.value = target.kind;
+    if (Array.from(model.options).some((o) => o.value === target.model)) model.value = target.model;
+    budget.value = target.budget;
+    text.value = target.text;
+    column.value = target.column;
+    saveProgress.checked = target.remember;
+    output.textContent = target.log;
+    progress.textContent = target.progress;
+    display();
+  });
   function savedRow(item, ticket) {
     const info = { task: item.task, period, kind: item.kind, budget: item.budget };
     const row = document.createElement("article");
@@ -87,34 +120,33 @@ export function workPanel({ api, usd, refresh, bind }) {
           !window.confirm(t("Dừng việc này và xóa bản lưu trên máy chủ? Lịch sử chi phí vẫn được giữ.", "Stop this task and delete its saved copy from the server? Your cost history will remain."))
         )
           return;
-        if (
-          operation === "restore" &&
-          (job || text.value) &&
-          !window.confirm(t("Thay nội dung đang mở bằng bản đã lưu?", "Replace your current work with this saved task?"))
-        )
-          return;
+        if (operation === "restore" && previous && (job || text.value || output.textContent) &&
+            !window.confirm(t("Thay bản dự phòng trước đó bằng nội dung đang mở?", "Replace the previous backup with your current work?"))) return;
         busy = true;
         display();
         try {
           const state = await api("work", { ...info, operation });
           if (ticket !== epoch) return;
           if (operation === "forget") {
+            if (previous?.job?.task === item.task) previous = undefined;
             if (job?.task === item.task) clear();
             row.remove();
             return;
           }
           if (operation === "stop") {
+            if (previous?.job?.task === item.task) previous.job.done = true;
             if (job?.task === item.task) job.done = true;
             item.stopped = true;
             row.replaceWith(savedRow(item, ticket));
             return;
           }
+          previous = capture() ?? previous;
           clear();
           kind.value = item.kind;
           budget.value = String(item.budget / 1000000);
           saveProgress.checked = true;
           const last = state.log.at(-1);
-          if (last && Array.from(model.options).some((o) => o.value === last.model)) model.value = last.model;
+          if (last && Array.from(model.options).some((o) => !o.disabled && o.value === last.model)) model.value = last.model;
           job = {
             ...info,
             step: state.steps,
@@ -225,7 +257,8 @@ export function workPanel({ api, usd, refresh, bind }) {
   bind(
     form,
     async () => {
-      if (busy || job?.done || !text.value.trim() || !period) return;
+      if (busy || job?.done || !text.value.trim() || !period || !model.value) return;
+      const selected = model.value;
       const ticket = epoch;
       job ??= {
         period,
@@ -241,13 +274,14 @@ export function workPanel({ api, usd, refresh, bind }) {
       display();
       try {
         do {
+          if (model.value !== selected) throw new Error(t("Mô hình đã thay đổi. Vui lòng chọn lại.", "The model changed. Select it again."));
           progress.textContent = t("Đang xử lý bước ", "Running step ") + (active.step + 1) + "…";
           const question = text.value;
           const stream = active.kind === "chat";
           let draft = "";
           const result = await api(
             "work",
-            { ...active, operation: "step", model: model.value, text: question, stream },
+            { ...active, operation: "step", model: selected, text: question, stream },
             stream
               ? (delta) => {
                   if (ticket !== epoch || active.done) return;
@@ -258,7 +292,7 @@ export function workPanel({ api, usd, refresh, bind }) {
           );
           if (ticket !== epoch) return;
           if (!active.step || active.kind === "chat") output.textContent += t("Bạn\n", "You\n") + question + "\n\n";
-          output.textContent += labels[result.role] + " · " + model.value + "\n" + result.reply + "\n\n";
+          output.textContent += labels[result.role] + " · " + selected + "\n" + result.reply + "\n\n";
           output.scrollTop = output.scrollHeight;
           active.step = result.steps;
           active.continuation = result.continuation;
@@ -299,18 +333,13 @@ export function workPanel({ api, usd, refresh, bind }) {
   );
   return (account) => {
     const g = account?.period;
-    if (period !== g?.id || !account) clear();
+    if (period !== g?.id || !account) {
+      previous = undefined;
+      clear();
+    }
     period = g?.id;
     byId("workspace").hidden = !g || g.frozen || account.state !== "active" || !account.models.length;
-    const chosen = model.value;
-    model.replaceChildren();
-    for (const m of account?.models ?? []) {
-      const option = document.createElement("option");
-      option.textContent = m;
-      option.value = m;
-      model.append(option);
-    }
-    if (account?.models.includes(chosen)) model.value = chosen;
+    populateModels(model, account);
     display();
   };
 }
@@ -331,4 +360,27 @@ export async function waitForSettlement({ result, active, current, status, show,
     totals = await status();
   }
   return totals;
+}
+
+export function populateModels(select, account) {
+  const prior = select.value;
+  const enabled = new Set(account?.models);
+  const prices = new Map(account?.rates?.map(r => [r.id, r]));
+  const all = new Set([...enabled, ...(account?.inventory ?? [])]);
+  select.replaceChildren();
+  const add = (value, text, disabled) => {
+    const option = document.createElement("option");
+    option.textContent = text;
+    option.value = value;
+    option.disabled = disabled;
+    select.append(option);
+  };
+  add("", t("Chọn mô hình", "Choose a model"), false);
+  for (const id of all) {
+    const price = prices.get(id);
+    const suffix = !enabled.has(id) ? t(" · Chưa khả dụng", " · Unavailable") :
+      price ? " · USD/1M token ↑ " + price.prompt + " ↓ " + price.completion : "";
+    add(id, id + suffix, !enabled.has(id));
+  }
+  select.value = enabled.has(prior) ? prior : "";
 }

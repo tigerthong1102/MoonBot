@@ -1,8 +1,9 @@
+import { rateEditor } from "./rate-ui.js";
 import { billingLanguage, t } from "./billing-language.js";
 import { vnd, payos, payosRateSettings } from "./payos-ui.js";
-import { allowanceProgress, renderAllowanceNotice, renderSandboxExposure, renderUsage } from "./usage-ui.js";
+import { noticeSettings, allowanceProgress, renderAllowanceNotice, renderSandboxExposure, renderUsage } from "./usage-ui.js";
 import { routinePanel } from "./recurring-ui.js";
-import { workPanel } from "./work-ui.js";
+import { workPanel, populateModels } from "./work-ui.js";
 billingLanguage();
 const el = (id) => document.getElementById(id);
 const usd = (n) =>
@@ -18,6 +19,9 @@ const node = (parent, tag, text) => {
   return e;
 };
 const errors = {
+  subscription_changed: t("Thông tin thuê bao đã thay đổi. Hãy cập nhật và xem lại trước khi xác nhận.", "Your subscription changed. Refresh and review it before confirming."),
+  stale_notices: t("Mốc cảnh báo vừa thay đổi. Hãy tải lại trước khi lưu.", "Your alert thresholds changed. Refresh before saving."),
+  invalid_notices: t("Nhập ba số nguyên tăng dần từ 1 đến 99.", "Enter three increasing whole numbers from 1 to 99."),
   invalid_otp: t("Mã không đúng hoặc đã hết hạn. Kiểm tra mã mới nhất hoặc gửi lại mã.", "This code is incorrect or expired. Check your latest email or request another code."),
   invalid_email: t("Kiểm tra lại địa chỉ email.", "Check your email address."),
   otp_limited: t("Bạn đã yêu cầu mã nhiều lần. Vui lòng chờ một phút rồi thử lại.", "Please wait a minute before requesting another code."),
@@ -29,11 +33,13 @@ const errors = {
   rate_limit: t("Đã đạt giới hạn lượt gọi trong một phút. Hãy chờ trước khi tiếp tục.", "You have reached the request limit. Wait a minute and try again."),
   invalid_draft: t("Nội dung quá dài hoặc chưa hợp lệ. Rút ngắn yêu cầu hoặc bắt đầu việc mới.", "Shorten the request or start a new task."),
   stale_catalog: t("Danh mục đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi chọn gói.", "Pricing has changed. Refresh and review the new terms before choosing a plan."),
+  renewal_shortfall: t("Tạm ngừng nhận đơn mới và nâng gói. Hạn mức đã mua không thay đổi.", "New orders and upgrades are paused. Your existing allowance is unchanged."),
   sale_paused: t("Gói đang tạm dừng bán.", "This plan is temporarily unavailable."),
   price_reused: "Hãy tạo mã giá mới trên Paddle cho phiên bản này.",
   price_review: "Kiểm tra giá tháng USD, mã sản phẩm và trạng thái giá trên Paddle.",
   paddle_id: "Kiểm tra mã giá Paddle bắt đầu bằng pri_.",
   invalid_catalog: "Kiểm tra tên, mô hình đã chọn và giới hạn từng gói.",
+  five_hour_limit: t("Đã chạm giới hạn 5 giờ của Plus. Kiểm tra lúc hạn mức bắt đầu phục hồi.", "You reached the Plus five-hour limit. Check when usage recovers."),
   daily_limit: t("Đã chạm giới hạn trong 24 giờ gần nhất của kỳ này.", "You reached the 24-hour limit for this period."),
   weekly_limit: t("Đã chạm giới hạn trong 7 ngày gần nhất của kỳ này.", "You reached the 7-day limit for this period."),
   stale_referral_policy: "Chính sách đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi xác nhận.",
@@ -237,7 +243,7 @@ bind(
     const { text, model } = fields("draft");
     const form = el("draft").elements;
     const task = form.task.value;
-    if (!text.trim() || new TextEncoder().encode(text + previous).length > 12000)
+    if (!model || !text.trim() || new TextEncoder().encode(text + previous).length > 12000)
       throw new Error(errors.invalid_draft);
     el("resetTask").disabled = form.task.disabled = form.model.disabled = form.text.readOnly = true;
     try {
@@ -266,6 +272,9 @@ bind(
   },
   "submit",
 );
+function dollars(cents) {
+  return "$" + (cents / 100).toFixed(cents % 100 ? 2 : 0);
+}
 function renderReceipt(parent, p) {
   if (p.currency === "VND") {
     node(parent, "p", date(p.start) + " · " + p.plan + " · payOS · " + vnd(p.amount) + (p.frozen ? t(" · Tạm giữ", " · On hold") : ""));
@@ -305,10 +314,47 @@ function renderReceipt(parent, p) {
   }
   if (p.frozen) node(card, "p", t("Tạm giữ", "On hold"));
 }
-async function manage(action, plan, revision) {
-  const { url } = await api("manage", { action, plan, revision });
+async function manage(action, account, plan) {
+  const { url } = await api("manage", {
+    action,
+    plan: plan?.id,
+    amount: plan?.amount,
+    revision: account?.revision,
+    subscriptionView: account?.subscriptionView,
+  });
   if (url) location.assign(url);
   else await refresh();
+}
+function commissionRow(root, row) {
+  const card = node(root, "article", "");
+  card.className = "receipt";
+  const label = {
+    approved: "Đã duyệt",
+    pending: "Chờ duyệt",
+    withheld: "Tạm giữ",
+    recover: "Cần đối soát",
+    paid: "Đã chi",
+  }[row.state] ?? "Chờ xác minh";
+  node(card, "strong", label + " · " + dollars(row.amount));
+  const policy = row.policy == null ? "Chờ xác minh chính sách" : "Chính sách " + row.policy;
+  node(card, "small", policy + " · " + row.n + " khoản");
+  if (row.recorded != null) node(card, "p", "Đã ghi nhận chi " + dollars(row.recorded));
+  if (row.state !== "approved") return;
+  if (row.minimumCents == null || !Array.isArray(row.methods)) {
+    node(card, "small", "Chưa xác định điều kiện chi trả.");
+    return;
+  }
+  const gap = row.minimumCents - row.amount;
+  const status = gap > 0 ? "Còn thiếu " + dollars(gap) : "Đã đạt mức tối thiểu";
+  node(card, "p", status + " · Tối thiểu " + dollars(row.minimumCents) + " mỗi đợt");
+  if (row.n > 500) node(card, "small", "Mỗi đợt tối đa 500 khoản và phải đạt mức tối thiểu riêng.");
+  const labels = { bank_transfer: "Chuyển khoản", paypal: "PayPal" };
+  const methods = row.methods.map((method) => labels[method]).filter(Boolean);
+  node(
+    card,
+    "small",
+    methods.length ? "Xét chi thủ công · " + methods.join(", ") : "Tạm dừng chi trả theo chính sách này.",
+  );
 }
 function referralSettings(root, terms, control) {
   if (!terms) return;
@@ -381,41 +427,14 @@ function catalogSettings(root, data, control) {
       else input.value = value ?? "";
       return input;
     }
-    const rate = node(group, "details", "");
-    node(rate, "summary", "Đổi giá và hạn mức cho khách mới");
-    const entry = (title, value) => {
-      const input = node(node(rate, "label", title), "input", "");
-      input.value = value;
-      return input;
-    };
-    const price = entry("Mã giá Paddle mới (pri_…)", "");
-    const monthly = entry("Giá tháng USD trước thuế", String(p.amount / 100));
-    const credits = entry("Hạn mức AI mỗi tháng (USD)", String(p.allowance / 1e6));
-    action(rate, "Xác nhận riêng giá và hạn mức", async () => {
-      const dollars = (input, scale) => {
-        const str = input.value.trim().replace(",", ".");
-        if (!/^[0-9]{1,6}([.][0-9]{1,2})?$/.test(str) || Number(str) <= 0)
-          throw Error("Nhập số USD dương với tối đa hai chữ số thập phân.");
-        return Math.round(Number(str) * scale);
-      };
-      const amount = dollars(monthly, 100),
-        allowance = dollars(credits, 1e6);
-      if (
-        !window.confirm(
-          p.name +
-            " · " +
-            usd(amount * 10000) +
-            "/tháng · hạn mức AI " +
-            usd(allowance) +
-            ". Chỉ lưu thay đổi này cho hợp đồng mới. Các chỉnh sửa khác chưa lưu sẽ mất.",
-        )
-      )
-        return;
-      await control("rate", revision, { rate: { plan: p.id, price: price.value.trim(), amount, allowance } });
-    });
+    rateEditor(group, p, (rate) => control("rate", revision, { rate }), { node, action });
     const name = field("Tên gói", p.name, "text");
     const available = field("Mở bán", p.available, "checkbox");
+    const follow = field("Tất cả mô hình tương thích của workspace, kể cả mô hình mới", p.models.includes("*"), "checkbox");
     const choices = data.models.map((m) => [m, field(m, p.models.includes(m), "checkbox")]);
+    const toggle = () => { for (const [, input] of choices) input.disabled = follow.checked; };
+    follow.onchange = toggle;
+    toggle();
     const parallel = field("Số yêu cầu đồng thời (1–3)", p.concurrency, "number");
     function budget(label, micros) {
       const input = field(label, micros === null ? "" : micros / 1e6, "number");
@@ -433,7 +452,7 @@ function catalogSettings(root, data, control) {
       ...p,
       name: name.value.trim(),
       available: available.checked,
-      models: choices.filter(([, input]) => input.checked).map(([m]) => m),
+      models: follow.checked ? ["*"] : choices.filter(([, input]) => input.checked).map(([m]) => m),
       concurrency: parallel.valueAsNumber,
       daily: daily(),
       weekly: weekly(),
@@ -448,6 +467,10 @@ function renderAdmin(data) {
   root.replaceChildren();
   const cents = (value) => (value === null ? "chưa xác định" : usd(value * 10000));
   const f = data.totals;
+  const excess = data.holds.reduce((sum, row) => sum + Math.max(0, (row.observed ?? 0) - row.held), 0);
+  if (excess)
+    node(root, "strong", "Chi phí đang đối soát vượt khoản giữ " + usd(excess) +
+      ". Kiểm tra biên lai trước khi bật lại AI. Chưa trừ phần vượt vào hạn mức khách.");
   if (data.exposure) {
     const { customers, contracts, plans, usage, funding, failures } = data.exposure;
     node(root, "h3", "Nghĩa vụ trong kỳ");
@@ -477,7 +500,7 @@ function renderAdmin(data) {
     node(
       root,
       "p",
-      "Dự phòng AI theo hạn mức danh nghĩa " +
+      "Dự phòng AI theo hạn mức và rủi ro đối soát " +
         usd(funding) +
         " gồm tiền đang giữ và cả kỳ bị tạm ngưng. Chưa gồm phí nạp. Các trạng thái có thể trùng nhau.",
     );
@@ -534,12 +557,21 @@ function renderAdmin(data) {
         );
     } else node(summary, "p", "Chưa có đơn payOS.");
   }
-  const funding = node(root, "p", "Chưa kiểm tra ngân sách OpenRouter.");
-  action(root, "Kiểm tra ngân sách thử", async () => {
+  function liveBudget(live) {
+    if (live.status === "unknown") return "Chưa xác minh được số dư. Hãy kiểm tra lại trước khi mở bán.";
+    const label = live.status === "low" ? "Thiếu vốn cho kỳ đã mua hoặc đơn đang chờ."
+      : live.shortfall ? "Tạm ngừng nhận đơn mới và nâng gói. Kỳ đã mua vẫn dùng được."
+      : "Đủ vốn cho các đơn hiện tại và một kỳ gia hạn dự kiến.";
+    return label + " Đã cam kết " + usd(live.committed) + " · Dự phòng gia hạn " + usd(live.renewals) +
+      " · Còn thiếu " + usd(live.shortfall) + " · Có thể dành cho đơn mới " + usd(live.headroom);
+  }
+  const live = data.exposure?.live;
+  const funding = node(root, "p", live ? liveBudget(live) : "Chưa kiểm tra ngân sách OpenRouter.");
+  action(root, live ? "Kiểm tra vốn và gia hạn" : "Kiểm tra ngân sách thử", async () => {
     funding.textContent = "Đang kiểm tra…";
     try {
       const result = await api("admin", { action: "funding" });
-      funding.textContent =
+      funding.textContent = result.live ? liveBudget(result.live) :
         "Trần toàn thời gian $" +
         result.limit +
         " · " +
@@ -562,6 +594,7 @@ function renderAdmin(data) {
   }
   catalogSettings(root, data, control);
   if (data.payosRates) payosRateSettings(root, data.payosRates, data.catalog.revision, control, node, action);
+  if (data.notices) noticeSettings(root, data.notices, { node, action, control });
   referralSettings(root, data.policy, control);
   const subject = node(root, "input", "");
   subject.placeholder = "owner:ID, model:ID, mã giao dịch hoặc mã lần chạy";
@@ -629,7 +662,7 @@ function offerCard(parent, p) {
     card,
     "p",
     t("Mô hình · ", "Models · ") +
-      p.models.map((m) => m.replace("openai/gpt-4.1-", "GPT-4.1 ")).join(", ") +
+      (p.models.length > 5 ? String(p.models.length) : p.models.join(", ")) +
       t(" · Tối đa ", " · Up to ") +
       p.concurrency +
       t(" yêu cầu đồng thời", p.concurrency === 1 ? " request at a time" : " concurrent requests"),
@@ -642,6 +675,11 @@ function offerCard(parent, p) {
     if (!w.limit) continue;
     const span = w.hours === 168 ? t("7 ngày", "7 days") : w.hours + t(" giờ", " hours");
     node(card, "p", t(span + " gần nhất trong kỳ", "Last " + span + " this period") + " · " + usd(w.limit));
+  }
+  if (p.models.length > 5) {
+    const list = node(card, "details", "");
+    node(list, "summary", t("Xem tất cả mô hình", "Show all models"));
+    node(list, "p", p.models.join(", "));
   }
   if (!p.models.length) node(card, "p", t("Chưa có mô hình khả dụng.", "No models available."));
   if (!p.available) node(card, "p", t("Tạm dừng bán mới", "Unavailable for new orders"));
@@ -792,7 +830,7 @@ async function refresh() {
     action(summary, t("Hóa đơn và hỗ trợ thanh toán", "Invoices and billing support"), () => manage("portal"));
     if (a.renew)
       action(summary, t("Hủy gia hạn", "Cancel renewal"), () => {
-        if (window.confirm(t("Ngừng gia hạn và dùng đến hết kỳ đã trả?", "Stop renewal and keep access until the end of your paid period?"))) return manage("cancel");
+        if (window.confirm(t("Ngừng gia hạn và dùng đến hết kỳ đã trả?", "Stop renewal and keep access until the end of your paid period?"))) return manage("cancel", a);
       });
   }
   if (payosPending) {
@@ -815,10 +853,7 @@ async function refresh() {
   el("draft").hidden = !!waiting || !a.models.length;
   el("draft").closest("section").hidden = !!waiting;
   if (!a.models.length) node(summary, "p", t("Tạm dừng trợ lý. Chưa có mô hình khả dụng.", "The assistant is paused. No models are available."));
-  const chosen = select.value;
-  select.replaceChildren();
-  for (const model of a.models) node(select, "option", model);
-  if (a.models.includes(chosen)) select.value = chosen;
+  populateModels(select, a);
   el("plans").replaceChildren();
   if (a.accepting === false) node(el("plans"), "p", t("Tạm dừng nhận đơn và đổi gói. Bạn vẫn có thể quản lý thuê bao hiện tại.", "New orders and plan changes are paused. You can still manage your subscription."));
   for (const p of a.plans) {
@@ -847,7 +882,7 @@ async function refresh() {
                 "? Your current period stays the same. The new allowance starts only after payment succeeds."),
           )
         )
-          return manage("change", p.id, a.revision);
+          return manage("change", a, p);
       });
   }
   const ref = el("referral");
@@ -858,7 +893,7 @@ async function refresh() {
   node(
     ref,
     "p",
-    "Phiên bản " +
+    "Lượt giới thiệu mới · Chính sách " +
       terms.version +
       " · 10% doanh thu đủ điều kiện trong " +
       terms.periods +
@@ -870,17 +905,8 @@ async function refresh() {
       terms.minimumCents / 100 +
       " mỗi đợt. Không trả tiền tự động. Đơn payOS chưa áp dụng hoa hồng.",
   );
-  for (const r of a.referrals)
-    node(
-      ref,
-      "p",
-      r.state +
-        " · " +
-        r.n +
-        " · $" +
-        r.amount / 100 +
-        (r.recorded == null ? "" : " · Đã ghi nhận chi $" + r.recorded / 100),
-    );
+  if (a.referrals.length) node(ref, "p", "Mỗi đợt chi chỉ cộng các khoản đã duyệt cùng phiên bản chính sách.");
+  for (const row of a.referrals) commissionRow(ref, row);
   const code = new URLSearchParams(location.search).get("ref");
   if (a.environment !== "live" && code && !a.attributed && a.state === "none")
     action(ref, "Xác nhận người giới thiệu", async () => {

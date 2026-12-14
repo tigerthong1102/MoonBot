@@ -2,7 +2,7 @@ import { prepareLiveAccount } from "./live-account.mjs";
 import { SandboxInvitations } from "./enrollment.mjs";
 import { payosBilling } from "./payos.mjs";
 import { exposure } from "./exposure.mjs";
-import { spendable, enabledModels } from "./allowance.mjs";
+import { spendable, enabledModels, windowsFor } from "./allowance.mjs";
 import { streamWork } from "./streaming.mjs";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -28,6 +28,10 @@ function visiblePlan(s, p) {
   const selected = enabledModels(s, p.models);
   return { ...p, models: selected, available: p.available && selected.length > 0 };
 }
+function subscriptionView(c, g) {
+  if (c?.currency !== "USD" || !c.subscription || !c.renew || c.state !== "active") return;
+  return digest(JSON.stringify([c.orderId, c.revision, c.nextPlan, c.nextAt, g?.id]));
+}
 function historicalPlans(s) {
   const terms = new Map();
   return ({ revision, plan }) => {
@@ -38,6 +42,7 @@ function historicalPlans(s) {
 function account(s, owner, billing) {
   const historical = historicalPlans(s);
   const g = s.current(owner);
+  const windows=g && windowsFor(s,g);
   const c = s.contract(owner);
   const latest = s.catalog.read();
   const restart = s.restartable(c);
@@ -45,6 +50,7 @@ function account(s, owner, billing) {
   const limit = s.environment === "live" && (!c || restart) ? billing.newOrderLimit() : Infinity;
   const visible = pinned.plans.map((p, i) =>
     visiblePlan(s, { ...p, available: latest.plans[i].available && p.allowance <= limit }));
+  const choices = g ? visible.find((p) => p.id === g.plan).models : enabledModels(s, s.availableModels?.() ?? models);
   const routines = !!s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_schedule_runs'");
   const routineJoin = routines ? "LEFT JOIN ai_schedule_runs z ON z.owner=r.owner AND z.id=r.id" : "";
   const kind = routines
@@ -58,12 +64,15 @@ function account(s, owner, billing) {
     revision: latest.revision,
     contractRevision: pinned.revision,
     plans: visible,
-    models: g ? visible.find((p) => p.id === g.plan).models : enabledModels(s, models),
+    models: choices,
+    inventory: s.modelInventory?.() ?? [],
+    rates: s.modelRates?.(choices) ?? [],
     state: c?.state ?? "none",
     renew: c?.renew,
     scheduledAction: c?.scheduledAction,
     nextAt: c?.nextAt,
-    nextPlan: c?.nextPlan,
+    subscriptionView: subscriptionView(c, g),
+    nextPlan: c?.renew ? c.nextPlan : null,
     subscribed: !!c?.subscription,
     paddlePending:
       c?.currency === "USD" && c.state === "pending"
@@ -81,8 +90,10 @@ function account(s, owner, billing) {
       used: g.spent - g.pending,
       pending: g.pending,
       remaining: Math.max(0, g.credits - g.spent),
-      spendable: spendable(s, g, visible.find((p) => p.id === g.plan).models),
+      windows,
+      spendable: spendable(s, g, visible.find((p) => p.id === g.plan).models,windows),
       allowance: g.credits,
+      noticeAt: s.noticeAt(g),
       ceiling: g.ceiling,
       frozen: g.frozen,
     },
@@ -112,11 +123,7 @@ function account(s, owner, billing) {
         const { name, amount } = historical(row);
         return { ...row, name, amount };
       }),
-    referrals: s.all(
-      "SELECT state,count(*) n,sum(c.amount) amount,sum(i.amount) recorded FROM ai_commissions c LEFT JOIN ai_payout_items i ON i.payment=c.payment WHERE affiliate=? GROUP BY state",
-      owner,
-    ),
-    referralTerms: s.referrals.policy(),
+    ...s.referrals.statement(owner),
     attributed: !!s.get("SELECT 1 FROM opc_referrals WHERE buyer=?", owner),
   };
 }
@@ -126,13 +133,10 @@ function dashboard(s, admin) {
   );
   const total = s.get("SELECT coalesce(sum(cost),0) AS amount FROM requests WHERE state='settled'").amount;
   const holds = s.all(
-    `SELECT r.owner,r.id,r.created,e.generation,e.reported,a.held,q.attempts,q.nextAt FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id LEFT JOIN ai_retries q ON q.owner=r.owner AND q.request=r.id WHERE r.state='held'`,
+    `SELECT r.owner,r.id,r.created,e.generation,e.reported,a.held,x.observed,q.attempts,q.nextAt FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id LEFT JOIN ai_retries q ON q.owner=r.owner AND q.request=r.id LEFT JOIN ai_cost_excess x ON x.owner=r.owner AND x.request=r.id WHERE r.state='held'`,
   );
-  const terms = new Map();
-  const amount = ({ revision, plan }) => {
-    if (!terms.has(revision)) terms.set(revision, s.catalog.read(revision).plans);
-    return terms.get(revision).find((p) => p.id === plan).amount;
-  };
+  const historical = historicalPlans(s);
+  const amount = (row) => historical(row).amount;
   const gross = rows.reduce((n, r) => n + amount(r), 0);
   const processing = rows.some((r) => r.fee === null) ? null : rows.reduce((n, r) => n + r.fee, 0);
   const referral = rows.reduce((n, r) => n + (r.amount ?? 0), 0);
@@ -153,6 +157,7 @@ function dashboard(s, admin) {
     },
     holds,
 
+    notices: s.noticePolicy(),
     controls: s.all("SELECT * FROM ai_controls"),
     accounts:
       s.all(`SELECT c.owner,c.state,c.retired,g.payment,g.start,g.end,p.plan,p.frozen,g.credits,g.spent,p.fee,p.tax,k.state provisioning,k.hash,
@@ -160,7 +165,7 @@ function dashboard(s, admin) {
      FROM ai_contracts c LEFT JOIN grants g ON g.orderId=c.orderId LEFT JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_keys k ON k.grantId=g.id ORDER BY g.spent DESC LIMIT 200`),
     events: s.all("SELECT id,kind,state,attempts FROM ai_events WHERE state<>'processed' LIMIT 100"),
     catalog: s.catalog.read(),
-    models,
+    models: [...new Set([...(s.availableModels?.() ?? models), ...s.catalog.read().plans.flatMap(p => p.models)])].filter(m => m !== "*"),
     policy: s.referrals.policy(),
     adjustments: s.all(
       `SELECT r.*,p.frozen,g.spent,c.amount eligibleCommission,i.amount recorded FROM ai_retained r JOIN grants g ON g.payment=r.payment JOIN ai_periods p ON p.grantId=g.id LEFT JOIN ai_commissions c ON c.payment=r.payment LEFT JOIN ai_payout_items i ON i.payment=r.payment ORDER BY p.frozen DESC,r.rowid DESC LIMIT 100`,
@@ -203,6 +208,8 @@ function createAccount(
     ["/account.js", "account.js"],
     ["/billing-language.js", "billing-language.js"],
     ["/payos-ui.js", "payos-ui.js"],
+    ["/rate-ui.js", "rate-ui.js"],
+    ["/economics.js", "economics.js"],
     ["/usage-ui.js", "usage-ui.js"],
     ["/work-ui.js", "work-ui.js"],
     ["/recurring-ui.js", "recurring-ui.js"],
@@ -363,10 +370,12 @@ function createAccount(
         if (!prior || s.restartable(prior)) await billing.refreshOffers();
       }
       const user = await authorize();
-      if (path === "/account")
+      if (path === "/account") {
+        const contract = s.contract(owner);
+        const managed = contract?.subscription && !s.restartable(contract);
         return json({
           environment: s.environment,
-          accepting: accepting(),
+          accepting: accepting() && (!live || !!managed || config.owners.canCheckout(owner)),
           payos: vn?.view(owner),
           ...account(s, owner, billing),
           view,
@@ -376,6 +385,7 @@ function createAccount(
 
           code: live ? undefined : s.referrals.code(owner),
         });
+      }
       if (path === "/admin") {
         if (owner !== config.admin) throw new Fault(403, "admin_only");
         if (body.action === "funding") {
@@ -395,7 +405,8 @@ function createAccount(
                 "checkout",
                 "inference",
                 ...config.owners.map((o) => "owner:" + o),
-                ...models.map((m) => "model:" + m),
+                ...(s.availableModels?.() ?? models).map((m) => "model:" + m),
+                ...s.all("SELECT scope FROM ai_controls WHERE scope LIKE 'model:%'").map(r => r.scope),
               ].includes(subject),
             );
             let verifyResume;
@@ -440,6 +451,8 @@ function createAccount(
             s.catalog.publish(owner, subject, body.plans);
           } else if (action === "payosRates") {
             vn.publish(owner, subject, body.revision, body.prices);
+          } else if (action === "notices") {
+            s.publishNotices(owner, subject, body.thresholds);
           } else if (action === "policy") {
             s.referrals.publish(owner, subject, body.terms);
           } else if (action === "approve") {
@@ -505,9 +518,24 @@ function createAccount(
         return json(result);
       } else if (path === "/checkout")
         return json({ url: await billing.checkout(owner, user.email, body.plan, authorize, body.revision) });
-      else if (path === "/manage")
-        return json({ url: await billing.manage(owner, body.action, body.plan, authorize, body.revision) });
-      else throw new Fault(404, "not_found");
+      else if (path === "/manage") {
+        const verifySelection = () => {
+          if (body.action === "portal") return;
+          const c = s.contract(owner);
+          const stamp = subscriptionView(c, s.current(owner));
+          check(stamp && body.subscriptionView === stamp, "subscription_changed");
+          if (body.action === "change") {
+            const plan = s.catalog.read(c.revision).plans.find((p) => p.id === body.plan);
+            check(plan && plan.amount === body.amount, "subscription_changed");
+          }
+        };
+        verifySelection();
+        const confirm = async () => {
+          await authorize();
+          verifySelection();
+        };
+        return json({ url: await billing.manage(owner, body.action, body.plan, confirm, body.revision) });
+      } else throw new Fault(404, "not_found");
       return json({ ok: true });
     } catch (error) {
       if (error instanceof ControlPlaneError) {

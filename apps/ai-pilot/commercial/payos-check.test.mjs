@@ -73,13 +73,14 @@ test("default validates configuration offline without creating a file, extra arg
   await assert.rejects(run(create, { PAYOS_TEST_ORIGIN: "http://unsafe.example" }), /payos_test_origin/);
   await assert.rejects(run(create, { PAYOS_TEST_ORIGIN: "https://unsafe.example/path" }), /payos_test_origin/);
   await assert.rejects(run(create, { PAYOS_TEST_STATE: "state.json" }), /payos_test_state/);
+  await assert.rejects(run(["create-test-1500"]), /payos_test_command/);
   await assert.rejects(run([...create, "5000"]), /payos_test_command/);
   await assert.rejects(run([...status, "111"]), /payos_test_command/);
   if (hasUid) {
     assert.deepEqual(await run([]), { mode: "configuration_only", connected: false, stateExists: false });
     await assert.rejects(run(status), /ENOENT/);
   } else {
-    for (const command of [[], create, status]) {
+    for (const command of [[], create, ["create-test-1000"], status]) {
       await assert.rejects(run(command), /payos_test_directory/);
     }
   }
@@ -199,4 +200,35 @@ test("CLI reports only fixed failure codes, never the private path or credential
   assert.equal(result.status, 1);
   assert.equal(result.stdout, "");
   assert.equal(result.stderr.trim(), "payos_test_state");
+});
+
+privateStateTest("1000 VND stays bound to the original order even when another amount is requested", async (t) => {
+  const { run, options, calls, state } = fixture(t);
+  options.patch = { amount: 1000 };
+  const created = await run(["create-test-1000"]);
+  assert.equal(created.amount, 1000);
+  assert.equal(calls[0].body.amount, 1000);
+  assert.equal(state().amount, 1000);
+  await assert.rejects(run(create), /payos_test_exists/);
+  options.patch = {};
+  await assert.rejects(run(status), /payos_test_mismatch/);
+  options.patch = { amount: 1000, amountPaid: 1000 };
+  assert.deepEqual(await run(status), {
+    mode: "test_link_status",
+    connected: true,
+    amount: 1000,
+    status: "PAID",
+    confirmed: true,
+  });
+  assert.deepEqual(calls.map((c) => c.method), ["POST", "GET", "GET"]);
+});
+
+privateStateTest("a 1000 VND request never falls back to 2000 on a different response amount", async (t) => {
+  const { run, state, calls } = fixture(t);
+  await assert.rejects(run(["create-test-1000"]), /payos_response/);
+  assert.equal(state().amount, 1000);
+  assert.equal(state().checkoutUrl, undefined);
+  await assert.rejects(run(create), /payos_test_exists/);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].body.amount, 1000);
 });

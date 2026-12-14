@@ -22,7 +22,44 @@ const roleLabels = {
 
 export function allowanceProgress(used, pending, allowance) {
   const committed = used + pending;
-  return { committed, percent: Math.min(100, Math.floor((100 * committed) / allowance)) };
+  const percent = committed >= allowance ? 100 : Number((BigInt(committed) * 100n) / BigInt(allowance));
+  return { committed, percent };
+}
+
+export function noticeSettings(root, policy, { node, action, control }) {
+  const section = node(root, "details", "");
+  section.id = "usage-notices";
+  node(section, "summary", "Cảnh báo hạn mức · phiên bản " + policy.version);
+  node(section, "p", "Áp dụng cho mọi gói sau khi tải lại số dư. Tính cả phần đang giữ. Không đổi giá hoặc hạn mức. Mốc 100% luôn bật.");
+  const inputs = policy.thresholds.map((value, i) => {
+    const input = node(node(section, "label", "Mốc " + (i + 1) + " (%)"), "input", "");
+    input.type = "number";
+    input.min = "1";
+    input.max = "99";
+    input.step = "1";
+    input.value = value;
+    return input;
+  });
+  const preview = node(section, "p", "");
+  preview.setAttribute("role", "status");
+  const read = () => inputs.map((input) => input.valueAsNumber);
+  const update = () => {
+    const values = read();
+    const valid = values.every((n, i) => Number.isInteger(n) && n > (i ? values[i - 1] : 0) && n < 100);
+    preview.textContent = valid
+      ? "Sẽ cảnh báo tại " + [...values, 100].join("% · ") + "%"
+      : "Nhập ba số nguyên tăng dần từ 1 đến 99.";
+    return valid;
+  };
+  section.addEventListener("input", update);
+  action(section, "Điền mức mặc định", () => {
+    inputs.forEach((input, i) => { input.value = [50, 80, 95][i]; });
+    update();
+  });
+  action(section, "Lưu mốc cảnh báo", () => {
+    if (update()) return control("notices", policy.version, { thresholds: read() });
+  });
+  update();
 }
 
 export function renderAllowanceNotice(root, percent, node, noticeAt) {
@@ -44,10 +81,10 @@ export function renderAllowanceNotice(root, percent, node, noticeAt) {
     root,
     "p",
     percent >= 100
-      ? t("Đã chạm trần Managed. Lượt Managed mới có thể bị từ chối. Có thể dùng BYOK hoặc mô hình cục bộ, hoặc chờ kỳ tiếp theo.", "New requests may be declined. Wait for the next period or select your own provider or a local model in the app.")
-      : t("Kiểm tra các lượt bên dưới. Với việc chưa cần chạy bằng Managed, có thể chuyển sang BYOK hoặc mô hình cục bộ để giữ hạn mức.", "To save your allowance, you can choose your own provider or a local model in the app."),
+      ? t("Đã chạm trần Managed. Lượt Managed mới có thể bị từ chối. Bạn có thể chờ kỳ tiếp theo hoặc tự chọn tài khoản AI cá nhân hay mô hình trên máy.", "New requests may be declined. Wait for the next period or select your own provider or a local model in the app.")
+      : t("Để tiết kiệm hạn mức gói, bạn có thể tự chọn tài khoản AI cá nhân hoặc mô hình trên máy.", "To save your allowance, you can choose your own provider or a local model in the app."),
   );
-  const historyLink = node(root, "a", t("Xem lịch sử theo tác vụ", "View usage by task"));
+  const historyLink = node(node(root, "p", ""), "a", t("Xem lịch sử theo tác vụ", "View usage by task"));
   historyLink.href = "#history";
 }
 

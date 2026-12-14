@@ -1,13 +1,14 @@
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
-import { existsSync, linkSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { checkDestination } from "./deployment.mjs";
 import { checkDollarPrice, checkLiveCheckout } from "./paddle-live.mjs";
 import { checkUnpaid, received, dollarOrder, reconcileDollar } from "./paddle-dollar.mjs";
 import { paddleApi, verifyEvent } from "./paddle.mjs";
 import { requireState as check } from "./periods.mjs";
 
-function save(file, ids) {
+function persist(file, ids) {
   const temp = file + "." + randomUUID();
   writeFileSync(temp, JSON.stringify(ids), { flag: "wx", mode: 0o600, flush: true });
   try {
@@ -17,9 +18,29 @@ function save(file, ids) {
       if (error.code !== "EEXIST") throw error;
       const prior = JSON.parse(readFileSync(file, "utf8"));
       check(prior.event === ids.event, "dollar_conflict");
+      return prior;
     }
   } finally {
     unlinkSync(temp);
+  }
+}
+
+function save(file, ids) {
+  const prior = persist(file, ids);
+  // A replay has its own delivery status even if Paddle never received our original 200.
+  if (prior && prior.notification !== ids.notification)
+    persist(file + ".replay-" + ids.notification, ids);
+}
+
+function* replayReceipts(file, original) {
+  const prefix = basename(file) + ".replay-";
+  for (const entry of readdirSync(dirname(file))) {
+    if (!entry.startsWith(prefix)) continue;
+    const notification = entry.slice(prefix.length);
+    if (!/^ntf_[a-z0-9]{26}$/.test(notification)) continue;
+    const ids = JSON.parse(readFileSync(join(dirname(file), entry), "utf8"));
+    check(ids.event === original.event && ids.notification === notification, "dollar_event");
+    yield ids;
   }
 }
 
@@ -79,7 +100,8 @@ export async function acceptance(command, env, http) {
   const api = paddleApi("live", env.PADDLE_API_KEY, http);
   if (command === "verify") {
     check(existsSync(file), "dollar_receipt_missing");
-    return reconcileDollar(api, config, JSON.parse(readFileSync(file, "utf8")));
+    const original = JSON.parse(readFileSync(file, "utf8"));
+    return reconcileDollar(api, config, original, replayReceipts(file, original));
   }
   await checkDestination(api, config, env.PADDLE_WEBHOOK_SECRET);
   if (offerCheckout) {

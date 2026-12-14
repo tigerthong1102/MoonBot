@@ -7,7 +7,8 @@ export function showTrial(round,parent,{t,node,line,locale}) {
     line(label("experiment"),[plan.change,plan.tradeoff,plan.test].join("\n"),parent);
     line(label("stop"),label(plan.stop),parent);
     line(plan.authorTitle,plan.assignment,parent);
-    if (maker) line(t("kenGoal.answer"),maker.work+"\n"+maker.assumption,parent);
+    if (maker?.withheld) parent.append(node("p",label("withheld")));
+    else if (maker) line(t("kenGoal.answer"),maker.work+"\n"+maker.assumption,parent);
     line(plan.auditTitle,plan.challenge,parent);
     if (review) {
       line(t("kenGoal.review"),review.risk+"\n"+review.check,parent);

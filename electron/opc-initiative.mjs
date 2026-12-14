@@ -88,11 +88,11 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
     requireValue(values.every(v=>text(v,1200) && !/https?:\/\/|www\./iu.test(v) &&
       !calendarDate(v) && !unsupportedFigure(prose(v),sources)),"opc_trial_hold");
   }
-  function checkCopy(value) {
+  function safeCopy(value) {
     const copy=value.normalize("NFKC").replace(/[\u200c\u200d]/gu,"")
       .replace(/(?:^|\s)(?:không giảm giá|no discounts?|without discounts?)(?=[,.!?]|$)/giu," ");
-    requireValue(!mentionsOffer(copy,product) && !mentionsOffer(copy.replace(/để (?:đảm bảo|bảo đảm)/giu,""),product,true) &&
-      !/quà tặng|tặng quà|sẽ (?:được )?(?:xóa|xoá)|\b(?:bonus gift|freebie|gift with|we will delete|will be deleted)\b/iu.test(copy),"opc_trial_hold");
+    return !mentionsOffer(copy,product) && !mentionsOffer(copy.replace(/để (?:đảm bảo|bảo đảm)/giu,""),product,true) &&
+      !/quà tặng|tặng quà|sẽ (?:được )?(?:xóa|xoá)|\b(?:bonus gift|freebie|gift with|we will delete|will be deleted)\b/iu.test(copy);
   }
   function commit(fields) {
     const job=readJob();
@@ -125,16 +125,21 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
     "You are the assigned specialist. Produce the actual ready-to-review artifact for assignment, not a plan or a description. Write the final copy or checklist, not instructions to create it. Write only words for the audience. No new materials. No digits, deadlines or fabricated claims. Use blanks for missing information. Replace unavailable materials with a usable text prototype. State the assumption most likely to break it.")+limits+boundary,
     {...context,role:plan.authorTitle,change:plan.change,assignment:plan.assignment},["work","assumption"]);
   checkDraft(draft);
-  checkCopy(draft.work);
-  const maker={...draft,task:readJob().calls.at(-1).id};
+  // Keep an unapproved promise out of storage, the UI and subsequent prompts.
+  // The third (already budgeted) call may supply a clean replacement.
+  const withheld=!safeCopy(draft.work);
+  const maker={...withheld?{withheld:true}:draft,task:readJob().calls.at(-1).id};
+  const repair=!withheld?"":vi?
+    " Bản gốc bị loại do cam kết chưa được duyệt. Tự viết lại từ đầu, chỉ dùng câu hỏi ngắn không hứa hẹn, không thêm quà, hạn giao hay ưu đãi.":
+    " The original was withheld for an unapproved promise. Write from scratch using neutral questions only. No offers, guarantees or delivery promises.";
   commit({maker});
   const review=await ask("reviewer",
     (vi?"Bạn là người kiểm tra độc lập. Trong risk nêu một tình huống khiến bản nháp sai. Trong final viết PHƯƠNG ÁN THAY THẾ hoàn toàn mới, khắc phục đúng risk. Viết nguyên văn lời thoại hoặc mẫu điền khuyết cho người dùng cuối. Viết nguyên văn, kể cả câu hỏi cụ thể. Không viết chỉ dẫn chung, nhận xét hay lời chào trong final. Nếu phân công không giúp đạt mục tiêu, thay hẳn bằng mẫu phù hợp hơn cho chủ tự dùng ngay. Thay thông tin chưa biết bằng chỗ trống ___. Loại bỏ mọi phụ thuộc vào tài nguyên chưa có, lời hứa và đề xuất trái yêu cầu chủ. Trong check nêu cách kiểm tra rẻ nhất trước khi dùng. Chọn ready nếu final dùng thử được. Không cần chứng minh kết quả kinh doanh. Chỉ chọn hold nếu ngay cả bản nháp nội bộ cũng không an toàn. Không tự thêm số.":
-      "Audit independently. In risk challenge an unstated assumption. In final give a new, ready-to-use text sample that works without that assumption. Replace the original idea if it needs unavailable resources. In check give a cheap private validation. Choose ready for a usable internal draft, even though effectiveness remains unproven. Choose hold only if even a private draft is unsafe. No digits.")+limits+boundary,
-    {...context,role:plan.auditTitle,challenge:plan.challenge,assignment:plan.assignment,draft},
+      "Audit independently. In risk challenge an unstated assumption. In final give a new, ready-to-use text sample that works without that assumption. Replace the original idea if it needs unavailable resources. In check give a cheap private validation. Choose ready for a usable internal draft, even though effectiveness remains unproven. Choose hold only if even a private draft is unsafe. No digits.")+repair+limits+boundary,
+    {...context,role:plan.auditTitle,challenge:plan.challenge,...withheld?{change:plan.change}:{assignment:plan.assignment,draft}},
     ["risk","final","check","verdict"],maker.task,{verdict:{enum:["ready","hold"]}});
   checkDraft(review);
-  checkCopy(review.final);
+  requireValue(safeCopy(review.final),"opc_trial_hold");
   requireValue(["ready","hold"].includes(review.verdict) &&
     (!previous || normalize(review.final)!==normalize(previous.review.final)),"opc_trial_hold");
   const job=readJob();

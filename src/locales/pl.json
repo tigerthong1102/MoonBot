@@ -11,6 +11,7 @@
   "kenGoal.lead.hold": "Wymaga wyjaśnienia. Nie używaj tego szkicu.",
   "kenGoal.lead.evidence": "Symulacja nie potwierdza popytu ani przychodów. Porównaj rzeczywiste dane z równoważnych okresów.",
   "kenGoal.lead.end": "Warunek zatrzymania spełniony. Zakończ test.",
+  "kenGoal.lead.withheld": "Pierwszy szkic ukryto z powodu niezweryfikowanej obietnicy.",
   "kenGoal.lead.metric": "Wskaźnik i jednostka",
   "kenGoal.lead.target": "Cel",
   "kenGoal.lead.lower": "Mniejsze jest lepsze",

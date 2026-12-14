@@ -11,6 +11,7 @@
   "kenGoal.lead.hold": "Needs clarification. Do not use this draft.",
   "kenGoal.lead.evidence": "A simulation cannot prove demand or revenue. Compare real observations from equivalent periods.",
   "kenGoal.lead.end": "Stop condition observed. End this trial.",
+  "kenGoal.lead.withheld": "Original draft withheld due to an unverified promise.",
   "kenGoal.lead.metric": "Metric and unit",
   "kenGoal.lead.target": "Target",
   "kenGoal.lead.lower": "Lower is better",

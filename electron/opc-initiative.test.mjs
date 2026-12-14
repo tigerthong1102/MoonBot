@@ -110,7 +110,7 @@ it("requires a fresh private approval and pins the model across rounds",async()=
 });
 
 it.each([[0,{...proposal,test:"Assume profit of $780."}],[0,{...proposal,auditTitle:proposal.authorTitle}],
-  [0,{...proposal,test:"Đạt ৫%"}],[1,{...draft,work:"Sẽ có quà tặng bất ngờ."}],
+  [0,{...proposal,test:"Đạt ৫%"}],
   [2,{...audit,final:"A guaranteed refund."}],[2,{...audit,final:"Ảnh sẽ được xóa sau đó."}],
   [1,{...draft,work:"Publish to https://example.test now"}],[2,{...audit,verdict:"hold"}]])(
   "blocks ungrounded output, role collisions or review holds at step %d",async(step,bad)=>{
@@ -186,4 +186,16 @@ it.each([0,8])("honors a stop signal even with adjustment enabled and actual %s"
   const final=(await store.run(report(approved,actual,{stopNow:true,adjust:true}))).data;
   expect(final.objective.initiative.result).toMatchObject({actual,stopNow:true,met:false});
   expect(calls).toHaveLength(3);
+});
+
+it.each([false,true])("withholds an unapproved promise before review and checks the replacement (unsafe=%s)",async unsafe=>{
+  const work="Sẽ có quà tặng bất ngờ.";
+  const {store,calls,start}=await setup(i=>i===1?{...draft,work}:i===2 && unsafe?{...audit,final:work}:replies[i]);
+  const result=(await store.run(start)).data;
+  expect(result.objective.status).toBe(unsafe?"blocked":"review");
+  expect(result.objective.initiative.maker.withheld).toBe(true);
+  expect(JSON.stringify(result)).not.toContain(work);
+  expect(JSON.stringify(calls)).not.toContain(work);
+  expect(calls).toHaveLength(3);
+  if (!unsafe) expect(result.objective.initiative.review.final).toBe(audit.final);
 });

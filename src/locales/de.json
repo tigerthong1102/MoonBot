@@ -11,6 +11,7 @@
   "kenGoal.lead.hold": "Benötigt Klärung. Verwende diesen Entwurf nicht.",
   "kenGoal.lead.evidence": "Eine Simulation belegt weder Nachfrage noch Umsatz. Vergleiche Messwerte aus vergleichbaren Zeiträumen.",
   "kenGoal.lead.end": "Abbruchbedingung erfüllt. Versuch beenden.",
+  "kenGoal.lead.withheld": "Erster Entwurf wegen einer ungeprüften Zusage ausgeblendet.",
   "kenGoal.lead.metric": "Kennzahl und Einheit",
   "kenGoal.lead.target": "Ziel",
   "kenGoal.lead.lower": "Niedriger ist besser",

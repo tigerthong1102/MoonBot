@@ -21,8 +21,9 @@ export async function assemble(ask,goal,profile,outcome) {
   const tools=[...specialistIds.filter(k=>k!=="research"),"film"];
   const sources={youtube:videoSource,n8n:"https://n8n.io/pricing/"};
   const duties={sales:"reply to a specific inquiry",marketing:"write a promotional post",
-    finance:"reconcile entered ledger records",operations:"design an internal process test",
-    film:"produce a short original animation",youtube:"read YouTube monetization policy",n8n:"read n8n prices"};
+    finance:"reconcile supplied ledger entries only",operations:"test a process or demand with fictional inputs",
+    film:"produce a short original animation"};
+  const references={youtube:"check YouTube monetization policy",n8n:"check n8n prices"};
   const options={
     deliverables:{},intent:{enum:["produce","advise"]},company:{enum:["omit","use"]},
     reference:{enum:[...Object.keys(sources),"none"]},
@@ -32,17 +33,23 @@ export async function assemble(ask,goal,profile,outcome) {
   const excluded=parts?.filter(text=>exclusion.test(text));
   const requested=parts?.filter(text=>!exclusion.test(text));
   const task=excluded?.length && requested?.length?{requested,excluded}:{goal};
-  const {intent,company,reference,tools:chosen}=await ask("ken","As CEO identify all requested outputs. Ignore excluded actions. For advice, explanation or comparison choose advise with tools [] and reference none. For work to perform or draft choose produce, even for private work. Match tools only to requested work. Choose a reference only for an explicit public source check. Set company to omit for general questions or a new subject. Use the saved company profile only if needed to answer.",
-    {...task,product:profile.product,audience:profile.audience,found,outcome,tools:duties},Object.keys(options),undefined,options);
+  const instruction=profile.locale==="vi"?
+    "Là CEO, liệt kê đầu việc được yêu cầu. Bỏ phần bị cấm. Nếu có bất kỳ việc nào cần làm hoặc soạn, kể cả thử nội bộ, chọn produce. Chỉ chọn advise nếu chủ chỉ hỏi ý kiến, khi đó tools rỗng và reference none. Ghép từng việc với công cụ đúng chức năng. Chọn reference khi có yêu cầu kiểm tra nguồn công khai. Chỉ dùng company use khi cần dữ liệu công ty, còn lại chọn omit.":
+    "As CEO identify all requested outputs. Ignore excluded actions. Choose produce if ANY work or drafting is requested, even private work. For advice alone choose advise, tools [] and reference none. Match tools to explicit assignments only. Select a reference for a requested public source check. Set company to omit unless the saved profile is needed.";
+  const {intent,company,reference,tools:chosen}=await ask("ken",instruction,
+    {...task,product:profile.product,audience:profile.audience,found,outcome,references,tools:duties},Object.keys(options),undefined,options);
   if (!options.intent.enum.includes(intent) || !options.reference.enum.includes(reference) ||
       !Array.isArray(chosen) || chosen.some(k=>!tools.includes(k)) || new Set(chosen).size!==chosen.length) invalid();
-  const source=reference==="none"?null:sources[reference];
+  const namesSource=text=>text.normalize("NFKC").toLowerCase().split(/[^\p{L}\p{N}]+/u).includes(reference);
+  const named=(task.requested??[goal]).some(namesSource);
+  const unrelated=!named && (company==="omit" || excluded?.some(namesSource));
+  const source=reference==="none" || unrelated?null:sources[reference];
   const advice={roles:[],lead:"ken",missing:[],found,source:null};
   if (intent==="advise") {
-    const parts=!source && !outcome && chosen.every(k=>k==="marketing" || k==="operations")?openParts(goal):undefined;
+    const parts=!outcome && chosen.every(k=>k==="marketing" || k==="operations")?openParts(goal):undefined;
     const answer=company==="omit" && !outcome?{...advice,independent:true,found:[]}:advice;
     if (parts && (chosen.length>=2 || parts.constraints.length)) {
-      if (chosen.length<2 || answer.independent) return {...answer,inspectParts:true};
+      if (source || chosen.length<2 || answer.independent) return {...answer,inspectParts:true};
     } else return answer;
   }
   if (!source && !chosen.length) {
@@ -175,8 +182,8 @@ export async function rehearse(ask,fields,context,assignment,source,prior,correc
   const keys=correction?[action,...cases]:[...cases,action];
   const hypothesis=source && !source.warnings.length?source.hypothesis:undefined;
   const alignment=hypothesis?(fields.locale==="vi"?
-    " Bám sát giả thuyết và tín hiệu trong hypothesis nếu liên quan. Đây là giả thuyết, chưa có khách hay giao dịch thật.":
-    " Where relevant test the proposed hypothesis and its signal. Neither customers nor transactions are established."):"";
+    " Đối chiếu tín hiệu trong hypothesis. Chỉ dùng hai quan sát giả định đã có sẵn trên giấy. Mô tả dấu hiệu ủng hộ và phản ví dụ, không đề xuất hành động ra ngoài. Chủ chỉ phân loại dữ liệu, không gửi gì. Mọi kết quả là giả định.":
+    " Classify two fictional observations already on paper, one supporting the signal in hypothesis and one counterexample. No external steps, outreach or actual outcomes."):"";
   const test=correction && !prior?.warnings.length && prior?.proposedTest;
   const unpack=value=>/^A · (.+)\nB · (.+)$/su.exec(value);
   const inputs=test && unpack(prior.syntheticExamples),outputs=test && unpack(test.passCondition);

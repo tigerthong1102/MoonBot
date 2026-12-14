@@ -83,12 +83,40 @@ async function setup(lead="film",request=goal,post,matches,extra,company=profile
   return {store,calls,sources,tags,plan,execute,job,page};
 }
 
+it("keeps source checks separate from work assignments in the existing planning call",async()=>{
+  const {assemble}=await import("./opc-departments.mjs");
+  const select=vi.fn(async(_,__,data,keys,dependency,schema)=>{
+    expect(Object.keys(data.references)).toEqual(schema.reference.enum.filter(id=>id!=="none"));
+    expect(Object.keys(data.tools).sort()).toEqual([...schema.tools.items.enum].sort());
+    expect(data.tools).not.toHaveProperty("youtube");
+    return {intent:"produce",company:"use",reference:"youtube",tools:["operations","film","marketing"]};
+  });
+  const result=await assemble(select,"Kiểm tra chính sách, làm phim, viết lời giới thiệu và thử nhu cầu. Không đăng.",{...profile,locale:"vi"});
+  expect(result.roles).toEqual(["research","film","marketing","operations"]);
+  expect(result.source).toBe(videoSource);
+  expect(result.missing).toEqual([]);
+  expect(select).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ["omit","Draft an introduction and check a form. No publishing.",null],
+  ["use","Draft a note. Do not check YouTube policy.",null],
+  ["omit","Check YouTube policy. Do not publish.",videoSource],
+])("checks the scope of a suggested source in %s · %s",async(company,goal,source)=>{
+  const {assemble}=await import("./opc-departments.mjs");
+  const plan=await assemble(async()=>({company,intent:"produce",reference:"youtube",tools:["operations"]}),goal,profile);
+  expect(plan.source).toBe(source);
+  expect(plan.roles.includes("research")).toBe(!!source);
+});
+
 it("limits contradictory advice routes to multi-part, private proposals only",async()=>{
   const {assemble}=await import("./opc-departments.mjs");
   const goal="Write a promo and test quality. No publication.";
   const select=tools=>async()=>({intent:"advise",reference:"none",tools});
   const both=select(["operations","marketing"]);
   expect((await assemble(both,goal,profile)).roles).toEqual(["marketing","operations"]);
+  const mixed=async()=>({intent:"advise",reference:"youtube",tools:["operations","marketing"]});
+  expect(await assemble(mixed,goal,profile)).toMatchObject({inspectParts:true,roles:[],source:null});
   expect((await assemble(both,"Do not write a promo and test anything.",profile)).roles).toEqual([]);
   expect((await assemble(select(["finance","operations"]),goal,profile)).roles).toEqual([]);
   expect((await assemble(select(["sales","marketing"]),goal,profile)).roles).toEqual([]);
@@ -726,9 +754,11 @@ it("answers each new question with its selected model, reuses only exact immedia
     target:"ken",question:"Who owns the cheapest test for this film?"};
   const prepared=(await store.run({...turn,target:"film",question:"What should we check before asking for sponsorship?"})).data;
   expect(calls.at(-1).data.question).toBe(prepared.objective.room[0].question);
+  expect(calls.at(-1).data).not.toHaveProperty("constraint");
   const reply=(await store.run({...turn,limit:prepared.objective.limit+1,revision:prepared.revision})).data;
   expect(calls.at(-1).data.question).toBe(turn.question);
   expect(calls.at(-1).data.context.goal).toBe(plan.goal);
+  expect(calls.at(-1).data.constraint).toContain("solo check");
   expect(reply.objective.room[1].call).toBe(reply.objective.calls.at(-1).id);
   const repeat=(await store.run({...turn,limit:reply.objective.limit+1,revision:reply.revision})).data;
   expect(repeat.objective.limit).toBe(reply.objective.limit);

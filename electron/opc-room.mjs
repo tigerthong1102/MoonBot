@@ -75,8 +75,11 @@ export async function discuss(job,ask,locale) {
   const guidance=locale==="vi"?
     "Bạn là cố vấn điều hành cho chủ doanh nghiệp. Trong focus ghi đúng điều người hỏi cần, ưu tiên update. Trong answer trả lời thẳng question theo định dạng yêu cầu, dưới 25 từ. Khi hỏi dữ kiện, chép chính xác giá trị có trong context. Chủ làm một mình trừ khi question cho biết có người hỗ trợ. Không giả định có số liệu hay ngân sách. Không tự nhận đã làm, được phép, có doanh thu hoặc tuân thủ.":
     "Advise a solo founder. In focus identify the latest request, prioritizing update. In answer respond directly to question in the requested form under 25 words. For facts quote the exact value from context. Assume the owner works alone unless the question says otherwise. Never assume figures or budget. Never claim execution, permission, income or compliance.";
+  const constraint=target!=="ken"?undefined:locale==="vi"?
+    "Chủ tự làm một mình. Không giả định có nhóm, khách hoặc số liệu. Ưu tiên cách tự kiểm tra theo tiêu chí cụ thể, trừ khi người hỏi nêu nguồn lực khác.":
+    "Assume only the founder is available. Prefer a solo check with a concrete criterion unless the owner specifies other resources.";
   const reply=await ask(target,(target==="ken"?chiefBrief(locale)+" ":"")+guidance,
-    {target,tasks,shared,own,context,question,update},["focus","answer"],item?.task,
+    {target,tasks,shared,own,context,question,update,constraint},["focus","answer"],item?.task,
     {focus:{maxLength:80},answer:{maxLength}});
   const length=[...reply.answer].length;
   if (length>maxLength || (length===maxLength && !/[.!?。？！][”’"')]*$/u.test(reply.answer.trimEnd())))

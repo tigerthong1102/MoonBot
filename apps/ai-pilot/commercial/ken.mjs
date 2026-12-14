@@ -2,11 +2,11 @@ import {randomUUID} from "node:crypto";
 import {requireState as check} from "./periods.mjs";
 
 const legacyLimit=10000;
-// Bound the one-step text task by the published token rates, the account's
+// Bound the one-step text task by the reservation rates, the account's
 // remaining balance and the work engine's per-task ceiling. The ledger still
 // checks the actual reservation inside the transaction before any dispatch.
 function limitsFor(s,usage) {
-  const rates=s.modelRates?.(usage.models);
+  const rates=s.modelRates?.(usage.models,{reservation:true});
   if (!rates?.length) return;
   const byId=new Map(rates.map(rate=>[rate.id,rate]));
   return Object.fromEntries(usage.models.map(id=>{

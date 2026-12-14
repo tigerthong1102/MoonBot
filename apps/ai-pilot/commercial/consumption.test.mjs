@@ -33,6 +33,12 @@ test("companion and web consume one paid allowance without changing personal or 
   assert.equal((await native({ ...body, account: "b" })).status, 409);
   assert.equal((await native({ ...body, period: "expired" })).status, 409);
   assert.equal(calls.length, 0);
+  for (const extra of [
+    { tools: [] }, { stream: true }, { provider: "other" }, { messages: [] },
+    { usage: 0 }, { execution: "schedule" }, { model: [models[0]] },
+  ]) assert.equal((await native({ ...body, ...extra })).status, 400);
+  assert.equal(calls.length, 0);
+  assert.equal(s.active("a").pending, 0);
   const response = await native(body);
   const result = await response.json();
   assert.equal(response.status, 200, JSON.stringify(result));

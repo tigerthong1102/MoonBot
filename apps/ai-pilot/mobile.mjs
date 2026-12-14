@@ -1,3 +1,4 @@
+import { requireDraft } from "./commercial/draft-contract.mjs";
 import { MOBILE_ASSISTANT, MOBILE_TITLE } from "./mobile-identity.mjs";
 import {workAdmission} from "./opc-work.mjs";
 import { opcEntitled } from "./opc-commercial.mjs";
@@ -379,6 +380,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           ledger.requireOpen(owner);
           if (initialGeneration!==historyGeneration(owner)) throw new Fault(409,"history_changed");
         };
+        requireDraft(body, true);
         return json(200,await settings.commercial.draft(owner,body,authorize));
       }
       if (preflight) {

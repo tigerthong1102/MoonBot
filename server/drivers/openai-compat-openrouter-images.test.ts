@@ -15,7 +15,7 @@ describe("OpenRouter image input", () => {
     writeFileSync(path, Buffer.from(png, "base64"));
     let request: RequestInit | undefined;
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-      if (String(url).endsWith("/models")) return Response.json({ data: [
+      if (String(url).endsWith("/models/user")) return Response.json({ data: [
         { id: "text/free:free", architecture: { input_modalities: ["text"] } },
         { id: "vision/model", architecture: { input_modalities: ["text", "image"] } },
         { id: "unlisted/model" },

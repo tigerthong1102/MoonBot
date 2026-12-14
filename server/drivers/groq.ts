@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { retainDisabledPin, shareCatalogRefresh, withInventory } from "./account-catalog.ts";
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
 
@@ -54,15 +55,15 @@ export const GroqDriver: ProviderDriver<GroqConfig> = {
     const apiKey = (input.environment.GROQ_API_KEY ??
       (config.url === DEFAULT_URL ? process.env.GROQ_API_KEY : undefined) ?? "").trim();
     const known = new Map(DEFAULT_MODELS.options.map(option => [option.id, option]));
-    const withConfiguredModel = (options: ModelCatalog["options"]): ModelCatalog => {
+    const withConfiguredModel = (options: ModelCatalog["options"], inventory?: Set<string>): ModelCatalog => {
       const preferred = config.model ?? DEFAULT_MODELS.default;
-      if (config.model && !options.some(option => option.id === config.model)) {
+      if (config.model && !inventory?.has(config.model) && !options.some(option => option.id === config.model)) {
         options = [{ id: config.model, label: config.model }, ...options];
       }
-      return { default: options.some(option => option.id === preferred) ? preferred : options[0].id, options };
+      return { default: options.some(option => option.id === preferred) ? preferred : config.model ? "" : options[0]?.id ?? "", options };
     };
     let catalog = withConfiguredModel(DEFAULT_MODELS.options);
-    const refreshModels = async () => {
+    const refreshModels = shareCatalogRefresh(async () => {
       if (!apiKey) return;
       try {
         const response = await fetch(`${config.url}/models`, {
@@ -72,17 +73,23 @@ export const GroqDriver: ProviderDriver<GroqConfig> = {
         if (!response.ok) return;
         const rows = z.object({ data: z.array(z.unknown()) }).parse(await response.json()).data;
         const options: ModelCatalog["options"] = [];
+        const inventory = new Set<string>();
         const seen = new Set<string>();
         for (const row of rows) {
           const parsed = modelCard.safeParse(row);
-          if (!parsed.success || parsed.data.active === false || NON_CHAT_MODELS.test(parsed.data.id) || seen.has(parsed.data.id)) continue;
+          if (!parsed.success) continue;
+          inventory.add(parsed.data.id);
+          if (parsed.data.active === false || NON_CHAT_MODELS.test(parsed.data.id) || seen.has(parsed.data.id)) continue;
           const { id, context_window } = parsed.data;
           seen.add(id);
           options.push({ ...(known.get(id) ?? { id, label: id }), ...(context_window ? { contextWindow: context_window } : {}) });
         }
-        if (options.length) catalog = withConfiguredModel(options);
+        if (inventory.size) {
+          retainDisabledPin(inventory, catalog, config.model);
+          catalog = withInventory(withConfiguredModel(options, inventory), inventory);
+        }
       } catch {}
-    };
+    });
     if (apiKey) void refreshModels();
     return createOpenAIChatRuntime({
       input, driverKind: "groq", apiKey, apiUrl: config.url,

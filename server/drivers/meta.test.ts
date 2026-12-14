@@ -91,7 +91,7 @@ describe("Meta provider", () => {
     ] };
     const instance = await create({ url: base });
     await instance.refreshModels?.();
-    expect(instance.models).toEqual({ default: "muse-wonder", options: [
+    expect(instance.models).toEqual({ otherModels: ["muse-image-1.0", "muse-voice-transcribe-1.0", "sam-3.1"].map(id => ({ id, label: id })), default: "muse-wonder", options: [
       { id: "muse-wonder-full", label: "Muse Wonder Full", contextWindow: 1_048_576 },
       { id: "muse-wonder-contributor", label: "Muse Wonder Contributor", contextWindow: 1_048_576 },
       { id: "muse-wonder", label: "Muse Wonder", contextWindow: 1_048_576 },

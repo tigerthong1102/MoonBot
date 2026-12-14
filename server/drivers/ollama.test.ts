@@ -260,6 +260,34 @@ describe("the chat engine on Ollama", () => {
     instanceId: randomUUID(), displayName: undefined, enabled: true, config: OpenAICompatDriver.decodeConfig(config), environment,
   });
 
+  it("shows installed aliases and embeddings separately without selecting them", async () => {
+    const names = ["llama3.2:latest-omb-64k", "nomic-embed-text:latest"];
+    const { url } = await fakeOllama({ models: [...names.map((name) => ({ name })), LLAMA] });
+    const instance = await create({ url: `${url}/v1`, catalog: "ollama" });
+    try {
+      expect(instance.models.default).toBe(LLAMA.name);
+      expect(instance.models.options.map(({ id }) => id)).toEqual([LLAMA.name]);
+      expect(instance.models.otherModels?.map(({ id }) => id)).toEqual(names);
+    } finally { await instance.dispose(); }
+  });
+
+  it.each(["nomic-embed-text:latest", "nomic-embed-text"])("keeps a blocked embedding out of chat for %s", async (model) => {
+    const name = "nomic-embed-text:latest";
+    const models: FakeModel[] = [{ name }, LLAMA];
+    const { url } = await fakeOllama({ models });
+    const instance = await create({ url: `${url}/v1`, catalog: "ollama", model });
+    try {
+      expect(instance.models.options.map(({ id }) => id)).toEqual([LLAMA.name]);
+      expect(instance.models.otherModels?.map(({ id }) => id)).toEqual([name]);
+      expect(instance.models.default).toBe("");
+      models.shift();
+      await instance.refreshModels?.();
+      expect(instance.models.default).toBe("");
+      expect(instance.models.options.map(({ id }) => id)).toEqual([LLAMA.name]);
+      await expect(instance.generateText!("hello", { model })).rejects.toThrow(/choose a chat model/i);
+    } finally { await instance.dispose(); }
+  });
+
   it("needs no key, lists the pulled models with their facts, and is available", async () => {
     const { url } = await fakeOllama({ models: [LLAMA, GEMMA] });
     const instance = await create({ url: `${url}/v1`, catalog: "ollama" });

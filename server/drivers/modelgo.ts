@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { MODELGO_URL } from "../../shared/modelgo.ts";
-import { withInventory } from "./account-catalog.ts";
+import { retainDisabledPin, withInventory } from "./account-catalog.ts";
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
 
@@ -104,6 +104,7 @@ export const ModelgoDriver: ProviderDriver<ModelgoConfig> = {
           if (model.input_modalities?.includes("image")) images.add(model.id);
         }
         if (inventory.size) {
+          retainDisabledPin(inventory, catalog, config.model);
           catalog = withInventory(withConfiguredModel(options, inventory), inventory);
           imageModels = images;
         }

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { anthropicAccount } from "./account-catalog.ts";
+import { anthropicAccount, shareCatalogRefresh } from "./account-catalog.ts";
 import { GrokDriver } from "./grok.ts";
 
 const config = { cli: "claude", permissionMode: "acceptEdits", requireApiKey: true } as const;
@@ -22,6 +22,33 @@ it("collects every Anthropic page and preserves supported default and local addi
   expect(catalog.default).toBe(known.default);
   expect(catalog.options).toHaveLength(515);
   expect(catalog.options.slice(-2)).toEqual([{ id: "claude-last", label: "Last", contextWindow: 1000000 }, known.options[2]]);
+});
+
+it("shares overlapping loads and permits a fresh lookup after a failure", async () => {
+  const first = Promise.withResolvers<void>();
+  const load = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValueOnce(undefined);
+  const refresh = shareCatalogRefresh(load);
+  const pending = refresh();
+  expect(refresh()).toBe(pending);
+  expect(load).toHaveBeenCalledTimes(1);
+  first.reject(new Error("offline"));
+  await expect(pending).rejects.toThrow("offline");
+  await refresh();
+  expect(load).toHaveBeenCalledTimes(2);
+});
+
+it("ignores late Anthropic results after a newer empty listing, including offline fallback", async () => {
+  const late = Promise.withResolvers<Response>();
+  const http = vi.fn().mockReturnValueOnce(late.promise)
+    .mockResolvedValueOnce(Response.json({ data: [] })).mockRejectedValueOnce(new Error("offline"));
+  vi.stubGlobal("fetch", http);
+  const refresh = anthropicAccount(config, env)!;
+  const old = refresh(known);
+  const newest = await refresh(known);
+  expect(newest.options.map(row => row.id)).toEqual(["local"]);
+  late.resolve(Response.json({ data: [{ id: "claude-old" }] }));
+  expect(await old).toEqual(newest);
+  expect(await refresh(known)).toEqual(newest);
 });
 
 it("never probes a subscription, custom gateway, cloud deployment or managed Claude account", () => {

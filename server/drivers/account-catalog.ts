@@ -6,6 +6,15 @@ import { CLAUDE_MODEL_ID } from "../model-manifest/schema.ts";
 type Option = ModelCatalog["options"][number];
 type Row = { id?: unknown; display_name?: unknown; max_input_tokens?: unknown };
 
+export function shareCatalogRefresh(load: () => Promise<void>) {
+  let pending: Promise<void> | undefined;
+  return () => pending ??= load().finally(() => { pending = undefined; });
+}
+
+export function retainDisabledPin(inventory: Set<string>, previous: ModelCatalog, pin?: string) {
+  if (pin && previous.otherModels?.some(row => row.id === pin)) inventory.add(pin);
+}
+
 export function withInventory(catalog: ModelCatalog, inventory: Set<string>): ModelCatalog {
   for (const option of catalog.options) inventory.delete(option.id);
   return inventory.size ? { ...catalog, otherModels: [...inventory].map(id => ({ id, label: id })) } : catalog;
@@ -58,10 +67,14 @@ export function anthropicAccount(config: ClaudeConfig, env: NodeJS.ProcessEnv) {
       env.ANTHROPIC_BASE_URL || env.ANTHROPIC_AUTH_TOKEN || env.CLAUDE_CODE_USE_BEDROCK || env.CLAUDE_CODE_USE_VERTEX ||
       env.CLAUDE_CODE_USE_FOUNDRY) return;
   let last: ModelCatalog | undefined;
+  let generation = 0;
   return async (known: ModelCatalog): Promise<ModelCatalog> => {
-    try { last = await accountModels("anthropic", key, known); } catch {
-      if (!last) return known;
-    }
+    const request = ++generation;
+    try {
+      const next = await accountModels("anthropic", key, known);
+      if (request === generation) last = next;
+    } catch {}
+    if (!last) return known;
     const account = last;
     const listed = new Set(account.options.map(option => option.id));
     return { ...account, options: [...account.options, ...known.options.filter(option => option.custom && !listed.has(option.id))] };

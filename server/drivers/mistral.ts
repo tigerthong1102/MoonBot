@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { withInventory } from "./account-catalog.ts";
+import { retainDisabledPin, shareCatalogRefresh, withInventory } from "./account-catalog.ts";
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";
 import { operatorEnvKey } from "../credential-env.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
@@ -69,7 +69,7 @@ export const MistralDriver: ProviderDriver<MistralConfig> = {
     };
     let catalog = withConfiguredModel(DEFAULT_MODELS.options);
     let imageModels = new Set<string>();
-    const refreshModels = async () => {
+    const refreshModels = shareCatalogRefresh(async () => {
       if (!apiKey) return;
       try {
         const response = await fetch(`${config.url}/models`, {
@@ -100,11 +100,12 @@ export const MistralDriver: ProviderDriver<MistralConfig> = {
           }
         }
         if (inventory.size) {
+          retainDisabledPin(inventory, catalog, config.model);
           catalog = withInventory(withConfiguredModel(options, inventory), inventory);
           imageModels = images;
         }
       } catch {}
-    };
+    });
     if (apiKey) void refreshModels();
     return createOpenAIChatRuntime({
       input, driverKind: "mistral", apiKey, apiUrl: config.url,

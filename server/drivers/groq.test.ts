@@ -85,6 +85,23 @@ describe("Groq provider", () => {
     expect(requests).toHaveLength(0);
   });
 
+  it("does not reactivate a disabled pin when the next catalog omits it", async () => {
+    const model = "owner-choice";
+    models = { data: [{ id: "chat" }, { id: model, active: false }] };
+    const instance = await create({ url: base, model });
+    await instance.refreshModels?.();
+    expect(instance.models.default).toBe("");
+    models = { data: [{ id: "chat" }] };
+    await instance.refreshModels?.();
+    expect(instance.models.default).toBe("");
+    expect(instance.models.options.map(row => row.id)).toEqual(["chat"]);
+    await expect(instance.generateText!("hello", { model })).rejects.toThrow(/choose a chat model/i);
+    expect(requests.every(req => req.path.endsWith("/models"))).toBe(true);
+    models = { data: [{ id: model, active: true }] };
+    await instance.refreshModels?.();
+    expect(instance.models.default).toBe(model);
+  });
+
   it("discovers usable chat models and retains the last catalog after malformed refreshes", async () => {
     models = { data: [
       { id: "openai/gpt-oss-20b", active: true, context_window: 131072 },

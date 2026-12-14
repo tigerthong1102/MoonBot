@@ -1,4 +1,4 @@
-import { anthropicAccount } from "./account-catalog.ts";
+import { anthropicAccount, shareCatalogRefresh } from "./account-catalog.ts";
 import { installSupported } from "../provider-runtime/runtime.ts";
 export { claudeResultError } from "./claude-limits.ts";
 // Claude Code through the official Claude Agent SDK: one long-lived query (one CLI process) per thread, its prompt a
@@ -432,7 +432,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
     let models = config.managedModels ? { default: config.managedModels[0], options: config.managedModels.map(id => ({ id, label: id })) }
       : endpointModelCatalog(config.endpointModels, config.endpointContextWindows) ?? currentEngineCatalog("claude");
     const orgBlocks = createOrgModelBlocks(() => engineHomes.everyHome(catalogEnv), (blocked) => { models = withOrgBlocks(models, blocked); });
-    const refreshModels = async () => {
+    const refreshModels = shareCatalogRefresh(async () => {
       if (config.managed || config.managedModels || config.endpointModels) return;
       try {
         const base = readClaudeModelCatalog(catalogEnv);
@@ -441,7 +441,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         await orgBlocks.refresh(true);
       } catch { unconfirmedModelCatalog(models); }
       if (!account) try { writeStartupModelCache(instanceId, models); } catch {}
-    };
+    });
     const startupModelRefresh = account ? refreshModels() : config.managed || config.managedModels || config.endpointModels ? null : (await openStartupModelCatalog({
       instanceId, use: (catalog) => { models = catalog; },
       current: () => models, refresh: refreshModels,

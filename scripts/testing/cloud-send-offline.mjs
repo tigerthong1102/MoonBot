@@ -3,6 +3,9 @@ const admin = process.env.FIXTURE_ADMIN_STAND_IN;
 const model = process.env.FIXTURE_OPENROUTER_MODEL;
 globalThis.fetch = async (url, init) => {
   const target = String(url);
+  if (model && target === "https://openrouter.ai/api/v1/key" && (init?.method ?? "GET") === "GET") {
+    return Response.json({ data: { is_free_tier: false, label: "fixture", usage: 0 } });
+  }
   if (model && target === "https://openrouter.ai/api/v1/models/user" && (init?.method ?? "GET") === "GET") {
     return Response.json({ data: [{ id: model, name: "Fixture chat" }] });
   }

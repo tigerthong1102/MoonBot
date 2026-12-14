@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { withInventory } from "./account-catalog.ts";
+import { retainDisabledPin, shareCatalogRefresh, withInventory } from "./account-catalog.ts";
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
 
@@ -63,7 +63,7 @@ export const GroqDriver: ProviderDriver<GroqConfig> = {
       return { default: options.some(option => option.id === preferred) ? preferred : config.model ? "" : options[0]?.id ?? "", options };
     };
     let catalog = withConfiguredModel(DEFAULT_MODELS.options);
-    const refreshModels = async () => {
+    const refreshModels = shareCatalogRefresh(async () => {
       if (!apiKey) return;
       try {
         const response = await fetch(`${config.url}/models`, {
@@ -84,9 +84,12 @@ export const GroqDriver: ProviderDriver<GroqConfig> = {
           seen.add(id);
           options.push({ ...(known.get(id) ?? { id, label: id }), ...(context_window ? { contextWindow: context_window } : {}) });
         }
-        if (inventory.size) catalog = withInventory(withConfiguredModel(options, inventory), inventory);
+        if (inventory.size) {
+          retainDisabledPin(inventory, catalog, config.model);
+          catalog = withInventory(withConfiguredModel(options, inventory), inventory);
+        }
       } catch {}
-    };
+    });
     if (apiKey) void refreshModels();
     return createOpenAIChatRuntime({
       input, driverKind: "groq", apiKey, apiUrl: config.url,

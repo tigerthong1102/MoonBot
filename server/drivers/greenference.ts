@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { withInventory } from "./account-catalog.ts";
+import { retainDisabledPin, shareCatalogRefresh, withInventory } from "./account-catalog.ts";
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
 
@@ -79,7 +79,7 @@ export const GreenferenceDriver: ProviderDriver<GreenferenceConfig> = {
     };
     let catalog = withConfiguredModel(DEFAULT_MODELS.options);
     let imageModels = new Set(DEFAULT_IMAGE_MODELS);
-    const refreshModels = async () => {
+    const refreshModels = shareCatalogRefresh(async () => {
       if (!apiKey) return;
       try {
         // The list is public; with the key it also has the account's own models.
@@ -102,11 +102,12 @@ export const GreenferenceDriver: ProviderDriver<GreenferenceConfig> = {
           if (model.input_modalities?.includes("image")) images.add(model.id);
         }
         if (inventory.size) {
+          retainDisabledPin(inventory, catalog, config.model);
           catalog = withInventory(withConfiguredModel(options, inventory), inventory);
           imageModels = images;
         }
       } catch {}
-    };
+    });
     if (apiKey) void refreshModels();
     return createOpenAIChatRuntime({
       input, driverKind: "greenference", apiKey, apiUrl: config.url,

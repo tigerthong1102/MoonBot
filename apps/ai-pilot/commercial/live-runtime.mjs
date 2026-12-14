@@ -7,6 +7,28 @@ import { periods, requireState as check } from "./periods.mjs";
 import { recurring } from "./recurring.mjs";
 import { startWorkers } from "./runtime.mjs";
 
+export async function inspectDelivery(s, ai) {
+  // Merchant and destination checks already passed. An AI provider outage
+  // must not suppress signed billing notifications or customer cancellations.
+  let routes = [], expires = 0;
+  try {
+    routes = await ai.refreshRoutes();
+    expires = Date.now() + 90000;
+    check(routes.length, "model_unavailable");
+    await s.funding.refresh();
+    // A renewal shortfall blocks new orders and upgrades at admission, not previously reserved orders.
+    s.funding.requireCoverage("resume");
+  } catch {
+    s.ledger.tx(() => {
+      const control = s.run("UPDATE ai_controls SET paused=1 WHERE scope='checkout'");
+      check(control.changes === 1, "missing_sales_control");
+      s.audit("pause", "checkout", { reason: "provider_preflight" });
+    });
+  }
+  const checkoutPaused = s.get("SELECT paused FROM ai_controls WHERE scope='checkout'")?.paused !== 0;
+  return { routes, expires, checkoutPaused };
+}
+
 export function liveSettings(env) {
   check(env.PADDLE_ENVIRONMENT === "live" && env.STARTUPBOT_LIVE_ORIGIN && env.AI_CONFIG &&
     env.AI_RECOVERY_DIR && env.AI_AUTHORITY && env.AI_EXPORT && !env.PAYOS_MODE &&
@@ -63,23 +85,10 @@ export async function openLive(env, command, mobile) {
       return { ...summary, models: routes.length, listening: false };
     }
 
-    // Merchant and destination checks already passed. An AI provider outage
-    // must not suppress signed billing notifications or customer cancellations.
-    let routes = [], expires = 0, checking;
-    try {
-      routes = await ai.refreshRoutes();
-      expires = Date.now() + 90000;
-      check(routes.length, "model_unavailable");
-      await s.funding.refresh();
-      s.funding.requireCoverage("checkout");
-    } catch {
-      s.ledger.tx(() => {
-        const control = s.run("UPDATE ai_controls SET paused=1 WHERE scope='checkout'");
-        check(control.changes === 1, "missing_sales_control");
-        s.audit("pause", "checkout", { reason: "provider_preflight" });
-      });
-    }
-    const checkoutPaused = s.get("SELECT paused FROM ai_controls WHERE scope='checkout'")?.paused !== 0;
+    const initial = await inspectDelivery(s, ai);
+    const { checkoutPaused } = initial;
+    let { routes, expires } = initial;
+    let checking;
     s.availableModels = () => Date.now() < expires ? routes : [];
     const update = () => {
       checking ??= ai.refreshRoutes().then((list) => {

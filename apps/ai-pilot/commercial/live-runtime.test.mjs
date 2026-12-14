@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { randomUUID } from "node:crypto";
-import { liveSettings, openLive } from "./live-runtime.mjs";
+import { Ledger } from "../ledger.mjs";
+import { periods } from "./periods.mjs";
+import { inspectDelivery, liveSettings, openLive } from "./live-runtime.mjs";
 import { startWorkers } from "./runtime.mjs";
 
 function fixture(t) {
@@ -74,4 +76,30 @@ test("shutdown waits for both queued payment processing and usage settlement", a
   await closed;
   t.mock.timers.tick(60000);
   assert.equal(calls.length, 5);
+});
+
+test("startup keeps covered orders available when only the next renewal is short", async (t) => {
+  const s = periods(new Ledger(":memory:"), "live");
+  t.after(() => s.db.close());
+  const ai = { refreshRoutes: async () => ["available"] };
+  let status = "funded";
+  s.funding = {
+    async refresh() {},
+    requireCoverage(action) {
+      if (status !== "funded") throw new Error("funding_" + status);
+      if (action !== "resume") throw new Error("renewal_shortfall");
+    },
+  };
+  s.run("UPDATE ai_controls SET paused=0 WHERE scope='checkout'");
+  assert.equal((await inspectDelivery(s, ai)).checkoutPaused, false);
+  assert.throws(() => s.funding.requireCoverage("checkout"), /renewal_shortfall/);
+  for (const condition of ["unknown", "low"]) {
+    status = condition;
+    s.run("UPDATE ai_controls SET paused=0 WHERE scope='checkout'");
+    assert.equal((await inspectDelivery(s, ai)).checkoutPaused, true);
+    status = "funded";
+    assert.equal((await inspectDelivery(s, ai)).checkoutPaused, true);
+  }
+  s.run("UPDATE ai_controls SET paused=0 WHERE scope='checkout'");
+  assert.equal((await inspectDelivery(s, { refreshRoutes: async () => [] })).checkoutPaused, true);
 });

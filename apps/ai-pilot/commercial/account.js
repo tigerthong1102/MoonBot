@@ -323,6 +323,37 @@ async function manage(action, account, plan) {
   if (url) location.assign(url);
   else await refresh();
 }
+function commissionRow(root, row) {
+  const card = node(root, "article", "");
+  card.className = "receipt";
+  const label = {
+    approved: "Đã duyệt",
+    pending: "Chờ duyệt",
+    withheld: "Tạm giữ",
+    recover: "Cần đối soát",
+    paid: "Đã chi",
+  }[row.state] ?? "Chờ xác minh";
+  node(card, "strong", label + " · " + dollars(row.amount));
+  const policy = row.policy == null ? "Chờ xác minh chính sách" : "Chính sách " + row.policy;
+  node(card, "small", policy + " · " + row.n + " khoản");
+  if (row.recorded != null) node(card, "p", "Đã ghi nhận chi " + dollars(row.recorded));
+  if (row.state !== "approved") return;
+  if (row.minimumCents == null || !Array.isArray(row.methods)) {
+    node(card, "small", "Chưa xác định điều kiện chi trả.");
+    return;
+  }
+  const gap = row.minimumCents - row.amount;
+  const status = gap > 0 ? "Còn thiếu " + dollars(gap) : "Đã đạt mức tối thiểu";
+  node(card, "p", status + " · Tối thiểu " + dollars(row.minimumCents) + " mỗi đợt");
+  if (row.n > 500) node(card, "small", "Mỗi đợt tối đa 500 khoản và phải đạt mức tối thiểu riêng.");
+  const labels = { bank_transfer: "Chuyển khoản", paypal: "PayPal" };
+  const methods = row.methods.map((method) => labels[method]).filter(Boolean);
+  node(
+    card,
+    "small",
+    methods.length ? "Xét chi thủ công · " + methods.join(", ") : "Tạm dừng chi trả theo chính sách này.",
+  );
+}
 function referralSettings(root, terms, control) {
   const section = node(root, "details", "");
   node(section, "summary", "Chính sách giới thiệu · phiên bản " + terms.version);
@@ -833,7 +864,7 @@ async function refresh() {
   node(
     ref,
     "p",
-    "Phiên bản " +
+    "Lượt giới thiệu mới · Chính sách " +
       terms.version +
       " · 10% doanh thu đủ điều kiện trong " +
       terms.periods +
@@ -845,17 +876,8 @@ async function refresh() {
       terms.minimumCents / 100 +
       " mỗi đợt. Không trả tiền tự động. Đơn payOS chưa áp dụng hoa hồng.",
   );
-  for (const r of a.referrals)
-    node(
-      ref,
-      "p",
-      r.state +
-        " · " +
-        r.n +
-        " · $" +
-        r.amount / 100 +
-        (r.recorded == null ? "" : " · Đã ghi nhận chi $" + r.recorded / 100),
-    );
+  if (a.referrals.length) node(ref, "p", "Mỗi đợt chi chỉ cộng các khoản đã duyệt cùng phiên bản chính sách.");
+  for (const row of a.referrals) commissionRow(ref, row);
   const code = new URLSearchParams(location.search).get("ref");
   if (code && !a.attributed && a.state === "none")
     action(ref, "Xác nhận người giới thiệu", async () => {

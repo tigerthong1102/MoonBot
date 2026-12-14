@@ -120,11 +120,7 @@ function account(s, owner) {
         const { name, amount } = historical(row);
         return { ...row, name, amount };
       }),
-    referrals: s.all(
-      "SELECT state,count(*) n,sum(c.amount) amount,sum(i.amount) recorded FROM ai_commissions c LEFT JOIN ai_payout_items i ON i.payment=c.payment WHERE affiliate=? GROUP BY state",
-      owner,
-    ),
-    referralTerms: s.referrals.policy(),
+    ...s.referrals.statement(owner),
     attributed: !!s.get("SELECT 1 FROM opc_referrals WHERE buyer=?", owner),
   };
 }

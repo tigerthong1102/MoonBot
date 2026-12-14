@@ -78,7 +78,7 @@ export function localCompanyWindow({ powerMonitor, language, unavailable, skin =
       }
       const {openLocalCompany} = app.isPackaged ? await import("../dist-electron/opc-store.mjs") : await import("./opc-store.mjs");
       if (current !== entry) return;
-      entry.store = openLocalCompany(join(app.getPath("userData"),"company-preview"),fetch,true);
+      entry.store = openLocalCompany(join(app.getPath("userData"),"company-preview"),fetch,true,join(app.isPackaged?process.resourcesPath:root,"skills"));
       await window.loadURL(entry.url);
       if (current !== entry) return;
       entry.ready = true;

@@ -34,7 +34,8 @@ const moneyPattern=new RegExp(String.raw`[-+−]?${currency}[ \t]*${amount}|${am
 const quantityPattern=/[-+−]?\p{Nd}+(?:[.,]\p{Nd}+)*(?:[ \t]*[%‰]|[ \t‑–-]*(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|giây|phút|giờ|ngày|tuần|tháng|năm)(?!\p{L}))?/giu;
 
 const figurePattern=new RegExp(moneyPattern.source+"|"+quantityPattern.source,"giu");
-const normalizeFigure=n=>n.toLowerCase().replace(/[ \t]/gu,"").replace("−","-");
+const normalizeFigure=n=>n.toLowerCase().replace(/[ \t]/gu,"").replace("−","-")
+  .replace(/(\d)[‑–-]?(second|minute|hour|day|week|month|year)s?$/u,"$1$2");
 
 function figures(text) {
   let next=1;

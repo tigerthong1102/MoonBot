@@ -1,3 +1,4 @@
+import {skillPanel} from "./opc-skill-view.js";
 import {measurementSummary,needsReach,validReach} from "./opc-measurement.js";
 import {costPanel,showEstimate} from "./opc-cost-view.js";
 import {companySelect} from "./opc-select.js";
@@ -158,8 +159,8 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     field.append(model);
     box.append(description,field,node("p",t("kenGoal.context")));
     box.append(node("p",t("kenGoal.scope")));
-    const direct=button(t("kenGoal.direct"),()=>launch("kenPlan",{autoTeam:true,direct:true,goal:goal.value.trim(),model:selected()}));
-    const auto=button(t("kenGoal.auto"),()=>launch("kenPlan",{autoTeam:true,goal:goal.value.trim(),model:selected()}));
+    const direct=button(t("kenGoal.direct"),()=>launch("kenPlan",{...preference(),autoTeam:true,direct:true,goal:goal.value.trim(),model:selected()}));
+    const auto=button(t("kenGoal.auto"),()=>launch("kenPlan",{...preference(),autoTeam:true,goal:goal.value.trim(),model:selected()}));
     placeEditor({box,location:data.location,t,node,button,request:savePlace,scope});
     const manual=node("details");
     manual.append(node("summary",t("kenGoal.chooseRoles")),node("p",t("kenGoal.quoteDisclosure")));
@@ -177,8 +178,9 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     manual.append(node("p",t("kenGoal.local")));
     const plan=button(t("kenGoal.ask"),()=>{
       const roles=specialistIds.filter(k=>checks.get(k).checked);
-      void launch("kenPlan",{roles,model:selected(),goal:goal.value.trim(),publicResearch:roles.includes("research")});
+      void launch("kenPlan",{...preference(),roles,model:selected(),goal:goal.value.trim(),publicResearch:roles.includes("research")});
     },manual);
+    const preference=skillPanel({node,t,box,api,scope,goal,button,selected,launch,savePlace,data});
     const update=()=>{
       direct.disabled=auto.disabled=!selected() || !goal.value.trim();
       plan.disabled=!selected() || !goal.value.trim() || ![...checks.values()].some(c=>c.checked);};
@@ -186,6 +188,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     update();
     return box;
   }
+  if (o.skill) line(t("kenGoal.skills"),o.skill.name+" · "+o.skill.source);
   line(t(o.direct?"kenGoal.owner":"goalField"),o.goal);
   if (o.autoTeam && (!o.advisory || o.locality)) line(t("kenGoal.locationStep"),o.locality?.check??t("kenGoal.noArea"));
   const tokens=o.calls.reduce((n,c)=>n+[c.input,c.output].filter(x=>Number.isSafeInteger(x) && x>0).reduce((a,b)=>a+b,0),0);

@@ -1566,3 +1566,12 @@ it("keeps owner budgets distinct from profile figures, measured outcomes and tea
   expect(reviewAdvice({answer},false,offer,goal,profile,undefined,null).replaced).toEqual(["decision"]);
   expect(reviewNarrative({decision:answer},false,offer,goal,profile).replaced).toEqual(["decision"]);
 });
+
+it.each(["Chỉ tư vấn, không đăng bài.","Advice only."])("keeps the selected skill in a single advisory call for %s",async boundary=>{
+  const {job,calls}=await setup("film","Build a dashboard for a class. "+boundary);
+  expect(job.roles).toEqual([]);
+  expect(job.skill.name).toBe("data-dashboards");
+  expect(calls).toHaveLength(1);
+  expect(calls[0].data.skillReference).toBeTruthy();
+  expect(calls[0].model).toBe(model);
+});

@@ -5,6 +5,10 @@
   "description": "Make one image, one clip or a full edited video, such as an ad or an explainer, with storyboard approval and a price before any clip is made.",
   "defaultEnabled": true,
   "triggerTerms": [
+    "sản xuất phim",
+    "làm phim",
+    "tạo video",
+    "make a film",
     "make a video for",
     "make a video of",
     "make a video about",

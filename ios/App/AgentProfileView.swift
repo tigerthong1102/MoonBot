@@ -74,7 +74,7 @@ struct AgentProfileView: View {
                 label: defaultOption?.label ?? instance.models.default
             ))
         }
-        for option in instance.models.options where seen.insert(option.id).inserted {
+        for option in instance.models.options + (instance.models.otherModels ?? []) where seen.insert(option.id).inserted {
             choices.append(ModelChoice(id: option.id, label: option.label))
         }
         if !selectedModelID.isEmpty, seen.insert(selectedModelID).inserted {
@@ -95,8 +95,7 @@ struct AgentProfileView: View {
         guard modelsLoaded, current.busy != true,
               let selectedInstance, selectedInstance.snapshot.isAvailable
         else { return false }
-        let modelIsOffered = selectedModelID == selectedInstance.models.default
-            || selectedInstance.models.options.contains { $0.id == selectedModelID }
+        let modelIsOffered = selectedInstance.models.chatChoices(includeDefault: !session.isMobileAccount).contains(selectedModelID)
         let effortIsOffered = selectedEffort.map(effortLevels.contains) ?? true
         return modelIsOffered && effortIsOffered && modelDraft != savedModel
     }
@@ -135,10 +134,22 @@ struct AgentProfileView: View {
                                 }
                             }
 
-                            Picker("Model", selection: $selectedModelID) {
-                                ForEach(selectedModelChoices) { option in
-                                    Text(option.label).tag(option.id)
-                                        .disabled(session.isMobileAccount && selectedInstance?.models.options.contains { $0.id == option.id } != true)
+                            let choices = selectedModelChoices
+                            let offered = selectedInstance?.models.chatChoices(includeDefault: !session.isMobileAccount) ?? []
+                            Group {
+                                if choices.count > 12 {
+                                    NavigationLink {
+                                        ModelSearchList(choices: choices, offered: offered, selected: $selectedModelID)
+                                    } label: {
+                                        LabeledContent("Model", value: choices.first { $0.id == selectedModelID }?.label ?? selectedModelID)
+                                    }
+                                } else {
+                                    Picker("Model", selection: $selectedModelID) {
+                                        ForEach(choices) { option in
+                                            Text(option.label).tag(option.id)
+                                                .disabled(!offered.contains(option.id))
+                                        }
+                                    }
                                 }
                             }
                             .disabled(selectedInstance?.snapshot.isAvailable != true)
@@ -498,9 +509,59 @@ struct AgentProfileView: View {
     }
 }
 
-private struct ModelChoice: Identifiable {
+extension ModelCatalog {
+    func chatChoices(includeDefault: Bool) -> Set<String> {
+        var ids = Set(options.map(\.id))
+        if includeDefault { ids.insert(self.default) }
+        ids.subtract(otherModels?.map(\.id) ?? [])
+        return ids.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+}
+
+struct ModelChoice: Identifiable {
     let id: String
     let label: String
+
+    func matches(_ query: String) -> Bool {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return term.isEmpty || id.localizedCaseInsensitiveContains(term) || label.localizedCaseInsensitiveContains(term)
+    }
+}
+
+private struct ModelSearchList: View {
+    let choices: [ModelChoice]
+    let offered: Set<String>
+    @Binding var selected: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    var body: some View {
+        let matches = choices.filter { $0.matches(query) }
+        List(matches) { option in
+            Button {
+                selected = option.id
+                dismiss()
+            } label: {
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(verbatim: option.label)
+                        if option.id != option.label {
+                            Text(verbatim: option.id).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    if selected == option.id { Image(systemName: "checkmark") }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected == option.id ? .isSelected : [])
+            .disabled(!offered.contains(option.id))
+        }
+        .overlay { if matches.isEmpty { ContentUnavailableView.search(text: query) } }
+        .navigationTitle("Model")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+    }
 }
 
 private struct ProfileFormSnapshot {

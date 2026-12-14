@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MODELGO_URL } from "../../shared/modelgo.ts";
+import { retainDisabledPin, withInventory } from "./account-catalog.ts";
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
 
@@ -73,11 +74,11 @@ export const ModelgoDriver: ProviderDriver<ModelgoConfig> = {
     // A custom host must bring its own credential; the workspace key goes only to ModelGo.
     const apiKey = (input.environment.MODELGO_API_KEY ??
       (config.url === DEFAULT_URL ? process.env.MODELGO_API_KEY : undefined) ?? "").trim();
-    const withConfiguredModel = (options: ModelCatalog["options"]): ModelCatalog => {
-      if (config.model && !options.some((option) => option.id === config.model)) {
+    const withConfiguredModel = (options: ModelCatalog["options"], inventory?: Set<string>): ModelCatalog => {
+      if (config.model && !inventory?.has(config.model) && !options.some((option) => option.id === config.model)) {
         options = [{ id: config.model, label: config.model }, ...options];
       }
-      return { default: config.model ?? options[0]?.id ?? "", options };
+      return { default: config.model && !options.some(option => option.id === config.model) ? "" : config.model ?? options[0]?.id ?? "", options };
     };
     let catalog = withConfiguredModel(NO_MODELS.options);
     let imageModels = new Set<string>();
@@ -91,16 +92,20 @@ export const ModelgoDriver: ProviderDriver<ModelgoConfig> = {
         if (!response.ok) return;
         const rows = z.object({ data: z.array(z.unknown()) }).parse(await response.json()).data;
         const options: ModelCatalog["options"] = [];
+        const inventory = new Set<string>();
         const images = new Set<string>();
         for (const row of rows) {
           const parsed = modelCard.safeParse(row);
-          if (!parsed.success || !chatModel(parsed.data) || options.some((option) => option.id === parsed.data.id)) continue;
+          if (!parsed.success) continue;
+          inventory.add(parsed.data.id);
+          if (!chatModel(parsed.data) || options.some((option) => option.id === parsed.data.id)) continue;
           const model = parsed.data;
           options.push({ id: model.id, label: model.id, ...(model.context_length ? { contextWindow: model.context_length } : {}) });
           if (model.input_modalities?.includes("image")) images.add(model.id);
         }
-        if (options.length) {
-          catalog = withConfiguredModel(options);
+        if (inventory.size) {
+          retainDisabledPin(inventory, catalog, config.model);
+          catalog = withInventory(withConfiguredModel(options, inventory), inventory);
           imageModels = images;
         }
       } catch {}

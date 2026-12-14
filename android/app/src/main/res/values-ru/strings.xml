@@ -317,6 +317,8 @@
     <string name="ui_view_diff">Показать изменения</string>
     <string name="ui_voice">Голос</string>
     <string name="ui_voice_engine">Голосовой движок</string>
+    <string name="ui_attention_working">Работает</string>
+    <string name="ui_attention_queued">В очереди</string>
     <string name="ui_waiting_on_you">ждать тебя</string>
     <string name="ui_watch_s_computer">Посмотреть компьютер %1$s</string>
     <string name="ui_webhook_task">Задача вебхука</string>

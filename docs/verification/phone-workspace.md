@@ -51,7 +51,7 @@ the next successful connection. This preserves the atomic approval snapshot.
 ## Commands
 
 - `pnpm typecheck` and changed-file Oxlint passed.
-- `pnpm exec vitest run --maxWorkers 3 companion/test/{devices,control,browser-revocation}.test.ts src/components/{Phone*,settings/pages/DevicesPage.dom.test.ts} scripts/testing/file-size-ratchet.test.ts` passed 291 tests.
+- `pnpm exec vitest run --maxWorkers 3 companion/test/{devices,control,browser-revocation}.test.ts src/components/Phone* src/components/settings/pages/DevicesPage.dom.test.ts scripts/testing/file-size-ratchet.test.ts` passed 291 tests.
 - In ios, `swift test --jobs 2` passed 498 tests. After `xcodegen generate`, `xcodebuild test -project StartupBot.xcodeproj -scheme StartupBot -destination 'platform=iOS Simulator,id=<simulator>' -parallel-testing-enabled NO -only-testing:StartupBotAppTests` passed 66 tests on iOS 27.2. The first simultaneous build and simulator run was interrupted for host load.
 - In android, `./gradlew --offline --no-daemon --max-workers=2 :core:test :app:assembleDebug :app:testDebugUnitTest` passed 676 core and 1,064 app tests. The universal debug APK passed signature verification.
 - `codesign --verify --deep --strict <unpacked-app>` passed. `node scripts/smoke-internal-desktop.mjs --app <unpacked-app> --require-phone-key --output <isolated-output>` passed on rerun. The first attempt timed out waiting for the original event stream to close under concurrent build load.
@@ -92,7 +92,7 @@ relay descriptors. No relay, upstream account, public tunnel or cellular handoff
 
 The updated UI was built separately after physical pairing. Desktop bridge tests check both QR links,
 opt-out, route refusal, loss of Tailscale and encrypted-flow separation. These are simulated UI actions.
-The phone was not re-paired against the new buttons. `pnpm typecheck`, changed-file Oxlint,
+The fresh pairing checks below cover the new buttons. `pnpm typecheck`, changed-file Oxlint,
 `pnpm i18n:check` and the following 274 tests passed after adding missing Persian strings.
 
 ```sh

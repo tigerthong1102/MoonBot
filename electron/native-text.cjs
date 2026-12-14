@@ -103,7 +103,12 @@ function nativeLanguage(code, dir = LOCALES_DIR) {
 }
 
 function kenLabels(tag) {
-  const labels = (code) => Object.fromEntries(Object.entries(readPack(LOCALES_DIR, code, fs)).filter(([key]) => key.startsWith("kenGoal.")));
+  const labels = (code) => {
+    const pack = readPack(LOCALES_DIR, code, fs);
+    const fields = Object.fromEntries(Object.entries(pack).filter(([key]) => key.startsWith("kenGoal.")));
+    if (pack["native.company.previewLanguage"]) fields["kenGoal.company.prompt"] = pack["native.company.previewLanguage"];
+    return fields;
+  };
   const selected = nativeLanguage(tag);
   const result = { en: labels("en"), vi: labels("vi") };
   if (selected && !Object.hasOwn(result, selected)) result[selected] = labels(selected);

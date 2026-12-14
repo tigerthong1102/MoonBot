@@ -41,7 +41,6 @@ export function localCompanyWindow({ powerMonitor, language, unavailable, skin =
       url.searchParams.set("lang",locale);
       url.searchParams.set("skin",isKnownSkin(selectedSkin) ? selectedSkin : "midnight");
       url.searchParams.set("heading",t("native.menu.localCompany"));
-      url.searchParams.set("prompt",t("native.company.previewLanguage"));
       url.searchParams.set("error",t("native.menu.companyError"));
       const ui = app.isPackaged ? join(process.resourcesPath,"ui") : join(root,"dist");
       const stylesheet=join(ui,"assets","opc-offline.css");

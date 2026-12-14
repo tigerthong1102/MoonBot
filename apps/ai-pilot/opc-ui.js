@@ -6,7 +6,8 @@ import { companyText } from "./opc-copy.js";
 
 export function installCompany({el,api,owner,locale,languageNames,companySelect,localOnly=false,privateProfile=false,goalView,goalText,localModelPicker}) {
   const panel = el("opc"), content = el("opcContent"), notice = el("opcStatus");
-  const label = companyText(locale);
+  const copy = companyText(locale);
+  const label = key => (localOnly && goalText?.(locale,"kenGoal.company."+key)) || copy(key);
   const t = key => (localOnly && goalText?.(locale,key)) || (privateProfile && label(key+"Private")) || (localOnly && label(key+"Local")) || label(key);
   el("opcTitle").textContent = t("title");
   let generation = 0, access, pending = false;

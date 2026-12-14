@@ -1,3 +1,5 @@
+import nativeText from "./native-text.cjs";
+import {catalogLanguage} from "../cloudflare/control-plane/inbox/public/catalog-i18n.js";
 import {expect,it} from "vitest";
 import {mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
@@ -43,5 +45,28 @@ it("rejects unknown or forged company language identifiers before saving",async(
   } finally {
     store.close();
     rmSync(dir,{recursive:true,force:true});
+  }
+});
+
+it("matches registered regional packs before falling back to the base language",()=>{
+  const packs={...names,"fr-ca":"Français (Canada)"};
+  for (const [tag,code] of [["fr_CA","fr-ca"],["fr-CA-u-nu-latn","fr-ca"],["fr-FR","fr"],
+    ["zh-Hans-TW","zh"],["zh-Hant-CN","zh-tw"],["zh-HK","zh-tw"],["pt-PT","pt-br"],["xx","en"]]) {
+    expect(catalogLanguage(tag,packs),tag).toBe(code);
+  }
+  for (const code of Object.keys(names)) expect(catalogLanguage(code,names)).toBe(code);
+});
+
+it("ships complete profile controls and warnings with every supported app language",()=>{
+  const source=nativeText.kenLabels("en").en;
+  const fields=Object.keys(source).filter(key=>key.startsWith("kenGoal.company."));
+  expect(fields).toEqual(expect.arrayContaining(["kenGoal.company.warning","kenGoal.company.privacy","kenGoal.company.introPrivate","kenGoal.company.save"]));
+  const actions=["profileLanguage","plan","direct","auto","goal","context","scope","installedModel","chooseLocal","refreshLocal",
+    "skills","where","chooseRoles","planning","stop","review","localFee","tokens","answer","followUp","archive"];
+  for (const tag of Object.keys(names)) {
+    const pack=nativeText.kenLabels(tag)[tag];
+    for (const key of [...fields,...actions.map(action=>"kenGoal."+action)]) {
+      expect(pack?.[key]?.trim(),tag+" "+key).toBeTruthy();
+    }
   }
 });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { recurring } from "./recurring.mjs";
 import { inferenceFixture } from "./inference-fixture.mjs";
-async function setup() {
+async function setup(runs = 2) {
   const f = inferenceFixture(),
     { ai, s } = f;
   const master = randomBytes(32);
@@ -18,7 +18,7 @@ async function setup() {
   const request = {
     model: "openai/gpt-4.1-mini",
     prompt: "QA daily priorities",
-    runs: 2,
+    runs,
     period: s.active("a").id,
     time: "09:00",
     timeZone: "Asia/Ho_Chi_Minh",
@@ -184,4 +184,209 @@ test("a new workspace quotes Astra, survives a cold cache and refuses a cost abo
   assert.equal(calls.length, 1);
   assert.equal(s.active("a").spent, 4);
   assert.equal(s.active("b").spent, 0);
+  const { schedules: [job], runs } = await edit({ operation: "list" });
+  assert.equal(job.pauseReason, "quote_paused");
+  assert.equal(job.remaining, 1);
+  assert.equal(runs[0].status, "quote_paused");
+  assert.equal(s.get("SELECT count(*) n FROM requests").n, 1);
+});
+
+test("an unfunded run preserves the remaining work and cannot restart without fresh approval", async () => {
+  const { s, calls, create, edit, enable, due } = await setup();
+  await edit(enable);
+  s.run("UPDATE ai_periods SET ceiling=1");
+  due();
+  await Promise.all([create().tick(), create().tick()]);
+  const list = () => create().edit("a", { operation: "list" }, "test", async () => {});
+  const { schedules: [job], runs } = await list();
+  assert.equal(job.active, 0);
+  assert.equal(job.remaining, 2);
+  assert.equal(job.pauseReason, "budget_paused");
+  assert.equal(job.prompt, enable.prompt);
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0].status, "budget_paused");
+  assert.equal(s.current("a").spent, 0);
+  assert.equal(s.get("SELECT count(*) n FROM requests").n, 0);
+  assert.deepEqual((await edit({ operation: "list" }, "b")).schedules, []);
+  s.run("UPDATE ai_periods SET ceiling=NULL");
+  due();
+  assert.equal(await create().tick(), false);
+  assert.equal(calls.length, 0);
+  await assert.rejects(edit(enable), /routine_changed/);
+  const quote = await edit({ ...enable, operation: "quote" });
+  await edit({ ...enable, ...quote, id: randomUUID() });
+  due();
+  await create().tick();
+  assert.equal(calls.length, 1);
+  assert.equal(s.current("a").spent, 4);
+  assert.equal((await list()).schedules.find(row => row.id === job.id).active, 0);
+});
+
+test("a completed result survives a later budget stop with no second charge", async () => {
+  const { s, calls, jobs, edit, enable, due } = await setup();
+  await edit(enable);
+  due();
+  await jobs.tick();
+  const first = (await edit({ operation: "list" })).runs[0];
+  assert.equal(first.status, "completed");
+  s.run("UPDATE ai_periods SET ceiling=4");
+  s.run("UPDATE ai_schedules SET nextAt=?", first.due + 1);
+  await jobs.tick();
+  const { schedules: [job], runs } = await edit({ operation: "list" });
+  assert.equal(job.remaining, 1);
+  assert.equal(job.active, 0);
+  assert.equal(runs[0].status, "budget_paused");
+  assert.deepEqual(runs[1], first);
+  assert.equal(calls.length, 1);
+  assert.equal(s.current("a").spent, 4);
+});
+
+test("rolling daily and weekly caps stop further automation before a paid request", async () => {
+  for (const field of ["daily", "weekly"]) {
+    const { s, calls, jobs, edit, enable, due } = await setup();
+    s.run("UPDATE ai_catalog SET terms=json_set(terms,?,1) WHERE revision=1", "$[0]." + field);
+    await edit(enable);
+    due();
+    await jobs.tick();
+    const { schedules: [job], runs: [run] } = await edit({ operation: "list" });
+    assert.equal(job.pauseReason, "budget_paused");
+    assert.equal(run.status, "budget_paused");
+    assert.equal(calls.length, 0);
+    assert.equal(s.current("a").spent, 0);
+  }
+});
+
+test("an interrupted dispatch stays unconfirmed and keeps its hold", async () => {
+  const { s, calls, jobs, edit, enable, due, options } = await setup();
+  options.interrupt = true;
+  await edit(enable);
+  due();
+  await jobs.tick();
+  const { schedules: [job], runs: [run] } = await edit({ operation: "list" });
+  assert.equal(run.status, "unconfirmed");
+  assert.equal(job.pauseReason, undefined);
+  assert.equal(job.remaining, 1);
+  assert.equal(calls.length, 1);
+  assert.ok(s.current("a").spent > 0);
+  assert.equal(s.get("SELECT state FROM requests").state, "held");
+});
+
+test("a prior hold blocking concurrency also preserves a due run when its daily balance is insufficient", async () => {
+  const { s, calls, jobs, edit, enable, due, options } = await setup();
+  s.run("UPDATE ai_catalog SET terms=json_set(terms,'$[0].daily',2000) WHERE revision=1");
+  options.pending = true;
+  await edit(enable);
+  due();
+  await jobs.tick();
+  const held = s.current("a").spent;
+  assert.ok(held > 1000 && held <= 2000);
+  const first = (await edit({ operation: "list" })).runs[0];
+  s.run("UPDATE ai_schedules SET nextAt=?", first.due + 1);
+  await jobs.tick();
+  const { schedules: [job], runs } = await edit({ operation: "list" });
+  assert.equal(job.remaining, 1);
+  assert.equal(job.active, 0);
+  assert.equal(job.pauseReason, "reconciliation_paused");
+  assert.equal(runs[0].status, "reconciliation_paused");
+  assert.equal(calls.length, 1);
+  assert.equal(s.current("a").spent, held);
+});
+
+test("revocation during authorization wins over a budget stop", async () => {
+  const { s, calls, jobs, edit, enable, due, proof } = await setup();
+  await edit(enable);
+  s.run("UPDATE ai_periods SET ceiling=1");
+  let checked = 0;
+  proof.check = async () => {
+    if (++checked === 2) await edit({ operation: "revoke", id: enable.id, version: 1 });
+    return true;
+  };
+  due();
+  await jobs.tick();
+  const { schedules: [job], runs: [run] } = await edit({ operation: "list" });
+  assert.ok(checked >= 2);
+  assert.equal(job.active, 0);
+  assert.equal(job.version, 2);
+  assert.equal(job.pauseReason, undefined);
+  assert.equal(run.status, "skipped");
+  assert.equal(calls.length, 0);
+});
+
+test("the last run stays cancellable during issuer verification, with no charge after revocation", async () => {
+  const { s, calls, edit, jobs, proof, enable, due } = await setup(1);
+  await edit(enable);
+  due();
+  const entered = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  proof.check = async () => {
+    entered.resolve();
+    await resume.promise;
+    return true;
+  };
+  const running = jobs.tick();
+  try {
+    await entered.promise;
+    const { schedules: [row] } = await edit({ operation: "list" });
+    assert.equal(row.remaining, 0);
+    assert.equal(row.pendingDispatch, true);
+    assert.equal((await edit({ operation: "list" }, "b")).schedules.length, 0);
+    const stopped = await edit({ operation: "revoke", id: row.id, version: row.version });
+    assert.ok(!stopped.schedules[0].pendingDispatch);
+  } finally {
+    resume.resolve();
+    await running;
+  }
+  assert.equal(calls.length, 0);
+  assert.equal(s.current("a").spent, 0);
+  assert.equal((await edit({ operation: "list" })).runs[0].status, "skipped");
+});
+
+for (const state of ["planned", "reserved"]) {
+  test(`a restart does not show an abandoned ${state} claim as pending`, async () => {
+    const { s, calls, edit, enable, create } = await setup(1);
+    const { schedules: [row] } = await edit(enable);
+    const past = Date.now() - 301000;
+    s.run("UPDATE ai_schedules SET remaining=0 WHERE owner=? AND id=?", "a", row.id);
+    s.run("INSERT INTO ai_schedule_runs VALUES (?,?,?,?,?,?,?,NULL,NULL,NULL)",
+      "a", randomUUID(), row.id, row.version, past, past, state);
+    const restarted = create();
+    await restarted.tick();
+    const result = await restarted.edit("a", { operation: "list" }, "test", async () => {});
+    assert.equal(result.runs[0].status, "skipped");
+    assert.equal(result.schedules[0].pendingDispatch, false);
+    assert.equal(calls.length, 0);
+    assert.equal(s.current("a").spent, 0);
+  });
+}
+
+test("a pending last run remains cancellable outside the owner's recent history", async () => {
+  const { s, edit, enable } = await setup(1);
+  const { schedules: [row] } = await edit(enable);
+  const now = Date.now();
+  s.run("UPDATE ai_schedules SET remaining=0 WHERE owner=? AND id=?", "a", row.id);
+  for (let i = 0; i <= 32; i++)
+    s.run("INSERT INTO ai_schedule_runs VALUES (?,?,?,?,?,?,?,NULL,NULL,NULL)",
+      "a", randomUUID(), i ? randomUUID() : row.id, row.version, now - 32 + i, now, i ? "skipped" : "planned");
+  const result = await edit({ operation: "list" });
+  assert.equal(result.runs.length, 32);
+  assert.ok(result.runs.every(run => run.routine !== row.id));
+  assert.equal(result.schedules[0].pendingDispatch, true);
+});
+
+test("a late issuer response cannot dispatch a run already shown as skipped", async (t) => {
+  const { s, edit, jobs, proof, enable, calls, due } = await setup(1);
+  await edit(enable);
+  due();
+  const clock = t.mock.method(Date, "now", Date.now);
+  const start = Date.now();
+  proof.check = async () => {
+    clock.mock.mockImplementation(() => start + 302000);
+    return true;
+  };
+  await jobs.tick();
+  const result = await edit({ operation: "list" });
+  assert.equal(result.runs[0].status, "skipped");
+  assert.equal(result.schedules[0].pendingDispatch, false);
+  assert.equal(calls.length, 0);
+  assert.equal(s.current("a").spent, 0);
 });

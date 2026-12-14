@@ -38,6 +38,12 @@ export function recurring(s, ai, config, master, issuer = mobileScheduleIssuer(c
   const gateway = {
     routineQuote: ai.routineQuote ?? (() => 16536),
     commercialPeriod: true,
+    pauseReason(code) {
+      if (code === "routine_cap_exceeded") return "quote_paused";
+      if (code === "pending_reconciliation") return "reconciliation_paused";
+      if (["allowance_exhausted", "five_hour_limit", "daily_limit", "weekly_limit"].includes(code))
+        return "budget_paused";
+    },
     routinePrompt: (r) => decode(r.owner, r.id, "text", r.prompt),
     reconcile: ai.reconcile,
     async run(owner, id, request, limits, stream, hooks) {
@@ -64,7 +70,15 @@ export function recurring(s, ai, config, master, issuer = mobileScheduleIssuer(c
   const jobs = mobileAiRoutines(s.ledger, gateway, settings, { issue: proofIssue, check: proofCheck });
   function listing(owner) {
     const result = jobs.listing(owner);
-    for (const row of result.schedules) row.prompt = decode(owner, row.id, "text", row.prompt);
+    for (const row of result.schedules) {
+      row.prompt = decode(owner, row.id, "text", row.prompt);
+      if (!row.active && row.remaining > 0)
+        row.pauseReason = s.get(
+          `SELECT status FROM ai_schedule_runs WHERE owner=? AND routine=? AND version=?
+           AND status IN ('budget_paused','reconciliation_paused','quote_paused')`,
+          owner, row.id, row.version - 1,
+        )?.status;
+    }
     for (const row of result.runs)
       if (row.output) row.output = decode(owner, row.routine, String(row.due), row.output);
     return result;

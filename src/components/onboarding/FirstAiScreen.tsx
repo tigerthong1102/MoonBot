@@ -1,5 +1,5 @@
 import { useActiveLocale } from "@/lib/use-active-locale";
-import { Globe, Mail } from "lucide-react";
+import { Globe } from "lucide-react";
 import { InstanceProviderMark } from "@/components/ProviderIcons";
 import { LanguageSelect } from "@/components/LanguageSelect";
 import { useEffect, useState } from "react";
@@ -12,10 +12,11 @@ import { PRIVACY_DOCS_URL } from "@/lib/app-links";
 import { t } from "@/lib/i18n";
 import { aiChoices, aiWorks, firstAis, type FirstAiKind } from "@/lib/onboarding";
 import type { InstanceInfo } from "@/state/store";
-import { sameFields, useStoreSelector } from "@/state/store-select";
+import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { freeFallback } from "../../../shared/ai-ranking";
 import { ConnectAiDialog } from "./ConnectAi";
-import { PILL, SignInPill, useSignInPill } from "./SignInPill";
+import { EmailCodeForm } from "../EmailCodeForm";
+import { SignInPill, useSignInPill } from "./SignInPill";
 import { aiRuns, useWelcomeAi } from "./welcome-ai";
 
 const MASCOT_SIZE = 72;
@@ -23,7 +24,7 @@ const MASCOT_SIZE = 72;
 function useEmailSignup() {
   const account = window.ogb?.personalAccount;
   const [visible, setVisible] = useState(false);
-  const [error, setError] = useState(false);
+  const dispatch = useStoreDispatch();
   useEffect(() => {
     if (!account) return;
     let revision = 0;
@@ -41,14 +42,18 @@ function useEmailSignup() {
   }, [account]);
   if (!visible || !account) return null;
   return (
-    <div className="mt-5 max-w-full">
-      <button type="button" data-primary="" className={PILL} aria-haspopup="dialog"
-        onClick={() => { setError(false); void account.open().catch(() => setError(true)); }}>
-        <Mail size={16} aria-hidden="true" />
-        {t("onboarding.meet.emailSignup")}
-      </button>
+    <div className="mt-5 w-[380px] max-w-full">
+      <EmailCodeForm inlineSignup sendCode={account.sendCode} verifyCode={async (email, code) => {
+        // The account change notification can unmount the form before verify resolves.
+        const result = await account.verify(email, code);
+        if (result === "ok") {
+          void account.profile?.().then(profile => {
+            if (profile?.usernameRequired) return window.ogb?.openPersonalInbox?.();
+          }).catch(() => dispatch({ type: "error", message: t("settings.account.connectionFailed") }));
+        }
+        return result;
+      }} complete={() => setVisible(false)} />
       <p className="mt-3 text-[12px] leading-4 text-ink-secondary">{t("onboarding.meet.orConnect")}</p>
-      {error && <p role="alert" className="mt-2 text-[13px] text-danger">{t("settings.account.connectionFailed")}</p>}
     </div>
   );
 }

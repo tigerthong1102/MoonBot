@@ -247,23 +247,35 @@ describe("with no AI working yet", () => {
   });
 
   it("offers optional email registration before AI setup until the account signs in", async () => {
-    const open = vi.fn().mockResolvedValue(undefined);
+    const sendCode = vi.fn().mockResolvedValue("ok");
+    const verify = vi.fn().mockResolvedValue("ok");
+    const openPersonalInbox = vi.fn();
+    const profile = vi.fn().mockResolvedValue({ usernameRequired: true });
     const state = vi.fn().mockResolvedValue(null);
     const onChange = vi.fn().mockReturnValue(() => {});
-    vi.stubGlobal("ogb", { personalAccount: { state, open, onChange } });
+    vi.stubGlobal("ogb", { openPersonalInbox, personalAccount: { state, sendCode, verify, profile, onChange } });
     f.state = { ...f.state, instances: [signIn()] };
     await show();
     expect(host.querySelectorAll("[data-primary]")).toHaveLength(1);
-    expect(host.querySelector("[data-primary]")?.textContent).toBe("Sign up with email");
+    expect(text()).toContain("Sign up with email");
     expect(button("Claude")).toBeDefined();
     expect(text()).toContain("Or connect with");
-    expect(open).not.toHaveBeenCalled();
-    await press("Sign up with email");
-    expect(open).toHaveBeenCalledOnce();
+    expect(sendCode).not.toHaveBeenCalled();
+    async function enter(name: string, value: string) {
+      const input = host.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => { host.querySelector<HTMLButtonElement>("button[type=submit]")!.click(); });
+    }
+    await enter("email", "member@example.test");
+    expect(sendCode).toHaveBeenCalledWith("member@example.test");
+    await enter("otp", "12345678");
+    expect(verify).toHaveBeenCalledWith("member@example.test", "12345678");
+    expect(openPersonalInbox).toHaveBeenCalledOnce();
     expect(f.onDone).not.toHaveBeenCalled();
-    state.mockResolvedValue("member@example.test");
-    await act(async () => { onChange.mock.calls[0]![0](); });
-    expect(button("Sign up with email")).toBeUndefined();
+    expect(host.querySelector("input[name=email]")).toBeNull();
     expect(text()).not.toContain("Or connect with");
     expect(button("Claude")).toBeDefined();
   });

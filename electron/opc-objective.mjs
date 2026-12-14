@@ -223,7 +223,6 @@ export function localObjectives(http,execute) {
             if (/[0-9$€₫%]/.test(copy)) warnings.push("terms");
           }
           if (finance && Object.values(answer).some(value=>/[\p{N}$€₫%]/u.test(value))) warnings.push("amount");
-          // No record names or document identifiers were provided to this specialist.
           if (finance && Object.values(answer).some(value=>
             requestsRecords(value) ||
             /["“”‘’«»]|(?:^|\s)'[^'\n]+'|(?:invoice|receipt|hóa đơn|hoá đơn|chứng từ)\s+(?:#|[A-Z]{1,8}(?!\p{L}))/u.test(value))

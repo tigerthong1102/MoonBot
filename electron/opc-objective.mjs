@@ -31,6 +31,12 @@ function mentionsOffer(value,product,synthetic=false) {
   if (synthetic) return /cam kết|bảo đảm|đảm bảo|\b(?:guarantee|promise|usd|eur|vnd)\b|\p{Sc}|\p{Nd}\s*(?:%|đ|đồng|usd|eur|vnd)/iu.test(text);
   return /miễn phí|\bfree\b/iu.test(text);
 }
+function draftNameConsent(request,constraints=[]) {
+  const text=[request,...constraints].join(". ").normalize("NFC").toLowerCase()
+    .replace(/(?:^|[.!?;,]\s*)(?:(?:do not|never|don['’]t) (?:send|publish|post)|(?:không|đừng) (?:gửi|đăng bài))(?=[.!?;,]|$)/gu," ");
+  return /\b(?:not|never|without|omit|exclude|anonymous|anonymi[sz]e|remove|don['’]t|redact)\b|(?:^|\s)(?:không|đừng|ẩn|bỏ|giấu)(?=\s|$)/u.test(text)?null:request;
+}
+
 function advisoryOffer(value,request,product) {
   const topic=request.normalize("NFC").toLowerCase();
   let text=value.normalize("NFC").toLowerCase();
@@ -409,8 +415,8 @@ export function localObjectives(http,execute) {
               constraints:objective.trialContext},["answer","status"],undefined,{answer:{minLength:1},status:{enum:["draft","missing"]}});
             const background=objective.trialContext?.filter(text=>objective.unassigned?.includes(text))??[];
             const checked=reviewAdvice({answer},locale==="vi",
-              value=>declinesWork(value) || mentionsOffer(value,product) || proposesOutreach(value),[request,...background].join("\n"),taskProfile,undefined,request,
-              undefined,{allowBudget:false});
+              value=>declinesWork(value) || mentionsOffer(value,product) || proposesOutreach(value),[request,...background].join("\n"),taskProfile,undefined,
+              draftNameConsent(request,objective.trialContext),undefined,{allowBudget:false});
             const result={key,source,deliverable:checked.decision,ownerRevision,task:objective.calls.at(-1).id,
               warnings:checked.replaced?.length?["unverified_reference"]:status==="draft"?[]:["incomplete"]};
             save({...objective,answers:correction?objective.answers.map(a=>a.key===key?result:a):[...objective.answers,result]});

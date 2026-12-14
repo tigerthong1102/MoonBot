@@ -42,7 +42,7 @@ export function reusableTeam(previous) {
   if (!previous.autoTeam || !previous.team || previous.missing?.length) return;
   const {roles,lead,found,sourceUrl}=previous;
   const acceptedDraft=previous.status==="accepted" && previous.answers?.find(a=>a.key==="draft" && !a.warnings?.length);
-  return {roles,lead,missing:[],found,source:sourceUrl,
+  return {roles,lead,missing:[],found,source:sourceUrl,...(previous.independent?{independent:true}:{}),
     ...(roles.includes("draft")?{draft:[previous.plan.draft,acceptedDraft?.ownerRevision].filter(Boolean).join("\n"),trialContext:previous.trialContext,
       unassigned:previous.unassigned}:{}),
     models:Object.fromEntries(roles.map(key=>[key,previous.team[key].name])),

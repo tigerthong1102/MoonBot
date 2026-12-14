@@ -253,6 +253,27 @@ it("omits the company during private advice inspection even when a note shares a
   expect(JSON.stringify(calls.slice(1))).not.toMatch(/District 7|Original animation|Travelers|Test animation demand/);
 });
 
+it("keeps independent drafts, revisions and their reviews outside the company profile",async()=>{
+  const goal="Write a birthday greeting and prepare a poem. Do not publish.";
+  const place={country:"VN",state:"Hồ Chí Minh",city:"Hồ Chí Minh",form:"LLC",operates:"District 7"};
+  const {job,store,calls,execute,page}=await setup([],goal,undefined,
+    {intent:"advise",company:"omit",private:{p0:"draft",p1:"draft"}},undefined,profile,place);
+  expect(job).toMatchObject({independent:true,roles:["draft"],found:[]});
+  expect(job.locality).toBeUndefined();
+  page.privateDraft="Happy birthday! Let the flowers brighten your day.";
+  const first=(await store.run(execute)).data;
+  expect(first.objective.answers[0].source).toBeUndefined();
+  const changed=(await store.run({...execute,action:"kenCorrect",role:"draft",revision:first.revision,
+    feedback:"Use a warmer tone.",limit:first.objective.limit+2})).data;
+  expect(changed.objective.status).toBe("review");
+  expect(calls).toHaveLength(6);
+  for (const {data} of calls.slice(1)) {
+    expect(data).not.toHaveProperty("product");
+    expect(data).not.toHaveProperty("audience");
+    expect(JSON.stringify(data)).not.toMatch(/District 7|Original animation|Travelers|Test animation demand/);
+  }
+});
+
 it("keeps unrelated company notes, place and product out of a separate topic and its follow-up",async()=>{
   const question="How should I test demand for another idea?";
   const place={country:"VN",state:"Hồ Chí Minh",city:"Hồ Chí Minh",form:"LLC",operates:"District 7"};

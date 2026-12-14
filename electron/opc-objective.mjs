@@ -273,6 +273,7 @@ export function localObjectives(http,execute) {
           const summary=assess({answer},objective.goal,found);
           return save({...objective,roles,lead,found,missing,direct,advisory:true,summary,status:"review",finishedAt:Date.now()});
         }
+        if (selection.independent) objective={...objective,independent:true,locality:undefined};
         split??=await privatePlan(ask,{...objective,roles,missing,found,sourceUrl:source},record.profile);
         if (split) roles=split.roles;
         const models=await roster(http,signal,roles,objective.model,objective.digest);
@@ -281,13 +282,14 @@ export function localObjectives(http,execute) {
         if (!roles.length) return save({...objective,status:"blocked",reason:"opc_input_required",limit:1});
       }
       const {goal,roles}=objective;
+      const taskProfile=objective.independent?{locale:record.profile.locale}:record.profile;
       const policy=objective.sourceUrl===videoSource;
       const preview=roles.includes("film")?{durationSeconds:previewSeconds}:undefined;
       const assignmentFor=role=>role==="draft"?"Prepare the requested text for private review.":role==="film"?"Produce a silent "+previewSeconds+"-second animation for internal review. Keep the runtime fixed.":
         role==="research" && policy?"Check original creation requirements in the approved YouTube policy.":objectiveContract(role,record.profile).assignment;
       const offer=value=>mentionsOffer(value,record.profile.product);
       if (planning) {
-        const {product,audience,stage}=record.profile;
+        const {product,audience,stage}=taskProfile;
         const assignments=roles.filter(role=>role!=="sales" && role!=="finance" && !(policy && role==="research") && !(objective.heldFilm && ["film","marketing"].includes(role)));
         const change=objective.outcome?intervention(objective.outcome.metric,objective.priorVariable):null;
         const questions=objective.heldFilm?buyerQuestionsFor(objective.baseline.business,objective.outcome.reach):undefined;
@@ -378,8 +380,10 @@ export function localObjectives(http,execute) {
             return {ran:true,outcome:"settled",replyText:answer.deliverable};
           }
           if (key==="draft") {
-            const {product,audience,source,locale}=record.profile;
-            const prompt=locale==="vi"?
+            const {product,audience,source,locale}=taskProfile;
+            const prompt=objective.independent?(locale==="vi"?
+              "Viết thành phẩm cho từng yêu cầu trong goal, tuân thủ constraints. Chỉ dùng thông tin đã cho. Không liên hệ ai. Chọn status draft nếu hoàn chỉnh, missing nếu thiếu dữ liệu cần thiết.":
+              "Write finished copy for every request in goal. Respect constraints. Use only supplied facts. No outreach. Set status to draft if complete or missing if essential information is absent."):locale==="vi"?
               "Nhập vai tác giả, viết thẳng cho người đọc trong audience. Trong answer đưa nguyên văn thành phẩm cho từng phần của goal. Nếu được nhờ giới thiệu, hãy nêu đúng tên sản phẩm hoặc dịch vụ và nhu cầu cụ thể của người đọc. Không mô tả nhiệm vụ. Chỉ dùng dữ kiện có sẵn. Giữ đúng phạm vi product. Không liệt kê dịch vụ hay tính năng chưa nêu, giá, ưu đãi, lời mời liên hệ hoặc hứa hẹn. Tôn trọng constraints. Chọn status draft. Nếu thiếu văn bản nguồn bắt buộc thì chọn missing.":
               "Write in the owner's voice directly to the intended reader. In answer give only finished copy, covering each request in goal. For an introduction name the product or service and connect it to a concrete reader need. Never describe the task or document. Use only supplied facts. Keep to the stated product scope. No extra services or features, offers, promises or invitations. Respect constraints. Select draft or missing if a required source is absent.";
             const prior=correction && objective.answers.find(a=>a.key===key);
@@ -393,7 +397,7 @@ export function localObjectives(http,execute) {
               constraints:objective.trialContext},["answer","status"],undefined,{status:{enum:["draft","missing"]}});
             const background=objective.trialContext?.filter(text=>objective.unassigned?.includes(text))??[];
             const checked=reviewAdvice({answer},locale==="vi",
-              value=>declinesWork(value) || mentionsOffer(value,product) || proposesOutreach(value),[request,...background].join("\n"),record.profile,undefined,null);
+              value=>declinesWork(value) || mentionsOffer(value,product) || proposesOutreach(value),[request,...background].join("\n"),taskProfile,undefined,null);
             const result={key,source,deliverable:checked.decision,ownerRevision,task:objective.calls.at(-1).id,
               warnings:checked.replaced?.length?["unverified_reference"]:status==="draft"?[]:["incomplete"]};
             save({...objective,answers:correction?objective.answers.map(a=>a.key===key?result:a):[...objective.answers,result]});
@@ -544,9 +548,9 @@ export function localObjectives(http,execute) {
           "Là CEO, chỉ đánh giá theo goal và các góp ý ownerRevision theo thứ tự, ưu tiên thay đổi mới nhất của chủ cho từng phần. Không tự thêm tiêu chí. Không yêu cầu giá, thời hạn hay cam kết ngoài phạm vi. Đọc từng bản nháp trong deliverable. Trong decision viện dẫn chi tiết cụ thể để đánh giá từng phần. Không tự đặt yêu cầu còn thiếu. Trong risks nêu chi tiết cần xác minh, nhất là tính năng vượt phạm vi product. Trong next đề xuất một kiểm tra nội bộ. Với proposedTest chỉ đánh giá thiết kế và tiêu chí đạt có quan sát được không. Việc chạy thử và kết quả nằm ngoài phạm vi đánh giá.":
           "As CEO judge each output only against goal and its ownerRevision in order, latest change taking precedence. Do not add requirements or demand unstated prices, deadlines or promises. Read the actual drafts in deliverable. In decision cite a specific detail to assess each output. In risks flag any unsupported claims about the product. In next suggest one internal check. For proposedTest assess design only. Is the pass condition observable? Execution and results are outside this review."):
         "You are editing a future plan before launch. Preserve the approved product scope. Address the founder in every recommendation. Assign internal work only to the founder. Never delegate to customers. For separate review, the owner checks records privately. Never request sharing, copying or uploading them. Do not assume staff or dates. Leave out all financial analysis. A quote is never evidence of a sale, payment or revenue. No conclusions about profit or expense purpose. The supplied quote is authoritative for its stated scope. Never repeat JSON keys. Customer questions are requests, not facts. Leave amounts in the source panel. Never infer costs or dependencies from external references. Do not repeat draft errors or unconfirmed requests. No launch or outreach has started. In decision write a proposed action starting with a verb. In risks identify a concrete issue within the draft content. In next write the first check for the owner. Never report on actual progress, success, failure or number of existing customers.",
-        {goal,product:record.profile.product,preview,distribution,experiment:film && !film.warnings.length?film.next:undefined,results:objective.answers.map(reviewInput)},["decision","risks","next"],undefined,buyer?.schema??actions?.schema);
+        {goal,product:taskProfile.product,preview,distribution,experiment:film && !film.warnings.length?film.next:undefined,results:objective.answers.map(reviewInput)},["decision","risks","next"],undefined,buyer?.schema??actions?.schema);
       const unsupported=value=>offer(value) || (preview && exceedsPreview(value)) || ((distribution || roles.includes("draft")) && proposesOutreach(value));
-      const summary=reviewSummary(buyer?buyer.resolve(proposedSummary):proposedSummary,record.profile.locale==="vi",unsupported,goal,record.profile,roles);
+      const summary=reviewSummary(buyer?buyer.resolve(proposedSummary):proposedSummary,record.profile.locale==="vi",unsupported,goal,taskProfile,roles);
       return save({...objective,status:"review",summary,finishedAt:Date.now()});
     } catch(error) {
       if (active.signal.aborted && !closed) {

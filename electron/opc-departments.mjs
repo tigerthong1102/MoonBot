@@ -112,12 +112,14 @@ export async function privatePlan(ask,job,profile) {
   const split=openParts(job.goal);
   if (!split || Object.keys(split.parts).length<job.roles.length) return;
   const {parts,constraints}=split;
-  const skills=[...["operations","marketing"].filter(k=>objectiveContract(k,profile).ready),"draft"];
+  const skills=job.independent?["draft"]:[...["operations","marketing"].filter(k=>objectiveContract(k,profile).ready),"draft"];
   const vi=profile.locale==="vi";
   const labels=vi?{operations:"kiểm thử",draft:"soạn thảo",marketing:"quảng bá",context:"bối cảnh"}:{};
   const choices=new Map([...skills,"context"].map(k=>[labels[k]??k,k]));
   const fields=Object.fromEntries(Object.keys(parts).map(k=>[k,{enum:[...choices.keys()]}]));
-  const prompt=vi?
+  const prompt=job.independent?(vi?
+    "Chọn soạn thảo cho từng việc viết hoặc phân tích. Chọn bối cảnh cho dữ liệu nền và việc không hỗ trợ. Tuân thủ constraints. Nêu cách làm và thông tin thiếu.":
+    "Use draft for writing or analysis and context for background or unsupported work. Respect constraints. Give the approach and any missing information."):vi?
     "Phân loại từng phần theo việc cần làm. Kiểm thử gồm rà soát và thử nghiệm với dữ liệu giả. Soạn thảo gồm viết và phân tích. Quảng bá chỉ cho giới thiệu sản phẩm. Bối cảnh chỉ cho thông tin nền, việc bị cấm hay ngoài khả năng. Mọi việc làm nội bộ. Tuân thủ constraints. Ghi thứ tự và lý do trong strategy, hỏi dữ liệu thiếu trong questions. Không suy diễn kết quả.":
     "As CEO assign each requested output once. Use operations for checks and experiments, marketing only for product promotion, draft for ordinary writing and analysis. Use context only for background, exclusions or unsupported work. Give a strategy explaining the order of work, then questions about missing inputs. All work stays private for owner review. Respect constraints. No assumptions about staff, customers or funds. No legal conclusions.";
   const clarification=job.inspectParts?(profile.locale==="vi"?

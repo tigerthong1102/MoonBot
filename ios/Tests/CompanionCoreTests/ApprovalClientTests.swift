@@ -457,6 +457,15 @@ final class ApprovalClientTests: XCTestCase {
         } catch is URLError {}
     }
 
+    func testPaidModelRefreshNeverSubstitutesAnotherRoute() throws {
+        let plan = try JSONDecoder().decode(CompanionClient.PlanUsage.self, from: Data(
+            #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":0,"pending":0,"remaining":100,"active":true,"models":["mini","other"]}"#.utf8
+        ))
+        XCTAssertEqual(plan.selectedModel("nano"), "")
+        XCTAssertEqual(plan.selectedModel(""), "")
+        XCTAssertEqual(plan.selectedModel("other"), "other")
+    }
+
     func testKenRejectsAmbiguousQuotesAndAllowsAnExhaustedBalanceForDisplay() throws {
         func decode(available: Int, remaining: Int, models: String = #""chosen""#) throws -> CompanyRecord {
             try JSONDecoder().decode(CompanyRecord.self, from: Data("""

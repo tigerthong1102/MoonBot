@@ -138,6 +138,9 @@ private fun PlanDraft(
     var failed by remember(loaded) { mutableStateOf(false) }
     var reply by remember { mutableStateOf("") }
     var current by remember(plan, loaded) { mutableStateOf(plan) }
+    LaunchedEffect(current.models, current.active) {
+        if (!current.active || model !in current.models) model = ""
+    }
     Text(plan.name + " · " + usageAmount(current.remaining, locale) + " / " + usageAmount(current.allowance, locale), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
     UsageValue(R.string.usage_available, usageAmount(current.availableNow, locale))
     UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))

@@ -36,7 +36,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     back.disabled = list.disabled = busy;
     text.readOnly = busy || (!!job && kind.value !== "chat");
     stop.hidden = !job || job.done;
-    send.disabled = form.hidden || busy || !!job?.done;
+    send.disabled = form.hidden || busy || !!job?.done || !model.value;
     model.disabled = busy;
     reset.hidden = !job && !busy && !text.value;
     reset.disabled = busy;
@@ -55,6 +55,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     busy = false;
     display();
   }
+  model.onchange = display;
   const names = { chat: "Trò chuyện", team: "Nhóm phân tích", sheet: "Báo cáo bảng tính" };
   function capture() {
     if (!job && !text.value && !output.textContent) return;
@@ -268,8 +269,8 @@ export function workPanel({ api, usd, refresh, bind }) {
       display();
       try {
         do {
-          if (model.value !== selected) throw new Error("Mô hình đã thay đổi. Vui lòng chọn lại.");
           progress.textContent = "Đang xử lý bước " + (active.step + 1) + "…";
+          if (model.value !== selected) throw new Error("Mô hình đã thay đổi. Vui lòng chọn lại.");
           const question = text.value;
           const stream = active.kind === "chat";
           let draft = "";

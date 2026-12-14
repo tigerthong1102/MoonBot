@@ -24,6 +24,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -242,6 +244,33 @@ class AndroidThreadNavigationTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText("USD 0.000042").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Refresh balance and usage").assertDoesNotExist()
         assertEquals("thread-fixture", scene.session.connection.value?.id)
+    }
+
+    @Test
+    fun accountUsageRequiresReselectionAfterPaidModelDisappears() {
+        val reads = AtomicInteger()
+        answerAction = {
+            val models = if (reads.getAndIncrement() == 0) """["mini","nano"]""" else """["mini"]"""
+            json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":{"period":"p","name":"Plus","end":1234,"allowance":100,"used":0,"pending":0,"remaining":100,"active":true,"models":$models}}""")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Balance and usage").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("nano").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("nano").performScrollTo().performClick()
+        compose.onNodeWithText("Message").performScrollTo().performTextInput("Keep this draft")
+        val draft = compose.onNodeWithText("Draft a reply using plan allowance")
+        val chat = compose.onNodeWithText("Chat · Plus", substring = true)
+        draft.assertIsEnabled()
+        chat.assertIsEnabled()
+        compose.onNodeWithText("Refresh balance and usage").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("nano").fetchSemanticsNodes().isEmpty() }
+        draft.assertIsNotEnabled()
+        chat.assertIsNotEnabled()
+        compose.onNodeWithText("Keep this draft").assertExists()
+        compose.onNodeWithText("mini").performScrollTo().performClick()
+        draft.assertIsEnabled()
+        chat.assertIsEnabled()
+        assertTrue(requests.none { it.path?.startsWith("/api/commercial-") == true })
     }
 
     @Test

@@ -116,7 +116,7 @@ private struct PlanDraft: View {
 
     var body: some View {
         let current = latest ?? plan
-        let model = current.models.contains(selected) ? selected : ""
+        let model = current.selectedModel(selected)
         Section {
             LabeledContent {
                 Text(verbatim: usageAmount(current.availableNow, locale: locale))
@@ -172,6 +172,8 @@ private struct PlanDraft: View {
             if !reply.isEmpty { Text(verbatim: reply).textSelection(.enabled) }
         } header: { Text(verbatim: plan.name) }
         .onChange(of: loaded) { latest = nil; failed = false }
+        .onChange(of: plan.models) { latest = nil }
+        .onChange(of: current.models) { selected = current.selectedModel(selected) }
         .onChange(of: plan.noticeAt) { latest = nil }
         .onChange(of: plan.used) { latest = nil }
         .onChange(of: plan.pending) { latest = nil }
@@ -180,6 +182,7 @@ private struct PlanDraft: View {
         .task(id: requestID) {
             guard let id = requestID, revision == session.clientRevision else { return }
             defer { if id == requestID { requestID = nil } }
+            guard !model.isEmpty else { return }
             if prior == nil { reply = "" }
             do {
                 try Task.checkCancellation()

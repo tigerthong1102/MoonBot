@@ -818,6 +818,10 @@ public struct CompanionClient: Sendable {
         public var noticeAt: Int? = nil
         public var availableNow: Int64 { active ? (spendable ?? remaining) : 0 }
 
+        public func selectedModel(_ choice: String) -> String {
+            active && models.contains(choice) ? choice : ""
+        }
+
         var valid: Bool {
             PlanWindow.valid(windows ?? [], available: availableNow, end: end)
                 && (spendable.map { $0 >= 0 && $0 <= remaining } ?? true)

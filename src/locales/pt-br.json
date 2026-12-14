@@ -1,4 +1,9 @@
 {
+  "kenGoal.trackDecision": "Acompanhar esta decisão",
+  "kenGoal.trackScope": "O acompanhamento vale para a resposta original do Ken. Você registra os resultados. Nada é enviado ou executado automaticamente.",
+  "kenGoal.confirmTracking": "Conferi os fatos. Iniciar acompanhamento",
+  "kenGoal.tracking": "Acompanhando sua decisão",
+  "kenGoal.adaptDirect": "O Ken usará seu resultado mais recente e o mesmo modelo em uma única chamada à IA local.",
   "kenGoal.draftRole": "Redação e análise",
   "kenGoal.unassigned": "Ken tratou estes trechos como contexto ou trabalho não disponível. Confira antes de aprovar.",
   "kenGoal.archiveChat": "Salvar conversa e iniciar nova pergunta (mantém os 5 itens mais recentes)",

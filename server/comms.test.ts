@@ -13,17 +13,18 @@ import { mentionedBots, normalizeGroupDefaultResponder, roomResponders } from ".
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { noHostContainerEnv } from "./testing/container-env.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
-import { workerPort } from "./testing/worker-port.ts";
+import { waitForFixtureServer } from "./testing/fixture-health.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
+import { freePortBlock } from "./testing/ports.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const FAKE_CLI = join(SERVER_DIR, "testing", "fake-acp-cli.ts");
 const TEST_CAPABILITY_KEY = "comms-test-capability-key-0123456789abcdef";
-const PORT = workerPort(18800, 10_000);
-const BASE = `http://127.0.0.1:${PORT}`;
+let base: string;
 // A fresh connection per request: a request sent on an idle kept-alive socket while the server's event loop is busy
 // (seconds, on a Windows runner) is reset when Node's keep-alive timeout fires before the server reads it (Node 24).
 const request = (path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) =>
-  fetch(`${BASE}${path}`, { ...init, headers: { ...init.headers, connection: "close" } });
+  fetch(`${base}${path}`, { ...init, headers: { ...init.headers, connection: "close" } });
 const SETTLED = "Your downstream room requests have settled.";
 const WOKE_WITH_RESULT = "woke after delegation: saw the result";
 const WOKE_WITHOUT_RESULT = "woke after delegation: no result";
@@ -385,10 +386,13 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       }),
     );
 
+    const port = await freePortBlock([0, 1], 18800, 10_000);
+    base = `http://127.0.0.1:${port}`;
     const env: NodeJS.ProcessEnv = {
       HOME: home,
       USERPROFILE: home,
-      OMB_PORT: String(PORT),
+      OMB_DISABLE_MODEL_MANIFEST_FETCH: "1", OMB_DISABLE_ANNOUNCEMENTS: "1",
+      OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1),
       OMB_TEST_INTERNAL_CAPABILITY_KEY: TEST_CAPABILITY_KEY,
       // The suite's shared compile cache (server/testing/setup.ts).
       ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
@@ -404,24 +408,15 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       env,
       stdio: ["ignore", "pipe", "pipe"],
     });
+    child.stdout!.resume();
     child.stderr!.on("data", (c) => (stderr += c));
 
-    const deadline = Date.now() + 20_000;
-    for (;;) {
-      try {
-        const res = await request("/api/health");
-        if (res.ok) break;
-      } catch {
-      }
-      if (Date.now() > deadline) throw new Error(`server never came up. stderr:\n${stderr}`);
-      if (child.exitCode !== null) throw new Error(`server exited ${child.exitCode}. stderr:\n${stderr}`);
-      await new Promise((r) => setTimeout(r, 150));
-    }
+    await waitForFixtureServer(child, base, hostTimeout(20_000), () => stderr);
     // The random starter can be Pixel, the name create-peer proposes, so pin this fixture's identity first.
     const starter = (await api("GET", "/api/bots")).body.bots[0];
     expect(starter).toBeDefined();
     expect((await api("PATCH", `/api/bots/${starter.id}`, { name: "Comms fixture starter" })).status).toBe(200);
-  }, 30_000);
+  }, hostTimeout(30_000));
 
   afterEach(() => rmSync(holdFile, { force: true }));
 

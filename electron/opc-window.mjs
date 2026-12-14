@@ -73,6 +73,11 @@ export function localCompanyWindow({ powerMonitor, language, unavailable, skin =
       contents.session.webRequest.onBeforeRequest({urls:["http://*/*","https://*/*","ws://*/*","wss://*/*"]}, (_details,done) => done({cancel:true}));
       contents.session.setPermissionRequestHandler((_wc,_permission,answer) => answer(false));
       contents.session.setPermissionCheckHandler(() => false);
+      if (!app.isPackaged) {
+        const {buildCompanyRenderer}=await import("../scripts/build-opc-renderer.mjs");
+        await buildCompanyRenderer();
+        if (current!==entry) return;
+      }
       const {openLocalCompany} = app.isPackaged ? await import("../dist-electron/opc-store.mjs") : await import("./opc-store.mjs");
       if (current !== entry) return;
       entry.store = openLocalCompany(join(app.getPath("userData"),"company-preview"),fetch,true);

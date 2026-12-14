@@ -29,7 +29,8 @@ export function financeReview(fields,answer,warnings) {
 }
 
 function requestsRecords(value) {
-  const text=value.normalize("NFKC").toLowerCase();
+  const text=value.normalize("NFKC").toLowerCase()
+    .replace(/\b(?:does|do|did|can|will|would|could|may|might) not provide\b|\b(?:doesn't|don't|didn't|cannot|can't) provide\b|(?:không|chưa) cung cấp/gu," ");
   return /\b(?:upload|share|send|attach|forward|submit|email|paste|provide)\b|(?:^|[^\p{L}])(?:gửi|đính kèm|tải lên|chia sẻ|cung cấp|chuyển tiếp|dán|nộp)(?!\p{L})/u.test(text) &&
     /\b(?:records?|receipts?|invoices?|ledgers?|documents?|files?|statements?|copies|copy|screenshots?|figures|it|them|these|those)\b|chứng từ|sổ sách|sổ (?:cái|gốc|quỹ)|hoá đơn|hóa đơn|biên lai|thu chi|bản sao|tài liệu|tệp|sao kê|số liệu|dữ liệu|hồ sơ|ảnh chụp|chúng|cho tôi/u.test(text);
 }

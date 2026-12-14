@@ -224,6 +224,34 @@ it("requires an explicit new selection when a worker tag has changed",()=>{
   expect(request).toHaveBeenCalledWith("kenApprove",expect.objectContaining({confirmedModels:{marketing:"new"}}));
 });
 
+it("does not assume blanks are zero or carry money across currencies",()=>{
+  const request=vi.fn();
+  const objective={id:"run",status:"accepted",roles:[],calls:[],answers:[],limit:2,model:"test"};
+  const goalUsage={accepted:1,rejected:0,failed:0,abandoned:0,calls:2,input:100,output:60,
+    correctionsCount:0,reused:0,ms:700,unknown:0};
+  const view=goalView({id:"co",revision:3,objective,goalUsage},{node,locale:"vi",request,t:k=>k});
+  const panel=[...view.querySelectorAll("details")].find(d=>d.querySelector("summary").textContent.includes("Chi phí mỗi"));
+  const [review,correction,manual,rate,subscription]=panel.querySelectorAll("input");
+  const save=panel.querySelector("button.ui-button");
+  expect(save.disabled).toBe(true);
+  review.value="10";
+  correction.value="0";
+  manual.value="15";
+  rate.value="100000";
+  subscription.value="0";
+  subscription.dispatchEvent(new Event("input",{bubbles:true}));
+  expect(save.disabled).toBe(false);
+  save.click();
+  expect(request).toHaveBeenCalledWith("kenCost",expect.objectContaining({objective:"run",revision:3,unit:"VND",
+    reviewMinutes:10,correctionMinutes:0,hourlyRate:100000,startupBotAllocation:0,tools:null}));
+  const unit=panel.querySelector("select");
+  unit.value="USD-cent";
+  unit.dispatchEvent(new Event("change",{bubbles:true}));
+  expect(rate.value).toBe("");
+  expect(subscription.value).toBe("");
+  expect(manual.value).toBe("15");
+});
+
 it.each(["savePlace","lookup"])("keeps an unsent plan through %s only within this company",async action=>{
   const {installCompany}=await import("../apps/ai-pilot/opc-ui.js");
   const panel=node("section");

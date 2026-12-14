@@ -48,16 +48,32 @@ export function customerEconomics({
     correctionMinutes = sum(correctionMinutes, task.correctionMinutes);
     if (task.correctionMinutes > 0) correctedTasks++;
   }
+  return {
+    ...counts, reviewMinutes, correctionMinutes, correctedTasks,
+    ...priceAcceptedWork({ accepted: counts.accepted, reviewMinutes, correctionMinutes,
+      hourlyRate, manualMinutesPerOutcome, costs: { knownSubtotal }, missing: [...unknown] }),
+  };
+}
+
+export function priceAcceptedWork({ accepted, reviewMinutes, correctionMinutes, hourlyRate,
+  manualMinutesPerOutcome = null, costs, missing = [] }) {
+  units(accepted);
+  if (hourlyRate !== null) units(hourlyRate);
+  const unknown = new Set(missing);
   const laborMinutes = sum(reviewMinutes, correctionMinutes);
-  include("labor", timeCost(laborMinutes, hourlyRate));
+  let knownSubtotal = 0;
+  for (const [category, amount] of Object.entries({ ...costs, labor: timeCost(laborMinutes, hourlyRate) })) {
+    if (amount === null) unknown.add(category);
+    else knownSubtotal = sum(knownSubtotal, amount);
+  }
   const total = unknown.size ? null : knownSubtotal;
-  const perAccepted = total === null || !counts.accepted ? null : roundCostUp(BigInt(total), counts.accepted);
+  const perAccepted = total === null || !accepted ? null : roundCostUp(BigInt(total), accepted);
   const manualCost = manualMinutesPerOutcome === null ? null : timeCost(manualMinutesPerOutcome, hourlyRate);
   return {
-    ...counts, reviewMinutes, correctionMinutes, correctedTasks, knownSubtotal, unknown: [...unknown],
+    knownSubtotal, unknown: [...unknown],
     total, perAccepted, manualCost,
-    estimatedMinutesSaved: manualMinutesPerOutcome === null || !counts.accepted ? null :
-      units(manualMinutesPerOutcome * counts.accepted) - laborMinutes,
+    estimatedMinutesSaved: manualMinutesPerOutcome === null || !accepted ? null :
+      units(manualMinutesPerOutcome * accepted) - laborMinutes,
     estimatedSavingsPerOutcome: perAccepted === null || manualCost === null ? null : manualCost - perAccepted,
   };
 }

@@ -299,6 +299,25 @@ it("stops without an inference or public lookup when local capacity is exhausted
   expect(sources).toEqual([]);
 });
 
+it("retires an outdated estimate after an extra model reply and keeps cost inputs out of prompts",async()=>{
+  const {store,execute,calls}=await setup();
+  const first=(await store.run(execute)).data;
+  const accepted=(await store.run({...execute,revision:first.revision,action:"kenAccept",checkedFacts:true})).data;
+  const saved=(await store.run({...execute,revision:accepted.revision,action:"kenCost",unit:"USD-cent",
+    reviewMinutes:2,correctionMinutes:0,hourlyRate:300,manualMinutesPerOutcome:null,
+    startupBotAllocation:87654,aiSubscriptionAllocation:null,infrastructure:null,tools:0})).data;
+  expect(saved.objective.costReview.estimate).toMatchObject({knownSubtotal:87664,perAccepted:null});
+  const turn={...execute,action:"kenMeet",target:"ken",question:"What is the cheapest experiment?",
+    limit:execute.limit+1,revision:saved.revision};
+  const reused=(await store.run(turn)).data;
+  expect(reused.objective.costReview.estimate.knownSubtotal).toBe(87664);
+  const fresh=(await store.run({...turn,revision:reused.revision,question:"What is the story about?"})).data;
+  expect(fresh.objective.costReview).toBeUndefined();
+  expect(fresh.objective.previousCostReview.inputs.startupBotAllocation).toBe(87654);
+  expect(fresh.goalUsage).toMatchObject({calls:7,reused:1});
+  expect(JSON.stringify(calls)).not.toContain("87654");
+});
+
 it("keeps the approved segment visible and in the next pitch brief without an extra call",async()=>{
   const {store,execute,plan,calls}=await setup();
   let request=execute;

@@ -1,3 +1,4 @@
+import {reviewCost} from "../apps/ai-pilot/opc-ken-history.mjs";
 import {campaignForTest,audienceTest,buyerQuestion,buyerQuestionsFor,pitchTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
 import {buyerStep,openTurn,checkTask,discuss,finishTurn} from "./opc-room.mjs";
 import {companyLocation,localBrief,requiresLocalReview} from "./opc-jurisdiction.mjs";
@@ -107,6 +108,7 @@ export function localObjectives(http,execute) {
         check(action==="kenReject" || (body.checkedFacts===true && !objective.answers.some(a=>a.warnings?.length)),"opc_invalid");
         return save({...objective,status:action==="kenAccept"?"accepted":"rejected",reviewedAt:Date.now()});
       }
+      if (action==="kenCost") return save(reviewCost(record,body));
       if (action==="kenTrack") return save(checkTask(objective,body));
       if (action==="kenMeasure") return save({...objective,measurements:observe(objective,body)});
       const planning=action==="kenPlan",correcting=action==="kenCorrect";
@@ -126,7 +128,7 @@ export function localObjectives(http,execute) {
           objective.source===record.profile.updatedAt && body.model===objective.model && body.limit===objective.limit+2 &&
           canRevise(objective,body.role) && plain(body.feedback,300),"opc_invalid");
         correction={role:body.role,feedback:body.feedback,at:Date.now()};
-        objective={...objective,limit:body.limit,correction,status:"running",summary:null};
+        objective={...objective,limit:body.limit,correction,correctionCount:(objective.correctionCount??0)+1,status:"running",summary:null};
       }
       else if (planning) {
         const {roles,goal,model}=body;
@@ -199,7 +201,8 @@ export function localObjectives(http,execute) {
           (planning?objective.calls.map(c=>c.id):objective.answers.map(a=>a.task)):[objective.calls[objective.autoTeam && !objective.reuse?1:0].id],startedAt:Date.now(),status:"running"};
         if (meeting) call.roomTurn=objective.room.length;
         if (dependency) call.dependsOn.push(...[dependency].flat());
-        save({...objective,digest:objective.digest??installed.digest,calls:[...objective.calls,call]});
+        save({...objective,previousCostReview:objective.costReview??objective.previousCostReview,costReview:undefined,
+          digest:objective.digest??installed.digest,calls:[...objective.calls,call]});
         const result=await query(http,"chat",signal,{model,format:format(keys,constraints),stream:false,think:false,
           options:{num_ctx:4096,num_predict:objective.autoTeam?outputBudget(keys,constraints):768,temperature:0},messages});
         current();

@@ -101,9 +101,10 @@ export function DevicesPage() {
   const blocked = policy ? t("policy.managedBy", { organization: policy }) : null;
   const companion = ctx.here ? c.state ?? polled : null;
 
+  const companionLoaded = companion != null;
   const tailscaleRouteOn = companion?.routes?.tailscale?.on === true;
   useEffect(() => {
-    if (!ctx.here) return;
+    if (!ctx.here || !companionLoaded) return;
     const probe = companionBridge()?.probeTailscale;
     if (typeof probe !== "function") return;
     const read = () => {
@@ -120,7 +121,7 @@ export function DevicesPage() {
     if (!tailscaleRouteOn) read();
     window.addEventListener("focus", onFocus);
     return () => { probeRevision.current++; window.removeEventListener("focus", onFocus); };
-  }, [ctx.here, tailscaleRouteOn]);
+  }, [ctx.here, companionLoaded, tailscaleRouteOn]);
 
   const network = ctx.here ? privateNetwork(companion, problem, tailscaleRouteOn ? null : probedTailscale) : null;
 

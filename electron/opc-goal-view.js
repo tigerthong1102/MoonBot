@@ -1,5 +1,6 @@
 import {canRevise} from "./opc-revisions.js";
 import {filmPlayer} from "./opc-animation.js";
+import {companySelect} from "./opc-select.js";
 import {objectiveContract,specialistIds} from "../apps/ai-pilot/opc-objective.js";
 
 let en,vi;
@@ -12,6 +13,44 @@ export function goalText(locale,code) {
   const key=code==="opc_research_failed"?"kenGoal.researchFailed":code;
   if (!key?.startsWith("kenGoal.")) return;
   return (locale==="vi"?vi[key]:undefined)??en[key];
+}
+
+export function localModelPicker({node,t,api}) {
+  const select=companySelect(t("kenGoal.installedModel"));
+  const refresh=node("button",t("kenGoal.refreshLocal")),status=node("p");
+  status.setAttribute("role","status");
+  refresh.className="ui-button";
+  refresh.type="button";
+  const changed=()=>select.dispatchEvent(new Event("input",{bubbles:true}));
+  async function load() {
+    refresh.disabled=true;
+    select.lock();
+    status.textContent=t("loading");
+    const previous=select.value;
+    changed();
+    try {
+      const rows=await (await api("opc",{action:"localModels"})).json();
+      const options=[{label:t("kenGoal.chooseLocal"),value:""},...rows.map(({id,available})=>({
+        label:available?id:id+" · "+t("kenGoal.localUnavailable"),value:id,disabled:!available,
+      }))];
+      if (previous && !rows.some(row=>row.id===previous))
+        options.push({label:previous+" · "+t("kenGoal.localUnavailable"),value:previous,disabled:true});
+      select.update(options,previous);
+      status.textContent=!rows.length?t("kenGoal.localEmpty"):previous && !selected()?t("kenGoal.localUnavailable"):"";
+    } catch {
+      status.textContent=t("kenGoal.localOffline");
+    } finally {
+      refresh.disabled=false;
+      changed();
+    }
+  }
+  function selected() {
+    return select.disabled || select.selectedOptions[0]?.disabled ? "" : select.value;
+  }
+  refresh.onclick=load;
+  select.onchange=()=>{if (selected()) status.textContent="";};
+  void load();
+  return {select,refresh,status,selected};
 }
 
 export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
@@ -76,7 +115,10 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   for (const previous of data.previousGoals??[]) {
     const history=node("details");
     history.append(node("summary",t("kenGoal.archived")+" · "+previous.goal));
-    for (const answer of previous.answers) line(names[answer.key],answer.deliverable,history);
+    for (const answer of previous.answers) {
+      line(names[answer.key],answer.deliverable,history);
+      line(t("kenGoal.verified"),answer.exact,history);
+    }
     line(t("kenGoal.previous"),previous.summary?.decision,history);
     for (const m of previous.measurements??[]) line(t("kenGoal.reported"),t("kenGoal."+m.metric)+" · "+m.actual+"/"+m.target+" · "+m.source,history);
     history.append(node("p",previous.model+" · "+previous.calls.length+" "+t("kenGoal.calls")));
@@ -84,18 +126,19 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
   }
   if (!o) {
     if (data.paused || data.stale) return node("p",t("kenGoal.resume"));
-    const goal=node("textarea"),model=node("input");
+    const goal=node("textarea");
     goal.value=profile.goal;
     goal.maxLength=400;
-    model.placeholder="name:tag";
     const description=node("label",t("kenGoal.goal"));
     description.append(goal);
-    const field=node("label",t("installedModel"));
+    const {select:model,refresh,status,selected}=localModelPicker({node,t,api});
+    const field=node("label",t("kenGoal.installedModel"));
     field.append(model);
     box.append(description,field,node("p",t("kenGoal.quoteDisclosure")));
     box.append(node("p",t("kenGoal.scope")));
-    const auto=button(t("kenGoal.auto"),()=>launch("kenPlan",{autoTeam:true,goal:goal.value.trim(),model:model.value.trim()}));
+    const auto=button(t("kenGoal.auto"),()=>launch("kenPlan",{autoTeam:true,goal:goal.value.trim(),model:selected()}));
     const checks=new Map();
+    field.after(refresh,status);
     for (const key of specialistIds) {
       const contract=objectiveContract(key,profile);
       const title=names[key]+" · "+(key==="research"?t("kenGoal.n8n"):contract.fields.filter(k=>profile[k] && !["updatedAt","locale"].includes(k)).map(k=>t(k==="goal"?"goalField":k)||k).join(", "));
@@ -106,11 +149,13 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     box.append(node("p",t("kenGoal.local")));
     const plan=button(t("kenGoal.ask"),()=>{
       const roles=specialistIds.filter(k=>checks.get(k).checked);
-      void launch("kenPlan",{roles,model:model.value.trim(),goal:goal.value.trim(),publicResearch:roles.includes("research")});
+      void launch("kenPlan",{roles,model:selected(),goal:goal.value.trim(),publicResearch:roles.includes("research")});
     });
     const update=()=>{
-      auto.disabled=model.disabled || model.selectedOptions?.[0]?.disabled || !model.value.trim() || !goal.value.trim();
-      plan.disabled=!model.value.trim() || !goal.value.trim() || ![...checks.values()].some(c=>c.checked);};
+      const unavailable=!selected() || !goal.value.trim();
+      auto.disabled=unavailable;
+      plan.disabled=unavailable || ![...checks.values()].some(c=>c.checked);
+    };
     box.oninput=update;
     update();
     return box;

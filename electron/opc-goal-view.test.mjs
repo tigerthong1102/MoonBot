@@ -65,6 +65,77 @@ it("keeps Stop focused, sends the latest revision and ignores polls after comple
   }
 });
 
+it.each(["en","vi"])("lists the full local inventory, retains the explicit pick and never auto-switches in %s",async locale=>{
+  const {companyText}=await import("../apps/ai-pilot/opc-copy.js");
+  const t=companyText(locale),request=vi.fn();
+  const rows=Array.from({length:513},(_,i)=>({id:"org/qwen:"+i,available:i!==0}));
+  const api=vi.fn(async()=>({json:async()=>rows}));
+  const profile={locale,goal:"Plan a launch",audience:"Studios",product:"Calendar",consent:true};
+  const view=goalView({id:"company",profile,revision:2},{node,t,request,locale,api});
+  document.body.append(view);
+  try {
+    const select=view.querySelector(":scope > label select");
+    const control=label=>Array.from(view.querySelectorAll("button")).find(b=>b.textContent===label);
+    const auto=control(goalText(locale,"kenGoal.auto"));
+    const refresh=control(goalText(locale,"kenGoal.refreshLocal")),plan=control(goalText(locale,"kenGoal.ask"));
+    await vi.waitFor(()=>expect(select.options.length).toBe(514));
+    expect(api).toHaveBeenCalledExactlyOnceWith("opc",{action:"localModels"});
+    expect(select.value).toBe("");
+    expect(select.options[1].disabled).toBe(true);
+    expect(select.options[1].textContent).toContain(goalText(locale,"kenGoal.localUnavailable"));
+    const role=view.querySelector('input[type="checkbox"]:not(:disabled)');
+    role.checked=true;
+    role.dispatchEvent(new Event("input",{bubbles:true}));
+    expect(plan.disabled).toBe(true);
+    expect(auto.disabled).toBe(true);
+    const chosen=rows.at(-1).id;
+    const trigger=view.querySelector(":scope > label [data-select-trigger]");
+    expect(trigger.getAttribute("aria-label")).toBe(goalText(locale,"kenGoal.installedModel"));
+    trigger.dispatchEvent(new KeyboardEvent("keydown",{key:"End",bubbles:true}));
+    await vi.waitFor(()=>expect(document.querySelector('[role="listbox"]')).toBeTruthy());
+    document.querySelector('[role="listbox"]').dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
+    await vi.waitFor(()=>expect(trigger.textContent).toContain(chosen));
+    expect(plan.disabled).toBe(false);
+    expect(auto.disabled).toBe(false);
+    rows.reverse();
+    refresh.click();
+    expect(plan.disabled).toBe(true);
+    expect(auto.disabled).toBe(true);
+    await vi.waitFor(()=>expect(plan.disabled).toBe(false));
+    expect(select.value).toBe(chosen);
+    expect(request).not.toHaveBeenCalled();
+    auto.click();
+    expect(request).toHaveBeenCalledWith("kenPlan",expect.objectContaining({model:chosen,autoTeam:true}));
+    request.mockClear();
+    plan.click();
+    expect(request).toHaveBeenCalledWith("kenPlan",expect.objectContaining({model:chosen}));
+    api.mockRejectedValueOnce(new Error("offline"));
+    refresh.click();
+    await vi.waitFor(()=>expect(view.textContent).toContain(goalText(locale,"kenGoal.localOffline")));
+    expect(select.value).toBe(chosen);
+    expect(plan.disabled).toBe(true);
+    expect(auto.disabled).toBe(true);
+    rows.shift();
+    refresh.click();
+    await vi.waitFor(()=>expect(refresh.disabled).toBe(false));
+    expect(select.value).toBe(chosen);
+    expect(select.selectedOptions[0].disabled).toBe(true);
+    expect(plan.disabled).toBe(true);
+    expect(auto.disabled).toBe(true);
+    expect(request).toHaveBeenCalledTimes(1);
+  } finally {view.remove();}
+});
+
+it("shows the reviewed quote in history after the company changes its price",()=>{
+  const previousGoals=[{goal:"Reply",model:"local",calls:[],answers:[{key:"sales",deliverable:"Our original reply",exact:"$20 per seat"}]}];
+  const objective={status:"blocked",reason:"opc_research_failed",calls:[],answers:[]};
+  const view=goalView({previousGoals,objective,profile:{quote:"$40 per seat"}},{node,locale:"en",t:key=>key});
+  const history=view.querySelector("details").textContent;
+  expect(history).toContain("Our original reply");
+  expect(history).toContain("$20 per seat");
+  expect(history).not.toContain("$40 per seat");
+});
+
 function node(tag, text = "") {
   const element = document.createElement(tag);
   element.textContent = text;

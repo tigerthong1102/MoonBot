@@ -35,7 +35,7 @@ vi.mock("./mascot-clock", () => ({ usePrefersReducedMotion: () => f.reduced }));
 vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => f.advanced }));
 vi.mock("./onboarding/ConnectAi", async () => {
   const { createElement: h } = await import("react");
-  return { ConnectAiDialog: ({ onClose }: { onClose: () => void }) => h("div", { "data-connect-ai": "", onClick: onClose }) };
+  return { ConnectAiDialog: ({ onClose, preferredId }: { onClose: () => void; preferredId?: string }) => h("div", { "data-connect-ai": preferredId ?? "", onClick: onClose }) };
 });
 vi.mock("./onboarding/welcome-ai", () => ({ useWelcomeAi: () => null }));
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
@@ -182,7 +182,21 @@ describe("in the chat (Simple mode)", () => {
     await show();
     await act(async () => { host.querySelector<HTMLElement>('[data-helper-step="ai"]')!.click(); });
     expect(host.querySelector("[data-connect-ai]")).not.toBeNull();
+    await act(async () => { host.querySelector<HTMLElement>("[data-connect-ai]")!.click(); });
+    expect(chips()[0]).toBe("ai");
+    f.state = { ...f.state, instances: [claude(true)] };
+    await show();
+    expect(chips()).not.toContain("ai");
     expect(f.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("opens an eligible model directly and hides blocked options", async () => {
+    const provider = { ...claude(false), install: { docsUrl: "https://example.test" } };
+    f.state = { ...f.state, instances: [provider, { ...provider, driverKind: "codex", instanceId: "blocked", readOnly: true }] };
+    await show();
+    expect(host.querySelector('[aria-label="Connect ChatGPT"]')).toBeNull();
+    await act(async () => { host.querySelector<HTMLElement>('[aria-label="Connect Claude"]')!.click(); });
+    expect(host.querySelector("[data-connect-ai]")?.getAttribute("data-connect-ai")).toBe("claude");
   });
 
   it("never counts OpenCode's free model as the person's own AI", async () => {

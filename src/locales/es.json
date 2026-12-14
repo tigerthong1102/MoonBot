@@ -7164,6 +7164,8 @@
   "onboarding.meet.setupLater": "Configurar más tarde",
   "onboarding.meet.connectAi": "Conectar una IA",
   "onboarding.meet.sendCode": "Enviar código",
+  "helperIntro.followup.noAi": "Conecta tu cuenta de IA o un modelo local para que pueda responder.",
+  "helperIntro.chip.ai": "Conectar un modelo",
   "onboarding.meet.orConnect": "O conecta con",
   "onboarding.meet.emailSignup": "Registrarse con correo electrónico",
   "onboarding.meet.connectNamed": "Conectar {name}",

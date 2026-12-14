@@ -4447,6 +4447,8 @@
   "onboarding.meet.setupLater": "बाद में सेट अप करें",
   "onboarding.meet.connectAi": "AI जोड़ें",
   "onboarding.meet.sendCode": "कोड भेजें",
+  "helperIntro.followup.noAi": "जवाब पाने के लिए अपना AI खाता या कोई लोकल मॉडल जोड़ें।",
+  "helperIntro.chip.ai": "मॉडल जोड़ें",
   "onboarding.meet.orConnect": "या इनसे कनेक्ट करें",
   "onboarding.meet.emailSignup": "ईमेल से साइन अप करें",
   "onboarding.meet.connectNamed": "{name} जोड़ें",

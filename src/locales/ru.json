@@ -7905,6 +7905,8 @@
   "onboarding.meet.setupLater": "Настроить позже",
   "onboarding.meet.connectAi": "Подключить ИИ",
   "onboarding.meet.sendCode": "Отправить код",
+  "helperIntro.followup.noAi": "Подключите свой аккаунт ИИ или локальную модель, чтобы я мог отвечать.",
+  "helperIntro.chip.ai": "Подключить модель",
   "onboarding.meet.orConnect": "Или подключите",
   "onboarding.meet.emailSignup": "Регистрация по электронной почте",
   "onboarding.meet.connectNamed": "Подключить {name}",

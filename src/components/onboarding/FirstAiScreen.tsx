@@ -20,7 +20,6 @@ import { aiRuns, useWelcomeAi } from "./welcome-ai";
 
 const MASCOT_SIZE = 72;
 
-// Account, CLI and key setup use different flows. Only advertise a route the server offers.
 const shortcuts = [
   { name: "Gemini", drivers: ["antigravityAgent", "geminiAgent"] },
   { name: "Grok", drivers: ["grokAgent", "grokBuild"] },
@@ -114,9 +113,9 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
               const label = t("onboarding.meet.connectNamed", { name });
               return (
                 <button key={name} type="button" title={label} aria-label={label} aria-haspopup="dialog"
-                  className="flex h-9 items-center gap-1.5 rounded-full border border-hairline px-3 text-[13px] font-medium text-ink transition-colors hover:bg-ink/[0.06]"
+                  className="ui-button ui-button-pill"
                   onClick={() => setDialog({ preferredId: instance.instanceId })}>
-                  <InstanceProviderMark instance={instance} size={14} />
+                  <InstanceProviderMark instance={instance} size={16} />
                   {name}
                 </button>
               );

@@ -38,11 +38,14 @@ export async function assemble(ask,goal,profile,outcome) {
     finance:/đối chiếu (?:dòng tiền|thu chi|sổ)|\breconcile\b/u,
     operations:/quy trình|vận hành|\b(?:workflow|sop)\b/u,
   };
-  const selected=available.filter(k=>k===choice.lead || choice[k]==="use" || explicit[k].test(request));
+  const requested=available.filter(k=>k===choice.lead || choice[k]==="use" || explicit[k].test(request));
+  const production=requested.includes("film");
+  const separateOps=explicit.operations.test(request) || /kiểm thử|chất lượng|kiểm định|\b(?:qa|operations|quality|test cases)\b/u.test(request);
+  const selected=requested.filter(k=>k!=="operations" || !production || separateOps);
   const missing=selected.filter(k=>k!=="film" && !objectiveContract(k,profile).ready);
   const roles=selected.filter(k=>!missing.includes(k));
   const ordered=["research","film",...specialistIds.filter(k=>k!=="research")].filter(k=>roles.includes(k));
-  return {roles:ordered,lead:choice.lead,missing,found,source:ordered.includes("research")?source:null};
+  return {roles:ordered,lead:ordered.includes(choice.lead)?choice.lead:ordered[0],missing,found,source:ordered.includes("research")?source:null};
 }
 
 export async function roster(http,signal,roles,model,digest) {

@@ -18,6 +18,12 @@ const businesses={
   sponsorship:["Sponsored episodes","Tìm nhà tài trợ cho từng tập"],
 };
 
+const checks={
+  rights:["Which rights are cleared for a private preview?","Đã xác nhận quyền nào để chiếu thử riêng?"],
+  audience:["Who can authorize a purchase in the test group?","Ai trong nhóm thử có quyền quyết định mua?"],
+  brief:["What would the buyer need in a written quote?","Người mua cần thấy những gì trong báo giá?"],
+};
+
 export async function produceShort(ask,brief,reference,baseline,variable) {
   const warnings=[];
   let response;
@@ -28,12 +34,13 @@ export async function produceShort(ask,brief,reference,baseline,variable) {
     const key=edit?variable:"review";
     const revision=await ask("film",edit?
       "Rewrite only the selected caption for the approved test. Keep the same story, use at most six words and make it different from the baseline.":
-      "The existing film is fixed. Suggest a review question for this experiment. No claims of actual income or results.",
-      {...brief,baseline,variable},[key],reference?.task);
+      "Keep the film unchanged. Choose the most useful check for this experiment: rights, audience or brief.",
+      {...brief,baseline,variable},[key],reference?.task,edit?undefined:{review:{enum:Object.keys(checks)}});
     if (edit) {
       if (response[key]===revision[key].trim().normalize("NFC")) warnings.push("unverified_reference");
       response[key]=revision[key];
-    } else response.review=revision.review;
+    } else if (Object.hasOwn(checks,revision.review)) response.review=checks[revision.review][Number(brief.locale==="vi")];
+    else warnings.push("unverified_reference");
   } else response=await ask("film",
     "Direct a silent original animated fable. A tiny firefly or paper plane carries light across a dark ocean, nearly loses it in a storm, then lights a lighthouse or a constellation. Choose the hero, ending, color palette and one business hypothesis. Invent a distinctive emotional reason for this journey. Write a poetic title (at most four words) and three short connected story captions in opening, turn and endingLine (at most eight words each). Avoid headings, scene descriptions, brands, famous characters and real people. For licensing choose a story that a distributor might license. For sponsorship consider brand fit. For commissions consider client briefs. In Vietnamese use đom đóm for firefly, máy bay giấy for paper plane. No claims of actual income, distribution or rights.",
     {...brief,reference:reference?.evidence},keyList,reference?.task,
@@ -49,4 +56,27 @@ export async function produceShort(ask,brief,reference,baseline,variable) {
   return {warnings,film:{palette,hero,ending,captions,business},deliverable:captions.join("\n"),
     basis:(vi?"Giả thuyết doanh thu · ":"Revenue hypothesis · ")+businesses[business][Number(vi)],
     next:response.review??tests[business][Number(vi)],evidence:reference?.evidence};
+}
+
+export function buyerReview(film,vi) {
+  const risks={
+    rights:["Clear the rights to the visuals and music before sharing.","Cần kiểm tra quyền sử dụng hình ảnh và nhạc trước khi chia sẻ."],
+    fit:["A positive internal review does not establish buyer demand.","Phản hồi nội bộ chưa chứng minh có khách muốn mua."],
+    cost:["Include production time, AI, revisions and distribution when checking the margin.","Khi tính phần còn lại, hãy trừ chi phí thời gian sản xuất, AI, chỉnh sửa và phân phối."],
+  };
+  const follow={
+    commission:["Ask which brief they want priced.","Hỏi khách muốn nhận báo giá cho yêu cầu sản xuất nào."],
+    licensing:["Ask which territory and term they want quoted.","Hỏi bên phân phối muốn nhận báo giá cho khu vực và thời hạn sử dụng nào."],
+    sponsorship:["Ask which audience and deliverables the sponsor would pay for.","Hỏi nhãn hàng muốn tiếp cận nhóm nào và sẵn sàng trả tiền cho hạng mục nào."],
+  };
+  const index=Number(vi);
+  return {
+    schema:{risks:{enum:Object.keys(risks)}},
+    resolve({risks:key}) {
+      if (!Object.hasOwn(risks,key)) throw new Fault(409,"opc_local_failed");
+      return {decision:tests[film.film.business][index],risks:risks[key][index],next:follow[film.film.business][index]+
+        (vi?" Chờ yêu cầu báo giá trước khi làm thêm. Chỉ ghi nhận tiền thu sau khi đối chiếu thanh toán.":
+          " Wait for a quote request before producing more. Record cash received only after verifying payment.")};
+    },
+  };
 }

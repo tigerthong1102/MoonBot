@@ -42,10 +42,13 @@ export async function discuss(job,ask) {
     draft:privateRole?undefined:item.deliverable.slice(0,800)}:undefined;
   const film=job.answers.find(a=>a.key==="film" && !a.warnings.length);
   const context=target==="ken"?{decision:job.summary.decision,
-    existingFilm:film?{title:film.film.captions[0],test:film.next}:undefined,
+    existingFilm:film?{title:film.film.captions[0],next:job.summary.next}:undefined,
     outcome:job.measurements?.at(-1)?.gap,check:job.locality?.check}:undefined;
   const reply=await ask(target,
-    "Reply as target. All listed drafts already exist. Reuse them. Give the cheapest next test, responsible role and observable evidence of willingness to pay where relevant. Never report contact, compliance or income. No publication or spending.",
+    "Reply as target. All listed drafts already exist. Reuse them. Give the cheapest next test, responsible role and observable evidence of willingness to pay where relevant. Never report contact, compliance or income. No publication or spending. An internal screening measures quality only. A buyer test requires owner permission and a real buyer. Never request a contract before showing a preview. Keep the answer within 26 words.",
     {target,question,tasks,shared,own,context},["answer"],item?.task);
+  if (target==="ken" && film && shared.at(-1)?.answer.trim()===reply.answer.trim()) {
+    return job.summary.decision+" "+job.summary.next;
+  }
   return reply.answer;
 }

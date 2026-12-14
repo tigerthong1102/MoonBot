@@ -20,6 +20,16 @@ class ModelRulesTest {
     private val saved = ModelSelection("codex", "gpt-5", effort = "medium")
 
     @Test
+    fun `changing provider requires a real chat selection when the default is blank`() {
+        for (blank in listOf("", "  ")) {
+            val provider = instance("other", default = blank, options = listOf("chat" to "Chat"))
+            val draft = ModelRules.defaultsFor(provider, saved)
+            assertFalse(ModelRules.canApply(true, false, provider, draft, saved))
+            assertTrue(ModelRules.canApply(true, false, provider, draft.copy(model = "chat"), saved))
+        }
+    }
+
+    @Test
     fun `inventory outside the chat transport is visible but unavailable`() {
         val provider = codex.copy(models = codex.models.copy(otherModels = listOf(ModelOption("speech", "Speech"))))
         assertEquals("speech", ModelRules.modelChoices(provider, saved.model).last().id)

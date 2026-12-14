@@ -359,6 +359,79 @@ describe("free OpenRouter models", () => {
     }
   });
 
+  it("keeps non-text routes out of chat, including free routes with tools", async () => {
+    const rows = [
+      { id: "vendor/music:free", name: "Music", supported_parameters: ["tools"], architecture: { output_modalities: ["audio"] } },
+      { id: "vendor/vision", name: "Image input", architecture: { input_modalities: ["image"], output_modalities: ["text"] } },
+      { id: "vendor/chat", name: "Chat", architecture: { input_modalities: ["text"], output_modalities: ["text", "image"] } },
+      { id: "vendor/legacy", name: "Legacy" },
+    ];
+    const { bodies } = stubOpenRouter({ freeTier: true, rows });
+    const instance = await openRouterInstance(fixtureKey());
+    try {
+      expect(instance.models.default).toBe("");
+      expect(instance.models.options.map(row => row.id)).toEqual(["vendor/chat", "vendor/legacy"]);
+      expect(instance.models.otherModels?.map(row => row.id)).toEqual(["vendor/music:free", "vendor/vision"]);
+      await expect(instance.generateText!("hello", { model: "vendor/vision" })).rejects.toThrow(/choose a chat model/i);
+      expect(bodies).toEqual([]);
+    } finally { await instance.dispose(); }
+  });
+
+  it("does not revive a saved batch route during discovery or after an omitted or failed listing", async () => {
+    const model = "vendor/b:batch";
+    const waiting = gate();
+    const { bodies } = stubOpenRouter({ freeTier: false, rows: [{ id: "vendor/chat", name: "Chat" }], modelsReady: waiting.ready });
+    const instance = await createOpenRouter(fixtureKey(), { model });
+    try {
+      expect(instance.models.default).toBe("");
+      await expect(instance.generateText!("hello", { model })).rejects.toThrow(/choose a chat model/i);
+      waiting.release();
+      await instance.startupModelRefresh;
+      expect(instance.models.default).toBe("");
+      expect(instance.models.options.map(row => row.id)).toEqual(["vendor/chat"]);
+      vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 503 }));
+      await instance.refreshModels?.();
+      expect(instance.models.default).toBe("");
+      expect(instance.models.options).toEqual([]);
+      await expect(instance.generateText!("hello", { model })).rejects.toThrow(/choose a chat model/i);
+      await expect(instance.generateText!("hello", { model: "vendor/unknown:batch" })).rejects.toThrow(/choose a chat model/i);
+      expect(bodies).toEqual([]);
+    } finally { waiting.release(); await instance.dispose(); }
+  });
+
+  it("keeps a known audio-only pin disabled on empty refresh and allows a later text capability", async () => {
+    const rows: Row[] = [{ id: "vendor/audio", name: "Audio", architecture: { output_modalities: ["audio"] } }];
+    const { bodies } = stubOpenRouter({ freeTier: false, rows });
+    const instance = await openRouterInstance(fixtureKey(), { model: "vendor/audio" });
+    try {
+      rows.length = 0;
+      await instance.refreshModels?.();
+      expect(instance.models.default).toBe("");
+      await expect(instance.generateText!("hello", { model: "vendor/audio" })).rejects.toThrow(/choose a chat model/i);
+      expect(bodies).toEqual([]);
+      rows.push({ id: "vendor/audio", name: "Now text", architecture: { output_modalities: ["text"] } });
+      await instance.refreshModels?.();
+      expect(instance.models.default).toBe("vendor/audio");
+    } finally { await instance.dispose(); }
+  });
+
+  it.each([true, false])("keeps the newest account refresh when an older request completes late (success %s)", async ok => {
+    stubOpenRouter({ freeTier: false, rows: [] });
+    const instance = await openRouterInstance(fixtureKey());
+    const waiting = gate();
+    try {
+      vi.mocked(fetch).mockImplementationOnce(async () => {
+        await waiting.ready;
+        return ok ? Response.json({ data: [{ id: "vendor/old" }] }) : new Response(null, { status: 503 });
+      }).mockResolvedValueOnce(Response.json({ data: ok ? [] : [{ id: "vendor/new" }] }));
+      const older = instance.refreshModels!();
+      await instance.refreshModels!();
+      waiting.release();
+      await older;
+      expect(instance.models.options.map(row => row.id)).toEqual(ok ? [] : ["vendor/new"]);
+    } finally { waiting.release(); await instance.dispose(); }
+  });
+
   it("keeps today's default and order for a paid key", async () => {
     stubOpenRouter({ freeTier: false });
     const instance = await openRouterInstance(fixtureKey());

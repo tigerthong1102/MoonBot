@@ -95,9 +95,7 @@ struct AgentProfileView: View {
         guard modelsLoaded, current.busy != true,
               let selectedInstance, selectedInstance.snapshot.isAvailable
         else { return false }
-        guard selectedInstance.models.otherModels?.contains(where: { $0.id == selectedModelID }) != true else { return false }
-        let modelIsOffered = selectedModelID == selectedInstance.models.default
-            || selectedInstance.models.options.contains { $0.id == selectedModelID }
+        let modelIsOffered = selectedInstance.models.chatChoices(includeDefault: !session.isMobileAccount).contains(selectedModelID)
         let effortIsOffered = selectedEffort.map(effortLevels.contains) ?? true
         return modelIsOffered && effortIsOffered && modelDraft != savedModel
     }
@@ -137,9 +135,7 @@ struct AgentProfileView: View {
                             }
 
                             let choices = selectedModelChoices
-                            let offered = Set(selectedInstance?.models.options.map(\.id) ?? []).union(
-                                session.isMobileAccount ? [] : [selectedInstance?.models.default ?? ""]
-                            ).subtracting(selectedInstance?.models.otherModels?.map(\.id) ?? [])
+                            let offered = selectedInstance?.models.chatChoices(includeDefault: !session.isMobileAccount) ?? []
                             Group {
                                 if choices.count > 12 {
                                     NavigationLink {
@@ -510,6 +506,15 @@ struct AgentProfileView: View {
         voice = bot.voice ?? ""
         speakReplies = bot.speakReplies == true
         baseline = ProfileFormSnapshot(bot: bot)
+    }
+}
+
+extension ModelCatalog {
+    func chatChoices(includeDefault: Bool) -> Set<String> {
+        var ids = Set(options.map(\.id))
+        if includeDefault { ids.insert(self.default) }
+        ids.subtract(otherModels?.map(\.id) ?? [])
+        return ids.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 }
 

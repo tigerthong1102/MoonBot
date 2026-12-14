@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { deferred } from "../testing/deferred.ts";
 import { anthropicAccount, shareCatalogRefresh } from "./account-catalog.ts";
 import { GrokDriver } from "./grok.ts";
 
@@ -25,7 +26,7 @@ it("collects every Anthropic page and preserves supported default and local addi
 });
 
 it("shares overlapping loads and permits a fresh lookup after a failure", async () => {
-  const first = Promise.withResolvers<void>();
+  const first = deferred();
   const load = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValueOnce(undefined);
   const refresh = shareCatalogRefresh(load);
   const pending = refresh();
@@ -38,7 +39,7 @@ it("shares overlapping loads and permits a fresh lookup after a failure", async 
 });
 
 it("ignores late Anthropic results after a newer empty listing, including offline fallback", async () => {
-  const late = Promise.withResolvers<Response>();
+  const late = deferred<Response>();
   const http = vi.fn().mockReturnValueOnce(late.promise)
     .mockResolvedValueOnce(Response.json({ data: [] })).mockRejectedValueOnce(new Error("offline"));
   vi.stubGlobal("fetch", http);

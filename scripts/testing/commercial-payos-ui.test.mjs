@@ -246,3 +246,29 @@ it("confirms a single Paddle readback for the reviewed event and observed attemp
   const { subject, confirm, attempts } = writes()[0].body;
   assert.deepEqual([subject, confirm, attempts], [id, "retryPayment:" + id, 16]);
 });
+
+it("distinguishes funded current periods from a renewal shortfall in the founder dashboard", async () => {
+  const live = { status: "funded", committed: 10000000, renewals: 70000000, shortfall: 500000, headroom: 0 };
+  const app = await mount(profile({ admin: true }), dashboard({
+    exposure: { live, plans: [], contracts: [], customers: 1, failures: [], funding: 10000000, usage: { recent: 0 } },
+  }));
+  const admin = document.getElementById("admin");
+  await vi.waitFor(() => assert.match(admin.textContent, /Dự phòng gia hạn \$70/));
+  assert.match(admin.textContent, /Còn thiếu \$0.5 /);
+  assert.match(admin.textContent, /Kỳ đã mua vẫn dùng được/);
+  const check = [...admin.querySelectorAll("button")].find((b) => b.textContent === "Kiểm tra vốn và gia hạn");
+  app.setAdmin({ live: { ...live, status: "unknown", headroom: null, shortfall: null } });
+  check.click();
+  await vi.waitFor(() => assert.match(admin.textContent, /Chưa xác minh được số dư/));
+  assert.doesNotMatch(admin.textContent, /Còn thiếu \$0.5|Trần toàn thời gian|undefined/);
+});
+
+it("alerts the founder about excess exposure separately from the customer's hold", async () => {
+  await mount(profile({ admin: true }), dashboard({
+    holds: [{ held: 2500, observed: 25000 }, { held: 2000, observed: null }, { held: 3000 }],
+  }));
+  const root = document.getElementById("admin");
+  await vi.waitFor(() => assert.match(root.textContent, /vượt khoản giữ \$0\.0225\./));
+  assert.match(root.textContent, /Chưa trừ phần vượt vào hạn mức khách/);
+  assert.doesNotMatch(root.textContent, /NaN/);
+});

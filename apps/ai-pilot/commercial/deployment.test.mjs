@@ -1,107 +1,24 @@
-import { routeFixture } from "./inference-fixture.mjs";
+import { setup, dollarFixture } from "./deployment-fixture.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
-import { verifyPayments } from "./deployment.mjs";
+import { deploymentCheck, verifyPayments } from "./deployment.mjs";
 import { preflight } from "./check-staging.mjs";
-import { config, fixture, id } from "./paddle-fixture.mjs";
-import { plans } from "./catalog.mjs";
+import { fixture, id } from "./paddle-fixture.mjs";
 import { models } from "./inference.mjs";
 
-function setup(environment) {
-  const c = {
-    ...config,
-    environment,
-    accounts: "https://accounts.example.org",
-    owners: ["a", "b", "c"],
-    admin: "d",
-    notification: id("ntfset"),
-    clientToken: (environment === "live" ? "live_" : "test_") + "fake",
-    workspace: randomUUID(),
-    guardrail: randomUUID(),
-  };
-  const env = {
-    PADDLE_ENVIRONMENT: environment,
-    PADDLE_API_KEY: "pdl_" + (environment === "live" ? "live" : "sdbx") + "_apikey_fixture",
-    PADDLE_WEBHOOK_SECRET: "pdl_" + c.notification + "_" + "x".repeat(32),
-    OPENROUTER_MANAGEMENT_KEY: "fixture",
-    STARTUPBOT_AI_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString("base64"),
-  };
-  const notification = {
-    id: c.notification,
-    active: true,
-    type: "url",
-    api_version: 1,
-    traffic_source: "platform",
-    include_sensitive_fields: false,
-    destination: c.origin + "/webhooks/paddle",
-    endpoint_secret_key: env.PADDLE_WEBHOOK_SECRET,
-    subscribed_events:
-      "transaction.completed transaction.payment_failed transaction.past_due transaction.updated subscription.created subscription.updated subscription.past_due subscription.activated subscription.paused subscription.resumed subscription.canceled adjustment.created adjustment.updated"
-        .split(" ")
-        .map((name) => ({ name })),
-  };
-  const http = async (raw, init) => {
-    assert.equal(init.method, "GET");
-    const url = new URL(raw);
-    if (url.host === "openrouter.ai") {
-      assert.equal(environment, "sandbox");
-      if (url.pathname.endsWith("/models"))
-        return Response.json({
-          data: models.map((id) => ({
-            id,
-            canonical_slug: id + "-2025-04-14",
-            context_length: 32000,
-            pricing: routeFixture(id).endpoints[0].pricing,
-          })),
-        });
-      if (url.pathname.endsWith("/endpoints")) {
-        const id = models.find((m) => url.pathname.includes(m));
-        return Response.json({ data: routeFixture(id, id === models[0] ? "Azure" : "OpenAI") });
-      }
-      if (url.pathname.includes("/guardrails/"))
-        return Response.json({
-          data: {
-            id: c.guardrail,
-            policy_type: "model_availability",
-            config: { allowed_providers: ["openai"], allowed_models: models.map((m) => m + "-2025-04-14") },
-          },
-        });
-      if (url.pathname.endsWith("/budgets/lifetime"))
-        return Response.json({ data: { workspace_id: c.workspace, limit_usd: 1, reset_interval: null } });
-      if (url.pathname.endsWith("/keys")) return Response.json({ data: [] });
-    }
-    assert.equal(url.host, environment === "sandbox" ? "sandbox-api.paddle.com" : "api.paddle.com");
-    if (url.pathname === "/notification-settings/" + c.notification) return Response.json({ data: notification });
-    for (const p of plans) {
-      const { price, product } = c[p.id];
-      if (url.pathname === "/products/" + product)
-        return Response.json({
-          data: {
-            id: product,
-            status: "active",
-            name: p.name,
-            custom_data: { startupbot: p.id },
-            tax_category: "saas",
-          },
-        });
-      if (url.pathname === "/prices/" + price)
-        return Response.json({
-          data: {
-            id: price,
-            status: "active",
-            product_id: product,
-            billing_cycle: { interval: "month", frequency: 1 },
-            unit_price: { amount: String(p.amount), currency_code: "USD" },
-            tax_mode: "external",
-            quantity: { minimum: 1, maximum: 1 },
-          },
-        });
-    }
-    throw Error("unrecognized request");
-  };
-  return { c, env, notification, http };
-}
+test("staging requires the exact workspace policy before offering GPT-6 Luna", async () => {
+  const luna = "openai/gpt-6-luna";
+  const pin = "openai/gpt-6-luna-20260922";
+  const { c, env, http } = setup("sandbox", [pin]);
+  await assert.rejects(preflight(c, env, http), /policy_review/);
+  c.managedModels = [luna];
+  assert.deepEqual((await preflight(c, env, http)).routes, [luna]);
+  for (const policy of [[luna], [pin, pin], [pin, "other"], [luna + "-2025-04-14"]]) {
+    const f = setup("sandbox", policy);
+    await assert.rejects(preflight({ ...f.c, managedModels: [luna] }, f.env, f.http), /policy_review/);
+  }
+});
+
 for (const mode of ["sandbox", "live"])
   test(mode + " provider preflight is read only and cannot return a release decision", async () => {
     const { c, env, notification, http } = setup(mode);
@@ -260,4 +177,93 @@ test("only an explicit first-install check uses the initial rates", async () => 
   const result = await withPublishedCatalog(env, ["initial"], (catalog) => verifyPayments(c, env, http, catalog?.read().plans));
   assert.equal(result.revision, null);
   assert.equal(result.commercialGo, false);
+});
+
+test("merchant checks need no payment configuration or ledger and never infer approval from a domain", async () => {
+  const { env, http, live } = setup("live");
+  const run = () => deploymentCheck(["check-merchant"], env, http);
+  assert.deepEqual(await run(), { environment: "live", onboarding: "completed", commercialGo: false });
+  const path = "/verifications?verification_type=onboarding";
+  const [entry] = live[path];
+  for (const status of ["pending", "in_progress", "action_required", "in_review", "failed"]) {
+    live[path] = [{ ...entry, status }];
+    await assert.rejects(run(), new RegExp("merchant_" + status));
+  }
+  for (const rows of [[], [entry, entry], [{ ...entry, verification_type: "domain" }], [{ ...entry, status: "other" }]]) {
+    live[path] = rows;
+    await assert.rejects(run(), /merchant_unverified/);
+  }
+  await assert.rejects(deploymentCheck(["check-merchant", "create"], env, assert.fail), /check_only/);
+  await assert.rejects(deploymentCheck(["check-dollar"], setup("sandbox").env, assert.fail), /live_only/);
+  await assert.rejects(deploymentCheck(["check-merchant"], { ...env, PADDLE_API_KEY: "pdl_sdbx_apikey_fake" }, assert.fail), /paddle_environment/);
+  await assert.rejects(deploymentCheck(["check-merchant"], env, () => Response.json({
+    data: [entry], meta: { pagination: { has_more: true } },
+  })), /pagination_review/);
+});
+
+test("live checks require the checkout host, default link and active client token in the same account", async () => {
+  const { c, env, live, http } = setup("live");
+  const host = new URL(c.origin).hostname;
+  const domain = "/checkout-domains?domain=" + host;
+  for (const [path, value, reason] of [
+    [domain, [{ domain: "example.org", status: "approved" }], /domain_unapproved/],
+    [domain, [{ domain: "other." + host, status: "approved" }], /domain_unapproved/],
+    [domain, [{ domain: host, status: "in_review" }], /domain_unapproved/],
+    ["/settings/checkout-url", { default_url: c.origin + "/checkout?redirect=other" }, /checkout_destination/],
+    ["/client-tokens?status=active", [{ token: c.clientToken, status: "revoked" }], /client_token/],
+    ["/client-tokens?status=active", [{ token: "live_other", status: "active" }], /client_token/],
+  ]) {
+    const saved = live[path];
+    live[path] = value;
+    await assert.rejects(verifyPayments(c, env, http), reason);
+    live[path] = saved;
+  }
+});
+
+test("a separate USD 1 preflight reads the approved merchant, webhook, currency and single tax-inclusive item only", async (t) => {
+  const { c, env, live, notification, http, price, usd, item, rate, writeFileSync } = await dollarFixture(t);
+  const run = () => deploymentCheck(["check-dollar"], env, http);
+  assert.deepEqual(await run(), {
+    environment: "live", onboarding: "completed", commercialGo: false, transactionCreated: false,
+    price: { cents: 100, currency: "USD", recurring: false, taxIncluded: true },
+  });
+  for (const patch of [
+    { billing_cycle: { interval: "month" } }, { billing_cycle: undefined }, { trial_period: {} },
+    { product_id: c.plus.product }, { id: c.super.price }, { status: "archived" }, { tax_mode: "external" },
+    { unit_price: { amount: "101", currency_code: "USD" } }, { unit_price: { amount: "100", currency_code: "EUR" } },
+    { quantity: { minimum: 1, maximum: 2 } }, { unit_price_overrides: [{}] },
+  ]) {
+    live["/prices/" + price] = { ...rate, ...patch };
+    await assert.rejects(run(), /acceptance_price/);
+  }
+  live["/prices/" + price] = rate;
+  item.custom_data.startupbot = "plus";
+  await assert.rejects(run(), /acceptance_product/);
+  usd.minimum_payment_amount = "101";
+  await assert.rejects(run(), /dollar_unavailable/);
+  for (const plan of ["plus", "super", "ultra"]) {
+    writeFileSync(env.AI_CONFIG, JSON.stringify({ ...c, [plan]: undefined }));
+    await assert.rejects(run(), /acceptance_mapping/);
+  }
+  c.acceptance = c.plus;
+  writeFileSync(env.AI_CONFIG, JSON.stringify(c));
+  await assert.rejects(run(), /acceptance_mapping/);
+  notification.active = false;
+  await assert.rejects(run(), /notification_review/);
+});
+
+test("workspace mode checks the selected plan's endpoint before checkout", async () => {
+  const { c, env, http } = setup("sandbox", []);
+  delete c.managedModels;
+  const dynamic = async (raw, init) => {
+    const result = await http(raw, init);
+    if (!raw.endsWith("/models")) return result;
+    const { data } = await result.json();
+    return Response.json({ data: data.map(row => ({
+      ...row, architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+      supported_parameters: ["max_tokens"],
+    })) });
+  };
+  await assert.rejects(preflight(c, env, dynamic, undefined, () => [models[0]]), /model_unavailable/);
+  assert.deepEqual((await preflight(c, env, dynamic, undefined, () => [models[1]])).routes, models);
 });

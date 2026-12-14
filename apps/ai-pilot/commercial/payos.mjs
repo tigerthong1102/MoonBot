@@ -179,11 +179,11 @@ export function payosBilling(s, { api, origin, allowedOwners = [], beforeSale } 
       );
       const p = s.catalog.read().plans.find((p) => p.id === plan);
       check(enabledModels(s, p.models).length, "model_unavailable");
-      const c = s.order(owner, plan, revision);
+      const c = s.order(owner, plan, revision, null, amount);
       const code = randomInt(100000000000, 100000000000000);
       const now = Date.now(),
         expires = now + 15 * 60000;
-      s.run("UPDATE orders SET currency='VND',amount=?,state='dispatching' WHERE id=?", amount, c.orderId);
+      s.run("UPDATE orders SET state='dispatching' WHERE id=?", c.orderId);
       s.run(
         "INSERT INTO vn_payments(code,orderId,version,amount,status,created,expires) VALUES(?,?,?,?,'pending',?,?)",
         code,

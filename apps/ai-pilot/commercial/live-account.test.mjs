@@ -6,7 +6,7 @@ import { createHmac } from "node:crypto";
 import { Ledger } from "../ledger.mjs";
 import { accountServer, liveAccountServer } from "./account.mjs";
 import { setup } from "./deployment-fixture.mjs";
-import { fixture } from "./paddle-fixture.mjs";
+import { fixture, id } from "./paddle-fixture.mjs";
 import { periods } from "./periods.mjs";
 import { models } from "./inference.mjs";
 import { workEngine } from "./work.mjs";
@@ -73,6 +73,47 @@ function liveFixture(t) {
   };
   return { c, env, s, ai, funds, live, notification, start, serve, writes, upstream, drift };
 }
+
+test("delisted buyers keep history but cannot restart an expired Live subscription", async (t) => {
+  const { c, s, serve, writes, upstream } = liveFixture(t);
+  delete c.owners;
+  c.liveAccess = "verified";
+  const first = await serve();
+  const cookie = (await first.login("former")).headers.get("set-cookie").split(";")[0];
+  const { view } = await (await first.post("/account", cookie)).json();
+  s.run("UPDATE ai_controls SET paused=0");
+  const input = { view, plan: "plus", revision: 1 };
+  assert.equal((await first.post("/checkout", cookie, input)).status, 200);
+  c.liveAccess = "listed";
+  c.owners = ["a"];
+  const second = await serve();
+  const again = (await second.login("former")).headers.get("set-cookie").split(";")[0];
+  const pending = await (await second.post("/account", again)).json();
+  assert.equal(pending.accepting, true);
+  const resumed = await second.post("/checkout", again, { ...input, view: pending.view });
+  assert.equal((await resumed.json()).url, upstream.t.checkout.url);
+  assert.deepEqual(writes, ["/customers", "/transactions"]);
+  upstream.t.billing_period = {
+    starts_at: new Date(Date.now() - 32 * 86400000).toISOString(),
+    ends_at: new Date(Date.now() - 2 * 86400000).toISOString(),
+  };
+  await first.payments.reconcile(upstream.t.id);
+  upstream.sub.status = "canceled";
+  await first.payments.refresh(s.contract("former"));
+  assert.ok(s.restartable(s.contract("former")));
+  const profile = await (await second.post("/account", again)).json();
+  assert.equal(profile.state, "canceled");
+  assert.equal(profile.payments.length, 1);
+  assert.equal(profile.restart, true);
+  upstream.t.id = id("txn", 2);
+  upstream.t.checkout.url = c.origin + "/checkout?_ptxn=" + upstream.t.id;
+  const result = await second.post("/checkout", again, { ...input, view: profile.view });
+  assert.equal(result.status, 409);
+  assert.equal((await result.json()).error, "checkout_restricted");
+  assert.equal(profile.accepting, false);
+  assert.equal(s.get("SELECT count(*) n FROM orders").n, 1);
+  assert.deepEqual(writes, ["/customers", "/transactions"]);
+});
 
 test("Live requires a reviewed origin, published prices, provider funding and separate buyer identities", async (t) => {
   const { s, c, env, ai, start, live, notification } = liveFixture(t);

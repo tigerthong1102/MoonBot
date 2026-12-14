@@ -328,10 +328,12 @@ function createAccount(
         return user;
       };
       const user = await authorize();
-      if (path === "/account")
+      if (path === "/account") {
+        const contract = s.contract(owner);
+        const managed = contract?.subscription && !s.restartable(contract);
         return json({
           environment: s.environment,
-          accepting: accepting(),
+          accepting: accepting() && (!live || !!managed || config.owners.canCheckout(owner)),
           payos: vn?.view(owner),
           ...account(s, owner),
           view,
@@ -341,6 +343,7 @@ function createAccount(
 
           code: live ? undefined : s.referrals.code(owner),
         });
+      }
       if (path === "/admin") {
         if (owner !== config.admin) throw new Fault(403, "admin_only");
         if (body.action === "funding") {

@@ -12,12 +12,19 @@ function audience(s, config) {
   if (everyone) check(owners === undefined, "live_accounts");
   else check(liveAccess === "listed" && Array.isArray(owners) && owners.length &&
     owners.every((id) => identity(id) && id !== admin) && new Set(owners).size === owners.length, "live_accounts");
+  const enrolled = (id) => identity(id) && id !== admin && (everyone || owners.includes(id));
   // The issuer verifies email and ownership on each request. Existing customers
   // must still be able to access their contracts if registration is restricted.
   return {
     includes(id) {
-      return identity(id) && id !== admin && (everyone || owners.includes(id) ||
+      return enrolled(id) || (identity(id) && id !== admin &&
         !!s.get("SELECT 1 FROM ai_contracts WHERE owner=?", id));
+    },
+    canCheckout(id) {
+      if (enrolled(id)) return true;
+      if (!identity(id) || id === admin) return false;
+      const prior = s.contract(id);
+      return prior?.state === "pending" && !prior.subscription && (!!prior.url || prior.phase === "pending");
     },
     map(fn) {
       return s.all("SELECT id FROM users WHERE id<>?", admin).map(({ id }) => fn(id));
@@ -81,10 +88,16 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
       ...payments,
       preflight,
       async checkout(owner, email, plan, authorize, revision) {
+        check(owners.canCheckout(owner), "checkout_restricted");
         canDeliver(owner);
         const prior = s.contract(owner);
         await preflight(plan, owner, prior?.state === "pending" && prior.url ? "resume" : "checkout");
-        return payments.checkout(owner, email, plan, confirmDelivery(owner, authorize), revision);
+        const confirm = confirmDelivery(owner, authorize);
+        return payments.checkout(owner, email, plan, async () => {
+          const user = await confirm();
+          check(owners.canCheckout(owner), "checkout_restricted");
+          return user;
+        }, revision);
       },
       async manage(owner, action, plan, authorize, revision) {
         if (action === "change") {

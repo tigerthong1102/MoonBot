@@ -263,7 +263,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     const personal = method === "POST" && /^\/api\/bots\/([\da-fA-F-]{36})\/personal-(quote|messages)$/.exec(path);
     const scopedSend = method === "POST" && /^\/api\/bots\/([\da-fA-F-]{36})\/scoped-messages$/.exec(path);
     if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
-    const commercialDraft = path==="/api/commercial-draft" || path==="/mobile/commercial-draft";
+    const commercialWork = path==="/api/commercial-work" || path==="/mobile/commercial-work";
+    const commercialDraft = commercialWork || path==="/api/commercial-draft" || path==="/mobile/commercial-draft";
     const hasBody = method === "PATCH" || (method === "POST" && (commercialDraft || path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = hasBody ? await readObject(req) : {};
     const scope = (personal || scopedSend) ? {account:body?.account,historyGeneration:body?.historyGeneration,
@@ -368,6 +369,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           ledger.requireOpen(owner);
           if (initialGeneration!==historyGeneration(owner)) throw new Fault(409,"history_changed");
         };
+        if (commercialWork) return json(200,await settings.commercial.work(owner,body,authorize));
         return json(200,await settings.commercial.draft(owner,body,authorize));
       }
       if (preflight) {

@@ -91,11 +91,39 @@ export function inferenceFixture(store) {
       if (options.reject)
         return openRouter(async () => Response.json({ error: { code: 429 } }, { status: 429 }))(path, key, body);
       if (options.interrupt) throw new Error("timeout");
+      if (body.stream) {
+        const packet = (fields) => "data: " + JSON.stringify({ id, model: body.model, ...fields }) + "\n\n";
+        return new Response(
+          packet({ choices: [{ delta: { content: "Hello" } }] }) +
+            (options.truncated
+              ? ""
+              : packet({
+                  choices: [{ delta: { content: "!" }, finish_reason: "stop" }],
+                  usage: { cost: 0.0000033 },
+                }) + "data: [DONE]\n\n"),
+          { headers: { "Content-Type": "text/event-stream" } },
+        );
+      }
       return {
         id,
         model: body.model,
         usage: { cost: options.noCost ? undefined : 0.0000033, is_byok: false },
-        choices: [{ message: { content: "Draft" } }],
+        choices: [
+          {
+            message: body.tools
+              ? {
+                  content: null,
+                  tool_calls: [
+                    {
+                      id: "call_1",
+                      type: "function",
+                      function: { name: options.tool ?? "summarize_column", arguments: "{}" },
+                    },
+                  ],
+                }
+              : { content: options.reply ?? "Draft" },
+          },
+        ],
       };
     }
     if (path.startsWith("generation?")) {

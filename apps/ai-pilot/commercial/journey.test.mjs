@@ -88,3 +88,52 @@ for (const plan of plans)
     await post("/logout", buyer);
     assert.equal((await draft()).status, 401);
   });
+
+test("stream authorization is refreshed with the issuer before any text is relayed", async (t) => {
+  const { s, ai } = inferenceFixture();
+  let revoked = false;
+  const client = {
+    verifyOTP: async () => ({ accountToken: "qa" }),
+    me: async () => {
+      if (revoked) throw Object.assign(Error(), { status: 401 });
+      return { id: "a", email: "a@example.org" };
+    },
+  };
+  const server = accountServer(
+    s,
+    { origin: config.origin, owners: ["a", "b", "c"], admin: "admin" },
+    {},
+    ai,
+    client,
+  );
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => {
+    server.close();
+    s.db.close();
+  });
+  let cookie = "",
+    view;
+  const post = (path, body = {}) =>
+    fetch("http://127.0.0.1:" + server.address().port + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", origin: config.origin, cookie },
+      body: JSON.stringify({ ...body, view }),
+    });
+  cookie = (await post("/login", { email: "a@example.org" })).headers.get("set-cookie").split(";")[0];
+  view = (await (await post("/account")).json()).view;
+  ai.work = async (owner, body, authorize, emit) => {
+    await authorize();
+    revoked = true;
+    await emit("private");
+    await authorize();
+  };
+  const response = await post("/work", {
+    stream: true,
+    kind: "chat",
+    operation: "step",
+    period: s.active("a").id,
+  });
+  assert.equal(response.status, 401);
+  assert.doesNotMatch(await response.text(), /private/);
+});

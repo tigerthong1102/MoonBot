@@ -1,3 +1,5 @@
+import { receiveChat } from "./streaming.mjs";
+import { workEngine } from "./work.mjs";
 import { providerOperations, stagingBudget } from "./provider-operations.mjs";
 import { randomUUID } from "node:crypto";
 import { seal, open } from "../mobile-sessions.mjs";
@@ -35,6 +37,7 @@ export function openRouter(http = fetch) {
         throw new RejectedCompletion(503, "router_" + response.status);
     }
     if (!response.ok) throw new Fault(503, "router_" + response.status);
+    if (path === "chat/completions" && body?.stream) return response;
     return response.json();
   };
 }
@@ -293,13 +296,10 @@ export function inference(s, config, api = openRouter()) {
         models.includes(model),
       "invalid_draft",
     );
-    check(!sandbox || owners.includes(owner), "staging_only");
-    const g = s.active(owner);
-    s.catalog.permitted(g, model);
-    await confirmRoute(api, model, (await api("models")).data);
-    const limits = { model, maxOutput: 768, maxPromptUsdPerMillion: 1, maxOutputUsdPerMillion: 2 };
-    const body = boundedRequest(
+    return generate(
+      owner,
       {
+        id,
         model,
         messages: [
           {
@@ -314,25 +314,50 @@ export function inference(s, config, api = openRouter()) {
           },
         ],
       },
-      limits,
-      owner,
+      authorize,
     );
+  }
+  async function generate(owner, { id, model, ...content }, authorize, record, onDelta) {
+    check(models.includes(model), "model_unavailable");
+    check(!sandbox || owners.includes(owner), "staging_only");
+    const g = s.active(owner);
+    s.catalog.permitted(g, model);
+    await confirmRoute(api, model, (await api("models")).data);
+    const limits = { model, maxOutput: 768, maxPromptUsdPerMillion: 1, maxOutputUsdPerMillion: 2 };
+    const body = boundedRequest({ model, ...content }, limits, owner);
     Object.assign(body.provider, { only: ["OpenAI"], allow_fallbacks: false, data_collection: "deny" });
+    if (onDelta) Object.assign(body, { stream: true, stream_options: { include_usage: true } });
     const amount = maximumCost(body, limits);
+    if (record) check(amount <= 16536, "invalid_work");
     await authorize();
     if (sandbox) await stagingBudget(api, management, workspace);
     const k = keyRow(g.id) ?? (await provision(g));
     const key = await verified(g, k, model);
     await authorize();
     check(keyRow(g.id)?.state === "ready");
-    s.reserve(owner, g.id, id, model, amount, k.cap);
+    s.reserve(owner, g.id, id, model, amount, k.cap, record);
     let response;
     try {
       response = await api("chat/completions", key, body);
+      if (onDelta) {
+        response = await receiveChat(response, model, onDelta, (generation) => {
+          check(/^gen-[A-Za-z0-9_-]{1,200}$/.test(generation), "pending_reconciliation");
+          s.ledger.tx(() => {
+            s.run("INSERT INTO ai_evidence VALUES(?,?,?,NULL,NULL,NULL)", owner, id, generation);
+            // Keep recovery from racing the final usage frame. The provider timeout is 45 seconds.
+            s.run("INSERT INTO ai_retries VALUES(?,?,0,?)", owner, id, Date.now() + 60000);
+          });
+        });
+        s.run("UPDATE ai_retries SET nextAt=? WHERE owner=? AND request=?", Date.now() + 8000, owner, id);
+      }
     } catch (error) {
       if (error instanceof RejectedCompletion) {
-        s.ledger.settle(owner, id, "rejected-" + randomUUID(), 0);
-        s.audit("rejected", id, error.message);
+        s.ledger.tx(() => {
+          s.ledger.settleInTransaction(owner, id, "rejected-" + randomUUID(), 0, {}, false);
+          s.run("INSERT INTO ai_rejected_steps SELECT * FROM ai_steps WHERE owner=? AND request=?", owner, id);
+          s.run("DELETE FROM ai_steps WHERE owner=? AND request=?", owner, id);
+          s.audit("rejected", id, error.message);
+        });
       }
       throw error;
     }
@@ -340,7 +365,7 @@ export function inference(s, config, api = openRouter()) {
       typeof response.id === "string" && /^gen-[A-Za-z0-9_-]{1,200}$/.test(response.id),
       "pending_reconciliation",
     );
-    s.run("INSERT INTO ai_evidence VALUES(?,?,?,NULL,NULL,NULL)", owner, id, response.id);
+    if (!onDelta) s.run("INSERT INTO ai_evidence VALUES(?,?,?,NULL,NULL,NULL)", owner, id, response.id);
     check(
       [model, canonical(model)].includes(response.model) && response.usage?.is_byok !== true,
       "pending_reconciliation",
@@ -354,12 +379,20 @@ export function inference(s, config, api = openRouter()) {
       );
     }
     const reply = response.choices?.[0]?.message?.content;
-    check(typeof reply === "string" && reply.length, "pending_reconciliation");
+    const calls = body.tools ? response.choices?.[0]?.message?.tool_calls : undefined;
+    check((typeof reply === "string" && reply.length) || Array.isArray(calls), "pending_reconciliation");
     try {
-      return { reply, cost: await reconcile(owner, id) };
+      return { reply, ...(calls ? { calls } : {}), cost: await reconcile(owner, id) };
     } catch {
-      return { reply, pending: true };
+      return { reply, ...(calls ? { calls } : {}), pending: true };
     }
   }
-  return { draft, disable, recover, reconcile, ...providerOperations(s, api, management, workspace, reconcile) };
+  return {
+    work: workEngine(s, master, generate),
+    draft,
+    disable,
+    recover,
+    reconcile,
+    ...providerOperations(s, api, management, workspace, reconcile),
+  };
 }

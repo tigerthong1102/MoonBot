@@ -15,7 +15,7 @@ export function goalText(locale,code) {
 // Read only the local inventory. Selection never calls a model or changes the app default.
 export function localModelPicker({node,t,api}) {
   const select=node("select");
-  const refresh=node("button",t("refreshLocal")),status=node("p");
+  const refresh=node("button",t("kenGoal.refreshLocal")),status=node("p");
   status.setAttribute("role","status");
   refresh.className="ui-button";
   refresh.type="button";
@@ -27,17 +27,17 @@ export function localModelPicker({node,t,api}) {
     changed();
     try {
       const rows=await (await api("opc",{action:"localModels"})).json();
-      const placeholder=node("option",t("chooseLocal"));
+      const placeholder=node("option",t("kenGoal.chooseLocal"));
       placeholder.value="";
       const options=rows.map(({id,available})=>{
-        const option=node("option",available?id:id+" · "+t("localUnavailable"));
+        const option=node("option",available?id:id+" · "+t("kenGoal.localUnavailable"));
         option.value=id;
         option.disabled=!available;
         return option;
       });
       const missing=previous && !rows.some(row=>row.id===previous);
       if (missing) {
-        const option=node("option",previous+" · "+t("localUnavailable"));
+        const option=node("option",previous+" · "+t("kenGoal.localUnavailable"));
         option.value=previous;
         option.disabled=true;
         options.push(option);
@@ -45,9 +45,9 @@ export function localModelPicker({node,t,api}) {
       select.replaceChildren(placeholder,...options);
       select.value=previous;
       select.disabled=false;
-      status.textContent=!rows.length?t("localEmpty"):previous && !selected()?t("localUnavailable"):"";
+      status.textContent=!rows.length?t("kenGoal.localEmpty"):previous && !selected()?t("kenGoal.localUnavailable"):"";
     } catch {
-      status.textContent=t("localOffline");
+      status.textContent=t("kenGoal.localOffline");
     } finally {
       refresh.disabled=false;
       changed();
@@ -137,7 +137,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     const description=node("label",t("kenGoal.goal"));
     description.append(goal);
     const {select:model,refresh,status,selected}=localModelPicker({node,t,api});
-    const field=node("label",t("installedModel"));
+    const field=node("label",t("kenGoal.installedModel"));
     field.append(model);
     box.append(description,field,node("p",t("kenGoal.disclosure")));
     const checks=new Map();

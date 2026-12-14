@@ -76,12 +76,12 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
   try {
     const select=view.querySelector(":scope > label select");
     const control=label=>Array.from(view.querySelectorAll("button")).find(b=>b.textContent===label);
-    const refresh=control(t("refreshLocal")),plan=control(goalText(locale,"kenGoal.ask"));
+    const refresh=control(goalText(locale,"kenGoal.refreshLocal")),plan=control(goalText(locale,"kenGoal.ask"));
     await vi.waitFor(()=>expect(select.options.length).toBe(514));
     expect(api).toHaveBeenCalledExactlyOnceWith("opc",{action:"localModels"});
     expect(select.value).toBe("");
     expect(select.options[1].disabled).toBe(true);
-    expect(select.options[1].textContent).toContain(t("localUnavailable"));
+    expect(select.options[1].textContent).toContain(goalText(locale,"kenGoal.localUnavailable"));
     const role=view.querySelector('input[type="checkbox"]:not(:disabled)');
     role.checked=true;
     role.dispatchEvent(new Event("input",{bubbles:true}));
@@ -100,7 +100,7 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
     expect(request).toHaveBeenCalledWith("kenPlan",expect.objectContaining({model:chosen}));
     api.mockRejectedValueOnce(new Error("offline"));
     refresh.click();
-    await vi.waitFor(()=>expect(view.textContent).toContain(t("localOffline")));
+    await vi.waitFor(()=>expect(view.textContent).toContain(goalText(locale,"kenGoal.localOffline")));
     expect(select.value).toBe(chosen);
     expect(plan.disabled).toBe(true);
     rows.shift();

@@ -20,6 +20,12 @@ function mentionsOffer(value,product) {
   }
   return /miễn phí|giảm giá|chiết khấu|tặng kèm|\b(free|discount|complimentary|guaranteed)\b/iu.test(text);
 }
+function requestsRecords(value) {
+  const text=value.normalize("NFKC").toLowerCase()
+    .replace(/\b(?:does|do|did|can|will|would|could|may|might) not provide\b|\b(?:doesn't|don't|didn't|cannot|can't) provide\b|(?:không|chưa) cung cấp/gu," ");
+  return /(?:gửi|cung cấp|chia sẻ|tải lên|đính kèm|chuyển cho)|\b(?:send|provide|share|upload|attach|forward|submit|email|paste)\b/u.test(text);
+}
+
 const chief={id:"ken",name:"Ken",chiefOfStaff:true};
 
 async function research(http,signal) {
@@ -219,7 +225,7 @@ export function localObjectives(http,execute) {
           if (finance && Object.values(answer).some(value=>/[\p{N}$€₫%]/u.test(value))) warnings.push("amount");
           // No record names or document identifiers were provided to this specialist.
           if (finance && Object.values(answer).some(value=>
-            /(?:gửi|cung cấp|chia sẻ|tải lên|đính kèm|chuyển cho)|\b(?:send|provide|share|upload|attach|forward)\b/iu.test(value) ||
+            requestsRecords(value) ||
             /["“”‘’«»]|(?:^|\s)'[^'\n]+'|(?:invoice|receipt|hóa đơn|hoá đơn|chứng từ)\s+(?:#|[A-Z]{1,8}(?!\p{L}))/u.test(value))
           ) warnings.push("unverified_reference");
           const source=key==="finance"?fields.cashSource:fields.source;

@@ -166,11 +166,13 @@ export function localObjectives(http,execute) {
       }
       save({...objective,attempt:randomUUID()});
       started=true;
+      const profileVersion=meeting && objective.returnTo==="accepted"
+        ? (objective.verifiedAt??objective.source) : objective.source;
       function current(){
         check(!closed && !signal.aborted);
         const latest=read();
         check(latest && latest.revision===record.revision && latest.objective?.id===objective.id &&
-          latest.profile.updatedAt===objective.source);
+          latest.profile.updatedAt===profileVersion);
         requireFresh(latest,Date.now());
         check(hostCapacity()>0,"opc_busy");
       }

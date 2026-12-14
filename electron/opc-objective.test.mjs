@@ -24,13 +24,21 @@ async function setup(onCall=()=>{},fields={}) {
     expect(opts.redirect).toBe("error");
     if (url==="http://127.0.0.1:11434/api/tags") return Response.json({models:[row]});
     if (url==="http://127.0.0.1:11434/api/show") return Response.json({...row,model_info:{"general.architecture":"llama"}});
+    if (url==="https://n8n.io/pricing/") {
+      expect(opts.credentials).toBe("omit");
+      expect(opts.body).toBeUndefined();
+      return new Response("Starter "+randomUUID()+" workflow executions with unlimited steps");
+    }
     expect(url).toBe("http://127.0.0.1:11434/api/chat");
     const payload=JSON.parse(opts.body);
     expect(payload.model).toBe(model);
     expect(payload.tools).toBeUndefined();
     prompts.push(JSON.parse(payload.messages[1].content));
-    const override=await onCall(prompts.length,opts.signal);
+    const override=await onCall(prompts.length,opts.signal,payload.format.required);
     const value=Object.fromEntries(payload.format.required.map(k=>[k,(prompts.at(-1).fields?.customer??"")+" Review evidence for "+k]));
+    for (const [key,schema] of Object.entries(payload.format.properties)) {
+      if (schema.enum) value[key]=schema.enum[0];
+    }
     return Response.json({model,done:true,done_reason:"stop",message:{content:JSON.stringify({...value,...override})},prompt_eval_count:10,eval_count:5});
   };
   async function session(create=false) {
@@ -44,7 +52,7 @@ async function setup(onCall=()=>{},fields={}) {
   const plan={action:"kenPlan",id,confirm:id,revision,roles:["marketing","sales"],model,goal:profile.goal};
   const read=async()=>(await store.run({action:"read",id})).data;
   const next=(data,action="kenApprove")=>({action,id,confirm:id,objective:data.objective.id,attempt:data.objective.attempt,revision:data.revision,limit:data.objective.limit,model});
-  return {prompts,store,session,plan,read,next};
+  return {prompts,store,session,plan,read,next,http};
 }
 it.each([
   ["Contact Bakery for details.",false],
@@ -98,6 +106,8 @@ it("runs only approved group members in order, persists review separately and ex
   const reviewed=(await b.run(next(data))).data;
   expect(reviewed.objective.status).toBe("review");
   expect(reviewed.objective.calls.map(c=>c.role)).toEqual(["ken","marketing","sales","ken"]);
+  expect(reviewed.objective.answers[0].deliverable).toContain("Reply with");
+  expect(reviewed.objective.answers[0].next).toMatch(/email.*after the owner approves/);
   expect(reviewed.objective.answers[1].exact).toBe(profile.quote);
   expect(JSON.stringify(prompts[1])).not.toContain(profile.customer);
   expect(JSON.stringify(prompts[2])).toContain(profile.customer);
@@ -162,10 +172,13 @@ it.each(["Đối chiếu dòng 'Thanh toán ngân hàng' trong báo cáo.","Ki�
     expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
   });
 it("accepts a finance explanation about evidence without asking for records",async()=>{
-  const {store,plan,next}=await setup(n=>n===2?{basis:"Matching cash does not provide proof of profit."}:{},
+  const explanation="Matching cash does not provide proof of profit.";
+  const {store,plan,next}=await setup(n=>n===3?{risks:explanation}:{},
     {cashSource:"Ledger",cash:"2026-12,USD,5.00,4.70\n2026-12-02,t1,ai,0.30"});
   const proposal=(await store.run({...plan,roles:["finance"]})).data;
   const review=(await store.run(next(proposal))).data;
+  expect(review.objective.summary.risks).toBe(explanation);
+  expect(review.objective.answers[0].basis).toContain("AI");
   expect(review.objective.answers[0].warnings).toEqual([]);
   expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).data.objective.status).toBe("accepted");
 });
@@ -247,4 +260,331 @@ it("requires revision for nonexistent attachments and unverified signups",async(
   const review=(await store.run(next(proposed))).data;
   for (const answer of review.objective.answers) expect(answer.warnings).toContain("unverified_reference");
   expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
+});
+it("passes only public evidence into campaign work and preserves the original snapshot across corrections",async()=>{
+  const {store,plan,prompts,next}=await setup(n=>n===2?{deliverable:"Private interpretation of pricing"}:{});
+  const proposed=(await store.run({...plan,roles:["marketing","research"],publicResearch:true})).data;
+  expect(proposed.objective.roles).toEqual(["research","marketing"]);
+  const review=(await store.run(next(proposed))).data;
+  const [proposal,research,marketing]=review.objective.calls;
+  expect(marketing.dependsOn).toEqual([proposal.id,research.id]);
+  expect(prompts[2].evidence).toEqual(prompts[1].evidence);
+  expect(JSON.stringify(prompts[2])).not.toContain("Private interpretation");
+  expect(review.objective.answers[1].warnings).toContain("missing_citation");
+  const updated=(await store.run({...next(review,"kenCorrect"),role:"research",limit:6,feedback:"Clarify the comparison."})).data;
+  expect(updated.objective.answers[0].evidence).toEqual(review.objective.answers[1].evidence);
+});
+it("keeps the internal price sheet name outside the customer response while retaining the review source",async()=>{
+  const {store,plan,prompts,next}=await setup(undefined,{source:"Staff catalog 13/12"});
+  const proposed=(await store.run({...plan,roles:["sales"]})).data;
+  const review=(await store.run(next(proposed))).data;
+  expect(JSON.stringify(prompts[1])).not.toContain("Staff catalog");
+  expect(review.objective.answers[0].source).toBe("Staff catalog 13/12");
+});
+it("orders an already persisted proposal at approval without adding roles or increasing its limit",async()=>{
+  const {localObjectives}=await import("./opc-objective.mjs");
+  const id=randomUUID(),source=Date.now();
+  let data={id,revision:2,profile:{...profile,updatedAt:source},objective:{id:"saved",source,model,limit:4,
+    roles:["marketing","research"],status:"proposed",calls:[{id:"root"}],answers:[],plan:{research:"Compare",marketing:"Draft"}}};
+  const seen=[];
+  const runner=localObjectives(async url=>{seen.push(url);throw Error("offline");},(body,_,objective)=>{
+    if (body.action==="kenCommit") data={...data,revision:data.revision+1,objective};
+    return {data};
+  });
+  const result=await runner.handle({action:"kenApprove",id,confirm:id,revision:2,objective:"saved",model,limit:4});
+  expect(result.data.objective.roles).toEqual(["research","marketing"]);
+  expect(result.data.objective.limit).toBe(4);
+  expect(seen).toEqual(["https://n8n.io/pricing/"]);
+});
+
+it("keeps verified terms in the review and stops stale campaign dates and unsupported summary promises",async()=>{
+  const {store,plan,prompts,next}=await setup(n=>n===2?{next:"Schedule the post for 15/06/2024."}:
+    n===4?{decision:"Promise a discount today.",next:"Email them by 2024-02-01."}:{});
+  const proposed=(await store.run(plan)).data;
+  const review=(await store.run(next(proposed))).data.objective;
+  expect(prompts[3].results.find(a=>a.key==="sales").verifiedQuote).toBe(profile.quote);
+  expect(JSON.stringify(prompts[1])).not.toContain(profile.quote);
+  expect(review.answers[0].warnings).toContain("calendar_date");
+  expect(review.summary.replaced).toEqual(["decision","next"]);
+  expect(JSON.stringify(review.summary)).not.toMatch(/discount|2024/);
+  expect(prompts).toHaveLength(4);
+});
+
+it("bases finance on the ledger, never an invented break-even estimate or a partial match for a number",async()=>{
+  const {store,plan,prompts,next}=await setup(n=>n===1?{finance:"Report that we broke even."}:
+    n===2?{deliverable:"Our profit grew by 3.2 million."}:{},
+    {cashSource:"Ledger",cash:"2026-12,VND,5000000,3200000\n2026-12-01,t1,out,1800000"});
+  const proposed=(await store.run({...plan,roles:["finance"]})).data;
+  expect(proposed.objective.plan.finance).not.toContain("broke even");
+  const review=(await store.run(next(proposed))).data.objective;
+  expect(prompts[1].goal).toBeUndefined();
+  expect(review.answers[0].deliverable).toContain("-1,800,000 VND");
+  expect(review.answers[0].deliverable).not.toContain("profit grew");
+  expect(review.answers[0].warnings).toContain("amount");
+  expect(prompts).toHaveLength(3);
+});
+
+it("does not pass a fabricated user limit and missing installation fee as product facts",async()=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Only one user is supported. Setup is excluded."}:{},
+    {product:"Records appointments.",question:"Can two people use it? Does it include setup?"});
+  const proposed=(await store.run({...plan,roles:["sales"]})).data;
+  const review=(await store.run(next(proposed))).data;
+  const [reply]=review.objective.answers;
+  expect(reply.deliverable).toContain("Records appointments.");
+  expect(reply.deliverable).not.toMatch(/one user|excluded/);
+  expect(reply.warnings).toContain("unverified_reference");
+  expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
+});
+
+it("keeps the numeric scope and exclusions supplied by the owner without accepting a requested discount",async()=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"format",pending:"pricing"}:{},
+    {product:"10 menu pages. Printing is excluded.",question:"Could you give me a 50% discount?"});
+  const proposed=(await store.run({...plan,roles:["sales"]})).data;
+  const [reply]=(await store.run(next(proposed))).data.objective.answers;
+  expect(reply.deliverable).toContain("10 menu pages. Printing is excluded.");
+  expect(reply.deliverable).toContain("What file format would you like to receive?");
+  expect(reply.deliverable).not.toContain("50%");
+  expect(reply.warnings).toEqual([]);
+});
+
+it("offers finance only recorded costs and blocks a fabricated subscription category",async()=>{
+  const {store,plan,next,prompts}=await setup(n=>n===2?{basis:"Other subscriptions",deliverable:"Which receipt supports this subscription?"}:{},
+    {cashSource:"Private",cash:"2026-12,USD,5.00,4.10\n2026-12-02,t1,ai,0.30\n2026-12-07,t2,cloud,0.60"});
+  const proposed=(await store.run({...plan,roles:["finance"]})).data;
+  const [answer]=(await store.run(next(proposed))).data.objective.answers;
+  expect(prompts[1].fields.entries).toEqual([{category:"AI"},{category:"Cloud"}]);
+  expect(JSON.stringify(prompts)).not.toMatch(/0\.30 USD|0\.60 USD|0\.90 USD/);
+  expect(answer.deliverable).toContain("-0.90 USD");
+  expect(answer.deliverable).not.toContain("subscription");
+  expect(answer.warnings).toContain("unverified_reference");
+});
+
+it("does not put customer names, private questions or draft assumptions into the owner's ledger review",async()=>{
+  const {store,plan,next,prompts}=await setup(n=>n===2?{deliverable:"workflow",pending:"scope"}:
+    n===3?{basis:"AI",deliverable:"receipt"}:
+    n===4?{next:"Buyer Grey should review internal costs."}:{},
+    {cashSource:"Private",cash:"2026-12,USD,5.00,4.70\n2026-12-02,t1,ai,0.30"});
+  const proposal=(await store.run({...plan,roles:["sales","finance"]})).data;
+  const result=(await store.run(next(proposal))).data.objective;
+  expect(result.answers[1].exact).toContain("Net cash flow · -0.30 USD");
+  expect(prompts[3].results[1]).toEqual({key:"finance",separateReview:true});
+  expect(JSON.stringify(prompts[3])).not.toContain("0.30 USD");
+  expect(JSON.stringify(prompts[3])).not.toMatch(/Buyer Grey|offline|inference charge/);
+  expect(prompts[3].results[0]).toMatchObject({topic:"workflow",pending:"scope"});
+  expect(result.summary.replaced).toEqual(["next"]);
+  expect(result.summary.next).not.toContain("Buyer Grey");
+});
+
+it("keeps the company name when a buyer shares one word in a narrative review",async()=>{
+  const {reviewNarrative}=await import("./opc-results.mjs");
+  const summary=reviewNarrative({decision:"Sao Mai rà soát phạm vi.",risks:"Kiểm tra điều khoản.",next:"Mai phải xác minh chi phí."},
+    true,()=>false,"Goal",{name:"Sao Mai",customer:"Mai",product:"Menu"});
+  expect(summary.decision).toBe("Sao Mai rà soát phạm vi.");
+  expect(summary.replaced).toEqual(["next"]);
+  expect(summary.risks).not.toContain("Đã thu");
+});
+
+it("does not treat English word fragments as the customer An",async()=>{
+  const {reviewSummary}=await import("./opc-results.mjs");
+  const fields={decision:"Plan a small launch after approval",risks:"Confirm the channel",next:"Review scope and terms"};
+  const summary=reviewSummary({...fields},false,()=>false,"Goal",{name:"Studio",customer:"An",product:"Calendar"},["operations"]);
+  expect(summary).toEqual(fields);
+});
+
+it("does not let a sales question offer free printing tomorrow",async()=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Bạn muốn nhận bản in miễn phụ phí vào sáng mai chứ?"}:{},
+    {locale:"vi",product:"Thiết kế thực đơn. Chưa gồm in ấn."});
+  const proposed=(await store.run({...plan,roles:["sales"]})).data;
+  const [answer]=(await store.run(next(proposed))).data.objective.answers;
+  expect(answer.deliverable).not.toMatch(/miễn phụ phí|sáng mai/);
+  expect(answer.warnings).toContain("unverified_reference");
+});
+
+it("cannot turn a quote into profit or payment through a mixed review",async()=>{
+  const {reviewSummary}=await import("./opc-results.mjs");
+  const summary=reviewSummary({decision:"The customer has paid.",risks:"We made a profit this month.",next:"Ship now."},
+    false,()=>false,"Goal",profile,["sales","finance"]);
+  expect(JSON.stringify(summary)).not.toMatch(/has paid|profit|Ship now/);
+});
+
+it("asks for incoming payment evidence on an income-only ledger",async()=>{
+  const {store,plan,next,prompts}=await setup(n=>n===2?{basis:"Cash in",deliverable:"Which receipt supports this cost?"}:{},
+    {cashSource:"Bank",cash:"2026-12,USD,1.00,1.25\n2026-12-01,t1,in,0.25"});
+  const proposal=(await store.run({...plan,roles:["finance"]})).data;
+  const [a]=(await store.run(next(proposal))).data.objective.answers;
+  expect(a.deliverable).not.toContain("cost");
+  expect(a.next).toContain("incoming payment");
+  expect(proposal.objective.plan.finance).not.toContain("cost");
+  expect(prompts[1].fields.direction).toBe("in");
+});
+
+it("requires a reply invitation, a written channel and a schedule after approval",async()=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Sổ Hẹn giúp studio ảnh ghi lịch chụp.",next:"Viết bài giới thiệu.",cta:"absent"}:{});
+  const proposed=(await store.run({...plan,roles:["marketing"]})).data;
+  const review=(await store.run(next(proposed))).data;
+  expect(review.objective.answers[0].warnings).toContain("incomplete");
+  expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
+});
+
+it("excludes software setup and team access from a design inquiry, even when a model selects them",async()=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"collaboration",pending:"setup"}:{},
+    {locale:"vi",product:"Thiết kế thực đơn. Chưa gồm in ấn.",question:"Giao trong 24 giờ và giảm giá được không?"});
+  const proposed=(await store.run({...plan,roles:["sales"]})).data;
+  const [answer]=(await store.run(next(proposed))).data.objective.answers;
+  expect(answer.deliverable).not.toMatch(/cài đặt|phối hợp/);
+  expect(answer.warnings).toContain("unverified_reference");
+});
+
+it("distinguishes setup, design delivery, and unknown requests",async()=>{
+  const {salesSchema}=await import("./opc-choices.mjs");
+  expect(salesSchema({product:"Lịch",question:"Dùng cùng lúc được không, phí cài đặt thế nào?"}).pending.enum).toEqual(["setupAccess"]);
+  expect(salesSchema({product:"Logo design",question:"Is there a discount and delivery within two days?"})).toEqual({
+    deliverable:{enum:["format","inputs"]},pending:{enum:["timingPrice"]},
+  });
+  expect(salesSchema({product:"Landscaping",question:"Could we discuss?"}).pending.enum).toEqual(["scope"]);
+});
+
+it.each(["Can your team design our menu?","Nhóm tôi cần thiết kế thực đơn"])("does not infer access limits from a team mention in %s",async question=>{
+  const {salesSchema}=await import("./opc-choices.mjs");
+  const schema=salesSchema({question,product:"Menu design"});
+  expect(schema.deliverable.enum).toContain("format");
+  expect(schema.pending.enum).toEqual(["scope"]);
+});
+
+it("keeps an ordered approval, action and measured outcome even for a single generated operation",async()=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Test reservation slots with consenting galleries.",metric:"Number of confirmed slots"}:{});
+  const proposal=(await store.run({...plan,roles:["operations"]})).data;
+  const [a]=(await store.run(next(proposal))).data.objective.answers;
+  expect(a.warnings).toEqual([]);
+  expect(a.deliverable.split("\n")).toEqual([expect.stringMatching(/^1.*owner approves/),expect.stringMatching(/^2.*Test reservation/),expect.stringMatching(/^3.*including zero.*confirmed slots/)]);
+});
+
+it("uses the approved goal throughout and requires revision for an invented success threshold",async()=>{
+  const {store,plan,next,prompts}=await setup(n=>n===2?{deliverable:"Test reservation slots with consenting galleries.",metric:"At least 10 confirmed slots"}:{});
+  const goal="Test a single reservation with the owner";
+  const proposal=(await store.run({...plan,goal,roles:["operations","marketing"]})).data;
+  const review=(await store.run(next(proposal))).data;
+  for (const row of prompts.slice(1,3)) expect(row.fields.goal).toBe(goal);
+  expect(review.objective.answers[0].basis).toBe(goal);
+  expect(review.objective.answers[0].warnings).toContain("incomplete");
+  expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
+});
+
+it("never generates hidden marketing citations from a dated price sheet without research",async()=>{
+  let keys;
+  const {store,plan,next}=await setup((n,signal,required)=>{if(n===2) keys=required;},{source:"Bảng giá 13/12"});
+  const proposal=(await store.run({...plan,roles:["marketing"]})).data;
+  const [answer]=(await store.run(next(proposal))).data.objective.answers;
+  expect(keys).not.toContain("basis");
+  expect(answer.basis).toBe(profile.product);
+  expect(answer.warnings).toEqual([]);
+});
+
+it("does not treat writing the plan as the business result",async()=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Write a plan for the launch.",metric:"Number of steps in SOP"}:{});
+  const proposal=(await store.run({...plan,roles:["operations"]})).data;
+  const [answer]=(await store.run(next(proposal))).data.objective.answers;
+  expect(answer.warnings).toContain("incomplete");
+});
+
+it("distinguishes 24/7 service from scheduled dates in the summary and acceptance checks",async()=>{
+  const {calendarDate}=await import("./opc-results.mjs");
+  expect(calendarDate("Monitor the 24/7 scheduling service")).toBe(false);
+  for (const value of ["ngày 24/7","on 24/7","24/7/2026","24/7 support by 15/06/2024","2026-07-24"])
+    expect(calendarDate(value)).toBe(true);
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Monitor the 24/7 scheduling service",metric:"Count of completed reservations"}:
+    n===3?{decision:"Monitor the 24/7 scheduling service"}:{},{product:"24/7 scheduling service"});
+  const proposed=(await store.run({...plan,roles:["operations"]})).data;
+  const review=(await store.run(next(proposed))).data;
+  expect(review.objective.summary.decision).toContain("24/7");
+  expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).data.objective.status).toBe("accepted");
+});
+
+it.each(["Sổ Hẹn mới ra mắt giúp quản lý lịch chụp.","Hãy thử dùng ngay để tối ưu quy trình làm việc.","Scheduling is now available."])("requires revision for unsupported launch copy %s",async deliverable=>{
+  const {store,plan,next}=await setup(n=>n===2?{deliverable}:{});
+  const proposal=(await store.run({...plan,roles:["marketing"]})).data;
+  const review=(await store.run(next(proposal))).data;
+  expect(review.objective.answers[0].warnings).toContain("availability");
+  expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
+  const fixed=(await store.run({...next(review,"kenCorrect"),role:"marketing",feedback:"Remove launch claims.",limit:5})).data;
+  expect(fixed.objective.answers[0].warnings).toEqual([]);
+  expect(fixed.objective.calls).toHaveLength(5);
+});
+
+it("keeps an approved quote separate from customer requests and rejects a contradictory review",async()=>{
+  const quote="120.000 VND mỗi tháng cho một studio";
+  const {store,plan,next,prompts}=await setup(n=>n===3?{
+    decision:"Giá chưa có căn cứ xác nhận.",risks:"Khách đã thanh toán.",next:"Gửi báo giá mới ngay.",
+  }:{},{locale:"vi",customer:"Mai",product:"Sổ Hẹn",quote,question:"Có dùng cho hai nhiếp ảnh gia được không?"});
+  const proposal=(await store.run({...plan,roles:["sales"]})).data;
+  const {objective}= (await store.run(next(proposal))).data;
+  expect(objective.status).toBe("review");
+  expect(objective.answers[0]).toMatchObject({exact:quote,source:profile.source,pending:"access",warnings:[]});
+  expect(JSON.stringify(prompts[1])).not.toContain(quote);
+  expect(prompts[2].results).toEqual([{key:"sales",topic:"collaboration",pending:"access",verifiedQuote:quote}]);
+  expect(objective.summary.replaced).toEqual(["decision","risks","next"]);
+  expect(JSON.stringify(objective.summary)).not.toMatch(/chưa có căn cứ|đã thanh toán|báo giá mới/);
+  expect(objective.calls).toHaveLength(3);
+});
+
+it("never selects a quote action for a buyer request with no approved price",async()=>{
+  const {store,plan,next,prompts}=await setup(n=>n===4?{decision:"terms",risks:"quote",next:"clarify"}:{},
+    {quote:"",question:"Can I pay $20?",cashSource:"Cash",cash:"2026-12,USD,1.00,1.25\n2026-12-01,t1,in,0.25"});
+  const proposal=(await store.run({...plan,roles:["sales","finance"]})).data;
+  const {objective}=(await store.run(next(proposal))).data;
+  expect(prompts[3].results[0]).not.toHaveProperty("verifiedQuote");
+  expect(objective.summary.replaced).toEqual(["decision","risks"]);
+  expect(JSON.stringify(objective.summary)).not.toMatch(/\$20|the quote/i);
+});
+
+it("uses only available review actions for a standalone sale with no quote",async()=>{
+  const {reviewSummary}=await import("./opc-results.mjs");
+  const summary=reviewSummary({decision:"Sao Mai rà soát phạm vi.",risks:"missing",next:"Mai phải xác minh chi phí."},
+    true,()=>false,"Goal",{name:"Sao Mai",customer:"Mai",product:"Menu",quote:""},["sales"]);
+  expect(summary.replaced).toEqual(["decision","next"]);
+  expect(summary.risks).toContain("chưa có báo giá đã duyệt");
+  expect(summary.next).not.toContain("Mai");
+});
+it.each([false,true])("keeps the approved research sharing scope during a saved campaign revision · shared=%s",async shared=>{
+  const {localObjectives}=await import("./opc-objective.mjs");
+  const {store,plan,prompts,next,http}=await setup();
+  const proposal=(await store.run({...plan,roles:["marketing","research"],publicResearch:true})).data;
+  let data=structuredClone((await store.run(next(proposal))).data);
+  const [research,marketing]=data.objective.answers;
+  if (!shared) {
+    delete marketing.evidence;
+    marketing.warnings=[];
+    data.objective.calls[2].dependsOn=[data.objective.calls[0].id];
+  }
+  const runner=localObjectives(http,(body,_,objective)=>{
+    if (body.action==="kenCommit") data={...data,revision:data.revision+1,objective};
+    return {data};
+  });
+  const updated=await runner.handle({...next(data,"kenCorrect"),role:"marketing",limit:6,feedback:"Shorten the post."});
+  const {answers,calls,status}=updated.data.objective;
+  expect(status).toBe("review");
+  expect(calls).toHaveLength(6);
+  expect(calls[4].dependsOn).toEqual(shared?[calls[0].id,research.task]:[calls[0].id]);
+  expect(prompts[4].evidence).toEqual(shared?research.evidence:undefined);
+  expect(answers[1].evidence).toEqual(prompts[4].evidence);
+  expect(answers[1].warnings.includes("missing_citation")).toBe(shared);
+});
+
+it.each([
+  ["en","Please upload the receipts.","Match the receipts against your own ledger."],
+  ["en","Receipts do not provide proof. Provide the ledger.","Receipts do not provide proof of profit."],
+  ["vi","Chứng từ chưa cung cấp đủ căn cứ. Gửi sổ cái cho tôi.","Chứng từ chưa cung cấp đủ căn cứ."],
+  ["vi","Hãy gửi bản sao chứng từ cho tôi.","Tự đối chiếu chứng từ với sổ gốc."],
+  ["en","Share them with me.","Keep the records on your own device."],
+  ["vi","Chia sẻ bảng thu chi qua email.","Lưu bảng thu chi trên thiết bị của bạn."],
+])("keeps the owner's finance review private in every summary field · %s · %s",async(locale,request,local)=>{
+  const {store,plan,next,prompts}=await setup(n=>n===3?{decision:request,risks:local,next:request}:{},
+    {locale,cashSource:"Private ledger",cash:"2026-12,USD,5.00,4.70\n2026-12-02,t1,ai,0.30"});
+  const proposal=(await store.run({...plan,roles:["finance"]})).data;
+  const result=(await store.run(next(proposal))).data.objective;
+  expect(prompts[2].results).toEqual([{key:"finance",separateReview:true}]);
+  expect(result.summary.replaced).toEqual(["decision","next"]);
+  expect(result.summary.risks).toBe(local);
+  expect(JSON.stringify(result.summary)).not.toContain(request);
+  expect(result.calls).toHaveLength(3);
 });

@@ -1,3 +1,4 @@
+import { decodeChatMessage as parse } from "./harness/reply-opening.ts";
 import { MAX_TWIN_HISTORY_MESSAGES } from "./twin-evidence-limits.ts";
 import { existsSync } from "node:fs";
 import type { StatementSync } from "node:sqlite";
@@ -8,7 +9,6 @@ import { MAX_BOUNDED_SCREEN_BYTES, MAX_BOUNDED_SCREEN_TOTAL_BYTES } from "./boun
 type Tail = { messages: Message[]; activeLeafId: string | null; hasMore: boolean };
 type Meta = { id: string; kind: string; role: string; size: number; small_json: string | null };
 type Bounded = { message: Message; screenBytes: number };
-const parse = (json: string): Message => JSON.parse(json) as Message;
 
 export function createBoundedMessageReads(prepared: (sql: string) => StatementSync) {
   function boundedMessage(threadId: string, id: string, kind: string, role: string, size: number, maxRowBytes: number, omitBotText = false): Bounded | null {

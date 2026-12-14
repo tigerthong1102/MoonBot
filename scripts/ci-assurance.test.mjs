@@ -27,6 +27,7 @@ it("requires mobile compatibility through backend, unknown and mixed changes", (
 it("executes the native verdict including intentional and unexpected skips", () => {
   const workflow = parse(readFileSync(new URL("../.github/workflows/startupbot-vietnamese.yml", import.meta.url), "utf8"));
   expect(workflow.on.pull_request.paths).toBeUndefined();
+  expect(workflow.jobs.gate.if).toBe("${{ !cancelled() }}");
   const code = workflow.jobs.gate.steps[0].run.split("'")[1];
   const check = (required, result, ios = result) => spawnSync(process.execPath, ["--input-type=module", "-e", code], {
     env: { RESULTS: JSON.stringify({ scope: { result: "success", outputs: { required } }, catalogs: { result }, android: { result }, ios: { result: ios } }) },
@@ -66,4 +67,32 @@ it("labels desktop downloads using the revision actually checked out", () => {
     expect(checkout.with.ref).toBe("${{ inputs.ref || github.sha }}");
     for (const step of downloads) expect(step.with.name).toContain("steps." + checkout.id + ".outputs.commit");
   }
+});
+
+it("rejects stale PR bases, missing jobs, cancelled replacements and movement during verification", async () => {
+  const { verifyPr } = await import("./ci-pr-verdict.mjs");
+  const head = { sha: "a".repeat(40) };
+  const base = { ref: "main", sha: "b".repeat(40) };
+  const pr = { number: 5, state: "open", draft: false, head, base };
+  function check(fault) {
+    let reads = 0;
+    return verifyPr(5, path => {
+      if (path === "/pulls/5") return ++reads > 1 && fault === "moved" ? { ...pr, head: base } : pr;
+      if (path === "/branches/main") return { commit: base };
+      if (path.startsWith("/compare/")) return { status: fault === "diverged" ? "diverged" : "ahead" };
+      const common = { head_sha: head.sha, status: "completed", conclusion: "success", run_attempt: 1 };
+      if (path.startsWith("/actions/workflows/")) {
+        const file = path.split("/")[3];
+        const run = { ...common, path: ".github/workflows/" + file, id: file === "ci.yml" ? 1 : 2,
+          event: "pull_request", pull_requests: [{ ...pr, base: fault === "old" ? head : base }], run_number: 1 };
+        return { workflow_runs: [run, ...(fault === "cancel" ? [{ ...run, run_number: 2, conclusion: "cancelled" }] : [])] };
+      }
+      const id = Number(path.split("/")[3]);
+      const jobs = (id === 1 ? ["preflight", "CI"] : ["scope", "Native compatibility"]).map(name => ({ ...common, name, run_id: id }));
+      if (fault === "skipped") jobs[1].conclusion = "skipped";
+      return { jobs, total_count: fault === "truncated" ? 3 : 2 };
+    });
+  }
+  await expect(check()).resolves.toMatchObject({ head: head.sha, base: base.sha });
+  for (const fault of ["diverged", "old", "cancel", "skipped", "truncated", "moved"]) await expect(check(fault)).rejects.toThrow();
 });

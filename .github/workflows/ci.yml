@@ -427,8 +427,8 @@ jobs:
     # One aggregation, not three queued runners doing the same check.
     name: CI
     needs: [static, build, vitest, behavior-evals, packaged-server, windows-cua, electron-smokes, cloudflared-linux-arm64, foss, control-plane, ui-smoke, browser-identity, package-linux, browser-driver, relay]
-    # A skipped required check may satisfy branch protection. Report cancelled dependencies explicitly.
-    if: always()
+    # Superseded runs must release their group even when no runner can start a summary.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -456,10 +456,6 @@ jobs:
               process.exit(1);
             }
           '
-
-      - name: Reject cancelled verification
-        if: cancelled()
-        run: exit 1
 
   cloudflared-linux-arm64:
     needs: static

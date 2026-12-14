@@ -90,9 +90,8 @@ describe("CI concurrency", () => {
     expect(stop.permissions).toEqual({});
   });
 
-  it("rejects cancellation even after all dependencies succeeded", () => {
-    expect(workflow.jobs.gate.if).toBe("always()");
-    expect(workflow.jobs.gate.steps.at(-1)).toMatchObject({ if: "cancelled()", run: "exit 1" });
+  it("releases cancelled workflows without waiting for a summary runner", () => {
+    expect(workflow.jobs.gate.if).toBe("${{ !cancelled() }}");
     expect(workflow.jobs.gate.needs).toEqual(["static", ...requiredRuntimeJobs]);
   });
 

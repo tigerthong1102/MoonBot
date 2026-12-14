@@ -12,6 +12,7 @@ import type { Bot, InstanceInfo } from "@/state/store";
 const fixture = vi.hoisted(() => ({
   advanced: false,
   instances: [] as InstanceInfo[],
+  refreshInstances: vi.fn(() => Promise.resolve()),
   api: vi.fn(async (..._args: unknown[]) => ({}) as unknown),
 }));
 vi.mock("@/state/store", async (importOriginal) => ({
@@ -19,7 +20,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
   useStore: () => ({
     state: { instances: fixture.instances, bots: [], modelVariantSessions: {}, config: {} },
     dispatch: vi.fn(),
-    refreshInstances: () => Promise.resolve(),
+    refreshInstances: fixture.refreshInstances,
     refreshModels: () => Promise.resolve(),
   }),
   api: (...args: unknown[]) => fixture.api(...args),
@@ -67,6 +68,7 @@ const settle = async () => {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
+  fixture.refreshInstances.mockClear();
   fixture.advanced = false;
   fixture.instances = [work];
   remember([usage(38)]);
@@ -161,6 +163,7 @@ describe("the model button's usage bars", () => {
       flushSync(() => chip().querySelector("[data-usage-bars]")!.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" })));
       await new Promise((resolve) => setTimeout(resolve, 300));
       expect(document.querySelector("[data-usage-card]")).toBeNull();
+      expect(fixture.refreshInstances).toHaveBeenCalledTimes(1);
     });
   }
 

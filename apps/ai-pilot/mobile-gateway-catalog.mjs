@@ -48,16 +48,19 @@ function publicRoute(contracts,route) {
   const contract = contractFor(contracts,route);
   const {provider,payer,credentialScope,auth,state,defaultModel} = route;
   if (!Array.isArray(route.capabilities) || route.capabilities.length !== 1 || route.capabilities[0] !== "textChat") invalidRegistry();
-  if (auth !== contract.auth || !Array.isArray(route.models) || !route.models.length || route.models.length > 128) invalidRegistry();
+  const personal = provider === "openrouter" && payer === "personal" && auth === "openRouterOAuth";
+  const empty = personal && (state === "connectionRequired" || state === "paused") && defaultModel === null;
+  if (auth !== contract.auth || !Array.isArray(route.models) || (!empty && !route.models.length) ||
+      route.models.length > (personal ? 8192 : 128)) invalidRegistry();
   const models = Array.from(route.models,entry => {
     if (!entry) invalidRegistry();
     const {model,maxOutput,maxPromptUsdPerMillion,maxOutputUsdPerMillion} = entry;
     if (!Number.isSafeInteger(maxOutput) || maxOutput < 1 ||
-        ![maxPromptUsdPerMillion,maxOutputUsdPerMillion].every(decimalPrice)) invalidRegistry();
+        ![maxPromptUsdPerMillion,maxOutputUsdPerMillion].every(value => (personal && value === 0) || decimalPrice(value))) invalidRegistry();
     return {model,maxOutput,maxPromptUsdPerMillion,maxOutputUsdPerMillion};
   });
   distinct(models.map(entry => entry.model));
-  if (!models.some(entry => entry.model === defaultModel)) invalidRegistry();
+  if (empty ? models.length : !models.some(entry => entry.model === defaultModel)) invalidRegistry();
   const action = contract.action;
   return {routeId:label(route.routeId),provider:label(provider),payer,credentialScope,auth:label(auth),
     state:label(state),action,selection:action === "reviewWallet" || action === "reviewConnection" ? "reviewRequired" : "unavailable",

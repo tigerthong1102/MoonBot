@@ -88,12 +88,22 @@ Trong từng tuyến, hiển thị riêng `provider`, `payer`, `auth`, `credenti
 `capabilities`, `defaultModel` và `models` cùng giới hạn. Hai engine có thể
 trùng tên model. Không ghép model của tuyến này với nguồn tiền của tuyến khác.
 
-Danh mục v2 có tối đa 64 instance, 64 tuyến mỗi instance và 128 model mỗi
-tuyến. Nhãn dài tối đa 256 đơn vị UTF-16. Máy chủ từ chối mã trùng nhau
+Danh mục v2 có tối đa 64 instance và 64 tuyến mỗi instance. Mỗi tuyến có tối đa
+128 model, riêng tuyến OpenRouter OAuth cá nhân nhận tối đa 8.192 model.
+Tuyến cá nhân chưa kết nối trả về danh sách rỗng và `defaultModel` bằng null.
+Web đọc `GET /mobile/provider/models` để tìm theo mã, xem giá và chọn model.
+Các mục chỉ chạy theo lô hoặc thiếu giá dùng được vẫn hiện và bị khóa trong chat.
+Danh mục riêng được lấy từ `/models/user` và lưu trong bộ nhớ tối đa 60 giây.
+Khi gửi, web đính kèm `model` và `modelQuote`. Máy chủ đối chiếu phiên, kết nối,
+mã model, trần giá và giới hạn đầu ra. Thiếu xác nhận hợp lệ sẽ chặn lựa chọn
+mở rộng. Client cũ vẫn dùng được danh mục tĩnh với các trần giá đã có.
+Chuyển về ví yêu cầu model hiện tại có trong gói và người dùng xác nhận.
+
+Nhãn dài tối đa 256 đơn vị UTF-16. Máy chủ từ chối mã trùng nhau
 sau chuẩn hóa NFC để tránh nhập nhằng trên iOS, nhưng giữ nguyên mã gốc
 khi trả về và khi đối chiếu lựa chọn.
 
-Hai trần giá phải là số JSON dương, hữu hạn. Để iOS đọc đúng bằng
+Hai trần giá là số JSON dương, hữu hạn. Tuyến cá nhân chấp nhận cả giá bằng 0. Để iOS đọc đúng bằng
 `Decimal`, số mũ cơ số 10 sau khi chuyển phần định trị thành số nguyên
 phải nằm trong khoảng từ −128 đến 127. Ví dụ `1e-128` đọc được,
 `1.1e-128` bị từ chối vì cần biểu diễn thành `11e-129`. Máy chủ không
@@ -101,7 +111,21 @@ làm tròn để ép giá vào khoảng này. Đây là giới hạn định d�
 OpenRouter hiện vẫn kiểm tra trần 100 USD trên một triệu token trong
 catalog. Mỗi nhà cung cấp cần chứng cứ giá và chính sách riêng.
 
-Hiện gateway chỉ đăng ký chat văn bản qua OpenRouter. Native chỉ có ví tài khoản.
+Danh mục native v1 và v2 tiếp tục trả danh sách ví để tương thích. Với OAuth
+OpenRouter đã bật, app có thể dùng riêng `POST /api/mobile-openrouter` trong
+phiên hiện tại. Các thao tác `status`, `start`, `complete`, `disconnect` và `models`
+đều yêu cầu đúng tài khoản. Chuyển tiếp cả `GET /mobile/openrouter-return`
+trên cùng tên miền HTTPS. Bỏ chuỗi truy vấn callback khỏi nhật ký proxy.
+Trình duyệt trả mã một lần về `startupbot-openrouter://oauth/complete`.
+Ứng dụng đối chiếu state và chỉ gửi mã cho gateway đã mở phiên. Khóa cá nhân
+không đi qua ứng dụng.
+
+`ask` cần đồng ý lưu hội thoại mới, mã yêu cầu riêng, phiên bản lịch sử hiện
+tại, `provider=openrouter`, `payer=personal`, model và báo giá của phiên đó.
+Mỗi câu hỏi mở một hội thoại mới. Mô hình chỉ nhận câu hỏi hiện tại và chỉ dẫn
+của hệ thống. Không gửi lại tự động nếu kết quả chưa rõ. Chi phí và khoản tạm
+giữ tính bằng phần triệu USD. Khi chi phí là null, khoản tạm giữ chưa đối soát.
+
 Web có thêm OAuth cá nhân khi được bật. `reviewWallet` nhắc kiểm tra nguồn tiền,
 `connect` nhắc kết nối và `reviewConnection` nhắc kiểm tra kết nối hiện tại.
 `selection=reviewRequired` cho phép xem xét lựa chọn trước khi xin xác nhận.
@@ -456,7 +480,12 @@ Mở bản nháp từ mục này để tới đúng nội dung. Thao tác mở k
 Nếu nguồn đã cũ, kiểm tra lại trước khi duyệt. Việc xác nhận lại nguồn sẽ xóa kế hoạch chưa hoàn tất,
 cần chọn lại các bản còn thiếu. Các số đo phí chỉ áp dụng cho bản nháp hiện có và không bao gồm máy chủ.
 Mỗi công ty giữ hồ sơ hiện tại và tối đa bốn bản cũ trong SQLite. Sửa hồ sơ thay thế kết quả hiện tại
-sau bước xem lại. Lịch kiểm tra chỉ chạy khi mở công ty sau giờ đã chọn. Lịch vẫn còn khi sửa hồ sơ.
+sau bước xem lại và giữ thống kê duyệt, thời gian và phí theo công việc, không giữ nội dung bản nháp cũ.
+Lịch mặc định và lịch trên máy tính chỉ kiểm tra khi mở công ty. Trên gateway thử nghiệm, chủ tài khoản
+có thể bật riêng lịch máy chủ hằng ngày hoặc hằng tuần. Cần máy chủ hoạt động và phiên được đơn vị
+cấp tài khoản xác nhận. Khi bị gián đoạn chỉ kiểm tra bù một lần. Hệ thống bỏ qua nguồn quá 24 giờ
+và nguồn chưa đổi, giữ 32 lần kiểm tra gần nhất. Không phát thông báo, không gọi AI. Đăng xuất hủy
+lịch máy chủ. Khi hạ phiên bản, hủy lịch máy chủ trước khi quay về bản chỉ hỗ trợ lịch khi mở app.
 Tạm dừng để chặn việc mới. Hủy lịch để chấm dứt các lần kiểm tra. Thu hồi để xóa dữ liệu nguồn,
 lịch và kết quả trong cơ sở dữ liệu hoạt động. Bản xuất và bản sao lưu cần xóa riêng.
 Duyệt bản nháp chỉ ghi nhận đánh giá nội bộ. Không có lệnh gửi, đăng, gọi AI hoặc chi tiền.

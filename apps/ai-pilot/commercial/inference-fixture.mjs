@@ -5,7 +5,7 @@ import { randomUUID, randomBytes } from "node:crypto";
 import { Ledger, digest } from "../ledger.mjs";
 import { periods } from "./periods.mjs";
 import { inference, models, openRouter } from "./inference.mjs";
-export function inferenceFixture(store, master = randomBytes(32), live = false) {
+export function inferenceFixture(store, master = randomBytes(32), live = false, roster) {
   const s = store ?? periods(new Ledger(":memory:"), "sandbox", { followWorkspace: live });
   const config = {
     environment: "sandbox",
@@ -14,7 +14,7 @@ export function inferenceFixture(store, master = randomBytes(32), live = false) 
     ...(live ? {} : { managedModels: models }),
     management: "fixture",
     master,
-    owners: store ? ["buyer", "other", "third"] : ["a", "b", "c"],
+    owners: roster ?? (store ? ["buyer", "other", "third"] : ["a", "b", "c"]),
   };
   s.run("UPDATE ai_controls SET paused=0");
   const keys = [],
@@ -140,7 +140,7 @@ export function inferenceFixture(store, master = randomBytes(32), live = false) 
           model: options.receiptModel ?? call.body.model,
           is_byok: false,
           provider_name: options.receiptProvider ?? "OpenAI",
-          total_cost: options.pending ? null : 0.0000033,
+          total_cost: options.pending ? null : (options.receiptCost ?? 0.0000033),
         },
       };
     }

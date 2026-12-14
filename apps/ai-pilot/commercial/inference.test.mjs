@@ -96,6 +96,9 @@ test("budget drift and unavailable account credits block new keys and later disp
   options.credits = { total_credits: 10, total_usage: 9.5 };
   assert.equal((await ai.funding()).status, "low");
   options.credits.total_usage = 9;
+  assert.equal((await ai.funding()).status, "low");
+  await assert.rejects(draft("a"), /funding_low/);
+  options.credits.total_credits = 10.5;
   assert.equal((await ai.funding()).status, "funded");
   options.limit = 100;
   await assert.rejects(draft("a"), /workspace_budget/);

@@ -1,11 +1,13 @@
+import { SandboxInvitations } from "./enrollment.mjs";
 import { payosBilling } from "./payos.mjs";
+import { lookupAccounts } from "./account-lookup.mjs";
 import { exposure } from "./exposure.mjs";
 import { spendable, enabledModels, windowsFor } from "./allowance.mjs";
 import { streamWork } from "./streaming.mjs";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
-import { createControlPlaneClient } from "../../../electron/control-plane-client.mjs";
+import { ControlPlaneError, createControlPlaneClient } from "../../../electron/control-plane-client.mjs";
 import { mobileSessions } from "../mobile-sessions.mjs";
 import { Fault, digest } from "../ledger.mjs";
 import { models } from "./inference.mjs";
@@ -53,6 +55,7 @@ function account(s, owner) {
     rates: s.modelRates?.(choices) ?? [],
     state: c?.state ?? "none",
     renew: c?.renew,
+    scheduledAction: c?.scheduledAction,
     nextAt: c?.nextAt,
     nextPlan: c?.nextPlan,
     subscribed: !!c?.subscription,
@@ -109,7 +112,7 @@ function dashboard(s, admin) {
   );
   const total = s.get("SELECT coalesce(sum(cost),0) AS amount FROM requests WHERE state='settled'").amount;
   const holds = s.all(
-    `SELECT r.owner,r.id,r.created,e.generation,e.reported,a.held,q.attempts,q.nextAt FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id LEFT JOIN ai_retries q ON q.owner=r.owner AND q.request=r.id WHERE r.state='held'`,
+    `SELECT r.owner,r.id,r.created,e.generation,e.reported,a.held,x.observed,q.attempts,q.nextAt FROM requests r JOIN allocations a ON a.owner=r.owner AND a.request=r.id LEFT JOIN ai_evidence e ON e.owner=r.owner AND e.request=r.id LEFT JOIN ai_retries q ON q.owner=r.owner AND q.request=r.id LEFT JOIN ai_cost_excess x ON x.owner=r.owner AND x.request=r.id WHERE r.state='held'`,
   );
   const terms = new Map();
   const amount = ({ revision, plan }) => {
@@ -171,6 +174,7 @@ export function accountServer(
   const files = new Map([
     ["/", "index.html"],
     ["/account.js", "account.js"],
+    ["/account-lookup-ui.js", "account-lookup-ui.js"],
     ["/payos-ui.js", "payos-ui.js"],
     ["/usage-ui.js", "usage-ui.js"],
     ["/work-ui.js", "work-ui.js"],
@@ -218,7 +222,8 @@ export function accountServer(
         const data = readFileSync(new URL(file, import.meta.url), "utf8");
         res.setHeader(
           "Content-Type",
-          { html: "text/html", js: "text/javascript", css: "text/css" }[file.split(".")[1]] + "; charset=utf-8",
+          { html: "text/html", js: "text/javascript", css: "text/css" }[file.split(".")[1]] +
+            "; charset=utf-8",
         );
         return res.end(file === "checkout.js" ? data.replace("TEST_CLIENT_TOKEN", config.clientToken) : data);
       }
@@ -253,20 +258,27 @@ export function accountServer(
       };
       if (path === "/login") {
         const { accountToken } = await client.verifyOTP(body.email, body.otp);
-        const user = await identify(accountToken);
-        check(config.owners.includes(user.id) || user.id === config.admin, "staging_only");
-        s.ledger.tx(() => {
-          s.ledger.requireOpen(user.id);
-          if (!s.get("SELECT 1 FROM users WHERE id=?", user.id)) s.ledger.issue(user.id);
-          if (req.headers.cookie?.includes("__Host-startupbot-mobile=")) {
-            let prior;
-            try {
-              prior = sessions.read(req);
-            } catch {}
-            if (prior) sessions.revoke(res, prior.hash);
-          }
-          sessions.issue(res, user.id, accountToken);
-        });
+        try {
+          const user = await identify(accountToken);
+          s.ledger.tx(() => {
+            if (config.owners instanceof SandboxInvitations && user.id !== config.admin)
+              config.owners.accept(user, body.email);
+            check(config.owners.includes(user.id) || user.id === config.admin, "staging_only");
+            s.ledger.requireOpen(user.id);
+            if (!s.get("SELECT 1 FROM users WHERE id=?", user.id)) s.ledger.issue(user.id);
+            if (req.headers.cookie?.includes("__Host-startupbot-mobile=")) {
+              let prior;
+              try {
+                prior = sessions.read(req);
+              } catch {}
+              if (prior) sessions.revoke(res, prior.hash);
+            }
+            sessions.issue(res, user.id, accountToken);
+          });
+        } catch (error) {
+          if (client.signOut) await client.signOut(accountToken).catch(() => {});
+          throw error;
+        }
         return json({ ok: true });
       }
       const { owner, token, hash } = sessions.read(req);
@@ -275,6 +287,13 @@ export function accountServer(
         throw new Fault(409, "view_changed");
       if (path === "/logout") {
         sessions.revoke(res, hash);
+        if (client.signOut) {
+          try {
+            await client.signOut(token);
+          } catch {
+            return json({ ok: true, issuerUnavailable: true });
+          }
+        }
         return json({ ok: true });
       }
       const authorize = async () => {
@@ -298,6 +317,7 @@ export function accountServer(
         });
       if (path === "/admin") {
         if (owner !== config.admin) throw new Fault(403, "admin_only");
+        if (body.action === "lookup") return json(lookupAccounts(s, body));
         if (body.action === "funding") {
           const result = await ai.funding();
           await authorize();
@@ -421,6 +441,12 @@ export function accountServer(
       else throw new Fault(404, "not_found");
       return json({ ok: true });
     } catch (error) {
+      if (error instanceof ControlPlaneError) {
+        if (error.status === 429 || error.code === "rate_limited") return json({ error: "otp_limited" }, 429);
+        if (error.code === "invalid_email") return json({ error: "invalid_email" }, 400);
+        if (["invalid_otp", "otp_expired"].includes(error.code)) return json({ error: "invalid_otp" }, 400);
+        return json({ error: "identity_unavailable" }, 503);
+      }
       if (error instanceof Fault) return json({ error: error.message }, error.status);
       return json(
         { error: error instanceof SyntaxError ? "invalid_data" : "check_status_before_retry" },

@@ -2,6 +2,7 @@ import { vnd, payos, payosRateSettings } from "./payos-ui.js";
 import { allowanceProgress, renderAllowanceNotice, renderSandboxExposure, renderUsage } from "./usage-ui.js";
 import { routinePanel } from "./recurring-ui.js";
 import { workPanel, populateModels } from "./work-ui.js";
+import { accountLookup } from "./account-lookup-ui.js";
 const el = (id) => document.getElementById(id);
 const usd = (n) =>
   n == null ? "đang đối soát" : "$" + (n / 1000000).toLocaleString("en-US", { maximumFractionDigits: 6 });
@@ -16,6 +17,9 @@ const node = (parent, tag, text) => {
   return e;
 };
 const errors = {
+  invalid_otp: "Mã không đúng hoặc đã hết hạn. Kiểm tra mã mới nhất hoặc gửi lại mã.",
+  invalid_email: "Kiểm tra lại địa chỉ email.",
+  otp_limited: "Bạn đã yêu cầu mã nhiều lần. Vui lòng chờ một phút rồi thử lại.",
   opc_busy: "Máy chủ đang bận. Bước này chưa gọi AI. Có thể tiếp tục sau.",
   invalid_column: "Mỗi dòng cần một số nguyên, tối đa 500 dòng.",
   invalid_work: "Kiểm tra độ dài nội dung, số bước và ngân sách.",
@@ -24,6 +28,7 @@ const errors = {
   rate_limit: "Đã đạt giới hạn lượt gọi trong một phút. Hãy chờ trước khi tiếp tục.",
   invalid_draft: "Nội dung quá dài hoặc chưa hợp lệ. Rút ngắn yêu cầu hoặc bắt đầu việc mới.",
   stale_catalog: "Danh mục đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi chọn gói.",
+  renewal_shortfall: "Tạm ngừng nhận đơn mới và nâng gói. Hạn mức đã mua không thay đổi.",
   sale_paused: "Gói đang tạm dừng bán.",
   price_reused: "Hãy tạo mã giá mới trên Paddle cho phiên bản này.",
   price_review: "Kiểm tra giá tháng USD, mã sản phẩm và trạng thái giá trên Paddle.",
@@ -162,28 +167,57 @@ function action(parent, title, fn) {
 const panel = workPanel({ api, usd, refresh, bind });
 const schedules = routinePanel({ api, usd, bind, node });
 const fields = (id) => Object.fromEntries(new FormData(el(id)));
-bind(
-  el("sign"),
-  async () => {
-    const data = fields("sign");
-    if (el("code").hidden) {
-      await api("otp", { email: data.email });
-      el("code").hidden = false;
-      el("sign").elements.otp.required = true;
-      el("submit").textContent = "Đăng nhập";
+const sign = el("sign");
+const authNotice = el("loginStatus");
+const sendCode = async (verify) => {
+  if (el("submit").disabled) return;
+  const { email, otp } = sign.elements;
+  for (const id of ["submit", "resend", "editEmail"]) el(id).disabled = true;
+  email.readOnly = otp.readOnly = true;
+  authNotice.textContent = verify ? "Đang xác minh…" : "Đang gửi mã…";
+  try {
+    if (verify) {
+      await api("login", fields("sign"));
+      otp.value = "";
+      channel?.postMessage("changed");
+      location.reload();
       return;
     }
-    await api("login", data);
-    channel?.postMessage("changed");
-    location.reload();
-  },
-  "submit",
-);
+    await api("otp", { email: email.value });
+    for (const id of ["code", "resend", "editEmail"]) el(id).hidden = false;
+    otp.required = true;
+    otp.value = "";
+    el("submit").textContent = "Đăng nhập";
+    authNotice.textContent = "Kiểm tra email và nhập mã mới nhất trong 10 phút.";
+  } catch (error) {
+    authNotice.textContent = error.message;
+    if (verify) otp.select();
+  } finally {
+    email.readOnly = !el("code").hidden;
+    otp.readOnly = false;
+    for (const id of ["submit", "resend", "editEmail"]) el(id).disabled = false;
+    if (!el("code").hidden) otp.focus();
+  }
+};
+sign.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void sendCode(!el("code").hidden);
+});
+el("resend").addEventListener("click", () => void sendCode(false));
+el("editEmail").addEventListener("click", () => {
+  for (const id of ["code", "resend", "editEmail"]) el(id).hidden = true;
+  sign.elements.otp.value = "";
+  sign.elements.otp.required = false;
+  sign.elements.email.readOnly = false;
+  el("submit").textContent = "Nhận mã";
+  authNotice.textContent = "";
+  sign.elements.email.select();
+});
 bind(el("logout"), async () => {
-  await api("logout");
+  const result = await api("logout");
   clearView();
   channel?.postMessage("changed");
-  location.replace("/");
+  location.replace(result.issuerUnavailable ? "/?logout=local" : "/");
 });
 bind(el("refresh"), refresh);
 let previous = "";
@@ -375,7 +409,15 @@ function renderAdmin(data) {
   const root = el("admin");
   root.replaceChildren();
   const cents = (value) => (value === null ? "chưa xác định" : usd(value * 10000));
+  el("ops").querySelector("h2").textContent = data.environment === "live"
+    ? "Quản trị thuê bao · Thanh toán thật"
+    : "Quản trị thuê bao · Thử nghiệm";
+  accountLookup(root, { node, bind, api, date, usd, vnd });
   const f = data.totals;
+  const excess = data.holds.reduce((sum, row) => sum + Math.max(0, (row.observed ?? 0) - row.held), 0);
+  if (excess)
+    node(root, "strong", "Chi phí đang đối soát vượt khoản giữ " + usd(excess) +
+      ". Kiểm tra biên lai trước khi bật lại AI. Chưa trừ phần vượt vào hạn mức khách.");
   if (data.exposure) {
     const { customers, contracts, plans, usage, funding, failures } = data.exposure;
     node(root, "h3", "Nghĩa vụ trong kỳ");
@@ -405,7 +447,7 @@ function renderAdmin(data) {
     node(
       root,
       "p",
-      "Dự phòng AI theo hạn mức danh nghĩa " +
+      "Dự phòng AI theo hạn mức và rủi ro đối soát " +
         usd(funding) +
         " gồm tiền đang giữ và cả kỳ bị tạm ngưng. Chưa gồm phí nạp. Các trạng thái có thể trùng nhau.",
     );
@@ -462,12 +504,21 @@ function renderAdmin(data) {
         );
     } else node(summary, "p", "Chưa có đơn payOS.");
   }
-  const funding = node(root, "p", "Chưa kiểm tra ngân sách OpenRouter.");
-  action(root, "Kiểm tra ngân sách thử", async () => {
+  function liveBudget(live) {
+    if (live.status === "unknown") return "Chưa xác minh được số dư. Hãy kiểm tra lại trước khi mở bán.";
+    const label = live.status === "low" ? "Thiếu vốn cho kỳ đã mua hoặc đơn đang chờ."
+      : live.shortfall ? "Tạm ngừng nhận đơn mới và nâng gói. Kỳ đã mua vẫn dùng được."
+      : "Đủ vốn cho các đơn hiện tại và một kỳ gia hạn dự kiến.";
+    return label + " Đã cam kết " + usd(live.committed) + " · Dự phòng gia hạn " + usd(live.renewals) +
+      " · Còn thiếu " + usd(live.shortfall) + " · Có thể dành cho đơn mới " + usd(live.headroom);
+  }
+  const live = data.exposure?.live;
+  const funding = node(root, "p", live ? liveBudget(live) : "Chưa kiểm tra ngân sách OpenRouter.");
+  action(root, live ? "Kiểm tra vốn và gia hạn" : "Kiểm tra ngân sách thử", async () => {
     funding.textContent = "Đang kiểm tra…";
     try {
       const result = await api("admin", { action: "funding" });
-      funding.textContent =
+      funding.textContent = result.live ? liveBudget(result.live) :
         "Trần toàn thời gian $" +
         result.limit +
         " · " +
@@ -528,7 +579,7 @@ function renderAdmin(data) {
     );
   }
   for (const [key, title] of Object.entries({
-    accounts: "Tài khoản và kỳ sử dụng",
+    accounts: "Chi phí cao nhất · tối đa 200 kỳ và đơn hàng",
     holds: "Chờ đối soát",
     events: "Thông báo Paddle cần xử lý",
     adjustments: "Hoàn tiền và tranh chấp · số tiền tính bằng cent, chi phí AI tính bằng phần triệu USD",
@@ -595,6 +646,12 @@ async function refresh() {
       none: "Chưa đăng ký",
     }[a.state] ?? a.state,
   );
+  const renewal = a.payos?.prepaid || a.subscribed === false || a.state === "canceled" || (a.state === "active" && a.scheduledAction === "cancel")
+    ? "Không tự gia hạn"
+    : a.scheduledAction === "pause" ? "Đã hẹn tạm dừng. Gói có thể tự hoạt động lại."
+    : a.state === "paused" || a.scheduledAction === "resume" ? "Kiểm tra ngày mở lại và khoản thu tiếp theo trên Paddle."
+    : a.renew ? "Gia hạn " + date(a.nextAt) : "Kiểm tra tình trạng gia hạn trên Paddle.";
+  if (!g && a.subscribed && a.state === "paused") node(summary, "p", renewal);
   if (g) {
     const pending = g.pending ?? 0;
     const { committed, percent: pct } = allowanceProgress(g.used, pending, g.allowance);
@@ -605,7 +662,7 @@ async function refresh() {
         " – " +
         date(g.end) +
         " · " +
-        (g.frozen ? "Tạm giữ để kiểm tra" : a.renew ? "Gia hạn " + date(a.nextAt) : "Không tự gia hạn"),
+        (g.frozen ? "Tạm giữ để kiểm tra" : renewal),
     );
     const bar = node(summary, "progress", "");
     bar.max = g.allowance;
@@ -672,7 +729,8 @@ async function refresh() {
         try {
           await refresh();
         } catch {
-          if (status.isConnected && checkingCheckout) status.textContent = title + "Không thể cập nhật. " + advice;
+          if (status.isConnected && checkingCheckout)
+            status.textContent = title + "Không thể cập nhật. " + advice;
         }
       }, wait);
     } else {
@@ -736,7 +794,11 @@ async function refresh() {
       action(card, "Đổi từ kỳ sau", () => {
         if (
           window.confirm(
-            "Gia hạn với " + p.name + " giá $" + p.amount / 100 + "/tháng cộng thuế? Hạn mức hiện tại giữ nguyên.",
+            "Gia hạn với " +
+              p.name +
+              " giá $" +
+              p.amount / 100 +
+              "/tháng cộng thuế? Hạn mức hiện tại giữ nguyên.",
           )
         )
           return manage("change", p.id, a.revision);
@@ -809,7 +871,10 @@ async function refresh() {
   if (a.admin) renderAdmin(await api("admin"));
 }
 refresh().catch(async (error) => {
-  msg(error.message);
+  if (new URLSearchParams(location.search).get("logout") === "local")
+    authNotice.textContent =
+      "Bạn đã đăng xuất trên máy này. Chưa xác nhận được việc đóng phiên tại dịch vụ tài khoản.";
+  else msg(error.message);
   if (view || !el("member").hidden) return;
   try {
     const response = await fetch("/plans", { redirect: "error" });

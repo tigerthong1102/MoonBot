@@ -8,7 +8,7 @@ test("funding counts holds once, excludes expired grants, and keeps historical c
   const g = s.current("b");
   s.reserve("b", g.id, "uncertain", "openai/gpt-4.1-mini", 100, 200);
   s.run("UPDATE requests SET created=created-400000 WHERE owner='b'");
-  s.run("UPDATE ai_contracts SET renew=0 WHERE owner='a'");
+  s.run("UPDATE ai_contracts SET renew=0,scheduledAction='cancel' WHERE owner='a'");
   s.run("UPDATE ai_periods SET frozen=1 WHERE grantId=?", g.id);
   s.run("UPDATE grants SET end=? WHERE owner='c'", Date.now() - 1);
   const result = exposure(s, "founder");

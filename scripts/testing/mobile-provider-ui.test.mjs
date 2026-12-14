@@ -47,6 +47,8 @@ async function open(path, connected, usage, failRefresh = false, waitForDraft, w
       usage.byokPendingBeforeTodayUTC = 0;
       return Response.json({costMicros:30000});
     }
+    if (url === "/mobile/provider/models") return Response.json({account:"fixture",payer:"personal",provider:"openrouter",
+      models:[{model:"unpriced",unavailable:true},{model:"openai/gpt-6.3-astra",quote:"bound",maxPromptUsdPerMillion:8,maxOutputUsdPerMillion:40}]});
     if (url === "/mobile/threads") return Response.json({ account:"fixture", threads:[], provider:{ enabled:true, connected } });
     if (url === "/mobile/provider/complete") return Response.json({ error:{ code:"provider_denied" } }, { status:400 });
     if (url === "/mobile/provider/disconnect") { connected = false; return Response.json({ ok:true }); }
@@ -166,6 +168,26 @@ it.each([true,false])("preserves paid replies across panel toggles, reopen befor
   await vi.waitFor(()=>expect(root.textContent).toContain("example reply"));
   expect(requests).toHaveLength(1);
   expect(root.querySelector("textarea").value).toBe("Thanks");
+});
+
+it("requires the selected personal model and sends its quote without changing payer",async()=>{
+  const sends = await open("/mobile",true);
+  el("provider").value = "openrouter";
+  el("provider").dispatchEvent(new Event("change"));
+  await vi.waitFor(() => expect(el("personalModel").options.length).toBe(3));
+  expect(el("personalModel").options[1].disabled).toBe(true);
+  el("prompt").value = "hello";
+  el("compose").dispatchEvent(new Event("submit",{cancelable:true}));
+  await idle();
+  expect(sends).toHaveLength(0);
+  el("findModel").value = "ASTRA";
+  el("findModel").dispatchEvent(new Event("input"));
+  expect(el("personalModel").options.length).toBe(2);
+  el("personalModel").value = "openai/gpt-6.3-astra";
+  el("personalModel").dispatchEvent(new Event("change"));
+  el("compose").dispatchEvent(new Event("submit",{cancelable:true}));
+  await idle();
+  expect(sends[0]).toMatchObject({provider:"openrouter",model:"openai/gpt-6.3-astra",modelQuote:"bound"});
 });
 
 it("uses the plan for two explicit chat steps across usage panel reopens",async()=>{
@@ -397,7 +419,7 @@ async function openPendingWork(kind, statusResponse) {
   mode.dispatchEvent(new Event("change"));
   text.value = "12";
   text.dispatchEvent(new Event("input"));
-  return {root, requests, box, text, send:box.querySelector("button")};
+  return {root, requests, box, text, commercial, send:box.querySelector("button")};
 }
 
 it.each(["team", "sheet", "chat"])("waits for the current %s step to settle before another explicit send", async kind => {
@@ -437,6 +459,63 @@ it.each(["team", "sheet", "chat"])("waits for the current %s step to settle befo
   } finally {
     vi.useRealTimers();
   }
+});
+
+it.each([true, false])("only restores paid controls on reopen after settlement releases funds (released %s)", async released => {
+  let release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  const { root, requests, send, commercial } = await openPendingWork("team", async result => {
+    await waiting;
+    return Response.json({ ...result, commercial: { ...result.commercial, spendable: released ? 750000 : 0, pending: 0 } });
+  });
+  await send.onclick();
+  el("usage").open = false;
+  await vi.waitFor(() => expect(root.children).toHaveLength(0));
+  commercial.spendable = 0;
+  el("usage").open = true;
+  await vi.waitFor(() => expect(requests.map(r => r.operation)).toEqual(["step", "status"]));
+  const next = root.querySelector("details button");
+  expect(next.disabled).toBe(true);
+  next.click();
+  expect(requests).toHaveLength(2);
+  release();
+  await vi.waitFor(() => expect(root.querySelector("details [role=status]").textContent.endsWith("$0.00")).toBe(true));
+  await vi.waitFor(() => expect(next.disabled).toBe(!released));
+  expect(root.textContent).toContain("turn-0");
+  if (released) {
+    expect(root.textContent).toContain("$0.75");
+    expect(next.hidden).toBe(false);
+    expect(root.querySelector("details textarea").hidden).toBe(false);
+    expect(root.querySelectorAll("details button")[1].hidden).toBe(false);
+    expect(requests).toHaveLength(2);
+    await next.onclick();
+    expect(requests[2]).toMatchObject({ task: requests[0].task, operation: "step", step: 1, continuation: "sealed", model: "fixture/text" });
+  } else {
+    next.click();
+    expect(requests).toHaveLength(2);
+  }
+});
+
+it.each(["before reopening", "during settlement"])("requires a fresh selection when the model is withdrawn %s", async when => {
+  const { root, requests, send, commercial } = await openPendingWork("team", result =>
+    Response.json({ ...result, commercial: { ...result.commercial, spendable: 500000, models: ["fixture/new"] } }),
+  );
+  await send.onclick();
+  el("usage").open = false;
+  await vi.waitFor(() => expect(root.children).toHaveLength(0));
+  commercial.spendable = 0;
+  if (when === "before reopening") commercial.models = ["fixture/new"];
+  el("usage").open = true;
+  await vi.waitFor(() => expect(root.textContent).toContain("$0.50"));
+  const next = root.querySelector("details button"), model = root.querySelector("select");
+  expect(next.disabled).toBe(true);
+  expect(model.value).toBe("");
+  model.value = "fixture/new";
+  model.dispatchEvent(new Event("change"));
+  expect(next.disabled).toBe(false);
+  expect(requests.map(r => r.operation)).toEqual(["step", "status"]);
+  await next.onclick();
+  expect(requests[2]).toMatchObject({model:"fixture/new", task:requests[0].task, step:1});
 });
 
 it("rechecks pending work on reopen and ignores a late status after starting over", async () => {

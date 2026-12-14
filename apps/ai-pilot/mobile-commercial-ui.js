@@ -85,8 +85,26 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
     }
   }
   update(usage);
-  if (!usage.active || !(usage.spendable ?? usage.remaining)) {
-    if (usage.active || session.work?.log) mobileWork(root, usage, { t, usd, current, api, session, authorized });
+  const funded = (g) => g.active && (g.spendable ?? g.remaining) > 0;
+  if (!funded(usage) && !session.work?.settling) {
+    if ((usage.canRestore ?? usage.active) || session.work?.log) {
+      const saved = node("div", "");
+      const paintReply = session.render;
+      session.render = (snapshot) => {
+        if (!current() || saved.parentNode !== root) return;
+        paintReply();
+        if (snapshot?.period !== usage.period) return;
+        update(snapshot);
+        if (!funded(snapshot)) return;
+        output.remove();
+        summary.remove();
+        alert.remove();
+        windows.remove();
+        saved.replaceChildren();
+        commercialUsage(saved, snapshot, { t, usd, current, api, locale, session, authorized });
+      };
+      mobileWork(saved, usage, { t, usd, current, api, session, authorized });
+    }
     return;
   }
   const model = node("select", "");
@@ -122,9 +140,11 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
     paintReply();
     if (snapshot?.period === usage.period) {
       latest = snapshot;
+      if (!latest.models.includes(session.model)) session.model = "";
       choices();
     }
     update(latest);
+    model.disabled = text.hidden = button.hidden = !funded(latest);
     if (snapshot) session.work?.paint?.();
     button.disabled = !!session.pending || !!session.uncertain || !latest.active ||
       !(latest.spendable ?? latest.remaining) || !latest.models.includes(model.value);

@@ -17,7 +17,7 @@ export function localCompanyWindow({ powerMonitor, language, unavailable, skin =
     if (!current?.store || current.window.isDestroyed() || event.sender !== current.window.webContents ||
         !frame || frame !== event.sender.mainFrame || frame.url !== current.url)
       return { error: "error" };
-    if (body?.action==="kenLabels") return nativeText.kenLabels();
+    if (body?.action==="kenLabels") return nativeText.kenLabels(body.locale);
     return current.store.run(body);
   });
   async function display() {

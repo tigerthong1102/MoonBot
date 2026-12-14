@@ -9,16 +9,16 @@ import {filmPlayer} from "./opc-animation.js";
 import {companySelect} from "./opc-select.js";
 import {objectiveContract,specialistIds} from "../apps/ai-pilot/opc-objective.js";
 
-let en,vi;
+let catalogs;
 export function setGoalLabels(labels) {
   if (!labels?.en?.["kenGoal.plan"] || !labels.vi?.["kenGoal.plan"]) throw Error("Missing Ken labels");
-  ({en,vi}=labels);
+  catalogs=labels;
 }
 
 export function goalText(locale,code) {
   const key=code==="opc_research_failed"?"kenGoal.researchFailed":code;
   if (!key?.startsWith("kenGoal.")) return;
-  return (locale==="vi"?vi[key]:undefined)??en[key];
+  return catalogs[locale]?.[key]??catalogs.en[key];
 }
 
 export function localModelPicker({node,t,api,initial=""}) {

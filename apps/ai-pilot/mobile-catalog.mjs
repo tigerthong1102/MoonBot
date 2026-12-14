@@ -42,7 +42,7 @@ export function mobileCatalog(tag) {
   const english = loadPack("en");
   const t = catalogTranslator(loadPack(locale), english);
   const messages = Object.fromEntries(Object.keys(english).map(key => [key, t(key)]));
-  return { locale, messages };
+  return { locale, messages, languageNames };
 }
 
 export function preferredMobileLanguage(header = "") {

@@ -8,6 +8,7 @@ import { nextDaily } from "./mobile-reminders.mjs";
 import { draft } from "./opc-drafts.mjs";
 import { randomUUID } from "node:crypto";
 import { Fault } from "./ledger.mjs";
+import {isCompanyLanguage} from "./opc-language.mjs";
 
 const fields = {
   name: 100, goal: 300, source: 200, product: 300, audience: 200,
@@ -21,7 +22,7 @@ function invalid() {
 
 function approved(input, now) {
   if (!input || input.version !== 1 || input.approved !== true ||
-      !["vi","en"].includes(input.locale) || !["saas","agency","shop"].includes(input.template) ||
+      !isCompanyLanguage(input.locale) || !["saas","agency","shop"].includes(input.template) ||
       !["new","existing"].includes(input.stage) || typeof input.consent !== "boolean") invalid();
   const profile = {version:1, locale:input.locale, template:input.template, stage:input.stage,
     consent:input.consent, updatedAt:now};

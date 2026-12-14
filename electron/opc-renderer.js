@@ -1,3 +1,6 @@
+import languageNames from "../shared/app-language-names.json" with {type:"json"};
+import {catalogLanguage} from "../cloudflare/control-plane/inbox/public/catalog-i18n.js";
+import {companySelect} from "./opc-select.js";
 import {goalView,goalText,setGoalLabels,localModelPicker} from "./opc-goal-view.js";
 import {installCompany} from "../apps/ai-pilot/opc-ui.js";
 import {companyText} from "../apps/ai-pilot/opc-copy.js";
@@ -5,37 +8,22 @@ import {companyText} from "../apps/ai-pilot/opc-copy.js";
 const params = new URL(location.href).searchParams;
 const el = id => document.getElementById(id);
 const root = document.documentElement;
-root.lang = params.get("lang");
+root.lang = catalogLanguage(params.get("lang"),languageNames);
 root.dir = root.lang === "fa" ? "rtl" : "ltr";
 root.dataset.skin = params.get("skin");
 el("loadError").textContent = params.get("error");
 // JSON module imports in this renderer are blocked by the offline window policy.
-setGoalLabels(await window.company.run({action:"kenLabels"}));
+setGoalLabels(await window.company.run({action:"kenLabels",locale:root.lang}));
 const styles = document.createElement("link");
 styles.rel = "stylesheet";
 styles.href = params.get("css");
 if (params.has("css")) document.head.insertBefore(styles, document.querySelector("link"));
-if (root.lang === "vi" || root.lang === "en") {
-  preview(root.lang);
-} else {
-  el("heading").textContent = params.get("heading");
-  el("prompt").textContent = params.get("prompt");
-  el("choice").hidden = false;
-  el("loadError").hidden = true;
-  for (const button of el("choice").querySelectorAll("button")) {
-    button.onclick = () => preview(button.lang);
-  }
-}
-
-function preview(locale) {
-  el("choice").remove();
-  el("loadError").hidden = true;
-  profileGate(locale,sample=>workspace(locale,sample));
-}
+el("loadError").hidden = true;
+profileGate(root.lang,workspace);
 
 function workspace(locale,sample) {
   el("opc").lang = el("location").lang = locale;
-  el("opc").dir = el("location").dir = "ltr";
+  el("opc").dir = el("location").dir = locale==="fa"?"rtl":"ltr";
   const t = companyText(locale);
   document.title = t("title") + " · StartupBot";
   el("location").textContent = sample ? t("localNote") : t("privateNote");
@@ -44,7 +32,7 @@ function workspace(locale,sample) {
     if (result.error) throw Object.assign(new Error(), {code:result.error});
     return {json:async () => result.data};
   }
-  const reset = installCompany({el,api,locale,owner:()=>"desktop",localOnly:true,privateProfile:!sample,goalView,goalText,localModelPicker});
+  const reset = installCompany({el,api,locale,languageNames,companySelect,owner:()=>"desktop",localOnly:true,privateProfile:!sample,goalView,goalText,localModelPicker});
   if (typeof window.company?.run !== "function") throw new Error("Local company preview unavailable");
   reset("pilot");
   el("loadError").hidden = true;
@@ -52,7 +40,7 @@ function workspace(locale,sample) {
 }
 
 function profileGate(locale,show) {
-  const vi=locale==="vi";
+  let vi=locale==="vi";
   const gate=document.createElement("section");
   function add(tag,text) {
     const node=document.createElement(tag);
@@ -70,6 +58,10 @@ function profileGate(locale,show) {
     return input;
   };
   add("h1",vi?"Công ty trên máy này":"Company on this computer");
+  const language=companySelect(goalText(locale,"kenGoal.profileLanguage"),
+    Object.entries(languageNames).map(([value,label])=>({value,label})),locale);
+  gate.append(language);
+  add("p",params.get("prompt"));
   add("p",vi?"Hồ sơ riêng được mã hóa và không đồng bộ. Dùng lại tên và mật khẩu để mở. Không thể khôi phục mật khẩu bị mất.":"Private profiles are encrypted and stay on this computer. Reopen with the same name and password. Lost passwords cannot be recovered.");
   const name=field(vi?"Tên hồ sơ":"Profile name","text");
   const password=field(vi?"Mật khẩu riêng (ít nhất 12 ký tự)":"Profile password (at least 12 characters)","password");
@@ -86,6 +78,7 @@ function profileGate(locale,show) {
         return;
       }
       gate.inert=true;
+      const selected=language.value;
       const body=sample ? {action:"unlock",sample:true} :
         {action:"unlock",create,name:name.value,passphrase:password.value};
       password.value=confirm.value="";
@@ -95,8 +88,13 @@ function profileGate(locale,show) {
           if (!file || file.size>24000000) throw Error();
           body.backup=await file.text();
         }
+        if (selected!==locale)
+          setGoalLabels(await window.company.run({action:"kenLabels",locale:selected}));
         const result=await window.company.run(body);
         if (!result.data?.unlocked) throw Error();
+        vi=selected==="vi";
+        root.lang=selected;
+        root.dir=selected==="fa"?"rtl":"ltr";
         gate.remove();
         const lock=document.createElement("button");
         lock.className="ui-button";
@@ -122,7 +120,7 @@ function profileGate(locale,show) {
           };
           header.append(save);
         }
-        show(sample);
+        show(selected,sample);
       } catch {
         error.textContent=vi?"Không mở được. Kiểm tra tên, mật khẩu và lựa chọn mở hoặc tạo.":"Could not open profile. Check the name, password and whether you chose open or create.";
       } finally { gate.inert=false; }

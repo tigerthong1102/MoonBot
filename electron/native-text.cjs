@@ -102,9 +102,12 @@ function nativeLanguage(code, dir = LOCALES_DIR) {
   return resolveLanguage(code, listed.get(dir));
 }
 
-function kenLabels() {
+function kenLabels(tag) {
   const labels = (code) => Object.fromEntries(Object.entries(readPack(LOCALES_DIR, code, fs)).filter(([key]) => key.startsWith("kenGoal.")));
-  return { en: labels("en"), vi: labels("vi") };
+  const selected = nativeLanguage(tag);
+  const result = { en: labels("en"), vi: labels("vi") };
+  if (selected && !Object.hasOwn(result, selected)) result[selected] = labels(selected);
+  return result;
 }
 
 module.exports = { kenLabels, LOCALE_ALIASES, LOCALES_DIR, createNativeText, englishText, nativeLanguage, resolveLanguage };

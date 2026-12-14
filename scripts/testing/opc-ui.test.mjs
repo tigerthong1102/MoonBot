@@ -1,3 +1,4 @@
+import languageNames from "../../shared/app-language-names.json" with {type:"json"};
 import { Window } from "happy-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { installCompany } from "../../apps/ai-pilot/opc-ui.js";
@@ -25,7 +26,7 @@ it.each(["vi","en"])("creates a reviewed company, accepts a draft and revokes it
   };
   const page = await (await f.call("?lang="+locale,null)).text();
   document.body.innerHTML = page.split("<body>")[1].split('<script type="module"')[0];
-  const reset = installCompany({el,api,locale,owner:()=>"alice"});
+  const reset = installCompany({el,api,locale,languageNames,owner:()=>"alice"});
   expect(el("opc").hidden).toBe(true);
   reset("pilot");
   el("opc").open = true;
@@ -39,6 +40,9 @@ it.each(["vi","en"])("creates a reviewed company, accepts a draft and revokes it
     control.click();
   };
   await click("add");
+  const language=el("opc").querySelector("[data-company-language]");
+  expect(Array.from(language.options,o=>[o.value,o.textContent])).toEqual(Object.entries(languageNames));
+  expect(language.value).toBe(locale);
   const values = ["Công ty mẫu","Tăng trưởng","<b>App</b>","SaaS","Bảng giá số 1"];
   const fields = el("opc").querySelectorAll("input[required]");
   expect(fields).toHaveLength(values.length);

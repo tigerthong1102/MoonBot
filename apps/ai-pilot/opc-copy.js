@@ -1,4 +1,5 @@
 const labels = {
+  profileLanguage:["Company language","Ngôn ngữ công ty"],
   checkedFacts:["I checked the draft against the source, including claims, amounts and dates.","Tôi đã đối chiếu nội dung, cam kết, số tiền và ngày giờ với nguồn."],
   useLocal:["Draft with Ollama","Soạn bằng Ollama"],
   localConsent:["Sample data only. Ollama chooses a follow-up from approved context. The app inserts your offer and any sales quote verbatim. No sending or publishing. App model settings stay unchanged.","Chỉ dùng dữ liệu mẫu. Ollama chọn câu hỏi dựa trên ngữ cảnh đã duyệt. Ứng dụng chèn nguyên văn sản phẩm và báo giá nếu có trong thư trả lời. Không gửi tin hoặc đăng bài. Giữ nguyên model trong cài đặt."],

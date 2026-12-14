@@ -39,7 +39,7 @@ async function setup(onCall=()=>{},fields={}) {
     expect(payload.model).toBe(model);
     expect(payload.tools).toBeUndefined();
     prompts.push(JSON.parse(payload.messages[1].content));
-    const override=await onCall(prompts.length,opts.signal,payload.format.required);
+    const override=await onCall(prompts.length,opts.signal,payload.format.required,payload.messages[0].content);
     const value=Object.fromEntries(payload.format.required.map(k=>[k,(prompts.at(-1).fields?.customer??"")+" Review evidence for "+k]));
     for (const [key,schema] of Object.entries(payload.format.properties)) {
       if (schema.enum) value[key]=schema.enum[0];
@@ -767,3 +767,15 @@ it.each([
   expect(JSON.stringify(result.summary)).not.toContain(request);
   expect(result.calls).toHaveLength(3);
 });
+
+it.each([["ja","Japanese"],["pt-br","(?:Brazilian )?Portuguese"],["zh-tw","Traditional"],["fa","Persian"]])(
+  "uses the approved language for the model instruction in %s",async(locale,language)=>{
+    const instructions=[];
+    const {store,plan}=await setup((_n,_signal,_keys,system)=>{
+      instructions.push(system);
+      return {strategy:"Review the brief."};
+    },{locale});
+    const result=await store.run(plan);
+    expect(result.error).toBeUndefined();
+    expect(instructions[0]).toMatch(new RegExp("Write all prose in "+language));
+  });

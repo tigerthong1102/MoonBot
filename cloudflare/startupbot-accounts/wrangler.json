@@ -21,6 +21,6 @@
   ],
   "vars": {
     "BETTER_AUTH_URL": "https://startupbot-accounts.startupbot-pilot-038904.workers.dev",
-    "EMAIL_FROM": "no-reply@startupbot-mail.coinphoton.com"
+    "EMAIL_FROM": "no-reply@startupbot.ai"
   }
 }

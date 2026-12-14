@@ -416,7 +416,7 @@
     <string name="ai_schedule_runs">จำนวนครั้งสูงสุด (1–30)</string>
     <string name="ai_schedule_recovered">คําขอก่อนหน้านี้ได้บันทึกตาราง ดูรายการ</string>
     <string name="ai_schedule_review">ตรวจสอบกำหนดการและค่าใช้จ่าย</string>
-    <string name="ai_schedule_consent">อนุญาตให้ StartupBot ส่งคำสั่งนี้ให้ผู้ให้บริการ AI ภายนอกและหักเงินจากกระเป๋าตามกำหนดแม้โทรศัพท์จะออฟไลน์หรือไม่ คุณหยุดการทำงานครั้งถัดไปได้ที่นี่ การออกจากระบบหรือเพิกถอนเซสชันจะหยุดกำหนดการที่ใช้งานอยู่</string>
+    <string name="ai_schedule_consent">อนุญาตให้ StartupBot ส่งคำสั่งนี้ให้ผู้ให้บริการ AI ภายนอกและหักเงินจากกระเป๋าตามกำหนดแม้โทรศัพท์จะออฟไลน์หรือไม่ คุณหยุดการทำงานครั้งถัดไปได้ที่นี่ หลังออกจากระบบ งานจะยังทำตามกำหนดและหักเงินจนกว่าคุณจะสั่งหยุดหรือถึงขีดจำกัดที่อนุมัติไว้</string>
     <string name="ai_schedule_count">จำนวนครั้งสูงสุด: %1$d</string>
     <string name="ai_schedule_per">วงเงินต่อครั้ง: %1$s</string>
     <string name="ai_schedule_total">วงเงินรวม: %1$s</string>

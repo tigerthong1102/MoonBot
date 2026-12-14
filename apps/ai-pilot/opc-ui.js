@@ -340,13 +340,14 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
     }
     if (data.schedule) {
       content.append(button("unschedule",()=>request("unschedule",scope)));
-    } else if (!paused && access === "pilot") {
+    }
+    if ((!data.schedule || data.schedule.inactive) && !paused && access === "pilot") {
       const schedule = node("details");
-      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const zone = data.schedule?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
       const label = node("label",t("daily")+" · "+zone);
       const time = node("input");
       time.type = "time";
-      time.value = "08:00";
+      time.value = data.schedule?.time ?? "08:00";
       label.append(time);
       schedule.append(node("summary",t("daily")),node("p",t("schedulePolicy")),label,
         button("schedule",()=>request("schedule",{...scope,confirm:id,time:time.value,timeZone:zone})));
@@ -361,9 +362,10 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
           option.value=String(day);
           frequency.append(option);
         }
+        if (data.schedule?.weekday != null) frequency.value=String(data.schedule.weekday);
         schedule.append(node("h4",t("hosted")),node("p",t("hostPolicy")),frequency,
           button("enableHosted",()=>request("schedule",{...scope,confirm:id,time:time.value,timeZone:zone,
-            hosted:true,...(frequency.value ? {weekday:Number(frequency.value)} : {})})));
+            hosted:true,afterLogout:true,...(frequency.value ? {weekday:Number(frequency.value)} : {})})));
       }
       content.append(schedule);
     }

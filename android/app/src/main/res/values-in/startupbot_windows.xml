@@ -1,4 +1,10 @@
 <resources>
     <string name="usage_window">%1$d jam · %2$s / %3$s</string>
     <string name="usage_recovery">Pemulihan sebagian berikutnya · %1$s</string>
+    <string name="usage_committed">Terpakai atau dicadangkan</string>
+    <string name="usage_half">Setidaknya separuh kuota Anda terpakai atau dicadangkan.</string>
+    <string name="usage_low">Sisa kuota Anda sedikit.</string>
+    <string name="usage_critical">Kuota Anda hampir habis.</string>
+    <string name="usage_full">Seluruh kuota Anda terpakai atau dicadangkan.</string>
+    <string name="usage_alert">Peringatan penggunaan</string>
 </resources>

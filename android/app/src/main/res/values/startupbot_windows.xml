@@ -1,4 +1,10 @@
 <resources>
     <string name="usage_window">%1$d h · %2$s / %3$s</string>
     <string name="usage_recovery">Next partial reset · %1$s</string>
+    <string name="usage_committed">Used or reserved</string>
+    <string name="usage_half">At least half of your allowance is used or reserved.</string>
+    <string name="usage_low">Your remaining allowance is low.</string>
+    <string name="usage_critical">Your allowance is nearly exhausted.</string>
+    <string name="usage_full">Your entire allowance is used or reserved.</string>
+    <string name="usage_alert">Usage alert</string>
 </resources>

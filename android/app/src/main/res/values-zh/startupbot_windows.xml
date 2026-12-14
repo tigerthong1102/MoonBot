@@ -1,4 +1,10 @@
 <resources>
     <string name="usage_window">%1$d 小时 · %2$s / %3$s</string>
     <string name="usage_recovery">下次部分恢复 · %1$s</string>
+    <string name="usage_committed">已使用或预留</string>
+    <string name="usage_half">至少一半额度已使用或预留。</string>
+    <string name="usage_low">剩余额度较低。</string>
+    <string name="usage_critical">额度即将用尽。</string>
+    <string name="usage_full">全部额度已使用或预留。</string>
+    <string name="usage_alert">用量提醒</string>
 </resources>

@@ -1,4 +1,10 @@
 <resources>
     <string name="usage_window">%1$d घंटे · %2$s / %3$s</string>
     <string name="usage_recovery">अगली आंशिक बहाली · %1$s</string>
+    <string name="usage_committed">इस्तेमाल या आरक्षित</string>
+    <string name="usage_half">आपकी कम से कम आधी सीमा इस्तेमाल हो चुकी है या आरक्षित है।</string>
+    <string name="usage_low">आपकी शेष सीमा कम है।</string>
+    <string name="usage_critical">आपकी सीमा लगभग समाप्त हो गई है।</string>
+    <string name="usage_full">आपकी पूरी सीमा इस्तेमाल हो चुकी है या आरक्षित है।</string>
+    <string name="usage_alert">उपयोग की चेतावनी</string>
 </resources>

@@ -265,6 +265,44 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun accountUsageRefreshReplacesTheNoticeAtTheSameBalance() {
+        val threshold = AtomicInteger(25)
+        answerAction = {
+            val plan = """{"period":"p","name":"Plus","end":2100000000000,"allowance":10000000,"used":7900000,"pending":100000,
+                "remaining":2000000,"active":true,"models":["small"],"noticeAt":${threshold.get()}}"""
+            json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":$plan}""")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Balance and usage").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("25%").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Usage alert").assertExists()
+        compose.onNodeWithText("80%").assertExists()
+        threshold.set(70)
+        compose.onNodeWithText("Refresh balance and usage").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("70%").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("25%").assertDoesNotExist()
+        compose.onNodeWithText("80%").assertExists()
+        assertEquals(0, requests.count { it.path?.startsWith("/api/commercial-") == true })
+    }
+
+    @Test
+    fun accountUsageSeparatesHoldsFromSettledCharges() {
+        val plan = """{"period":"p","name":"Plus","end":2100000000000,"allowance":10000000,"used":7900000,"pending":1600000,
+            "remaining":500000,"active":true,"models":["small"],"spendable":500000}"""
+        answerAction = {
+            json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":$plan}""")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Balance and usage").performClick()
+        val message = "Your allowance is nearly exhausted."
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("95%").assertExists()
+        compose.onNodeWithText("USD 1.6").assertExists()
+        compose.onNodeWithText("Your entire allowance is used or reserved.").assertDoesNotExist()
+        assertEquals(0, requests.count { it.path?.startsWith("/api/commercial-") == true })
+    }
+
+    @Test
     fun accountUsageRefreshHidesOldAmountsWhenOwnerChanges() {
         val reads = AtomicInteger()
         answerAction = {

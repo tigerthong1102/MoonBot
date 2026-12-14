@@ -1,4 +1,10 @@
 <resources>
     <string name="usage_window">%1$d ชม. · %2$s / %3$s</string>
     <string name="usage_recovery">คืนโควตาบางส่วนครั้งถัดไป · %1$s</string>
+    <string name="usage_committed">ใช้แล้วหรือกันไว้</string>
+    <string name="usage_half">ใช้หรือกันวงเงินไว้อย่างน้อยครึ่งหนึ่งแล้ว</string>
+    <string name="usage_low">วงเงินคงเหลือน้อย</string>
+    <string name="usage_critical">วงเงินใกล้หมดแล้ว</string>
+    <string name="usage_full">ใช้หรือกันวงเงินไว้ทั้งหมดแล้ว</string>
+    <string name="usage_alert">แจ้งเตือนการใช้งาน</string>
 </resources>

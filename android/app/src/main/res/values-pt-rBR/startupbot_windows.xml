@@ -1,4 +1,10 @@
 <resources>
     <string name="usage_window">%1$d h · %2$s / %3$s</string>
     <string name="usage_recovery">Próxima reposição parcial · %1$s</string>
+    <string name="usage_committed">Usado ou reservado</string>
+    <string name="usage_half">Pelo menos metade do saldo foi usada ou reservada.</string>
+    <string name="usage_low">O saldo restante está baixo.</string>
+    <string name="usage_critical">O saldo está quase esgotado.</string>
+    <string name="usage_full">Todo o saldo foi usado ou reservado.</string>
+    <string name="usage_alert">Alerta de uso</string>
 </resources>

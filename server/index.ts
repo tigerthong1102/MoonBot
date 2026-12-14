@@ -659,6 +659,7 @@ import { ZaloPersonalDesktopCredentials, type ZaloPersonalCredentialRequest } fr
 import { ZaloOaDesktopCredentials, type ZaloOaCredentialRequest } from "./zalo-oa-desktop-credentials.ts";
 import { createZaloOaRuntimeHost } from "./zalo-oa-runtime-host.ts";
 // Keep these two last, so loading the route table leaves module start-up order as is.
+import { sessionLifetime } from "./harness/session-lifetime.ts";
 import { gzipTunnelReplies, json, onJsonBody, parsedBodyOf, readBody } from "./harness/http.ts";
 import { holdBodyDeadline } from "./body-deadline.ts";
 import { isLinkedId } from "./bot-link/protocol.ts";
@@ -4515,6 +4516,7 @@ const desktopViewer = createDesktopViewer({
     return holds() ? holds : undefined;
   },
 });
+const trackSession = sessionLifetime(sessions);
 function closeSessionStreams(sessionId: string): void {
   browserLive.closeForOwner(sessionId);
   desktopViewer.closeForOwner(sessionId); phoneScreen.closeForOwner(sessionId);
@@ -12484,7 +12486,16 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
     const identity = (actor: RequestAuth) => actor.kind === "loopback" ? JSON.stringify(actor) :
       JSON.stringify([actor.kind, actor.via, actor.scopes, actor.session.id, actor.session.owner,
         actor.session.userId, actor.session.email, actor.session.teamRole, actor.session.membershipAuthority]);
-    const original = method === "PATCH" ? identity(auth) : undefined;
+    const original = identity(auth);
+    if (auth.kind === "session") trackSession(req, res, auth.session, () => {
+      const current = requestGate().auth;
+      if (!current || identity(current) !== original) return false;
+      const access = visibleTo(viewerFor(current));
+      const resource = access.everything ? null : pathSubject(path);
+      return !(resource && !subjectVisible(resource, access)) &&
+        !hiddenThreadRefusal(req, path, url.searchParams, access, id => store.bot(id)?.threadId) &&
+        !botAccess.accessRefusal(req, current, method, path, access) && !standInWriteRefusal(store.standIns, method, url);
+    });
 
     if (HOSTED_WORKSPACE && auth.kind === "session") {
       const failure = workspaceAccess

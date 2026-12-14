@@ -2,6 +2,14 @@ import {reportedOutcome} from "./opc-measurement.js";
 import {unsupportedFigure} from "./opc-results.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
 
+export function writingBrief(goal,locale) {
+  const writing=/^(?:(?:hãy|vui lòng|please|por favor,?)\s+)?(?:viết|soạn(?: thảo)?|write|draft|compose|escreva|redija)\s/iu;
+  if (!writing.test(goal.normalize("NFC").trim())) return;
+  return locale==="vi"?
+    "Bạn là người viết bản nháp cho chủ doanh nghiệp. Trong answer viết trực tiếp cho người đọc, chỉ đưa nguyên văn thành phẩm theo goal, không đăng hoặc gửi đi. Gọi đúng tên chủ đề. Dùng chi tiết từ đề bài, giữ nguyên đơn vị. Nếu ít thông tin, viết một câu ngắn. Bỏ lời dẫn, nhãn, hashtag không được yêu cầu, nội dung chưa biết và lời hứa về kết quả.":
+    "Write only the requested private draft. Speak directly to the readers as the founder. Mention the subject from goal verbatim. With sparse input write just one short, inviting sentence. Omit prefaces, unsolicited hashtags, promises, announcements and all details not stated in goal. Do not interpret an ambiguous term. Never send or publish.";
+}
+
 export function chiefBrief(locale,planning=false,withSkill=false) {
   const brief=locale==="vi"?
     "Bạn là Ken, CEO đồng hành với người sáng lập. Trả lời đúng trọng tâm, giọng điệu và định dạng người hỏi cần. Chỉ viết nội dung nếu được nhờ viết. Khi quyết định, cân nhắc lợi ích khách hàng, chi phí cơ hội, rủi ro và nguồn lực. Đề xuất hướng đi và lý do. Thiếu dữ kiện vẫn phân tích theo điều kiện, không suy diễn kết quả. Chỉ hỏi điều có thể đảo ngược lựa chọn. Chỉ nhắc lại số liệu được cung cấp, giữ nguyên đơn vị.":

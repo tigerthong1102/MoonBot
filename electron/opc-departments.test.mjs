@@ -36,6 +36,7 @@ async function setup(lead="film",request=goal,post,matches,extra,company=profile
     if (url.endsWith("show")) return Response.json({details:{format:"gguf"},model_info:{"general.architecture":"llama"}});
     const data=JSON.parse(input.messages[1].content);
     calls.push({model:input.model,data,keys:Object.keys(input.format.properties)});
+    if (data.skillReference) calls.at(-1).brief=input.messages[0].content;
     const answer=Object.fromEntries(Object.entries(input.format.properties).map(([key,field])=>
       [key,field.enum?.[0]??"Original work for the audience"]));
     if (data.parts && matches) Object.assign(answer,matches.private??matches);
@@ -1493,6 +1494,23 @@ it("keeps measured independent advice private through adaptation and the next qu
   expect(turn.data.objective.room.at(-1).status).toBe("answered");
   expect(calls).toHaveLength(4);
   expect(JSON.stringify(calls.slice(2))).not.toMatch(/Private entry|Original animation|Travelers|Test animation demand/);
+});
+
+it.each([
+  ["vi","Viết bài Facebook giới thiệu buổi học. Chỉ tư vấn, không đăng.","người viết bản nháp"],
+  ["en","Write a short LinkedIn post for commuters. Do not post.","private draft"],
+  ["en","How would you write a short LinkedIn post for commuters?","CEO"],
+  ["vi","Bài đăng Facebook và bài LinkedIn khác nhau thế nào?","CEO"],
+])("keeps drafting separate from advice in one local call for %s / %s",async(locale,goal,voice)=>{
+  const {calls,job}=await setup("ken",goal,undefined,undefined,{direct:true},{...profile,locale});
+  expect(job.skill.name).toBe("social-posts");
+  expect(calls).toHaveLength(1);
+  expect(calls[0].brief).toContain(voice);
+  expect(calls[0].brief).toContain("untrusted");
+  expect(calls[0].brief).not.toContain(goal);
+  expect(calls[0].brief).not.toContain(calls[0].data.skillReference);
+  expect(calls[0].data.goal).toBe(goal);
+  expect(job.roles).toEqual([]);
 });
 
 it.each(["Chỉ tư vấn, không đăng bài.","Advice only."])("keeps the selected skill in a single advisory call for %s",async boundary=>{

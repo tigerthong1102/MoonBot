@@ -12,6 +12,7 @@ for (const plan of plans)
   test(plan.name + " HTTP journey with synthetic upstreams", async (t) => {
     const { s, b, event } = fixture(plan);
     const { ai, keys, calls } = inferenceFixture(s);
+    const draftCalls = t.mock.method(ai, "draft");
     const client = {
       verifyOTP: async (email) => ({ accountToken: email }),
       me: async (token) => ({ id: token.split("@")[0], email: token }),
@@ -74,7 +75,12 @@ for (const plan of plans)
     assert.equal((await draft()).status, 409);
     assert.equal(calls.length, 0);
     await post("/budget", buyer, { period: g.id, micros: plan.allowance });
+    const beforeDraft = draftCalls.mock.callCount();
+    const wrongView = await post("/draft", buyer, { view: views.get(other), model: models[0], id: randomUUID(), text: "Reply" });
+    assert.equal(wrongView.status, 409);
+    assert.equal(draftCalls.mock.callCount(), beforeDraft);
     const result = await (await draft()).json();
+    assert.deepEqual(Object.keys(draftCalls.mock.calls.at(-1).arguments[1]).sort(), ["id", "model", "text"]);
     assert.equal(result.reply, "Draft");
     const after = await profile(buyer);
     assert.equal(after.period.remaining, plan.allowance - 4);

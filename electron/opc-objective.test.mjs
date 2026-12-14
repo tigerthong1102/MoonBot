@@ -375,10 +375,10 @@ it("does not put customer names, private questions or draft assumptions into the
   expect(result.summary.next).not.toContain("Buyer Grey");
 });
 
-it("keeps the company name when a buyer shares one word in a sales review",async()=>{
-  const {reviewSummary}=await import("./opc-results.mjs");
-  const summary=reviewSummary({decision:"Sao Mai rà soát phạm vi.",risks:"Kiểm tra điều khoản.",next:"Mai phải xác minh chi phí."},
-    true,()=>false,"Goal",{name:"Sao Mai",customer:"Mai",product:"Menu"},["sales"]);
+it("keeps the company name when a buyer shares one word in a narrative review",async()=>{
+  const {reviewNarrative}=await import("./opc-results.mjs");
+  const summary=reviewNarrative({decision:"Sao Mai rà soát phạm vi.",risks:"Kiểm tra điều khoản.",next:"Mai phải xác minh chi phí."},
+    true,()=>false,"Goal",{name:"Sao Mai",customer:"Mai",product:"Menu"});
   expect(summary.decision).toBe("Sao Mai rà soát phạm vi.");
   expect(summary.replaced).toEqual(["next"]);
   expect(summary.risks).not.toContain("Đã thu");
@@ -511,6 +511,40 @@ it.each(["Sổ Hẹn mới ra mắt giúp quản lý lịch chụp.","Hãy thử
   expect(fixed.objective.calls).toHaveLength(5);
 });
 
+it("keeps an approved quote separate from customer requests and rejects a contradictory review",async()=>{
+  const quote="120.000 VND mỗi tháng cho một studio";
+  const {store,plan,next,prompts}=await setup(n=>n===3?{
+    decision:"Giá chưa có căn cứ xác nhận.",risks:"Khách đã thanh toán.",next:"Gửi báo giá mới ngay.",
+  }:{},{locale:"vi",customer:"Mai",product:"Sổ Hẹn",quote,question:"Có dùng cho hai nhiếp ảnh gia được không?"});
+  const proposal=(await store.run({...plan,roles:["sales"]})).data;
+  const {objective}= (await store.run(next(proposal))).data;
+  expect(objective.status).toBe("review");
+  expect(objective.answers[0]).toMatchObject({exact:quote,source:profile.source,pending:"access",warnings:[]});
+  expect(JSON.stringify(prompts[1])).not.toContain(quote);
+  expect(prompts[2].results).toEqual([{key:"sales",topic:"collaboration",pending:"access",verifiedQuote:quote}]);
+  expect(objective.summary.replaced).toEqual(["decision","risks","next"]);
+  expect(JSON.stringify(objective.summary)).not.toMatch(/chưa có căn cứ|đã thanh toán|báo giá mới/);
+  expect(objective.calls).toHaveLength(3);
+});
+
+it("never selects a quote action for a buyer request with no approved price",async()=>{
+  const {store,plan,next,prompts}=await setup(n=>n===4?{decision:"terms",risks:"quote",next:"clarify"}:{},
+    {quote:"",question:"Can I pay $20?",cashSource:"Cash",cash:"2026-12,USD,1.00,1.25\n2026-12-01,t1,in,0.25"});
+  const proposal=(await store.run({...plan,roles:["sales","finance"]})).data;
+  const {objective}=(await store.run(next(proposal))).data;
+  expect(prompts[3].results[0]).not.toHaveProperty("verifiedQuote");
+  expect(objective.summary.replaced).toEqual(["decision","risks"]);
+  expect(JSON.stringify(objective.summary)).not.toMatch(/\$20|the quote/i);
+});
+
+it("uses only available review actions for a standalone sale with no quote",async()=>{
+  const {reviewSummary}=await import("./opc-results.mjs");
+  const summary=reviewSummary({decision:"Sao Mai rà soát phạm vi.",risks:"missing",next:"Mai phải xác minh chi phí."},
+    true,()=>false,"Goal",{name:"Sao Mai",customer:"Mai",product:"Menu",quote:""},["sales"]);
+  expect(summary.replaced).toEqual(["decision","next"]);
+  expect(summary.risks).toContain("chưa có báo giá đã duyệt");
+  expect(summary.next).not.toContain("Mai");
+});
 it.each([false,true])("keeps the approved research sharing scope during a saved campaign revision · shared=%s",async shared=>{
   const {localObjectives}=await import("./opc-objective.mjs");
   const {store,plan,prompts,next,http}=await setup();

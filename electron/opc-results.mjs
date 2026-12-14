@@ -1,4 +1,4 @@
-import {mixedReview} from "./opc-choices.mjs";
+import {salesActionsFor} from "./opc-choices.mjs";
 export function calendarDate(value) {
   const dates=value.matchAll(/\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/]\d{1,2}(?:[-/]\d{2,4})?)\b|ngày\s+\d{1,2}\s+tháng\s+\d/giu);
   for (const match of dates) {
@@ -35,8 +35,13 @@ function requestsRecords(value) {
     /\b(?:records?|receipts?|invoices?|ledgers?|documents?|files?|statements?|copies|copy|screenshots?|figures|it|them|these|those)\b|chứng từ|sổ sách|sổ (?:cái|gốc|quỹ)|hoá đơn|hóa đơn|biên lai|thu chi|bản sao|tài liệu|tệp|sao kê|số liệu|dữ liệu|hồ sơ|ảnh chụp|chúng|cho tôi/u.test(text);
 }
 
-export function reviewSummary(summary,vi,offer,goal,{product,customer,name},roles) {
-  if (roles.includes("sales") && roles.includes("finance")) return mixedReview(summary,vi);
+export function reviewSummary(summary,vi,offer,goal,profile,roles) {
+  const actions=salesActionsFor(roles,profile.quote);
+  if (actions) return actions.resolve(summary,vi);
+  return reviewNarrative(summary,vi,offer,goal,profile,roles);
+}
+
+export function reviewNarrative(summary,vi,offer,goal,{product,customer,name},roles=[]) {
   const replaced=[];
   const fallback=vi?{
     decision:"Rà lại các bản nháp trước khi quyết định.",

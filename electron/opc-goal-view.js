@@ -198,6 +198,17 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice}) {
     box.append(item);
   }
   if (o.summary) {
+    const sales=o.answers.find(a=>a.key==="sales");
+    if (sales) {
+      if (sales.exact) {
+        const expired=data.stale || o.source!==profile.updatedAt || sales.exact!==profile.quote;
+        line(expired?t("kenGoal.previousQuote"):
+          t("kenGoal.approvedQuote"),sales.exact);
+        line(t("kenGoal.quoteSource"),sales.source);
+      } else {
+        box.append(node("p",t("kenGoal.noQuote")));
+      }
+    }
     if (o.summary.replaced?.length) box.append(node("p",t("kenGoal.unverifiedSummary")));
     line(t("kenGoal.recommendation"),o.summary.decision);
     line(t("kenGoal.check"),o.summary.risks);

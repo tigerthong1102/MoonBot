@@ -30,7 +30,7 @@ export function maySuggestWorkBot(text: string): boolean {
   const display = text.includes("<attached-") ? splitTranscriptAttachments(text).display : text;
   if (!display.trim() || display.length > 6000) return false;
   const prose = display.replace(/\x60{3}[\s\S]*?\x60{3}|\x60[^\x60\n]*\x60|"[^"\n]*"|“[^”]*”|‘[^’]*’|(?:^|\s)'[^'\n]+'/gu, " ");
-  const request = topicKey(prose.replace(/['’]/gu, ""));
+  const request = normalize(prose.replace(/['’]/gu, "")).replace(/[^\p{L}\p{M}\p{N}_]+/gu, " ").trim();
   if (/^(?:dich|translate|rewrite|explain|viet lai|remind me|nhac toi|nhac minh)\b/u.test(request)) return false;
   if (question.test(request) || information.test(request)) return false;
   if (pastReport.test(request) && retrieval.test(request) && !cadence.test(request)) return false;

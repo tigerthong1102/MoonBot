@@ -30,6 +30,7 @@ describe("routing a private request to the built-in helper", () => {
     "Please alert me when the price changes", "Follow the synthetic inventory on Mondays",
     "Tóm tắt tin tức mỗi sáng", "Review returns daily", "Track inventory weekly", "Send me a sales report each Friday",
     "毎朝、市内の通行止めを調べて変化を知らせてください。", "أخبرني يوميًا بأي تغييرات في أسعار الورق.",
+    "Track the stock every week FAILURE_STOP", "Monitor BUS_STOP weekly",
     "每日审核库存", "Stokları takip et",
   ])("allows semantic review, never automatic creation, for %s", text => expect(maySuggestWorkBot(text)).toBe(true));
 

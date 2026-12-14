@@ -12,6 +12,7 @@ import { twinSourceIndex } from "../ai-twin-lesson-sources.ts";
 import { json, readBody } from "../harness/http.ts";
 import { desktopTwinProvenance, prepared } from "../message-db.ts";
 import { Store } from "../store.ts";
+import { hostTimeout } from "../testing/host-timeout.ts";
 import * as evidenceBatches from "./ai-twin-evidence-checkpoints.ts";
 import * as savedConflicts from "./ai-twin-saved-conflicts.ts";
 import { createAiTwinHost } from "./ai-twin.ts";
@@ -1037,7 +1038,7 @@ it("checks every owner receipt when an eligible conversation exceeds 128 owner m
   expect((await learning()).examples.some(row => row.thread === thread)).toBe(false);
   expect((await f.call()).data.lessons).toEqual([]);
   expect(fallback).not.toHaveBeenCalled();
-}, 30_000);
+}, hostTimeout(30_000));
 
 it("resumes desktop evidence across batches and rechecks a cached source after receipt loss", async () => {
   const f = await fixture(false, undefined, true, { closeConnections: true });
@@ -1105,7 +1106,7 @@ it("resumes desktop evidence across batches and rechecks a cached source after r
   for (let n = 0; n < 20 && view.personalDiscovery === "scanning"; n++) view = await inspect();
   expect(view.personalDiscovery).toBeUndefined();
   expect(view.examples.some(row => row.message === sources[0]!.answer)).toBe(true);
-}, 180_000);
+}, hostTimeout(180_000));
 
 it("checks old and new corrections on a paged desktop transcript and revokes an orphaned receipt", async () => {
   const f = await fixture(false, undefined, true, { closeConnections: true });

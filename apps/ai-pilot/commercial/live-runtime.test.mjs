@@ -4,6 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { randomUUID } from "node:crypto";
+import { commercialLedger } from "./checkpoint.mjs";
+import { setup } from "./deployment-fixture.mjs";
+import { inferenceFixture } from "./inference-fixture.mjs";
+import { models } from "./inference.mjs";
 import { Ledger } from "../ledger.mjs";
 import { periods } from "./periods.mjs";
 import { inspectDelivery, liveSettings, openLive } from "./live-runtime.mjs";
@@ -102,4 +106,49 @@ test("startup keeps covered orders available when only the next renewal is short
   }
   s.run("UPDATE ai_controls SET paused=0 WHERE scope='checkout'");
   assert.equal((await inspectDelivery(s, { refreshRoutes: async () => [] })).checkoutPaused, true);
+});
+
+test("Live verifies provider readiness, starts and reopens the sealed POSIX account service", { skip: process.platform === "win32" }, async (t) => {
+  const { env } = fixture(t);
+  const { c, env: credentials, http } = setup("live");
+  const router = inferenceFixture();
+  t.after(() => router.s.db.close());
+  Object.assign(router.options, { limit: 50, credits: { total_credits: 50, total_usage: 0 } });
+  const { workspace, guardrail } = router.config;
+  Object.assign(c, {
+    liveAccess: "listed", workspace, guardrail, managedModels: models,
+    liveFunding: { workspace, ceilingMicros: 50000000, reserveMicros: 1000000 },
+  });
+  Object.assign(env, credentials, { STARTUPBOT_LIVE_ORIGIN: c.origin, AI_COMMERCIAL_PORT: "0" });
+  writeFileSync(env.AI_CONFIG, JSON.stringify(c));
+  const authority = commercialLedger(env, "init-empty");
+  try {
+    periods(authority.ledger, "live").run("UPDATE ai_controls SET paused=0");
+  } finally {
+    authority.finish();
+  }
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (raw, init) => {
+    const url = new URL(raw);
+    requests.push([url.origin, init.method]);
+    assert.equal(init.method, "GET");
+    if (url.origin === "https://api.paddle.com") return http(raw, init);
+    assert.equal(url.origin, "https://openrouter.ai");
+    const path = url.pathname.slice("/api/v1/".length) + url.search;
+    return Response.json(await router.api(path, init.headers.Authorization?.slice(7), undefined, init.method));
+  });
+  const checked = await openLive(env, "check-live");
+  assert.ok(checked.models > 0);
+  assert.equal(checked.listening, false);
+  const app = await openLive(env, "serve-live");
+  try {
+    assert.ok(app.listening && app.port > 0);
+    assert.equal(app.checkoutPaused, false);
+    assert.equal(app.commercialGo, false);
+  } finally {
+    await app.close();
+  }
+  assert.deepEqual(await openLive(env, "check-live"), checked);
+  assert.deepEqual(new Set(requests.map(([origin]) => origin)), new Set(["https://api.paddle.com", "https://openrouter.ai"]));
+  assert.ok(requests.every(([, method]) => method === "GET"));
 });

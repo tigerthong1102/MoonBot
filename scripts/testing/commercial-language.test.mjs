@@ -244,6 +244,7 @@ it("shows a paid English chat response, the hold and the stop warning without re
   });
   get("work").elements.text.value = "Help me decide";
   get("work").elements.model.value = subscriber.models[0];
+  get("work").elements.model.dispatchEvent(new Event("change"));
   get("work").dispatchEvent(new Event("submit", { cancelable: true }));
   await vi.waitFor(() => expect(get("workStatus").textContent).toContain("On hold $0.00012"));
   expect(get("workLog").textContent).toContain("You\nHelp me decide");
@@ -270,6 +271,7 @@ it("requests a two-step English spreadsheet report without saving by default", a
   get("work").elements.kind.dispatchEvent(new Event("change"));
   get("work").elements.text.value = "1\n2";
   get("work").elements.model.value = subscriber.models[0];
+  get("work").elements.model.dispatchEvent(new Event("change"));
   get("work").dispatchEvent(new Event("submit", { cancelable: true }));
   await vi.waitFor(() => expect(get("workLog").textContent).toContain("Report ·"));
   expect(work).toHaveLength(2);

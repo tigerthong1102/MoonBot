@@ -6,6 +6,7 @@ import { exposure } from "./exposure.mjs";
 import { spendable, enabledModels, windowsFor } from "./allowance.mjs";
 import { streamWork } from "./streaming.mjs";
 import { createRequire } from "node:module";
+import { requireDraft } from "./draft-contract.mjs";
 import { checkoutGeneration, checkoutView, paymentReported } from "./unpaid-checkout.mjs";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
@@ -355,6 +356,7 @@ function createAccount(
       const view = digest("commercial-view:" + hash);
       if ((path !== "/account" || body.view !== undefined) && body.view !== view)
         throw new Fault(409, "view_changed");
+      if (path === "/draft") delete body.view;
       if (path === "/logout") {
         sessions.revoke(res, hash);
         if (client.signOut) {
@@ -533,6 +535,7 @@ function createAccount(
         }
         return json(await ai.work(owner, body, authorize));
       } else if (path === "/draft") {
+        requireDraft(body, false, ai.supportsDraftRevisions);
         const result = await ai.draft(owner, body, authorize);
         await authorize();
         return json(result);

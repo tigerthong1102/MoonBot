@@ -125,24 +125,27 @@ private fun PlanDraft(
     session: Session, connectionId: String, plan: CompanionClient.PlanUsage, locale: Locale, isOpen: () -> Boolean, loaded: Int,
 ) {
     val scope = rememberCoroutineScope()
-    var model by remember(plan.models) { mutableStateOf(plan.models.firstOrNull().orEmpty()) }
+    var model by remember { mutableStateOf("") }
     var prior by remember { mutableStateOf<CompanionClient.PlanTurn?>(null) }
     var text by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var failed by remember(loaded) { mutableStateOf(false) }
     var reply by remember { mutableStateOf("") }
     var current by remember(plan, loaded) { mutableStateOf(plan) }
+    LaunchedEffect(current.models, current.active) {
+        if (!current.active || model !in current.models) model = ""
+    }
     Text(plan.name + " · " + usageAmount(current.remaining, locale) + " / " + usageAmount(current.allowance, locale), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
     UsageValue(R.string.usage_available, usageAmount(current.availableNow, locale))
     UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
     if (current.active && current.availableNow > 0) {
         Text(stringResource(R.string.ui_model))
-        for (option in plan.models) {
+        for (option in current.models) {
             FilterChip(selected = model == option, onClick = { model = option }, label = { Text(option) }, enabled = !sending)
         }
         OutlinedTextField(value = text, onValueChange = { text = it }, enabled = !sending,
             label = { Text(stringResource(R.string.ui_message)) }, maxLines = 6, modifier = Modifier.fillMaxWidth())
-        val ready = !sending && !failed && current.pending == 0L && text.isNotBlank()
+        val ready = model in current.models && !sending && !failed && current.pending == 0L && text.isNotBlank()
         Button(enabled = ready && prior?.done != true && text.toByteArray().size <= 6000, onClick = {
             if (sending || !isOpen()) return@Button
             sending = true
@@ -154,7 +157,7 @@ private fun PlanDraft(
                         val account = client.mobileHistoryScope().account
                         currentCoroutineContext().ensureActive()
                         if (!isOpen()) throw CancellationException()
-                        client.planChat(account, plan, selected, question, prior)
+                        client.planChat(account, current, selected, question, prior)
                     }
                     currentCoroutineContext().ensureActive()
                     if (isOpen() && result != null) {
@@ -178,13 +181,14 @@ private fun PlanDraft(
             sending = true
             reply = ""
             val id = UUID.randomUUID().toString()
+            val selected = model
             scope.launch {
                 try {
                     val result = session.mobileAccountRequest(connectionId) { client ->
                         val account = client.mobileHistoryScope().account
                         currentCoroutineContext().ensureActive()
                         if (!isOpen()) throw CancellationException()
-                        client.planReply(account, plan, model, text, id)
+                        client.planReply(account, current, selected, text, id)
                     }
                     currentCoroutineContext().ensureActive()
                     if (isOpen() && result != null) {

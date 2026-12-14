@@ -177,6 +177,7 @@ function bind(e, fn, type = "click") {
       msg(error.message);
     } finally {
       button.disabled = false;
+      if (e === el("draft") || e === el("work")) e.elements.model.onchange?.();
     }
   });
 }
@@ -246,6 +247,7 @@ function resetTask() {
   el("resetTask").hidden = true;
   el("draft").reset();
   el("draft").elements.task.disabled = false;
+  el("draft").elements.model.onchange?.();
 }
 bind(el("resetTask"), resetTask);
 bind(
@@ -881,6 +883,11 @@ async function refresh() {
   el("draft").closest("section").hidden = !!waiting;
   if (!a.models.length) node(summary, "p", t("Tạm dừng trợ lý. Chưa có mô hình khả dụng.", "The assistant is paused. No models are available."));
   populateModels(select, a);
+  const updateDraft = () => {
+    el("draft").querySelector("button").disabled = select.disabled || !select.value;
+  };
+  select.onchange = updateDraft;
+  updateDraft();
   el("plans").replaceChildren();
   if (a.accepting === false) node(el("plans"), "p", t("Tạm dừng nhận đơn và đổi gói. Bạn vẫn có thể quản lý thuê bao hiện tại.", "New orders and plan changes are paused. You can still manage your subscription."));
   for (const p of a.plans) {

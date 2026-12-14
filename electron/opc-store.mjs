@@ -52,7 +52,7 @@ function workspace(file,http,owner,save,load,current,skillRoot) {
           Object.hasOwn(body,"account") || Object.hasOwn(body,"owner")) return { error: "opc_invalid" };
       if (body.action==="localModels") return drafts.models();
       if (!goals && body.action==="localDraft") return drafts.generate(body);
-      if (body.action==="localDraft" || (goals && ["kenPlan","kenApprove","kenCorrect","kenMeet"].includes(body.action))) {
+      if (body.action==="localDraft" || (goals && ["kenPlan","kenApprove","kenCorrect","kenMeet","kenLead","kenReport"].includes(body.action))) {
         if (inferring) return {error:"opc_busy"};
         inferring=true;
         const task=body.action==="localDraft" ? drafts.generate(body) : goals.handle(body);

@@ -1,0 +1,189 @@
+import {afterEach,beforeEach,expect,it,vi} from "vitest";
+import {mkdtempSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {randomUUID} from "node:crypto";
+import {openLocalCompany} from "./opc-store.mjs";
+
+const model="test:9b";
+const profile={version:1,approved:true,locale:"en",stage:"existing",template:"agency",name:"Alterations",
+  goal:"Reduce rework",product:"Tailoring",audience:"Families",source:"Private inventory",
+  priority:"No extra staff",blocker:"Unclear sizing",customer:"Private name",quote:"Private terms",consent:false};
+const proposal={metric:"Rework rate",method:"removeStep",opportunity:"Sizing ambiguity may waste labor",change:"Remove the second transcription",
+  test:"Compare errors with a single intake card",stop:"qualityLoss",tradeoff:"Reduce copying and avoid mistakes",authorTitle:"Tailor",assignment:"Draft a sizing card",
+  auditTitle:"Fit auditor",challenge:"Find ambiguous units"};
+const draft={work:"Sleeve length: ___",assumption:"The customer knows the unit."};
+const audit={verdict:"ready",risk:"The unit is missing",final:"Sleeve length in cm: ___",check:"Compare against the original garment"};
+const later={...proposal,method:"reverseOrder",assignment:"Sketch the measured edge",change:"Keep the card but replace verbal confirmation with a sketch"};
+const replies=[proposal,draft,audit,later,{...draft,work:"Sketch with a labelled sleeve"},{...audit,final:"Sketch the measured edge and label its length in cm."}];
+const dirs=[],stores=[];
+beforeEach(()=>{
+  const memory=vi.spyOn(process,"availableMemory").mockReturnValue(1024**3);
+  return ()=>memory.mockRestore();
+});
+afterEach(()=>{
+  for (const store of stores.splice(0)) store.close();
+  for (const dir of dirs.splice(0)) rmSync(dir,{recursive:true,force:true});
+});
+async function setup(reply=i=>replies[i]) {
+  const dir=mkdtempSync(join(tmpdir(),"initiative-"));
+  dirs.push(dir);
+  const row={model,name:model,digest:"b".repeat(64),size:100,details:{format:"gguf"}};
+  const calls=[];
+  const auth={action:"unlock",name:"private",passphrase:randomUUID()};
+  async function open(create) {
+    const store=openLocalCompany(dir,async(url,opts)=>{
+      expect(opts.redirect).toBe("error");
+      if (url==="http://127.0.0.1:11434/api/tags") return Response.json({models:[row]});
+      if (url==="http://127.0.0.1:11434/api/show") return Response.json({...row,model_info:{"general.architecture":"llama"}});
+      expect(url).toBe("http://127.0.0.1:11434/api/chat");
+      const payload=JSON.parse(opts.body);
+      expect(payload.model).toBe(model);
+      expect(payload.tools).toBeUndefined();
+      const index=calls.push(payload)-1;
+      const content=JSON.stringify(await reply(index,opts.signal));
+      return Response.json({model,message:{content},done:true,done_reason:"stop",prompt_eval_count:30,eval_count:40});
+    });
+    stores.push(store);
+    expect((await store.run({...auth,create})).data.unlocked).toBe(true);
+    return store;
+  }
+  const store=await open(true);
+  const {id,revision}=(await store.run({action:"create",version:0,profile})).data;
+  const start={id,revision,confirm:id,action:"kenLead",model,goal:profile.goal,localDrafts:true,limit:6};
+  const action=(data,name,extra={})=>({id,confirm:id,revision:data.revision,objective:data.objective.id,action:name,...extra});
+  const accept=(data,target=store,direction="max")=>target.run(action(data,"kenAccept",{checkedFacts:true,metric:"Rework rate",target:2.5,direction}));
+  const report=(data,actual,extra={})=>action(data,"kenReport",{confirmMeasurement:true,metric:"Rework rate",direction:"max",
+    target:2.5,actual,source:"Private worksheet",adjust:true,...extra});
+  return {row,calls,start,store,action,accept,report,open,read:()=>store.run({action:"read",id})};
+}
+
+it("delegates real drafts, hands work to a different reviewer and adapts once after a measured miss",async()=>{
+  const {store,calls,start,report,accept,open}=await setup();
+  const first=(await store.run(start)).data;
+  expect(first.objective.status).toBe("review");
+  expect(first.objective.calls.map(c=>c.role)).toEqual(["ken","maker","reviewer"]);
+  expect(first.objective.calls[2].dependsOn).toEqual(first.objective.calls.slice(0,2).map(c=>c.id));
+  expect(JSON.parse(calls[2].messages[1].content).draft).toEqual(draft);
+  expect(first.objective.initiative.review.final).toBe(audit.final);
+  expect((await store.run(report(first,4))).error).toBe("opc_invalid");
+  const approved=(await accept(first)).data;
+  store.close();
+  const reopened=await open(false);
+  const request=report(approved,4);
+  const second=(await reopened.run(request)).data;
+  expect(second.objective.initiative.previous.result).toMatchObject({target:2.5,actual:4,met:false});
+  expect(JSON.parse(calls[3].messages[1].content).lastTrial).toMatchObject({actual:4,target:2.5,change:proposal.change});
+  expect(second.objective.initiative.review.final).toBe(replies[5].final);
+  expect(second.objective.calls[5].dependsOn).toEqual(second.objective.calls.slice(3,5).map(c=>c.id));
+  expect((await reopened.run(request)).error).toBe("opc_changed");
+  const current=(await accept(second,reopened)).data;
+  expect((await reopened.run(report(current,4,{target:5}))).error).toBe("opc_invalid");
+  const result=(await reopened.run(report(current,4))).data;
+  expect(result.objective.status).toBe("accepted");
+  expect(result.goalUsage).toMatchObject({calls:6,input:180,output:240});
+  expect(JSON.stringify(calls)).not.toContain("Private");
+  expect(calls).toHaveLength(6);
+});
+
+it.each([[2,{},true],[2.5,{},true],[4,{direction:"min"},true],[4,{adjust:false},false]])(
+  "avoids repeat inference at target or without adjustment consent (%s, %j)",async(actual,options,met)=>{
+    const {store,calls,start,accept,report}=await setup();
+    const current=(await accept((await store.run(start)).data,store,options.direction)).data;
+    const result=(await store.run(report(current,actual,options))).data;
+    expect(result.objective.initiative.result.met).toBe(met);
+    expect((await store.run(report(result,6))).error).toBe("opc_invalid");
+    expect(calls).toHaveLength(3);
+  });
+
+it("requires a fresh private approval and pins the model across rounds",async()=>{
+  const {store,calls,start,accept,report,row}=await setup();
+  for (const change of [{localDrafts:false},{limit:7},{model:"cloud:tag"},{confirm:"another"}])
+    expect((await store.run({...start,...change})).error).toBeTruthy();
+  expect(calls).toHaveLength(0);
+  const current=(await accept((await store.run(start)).data)).data;
+  row.digest="e".repeat(64);
+  const result=(await store.run(report(current,5))).data;
+  expect(result.objective.status).toBe("blocked");
+  expect(calls).toHaveLength(3);
+  expect(result.objective.initiative.previous.result.source).toBe("Private worksheet");
+});
+
+it.each([[0,{...proposal,test:"Assume profit of $780."}],[0,{...proposal,auditTitle:proposal.authorTitle}],
+  [0,{...proposal,test:"Đạt ৫%"}],[1,{...draft,work:"Sẽ có quà tặng bất ngờ."}],
+  [2,{...audit,final:"A guaranteed refund."}],[2,{...audit,final:"Ảnh sẽ được xóa sau đó."}],
+  [1,{...draft,work:"Publish to https://example.test now"}],[2,{...audit,verdict:"hold"}]])(
+  "blocks ungrounded output, role collisions or review holds at step %d",async(step,bad)=>{
+    const {store,calls,start,accept}=await setup(i=>i===step?bad:replies[i]);
+    const result=(await store.run(start)).data;
+    expect(result.objective.status).toBe("blocked");
+    expect((await accept(result)).error).toBeTruthy();
+    expect(calls).toHaveLength(step+1);
+  });
+
+it("stops a live assignment and cannot start a duplicate or write the late result",async()=>{
+  const started=Promise.withResolvers(),resume=Promise.withResolvers();
+  const {store,read,calls,start,action}=await setup(async i=>{
+    if (i===1) { started.resolve();await resume.promise; }
+    return replies[i];
+  });
+  const work=store.run(start);
+  await started.promise;
+  expect((await store.run(start)).error).toBe("opc_busy");
+  const current=(await read()).data;
+  const stop=await store.run(action(current,"kenStop",{attempt:current.objective.attempt}));
+  resume.resolve();
+  expect(stop.data.objective.status).toBe("stopped");
+  expect((await work).data.objective.initiative.maker).toBeUndefined();
+  expect(calls).toHaveLength(2);
+});
+
+it("rejects the same management approach even when the words change",async()=>{
+  const {store,calls,start,report,accept}=await setup(i=>i===3?{...later,method:proposal.method}:replies[i]);
+  const current=(await accept((await store.run(start)).data)).data;
+  const result=await store.run(report(current,6));
+  expect(result.data.objective.status).toBe("blocked");
+  expect(calls[3].format.properties.method.enum).not.toContain(proposal.method);
+  expect(calls).toHaveLength(4);
+});
+
+it("keeps a reported miss separate from missing evidence and invalid numbers",async()=>{
+  const {store,calls,start,report,accept}=await setup();
+  const current=(await accept((await store.run(start)).data)).data;
+  for(const change of [{metric:"New measure"},{direction:"min"},{target:3},{actual:null},{target:Infinity},{actual:"0"},{metric:" "},{source:""},{confirmMeasurement:false}]) {
+    expect((await store.run(report(current,3,change))).error).toBe("opc_invalid");
+  }
+  expect(calls).toHaveLength(3);
+});
+
+it.each([["2 items: (1) size, (2) shape","review"],["2 items: (1) size, (2) shape at $2","blocked"],
+  ["2 items: (1) size, (3) shape","blocked"],["2 items: (1) size","blocked"]])(
+  "distinguishes a verified list from an unsupported figure: %s",async(work,status)=>{
+    const {store,start}=await setup(i=>i===1?{...draft,work}:replies[i]);
+    expect((await store.run(start)).data.objective.status).toBe(status);
+  });
+
+it.each([["Kiểm tra đủ 2 bước","review"],["Kiểm tra đủ 3 bước","blocked"],["Charge $2 per step","blocked"]])(
+  "checks a reviewer's count against the actual final list: %s",async(check,status)=>{
+    const final="1. Đo lại tay áo\n2. Đối chiếu với áo mẫu";
+    const {store,start}=await setup(i=>i===2?{...audit,final,check}:replies[i]);
+    expect((await store.run(start)).data.objective.status).toBe(status);
+  });
+
+it("stops an abbreviated repeat assignment before waking either specialist again",async()=>{
+  const before={...proposal,assignment:"Request a clear close up photograph of the damaged part"};
+  const after={...later,assignment:"Request a photograph of the damaged part"};
+  const {store,calls,start,report,accept}=await setup(i=>i===0?before:i===3?after:replies[i]);
+  const current=(await accept((await store.run(start)).data)).data;
+  const result=await store.run(report(current,6));
+  expect(result.data.objective.status).toBe("blocked");
+  expect(calls).toHaveLength(4);
+});
+
+it.each([0,8])("honors a stop signal even with adjustment enabled and actual %s",async actual=>{
+  const {store,calls,start,report,accept}=await setup();
+  const approved=(await accept((await store.run(start)).data)).data;
+  const final=(await store.run(report(approved,actual,{stopNow:true,adjust:true}))).data;
+  expect(final.objective.initiative.result).toMatchObject({actual,stopNow:true,met:false});
+  expect(calls).toHaveLength(3);
+});

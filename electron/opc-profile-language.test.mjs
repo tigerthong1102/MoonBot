@@ -59,7 +59,7 @@ it("matches registered regional packs before falling back to the base language",
 
 it("ships complete profile controls and warnings with every supported app language",()=>{
   const source=nativeText.kenLabels("en").en;
-  const fields=Object.keys(source).filter(key=>key.startsWith("kenGoal.company."));
+  const fields=Object.keys(source).filter(key=>key.startsWith("kenGoal.company.") || key.startsWith("kenGoal.lead."));
   expect(fields).toEqual(expect.arrayContaining(["kenGoal.company.warning","kenGoal.company.privacy","kenGoal.company.introPrivate","kenGoal.company.save"]));
   const actions=["profileLanguage","plan","direct","auto","goal","context","scope","installedModel","chooseLocal","refreshLocal",
     "skills","where","chooseRoles","planning","stop","review","localFee","tokens","answer","followUp","archive"];

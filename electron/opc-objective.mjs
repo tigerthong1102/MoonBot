@@ -1,3 +1,4 @@
+import {approveTrial,initiative,leadCompany,recordResult} from "./opc-initiative.mjs";
 import {companySkills} from "./opc-skills.mjs";
 import {needsReach,reportedOutcome} from "./opc-measurement.js";
 import {reviewCost} from "../apps/ai-pilot/opc-ken-history.mjs";
@@ -138,10 +139,12 @@ export function localObjectives(http,execute,skillRoot) {
         check(objective && body.objective===objective.id && objective.status==="review");
         const incomplete=objective.advisory && objective.summary?.replaced?.length;
         check(action==="kenReject" || (body.checkedFacts===true && !incomplete && !objective.answers.some(a=>a.warnings?.length)),"opc_invalid");
+        if (action==="kenAccept" && objective.initiative) objective=approveTrial(objective,body);
         return save({...objective,status:action==="kenAccept"?"accepted":"rejected",reviewedAt:Date.now()});
       }
       if (action==="kenCost") return save(reviewCost(record,body));
       if (action==="kenTrack") return save(checkTask(objective,body));
+      if (objective?.initiative) check(action==="kenReport","opc_invalid");
       if (action==="kenMeasure") return save({...objective,measurements:observe(objective,body)});
       const planning=action==="kenPlan",correcting=action==="kenCorrect";
       const auto=planning && body.autoTeam===true;
@@ -149,7 +152,14 @@ export function localObjectives(http,execute,skillRoot) {
       if (body.direct!==undefined) check(direct && auto && body.followUp===undefined && body.publicResearch===undefined && body.departmentModels===undefined,"opc_invalid");
       let correction;
       const meeting=action==="kenMeet";
-      if (meeting) {
+      if (action==="kenLead") {
+        objective=initiative(record,body);
+        const skill=skills.pick(record,objective.goal,body.skill);
+        if (skill) objective.skill={name:skill.name,digest:skill.digest,source:skill.source};
+      } else if (action==="kenReport") {
+        objective=recordResult(objective,body);
+        if (objective.status==="accepted") return save(objective);
+      } else if (meeting) {
         objective=openTurn(objective,body);
         const prior=objective.room.at(-2),turn=objective.room.at(-1);
         if (prior?.status==="answered" && prior.replyRevision===record.revision &&
@@ -222,7 +232,7 @@ export function localObjectives(http,execute,skillRoot) {
       }
       save({...objective,attempt:randomUUID()});
       started=true;
-      const profileVersion=meeting && objective.returnTo==="accepted"
+      const profileVersion=objective.initiative || meeting && objective.returnTo==="accepted"
         ? (objective.verifiedAt??objective.source) : objective.source;
       function current(){
         check(!closed && !signal.aborted);
@@ -264,8 +274,9 @@ export function localObjectives(http,execute,skillRoot) {
         messages[0].content+=companyLanguageRule(record.profile.locale);
         check(Buffer.byteLength(JSON.stringify(messages))<11000,"opc_limit");
         current();
+        const parent=objective.initiative ? objective.calls.findLast(c=>c.role==="ken") : objective.calls[objective.autoTeam && !objective.reuse?1:0];
         const call={id:randomUUID(),parent:objective.id,role,model,dependsOn:role==="ken"?
-          (planning?objective.calls.map(c=>c.id):objective.answers.map(a=>a.task)):[objective.calls[objective.autoTeam && !objective.reuse?1:0].id],startedAt:Date.now(),status:"running"};
+          (planning || objective.initiative?objective.calls.map(c=>c.id):objective.answers.map(a=>a.task)):[parent.id],startedAt:Date.now(),status:"running"};
         if (meeting) call.roomTurn=objective.room.length;
         if (dependency) call.dependsOn.push(...[dependency].flat());
         save({...objective,previousCostReview:objective.costReview??objective.previousCostReview,costReview:undefined,
@@ -283,6 +294,7 @@ export function localObjectives(http,execute,skillRoot) {
         check(Object.keys(answer).length===keys.length && keys.every(k=>constraints?.[k]?.type==="array"?Array.isArray(answer[k]):plain(answer[k],1200)),"opc_local_failed");
         return answer;
       }
+      if (objective.initiative) return await leadCompany({profile:record.profile,readJob:()=>objective,ask,save,mentionsOffer});
       const assess=(response,goal,found=objective.found??[])=>reviewAdvice(response,record.profile.locale==="vi",
         value=>advisoryOffer(value,goal,objective.independent?undefined:record.profile.product),[goal,...found.map(note=>note.text)].join("\n"),
         objective.independent?{...record.profile,product:undefined,audience:undefined}:record.profile,reportedOutcome(objective.measurements?.at(-1)??objective.outcome),goal,objective.locality);

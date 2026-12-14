@@ -1,3 +1,4 @@
+import {initiativeView,showTrial} from "./opc-initiative-view.js";
 import {skillPanel} from "./opc-skill-view.js";
 import {measurementSummary,needsReach,validReach} from "./opc-measurement.js";
 import {costPanel,showEstimate} from "./opc-cost-view.js";
@@ -104,7 +105,8 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
         const job=current.objective;
         if (!active || !box.isConnected || !job || !["planning","running"].includes(job.status)) return;
         latest={action:"kenStop",id,confirm:id,revision:current.revision,objective:job.id,attempt:job.attempt};
-        const text=states[job.status]+" · "+job.calls.length+"/"+job.limit+" · "+names[job.calls.at(-1)?.role??"ken"];
+        const role=job.calls.at(-1)?.role??"ken";
+        const text=states[job.status]+" · "+job.calls.length+"/"+job.limit+" · "+(names[role]??job.initiative?.plan?.[role==="maker"?"authorTitle":"auditTitle"]??"Ken");
         if (progress.textContent!==text) progress.textContent=text;
         if (progress.parentNode!==notice) {
           notice.replaceChildren(progress);
@@ -125,6 +127,11 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
   for (const previous of data.previousGoals??[]) {
     const history=node("details");
     history.append(node("summary",t("kenGoal.archived")+" · "+previous.goal));
+    if (previous.initiative) {
+      for (const round of [previous.initiative.previous,previous.initiative]) {
+        if (round) showTrial(round,history,{t,node,line,locale});
+      }
+    }
     for (const answer of previous.answers) {
       line(names[answer.key],answer.deliverable,history);
       line(t("kenGoal.verified"),answer.exact,history);
@@ -141,6 +148,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     if (previous.costReview) showEstimate(history,previous.costReview,{node,t,locale});
     box.append(history);
   }
+  if (o?.initiative) return initiativeView(data,{box,t,node,button,line,checkbox,launch,request,scope,locale});
   if (data.location) displayPlace(data.location,{line,t,box,node});
   if (!o) {
     if (data.paused || data.stale) {
@@ -187,9 +195,11 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
       void launch("kenPlan",{...preference(),roles,model:selected(),goal:goal.value.trim(),publicResearch:roles.includes("research")});
     },manual);
     const preference=skillPanel({node,t,box,api,scope,goal,button,selected,launch,savePlace,data});
+    box.append(node("p",t("kenGoal.lead.scope")));
+    const lead=button(t("kenGoal.lead.start"),()=>launch("kenLead",{...preference(),goal:goal.value.trim(),model:selected(),localDrafts:true,limit:6}));
     const update=()=>{
       const unavailable=!selected() || !goal.value.trim();
-      direct.disabled=auto.disabled=unavailable;
+      lead.disabled=direct.disabled=auto.disabled=unavailable;
       plan.disabled=unavailable || ![...checks.values()].some(c=>c.checked);
     };
     box.oninput=update;

@@ -2071,6 +2071,7 @@
   "remote.tailscale.needsApproval": "Cet ordinateur attend d'être approuvé sur votre réseau Tailscale. Approuvez-le dans la console d'administration Tailscale, puis réessayez.",
   "remote.tailscale.noCli": "Installez l'outil en ligne de commande de Tailscale : dans l'app Tailscale, ouvrez les réglages, choisissez Install CLI, puis réessayez.",
   "remote.tailscale.notRunning": "Tailscale n'est pas lancé. Ouvrez-le, puis réessayez.",
+  "remote.tailscale.connecting": "Connexion à Tailscale en cours. Si cela dure, désactivez puis réactivez le VPN Tailscale dans Réglages Système et réessayez.",
   "remote.tailscale.macApproval": "Sur le Mac, ouvrez Réglages Système → Général → Ouverture et extensions → Extensions réseau ⓘ. Activez Tailscale Network Extension et reconnectez-vous.",
   "remote.tailscale.needsPermission": "Tailscale refuse que {app} l'interroge. Sous Linux, lancez une fois sudo tailscale set --operator=$USER, puis réessayez.",
   "remote.notice.wifi": "Même Wi-Fi est activé parce qu'un appareil appairé l'utilise.",

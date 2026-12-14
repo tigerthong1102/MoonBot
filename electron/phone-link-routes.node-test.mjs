@@ -267,6 +267,9 @@ test("turning off wins over an outstanding enable, computer share or refresh", a
 });
 
 test("macOS extension approval is distinct from tailnet approval, disconnection and other extensions", async () => {
+  const pending = "The Tailscale CLI failed to start: Tailscale backend is connecting. Private diagnostic.";
+  assert.deepEqual(readTailscaleStatus(pending), { state: "connecting" });
+  assert.deepEqual(readTailscaleStatus("", pending), { state: "connecting" });
   const row = "\t*\tTEAM\tio.tailscale.ipn.macsys.network-extension (1.104.7/101.104.7)\tTailscale Network Extension\t[activated waiting for user]";
   assert.equal(awaitingMacApproval(row), true);
   assert.equal(awaitingMacApproval(row.replace("waiting for user", "enabled")), false);

@@ -5283,6 +5283,7 @@
   "remote.tailscale.needsApproval": "Komputer ini menunggu persetujuan di jaringan Tailscale Anda. Setujui di konsol admin Tailscale, lalu coba lagi.",
   "remote.tailscale.noCli": "Pasang alat command-line Tailscale: di aplikasi Tailscale, buka Settings dan pilih Install CLI, lalu coba lagi.",
   "remote.tailscale.notRunning": "Tailscale belum berjalan. Buka, lalu coba lagi.",
+  "remote.tailscale.connecting": "Tailscale sedang terhubung. Jika terlalu lama, matikan lalu nyalakan VPN Tailscale di Pengaturan Sistem dan periksa lagi.",
   "remote.tailscale.macApproval": "Di Mac, buka Pengaturan Sistem → Umum → Item Masuk dan Ekstensi → Ekstensi Jaringan ⓘ. Aktifkan Tailscale Network Extension lalu hubungkan kembali.",
   "remote.tailscale.needsPermission": "Tailscale tidak mengizinkan {app} memintanya. Di Linux, jalankan sudo tailscale set --operator=$USER sekali, lalu coba lagi.",
   "remote.notice.wifi": "“Wi-Fi yang sama” aktif karena digunakan oleh perangkat yang terpasang.",

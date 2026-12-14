@@ -51,6 +51,7 @@ export function deriveTailscalePairingStatus(
   if (state.tailscaleProblem === "not-installed") return { kind: "not-installed", title: t("remote.tailscale.notInstalled"), detail: "" };
   if (state.tailscaleProblem === "no-cli") return { kind: "signed-out", title: t("remote.tailscale.noCli"), detail: "" };
   if (state.tailscaleProblem === "not-running") return { kind: "signed-out", title: t("remote.tailscale.notRunning"), detail: "" };
+  if (state.tailscaleProblem === "connecting") return { kind: "signed-out", title: t("remote.tailscale.connecting"), detail: "" };
   if (state.tailscaleProblem === "mac-approval") return { kind: "signed-out", title: t("remote.tailscale.macApproval"), detail: "" };
   if (state.tailscaleProblem === "needs-permission") return { kind: "signed-out", title: t("remote.tailscale.needsPermission", { app: productName() }), detail: "" };
   if (state.tailscaleProblem === "needs-approval") return { kind: "signed-out", title: t("remote.tailscale.needsApproval"), detail: "" };

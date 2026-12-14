@@ -48,6 +48,7 @@ const runSwitchList = (cli) => runCli(cli, ["switch", "--list"]);
 export function readTailscaleStatus(stdout, stderr = "", { allowCustomDomain = false } = {}) {
   const read = readTailscaleStatusJson(stdout);
   if (!read) {
+    if (/Tailscale backend is connecting/i.test(stdout) || /Tailscale backend is connecting/i.test(stderr)) return { state: "connecting" };
     const text = stderr.toLowerCase();
     if (/access denied|permission denied|operator|not permitted/.test(text)) return { state: "needs-permission" };
     return { state: "not-running" };

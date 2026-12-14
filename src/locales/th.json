@@ -5131,6 +5131,7 @@
   "remote.tailscale.needsApproval": "คอมพิวเตอร์เครื่องนี้กำลังรออนุมัติบนเครือข่าย Tailscale ของคุณ อนุมัติในคอนโซลผู้ดูแลระบบ Tailscale แล้วลองอีกครั้ง",
   "remote.tailscale.noCli": "ติดตั้งเครื่องมือบรรทัดคำสั่งของ Tailscale: เปิดการตั้งค่าในแอป Tailscale แล้วเลือกติดตั้ง CLI จากนั้นลองอีกครั้ง",
   "remote.tailscale.notRunning": "Tailscale ไม่ได้ทำงาน เปิดแอปแล้วลองอีกครั้ง",
+  "remote.tailscale.connecting": "Tailscale กำลังเชื่อมต่อ หากใช้เวลานาน ให้ปิดแล้วเปิด VPN ของ Tailscale ในการตั้งค่าระบบ แล้วตรวจสอบอีกครั้ง",
   "remote.tailscale.macApproval": "บน Mac ให้เปิดการตั้งค่าระบบ → ทั่วไป → รายการเข้าสู่ระบบและส่วนขยาย → ส่วนขยายเครือข่าย ⓘ เปิด Tailscale Network Extension แล้วเชื่อมต่ออีกครั้ง",
   "remote.tailscale.needsPermission": "Tailscale ไม่อนุญาตให้ {app} ส่งคำขอ บน Linux ให้รัน sudo tailscale set --operator=$USER หนึ่งครั้ง แล้วลองอีกครั้ง",
   "remote.notice.wifi": "เปิด Wi-Fi เดียวกันอยู่เพราะอุปกรณ์ที่จับคู่ใช้งาน",

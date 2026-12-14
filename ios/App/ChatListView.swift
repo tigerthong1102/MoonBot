@@ -32,6 +32,8 @@ struct ChatListView: View {
             VStack(spacing: 0) {
                 header
                 StatusBanner()
+                MobileChatButton(visible: offerStandalone, offerSavedAccounts: true)
+                    .padding(.horizontal, 16)
 
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
@@ -99,7 +101,7 @@ struct ChatListView: View {
             .overlay(alignment: .top) {
                 if CompanionLayout.supportsIslandPresentation {
                     NeedsYouIsland(
-                        update: session.state.updates.first { $0.kind == .needsYou },
+                        update: session.status == .live ? session.state.updates.first { $0.kind == .needsYou } : nil,
                         hasIsland: IslandGeometry.hasIsland(topInset: geo.safeAreaInsets.top)
                     ) { chat in path.append(chat) }
                 }
@@ -206,6 +208,15 @@ struct ChatListView: View {
         .padding(.horizontal, 16)
         .padding(.top, 4)
         .padding(.bottom, 12)
+    }
+
+    private var offerStandalone: Bool {
+        guard !session.isMobileAccount else { return false }
+        switch session.status {
+        case .connecting: return session.state.cursor == nil
+        case .offline: return true
+        default: return false
+        }
     }
 
     private var headerSubtitle: Text {

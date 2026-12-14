@@ -158,3 +158,8 @@ Modified imported files:
 - `Widgets/Info.plist`
 - `Widgets/OpenMausWidgets.swift`
 - `project.yml`
+
+When a valid mobile HTTPS service is bundled, welcome and unpaired screens
+lead with standalone chat. A disconnected computer offers the same entry
+and can switch to a saved account on that service. Changing connections
+resets the visible chat navigation. Pairing remains available separately.

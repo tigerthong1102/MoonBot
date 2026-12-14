@@ -361,6 +361,30 @@ it("keeps the requested email pinned until the customer chooses another and hand
   ]);
 });
 
+it("distinguishes a scheduled pause from the end of automatic renewal", async () => {
+  const profile = {
+    view: "v", email: "qa@example.org", state: "active", subscribed: true, scheduledAction: "pause", renew: 0,
+    period: { id: "p1", plan: "plus", used: 0, pending: 0, remaining: 1e7, allowance: 1e7, start: 1, end: 2 },
+    plans: items, models: items[0].models, payments: [], usage: [], referrals: [],
+    referralTerms: { version: 1, periods: 1, eligiblePlans: ["plus"], holdDays: 30, minimumCents: 0 },
+  };
+  await start(async () => Response.json(profile));
+  const summary = () => document.querySelector("#summary").textContent;
+  await vi.waitFor(() => expect(summary()).toContain("Gói có thể tự hoạt động lại"));
+  expect(summary()).not.toContain("Không tự gia hạn");
+  profile.scheduledAction = null;
+  document.querySelector("#refresh").click();
+  await vi.waitFor(() => expect(summary()).toContain("Kiểm tra tình trạng gia hạn"));
+  profile.scheduledAction = "cancel";
+  document.querySelector("#refresh").click();
+  await vi.waitFor(() => expect(summary()).toContain("Không tự gia hạn"));
+  profile.state = "paused";
+  profile.scheduledAction = "resume";
+  delete profile.period;
+  document.querySelector("#refresh").click();
+  await vi.waitFor(() => expect(summary()).toContain("Kiểm tra ngày mở lại"));
+});
+
 it("shows the quoted price for an unfinished order and the allowance under that contract", async () => {
   const profile = { ...pendingProfile(), revision: 3, contractRevision: 1 };
   await start(async () => Response.json(profile));
@@ -405,7 +429,7 @@ it("shows the original invoice and retained amount, and binds changes and cancel
     const body = JSON.parse(init.body);
     changes.push(body);
     if (body.action === "change") Object.assign(profile, { nextPlan: "super", subscriptionView: "second" });
-    else profile.renew = 0;
+    else if (body.action === "cancel") Object.assign(profile, { renew: 0, scheduledAction: "cancel" });
     return Response.json({});
   });
   const summary = () => document.querySelector("#summary").textContent;

@@ -7,8 +7,8 @@ import { billing } from "./paddle.mjs";
 export const id = (prefix, n = 1) => prefix + "_" + String(n).padStart(26, "0");
 export const config = { environment: "sandbox", origin: "https://billing.example.org", webhookSecret: "fixture" };
 plans.forEach((p, i) => (config[p.id] = { price: id("pri", i), product: id("pro", i) }));
-export function fixture(plan = plans[0]) {
-  const s = periods(new Ledger(":memory:"), "sandbox");
+export function fixture(plan = plans[0], environment = "sandbox") {
+  const s = periods(new Ledger(":memory:"), environment);
   s.ledger.issue("buyer");
   s.run("UPDATE ai_controls SET paused=0");
   const p = config[plan.id];
@@ -57,7 +57,7 @@ export function fixture(plan = plans[0]) {
     if (path.startsWith("/subscriptions/")) return sub;
     throw new Error("unexpected");
   };
-  const b = billing(s, config, api);
+  const b = billing(s, { ...config, environment }, api);
   function event(type = "transaction.completed", n = 1) {
     const data = type.startsWith("adjustment.")
       ? (t.adjustments?.[0] ?? { id: id("adj"), transaction_id: t.id })

@@ -82,7 +82,7 @@ export function awaitingMacApproval(output) {
 function macApprovalPending() {
   if (process.platform !== "darwin") return false;
   return new Promise(resolve => {
-    execFile("/usr/bin/systemextensionsctl", ["list"], { timeout: 1500, maxBuffer: 256 * 1024, killSignal: "SIGKILL" },
+    execFile("/usr/bin/systemextensionsctl", ["list"], { windowsHide: true, timeout: 1500, maxBuffer: 256 * 1024, killSignal: "SIGKILL" },
       (error, output) => resolve(!error && awaitingMacApproval(output)));
   });
 }

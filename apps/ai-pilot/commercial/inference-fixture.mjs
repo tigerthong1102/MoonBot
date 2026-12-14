@@ -17,7 +17,7 @@ export function inferenceFixture(store) {
   s.run("UPDATE ai_controls SET paused=0");
   const keys = [],
     calls = [];
-  const options = {};
+  const options = { credits: { total_credits: 1, total_usage: 0 } };
   if (!store)
     for (const owner of config.owners) {
       s.ledger.issue(owner);
@@ -88,6 +88,7 @@ export function inferenceFixture(store) {
     if (path === "chat/completions") {
       const id = "gen-" + randomUUID();
       calls.push({ id, key, body });
+      if (options.dispatch) return options.dispatch(path, key, body);
       if (options.reject)
         return openRouter(async () => Response.json({ error: { code: 429 } }, { status: 429 }))(path, key, body);
       if (options.interrupt) throw new Error("timeout");

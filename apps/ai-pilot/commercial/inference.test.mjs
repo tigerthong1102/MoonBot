@@ -83,14 +83,16 @@ test("explicit non-billable rejection releases the hold without repeating dispat
   assert.equal((await draft("a")).cost, 4);
 });
 
-test("lifetime budget drift blocks new keys and later dispatch, account credit visibility is optional", async () => {
+test("budget drift and unavailable account credits block new keys and later dispatch", async () => {
   const { draft, keys, calls, options, ai } = fixture();
   options.limit = 2;
   await assert.rejects(draft("a"), /workspace_budget/);
   assert.equal(keys.length, 0);
   options.limit = 1;
   await draft("a");
+  options.credits = undefined;
   assert.equal((await ai.funding()).status, "unknown");
+  await assert.rejects(draft("a"), /funding_unknown/);
   options.credits = { total_credits: 10, total_usage: 9.5 };
   assert.equal((await ai.funding()).status, "low");
   options.credits.total_usage = 9;

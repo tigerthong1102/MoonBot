@@ -716,7 +716,6 @@ describe("the repository's import graph", () => {
         consumers.get(target)!.push(file);
       }
     }
-    // Follow the inverse graph once, including cycles, instead of expanding every test's full dependency tree.
     for (const file of readers) for (const consumer of consumers.get(file) ?? []) readers.add(consumer);
     const affected = tests.filter(file => readers.has(file))
       .map((file) => relative(ROOT, file).split("\\").join("/"));
@@ -847,17 +846,23 @@ describe("the renderer's tests on a renderer change", () => {
         return renderer(target) && existsSync(join(ROOT, target));
       }) || /(?:join|resolve)\(\s*ROOT\s*,\s*["'`](?:src|public)["'`]/.test(text) || /\[[^\]\n]*["'`]server["'`][^\]\n]*["'`]src["'`]/.test(text);
     };
-    const tests = ["server", "shared", "packages", "companion", "enterprise", "evals", "cloudflare", "connector"]
-      .flatMap((directory) => codeFiles(join(ROOT, directory)))
-      .map((file) => relative(ROOT, file).split("\\").join("/"))
-      .filter((file) => /\.(?:test|node-test)\.[cm]?[jt]sx?$/.test(file));
-    // Every file that loads, at any depth, a renderer file or a file that reads one: one walk back from those.
+    const sources = ["server", "shared", "packages", "companion", "enterprise", "evals", "cloudflare", "connector"];
+    const paths = (directories: string[]) => directories.flatMap(directory => codeFiles(join(ROOT, directory)))
+      .map(file => relative(ROOT, file).split("\\").join("/"));
+    const outside = paths(sources);
+    const tests = outside.filter(file => /\.(?:test|node-test)\.[cm]?[jt]sx?$/.test(file));
     const { imports } = importGraph(ROOT);
-    const code = ["server", "shared", "packages", "companion", "enterprise", "evals", "cloudflare", "connector", "src", "scripts", "electron"]
-      .flatMap((directory) => codeFiles(join(ROOT, directory))).map((file) => relative(ROOT, file).split("\\").join("/"));
+    const code = new Set([...outside, ...paths(["src", "scripts", "electron"])]);
+    const reachable = new Set(tests);
     const loadedBy = new Map<string, string[]>();
-    for (const file of code) for (const target of imports(file)) loadedBy.set(target, [...loadedBy.get(target) ?? [], file]);
-    const seen = new Set([...code.filter((file) => !/^(?:src|public)\//.test(file) && reads(file)), ...[...loadedBy.keys()].filter(renderer)]);
+    for (const file of reachable) for (const target of imports(file)) {
+      if (code.has(target) && !renderer(target)) reachable.add(target);
+      const consumers = loadedBy.get(target);
+      if (consumers) consumers.push(file);
+      else loadedBy.set(target, [file]);
+    }
+    const readers = [...reachable].filter(file => !/^(?:src|public)\//.test(file) && reads(file));
+    const seen = new Set([...readers, ...[...loadedBy.keys()].filter(renderer)]);
     for (const pending = [...seen]; pending.length > 0;) {
       for (const loader of loadedBy.get(pending.pop()!) ?? []) if (!seen.has(loader)) { seen.add(loader); pending.push(loader); }
     }

@@ -1,5 +1,4 @@
-import {it,expect,afterEach,vi} from "vitest";
-import {hostCapacity} from "../apps/ai-pilot/opc-work.mjs";
+import {it,expect,afterEach,beforeEach,vi} from "vitest";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {randomUUID} from "node:crypto";
@@ -7,7 +6,10 @@ import {mkdtempSync,rmSync} from "node:fs";
 import {openLocalCompany} from "./opc-store.mjs";
 import {videoSource,observe,companySearch} from "./opc-departments.mjs";
 
-vi.mock("../apps/ai-pilot/opc-work.mjs",async load=>({...await load(),hostCapacity:vi.fn(()=>1)}));
+beforeEach(()=>{
+  const memory=vi.spyOn(process,"availableMemory").mockReturnValue(1024**3);
+  return ()=>memory.mockRestore();
+});
 
 const goal="Produce an animated short for YouTube. Check policy and prepare marketing.";
 const model="director:9b",small="compact:3b";
@@ -702,6 +704,17 @@ it.each(["sample","deliverable","expected"])("rejects outreach inside the %s of 
   expect(answer.expected).toBeUndefined();
 });
 
+it("checks memory again between team approval and the first specialist",async()=>{
+  const {job,calls,sources,store,execute}=await setup();
+  expect(job.status).toBe("proposed");
+  const planned=structuredClone(calls);
+  vi.mocked(process.availableMemory).mockReturnValue(128*1024**2);
+  const {objective}=(await store.run(execute)).data;
+  expect(objective).toMatchObject({status:"blocked",reason:"opc_busy",calls:job.calls});
+  expect(calls).toEqual(planned);
+  expect(sources).toEqual([]);
+});
+
 it("executes only approved departments, snapshots a public source and keeps the selected director",async()=>{
   const {store,calls,sources,execute,job}=await setup();
   expect(job.roles).toEqual(["research","film","marketing"]);
@@ -964,10 +977,12 @@ it("does not spend a planning call or replace the accepted run after a coordinat
 });
 
 it("stops without an inference or public lookup when local capacity is exhausted",async()=>{
-  hostCapacity.mockReturnValueOnce(0);
+  vi.mocked(process.availableMemory).mockReturnValue(128*1024**2);
   const {job,calls,sources}=await setup();
   expect(job.status).toBe("blocked");
   expect(job.reason).toBe("opc_busy");
+  expect(job.calls).toEqual([]);
+  expect(job.roles).toEqual([]);
   expect(calls).toEqual([]);
   expect(sources).toEqual([]);
 });

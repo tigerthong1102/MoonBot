@@ -118,7 +118,6 @@ export async function listTailscalePeers({ run = runStatus, install = () => tail
       return true;
     });
     return { tailnet: network.tailnet, peers, cli };
-    break;
   }
   return { tailnet: null, peers: [], cli: null };
 }

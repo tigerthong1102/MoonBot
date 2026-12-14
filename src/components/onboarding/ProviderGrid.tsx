@@ -51,7 +51,7 @@ export function ProviderGrid({ instances, onChoose, chat = false }: Props & { ch
         <ProviderPills instances={instances} onChoose={onChoose} />
       </div>
       <button type="button" data-helper-step={chat ? "ai" : undefined} aria-haspopup="dialog"
-        className="rounded px-2 py-1 text-[13px] text-accent-text hover:underline"
+        className="ui-button ui-button-ghost ui-button-sm"
         onClick={() => onChoose({})}>{t("onboarding.meet.seeMore")}</button>
     </div>
   );

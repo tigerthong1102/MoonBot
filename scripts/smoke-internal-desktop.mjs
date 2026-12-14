@@ -216,7 +216,6 @@ try {
     assert.equal(await evaluate("document.activeElement.value"), text);
     if (waitForIdleSend) {
       await until(() => evaluate(`(${composer})?.value === ${JSON.stringify(text)} && Boolean(document.querySelector('[data-composer-row] button[aria-label="Send message"]:not(:disabled)'))`), "the reloaded composer to enable Send for the reconnect request");
-      // After reload, let the newly enabled control paint and verify the draft still owns focus before Enter.
       await evaluate(`new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))`);
       await evaluate(`(${composer}).focus()`);
       assert.equal(await evaluate("document.activeElement.value"), text);

@@ -10,7 +10,7 @@ import { mobileWork } from "../../apps/ai-pilot/mobile-work.js";
 const el = (id) => document.getElementById(id);
 const allow = async () => {};
 const usd = String;
-function setup() {
+function setup(stepGate) {
   vi.stubGlobal("Option", function Option(text, value) {
     const node = document.createElement("option");
     node.textContent = text;
@@ -25,7 +25,8 @@ function setup() {
   const api = async (path, body) => {
     expect(path).toBe("work");
     jobs.push(body);
-    return ai.work("a", body, allow);
+    const run = () => ai.work("a", body, allow);
+    return body.operation === "step" && stepGate ? stepGate(run) : run();
   };
   const panel = workPanel({
     api,
@@ -361,6 +362,44 @@ it("does not charge the only remaining phone model when opening work from a remo
     expect(send.disabled).toBe(false);
     expect(calls).toHaveLength(1);
   } finally {
+    s.db.close();
+  }
+});
+
+it.each(["before reservation", "before response"])("persists a stop on the first saved step %s", async (timing) => {
+  const gate = Promise.withResolvers();
+  const paused = Promise.withResolvers();
+  const { s, calls, jobs, mobile } = setup(async (run) => {
+    if (timing === "before reservation") {
+      paused.resolve();
+      await gate.promise;
+    }
+    const result = await run();
+    paused.resolve();
+    await gate.promise;
+    return result;
+  });
+  try {
+    const form = el("work");
+    form.elements.model.value = s.catalog.read().plans[0].models[0];
+    form.elements.saveProgress.checked = true;
+    form.elements.text.value = "first and only request";
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    await paused.promise;
+    expect(el("stopWork").hidden).toBe(false);
+    el("stopWork").click();
+    gate.resolve();
+    await vi.waitFor(() => expect(s.get("SELECT stopped FROM ai_work WHERE owner='a'")?.stopped).toBe(1));
+    const { task, period, kind, budget } = jobs[0];
+    const restored = await mobile.work("a", { account: "a", operation: "restore", task, period, kind, budget }, allow);
+    expect(restored).toMatchObject({ stopped: true, done: true, steps: 1 });
+    expect(restored.continuation).toBeUndefined();
+    expect(jobs.filter((body) => body.operation === "step")).toHaveLength(1);
+    expect(calls).toHaveLength(1);
+    expect(s.active("a").spent).toBe(4);
+    expect(s.active("b").spent).toBe(0);
+  } finally {
+    gate.resolve();
     s.db.close();
   }
 });

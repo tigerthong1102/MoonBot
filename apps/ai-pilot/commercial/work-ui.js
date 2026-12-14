@@ -238,13 +238,31 @@ export function workPanel({ api, usd, refresh, bind }) {
     };
     reader.postMessage({ bytes, column: column.value.toUpperCase() }, [bytes]);
   };
+  const firstSteps = new WeakMap();
+  async function persistStop(current) {
+    const pending = !current.step && firstSteps.get(current);
+    const stopWork = () => api("work", { ...current, operation: "stop", continuation: undefined });
+    try {
+      await stopWork();
+    } catch (error) {
+      if (!pending) throw error;
+      await Promise.allSettled([pending]);
+      if (job === current) await stopWork();
+    }
+  }
   bind(stop, async () => {
-    if (!job) return;
+    if (!job || job.done) return;
     const current = job;
     current.done = true;
-    progress.textContent = "Đã dừng các bước tiếp theo. Bước đã gửi vẫn có thể tính phí.";
+    progress.textContent = "Đang yêu cầu dừng. Bước đã gửi vẫn có thể tính phí.";
     display();
-    if (current.step) await api("work", { ...current, operation: "stop", continuation: undefined });
+    try {
+      await persistStop(current);
+      if (job === current) progress.textContent = "Đã dừng các bước tiếp theo. Bước đã gửi vẫn có thể tính phí.";
+    } catch (error) {
+      if (job === current) progress.textContent = "Chưa xác nhận dừng. Kiểm tra việc đã lưu trước khi tiếp tục.";
+      throw error;
+    }
   });
   bind(save, () => {
     const link = document.createElement("a");
@@ -277,7 +295,7 @@ export function workPanel({ api, usd, refresh, bind }) {
           const question = text.value;
           const stream = active.kind === "chat";
           let draft = "";
-          const result = await api(
+          const request = api(
             "work",
             { ...active, operation: "step", model: selected, text: question, stream },
             stream
@@ -288,13 +306,16 @@ export function workPanel({ api, usd, refresh, bind }) {
                 }
               : undefined,
           );
+          if (!active.step) firstSteps.set(active, request);
+          const result = await request;
           if (ticket !== epoch) return;
           if (!active.step || active.kind === "chat") output.textContent += "Bạn\n" + question + "\n\n";
           output.textContent += labels[result.role] + " · " + selected + "\n" + result.reply + "\n\n";
           output.scrollTop = output.scrollHeight;
           active.step = result.steps;
           active.continuation = result.continuation;
-          active.done ||= result.done;
+          if (active.done) break;
+          active.done = result.done;
           if (active.kind === "chat") text.value = "";
           const totals = await waitForSettlement({
             result,
@@ -321,6 +342,7 @@ export function workPanel({ api, usd, refresh, bind }) {
       } catch (error) {
         if (ticket === epoch) progress.textContent = error.message + " Kiểm tra mức dùng trước khi tiếp tục.";
       } finally {
+        firstSteps.delete(active);
         if (ticket === epoch) {
           busy = false;
           queueMicrotask(display);

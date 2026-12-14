@@ -4856,7 +4856,6 @@
   "settings.privacy.checkin.title": "Щоденна позначка",
   "settings.privacy.checkin.subtitle": "Одна анонімна позначка на день (випадковий ідентифікатор встановлення, версія застосунку, операційна система і тип застосунку), щоб ми могли рахувати активні встановлення. Нічого про вас чи вашу роботу.",
   "brand.slogan": "Створіть свою команду ШІ",
-  "onboarding.welcome.title": "Вітаємо у {app}",
   "onboarding.welcome.connect": "Підключіть ШІ, щоб почати.",
   "onboarding.meet.otherWays": "Інші способи підключення",
   "onboarding.meet.setupLater": "Налаштувати пізніше",

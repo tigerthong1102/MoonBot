@@ -5037,7 +5037,6 @@
   "settings.privacy.checkin.title": "Tägliche Meldung",
   "settings.privacy.checkin.subtitle": "Eine anonyme Meldung pro Tag (eine zufällige Installations-ID, App-Version, Betriebssystem und App-Typ), damit wir aktive Installationen zählen können. Nichts über dich oder deine Arbeit.",
   "brand.slogan": "Stellen Sie Ihr KI-Team zusammen",
-  "onboarding.welcome.title": "Willkommen bei {app}",
   "onboarding.welcome.connect": "Verbinde eine KI, um zu starten.",
   "onboarding.meet.otherWays": "Weitere Verbindungsmöglichkeiten",
   "onboarding.meet.setupLater": "Später einrichten",

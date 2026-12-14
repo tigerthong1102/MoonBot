@@ -12984,27 +12984,6 @@
         "th": {"stringUnit": {"state": "translated", "value": "webhook"}},
         "fa": {"stringUnit": {"state": "translated", "value": "Webhooks"}}
       }},
-    "Welcome to StartupBot": {"localizations": {
-        "en": {"stringUnit": {"state": "translated", "value": "Welcome to StartupBot"}},
-        "pt-BR": {"stringUnit": {"state": "translated", "value": "Boas-vindas ao StartupBot"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chào mừng bạn đến với StartupBot"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Willkommen bei StartupBot"}},
-        "es": {"stringUnit": {"state": "translated", "value": "Te damos la bienvenida a StartupBot"}},
-        "fr": {"stringUnit": {"state": "translated", "value": "Bienvenue sur StartupBot"}},
-        "hi": {"stringUnit": {"state": "translated", "value": "StartupBot में आपका स्वागत है"}},
-        "ja": {"stringUnit": {"state": "translated", "value": "StartupBot へようこそ"}},
-        "zh-Hans": {"stringUnit": {"state": "translated", "value": "欢迎使用 StartupBot"}},
-        "zh-Hant": {"stringUnit": {"state": "translated", "value": "歡迎使用 StartupBot"}},
-        "uk": {"stringUnit": {"state": "translated", "value": "Вітаємо у StartupBot"}},
-        "tr": {"stringUnit": {"state": "translated", "value": "StartupBot’a hoş geldiniz"}},
-        "pl": {"stringUnit": {"state": "translated", "value": "Witamy w StartupBot"}},
-        "ru": {"stringUnit": {"state": "translated", "value": "Добро пожаловать в StartupBot"}},
-        "it": {"stringUnit": {"state": "translated", "value": "Ti diamo il benvenuto in StartupBot"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "StartupBot에 오신 것을 환영합니다"}},
-        "id": {"stringUnit": {"state": "translated", "value": "Selamat datang di StartupBot"}},
-        "th": {"stringUnit": {"state": "translated", "value": "ยินดีต้อนรับสู่ StartupBot"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "به StartupBot خوش آمدید"}}
-      }},
     "What gets sent to the bot when you tap the chip.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "What gets sent to the bot when you tap the chip."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "O que é enviado ao bot quando você toca no chip."}},

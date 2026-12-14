@@ -2311,7 +2311,6 @@
   "settings.privacy.checkin.title": "اعلام حضور روزانه",
   "settings.privacy.checkin.subtitle": "یک اعلام حضور ناشناس در روز (یک شناسهٔ تصادفی نصب، نسخهٔ برنامه، سیستم‌عامل و نوع برنامه) تا بتوانیم نصب‌های فعال را بشماریم. هیچ چیزی دربارهٔ شما یا کارتان نه.",
   "brand.slogan": "تیم هوش مصنوعی خود را بسازید",
-  "onboarding.welcome.title": "به {app} خوش آمدید",
   "onboarding.welcome.connect": "برای شروع، یک هوش مصنوعی متصل کنید.",
   "onboarding.meet.otherWays": "روش‌های دیگر اتصال",
   "onboarding.meet.setupLater": "تنظیم در فرصتی دیگر",

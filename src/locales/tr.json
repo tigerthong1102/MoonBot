@@ -6651,7 +6651,6 @@
   "settings.privacy.checkin.title": "Günlük bildirim",
   "settings.privacy.checkin.subtitle": "Günde bir anonim bildirim (rastgele bir kurulum kimliği, uygulama sürümü, işletim sistemi ve uygulama türü), böylece etkin kurulumları sayabiliriz. Sizinle veya işinizle ilgili hiçbir şey yok.",
   "brand.slogan": "Kendi yapay zekâ ekibini kur",
-  "onboarding.welcome.title": "{app} uygulamasına hoş geldiniz",
   "onboarding.welcome.connect": "Başlamak için bir yapay zekâ bağlayın.",
   "onboarding.meet.otherWays": "Diğer bağlantı yöntemleri",
   "onboarding.meet.setupLater": "Daha sonra ayarla",

@@ -53,7 +53,8 @@ class OnboardingRoutingTest {
     @Config(qualifiers = "vi-rVN")
     fun `Vietnamese welcome and unpaired home follow the device locale`() {
         mount(OnboardingScene())
-        compose.onNodeWithText("Chào mừng bạn đến với StartupBot").assertIsDisplayed()
+        compose.onNodeWithText(OnboardingCopy.WELCOME_TITLE).assertIsDisplayed()
+        compose.onNodeWithText("Xây dựng đội ngũ AI của bạn").assertIsDisplayed()
         val mobileEntry = compose.onNodeWithText("Chat không cần máy tính")
         if (compose.activity.getString(com.openmausbot.companion.R.string.startupbot_mobile_origin).isEmpty()) {
             mobileEntry.assertDoesNotExist()
@@ -238,7 +239,7 @@ class OnboardingRoutingTest {
         compose.waitForIdle()
 
         compose.onNodeWithText(OnboardingCopy.UNPAIRED_HOME_TITLE).assertIsDisplayed()
-        compose.onNodeWithText(OnboardingCopy.WELCOME_TITLE).assertDoesNotExist()
+        compose.onNodeWithText(OnboardingCopy.WELCOME_SUBTITLE).assertDoesNotExist()
     }
 
     @Test

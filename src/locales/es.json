@@ -7159,7 +7159,6 @@
   "settings.privacy.checkin.title": "Registro diario",
   "settings.privacy.checkin.subtitle": "Un registro anónimo al día (un ID de instalación aleatorio, la versión de la app, el sistema operativo y el tipo de app) para poder contar las instalaciones activas. Nada sobre ti ni tu trabajo.",
   "brand.slogan": "Crea tu equipo de IA",
-  "onboarding.welcome.title": "Te damos la bienvenida a {app}",
   "onboarding.welcome.connect": "Conecta una IA para empezar.",
   "onboarding.meet.otherWays": "Otras formas de conexión",
   "onboarding.meet.setupLater": "Configurar más tarde",

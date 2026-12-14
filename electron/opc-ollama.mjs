@@ -20,15 +20,28 @@ export async function query(http,route,signal,body) {
 }
 
 function localName(model) {
-  return typeof model==="string" && model.length<=161 && !/cloud/i.test(model) &&
+  return typeof model==="string" && model.length<=512 && !/cloud/i.test(model) &&
     /^(?:[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,79}\/){0,2}[a-zA-Z0-9._-]{1,80}:[a-zA-Z0-9._-]{1,80}$/.test(model);
 }
 
 function eligible(row) {
   return localName(row.name) && row.name===row.model && ["gguf","safetensors"].includes(row.details?.format) &&
-    !row.remote_host && !row.remote_model && /^[a-f0-9]{64}$/.test(row.digest) && row.size>0 &&
+    !row.remote_host && !row.remote_model && /^[a-f0-9]{64}$/.test(row.digest) && Number.isSafeInteger(row.size) && row.size>0 &&
     !/^bert$/i.test(row.details?.family) &&
     (!Array.isArray(row.capabilities) || row.capabilities.includes("completion"));
+}
+
+export function localInventory(tags) {
+  if (!Array.isArray(tags?.models)) fail();
+  const names=new Map();
+  for (const row of tags.models) {
+    const id=row?.name;
+    if (typeof id!=="string" || !id.trim() || id.length>512 || /\p{Cc}/u.test(id)) continue;
+    const earlier=names.get(id);
+    if (!earlier) names.set(id,{id,row,available:eligible(row)});
+    else if (!eligible(row) || earlier.row.digest!==row.digest || earlier.row.size!==row.size) earlier.available=false;
+  }
+  return names;
 }
 
 export function localDrafts(http,read,save) {
@@ -39,14 +52,8 @@ export function localDrafts(http,read,save) {
     try {
       const signal=AbortSignal.any([lifetime.signal,AbortSignal.timeout(5000)]);
       const tags=await query(http,"tags",signal);
-      if (signal.aborted || !Array.isArray(tags.models)) fail();
-      const names=new Map();
-      for (const row of tags.models) {
-        const id=row?.name;
-        if (typeof id!=="string" || !id.trim() || id.length>512 || /\p{Cc}/u.test(id) || names.has(id)) continue;
-        names.set(id,{id,available:eligible(row)});
-      }
-      return {data:[...names.values()]};
+      if (signal.aborted) fail();
+      return {data:Array.from(localInventory(tags).values(),({id,available})=>({id,available}))};
     } catch { return {error:"opc_local_failed"}; }
     finally { listing=undefined; }
   }
@@ -120,8 +127,9 @@ function compose(f,sales,next) {
 export async function installedModel(http,model,signal) {
   if (!localName(model)) fail();
   const tags=await query(http,"tags",signal);
-  const installed=tags.models.find(m=>m?.name===model);
-  if (!installed || !eligible(installed)) fail();
+  const entry=localInventory(tags).get(model);
+  if (!entry?.available) fail();
+  const installed=entry.row;
   if (signal.aborted) fail();
   const info=await query(http,"show",signal,{model});
   if (signal.aborted || info.remote_host || info.remote_model ||

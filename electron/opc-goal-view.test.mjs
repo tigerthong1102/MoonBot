@@ -204,11 +204,12 @@ it("requires source permission, honors each explicit model and shows the remaini
     calls:[{},{}],limit:5,model:"director:9b",answers:[],sourceUrl:"https://support.google.com/youtube/answer/1311392?hl=en",
     roster:{choices:[{name:"director:9b"},{name:"worker:3b"}],recommended:{film:"director:9b",research:"worker:3b"}}};
   const view=goalView({id:"co",revision:9,objective},{node,locale:"vi",request,t:k=>k});
+  expect(view.querySelectorAll("opc-picker [data-select-trigger]")).toHaveLength(2);
   const [first,second]=view.querySelectorAll("select");
   expect(first.value).toBe("director:9b");
   expect(second.value).toBe("director:9b");
   first.value="worker:3b";
-  const approve=view.querySelector("button");
+  const approve=view.querySelector("button.ui-button");
   expect(approve.disabled).toBe(true);
   expect(view.textContent).toContain("tối đa còn lại · 3");
   const consent=view.querySelector("input[type=checkbox]");
@@ -222,7 +223,7 @@ it("requires source permission, honors each explicit model and shows the remaini
 it("labels the measurement selector",()=>{
   const objective={status:"accepted",roles:["film"],answers:[],calls:[]};
   const view=goalView({objective},{node,locale:"en",t:k=>k});
-  expect(view.querySelector("select").closest("label").textContent).toContain("Metric to track");
+  expect(view.querySelector("opc-picker [data-select-trigger]").getAttribute("aria-label")).toBe("Metric to track");
 });
 
 it.each(["savePlace","lookup"])("keeps an unsent plan through %s only within this company",async action=>{
@@ -250,6 +251,7 @@ it.each(["savePlace","lookup"])("keeps an unsent plan through %s only within thi
   const form=()=>panel.querySelector("[data-ken]");
   await vi.waitFor(()=>expect(form()).toBeTruthy());
   const old=form();
+  expect(old.querySelector("details opc-picker [data-select-trigger]").getAttribute("aria-label")).toBe(en["kenGoal.formation"]);
   const goal=() => form().querySelector("textarea");
   const model=() => form().querySelector(':scope > label select');
   const role=()=>[...form().querySelectorAll('input[type="checkbox"]')].find(x=>!x.disabled);

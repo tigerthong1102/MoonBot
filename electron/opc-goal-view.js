@@ -192,13 +192,10 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
       if (o.team?.[k]) box.append(node("p",o.team[k].name));
       else if (o.roster && o.status==="proposed") {
         const label=node("label",names[k]+" · "+t("kenGoal.recommend")+" "+o.roster.recommended[k]);
-        const select=node("select");
-        for (const model of o.roster.choices) {
-          const option=node("option",model.name);
-          option.value=model.name;
-          select.append(option);
-        }
-        select.value=o.model;
+        const options=o.roster.choices.map(({name})=>({label:name,value:name}));
+        for (const name of o.roster.unavailable??[])
+          options.push({label:name+" · "+t("kenGoal.localUnavailable"),value:name,disabled:true});
+        const select=companySelect(names[k],options,o.model);
         label.append(select);
         box.append(label);
         modelFields.set(k,select);
@@ -286,12 +283,8 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     for (const m of o.measurements??[]) {
       line(t("kenGoal.reported"),t("kenGoal."+m.metric)+" · "+m.actual+"/"+m.target+" · "+t("kenGoal.gap")+" "+m.gap+" · "+m.source,panel);
     }
-    const metric=node("select");
-    for (const key of ["views","leads","orders","tests"]) {
-      const option=node("option",t("kenGoal."+key));
-      option.value=key;
-      metric.append(option);
-    }
+    const metric=companySelect(t("kenGoal.metric"),["views","leads","orders","tests"].map(value=>
+      ({label:t("kenGoal."+value),value})),last?.metric??"views",!!last);
     const metricLabel=node("label",t("kenGoal.metric"));
     metricLabel.append(metric);
     panel.append(metricLabel);
@@ -307,9 +300,8 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     target.min=1;
     actual.min=0;
     if (last) {
-      metric.value=last.metric;
       target.value=last.target;
-      target.disabled=metric.disabled=true;
+      target.disabled=true;
     }
     const save=button(t("kenGoal.measure"),()=>request("kenMeasure",{...scope,metric:metric.value,target:target.valueAsNumber,
       actual:actual.valueAsNumber,source:source.value,confirmMeasurement:true}),panel);

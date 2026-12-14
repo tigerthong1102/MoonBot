@@ -7,7 +7,7 @@ import {openLocalCompany} from "./opc-store.mjs";
 import {videoSource,observe,companySearch} from "./opc-departments.mjs";
 
 const goal="Produce an animated short for YouTube. Check policy and prepare marketing.";
-const model="director:9b",small="compact:3b";
+const model="director:9b",small="org/qwen:3b";
 const profile={version:1,stage:"new",template:"agency",approved:true,name:"Studio",locale:"en",source:"Internal",
   product:"Original animation",audience:"Travelers",goal,priority:"Test animation demand",question:"Private inquiry",
   customer:"Private contact",consent:false};
@@ -155,4 +155,18 @@ it.each(["opening","title","audience"])("locks every other film field for a %s e
   const expected=structuredClone(film);
   if (variable!=="audience") expected.captions[variable==="title"?0:1]="A new path";
   expect(answer.film).toEqual(expected);
+});
+
+it("offers namespaced models across roles and keeps unavailable names out of approval",async()=>{
+  const {roster,approveTeam}=await import("./opc-departments.mjs");
+  const {tags}=await setup();
+  const name="org/studio/film:2026";
+  tags.push({...tags[1],name,model:name});
+  tags.push({...tags[1],name:"embed:1",model:"embed:1",capabilities:["embedding"]});
+  const models=await roster(async()=>Response.json({models:tags}),new AbortController().signal,["film"],model,tags[0].digest);
+  expect(models.choices.map(c=>c.name)).toEqual([model,small,name]);
+  expect(models.unavailable).toEqual(["remote:cloud","embed:1"]);
+  const job={roles:["film"],roster:models};
+  expect(approveTeam(job,{departmentModels:{film:name}}).film.name).toBe(name);
+  for (const id of models.unavailable) expect(()=>approveTeam(job,{departmentModels:{film:id}})).toThrow();
 });

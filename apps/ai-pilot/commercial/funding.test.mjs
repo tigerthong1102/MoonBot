@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { exposure } from "./exposure.mjs";
-import { creditMicros } from "./funding.mjs";
+import { providerAmounts } from "./funding.mjs";
 import { providerFunding } from "./provider-operations.mjs";
 import { fixture } from "./paddle-fixture.mjs";
 import { inferenceFixture } from "./inference-fixture.mjs";
@@ -23,10 +23,10 @@ function guard(s, credits = 1) {
 }
 
 test("USD arithmetic rounds credit down and usage up without a floating-point balance", () => {
-  assert.equal(creditMicros({ total_credits: 0.3, total_usage: 0.1 }), 200000);
-  assert.equal(creditMicros({ total_credits: 0.20000099, total_usage: 1e-9 }), 199999);
+  assert.deepEqual(providerAmounts({ total_credits: 0.3, total_usage: 0.1 }), { credits: 300000, used: 100000 });
+  assert.deepEqual(providerAmounts({ total_credits: 0.20000099, total_usage: 1e-9 }), { credits: 200000, used: 1 });
   for (const value of [null, NaN, Infinity, "1", -1, 1e12])
-    assert.throws(() => creditMicros({ total_credits: value, total_usage: 0 }), /funding_unknown/);
+    assert.throws(() => providerAmounts({ total_credits: value, total_usage: 0 }), /funding_unknown/);
 });
 
 test("concurrent new checkouts share funding, pending re-entry is idempotent and failed orders roll back", async (t) => {
@@ -113,7 +113,8 @@ test("low and unknown balances block new keys and paid dispatch while preserving
   await assert.rejects(draft("a"), /funding_low/);
   assert.equal(calls.length, 1);
   assert.equal(s.get("SELECT count(*) n FROM requests").n, 1);
-  funds.credits = 0.599996;
+  funds.credits = 0.6;
+  funds.usage = 0.000004;
   assert.equal((await draft("a")).cost, 4);
   assert.equal(s.funding.snapshot().capacity, 599992);
   assert.equal(s.funding.snapshot().workspaceRemaining, 999992);
@@ -227,4 +228,44 @@ test("a low positive provider balance invalidates older declarations even withou
   assert.equal((await s.funding.refresh()).sandbox.status, "unknown");
   assert.throws(() => s.order("buyer", "plus"), /funding_unknown/);
   assert.equal(s.get("SELECT count(*) n FROM orders").n, 0);
+});
+
+test("refresh and restart retain settled debits until provider usage catches up", async (t) => {
+  const { s, draft } = inferenceFixture();
+  t.after(() => s.db.close());
+  const funds = guard(s, 0.7);
+  funds.usage = 0.1;
+  assert.equal((await s.funding.refresh()).sandbox.capacity, 600000);
+  assert.equal((await draft("a")).cost, 4);
+  assert.equal(s.funding.snapshot().capacity, 599996);
+  assert.equal((await s.funding.refresh()).sandbox.capacity, 599996);
+  const next = guard(s, 0.7);
+  next.usage = 0.1;
+  assert.equal((await s.funding.refresh()).sandbox.capacity, 599996);
+  next.usage = 0.100004;
+  assert.equal((await s.funding.refresh()).sandbox.capacity, 599996);
+  next.usage = 0.1;
+  assert.equal((await s.funding.refresh()).sandbox.capacity, 599996);
+  next.credits = 0.9;
+  assert.equal((await s.funding.refresh()).sandbox.capacity, 799996);
+});
+
+test("a delayed provider debit cannot admit another order above the remaining balance", async (t) => {
+  const { s, checkout, b, t: payment } = fixture();
+  const { draft } = inferenceFixture(s);
+  t.after(() => s.db.close());
+  s.ledger.issue("other");
+  guard(s, 0.399998);
+  await s.funding.refresh();
+  s.order("buyer", "plus");
+  await checkout();
+  await b.reconcile(payment.id);
+  assert.equal((await draft("buyer")).cost, 4);
+  guard(s, 0.399998);
+  const { sandbox } = await s.funding.refresh();
+  assert.equal(sandbox.capacity, 399994);
+  assert.equal(sandbox.committed, 199996);
+  assert.equal(sandbox.newOrders, 0);
+  assert.throws(() => s.order("other", "plus"), /funding_low/);
+  assert.equal(s.contract("other"), undefined);
 });

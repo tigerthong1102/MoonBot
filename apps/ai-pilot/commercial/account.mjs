@@ -1,6 +1,7 @@
 import { prepareLiveAccount } from "./live-account.mjs";
 import { SandboxInvitations } from "./enrollment.mjs";
 import { payosBilling } from "./payos.mjs";
+import { lookupAccounts } from "./account-lookup.mjs";
 import { exposure } from "./exposure.mjs";
 import { spendable, enabledModels, windowsFor } from "./allowance.mjs";
 import { streamWork } from "./streaming.mjs";
@@ -212,6 +213,7 @@ function createAccount(
   const files = new Map([
     ["/", "index.html"],
     ["/account.js", "account.js"],
+    ["/account-lookup-ui.js", "account-lookup-ui.js"],
     ["/billing-language.js", "billing-language.js"],
     ["/payos-ui.js", "payos-ui.js"],
     ["/rate-ui.js", "rate-ui.js"],
@@ -394,6 +396,7 @@ function createAccount(
       }
       if (path === "/admin") {
         if (owner !== config.admin) throw new Fault(403, "admin_only");
+        if (body.action === "lookup") return json(lookupAccounts(s, body));
         if (body.action === "funding") {
           const result = await ai.funding();
           await authorize();

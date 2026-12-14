@@ -76,6 +76,9 @@ struct SettingsView: View {
                     NavigationLink { AccountUsageView(connectionID: id) } label: {
                         Label { Text("Balance and usage", tableName: "StartupBotMobile") } icon: { Image(systemName: "chart.bar") }
                     }
+                    NavigationLink { PersonalRouterView(connectionID: id) } label: {
+                        Label { Text(verbatim: "OpenRouter") } icon: { Image(systemName: "point.3.connected.trianglepath.dotted") }
+                    }
                     NavigationLink { ManagedAiSchedulesView(connectionID: id) } label: {
                         Label("Scheduled AI",systemImage:"clock")
                     }

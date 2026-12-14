@@ -127,6 +127,7 @@ test("streaming records one generation and one charge, incomplete stream holds u
   assert.equal(s.current("a").pending, 0);
   const broken = setup("chat");
   broken.options.truncated = true;
+  const started = Date.now();
   await assert.rejects(
     broken.ai.work("a", broken.input, allow, () => {}),
     /incomplete_stream/,
@@ -134,6 +135,9 @@ test("streaming records one generation and one charge, incomplete stream holds u
   assert.ok(broken.s.current("a").pending > 0);
   const evidence = broken.s.get("SELECT * FROM ai_evidence");
   assert.equal(evidence.generation, broken.calls[0].id);
+  const retry = broken.s.get("SELECT nextAt FROM ai_retries WHERE owner=? AND request=?", "a", evidence.request);
+  assert.ok(retry.nextAt >= started + 60000);
+  assert.ok(retry.nextAt <= Date.now() + 60000);
   await broken.ai.reconcile("a", evidence.request);
   assert.equal(broken.s.current("a").spent, 4);
   assert.equal(broken.s.current("a").pending, 0);

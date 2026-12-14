@@ -18,7 +18,9 @@ export function createMobileAccountChatWindow(environment, unavailable) {
   }
   async function display(entry) {
     if (current !== entry || entry.window.isDestroyed() || entry.loaded) return;
-    await entry.window.loadURL(url.origin + "/mobile?lang=vi");
+    const page = new URL("/mobile", url);
+    if (entry.language) page.searchParams.set("lang", entry.language);
+    await entry.window.loadURL(page.href);
     if (current !== entry || entry.window.isDestroyed()) return;
     entry.loaded = true;
   }
@@ -60,7 +62,7 @@ export function createMobileAccountChatWindow(environment, unavailable) {
     current = undefined;
     stop(previous);
   }
-  function open(credentials) {
+  function open(credentials, language) {
     sync(credentials);
     if (current && !current.window.isDestroyed()) {
       current.window.show(); current.window.focus();
@@ -72,7 +74,7 @@ export function createMobileAccountChatWindow(environment, unavailable) {
     partition.setPermissionCheckHandler(() => false);
     const window = new BrowserWindow({ width: 920, height: 760, show:false, title:"StartupBot",
       webPreferences:{session:partition,sandbox:true,contextIsolation:true,nodeIntegration:false} });
-    const entry = { account, partition, window, timer:undefined, loaded:false };
+    const entry = { account, language, partition, window, timer:undefined, loaded:false };
     current = entry;
     window.webContents.setWindowOpenHandler(() => ({ action:"deny" }));
     const restrict = (event, target) => { if (new URL(target).origin !== url.origin) event.preventDefault(); };

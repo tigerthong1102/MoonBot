@@ -277,6 +277,34 @@ it("requests a two-step English spreadsheet report without saving by default", a
   expect(work[1]).toMatchObject({ step: 1, continuation: "next", task: work[0].task });
 });
 
+it("explains paused runs in English and still lets the owner stop a pending dispatch", async () => {
+  await start({ profile: subscriber });
+  const operations = [];
+  vi.stubGlobal("fetch", (path, init) => {
+    const body = JSON.parse(init.body);
+    operations.push(body.operation);
+    return Response.json({
+      schedules: body.operation === "list" ? [
+        { id: "paused", prompt: "First", pauseReason: "quote_paused", remaining: 1 },
+        { id: "queued", prompt: "Second", active: true, remaining: 0, pendingDispatch: true, version: 2 },
+      ] : [],
+      runs: [{ due: 1, status: "budget_paused" }],
+    });
+  });
+  const section = get("recurring");
+  section.open = true;
+  await section.ontoggle();
+  const list = get("schedules");
+  expect(list.textContent).toContain("1 run left. This schedule will not restart automatically.");
+  expect(list.textContent).toContain("Insufficient allowance. No AI request or charge was made.");
+  expect(list.textContent).toContain("Waiting to send to AI");
+  const stop = list.querySelector("button");
+  expect(stop.textContent).toBe("Stop schedule");
+  stop.click();
+  await vi.waitFor(() => expect(operations).toContain("revoke"));
+  expect(operations.filter(op => op !== "list")).toEqual(["revoke"]);
+});
+
 it("shows the price cap before approving a recurring task and honors a refusal", async () => {
   await start({ profile: subscriber });
   const actions = [];
@@ -287,6 +315,8 @@ it("shows the price cap before approving a recurring task and honors a refusal",
     return Response.json({ model: "openai/gpt-4.1-mini", nextAt: Date.now(), totalMicros: 40000 });
   });
   const fields = get("schedule").elements;
+  expect(fields.model.value).toBe("");
+  fields.model.value = subscriber.models[0];
   fields.instruction.value = "Plan my morning";
   fields.time.value = "10:30";
   fields.runs.value = "2";

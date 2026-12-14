@@ -4,11 +4,13 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { EngineLimitsReport } from "../../shared/limit-reset";
 import type { Bot, InstanceInfo } from "@/state/store";
 import { forgetFavoriteModelsForTest, toggleFavoriteModel } from "@/lib/favorite-models";
 
 const fixture = vi.hoisted(() => ({
   advanced: false,
+  api: vi.fn(async (_path: string, _options?: unknown): Promise<EngineLimitsReport> => ({ checkedAt: 0, engines: [] })),
   instances: [] as InstanceInfo[],
   bots: [] as Bot[],
   dispatch: vi.fn(),
@@ -17,6 +19,7 @@ const fixture = vi.hoisted(() => ({
 }));
 vi.mock("@/state/store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/state/store")>()),
+  api: fixture.api,
   useStore: () => ({
     state: { instances: fixture.instances, bots: fixture.bots, modelVariantSessions: {}, config: {} },
     dispatch: fixture.dispatch,
@@ -29,6 +32,7 @@ vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("./Avatar", () => ({ BotAvatar: () => null }));
 
 const { ModelPicker } = await import("./ModelPicker");
+const { rememberLimits } = await import("@/lib/limit-resets");
 
 type Option = InstanceInfo["models"]["options"][number];
 const claude = (options: Option[], authenticated = true): InstanceInfo => ({
@@ -88,6 +92,7 @@ beforeEach(() => {
   fixture.bots = [];
   fixture.instances = [claude(three)];
   fixture.dispatch.mockReset();
+  fixture.api.mockReset();
   parentKey.mockReset();
   document.documentElement.dataset.reducedMotion = "true";
   vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
@@ -99,6 +104,23 @@ beforeEach(() => {
 afterEach(() => {
   flushSync(() => root.unmount());
   host.remove();
+  rememberLimits(null);
+  for (const call of fixture.api.mock.calls) expect(call).toEqual(["/api/limit-resets", { background: true }]);
+});
+
+it("shows the selected engine's usage in the picker without changing the model", async () => {
+  await settle();
+  const model = "gpt-5";
+  fixture.instances = [{ ...claude([{ id: model, label: "GPT-5" }]), instanceId: "codex", driverKind: "codex", displayName: "Codex" }];
+  fixture.api.mockResolvedValue({
+    checkedAt: Date.now(),
+    engines: [{ engine: "codex", name: "Codex", driver: "codex", window: "5-hour", usedPercent: 92, resetsAt: null, blocked: false }],
+  });
+  render({ ...scout(), modelSelection: { instanceId: "codex", model } });
+  await openWith("click");
+  await vi.waitFor(() => expect(menu()?.querySelector<HTMLElement>('[data-usage-row="5-hour"] [data-usage-track]')?.style.width).toBe("92%"));
+  expect(chip().querySelector("[data-usage-warn]")).not.toBeNull();
+  expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "setModel" }));
 });
 
 describe("choosing a model with the keyboard", () => {

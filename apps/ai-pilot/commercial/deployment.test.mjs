@@ -1,3 +1,4 @@
+import { inferenceFixture } from "./inference-fixture.mjs";
 import { setup, dollarFixture } from "./deployment-fixture.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -42,6 +43,13 @@ for (const mode of ["sandbox", "live"])
       Object.assign(notification, old);
     }
     await assert.rejects(verifyPayments({ ...c, ultra: c.plus }, env, http), /paddle_mapping/);
+    const prefix = "pdl_" + c.notification + "_" + "x".repeat(30);
+    notification.endpoint_secret_key = env.PADDLE_WEBHOOK_SECRET = prefix + "+/";
+    await verifyPayments(c, env, http);
+    env.PADDLE_WEBHOOK_SECRET = prefix + "/+";
+    await assert.rejects(verifyPayments(c, env, http), /notification_review/);
+    env.PADDLE_WEBHOOK_SECRET = prefix + " /";
+    await assert.rejects(verifyPayments(c, env, http), /notification_configuration/);
   });
 
 test("Paddle sandbox uses the full Base64 alphabet in the signing secret", async () => {
@@ -93,7 +101,9 @@ test("a change during remote checks invalidates the preflight result", async () 
     if (new URL(raw).pathname.endsWith("/keys")) s.catalog.publish("founder", 1, s.catalog.read().plans);
     return http(raw, init);
   };
-  await assert.rejects(preflight(c, env, change, s.catalog), /stale_catalog/);
+  let published = false;
+  await assert.rejects(preflight(c, env, change, s.catalog, undefined, () => { published = true; }), /stale_catalog/);
+  assert.equal(published, false);
 });
 
 test("offline checks use the sealed current catalog without changing a stopped service", { skip: process.platform === "win32" }, async (t) => {
@@ -265,5 +275,24 @@ test("workspace mode checks the selected plan's endpoint before checkout", async
     })) });
   };
   await assert.rejects(preflight(c, env, dynamic, undefined, () => [models[0]]), /model_unavailable/);
-  assert.deepEqual((await preflight(c, env, dynamic, undefined, () => [models[1]])).routes, models);
+  const { ai, s } = inferenceFixture(undefined, undefined, true);
+  try {
+    let visible = [];
+    const publish = snapshot => ai.installRoutes(snapshot, routes => { visible = routes; });
+    const quote = () => ai.routineQuote({ model: models[1], messages: [] });
+    const invalidKeys = (raw, init) => new URL(raw).pathname.endsWith("/keys")
+      ? Response.json({ data: [{ workspace_id: "unexpected" }] }) : dynamic(raw, init);
+    await assert.rejects(preflight(c, env, invalidKeys, undefined, () => [models[1]], publish), /unexpected_staging_key/);
+    assert.deepEqual(visible, []);
+    assert.throws(quote, /model_unavailable/);
+    const result = await preflight(c, env, dynamic, undefined, () => [models[1]], publish);
+    assert.deepEqual(result.routes, models);
+    assert.deepEqual(visible, models);
+    assert.deepEqual(s.modelRates(visible).map(rate => rate.id), visible);
+    assert.deepEqual(s.modelInventory(), models);
+    assert.ok(quote() > 0);
+    assert.equal("rates" in result, false);
+  } finally {
+    s.db.close();
+  }
 });

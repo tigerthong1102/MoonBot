@@ -4,6 +4,7 @@ import { vnd, payos, payosRateSettings } from "./payos-ui.js";
 import { noticeSettings, allowanceProgress, renderAllowanceNotice, renderSandboxExposure, renderUsage } from "./usage-ui.js";
 import { routinePanel } from "./recurring-ui.js";
 import { workPanel, populateModels } from "./work-ui.js";
+import { accountLookup } from "./account-lookup-ui.js";
 billingLanguage();
 const el = (id) => document.getElementById(id);
 const usd = (n) =>
@@ -476,6 +477,10 @@ function renderAdmin(data) {
   const root = el("admin");
   root.replaceChildren();
   const cents = (value) => (value === null ? "chưa xác định" : usd(value * 10000));
+  el("ops").querySelector("h2").textContent = data.environment === "live"
+    ? "Quản trị thuê bao · Thanh toán thật"
+    : "Quản trị thuê bao · Thử nghiệm";
+  accountLookup(root, { node, bind, api, date, usd, vnd });
   const f = data.totals;
   const excess = data.holds.reduce((sum, row) => sum + Math.max(0, (row.observed ?? 0) - row.held), 0);
   if (excess)
@@ -643,7 +648,7 @@ function renderAdmin(data) {
     );
   }
   for (const [key, title] of Object.entries({
-    accounts: "Tài khoản và kỳ sử dụng",
+    accounts: "Chi phí cao nhất · tối đa 200 kỳ và đơn hàng",
     holds: "Chờ đối soát",
     events: "Thông báo Paddle cần xử lý",
     adjustments: "Hoàn tiền và tranh chấp · số tiền tính bằng cent, chi phí AI tính bằng phần triệu USD",

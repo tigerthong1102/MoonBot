@@ -359,7 +359,7 @@ export function inference(s, config, api = openRouter()) {
     Object.assign(body.provider, { only: ["OpenAI"], allow_fallbacks: false, data_collection: "deny" });
     if (onDelta) Object.assign(body, { stream: true, stream_options: { include_usage: true } });
     const amount = maximumCost(body, limits);
-    check(amount <= 16536, "invalid_work");
+    if (record) check(amount <= 16536, "invalid_work");
     await authorize();
     let k = keyRow(g.id);
     const funds = s.funding ?? funding;
@@ -395,7 +395,6 @@ export function inference(s, config, api = openRouter()) {
       if (error instanceof RejectedCompletion) {
         s.ledger.tx(() => {
           s.ledger.settleInTransaction(owner, id, "rejected-" + randomUUID(), 0, {}, false);
-          // Keep the failed request linked to the task, but leave the same logical step available.
           s.run("INSERT INTO ai_rejected_steps SELECT * FROM ai_steps WHERE owner=? AND request=?", owner, id);
           s.run("DELETE FROM ai_steps WHERE owner=? AND request=?", owner, id);
           s.audit("rejected", id, error.message);

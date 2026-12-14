@@ -14608,6 +14608,7 @@
   "native.accountChat.sending": "Đang chờ AI…",
   "native.accountChat.waiting": "Đang chờ câu trả lời từ thiết bị khác…",
   "native.accountChat.invalid": "Kiểm tra email, mã xác minh và các lựa chọn bắt buộc.",
+  "native.accountChat.tooLong": "Tin nhắn quá dài. Hãy rút ngắn rồi gửi lại.",
   "native.accountChat.code": "Kiểm tra lại mã hoặc yêu cầu mã mới.",
   "native.accountChat.denied": "Tài khoản này chưa được cấp quyền.",
   "native.accountChat.expired": "Phiên đã kết thúc. Mở lại Tài khoản di động để đăng nhập.",

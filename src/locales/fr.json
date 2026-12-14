@@ -3605,6 +3605,7 @@
   "native.accountChat.sending": "En attente de l’IA…",
   "native.accountChat.waiting": "En attente d’une réponse sur un autre appareil…",
   "native.accountChat.invalid": "Vérifiez l’adresse, le code et les choix obligatoires.",
+  "native.accountChat.tooLong": "Le message est trop long. Raccourcissez-le et renvoyez-le.",
   "native.accountChat.code": "Vérifiez le code ou demandez-en un autre.",
   "native.accountChat.denied": "Ce compte n’a pas accès.",
   "native.accountChat.expired": "Session terminée. Rouvrez le compte mobile pour vous connecter.",

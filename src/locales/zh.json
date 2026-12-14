@@ -10081,6 +10081,7 @@
   "native.accountChat.sending": "正在等待 AI 回复…",
   "native.accountChat.waiting": "正在等待其他设备上的回复…",
   "native.accountChat.invalid": "请检查邮箱、验证码和必选项。",
+  "native.accountChat.tooLong": "消息太长，请缩短后重新发送。",
   "native.accountChat.code": "请检查验证码或重新获取。",
   "native.accountChat.denied": "此账号无权访问。",
   "native.accountChat.expired": "会话已结束。请重新打开手机账号并登录。",

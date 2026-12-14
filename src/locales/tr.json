@@ -5672,6 +5672,7 @@
   "native.accountChat.sending": "Yapay zekâ bekleniyor…",
   "native.accountChat.waiting": "Başka bir cihazdaki yanıt bekleniyor…",
   "native.accountChat.invalid": "E-postayı, kodu ve zorunlu seçimleri kontrol edin.",
+  "native.accountChat.tooLong": "Mesaj çok uzun. Kısaltıp tekrar gönderin.",
   "native.accountChat.code": "Kodu kontrol edin veya yeni kod isteyin.",
   "native.accountChat.denied": "Bu hesabın erişim izni yok.",
   "native.accountChat.expired": "Oturum sona erdi. Giriş için mobil hesabı tekrar açın.",

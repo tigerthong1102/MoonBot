@@ -3877,6 +3877,7 @@
   "native.accountChat.sending": "Очікуємо на ШІ…",
   "native.accountChat.waiting": "Очікуємо на відповідь на іншому пристрої…",
   "native.accountChat.invalid": "Перевірте адресу, код і обов’язкові параметри.",
+  "native.accountChat.tooLong": "Повідомлення задовге. Скоротіть його й надішліть ще раз.",
   "native.accountChat.code": "Перевірте код або запитайте новий.",
   "native.accountChat.denied": "Цей обліковий запис не має доступу.",
   "native.accountChat.expired": "Сеанс завершено. Для входу знову відкрийте мобільний обліковий запис.",

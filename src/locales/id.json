@@ -10443,6 +10443,7 @@
   "native.accountChat.sending": "Menunggu AI…",
   "native.accountChat.waiting": "Menunggu jawaban di perangkat lain…",
   "native.accountChat.invalid": "Periksa email, kode, dan pilihan wajib.",
+  "native.accountChat.tooLong": "Pesan terlalu panjang. Persingkat lalu kirim lagi.",
   "native.accountChat.code": "Periksa kode atau minta kode baru.",
   "native.accountChat.denied": "Akun ini tidak memiliki akses.",
   "native.accountChat.expired": "Sesi berakhir. Buka kembali akun seluler untuk masuk.",

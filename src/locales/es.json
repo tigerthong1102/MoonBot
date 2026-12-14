@@ -6180,6 +6180,7 @@
   "native.accountChat.sending": "Esperando a la IA…",
   "native.accountChat.waiting": "Esperando respuesta en otro dispositivo…",
   "native.accountChat.invalid": "Comprueba el correo, el código y las opciones obligatorias.",
+  "native.accountChat.tooLong": "El mensaje es demasiado largo. Acórtalo y vuelve a enviarlo.",
   "native.accountChat.code": "Comprueba el código o pide otro.",
   "native.accountChat.denied": "Esta cuenta no tiene acceso.",
   "native.accountChat.expired": "La sesión terminó. Vuelve a abrir la cuenta móvil para iniciar sesión.",

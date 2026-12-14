@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+export const MAX_MESSAGE_BYTES = 8192;
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const invalid = () => {
   throw Error("invalid");
@@ -229,10 +230,11 @@ export function nativeAccount(origin, changed, http = fetch) {
           args.threadId !== view.threadId ||
           args.consent !== true ||
           typeof args.text !== "string" ||
-          !args.text.trim() ||
-          args.text.length > 8192
+          !args.text.trim()
         )
           invalid();
+        // Match the gateway before assigning an idempotency key to a send.
+        if (Buffer.byteLength(args.text, "utf8") > MAX_MESSAGE_BYTES) return { error: "tooLong" };
         const binding = view.binding;
         if (binding.pending && binding.pending.text !== args.text) throw Error("uncertain");
         binding.pending ??= { sendId: randomUUID(), text: args.text };

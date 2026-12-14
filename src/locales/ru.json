@@ -6921,6 +6921,7 @@
   "native.accountChat.sending": "Ожидание ответа ИИ…",
   "native.accountChat.waiting": "Ожидание ответа на другом устройстве…",
   "native.accountChat.invalid": "Проверьте адрес почты, код и обязательные параметры.",
+  "native.accountChat.tooLong": "Сообщение слишком длинное. Сократите его и отправьте снова.",
   "native.accountChat.code": "Проверьте код или запросите новый.",
   "native.accountChat.denied": "У этого аккаунта нет доступа.",
   "native.accountChat.expired": "Сеанс завершён. Снова откройте мобильный аккаунт для входа.",

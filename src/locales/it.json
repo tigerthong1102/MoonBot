@@ -10460,6 +10460,7 @@
   "native.accountChat.sending": "In attesa dell’IA…",
   "native.accountChat.waiting": "In attesa di una risposta su un altro dispositivo…",
   "native.accountChat.invalid": "Verifica email, codice e scelte obbligatorie.",
+  "native.accountChat.tooLong": "Il messaggio è troppo lungo. Accorcialo e invialo di nuovo.",
   "native.accountChat.code": "Verifica il codice o richiedine un altro.",
   "native.accountChat.denied": "Questo account non ha accesso.",
   "native.accountChat.expired": "Sessione terminata. Riapri l’account mobile per accedere.",

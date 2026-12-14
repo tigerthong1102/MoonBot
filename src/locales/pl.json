@@ -6868,6 +6868,7 @@
   "native.accountChat.sending": "Oczekiwanie na AI…",
   "native.accountChat.waiting": "Oczekiwanie na odpowiedź na innym urządzeniu…",
   "native.accountChat.invalid": "Sprawdź adres e-mail, kod i wymagane opcje.",
+  "native.accountChat.tooLong": "Wiadomość jest za długa. Skróć ją i wyślij ponownie.",
   "native.accountChat.code": "Sprawdź kod lub poproś o nowy.",
   "native.accountChat.denied": "To konto nie ma dostępu.",
   "native.accountChat.expired": "Sesja wygasła. Otwórz ponownie konto mobilne, aby się zalogować.",

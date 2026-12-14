@@ -10517,6 +10517,7 @@
   "native.accountChat.sending": "等候 AI 回覆中…",
   "native.accountChat.waiting": "正在等候其他裝置上的回覆…",
   "native.accountChat.invalid": "請檢查信箱、驗證碼和必選項目。",
+  "native.accountChat.tooLong": "訊息太長，請縮短後再傳送。",
   "native.accountChat.code": "請檢查驗證碼或重新索取。",
   "native.accountChat.denied": "這個帳號沒有存取權限。",
   "native.accountChat.expired": "工作階段已結束。請重新開啟手機帳號並登入。",

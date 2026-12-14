@@ -10362,6 +10362,7 @@
   "native.accountChat.sending": "AIの応答を待っています…",
   "native.accountChat.waiting": "別の端末での応答を待っています…",
   "native.accountChat.invalid": "メールアドレス、コード、必須の選択項目を確認してください。",
+  "native.accountChat.tooLong": "メッセージが長すぎます。短くしてからもう一度送信してください。",
   "native.accountChat.code": "コードを確認するか、再発行してください。",
   "native.accountChat.denied": "このアカウントにはアクセス権がありません。",
   "native.accountChat.expired": "セッションが終了しました。モバイルアカウントを開き直してログインしてください。",

@@ -3876,6 +3876,7 @@
   "native.accountChat.sending": "Warten auf die KI…",
   "native.accountChat.waiting": "Warten auf Antwort auf einem anderen Gerät…",
   "native.accountChat.invalid": "Prüfe E-Mail-Adresse, Code und Pflichtangaben.",
+  "native.accountChat.tooLong": "Die Nachricht ist zu lang. Kürze sie und sende sie erneut.",
   "native.accountChat.code": "Prüfe den Code oder fordere einen neuen an.",
   "native.accountChat.denied": "Dieses Konto hat keinen Zugriff.",
   "native.accountChat.expired": "Sitzung beendet. Öffne das mobile Konto erneut, um dich anzumelden.",

@@ -14608,6 +14608,7 @@
   "native.accountChat.sending": "Waiting for AI…",
   "native.accountChat.waiting": "Waiting for an answer on another device…",
   "native.accountChat.invalid": "Check the email, code and required choices.",
+  "native.accountChat.tooLong": "Your message is too long. Shorten it and send again.",
   "native.accountChat.code": "Check the code or request another.",
   "native.accountChat.denied": "This account does not have access.",
   "native.accountChat.expired": "Session ended. Reopen Mobile account to sign in.",

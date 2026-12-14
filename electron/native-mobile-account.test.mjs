@@ -80,6 +80,19 @@ it("uses only account history and rejects unconfirmed, stale and concurrent send
   expect(f.generations).toHaveLength(1);
 });
 
+it("rejects oversized UTF-8 before reserving a send and accepts an edit at the byte limit", async () => {
+  const view = await login();
+  const atLimit = "ế💡".repeat(1170) + "é";
+  expect(Buffer.byteLength(atLimit)).toBe(8192);
+  for (const text of ["é".repeat(4097), atLimit + "a", "a".repeat(8193)]) {
+    expect(await app.run("send", message(view, text))).toEqual({ error: "tooLong" });
+  }
+  expect(requests.some((r) => r.path.endsWith("/scoped-messages"))).toBe(false);
+  expect(f.generations).toHaveLength(0);
+  expect(await app.run("send", message(view, atLimit))).toEqual({ ok: true });
+  expect(f.generations).toHaveLength(1);
+});
+
 it("reuses the identical send ID after a lost receipt without a second generation", async () => {
   const view = await login();
   loseResponse = true;

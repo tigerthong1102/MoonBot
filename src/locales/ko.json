@@ -7383,6 +7383,7 @@
   "native.accountChat.sending": "AI 응답 대기 중…",
   "native.accountChat.waiting": "다른 기기에서 응답 대기 중…",
   "native.accountChat.invalid": "이메일, 코드 및 필수 선택 항목을 확인하세요.",
+  "native.accountChat.tooLong": "메시지가 너무 깁니다. 내용을 줄인 후 다시 보내세요.",
   "native.accountChat.code": "코드를 확인하거나 새로 요청하세요.",
   "native.accountChat.denied": "이 계정에 접근 권한이 없습니다.",
   "native.accountChat.expired": "세션이 종료되었습니다. 모바일 계정을 다시 열어 로그인하세요.",

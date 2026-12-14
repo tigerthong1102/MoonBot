@@ -24,6 +24,7 @@
   "native.accountChat.sending": "در انتظار هوش مصنوعی…",
   "native.accountChat.waiting": "در انتظار پاسخ در دستگاه دیگر…",
   "native.accountChat.invalid": "ایمیل، کد و گزینه‌های الزامی را بررسی کنید.",
+  "native.accountChat.tooLong": "پیام خیلی طولانی است. آن را کوتاه کنید و دوباره بفرستید.",
   "native.accountChat.code": "کد را بررسی کنید یا کد تازه بگیرید.",
   "native.accountChat.denied": "این حساب دسترسی ندارد.",
   "native.accountChat.expired": "نشست پایان یافت. برای ورود حساب همراه را دوباره باز کنید.",

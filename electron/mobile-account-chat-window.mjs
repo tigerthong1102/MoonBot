@@ -4,7 +4,7 @@ import { DEFAULT_SKIN, isKnownSkin, skinChrome } from "./skin-overlay.cjs";
 import nativeText from "./native-text.cjs";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { nativeAccount, accountOrigin } from "./native-mobile-account.mjs";
+import { nativeAccount, accountOrigin, MAX_MESSAGE_BYTES } from "./native-mobile-account.mjs";
 import { BrowserWindow, session } from "electron";
 import { companionAccountCleanupPending, storedAccount } from "./companion-account-documents.mjs";
 
@@ -16,6 +16,7 @@ function accountText(language) {
   const { t, intlTag } = nativeText.createNativeText({ saved: language });
   return {
     language: intlTag(),
+    maxMessageBytes: MAX_MESSAGE_BYTES,
     labels: {
       heading: t("native.accountChat.heading"),
       intro: t("native.accountChat.intro"),
@@ -41,6 +42,7 @@ function accountText(language) {
       sending: t("native.accountChat.sending"),
       waiting: t("native.accountChat.waiting"),
       invalid: t("native.accountChat.invalid"),
+      tooLong: t("native.accountChat.tooLong"),
       code: t("native.accountChat.code"),
       denied: t("native.accountChat.denied"),
       expired: t("native.accountChat.expired"),

@@ -14590,6 +14590,7 @@
   "native.accountChat.sending": "Aguardando a IA…",
   "native.accountChat.waiting": "Aguardando resposta em outro dispositivo…",
   "native.accountChat.invalid": "Confira o e-mail, o código e as opções obrigatórias.",
+  "native.accountChat.tooLong": "A mensagem é muito longa. Encurte o texto e envie novamente.",
   "native.accountChat.code": "Confira o código ou peça outro.",
   "native.accountChat.denied": "Esta conta não tem acesso.",
   "native.accountChat.expired": "A sessão terminou. Reabra a conta móvel para entrar.",

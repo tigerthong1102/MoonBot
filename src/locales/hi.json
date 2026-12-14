@@ -3463,6 +3463,7 @@
   "native.accountChat.sending": "AI के जवाब का इंतज़ार है…",
   "native.accountChat.waiting": "दूसरे डिवाइस पर जवाब का इंतज़ार है…",
   "native.accountChat.invalid": "ईमेल, कोड और ज़रूरी विकल्प जाँचें।",
+  "native.accountChat.tooLong": "संदेश बहुत लंबा है। इसे छोटा करके फिर से भेजें।",
   "native.accountChat.code": "कोड जाँचें या नया कोड माँगें।",
   "native.accountChat.denied": "इस खाते को अनुमति नहीं है।",
   "native.accountChat.expired": "सत्र खत्म हुआ। साइन इन करने के लिए मोबाइल खाता फिर खोलें।",

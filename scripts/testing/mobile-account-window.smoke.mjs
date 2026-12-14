@@ -160,6 +160,18 @@ async function smoke() {
       assert.equal(await js("document.querySelector('#prompt').value"), "Draft on Mac");
       assert.ok(await js("document.querySelector('#send').disabled"));
       await js("document.querySelector('#consent').click()");
+      const editPrompt = (value) => js(
+        `document.querySelector('#prompt').value = ${JSON.stringify(value)};document.querySelector('#prompt').dispatchEvent(new Event('input'))`,
+      );
+      const oversized = "é".repeat(4097);
+      await editPrompt(oversized);
+      await js("document.querySelector('#send').click()");
+      await check("Message size notice", async () =>
+        (await js("document.querySelector('#status').innerText")) === text.t("native.accountChat.tooLong"),
+      );
+      assert.equal(await js("document.querySelector('#prompt').value"), oversized);
+      assert.equal(fixture.generations.length, 2);
+      await editPrompt("Draft on Mac");
     }
     await js("document.querySelector('#send').click()");
     await check("Mac to phone", async () =>

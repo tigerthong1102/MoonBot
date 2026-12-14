@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 const main = document.querySelector("main");
 let labels = {},
   view,
+  maxMessageBytes,
   timer,
   busy = false,
   pending = false,
@@ -170,6 +171,10 @@ $("compose").onsubmit = (event) => {
   if ($("send").disabled) return;
   const text = $("prompt").value;
   if (receipts.has(view.viewId) && receipts.get(view.viewId) !== text) return status("uncertain");
+  if (text.length > maxMessageBytes || new TextEncoder().encode(text).length > maxMessageBytes) {
+    sendError = "tooLong";
+    return status(sendError);
+  }
   run(async () => {
     status("sending");
     sendError = undefined;
@@ -225,12 +230,13 @@ window.account.listen((event) => {
 });
 document.addEventListener("visibilitychange", queue);
 window.addEventListener("focus", queue);
-call("info").then(({ language, host, labels: catalog, skin, styles }) => {
+call("info").then(({ language, host, labels: catalog, skin, styles, maxMessageBytes: limit }) => {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(styles);
   document.adoptedStyleSheets = [sheet];
   document.documentElement.dataset.skin ??= skin;
   labels = catalog;
+  maxMessageBytes = limit;
   document.documentElement.lang = language;
   document.documentElement.dir = language === "fa" ? "rtl" : "ltr";
   for (const key of Object.keys(labels)) {

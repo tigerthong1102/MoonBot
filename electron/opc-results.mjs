@@ -1,4 +1,4 @@
-import {salesActionsFor} from "./opc-choices.mjs";
+import {salesActionsFor,specialistText} from "./opc-choices.mjs";
 export function calendarDate(value) {
   const dates=value.matchAll(/\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/]\d{1,2}(?:[-/]\d{2,4})?)\b|ngày\s+\d{1,2}\s+tháng\s+\d/giu);
   for (const match of dates) {
@@ -9,23 +9,19 @@ export function calendarDate(value) {
 
 
 export function financeReview(fields,answer,warnings) {
-  const vi=fields.locale==="vi";
-  const truth=(vi?"Dòng tiền ròng · ":"Net cash flow · ")+fields.net+
-    (vi?". Chưa thể kết luận về lợi nhuận.":". Profit cannot be determined from these entries.");
+  const t=specialistText(fields.locale);
+  const truth=t("kenGoal.financeNet",{net:fields.net});
   const entry=fields.entries.find(item=>item.category===answer.basis);
   const question=answer.deliverable.trim();
   if (/[\p{N}$€₫%]/u.test(question)) warnings.push("amount");
   const incoming=fields.direction==="in";
   const valid=incoming?question==="payment":["invoice","receipt"].includes(question);
   if (!entry || !valid) warnings.push("unverified_reference");
-  const evidence=incoming?(vi?"Chứng từ nào xác nhận khoản tiền vào này?":"Which record confirms this incoming payment?"):
-    question==="invoice"?(vi?"Hóa đơn nào khớp với khoản chi này?":"Which invoice matches this expense?"):
-      (vi?"Biên lai nào xác nhận khoản chi này?":"Which receipt supports this expense?");
+  const evidence=incoming?t("kenGoal.financePayment"):
+    question==="invoice"?t("kenGoal.financeInvoice"):t("kenGoal.financeReceipt");
   answer.deliverable=truth+(warnings.length?"":"\n"+evidence);
-  answer.basis=entry?entry.category+" · "+entry.amount:(vi?"Sổ đã đối chiếu":"Reconciled ledger");
-  answer.next=incoming?
-    (vi?"Đối chiếu khoản thu với chứng từ nhận tiền.":"Match the incoming payment to the deposit record."):
-    vi?"Đối chiếu chứng từ với dòng đã nhập và kiểm tra phân loại.":"Match the entry against its receipt and check the category.";
+  answer.basis=entry?entry.category+" · "+entry.amount:t("kenGoal.financeLedger");
+  answer.next=incoming?t("kenGoal.financeDeposit"):t("kenGoal.financeCategory");
 }
 
 function requestsRecords(value) {
@@ -37,20 +33,17 @@ function requestsRecords(value) {
 
 export function reviewSummary(summary,vi,offer,goal,profile,roles) {
   const actions=salesActionsFor(roles,profile.quote);
-  if (actions) return actions.resolve(summary,vi);
+  if (actions) return actions.resolve(summary,profile.locale??(vi?"vi":"en"));
   return reviewNarrative(summary,vi,offer,goal,profile,roles);
 }
 
-export function reviewNarrative(summary,vi,offer,goal,{product,customer,name},roles=[]) {
+export function reviewNarrative(summary,vi,offer,goal,{product,customer,name,locale},roles=[]) {
   const replaced=[];
-  const fallback=vi?{
-    decision:"Rà lại các bản nháp trước khi quyết định.",
-    risks:"Cần xác minh thông tin còn thiếu với người phụ trách.",
-    next:"Đối chiếu điều kiện và phạm vi công việc với hồ sơ gốc.",
-  }:{
-    decision:"Review the drafts before deciding.",
-    risks:"The owner needs to verify missing information.",
-    next:"Check terms and scope against the original record.",
+  const t=specialistText(locale??(vi?"vi":"en"));
+  const fallback={
+    decision:t("kenGoal.fallbackDecision"),
+    risks:t("kenGoal.fallbackRisks"),
+    next:t("kenGoal.fallbackNext"),
   };
   const buyer=customer?.normalize("NFC").toLowerCase();
   const company=name?.normalize("NFC").toLowerCase();

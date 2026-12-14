@@ -320,7 +320,8 @@ it("lets a newcomer pick Vietnamese without completing setup or changing server 
   expect(set).toHaveBeenCalledWith("vi");
   // App loads the pack outside the welcome subtree. Its children must react without remounting.
   await act(async () => { await loadLocale("vi"); });
-  expect(host.querySelector("#welcome-title")?.textContent).toContain("Chào mừng");
+  expect(host.querySelector("#welcome-title")?.textContent).toBe("StartupBot");
+  expect(text()).toContain("Xây dựng đội ngũ AI của bạn");
   expect(host.querySelector("[data-welcome-later]")?.textContent).toBe("Thiết lập sau");
   expect(host.querySelector("select")).toBe(picker);
   expect(localStorage.getItem("omb-language")).toBe("vi");

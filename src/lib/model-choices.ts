@@ -43,6 +43,11 @@ export function takesTypedModels(instance: InstanceInfo | undefined): boolean {
  * keep the selected one listed. */
 export function withTypedModels(instances: readonly InstanceInfo[], selection: ModelSelection, query: string): InstanceInfo[] {
   return instances.map((instance) => {
+    const { otherModels } = instance.models;
+    if (otherModels?.length) {
+      const readOnly = otherModels.map((option) => ({ ...option, unavailableInChat: true as const }));
+      return { ...instance, models: { ...instance.models, options: [...instance.models.options, ...readOnly] } };
+    }
     if (!takesTypedModels(instance)) return instance;
     const listed = (id: string) => instance.models.options.some((option) => option.id === id);
     const selected = instance.instanceId === selection.instanceId && typedOpenCodeModel(selection.model) ? selection.model : null;

@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">در رایانهٔ شما → StartupBot → تنظیمات → تلفن</string>
     <string name="ui_onboardingcopy_unpaired_home_title">هر وقت آماده بودید متصل شوید</string>
     <string name="ui_onboardingcopy_welcome_connect">اتصال رایانهٔ من</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">با تلفن خود گفتگوها را باز کنید، کارها را تأیید کنید و وظایف تازه بسپارید.</string>
-    <string name="ui_onboardingcopy_welcome_title">به StartupBot خوش آمدید</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">تیم هوش مصنوعی خود را بسازید</string>
     <string name="ui_one_time">یک بار</string>
     <string name="ui_open">باز کردن</string>
     <string name="ui_open_desktop">دسکتاپ باز</string>
@@ -317,6 +316,8 @@
     <string name="ui_view_diff">مشاهدهٔ تغییرات</string>
     <string name="ui_voice">صدا</string>
     <string name="ui_voice_engine">موتور گفتار</string>
+    <string name="ui_attention_working">در حال کار</string>
+    <string name="ui_attention_queued">در صف</string>
     <string name="ui_waiting_on_you">منتظر شما</string>
     <string name="ui_watch_s_computer">مشاهده کامپیوتر %1$s</string>
     <string name="ui_webhook_task">وظایف Webhook</string>
@@ -414,7 +415,7 @@
     <string name="ai_schedule_runs">حداکثر دفعات اجرا (1–30)</string>
     <string name="ai_schedule_recovered">یک درخواست قبلی برنامه را حفظ کرده است. لیست را بررسی کنید.</string>
     <string name="ai_schedule_review">بررسی زمان‌بندی و هزینه</string>
-    <string name="ai_schedule_consent">آیا StartupBot اجازه دارد طبق برنامه این دستور را برای ارائه‌دهندهٔ خارجی هوش مصنوعی بفرستد و هزینه را از کیف پولتان کم کند، حتی وقتی تلفن آفلاین است؟ اجرای بعدی را می‌توانید اینجا متوقف کنید. خروج یا لغو نشست برنامه‌های فعال را متوقف می‌کند.</string>
+    <string name="ai_schedule_consent">آیا StartupBot اجازه دارد طبق برنامه این دستور را برای ارائه‌دهندهٔ خارجی هوش مصنوعی بفرستد و هزینه را از کیف پولتان کم کند، حتی وقتی تلفن آفلاین است؟ اجرای بعدی را می‌توانید اینجا متوقف کنید. پس از خروج، اجرا و کسر هزینه تا زمانی که برنامه را متوقف کنید یا به سقف تأییدشده برسید ادامه دارد.</string>
     <string name="ai_schedule_count">حداکثر دفعات اجرا: %1$d</string>
     <string name="ai_schedule_per">سقف هزینهٔ هر اجرا: %1$s</string>
     <string name="ai_schedule_total">سقف کل: %1$s</string>

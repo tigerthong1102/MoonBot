@@ -33,6 +33,12 @@ test("companion and web consume one paid allowance without changing personal or 
   assert.equal((await native({ ...body, account: "b" })).status, 409);
   assert.equal((await native({ ...body, period: "expired" })).status, 409);
   assert.equal(calls.length, 0);
+  for (const extra of [
+    { tools: [] }, { stream: true }, { provider: "other" }, { messages: [] },
+    { usage: 0 }, { execution: "schedule" }, { model: [models[0]] },
+  ]) assert.equal((await native({ ...body, ...extra })).status, 400);
+  assert.equal(calls.length, 0);
+  assert.equal(s.active("a").pending, 0);
   const response = await native(body);
   const result = await response.json();
   assert.equal(response.status, 200, JSON.stringify(result));
@@ -43,7 +49,19 @@ test("companion and web consume one paid allowance without changing personal or 
   assert.equal(s.active("b").spent, 0);
   assert.notEqual((await f.call("/commercial-draft", cookie, body)).status, 200);
   assert.equal(calls.length, 1);
+  const browser = { ...body, id: randomUUID(), historyGeneration: 0 };
+  const send = extra => f.call("/commercial-draft", cookie, { ...browser, ...extra });
+  assert.equal((await native(browser)).status, 400);
+  assert.equal((await send({ tools: [] })).status, 400);
+  assert.equal((await send({ historyGeneration: "0" })).status, 409);
+  assert.equal((await send({ historyGeneration: 1 })).status, 409);
+  assert.equal(calls.length, 1);
+  assert.equal(s.active("a").pending, 0);
+  const reply = await send({});
+  assert.equal(reply.status, 200);
+  assert.equal((await reply.json()).commercial.used, (await (await native()).json()).commercial.used);
+  assert.equal(calls.length, 2);
   f.tokens.clear();
   assert.equal((await native({ ...body, id: randomUUID() })).status, 401);
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
 });

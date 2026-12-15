@@ -250,6 +250,43 @@ Khi `STARTUPBOT_ACCOUNT_CHAT_ORIGIN` trùng địa chỉ HTTPS của `OMB_CONTRO
 
 Bật `STARTUPBOT_MOBILE_ACCOUNT_CHAT=1` ở gateway để iPhone và máy tính đọc cùng hội thoại sau khi đăng nhập. Khi cửa sổ đang hiển thị, danh sách hội thoại và nội dung mới được cập nhật tự động. Yêu cầu cần ứng dụng trên máy tính hiện một thông báo trong hội thoại và có thể đọc lại khi máy lên mạng. Khi đồng thời bật chuyển bản nháp và kỹ năng desktop, người dùng web có thể chọn **Chuyển bản nháp đến máy tính** ngay bên dưới thông báo. Trong ứng dụng native, thẻ lựa chọn hiện khi phiên hiện tại đã cho phép chuyển bản nháp. Dù chỉ có một máy, người dùng vẫn chọn đúng tên và mã phiên. Gateway kiểm tra lại máy đang nhận trước khi gửi gói mã hóa. Sau khi mất xác nhận, thử lại cùng yêu cầu chỉ đọc trạng thái của lần gửi trước. Dòng xác nhận trên điện thoại ghi nhận bản nháp đã mở; việc thực thi vẫn cần một lần nhấn **Gửi** trên desktop. Trong pilot Electron, đặt `STARTUPBOT_ACCOUNT_CHAT_ORIGIN` bằng origin HTTPS đã cấu hình trong `OMB_CONTROL_PLANE_URL` để mở chat tài khoản bằng phiên đăng nhập desktop hiện tại.
 
+### Mở lịch sử chat điện thoại trên máy tính bằng email
+
+Bản desktop có thể mở **Tài khoản di động** và dùng cùng email với điện thoại.
+Chỉ lịch sử lưu trên tài khoản được đồng bộ. Tệp, quyền điều khiển và tác vụ
+trên máy riêng vẫn cần ghép đôi. Điện thoại dùng độc lập khi máy tính tắt.
+
+Đặt biến đóng gói `STARTUPBOT_PACKAGE_MOBILE_ORIGIN` trong bản dựng desktop
+hoặc biến kho cùng tên cho quy trình đóng gói. Chỉ dùng địa chỉ HTTPS đã
+xác minh có cùng dịch vụ xác thực và dữ liệu với bản mobile. Địa chỉ đóng
+gói được ưu tiên. Bản thử chưa gắn địa chỉ có thể đặt
+`STARTUPBOT_ACCOUNT_CHAT_SIGN_IN=email` và `STARTUPBOT_ACCOUNT_CHAT_ORIGIN`.
+Nếu không có địa chỉ, mục này ẩn. Chế độ đăng nhập bằng tài khoản desktop
+cũ vẫn hoạt động riêng khi không chọn email và không gắn địa chỉ đóng gói.
+
+Đăng nhập email dùng ứng dụng cục bộ, `/mobile/code`, `/mobile/login` với
+`client=companion` và API native. Không mở trang web `/mobile`, không dùng
+token desktop, không chuyển bản nháp sang máy tính. Kết nối lại chỉ tải dữ
+liệu. Khi chưa rõ kết quả gửi, làm mới rồi thử lại cùng nội dung trong cùng
+cửa sổ. Sau khi mở lại cửa sổ, kiểm tra lịch sử trước khi gửi lại.
+
+Xem 50 tin gần nhất và chọn **Tin nhắn trước** để tải tiếp. Các thao tác đặc
+biệt và gửi bằng khóa OpenAI trực tiếp cần thực hiện trên điện thoại.
+Đóng cửa sổ xóa phiên và bản nháp khỏi bộ nhớ cục bộ. Phiên phía máy chủ
+vẫn có thời hạn riêng. Các lịch đã được cấp quyền theo tài khoản tiếp tục
+chạy sau khi đăng xuất thông thường trên dịch vụ hỗ trợ quyền này.
+Trên dịch vụ cũ, đăng xuất có thể tạm dừng cả lịch trên thiết bị khác.
+Hãy kiểm tra trên điện thoại những lịch cần duyệt lại.
+Để tắt tính năng trên bản phát hành sau, bỏ biến đóng gói và dựng lại.
+
+Chạy thử cục bộ với tài khoản, đường truyền và nhà cung cấp AI mô phỏng.
+Cả hai lệnh dùng cửa sổ Electron và máy chủ StartupBot thật trong môi trường thử.
+
+```sh
+pnpm exec electron scripts/testing/mobile-account-window.smoke.mjs --email
+pnpm exec electron scripts/testing/mobile-account-window.smoke.mjs
+```
+
 ### Native personal OpenAI text pilot (disabled by default)
 
 The independently reviewed model list is empty. Production refuses every

@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">Sul computer → StartupBot → Impostazioni → Telefono</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Connettiti quando vuoi</string>
     <string name="ui_onboardingcopy_welcome_connect">Collega il mio computer</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">Apri le chat, approva azioni e assegna attività dal telefono.</string>
-    <string name="ui_onboardingcopy_welcome_title">Ti diamo il benvenuto in StartupBot</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">Crea il tuo team di IA</string>
     <string name="ui_one_time">Una volta</string>
     <string name="ui_open">Apri</string>
     <string name="ui_open_desktop">Apri desktop</string>
@@ -317,6 +316,8 @@
     <string name="ui_view_diff">Mostra modifiche</string>
     <string name="ui_voice">Voce</string>
     <string name="ui_voice_engine">Motore vocale</string>
+    <string name="ui_attention_working">In corso</string>
+    <string name="ui_attention_queued">In coda</string>
     <string name="ui_waiting_on_you">In attesa di te</string>
     <string name="ui_watch_s_computer">Visualizza il computer del %1$s</string>
     <string name="ui_webhook_task">Attività webhook</string>
@@ -414,7 +415,7 @@
     <string name="ai_schedule_runs">Esecuzioni massime (1–30)</string>
     <string name="ai_schedule_recovered">Un’indagine precedente ha salvato il calendario. Vediamo la lista.</string>
     <string name="ai_schedule_review">Verifica pianificazione e costo</string>
-    <string name="ai_schedule_consent">Consentire a StartupBot di inviare questa istruzione al fornitore di IA esterno e addebitare i costi sul portafoglio secondo la pianificazione anche con il telefono offline? Puoi interrompere le esecuzioni future qui. La disconnessione o la revoca di una sessione interrompe le pianificazioni attive.</string>
+    <string name="ai_schedule_consent">Consentire a StartupBot di inviare questa istruzione al fornitore di IA esterno e addebitare i costi sul portafoglio secondo la pianificazione anche con il telefono offline? Puoi interrompere le esecuzioni future qui. Dopo la disconnessione, le esecuzioni e gli addebiti continuano finché non interrompi la pianificazione o si raggiungono i limiti approvati.</string>
     <string name="ai_schedule_count">Esecuzioni massime: %1$d</string>
     <string name="ai_schedule_per">Massimo per esecuzione: %1$s</string>
     <string name="ai_schedule_total">Massimo totale: %1$s</string>

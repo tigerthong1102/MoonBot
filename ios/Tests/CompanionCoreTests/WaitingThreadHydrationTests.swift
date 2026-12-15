@@ -49,6 +49,16 @@ final class WaitingThreadHydrationTests: XCTestCase {
         super.tearDown()
     }
 
+    func testReadOnlyWorkAppearsBeforeApprovalPagesAndExcludesHiddenBots() async throws {
+        var fleet = try await client.fleet(messages: 50)
+        XCTAssertEqual(fleet.loadingWork, ["Scout · A", "Scout · B", "Scout · Running"])
+        XCTAssertEqual(WaitingThreadStub.requests.map { $0.url?.path }, ["/api/bots"])
+        fleet.bots[0].hidden = true
+        XCTAssertTrue(fleet.loadingWork.isEmpty)
+        let channels = try JSONDecoder().decode(Fleet.self, from: Data(Self.channelFleetJSON.utf8))
+        XCTAssertEqual(channels.loadingWork, ["Channel · A", "Channel · B"])
+    }
+
     func testColdHydrationFindsBackgroundApprovalWithoutOpeningItsThread() async throws {
         let snapshot = try await client.fleetForHydration(messages: 50)
         var state = CompanionState()

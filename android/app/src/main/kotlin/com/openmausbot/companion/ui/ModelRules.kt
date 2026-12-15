@@ -39,13 +39,20 @@ object ModelRules {
             val label = instance.models.options.firstOrNull { it.id == default }?.label ?: default
             out += ModelChoice(default, label)
         }
-        for (option in instance.models.options) {
+        for (option in instance.models.options + instance.models.otherModels) {
             if (seen.add(option.id)) out += ModelChoice(option.id, option.label)
         }
         if (selectedModelId.isNotEmpty() && seen.add(selectedModelId)) {
             out += ModelChoice(selectedModelId, selectedModelId)
         }
         return out
+    }
+
+    fun filterModels(choices: List<ModelChoice>, query: String): List<ModelChoice> {
+        val term = query.trim()
+        return if (term.isEmpty()) choices else choices.filter {
+            it.id.contains(term, ignoreCase = true) || it.label.contains(term, ignoreCase = true)
+        }
     }
 
     fun effortLevels(instance: Instance?): List<String> =
@@ -59,6 +66,7 @@ object ModelRules {
         saved: ModelSelection,
     ): Boolean {
         if (!loaded || botBusy == true || instance == null || !instance.snapshot.isAvailable) return false
+        if (draft.model.isBlank() || instance.models.otherModels.any { it.id == draft.model }) return false
         val modelOffered = draft.model == instance.models.defaultModel ||
             instance.models.options.any { it.id == draft.model }
         val effortOffered = draft.effort?.let { it in effortLevels(instance) } ?: true

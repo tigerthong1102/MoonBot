@@ -283,6 +283,7 @@ export function inference(s, config, api = openRouter()) {
     const amount = maximumCost(body, limits);
     await authorize();
     if (sandbox) await stagingBudget(api, management, workspace);
+    s.requireAllowance(owner, g.id, amount, g.credits);
     const k = keyRow(g.id) ?? (await provision(g));
     const key = await verified(g, k, model);
     await authorize();

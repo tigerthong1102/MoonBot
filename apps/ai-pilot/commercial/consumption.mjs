@@ -28,7 +28,7 @@ export function consumption(s, ai, owners) {
       pending: g.pending,
       remaining: Math.max(0, g.credits - g.spent),
       models: p.models,
-      active: g.state === "active" && !g.frozen,
+      active: g.state === "active" && !g.frozen && g.spent < (g.ceiling ?? g.credits),
     };
   }
   async function draft(owner, body, authorize) {

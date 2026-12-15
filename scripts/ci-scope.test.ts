@@ -278,6 +278,7 @@ describe("CI outputs", () => {
       "electron/personal-inbox-bots.test.mjs",
       "electron/phone-key-credential.test.mjs",
       "electron/updater.test.mjs",
+      "scripts/after-pack.test.mjs",
       "scripts/generate-locale.test.mjs",
       "scripts/vietnamese-locales.test.mjs",
       "scripts/startupbot-runtime-branding.test.ts",

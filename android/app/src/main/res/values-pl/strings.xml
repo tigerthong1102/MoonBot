@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">Na komputerze → StartupBot → Ustawienia → Telefon</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Połącz się w dogodnym momencie</string>
     <string name="ui_onboardingcopy_welcome_connect">Połącz z komputerem</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">Otwieraj czaty, zatwierdzaj działania i zlecaj zadania z telefonu.</string>
-    <string name="ui_onboardingcopy_welcome_title">Witamy w StartupBot</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">Zbuduj swój zespół AI</string>
     <string name="ui_one_time">raz raz</string>
     <string name="ui_open">Otwórz</string>
     <string name="ui_open_desktop">Otwórz pulpit</string>
@@ -317,6 +316,8 @@
     <string name="ui_view_diff">Pokaż zmiany</string>
     <string name="ui_voice">Głos</string>
     <string name="ui_voice_engine">Silnik mowy</string>
+    <string name="ui_attention_working">Praca</string>
+    <string name="ui_attention_queued">W kolejce</string>
     <string name="ui_waiting_on_you">Czekając na Ciebie</string>
     <string name="ui_watch_s_computer">Zobacz komputer %1$s</string>
     <string name="ui_webhook_task">Zadanie webhooka</string>
@@ -414,7 +415,7 @@
     <string name="ai_schedule_runs">Maksymalna liczba uruchomień (1–30)</string>
     <string name="ai_schedule_recovered">Wcześniejsze zapytanie już zaoszczędziło harmonogram. Przegląd listy .</string>
     <string name="ai_schedule_review">Sprawdź harmonogram i koszt</string>
-    <string name="ai_schedule_consent">Zezwolić StartupBot na wysyłanie tego polecenia do zewnętrznego dostawcy AI i obciążanie portfela zgodnie z harmonogramem, nawet gdy telefon jest offline? Tutaj możesz zatrzymać kolejne uruchomienia. Wylogowanie lub unieważnienie sesji zatrzymuje aktywne harmonogramy.</string>
+    <string name="ai_schedule_consent">Zezwolić StartupBot na wysyłanie tego polecenia do zewnętrznego dostawcy AI i obciążanie portfela zgodnie z harmonogramem, nawet gdy telefon jest offline? Tutaj możesz zatrzymać kolejne uruchomienia. Po wylogowaniu zadania i opłaty będą kontynuowane do zatrzymania harmonogramu lub osiągnięcia zatwierdzonych limitów.</string>
     <string name="ai_schedule_count">Maksymalna liczba uruchomień: %1$d</string>
     <string name="ai_schedule_per">Limit na uruchomienie: %1$s</string>
     <string name="ai_schedule_total">Łączny limit: %1$s</string>

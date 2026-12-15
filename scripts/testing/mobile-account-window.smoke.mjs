@@ -1,0 +1,221 @@
+// Standalone chat smoke for Electron. Uses isolated accounts, a local gateway,
+// simulated HTTPS transport and a fixture provider. No external connections.
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
+import { app, BrowserWindow } from "electron";
+import nativeText from "../../electron/native-text.cjs";
+import { createMobileAccountChatWindow } from "../../electron/mobile-account-chat-window.mjs";
+import { startMobileFixture } from "./mobile-chat-fixture.mjs";
+
+const emailMode = process.argv.includes("--email");
+const language = process.argv.find(arg => arg.startsWith("--lang="))?.slice(7) ?? "vi";
+const text = nativeText.createNativeText({ saved: language });
+const origin = "https://mobile.example.test";
+const profile = mkdtempSync(join(tmpdir(), "startupbot-account-smoke-"));
+app.setPath("userData", profile);
+app.on("quit", () => rmSync(profile, { recursive: true, force: true }));
+async function smoke() {
+  const fixture = await startMobileFixture({ mobileOrigin: origin });
+  try {
+    fixture.settings.mobileAccountChat = true;
+    fixture.grant("alice");
+    const email = "alice@example.test";
+    await fixture.call("/code", null, { email });
+    const { token } = await (
+      await fixture.call("/login", null, { email, otp: "12345678", client: "companion", desktopDrafts: "deny" })
+    ).json();
+    const request = async (path, body) => {
+      const response = await fetch(fixture.url + "/api/" + path, {
+        method: body ? "POST" : "GET",
+        headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+        body: body && JSON.stringify(body),
+      });
+      assert.equal(response.status, 200, path);
+      return response.json();
+    };
+    const [bot] = (await request("bots")).bots;
+    const send = (text) =>
+      request("bots/" + bot.id + "/messages", { threadId: bot.threadId, sendId: randomUUID(), text });
+    await send("Phone before opening Mac");
+    let failed = false;
+    const chat = createMobileAccountChatWindow(
+      {
+        STARTUPBOT_ACCOUNT_CHAT_ORIGIN: origin,
+        ...(emailMode ? { STARTUPBOT_ACCOUNT_CHAT_SIGN_IN: "email" } : { OMB_CONTROL_PLANE_URL: origin }),
+      },
+      () => {
+        failed = true;
+      },
+    );
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (url, init) => {
+      if (String(url).startsWith(origin + "/")) {
+        if (emailMode) {
+          assert.equal(init.redirect, "error");
+          assert.equal(init.headers["x-startupbot-client"], "companion");
+          assert.ok(!init.headers.authorization || init.headers.authorization.startsWith("Bearer sb_mobile_"));
+        }
+        return originalFetch(fixture.url + url.slice(origin.length), init);
+      }
+      assert.ok(String(url).startsWith(fixture.url + "/"));
+      return originalFetch(url, init);
+    };
+    if (!emailMode)
+      app.once("browser-window-created", (_event, window) => {
+        const partition = window.webContents.session;
+        partition.protocol.handle("https", async (req) => {
+          const url = new URL(req.url);
+          if (url.origin !== origin) return Response.error();
+          const headers = new Headers(req.headers);
+          const cookies = await partition.cookies.get({ url: req.url });
+          headers.set("cookie", cookies.map((c) => c.name + "=" + c.value).join("; "));
+          if (req.method === "POST") headers.set("origin", origin);
+          const response = await originalFetch(fixture.url + url.pathname + url.search, {
+            method: req.method,
+            headers,
+            body: req.method === "POST" ? await req.text() : undefined,
+            redirect: "error",
+          });
+          const cookie = response.headers.get("set-cookie");
+          if (cookie) {
+            const [name, value] = cookie.split(";")[0].split("=");
+            assert.equal(name, "__Host-startupbot-mobile");
+            await partition.cookies.set({
+              url: origin,
+              name,
+              value,
+              secure: true,
+              httpOnly: true,
+              path: "/",
+              sameSite: "strict",
+            });
+          }
+          return response;
+        });
+      });
+    if (emailMode) chat.applySkin("daylight");
+    chat.open(
+      {
+        companionAccountToken: [...fixture.tokens.keys()][0],
+        companionAccountUserId: "alice",
+        companionAccountEmail: email,
+      },
+      language,
+    );
+    const [w] = BrowserWindow.getAllWindows();
+    assert.equal(BrowserWindow.getAllWindows().length, 1);
+    const js = (code) => w.webContents.executeJavaScript(code);
+    async function check(name, test) {
+      for (let i = 0; i < 70 && !failed; i++) {
+        await delay(200);
+        if (await test()) {
+          console.log(name, "PASS");
+          return;
+        }
+      }
+      throw Error(name);
+    }
+    if (emailMode) {
+      await check("Standalone sign-in", () => js("document.querySelector('#login')?.hidden===false"));
+      assert.equal(await js("document.documentElement.lang"), text.intlTag());
+      assert.equal(await js("document.documentElement.dir"), text.language() === "fa" ? "rtl" : "ltr");
+      for (const key of ["heading", "intro", "emailLabel", "terms", "send"]) {
+        const label = await js(`document.getElementById("${key}").textContent`);
+        assert.equal(label, text.t("native.accountChat." + key));
+      }
+      console.log("Account language " + text.language(), "PASS");
+      await js(
+        "document.querySelector('#email').value='alice@example.test';document.querySelector('#loginButton').click()",
+      );
+      await check("Code requested", () =>
+        js("!document.querySelector('#verify').hidden && document.querySelector('#loginButton').disabled"),
+      );
+      await js(
+        "document.querySelector('#otp').value='12345678';document.querySelector('#save').click();document.querySelector('#loginButton').click()",
+      );
+    }
+    await check("History on open", () =>
+      js("document.querySelector('#transcript')?.innerText.includes('Phone before opening Mac')"),
+    );
+    await js(
+      "document.querySelector('#prompt').value = 'Draft on Mac';document.querySelector('#prompt').dispatchEvent(new Event('input'))",
+    );
+    await send("Phone while Mac active");
+    await check("Live sync", () =>
+      js("document.querySelector('#transcript').innerText.includes('Phone while Mac active')"),
+    );
+    assert.equal(await js("document.querySelector('#prompt').value"), "Draft on Mac");
+    if (emailMode) {
+      assert.equal(await js("document.documentElement.dataset.skin"), "daylight");
+      const background = () => js("getComputedStyle(document.body).backgroundColor");
+      const day = await background();
+      chat.applySkin("midnight");
+      await check("Live desktop skin", async () =>
+        await js("document.documentElement.dataset.skin === 'midnight'") && await background() !== day,
+      );
+      assert.equal(await js("document.querySelector('#prompt').value"), "Draft on Mac");
+      assert.ok(await js("document.querySelector('#send').disabled"));
+      await js("document.querySelector('#consent').click()");
+      const editPrompt = (value) => js(
+        `document.querySelector('#prompt').value = ${JSON.stringify(value)};document.querySelector('#prompt').dispatchEvent(new Event('input'))`,
+      );
+      const oversized = "é".repeat(4097);
+      await editPrompt(oversized);
+      await js("document.querySelector('#send').click()");
+      await check("Message size notice", async () =>
+        (await js("document.querySelector('#status').innerText")) === text.t("native.accountChat.tooLong"),
+      );
+      assert.equal(await js("document.querySelector('#prompt').value"), oversized);
+      assert.equal(fixture.generations.length, 2);
+      await editPrompt("Draft on Mac");
+    }
+    await js("document.querySelector('#send').click()");
+    await check("Mac to phone", async () =>
+      (await request("threads/" + bot.threadId + "/messages")).messages.some((m) => m.text === "Draft on Mac"),
+    );
+    assert.equal(fixture.generations.length, 3);
+    if (emailMode) {
+      await check("Ready for next turn", () => js("!document.querySelector('#refresh').disabled"));
+      fixture.config.managedLimits.dailyMicros = 1;
+      fixture.save();
+      await js(
+        "document.querySelector('#prompt').value='Keep this draft';document.querySelector('#prompt').dispatchEvent(new Event('input'));document.querySelector('#send').click()",
+      );
+      const hasBudgetNotice = async () =>
+        (await js("document.querySelector('#status').innerText")) === text.t("native.accountChat.budget");
+      await check("Shared budget notice", hasBudgetNotice);
+      await js("window.dispatchEvent(new Event('focus'))");
+      await delay(750);
+      assert.ok(await hasBudgetNotice());
+      assert.equal(await js("document.querySelector('#prompt').value"), "Keep this draft");
+      await js("document.querySelector('#create').click()");
+      await check("New conversation isolated", () =>
+        js(
+          "!document.querySelector('#prompt').value && !document.querySelector('#consent').checked && !document.querySelector('#transcript').innerText",
+        ),
+      );
+      assert.equal(fixture.generations.length, 3);
+    }
+    chat.sync({});
+    assert.ok(w.isDestroyed());
+    console.log("Closed on account change PASS");
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  } finally {
+    for (const window of BrowserWindow.getAllWindows()) window.destroy();
+    await fixture.close();
+    app.exit(process.exitCode || 0);
+  }
+}
+app
+  .whenReady()
+  .then(smoke)
+  .catch((error) => {
+    console.error(error.message);
+    app.exit(1);
+  });

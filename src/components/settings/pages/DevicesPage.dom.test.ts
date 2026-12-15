@@ -686,6 +686,118 @@ describe("Add a device, in the page", () => {
     expect(requests).not.toContain("POST /api/auth/pairing");
   });
 
+  it("reviews both selected controls before issuing a code and respects a browser opt-out", async () => {
+    companion = { ...companion, lan: "192.168.1.5", hosts: ["192.168.1.5"] };
+    const pairingWithAccess = vi.fn(async () => {
+      companion = { ...companion, pairing: { code: "482913", token: `omb_pair_${"a".repeat(43)}`, expiresAt: NOW + 600_000 } };
+      return companion;
+    });
+    Object.assign(bridge, { pairingWithAccess });
+    await render();
+    await click("[data-add-group=phones]");
+    expect(pairingWithAccess).not.toHaveBeenCalled();
+    expect(bridge.pairing).not.toHaveBeenCalled();
+    expect($("[data-phone-cloud-desktop]")?.getAttribute("aria-checked")).toBe("true");
+    expect($("[data-phone-browser]")?.getAttribute("aria-checked")).toBe("true");
+    await click("[data-phone-browser]");
+    await click("[data-pair-show-code]");
+    expect(pairingWithAccess).toHaveBeenCalledExactlyOnceWith({ cloudDesktopAccess: true, browserControlAccess: false });
+    expect($("[data-pair-qr]")).not.toBeNull();
+    expect(companion.devices[0]?.cloudDesktopAccess).toBe(false);
+  });
+
+  function withTailnet(wifi: boolean) {
+    companion = { ...companion, lan: "192.168.1.5", hosts: ["192.168.1.5", "home.tail1.ts.net"],
+      routes: { ...companion.routes!, wifi: wifi ? { on: true, since: NOW } : off,
+        tailscale: { on: true, since: NOW, name: "home.tail1.ts.net" } } };
+    bridge.pairingWithAccess = vi.fn(async () => {
+      companion = { ...companion, pairing: { code: "482913", token: `omb_pair_${"a".repeat(43)}`, expiresAt: NOW + 600_000 } };
+      return companion;
+    });
+  }
+
+  it("offers direct Wi-Fi without changing Tailscale and waits for consent before enabling it", async () => {
+    withTailnet(false);
+    bridge.setRoute.mockImplementation(async () => {
+      companion = { ...companion, routes: { ...companion.routes!, wifi: { on: true, since: NOW } } };
+      return companion;
+    });
+    await render();
+    await click("[data-add-group=phones]");
+    expect($("[data-wifi-trust]")?.textContent).toContain("does not encrypt");
+    const primary = $("[data-pair-use-wifi]")!;
+    expect(primary.classList.contains("ui-button-primary")).toBe(true);
+    expect(primary.nextElementSibling).toBe($("[data-pair-show-code]"));
+    expect($("[data-pair-show-code]")?.classList.contains("ui-button-primary")).toBe(false);
+    await click("[data-phone-browser]");
+    await click("[data-pair-use-wifi]");
+    expect(bridge.setRoute).not.toHaveBeenCalled();
+    expect(bridge.pairingWithAccess).not.toHaveBeenCalled();
+    await click("[data-pair-turn-on]");
+    expect(bridge.setRoute.mock.calls).toEqual([["wifi", true]]);
+    expect(bridge.setTailscale).not.toHaveBeenCalled();
+    expect(bridge.refreshTailscale).not.toHaveBeenCalled();
+    expect(bridge.pairingWithAccess).toHaveBeenCalledExactlyOnceWith({ cloudDesktopAccess: true, browserControlAccess: false });
+    expect($("[data-pair-reach]")?.textContent).toBe("Direct Wi-Fi pairing");
+  });
+
+  it.each([true, false])("pins the requested QR with both networks enabled, Wi-Fi selected %s", async (wifi) => {
+    withTailnet(true);
+    const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    try {
+      await render();
+      await click("[data-add-group=phones]");
+      await click(wifi ? "[data-pair-use-wifi]" : "[data-pair-show-code]");
+      expect(bridge.setRoute).not.toHaveBeenCalled();
+      expect(bridge.refreshTailscale).toHaveBeenCalledTimes(wifi ? 0 : 1);
+      expect(bridge.pairingWithAccess).toHaveBeenCalledOnce();
+      expect($("[data-pair-reach]")?.textContent).toBe(wifi ? "Direct Wi-Fi pairing" : "Tailscale pairing");
+      expect($("[data-pairing-address]")?.textContent).toBe(wifi ? "192.168.1.5:8810" : "home.tail1.ts.net:8810");
+      await click("[data-copy-link]");
+      const link = decodeURIComponent(copy.mock.calls[0][0]);
+      expect(link).toContain(wifi ? "192.168.1.5" : "home.tail1.ts.net");
+      expect(link).not.toContain(wifi ? ".ts.net" : "192.168.1.5");
+    } finally {
+      copy.mockRestore();
+    }
+  });
+
+  it("does not issue a code on another route if Wi-Fi stays off", async () => {
+    withTailnet(false);
+    await render();
+    await click("[data-add-group=phones]");
+    await click("[data-pair-use-wifi]");
+    await click("[data-pair-turn-on]");
+    expect($("[data-add-panel] [role=alert]")).not.toBeNull();
+    expect(bridge.pairingWithAccess).not.toHaveBeenCalled();
+    expect(bridge.pairing).not.toHaveBeenCalled();
+  });
+
+  it("does not fall back to Wi-Fi when Tailscale disappears during setup", async () => {
+    withTailnet(true);
+    bridge.refreshTailscale.mockImplementation(async () => {
+      companion = { ...companion, routes: { ...companion.routes!, tailscale: off } };
+      return companion;
+    });
+    await render();
+    await click("[data-add-group=phones]");
+    await click("[data-pair-show-code]");
+    expect(bridge.refreshTailscale).toHaveBeenCalledOnce();
+    expect(bridge.pairingWithAccess).not.toHaveBeenCalled();
+    expect(bridge.pairing).not.toHaveBeenCalled();
+    expect($("[data-pair-qr]")).toBeNull();
+  });
+
+  it("keeps encrypted pairing separate from direct Wi-Fi", async () => {
+    withTailnet(false);
+    companion = { ...companion, e2e: { enabled: true, relay: "off", node: null, descriptor: null } };
+    await render();
+    await click("[data-add-group=phones]");
+    expect($("[data-pair-show-code]")).not.toBeNull();
+    expect($("[data-pair-use-wifi]")).toBeNull();
+    expect($("[data-wifi-trust]")).toBeNull();
+  });
+
   it("goes straight to the phone's code when a way in is already on, asking the phone link for it once", async () => {
     companion = { ...companion, lan: "192.168.1.5", hosts: ["192.168.1.5"] };
     bridge.pairing.mockImplementation(async (open: boolean) => {
@@ -713,6 +825,7 @@ describe("Add a device, in the page", () => {
     await click("[data-add-group=phones]");
     expect($("[data-pair-qr]")).not.toBeNull();
     expect($("[data-pairing-code]")).toBeNull();
+    expect($("[data-pairing-address]")).toBeNull();
     expect($("[data-pair-encrypted]")?.textContent).toBe("This code is encrypted for your phone, so there’s nothing to type. Scan it in the app, or copy the link.");
     expect($("[data-add-panel] [data-copy-link]")?.textContent).toBe("Copy link");
     expect($("[data-pair-until]")?.textContent).toBeTruthy();
@@ -1473,6 +1586,10 @@ describe("the top of the page", () => {
 describe("Add a phone's ways in", () => {
   it("lets the person pick both ways, turns on each one picked, then shows the code", async () => {
     companion = { ...companion, routes: { wifi: off, relay: off, tailscale: off, https: off } };
+    bridge.setRoute.mockImplementation(async (route: "wifi" | "relay") => {
+      companion = { ...companion, routes: { ...companion.routes!, [route]: { on: true, since: NOW } } };
+      return companion;
+    });
     await render();
     await click("[data-add-group=phones]");
     const box = (route: string) => $<HTMLInputElement>(`[data-route-card=${route}] input[type=checkbox]`)!;

@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">अपने कंप्यूटर पर → StartupBot → सेटिंग्स → फ़ोन</string>
     <string name="ui_onboardingcopy_unpaired_home_title">तैयार होने पर कनेक्ट करें</string>
     <string name="ui_onboardingcopy_welcome_connect">मेरा कंप्यूटर जोड़ें</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">फ़ोन से चैट खोलें, कार्रवाइयों को मंज़ूरी दें और नए काम सौंपें।</string>
-    <string name="ui_onboardingcopy_welcome_title">StartupBot में आपका स्वागत है</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">अपनी AI टीम बनाएँ</string>
     <string name="ui_one_time">एक बार</string>
     <string name="ui_open">खोलें</string>
     <string name="ui_open_desktop">डेस्कटॉप खुले</string>
@@ -317,6 +316,8 @@
     <string name="ui_view_diff">बदलाव देखें</string>
     <string name="ui_voice">आवाज</string>
     <string name="ui_voice_engine">वॉइस इंजन</string>
+    <string name="ui_attention_working">काम कर रहा है</string>
+    <string name="ui_attention_queued">कतार में</string>
     <string name="ui_waiting_on_you">तुम्हें इंतजार</string>
     <string name="ui_watch_s_computer">%1$s के कंप्यूटर को देखें</string>
     <string name="ui_webhook_task">वेबहुक कार्य</string>
@@ -414,7 +415,7 @@
     <string name="ai_schedule_runs">अधिकतम बार (1–30)</string>
     <string name="ai_schedule_recovered">पहले से ही एक अनुरोध कार्यक्रम को बचाया गया है। सूची की समीक्षा करें।</string>
     <string name="ai_schedule_review">शेड्यूल और खर्च देखें</string>
-    <string name="ai_schedule_consent">क्या StartupBot को तय समय पर यह निर्देश बाहरी AI प्रदाता को भेजने और आपके वॉलेट से शुल्क लेने दें, भले ही फ़ोन ऑफ़लाइन हो? आप यहाँ अगली बार चलने से रोक सकते हैं। साइन आउट करने या सत्र रद्द करने से सक्रिय शेड्यूल रुक जाएँगे।</string>
+    <string name="ai_schedule_consent">क्या StartupBot को तय समय पर यह निर्देश बाहरी AI प्रदाता को भेजने और आपके वॉलेट से शुल्क लेने दें, भले ही फ़ोन ऑफ़लाइन हो? आप यहाँ अगली बार चलने से रोक सकते हैं। साइन आउट करने के बाद भी शेड्यूल चलता रहेगा और शुल्क लगता रहेगा, जब तक आप इसे रोक न दें या स्वीकृत सीमा पूरी न हो जाए।</string>
     <string name="ai_schedule_count">अधिकतम बार: %1$d</string>
     <string name="ai_schedule_per">प्रति बार अधिकतम: %1$s</string>
     <string name="ai_schedule_total">अधिकतम कुल राशि: %1$s</string>

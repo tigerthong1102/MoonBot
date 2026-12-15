@@ -1,3 +1,4 @@
+import { anthropicAccount, shareCatalogRefresh } from "./account-catalog.ts";
 import { installSupported } from "../provider-runtime/runtime.ts";
 export { claudeResultError } from "./claude-limits.ts";
 // Claude Code through the official Claude Agent SDK: one long-lived query (one CLI process) per thread, its prompt a
@@ -422,7 +423,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       const problem = payerProblem(env);
       if (problem) throw new ProviderSetupError(problem);
     };
-    const catalogEnv = environment();
+    const catalogEnv = environment(), account = anthropicAccount(config, catalogEnv);
     if (inheritsUserConfig(catalogEnv)) {
       console.error(`claude (${instanceId}): OMB_CLAUDE_INHERIT_USER_CONFIG=1 — bots inherit this machine's Claude Code MCP servers, skills, hooks and CLAUDE.md on every turn; remove it unless a bot needs a user-scope server`);
     }
@@ -431,20 +432,19 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
     let models = config.managedModels ? { default: config.managedModels[0], options: config.managedModels.map(id => ({ id, label: id })) }
       : endpointModelCatalog(config.endpointModels, config.endpointContextWindows) ?? currentEngineCatalog("claude");
     const orgBlocks = createOrgModelBlocks(() => engineHomes.everyHome(catalogEnv), (blocked) => { models = withOrgBlocks(models, blocked); });
-    const refreshModels = async () => {
-      if (config.managed || config.endpointModels) return;
+    const refreshModels = shareCatalogRefresh(async () => {
+      if (config.managed || config.managedModels || config.endpointModels) return;
       try {
-        const resolved = await mergeLocalInject(readClaudeModelCatalog(catalogEnv), catalogEnv);
-        if (resolved.options.length) models = withCliVersionGate(resolved, "claude", cliVersion); else unconfirmedModelCatalog(models);
+        const base = readClaudeModelCatalog(catalogEnv);
+        const resolved = await mergeLocalInject(account ? await account(base) : base, catalogEnv);
+        if (account || resolved.options.length) models = withCliVersionGate(resolved, "claude", cliVersion); else unconfirmedModelCatalog(models);
         await orgBlocks.refresh(true);
       } catch { unconfirmedModelCatalog(models); }
-      try { writeStartupModelCache(instanceId, models); } catch {}
-    };
-    const startupModelRefresh = config.managed || config.endpointModels ? null : (await openStartupModelCatalog({
-      instanceId,
-      use: (catalog) => { models = catalog; },
-      current: () => models,
-      refresh: refreshModels,
+      if (!account) try { writeStartupModelCache(instanceId, models); } catch {}
+    });
+    const startupModelRefresh = account ? refreshModels() : config.managed || config.managedModels || config.endpointModels ? null : (await openStartupModelCatalog({
+      instanceId, use: (catalog) => { models = catalog; },
+      current: () => models, refresh: refreshModels,
     }))?.pending ?? null;
 
     // Whether `claude --help` lists --autocompact (2.1.129 rejects it despite the floor); a launch refusing it keeps it off for that version (every refusing version is remembered).

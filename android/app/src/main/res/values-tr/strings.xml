@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">Bilgisayarınızda → StartupBot → Ayarlar → Telefon</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Hazır olduğunuzda bağlanın</string>
     <string name="ui_onboardingcopy_welcome_connect">Bilgisayarımı bağla</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">Telefonunuzdan sohbetleri açın, işlemleri onaylayın ve yeni görevler gönderin.</string>
-    <string name="ui_onboardingcopy_welcome_title">StartupBot’a hoş geldiniz</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">Kendi yapay zekâ ekibini kur</string>
     <string name="ui_one_time">Bir kez</string>
     <string name="ui_open">Aç</string>
     <string name="ui_open_desktop">Open Desktop için</string>
@@ -317,6 +316,8 @@
     <string name="ui_view_diff">Değişiklikleri gör</string>
     <string name="ui_voice">Ses</string>
     <string name="ui_voice_engine">Ses motoru</string>
+    <string name="ui_attention_working">Çalışıyor</string>
+    <string name="ui_attention_queued">Sırada</string>
     <string name="ui_waiting_on_you">seni beklerken</string>
     <string name="ui_watch_s_computer">%1$s\'in bilgisayarı</string>
     <string name="ui_webhook_task">Webhook görevi</string>
@@ -414,7 +415,7 @@
     <string name="ai_schedule_runs">En fazla çalıştırma sayısı (1–30)</string>
     <string name="ai_schedule_recovered">Daha önceki bir talep programı zaten kaydedildi. Listesi inceleyin</string>
     <string name="ai_schedule_review">Zamanlamayı ve maliyeti incele</string>
-    <string name="ai_schedule_consent">Telefon çevrimdışıyken bile StartupBot bu talimatı zamanlamaya göre harici yapay zekâ sağlayıcısına gönderip cüzdanınızdan ücret alabilsin mi? Sonraki çalıştırmaları buradan durdurabilirsiniz. Çıkış yapmak veya oturumu iptal etmek etkin zamanlamaları durdurur.</string>
+    <string name="ai_schedule_consent">Telefon çevrimdışıyken bile StartupBot bu talimatı zamanlamaya göre harici yapay zekâ sağlayıcısına gönderip cüzdanınızdan ücret alabilsin mi? Sonraki çalıştırmaları buradan durdurabilirsiniz. Oturumu kapattıktan sonra da siz durdurana veya onaylanan sınırlara ulaşılana kadar zamanlanmış işlemler ve ücretlendirme devam eder.</string>
     <string name="ai_schedule_count">En fazla çalıştırma sayısı: %1$d</string>
     <string name="ai_schedule_per">Çalıştırma başına sınır: %1$s</string>
     <string name="ai_schedule_total">Toplam sınır: %1$s</string>

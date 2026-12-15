@@ -577,6 +577,8 @@ export interface ProviderAuthenticationStatus extends Omit<ProviderAuthenticatio
 }
 
 export interface ModelCatalog {
+  /** Provider inventory that the active chat transport cannot run. Never include these IDs in automatic choices. */
+  otherModels?: Array<{ id: string; label: string; custom?: boolean }>;
   hermesCompatibility?: import("../shared/hermes-compatibility.ts").HermesCompatibility;
   default: string;
   options: Array<{

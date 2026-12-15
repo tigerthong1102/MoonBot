@@ -141,8 +141,18 @@ export function chooseTeamModel(s, owner, remaining, { body, job, role, speciali
   const { offers, budget } = teamOffers(s, owner, remaining, input, followUps, share);
   const model = kenRecommendation(offers, { budget, decision: job?.level !== "draft", selected: job?.model });
   check(model, "model_unavailable");
-  const { output } = offers.find(row => row.id === model);
-  return { model, output };
+  const preferred = offers.find(row => row.id === model);
+  // Reasoning and visible text share the output cap. A higher benchmark is
+  // little help if the review runs out of room before returning a verdict.
+  if (!job && (role === "audit" || role === "coordinator") &&
+      preferred.reasoning && preferred.output < kenOutput(preferred)) {
+    const measured = Number.isFinite(preferred.scores?.intelligence);
+    const full = offers.filter(row => row.reasoning && row.output >= kenOutput(preferred) &&
+      (!measured || Number.isFinite(row.scores?.intelligence)));
+    const alternative = kenRecommendation(full, { budget });
+    if (alternative) return { model:alternative, output:full.find(row => row.id === alternative).output };
+  }
+  return { model, output:preferred.output };
 }
 
 export function acceptTeamTurn(state, turn, answer, complete, usedModel) {

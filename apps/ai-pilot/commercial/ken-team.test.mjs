@@ -340,3 +340,39 @@ test("reserve room for short handoffs and audits only with advertised effort sup
     assert.equal(turn.done,true);
   }
 });
+
+test("automatic reviews prefer a complete reasoning allowance over a clipped higher score", async t => {
+  const {s} = await setup(t);
+  const top = "vendor/large", other = "vendor/basic";
+  const caps = s.kenCapabilities(top);
+  const body = {messages:[]};
+  const input = Buffer.byteLength(JSON.stringify(body)) + 1200;
+  const reserve = 14200 + 1536 * 10;
+  const rates = [{id:top,prompt:3,completion:30},{id:other,prompt:1,completion:10}];
+  s.modelRates = () => rates;
+  let context = 32000, measured = true;
+  s.kenCapabilities = id => ({
+    ...caps,context:id===top?context:32000,
+    scores:id===top?{intelligence:62}:measured?{intelligence:57}:{},
+  });
+  for (const role of ["audit","coordinator"]) {
+    const balance = input * 3 + 3072 * 30 + (role==="audit"?reserve:0);
+    const choose = amount => chooseTeamModel(s,"a",amount,{body,role});
+    assert.equal(choose(balance).model,top);
+    assert.equal(choose(balance-1).model,other);
+    assert.ok(choose(balance-1).output>=3072);
+    assert.equal(choose(balance-315*30).model,other);
+    context = input+2757;
+    assert.equal(choose(balance).model,other);
+    measured = false;
+    assert.deepEqual(choose(balance),{model:top,output:2757});
+    measured = true;
+    context = 32000;
+  }
+  const remaining = input*3 + 2757*30;
+  assert.equal(chooseTeamModel(s,"a",remaining,{body,role:"chief"}).model,top);
+  const job = {level:"analysis",model:top};
+  assert.deepEqual(chooseTeamModel(s,"a",remaining+2*reserve,{body,job,role:"specialist"}),{model:top,output:2757});
+  rates.pop();
+  assert.deepEqual(chooseTeamModel(s,"a",remaining,{body,role:"coordinator"}),{model:top,output:2757});
+});

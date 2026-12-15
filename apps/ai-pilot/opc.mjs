@@ -52,6 +52,30 @@ function following({time,timeZone,weekday},now) {
   } catch { invalid(); }
 }
 
+function retireObjective(state) {
+  const job=state.objective;
+  if (!job) return;
+  const calls=job.calls.map(c=>c.status==="running"?{...c,status:"unknown"}:c);
+  const archived={...job,calls,archivedAt:Date.now()};
+  state.previousGoals=[archived,...state.previousGoals??[]].slice(0,5);
+  delete state.objective;
+}
+
+function discardObjective(state) {
+  const failed=state.objective;
+  const previous=state.previousGoals?.[0];
+  const restore=(failed?.status==="blocked" || failed?.status==="stopped") && failed.autoTeam && !failed.approvedAt &&
+    previous?.status==="accepted" && previous.measurements?.length && failed.replaces===previous.id &&
+    failed.goal===previous.goal && failed.model===previous.model &&
+    (previous.verifiedAt??previous.source)===state.profile.updatedAt && failed.source===state.profile.updatedAt;
+  if (restore) state.previousGoals.shift();
+  retireObjective(state);
+  if (restore) {
+    state.objective={...previous};
+    delete state.objective.archivedAt;
+  }
+}
+
 function prepare(state,kind,now,origin="manual") {
   const output = draft(kind,state.profile,now);
   const {role,version:roleVersion} = roleFor(kind);
@@ -78,7 +102,7 @@ export function companyStore(db, {localOnly = false} = {}) {
   const read = db.prepare("SELECT revision,state FROM opc_companies WHERE owner=? AND id=?");
   const version = db.prepare("SELECT version FROM opc_versions WHERE owner=?");
   const bump = db.prepare("INSERT INTO opc_versions VALUES(?,1) ON CONFLICT(owner) DO UPDATE SET version=version+1");
-  return function company(owner, body, {freshDraft=false,hosted=false,occurrence,generated}={}) {
+  return function company(owner, body, {freshDraft=false,hosted=false,occurrence,generated,objective,location}={}) {
     if (generated && (!localOnly || body.action!=="draft")) invalid();
     if (localOnly && (hosted || occurrence)) invalid();
     if (!db.isTransaction) throw new Error("Company operation requires a transaction");
@@ -150,7 +174,17 @@ export function companyStore(db, {localOnly = false} = {}) {
       bump.run(owner);
       return index();
     }
-    if (action === "plan") {
+    if (action==="kenLocationCommit") {
+      if (!localOnly || !location || state.profile.revoked || state.objective) invalid();
+      state.location=location;
+    } else if (action==="kenCommit") {
+      if (!localOnly || objective===undefined) invalid();
+      if (objective===null) discardObjective(state);
+      else {
+        if (state.objective && objective.replaces===state.objective.id && objective.id!==state.objective.id) retireObjective(state);
+        state.objective=objective;
+      }
+    } else if (action === "plan") {
       state.plan = planWork(state,body,now);
     } else if (action === "replace") {
       const profile = approved(body.profile,now);
@@ -169,7 +203,9 @@ export function companyStore(db, {localOnly = false} = {}) {
       if (state.tasks.length && body.clearTasks !== true) invalid();
       history.archive(owner,id,state.tasks,now);
       state.history = [state.profile,...state.history].slice(0,4);
+      if (state.profile.name!==profile.name) delete state.location;
       state.profile = profile;
+      retireObjective(state);
       delete state.plan;
       state.tasks = [];
     } else if (action === "revoke") {
@@ -179,6 +215,9 @@ export function companyStore(db, {localOnly = false} = {}) {
       delete state.plan;
       state.tasks = [];
       delete state.checks;
+      delete state.objective;
+      delete state.previousGoals;
+      delete state.location;
       history.clear(owner,id);
       state.history = [];
       delete state.schedule;
@@ -191,6 +230,10 @@ export function companyStore(db, {localOnly = false} = {}) {
       if (state.paused || state.profile.revoked || body.confirm !== id) invalid();
       if (now - state.profile.updatedAt < 86400000) throw new Fault(409,"opc_changed");
       delete state.plan;
+      const current=state.objective;
+      if (current?.status==="accepted" && (current.verifiedAt??current.source)===state.profile.updatedAt)
+        current.verifiedAt=now;
+      else retireObjective(state);
       state.profile.updatedAt = now;
       for (const task of state.tasks) {
         if (task.status !== "review" || !workKinds.includes(task.kind)) continue;

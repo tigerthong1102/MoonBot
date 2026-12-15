@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { localCompanyWindow, isCompanyWindow } from "./opc-window.mjs";
 
 const state = vi.hoisted(() => ({windows:[], close:vi.fn(), run:vi.fn()}));
+vi.mock("../scripts/build-opc-renderer.mjs",()=>({buildCompanyRenderer:vi.fn()}));
 vi.mock("./opc-store.mjs",()=>({openLocalCompany:()=>state}));
 vi.mock("electron",()=>({
   app:{getPath:()=>"/tmp",getAppPath:()=>"/preview",isPackaged:false},
@@ -95,4 +96,18 @@ it("locks at pending offline logout even before credentials are removed",async()
   await display();
   display.credentials({},{companionAccountCleanupPending:true});
   expect(state.close).toHaveBeenCalledOnce();
+});
+
+it("provides just Ken labels to the active offline window without opening the company store",async()=>{
+  const open=localCompanyWindow({language:()=>"vi",unavailable:vi.fn()});
+  await open();
+  const sender=state.windows[0].webContents,senderFrame=sender.mainFrame;
+  const labels={action:"kenLabels"};
+  expect(state.request({sender,senderFrame:{}},labels)).toEqual({error:"error"});
+  const {en,vi:vietnamese}=await state.request({sender,senderFrame},labels);
+  expect(en["kenGoal.importCash"]).toBe("Import a local CSV or TSV");
+  expect(vietnamese["kenGoal.importCash"]).toBe("Nhập bảng CSV hoặc TSV trên máy");
+  expect([...Object.keys(en),...Object.keys(vietnamese)].every(key=>key.startsWith("kenGoal."))).toBe(true);
+  expect(state.run).not.toHaveBeenCalled();
+  state.windows[0].destroy();
 });

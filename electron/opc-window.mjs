@@ -1,3 +1,4 @@
+import nativeText from "./native-text.cjs";
 import {companionAccountCleanupPending,storedAccount} from "./companion-account-documents.mjs";
 import { app, BrowserWindow, ipcMain } from "electron";
 import { existsSync, readFileSync } from "node:fs";
@@ -16,6 +17,7 @@ export function localCompanyWindow({ powerMonitor, language, unavailable, skin =
     if (!current?.store || current.window.isDestroyed() || event.sender !== current.window.webContents ||
         !frame || frame !== event.sender.mainFrame || frame.url !== current.url)
       return { error: "error" };
+    if (body?.action==="kenLabels") return nativeText.kenLabels();
     return current.store.run(body);
   });
   async function display() {
@@ -71,6 +73,11 @@ export function localCompanyWindow({ powerMonitor, language, unavailable, skin =
       contents.session.webRequest.onBeforeRequest({urls:["http://*/*","https://*/*","ws://*/*","wss://*/*"]}, (_details,done) => done({cancel:true}));
       contents.session.setPermissionRequestHandler((_wc,_permission,answer) => answer(false));
       contents.session.setPermissionCheckHandler(() => false);
+      if (!app.isPackaged) {
+        const {buildCompanyRenderer}=await import("../scripts/build-opc-renderer.mjs");
+        await buildCompanyRenderer();
+        if (current!==entry) return;
+      }
       const {openLocalCompany} = app.isPackaged ? await import("../dist-electron/opc-store.mjs") : await import("./opc-store.mjs");
       if (current !== entry) return;
       entry.store = openLocalCompany(join(app.getPath("userData"),"company-preview"),fetch,true);

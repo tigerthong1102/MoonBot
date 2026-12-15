@@ -36,10 +36,14 @@ window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); }
 let pageClosed = false;
 window.addEventListener("pagehide", () => {
   pageClosed = true;
-  clearTimeout(syncTimer);
   viewVersion++;
-  active?.abort(); company(); status(); el("chat").hidden = true; el("transcript").replaceChildren();
-});
+  clearTimeout(syncTimer);
+  active?.abort();
+  company();
+  status();
+  el("chat").hidden = true;
+  el("transcript").replaceChildren();
+}, { once: true });
 function status(message = "", announcement = message) {
   el("status").textContent = message;
   const live = el("announcement");

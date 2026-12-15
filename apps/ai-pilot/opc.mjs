@@ -130,8 +130,8 @@ export function companyStore(db, {localOnly = false} = {}) {
     const row = read.get(owner,id);
     if (!row) throw new Fault(404,"opc_missing");
     const state = JSON.parse(row.state);
-    if (state.profile.revoked) delete state.skills;
     const view = current => ({id,revision:current,...state,...(localOnly?goalUsage(state):{}),...history.summary(owner,id),...(state.plan ? {workLimit:hostCapacity(),remaining:remaining(state)} : {}),stale:now-state.profile.updatedAt >= 86400000});
+    if (state.profile.revoked) delete state.skills;
     if (action === "read") return view(row.revision);
     if (action === "visit") {
       const plan = state.schedule;

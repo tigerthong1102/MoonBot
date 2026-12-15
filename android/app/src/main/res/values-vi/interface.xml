@@ -161,8 +161,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">Trên máy tính, mở StartupBot → Cài đặt → Điện thoại.</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Kết nối khi bạn sẵn sàng</string>
     <string name="ui_onboardingcopy_welcome_connect">Kết nối với máy tính của tôi</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">Mở các cuộc trò chuyện, phê duyệt hành động và gửi công việc mới từ điện thoại.</string>
-    <string name="ui_onboardingcopy_welcome_title">Chào mừng bạn đến với StartupBot</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">Xây dựng đội ngũ AI của bạn</string>
     <string name="ui_one_time">Một lần</string>
     <string name="ui_open">Mở</string>
     <string name="ui_open_desktop">Mở màn hình máy tính</string>

@@ -17,6 +17,15 @@ afterEach(() => {
 });
 
 describe("About", () => {
+  it("shows the localized slogan and the license", () => {
+    const page = { location: { host: "127.0.0.1:8799" } };
+    expect(about(page)).toContain("Build Your AI Team");
+    setLocale("vi");
+    const html = about(page);
+    expect(html).toContain("Xây dựng đội ngũ AI của bạn");
+    expect(html).toContain("Apache 2.0");
+  });
+
   it("in the app on this computer, shows the app's own version on one line", () => {
     const html = about({ ogb: { platform: "darwin", app: { version: "0.1.127", ownPage: true } }, location: { host: "127.0.0.1:8799" } });
     expect(html).toContain(">Version 0.1.127 · macOS</p>");

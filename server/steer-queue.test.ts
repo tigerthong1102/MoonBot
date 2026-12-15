@@ -29,6 +29,8 @@ import {
 } from "./steer-queue.ts";
 import type { BotRecord, Message } from "./store.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
+import { waitForFixtureServer } from "./testing/fixture-health.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
 import { freePortBlock } from "./testing/ports.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
@@ -976,18 +978,8 @@ describe("steer-queue e2e (fake ACP fleet)", () => {
     });
     child.stderr!.on("data", (c) => (stderr += c));
 
-    const deadline = Date.now() + 20_000;
-    for (;;) {
-      try {
-        const res = await fetch(`${base}/api/health`);
-        if (res.ok) break;
-      } catch {
-      }
-      if (Date.now() > deadline) throw new Error(`server never came up. stderr:\n${stderr}`);
-      if (child.exitCode !== null) throw new Error(`server exited ${child.exitCode}. stderr:\n${stderr}`);
-      await new Promise((r) => setTimeout(r, 150));
-    }
-  }, 30_000);
+    await waitForFixtureServer(child, base, hostTimeout(20_000), () => stderr);
+  }, hostTimeout(30_000));
 
   afterAll(async () => {
     // Windows' SIGTERM ends only the server, so its engines would keep their working folders in the home open:

@@ -244,3 +244,18 @@ test("a long request uses a fitting endpoint for the same model and never provis
   assert.equal(calls[0].body.model, astra);
   assert.deepEqual(calls[0].body.provider.only, ["vendor"]);
 });
+
+test("Ken reserves the effective cache and reasoning ceilings without changing displayed token prices", async (t) => {
+  const { kenPlanning } = await import("./ken.mjs");
+  const { s, options, refresh, mobile, ai } = await setup();
+  t.after(() => s.db.close());
+  const pricing = { prompt: "0.00000001", completion: "0.0000001",
+    input_cache_write: "0.00000002", internal_reasoning: "0.000001" };
+  options.rows[0].pricing = pricing;
+  options.endpoint.endpoints[0].pricing = { ...pricing };
+  await refresh();
+  const ken = kenPlanning(s, ai, mobile.usage);
+  const quote = ken.offer("a", "demo", 1);
+  assert.equal(quote.modelLimits[astra], Math.ceil(15000 * 0.02 + 768 * 1.1));
+  assert.deepEqual(s.modelRates([astra]), [{ id: astra, prompt: 0.01, completion: 0.1 }]);
+});

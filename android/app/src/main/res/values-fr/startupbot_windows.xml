@@ -1,0 +1,10 @@
+<resources>
+    <string name="usage_window">%1$d h · %2$s / %3$s</string>
+    <string name="usage_recovery">Prochaine recharge partielle · %1$s</string>
+    <string name="usage_committed">Utilisé ou réservé</string>
+    <string name="usage_half">Au moins la moitié du quota est utilisée ou réservée.</string>
+    <string name="usage_low">Le quota restant est faible.</string>
+    <string name="usage_critical">Votre quota est presque épuisé.</string>
+    <string name="usage_full">Tout votre quota est utilisé ou réservé.</string>
+    <string name="usage_alert">Alerte de consommation</string>
+</resources>

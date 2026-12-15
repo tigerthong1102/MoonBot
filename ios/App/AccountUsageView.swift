@@ -42,13 +42,19 @@ private struct UsageSnapshot: View {
                     PlanDraft(connectionID: connectionID, revision: revision, account: usage.account, plan: plan, loaded: loaded)
                         .id([usage.account, plan.period])
                 }
-                LabeledContent {
-                    Text(verbatim: usageAmount(usage.available, locale: locale))
-                } label: { Text("Available for AI", tableName: "StartupBotMobile") }
-                if let expires = usage.expires {
-                    LabeledContent {
-                        Text(Date(timeIntervalSince1970: Double(expires) / 1000), format: .dateTime.year().month().day().hour().minute().timeZone())
-                    } label: { Text("Next credit expires", tableName: "StartupBotMobile") }
+                if usage.commercial == nil || usage.available != 0 || usage.expires != nil {
+                    Section {
+                        LabeledContent {
+                            Text(verbatim: usageAmount(usage.available, locale: locale))
+                        } label: { Text("Available for AI", tableName: "StartupBotMobile") }
+                        if let expires = usage.expires {
+                            LabeledContent {
+                                Text(Date(timeIntervalSince1970: Double(expires) / 1000), format: .dateTime.year().month().day().hour().minute().timeZone())
+                            } label: { Text("Next credit expires", tableName: "StartupBotMobile") }
+                        }
+                    } header: {
+                        if usage.commercial != nil { Text(verbatim: "StartupBot · Pilot") }
+                    }
                 }
                 Section {
                     LabeledContent {
@@ -121,6 +127,22 @@ private struct PlanDraft: View {
             LabeledContent {
                 Text(verbatim: usageAmount(current.remaining, locale: locale) + " / " + usageAmount(current.allowance, locale: locale))
             } label: { Text(verbatim: plan.name) }
+            LabeledContent {
+                Text(verbatim: (Double(current.committedPercent) / 100).formatted(.percent.locale(locale).precision(.fractionLength(0))))
+            } label: { Text("Used or reserved", tableName: "StartupBotMobile") }
+            if let notice = current.notice {
+                switch notice {
+                case .custom(let at):
+                    LabeledContent {
+                        Text(verbatim: (Double(at) / 100).formatted(.percent.locale(locale).precision(.fractionLength(0))))
+                    } label: { Text("Usage alert", tableName: "StartupBotMobile") }
+                case .half: Text("At least half of your allowance is used or reserved.", tableName: "StartupBotMobile")
+                case .low: Text("Your remaining allowance is low.", tableName: "StartupBotMobile")
+                case .critical: Text("Your allowance is nearly exhausted.", tableName: "StartupBotMobile")
+                case .full: Text("Your entire allowance is used or reserved.", tableName: "StartupBotMobile")
+                }
+            }
+            PlanWindowRows(windows: current.windows ?? [])
             if current.active && current.availableNow > 0 {
                 Picker("Model", selection: Binding(get: { model }, set: { selected = $0 })) {
                     Text(verbatim: "—").tag("")
@@ -152,6 +174,7 @@ private struct PlanDraft: View {
         .onChange(of: loaded) { latest = nil; failed = false }
         .onChange(of: plan.models) { latest = nil }
         .onChange(of: current.models) { selected = current.selectedModel(selected) }
+        .onChange(of: plan.noticeAt) { latest = nil }
         .onChange(of: plan.used) { latest = nil }
         .onChange(of: plan.pending) { latest = nil }
         .onChange(of: plan.spendable) { latest = nil }
@@ -181,6 +204,25 @@ private struct PlanDraft: View {
                 latest = result.commercial
                 reply = result.reply
             } catch { failed = true }
+        }
+    }
+}
+
+struct PlanWindowRows: View {
+    @Environment(\.locale) private var locale
+    let windows: [PlanWindow]
+
+    var body: some View {
+        ForEach(windows, id: \.hours) { window in
+            VStack(alignment: .leading) {
+                Text(verbatim: "\(window.hours) h · " + usageAmount(window.remaining, locale: locale)
+                     + " / " + usageAmount(window.limit, locale: locale))
+                if let next = window.nextAt {
+                    LabeledContent("Next partial reset") {
+                        Text(Date(timeIntervalSince1970: Double(next) / 1000), format: .dateTime)
+                    }
+                }
+            }.font(.footnote)
         }
     }
 }

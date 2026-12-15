@@ -616,3 +616,39 @@ it.each(["unknown","realEstate"])("uses localized categories and avoids guessing
   expect(system.content).toContain("If unknown, do not infer it");
   expect(system.content).not.toContain("quote businessType exactly");
 });
+
+it.each([
+  ["Tạo phiếu có ô trống cho mẫu, màu men, số lượng, thay đổi cuối và điều kiện dừng trước đóng gói.",
+    "mẫu: ___ màu men: ___ số lượng: ___ thay đổi cuối: ___ điều kiện dừng trước đóng gói: ___",
+    "mẫu: ___\nmàu men: ___\nsố lượng: ___\nthay đổi cuối: ___\nđiều kiện dừng trước đóng gói: ___",
+    "Phiếu có 5 ô trống theo yêu cầu."],
+  ["Use blank fields for job ID, size, quantity and approval. Hold if incomplete.",
+    "Job ID: ___; Size: __\tQuantity: ____   Approval: ___\nHold if incomplete.\nCheck against the order.",
+    "Job ID: ___\nSize: __\nQuantity: ____\nApproval: ___\nHold if incomplete.\nCheck against the order.",
+    "The form has 4 blank fields."],
+  ["空欄：名称、材料、確認。","名称：___ 材料：___ 確認：___","名称：___\n材料：___\n確認：___",audit.check],
+])("separates compact requested rows before handing the draft to the reviewer · %s",async(goal,work,expected,check)=>{
+  const {store,start,calls}=await setup(i=>i===1?{...draft,work}:i===2?{...audit,final:work,check}:proposal);
+  const {objective}=(await store.run({...start,goal})).data;
+  expect(objective.status).toBe("review");
+  expect(objective.initiative.maker.work).toBe(expected);
+  expect(JSON.parse(calls[2].messages[1].content).draft.work).toBe(expected);
+  expect(objective.initiative.review.final).toBe(expected);
+  expect(calls).toHaveLength(3);
+});
+
+it.each([
+  "Size: ___ Color: ___",
+  "Size: ___ Wrong color: ___ Finish: ___",
+  "Size: ___ Color: ___ Color: ___ Finish: ___",
+  "Size: ___ Color: red Finish: ___",
+  "Size: ___ Color: ___ Finish: ___ Name: ___",
+  "Size: ___ Color: ___ Finish: ___\nPay $300.",
+])("keeps incomplete, ambiguous or unsupported compact drafts on hold · %s",async work=>{
+  const goal="Use blank fields for size, color and finish.";
+  const {store,start,calls}=await setup(i=>i===1?{...draft,work}:i===2?{...audit,final:work}:proposal);
+  const {objective}=(await store.run({...start,goal})).data;
+  expect(objective.status).toBe("blocked");
+  expect(objective.initiative.review).toBeUndefined();
+  if (calls.length===3) expect(JSON.parse(calls[2].messages[1].content)).not.toHaveProperty("draft");
+});

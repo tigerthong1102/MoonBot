@@ -101,3 +101,27 @@ test("fit a high-capacity planner in the existing approval without billing for a
   assert.equal(ken.modelLimits[second],200000);
   assert.equal(calls.length,0);
 });
+
+test("compare verified catalog dimensions before names, recency or cost, preserving manual choices", () => {
+  const offer = (id,limit,intelligence_index,finance_and_accounting_index,outputs=["text"]) => ({
+    id,limit,...kenCapabilities({
+      architecture:{output_modalities:outputs},supported_parameters:["reasoning"],
+      top_provider:{max_completion_tokens:8192},
+      benchmarks:{artificial_analysis:{intelligence_index,finance_and_accounting_index,unknown:"ignore"}},
+    }),
+  });
+  const list = [
+    offer("a/expensive",800,65,70),offer("b/peer",300,64,59),offer("c/pro",2,42,81),
+    offer("d/image",1,99,99,["text","image"]),offer("e/discount-contributor",1,100,100),
+    offer("f/unmeasured",1,"98",-10),offer("g/unknown",3,101,null),
+  ];
+  for (const rows of [list,[...list].reverse()]) {
+    assert.equal(kenRecommendation(rows,{budget:900}),"b/peer");
+    assert.equal(kenRecommendation(rows,{budget:900,dimension:"finance_and_accounting"}),"c/pro");
+    assert.equal(kenRecommendation(rows,{budget:900,dimension:"engineering"}),"b/peer");
+    assert.equal(kenRecommendation(rows,{budget:900,selected:"d/image"}),"d/image");
+    assert.equal(kenRecommendation(rows,{budget:900,history:[{ken:true,model:"b/peer",incomplete:true}]}),"a/expensive");
+  }
+  assert.deepEqual(list[5].scores,{});
+  assert.deepEqual(list[6].scores,{});
+});

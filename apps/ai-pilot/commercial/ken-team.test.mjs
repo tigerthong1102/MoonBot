@@ -11,7 +11,7 @@ const roles = [
 ];
 const start = {operation:"step",step:0,text:"Reconcile the capacity plan. Do not contact anyone."};
 const proposal = (team=roles) => JSON.stringify({focus:"Optimize output",team});
-async function setup(t) {
+async function setup(t, { scores } = {}) {
   const {s,ai,options,calls} = inferenceFixture(undefined,undefined,true);
   t.after(()=>s.db.close());
   const rows = ["vendor/large","vendor/basic"].map((id,i)=>({
@@ -20,11 +20,14 @@ async function setup(t) {
     supported_parameters:i?["max_tokens"]:["max_tokens","reasoning"],
     pricing:{prompt:"0.0000001",completion:i?"0.0000002":"0.0000004"},
   }));
+  if (scores) rows[0].benchmarks = {artificial_analysis:scores};
+
   options.rows=rows;
   options.endpointFor=id=>{
     const endpoint=routeFixture(id);
     endpoint.endpoints[0].pricing=rows.find(row=>row.id===id).pricing;
     endpoint.endpoints[0].max_completion_tokens=4096;
+
     return endpoint;
   };
   const models=await ai.refreshRoutes();
@@ -162,4 +165,27 @@ test("preserve line breaks in a direct answer but reject controls and multiline 
     JSON.stringify({focus:"Hidden\u0000",team:[]}),
     proposal([{...roles[0],name:"First\nSecond"}]),
   ]) assert.equal((await run({...start,task:randomUUID()},reply)).stopped,true);
+});
+
+test("hand over measured strengths, not arbitrary provider text, and leave the CEO at default effort", async t => {
+  const scores = {intelligence_index:63, economics_index:64, finance_and_accounting_index:66,
+    strategy_and_ops_index:60, coding_index:null, description:"unverified"};
+  const {run,calls} = await setup(t,{scores});
+  let result = await run(start,proposal([{...roles[1],model:"vendor/large",reason:"Short handoff"}]));
+  const {options} = JSON.parse(calls[0].body.messages.at(-1).content);
+  assert.deepEqual(options[0].scores,{intelligence:63,economics:64,finance_and_accounting:66,strategy_and_ops:60});
+  assert.equal(calls[0].body.reasoning,undefined);
+  for(let step=1;step<=3;step++) result=await run({operation:"step",step,continuation:result.continuation},"handoff");
+  assert.equal(result.done,true);
+  assert.match(calls[3].body.messages[0].content,/incremental contribution/);
+});
+
+test("specialist shortlist anticipates planning costs including separate reasoning charges", async t => {
+  const {s} = await setup(t);
+  s.modelRates = () => [
+    {id:"vendor/large",prompt:3,completion:30},
+    {id:"vendor/basic",prompt:2,completion:10},
+  ];
+  assert.deepEqual(teamOptions(s,"a",200000).map(row=>row.id),["vendor/basic"]);
+  assert.equal(chooseTeamModel(s,"a",200000,{body:{messages:[]},role:"chief"}).model,"vendor/large");
 });

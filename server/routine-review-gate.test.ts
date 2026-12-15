@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { createRoutineReviewGate, reviewApplyLevel } from "./routine-review-gate.ts";
 import { SKILL_REVIEW_MARKER } from "./skill-review.ts";
@@ -40,13 +40,29 @@ describe("routine review gate", () => {
     expect(restarted.take("daily")).toBe(false);
   });
 
-  it("remembers every routine reviewed today across a restart, however many", () => {
-    const clock = { at: new Date(2026, 11, 4, 9, 0).getTime() };
-    const first = gate(clock);
-    for (let index = 0; index < 501; index += 1) expect(first.gate.take(`routine-${index}`)).toBe(true);
-    const restarted = createRoutineReviewGate({ statePath: first.statePath, now: () => clock.at });
-    expect(restarted.take("routine-0")).toBe(false);
-    expect(restarted.take("routine-500")).toBe(false);
+  describe.sequential("remembers every routine reviewed today across a restart, however many", () => {
+    // Keep all 501 durable claims on one live gate. Check recovery in batches so
+    // a single test does not have to finish 501 synchronous disk flushes.
+    const now = () => new Date(2026, 11, 4, 9, 0).getTime();
+    let dir: string;
+    let statePath: string;
+    let live: ReturnType<typeof createRoutineReviewGate>;
+    let claimed = 0;
+    beforeAll(() => {
+      dir = mkdtempSync(join(tmpdir(), "omb-routine-review-"));
+      statePath = join(dir, "skill-review-routines.json");
+      live = createRoutineReviewGate({ statePath, now });
+    });
+    afterAll(() => { if (dir) rmSync(dir, { recursive: true, force: true }); });
+
+    it.each([100, 200, 300, 400, 501])("recovers all %i claims from disk", count => {
+      while (claimed < count) {
+        expect(live.take(`routine-${claimed}`)).toBe(true);
+        claimed++;
+      }
+      const restarted = createRoutineReviewGate({ statePath, now });
+      for (let index = 0; index < count; index++) expect(restarted.take(`routine-${index}`)).toBe(false);
+    });
   });
 
   it("only proposes a skill change from a routine's conversation, for the owner to confirm", () => {

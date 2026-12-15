@@ -1,7 +1,10 @@
 import { memoryPanel } from "./memory-ui.js";
 import { sheetPanel } from "./sheet-ui.js";
+import { t } from "./billing-language.js";
+
 const byId = (id) => document.getElementById(id);
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const steps = (n) => n + t(" bước", n === 1 ? " step" : " steps");
 export function workPanel({ api, usd, refresh, bind }) {
   const form = byId("work"),
     output = byId("workLog"),
@@ -35,15 +38,15 @@ export function workPanel({ api, usd, refresh, bind }) {
     },
   });
   const labels = {
-    assistant: "Trợ lý",
-    chief: "Điều hành",
-    salesDesk: "Bán hàng",
-    finance: "Tài chính",
-    growth: "Tiếp thị",
-    operations: "Vận hành",
-    coordinator: "Tổng hợp",
-    analyst: "Kiểm tra số liệu",
-    report: "Báo cáo",
+    assistant: t("Trợ lý", "Assistant"),
+    chief: t("Điều hành", "Management"),
+    salesDesk: t("Bán hàng", "Sales"),
+    finance: t("Tài chính", "Finance"),
+    growth: t("Tiếp thị", "Marketing"),
+    operations: t("Vận hành", "Operations"),
+    coordinator: t("Tổng hợp", "Summary"),
+    analyst: t("Kiểm tra số liệu", "Data check"),
+    report: t("Báo cáo", "Report"),
   };
   function display() {
     sheet.show(busy, job?.step);
@@ -64,8 +67,8 @@ export function workPanel({ api, usd, refresh, bind }) {
     model.disabled = busy;
     reset.hidden = !job && !busy && !text.value && !sheet.hasFile();
     reset.disabled = busy;
-    send.textContent = job && job.kind !== "chat" ? "Tiếp tục" : "Gửi cho AI";
-    if (workbook) send.textContent = job?.step ? "Gửi số liệu và viết báo cáo" : "Gửi câu hỏi để AI chọn cách tính";
+    send.textContent = job && job.kind !== "chat" ? t("Tiếp tục", "Continue") : t("Gửi cho AI", "Send to AI");
+    if (workbook) send.textContent = job?.step ? t("Gửi số liệu và viết báo cáo", "Send numbers and write report") : t("Gửi câu hỏi để AI chọn cách tính", "Send question to select a calculation");
     save.hidden = !output.textContent;
   }
   function clear() {
@@ -79,8 +82,11 @@ export function workPanel({ api, usd, refresh, bind }) {
     busy = false;
     display();
   }
-  model.onchange = display;
-  const names = { chat: "Trò chuyện", team: "Nhóm phân tích", sheet: "Báo cáo bảng tính" };
+  model.onchange = () => {
+    form.elements.approveMetrics.checked = form.elements.shareSummary.checked = false;
+    display();
+  };
+  const names = { compare: t("Đối chiếu", "Compare"), chat: t("Trò chuyện", "Chat"), team: t("Nhóm phân tích", "Team review"), sheet: t("Báo cáo bảng tính", "Spreadsheet report") };
   function restoreModel(id) {
     model.value = Array.from(model.options).some((o) => !o.disabled && o.value === id) ? id : "";
   }
@@ -117,26 +123,26 @@ export function workPanel({ api, usd, refresh, bind }) {
     parallel.checked = !!target.parallel;
     output.textContent = target.log;
     progress.textContent = ["compare", "workbook"].includes(target.kind)
-      ? "Chọn lại tệp và kiểm tra phần tổng hợp trước khi gửi."
+      ? t("Chọn lại tệp và kiểm tra phần tổng hợp trước khi gửi.", "Choose the file again and review the summary before sending.")
       : target.progress;
     display();
   });
   function savedRow(item, ticket) {
     const info = { task: item.task, period, kind: item.kind, budget: item.budget };
     const row = document.createElement("article");
-    const expiry = new Date(item.expires).toLocaleString("vi-VN");
+    const expiry = new Date(item.expires).toLocaleString(t("vi-VN", "en-US"));
     row.textContent =
       names[item.kind] +
       " · " +
       item.task.slice(0, 8) +
       " · " +
-      item.steps +
-      " bước · " +
+      steps(item.steps) +
+      " · " +
       usd(item.cost) +
-      " · Tạm giữ " +
+      t(" · Tạm giữ ", " · On hold ") +
       usd(item.pending) +
-      (item.stopped ? " · Đã dừng" : "") +
-      " · Đến " +
+      (item.stopped ? t(" · Đã dừng", " · Stopped") : "") +
+      t(" · Đến ", " · Expires ") +
       expiry;
     const actions = document.createElement("div");
     row.append(actions);
@@ -149,9 +155,11 @@ export function workPanel({ api, usd, refresh, bind }) {
         if (ticket !== epoch || busy || (job?.kind === "workbook" && !job.done)) return;
         if (
           operation === "forget" &&
-          !window.confirm("Dừng việc này và xóa bản lưu trên máy chủ? Lịch sử chi phí vẫn được giữ.")
+          !window.confirm(t("Dừng việc này và xóa bản lưu trên máy chủ? Lịch sử chi phí vẫn được giữ.", "Stop this task and delete its saved copy from the server? Your cost history will remain."))
         )
           return;
+        if (operation === "restore" && previous && (job || text.value || output.textContent) &&
+            !window.confirm(t("Thay bản dự phòng trước đó bằng nội dung đang mở?", "Replace the previous backup with your current work?"))) return;
         busy = true;
         display();
         try {
@@ -187,7 +195,7 @@ export function workPanel({ api, usd, refresh, bind }) {
           output.textContent = state.log
             .map(
               (part) =>
-                (part.question ? "Bạn\n" + part.question + "\n\n" : "") +
+                (part.question ? t("Bạn\n", "You\n") + part.question + "\n\n" : "") +
                 (labels[part.role] ?? part.role) +
                 " · " +
                 part.model +
@@ -198,13 +206,13 @@ export function workPanel({ api, usd, refresh, bind }) {
             .join("");
           text.value = info.kind === "chat" ? "" : (state.log[0]?.question ?? "");
           progress.textContent = state.incomplete
-            ? "Chưa nhận được đầy đủ kết quả. Kiểm tra mức dùng trước khi tạo việc mới."
-            : state.steps +
-              " bước · Đã dùng " +
+            ? t("Chưa nhận được đầy đủ kết quả. Kiểm tra mức dùng trước khi tạo việc mới.", "Some results are missing. Check usage before starting a new task.")
+            : steps(state.steps) +
+              t(" · Đã dùng ", " · Used ") +
               usd(state.cost) +
-              " · Tạm giữ " +
+              t(" · Tạm giữ ", " · On hold ") +
               usd(state.pending) +
-              (state.done ? " · Đã kết thúc" : " · Chỉ chạy tiếp khi bạn bấm gửi.");
+              (state.done ? t(" · Đã kết thúc", " · Finished") : t(" · Chỉ chạy tiếp khi bạn bấm gửi.", " · Select Send to AI or Continue to resume."));
           display();
         } finally {
           if (ticket === epoch) {
@@ -214,9 +222,9 @@ export function workPanel({ api, usd, refresh, bind }) {
         }
       });
     }
-    button("Mở", "restore");
-    if (!item.stopped) button("Dừng", "stop");
-    button("Xóa bản lưu", "forget");
+    button(t("Mở", "Open"), "restore");
+    if (!item.stopped) button(t("Dừng", "Stop"), "stop");
+    button(t("Xóa bản lưu", "Delete saved copy"), "forget");
     return row;
   }
   bind(list, async () => {
@@ -224,7 +232,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     recent.replaceChildren();
     const { jobs } = await api("work", { operation: "recent", period });
     if (ticket !== epoch) return;
-    if (!jobs.length) recent.textContent = "Chưa có việc đã lưu trong kỳ này.";
+    if (!jobs.length) recent.textContent = t("Chưa có việc đã lưu trong kỳ này.", "No saved tasks this period.");
     for (const item of jobs) recent.append(savedRow(item, ticket));
   });
   bind(reset, clear);
@@ -252,13 +260,13 @@ export function workPanel({ api, usd, refresh, bind }) {
     if (!job || job.done) return;
     const current = job;
     current.done = true;
-    progress.textContent = "Đang yêu cầu dừng. Bước đã gửi vẫn có thể tính phí.";
+    progress.textContent = t("Đang yêu cầu dừng. Bước đã gửi vẫn có thể tính phí.", "Requesting a stop. Requests already sent may still be charged.");
     display();
     try {
       await persistStop(current);
-      if (job === current) progress.textContent = "Đã dừng các bước tiếp theo. Bước đã gửi vẫn có thể tính phí.";
+      if (job === current) progress.textContent = t("Đã dừng các bước tiếp theo. Bước đã gửi vẫn có thể tính phí.", "Stopped future steps. Requests already sent may still be charged.");
     } catch (error) {
-      if (job === current) progress.textContent = "Chưa xác nhận dừng. Kiểm tra việc đã lưu trước khi tiếp tục.";
+      if (job === current) progress.textContent = t("Chưa xác nhận dừng. Kiểm tra việc đã lưu trước khi tiếp tục.", "Stop not confirmed. Check saved work before continuing.");
       throw error;
     }
   });
@@ -274,7 +282,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     async () => {
       if (form.hidden || busy || job?.done || !text.value.trim() || !period || !model.value || !sheet.ready(job?.step)) return;
       if (new TextEncoder().encode(sheet.question(job?.step)).byteLength > 6000) {
-        progress.textContent = "Rút ngắn nội dung gửi cho AI. Mỗi lượt tối đa 6.000 byte, kể cả phần tổng hợp.";
+        progress.textContent = t("Rút ngắn nội dung gửi cho AI. Mỗi lượt tối đa 6.000 byte, kể cả phần tổng hợp.", "Shorten the message. Each request allows 6,000 bytes including the summary.");
         return;
       }
       const selected = model.value;
@@ -283,6 +291,7 @@ export function workPanel({ api, usd, refresh, bind }) {
         period,
         task: crypto.randomUUID(),
         kind: kind.value === "compare" ? "chat" : kind.value,
+        ...(["sheet", "workbook"].includes(kind.value) ? { reportLanguage: t("vi", "en") } : {}),
         budget: Math.round(budget.valueAsNumber * 1e6),
         saveProgress: saveProgress.checked,
         parallel: canParallel && kind.value === "team" && parallel.checked,
@@ -293,11 +302,11 @@ export function workPanel({ api, usd, refresh, bind }) {
       display();
       try {
         do {
-          if (model.value !== selected) throw new Error("Mô hình đã thay đổi. Vui lòng chọn lại.");
+          if (model.value !== selected) throw new Error(t("Mô hình đã thay đổi. Vui lòng chọn lại.", "The model changed. Select it again."));
           progress.textContent =
             active.parallel && !active.step
-              ? "Đang chờ 5 vai trò phân tích…"
-              : "Đang xử lý bước " + (active.step + 1) + "…";
+              ? t("Đang chờ 5 vai trò phân tích…", "Waiting for five reviews…")
+              : t("Đang xử lý bước ", "Running step ") + (active.step + 1) + "…";
           const question = sheet.question(active.step);
           const stream = active.kind === "chat";
           const workbook = active.kind === "workbook";
@@ -317,7 +326,7 @@ export function workPanel({ api, usd, refresh, bind }) {
           if (!active.step) firstSteps.set(active, request);
           const result = await request;
           if (ticket !== epoch) return;
-          if (!active.step || active.kind === "chat") output.textContent += "Bạn\n" + question + "\n\n";
+          if (!active.step || active.kind === "chat") output.textContent += t("Bạn\n", "You\n") + question + "\n\n";
           for (const item of result.reviews ?? [result])
             output.textContent += labels[item.role] + " · " + selected + "\n" + item.reply + "\n\n";
           output.scrollTop = output.scrollHeight;
@@ -340,22 +349,22 @@ export function workPanel({ api, usd, refresh, bind }) {
           if (ticket !== epoch || (!result.done && active.done)) return;
           active.done ||= totals.stopped;
           progress.textContent =
-            active.step +
-            " bước · Đã dùng " +
+            steps(active.step) +
+            t(" · Đã dùng ", " · Used ") +
             usd(totals.cost) +
-            " · Tạm giữ " +
+            t(" · Tạm giữ ", " · On hold ") +
             usd(totals.pending) +
-            (totals.pending ? " · Đang đối soát. Kiểm tra mức dùng trước khi tiếp tục." : "");
+            (totals.pending ? t(" · Đang đối soát. Kiểm tra mức dùng trước khi tiếp tục.", " · Final cost pending. Check usage before continuing.") : "");
           if (totals.stopped)
-            progress.textContent += " · Đã dừng trước khi tổng hợp. Kiểm tra các bước đã tính phí.";
+            progress.textContent += t(" · Đã dừng trước khi tổng hợp. Kiểm tra các bước đã tính phí.", " · Stopped before the summary. Check billed steps.");
           if (workbook && !active.done && !totals.pending)
-            progress.textContent += " · Đã tính tại máy. Kiểm tra số liệu trước khi gửi.";
+            progress.textContent += t(" · Đã tính tại máy. Kiểm tra số liệu trước khi gửi.", " · Calculated locally. Review the numbers before sending.");
           if (totals.pending || active.kind === "chat" || workbook) break;
         } while (!active.done && ticket === epoch);
         if (ticket === epoch) await refresh();
       } catch (error) {
         if (ticket !== epoch) return;
-        progress.textContent = error.message + " Kiểm tra mức dùng trước khi tiếp tục.";
+        progress.textContent = error.message + t(" Kiểm tra mức dùng trước khi tiếp tục.", " Check usage before continuing.");
         if (error.code === "tool_result") {
           active.done = true;
           await refresh();
@@ -392,11 +401,11 @@ export async function waitForSettlement({ result, active, current, status, show,
   if (active.kind === "chat") return totals;
   for (let n = 0; n < 32 && totals.pending && !totals.stopped && current(); n++) {
     show(
-      "Đang đối soát bước " +
+      t("Đang đối soát bước ", "Checking the cost of step ") +
         active.step +
-        " · Tạm giữ " +
+        t(" · Tạm giữ ", " · On hold ") +
         usd(totals.pending) +
-        ". Có thể mất vài phút. Bạn có thể lưu kết quả hoặc dừng bước tiếp theo.",
+        t(". Có thể mất vài phút. Bạn có thể lưu kết quả hoặc dừng bước tiếp theo.", ". This may take a few minutes. You can save results or stop the next step."),
     );
     await wait(6000);
     if (!current()) return totals;
@@ -418,10 +427,10 @@ export function populateModels(select, account) {
     option.disabled = disabled;
     select.append(option);
   };
-  add("", "Chọn mô hình", false);
+  add("", t("Chọn mô hình", "Choose a model"), false);
   for (const id of all) {
     const price = prices.get(id);
-    const suffix = !enabled.has(id) ? " · Chưa khả dụng" :
+    const suffix = !enabled.has(id) ? t(" · Chưa khả dụng", " · Unavailable") :
       price ? " · USD/1M token ↑ " + price.prompt + " ↓ " + price.completion : "";
     add(id, id + suffix, !enabled.has(id));
   }

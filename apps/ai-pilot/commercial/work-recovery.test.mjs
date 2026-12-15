@@ -138,3 +138,30 @@ test("a restarted ledger can open a saved step without contacting any provider",
     store.db.close();
   }
 });
+
+test("a resumed sheet keeps the original report language and totals even on a different device", async (t) => {
+  const { op, calls } = fixture(t, "sheet");
+  const first = await op("step", { reportLanguage: "en" });
+  assert.match(first.reply, /Rows 3 · Total 240 · Minimum 30 · Maximum 120/);
+  const saved = await op("restore");
+  assert.equal(saved.log[0].reply, first.reply);
+  const end = await op("step", {
+    step: saved.steps, continuation: saved.continuation, text: "999", reportLanguage: "vi",
+  });
+  assert.equal(calls.length, 2);
+  assert.equal(end.cost, 8);
+  const messages = calls[1].body.messages;
+  assert.match(messages[0].content, /English management report/);
+  assert.match(messages.at(-1).content, /selected column/);
+  assert.equal(JSON.parse(messages[3].content).total, 240);
+});
+
+test("an unsupported report language cannot be forwarded to the model", async (t) => {
+  const { op, calls } = fixture(t, "sheet");
+  await assert.rejects(op("step", { reportLanguage: "fr" }), /invalid_work/);
+  assert.equal(calls.length, 0);
+  await op("step");
+  const saved = await op("restore");
+  await op("step", { step: saved.steps, continuation: saved.continuation, reportLanguage: "en" });
+  assert.match(calls[1].body.messages[0].content, /Vietnamese management report/);
+});

@@ -1,4 +1,5 @@
 import { acquireLedger } from "../restore-guard.mjs";
+import { originalPrices } from "./paddle-base.mjs";
 import { catalogReader } from "./offers.mjs";
 import { existsSync, readFileSync } from "node:fs";
 import { createHash, timingSafeEqual } from "node:crypto";
@@ -95,7 +96,7 @@ export async function verifyPayments(config, env, http = fetch, published = plan
   return { environment, prices: prices.size, notification: "matched", commercialGo: false };
 }
 
-export async function withPublishedCatalog(env, args, inspect) {
+export async function withPublishedCatalog(env, args, inspect, config) {
   const initial = args.length === 1 && args[0] === "initial";
   check(!args.length || initial, "check_only");
   const { AI_AUTHORITY: directory, AI_EXPORT: file } = env;
@@ -108,6 +109,7 @@ export async function withPublishedCatalog(env, args, inspect) {
   try {
     const get = (sql, ...values) => authority.db.prepare(sql).get(...values);
     check(get("SELECT environment FROM ai_authority WHERE singleton=1")?.environment === env.PADDLE_ENVIRONMENT, "wrong_environment");
+    if (config) originalPrices(get, config);
     const { read } = catalogReader(get);
     const { revision } = read();
     return { ...(await inspect({ read }, get)), revision, commercialGo: false };
@@ -135,7 +137,7 @@ export async function deploymentCheck(args, env, http) {
   }
   check(command === "check-only", "check_only");
   const config = JSON.parse(readFileSync(env.AI_CONFIG, "utf8"));
-  return withPublishedCatalog(env, rest, (catalog) => verifyPayments(config, env, http, catalog?.read().plans));
+  return withPublishedCatalog(env, rest, (catalog) => verifyPayments(config, env, http, catalog?.read().plans), config);
 }
 
 if (import.meta.main) {

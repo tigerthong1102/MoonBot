@@ -1,24 +1,26 @@
+import { t } from "./billing-language.js";
+
 const kindLabels = {
-  chat: "Trò chuyện",
-  memory: "Ghi chú cá nhân",
-  team: "Nhóm AI",
-  sheet: "Bảng tính",
-  workbook: "Phân tích hai cột Excel",
-  routine: "Lịch định kỳ",
-  other: "Tác vụ khác",
+  memory: t("Ghi chú cá nhân", "Personal note"),
+  workbook: t("Phân tích hai cột Excel", "Two-column analysis"),
+  chat: t("Trò chuyện", "Chat"),
+  team: t("Nhóm AI", "AI team"),
+  sheet: t("Bảng tính", "Spreadsheet"),
+  routine: t("Lịch định kỳ", "Routine"),
+  other: t("Tác vụ khác", "Other task"),
 };
 
 const roleLabels = {
-  memory: "Rút ý chính",
-  chief: "Điều hành",
-  salesDesk: "Bán hàng",
-  finance: "Tài chính",
-  growth: "Tiếp thị",
-  operations: "Vận hành",
-  coordinator: "Tổng hợp",
-  analyst: "Phân tích bảng",
-  report: "Báo cáo",
-  scheduler: "Tác vụ định kỳ",
+  memory: t("Rút ý chính", "Summarize note"),
+  chief: t("Điều hành", "Team lead"),
+  salesDesk: t("Bán hàng", "Sales"),
+  finance: t("Tài chính", "Finance"),
+  growth: t("Tiếp thị", "Marketing"),
+  operations: t("Vận hành", "Operations"),
+  coordinator: t("Tổng hợp", "Summary"),
+  analyst: t("Phân tích bảng", "Spreadsheet analysis"),
+  report: t("Báo cáo", "Report"),
+  scheduler: t("Tác vụ định kỳ", "Scheduled task"),
 };
 
 export function allowanceProgress(used, pending, allowance) {
@@ -69,36 +71,36 @@ export function renderAllowanceNotice(root, percent, node, noticeAt) {
     root,
     "strong",
     percent >= 100
-      ? "Đã hết hạn mức Managed, tính cả khoản đang giữ"
+      ? t("Đã hết hạn mức Managed, tính cả khoản đang giữ", "No allowance left when holds are included")
       : noticeAt != null
-        ? "Đã dùng hoặc đang giữ ít nhất " + noticeAt + "% hạn mức"
+        ? t("Đã dùng hoặc đang giữ ít nhất " + noticeAt + "% hạn mức", "At least " + noticeAt + "% of your allowance is used or on hold")
         : percent >= 95
-          ? "Sắp hết hạn mức, tính cả khoản đang giữ"
+          ? t("Sắp hết hạn mức, tính cả khoản đang giữ", "Almost out of allowance, including holds")
           : percent >= 80
-            ? "Đã dùng hoặc đang giữ ít nhất 80% hạn mức"
-            : "Đã dùng hoặc đang giữ ít nhất một nửa hạn mức",
+            ? t("Đã dùng hoặc đang giữ ít nhất 80% hạn mức", "At least 80% of your allowance is used or on hold")
+            : t("Đã dùng hoặc đang giữ ít nhất một nửa hạn mức", "At least half your allowance is used or on hold"),
   );
   node(
     root,
     "p",
     percent >= 100
-      ? "Đã chạm trần Managed. Lượt Managed mới có thể bị từ chối. Bạn có thể chờ kỳ tiếp theo hoặc tự chọn tài khoản AI cá nhân hay mô hình trên máy."
-      : "Để tiết kiệm hạn mức gói, bạn có thể tự chọn tài khoản AI cá nhân hoặc mô hình trên máy.",
+      ? t("Đã chạm trần Managed. Lượt Managed mới có thể bị từ chối. Bạn có thể chờ kỳ tiếp theo hoặc tự chọn tài khoản AI cá nhân hay mô hình trên máy.", "New requests may be declined. Wait for the next period or select your own provider or a local model in the app.")
+      : t("Để tiết kiệm hạn mức gói, bạn có thể tự chọn tài khoản AI cá nhân hoặc mô hình trên máy.", "To save your allowance, you can choose your own provider or a local model in the app."),
   );
-  const historyLink = node(node(root, "p", ""), "a", "Xem lịch sử theo tác vụ");
+  const historyLink = node(node(root, "p", ""), "a", t("Xem lịch sử theo tác vụ", "View usage by task"));
   historyLink.href = "#history";
 }
 
 export function renderUsage(root, usage, { node, usd, date }) {
   root.replaceChildren();
-  node(root, "h3", "Chi tiết sử dụng Managed");
+  node(root, "h3", t("Chi tiết sử dụng Managed", "AI usage by task"));
   node(
     root,
     "p",
-    "Tối đa 100 lượt gần nhất của tài khoản, gồm ngày, tác vụ, bước, vai trò, mô hình và chi phí. Không lưu nội dung hội thoại ở đây. BYOK và mô hình cục bộ không trừ hạn mức Managed này.",
+    t("Tối đa 100 lượt gần nhất của tài khoản, gồm ngày, tác vụ, bước, vai trò, mô hình và chi phí. Không lưu nội dung hội thoại ở đây. BYOK và mô hình cục bộ không trừ hạn mức Managed này.", "See the task, model and cost for up to 100 recent requests. This list excludes conversation text. Local models and your own provider do not use your plan allowance."),
   );
   if (!usage.length) {
-    node(root, "p", "Chưa có lượt Managed.");
+    node(root, "p", t("Chưa có lượt Managed.", "No usage on this account yet."));
     return;
   }
   for (const row of usage) {
@@ -106,18 +108,18 @@ export function renderUsage(root, usage, { node, usd, date }) {
     node(
       entry,
       "h4",
-      (kindLabels[row.kind] ?? "Tác vụ Managed") +
-        (row.step == null ? "" : " · Bước " + (row.step + 1)) +
+      (kindLabels[row.kind] ?? t("Tác vụ Managed", "AI task")) +
+        (row.step == null ? "" : t(" · Bước ", " · Step ") + (row.step + 1)) +
         (row.role ? " · " + (roleLabels[row.role] ?? row.role) : ""),
     );
     node(entry, "p", date(row.created) + " · Managed · " + row.model);
-    node(entry, "p", "Mã tác vụ · " + row.taskId);
+    node(entry, "p", t("Mã tác vụ · ", "Task ID · ") + row.taskId);
     if (row.state === "held") {
-      node(entry, "strong", "Đang giữ tối đa " + usd(row.held));
-      if (row.cost != null) node(entry, "p", "Đã chốt đến nay · " + usd(row.cost));
+      node(entry, "strong", t("Đang giữ tối đa ", "On hold up to ") + usd(row.held));
+      if (row.cost != null) node(entry, "p", t("Đã chốt đến nay · ", "Confirmed so far · ") + usd(row.cost));
     } else if (row.cost != null) {
-      node(entry, "p", "Đã chốt · " + usd(row.cost) + " · Dự phòng ban đầu " + usd(row.held));
-    } else node(entry, "p", "Chi phí chưa được xác nhận.");
+      node(entry, "p", t("Đã chốt · ", "Final cost · ") + usd(row.cost) + t(" · Dự phòng ban đầu ", " · Initially reserved ") + usd(row.held));
+    } else node(entry, "p", t("Chi phí chưa được xác nhận.", "Cost not confirmed yet."));
   }
 }
 

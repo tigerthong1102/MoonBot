@@ -227,9 +227,10 @@ export function createControlPlaneClient({
 
   const request = async (
     path,
-    { method = "GET", token, body, allowEmpty = false, deadlineMs = timeoutMs } = {},
+    { method = "GET", token, body, allowEmpty = false, deadlineMs = timeoutMs, mailLanguage } = {},
   ) => {
     const headers = new Headers({ accept: "application/json" });
+    if (mailLanguage === "en" || mailLanguage === "vi") headers.set("x-inbox-language", mailLanguage);
     if (token) headers.set("authorization", `Bearer ${token}`);
     // Node's fetch sends `Sec-Fetch-Mode: cors`, which Better Auth 1.7 treats as a browser request needing a trusted Origin.
     // Send the validated origin to Better Auth routes only, rather than weakening the server's CSRF checks.
@@ -321,11 +322,12 @@ export function createControlPlaneClient({
       return true;
     },
 
-    async requestOTP(rawEmail) {
+    async requestOTP(rawEmail, mailLanguage) {
       const email = normalizeAccountEmail(rawEmail);
       if (!email) throw new ControlPlaneError("invalid_email");
       await request("/api/auth/email-otp/send-verification-otp", {
         method: "POST",
+        mailLanguage,
         body: { email, type: "sign-in" },
       });
       // The server answers known and unknown addresses alike; keep that enumeration-safe contract.

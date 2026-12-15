@@ -230,7 +230,6 @@ export async function roster(http,signal,roles,model,digest) {
   if (!selected?.available || selected.row.size>=totalmem()*0.7 || (digest && digest!==selected.row.digest))
     throw new Fault(409,"opc_local_failed");
   const choices=[{name:model,digest:selected.row.digest}],unavailable=[];
-  let light=selected.row;
   for (const {id,row,available} of inventory.values()) {
     if (id===model) continue;
     if (!available || row.size>=totalmem()*0.7) {
@@ -238,10 +237,8 @@ export async function roster(http,signal,roles,model,digest) {
       continue;
     }
     choices.push({name:id,digest:row.digest});
-    if (row.details.family && row.details.family===selected.row.details.family && row.size<light.size)
-      light=row;
   }
-  return {choices,unavailable,recommended:Object.fromEntries(roles.map(k=>[k,["sales","finance"].includes(k)?light.name:model]))};
+  return {choices,unavailable,recommended:Object.fromEntries(roles.map(k=>[k,model]))};
 }
 
 export function approveTeam(job,body) {

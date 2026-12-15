@@ -4,7 +4,7 @@ import {join} from "node:path";
 import {randomUUID} from "node:crypto";
 import {mkdtempSync,rmSync} from "node:fs";
 import {openLocalCompany} from "./opc-store.mjs";
-import {videoSource,observe,companySearch} from "./opc-departments.mjs";
+import {roster,videoSource,observe,companySearch} from "./opc-departments.mjs";
 
 beforeEach(()=>{
   const memory=vi.spyOn(process,"availableMemory").mockReturnValue(1024**3);
@@ -1842,4 +1842,12 @@ it.each([true,false])("pins original skill consent on a measured follow-up (opt 
   const next=(await store.run(follow)).data;
   expect(next.objective.skill?.digest).toBe(skip?undefined:explicit.digest);
   expect(calls.at(-1).data.skillReference).toBe(skip?undefined:explicit.excerpt);
+});
+
+it("keeps the chosen local model even if its family offers a smaller model",async()=>{
+  const models=[model,small].map((name,index)=>({name,model:name,size:index?3000:9000,
+    digest:String(index+1).repeat(64),details:{format:"gguf",family:"qwen"}}));
+  const result=await roster(async()=>Response.json({models}),undefined,["sales","finance","other"],model);
+  expect(result.choices.map(c=>c.name)).toEqual([model,small]);
+  expect(result.recommended).toEqual({sales:model,finance:model,other:model});
 });

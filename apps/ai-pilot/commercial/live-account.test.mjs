@@ -482,7 +482,7 @@ test("billing uses hosted approval, a separate portal session and the existing b
   client.startDevice = async () => ({ code, secret });
   client.pollDevice = async (data) => {
     assert.deepEqual(data, { email, code, secret });
-    return approved ? { accountToken: email, receipt } : null;
+    return approved ? { accountToken: email, user: { id: "a", email }, receipt } : null;
   };
   client.signOut = async token => { signedOut.push(token); };
   const { origin, post } = await serve();
@@ -498,7 +498,15 @@ test("billing uses hosted approval, a separate portal session and the existing b
   assert.equal(waiting.headers.has("set-cookie"), false);
   assert.deepEqual(await waiting.json(), { pending: true });
   approved = true;
+  const profileLookup = client.me;
+  client.me = async () => { throw new ControlPlaneError("network_unavailable"); };
+  const first = await poll();
+  assert.equal(first.status, 200);
+  // The first response may have been lost before the browser stored its cookies.
   const success = await poll();
+  assert.equal(success.headers.getSetCookie()[0].split(";")[0], first.headers.getSetCookie()[0].split(";")[0]);
+  assert.deepEqual(signedOut, []);
+  client.me = profileLookup;
   assert.deepEqual(await success.json(), { ok: true });
   const [session, expired] = success.headers.getSetCookie();
   assert.match(expired, /billing-approval=.*Max-Age=0/);

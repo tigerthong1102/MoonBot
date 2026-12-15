@@ -391,7 +391,9 @@ function createAccount(
         } else login = await client.verifyOTP(body.email, body.otp);
         const { accountToken, receipt } = login;
         try {
-          const user = await identify(accountToken);
+          // pollDevice already verified the email and matched the requested account.
+          // A second network lookup here could revoke a recoverable approval on timeout.
+          const user = device ? login.user : await identify(accountToken);
           s.ledger.tx(() => {
             if (config.owners instanceof SandboxInvitations && user.id !== config.admin)
               config.owners.accept(user, body.email);

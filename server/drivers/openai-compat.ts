@@ -7,7 +7,7 @@ import { titleCaseModelId, type ModelCatalog, type ProviderDriver } from "../con
 import { onWorkspaceServer, operatorEnvKey } from "../credential-env.ts";
 import { isLoopback } from "../provider-key-check.ts";
 import { isGlmOrigin } from "../../shared/glm-provider.ts";
-import { idsFromModelsPayload, lmStudioV1Catalog } from "./local-inject.ts";
+import { directHostApiKey, idsFromModelsPayload, lmStudioV1Catalog } from "./local-inject.ts";
 import { isContextName, isOllama, pickedName, serveWithWindow } from "./ollama-context.ts";
 import { isOllamaServer, OLLAMA_PLACEHOLDER_KEY, ollamaOrigin, ollamaUnavailable, onOllamaPort, probeOllama, thinkingEffort, type OllamaModel, type OllamaStatus } from "./ollama.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
@@ -245,8 +245,9 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
     const directCatalog = desktopHost && desktopHost.id !== "ollama" && !config.managedModels && !config.model;
     // An instance naming its own key variable reads only that one: the workspace key must not reach its host.
     const ownKeyVariable = config.apiKeyEnv !== DEFAULT_KEY_ENV;
-    const savedKey =
-      config.key ??
+    const savedKey = config.key ?? (desktopHost
+      ? await directHostApiKey(desktopHost, { ...process.env, ...input.environment })
+      : undefined) ??
       input.environment[config.apiKeyEnv] ??
       (ownKeyVariable ? undefined : input.environment[DEFAULT_KEY_ENV]) ??
       operatorEnvKey(config.apiKeyEnv) ??

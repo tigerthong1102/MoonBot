@@ -91,11 +91,20 @@ it.each(localHosts().filter(h => h.id !== "ollama"))("uses the direct $label cha
   addDesktopLocals(map);
   const [instanceId, entry] = Object.entries(map).find(([, entry]) => entry.displayName === host.label)!;
   const calls: string[] = [];
+  const environment: Record<string, string> = { OPENAI_COMPAT_API_KEY: "unrelated" };
+  if (host.apiKeyEnv) {
+    environment[host.apiKeyEnv] = "fixture";
+    expect(entry.config).not.toHaveProperty("key");
+  }
   let online = true;
   const bodies: Record<string, unknown>[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url, init) => {
     calls.push(String(url));
     if (!online) return new Response(null, { status: 503 });
+    if (String(url).endsWith("/health")) return Response.json({ ready: true, model_loaded: true, engine_type: "mlx", model_lifecycle: {} });
+    const auth = new Headers(init?.headers).get("authorization");
+    if (host.apiKeyEnv && auth !== "Bearer fixture") return new Response(null, { status: 401 });
+    if (auth === "Bearer unrelated") return new Response(null, { status: 403 });
     if (String(url).endsWith("/api/v1/models")) return Response.json({ models: [
       { type: "llm", key: "qwen", loaded_instances: [{ config: { context_length: 24576 } }] },
       { type: "embedding", key: "embedding" },
@@ -110,7 +119,7 @@ it.each(localHosts().filter(h => h.id !== "ollama"))("uses the direct $label cha
   }));
   const instance = await OpenAICompatDriver.create({
     instanceId, displayName: host.label, enabled: true,
-    config: OpenAICompatDriver.decodeConfig(entry.config), environment: {},
+    config: OpenAICompatDriver.decodeConfig(entry.config), environment,
   });
   const recorder = recordEvents(instance.adapter);
   try {

@@ -231,6 +231,32 @@ export function idsFromModelsPayload(payload: unknown, ownedBy?: string): string
   });
 }
 
+async function rapidMlxKey(host: LocalHost, env: Record<string, string | undefined>, fetchImpl: typeof fetch, signal: AbortSignal, response: Response) {
+  if (response.status !== 401 || !env.RAPID_MLX_API_KEY) return undefined;
+  const healthResponse = await fetchImpl(`${anthropicBaseUrl(host)}/health`, { signal, redirect: "manual" });
+  if (!healthResponse.ok) return undefined;
+  const health: unknown = await healthResponse.json();
+  if (!health || typeof health !== "object" || Array.isArray(health)) return undefined;
+  const row = health as Record<string, unknown>;
+  if (typeof row.ready !== "boolean" || typeof row.model_loaded !== "boolean" ||
+      typeof row.engine_type !== "string" || !("model_lifecycle" in row)) return undefined;
+  return hostApiKey(host, env);
+}
+
+export async function directHostApiKey(host: LocalHost, env: Record<string, string | undefined>, fetchImpl: typeof fetch = fetch) {
+  if (host.id !== "rapid_mlx") return hostApiKey(host, env);
+  if (env.RAPID_MLX_API_KEY) {
+    try {
+      const signal = AbortSignal.timeout(1200);
+      const response = await fetchImpl(host.baseUrl + "/models", { signal, redirect: "manual" });
+      await response.body?.cancel();
+      const key = await rapidMlxKey(host, env, fetchImpl, signal, response);
+      if (key) return key;
+    } catch {}
+  }
+  return host.apiKey ?? "local";
+}
+
 async function timedJson(
   url: string,
   env: Record<string, string | undefined>,
@@ -247,17 +273,12 @@ async function timedJson(
       ...(rapidMlx ? { redirect: "manual" as const } : { headers: { Authorization: `Bearer ${hostApiKey(host, env)}` } }),
     });
     if (rapidMlx && response.status === 401 && env.RAPID_MLX_API_KEY) {
-      const healthResponse = await fetchImpl(`${anthropicBaseUrl(host)}/health`, { signal: controller.signal, redirect: "manual" });
-      if (!healthResponse.ok) return null;
-      const health: unknown = await healthResponse.json();
-      if (!health || typeof health !== "object" || Array.isArray(health)) return null;
-      const row = health as Record<string, unknown>;
-      if (typeof row.ready !== "boolean" || typeof row.model_loaded !== "boolean" ||
-          typeof row.engine_type !== "string" || !("model_lifecycle" in row)) return null;
+      const key = await rapidMlxKey(host, env, fetchImpl, controller.signal, response);
+      if (!key) return null;
       response = await fetchImpl(url, {
         signal: controller.signal,
         redirect: "manual",
-        headers: { Authorization: `Bearer ${env.RAPID_MLX_API_KEY}` },
+        headers: { Authorization: `Bearer ${key}` },
       });
     }
     if (!response.ok) return null;

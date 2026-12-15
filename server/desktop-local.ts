@@ -28,7 +28,7 @@ export function addDesktopLocals(map: InstanceConfigMap) {
     const catalog = host.id === "ollama" || host.id === "lmstudio" ? host.id : undefined;
     map[id] = {
       driver: "openai-compat", displayName: host.label, access: "custom",
-      config: { url: host.baseUrl, ...(catalog ? { catalog } : {}), key: host.apiKey ?? "local", provider: "" },
+      config: { url: host.baseUrl, ...(catalog ? { catalog } : {}), ...(host.apiKeyEnv ? {} : { key: host.apiKey }), provider: "" },
     };
   }
 }

@@ -4,10 +4,10 @@ import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
 import { companyText } from "./opc-copy.js";
 
-export function installCompany({el,api,owner,locale,localOnly=false,privateProfile=false}) {
+export function installCompany({el,api,owner,locale,localOnly=false,privateProfile=false,goalView,goalText,localModelPicker}) {
   const panel = el("opc"), content = el("opcContent"), notice = el("opcStatus");
   const label = companyText(locale);
-  const t = key => (privateProfile && label(key+"Private")) || (localOnly && label(key+"Local")) || label(key);
+  const t = key => (localOnly && goalText?.(locale,key)) || (privateProfile && label(key+"Private")) || (localOnly && label(key+"Local")) || label(key);
   el("opcTitle").textContent = t("title");
   let generation = 0, access, pending = false;
   function reset(mode) {
@@ -144,6 +144,32 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
     cashError.setAttribute("role","alert");
     sheet.append(cash,cashError);
     optional.append(node("p",t("cashHelp")),node("pre","2026-01,VND,100000,130000\n2026-01-02,A1,in,50000\n2026-01-03,A2,ai,20000"),sheet);
+    if (privateProfile) {
+      const file=node("input");
+      file.type="file";
+      file.accept=".csv,.tsv";
+      const label=node("label",t("kenGoal.importCash"));
+      label.append(file);
+      optional.append(label);
+      file.onchange=async()=>{
+        const item=file.files[0];
+        if (!item) return;
+        const old=cash.value;
+        try {
+          if (item.size>72000 || !/\.(csv|tsv)$/i.test(item.name)) throw Error();
+          const text=await item.text();
+          if (file.files[0]!==item || old!==cash.value) return;
+          const report=reconcileCash(text,locale);
+          if (!report.text) {
+            cashError.textContent=t(report.error)+" · "+(report.delta??report.line);
+            return;
+          }
+          cash.value=text;
+          inputs.cashSource.value=item.name;
+          cashError.textContent=report.text;
+        } catch {cashError.textContent=t("opc_cash_invalid");}
+      };
+    }
     const resetConsent = () => { inputs.consent.checked = false; };
     let priorCustomer = inputs.customer.value.trim();
     inputs.customer.oninput = () => {
@@ -262,13 +288,14 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
     section.append(form);
     return section;
   }
-  function show(data) {
+  function show(data,goalDraft) {
     const {id,revision,profile,tasks,paused,history} = data;
     const scope = {id,revision};
     content.replaceChildren(button("back",list),node("h3",profile.name));
     const items=new Map();
     if (profile.revoked) content.append(node("p",t("revoked")));
     else content.append(founderToday(data,{node,button,t,locale,access,items}));
+    if (privateProfile && goalView && !profile.revoked) content.append(goalView(data,{node,t,request,locale,api,notice,show,goalDraft}));
     const confirmation = node("details");
     if (!profile.revoked && !paused && access === "pilot" && data.stale) {
       confirmation.append(node("summary",t("opc_stale")));
@@ -304,18 +331,18 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
         content.append(button(change,()=>request(change,scope)));
       }
       if (!paused) {
-        if (localOnly && !data.stale && !data.remaining?.length) {
+        if (localOnly && localModelPicker && !data.stale && !data.remaining?.length) {
           const kinds=["marketing","sales"].filter(kind=>readyFor(kind,profile) && !tasks.some(task=>task.kind===kind));
           if (kinds.length) {
-            const ai=node("details"), field=node("label",t("installedModel"));
-            const model=node("input");
-            model.placeholder="name:tag";
-            model.autocomplete="off";
-            model.spellcheck=false;
-            field.append(model);
-            ai.append(node("summary",t("useLocal")),node("p",t("localConsent")),field);
-            for (const kind of kinds) ai.append(button(kind+"AI",()=>request("localDraft",
-              {...scope,confirm:id,model:model.value.trim(),kind})));
+            const ai=node("details"),field=node("label",t("kenGoal.installedModel"));
+            const {select,refresh,status,selected}=localModelPicker({node,t,api});
+            field.append(select);
+            ai.append(node("summary",t("useLocal")),node("p",t("localConsent")),field,refresh,status);
+            const actions=kinds.map(kind=>button(kind+"AI",()=>request("localDraft",
+              {...scope,confirm:id,model:selected(),kind})));
+            ai.append(...actions);
+            ai.oninput=()=>{for (const action of actions) action.disabled=!selected();};
+            ai.oninput();
             content.append(ai);
           }
         }

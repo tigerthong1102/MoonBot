@@ -1,4 +1,5 @@
 import { accountOrigin } from "../electron/native-mobile-account.mjs";
+import { buildCompanyRenderer } from "./build-opc-renderer.mjs";
 import { personalInboxOrigin } from "../electron/startupbot-identity.mjs";
 
 export function packageInboxOrigin() {
@@ -15,6 +16,7 @@ export default async function beforePack({ packager }) {
     packager.config.extraMetadata = { ...packager.config.extraMetadata, startupbotMobileOrigin:mobile };
   }
   const { build } = await import("esbuild");
-  await build({ entryPoints: ["electron/opc-store.mjs"], outfile: "dist-electron/opc-store.mjs", platform: "node", format: "esm", bundle: true });
+  await build({ entryPoints: ["electron/opc-store.mjs"], outfile: "dist-electron/opc-store.mjs", platform: "node", format: "esm", external: ["./electron/native-text.cjs"], bundle: true });
+  await buildCompanyRenderer();
   if (origin) packager.config.extraMetadata = { ...packager.config.extraMetadata, startupbotInboxOrigin: origin };
 }

@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import * as XLSX from "xlsx";
+import { ControlPlaneError } from "../../electron/control-plane-client.mjs";
 import { accountServer } from "../../apps/ai-pilot/commercial/account.mjs";
 import { inferenceFixture } from "../../apps/ai-pilot/commercial/inference-fixture.mjs";
 import { CHROME } from "../../server/browser/cdp/testing/real-chrome.ts";
@@ -15,6 +16,7 @@ it.skipIf(!CHROME)("local workbook, downloaded discrepancies, metered questions 
   const email = "a@example.test";
   const origin = "https://account.example.test";
   const issuer = {
+    async startDevice() { throw new ControlPlaneError("not_found", 404); },
     requestOTP: async (value) => expect(value).toBe(email),
     async verifyOTP(value, code) {
       expect([value, code]).toEqual([email, "12345678"]);
@@ -22,7 +24,7 @@ it.skipIf(!CHROME)("local workbook, downloaded discrepancies, metered questions 
     },
     me: async () => ({ id: "a", email }),
   };
-  const server = accountServer(s, { origin, owners: ["a", "b"], admin: "admin" }, {}, ai, issuer);
+  const server = accountServer(s, { origin, accounts: "https://issuer.example.test", owners: ["a", "b"], admin: "admin" }, {}, ai, issuer);
   const target = { key: "temp:commercial-excel", session: "commercial-excel" };
   async function tool(name, args = {}) {
     const result = await real.call(target, "agent_browser_" + name, args);

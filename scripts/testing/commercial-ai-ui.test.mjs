@@ -438,6 +438,7 @@ it("keeps the requested email pinned until the customer chooses another and hand
     if (path === "/plans") return Response.json({ plans: items });
     if (path === "/account") return Response.json({ error: "signed_out" }, { status: 401 });
     sent.push([path, JSON.parse(init.body).email]);
+    if (path === "/device/start") return Response.json({ legacy: true });
     return path === "/login"
       ? Response.json({ error: "invalid_otp" }, { status: 400 })
       : Response.json({ ok: true });
@@ -464,9 +465,11 @@ it("keeps the requested email pinned until the customer chooses another and hand
   submit();
   await vi.waitFor(() => expect(otp.required).toBe(true));
   expect(sent).toEqual([
+    ["/device/start", "one@example.org"],
     ["/otp", "one@example.org"],
     ["/login", "one@example.org"],
     ["/otp", "one@example.org"],
+    ["/device/start", "two@example.org"],
     ["/otp", "two@example.org"],
   ]);
 });

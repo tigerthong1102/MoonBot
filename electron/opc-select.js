@@ -36,6 +36,7 @@ export function companySelect(label,options=[],value="",disabled=false) {
     disabled=locked;
     render();
   };
+  host.setLabel=next=>{label=next;render();};
   host.lock=()=>{
     value=host.value;
     disabled=true;

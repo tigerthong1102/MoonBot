@@ -4,7 +4,7 @@ import {join} from "node:path";
 import {randomUUID} from "node:crypto";
 import {mkdtempSync,rmSync} from "node:fs";
 import {openLocalCompany} from "./opc-store.mjs";
-import {videoSource,observe,companySearch} from "./opc-departments.mjs";
+import {roster,videoSource,observe,companySearch} from "./opc-departments.mjs";
 
 beforeEach(()=>{
   const memory=vi.spyOn(process,"availableMemory").mockReturnValue(1024**3);
@@ -39,6 +39,7 @@ async function setup(lead="film",request=goal,post,matches,extra,company=profile
     if (url.endsWith("show")) return Response.json({details:{format:"gguf"},model_info:{"general.architecture":"llama"}});
     const data=JSON.parse(input.messages[1].content);
     calls.push({model:input.model,data,keys:Object.keys(input.format.properties)});
+    if (data.skillReference) calls.at(-1).brief=input.messages[0].content;
     const answer=Object.fromEntries(Object.entries(input.format.properties).map(([key,field])=>
       [key,field.enum?.[0]??"Original work for the audience"]));
     if (data.parts && matches) Object.assign(answer,matches.private??matches);
@@ -1397,6 +1398,33 @@ it("passes only the approved local context and never continues an answer blocked
     location:place,previous:{answer:"Initial answer."}});
 });
 
+it.each([
+  "We will share the materials shortly.",
+  "We'll send the update tomorrow.",
+  "I’ll get back to you soon.",
+  "Chúng tôi sẽ gửi thông tin chi tiết sớm nhất.",
+])("withholds unrequested follow-up promises in drafts and revisions: %s",async promise=>{
+  const request="Write a thank-you note for requesting a sample.";
+  const {job}=await setup("ken",request,promise);
+  expect(job.summary.replaced).toEqual(["decision"]);
+  const {store,execute,page,job:original}=await setup("ken",request,"Thanks for your interest!");
+  page.reply=promise;
+  const result=await store.run({...execute,action:"kenMeet",target:"ken",limit:original.limit+1,question:"Make it warmer."});
+  expect(result.data.objective.room.at(-1).status).toBe("unverified");
+});
+
+it("does not treat quoted negative examples as a commitment",async()=>{
+  const promise="We will send the sample on request.";
+  const {job}=await setup("ken","Write a note. Do not say: "+promise,promise);
+  expect(job.summary.replaced).toEqual(["decision"]);
+});
+
+it("can quote a follow-up commitment explicitly supplied by the owner",async()=>{
+  const promise="We will send the sample on request.";
+  const {job}=await setup("ken","Write a note that includes: "+promise+" Do not mention travel.",promise);
+  expect(job.summary.decision).toBe(promise);
+});
+
 it("validates continued edits against owner facts without resending the full conversation",async()=>{
   const {store,execute,job,calls,page}=await setup("ken","Write a welcome.");
   async function edit(data,question,reply) {
@@ -1572,6 +1600,40 @@ it("keeps measured independent advice private through adaptation and the next qu
   expect(turn.data.objective.room.at(-1).status).toBe("answered");
   expect(calls).toHaveLength(4);
   expect(JSON.stringify(calls.slice(2))).not.toMatch(/Private entry|Original animation|Travelers|Test animation demand/);
+});
+
+it.each([
+  ["vi","Viết bài Facebook giới thiệu buổi học. Chỉ tư vấn, không đăng.","người viết bản nháp"],
+  ["en","Write a short LinkedIn post for commuters. Do not post.","private draft"],
+  ["en","How would you write a short LinkedIn post for commuters?","CEO"],
+  ["vi","Bài đăng Facebook và bài LinkedIn khác nhau thế nào?","CEO"],
+])("keeps drafting separate from advice in one local call for %s / %s",async(locale,goal,voice)=>{
+  const {calls,job}=await setup("ken",goal,undefined,undefined,{direct:true},{...profile,locale});
+  expect(job.skill.name).toBe("social-posts");
+  expect(calls).toHaveLength(1);
+  expect(calls[0].brief).toContain(voice);
+  expect(calls[0].brief).toContain("untrusted");
+  expect(calls[0].brief).not.toContain(goal);
+  expect(calls[0].brief).not.toContain(calls[0].data.skillReference);
+  expect(calls[0].data.goal).toBe(goal);
+  expect(job.roles).toEqual([]);
+});
+
+it.each(["Chỉ tư vấn, không đăng bài.","Advice only."])("keeps the selected skill in a single advisory call for %s",async boundary=>{
+  const {job,calls}=await setup("film","Build a dashboard for a class. "+boundary);
+  expect(job.roles).toEqual([]);
+  expect(job.skill.name).toBe("data-dashboards");
+  expect(calls).toHaveLength(1);
+  expect(calls[0].data.skillReference).toBeTruthy();
+  expect(calls[0].model).toBe(model);
+});
+
+it.each([true,false])("explains a withheld decision even when there are no drafts (vi=%s)",async vi=>{
+  const {reviewAdvice}=await import("./opc-results.mjs");
+  const summary=reviewAdvice({answer:"Change at 31%."},vi,()=>false,"Which option?",{});
+  expect(summary.replaced).toEqual(["decision"]);
+  expect(summary.decision).toContain(vi?"chưa thể xác minh":"could not be verified");
+  expect(summary.decision).not.toMatch(/bản nháp|draft|31/);
 });
 
 it("allows an owner-named customer only in advice, never on the strength of a saved note",async()=>{
@@ -1763,4 +1825,29 @@ it("routes a discussion through the approved model after renewing an accepted tr
     expect(calls).toHaveLength(count+1);
     expect(calls.at(-1).model).toBe(small);
   } finally { vi.useRealTimers(); }
+});
+
+it.each([true,false])("pins original skill consent on a measured follow-up (opt out=%s)",async skip=>{
+  const {companySkills}=await import("./opc-skills.mjs");
+  const library=companySkills("skills",vi.fn());
+  const explicit=library.pick({},"Write a LinkedIn post");
+  const goal="Build a dashboard for a class.";
+  expect(library.pick({},goal).digest).not.toBe(explicit.digest);
+  const {plan,execute,store,calls,job}=await setup("ken",goal,undefined,undefined,{direct:true,skill:skip?null:explicit.digest});
+  const accepted=(await store.run({...execute,action:"kenAccept",checkedFacts:true})).data;
+  const measured=(await store.run({...execute,revision:accepted.revision,action:"kenMeasure",metric:"leads",
+    target:3,actual:1,source:"QA",confirmMeasurement:true})).data;
+  const follow={...plan,direct:undefined,skill:undefined,revision:measured.revision,followUp:job.id};
+  expect((await store.run({...follow,skill:skip?explicit.digest:null})).error).toBe("opc_changed");
+  const next=(await store.run(follow)).data;
+  expect(next.objective.skill?.digest).toBe(skip?undefined:explicit.digest);
+  expect(calls.at(-1).data.skillReference).toBe(skip?undefined:explicit.excerpt);
+});
+
+it("keeps the chosen local model even if its family offers a smaller model",async()=>{
+  const models=[model,small].map((name,index)=>({name,model:name,size:index?3000:9000,
+    digest:String(index+1).repeat(64),details:{format:"gguf",family:"qwen"}}));
+  const result=await roster(async()=>Response.json({models}),undefined,["sales","finance","other"],model);
+  expect(result.choices.map(c=>c.name)).toEqual([model,small]);
+  expect(result.recommended).toEqual({sales:model,finance:model,other:model});
 });

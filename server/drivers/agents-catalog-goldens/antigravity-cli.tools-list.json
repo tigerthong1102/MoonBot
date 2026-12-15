@@ -756,6 +756,14 @@
                       "type": "string",
                       "maxLength": 60
                     },
+                    "modelWorkload": {
+                      "type": "string",
+                      "enum": [
+                        "routine",
+                        "analysis",
+                        "critical"
+                      ]
+                    },
                     "modelSelection": {
                       "type": "object",
                       "additionalProperties": false,

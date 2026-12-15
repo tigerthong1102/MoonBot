@@ -139,3 +139,41 @@ it("lets StartupBot read the unread notifications and mark finished work read, n
     await fixture.close();
   }
 }, 180_000);
+
+it("Ken proposes individual models from the connected account before creating specialists", async () => {
+  const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "hang" });
+  const get = async (path: string) => (await fetch(fixture.info.url + path)).json() as Promise<any>;
+  try {
+    const [ken] = (await get("/api/bots")).bots;
+    await runControlOmb(["send", "--bot", ken.id, "--text", "Build a team to review assumptions and format reports.", "--url", fixture.info.url]);
+    await expect.poll(() => existsSync(fixture.fixtureDumpPath), { timeout: 30_000 }).toBe(true);
+    const { systemPrompt, mcpConfig } = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8"));
+    expect(systemPrompt).toContain("modelWorkload");
+    const agents = mcpConfig.mcpServers.agents;
+    const plan = await callTool(agents, "propose_team_setup", {
+      reason: "Review the assumptions independently, then format the checked report.",
+      operations: ["critical", "routine"].map((modelWorkload, index) => ({
+        action: "create", key: "role" + index,
+        fields: { name: index ? "Formatter" : "Reviewer", title: "Specialist",
+          soul: index ? "Format verified reports." : "Check assumptions and evidence.", modelWorkload },
+      })),
+    });
+    expect(plan.error).toBeUndefined();
+    expect(plan.result?.isError, plan.result?.content?.[0]?.text).toBeFalsy();
+    const { bots } = await get("/api/bots");
+    expect(bots).toHaveLength(1);
+    const card = bots[0].messages.find((m: any) => m.card?.teamSetupRequest)?.card;
+    expect(card?.teamSetupRequest.operations).toHaveLength(2);
+    const { instances } = await get("/api/instances");
+    const active = instances.find((i: any) => i.instanceId === ken.modelSelection.instanceId);
+    const supported = active.models.options.filter((o: any) => !o.needsCliUpdate && !o.orgBlocked);
+    for (const {fields} of card.teamSetupRequest.operations) {
+      expect(fields.modelSelection.instanceId).toBe(active.instanceId);
+      expect(supported.map((o: any) => o.id)).toContain(fields.modelSelection.model);
+      expect(fields).not.toHaveProperty("modelWorkload");
+    }
+    expect(card.teamSetupRequest.operations[1].fields.modelSelection.model).toBe(active.models.default);
+  } finally {
+    await fixture.close();
+  }
+}, 90_000);

@@ -291,7 +291,7 @@ export function localObjectives(http,execute,skillRoot) {
           if (businessType) {
             sharedBusinessType = businessType;
             data = {...data,businessType};
-            system += " " + businessGuidance;
+            system += " " + businessGuidance(record.profile);
           }
         }
         const messages=objective.autoTeam?[{role:"system",content:system+usageRules(language,keys)},

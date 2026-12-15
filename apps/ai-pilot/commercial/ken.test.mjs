@@ -365,6 +365,8 @@ test("Ken uses a business type only from the approved record when explicitly inc
   const [system,user]=calls[0].body.messages;
   assert.deepEqual(JSON.parse(user.content),{goal:profile.goal,businessType:profile.businessLabel});
   assert.match(system.content,/businessType as context only/);
+  assert.match(system.content,/quote businessType exactly/);
+  assert.doesNotMatch(system.content,/Ceramic restoration|Private product|Private audience/);
 });
 
 for (const [businessLabel,includeBusinessType,reply,status] of [

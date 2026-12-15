@@ -593,6 +593,8 @@ it("the CEO reads the approved custom business type without sharing it with unre
   const [system,user]=calls[0].messages;
   expect(JSON.parse(user.content)).toMatchObject({businessType:"Heirloom restoration",goal:start.goal});
   expect(system.content).toContain("businessType as context only");
+  expect(system.content).toContain("quote businessType exactly");
+  expect(system.content).not.toContain("Heirloom restoration");
   expect(JSON.stringify(calls.slice(1))).not.toContain("Heirloom restoration");
 });
 
@@ -603,4 +605,14 @@ it.each([
   const {store,start}=await setup(i=>i===0?{...proposal,assignment}:replies[i],undefined,
     {...profile,template:"custom",businessLabel:"3D printing"});
   expect((await store.run(start)).data.objective.status).toBe(status);
+});
+
+it.each(["unknown","realEstate"])("uses localized categories and avoids guessing an unspecified business · %s",async template=>{
+  const {store,calls,start}=await setup(undefined,undefined,{...profile,template});
+  expect((await store.run(start)).data.objective.status).toBe("review");
+  const [system,user]=calls[0].messages;
+  expect(JSON.parse(user.content).businessType).toBe(template);
+  expect(system.content).toContain("Localize the business category");
+  expect(system.content).toContain("If unknown, do not infer it");
+  expect(system.content).not.toContain("quote businessType exactly");
 });

@@ -5639,7 +5639,7 @@
   "kenGoal.experiment.offers.commission0": "Pour quel projet de film sur mesure souhaitez-vous un devis ?",
   "kenGoal.experiment.offers.commission1": "Pour quel format de film devons-nous préparer une estimation ?",
   "kenGoal.experiment.invitation": "Modifier uniquement l'invitation. Compter les demandes spécifiques d'estimation.",
-  "kenGoal.experiment.change.pitch": "Conserver le même public. Comparer une introduction générale avec une invitation précise à demander une proposition. Compter les réponses qualifiées à visibilité égale.",
+  "kenGoal.experiment.change.pitch": "Conserver le même public. Modifier seulement l’invitation à demander une proposition. Compter les réponses qualifiées à visibilité égale.",
   "kenGoal.experiment.change.audience": "Garder la proposition fixe. Comparer deux segments d'acheteurs à visibilité égale et compter les demandes qualifiées.",
   "kenGoal.experiment.change.opening": "Modifier uniquement l'accroche d'ouverture. Comparer les vues sur des fenêtres de temps égales.",
   "kenGoal.experiment.change.title": "Garder le contenu fixe. Comparer deux titres à visibilité égale.",

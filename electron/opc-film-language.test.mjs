@@ -16,12 +16,12 @@ it.each(Object.keys(languages))("uses the %s catalog for film reviews without al
     expect(draft.deliverable).toBe("A\nB\nC\nD");
     expect(draft.basis).toBe(text("businesses."+business));
     expect(draft.next).toBe(text("tests."+business));
-    const buyer=buyerReview(draft,locale);
+    const buyer=buyerReview(locale);
     for(const risk of ["rights","fit","cost"]) {
-      const review=buyer.resolve({risks:risk});
-      expect(review.decision).toBe(draft.next);
+      const review=buyer.resolve({risks:risk,decision:"Check audience fit.",next:"Review the evidence."});
+      expect(review.decision).toBe("Check audience fit.");
       expect(review.risks).toBe(text("risks."+risk));
-      expect(review.next).toBe([text("follow."+business),text("wait"),text("cash")].join(" "));
+      expect(review.next).toBe(["Review the evidence.",text("cash")].join(" "));
     }
     for (const review of ["rights","audience","brief"]) {
       const edited=await produceShort(async()=>({review}),{locale},undefined,draft.film,"pitch");

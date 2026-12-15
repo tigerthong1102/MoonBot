@@ -133,6 +133,25 @@ it("rejects oversized UTF-8 before reserving a send and accepts an edit at the b
   expect(f.generations).toHaveLength(1);
 });
 
+it("shows the same bare reply in a second native session without a second generation", async () => {
+  const view = await login();
+  const prompt = "What currency does that country use? One English word only.";
+  Object.assign(f.behavior, { firstText: "Yen", lastText: "." });
+  expect(await app.run("send", message(view, prompt))).toEqual({ ok: true });
+  const current = await app.run("read", { threadId: view.id });
+  expect(current.messages.map((m) => m.text)).toEqual([prompt, "Yen"]);
+  app.dispose();
+  const phone = nativeAccount(origin, notify, (url, init) => fetch(f.url + url.slice(origin.length), init));
+  try {
+    expect(await phone.run("code", { email })).toEqual({ ok: true });
+    expect(await phone.run("login", { otp: "12345678", save: true })).toEqual({ ok: true });
+    expect((await phone.run("read", { threadId: view.id })).messages).toEqual(current.messages);
+    expect(f.generations).toHaveLength(1);
+  } finally {
+    phone.dispose();
+  }
+});
+
 it("reuses the identical send ID after a lost receipt without a second generation", async () => {
   const view = await login();
   loseResponse = true;

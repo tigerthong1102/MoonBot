@@ -22,7 +22,6 @@ const secret = randomBytes(32).toString("base64url");
 let home = "";
 let base = "";
 let child: ChildProcess;
-let log = "";
 let owner = "";
 let connector: ReturnType<typeof createComputerSharing> | undefined;
 const proxies: ChildProcess[] = [];
@@ -132,8 +131,7 @@ process.env.FAKE_CLAUDE_VERSION = "2.1.284";
 if (process.argv[2] !== "--version") { process.env.FAKE_CLAUDE_DUMP = ${JSON.stringify(join(home, "turns"))} + "/" + process.pid + ".json"; process.env.FAKE_CLAUDE_TEXT_DUMP = ${JSON.stringify(join(home, "one-shot.json"))}; process.env.FAKE_CLAUDE_MODE = "hang"; process.env.FAKE_CLAUDE_FINISH_GATE = ${JSON.stringify(join(home, "turns"))} + "/" + process.pid + ".finish"; }
 await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-claude-cli.ts")).href)});
 `, { mode: 0o755 });
-  // No `features` block: the maintainer flag is off, as on every Cloud home.
-  writeFileSync(join(dataDir, "config.json"), JSON.stringify({ instances: {
+  writeFileSync(join(dataDir, "config.json"), JSON.stringify({ features: { skillsLibrary: false }, instances: {
     ...Object.fromEntries(["codex", "cursor", "githubCopilot", "openaiCompat", "qwen", "hermes", "pi"].map((id) => [id, { driver: "not-a-real-driver" }])),
     claude: { driver: "claudeAgent", displayName: "Claude", environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-cloud" }, config: { cli } },
     // A model that uses the Mac, asks a question, and uses it again once the
@@ -169,15 +167,25 @@ async function boot() {
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
+  let log = "";
   child.stdout?.on("data", (chunk) => { log += chunk; });
   child.stderr?.on("data", (chunk) => { log += chunk; });
-  const deadline = Date.now() + 20_000;
-  for (;;) {
-    if (child.exitCode !== null) throw new Error(`the Cloud home exited:\n${log}`);
-    try { if ((await fetch(`${base}/api/health`)).ok) break; } catch {}
-    if (Date.now() > deadline) throw new Error(`the Cloud home did not start:\n${log}`);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+  const budget = hostTimeout(20_000);
+  const signal = AbortSignal.timeout(budget);
+  const deadline = performance.now() + budget;
+  while (!signal.aborted && performance.now() < deadline) {
+    if (child.exitCode !== null || child.signalCode !== null) throw new Error(`the Cloud home exited:\n${log}`);
+    try {
+      const response = await fetch(`${base}/api/health`, { signal, headers: { connection: "close" } });
+      const health = await response.json() as { app?: string; pid?: number };
+      if (response.ok && health.app === "openmausbot" && (health.pid === undefined || health.pid === child.pid) &&
+          !signal.aborted && performance.now() < deadline) return;
+    } catch {
+      if (signal.aborted) break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, Math.min(100, Math.max(0, deadline - performance.now()))));
   }
+  throw new Error(`the Cloud home did not start within ${budget}ms:\n${log}`);
 }
 
 afterAll(async () => {

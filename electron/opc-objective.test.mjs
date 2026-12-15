@@ -3,7 +3,12 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {mkdtempSync,rmSync} from "node:fs";
 import {openLocalCompany} from "./opc-store.mjs";
-import {afterEach,expect,it} from "vitest";
+import {afterEach,beforeEach,expect,it,vi} from "vitest";
+
+beforeEach(()=>{
+  const memory=vi.spyOn(process,"availableMemory").mockReturnValue(1024**3);
+  return ()=>memory.mockRestore();
+});
 
 const dirs=[],stores=[];
 afterEach(()=>{
@@ -560,6 +565,10 @@ it.each([
   ["vi","Gửi yêu cầu đến máy chủ thử nghiệm, rồi gọi cho khách."],
   ["vi","Lập danh sách rồi nhắn tin cho từng studio."],
   ["en","Call each customer and request permission to send a sample."],
+  ["en","Ask customers to confirm their bookings by email."],
+  ["en","Invite the clients to participate in the trial."],
+  ["vi","Liên hệ studio ảnh tại Huế để thử nghiệm đặt lịch."],
+  ["vi","Nhờ các học viên xác nhận lịch."],
 ])("requires an internal alternative before accepting an outreach instruction in %s",async (locale,deliverable)=>{
   const {store,plan,next,prompts}=await setup(n=>n===2?{deliverable,metric:"passed"}:{},{locale});
   const proposal=(await store.run({...plan,roles:["operations"]})).data;
@@ -576,6 +585,10 @@ it.each([
   "Send a fictional booking request to the local test endpoint and verify that conflicting slots are rejected.",
   "Call the mock API with a fictional booking.",
   "Record the result and do not call customers.",
+  "Check the booking log without asking clients to respond.",
+  "Do not ask customers to confirm their bookings.",
+  "Đối chiếu nội bộ, không liên hệ studio.",
+  "Kiểm tra hồ sơ, không nhờ học viên phản hồi.",
   "Check for duplicate requests without calling customers.",
   "Gửi yêu cầu đặt lịch đến máy chủ thử nghiệm.",
   "Dùng dữ liệu mẫu, không gọi cho khách.",
@@ -629,11 +642,69 @@ it("rejects unexpected generated assignments instead of treating them as verifie
   expect(outcome.plan).toBeUndefined();
 });
 
+const ownerCosts={unit:"VND",reviewMinutes:12,correctionMinutes:3,manualMinutesPerOutcome:10,
+  hourlyRate:120000,startupBotAllocation:2000,aiSubscriptionAllocation:0,infrastructure:3000,tools:0};
+
+it("uses all matching attempts, survives encrypted reopen and erases summaries on revocation",async()=>{
+  const {store,plan,next,session,prompts}=await setup();
+  let revision=plan.revision;
+  for (let i=0;i<8;i++) {
+    const proposal=(await store.run({...plan,revision,goal:i===1?"Another project":plan.goal})).data;
+    let done=proposal;
+    if (i!==2) {
+      const review=(await store.run(next(proposal))).data;
+      done=(await store.run({...next(review,i===0 || i===7?"kenAccept":"kenReject"),checkedFacts:true})).data;
+    }
+    if (i===7) {
+      expect(done.goalUsage).toMatchObject({accepted:2,rejected:4,abandoned:1,failed:0,unknown:0,
+        calls:25,input:250,output:125,incomplete:false});
+      expect(done.previousGoals).toHaveLength(5);
+      const command={...next(done,"kenCost"),...ownerCosts,accepted:99,goalUsage:{accepted:99}};
+      for(const invalid of [{reviewMinutes:null},{tools:-1},{hourlyRate:0.01},{unit:"?"},{objective:"other"}])
+        expect((await store.run({...command,...invalid})).error).toBe("opc_invalid");
+      const charged=(await store.run(command)).data;
+      expect(charged.objective.costReview.estimate).toMatchObject({total:35000,perAccepted:17500,
+        manualCost:20000,estimatedMinutesSaved:5,estimatedSavingsPerOutcome:2500});
+      expect((await store.run(command)).error).toBe("opc_changed");
+      expect(prompts).toHaveLength(29);
+      const reopened=await session();
+      const restored=(await reopened.run({action:"read",id:plan.id})).data;
+      expect(restored.objective.costReview).toEqual(charged.objective.costReview);
+      expect(restored.goalUsage).toEqual(charged.goalUsage);
+      const edited=(await reopened.run({action:"replace",id:plan.id,revision:restored.revision,
+        profile:{...profile,product:"New pricing"}})).data;
+      expect(edited.previousGoals[0].costReview.estimate.total).toBe(35000);
+      expect(edited.olderGoalUsage).toBeDefined();
+      expect(JSON.stringify(edited.olderGoalUsage)).not.toContain(plan.goal);
+      const revoked=(await reopened.run({action:"revoke",id:plan.id,confirm:plan.id,revision:edited.revision})).data;
+      expect(revoked.olderGoalUsage).toBeUndefined();
+      expect(revoked.previousGoals).toBeUndefined();
+      expect(revoked.goalUsage).toBeUndefined();
+    } else revision=(await store.run(next(done,"kenDiscard"))).data.revision;
+  }
+});
+
+it("withholds a unit estimate when a prior attempt has no usage receipt",async()=>{
+  const {store,plan,next,prompts}=await setup(n=>{if (n===2) throw Error("No response");});
+  const proposal=(await store.run(plan)).data;
+  const blocked=(await store.run(next(proposal))).data;
+  expect(blocked.goalUsage).toMatchObject({failed:1,calls:2,unknown:1});
+  const empty=(await store.run(next(blocked,"kenDiscard"))).data;
+  const retry=(await store.run({...plan,revision:empty.revision})).data;
+  const review=(await store.run(next(retry))).data;
+  const accepted=(await store.run({...next(review,"kenAccept"),checkedFacts:true})).data;
+  const saved=(await store.run({...next(accepted,"kenCost"),...ownerCosts,tools:null})).data;
+  expect(saved.goalUsage).toMatchObject({accepted:1,failed:1,calls:6,unknown:1});
+  expect(saved.objective.costReview.estimate).toMatchObject({knownSubtotal:35000,total:null,
+    perAccepted:null,estimatedSavingsPerOutcome:null,unknown:["incompleteUsage","tools"]});
+  expect(prompts).toHaveLength(6);
+});
+
 it.each([
   ["en","California requires an annual filing fee."],
   ["vi","Bạn phải nộp lệ phí đăng ký."],
 ])("withholds unsupported local rules from both the plan and the assigned worker · %s",async(locale,claim)=>{
-  const {store,plan,prompts}=await setup(n=>n===1?{lead:"operations"}:n===2?
+  const {store,plan,prompts}=await setup(n=>n===1?{intent:"produce",company:"use",tools:["operations"],reference:"none"}:n===2?
     {strategy:claim,operations:claim,questions:"What would change the decision?"}:{},{locale});
   const {id,confirm,revision,model}=plan;
   const place={country:"US",state:"California",city:"San Francisco",form:"LLC",operates:"Online"};

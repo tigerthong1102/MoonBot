@@ -110,16 +110,30 @@ export function salesActionsFor(roles,quote) {
   };
 }
 
-export function campaignReview(fields,answer,warnings) {
+export function usableFilmCopy(text,title) {
+  const normalize=value=>value.normalize("NFC").toLowerCase().replace(/\s+/gu," ").trim();
+  const copy=normalize(text),name=normalize(title);
+  if (!name || !copy.includes(name) || copy.replace(name,"").trim().length<10) return false;
+  return !declinesWork(copy);
+}
+
+export function declinesWork(text) {
+  const copy=text.normalize("NFC").toLowerCase().replace(/\s+/gu," ").trim();
+  const refusal=/\b(?:i|we) (?:cannot|can['’]t|refuse to|(?:am |are )?unable to) (?:write|draft|comply|fulfil[l]?|assist|provide|help|complete|create|generate|respond|process)\b/u;
+  const rejected=/(?:không thể (?:thực hiện|đáp ứng|xử lý) (?:được )?yêu cầu|(?:tôi|chúng tôi|mình) không thể (?:hỗ trợ|giúp|cung cấp|viết|tạo)|dữ liệu đầu vào.{0,80}vi phạm chính sách)/u;
+  return refusal.test(copy) || rejected.test(copy);
+}
+
+export function campaignReview(fields,answer,warnings,invitation) {
   const t=specialistText(fields.locale);
   const extra=answer.deliverable.normalize("NFC").replaceAll(fields.product.normalize("NFC"),"");
   if (/(?:mới|đã|vừa)\s+(?:chính thức\s+)?(?:ra mắt|phát hành|có mặt)|(?:thử|sử dụng|dùng|đăng ký|tải) ngay|\b(?:just launched|now available|available now|already released|try (?:it )?now|sign up today)\b/iu.test(extra))
     warnings.push("availability");
-  const cta=pick(invitations,answer.cta,t);
+  const cta=invitation??pick(invitations,answer.cta,t);
   const channel=pick(channels,answer.channel,t);
   const when=pick(timing,answer.next,t);
   if (!cta || !channel || !when) warnings.push("incomplete");
-  if (cta) answer.deliverable=answer.deliverable.trim()+"\n"+cta;
+  if (cta && !warnings.length) answer.deliverable=answer.deliverable.trim()+"\n"+cta;
   answer.next=channel && when?t("kenGoal.campaignChannel",{channel,when}):"";
   delete answer.channel;
   delete answer.cta;
@@ -168,27 +182,39 @@ const trialMetrics={
 };
 export const operationsSchema={metric:choices(trialMetrics)};
 
-function proposesOutreach(text) {
-  const value=text.normalize("NFC").toLowerCase().replace(/\s+/gu," ")
+export function proposesOutreach(text) {
+  const normalized=text.normalize("NFC").toLowerCase().replace(/\s+/gu," ");
+  const requests=normalized
+    .replace(/\b(?:never|don't|do not|without) (?:ask(?:ing)?|invit(?:e|ing)|request(?:ing)?)\b/gu,"")
+    .replace(/(?:không|chưa|đừng) (?:mời|nhờ|yêu cầu|liên hệ) /gu," ");
+  if (/\b(?:ask|invite|request) (?:(?:all|each|our|your|the|every|a|existing|potential) ){0,3}(?:customers?|clients?|buyers?|partners?|studios?|guests?|users?)\b/u.test(requests) ||
+      /(?:^|[^\p{L}])(?:mời|nhờ|yêu cầu|liên hệ) (?:(?:các|từng|mọi|tất cả) )?(?:khách|đối tác|studio|người dùng|người mua|học viên)(?!\p{L})/u.test(requests)) return true;
+  const value=normalized
+    .replace(/\b(?:presence of|contains?|requires?|check for|missing|valid) (?:both )?(?:e-?mail and phone|phone and e-?mail)(?= (?:fields?|for|in|on|numbers?)\b|[.,;:]|$)/gu," ")
     .replace(/\b(?:do not|don't|never|without) (?:call(?:ing)?|messag(?:e|ing)|phon(?:e|ing)|text(?:ing)?|send(?:ing)?|contact(?:ing)?|publish(?:ing)?|email(?:ing)?)\b/gu,"")
     .replace(/(?:không|chưa) (?:liên hệ|gọi|nhắn tin) (?:khách hàng|khách|studio|đối tác) (?:hay|hoặc) (?:liên hệ|gọi|nhắn tin)(?=\s)/gu,"")
-    .replace(/(?:không|chưa) (?:gửi|nhắn tin|liên hệ|gọi(?: điện| cho)?|đăng bài)(?=\s|$|[.!?,;])/gu,"")
+    .replace(/(?:không|chưa) (?:gửi|nhắn tin|liên hệ|gọi(?: điện| cho)?|đăng (?:bài|tải|lên))(?=\s|$|[.!?,;])/gu,"")
     // Exempt only the action with an explicit test destination. Keep any
     // following instructions in the text so a second recipient is checked.
     .replace(/\b(?:send (?:(?!(?:to|and|then|email|contact|call) )[\p{L}\d-]+ ){0,12}to |call )(?:the |a )?(?:local |mock |sandbox |test )+(?:api|endpoint|server|inbox)\b(?! (?:and|or) (?:to )?(?:(?:the|all|our|each|every|a) ){0,2}(?:clients?|customers?|studios?|owners?|buyers?|partners?)\b)/gu," ")
     .replace(/(?:^|(?<=\s))gửi (?:(?!(?:đến|cho|tới|và|rồi|gọi|gửi) )[\p{L}\d-]+ ){0,12}(?:đến|tới|cho) (?:máy chủ|api|endpoint|hộp thư) (?:thử nghiệm|giả lập|cục bộ)(?! (?:và|hoặc) (?:cho |đến |tới )?(?:tất cả |các |từng )?(?:khách|studio|đối tác|người mua))(?=\s|$|[.!?,;])/gu," ");
-  return /(?:^|[^\p{L}])(?:gửi|nhắn tin|gọi (?:điện|cho|khách|từng|studio|đối tác|người mua)|liên hệ (?:với|từng|các|khách|studio|đối tác|người mua|chủ)|đăng (?:bài|lên))(?=\s|$)/u.test(value) ||
-    /\b(?:send|reach out to|publish|contact(?! (?:permissions?|lists?|details?|information|records?)\b)|call (?:each|the|every|all|customers?|clients?))\b/u.test(value) ||
-    /(?:^|[.!?,;] |\b(?:then|and|to|please) )(?:e-?mail|message|text|phone|call|dm) (?!response|draft|template|volume|count|rate)/u.test(value);
+  return /(?:^|[^\p{L}])(?:gửi|nhắn tin|gọi (?:điện|cho|khách|từng|studio|đối tác|người mua)|liên hệ (?:với|từng|các|khách|studio|đối tác|người mua|chủ)|đăng (?:bài|tải|lên))(?=\s|$)/u.test(value) ||
+    /\b(?:send|reach out to|publish|contact(?! (?:permissions?|lists?|details?|info(?:rmation)?|records?|fields?|data)\b)|call (?:each|the|every|all|customers?|clients?))\b/u.test(value) ||
+    /(?:^|[.!?,;] |\b(?:then|and|to|please) )(?:e-?mail|message|text|phone|call|dm) (?!response|draft|template|volume|count|rate|(?:present|absent|missing|field)(?=[,.;:]|$))/u.test(value);
 }
 
 // A generated action and measurement sit between owner approval and a check of
 // actual results. Neither the plan nor a draft authorizes external execution.
-export function operationsReview(fields,answer,warnings) {
+export function operationsReview(fields,answer,warnings,separateSample=false) {
   const t=specialistText(fields.locale);
+  const {sample,expected}=answer;
+  delete answer.sample;
+  delete answer.expected;
   const action=answer.deliverable.trim();
   const metric=pick(trialMetrics,answer.metric,t);
-  if (proposesOutreach(action)) {
+  const sampleInstructions=sample?.replace(/(^|[\s:(])(?:"[^"\r\n]+"|'[^'\r\n]+'|“[^”\r\n]+”|‘[^’\r\n]+’)(?=$|[\s.,;:!?)])/gu,"$1 ");
+  const cases=text=>separateSample && text?text.split(/^[AB] · /mu):[text];
+  if ([...cases(sampleInstructions),action,...cases(expected)].some(text=>text && proposesOutreach(text.trim()))) {
     warnings.push("outreach");
     answer.deliverable=t("kenGoal.outreachBlocked");
     answer.basis=fields.goal;
@@ -198,7 +224,10 @@ export function operationsReview(fields,answer,warnings) {
   }
   if (!metric || /^\d+[.)]/u.test(action) ||
       /\b(?:already|at least|minimum|call them)\b|ít nhất|tối thiểu|đã liên hệ|đã hoàn thành/iu.test(action)) warnings.push("incomplete");
-  answer.deliverable=t("kenGoal.operationsSteps",{action,metric:metric??t("kenGoal.chooseMeasure")});
+  if (separateSample && !warnings.length) answer.proposedTest={action,passCondition:expected,metric:answer.metric};
+  const trial=separateSample?t("kenGoal.testPassCondition",{action,expected}):
+    sample && expected?t("kenGoal.testExample",{sample,action,expected}):action;
+  answer.deliverable=t("kenGoal.operationsSteps",{action:trial,metric:metric??t("kenGoal.chooseMeasure")});
   answer.basis=fields.goal;
   answer.next=t("kenGoal.operationsNext");
   delete answer.metric;

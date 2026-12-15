@@ -89,6 +89,7 @@ function account(s, owner) {
     period: g && {
       id: g.id,
       plan: g.plan,
+      concurrency: visible.find((p) => p.id === g.plan).concurrency,
       start: g.start,
       end: g.end,
       used: g.spent - g.pending,
@@ -218,7 +219,10 @@ function createAccount(
     ["/economics.js", "economics.js"],
     ["/usage-ui.js", "usage-ui.js"],
     ["/work-ui.js", "work-ui.js"],
+    ["/memory-ui.js", "memory-ui.js"],
     ["/recurring-ui.js", "recurring-ui.js"],
+    ["/workbook.js", "workbook.js"],
+    ["/sheet-ui.js", "sheet-ui.js"],
     ["/sheet-worker.js", "sheet-worker.js"],
     ["/account.css", "account.css"],
     ["/checkout", "checkout.html"],

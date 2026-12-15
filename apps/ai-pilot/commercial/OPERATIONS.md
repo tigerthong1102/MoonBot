@@ -187,3 +187,27 @@ Giữ cấu hình `owners` nếu đã biết ba ID. Trên sổ thử riêng chư
 Sau khi người dùng xác minh email, dịch vụ tài khoản tạo ID ở lần đầu. Máy chủ lưu mã băm địa chỉ và ràng buộc lời mời với ID trong cùng giao dịch tạo phiên. Không sử dụng email làm khóa tính phí. Đổi chủ địa chỉ không chuyển giao quyền. Danh sách đã lưu cần trùng khớp khi khởi động lại. Đăng ký không tự cấp gói. Mức chi và trạng thái tạm dừng vẫn áp dụng. Khi cần quay về cấu hình cũ, tạm dừng bán và suy luận, đối chiếu các ID đã gắn trong ai_invitations, giữ nguyên ID có quyền đã cấp rồi kiểm tra trước khi phục vụ lại. Không khôi phục bằng cách xóa bảng.
 
 Chạy `node --test scripts/account-journey.test.mjs` từ thư mục này sau khi cài phụ thuộc workspace. Bài thử chạy Worker, Better Auth và các migration D1 trên máy. Hộp thư tạm chỉ tồn tại trong bộ nhớ. Không gửi email ra ngoài, không gọi dịch vụ thu tiền hoặc AI thật.
+
+## Thử nhóm song song trên máy đủ tài nguyên
+
+Mặc định vẫn chỉ một lượt. Trong danh mục thử riêng, quản trị viên có thể chọn tối đa năm lượt cho **phiên bản Ultra mới**. Giữ nguyên giá, ngân sách và hạn mức các gói cũ. Khách muốn thử cần chọn nhóm phân tích, chọn chạy đồng thời và tự nhập trần tác vụ từ 0,10 USD. Không tự tăng trần. Mỗi vai trò nhận cùng nội dung đã duyệt, chỉ phân tích văn bản. Chưa có quyền điều khiển máy hoặc liên hệ khách hàng.
+
+Máy chủ phải đủ năm chỗ xử lý đồng thời. Dịch vụ dành trước chỗ xử lý cho cả nhóm rồi kiểm tra quyền và giữ ngân sách riêng từng lượt. Khi có kết quả, đợi xác nhận chi phí trước bước tổng hợp. Dừng hoặc gián đoạn có thể phát sinh chi phí cho các lượt đã gửi. Hãy kiểm tra lịch sử tác vụ trước khi tạo việc mới. Nhóm song song không lưu nội dung để chuyển thiết bị. Nếu cần mở lại công việc, chọn nhóm tuần tự và bật lưu từ đầu.
+
+Giữ cấu hình một lượt cho khách thử hiện có. Nếu cần ngừng thử, tạm dừng suy luận cho tài khoản, chờ đối soát và đưa cấu hình gói mới về một lượt. Không xóa bảng tác vụ hoặc hạ phiên bản khi còn hợp đồng cần năm lượt.
+
+## Đối chiếu Excel trên trang tài khoản
+
+Trong **Làm việc với AI**, chọn **Đối chiếu hai cột Excel**. Dùng bảng .xlsx tối đa 2 MB. Trên trang tính đầu, chọn hai cột cùng đơn vị, tiêu đề bằng chữ và tối đa 500 dòng số nguyên hiển thị. Kiểm tra thứ tự trước khi chọn tệp. Công cụ so sánh theo dòng, không ghép mã hoặc tự đổi đơn vị. Dùng giá trị nguyên lưu trong ô. Không dùng công thức, ô ngày hoặc số thập phân.
+
+Tải bảng tổng hợp và các dòng lệch trước khi đổi việc. Bảng chi tiết có số dòng gốc, hai giá trị và hiệu cột sau trừ cột trước. Hai sai lệch ngược dấu có thể bù nhau nên cần xem cả tổng độ lệch tuyệt đối. Tạo và tải báo cáo chạy ở trình duyệt, không gọi mô hình.
+
+Nếu muốn hỏi AI, đọc phần tổng hợp và đánh dấu đồng ý trước khi gửi câu hỏi. Mỗi lượt gửi dùng ngân sách của cùng cuộc trò chuyện. Khi chọn lưu tiến độ, phần tổng hợp gửi đi, câu hỏi và câu trả lời thuộc nội dung trò chuyện. Mở lại trên thiết bị khác sẽ không có tệp gốc hoặc liên kết tải. Muốn kiểm tra chi tiết, dùng bản đã tải hoặc chọn lại tệp trong việc mới.
+
+Trong **AI chọn cách phân tích hai cột Excel**, lượt trả phí đầu tiên chỉ gửi câu hỏi. Mô hình chọn phân tích tăng giảm hoặc mức tập trung của các dòng lệch. Trình duyệt tính trên hai cột đã chọn. Kiểm tra phần số liệu đề xuất và chỉ đồng ý nếu được phép chia sẻ, nhất là khi có ít dòng. Lượt viết báo cáo gửi câu hỏi ban đầu và các chỉ số đã xem, dùng chung ngân sách với lượt chọn cách tính. Dừng trước lượt này vẫn tính phí lượt đã gửi. Nếu mô hình không trả về đúng một phép tính hợp lệ, xem lại chi phí trước khi tạo việc mới. Chế độ này không lưu tiến độ trên máy chủ. Hãy tải tệp chi tiết và lưu báo cáo trước khi rời trang.
+
+Kiểm tra bằng Chrome từ thư mục gốc của kho mã. Lệnh sau dùng hồ sơ tạm, dịch vụ tài khoản cục bộ, dữ liệu mẫu và mô hình giả lập.
+
+```sh
+OMB_CDP_E2E=1 pnpm exec vitest run scripts/testing/commercial-excel.e2e.test.mjs
+```

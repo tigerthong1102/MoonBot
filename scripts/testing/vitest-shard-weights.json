@@ -669,6 +669,7 @@
     "server/helper-model.e2e.test.ts": 1,
     "server/hooks.e2e.test.ts": 1,
     "server/host-lazy-claim.e2e.test.ts": 34,
+    "server/host/ai-twin-lesson-authority.test.ts": 360,
     "server/host/room-sessions.test.ts": 14,
     "server/hosted-access.test.ts": 72,
     "server/hosted-desktop.e2e.test.ts": 11,

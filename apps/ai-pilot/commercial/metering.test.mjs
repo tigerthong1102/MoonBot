@@ -91,6 +91,8 @@ test("managed modules add no unreviewed provider transports or external SDK impo
       "inference.mjs fetch",
       ...Array(4).fill("inference.mjs chat/completions"),
       ...Array(3).fill("inference.mjs openRouter"),
+      "live-companion.mjs fetch", // Only the configured identity service receives mobile sign-in requests.
+      "live-runtime.mjs OPENROUTER_MANAGEMENT_KEY",
       "paddle.mjs fetch",
       "payos-api.mjs fetch",
       "payos-check.mjs fetch",
@@ -107,10 +109,12 @@ test("managed modules add no unreviewed provider transports or external SDK impo
       "../mobile-schedule-issuer.mjs",
       "../mobile-sessions.mjs",
       "../mobile-stream.mjs",
+      "../mobile.mjs",
       "../opc-commercial.mjs",
       "../opc-language.mjs",
       "../opc-roles.js",
       "../opc-work.mjs",
+      "../request-body.mjs",
       "../restore-guard.mjs",
       "../router.mjs",
       "node:assert/strict",
@@ -121,6 +125,8 @@ test("managed modules add no unreviewed provider transports or external SDK impo
       "node:os",
       "node:path",
       "node:perf_hooks",
+      "node:sqlite",
+      "node:url", // Encode only the verified checkpoint path for SQLite immutable mode.
     ].sort(),
   );
 });

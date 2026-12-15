@@ -28,7 +28,7 @@ function validate(p, base) {
       (!weekly || !daily || weekly >= daily) &&
       Number.isSafeInteger(concurrency) &&
       concurrency >= 1 &&
-      concurrency <= 3,
+      concurrency <= (base.id === "ultra" ? 5 : 3),
   );
   return { ...base, name, available, models: approved, daily, weekly, concurrency, windows:planWindows({...base,daily,weekly}) };
 }

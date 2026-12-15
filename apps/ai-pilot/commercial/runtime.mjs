@@ -4,7 +4,7 @@ import { recurring } from "./recurring.mjs";
 import { enabledModels } from "./allowance.mjs";
 import { preflight } from "./check-staging.mjs";
 import { readFileSync } from "node:fs";
-import { acquireLedger } from "../restore-guard.mjs";
+import { commercialLedger } from "./checkpoint.mjs";
 import { periods, requireState } from "./periods.mjs";
 import { billing } from "./paddle.mjs";
 import { inference } from "./inference.mjs";
@@ -24,7 +24,7 @@ export function payosVerifier(env) {
 }
 export function serveCommercial(env, mobile) {
   requireState(env.PADDLE_ENVIRONMENT === "sandbox", "sandbox_only");
-  const authority = acquireLedger(env.AI_EXPORT, env.AI_AUTHORITY, "serve");
+  const authority = commercialLedger(env, "serve");
   try {
     const s = periods(authority.ledger, env.PADDLE_ENVIRONMENT, { followWorkspace: true });
     const raw = JSON.parse(readFileSync(env.AI_CONFIG, "utf8"));
@@ -113,48 +113,16 @@ export function serveCommercial(env, mobile) {
       );
       mobile.commercial = consumption(s, ai, config.owners);
     }
-    update();
-    const refreshRoutes = setInterval(update, 60000);
-    let pending, settlement, routine;
-    const schedule = setInterval(() => {
-      try {
-        ai.work.prune?.();
-      } catch {
-        console.error("work_cleanup_failed");
-      }
-      routine ??= ai.recurring
-        .tick()
-        .catch(() => console.error("routine_paused"))
-        .finally(() => {
-          routine = undefined;
-        });
-    }, 15000);
-    const timer = setInterval(() => {
-      settlement ??= ai
-        .drain()
-        .catch(() => console.error("settlement_failed"))
-        .finally(() => {
-          settlement = null;
-        });
-      pending ??= payments
-        .drain()
-        .catch(() => console.error("event_processing_failed"))
-        .finally(() => {
-          pending = null;
-        });
-    }, 1000);
-
+    const stopWorkers = startWorkers(ai, payments, update);
     server.listen(Number(env.AI_COMMERCIAL_PORT ?? (mobile ? 8719 : (env.PORT ?? 8719))), "127.0.0.1");
     let drained = false;
     process.once("beforeExit", (code) => {
       if (code === 0 && drained) authority.finish();
     });
     return () => {
-      clearInterval(timer);
-      clearInterval(schedule);
-      clearInterval(refreshRoutes);
+      const finished = stopWorkers();
       server.close(async (error) => {
-        await Promise.all([pending, settlement, routine]);
+        await Promise.all([finished, checking]);
         drained = !error;
       });
     };
@@ -162,4 +130,43 @@ export function serveCommercial(env, mobile) {
     authority.finish();
     throw error;
   }
+}
+
+export function startWorkers(ai, payments, update) {
+  update();
+  const refreshRoutes = setInterval(update, 60000);
+  let pending, settlement, routine;
+  const schedule = setInterval(() => {
+    try {
+      ai.work.prune?.();
+    } catch {
+      console.error("work_cleanup_failed");
+    }
+    routine ??= ai.recurring
+      .tick()
+      .catch(() => console.error("routine_paused"))
+      .finally(() => {
+        routine = undefined;
+      });
+  }, 15000);
+  const timer = setInterval(() => {
+    settlement ??= ai
+      .drain()
+      .catch(() => console.error("settlement_failed"))
+      .finally(() => {
+        settlement = null;
+      });
+    pending ??= payments
+      .drain()
+      .catch(() => console.error("event_processing_failed"))
+      .finally(() => {
+        pending = null;
+      });
+  }, 1000);
+  return () => {
+    clearInterval(timer);
+    clearInterval(schedule);
+    clearInterval(refreshRoutes);
+    return Promise.all([pending, settlement, routine]);
+  };
 }

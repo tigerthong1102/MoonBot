@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createPhoneLinkRoutes, PHONE_LINK_SLEEP_GRACE_MS } from "./phone-link-routes.mjs";
-import { checkTailscale, listTailscalePeers, listTailscaleProfiles, magicDnsName, readTailscaleStatus, TAILSCALE_CLI_PATHS, tailscaleEnvironment, tailscaleInstall } from "./tailscale-check.mjs";
+import { awaitingMacApproval, checkTailscale, listTailscalePeers, listTailscaleProfiles, magicDnsName, readTailscaleStatus, TAILSCALE_CLI_PATHS, tailscaleEnvironment, tailscaleInstall } from "./tailscale-check.mjs";
 
 function world({ check = async () => ({ state: "ready", name: "mac.tail1.ts.net" }), tailscaleOn = false, sidecar = null } = {}) {
   const w = { routes: { tailscale: tailscaleOn }, forShare: false, marks: [], names: [], computers: [], shares: 0, checks: 0, wakes: 0, sleeps: 0, changed: [], clock: 1_000_000, sidecar, running: sidecar !== null };
@@ -163,7 +163,7 @@ test("Tailscale presence is checked by looking for files; nothing runs when none
   assert.deepEqual(await checkTailscale({ install: () => "none", run }), { state: "not-installed" });
   const onTailnet = () => ({ utun4: [{ address: "100.101.102.103" }, { address: "fd7a:115c:a1e0::1" }] });
   assert.deepEqual(await checkTailscale({ install: () => "app-only", run, interfaces: onTailnet, reverse: async () => null }), { state: "no-cli" }, "the macOS app's executable is never run");
-  assert.deepEqual(await checkTailscale({ install: () => "app-only", run, interfaces: () => ({}), reverse: async () => null }), { state: "not-running" });
+  assert.deepEqual(await checkTailscale({ install: () => "app-only", run, approvalPending: () => false, interfaces: () => ({}), reverse: async () => null }), { state: "not-running" });
   assert.equal(runs, 0);
 });
 
@@ -250,4 +250,37 @@ test("Headscale custom domains can be opted in, and peer/profile listing respect
     { id: "1a", tailnet: "work.ts.net", account: "alice@work", active: true },
     { id: "2b", tailnet: "home.ts.net", account: "alice@home", active: false },
   ]);
+});
+
+test("turning off wins over an outstanding enable, computer share or refresh", async () => {
+  for (const action of ["setTailscale", "setTailscaleComputers", "checkTailscale"]) {
+    const pending = Promise.withResolvers();
+    const w = world({ tailscaleOn: action === "checkTailscale", check: () => pending.promise });
+    const old = w.links[action](true);
+    await w.links.setTailscale(false);
+    pending.resolve({ state: "ready", name: "old.tail1.ts.net" });
+    await old;
+    assert.equal(w.routes.tailscale, false);
+    assert.deepEqual(w.names, []);
+    assert.equal(w.wakes, 0);
+  }
+});
+
+test("macOS extension approval is distinct from tailnet approval, disconnection and other extensions", async () => {
+  const pending = "The Tailscale CLI failed to start: Tailscale backend is connecting. Private diagnostic.";
+  assert.deepEqual(readTailscaleStatus(pending), { state: "connecting" });
+  assert.deepEqual(readTailscaleStatus("", pending), { state: "connecting" });
+  const row = "\t*\tTEAM\tio.tailscale.ipn.macsys.network-extension (1.104.7/101.104.7)\tTailscale Network Extension\t[activated waiting for user]";
+  assert.equal(awaitingMacApproval(row), true);
+  assert.equal(awaitingMacApproval(row.replace("waiting for user", "enabled")), false);
+  assert.equal(awaitingMacApproval(row.replace("macsys", "other")), false);
+  assert.equal(awaitingMacApproval(row.replace("waiting for user", "enabled") + "\n[activated waiting for user]"), false);
+  const approvalPending = () => true;
+  const cli = { install: () => "cli", candidates: ["test"], approvalPending };
+  const run = async () => ({ stdout: "The Tailscale CLI failed to start", stderr: "" });
+  assert.deepEqual(await checkTailscale({ ...cli, run }), { state: "mac-approval" });
+  assert.deepEqual(await checkTailscale({ ...cli, run, approvalPending: () => false }), { state: "not-running" });
+  assert.deepEqual(await checkTailscale({ install: () => "app-only", interfaces: () => ({}), approvalPending }), { state: "mac-approval" });
+  const waiting = async () => ({ stdout: JSON.stringify({ BackendState: "NeedsMachineAuth" }) });
+  assert.deepEqual(await checkTailscale({ ...cli, run: waiting }), { state: "needs-approval" });
 });

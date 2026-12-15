@@ -513,6 +513,17 @@ describe("the Devices page", () => {
 });
 
 describe("the private network", () => {
+  it("directs Mac users to local extension approval instead of the tailnet admin", async () => {
+    install("mac-approval");
+    await render();
+    await openThisComputer();
+    await click("[data-network-action]");
+    expect($("[data-network-state]")?.textContent).toBe("Needs permission");
+    expect($("[data-network-line]")?.textContent).toContain("Tailscale Network Extension");
+    expect($("a[data-network-action]")).toBeNull();
+    expect($("button[data-network-action]")).not.toBeNull();
+  });
+
   it("never asks Tailscale on its own, and shows the check's answer and its next step after Set up", async () => {
     install("not-installed");
     await render();
@@ -524,7 +535,12 @@ describe("the private network", () => {
     expect(bridge.setTailscaleComputers).toHaveBeenCalledWith(true);
     expect($("[data-network-state]")?.textContent).toBe("Not installed");
     expect($<HTMLAnchorElement>("a[data-network-action]")?.href).toBe("https://tailscale.com/download/mac");
-    expect($("[data-network-line]")?.textContent).toContain("free app");
+    expect($("[data-network-line]")?.textContent).toContain("Install it");
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 6000);
+    try {
+      await act(async () => { window.dispatchEvent(new Event("focus")); });
+      expect(bridge.setTailscaleComputers).toHaveBeenCalledTimes(1);
+    } finally { now.mockRestore(); }
   });
 
   it("says when it is ready, by this computer's short name, with nothing left to press but Manage", async () => {
@@ -539,6 +555,25 @@ describe("the private network", () => {
     expect($("[data-network-line]")?.textContent).toBe("Your other computers on Tailscale can connect here, as ada.");
     expect($("[data-network-action]")).toBeNull();
     expect(bridge.setTailscaleComputers).not.toHaveBeenCalled();
+  });
+
+  it("clears stale approval on focus without asking to share again", async () => {
+    companion = { ...companion, routes: { ...companion.routes!, tailscale: { on: true, since: NOW, name: null, computers: true } } };
+    const probe = vi.fn(async () => ({ state: "ready" as const, name: "ada.tail1.ts.net" }));
+    Object.assign(bridge, { probeTailscale: probe });
+    vi.mocked(bridge.refreshTailscale).mockResolvedValueOnce({ ...companion, tailscaleProblem: "needs-approval" });
+    await render();
+    await openThisComputer();
+    await click("[data-network-action]");
+    expect($("[data-network-state]")?.getAttribute("data-network-state")).toBe("needs-approval");
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 6000);
+    try {
+      await act(async () => { window.dispatchEvent(new Event("focus")); });
+      expect(probe).toHaveBeenCalledTimes(1);
+      expect($("[data-network-state]")?.getAttribute("data-network-state")).toBe("magicdns");
+      expect(bridge.setTailscaleComputers).not.toHaveBeenCalled();
+      expect(bridge.refreshTailscale).toHaveBeenCalledTimes(1);
+    } finally { now.mockRestore(); }
   });
 
   it("asks Tailscale again, rather than sharing again, once its route is on", async () => {

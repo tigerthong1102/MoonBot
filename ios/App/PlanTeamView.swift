@@ -117,8 +117,9 @@ struct PlanTeamView: View {
         if !team.completed && !team.stopped {
             if !team.uncertain {
                 if team.canCorrect {
-                    TextField("business.correction", text: $amendment, axis: .vertical)
-                        .disabled(running != nil).accessibilityIdentifier("ken-correction")
+                    KenLabeledField(title: "business.correction", text: $amendment, axis: .vertical,
+                                    identifier: "ken-correction")
+                        .disabled(running != nil)
                     if let correction, correction.utf8.count > 600 {
                         Text("Shorten your question or remove an attachment.").foregroundStyle(.red)
                     }

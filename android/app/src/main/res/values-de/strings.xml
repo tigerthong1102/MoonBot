@@ -510,6 +510,13 @@
     <string name="usage_close">Schließen</string>
     <string name="usage_prior">Frühere OpenRouter-Besicherungen sind noch in Ablauf (vor heute, UTC)</string>
     <string name="usage_missing">Daten unzugänglich</string>
+    <string name="mobile_legacy_code">E-Mail-Code nur für Konten ohne Passwort</string>
+    <string name="mobile_device_login">Registrieren oder anmelden</string>
+    <string name="mobile_device_open">Im Browser öffnen</string>
+    <string name="mobile_device_match">Gib diesen Code im Browser ein und kehre dann zur Anmeldung zurück.</string>
+    <string name="mobile_device_expired">Dieser Gerätecode ist nicht mehr gültig. Starte die Anmeldung erneut.</string>
+    <string name="mobile_device_pending">Warten auf Bestätigung im Browser.</string>
+    <string name="mobile_account_security">Kontosicherheit</string>
     <string name="mobile_standalone_chat">Ohne Computer chatten</string>
     <string name="mobile_browser_unavailable">Ein Browser installieren, um den Chat zu öffnen.</string>
     <string name="mobile_otp">E-Mail-Code</string>

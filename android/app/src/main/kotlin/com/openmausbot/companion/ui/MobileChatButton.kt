@@ -25,6 +25,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.ViewModel
@@ -44,6 +45,7 @@ import kotlinx.coroutines.launch
 internal sealed interface MobileCodeRequestState {
     data object Idle : MobileCodeRequestState
     data object Pending : MobileCodeRequestState
+    class Approval(val device: CompanionClient.MobileDevice) : MobileCodeRequestState
     data class Finished(val handoffAvailable: Boolean) : MobileCodeRequestState
     data class Failed(val reason: MobileAuthFailure) : MobileCodeRequestState
     data object Uncertain : MobileCodeRequestState
@@ -57,7 +59,22 @@ internal class MobileCodeRequestModel : ViewModel() {
 
     fun state(attemptId: String): MobileCodeRequestState = attempts[attemptId] ?: MobileCodeRequestState.Idle
 
-    fun start(attemptId: String, email: String, requestCode: suspend (String) -> Boolean) {
+    fun start(attemptId: String, email: String, requestCode: suspend (String) -> Boolean) =
+        launchAttempt(attemptId) { MobileCodeRequestState.Finished(requestCode(email)) }
+
+    fun startDevice(attemptId: String, email: String, request: suspend (String) -> CompanionClient.MobileDevice) =
+        launchAttempt(attemptId) { MobileCodeRequestState.Approval(request(email)) }
+
+    fun deviceFailure(attemptId: String, error: Exception): Int {
+        if (error !is MobileAuthError) return R.string.mobile_auth_unavailable
+        if (error.code == 401 || error.code == 410) {
+            reset(attemptId)
+            return R.string.mobile_device_expired
+        }
+        return if (error.reason == MobileAuthFailure.RATE_LIMITED) R.string.mobile_auth_rate_limited else R.string.mobile_auth_unavailable
+    }
+
+    private fun launchAttempt(attemptId: String, work: suspend () -> MobileCodeRequestState) {
         if (state(attemptId) == MobileCodeRequestState.Pending) return
         if (!attempts.containsKey(attemptId) && attempts.size >= 8) {
             val completed = attempts.entries.firstOrNull { it.value != MobileCodeRequestState.Pending }?.key
@@ -68,8 +85,8 @@ internal class MobileCodeRequestModel : ViewModel() {
         attempts[attemptId] = MobileCodeRequestState.Pending
         val request = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
-                val handoff = requestCode(email)
-                if (generations[attemptId] == current) attempts[attemptId] = MobileCodeRequestState.Finished(handoff)
+                val result = work()
+                if (generations[attemptId] == current) attempts[attemptId] = result
             } catch (error: CancellationException) {
                 if (generations[attemptId] == current) attempts[attemptId] = MobileCodeRequestState.Uncertain
                 throw error
@@ -106,6 +123,7 @@ internal fun MobileChatButton() {
 internal fun MobileChatEntry(
     connection: Connection,
     requestCode: suspend (String) -> Boolean = { CompanionClient(connection, null).requestMobileCode(it).desktopHandoff },
+    requestDevice: suspend (String) -> CompanionClient.MobileDevice = { CompanionClient(connection, null).startMobileDevice(it) },
     dialog: LoginDialogHost = { close, body, confirm, dismiss ->
         AlertDialog(onDismissRequest = close, title = { Text(stringResource(R.string.mobile_standalone_chat)) },
             text = body, confirmButton = confirm, dismissButton = dismiss)
@@ -117,7 +135,7 @@ internal fun MobileChatEntry(
     OutlinedButton(onClick = { showing = true }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.mobile_standalone_chat))
     }
-    if (showing) MobileEmailLogin(connection, requestCode, codeRequest, attemptId, dialog) {
+    if (showing) MobileEmailLogin(connection, requestCode, requestDevice, codeRequest, attemptId, dialog) {
         codeRequest.reset(attemptId)
         showing = false
         attemptId = UUID.randomUUID().toString()
@@ -135,6 +153,7 @@ internal typealias LoginDialogHost = @Composable (
 internal fun MobileEmailLogin(
     connection: Connection,
     requestCode: suspend (String) -> Boolean,
+    requestDevice: suspend (String) -> CompanionClient.MobileDevice,
     codeRequest: MobileCodeRequestModel,
     attemptId: String,
     dialog: LoginDialogHost,
@@ -149,6 +168,7 @@ internal fun MobileEmailLogin(
     var handoffAvailable by rememberSaveable { mutableStateOf(false) }
     var allowDrafts by remember { mutableStateOf(false) }
     var saveHistory by remember { mutableStateOf(false) }
+    val browser = LocalUriHandler.current
     var sent by rememberSaveable { mutableStateOf(false) }
     var recoveryEmails by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
 
@@ -157,6 +177,7 @@ internal fun MobileEmailLogin(
     }
     var verifying by remember { mutableStateOf(false) }
     val requestState = codeRequest.state(attemptId)
+    val device = (requestState as? MobileCodeRequestState.Approval)?.device
     val busy = verifying || requestState == MobileCodeRequestState.Pending
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -167,12 +188,23 @@ internal fun MobileEmailLogin(
                 rememberRecovery(email, handoffAvailable)
             }
             is MobileCodeRequestState.Failed -> {
-                if (result.reason == MobileAuthFailure.RATE_LIMITED) sent = false
-                else rememberRecovery(email, false)
-                error = context.getString(result.reason.loginMessage())
+                if (sent) {
+                    if (result.reason == MobileAuthFailure.RATE_LIMITED) sent = false
+                    else rememberRecovery(email, false)
+                    error = context.getString(result.reason.loginMessage())
+                } else {
+                    error = context.getString(if (result.reason == MobileAuthFailure.RATE_LIMITED)
+                        R.string.mobile_auth_rate_limited else R.string.mobile_auth_unavailable)
+                }
                 codeRequest.reset(attemptId)
             }
-            MobileCodeRequestState.Uncertain -> if (sent) { rememberRecovery(email, false); error = context.getString(R.string.mobile_code_uncertain) }
+            MobileCodeRequestState.Uncertain -> if (sent) {
+                rememberRecovery(email, false)
+                error = context.getString(R.string.mobile_code_uncertain)
+            } else {
+                error = context.getString(R.string.mobile_auth_unavailable)
+                codeRequest.reset(attemptId)
+            }
             else -> Unit
         }
     }
@@ -180,10 +212,23 @@ internal fun MobileEmailLogin(
     dialog(close,
         {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(email, { email = it }, enabled = !busy && !sent, singleLine = true,
+                OutlinedTextField(email, { email = it }, enabled = !busy && !sent && device == null, singleLine = true,
                     label = { Text("Email") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                 val existingHandoff = MobileCodeRecovery.handoff(recoveryEmails, email)
-                if (!sent && existingHandoff != null) {
+                if (!sent && device == null) {
+                    TextButton(enabled = !busy && email.isNotBlank(), onClick = {
+                        if (email.length > 254 || !EMAIL_PATTERN.matches(email.trim())) {
+                            error = invalidEmailMessage
+                        } else {
+                            error = null
+                            allowDrafts = false
+                            saveHistory = false
+                            codeRequest.startDevice(attemptId, email.trim(), requestDevice)
+                        }
+                    }) { Text(stringResource(R.string.mobile_device_login)) }
+                    Text(stringResource(R.string.mobile_legacy_code))
+                }
+                if (!sent && device == null && existingHandoff != null) {
                     TextButton(enabled = !busy, onClick = {
                         sent = true
                         handoffAvailable = existingHandoff
@@ -194,9 +239,9 @@ internal fun MobileEmailLogin(
                         Text(stringResource(R.string.mobile_use_existing_code))
                     }
                 }
-                if (sent) {
-                    Text(stringResource(R.string.mobile_code_help))
-                    if (handoffAvailable) {
+                if (sent || device != null) {
+                    if (sent) Text(stringResource(R.string.mobile_code_help))
+                    if (device?.desktopHandoff ?: handoffAvailable) {
                         Row(Modifier.toggleable(value = allowDrafts, onValueChange = { allowDrafts = it }),
                             verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = allowDrafts, onCheckedChange = null)
@@ -208,9 +253,19 @@ internal fun MobileEmailLogin(
                         Checkbox(checked = saveHistory, onCheckedChange = null)
                         Text(stringResource(R.string.mobile_save_history))
                     }
-                    OutlinedTextField(code, { code = it }, enabled = !busy, singleLine = true,
-                        label = { Text(stringResource(R.string.mobile_otp)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    val grant = device
+                    if (grant != null) {
+                        Text(stringResource(R.string.mobile_device_match))
+                        Text(grant.code)
+                        TextButton(enabled = !busy, onClick = {
+                            try { browser.openUri(grant.browserURL()) }
+                            catch (_: Exception) { error = context.getString(R.string.mobile_browser_unavailable) }
+                        }) { Text(stringResource(R.string.mobile_device_open)) }
+                    } else {
+                        OutlinedTextField(code, { code = it }, enabled = !busy, singleLine = true,
+                            label = { Text(stringResource(R.string.mobile_otp)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    }
                     TextButton(enabled = !busy, onClick = { codeRequest.reset(attemptId); sent = false; code = ""; error = null }) {
                         Text(stringResource(R.string.mobile_change_email))
                     }
@@ -219,9 +274,11 @@ internal fun MobileEmailLogin(
             }
         },
         {
-            TextButton(enabled = !busy && email.isNotBlank() && (!sent || (code.isNotBlank() && saveHistory)), onClick = click@{
-                if (verifying || codeRequest.state(attemptId) == MobileCodeRequestState.Pending || email.isBlank() || (sent && (code.isBlank() || !saveHistory))) return@click
-                val signingIn = sent
+            val grant = device
+            val signingIn = sent || grant != null
+            val canSubmit = !signingIn || (saveHistory && (grant != null || code.isNotBlank()))
+            TextButton(enabled = !busy && email.isNotBlank() && canSubmit, onClick = click@{
+                if (verifying || codeRequest.state(attemptId) == MobileCodeRequestState.Pending || email.isBlank() || !canSubmit) return@click
                 if (!signingIn && (email.length > 254 || !EMAIL_PATTERN.matches(email.trim()))) {
                     error = invalidEmailMessage
                     return@click
@@ -238,18 +295,51 @@ internal fun MobileEmailLogin(
                     verifying = true
                     scope.launch {
                         try {
-                            session.signInToMobile(connection, email.trim(), code.trim(), allowDrafts)
-                            close()
+                            if (grant == null) {
+                                session.signInToMobile(connection, email.trim(), code.trim(), allowDrafts)
+                                close()
+                            } else if (session.finishMobileDevice(connection, email.trim(), grant, allowDrafts)) {
+                                close()
+                            } else {
+                                error = context.getString(R.string.mobile_device_pending)
+                            }
                         } catch (e: CancellationException) { throw e }
-                        catch (e: MobileAuthError) { error = context.getString(e.reason.loginMessage()) }
-                        catch (e: Exception) { error = e.localizedMessage }
+                        catch (e: Exception) {
+                            error = context.getString(when {
+                                grant != null -> codeRequest.deviceFailure(attemptId, e)
+                                e is MobileAuthError -> e.reason.loginMessage()
+                                else -> R.string.mobile_auth_unavailable
+                            })
+                        }
                         finally { verifying = false }
                     }
                 }
-            }) { Text(stringResource(if (sent) R.string.mobile_sign_in else R.string.mobile_send_code)) }
+            }) { Text(stringResource(if (signingIn) R.string.mobile_sign_in else R.string.mobile_send_code)) }
         },
         { TextButton(onClick = close) { Text(stringResource(android.R.string.cancel)) } },
     )
+}
+
+@Composable
+internal fun MobileSecurityButton(connection: Connection) {
+    val origin = mobileChatOrigin() ?: return
+    val gateway = remember(origin) { Connection.parse(origin.toString()) } ?: return
+    if (gateway.activeEndpoint?.url != connection.activeEndpoint?.url) return
+    val browser = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    var opening by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    TextButton(enabled = !opening, onClick = {
+        opening = true
+        failed = false
+        scope.launch {
+            try { browser.openUri(CompanionClient(gateway, null).mobileSecurityURL()) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { failed = true }
+            finally { opening = false }
+        }
+    }) { Text(stringResource(R.string.mobile_account_security)) }
+    if (failed) Text(stringResource(R.string.mobile_auth_unavailable))
 }
 
 internal object MobileCodeRecovery {

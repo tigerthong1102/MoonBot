@@ -1,4 +1,11 @@
 {
+  "native.accountChat.legacyCode": "Código por e-mail apenas para contas sem senha",
+  "native.accountChat.deviceLogin": "Cadastrar ou entrar",
+  "native.accountChat.browserOpen": "Abrir no navegador",
+  "native.accountChat.deviceMatch": "Digite este código no navegador e volte aqui para entrar.",
+  "native.accountChat.deviceExpired": "Este código do dispositivo não é mais válido. Reinicie o processo de login.",
+  "native.accountChat.devicePending": "Aguardando aprovação no navegador.",
+  "native.accountChat.accountSecurity": "Segurança da conta",
   "kenGoal.lead.start": "Deixe o Ken rodar um teste",
   "kenGoal.lead.scope": "Use o modelo local selecionado para até três chamadas agora e mais três se o resultado relatado não atingir a meta. O Ken usa o objetivo, oferta, público, estágio do negócio, prioridade, obstáculo e prazo. Apenas rascunhos internos. Sem envio, publicação ou gastos.",
   "kenGoal.lead.opportunity": "Oportunidade de teste",

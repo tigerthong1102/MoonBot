@@ -39,5 +39,5 @@ export function billingLanguage() {
     element.placeholder = element.dataset.enPlaceholder;
   const email = access === "verified" ? "Enter your email." : "Enter the email address we invited.";
   document.getElementById("emailHelp").textContent =
-    email + " If you are new, we will create your account when you verify the code.";
+    email + " Continue to verify your StartupBot account.";
 }

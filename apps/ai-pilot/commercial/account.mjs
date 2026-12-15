@@ -10,7 +10,7 @@ import { requireDraft } from "./draft-contract.mjs";
 import { checkoutGeneration, checkoutView, paymentReported } from "./unpaid-checkout.mjs";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
-import { ControlPlaneError, createControlPlaneClient } from "../../../electron/control-plane-client.mjs";
+import { ControlPlaneError, createControlPlaneClient, validDeviceGrant } from "../../../electron/control-plane-client.mjs";
 import { mobileSessions } from "../mobile-sessions.mjs";
 import { Fault, digest } from "../ledger.mjs";
 import { models } from "./inference.mjs";
@@ -209,12 +209,15 @@ function createAccount(
   const live = s.environment === "live";
   const vn = live ? null : payosBilling(s, { ...billing.payos, origin: config.origin });
   const sessions = mobileSessions(s.db);
+  const approvalCookie = "__Host-startupbot-billing-approval=";
+  const approvalFlags = "; Path=/; HttpOnly; SameSite=Strict; Secure; Max-Age=";
   const accepting = () => !live || s.get(
     "SELECT count(*) n FROM ai_controls WHERE paused=0 AND scope IN ('checkout','inference','provision')",
   ).n === 3;
   const files = new Map([
     ["/", "index.html"],
     ["/account.js", "account.js"],
+    ["/billing-login.js", "billing-login.js"],
     ["/account-lookup-ui.js", "account-lookup-ui.js"],
     ["/billing-language.js", "billing-language.js"],
     ["/payos-ui.js", "payos-ui.js"],
@@ -351,15 +354,46 @@ function createAccount(
       if (req.headers.origin !== config.origin || req.headers["content-type"] !== "application/json")
         throw new Fault(403, "origin");
       const body = JSON.parse((await bytes(req)).toString("utf8"));
+      if (path === "/device/start") {
+        const issuer = new URL(config.accounts);
+        check(issuer.protocol === "https:" && issuer.origin === config.accounts, "invalid_issuer");
+        let grant;
+        try {
+          grant = await client.startDevice(body.email);
+        } catch (error) {
+          // Only issuers that do not implement device approval use the old email form.
+          if (error instanceof ControlPlaneError && error.status === 404) return json({ legacy: true });
+          throw error;
+        }
+        check(validDeviceGrant(grant), "invalid_grant");
+        res.setHeader("Set-Cookie", approvalCookie + grant.code + "." + grant.secret + approvalFlags + "600");
+        return json({ issuer: issuer.origin, code: grant.code });
+      }
       if (path === "/otp") {
         const language = body.language === "en" || body.language === "vi" ? body.language : undefined;
         await client.requestOTP(body.email, language);
         return json({ ok: true });
       }
-      if (path === "/login") {
-        const { accountToken } = await client.verifyOTP(body.email, body.otp);
+      const device = path === "/device/poll";
+      if (device || path === "/login") {
+        let login;
+        if (device) {
+          const cookie = req.headers.cookie?.split(/;\s*/).find(value => value.startsWith(approvalCookie));
+          const [code, secret] = cookie?.slice(approvalCookie.length).split(".") ?? [];
+          if (!validDeviceGrant({ code, secret }) || code !== body.code) throw new Fault(410, "approval_expired");
+          try {
+            login = await client.pollDevice({ code, secret, email: body.email });
+          } catch (error) {
+            if ([400, 401, 403, 410].includes(error.status)) throw new Fault(410, "approval_expired");
+            throw error;
+          }
+          if (!login) return json({ pending: true }, 202);
+        } else login = await client.verifyOTP(body.email, body.otp);
+        const { accountToken, receipt } = login;
         try {
-          const user = await identify(accountToken);
+          // pollDevice already verified the email and matched the requested account.
+          // A second network lookup here could revoke a recoverable approval on timeout.
+          const user = device ? login.user : await identify(accountToken);
           s.ledger.tx(() => {
             if (config.owners instanceof SandboxInvitations && user.id !== config.admin)
               config.owners.accept(user, body.email);
@@ -373,7 +407,8 @@ function createAccount(
               } catch {}
               if (prior) sessions.revoke(res, prior.hash);
             }
-            sessions.issue(res, user.id, accountToken);
+            sessions.issue(res, user.id, accountToken, false, false, receipt);
+            if (device) res.appendHeader("Set-Cookie", approvalCookie + approvalFlags + "0");
           });
         } catch (error) {
           if (client.signOut) await client.signOut(accountToken).catch(() => {});

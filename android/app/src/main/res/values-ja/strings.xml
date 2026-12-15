@@ -510,6 +510,13 @@
     <string name="usage_close">閉じる</string>
     <string name="usage_prior">以前の OpenRouter 予約はまだ延期中(今日の前に、UTC)</string>
     <string name="usage_missing">データ不利用</string>
+    <string name="mobile_legacy_code">メールコードはパスワード未設定のアカウント専用です</string>
+    <string name="mobile_device_login">新規登録またはサインイン</string>
+    <string name="mobile_device_open">ブラウザで開く</string>
+    <string name="mobile_device_match">このコードをブラウザに入力し、ここに戻ってサインインしてください。</string>
+    <string name="mobile_device_expired">このデバイスコードは無効です。サインインを最初からやり直してください。</string>
+    <string name="mobile_device_pending">ブラウザでの承認を待っています。</string>
+    <string name="mobile_account_security">アカウントのセキュリティ</string>
     <string name="mobile_standalone_chat">パソコンなしでチャット</string>
     <string name="mobile_browser_unavailable">ブラウザをインストールしてチャットを開く</string>
     <string name="mobile_otp">メールの確認コード</string>

@@ -4,7 +4,7 @@ import { startMobileFixture } from "../scripts/testing/mobile-chat-fixture.mjs";
 import { accountOrigin, nativeAccount } from "./native-mobile-account.mjs";
 
 const origin = "https://mobile.example.test";
-let f, app, loseResponse, requests, notify, authorized;
+let f, app, loseResponse, requests, notify, authorized, openBrowser;
 const email = "alice@example.test";
 beforeEach(async () => {
   f = await startMobileFixture();
@@ -12,6 +12,7 @@ beforeEach(async () => {
   loseResponse = false;
   requests = [];
   notify = vi.fn();
+  openBrowser = vi.fn();
   app = nativeAccount(origin, notify, async (url, init) => {
     const path = new URL(url).pathname;
     expect(new URL(url).origin).toBe(origin);
@@ -20,7 +21,7 @@ beforeEach(async () => {
     const body = init.body && JSON.parse(init.body);
     requests.push({ path, body });
     if (path.startsWith("/mobile/")) {
-      expect(init.headers.authorization).toBeUndefined();
+      if (!path.endsWith("/issuer")) expect(init.headers.authorization).toBeUndefined();
       expect(body.client).toBe("companion");
     } else {
       authorized = init.headers.authorization;
@@ -33,7 +34,7 @@ beforeEach(async () => {
       throw Error("fixture response lost");
     }
     return reply;
-  });
+  }, openBrowser, f.settings.accountOrigin);
 });
 afterEach(async () => {
   app.dispose();
@@ -47,6 +48,45 @@ async function login() {
 function message(view, text = "A synthetic test") {
   return { viewId: view.viewId, threadId: view.id, consent: true, text };
 }
+
+it("exchanges only approved device grants and never sends credentials to the desktop renderer", async () => {
+  const code = "12AB34CD56", secret = "b".repeat(64), token = randomUUID();
+  let pending = true;
+  f.tokens.set(token, { id:"alice", email, emailVerified:true });
+  f.behavior.device = (path, body, init) => {
+    expect(init.redirect).toBe("error");
+    if (path.endsWith("/start")) {
+      expect(body).toEqual({email});
+      return Response.json({ code, secret, issuer: "https://attacker.test" });
+    }
+    expect(body).toEqual({code, secret});
+    return pending ? Response.json({}, { status: 202 })
+      : Response.json({ token: "raw" }, { headers: { "set-auth-token": token } });
+  };
+  expect(await app.run("device", { email })).toEqual({ code });
+  expect(await app.run("browser")).toEqual({ ok:true });
+  expect(openBrowser).toHaveBeenCalledWith(f.settings.accountOrigin + "/account#code=" + code);
+  expect(await app.run("login", { save:false })).toEqual({ error:"invalid" });
+  expect(await app.run("login", { save:true })).toEqual({ error:"devicePending" });
+  pending = false;
+  expect(await app.run("login", { save:true })).toEqual({ ok:true });
+  expect(await app.run("security")).toEqual({ ok:true });
+  expect(openBrowser).toHaveBeenLastCalledWith(f.settings.accountOrigin + "/account");
+  expect((await app.run("read")).threads).toBeDefined();
+});
+
+it("keeps a temporary failure retryable and forgets terminal browser approvals", async () => {
+  const code = "12AB34CD56", secret = "b".repeat(64);
+  let status = 503;
+  f.behavior.device = path => path.endsWith("/start") ? Response.json({ code, secret }) : new Response(null, {status});
+  expect(await app.run("device", {email})).toEqual({ code });
+  expect(await app.run("login", {save:true})).toEqual({ error:"unavailable" });
+  expect(await app.run("browser")).toEqual({ ok:true });
+  status = 410;
+  expect(await app.run("login", {save:true})).toEqual({ error:"deviceExpired" });
+  expect(await app.run("browser")).toEqual({ error:"invalid" });
+  expect(await app.run("device", {email})).toEqual({ code });
+});
 
 it("rejects untrusted configuration and prevents sign-in without consent", async () => {
   for (const url of [
@@ -206,4 +246,17 @@ it("uses only issued cursors even when live updates arrive between earlier pages
   expect(new Set(messages.map(m=>m.id)).size).toBe(114);
   expect(messages[0].text).toBe("Question 0");
   expect(messages.at(-1).text).toBe("Reply 56");
+});
+
+it("refuses an HTTPS lookalike supplied by a gateway before opening the browser", async () => {
+  const client = nativeAccount(origin, notify, async () => Response.json({
+    issuer: f.settings.accountOrigin + ".example.org", code: "12AB34CD56", secret: "a".repeat(64),
+  }), openBrowser, f.settings.accountOrigin);
+  try {
+    expect(await client.run("device", {email})).not.toHaveProperty("code");
+    expect(await client.run("browser")).not.toEqual({ok:true});
+    expect(openBrowser).not.toHaveBeenCalled();
+  } finally {
+    client.dispose();
+  }
 });

@@ -1,7 +1,9 @@
-import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
+import { applyD1Migrations, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { expect, it } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 import accounts from "../../startupbot-accounts/index";
+
+beforeAll(async () => { await applyD1Migrations(env.DB, env.TEST_STANDALONE_MIGRATIONS); });
 
 it.each([
   ["en", "Your StartupBot sign-in code", "10 minutes"],
@@ -22,7 +24,7 @@ it.each([
   const response = await accounts.fetch(new Request(env.BETTER_AUTH_URL + "/api/auth/email-otp/send-verification-otp", {
     method: "POST",
     headers,
-    body: JSON.stringify({ type: "sign-in", email: "buyer@example.org" }),
+    body: JSON.stringify({ type: "sign-in", email: `buyer-${language || "default"}@example.org` }),
   }), { ...env, EMAIL }, ctx);
   await waitOnExecutionContext(ctx);
   expect(response.status).toBe(200);

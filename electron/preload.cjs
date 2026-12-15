@@ -213,6 +213,10 @@ const bridge = {
         state: () => ipcRenderer.invoke("personal-account:updates"),
         choose: ({ status }) => ipcRenderer.invoke("personal-account:set-updates", status === "opted_in"),
       } : undefined,
+      browser: !inboxEnabled ? {
+        open: code => ipcRenderer.invoke("personal-account:browser", code),
+        device: (email, code) => ipcRenderer.invoke("personal-account:device", email, code),
+      } : undefined,
       sendCode: email => ipcRenderer.invoke("personal-account:send-code", email),
       verify: (email, code) => ipcRenderer.invoke("personal-account:verify", email, code),
       onPrompt: callback => {

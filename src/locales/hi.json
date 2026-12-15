@@ -1,4 +1,11 @@
 {
+  "native.accountChat.legacyCode": "ईमेल कोड केवल बिना पासवर्ड वाले खातों के लिए है",
+  "native.accountChat.deviceLogin": "साइन अप करें या साइन इन करें",
+  "native.accountChat.browserOpen": "ब्राउज़र में खोलें",
+  "native.accountChat.deviceMatch": "यह कोड ब्राउज़र में डालें और साइन इन करने के लिए यहाँ लौटें।",
+  "native.accountChat.deviceExpired": "डिवाइस का यह कोड अब मान्य नहीं है। साइन इन की प्रक्रिया फिर से शुरू करें।",
+  "native.accountChat.devicePending": "ब्राउज़र में स्वीकृति की प्रतीक्षा है।",
+  "native.accountChat.accountSecurity": "खाते की सुरक्षा",
   "kenGoal.skillExcerpt": "निर्देश और फ़ाइल का संकेतक",
   "kenGoal.skillCaution": "लाइसेंस की पुष्टि करने तक व्यावसायिक उपयोग से बचें। स्रोत को देखने के बाद ही निजी परीक्षण विचार करें। स्थापना इस जगह समान कार्यों के लिए अंश को सुरक्षित करती है।",
   "kenGoal.keyword": "सार्वजनिक विषय, 3–48 वर्ण",

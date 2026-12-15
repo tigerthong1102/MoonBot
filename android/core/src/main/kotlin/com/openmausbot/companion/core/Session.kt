@@ -226,6 +226,17 @@ class Session(
     suspend fun signInToMobile(connection: Connection, email: String, code: String, allowDrafts: Boolean) {
         awaitRestored()
         val result = CompanionClient(connection, null, httpClient).mobileLogin(email, code, allowDrafts)
+        commitMobile(connection, result)
+    }
+
+    suspend fun finishMobileDevice(connection: Connection, email: String, device: CompanionClient.MobileDevice, allowDrafts: Boolean): Boolean {
+        awaitRestored()
+        val result = CompanionClient(connection, null, httpClient).pollMobileDevice(device, email, allowDrafts) ?: return false
+        commitMobile(connection, result)
+        return true
+    }
+
+    private suspend fun commitMobile(connection: Connection, result: CompanionClient.MobileLogin) {
         require(result.token.startsWith("sb_mobile_") &&
             result.environment.environmentId == "startupbot-mobile:" + connection.activeEndpoint?.url)
         val stored = connection.establishingRoutePolicyFromInvite().copy(

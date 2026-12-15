@@ -1,4 +1,11 @@
 {
+  "native.accountChat.legacyCode": "Код по почте только для аккаунтов без пароля",
+  "native.accountChat.deviceLogin": "Регистрация или вход",
+  "native.accountChat.browserOpen": "Открыть в браузере",
+  "native.accountChat.deviceMatch": "Введите этот код в браузере и вернитесь сюда, чтобы войти.",
+  "native.accountChat.deviceExpired": "Этот код устройства больше не действителен. Начните вход заново.",
+  "native.accountChat.devicePending": "Ожидание подтверждения в браузере.",
+  "native.accountChat.accountSecurity": "Безопасность аккаунта",
   "kenGoal.skillExcerpt": "Обзор рекомендаций и отпечатка файла",
   "kenGoal.skillCaution": "Избегайте коммерческого использования до проверки лицензии. Рассмотрите частный тестовый запуск только после изучения исходного кода.",
   "kenGoal.keyword": "Публичная тема, 3–48 символов",

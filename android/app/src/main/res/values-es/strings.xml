@@ -510,6 +510,13 @@
     <string name="usage_close">Cerrar</string>
     <string name="usage_prior">Las reservas anteriores de OpenRouter todavía están pendentes (hasta hoy, UTC)</string>
     <string name="usage_missing">Datos inaccesibles</string>
+    <string name="mobile_legacy_code">Código por correo solo para cuentas sin contraseña</string>
+    <string name="mobile_device_login">Registrarse o iniciar sesión</string>
+    <string name="mobile_device_open">Abrir en el navegador</string>
+    <string name="mobile_device_match">Introduce este código en el navegador y vuelve aquí para iniciar sesión.</string>
+    <string name="mobile_device_expired">Este código de dispositivo ya no es válido. Vuelve a iniciar sesión desde el principio.</string>
+    <string name="mobile_device_pending">Esperando la aprobación en el navegador.</string>
+    <string name="mobile_account_security">Seguridad de la cuenta</string>
     <string name="mobile_standalone_chat">Chatear sin ordenador</string>
     <string name="mobile_browser_unavailable">Instalar un navegador para abrir el chat.</string>
     <string name="mobile_otp">Código del correo</string>

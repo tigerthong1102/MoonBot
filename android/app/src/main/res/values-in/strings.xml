@@ -510,6 +510,13 @@
     <string name="usage_close">Tutup</string>
     <string name="usage_prior">Sebelumnya OpenRouter reservasi masih ditangguhkan (sebelum hari ini, UTC)</string>
     <string name="usage_missing">Data yang tidak tersedia</string>
+    <string name="mobile_legacy_code">Kode email hanya untuk akun tanpa kata sandi</string>
+    <string name="mobile_device_login">Daftar atau masuk</string>
+    <string name="mobile_device_open">Buka di browser</string>
+    <string name="mobile_device_match">Masukkan kode ini di browser, lalu kembali ke sini untuk masuk.</string>
+    <string name="mobile_device_expired">Kode perangkat ini sudah tidak berlaku. Mulai lagi proses masuk.</string>
+    <string name="mobile_device_pending">Menunggu persetujuan di browser.</string>
+    <string name="mobile_account_security">Keamanan akun</string>
     <string name="mobile_standalone_chat">Mengobrol tanpa komputer</string>
     <string name="mobile_browser_unavailable">Instal browser untuk membuka chat.</string>
     <string name="mobile_otp">Kode email</string>

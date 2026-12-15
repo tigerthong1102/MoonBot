@@ -5,7 +5,7 @@ import nativeText from "./native-text.cjs";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { nativeAccount, accountOrigin, MAX_MESSAGE_BYTES } from "./native-mobile-account.mjs";
-import { BrowserWindow, session } from "electron";
+import { BrowserWindow, session, shell } from "electron";
 import { companionAccountCleanupPending, storedAccount } from "./companion-account-documents.mjs";
 
 const cookieName = "__Host-startupbot-mobile";
@@ -18,6 +18,13 @@ function accountText(language) {
     language: intlTag(),
     maxMessageBytes: MAX_MESSAGE_BYTES,
     labels: {
+      accountSecurity: t("native.accountChat.accountSecurity"),
+      deviceLogin: t("native.accountChat.deviceLogin"),
+      deviceMatch: t("native.accountChat.deviceMatch"),
+      devicePending: t("native.accountChat.devicePending"),
+      deviceExpired: t("native.accountChat.deviceExpired"),
+      browserOpen: t("native.accountChat.browserOpen"),
+      legacyCode: t("native.accountChat.legacyCode"),
       heading: t("native.accountChat.heading"),
       intro: t("native.accountChat.intro"),
       codeLabel: t("native.accountChat.codeLabel"),
@@ -61,7 +68,12 @@ function accountText(language) {
   };
 }
 
-export function createMobileAccountChatWindow(environment, unavailable, packagedOrigin) {
+export function configuredAccountChat(environment, unavailable, metadata) {
+  const issuer = metadata ? metadata.startupbotAccountOrigin : environment.STARTUPBOT_PILOT_ACCOUNT_ORIGIN;
+  return createMobileAccountChatWindow(environment, unavailable, metadata?.startupbotMobileOrigin, issuer);
+}
+
+export function createMobileAccountChatWindow(environment, unavailable, packagedOrigin, issuer) {
   const configured = packagedOrigin || environment.STARTUPBOT_ACCOUNT_CHAT_ORIGIN;
   if (!configured) return { sync() {} };
   const mode = packagedOrigin ? "email" : environment.STARTUPBOT_ACCOUNT_CHAT_SIGN_IN ?? "desktop";
@@ -157,7 +169,7 @@ export function createMobileAccountChatWindow(environment, unavailable, packaged
     const contents = window.webContents;
     const client = nativeAccount(configured, change => {
       if (current === entry && !window.isDestroyed()) contents.send("account-update",change);
-    });
+    }, fetch, target => shell.openExternal(target), issuer);
     window.once("closed", client.dispose);
     // A reload must not leave a signed-in main process behind a new login form.
     contents.once("did-finish-load", () => contents.once("did-start-navigation", () => {

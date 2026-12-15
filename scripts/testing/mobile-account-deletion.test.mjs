@@ -163,7 +163,7 @@ test("a personal reservation during verification blocks closure, survives restar
  expect(before.cost).toBeNull();
  const restarted=new Ledger(f.file);
  try {
-   const service=accountDeletion(restarted,{requestOTP(){throw Error("unexpected mail")}});
+   const service=accountDeletion(restarted,{requestDeletionCode(){throw Error("unexpected mail")}});
    await expect(service.start({id:"alice"},{},()=>{})).rejects.toThrow("deletion_usage_pending");
    expect(restarted.db.prepare("SELECT reserved,cost FROM mobile_byok_usage").get()).toEqual(before);
  } finally {restarted.db.close()}
@@ -176,7 +176,7 @@ for(const schema of ["current","other-provider"]) test("start rechecks the owner
  const session={hash:db.prepare("SELECT handle FROM mobile_sessions WHERE owner='alice'").get().handle,owner:"alice"};
  if (schema==="other-provider" && !db.prepare("PRAGMA table_info(mobile_byok_usage)").all().some(row=>row.name==="provider"))
    db.exec("ALTER TABLE mobile_byok_usage ADD COLUMN provider TEXT NOT NULL DEFAULT 'openrouter'");
- const service=accountDeletion(f.ledger,{requestOTP(){
+ const service=accountDeletion(f.ledger,{requestDeletionCode(){
    if (schema==="other-provider")
      db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,provider) VALUES ('alice','prior',0,'fixture','fixture',1,'fixture-other-provider')").run();
    else

@@ -1,4 +1,11 @@
 {
+  "native.accountChat.legacyCode": "E-Mail-Code nur für Konten ohne Passwort",
+  "native.accountChat.deviceLogin": "Registrieren oder anmelden",
+  "native.accountChat.browserOpen": "Im Browser öffnen",
+  "native.accountChat.deviceMatch": "Gib diesen Code im Browser ein und kehre dann zur Anmeldung zurück.",
+  "native.accountChat.deviceExpired": "Dieser Gerätecode ist nicht mehr gültig. Starte die Anmeldung erneut.",
+  "native.accountChat.devicePending": "Warten auf Bestätigung im Browser.",
+  "native.accountChat.accountSecurity": "Kontosicherheit",
   "kenGoal.skillExcerpt": "Anleitung und Datei-Fingerabdruck prüfen",
   "kenGoal.skillCaution": "Prüfen Sie vor der kommerziellen Nutzung die Lizenz. Testen Sie die Anleitung erst privat, nachdem Sie die Quelle geprüft haben. Bei der Installation wird der Auszug für ähnliche Aufgaben in diesem Unternehmen gespeichert.",
   "kenGoal.keyword": "Öffentliches Thema, 3–48 Zeichen",

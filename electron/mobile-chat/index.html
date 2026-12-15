@@ -12,7 +12,7 @@
   </head>
   <body>
     <header>
-      <strong>StartupBot</strong><span id="host" dir="ltr"></span><button class="ui-button" id="logout" type="button" hidden></button>
+      <strong>StartupBot</strong><span id="host" dir="ltr"></span><button class="ui-button" id="accountSecurity" type="button" hidden></button><button class="ui-button" id="logout" type="button" hidden></button>
     </header>
     <div id="status" role="status" aria-live="polite"></div>
     <form id="login" hidden autocomplete="off">
@@ -20,11 +20,15 @@
       <p id="intro"></p>
       <label id="emailLabel" for="email"></label><input id="email" dir="ltr" type="email" required maxlength="254" autocomplete="off" />
       <section id="verify" hidden>
+        <div id="device" hidden>
+          <p id="deviceMatch"></p><strong dir="ltr" id="deviceCode"></strong>
+          <button class="ui-button" type="button" id="browserOpen"></button>
+        </div>
         <label for="otp" id="codeLabel"></label>
         <input id="otp" dir="ltr" type="password" autocomplete="one-time-code" maxlength="128" />
         <label><input type="checkbox" id="save" /> <span id="saving"></span></label>
       </section>
-      <button class="ui-button ui-button-primary" id="loginButton"></button><button class="ui-button" type="button" id="change" hidden></button>
+      <button class="ui-button ui-button-primary" id="loginButton"></button><button class="ui-button" type="submit" id="legacyCode"></button><button class="ui-button" type="button" id="change" hidden></button>
     </form>
     <main hidden>
       <nav>

@@ -11,6 +11,7 @@ declare global {
     interface Env {
       MIGRATION_DB: D1Database;
       PUSH_MIGRATION_DB: D1Database;
+      TEST_STANDALONE_MIGRATIONS: D1Migration[];
       TEST_MIGRATIONS: D1Migration[];
       /** wrangler.jsonc's CLOUDFLARE_ENDPOINT_ACCOUNTS, as JSON. */
       TEST_PRODUCTION_ENDPOINT_ACCOUNTS: string;

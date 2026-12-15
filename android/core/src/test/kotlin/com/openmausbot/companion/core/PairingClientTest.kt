@@ -33,6 +33,33 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 @OptIn(ExperimentalCoroutinesApi::class)
 class PairingClientTest {
     @Test
+    fun mobileDeviceNeverPutsSecretsInTheBrowser() = runBlocking {
+        val connection = requireNotNull(Connection.parse("https://mobile.example.invalid"))
+        val secret = "b".repeat(64)
+        val email = "user@example.invalid"
+        for (issuer in listOf("http://example.com", "https://evil@test.invalid", "https://example.com/login", "https://startupbot-accounts.startupbot-pilot-038904.workers.dev.example.org", "https://startupbot-accounts.startupbot-pilot-038904.workers.dev")) {
+            val stub = PairingStub { request ->
+                when (request.url.encodedPath) {
+                    "/mobile/device/issuer" -> StubAction.reply(200, """{"issuer":"$issuer"}""")
+                    "/mobile/device/start" -> StubAction.reply(200, """{"issuer":"$issuer","code":"12AB34CD56","secret":"$secret","desktopHandoff":false}""")
+                    "/mobile/device/poll" -> StubAction.reply(202, "{}")
+                    else -> StubAction.Failure()
+                }
+            }
+            val client = CompanionClient(connection, null, stub.client)
+            if (issuer != "https://startupbot-accounts.startupbot-pilot-038904.workers.dev") {
+                assertFailsWith<IllegalArgumentException> { client.startMobileDevice(email) }
+                continue
+            }
+            assertEquals("$issuer/account", client.mobileSecurityURL())
+            val device = client.startMobileDevice(email)
+            assertEquals("$issuer/account#code=12AB34CD56", device.browserURL())
+            assertEquals(null, client.pollMobileDevice(device, email, false))
+            stub.requests.forEach { assertEquals("companion", it.stringBody("client")) }
+        }
+    }
+
+    @Test
     fun mobileSignInExplainsGatewayErrorsWithoutEchoingResponseBodies() = runBlocking {
         val connection = requireNotNull(Connection.parse("https://mobile.example.invalid"))
         val failures = listOf(

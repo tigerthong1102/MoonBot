@@ -1,3 +1,4 @@
+import { billingLogin } from "./billing-login.js";
 import { rateEditor } from "./rate-ui.js";
 import { billingLanguage, t } from "./billing-language.js";
 import { vnd, payos, payosRateSettings } from "./payos-ui.js";
@@ -190,52 +191,8 @@ function action(parent, title, fn) {
 const panel = workPanel({ api, usd, refresh, bind });
 const schedules = routinePanel({ api, usd, bind, node });
 const fields = (id) => Object.fromEntries(new FormData(el(id)));
-const sign = el("sign");
 const authNotice = el("loginStatus");
-const sendCode = async (verify) => {
-  if (el("submit").disabled) return;
-  const { email, otp } = sign.elements;
-  for (const id of ["submit", "resend", "editEmail"]) el(id).disabled = true;
-  email.readOnly = otp.readOnly = true;
-  authNotice.textContent = verify ? t("Đang xác minh…", "Verifying…") : t("Đang gửi mã…", "Sending code…");
-  try {
-    if (verify) {
-      await api("login", fields("sign"));
-      otp.value = "";
-      channel?.postMessage("changed");
-      location.reload();
-      return;
-    }
-    await api("otp", { email: email.value, language: t("vi", "en") });
-    for (const id of ["code", "resend", "editEmail"]) el(id).hidden = false;
-    otp.required = true;
-    otp.value = "";
-    el("submit").textContent = t("Đăng nhập", "Sign in");
-    authNotice.textContent = t("Kiểm tra email và nhập mã mới nhất trong 10 phút.", "Enter the latest code from your email within 10 minutes.");
-  } catch (error) {
-    authNotice.textContent = error.message;
-    if (verify) otp.select();
-  } finally {
-    email.readOnly = !el("code").hidden;
-    otp.readOnly = false;
-    for (const id of ["submit", "resend", "editEmail"]) el(id).disabled = false;
-    if (!el("code").hidden) otp.focus();
-  }
-};
-sign.addEventListener("submit", (event) => {
-  event.preventDefault();
-  void sendCode(!el("code").hidden);
-});
-el("resend").addEventListener("click", () => void sendCode(false));
-el("editEmail").addEventListener("click", () => {
-  for (const id of ["code", "resend", "editEmail"]) el(id).hidden = true;
-  sign.elements.otp.value = "";
-  sign.elements.otp.required = false;
-  sign.elements.email.readOnly = false;
-  el("submit").textContent = t("Nhận mã", "Send code");
-  authNotice.textContent = "";
-  sign.elements.email.select();
-});
+billingLogin({ el, api, channel, authNotice });
 bind(el("logout"), async () => {
   const result = await api("logout");
   clearView();

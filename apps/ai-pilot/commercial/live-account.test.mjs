@@ -1,3 +1,4 @@
+import { ControlPlaneError } from "../../../electron/control-plane-client.mjs";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -80,7 +81,7 @@ function liveFixture(t, plan) {
     const login = (id) => post("/login", "", { email: id + "@example.org", otp: "00000000" });
     return { origin, post, login, payments, owners };
   };
-  return { mailLanguages, c, env, s, ai, funds, live, notification, start, serve, writes, upstream, drift };
+  return { client, mailLanguages, c, env, s, ai, funds, live, notification, start, serve, writes, upstream, drift };
 }
 
 test("a verified downgrade survives AI outages without admitting upgrades or bypassing sales controls", async (t) => {
@@ -469,4 +470,62 @@ test("the Live gateway limits the sign-in email preference to supported account 
     assert.deepEqual(await response.json(), { ok: true });
   }
   assert.deepEqual(mailLanguages, ["en", "vi", undefined, undefined]);
+});
+
+test("billing uses hosted approval, a separate portal session and the existing buyer policy", async (t) => {
+  const { client, serve, c, writes, mailLanguages } = liveFixture(t);
+  const email = "a@example.org";
+  const code = "AB1234CAFE", secret = "a".repeat(64);
+  let approved = false;
+  const receipt = {};
+  const signedOut = [];
+  client.startDevice = async () => ({ code, secret });
+  client.pollDevice = async (data) => {
+    assert.deepEqual(data, { email, code, secret });
+    return approved ? { accountToken: email, user: { id: "a", email }, receipt } : null;
+  };
+  client.signOut = async token => { signedOut.push(token); };
+  const { origin, post } = await serve();
+  assert.equal((await fetch(origin + "/billing-login.js")).status, 200);
+  const start = await post("/device/start", "", { email });
+  assert.deepEqual(await start.json(), { issuer: c.accounts, code });
+  const cookie = start.headers.get("set-cookie");
+  assert.match(cookie, /; Path=\/; HttpOnly; SameSite=Strict; Secure; Max-Age=600$/);
+  const pending = cookie.split(";")[0];
+  const poll = () => post("/device/poll", pending, { email, code });
+  const waiting = await poll();
+  assert.equal(waiting.status, 202);
+  assert.equal(waiting.headers.has("set-cookie"), false);
+  assert.deepEqual(await waiting.json(), { pending: true });
+  approved = true;
+  const profileLookup = client.me;
+  client.me = async () => { throw new ControlPlaneError("network_unavailable"); };
+  const first = await poll();
+  assert.equal(first.status, 200);
+  // The first response may have been lost before the browser stored its cookies.
+  const success = await poll();
+  assert.equal(success.headers.getSetCookie()[0].split(";")[0], first.headers.getSetCookie()[0].split(";")[0]);
+  assert.deepEqual(signedOut, []);
+  client.me = profileLookup;
+  assert.deepEqual(await success.json(), { ok: true });
+  const [session, expired] = success.headers.getSetCookie();
+  assert.match(expired, /billing-approval=.*Max-Age=0/);
+  const handle = session.split(";")[0];
+  const profile = await (await post("/account", handle)).json();
+  assert.equal(profile.email, email);
+  assert.equal((await post("/logout", handle, { view: profile.view })).status, 200);
+  assert.deepEqual(signedOut, [email]);
+  assert.equal((await post("/account", handle)).status, 401);
+  assert.deepEqual(writes, []);
+  assert.deepEqual(mailLanguages, []);
+});
+
+test("billing keeps the email form for issuers without device approval", async (t) => {
+  const { client, serve } = liveFixture(t);
+  const { post } = await serve();
+  const start = () => post("/device/start", "", { email: "a@example.org" });
+  client.startDevice = async () => { throw new ControlPlaneError("not_found", 404); };
+  assert.deepEqual(await (await start()).json(), { legacy: true });
+  client.startDevice = async () => { throw new ControlPlaneError("unavailable", 503); };
+  assert.equal((await start()).status, 503);
 });

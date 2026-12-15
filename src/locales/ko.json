@@ -1,4 +1,11 @@
 {
+  "native.accountChat.legacyCode": "비밀번호가 없는 계정만 이메일 코드를 사용할 수 있습니다",
+  "native.accountChat.deviceLogin": "가입 또는 로그인",
+  "native.accountChat.browserOpen": "브라우저에서 열기",
+  "native.accountChat.deviceMatch": "브라우저에 이 코드를 입력한 후 여기로 돌아와 로그인하세요.",
+  "native.accountChat.deviceExpired": "이 기기 코드는 더 이상 유효하지 않습니다. 로그인을 처음부터 다시 진행하세요.",
+  "native.accountChat.devicePending": "브라우저에서 승인을 기다리는 중입니다.",
+  "native.accountChat.accountSecurity": "계정 보안",
   "kenGoal.skillExcerpt": "가이드라인 및 파일 지문 검토",
   "kenGoal.skillCaution": "라이선스를 확인하기 전 상업적 사용은 피하세요. 소스 코드를 검토한 후에만 사내 시험을 고려하세요. 설치 시 해당 지문이 유사 작업에 저장됩니다.",
   "kenGoal.keyword": "공개 주제, 3–48 자",

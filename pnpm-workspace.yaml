@@ -22,6 +22,9 @@ onlyBuiltDependencies:
 # Transitive packages whose parents still allow a release with a published advisory: mermaid allows an older dompurify,
 # ajv an older fast-uri, and PostCSS and Tailwind an older source-map-js. Force the patched releases.
 overrides:
+  # The ASN.1 parser and EC signature decorators must share a schema registry.
+  "@simplewebauthn/server>@peculiar/asn1-schema": 2.11.1
+  "@peculiar/x509>@peculiar/asn1-schema": 2.11.1
   # Mammoth and plist allow an @xmldom/xmldom inside GHSA-x4fp-j954-r2f4 (crafted end tags spin the parser).
   "@xmldom/xmldom": 0.8.15
   dompurify: 3.5.1
